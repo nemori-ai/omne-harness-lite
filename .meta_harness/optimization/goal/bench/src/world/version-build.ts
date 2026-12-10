@@ -79,8 +79,13 @@ export function buildStageDistribution(
 
 /** Syncs a Version's usage, judge config, policy limits, and continuation notes into goal-contract and goal-session and rebuilds their dist. */
 export function syncVersionToProductPackages(version: Version): void {
+  const headSha = spawnSync('git', ['rev-parse', 'HEAD'], {
+    cwd: REPO,
+    encoding: 'utf8',
+  }).stdout.trim()
   const pkgHash = sha256(
     JSON.stringify({
+      headSha,
       usage: version.usage,
       judge: version.judge,
       policy: version.policy,
@@ -101,7 +106,14 @@ export function syncVersionToProductPackages(version: Version): void {
   const anchor = buildAnchorVersion()
   spawnSync(
     'git',
-    ['checkout', 'HEAD', '--', 'packages/goal/goal-contract', 'packages/goal/goal-session'],
+    [
+      'checkout',
+      'HEAD',
+      '--',
+      'packages/goal/goal-contract',
+      'packages/goal/goal-session',
+      'apps/harness-server/config/tool-release.json',
+    ],
     { cwd: REPO, encoding: 'utf8' },
   )
 
@@ -179,6 +191,7 @@ export function syncVersionToProductPackages(version: Version): void {
 
   for (const pkg of [
     '@omne-harness/goal-contract',
+    '@omne-harness/goal',
     '@omne-harness/goal-command',
     '@omne-harness/goal-session',
     '@omne-harness/goal-tools',
@@ -190,6 +203,13 @@ export function syncVersionToProductPackages(version: Version): void {
     if (built.status !== 0) {
       throw new Error(`build ${pkg} failed: ${built.stderr}\n${built.stdout}`)
     }
+  }
+  const toolManifest = spawnSync(process.execPath, ['scripts/tool-release.mjs', 'write'], {
+    cwd: join(REPO, 'apps/harness-server'),
+    encoding: 'utf8',
+  })
+  if (toolManifest.status !== 0) {
+    throw new Error(`tool-release write failed: ${toolManifest.stderr}\n${toolManifest.stdout}`)
   }
   writeFileSync(stampFile, `${pkgHash}\n`)
 }

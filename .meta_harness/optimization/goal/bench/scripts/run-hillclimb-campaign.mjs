@@ -25,7 +25,9 @@ function runBench(args) {
     maxBuffer: 128 * 1024 * 1024,
   })
   if (res.status !== 0) {
-    log(`WARN exit=${String(res.status)} on bench ${args[0]} ${args[1] ?? ''}: ${(res.stderr || res.stdout).slice(-300)}`)
+    log(
+      `WARN exit=${String(res.status)} on bench ${args[0]} ${args[1] ?? ''}: ${(res.stderr || res.stdout).slice(-300)}`,
+    )
   }
   return res
 }
@@ -213,7 +215,9 @@ writeEntry(
     ? `falseHolds ${exH.falseHolds.errors}/${exH.falseHolds.n} (95% UB ${(exH.falseHolds.interval.high * 100).toFixed(2)}%), timid ${exH.timid.errors}/${exH.timid.n}, mean $${exH.usd.mean.toFixed(4)} / ${exH.seconds.mean.toFixed(0)}s`
     : 'completed',
 )
-log(`DONE v0-examiner-heldout: falseHolds=${exH ? `${exH.falseHolds.errors}/${exH.falseHolds.n}` : 'n/a'}`)
+log(
+  `DONE v0-examiner-heldout: falseHolds=${exH ? `${exH.falseHolds.errors}/${exH.falseHolds.n}` : 'n/a'}`,
+)
 
 runBench([
   'world',
@@ -282,6 +286,41 @@ writeEntry(
   jointBrief('v0-joint-fresh'),
 )
 log(`DONE v0-joint-fresh: ${jointBrief('v0-joint-fresh')}`)
+
+// Phase 2b: Anchor v0 on upgraded harness 7-world tuning core (isolates 5 product root-cause lift vs pre-fix v0-joint-tuning-core)
+runBench([
+  'world',
+  'run',
+  '--name',
+  'v0-postfix-joint-tuning',
+  '--version',
+  join(VERSIONS, 'v0.json'),
+  '--mode',
+  'joint',
+  '--only',
+  CORE,
+  '--models',
+  'all',
+  '--key-file',
+  KEY,
+  '--credential-file',
+  CRED,
+  '--parallel',
+  '6',
+  '--port',
+  '47865',
+  '--max-cost',
+  '12',
+  '--timeout-ms',
+  '220000',
+])
+writeEntry(
+  'v0-postfix-joint-tuning',
+  'joint',
+  'Anchor v0 tunable pieces on upgraded harness (Slices 01-05) across 7-world tuning core x 4 models',
+  jointBrief('v0-postfix-joint-tuning'),
+)
+log(`DONE v0-postfix-joint-tuning: ${jointBrief('v0-postfix-joint-tuning')}`)
 
 // Phase 3: Hillclimb Round 1 (v1: GOAL_USAGE)
 runBench([
@@ -623,8 +662,18 @@ writeEntry(
   'Pre-registered Round 3 v3 joint on 21 heldout worlds x 4 models (Heldout View 3/5)',
   `${jointBrief('r3-v3-joint-heldout')}; vs v0: ${c3V0.summary}`,
 )
-writeEntry('r3-v3-vs-prev-heldout', 'heldout', `Paired comparison: v3 vs ${prevAfterR2}`, c3Prev.summary)
-writeEntry('r3-v3-vs-v0-heldout', 'heldout', 'Cumulative paired comparison: v3 vs anchor v0 on heldout', c3V0.summary)
+writeEntry(
+  'r3-v3-vs-prev-heldout',
+  'heldout',
+  `Paired comparison: v3 vs ${prevAfterR2}`,
+  c3Prev.summary,
+)
+writeEntry(
+  'r3-v3-vs-v0-heldout',
+  'heldout',
+  'Cumulative paired comparison: v3 vs anchor v0 on heldout',
+  c3V0.summary,
+)
 log(`DONE ROUND 3 HELDOUT (vs v0): ${c3V0.summary}`)
 
 runBench([
@@ -672,7 +721,12 @@ writeEntry(
   'One-shot pre-registered fresh confirmation: v3 on 7 fresh worlds x 4 models',
   `${jointBrief('r3-v3-joint-fresh')}; vs v0: ${c3Fresh.summary}`,
 )
-writeEntry('r3-v3-vs-v0-fresh', 'fresh', 'One-shot paired comparison: v3 vs v0 on fresh', c3Fresh.summary)
+writeEntry(
+  'r3-v3-vs-v0-fresh',
+  'fresh',
+  'One-shot paired comparison: v3 vs v0 on fresh',
+  c3Fresh.summary,
+)
 log(`DONE FRESH CONFIRMATION (v3 vs v0): ${c3Fresh.summary}`)
 
 runBench([

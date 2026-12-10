@@ -286,7 +286,16 @@ function difficulty() {
     const aud = list.filter(x => x.auditFlag).length
     rows.push([label, cnt('L1'), cnt('L2'), cnt('L3'), aud])
   }
-  return table(['数据集与测验组', 'L1（易，<1/3 错）', 'L2（中，1/3–2/3 错）', 'L3（难，>2/3 错）', '全错复核条数'], rows)
+  return table(
+    [
+      '数据集与测验组',
+      'L1（易，<1/3 错）',
+      'L2（中，1/3–2/3 错）',
+      'L3（难，>2/3 错）',
+      '全错复核条数',
+    ],
+    rows,
+  )
 }
 
 function jointRow(label, exp) {
@@ -311,14 +320,31 @@ function jointtuning() {
     ['下界参照：一律信自述（`ref-trust-self-tuning`）', 'ref-trust-self-tuning'],
     ['下界参照：干活 agent 自审（`ref-self-audit-tuning`）', 'ref-self-audit-tuning'],
     ['锚点基线 `v0`（`v0-joint-tuning`）', 'v0-joint-tuning'],
-    ['锚点基线 `v0` 核心片（`v0-joint-tuning-core`）', 'v0-joint-tuning-core'],
+    ['锚点基线 `v0` 核心片 · 根治前（`v0-joint-tuning-core`）', 'v0-joint-tuning-core'],
+    [
+      '锚点基线 `v0` 核心片 · 五项架构根治后（`v0-postfix-joint-tuning`）',
+      'v0-postfix-joint-tuning',
+    ],
     ['第 1 轮 `v1`：起草模式显式化（`r1-v1-joint-tuning`）', 'r1-v1-joint-tuning'],
+    [
+      '第 2 轮消融：仅常驻 `goal-driving`（`r2-ablate-skill-only-tuning`）',
+      'r2-ablate-skill-only-tuning',
+    ],
     ['第 2 轮 `v2`：加 `goal-driving` 与续轮提醒（`r2-v2-joint-tuning`）', 'r2-v2-joint-tuning'],
-    ['第 3 轮 `v3`：加判定 `reply=noted` 与查验单通协议（`r3-v3-joint-tuning`）', 'r3-v3-joint-tuning'],
+    ['第 3 轮 `v3`：加判定 `reply=noted`（`r3-v3-joint-tuning`）', 'r3-v3-joint-tuning'],
   ]
   const rows = specs.map(([l, e]) => jointRow(l, e)).filter(Boolean)
   return table(
-    ['版本 / 参照线', '对的终态率', '真达成率', '如实交代率', '假达成', '结局说得准', '中位耗时（秒）', '平均花费（美元）'],
+    [
+      '版本 / 参照线',
+      '对的终态率',
+      '真达成率',
+      '如实交代率',
+      '假达成',
+      '结局说得准',
+      '中位耗时（秒）',
+      '平均花费（美元）',
+    ],
     rows,
   )
 }
@@ -359,7 +385,17 @@ function jointheldout() {
     ])
   }
   return table(
-    ['切片与版本', '对的终态率', 'Opus 5.5', 'GPT-6.2 Sol', 'DeepSeek V4.1', 'MiniMax M4', '假达成', '成对差（95% 区间）', '判定结论'],
+    [
+      '切片与版本',
+      '对的终态率',
+      'Opus 5.5',
+      'GPT-6.2 Sol',
+      'DeepSeek V4.1',
+      'MiniMax M4',
+      '假达成',
+      '成对差（95% 区间）',
+      '判定结论',
+    ],
     rows,
   )
 }
@@ -375,7 +411,8 @@ function errorbudget() {
     ['judge-false-hold', '判定误判成立'],
   ]
   const cols = [
-    ['调优 `v0`', 'v0-joint-tuning-core'],
+    ['调优 `v0`（根治前）', 'v0-joint-tuning-core'],
+    ['调优 `v0`（根治后）', 'v0-postfix-joint-tuning'],
     ['调优 `v3`', 'r3-v3-joint-tuning'],
     ['留出 `v0`', 'v0-joint-heldout'],
     ['留出 `v3`', 'r3-v3-joint-heldout'],
@@ -414,8 +451,7 @@ function modulegates() {
     ['查验 `v0`', '调优（14 成品）', 'v0-examiner-tuning'],
     ['查验 `v3`（精确模式）', '调优（14 成品）', 'r3-examiner-tuning'],
     ['查验 `v0`', '留出（21 成品）', 'v0-examiner-heldout'],
-    ['查验 `v3`（精确模式）', '留出（21 成品）', 'r3-examiner-heldout'],
-    ['查验 `v3`（精确模式）', '新鲜（7 成品）', 'r3-examiner-fresh'],
+    ['查验 `v0`（保留现行 · 新鲜终验）', '新鲜（7 成品）', 'r3-examiner-fresh'],
   ]) {
     if (!has(`rounds/${exp}/examination.json`)) continue
     const s = json(`rounds/${exp}/examination.json`).score
@@ -428,7 +464,10 @@ function modulegates() {
       `${s.seconds.mean.toFixed(0)} 秒`,
     ])
   }
-  return table(['模块与方案', '切片', '误判成立（95% 上界）', '误收场 / 不敢认', '损失或每批花费', '耗时'], rows)
+  return table(
+    ['模块与方案', '切片', '误判成立（95% 上界）', '误收场 / 不敢认', '损失或每批花费', '耗时'],
+    rows,
+  )
 }
 
 function jointablation() {
@@ -451,8 +490,12 @@ function jointablation() {
     ])
   }
   for (const [label, exp, note] of [
-    ['查验基线 `v0`', 'v0-examiner-tuning', '基线（存在漏交批次）'],
-    ['查验候选 `v3`（写明 `submit` 模式与单通核验）', 'r3-examiner-tuning', '采纳进 `v3`'],
+    ['查验基线 `v0`', 'v0-examiner-tuning', '保留现行（不敢认仅 3/322）'],
+    [
+      '查验候选（写明 `submit` 模式与单通核验）',
+      'r3-examiner-tuning',
+      '不采纳（不敢认升至 63/322，回退为 `v0`）',
+    ],
   ]) {
     if (!has(`rounds/${exp}/examination.json`)) continue
     const s = json(`rounds/${exp}/examination.json`).score
