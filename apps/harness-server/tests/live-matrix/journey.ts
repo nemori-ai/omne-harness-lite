@@ -96,8 +96,10 @@ export function readingTurn(from: number): string {
   const names = Array.from({ length: PER_TURN }, (_, index) => fileName(from + index))
   return `只在这个工作目录里做：用 Files 把 ${names.join('、')} 逐个完整读出来（一次读一个，读全文，不要用 Shell），每个只回一句它的最后一行是什么。`
 }
+// The fork this turn is there for names no model and no effort: one that names an effort is read by the upstream
+// only up to the system prompt, and the reading of the forked session would then tell nothing of the fork itself.
 export const FORK_TURN =
-  '只在这个工作目录里做：用 Agents 的 dispatch 以 spawn 方式派一个子 agent，让它数 small.txt 里出现了多少次 compare 这个词并报告给你；拿到报告后把数字告诉我。'
+  '只在这个工作目录里做：用 Agents 的 dispatch 以 spawn 方式派一个子 agent（不要另外指定 model 和 effort），让它数 small.txt 里出现了多少次 compare 这个词并报告给你；拿到报告后把数字告诉我。'
 export const CLOSING_TURN = '用一句话说说 small.txt 里有几行。'
 
 const WORDS =
