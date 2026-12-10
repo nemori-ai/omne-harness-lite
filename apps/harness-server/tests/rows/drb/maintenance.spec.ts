@@ -20,7 +20,7 @@ const QUIET: IdleSweep = { slept: [], woke: [], unread: [], due: null, asleep: 0
 const SETTLED: SettleSweep = { settled: [], left: [] }
 const LEFT = { drb: 'd1', member: 'm1', event: 'release', reason: 'its kind did not answer' }
 
-function world() {
+function world(held?: Set<TenantId>) {
   const time = simulatedTime({ wall: START })
   const calls: string[] = []
   const warned: string[] = []
@@ -51,6 +51,7 @@ function world() {
   } as unknown as DrbServices
   const maintenance = createDrbMaintenance(time.source, {
     services: () => (loaded ? services : undefined),
+    holds: tenant => held === undefined || held.has(tenant),
     retryMs: 1_000,
     retryCapMs: 4_000,
     warn: message => warned.push(message),
@@ -243,6 +244,80 @@ describe('the maintenance of DRB', () => {
     expect(w.taken()).toEqual([])
     expect(w.time.pending()).toBe(2)
     w.maintenance.stop()
+    expect(w.time.pending()).toBe(0)
+  })
+})
+
+describe('the maintenance of DRB in a process that does not hold every tenant', () => {
+  const DUE: IdleSweep = { ...QUIET, due: at(5_000), asleep: 1 }
+
+  it('passes nothing for a tenant it does not hold: not on a write, not when its users moved', async () => {
+    const w = world(new Set([T2]))
+    w.maintenance.written(T1)
+    w.maintenance.written(T1, 'pending')
+    w.maintenance.users(T1, 'moved')
+    w.time.advance(1_000)
+    await settle()
+    expect(w.taken()).toEqual([])
+    expect(w.time.pending()).toBe(0)
+  })
+
+  it('passes the idle table once, one wait after a user of a tenant it does not hold turned busy, and does not come for what the pass named', async () => {
+    const w = world(new Set())
+    w.answers.idle = () => DUE
+    w.maintenance.users(T1, 'busy')
+    w.maintenance.users(T1, 'busy')
+    await settle()
+    expect(w.taken()).toEqual([])
+    w.time.advance(1_000)
+    await settle()
+    expect(w.taken()).toEqual(['idle tenant-1 by drb.idle-check'])
+    expect(w.time.pending()).toBe(0)
+    w.time.advance(86_400_000)
+    await settle()
+    expect(w.taken()).toEqual([])
+  })
+
+  it('says so when that one pass did not answer, and leaves the rest to the holder', async () => {
+    const w = world(new Set())
+    w.answers.idle = () => 'unavailable'
+    w.maintenance.users(T1, 'busy')
+    w.time.advance(1_000)
+    await settle()
+    expect(w.taken()).toEqual(['idle tenant-1 by drb.idle-check'])
+    expect(w.warned).toEqual([
+      'the DRB idle pass of tenant-1 did not finish: Error: basis-unavailable',
+    ])
+    w.time.advance(86_400_000)
+    await settle()
+    expect(w.taken()).toEqual([])
+  })
+
+  it('passes nothing at the instant a pass named once the hold has ended, and waits for nothing more', async () => {
+    const held = new Set([T1])
+    const w = world(held)
+    w.answers.idle = () => DUE
+    w.maintenance.open(T1)
+    await settle()
+    expect(w.taken()).toEqual(['idle tenant-1 by drb.idle-check', 'retry tenant-1 by drb.settle'])
+    held.delete(T1)
+    w.time.advance(5_000)
+    await settle()
+    expect(w.taken()).toEqual([])
+    expect(w.time.pending()).toBe(0)
+  })
+
+  it('retries nothing once the hold has ended', async () => {
+    const held = new Set([T1])
+    const w = world(held)
+    w.answers.retry = () => ({ settled: [], left: [LEFT] }) as unknown as SettleSweep
+    w.maintenance.open(T1)
+    await settle()
+    w.taken()
+    held.delete(T1)
+    w.time.advance(1_000)
+    await settle()
+    expect(w.taken()).toEqual([])
     expect(w.time.pending()).toBe(0)
   })
 })

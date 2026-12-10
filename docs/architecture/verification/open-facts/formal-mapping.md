@@ -105,7 +105,9 @@ TLA2TOOLS_JAR=<tla2tools.jar 的路径> docs/architecture/verification/open-fact
 | `LoopCloses` | 环自己收口。被调用方手里有的调用可以还在外：它的结果晚到照样收 |
 | `Abandon` | 放弃。不问被调用方；名下还在外的调用作废，依据是等它的环已经没了 |
 | `Settle` | 会话名下不再留着这次执行的调用，才确认到结束；确认到了，记录结清并留下墓碑 |
-| `deliv`、`Deliver`、`tomb` | 被调用方做完后欠着的交付。记录没结清就收下；结清了，认到墓碑上的结清而放手 |
+| `deliv`、`Deliver`、`tomb` | 被调用方做完后欠着的交付。记录没结清就收下；结清了，认到结清而放手 |
+| `Sweep` | 下一代写入者清掉墓碑。它什么时候来不由这次执行定，可以赶在交付与维护之前 |
+| `Known` | 认得出已结清：墓碑在；墓碑清掉之后，记录里没有这次执行的行、而会话日志里它的那一轮已经结束 |
 | `maint`、`Maintain` | 接收维护读到已结清就摘掉 |
 
 ### 配置
@@ -116,9 +118,11 @@ TLA2TOOLS_JAR=<tla2tools.jar 的路径> docs/architecture/verification/open-fact
 | `gone-bad-call-kept.cfg` | 放弃不作废名下的调用 | 违反 `Settles` |
 | `gone-bad-void-on-any-end.cfg` | 环自己收口时也把没结果的调用作废 | 违反 `ClosedKeepsLive` |
 | `gone-bad-maint-keeps.cfg` | 维护读到已结清仍然排着 | 违反 `MaintenanceEnds` |
-| `gone-witness-*.cfg` | 无 | 各打破一条「永远不会」：有调用被作废、环收口之后结果晚到、作废之后交付认到墓碑 |
+| `gone-bad-sweep-forgets.cfg` | 墓碑清掉之后结清就认不出来 | 违反 `DeliveryReleased` 与 `MaintenanceEnds` |
+| `gone-bad-ended-as-swept.cfg` | 只看日志里那一轮结束了就当已结清，不看记录的行还在不在 | 违反 `Settles`：交付被放手而没有收下，调用永远在外 |
+| `gone-witness-*.cfg` | 无 | 各打破一条「永远不会」：有调用被作废、环收口之后结果晚到、作废之后交付认到墓碑、墓碑清掉时交付还欠着而维护还排着 |
 
-模型里一次执行只有一次调用、一份交付，只在一代写入者之内：墓碑一直在。它不含转后台的调用：那种调用由会话另外引用着，放弃不作废它。
+模型里一次执行只有一次调用、一份交付。它不含转后台的调用：那种调用由会话另外引用着，放弃不作废它。它也不含还没开环的执行：那时记录里同样没有它的行，但日志里它的那一轮还没有结束。
 
 ### 模型与实现
 
@@ -127,3 +131,5 @@ TLA2TOOLS_JAR=<tla2tools.jar 的路径> docs/architecture/verification/open-fact
 | 放弃作废名下还在外的调用 | `session-adapters` 的 `runEndOf` 在环没有收完时给结束带上 `abandoned`；`session-contract` 的 `endedEntries` 据此为 `unansweredCalls` 各写一条作废 | `session-adapters/tests/execution-settlement.spec.ts`「an abandoned execution and the calls still out under its name」；`session-contract/tests/call-settlement.spec.ts`「the calls an abandoned end voids」 |
 | 环自己收的口不作废 | 同一处：没有 `abandoned` 就不写 | 把判据改成「任何结束都作废」，`session-adapters` 的两条结清用例变红 |
 | 维护读到已结清就摘掉 | `agent` 的两个接收方：`targets.forExecution` 答 `terminal` 时维护答没有待办 | `agent/tests/tool-receiver.spec.ts`、`model-receiver.spec.ts`「whose record is settled has nothing pending」 |
+| 墓碑清掉之后照样认得出已结清 | `session-storage-sql` 的读 `session.execution-run-end` 从会话日志答这次执行的那一轮结束没有，凭据是结束它的那条条目；`session-adapters` 的 `settledAt` 在记录里没有这一行时问它，`resolve` 答结清，`forExecution` 答 `terminal` | `session-adapters/tests/execution-settlement.spec.ts`「after the next writer generation swept the tombstone」；`session-storage-sql/tests/execution-index.spec.ts`「the end of the Run that started an execution」 |
+| 记录的行还在时不这样读 | `settledAt` 只在事件读答没有这一行时才问日志 | 同一份用例「a record that still stands is not read as swept」；去掉这个条件，它变红 |

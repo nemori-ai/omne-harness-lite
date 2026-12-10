@@ -1,0 +1,58 @@
+{
+ "caller": [
+  {
+   "name": "n_closes",
+   "instructions": "Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.\n\nTrue when: with these words the caller closes this phone call: a goodbye (\"bye\", \"talk later\", \"good night\"), asking to hang up or end the call, leaving (\"I have to go\", \"the teacher is here, talk later\"), or a closing phrase such as 就这样, 先这样, 就到这儿, \"that's all\" or \"let's leave it here\" when the caller asks for nothing new."
+  },
+  {
+   "name": "n_asks",
+   "instructions": "Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.\n\nTrue when: these words contain a request or a question for the assistant anywhere in them, even after a goodbye or a closing phrase, as in \"OK bye. Oh, and what about the hotel?\" or \"that's it for this, now check the flights\". Asking the assistant to hang up or end this call is not such a request."
+  },
+  {
+   "name": "n_other_end",
+   "instructions": "Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.\n\nTrue when: these words tell the assistant to stop, cancel, finish or end something other than the phone call itself, such as a task, a search, a timer, a recording, a reading or a mode."
+  },
+  {
+   "name": "n_quote",
+   "instructions": "Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.\n\nTrue when: the goodbye or closing words in them belong to someone else or are talked about: quoted or reported (\"he said bye and left\", \"the email ends with see you\"), or asked about (\"what do I answer to see you later\")."
+  },
+  {
+   "name": "n_later",
+   "instructions": "Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.\n\nTrue when: these words speak of ending the call only later or on a condition (\"once you are done I will hang up\"), or take back a goodbye just said (\"bye, oh wait\")."
+  },
+  {
+   "name": "n_keep",
+   "instructions": "Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.\n\nTrue when: the caller asks the assistant not to hang up, to wait, to hold on or to keep going."
+  },
+  {
+   "name": "done",
+   "instructions": "Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.\n\nTrue when: just before these words the assistant asked whether the caller needs anything else from it, or offered to end the call, and with these words the caller says nothing more is needed or agrees to end the call (\"no, that's all\", \"没了\", \"不用了\", \"好\", \"行\").\nFalse when: the assistant's question was about one item, one step or a list inside a task; or the caller asks for anything."
+  },
+  {
+   "name": "pending",
+   "instructions": "Judge the call as it stands after the caller's latest words.\n\nTrue when: something the caller asked the assistant for in this call is still unanswered or still being worked on, or the caller is in the middle of a task with the assistant (dictating, choosing, reviewing) that these words do not finish."
+  },
+  {
+   "name": "aside",
+   "instructions": "Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.\n\nTrue when: these words are said to someone other than the assistant (a person in the room, another phone call), or are text the caller is dictating or reading out, not the caller's own words to the assistant."
+  }
+ ],
+ "model": [
+  {
+   "name": "farewell",
+   "instructions": "True when: the assistant has just said goodbye to the caller to end the call.\nFalse when: the assistant is doing or promising work, asking something, or the call goes on."
+  },
+  {
+   "name": "goes_on",
+   "instructions": "Judge only the assistant's latest words.\n\nTrue when: with these words the assistant asks the caller something, offers or starts work, reports that work is in progress, or otherwise expects the call to go on.\nFalse when: it only acknowledges what the caller said, or says goodbye."
+  },
+  {
+   "name": "lets_go",
+   "instructions": "Judge only the assistant's latest words.\n\nTrue when: with these words the assistant accepts that the call is ending: it says goodbye, or tells the caller to go ahead, take care or talk another time (\"好的你先忙\", \"下次再聊\", \"talk soon\").\nFalse when: it asks something, offers or starts work, or the call goes on."
+  },
+  {
+   "name": "offers_close",
+   "instructions": "Judge only the assistant's latest words.\n\nTrue when: with these words the assistant asks whether the caller needs anything else, or offers or agrees to end the call.\nFalse when: it asks about a detail of a task, or says it is doing something."
+  }
+ ]
+}

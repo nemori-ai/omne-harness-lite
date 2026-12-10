@@ -54,10 +54,12 @@ import {
 import {
   EXECUTION_RECORD_HANDLERS,
   SESSION_EXECUTION_HANDLER,
+  SESSION_EXECUTION_RUN_END_HANDLER,
   SESSION_EXECUTION_SESSION_HANDLER,
   SESSION_READ_PROTOCOL,
   decodeExecutionRecordEvents,
   decodeSessionExecution,
+  decodeSessionExecutionRunEnd,
 } from '@omne-harness/session-storage-sql/participants'
 import type { DomainRef, SessionDomainLookup } from '@omne-harness/sql-contract'
 import {
@@ -175,11 +177,16 @@ async function settledAt<P>(
   const read = readerOf(options.storage, domain.domain)
   const at = { tenant: tenant.value, session, execution: scope.execution }
   const items = await readOpenItems(read, at, [EXEC_FAMILY])
-  if (items.kind !== 'settled') return null
   const output = await read(EXECUTION_RECORD_HANDLERS.events, { ...at, after: '0' })
   const head = output.kind === 'read' ? decodeExecutionRecordEvents(output.output) : null
-  if (head?.kind !== 'events' || head.receipt === null) return null
-  return { kind: 'settled', evidence: head.receipt as unknown as DurableEvidence }
+  if (items.kind === 'settled')
+    return head?.kind === 'events' && head.receipt !== null
+      ? { kind: 'settled', evidence: head.receipt as unknown as DurableEvidence }
+      : null
+  if (items.kind !== 'read' || head?.kind !== 'denied') return null
+  const end = await read(SESSION_EXECUTION_RUN_END_HANDLER, at)
+  const ended = end.kind === 'read' ? decodeSessionExecutionRunEnd(end.output) : null
+  return ended?.kind === 'ended' ? { kind: 'settled', evidence: ended.evidence } : null
 }
 
 type ResolveTarget<P, T> = (view: SessionView<P>) => Promise<Outcome<T | ReceptionSettled, Failure>>
@@ -253,6 +260,65 @@ export function keptIn(options: JournalStateSource, unplaced: string): KeptBlobs
 
 export function executionLoopGraphs(options: JournalStateSource): LoopGraphs<unknown> {
   return sessionLoopGraphs(keptIn(options, 'the graph is asked for without its execution'))
+}
+
+type Routing<P> = (scope: Scope, action: string) => Promise<Outcome<Route<P>, Failure>>
+
+function receptionTargetsOf<P>(
+  options: ExecutionRoutedJournalOptions<P>,
+  routeOf: Routing<P>,
+): Readonly<{ targets: ModelReceptionTargets<P>; toolTargets: ToolReceptionTargets<P> }> {
+  async function targetsAt<A>(
+    action: string,
+    scope: Scope,
+    call: (view: SessionView<P>) => Promise<Outcome<A, Failure>>,
+  ): Promise<Outcome<A, Failure>> {
+    const found = await routeOf(scope, action)
+    if ('failure' in found) return fail<Failure>(found.failure)
+    const answered = await call(found.ok.view)
+    if ('ok' in answered || answered.failure.kind !== 'denied') return answered
+    const settled = await settledAt(options, scope, found.ok.session)
+    return settled === null ? answered : fail<Failure>({ kind: 'terminal' })
+  }
+
+  const resolvedAt = async <T extends Readonly<{ execution: AgentExecutionId }> | null>(
+    action: string,
+    scope: Scope,
+    call: ResolveTarget<P, T>,
+  ) => resolvedOn(options, await routeOf(scope, action), scope, call)
+
+  const targets: ModelReceptionTargets<P> = {
+    forExecution: input =>
+      targetsAt(
+        'targets.forExecution',
+        { tenant: input.access.tenant, execution: input.execution },
+        view => view.targets.forExecution(input),
+      ),
+    async resolve(input) {
+      const { execution } = input
+      if (execution === undefined) return fail<Failure>({ kind: 'denied', action: 'resolve' })
+      return resolvedAt('resolve', { tenant: input.access.tenant, execution }, view =>
+        view.targets.resolve(input),
+      )
+    },
+  }
+
+  const toolTargets: ToolReceptionTargets<P> = {
+    forExecution: input =>
+      targetsAt(
+        'toolTargets.forExecution',
+        { tenant: input.access.tenant, execution: input.execution },
+        view => view.toolTargets.forExecution(input),
+      ),
+    async resolve(input) {
+      const { execution } = input
+      if (execution === undefined) return fail<Failure>({ kind: 'denied', action: 'resolve' })
+      return resolvedAt('toolTargets.resolve', { tenant: input.access.tenant, execution }, view =>
+        view.toolTargets.resolve(input),
+      )
+    },
+  }
+  return { targets, toolTargets }
 }
 
 export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalOptions<P>) {
@@ -373,43 +439,7 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
     query: input => routedView('received.query', input, view => view.received.query(input)),
   }
 
-  const resolvedAt = async <T extends Readonly<{ execution: AgentExecutionId }> | null>(
-    action: string,
-    scope: Scope,
-    call: ResolveTarget<P, T>,
-  ) => resolvedOn(options, await routeOf(scope, action), scope, call)
-
-  const targets: ModelReceptionTargets<P> = {
-    forExecution: input =>
-      routedView(
-        'targets.forExecution',
-        { tenant: input.access.tenant, execution: input.execution },
-        view => view.targets.forExecution(input),
-      ),
-    async resolve(input) {
-      const { execution } = input
-      if (execution === undefined) return fail<Failure>({ kind: 'denied', action: 'resolve' })
-      return resolvedAt('resolve', { tenant: input.access.tenant, execution }, view =>
-        view.targets.resolve(input),
-      )
-    },
-  }
-
-  const toolTargets: ToolReceptionTargets<P> = {
-    forExecution: input =>
-      routedView(
-        'toolTargets.forExecution',
-        { tenant: input.access.tenant, execution: input.execution },
-        view => view.toolTargets.forExecution(input),
-      ),
-    async resolve(input) {
-      const { execution } = input
-      if (execution === undefined) return fail<Failure>({ kind: 'denied', action: 'resolve' })
-      return resolvedAt('toolTargets.resolve', { tenant: input.access.tenant, execution }, view =>
-        view.toolTargets.resolve(input),
-      )
-    },
-  }
+  const { targets, toolTargets } = receptionTargetsOf(options, routeOf)
 
   const stopped = () => fail<Failure>(unavailable('the agentJournal plugin has stopped'))
   const materials: Materials<P> = {

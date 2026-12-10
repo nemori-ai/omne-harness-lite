@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { DurableEvidence } from '@omne-harness/session-contract'
 import type { DomainRef, JsonValue, SqlStorage } from '@omne-harness/sql-contract'
 
 export type SessionExecutionRead = Readonly<{ tenant: string; execution: string }>
@@ -11,6 +12,23 @@ export function decodeSessionExecution(output: JsonValue): SessionExecution | nu
   return typeof session === 'string' && typeof run === 'string' && typeof position === 'string'
     ? { session, run, position }
     : 'malformed'
+}
+
+export type SessionExecutionRunEnd =
+  | Readonly<{ kind: 'ended'; evidence: DurableEvidence }>
+  | Readonly<{ kind: 'open' | 'unknown' }>
+
+const isText = (value: JsonValue | undefined): value is string => typeof value === 'string'
+
+export function decodeSessionExecutionRunEnd(output: JsonValue): SessionExecutionRunEnd | null {
+  if (typeof output !== 'object' || output === null || Array.isArray(output)) return null
+  const { kind, evidence } = output as Readonly<Record<string, JsonValue>>
+  if (kind === 'open' || kind === 'unknown') return { kind }
+  if (kind !== 'ended' || typeof evidence !== 'object' || evidence === null) return null
+  const { owner, record, revision, digest } = evidence as Readonly<Record<string, JsonValue>>
+  return isText(owner) && isText(record) && isText(revision) && isText(digest)
+    ? { kind, evidence: { owner, record, revision, digest } }
+    : null
 }
 
 export type SessionExecutionAnswer =

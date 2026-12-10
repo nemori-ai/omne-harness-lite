@@ -178,7 +178,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'media-canvas': { provides: [], injects: ['dynamis', 'canvas'] },
   drb: {
     provides: ['drb', 'drbResources', 'drbPorts', 'drbChanges'],
-    injects: ['storage', 'dynamis', 'tenantDomainLookup', 'tenantDomainScannerPrincipal'],
+    injects: ['storage', 'dynamis', 'tenantDomainLookup'],
     phase: 'composition',
   },
   'drb-session': { provides: [], injects: ['drbPrincipal'], phase: 'composition' },
