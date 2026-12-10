@@ -562,6 +562,7 @@ describe('the lab assembly under the daemon profile', () => {
       const JOBS = [
         'canvas-piles',
         'dispatch',
+        'drb-maintenance',
         'drb-outbox',
         'goal',
         'history-index',

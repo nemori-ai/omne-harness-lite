@@ -394,6 +394,7 @@ const membersOfEnd = (entries: readonly LoopRecordEntry[]) =>
 
 type Invoke = Parameters<AgentRuntime<unknown>['invoke']>[0]
 type Answer = Awaited<ReturnType<AgentRuntime<unknown>['invoke']>>
+const pointOf = (entry: LoopRecordEntry): unknown => ('point' in entry ? entry.point : null)
 type Slot = Readonly<{
   principal: string
   tenant: TenantId
@@ -536,10 +537,14 @@ async function runtimeFor(w: W2World, slot: Slot): Promise<AgentRuntime<unknown>
   return ok(await directory.resolve({ principal: slot.principal, tenant: slot.tenant, instance }))
 }
 
-async function attachmentOf(w: W2World, execution: AgentExecutionId) {
+async function statusOf(w: W2World, execution: AgentExecutionId) {
   const recovery = w.ctx.get(agentExecutionRecoveryKey)
   if (recovery === undefined) throw new Error('no execution recovery is assembled')
-  return ok(await recovery.status({ ...w.agentAccess, execution })).executionAttachment
+  return recovery.status({ ...w.agentAccess, execution })
+}
+
+async function attachmentOf(w: W2World, execution: AgentExecutionId) {
+  return ok(await statusOf(w, execution)).executionAttachment
 }
 
 type TakeUp = Readonly<{
@@ -633,38 +638,35 @@ describe('PD-agent-progression S2: the executor exits after the terminal, one ob
           )
 
         if (takeUp.answers === 'recognised') {
-          // Agent SPEC 109: the original acceptance is answered with the original execution, not opened again and
-          // with no new attachment; the new instance does not go on under the original attachment, which is another
-          // instance's, so the owed observation is not asked again here.
+          // Agent SPEC, the handover and「提交、认回与未知」: the original operation is judged before the end is, so
+          // it is answered with the original execution, not opened again and with no new attachment.
           expect.soft(answer, 'the original operation is recognised').toMatchObject({
             ok: { execution },
           })
           expect(now.filter(entry => entry.kind === 'adopted')).toHaveLength(1)
-          expect(observedOf(OWED)).toEqual([1])
         } else {
           // The resume of an execution that ended is answered with its end.
           expect.soft(answer, 'the resume is answered with the end').toEqual({
             failure: { kind: 'terminal' },
           })
         }
-        // Either way nothing changes: the record has no new entry and the attachment is the one at the exit.
-        expect(now).toEqual(atExit)
-        expect(await attachmentOf(next, execution)).toEqual(attachedAtExit)
+        // Agent SPEC「终态之后的接手」: the new process takes the open record up and observes. The record keeps what
+        // it had, and gains only the end of the passage after the terminal: the owed observation and the passing
+        // of the point. No attachment is made for it; with nothing left open, the read of the execution says ended.
+        expect(now.slice(0, atExit.length)).toEqual(atExit)
+        expect(now.slice(atExit.length).map(entry => [entry.kind, pointOf(entry)])).toEqual([
+          ['agent-member', 'after_terminal'],
+          ['agent-passed', 'after_terminal'],
+        ])
+        expect(attachedAtExit).not.toBeNull()
+        expect(await statusOf(next, execution)).toEqual({ failure: { kind: 'terminal' } })
         // The registered observation is taken back as it was: not observed again, its conclusion unchanged.
         expect(observedOf(REGISTERED)).toEqual([1])
         expect(membersOfEnd(now)[0]).toEqual(registered)
-        // The owed observation is kept: it is either still owed on a record that is not released, or concluded by
-        // its observer in the new process; it is never dropped and never given a conclusion its observer did not give.
-        const owed = membersOfEnd(now).filter(entry => entry.index === 1)
-        if (owed.length === 0) {
-          expect(record).toHaveProperty('ok')
-          expect(
-            now.filter(entry => entry.kind === 'agent-passed' && entry.point === 'after_terminal'),
-          ).toEqual([])
-        } else {
-          expect(observedOf(OWED)).toEqual([1, 2])
-          expect(owed).toHaveLength(1)
-        }
+        // The owed observation is concluded once, by its observer in the new process: it is never dropped and
+        // never given a conclusion its observer did not give.
+        expect(observedOf(OWED)).toEqual([1, 2])
+        expect(membersOfEnd(now).filter(entry => entry.index === 1)).toHaveLength(1)
         // No business goes on: the record takes no input and asks, issues or feeds no call after the exit, and the
         // new process calls neither the Model nor a Tool.
         const business = (entries: readonly LoopRecordEntry[]) =>
