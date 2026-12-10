@@ -97,7 +97,8 @@ const VOIDED = {
   closesP: '0.0',
   doneP: '0.0',
   guardHigh: 'false',
-  bestLetsGo: '0.0',
+  strongEndMs: '-1',
+  acceptEndMs: '-1',
   latestLetsGo: '0.0',
   replyEndMs: '-1',
   shouldLaunch: 'false',
@@ -147,7 +148,7 @@ const J_VETOED = [
   `(double(pTask) >= ${String(VETO_ORDER2_TASK_PROB_FROM)} && double(hangNow) < ${String(VETO_ORDER2_HANG_BELOW)} && double(doneP) >= ${String(RATIFY_DONE_FROM)})`,
   `(curOpening && double(pTask) >= ${String(VETO_OPENING_TASK_PROB_FROM)})`,
 ].join(' || ')
-const FAST_HANG = `(double(closesP) >= ${String(CLOSES_FROM)} && double(bestLetsGo) >= ${String(LETS_GO_FROM)}) || (double(doneP) >= ${String(DONE_FROM)} && double(bestLetsGo) >= ${String(DONE_LETS_GO_FROM)})`
+const FAST_HANG = `(double(closesP) >= ${String(CLOSES_FROM)} && strongEndMs >= lastAt) || (double(doneP) >= ${String(DONE_FROM)} && acceptEndMs >= lastAt)`
 const RATIFIED_HANG = `(${HAS_J} && judgeChoice == 'call_closing_complete' && !guardHigh && double(pHold) < ${String(RATIFY_HOLD_PROB_CEIL)} && (${[
   `(double(latestLetsGo) >= ${String(LETS_GO_FROM)} && double(closesP) >= ${String(CALLER_CLOSES_TRIGGER_FROM)} && double(pClose) >= ${String(RATIFY_ORDER1_CLOSE_PROB_FROM)} && double(hangNow) >= ${String(RATIFY_STRONG_REPLY_HANG_FROM)})`,
   `(double(doneP) >= ${String(RATIFY_DONE_FROM)} && double(latestLetsGo) >= ${String(RATIFY_DONE_LETS_GO_FROM)} && double(pClose) >= ${String(RATIFY_ORDER2_CLOSE_PROB_FROM)} && double(hangNow) >= ${String(RATIFY_HANG_FROM)})`,
@@ -159,10 +160,16 @@ const CAN_HANG = [
   '(vetoAt == null || vetoAt != lastAt)',
   'answeredCaller',
   'replyEndMs >= lastAt',
+  `(size(${ACTIVE_REPLIES}) == 0 || replyEndMs >= ${LAST_ACTIVE}.endMs)`,
   `!(${WAIT_J})`,
-  `!(${HAS_J} && (${J_VETOED}))`,
+  `!(judgedTag != '' && (${J_VETOED}))`,
   `((${FAST_HANG}) || ${RATIFIED_HANG})`,
 ].join(' && ')
+const RELEASE_KEPT = `(!ending && kept != '' && judgedTag != '' && ((${J_VETOED}) || (!(${FAST_HANG}) && judgeChoice != 'call_closing_complete')))`
+const RELEASE_IF_VETOED = {
+  kept: `${RELEASE_KEPT} ? '' : kept`,
+  fresh: `${RELEASE_KEPT} ? (${KEPT_BACK}) : fresh`,
+}
 
 const restore = (why: string) => ({
   to: 'restore',
@@ -263,7 +270,8 @@ const OPENED = {
   closesP: '0.0',
   doneP: '0.0',
   guardHigh: 'false',
-  bestLetsGo: '0.0',
+  strongEndMs: '-1',
+  acceptEndMs: '-1',
   latestLetsGo: '0.0',
   replyEndMs: '-1',
   shouldLaunch: 'false',
@@ -362,7 +370,8 @@ export const LIVE_GRAPH = {
     closesP: 0,
     doneP: 0,
     guardHigh: false,
-    bestLetsGo: 0,
+    strongEndMs: -1,
+    acceptEndMs: -1,
     latestLetsGo: 0,
     replyEndMs: -1,
     shouldLaunch: false,
@@ -505,7 +514,8 @@ export const LIVE_GRAPH = {
           {
             when: `${LET_GO} && ${REPLY_COUNTS}`,
             set: {
-              bestLetsGo: `double(${EVENT}.probability) > double(bestLetsGo) ? double(${EVENT}.probability) : double(bestLetsGo)`,
+              strongEndMs: `double(${EVENT}.probability) >= ${String(LETS_GO_FROM)} && ${EVENT}.endMs > strongEndMs ? ${EVENT}.endMs : strongEndMs`,
+              acceptEndMs: `double(${EVENT}.probability) >= ${String(DONE_LETS_GO_FROM)} && ${EVENT}.endMs > acceptEndMs ? ${EVENT}.endMs : acceptEndMs`,
               latestLetsGo: `(lastAt == null || ${IS_LATEST_ACTIVE} || replyEndMs < lastAt) ? double(${EVENT}.probability) : double(latestLetsGo)`,
               replyEndMs: `${EVENT}.endMs > replyEndMs ? ${EVENT}.endMs : replyEndMs`,
               shouldLaunch: `lastAt != null && (vetoAt == null || vetoAt != lastAt) && (double(${EVENT}.probability) >= ${String(MODEL_LETS_GO_TRIGGER_FROM)} || (answeredCaller && (double(closesP) >= ${String(CALLER_CLOSES_TRIGGER_FROM)} || double(doneP) >= ${String(CALLER_DONE_TRIGGER_FROM)})))`,
@@ -559,7 +569,8 @@ export const LIVE_GRAPH = {
               closesP: '0.0',
               doneP: '0.0',
               guardHigh: 'false',
-              bestLetsGo: `replyEndMs < ${EVENT}.startMs ? 0.0 : double(bestLetsGo)`,
+              strongEndMs: `strongEndMs < ${EVENT}.startMs ? -1 : strongEndMs`,
+              acceptEndMs: `acceptEndMs < ${EVENT}.startMs ? -1 : acceptEndMs`,
               latestLetsGo: `replyEndMs < ${EVENT}.startMs ? 0.0 : double(latestLetsGo)`,
               replyEndMs: `replyEndMs < ${EVENT}.startMs ? -1 : replyEndMs`,
               shouldLaunch: 'false',
@@ -603,7 +614,7 @@ export const LIVE_GRAPH = {
             set: { ending: 'true', ...HELD },
             to: 'hang',
           },
-          { to: 'handover' },
+          { set: RELEASE_IF_VETOED, to: 'handover' },
         ],
       },
     },
@@ -635,7 +646,7 @@ export const LIVE_GRAPH = {
             set: { ending: 'true', ...HELD },
             to: 'hang',
           },
-          { to: 'handover' },
+          { set: RELEASE_IF_VETOED, to: 'handover' },
         ],
       },
     },

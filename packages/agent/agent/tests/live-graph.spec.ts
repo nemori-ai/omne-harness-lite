@@ -302,7 +302,8 @@ describe('the official live loop: the person says goodbye (C503)', () => {
           answeredCaller: 'false',
           closesP: '0.0',
           doneP: '0.0',
-          bestLetsGo: '0.0',
+          strongEndMs: '-1',
+          acceptEndMs: '-1',
           latestLetsGo: '0.0',
           replyEndMs: '-1',
           launchedTags: '[]',
@@ -771,6 +772,161 @@ describe('the official live loop: the person closes and the model lets the perso
       queuedDuring: [person('等一下还有一个问题', 2200, 2600)],
     }))
     expect(interruptedInFlight.ends).toBe(0)
+  })
+
+  it('preserves a turn veto when a follow-up model sentence arrives before its lets_go answer, and re-judges once lets_go arrives', () => {
+    const beforeFollowupLetsGo = walkEngine(
+      [
+        model('你想去古镇还是海边?', 0, 800),
+        person('那就古镇吧,就这样。', 1000, 1400),
+        model('好。', 1500, 1700),
+        letsGo(1500, 1700, 0.95),
+      ],
+      (_req, n) => ({
+        kind: 'decided',
+        choice: 'ongoing_task_or_substep',
+        probabilities: {
+          ongoing_task_or_substep: 0.96,
+          hold_quote_or_aside: 0.01,
+          call_closing_complete: 0.03,
+        },
+        hangNow: 0.02,
+        ...(n === 0
+          ? { queuedDuring: [closes(1000, 1400, 0.89), model('那你从哪个城市出发?', 1800, 2300)] }
+          : {}),
+      }),
+    )
+    expect(beforeFollowupLetsGo.ends).toBe(0)
+    expect(beforeFollowupLetsGo.judgeRequests).toHaveLength(1)
+
+    const afterFollowupLetsGo = walkEngine(
+      [
+        model('你想去古镇还是海边?', 0, 800),
+        person('那就古镇吧,就这样。', 1000, 1400),
+        model('好。', 1500, 1700),
+        letsGo(1500, 1700, 0.95),
+        letsGo(1800, 2300, 0.0),
+      ],
+      (_req, n) => ({
+        kind: 'decided',
+        choice: 'ongoing_task_or_substep',
+        probabilities: {
+          ongoing_task_or_substep: 0.96,
+          hold_quote_or_aside: 0.01,
+          call_closing_complete: 0.03,
+        },
+        hangNow: 0.02,
+        ...(n === 0
+          ? { queuedDuring: [closes(1000, 1400, 0.89), model('那你从哪个城市出发?', 1800, 2300)] }
+          : {}),
+      }),
+    )
+    expect(afterFollowupLetsGo.ends).toBe(0)
+    expect(afterFollowupLetsGo.judgeRequests).toHaveLength(2)
+  })
+
+  it('does not leak an earlier model lets_go across a subsequent overlapping zero-score model sentence into a new caller turn', () => {
+    const preTurnHighLetsGoThenZero = walkEngine([
+      model('好的,先这样。', 0, 500),
+      letsGo(0, 500, 0.95),
+      model('不过明天的会几点开?', 600, 2500),
+      letsGo(600, 2500, 0.0),
+      person('十点吧,先这样', 2200, 2800),
+      closes(2200, 2800, 0.3),
+    ])
+    expect(preTurnHighLetsGoThenZero.ends).toBe(0)
+  })
+
+  it('restores held caller words back to fresh when judge_exchange vetoes so an active delegation receives them at handover', () => {
+    const vetoedWithoutDeleg = walkEngine(
+      [
+        model('你想去古镇还是海边?', 800, 1400),
+        person('那就古镇吧,就这样。', 1600, 2000),
+        closes(1600, 2000, 0.89),
+        model('好。', 2100, 2300),
+        letsGo(2100, 2300, 0.95),
+      ],
+      () => ({
+        kind: 'decided',
+        choice: 'ongoing_task_or_substep',
+        probabilities: {
+          ongoing_task_or_substep: 0.96,
+          hold_quote_or_aside: 0.01,
+          call_closing_complete: 0.03,
+        },
+        hangNow: 0.02,
+      }),
+    )
+    expect(vetoedWithoutDeleg.ends).toBe(0)
+    expect([vetoedWithoutDeleg.vars['kept'], vetoedWithoutDeleg.vars['fresh']]).toEqual([
+      '',
+      '那就古镇吧,就这样。',
+    ])
+
+    const vetoedInSameBatchForActiveDelegation = walkEngine(
+      [person('先看周末', 0, 300), model('你想去哪?', 400, 700), letsGo(400, 700, 0.1)],
+      (_req, n) => ({
+        kind: 'decided',
+        choice: 'ongoing_task_or_substep',
+        probabilities: {
+          ongoing_task_or_substep: 0.96,
+          hold_quote_or_aside: 0.01,
+          call_closing_complete: 0.03,
+        },
+        hangNow: 0.02,
+        ...(n === 0
+          ? {
+              queuedDuring: [
+                errand('d1'),
+                person('那就古镇吧,就这样。', 1600, 2000),
+                closes(1600, 2000, 0.89),
+                model('好。', 2100, 2300),
+                letsGo(2100, 2300, 0.95),
+              ],
+            }
+          : {}),
+      }),
+    )
+    expect(vetoedInSameBatchForActiveDelegation.ends).toBe(0)
+    expect(vetoedInSameBatchForActiveDelegation.messages).toEqual([
+      'd1\n先看周末\n那就古镇吧,就这样。',
+    ])
+
+    const vetoedFollowupAfterHandedDelegation = walkEngine(
+      [
+        person('先看周末', 0, 300),
+        errand('d1'),
+        person('那就古镇吧', 500, 800),
+        model('好。', 900, 1100),
+        letsGo(900, 1100, 0.2),
+      ],
+      (_req, n) => ({
+        kind: 'decided',
+        choice: 'ongoing_task_or_substep',
+        probabilities: {
+          ongoing_task_or_substep: 0.96,
+          hold_quote_or_aside: 0.01,
+          call_closing_complete: 0.03,
+        },
+        hangNow: 0.02,
+        ...(n === 0
+          ? {
+              queuedDuring: [
+                person('还是海边吧,就这样。', 1600, 2000),
+                closes(1600, 2000, 0.89),
+                model('好。', 2100, 2300),
+                letsGo(2100, 2300, 0.95),
+              ],
+            }
+          : {}),
+      }),
+    )
+    expect(vetoedFollowupAfterHandedDelegation.ends).toBe(0)
+    expect(vetoedFollowupAfterHandedDelegation.messages).toEqual([
+      'd1\n先看周末',
+      'd1\n那就古镇吧',
+      'd1\n还是海边吧,就这样。',
+    ])
   })
 
   it('keeps the closing sentence out of the words that go to the session, and puts it back before a later sentence or delegation', () => {
