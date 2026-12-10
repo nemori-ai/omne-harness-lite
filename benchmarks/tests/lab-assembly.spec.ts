@@ -97,3 +97,24 @@ describe('the processor time a process used, as `ps` prints it', () => {
     ])
   })
 })
+
+describe('the lines of the lab the driver keeps', () => {
+  it('are what the lab says of itself, and none of the telemetry the server prints on the same stream', async () => {
+    const { answers } = await import('../src/driver/lab.ts')
+    expect(answers({ accepting: true, port: 1 })).toBe(true)
+    for (const kind of [
+      'lab-step',
+      'lab-storage',
+      'lab-time',
+      'lab-entry-kinds',
+      'lab-cache-reasons',
+    ])
+      expect([kind, answers({ kind })]).toEqual([kind, true])
+    expect(answers({ kind: 'telemetry', signal: 'log', fields: { text: 'x'.repeat(1000) } })).toBe(
+      false,
+    )
+    expect(answers({ kind: 'shutdown-result' })).toBe(false)
+    expect(answers({ accepting: false })).toBe(false)
+    expect(answers({ kind: 7 })).toBe(false)
+  })
+})

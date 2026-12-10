@@ -289,6 +289,15 @@ const optionsOf = (
   ...(input.examinerModel === undefined ? [] : ['--examiner-model', input.examinerModel]),
 ]
 
+/**
+ * Whether a line the lab printed is one the driver reads: what the lab says of itself. The server prints its
+ * telemetry on the same stream, and a lab that walks a hundred scenarios prints more of it than a process holds.
+ */
+export const answers = (line: Readonly<Record<string, unknown>>): boolean =>
+  line['accepting'] === true ||
+  (typeof line['kind'] === 'string' && line['kind'].startsWith('lab-'))
+const STDERR_KEPT = 16_384
+
 export async function startLab(
   input: Readonly<{
     root: string
@@ -364,13 +373,16 @@ export async function startLab(
     for (const part of parts) {
       if (!part.startsWith('{')) continue
       try {
-        lines.push({ ...(JSON.parse(part) as Line), receivedMs: performance.now() })
+        const line = JSON.parse(part) as Line
+        if (answers(line)) lines.push({ ...line, receivedMs: performance.now() })
       } catch {
         continue
       }
     }
   })
-  child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk))
+  child.stderr
+    .setEncoding('utf8')
+    .on('data', (chunk: string) => (stderr = (stderr + chunk).slice(-STDERR_KEPT)))
   child.stdin.on('error', () => {})
   const alive = <T>(value: T | undefined): T | undefined => {
     if (child.exitCode !== null)

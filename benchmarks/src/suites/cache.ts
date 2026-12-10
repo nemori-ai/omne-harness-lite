@@ -1256,6 +1256,7 @@ export const SAMPLE_SESSIONS = 40
 export const sampleScenarios = (count: number): readonly Scenario[] =>
   Array.from({ length: count }, (_, at) => sampledOf(at + 1, sampled(at + 1), VOCABULARY))
 
+const SPACE_PARTS = [1, 2, 3, 4] as const
 const TIERS: Readonly<Record<string, Tier>> = {
   short: {
     scenarios: scenariosOf(2, 12).filter(scenario => !FULL_ONLY.includes(scenario.name)),
@@ -1267,6 +1268,17 @@ const TIERS: Readonly<Record<string, Tier>> = {
   },
   // Every pair of values of what a session context is made of, once at least; `pilot` walks one in eight of them.
   space: { scenarios: spaceScenarios('marks'), model: MODEL, keepsGoing: true },
+  // The same in four parts, each a run of its own: a run that ends badly then loses a quarter of them, not all.
+  ...Object.fromEntries(
+    SPACE_PARTS.map((part): [string, Tier] => [
+      `space-${String(part)}`,
+      {
+        scenarios: spaceScenarios('marks').filter((_, at) => at % SPACE_PARTS.length === part - 1),
+        model: MODEL,
+        keepsGoing: true,
+      },
+    ]),
+  ),
   'space-automatic': { scenarios: spaceScenarios('automatic'), keepsGoing: true },
   pilot: {
     scenarios: spaceScenarios('marks').filter((_, at) => at % 8 === 0),

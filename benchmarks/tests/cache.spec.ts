@@ -1349,10 +1349,22 @@ describe('the cache suite', () => {
       'full',
       'automatic',
       'space',
+      'space-1',
+      'space-2',
+      'space-3',
+      'space-4',
       'space-automatic',
       'pilot',
       'sample',
     ])
+    // The four parts are the whole, each scenario in one of them.
+    const namesOf = (tier: string): string[] =>
+      (CACHE.plan(tier).workload as { scenarios: { name: string }[] }).scenarios.map(
+        each => each.name,
+      )
+    const parts = ['space-1', 'space-2', 'space-3', 'space-4'].flatMap(namesOf)
+    expect(parts.toSorted()).toEqual(namesOf('space').toSorted())
+    expect(new Set(parts).size).toBe(parts.length)
     const other = CACHE.plan('automatic')
     expect(other.assembly).toEqual({
       ...(plan.assembly as object),
