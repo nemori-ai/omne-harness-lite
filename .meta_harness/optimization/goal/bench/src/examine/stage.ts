@@ -125,7 +125,7 @@ export async function openStage(
   }
   const distArgs =
     options.distribution === undefined ? [] : ['--distribution', options.distribution]
-  const setup = ['setup', '--port', String(port), '--workspace', workspace, ...distArgs]
+  const setup = ['setup', '--port', String(port), '--workspace', workspace]
   must('setup', run(options.lab, setup, options.keyFile))
   const out = join(directory, 'serve.out')
   const child = spawn(
