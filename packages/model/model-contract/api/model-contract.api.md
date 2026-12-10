@@ -2442,6 +2442,7 @@ export interface ModelRequestRules {
         profile: ModelProfile<'llm'>;
         supplier: Supplier;
         assembled: AssembledContent;
+        unfinished?: true;
     }>): Outcome<Readonly<{
         parameters: readonly ParameterAdoption[];
         representation: MeterRepresentation;

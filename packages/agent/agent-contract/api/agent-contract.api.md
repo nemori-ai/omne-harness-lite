@@ -5112,6 +5112,7 @@ export interface RequestPreparation<P> {
         selection: SelectedModel;
         previous: Preparation | null;
         afterCompaction?: true;
+        asksNothing?: true;
         alterations: readonly DurableEvidence[];
         beforeModelCall: readonly PassageId[] | null;
         definition?: Adoption;

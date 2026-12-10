@@ -699,8 +699,9 @@ export type MeasureContext<P> = Readonly<{
 export type MeasurementFailure = AssemblyFailure | AssemblyUnknown;
 type Failure = MeasurementFailure;
 export declare function leaseFailure(failure: M.ModelFailure): Failure;
-export declare function measureCandidate<P>(context: MeasureContext<P>, selection: SelectedModel, lineage: M.PreparationLineage, assembled: M.AssembledModelInput): Promise<M.RequestBudget | Failure>;
-export declare function measureWithLease(lease: M.ModelPreparationLease, profile: M.ModelProfile<'llm'>, assembled: M.AssembledModelInput): Promise<M.RequestBudget | Failure>;
+export type MeasuredAs = 'request' | 'unfinished';
+export declare function measureCandidate<P>(context: MeasureContext<P>, selection: SelectedModel, lineage: M.PreparationLineage, assembled: M.AssembledModelInput, how?: MeasuredAs): Promise<M.RequestBudget | Failure>;
+export declare function measureWithLease(lease: M.ModelPreparationLease, profile: M.ModelProfile<'llm'>, assembled: M.AssembledModelInput, how?: MeasuredAs): Promise<M.RequestBudget | Failure>;
 export {};
 ```
 
@@ -1610,6 +1611,7 @@ export type PreparationCall = Readonly<{
     principal: unknown;
     lineage: M.PreparationLineage | undefined;
     assembled: readonly M.AssembledContent[];
+    unfinished: readonly boolean[];
 }>;
 export type PreparationScript = Readonly<{
     meter: M.ModelInputMeter;
@@ -1947,6 +1949,7 @@ export type AssemblyInput<P> = Readonly<{
     conditions: ConditionsEvidence;
     previous: PreviousPreparation | null;
     compactionEntered?: true;
+    asksNothing?: true;
     alterations: readonly AlterationEvidence[];
     beforeModelCall: readonly PassageRef[] | null;
 }>;
@@ -1970,6 +1973,7 @@ export type InputGroups<P> = Readonly<{
         conditions: ConditionsEvidence;
         previous: PreviousPreparation | null;
         compactionEntered?: true;
+        asksNothing?: true;
         alterations: readonly AlterationEvidence[];
         beforeModelCall: readonly PassageRef[] | null;
     }>;

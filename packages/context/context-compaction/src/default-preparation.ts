@@ -70,6 +70,7 @@ async function prepareSummary<P>(
         access,
         input,
         assembledFor(input, messages, false),
+        'unfinished',
       )
       return 'failure' in measured ? measured : succeed(String(inputTokens(measured.ok)))
     },
@@ -231,6 +232,7 @@ export async function processDefaultSummary<P>(
     access,
     input,
     assembledFor(input, messages, true),
+    'unfinished',
   )
   if ('failure' in measured) return ended<never>(measured)
   return fits(input, measured.ok, true)

@@ -17,6 +17,7 @@ export type RequestMemento = Readonly<{
   inputs: InputBatch
   conditions: RuntimeConditions
   definition: Adoption | null
+  asksNothing?: true
 }>
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -103,12 +104,15 @@ export function readMemento(state: Preparation['state']): RequestMemento | null 
   const inputs = batch(value.inputs)
   const control = conditions(value.conditions)
   const definition = value.definition === null ? { ok: null } : judgeAdoption(value.definition)
+  const nothing = value.asksNothing
   if (inputs === null || control === null || 'failure' in definition) return null
+  if (nothing !== undefined && nothing !== true) return null
   return {
     schema: value.schema,
     scope: value.scope,
     inputs,
     conditions: control,
     definition: definition.ok,
+    ...(nothing === true ? { asksNothing: true as const } : {}),
   }
 }

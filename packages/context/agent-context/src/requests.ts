@@ -88,6 +88,23 @@ const settledAll = (settlements: readonly SourceSettlement[]): SourceSettlement 
 
 const askedOf = (conditions: RuntimeConditions) =>
   conditions.compactionRequested === true ? { compactionRequested: true as const } : {}
+const nothingOf = (from: Readonly<{ asksNothing?: true }>) =>
+  from.asksNothing === true ? { asksNothing: true as const } : {}
+
+function mementoOf(
+  scope: string,
+  input: Pick<RequestMemento, 'inputs' | 'conditions' | 'asksNothing'> &
+    Readonly<{ definition?: Adoption }>,
+): RequestMemento {
+  return {
+    schema: 'agent-context/original-request/1',
+    scope,
+    inputs: input.inputs,
+    conditions: input.conditions,
+    definition: input.definition ?? null,
+    ...nothingOf(input),
+  }
+}
 
 async function promptGroupOf<P>(
   definitions: DefinitionSource<P>,
@@ -351,6 +368,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
       | 'beforeModelCall'
       | 'previous'
       | 'afterCompaction'
+      | 'asksNothing'
       | 'definition'
       | 'conditions'
       | 'alterations'
@@ -407,6 +425,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
             conditions: { evidence: input.conditions.source, revision: digest(input.conditions) },
             previous,
             ...(input.afterCompaction === true ? { compactionEntered: true as const } : {}),
+            ...nothingOf(input),
             alterations: input.alterations.map(evidence => ({
               evidence,
               touches: 'existing-layers' as const,
@@ -447,13 +466,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
       place: placeOf(tenant, target, input.advance),
       target,
     }
-    const memento: RequestMemento = {
-      schema: 'agent-context/original-request/1',
-      scope: target.scope.ref,
-      inputs: input.inputs,
-      conditions: input.conditions,
-      definition: input.definition ?? null,
-    }
+    const memento = mementoOf(target.scope.ref, input)
     const answer = await staged(tenant, access, target, call, groups.ok, async operations =>
       preparationOf(outcome, await operations.assemble(call), async need => {
         const frozen = await freezeCompaction(
@@ -525,6 +538,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
         alterations: input.original.original.alterations,
         beforeModelCall: input.original.original.beforeModelCall,
         ...(memento.definition === null ? {} : { definition: memento.definition }),
+        ...nothingOf(memento),
       },
       resolved.value,
       { candidate: candidate.ok, committed: input.transition, epoch: resolved.value.epoch },

@@ -38,6 +38,7 @@ export type PreparationCall = Readonly<{
   principal: unknown
   lineage: M.PreparationLineage | undefined
   assembled: readonly M.AssembledContent[]
+  unfinished: readonly boolean[]
 }>
 export type PreparationScript = Readonly<{
   meter: M.ModelInputMeter
@@ -68,7 +69,13 @@ export function createScriptedPreparationResources<P>(
       const refused = script.acquire?.() ?? null
       if (refused !== null) return { failure: refused }
       const seen: M.AssembledContent[] = []
-      calls.push({ principal: input.principal, lineage: input.lineage, assembled: seen })
+      const unfinished: boolean[] = []
+      calls.push({
+        principal: input.principal,
+        lineage: input.lineage,
+        assembled: seen,
+        unfinished,
+      })
       open++
       const plan =
         script.plan ??
@@ -89,6 +96,7 @@ export function createScriptedPreparationResources<P>(
         rules: {
           plan(value: Parameters<M.ModelRequestRules['plan']>[0]) {
             seen.push(value.assembled)
+            unfinished.push(value.unfinished === true)
             return plan(value)
           },
         },

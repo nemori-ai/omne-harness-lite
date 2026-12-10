@@ -136,6 +136,7 @@ export type AssemblyInput<P> = Readonly<{
   conditions: ConditionsEvidence
   previous: PreviousPreparation | null
   compactionEntered?: true
+  asksNothing?: true
   alterations: readonly AlterationEvidence[]
   beforeModelCall: readonly PassageRef[] | null
 }>
@@ -161,6 +162,7 @@ export type InputGroups<P> = Readonly<{
     previous: PreviousPreparation | null
     /** A compaction was run for this request already, adopted or not. */
     compactionEntered?: true
+    asksNothing?: true
     alterations: readonly AlterationEvidence[]
     beforeModelCall: readonly PassageRef[] | null
   }>

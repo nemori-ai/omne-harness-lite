@@ -72,6 +72,7 @@ function fixture(
   let loseAdmission = options.loseAdmission ?? false
   let loseAck = options.loseAck ?? false
   let measurements = 0
+  const plans: { sent: boolean; left: boolean; unfinished: boolean }[] = []
   const supplier = input.input.target.profile.profile.definition.suppliers[0]
   const basis = {
     supplier,
@@ -92,8 +93,16 @@ function fixture(
           {
             supplier: { ...supplier, credential: { layer: 'official' } },
             rules: {
-              plan: () =>
-                succeed({
+              plan: given => {
+                const { messages } = given.assembled
+                plans.push({
+                  sent: messages.some(message =>
+                    message.blocks.some(block => block.id === 'compaction-summary-instruction'),
+                  ),
+                  left: messages.some(message => message.role === 'compaction'),
+                  unfinished: given.unfinished === true,
+                })
+                return succeed({
                   parameters: [],
                   representation: {
                     kind: 'materialized',
@@ -102,7 +111,8 @@ function fixture(
                     tokenInput: { kind: 'null' },
                     media: [],
                   },
-                }),
+                })
+              },
             },
             meter: {
               basis,
@@ -354,6 +364,7 @@ function fixture(
     preparations: () => preparations,
     prepared: () => prepared,
     measurements: () => measurements,
+    plans: () => plans,
     restart(configuration?: DefaultCompactionConfiguration) {
       executor = create(configuration)
     },
@@ -386,6 +397,20 @@ it('sends the summary instruction as the last message, in the user role', async 
   const last = sent.messages.at(-1)
   expect(last?.role).toBe('user')
   expect(last?.blocks.map(block => block.id)).toEqual(['compaction-summary-instruction'])
+})
+
+it('plans what it keeps and what it leaves as unfinished, and the requests it sends as requests', async () => {
+  const f = fixture()
+  ok(await f.provider.service.admit({ ...access, request: f.input }))
+  await f.drive()
+  const of = (sent: boolean, left: boolean) =>
+    f.plans().filter(plan => plan.sent === sent && plan.left === left)
+  // The sets it tries to keep and the history a summary leaves end where the conversation stood: no request is made of them.
+  expect(of(false, false).length).toBeGreaterThan(0)
+  expect(of(false, false).map(plan => plan.unfinished)).not.toContain(false)
+  expect(of(false, true).map(plan => plan.unfinished)).toEqual([true])
+  expect(of(true, false).length).toBeGreaterThan(0)
+  expect(of(true, false).map(plan => plan.unfinished)).not.toContain(true)
 })
 
 it('recovers unknown admission and ACK without issuing a second summary call', async () => {

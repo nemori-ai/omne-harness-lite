@@ -104,6 +104,7 @@ export class ModelSteps<P, B extends ContentBlock> {
         selection,
         previous,
         ...(entered ? { afterCompaction: true as const } : {}),
+        ...(onlyCompacts(read) ? { asksNothing: true as const } : {}),
         alterations: before?.alterations ?? [],
         beforeModelCall: before?.passages ?? null,
       })

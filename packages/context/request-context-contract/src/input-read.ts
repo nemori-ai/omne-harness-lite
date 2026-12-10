@@ -287,6 +287,7 @@ export async function readInputs<P>(
       conditions: control.conditions,
       previous: control.previous,
       ...(control.compactionEntered === true ? { compactionEntered: true as const } : {}),
+      ...(control.asksNothing === true ? { asksNothing: true as const } : {}),
       alterations: control.alterations,
       beforeModelCall: control.beforeModelCall,
     },

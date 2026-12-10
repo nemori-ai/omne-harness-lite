@@ -100,6 +100,7 @@ export type Snapshot = Readonly<{
   tools: InputGroups<string>['tools']
   conditions: InputGroups<string>['control']['conditions']
   previous: InputGroups<string>['control']['previous']
+  asksNothing?: true
   alterations: InputGroups<string>['control']['alterations']
   beforeModelCall: InputGroups<string>['control']['beforeModelCall']
 }>
@@ -245,6 +246,7 @@ function groupsOf(input: Snapshot) {
     control: {
       conditions: input.conditions,
       previous: input.previous,
+      ...(input.asksNothing === true ? { asksNothing: true as const } : {}),
       alterations: input.alterations,
       beforeModelCall: input.beforeModelCall,
     },

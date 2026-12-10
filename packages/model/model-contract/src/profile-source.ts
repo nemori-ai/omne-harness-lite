@@ -30,11 +30,13 @@ export interface ModelProfileSource<P> {
   read(input: Access<P>): Reply<ModelProfileSnapshot>
 }
 export interface ModelRequestRules {
+  /** `unfinished`: the content is measured only; more follows before a request is made of it, so how it ends is not judged. */
   plan(
     input: Readonly<{
       profile: ModelProfile<'llm'>
       supplier: Supplier
       assembled: AssembledContent
+      unfinished?: true
     }>,
   ): Outcome<
     Readonly<{

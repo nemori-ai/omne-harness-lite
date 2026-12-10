@@ -30,7 +30,8 @@ export async function measureLayers<P>(
     continuation,
   )
   if ('kind' in lineage) return lineage
-  const whole = await measureCandidate(measure, input.selection, lineage, assembled)
+  const how = input.asksNothing === true ? 'unfinished' : 'request'
+  const whole = await measureCandidate(measure, input.selection, lineage, assembled, how)
   if (failed(whole)) return whole
   const fixedIds = new Set(input.inputs.entries)
   const fixedMessages = prepared.view.messages

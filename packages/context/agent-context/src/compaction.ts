@@ -252,6 +252,7 @@ export function createCompactionAssessment<P>(
       selection,
       { sources },
       assembled,
+      'unfinished',
     )
     if (budget.kind !== 'complete' && budget.kind !== 'deferred-media')
       return fail(failureOfAssembly(budget))
