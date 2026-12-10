@@ -26,11 +26,13 @@ const assert = (cond, msg) => {
   if (!cond) throw new Error(`Paper assertion failed: ${msg}`)
 }
 
-const setsList = Object.entries(MANIFEST.sets)
+const V3_ADDED_SETS = new Set(['m10tune_r05', 'm10fresh2'])
+const setsList = Object.entries(MANIFEST.sets).filter(([k]) => !V3_ADDED_SETS.has(k))
 const totalCalls = setsList.reduce((a, [, s]) => a + s.calls, 0)
 const r03AbCalls = MANIFEST.sets.m10tune_r03.calls
 const primaryCalls = totalCalls - r03AbCalls
-assert(DIFF0.summary.totalCalls === primaryCalls && DIFF1.summary.totalCalls === primaryCalls, 'difficulty panel call count mismatch')
+const diff0V2Calls = Object.keys(DIFF0.calls).filter(id => !id.startsWith('m10fresh2:')).length
+assert(diff0V2Calls === primaryCalls && DIFF1.summary.totalCalls === primaryCalls, 'difficulty panel call count mismatch')
 assert(SHIP_R.tuning.all.calls + SHIP_R.holdout.all.calls + SHIP_R.fresh.all.calls === primaryCalls, 'splits do not sum to primaryCalls')
 assert(SHIP_R.tuning.difficultySource === 'difficulty-adopted.json', 'shipped-readings must stratify by difficulty-adopted.json')
 assert(ABL.rows[0].reading.algorithm.cost === SHIP_R.tuning.all.algorithm.cost, 'ablation shipped row != shipped tuning cost')
