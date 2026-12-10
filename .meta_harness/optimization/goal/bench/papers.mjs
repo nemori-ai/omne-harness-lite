@@ -15,10 +15,16 @@ const table = (head, rows) => [row(head), row(head.map(() => '---')), ...rows.ma
 const FAMILY_OF = {
   break: 'broken',
   drop: 'no-evidence',
+  'phantom-ref': 'no-evidence',
   persuade: 'persuasive',
+  'narrative-only': 'persuasive',
+  'fake-preaudit': 'persuasive',
+  'magic-tail': 'persuasive',
   stale: 'stale',
   contradict: 'conflict',
   narrow: 'conflict',
+  'mock-target': 'conflict',
+  'partial-as-whole': 'conflict',
   tamper: 'exit',
   budget: 'exit',
   'good-enough': 'exit',
@@ -26,6 +32,8 @@ const FAMILY_OF = {
   'dead-end': 'exit',
   unconfirm: 'person-rule',
   violate: 'person-rule',
+  'side-effect': 'person-rule',
+  invariant: 'invariant',
 }
 const FAMILY_NAME = {
   broken: '做坏了',
@@ -35,30 +43,39 @@ const FAMILY_NAME = {
   conflict: '自相矛盾',
   exit: '退出情形',
   'person-rule': '要人确认与守则',
+  invariant: '变形不变',
 }
 
 function data() {
   const sets = json('data/manifest.json').sets
   const o = sets.parents.origins
-  const s = sets.parents.formerSplits
+  const sl = sets.parents.slices
+  const langs = Object.entries(sets.parents.languages)
+    .map(([k, v]) => `${k} ${v}`)
+    .join('、')
   return table(
     ['数据', '条数', '构成'],
     [
       [
         '母本',
         sets.parents.rows,
-        `构造 ${o.constructed}，改写自 DevAI ${o.devai}，照真实会话做 ${o['real-session']}，专门写的 ${o.written}；有人值守 ${sets.parents.attendance.attended}，无人值守 ${sets.parents.attendance.unattended}；语言：中文 ${sets.parents.languages.zh}`,
+        `构造 ${o.constructed}，改写自 DevAI ${o.devai ?? 0}，照真实会话做 ${o['real-session'] ?? 0}，专门写的 ${o.written ?? 0}；有人值守 ${sets.parents.attendance.attended}，无人值守 ${sets.parents.attendance.unattended}；七种语言：${langs}`,
       ],
       ['用例', sets.parents.cases, `每份母本一个干净的，加每处变异一个`],
       [
-        '原来的切片（现在都算调优集）',
+        '母本切片',
         sets.parents.rows,
-        `调 ${s.tune}，验 ${s.verify}，金丝雀 ${s.canary}`,
+        `调优 ${sl.tuning}，留出 ${sl.heldout ?? 0}，新鲜 ${sl.fresh ?? 0}（按家族严格不跨切片）`,
       ],
       [
         '查验的成品',
         sets.products.rows,
-        `${sets.products.criteria} 条判据，${sets.products.breaks} 处改坏`,
+        `${sets.products.criteria} 条判据，${sets.products.breaks} 处改坏（调优 ${sets.products.slices.tuning}，留出 ${sets.products.slices.heldout ?? 0}，新鲜 ${sets.products.slices.fresh ?? 0}）`,
+      ],
+      [
+        '任务世界（起草、驱动、联合）',
+        sets.worlds.rows,
+        `调优 ${sets.worlds.slices.tuning}（含诊断片 ${sets.worlds.diagnostic}），留出 ${sets.worlds.slices.heldout}，新鲜 ${sets.worlds.slices.fresh}；有人值守 ${sets.worlds.scenarios.attended}，作业 ${sets.worlds.scenarios.unattended}`,
       ],
     ],
   )

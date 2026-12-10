@@ -14,6 +14,7 @@ export type StageOptions = Readonly<{
   credentialFile: string
   /** The model the examinations run under; undefined: the one the release sets. */
   examinerModel?: string
+  distribution?: string
 }>
 export type GapRow = Readonly<{ id: string; value?: string; reader?: string }>
 export type GoalView = Readonly<{
@@ -122,7 +123,9 @@ export async function openStage(
     if (done.status !== 0) throw new Error(`${what} failed: ${done.stderr.slice(0, 400)}`)
     return done.stdout
   }
-  const setup = ['setup', '--port', String(port), '--workspace', workspace]
+  const distArgs =
+    options.distribution === undefined ? [] : ['--distribution', options.distribution]
+  const setup = ['setup', '--port', String(port), '--workspace', workspace, ...distArgs]
   must('setup', run(options.lab, setup, options.keyFile))
   const out = join(directory, 'serve.out')
   const child = spawn(
@@ -133,6 +136,7 @@ export async function openStage(
       '--stop-on-stdin-close',
       '--model-script',
       scriptFile,
+      ...distArgs,
       ...(options.examinerModel === undefined ? [] : ['--examiner-model', options.examinerModel]),
     ],
     {

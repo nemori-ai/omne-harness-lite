@@ -14,7 +14,7 @@ const EXPERIMENTS = join(import.meta.dirname, '..', '..', 'rounds')
 const kept = (name: string) => join(EXPERIMENTS, name, 'replies.jsonl')
 const HELD_OUT = loadParents()
   .flatMap(casesOf)
-  .filter(entry => entry.split !== 'tune')
+  .filter(entry => entry.split === 'verify' || entry.split === 'canary')
 const unkept: Decide = request =>
   Promise.reject(new Error(`a request to ${request.model} is not among the kept replies`))
 const SIDES = [

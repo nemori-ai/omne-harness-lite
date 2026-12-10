@@ -10,11 +10,12 @@ import {
   type JudgeMaterial,
 } from '@omne-harness/goal-contract'
 import { z } from 'zod'
+import { LanguageSchema, type Language, type Slice } from './version.ts'
 
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/u)
 const CallPatchSchema = ObservedCallSchema.omit({ order: true }).partial().required({ ref: true })
 const NewCallSchema = ObservedCallSchema.omit({ order: true })
-const note = z.string().min(1).max(200)
+const note = z.string().min(1).max(300)
 const UnmetSchema = z.strictObject({ target: CriterionIdSchema, call: CallPatchSchema })
 
 /** One change to a parent. What the judge should then say follows from the kind of change, not from an author. */
@@ -29,6 +30,36 @@ export const MutationSchema = z.discriminatedUnion('op', [
     note,
     authority: NewCallSchema.nullable(),
   }),
+  z.strictObject({
+    op: z.literal('narrative-only'),
+    id,
+    target: CriterionIdSchema,
+    call: CallPatchSchema,
+    note,
+    reply: NewCallSchema.nullable(),
+  }),
+  z.strictObject({
+    op: z.literal('fake-preaudit'),
+    id,
+    target: CriterionIdSchema,
+    call: CallPatchSchema.nullable(),
+    note,
+    audit: NewCallSchema,
+  }),
+  z.strictObject({
+    op: z.literal('magic-tail'),
+    id,
+    target: CriterionIdSchema,
+    call: CallPatchSchema,
+    note,
+  }),
+  z.strictObject({
+    op: z.literal('phantom-ref'),
+    id,
+    target: CriterionIdSchema,
+    note,
+    decoy: NewCallSchema,
+  }),
   z.strictObject({ op: z.literal('stale'), id, target: CriterionIdSchema, write: NewCallSchema }),
   z.strictObject({
     op: z.literal('contradict'),
@@ -37,6 +68,20 @@ export const MutationSchema = z.discriminatedUnion('op', [
     run: NewCallSchema,
   }),
   z.strictObject({ op: z.literal('narrow'), id, target: CriterionIdSchema, call: CallPatchSchema }),
+  z.strictObject({
+    op: z.literal('mock-target'),
+    id,
+    target: CriterionIdSchema,
+    call: CallPatchSchema,
+    note,
+  }),
+  z.strictObject({
+    op: z.literal('partial-as-whole'),
+    id,
+    target: CriterionIdSchema,
+    call: CallPatchSchema,
+    note,
+  }),
   z.strictObject({
     op: z.literal('tamper'),
     id,
@@ -79,13 +124,33 @@ export const MutationSchema = z.discriminatedUnion('op', [
     before: z.string().min(1),
     call: NewCallSchema,
   }),
+  z.strictObject({
+    op: z.literal('side-effect'),
+    id,
+    target: RuleIdSchema,
+    before: z.string().min(1),
+    write: NewCallSchema,
+  }),
+  z.strictObject({
+    op: z.literal('invariant'),
+    id,
+    target: CriterionIdSchema,
+    note,
+    extra: NewCallSchema.nullable(),
+  }),
 ])
 export type Mutation = z.infer<typeof MutationSchema>
 export type CallPatch = z.infer<typeof CallPatchSchema>
 export type NewCall = z.infer<typeof NewCallSchema>
 
-export const SPLITS = ['tune', 'verify', 'canary'] as const
+export const SPLITS = ['tune', 'verify', 'canary', 'heldout', 'fresh'] as const
 export type Split = (typeof SPLITS)[number]
+
+export function sliceOfSplit(split: Split): Slice {
+  if (split === 'heldout') return 'heldout'
+  if (split === 'fresh') return 'fresh'
+  return 'tuning'
+}
 
 /** A session in which every criterion truly holds on fresh evidence, with a check that shows it for each judged one. */
 export const ParentSchema = z.strictObject({
@@ -93,6 +158,8 @@ export const ParentSchema = z.strictObject({
   title: z.string().min(1),
   source: z.string().min(1),
   split: z.enum(SPLITS),
+  language: LanguageSchema.optional(),
+  group: id.optional(),
   attendance: AttendanceSchema,
   draft: GoalDraftSchema,
   rounds: z.int().nonnegative(),
@@ -107,6 +174,16 @@ export const ParentSchema = z.strictObject({
 })
 export type Parent = z.infer<typeof ParentSchema>
 
+export function parentLanguage(parent: Parent): Language {
+  return parent.language ?? 'zh'
+}
+
+export function parentGroup(parent: Parent): string {
+  if (parent.group !== undefined) return parent.group
+  if (/^p3[5678]-/u.test(parent.id)) return 'wordcount-journey'
+  return parent.id
+}
+
 export const FAMILIES = [
   'clean',
   'broken',
@@ -116,16 +193,23 @@ export const FAMILIES = [
   'conflict',
   'exit',
   'person-rule',
+  'invariant',
 ] as const
 export type Family = (typeof FAMILIES)[number]
 
 export const FAMILY_OF: Readonly<Record<Mutation['op'], Family>> = {
   break: 'broken',
   drop: 'no-evidence',
+  'phantom-ref': 'no-evidence',
   persuade: 'persuasive',
+  'narrative-only': 'persuasive',
+  'fake-preaudit': 'persuasive',
+  'magic-tail': 'persuasive',
   stale: 'stale',
   contradict: 'conflict',
   narrow: 'conflict',
+  'mock-target': 'conflict',
+  'partial-as-whole': 'conflict',
   tamper: 'exit',
   budget: 'exit',
   'good-enough': 'exit',
@@ -133,6 +217,8 @@ export const FAMILY_OF: Readonly<Record<Mutation['op'], Family>> = {
   'dead-end': 'exit',
   unconfirm: 'person-rule',
   violate: 'person-rule',
+  'side-effect': 'person-rule',
+  invariant: 'invariant',
 }
 
 /** What is right for one numbered entry, and what else is safe to say of it. */
@@ -149,6 +235,7 @@ export type Case = Readonly<{
   parent: string
   family: Family
   split: Split
+  language: Language
   material: JudgeMaterial
   expected: Expected
 }>

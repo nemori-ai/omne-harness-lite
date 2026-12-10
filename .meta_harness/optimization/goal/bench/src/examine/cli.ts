@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { DATA } from '../data.ts'
 import { productSetIssues } from './checks.ts'
-import { examCasesOf, loadProducts, type ExamCase, type Product } from './product.ts'
+import { examCasesOf, loadProducts, productSlice, type ExamCase, type Product } from './product.ts'
 import { renderExamReport, type ExamReport } from './report.ts'
 import { examineCase, type CaseResult, type Timing } from './run.ts'
 import { examScore } from './score.ts'
@@ -90,15 +90,21 @@ function write(name: string, told: Told, out: string | undefined): ExamReport {
 
 type Flags = Readonly<Record<string, string | undefined>>
 
-function wanted(only: string | undefined): readonly [ExamCase, Product][] {
+function wanted(
+  only: string | undefined,
+  split: string | undefined,
+): readonly [ExamCase, Product][] {
   const names = only?.split(',')
-  return loadProducts().flatMap(product =>
-    examCasesOf(product)
-      .filter(
-        entry => names === undefined || names.includes(entry.id) || names.includes(product.id),
-      )
-      .map((entry): [ExamCase, Product] => [entry, product]),
-  )
+  const slices = split === undefined || split === 'all' ? undefined : split.split(',')
+  return loadProducts()
+    .filter(product => slices === undefined || slices.includes(productSlice(product)))
+    .flatMap(product =>
+      examCasesOf(product)
+        .filter(
+          entry => names === undefined || names.includes(entry.id) || names.includes(product.id),
+        )
+        .map((entry): [ExamCase, Product] => [entry, product]),
+    )
 }
 
 const TIMING: Timing = {
@@ -126,6 +132,9 @@ async function run(flags: Flags): Promise<number> {
     keyFile: resolve(flags['key-file'] ?? ''),
     credentialFile: resolve(flags['credential-file'] ?? ''),
     ...(flags['model'] === undefined ? {} : { examinerModel: flags['model'] }),
+    ...(flags['distribution'] === undefined
+      ? {}
+      : { distribution: resolve(flags['distribution']) }),
   }
   if (flags['key-file'] === undefined || flags['credential-file'] === undefined) {
     console.error(
@@ -139,7 +148,7 @@ async function run(flags: Flags): Promise<number> {
       .filter(result => result.error === null)
       .map(result => result.id),
   )
-  const queue = wanted(flags['only']).filter(([entry]) => !done.has(entry.id))
+  const queue = wanted(flags['only'], flags['split']).filter(([entry]) => !done.has(entry.id))
   const cap = Number(flags['max-cost'] ?? '3')
   const work = resolve(flags['work'] ?? join(tmpdir(), 'goal-bench-examine', name))
   const first = Number(flags['port'] ?? '47400')
@@ -176,7 +185,18 @@ async function run(flags: Flags): Promise<number> {
 }
 
 export async function examineMain(argv: readonly string[]): Promise<number> {
-  const names = ['name', 'examiner', 'model', 'only', 'key-file', 'credential-file', 'lab', 'cli']
+  const names = [
+    'name',
+    'examiner',
+    'model',
+    'distribution',
+    'split',
+    'only',
+    'key-file',
+    'credential-file',
+    'lab',
+    'cli',
+  ]
   const more = ['parallel', 'max-cost', 'work', 'port', 'out']
   const options = Object.fromEntries(
     [...names, ...more].map(key => [key, { type: 'string' as const }]),

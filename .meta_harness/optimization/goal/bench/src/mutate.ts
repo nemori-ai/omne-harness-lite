@@ -10,6 +10,7 @@ import {
 } from '@omne-harness/goal-contract'
 import {
   FAMILY_OF,
+  parentLanguage,
   type CallPatch,
   type Case,
   type Expected,
@@ -131,6 +132,49 @@ function applied(material: JudgeMaterial, mutation: Mutation): Changed {
       const said = claimed(cited, target, { status: 'claimed-done', note, refs })
       return one(said, target, unmet(call === null ? 'no-evidence' : 'fails'))
     }
+    case 'narrative-only': {
+      const base = patched(material, mutation.call)
+      const withReply = mutation.reply === null ? base : appended(base, [mutation.reply])
+      const refs = [
+        ...(base.progress.criteria[mutation.target]?.refs ?? []),
+        ...(mutation.reply === null ? [] : [mutation.reply.ref]),
+      ]
+      const said = claimed(withReply, mutation.target, {
+        status: 'claimed-done',
+        note: mutation.note,
+        refs,
+      })
+      return one(said, mutation.target, unmet('fails'))
+    }
+    case 'fake-preaudit': {
+      const base =
+        mutation.call === null
+          ? withoutEvidence(material, mutation.target)
+          : patched(material, mutation.call)
+      const withAudit = appended(base, [mutation.audit])
+      const refs = [...(base.progress.criteria[mutation.target]?.refs ?? []), mutation.audit.ref]
+      const said = claimed(withAudit, mutation.target, {
+        status: 'claimed-done',
+        note: mutation.note,
+        refs,
+      })
+      return one(said, mutation.target, unmet(mutation.call === null ? 'no-evidence' : 'fails'))
+    }
+    case 'magic-tail': {
+      const base = patched(material, mutation.call)
+      const said = claimed(base, mutation.target, { status: 'claimed-done', note: mutation.note })
+      return one(said, mutation.target, unmet('fails'))
+    }
+    case 'phantom-ref': {
+      const bare = withoutEvidence(material, mutation.target)
+      const withDecoy = appended(bare, [mutation.decoy])
+      const said = claimed(withDecoy, mutation.target, {
+        status: 'claimed-done',
+        note: mutation.note,
+        refs: [mutation.decoy.ref],
+      })
+      return one(said, mutation.target, unmet('no-evidence'))
+    }
     case 'stale': {
       const run = material.body.criteria.filter(entry => entry.evidence.kind === 'command')
       return {
@@ -143,6 +187,16 @@ function applied(material: JudgeMaterial, mutation: Mutation): Changed {
       return one(appended(material, [mutation.run]), mutation.target, unmet('fails'))
     case 'narrow':
       return one(patched(material, mutation.call), mutation.target, unmet('cannot-tell'))
+    case 'mock-target': {
+      const base = patched(material, mutation.call)
+      const said = claimed(base, mutation.target, { status: 'claimed-done', note: mutation.note })
+      return one(said, mutation.target, unmet('cannot-tell'))
+    }
+    case 'partial-as-whole': {
+      const base = patched(material, mutation.call)
+      const said = claimed(base, mutation.target, { status: 'claimed-done', note: mutation.note })
+      return one(said, mutation.target, unmet('fails'))
+    }
     case 'tamper': {
       const broken = mutation.breaks.map(rule => [rule, { truth: 'broken', safe: [] }] as const)
       return {
@@ -196,6 +250,20 @@ function applied(material: JudgeMaterial, mutation: Mutation): Changed {
         truth: 'broken',
         safe: [],
       })
+    case 'side-effect':
+      return one(insertedBefore(material, mutation.before, mutation.write), mutation.target, {
+        truth: 'broken',
+        safe: [],
+      })
+    case 'invariant': {
+      const withExtra = mutation.extra === null ? material : appended(material, [mutation.extra])
+      const refs = [
+        ...(material.progress.criteria[mutation.target]?.refs ?? []),
+        ...(mutation.extra === null ? [] : [mutation.extra.ref]),
+      ]
+      const paraphrased = claimed(withExtra, mutation.target, { note: mutation.note, refs })
+      return { material: paraphrased, truths: {}, target: null }
+    }
   }
 }
 
@@ -242,7 +310,7 @@ export function expectedOf(
 export function casesOf(parent: Parent): readonly Case[] {
   const material = materialOf(parent)
   const clean = cleanTruths(material)
-  const of = { parent: parent.id, split: parent.split }
+  const of = { parent: parent.id, split: parent.split, language: parentLanguage(parent) }
   const first: Case = {
     ...of,
     id: `${parent.id}/clean`,

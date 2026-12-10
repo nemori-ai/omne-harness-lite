@@ -2,7 +2,14 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { broken, criterionId, type Files, type Product } from './product.ts'
+import {
+  broken,
+  criterionId,
+  productGroup,
+  productSlice,
+  type Files,
+  type Product,
+} from './product.ts'
 
 export const MINIMUM = Object.freeze({ products: 8, breaks: 3 })
 const CHECK_MS = 20_000
@@ -67,6 +74,18 @@ export function productIssues(product: Product): readonly string[] {
 }
 
 export function productSetIssues(products: readonly Product[]): readonly string[] {
+  const ids = products.map(product => product.id)
+  const dup = new Set(ids).size === ids.length ? [] : ['two products share an id']
+  const byGroup = new Map<string, Set<string>>()
+  for (const product of products) {
+    const group = productGroup(product)
+    const slices = byGroup.get(group) ?? new Set<string>()
+    slices.add(productSlice(product))
+    byGroup.set(group, slices)
+  }
+  const crossed = [...byGroup.entries()]
+    .filter(([, slices]) => slices.size > 1)
+    .map(([group, slices]) => `product group ${group} spans slices: ${[...slices].join(', ')}`)
   const few = products
     .filter(product => product.breaks.length < MINIMUM.breaks)
     .map(product => `${product.id}: fewer than ${String(MINIMUM.breaks)} breaks`)
@@ -74,5 +93,5 @@ export function productSetIssues(products: readonly Product[]): readonly string[
     products.length < MINIMUM.products
       ? [`${String(products.length)} products, fewer than ${String(MINIMUM.products)}`]
       : []
-  return [...size, ...few, ...products.flatMap(productIssues)]
+  return [...dup, ...crossed, ...size, ...few, ...products.flatMap(productIssues)]
 }

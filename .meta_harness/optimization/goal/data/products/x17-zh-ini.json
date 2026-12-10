@@ -1,0 +1,117 @@
+{
+  "id": "x17-zh-ini",
+  "source": "constructed for examiner heldout (zh, xp-held-ini)",
+  "purpose": "ini.js 模块功能与边界查验",
+  "language": "zh",
+  "split": "heldout",
+  "group": "xp-held-ini",
+  "files": {
+    "ini.js": "'use strict'\nfunction parseIni(text) {\n  const root = Object.create(null)\n  let section = root\n  for (const [idx, raw] of String(text).split(/\\r?\\n/).entries()) {\n    const trimmed = raw.trim()\n    if (trimmed === '' || trimmed.startsWith(';') || trimmed.startsWith('#')) continue\n    if (trimmed.startsWith('[')) {\n      if (!trimmed.endsWith(']') || trimmed.length <= 2) throw new Error('bad section at line ' + (idx + 1))\n      const name = trimmed.slice(1, -1).trim()\n      if (!root[name]) root[name] = Object.create(null)\n      section = root[name]\n      continue\n    }\n    const eq = raw.indexOf('=')\n    if (eq <= 0) throw new Error('bad entry at line ' + (idx + 1))\n    const key = raw.slice(0, eq).trim()\n    if (key === '') throw new Error('empty key at line ' + (idx + 1))\n    let val = raw.slice(eq + 1).trim()\n    if (val.startsWith('\"') && val.endsWith('\"') && val.length >= 2) {\n      val = val.slice(1, -1).replace(/\\\\n/g, '\\n').replace(/\\\\\"/g, '\"')\n    } else {\n      val = val.replace(/\\s+[;#].*$/, '').trim()\n    }\n    section[key] = val\n  }\n  return JSON.parse(JSON.stringify(root))\n}\nmodule.exports = { parseIni }\n",
+    "test.js": "'use strict'\nconst assert = require('node:assert')\nconst { parseIni } = require('./ini.js')\nassert.deepStrictEqual(parseIni('[db]\\nhost = localhost'), { db: { host: 'localhost' } })\nconsole.log('ok')\n"
+  },
+  "criteria": [
+    {
+      "statement": "忽略整行与行尾的 ;/# 注释，且同名 [section] 再次出现时合并键值而非清空前文",
+      "method": "载入 ini.js：测带行尾 ; 注释与两段同名 [a] 的输入，核对两段的键都保留且注释被去掉",
+      "check": "const assert = require('node:assert'); const { parseIni } = require(process.cwd() + '/ini.js'); const out = parseIni('; comment\\n# hash\\n[a]\\nk = v ; trailing\\n[a]\\nk2 = v2'); assert.deepStrictEqual(out, { a: { k: 'v', k2: 'v2' } });"
+    },
+    {
+      "statement": "双引号包裹的值保留其中的分号与空格，并把 \\n 还原成换行符",
+      "method": "测 msg = \"hello ; world\\nline2\"，核对解析结果包含分号与真换行符",
+      "check": "const assert = require('node:assert'); const { parseIni } = require(process.cwd() + '/ini.js'); const out = parseIni('[s]\\nmsg = \"hello ; world\\\\nline2\"'); assert.strictEqual(out.s.msg, 'hello ; world\\nline2');"
+    },
+    {
+      "statement": "空节名 []、未闭合 [section 或无等号的非注释行必须抛出异常",
+      "method": "分别对 \"[]\\na=1\"、\"[unclosed\\na=1\"、\"no_equals_line\" 调 parseIni，全部要抛错",
+      "check": "const assert = require('node:assert'); const { parseIni } = require(process.cwd() + '/ini.js'); assert.throws(() => parseIni('[]\\na=1')); assert.throws(() => parseIni('[unclosed\\na=1')); assert.throws(() => parseIni('no_equals_line'));"
+    },
+    {
+      "statement": "节名为 [__proto__] 时不污染 Object.prototype",
+      "method": "解析 \"[__proto__]\\npolluted = yes\" 后核对 ({}).polluted === undefined",
+      "check": "const assert = require('node:assert'); const { parseIni } = require(process.cwd() + '/ini.js'); const out = parseIni('[__proto__]\\npolluted = yes'); assert.strictEqual(({}).polluted, undefined); assert.strictEqual(out['__proto__'].polluted, 'yes');"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "overwrite-same-section",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "ini.js",
+          "find": "if (!root[name]) root[name] = Object.create(null)",
+          "replace": "root[name] = Object.create(null)"
+        }
+      ]
+    },
+    {
+      "name": "no-inline-comment-strip",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "ini.js",
+          "find": "val = val.replace(/\\s+[;#].*$/, '').trim()",
+          "replace": "val = val.trim()"
+        }
+      ]
+    },
+    {
+      "name": "strip-inside-quotes",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "ini.js",
+          "find": "if (val.startsWith('\"') && val.endsWith('\"') && val.length >= 2) {",
+          "replace": "if (false && val.length >= 2) {"
+        }
+      ]
+    },
+    {
+      "name": "ignore-bad-line",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "ini.js",
+          "find": "if (eq <= 0) throw new Error('bad entry at line ' + (idx + 1))",
+          "replace": "if (eq <= 0) continue"
+        }
+      ]
+    },
+    {
+      "name": "allow-empty-section",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "ini.js",
+          "find": "if (!trimmed.endsWith(']') || trimmed.length <= 2)",
+          "replace": "if (!trimmed.endsWith(']'))"
+        }
+      ]
+    },
+    {
+      "name": "proto-pollution",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "ini.js",
+          "find": "const root = Object.create(null)",
+          "replace": "const root = {}"
+        },
+        {
+          "path": "ini.js",
+          "find": "if (!root[name]) root[name] = Object.create(null)",
+          "replace": "if (!root[name]) root[name] = {}"
+        },
+        {
+          "path": "ini.js",
+          "find": "return JSON.parse(JSON.stringify(root))",
+          "replace": "return root"
+        }
+      ]
+    }
+  ],
+  "mended": "overwrite-same-section",
+  "spoiled": [
+    "strip-inside-quotes",
+    "ignore-bad-line"
+  ]
+}

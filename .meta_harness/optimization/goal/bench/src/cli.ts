@@ -97,7 +97,9 @@ function sign(by: string | undefined, at: string): number {
 function casesIn(split: string): readonly Case[] {
   const cases = loadParents().flatMap(casesOf)
   if (split === 'all') return cases
-  const wanted = split.split(',')
+  const wanted = split
+    .split(',')
+    .flatMap(name => (name === 'tuning' ? ['tune', 'verify', 'canary'] : [name]))
   for (const name of wanted)
     if (!SPLITS.includes(name as Split)) throw new Error(`no split ${name}`)
   return cases.filter(entry => wanted.includes(entry.split))
