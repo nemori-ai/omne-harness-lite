@@ -20,6 +20,7 @@ import { cancelRun } from './cancel-run.ts'
 import { createSession, queryCreateSession } from './create-session.ts'
 import { retryRun } from './retry-run.ts'
 import { reloadSession } from './reload-session.ts'
+import { compactSession } from './compact-session.ts'
 import { withdrawInput } from './withdraw-input.ts'
 import { backgroundCall, listBackgroundCalls } from './background-calls.ts'
 import { readModelSelection, selectModel } from './select-model.ts'
@@ -209,6 +210,7 @@ export function createSessionContribution(
       'read-loop-selection': (call, body) => readLoopSelection(held, call.principal, body),
       'retry-run': (call, body) => retryRun(held, call.principal, body),
       'reload-session': (call, body) => reloadSession(held, call.principal, body),
+      'compact-session': (call, body) => compactSession(held, call.principal, body),
       'background-call': (call, body) => backgroundCall(held, call.principal, body),
       'list-background-calls': (call, body) => listBackgroundCalls(held, call.principal, body),
       ...tenantReadOperations(tenant),

@@ -38,6 +38,7 @@ type FaceMethod =
   | 'stopCall'
   | 'retryRun'
   | 'reloadSession'
+  | 'compactSession'
   | 'withdrawInput'
   | 'change'
   | 'recordCommand'
@@ -293,6 +294,7 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
     | 'stopCall'
     | 'retryRun'
     | 'reloadSession'
+    | 'compactSession'
     | 'withdrawInput'
     | 'readWaiting'
     | 'readPending'
@@ -385,6 +387,13 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
       if (existing(input) === undefined) return fail({ kind: 'denied', action: 'reloadSession' })
       if (forcedFailure !== undefined) return fail(forcedFailure)
       return succeed({ kind: 'no-change' as const })
+    },
+    async compactSession(input) {
+      record('compactSession', input, {})
+      if (accessDenied(input)) return fail({ kind: 'denied', action: 'compactSession' })
+      if (existing(input) === undefined) return fail({ kind: 'denied', action: 'compactSession' })
+      if (forcedFailure !== undefined) return fail(forcedFailure)
+      return succeed({ kind: 'already' as const, request: input.operation })
     },
     async withdrawInput(input) {
       record('withdrawInput', input, { acceptId: input.acceptId })

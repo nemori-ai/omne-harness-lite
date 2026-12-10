@@ -1202,6 +1202,35 @@ export declare const sessionProtocol: {
             readonly countsAsAccess: true;
             readonly since: 4;
         };
+        readonly 'compact-session': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly kind: "accepted" | "already" | "recalled";
+                    readonly starts: "after-this-run" | "before-next-request" | "compact-only-run" | null;
+                }>;
+                readonly archived: import("@omne-harness/public-contract").Codec<{}>;
+                readonly frozen: import("@omne-harness/public-contract").Codec<{
+                    readonly capability: string | null;
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "changed";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: "login";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly controlId: string;
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly countsAsAccess: true;
+            readonly since: 12;
+        };
         readonly 'read-model-selection': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{

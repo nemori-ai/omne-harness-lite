@@ -86,6 +86,7 @@ describe('command catalog', () => {
       'archive-session',
       'unarchive-session',
       'reload-session',
+      'compact-session',
       'read-permission-mode',
       'change-permission-mode',
       'list-sessions',

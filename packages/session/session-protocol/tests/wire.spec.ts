@@ -50,6 +50,7 @@ const validBodies: Samples = {
   'archive-session': [{ ...target, controlId: 'control' }],
   'unarchive-session': [{ ...target, controlId: 'control' }],
   'reload-session': [{ ...target, controlId: 'control' }],
+  'compact-session': [{ ...target, controlId: 'control' }],
   'withdraw-input': [{ ...target, acceptId: 'accept-1' }],
   'select-loop': [
     { ...target, controlId: 'control', loop: 'careful' },
@@ -91,6 +92,7 @@ const invalidBodies: Samples = {
   'archive-session': [{ ...target }, { ...target, controlId: 'control', run: 'run-1' }],
   'unarchive-session': [{ ...target, controlId: '' }],
   'reload-session': [{ ...target, controlId: '' }],
+  'compact-session': [{ ...target }, { ...target, controlId: '' }],
   'withdraw-input': [{ ...target }, { ...target, acceptId: '' }],
   'select-loop': [
     { ...target, controlId: 'control' },
@@ -141,6 +143,13 @@ const successBodies: Samples = {
     { kind: 'not-archived', controlId: 'control' },
   ],
   'reload-session': [{ kind: 'handed-over' }, { kind: 'adopted' }, { kind: 'no-change' }],
+  'compact-session': [
+    { kind: 'accepted', starts: 'compact-only-run' },
+    { kind: 'accepted', starts: 'before-next-request' },
+    { kind: 'accepted', starts: 'after-this-run' },
+    { kind: 'already', starts: null },
+    { kind: 'recalled', starts: null },
+  ],
   'withdraw-input': [
     { kind: 'withdrawn', recovered: false },
     { kind: 'already-accepted', recovered: true },
@@ -273,6 +282,7 @@ describe('outcome bodies', () => {
         if (outcome === 'succeeded' || outcome === 'limited' || codec === true) continue
         if (name === 'reload-session' && ['invalid', 'frozen', 'conflict'].includes(outcome))
           continue
+        if (name === 'compact-session' && ['frozen', 'conflict'].includes(outcome)) continue
         if (name === 'select-loop' && ['invalid', 'no-change'].includes(outcome)) continue
         expect(expectRoundTrip(codec, {})).toEqual({})
         if (outcome === 'invalid' && (name === 'send-input' || name === 'interrupt-input')) continue
