@@ -214,12 +214,24 @@ const PROTOCOL = /^([^/]+)\/v([1-9][0-9]*)$/u
 
 export type NoteRefused = (target: string, rejection: Rejection) => void
 
-function portsOf(
-  shell: InstallShell,
-  needs: readonly string[],
-  note: NoteRefused,
-): object | string {
+type Made = Readonly<{ ports: object; unmake: () => void }>
+
+const unmaking = (ended: readonly (() => void)[]) => (): void => {
+  for (const end of ended)
+    try {
+      end()
+    } catch {
+      continue
+    }
+}
+
+function portsOf(shell: InstallShell, needs: readonly string[], note: NoteRefused): Made | string {
   const ports: Record<string, unknown> = {}
+  const ended: (() => void)[] = []
+  const lacking = (reason: string): string => {
+    unmaking(ended)()
+    return reason
+  }
   for (const need of needs) {
     const key = PROTOCOL.exec(need)
     if (key !== null) {
@@ -234,15 +246,19 @@ function portsOf(
     const port = shell.lentPort(need)
     if (port === undefined) {
       const lends = shell.lentPortNames()
-      return `needs ${need}: this side lends no port of that name; it lends ${lends.length === 0 ? 'none' : lends.join(', ')}`
+      return lacking(
+        `needs ${need}: this side lends no port of that name; it lends ${lends.length === 0 ? 'none' : lends.join(', ')}`,
+      )
     }
     try {
-      ports[need] = port.make()
+      const made = port.make()
+      ports[need] = made
+      if (port.unmake !== undefined) ended.push(() => port.unmake?.(made))
     } catch (error) {
-      return `needs ${need}: make threw: ${reasonOf(error)}`
+      return lacking(`needs ${need}: make threw: ${reasonOf(error)}`)
     }
   }
-  return Object.freeze(ports)
+  return { ports: Object.freeze(ports), unmake: unmaking(ended) }
 }
 
 export function handedNames(code: Code | undefined, shell: InstallShell): readonly string[] {
@@ -400,9 +416,22 @@ export async function installOn(
   serving: Serving = NOT_SERVING,
 ): Promise<Outcome> {
   if (listed.fault !== undefined) return failed(listed.fault)
-  const ports = portsOf(shell, listed.needs ?? [], note)
-  if (typeof ports === 'string') return failed(ports)
-  const steps = stepsOf(shell, listed, scope, ports, code)
+  const made = portsOf(shell, listed.needs ?? [], note)
+  if (typeof made === 'string') return failed(made)
+  const outcome = await installedWith(shell, listed, scope, made, code, serving)
+  if (outcome.kind !== 'installed') made.unmake()
+  return outcome
+}
+
+async function installedWith(
+  shell: InstallShell,
+  listed: Listed,
+  scope: Scope,
+  made: Made,
+  code: Code | undefined,
+  serving: Serving,
+): Promise<Outcome> {
+  const steps = stepsOf(shell, listed, scope, made.ports, code)
   if (!Array.isArray(steps)) return steps as Outcome
   const ready = await loadedOf(listed, steps, scope)
   if (typeof ready === 'string') return failed(ready)
@@ -411,13 +440,14 @@ export async function installOn(
     .catch((error: unknown) => reasonOf(error))
   if (typeof hosted === 'string') return failed(hosted)
   serving.took(hosted)
-  const remove = (): Promise<void> => {
+  const remove = async (): Promise<void> => {
     serving.left(hosted)
-    return hosted.dispose()
+    await hosted.dispose().finally(made.unmake)
   }
   const refusal = refusedOf(shell.changesFor(scope), hosted.by) ?? lockedOf(hosted)
   if (refusal === undefined) return { kind: 'installed', remove }
-  await remove()
+  serving.left(hosted)
+  await hosted.dispose()
   return refusal
 }
 

@@ -15,8 +15,17 @@ export type ObserveFrame = Readonly<{
 
 export type ObserveAnswer = ObserveFrame | Readonly<{ kind: string; why?: string }>
 
+/** What the person picked: the window by the names they read it by, and whether they hold shift to pick another. */
+export type ObserveSettled = Readonly<{
+  kind: 'watching' | 'paused'
+  app: string
+  title: string
+  more: boolean
+}>
+
 export type ObservePort = Readonly<{
   watch(why: string): Promise<Readonly<{ kind: 'lent'; lend: string }> | ObserveAnswer>
+  settled(lend: string): Promise<ObserveSettled | ObserveAnswer>
   frame(lend: string): Promise<ObserveAnswer>
   pause(lend: string): Promise<ObserveAnswer>
   resume(lend: string): Promise<ObserveAnswer>
@@ -26,7 +35,9 @@ export type ObservePort = Readonly<{
 
 export const OBSERVE_TELLS: Readonly<Record<string, string>> = {
   watch:
-    'watch(why) asks the person to pick a window; answers { kind: "lent", lend } at once, before they pick, or why there is no lend at all',
+    'watch(why) asks the person to click a window on the screen; answers { kind: "lent", lend } at once, before they pick, or why there is no lend at all',
+  settled:
+    'settled(lend) waits for the pick and answers { kind: "watching", app, title, more }, or { kind: "ended", why }; more is true when the person held shift to pick another window: call watch again at once and the picking stays open',
   frame:
     'frame(lend) answers the next frame { kind: "frame", picture, pixels, scale, bounds, takenAt, covering, pointer }, or why there is none',
   pause: 'pause(lend) stops the frames; what the person paused only the person starts again',
@@ -70,29 +81,48 @@ async function answerOf(response: Response): Promise<ObserveAnswer> {
   }
 }
 
+const ends = new WeakMap<object, () => void>()
+
+/** Ends what one made port still holds: the plugin it was made for is no longer loaded. */
+export function endObservePort(made: unknown): void {
+  if (typeof made === 'object' && made !== null) ends.get(made)?.()
+}
+
 export function observePort(fetcher: Fetcher = (input, init) => fetch(input, init)): ObservePort {
+  const held = new Set<string>()
+  const about = (what: string, lend: string) => `${ROUTE}/${what}?lend=${encodeURIComponent(lend)}`
   const call = async (what: string, lend: string): Promise<ObserveAnswer> =>
-    answerOf(await fetcher(`${ROUTE}/${what}?lend=${encodeURIComponent(lend)}`, { method: 'POST' }))
-  return {
+    answerOf(await fetcher(about(what, lend), { method: 'POST' }))
+  const port: ObservePort = {
     async watch(why) {
       const answer = await fetcher(`${ROUTE}/watch`, {
         method: 'POST',
         body: JSON.stringify({ why }),
       })
       const told = (await answer.json()) as Readonly<{ lend?: string; kind?: string }>
-      return typeof told.lend === 'string'
-        ? { kind: 'lent', lend: told.lend }
-        : (told as ObserveAnswer)
+      if (typeof told.lend !== 'string') return told as ObserveAnswer
+      held.add(told.lend)
+      return { kind: 'lent', lend: told.lend }
+    },
+    async settled(lend) {
+      return (await (await fetcher(about('settled', lend))).json()) as ObserveSettled
     },
     async frame(lend) {
-      return answerOf(await fetcher(`${ROUTE}/frame?lend=${encodeURIComponent(lend)}`))
+      return answerOf(await fetcher(about('frame', lend)))
     },
     pause: lend => call('pause', lend),
     resume: lend => call('resume', lend),
-    release: lend => call('release', lend),
+    release(lend) {
+      held.delete(lend)
+      return call('release', lend)
+    },
     async now() {
       const answer = (await (await fetcher(`${ROUTE}/now`)).json()) as Readonly<{ now: number }>
       return answer.now
     },
   }
+  ends.set(port, () => {
+    for (const lend of held) void port.release(lend).catch(() => undefined)
+  })
+  return port
 }

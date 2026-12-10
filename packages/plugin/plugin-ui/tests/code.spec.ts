@@ -122,8 +122,16 @@ async function world(files: Readonly<Record<string, unknown>> = {}, more: Partia
     renderToStaticMarkup(
       card.draw(shell, kind, { title }, () => React.createElement('i', null, 'generic')),
     )
-  const lend = (name: string, make: () => unknown, tells: Readonly<Record<string, string>> = {}) =>
-    shell.putItem({ point: PORTS_POINT, key: name }, { make, tells })
+  const lend = (
+    name: string,
+    make: () => unknown,
+    tells: Readonly<Record<string, string>> = {},
+    unmake?: (made: unknown) => void,
+  ) =>
+    shell.putItem(
+      { point: PORTS_POINT, key: name },
+      { make, tells, ...(unmake !== undefined && { unmake }) },
+    )
   const placed = (): string[] =>
     started.shell
       .registry()
@@ -656,6 +664,56 @@ describe('the ports the code of a plugin is handed on the client', () => {
       reason: 'needs net.fetch: this side lends no port of that name; it lends none',
     })
     expect(t.loaded).toEqual([])
+  })
+
+  it('a port that says how it is unmade is unmade with what it made when the plugin is removed', async () => {
+    const t = await world({ 'send.js': { send: counting } })
+    const watch = { watch: () => 'watching' }
+    const unmade: unknown[] = []
+    t.lend(
+      'observe',
+      () => watch,
+      {},
+      made => void unmade.push(made),
+    )
+    const outcome = await t.install({ ...brand(sendCode), needs: ['observe'] })
+    if (outcome.kind !== 'installed') throw new Error('not installed')
+    expect(unmade).toEqual([])
+    await outcome.remove()
+    expect(unmade).toEqual([watch])
+  })
+
+  it('a plugin that fails after its ports were made leaves none of them made', async () => {
+    const t = await world({ 'send.js': { send: counting } })
+    const unmade: unknown[] = []
+    t.lend(
+      'observe',
+      () => 'observe-port',
+      {},
+      made => void unmade.push(made),
+    )
+    const outcome = await t.install({ ...brand(sendCode), needs: ['observe', 'nowhere'] })
+    expect(outcome.kind).toBe('failed')
+    expect(unmade).toEqual(['observe-port'])
+    const missing: Member = { ...sendCode, module: 'absent.js' }
+    expect((await t.install({ ...brand(missing), needs: ['observe'] })).kind).toBe('failed')
+    expect(unmade).toEqual(['observe-port', 'observe-port'])
+  })
+
+  it('a port whose unmake throws does not keep the plugin from being removed', async () => {
+    const t = await world({ 'send.js': { send: counting } })
+    t.lend(
+      'observe',
+      () => ({}),
+      {},
+      () => {
+        throw new Error('nothing to end')
+      },
+    )
+    const outcome = await t.install({ ...brand(sendCode), needs: ['observe'] })
+    if (outcome.kind !== 'installed') throw new Error('not installed')
+    await expect(outcome.remove()).resolves.toBeUndefined()
+    expect(t.placed()).toEqual([])
   })
 
   it('a port whose make throws fails the plugin, and the reason names the port', async () => {

@@ -181,7 +181,6 @@ describe('边界', () => {
       'look-window.ts: undefined',
       'main.ts: saved, utility, log, updates.onTrial, {',
       'observe-host.ts: undefined',
-      'observe-host.ts: undefined',
       'page-candidate.ts: undefined',
       'screen-overlay.ts: undefined',
       'widget-window.ts: undefined',

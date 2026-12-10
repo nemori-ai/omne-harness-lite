@@ -12,27 +12,26 @@ import type { Point, Rect } from './device-figure.ts'
 
 export const DEVICE_OBSERVE = '/device/observe'
 export const POINTER_EVERY_MS = 100
+export const TRACK_EVERY_MS = 500
 
-export type Target =
-  | Readonly<{ kind: 'window'; id: string; app: string; title: string }>
-  | Readonly<{ kind: 'screen'; id: string }>
-  | Readonly<{ kind: 'front' }>
+export type Target = Readonly<{ id: string; app: string; title: string }>
 
-/** Where the person's three ways out go: the mark window calls them. */
-export type MarkActs = Readonly<{ pause(): void; resume(): void; takeBack(): void }>
+export type Look = 'watching' | 'paused'
+export type PersonAct = 'pause' | 'resume' | 'take-back'
+export type LendView = Readonly<{ lend: string; app: string; title: string; look: Look }>
 
 export type Mark = Readonly<{
   up(): Promise<void>
-  look(look: 'watching' | 'paused'): void
-  follow(bounds: Rect): void
+  look(look: Look): void
+  follow(bounds: Rect, covering: readonly Rect[]): void
   down(): void
 }>
 
 export type ObserveDeps = Readonly<{
   permission: () => 'granted' | 'denied'
   windows: () => Promise<WindowBackend | undefined>
-  pick: (why: string, chosen: (target: Target | undefined) => void) => () => void
-  mark: (target: Target, bounds: Rect, acts: MarkActs) => Mark
+  pick: (why: string, chosen: (target: Target | undefined, more: boolean) => void) => () => void
+  mark: (target: Target, bounds: Rect, covering: readonly Rect[]) => Mark
   cursor: () => Point
   ownPid: number
   now: () => number
@@ -42,6 +41,9 @@ export type ObserveDeps = Readonly<{
 export type DeviceObserve = Readonly<{
   route(request: Request): Promise<Response> | undefined
   pageGone(): void
+  lends(): readonly LendView[]
+  person(lend: string, act: PersonAct): void
+  changed(listener: () => void): () => void
 }>
 
 export type Sample =
@@ -60,7 +62,9 @@ type Taken = Readonly<{
 
 type Lend = {
   readonly id: string
-  target: Target
+  target: Target | undefined
+  more: boolean
+  settling: ((answer: Response) => void)[]
   bounds: Rect | undefined
   covering: readonly Rect[]
   mark: Mark | undefined
@@ -76,6 +80,10 @@ type Hub = {
   lends: Map<string, Lend>
   numbered: number
   polling: (() => void) | undefined
+  tracking: (() => void) | undefined
+  looking: boolean
+  shown: string
+  listeners: Set<() => void>
   loading: Promise<WindowBackend | undefined> | undefined
 }
 
@@ -131,18 +139,18 @@ function frameOf(taken: Taken, samples: readonly Sample[]): Response {
 }
 
 async function targetNow(
-  target: Target,
-  windows: WindowBackend,
+  target: Target | undefined,
+  windows: WindowBackend | undefined,
   ownPid: number,
 ): Promise<Readonly<{ window: ScreenWindow; covering: readonly Rect[] }> | 'gone'> {
+  if (target === undefined || windows === undefined) return 'gone'
   let listed: readonly ScreenWindow[]
   try {
     listed = await windows.list()
   } catch {
     return 'gone'
   }
-  const mine = listed.filter(each => each.pid !== ownPid && lookable(each))
-  const found = target.kind === 'front' ? mine[0] : mine.find(each => each.id === target.id)
+  const found = listed.find(each => each.id === target.id && each.pid !== ownPid && lookable(each))
   if (found === undefined) return 'gone'
   return { window: found, covering: coveringOf(listed, found) }
 }
@@ -153,6 +161,20 @@ const backendOf = (hub: Hub): Promise<WindowBackend | undefined> =>
 const watchingIn = (hub: Hub): Lend[] =>
   [...hub.lends.values()].filter(lend => hub.registry.get(lend.id)?.kind === 'watching')
 
+const lookOf = (hub: Hub, lend: Lend): Look | undefined => {
+  const state = hub.registry.get(lend.id)
+  if (state?.kind !== 'watching' && state?.kind !== 'paused') return undefined
+  return state.kind === 'watching' ? 'watching' : 'paused'
+}
+
+function viewsOf(hub: Hub): LendView[] {
+  return [...hub.lends.values()].flatMap(lend => {
+    const look = lookOf(hub, lend)
+    if (look === undefined || lend.target === undefined) return []
+    return [{ lend: lend.id, app: lend.target.app, title: lend.target.title, look }]
+  })
+}
+
 function take(hub: Hub, event: ObserveEvent): Answer {
   const step = stepped(hub.registry, event)
   hub.registry = step.registry
@@ -161,29 +183,60 @@ function take(hub: Hub, event: ObserveEvent): Answer {
   return step.answer
 }
 
-/** A lend that ended keeps nothing of the device: its mark comes down, its picker shuts, its waiter hears why. */
-function settle(hub: Hub): void {
-  for (const [id, lend] of hub.lends) {
-    const state = hub.registry.get(id)
-    if (state === undefined || state.kind !== 'ended') continue
-    lend.cancelPick?.()
-    lend.cancelPick = undefined
-    lend.mark?.down()
-    lend.mark = undefined
-    lend.waiting?.(json(200, { kind: 'ended', why: state.why }))
-    lend.waiting = undefined
-    lend.ready = undefined
-    hub.lends.delete(id)
-  }
+function pickedOf(hub: Hub, id: string): Response | undefined {
+  const state = hub.registry.get(id)
+  if (state === undefined) return json(200, { kind: 'no-such-lend' })
+  if (state.kind === 'choosing') return undefined
+  if (state.kind === 'ended') return json(200, { kind: 'ended', why: state.why })
+  const lend = hub.lends.get(id)
+  const { app = '', title = '' } = lend?.target ?? {}
+  return json(200, { kind: state.kind, app, title, more: lend?.more ?? false })
+}
+
+function tellSettled(hub: Hub, lend: Lend): void {
+  if (lend.settling.length === 0) return
+  const answer = pickedOf(hub, lend.id)
+  if (answer === undefined) return
+  for (const each of lend.settling.splice(0)) each(answer.clone())
+}
+
+function drop(hub: Hub, lend: Lend, why: string): void {
+  lend.cancelPick?.()
+  lend.cancelPick = undefined
+  lend.mark?.down()
+  lend.mark = undefined
+  lend.waiting?.(json(200, { kind: 'ended', why }))
+  lend.waiting = undefined
+  lend.ready = undefined
+  hub.lends.delete(lend.id)
+}
+
+function timers(hub: Hub): void {
   if (watchingIn(hub).length === 0) {
     hub.polling?.()
     hub.polling = undefined
   } else hub.polling ??= hub.deps.every(POINTER_EVERY_MS, () => sample(hub))
+  if (viewsOf(hub).length === 0) {
+    hub.tracking?.()
+    hub.tracking = undefined
+  } else hub.tracking ??= hub.deps.every(TRACK_EVERY_MS, () => void track(hub))
+}
+
+function settle(hub: Hub): void {
   for (const lend of hub.lends.values()) {
+    tellSettled(hub, lend)
     const state = hub.registry.get(lend.id)
-    if (state?.kind === 'watching' || state?.kind === 'paused')
-      lend.mark?.look(state.kind === 'watching' ? 'watching' : 'paused')
+    if (state?.kind === 'ended') drop(hub, lend, state.why)
   }
+  timers(hub)
+  for (const lend of hub.lends.values()) {
+    const look = lookOf(hub, lend)
+    if (look !== undefined) lend.mark?.look(look)
+  }
+  const shown = JSON.stringify(viewsOf(hub))
+  if (shown === hub.shown) return
+  hub.shown = shown
+  for (const listener of hub.listeners) listener()
 }
 
 function sample(hub: Hub): void {
@@ -193,6 +246,30 @@ function sample(hub: Hub): void {
     const seen = lend.bounds === undefined ? undefined : pointerIn(lend.bounds, lend.covering, at)
     lend.samples.push(seen === undefined ? { at: now, outside: true } : { at: now, ...seen })
     if (lend.samples.length > 600) lend.samples.splice(0, lend.samples.length - 600)
+  }
+}
+
+function placed(lend: Lend, window: ScreenWindow, covering: readonly Rect[]): void {
+  lend.bounds = window.bounds
+  lend.covering = covering
+  lend.mark?.follow(window.bounds, covering)
+}
+
+/** Each marked lend looks where its window is now, watched or paused: no frame has to be asked for the mark to follow. */
+async function track(hub: Hub): Promise<void> {
+  if (hub.looking) return
+  hub.looking = true
+  try {
+    const windows = await backendOf(hub)
+    for (const lend of hub.lends.values()) {
+      if (lend.mark === undefined || lookOf(hub, lend) === undefined) continue
+      const now = await targetNow(lend.target, windows, hub.deps.ownPid)
+      if (hub.lends.get(lend.id) !== lend) continue
+      if (now === 'gone') take(hub, { kind: 'target-gone', lend: lend.id })
+      else placed(lend, now.window, now.covering)
+    }
+  } finally {
+    hub.looking = false
   }
 }
 
@@ -213,9 +290,7 @@ async function shoot(hub: Hub, id: string, generation: number): Promise<void> {
     take(hub, { kind: 'target-gone', lend: id })
     return
   }
-  lend.bounds = now.window.bounds
-  lend.covering = now.covering
-  lend.mark?.follow(now.window.bounds)
+  placed(lend, now.window, now.covering)
   let shot
   try {
     shot = await windows.capture(now.window.id)
@@ -245,20 +320,14 @@ function give(lend: Lend): void {
 }
 
 async function markUp(hub: Hub, lend: Lend): Promise<void> {
-  const windows = await backendOf(hub)
-  const now =
-    windows === undefined ? 'gone' : await targetNow(lend.target, windows, hub.deps.ownPid)
-  if (now === 'gone') {
+  const now = await targetNow(lend.target, await backendOf(hub), hub.deps.ownPid)
+  if (now === 'gone' || lend.target === undefined) {
     take(hub, { kind: 'target-gone', lend: lend.id })
     return
   }
   lend.bounds = now.window.bounds
   lend.covering = now.covering
-  lend.mark = hub.deps.mark(lend.target, now.window.bounds, {
-    pause: () => void take(hub, { kind: 'person-pauses', lend: lend.id }),
-    resume: () => void take(hub, { kind: 'person-resumes', lend: lend.id }),
-    takeBack: () => void take(hub, { kind: 'person-takes-back', lend: lend.id }),
-  })
+  lend.mark = hub.deps.mark(lend.target, now.window.bounds, now.covering)
   await lend.mark.up()
   take(hub, { kind: 'mark-drawn', lend: lend.id })
   if (lend.waiting !== undefined) take(hub, { kind: 'page-wants-frame', lend: lend.id })
@@ -286,7 +355,9 @@ async function runEffect(hub: Hub, effect: Effect): Promise<void> {
 
 const lendOf = (id: string): Lend => ({
   id,
-  target: { kind: 'front' },
+  target: undefined,
+  more: false,
+  settling: [],
   bounds: undefined,
   covering: [],
   mark: undefined,
@@ -304,16 +375,25 @@ async function watch(hub: Hub, request: Request): Promise<Response> {
   if (answer.kind !== 'choosing') return json(200, answer)
   const lend = lendOf(id)
   hub.lends.set(id, lend)
-  lend.cancelPick = hub.deps.pick(why, target => {
+  lend.cancelPick = hub.deps.pick(why, (target, more) => {
     lend.cancelPick = undefined
     if (target === undefined) {
       take(hub, { kind: 'person-cancels', lend: id })
       return
     }
     lend.target = target
+    lend.more = more
     take(hub, { kind: 'person-picks', lend: id, target: 'there' })
   })
   return json(200, { lend: id })
+}
+
+function settled(hub: Hub, id: string): Promise<Response> {
+  const now = pickedOf(hub, id)
+  const lend = hub.lends.get(id)
+  if (now !== undefined || lend === undefined)
+    return Promise.resolve(now ?? json(200, { kind: 'no-such-lend' }))
+  return new Promise<Response>(answer => lend.settling.push(answer))
 }
 
 /** The waiting answer is in place before the event is taken: an effect may answer within that same step. */
@@ -345,6 +425,12 @@ const PAGE_EVENTS: Readonly<Record<string, ObserveEvent['kind']>> = {
   release: 'page-lets-go',
 }
 
+const PERSON_EVENTS = {
+  pause: 'person-pauses',
+  resume: 'person-resumes',
+  'take-back': 'person-takes-back',
+} as const
+
 function route(hub: Hub, request: Request): Promise<Response> | undefined {
   const url = new URL(request.url)
   if (!url.pathname.startsWith(`${DEVICE_OBSERVE}/`)) return undefined
@@ -353,6 +439,7 @@ function route(hub: Hub, request: Request): Promise<Response> | undefined {
   if (what === 'now') return Promise.resolve(json(200, { now: hub.deps.now() }))
   if (what === 'watch' && request.method === 'POST') return watch(hub, request)
   if (what === 'frame') return frame(hub, id)
+  if (what === 'settled') return settled(hub, id)
   const kind = PAGE_EVENTS[what]
   if (kind === undefined || request.method !== 'POST')
     return Promise.resolve(json(404, { kind: 'no-such-way' }))
@@ -366,6 +453,10 @@ export function deviceObserve(deps: ObserveDeps): DeviceObserve {
     lends: new Map(),
     numbered: 0,
     polling: undefined,
+    tracking: undefined,
+    looking: false,
+    shown: '[]',
+    listeners: new Set(),
     loading: undefined,
   }
   return {
@@ -374,6 +465,12 @@ export function deviceObserve(deps: ObserveDeps): DeviceObserve {
       take(hub, { kind: 'page-gone' })
       hub.lends = new Map()
       hub.registry = EMPTY
+    },
+    lends: () => viewsOf(hub),
+    person: (lend, act) => void take(hub, { kind: PERSON_EVENTS[act], lend }),
+    changed(listener) {
+      hub.listeners.add(listener)
+      return () => void hub.listeners.delete(listener)
     },
   }
 }

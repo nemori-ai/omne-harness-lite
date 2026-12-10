@@ -1,3 +1,5 @@
+import type { LendView, PersonAct } from './device-observe.ts'
+
 export const PAGE_BACK = 'page-back'
 
 type Role =
@@ -41,9 +43,40 @@ export type AppMenuInput = Readonly<{
   release: boolean
   appName: string
   pageBack: () => void
+  /** The windows lent to be watched now, and what the person does to one: neither goes through any page. */
+  observing?: readonly LendView[]
+  observe?: (lend: string, act: PersonAct) => void
 }>
 
 const SEPARATOR: MenuLine = { type: 'separator' }
+
+/** The group of what is lent to be watched: there only while something is. */
+function observingMenu(input: AppMenuInput): MenuLine[] {
+  const lent = input.observing ?? []
+  const act = input.observe ?? (() => undefined)
+  if (lent.length === 0) return []
+  const lines = lent.map(({ lend, app, title, look }) => ({
+    label: title === '' || title === app ? app : `${app} · ${title}`,
+    submenu: [
+      look === 'watching'
+        ? { id: `observe:${lend}:pause`, label: '先别看', click: () => act(lend, 'pause') }
+        : { id: `observe:${lend}:resume`, label: '接着看', click: () => act(lend, 'resume') },
+      { id: `observe:${lend}:take-back`, label: '不看了', click: () => act(lend, 'take-back') },
+    ],
+  }))
+  const all: MenuLine[] =
+    lent.length < 2
+      ? []
+      : [
+          SEPARATOR,
+          {
+            id: 'observe:all:take-back',
+            label: '全都不看了',
+            click: () => lent.forEach(({ lend }) => act(lend, 'take-back')),
+          },
+        ]
+  return [{ label: '观测', submenu: [...lines, ...all] }]
+}
 
 /** The application menu, every label in the words of the rest of the application; tools for developers only outside the release. */
 export function appMenuTemplate(input: AppMenuInput): MenuLine[] {
@@ -101,6 +134,7 @@ export function appMenuTemplate(input: AppMenuInput): MenuLine[] {
         { role: 'togglefullscreen', label: '全屏' },
       ],
     },
+    ...observingMenu(input),
     {
       label: '窗口',
       role: 'window',

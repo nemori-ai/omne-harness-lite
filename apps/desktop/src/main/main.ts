@@ -46,6 +46,7 @@ import { deviceViewRoute } from './device-view.ts'
 import { openLookWindow } from './look-window.ts'
 import { developmentHost } from './dev-host.ts'
 import { deviceFigure } from './device-figure.ts'
+import type { DeviceObserve } from './device-observe.ts'
 import { observeParts } from './observe-host.ts'
 import { keptFile, openWidgetHost, type WidgetHostWindow } from './widget-window.ts'
 import { deviceScreenRoute } from './device-screen.ts'
@@ -119,6 +120,8 @@ function followPageUpdates(
   setInterval(look, Math.min(30_000, settings.idleMs)).unref()
 }
 
+let observing: Pick<DeviceObserve, 'lends' | 'person'> | undefined
+
 function setAppMenu(): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
@@ -127,9 +130,17 @@ function setAppMenu(): void {
         release: OMNE_BUILD_PROFILE === 'release',
         appName: app.name,
         pageBack: () => pageBack.run(),
+        observing: observing?.lends() ?? [],
+        observe: (lend, act) => observing?.person(lend, act),
       }),
     ),
   )
+  refreshPageBack()
+}
+
+function followObserving(observe: DeviceObserve): void {
+  observing = observe
+  observe.changed(setAppMenu)
 }
 
 function deskWidgets(
@@ -220,6 +231,7 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
   )
   const figure = deviceFigure(deviceFigureDeps(() => window))
   const watching = observeParts(app.isPackaged, process.pid)
+  followObserving(watching.observe)
   let widgets: WidgetHostWindow | undefined
   serveAppProtocol(appSession, {
     upstream: forwarding.fetch,

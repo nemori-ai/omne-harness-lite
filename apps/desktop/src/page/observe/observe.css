@@ -1,15 +1,32 @@
 @import '@omne-harness/ui-kit/styles.css';
 
 @layer omne-builtin {
-  /* The mark and the keys sit on transparent windows over the target; the picker is a window of its own. */
+  /* The layer is a transparent window over a whole screen: only the frames and their slips are drawn on it. */
   html,
   body,
-  #root {
+  #root,
+  .observe-layer {
     height: 100%;
     margin: 0;
+    background: transparent;
   }
 
-  body {
-    background: transparent;
+  /* A mark stays for as long as the window is lent: it carries no wash, so what is in the window reads as it is. */
+  .omne-observation-frame[data-observe='mark'] .omne-observation-frame-wash {
+    fill: transparent;
+  }
+
+  /* The tag sits on the top edge of its window, by the mouth of the frame; with no room over the window, just inside. */
+  .observe-tag {
+    translate: 0 var(--omne-space-inline);
+  }
+
+  .observe-tag[data-above='true'] {
+    translate: 0 calc(-100% - var(--omne-space-inline));
+  }
+
+  /* Paused, the frame stands open in ink that has faded: it is still lent, and nothing is being read. */
+  .observe-mark[data-look='paused'] .omne-observation-frame-line {
+    fill: var(--omne-ink-faint);
   }
 }

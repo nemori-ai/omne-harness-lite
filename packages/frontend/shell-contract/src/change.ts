@@ -716,10 +716,11 @@ export function laidOut<T extends Readonly<{ id: string }>>(
 export const GUEST_FORMS_POINT = 'plugin.guest-forms'
 export const PORTS_POINT = 'plugin.ports'
 
-/** One port this tree lends: `make` answers what a plugin that names it is handed, `tells` what each method takes and answers. */
+/** One port this tree lends: `make` answers what a plugin that names it is handed, `tells` what each method takes and answers, and `unmake` ends what was made when that plugin is no longer loaded. */
 export type ClientPort = Readonly<{
   make: () => unknown
   tells: Readonly<Record<string, string>>
+  unmake?: (made: unknown) => void
 }>
 
 const lent = (

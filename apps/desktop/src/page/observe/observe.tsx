@@ -1,16 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Button } from '@omne-harness/ui-kit'
+import { FigureLabel, ObservationFrame, type FigureLabelLine } from '@omne-harness/ui-kit'
 import './observe.css'
 
-type Window = Readonly<{ id: string; app: string; title: string }>
+type Rect = Readonly<{ x: number; y: number; width: number; height: number }>
+type At = Readonly<{ x: number; y: number }>
 type Look = 'watching' | 'paused'
+type Hover =
+  | Readonly<{ kind: 'window'; name: string; rect: Rect; covered: readonly Rect[] }>
+  | Readonly<{ kind: 'own' }>
+  | Readonly<{ kind: 'none' }>
+type Marked = Readonly<{ lend: string; rect: Rect; covered: readonly Rect[]; look: Look }>
+type View = Readonly<{
+  app: string
+  pick: Readonly<{ why: string; at: At | null; hover: Hover | null }> | null
+  marks: readonly Marked[]
+}>
 
 const HOST = '/device/observe/host'
-const search = new URLSearchParams(window.location.search)
-const ticket = search.get('ticket') ?? ''
-const why = search.get('why') ?? ''
-const mode = search.get('mode') ?? 'mark'
+const ticket = new URLSearchParams(window.location.search).get('ticket') ?? ''
+const NOTHING: View = { app: '', pick: null, marks: [] }
+/** How far the slip keeps from the pointer, and how far the tag sits in from the corner of its window. */
+const POINTER = 14
+const TAG_INSET = 12
+/** The room a tag needs over its window to sit on the frame's top edge; with less it sits just inside. */
+const TAG_ROOM = 40
 
 const post = (what: string, body?: unknown) =>
   fetch(`${HOST}/${what}?ticket=${encodeURIComponent(ticket)}`, {
@@ -18,111 +32,143 @@ const post = (what: string, body?: unknown) =>
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }).catch(() => undefined)
 
-/** What the main process tells these pages: which look the mark wears now. */
-function useLook(): Look {
-  const [look, keep] = useState<Look>('watching')
+/** What the main process tells this layer to draw; the layer asks once it can hear. */
+function useView(): View {
+  const [view, keep] = useState<View>(NOTHING)
   useEffect(() => {
-    Object.defineProperty(window, 'omneObserve', {
-      value: (next: string) => keep(next === 'paused' ? 'paused' : 'watching'),
-      configurable: true,
-    })
+    Object.defineProperty(window, 'omneObserve', { value: keep, configurable: true })
+    void post('ready')
   }, [])
-  return look
+  return view
 }
 
-function Picker() {
-  const [windows, keep] = useState<readonly Window[] | undefined>(undefined)
-  useEffect(() => {
-    void fetch(`${HOST}/targets?ticket=${encodeURIComponent(ticket)}`)
-      .then(answer => answer.json() as Promise<{ windows: readonly Window[] }>)
-      .then(answer => keep(answer.windows))
-      .catch(() => keep([]))
-  }, [])
+const viewport = (): Rect => ({ x: 0, y: 0, width: window.innerWidth, height: window.innerHeight })
+const around = ({ x, y }: At, by: number): Rect => ({
+  x: x - by,
+  y: y - by,
+  width: by * 2,
+  height: by * 2,
+})
+
+function wordsOf(app: string, why: string, hover: Hover | null): readonly FigureLabelLine[] {
+  const asked: FigureLabelLine[] = why === '' ? [] : [{ text: why }]
+  if (hover === null || hover.kind === 'none')
+    return [{ text: '这里没有可看的窗口' }, { text: '按 Esc 不选了' }, ...asked]
+  if (hover.kind === 'own') return [{ text: `${app} 自己的窗口不给看` }, { text: '点一下不选了' }]
+  return [{ text: hover.name }, { text: '点一下让它看 · 按住 ⇧ 接着选', tone: 'hint' }, ...asked]
+}
+
+/** The window under the pointer, in the figure's own ink, and a slip beside the pointer saying what a click does. */
+function Picking({ app, pick }: Readonly<{ app: string; pick: NonNullable<View['pick']> }>) {
+  const { at, hover, why } = pick
+  const pointer = useMemo(() => (at === null ? null : around(at, POINTER)), [at])
+  const rect = hover?.kind === 'window' ? hover.rect : null
   return (
-    <main className="flex h-full flex-col gap-3 bg-surface-page p-4 text-ink-primary">
-      <div>
-        <h1 className="text-base font-semibold">让它看哪里</h1>
-        <p className="text-sm text-ink-muted">{why === '' ? '一份插件想看你的屏幕。' : why}</p>
-      </div>
-      <ul className="flex flex-1 flex-col gap-1 overflow-auto">
-        <li>
-          <Button
-            variant="ghost"
-            size="large"
-            className="h-auto w-full flex-col items-start gap-0.5 py-2 text-start"
-            onClick={() => void post('choose', { front: true })}
-          >
-            <span className="font-semibold">最前面的窗口</span>
-            <span className="text-xs font-normal text-ink-muted">你切到哪个窗口，它就看哪个</span>
-          </Button>
-        </li>
-        {(windows ?? []).map(each => (
-          <li key={each.id}>
-            <Button
-              variant="ghost"
-              size="large"
-              className="h-auto w-full flex-col items-start gap-0.5 py-2 text-start"
-              onClick={() => void post('choose', each)}
-            >
-              <span className="font-semibold">{each.app}</span>
-              <span className="text-xs font-normal text-ink-muted">
-                {each.title === '' ? '（没有标题）' : each.title}
-              </span>
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {windows !== undefined && windows.length === 0 && (
-        <p className="text-sm text-ink-muted">没有可以给它看的窗口。</p>
+    <>
+      <ObservationFrame
+        data-observe="pick"
+        rect={rect}
+        covered={hover?.kind === 'window' ? hover.covered : []}
+        figure={pointer ?? around({ x: 0, y: 0 }, POINTER)}
+      />
+      {pointer === null ? null : (
+        <FigureLabel
+          data-observe="slip"
+          figure={pointer}
+          bounds={viewport()}
+          lines={wordsOf(app, why, hover)}
+        />
       )}
-      <footer className="flex justify-end">
-        <Button variant="outline" onClick={() => void post('cancel')}>
-          不给它看
-        </Button>
-      </footer>
-    </main>
+    </>
   )
 }
 
-/** The frame drawn around the target: solid while it is watched, dashed while it is paused. */
-function Mark() {
-  const look = useLook()
-  return (
-    <div
-      className={`pointer-events-none fixed inset-0 rounded-card border-4 ${
-        look === 'paused' ? 'border-ink-muted border-dashed' : 'border-accent'
-      }`}
-    />
+/** One lent window: the frame shut around it while it is watched, open and faint while it is paused. */
+function Mark({ app, mark }: Readonly<{ app: string; mark: Marked }>) {
+  const { lend, rect, covered, look } = mark
+  const corner = useMemo(
+    () => ({ x: rect.x + TAG_INSET, y: rect.y, width: 0, height: 0 }),
+    [rect.x, rect.y],
   )
-}
-
-function Keys() {
-  const look = useLook()
+  const told = useRef(false)
+  useEffect(() => {
+    if (told.current) return undefined
+    let frame = 0
+    const look = () => {
+      const written = document.querySelector(
+        `[data-observe-lend="${lend}"][data-state]:not([data-state="writing"])`,
+      )
+      if (written === null) {
+        frame = requestAnimationFrame(look)
+        return
+      }
+      told.current = true
+      void post('drawn', { lend })
+    }
+    frame = requestAnimationFrame(look)
+    return () => cancelAnimationFrame(frame)
+  }, [lend, rect])
   return (
-    <div
-      className={`flex h-full items-center gap-2 rounded-pill px-2.5 text-accent-ink ${
-        look === 'paused' ? 'bg-ink-muted' : 'bg-accent'
-      }`}
-    >
-      <span className="flex-1 text-xs whitespace-nowrap">
-        {look === 'watching' ? '它正看着这里' : '先不看了'}
-      </span>
-      {look === 'watching' ? (
-        <Button variant="ghost" size="compact" onClick={() => void post('pause')}>
-          先别看
-        </Button>
-      ) : (
-        <Button variant="ghost" size="compact" onClick={() => void post('resume')}>
-          接着看
-        </Button>
-      )}
-      <Button variant="ghost" size="compact" onClick={() => void post('take-back')}>
-        不看了
-      </Button>
+    <div className="observe-mark" data-look={look}>
+      <ObservationFrame
+        data-observe="mark"
+        data-observe-lend={lend}
+        rect={rect}
+        covered={covered}
+        figure={corner}
+        closed={look === 'watching'}
+      />
+      <p
+        className="omne-figure-label observe-tag"
+        data-observe="tag"
+        data-above={rect.y >= TAG_ROOM ? 'true' : 'false'}
+        style={{ left: corner.x, top: rect.y }}
+      >
+        <span className="omne-figure-label-line">
+          {look === 'watching' ? `${app} 在看` : `${app} 先不看了`}
+        </span>
+      </p>
     </div>
   )
 }
 
+function Layer() {
+  const view = useView()
+  const picking = view.pick !== null
+  const last = useRef(0)
+  useEffect(() => {
+    if (!picking) return undefined
+    const moved = (event: PointerEvent) => {
+      cancelAnimationFrame(last.current)
+      const at = { x: event.clientX, y: event.clientY }
+      last.current = requestAnimationFrame(() => void post('point', at))
+    }
+    const pressed = (event: PointerEvent) => {
+      if (event.button !== 0) return
+      void post('click', { x: event.clientX, y: event.clientY, more: event.shiftKey })
+    }
+    const keyed = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') void post('escape')
+    }
+    window.addEventListener('pointermove', moved)
+    window.addEventListener('pointerdown', pressed)
+    window.addEventListener('keydown', keyed)
+    return () => {
+      cancelAnimationFrame(last.current)
+      window.removeEventListener('pointermove', moved)
+      window.removeEventListener('pointerdown', pressed)
+      window.removeEventListener('keydown', keyed)
+    }
+  }, [picking])
+  return (
+    <main className="observe-layer" data-picking={picking ? 'true' : 'false'}>
+      {view.marks.map(mark => (
+        <Mark key={mark.lend} app={view.app} mark={mark} />
+      ))}
+      {view.pick === null ? null : <Picking app={view.app} pick={view.pick} />}
+    </main>
+  )
+}
+
 const root = document.getElementById('root')
-if (root !== null)
-  createRoot(root).render(mode === 'pick' ? <Picker /> : mode === 'keys' ? <Keys /> : <Mark />)
+if (root !== null) createRoot(root).render(<Layer />)

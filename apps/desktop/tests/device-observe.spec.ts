@@ -3,6 +3,7 @@ import type { ScreenWindow, WindowBackend, WindowCapture } from '@omne-harness/s
 import {
   deviceObserve,
   pointerIn,
+  TRACK_EVERY_MS,
   type Mark,
   type ObserveDeps,
   type Target,
@@ -26,12 +27,14 @@ function world(over: Partial<ObserveDeps> = {}) {
     bounds: unknown
     looks: string[]
     follows: unknown[]
+    covering: unknown
     down: boolean
     up: () => void
   }[] = []
-  const picks: ((target: Target | undefined) => void)[] = []
+  const picks: ((target: Target | undefined, more?: boolean) => void)[] = []
   const cancelled: number[] = []
   const ticks: (() => void)[] = []
+  const tracks: (() => void)[] = []
   let listed: readonly ScreenWindow[] = [windowOf()]
   let shot: WindowCapture | 'throw' = {
     png: PNG,
@@ -58,16 +61,19 @@ function world(over: Partial<ObserveDeps> = {}) {
     permission: () => permission,
     windows: async () => windows,
     pick: (_why, chosen) => {
-      picks.push(chosen)
+      picks.push((target, more = false) => chosen(target, more))
       const at = picks.length - 1
       return () => cancelled.push(at)
     },
-    mark: (target, bounds, acts) => {
+    mark: (target, bounds, covering) => {
       let settle = () => {}
       const mark: Mark = {
         up: () => new Promise<void>(done => (settle = done)),
         look: look => void marks[marks.length - 1]?.looks.push(look),
-        follow: bounds => void marks[marks.length - 1]?.follows.push(bounds),
+        follow: (bounds, covering) =>
+          void marks[marks.length - 1]?.follows.push(
+            covering.length === 0 ? bounds : { bounds, covering },
+          ),
         down: () => void (marks[marks.length - 1]!.down = true),
       }
       marks.push({
@@ -77,16 +83,17 @@ function world(over: Partial<ObserveDeps> = {}) {
         follows: [],
         down: false,
         up: () => settle(),
-        ...acts,
+        covering,
       })
       return mark
     },
     cursor: () => at,
     ownPid: 7,
     now: () => (clock += 10),
-    every: (_ms, tick) => {
-      ticks.push(tick)
-      return () => void ticks.splice(ticks.indexOf(tick), 1)
+    every: (ms, tick) => {
+      const kept = ms === TRACK_EVERY_MS ? tracks : ticks
+      kept.push(tick)
+      return () => void kept.splice(kept.indexOf(tick), 1)
     },
     ...over,
   })
@@ -105,14 +112,14 @@ function world(over: Partial<ObserveDeps> = {}) {
     picks,
     cancelled,
     ticks,
+    tracks,
     call,
     read,
-    acts: () =>
-      marks[marks.length - 1] as unknown as Mark & {
-        pause(): void
-        resume(): void
-        takeBack(): void
-      },
+    acts: (lend = 'lend-1') => ({
+      pause: () => device.person(lend, 'pause'),
+      resume: () => device.person(lend, 'resume'),
+      takeBack: () => device.person(lend, 'take-back'),
+    }),
     shots: () => shots,
     see: (windows: readonly ScreenWindow[]) => void (listed = windows),
     shoots: (answer: typeof shot) => void (shot = answer),
@@ -137,7 +144,7 @@ async function asking(t: ReturnType<typeof world>) {
 /** Asks, picks the one window there is, and lets the mark come up. */
 async function watching(t: ReturnType<typeof world>) {
   const lend = await asking(t)
-  t.picks[0]!({ kind: 'window', id: 'w1', app: 'Editor', title: 'notes.txt' })
+  t.picks[0]!({ id: 'w1', app: 'Editor', title: 'notes.txt' })
   await flush()
   t.marks[0]!.up()
   await flush()
@@ -181,7 +188,7 @@ describe('the mark comes first', () => {
   it('no shot is taken while the mark is still coming up; the first frame waits for it', async () => {
     const t = world()
     const lend = await asking(t)
-    t.picks[0]!({ kind: 'window', id: 'w1', app: 'Editor', title: 'notes.txt' })
+    t.picks[0]!({ id: 'w1', app: 'Editor', title: 'notes.txt' })
     await flush()
     expect(t.marks).toHaveLength(1)
     expect(t.marks[0]?.bounds).toEqual({ x: 100, y: 100, width: 400, height: 200 })
@@ -335,6 +342,136 @@ describe('the person and the page each pause', () => {
     t.acts().resume()
     const answer = await t.call(`/device/observe/frame?lend=${lend}`)
     expect(JSON.parse(answer.headers.get('x-omne-pointer') ?? '[]')).toEqual([])
+  })
+})
+
+describe('what the page hears of the pick', () => {
+  it('waits while the person picks, then says the window and whether they want another', async () => {
+    const t = world()
+    const lend = await asking(t)
+    let heard: unknown
+    void t.read(`/device/observe/settled?lend=${lend}`).then(answer => (heard = answer.body))
+    await flush()
+    expect(heard).toBeUndefined()
+    t.picks[0]!({ id: 'w1', app: 'Editor', title: 'notes.txt' }, true)
+    await flush()
+    expect(heard).toEqual({ kind: 'watching', app: 'Editor', title: 'notes.txt', more: true })
+  })
+
+  it('asked after the pick, it answers at once; a pick without shift says no more', async () => {
+    const t = world()
+    const lend = await watching(t)
+    expect((await t.read(`/device/observe/settled?lend=${lend}`)).body).toEqual({
+      kind: 'watching',
+      app: 'Editor',
+      title: 'notes.txt',
+      more: false,
+    })
+  })
+
+  it('the person not picking is told as the end of the lend, with its reason', async () => {
+    const t = world()
+    const lend = await asking(t)
+    const heard = t.read(`/device/observe/settled?lend=${lend}`)
+    t.picks[0]!(undefined)
+    expect((await heard).body).toEqual({ kind: 'ended', why: 'person-did-not-pick' })
+    expect((await t.read(`/device/observe/settled?lend=${lend}`)).body).toEqual({
+      kind: 'ended',
+      why: 'person-did-not-pick',
+    })
+  })
+
+  it('a lend this page never had is told as such', async () => {
+    const t = world()
+    expect((await t.read('/device/observe/settled?lend=lend-9')).body).toEqual({
+      kind: 'no-such-lend',
+    })
+  })
+})
+
+describe('the mark stays on the window without any frame being asked', () => {
+  const moved = { x: 300, y: 40, width: 400, height: 200 }
+
+  it('follows the window to where it is now, with what covers it', async () => {
+    const t = world()
+    await watching(t)
+    const cover = windowOf({ id: 'top', bounds: { x: 350, y: 60, width: 50, height: 50 } })
+    t.see([cover, windowOf({ bounds: moved })])
+    expect(t.tracks).toHaveLength(1)
+    t.tracks[0]!()
+    await flush()
+    expect(t.marks[0]?.follows).toEqual([{ bounds: moved, covering: [cover.bounds] }])
+    expect(t.shots()).toBe(0)
+  })
+
+  it('a paused lend is followed too', async () => {
+    const t = world()
+    await watching(t)
+    t.acts().pause()
+    t.see([windowOf({ bounds: moved })])
+    t.tracks[0]!()
+    await flush()
+    expect(t.marks[0]?.follows).toEqual([moved])
+  })
+
+  it('the window closing ends the lend at the next look, and the mark comes down', async () => {
+    const t = world()
+    const lend = await watching(t)
+    t.see([])
+    t.tracks[0]!()
+    await flush()
+    expect(t.marks[0]?.down).toBe(true)
+    expect((await t.read(`/device/observe/frame?lend=${lend}`)).body).toEqual({
+      kind: 'ended',
+      why: 'target-gone',
+    })
+    expect(t.tracks).toHaveLength(0)
+  })
+
+  it('nothing looks while no lend is marked', async () => {
+    const t = world()
+    await asking(t)
+    await asking(t)
+    expect(t.tracks).toHaveLength(0)
+  })
+})
+
+describe('what the person sees lent, and does to it without the page', () => {
+  it('lists each marked lend with its window and its look, and tells when that changes', async () => {
+    const t = world()
+    let told = 0
+    const stop = t.device.changed(() => (told += 1))
+    expect(t.device.lends()).toEqual([])
+    const lend = await watching(t)
+    expect(t.device.lends()).toEqual([
+      { lend, app: 'Editor', title: 'notes.txt', look: 'watching' },
+    ])
+    const afterPick = told
+    expect(afterPick).toBeGreaterThan(0)
+    t.acts().pause()
+    expect(t.device.lends()).toEqual([{ lend, app: 'Editor', title: 'notes.txt', look: 'paused' }])
+    expect(told).toBe(afterPick + 1)
+    t.acts().pause()
+    expect(told).toBe(afterPick + 1)
+    stop()
+    t.acts().takeBack()
+    expect(t.device.lends()).toEqual([])
+    expect(told).toBe(afterPick + 1)
+  })
+
+  it('a lend still being picked for is not listed', async () => {
+    const t = world()
+    await asking(t)
+    expect(t.device.lends()).toEqual([])
+  })
+
+  it('the person acting on a lend that is not there changes nothing', async () => {
+    const t = world()
+    const lend = await watching(t)
+    t.device.person('lend-9', 'take-back')
+    expect(t.device.lends()).toEqual([
+      { lend, app: 'Editor', title: 'notes.txt', look: 'watching' },
+    ])
   })
 })
 
