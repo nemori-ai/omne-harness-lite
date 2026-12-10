@@ -190,3 +190,4 @@
 1. **`Tools.execute` 的结果先是 12 行状态块。** 每个结果开头是 `OK: result read`、`reading: success`、`sourceTerminal: completed` 与一串很长的 base64 `reference`，然后才是业务系统的答复。业务动作失败时也一样先写 `OK` 与 `success`，失败要往下读到「the endpoint reported that the action failed」才知道。这是回读与出错回执两维上的问题，也是每次调用都付的 token。
 2. **接入点同时给文本与结构化内容时，答复出现两遍。** 正文一遍，`structured content: {"result": "<同一段 JSON 的字符串>"}` 又一遍。
 3. （量具自己的）Python MCP SDK 只把 `ToolError` 的原文交给调用方，别的异常一律换成「Error executing tool」。宿主已改用 `ToolError`。
+4. **`Tools.search` 碰上大接入点就答不出。** 搜索结果里每条命令带一行签名（Tool 规格 401 行），一个接入点有几十个命令时（AppWorld 的 spotify 有 91 个），缺省 `limit` 10 的一次搜索就超出 64 KB 的结果上限，答 `ERROR: unsupported (result budget …)`，要 agent 自己缩小 `limit` 再搜。这是规格写定的行为，不是缺陷，但它让发现多一步、多一次出错回执，是第一轮「菜单与签名」「出错回执」两维的候选，用数据定。
