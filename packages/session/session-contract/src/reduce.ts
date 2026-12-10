@@ -281,6 +281,12 @@ function closedBy(
     : { terminal: entry.terminal }
 }
 
+function consumesRequest(draft: Draft, carried: readonly string[], outcome: string): boolean {
+  const asked = draft.compactionRequest
+  const own = asked === undefined ? null : compactionInputId(draft.session, asked)
+  return outcome === 'cancelled' || carried.every(input => input === own)
+}
+
 function applyRunTerminal(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'run.terminal' }>,
@@ -296,10 +302,7 @@ function applyRunTerminal(
   )
   const carried = [...draft.run.initial, ...draft.handed]
   draft.run = { kind: 'terminal', terminal: entry.terminal }
-  const asked = draft.compactionRequest
-  const own = asked === undefined ? null : compactionInputId(draft.session, asked)
-  const only = carried.every(input => input === own)
-  if (only || entry.terminal.outcome === 'cancelled') delete draft.compactionRequest
+  if (consumesRequest(draft, carried, entry.terminal.outcome)) delete draft.compactionRequest
   if (draft.deferredInputs !== undefined) {
     const { run, outcome } = entry.terminal
     const waits = outcome === 'failed' && draft.attendance !== 'unattended'

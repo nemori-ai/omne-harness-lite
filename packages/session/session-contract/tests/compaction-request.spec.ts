@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   compactionAfterTerminal,
+  compactionRequestInput,
   judgeCompactionRequest,
   type CompactionRequestQuestion,
 } from '../src/compaction-request.ts'
@@ -356,9 +357,9 @@ describe('the compaction request a session holds', () => {
     })
     const bare = await idle({ derived: null })
     succeeded(await request(bare, 'ask-1'), 'ask-1')
-    expect(await start(bare, 'start-1', 'ask-1')).toMatchObject({
-      failure: { kind: 'unavailable' },
-    })
+    const unsourced = await start(bare, 'start-1', 'ask-1')
+    expect(unsourced).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(JSON.stringify(unsourced)).toContain('a compaction request')
     expect([none, running, bare].map(written)).toEqual([0, inputs, 0])
     const archived = await idle()
     succeeded(await request(archived, 'ask-1'), 'ask-1')
@@ -395,7 +396,9 @@ describe('the compaction request a session holds', () => {
     const wrong = participation(run.execution.execution, 'message')
     expect(
       await s.commit({ kind: 'endCompaction', input: { ...base, participation: wrong } }),
-    ).toMatchObject({ failure: { kind: 'invalid', field: 'participation' } })
+    ).toMatchObject({
+      failure: { kind: 'invalid', field: 'participation', reason: 'not a processed handover' },
+    })
     const mine = participation(run.execution.execution, 'processed')
     for (const bad of [
       { ...base.ended, ending: 'whim' },
@@ -406,7 +409,54 @@ describe('the compaction request a session holds', () => {
           kind: 'endCompaction',
           input: { ...base, participation: mine, ended: bad as never },
         }),
-      ).toMatchObject({ failure: { kind: 'invalid', field: 'ended' } })
+      ).toMatchObject({
+        failure: {
+          kind: 'invalid',
+          field: 'ended',
+          reason: 'not an ending or a source this session knows',
+        },
+      })
+    const partial = { ...base, participation: mine, completion: { ...base.completion, digest: '' } }
+    expect(await s.commit({ kind: 'endCompaction', input: partial })).toMatchObject({
+      failure: { kind: 'invalid', field: 'completion', reason: 'incomplete evidence' },
+    })
     expect(kinds(s)).not.toContain('session.compaction-ended')
+  })
+
+  it('derives one ordinary input for a request, another for another request or another session, and names what it is of', () => {
+    const source = 'session.compaction' as never
+    const of = (session: string, request: string) =>
+      compactionRequestInput(session as never, operationId(request), source)
+    const one = of('session-a', 'ask-1')
+    expect(one).toEqual({
+      kind: 'ordinary',
+      input: compactionInputId('session-a' as never, operationId('ask-1')),
+      source,
+      message: {
+        id: expect.stringMatching(/^msg_[0-9a-f]{32}$/u),
+        role: 'system_reminder',
+        blocks: [
+          {
+            kind: 'text',
+            id: `blk_${one.message.id.slice(4)}`,
+            visibility: { toHuman: true, toModel: false },
+            text: 'A compaction of this conversation was asked for.',
+          },
+        ],
+      },
+      origin: {
+        owner: 'session-compaction-request',
+        record: operationId('ask-1'),
+        revision: '1',
+        digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
+      },
+    })
+    expect(of('session-a', 'ask-1')).toEqual(one)
+    const others = [of('session-a', 'ask-2'), of('session-b', 'ask-1')]
+    for (const other of others) {
+      expect(other.message.id).not.toBe(one.message.id)
+      expect(other.input).not.toBe(one.input)
+      expect(other.origin.digest).not.toBe(one.origin.digest)
+    }
   })
 })

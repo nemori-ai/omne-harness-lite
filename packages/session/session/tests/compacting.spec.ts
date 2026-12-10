@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { expectedRevision, type WorkSnapshot } from '@omne-harness/session-contract'
 import { evidence, operationId, succeeded } from '@omne-harness/session-contract/testing'
 import { memoryBackend } from './fixtures/backends.ts'
+import { createCompacting } from '../src/compacting.ts'
 import { harness, type Harness } from './fixtures/harness.ts'
 
 const open: Harness[] = []
@@ -243,6 +244,60 @@ describe('a person asks a session to compact', () => {
       kind: 'already',
       request: operationId('compact-0'),
     })
+  })
+
+  it('row 4: while the run that goes on is being cancelled it is kept until that run ends', async () => {
+    // The cancel stands and the run has not ended yet: the snapshot is given as the session would read it then.
+    const cancel = { kind: 'control', value: { kind: 'cancel-run', run: 'run-1' } }
+    const work = {
+      lifecycle: 'active',
+      frozen: null,
+      revision: '7',
+      run: { kind: 'active', run: 'run-1' },
+      controls: [{ intent: cancel }],
+    }
+    const commands: unknown[] = []
+    const compacting = createCompacting<string>({
+      reads: {
+        session: async (_face: string, read: string) =>
+          read === 'readWaiting' ? { ok: work } : { ok: { kind: 'new' } },
+      } as never,
+      handle: (async (_face: string, command: unknown) => {
+        commands.push(command)
+        return { ok: { revision: '8' } }
+      }) as never,
+    })
+    const asked = { principal: 'p', tenant: 't', session: 's', operation: operationId('compact-1') }
+    expect(await compacting(asked as never)).toEqual({
+      ok: { kind: 'accepted', starts: 'after-this-run', receipt: { revision: '8' } },
+    })
+    expect(commands).toEqual([
+      {
+        kind: 'requestCompaction',
+        input: { tenant: 't', session: 's', operation: operationId('compact-1') },
+      },
+    ])
+    const other = {
+      ...work,
+      controls: [{ intent: { ...cancel, value: { ...cancel.value, run: 'run-0' } } }],
+    }
+    const going = createCompacting<string>({
+      reads: {
+        session: async (_face: string, read: string) =>
+          read === 'readWaiting' ? { ok: other } : { ok: { kind: 'new' } },
+      } as never,
+      handle: (async () => ({ ok: { revision: '8' } })) as never,
+    })
+    expect(await going(asked as never)).toMatchObject({ ok: { starts: 'before-next-request' } })
+  })
+
+  it('answers the failure where it cannot be told whether the request was taken in before, and keeps nothing', async () => {
+    const { h } = await service()
+    const down = { kind: 'unavailable' as const, owner: 'test-query', diagnostic: 'down' }
+    h.view.failQueries(down)
+    expect(await compact(h)).toEqual({ failure: down })
+    h.view.failQueries(null)
+    expect((await read(h)).compactionRequest).toBeUndefined()
   })
 
   it('only the intake of the session takes it in', async () => {

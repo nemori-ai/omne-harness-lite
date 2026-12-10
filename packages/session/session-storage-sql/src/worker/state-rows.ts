@@ -175,6 +175,25 @@ export function readCompactionState(
   return { head, state, execution: { seq: big(last['seq']), values: executions } }
 }
 
+/** Takes out of the head what the commit of a compaction consumes, with the row of a member kept apart. */
+function clearedWithCompaction(
+  port: Executor,
+  tenant: string,
+  session: string,
+  head: Record<string, JsonValue>,
+): unknown[] {
+  const cleared = COMPACTION_COMMIT_CLEARS.filter(name => name in head)
+  for (const name of cleared) {
+    if ((head[name] as Record<string, JsonValue> | null)?.[MEMBER_ROW] === true)
+      port.execute(
+        'DELETE FROM sl_state_item WHERE tenant = ? AND session = ? AND path = ? AND seq = 0',
+        [tenant, session, `=${name}`],
+      )
+    delete head[name]
+  }
+  return cleared.map(name => [name, null])
+}
+
 export function writeCompactionState(
   port: Executor,
   key: Readonly<{ tenant: string; session: string; covered: bigint }>,
@@ -203,16 +222,7 @@ export function writeCompactionState(
     head[name] = isRow ? { [MEMBER_ROW]: true } : value
     changed.push([name, value])
   }
-  for (const name of COMPACTION_COMMIT_CLEARS) {
-    if (!(name in head)) continue
-    if ((head[name] as Record<string, JsonValue> | null)?.[MEMBER_ROW] === true)
-      port.execute(
-        'DELETE FROM sl_state_item WHERE tenant = ? AND session = ? AND path = ? AND seq = 0',
-        [tenant, session, `=${name}`],
-      )
-    delete head[name]
-    changed.push([name, null])
-  }
+  changed.push(...clearedWithCompaction(port, tenant, session, head))
   const executions = [...previous.execution.values.slice(0, -1), next.execution]
   const parts = pack(textsOf(executions), 0, executions.length)
   port.execute(
