@@ -62,7 +62,7 @@ export { Ago } from './patterns/ago.tsx'
 export { type DataAttributes } from './patterns/ai/data-attributes.ts'
 export { EntityChip, type EntityKind, EntityKindIcon } from './patterns/ai/entity-chip.tsx'
 export { GlideMenu } from './patterns/ai/glide-menu.tsx'
-export { MediaPile, type MediaPileItem, useInMediaPile } from './patterns/ai/media-pile.tsx'
+export { MediaPile, type MediaPileItem } from './patterns/ai/media-pile.tsx'
 export { ProcessLine } from './patterns/ai/process-line.tsx'
 export { ReceiptPill, type ReceiptTone } from './patterns/ai/receipt-pill.tsx'
 export { STATE_FACT, STATE_LABELS, type StateLabel } from './patterns/ai/state-labels.ts'
@@ -106,6 +106,13 @@ export {
 } from './patterns/list-reading.tsx'
 export { PageColumn } from './patterns/page-column.tsx'
 export { PageHeader } from './patterns/page-header.tsx'
+export {
+  Picture,
+  PictureGroup,
+  type PictureOriginal,
+  type PictureProps,
+  type PictureSize,
+} from './patterns/picture.tsx'
 export { RailPane, type RailItem } from './patterns/rail-pane.tsx'
 export { SaveReceipt } from './patterns/save-receipt.tsx'
 export { SettingRow } from './patterns/setting-row.tsx'

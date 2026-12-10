@@ -1,18 +1,9 @@
 import { createMarkdownImage, type ImageLabels } from '@ai-markdown/react/components/image'
 import { type ComponentProps } from 'react'
 
-import {
-  BackIcon,
-  CloseIcon,
-  CompareIcon,
-  DownloadIcon,
-  FailedIcon,
-  ImageIcon,
-  UndoIcon,
-  ViewIcon,
-} from '../icons/index.ts'
-import { EnlargeIcon, ReduceIcon } from '../icons/kit-only.ts'
+import { DownloadIcon, FailedIcon, ImageIcon } from '../icons/index.ts'
 import { IconButton } from '../patterns/icon-button.tsx'
+import { Picture } from '../patterns/picture.tsx'
 import { saveBlob } from './save-file.ts'
 import { useWords } from './words.ts'
 
@@ -47,23 +38,10 @@ function useImageLabels(): ImageLabels {
   }
 }
 
-const GalleryImage = createMarkdownImage({
+const GeneratingImage = createMarkdownImage({
   labels: useImageLabels,
-  icons: {
-    placeholder: ImageIcon,
-    error: FailedIcon,
-    preview: ViewIcon,
-    gallery: ViewIcon,
-    close: CloseIcon,
-    prev: BackIcon,
-    next: <BackIcon className="rotate-180" aria-hidden="true" />,
-    zoomIn: EnlargeIcon,
-    zoomOut: ReduceIcon,
-    rotateLeft: UndoIcon,
-    rotateRight: <UndoIcon className="-scale-x-100" aria-hidden="true" />,
-    flipX: CompareIcon,
-    flipY: <CompareIcon className="rotate-90" aria-hidden="true" />,
-  },
+  icons: { placeholder: ImageIcon, error: FailedIcon },
+  preview: false,
 })
 
 export function imageFileName(address: string): string {
@@ -97,23 +75,20 @@ export function ProseImage({
   if (status === GENERATING)
     return (
       <span className="omne-image">
-        <GalleryImage alt={alt ?? ''} data-status={GENERATING} />
+        <GeneratingImage alt={alt ?? ''} data-status={GENERATING} />
       </span>
     )
   if (typeof src !== 'string' || !onTheWeb(src))
     return alt ? <span className="omne-prose-image-words">{alt}</span> : null
   return (
-    <span className="omne-image">
-      <GalleryImage src={src} alt={alt ?? ''} loading="lazy" referrerPolicy="no-referrer" />
-      <span className="omne-image-actions">
-        <IconButton
-          label={words.downloadImage}
-          size="icon-compact"
-          onClick={() => void downloadImage(src)}
-        >
-          <DownloadIcon aria-hidden="true" />
-        </IconButton>
-      </span>
-    </span>
+    <Picture src={src} alt={alt ?? ''} loading="lazy" referrerPolicy="no-referrer">
+      <IconButton
+        label={words.downloadImage}
+        size="icon-compact"
+        onClick={() => void downloadImage(src)}
+      >
+        <DownloadIcon aria-hidden="true" />
+      </IconButton>
+    </Picture>
   )
 }

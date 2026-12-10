@@ -319,7 +319,7 @@
     padding: calc(var(--spacing) * 0.5) var(--spacing);
     opacity: 1;
   }
-  .omne-prose .omne-image-actions {
+  .omne-image-actions {
     opacity: 1;
   }
   .omne-prose .omne-table-actions + .omne-table-scroll {
@@ -514,7 +514,7 @@ body > .mermaidTooltip {
   margin: 0;
 }
 
-.omne-prose .omne-image {
+.omne-image {
   position: relative;
   display: inline-block;
   max-width: 100%;
@@ -526,7 +526,7 @@ body > .mermaidTooltip {
   width: fit-content;
   margin-block: calc(var(--spacing) * 4.5);
 }
-.omne-prose .aimd-image {
+.omne-image .aimd-image {
   position: relative;
   display: inline-block;
   max-width: 100%;
@@ -534,20 +534,20 @@ body > .mermaidTooltip {
   box-shadow: var(--omne-elevation-hairline);
   vertical-align: middle;
 }
-.omne-prose .aimd-image img {
+.omne-image .aimd-image img {
   display: block;
   border-radius: inherit;
   max-width: 100%;
   height: auto;
 }
-.omne-prose .aimd-image:is([data-status='loading'], [data-status='error']),
+.omne-image .aimd-image:is([data-status='loading'], [data-status='error']),
 .omne-prose .aimd-image-generating {
   min-width: calc(var(--spacing) * 48);
   min-height: calc(var(--spacing) * 32);
   background: var(--omne-surface-field);
   color: var(--omne-ink-muted);
 }
-.omne-prose .aimd-image-trigger {
+.omne-image .aimd-image-trigger {
   display: block;
   width: 100%;
   padding: 0;
@@ -556,25 +556,22 @@ body > .mermaidTooltip {
   background: none;
   cursor: zoom-in;
 }
-.omne-prose .aimd-image-trigger:disabled {
+.omne-image .aimd-image-trigger:disabled {
   cursor: default;
 }
-.omne-prose .aimd-image-trigger:focus-visible {
+.omne-image .aimd-image-trigger:focus-visible {
   outline: var(--omne-ring-width) solid var(--omne-line-focus);
   outline-offset: calc(-1 * var(--omne-ring-width));
-}
-.omne-prose .aimd-image-cover {
-  display: none;
 }
 .omne-prose .aimd-image-generating {
   border-radius: var(--omne-radius-control);
   box-shadow: var(--omne-elevation-hairline);
 }
-:is(.omne-prose, .aimd-image-preview) .aimd-image-feedback {
+:is(.omne-image, .aimd-image-preview) .aimd-image-feedback {
   position: absolute;
   inset: 0;
 }
-:is(.omne-prose, .aimd-image-preview) :is(.aimd-image-feedback, .aimd-image-generating) {
+:is(.omne-image, .aimd-image-preview) :is(.aimd-image-feedback, .aimd-image-generating) {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -594,7 +591,7 @@ body > .mermaidTooltip {
   justify-content: center;
   line-height: 0;
 }
-.omne-prose .omne-image-actions {
+.omne-image-actions {
   position: absolute;
   right: var(--spacing);
   bottom: var(--spacing);
@@ -606,11 +603,12 @@ body > .mermaidTooltip {
   opacity: 0;
   transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
 }
-.omne-prose .omne-image:has(.aimd-image[data-status='ready']) > .omne-image-actions {
+.omne-image:has(.aimd-image[data-status='ready']) > .omne-image-actions {
   display: flex;
 }
-.omne-prose .omne-image:hover > .omne-image-actions,
-.omne-prose .omne-image:has(:focus-visible) > .omne-image-actions {
+.omne-image:hover > .omne-image-actions,
+.omne-image:has(:focus-visible) > .omne-image-actions,
+.omne-image > .omne-image-actions:has([role='status']) {
   opacity: 1;
 }
 
@@ -632,6 +630,7 @@ dialog.aimd-image-preview {
   overscroll-behavior: contain;
   touch-action: none;
   user-select: none;
+  pointer-events: auto;
   transition: opacity var(--omne-motion-enter) var(--omne-motion-ease-enter);
 }
 dialog.aimd-image-preview::backdrop {
@@ -753,6 +752,16 @@ dialog.aimd-image-preview[data-phase='closing'],
   color: var(--omne-ink-muted);
   font-size: var(--omne-text-caption);
   font-variant-numeric: tabular-nums;
+}
+.omne-picture-lost {
+  margin: 0;
+  padding: calc(var(--spacing) * 0.5) var(--omne-space-inline);
+  border-radius: var(--omne-radius-control);
+  background: var(--omne-surface-overlay);
+  box-shadow: var(--omne-elevation-hairline);
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  line-height: var(--omne-leading-wrapped);
 }
 .aimd-image-preview-actions {
   display: flex;

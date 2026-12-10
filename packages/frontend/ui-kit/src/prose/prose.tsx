@@ -10,6 +10,7 @@ import { removeComments } from '@ai-markdown/react/plugins'
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 
 import { useReducedMotion } from '../motion/motion.ts'
+import { PictureGroup } from '../patterns/picture.tsx'
 import { HEADINGS, jumpTo, sectionId } from './anchors.tsx'
 import { ProseCodeBlock, type HastElement } from './code-block.tsx'
 import { useDarkTheme } from './markdown-diagrams.ts'
@@ -129,15 +130,17 @@ export function Prose({
     <LinkContext.Provider value={links}>
       <WordsContext.Provider value={translations}>
         <StreamContext.Provider value={stream}>
-          <AIMarkdown
-            content={content}
-            streaming={streaming}
-            colorScheme={dark ? 'dark' : 'light'}
-            contentPreprocessors={streaming ? STREAMING_REPAIR : SETTLED}
-            enginePlugins={ENGINE_PLUGINS}
-            customComponents={COMPONENTS}
-            Typography={Typography}
-          />
+          <PictureGroup>
+            <AIMarkdown
+              content={content}
+              streaming={streaming}
+              colorScheme={dark ? 'dark' : 'light'}
+              contentPreprocessors={streaming ? STREAMING_REPAIR : SETTLED}
+              enginePlugins={ENGINE_PLUGINS}
+              customComponents={COMPONENTS}
+              Typography={Typography}
+            />
+          </PictureGroup>
         </StreamContext.Provider>
       </WordsContext.Provider>
     </LinkContext.Provider>
