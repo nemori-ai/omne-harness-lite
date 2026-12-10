@@ -44,7 +44,7 @@ def one(world, sample):
         def fresh():
             state = root / "state"
             shutil.rmtree(state, ignore_errors=True)
-            shutil.copytree(state0, state)
+            shutil.copytree(state0, state, symlinks=True)
             return state
 
         start = world.checks(sample, fresh(), workspace, state0)
