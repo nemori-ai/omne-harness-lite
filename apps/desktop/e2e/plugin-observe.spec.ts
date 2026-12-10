@@ -284,6 +284,10 @@ test('一份 Plugin 借 observe：人在屏上点窗口，标记先于第一帧�
       await expect.poll(() => layers(page).length, { timeout: 30_000 }).toBe(0)
       expect(await menuLabels(app)).toEqual([])
       await expect(said(page)).toHaveText('还没看', { timeout: 60_000 })
+      const asked = await page.evaluate(async () =>
+        (await fetch('/device/observe/frame?lend=lend-4')).json(),
+      )
+      expect(asked).toEqual({ kind: 'no-such-lend' })
       await snap('reloaded')
     })
 
