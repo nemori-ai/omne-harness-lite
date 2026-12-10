@@ -8,6 +8,8 @@ import {
   IconButton,
   Input,
   LoadingIndicator,
+  Picture,
+  PictureGroup,
   RetryIcon,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
@@ -297,7 +299,9 @@ function Chip({ item, onRemove, onRetry }: ChipProps) {
   const retryable = state.kind === 'failed' && (state.ref !== undefined || state.again === true)
   return (
     <li className="omne-media-chip" {...mediaTrayChip.props} data-state={state.kind}>
-      {item.preview === null ? null : <img src={item.preview} alt={`${item.name} 的预览`} />}
+      {item.preview === null ? null : (
+        <Picture src={item.preview} alt={`${item.name} 的预览`} quiet />
+      )}
       <span className="omne-media-chip-name">{item.name}</span>
       <ChipStatus item={item} />
       {retryable ? (
@@ -323,19 +327,21 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
   return (
     <div className="omne-media-tray" {...mediaTray.props} ref={root}>
       {items.length === 0 ? null : (
-        <ul className="omne-media-chips">
-          {items.map(item => (
-            <Chip
-              key={item.id}
-              item={item}
-              onRemove={() => {
-                tray?.remove(item.id)
-                picker.current?.focus()
-              }}
-              onRetry={() => tray?.retry(item.id)}
-            />
-          ))}
-        </ul>
+        <PictureGroup>
+          <ul className="omne-media-chips">
+            {items.map(item => (
+              <Chip
+                key={item.id}
+                item={item}
+                onRemove={() => {
+                  tray?.remove(item.id)
+                  picker.current?.focus()
+                }}
+                onRetry={() => tray?.retry(item.id)}
+              />
+            ))}
+          </ul>
+        </PictureGroup>
       )}
       <Input
         ref={input}

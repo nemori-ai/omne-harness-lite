@@ -35,6 +35,7 @@ export interface ProseTranslations {
   readonly imageLoading: string
   readonly imageLoadFailed: string
   readonly imageGenerating: string
+  readonly originalUnreadable: (reason: string) => string
   readonly openImage: (alt: string) => string
   readonly imagePreview: string
   readonly imageActions: string
@@ -84,6 +85,7 @@ export const PROSE_TRANSLATIONS: ProseTranslations = {
   imageLoading: '图片在载入',
   imageLoadFailed: '图片无法加载',
   imageGenerating: '图片在生成',
+  originalUnreadable: reason => `原图读不出来：${reason}`,
   openImage: alt => (alt === '' ? '看大图' : `看大图：${alt}`),
   imagePreview: '图片预览',
   imageActions: '缩放图片',

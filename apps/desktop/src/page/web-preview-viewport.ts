@@ -2,9 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { WebPreviewCommand, WebPreviewState } from '../shared/preview-bridge.ts'
 import { webViewportVisible } from './web-preview-visibility.ts'
 
-export function useWebPreviewViewport(scope: string, url: string) {
+/** What the isolated view is opened on: a web address, or a document to run. */
+export type PreviewSource = string | Readonly<{ html: string }>
+
+export function useWebPreviewViewport(scope: string, source: PreviewSource) {
   const id = useMemo(() => crypto.randomUUID(), [scope])
-  const [initialUrl] = useState(url)
+  const html = typeof source === 'string' ? undefined : source.html
+  const [initialUrl] = useState(typeof source === 'string' ? source : '')
   const viewport = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<WebPreviewState>({ kind: 'unavailable' })
   const bridge = window.omneDesktop?.webPreview
@@ -13,9 +17,12 @@ export function useWebPreviewViewport(scope: string, url: string) {
     if (!bridge || !element) return
     let live = true
     let opened = false
+    let shown = false
+    let gone = false
     let lastLayout = ''
     const send = async (command: WebPreviewCommand) => {
       const result = await bridge(command)
+      gone = result.kind === 'unavailable'
       if (live)
         setState(current => (JSON.stringify(current) === JSON.stringify(result) ? current : result))
     }
@@ -23,9 +30,16 @@ export function useWebPreviewViewport(scope: string, url: string) {
       const rect = element.getBoundingClientRect()
       const bounds = { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
       const visible = webViewportVisible(element)
-      if (!opened) {
+      // The window holds one view: another opened since took this one's place, so coming back into sight opens again.
+      const back = opened && gone && visible && !shown
+      shown = visible
+      if (!opened || back) {
         opened = true
-        void send({ action: 'open', id, scope, url: initialUrl, bounds })
+        void send(
+          html === undefined
+            ? { action: 'open', id, scope, url: initialUrl, bounds }
+            : { action: 'run', id, scope, html, bounds },
+        )
       }
       const layout = JSON.stringify({ bounds, visible })
       if (layout !== lastLayout) {
@@ -55,6 +69,6 @@ export function useWebPreviewViewport(scope: string, url: string) {
       document.removeEventListener('visibilitychange', update)
       void bridge({ action: 'close', id })
     }
-  }, [bridge, id, scope, initialUrl])
+  }, [bridge, id, scope, initialUrl, html])
   return { id, viewport, state, setState, bridge }
 }

@@ -1,18 +1,19 @@
+import { PreviewTools } from './preview-tools.tsx'
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   LoadingState,
-  SaveReceipt,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState } from 'react'
-import { officePrintCopy, readOffice, type OfficeView } from '../model/office-preview.ts'
+import { officePrintCopy, readOffice, type OfficeView } from '../../model/office-preview.ts'
 import { SlideReader } from './slide-reader.tsx'
 import { WordReader } from './word-reader.tsx'
 import { WorksheetReader } from './worksheet-reader.tsx'
-import type { PrintDocument } from '../model/preview-document.ts'
+import type { PrintDocument } from '../../model/preview-document.ts'
+import { ExportPdfButton, usePdfExport } from './pdf-export.tsx'
+import type { PreviewerProps } from './previewers.ts'
 
 type State = Readonly<
   { kind: 'reading' } | { kind: 'failed'; reason: string } | { kind: 'ready'; view: OfficeView }
@@ -23,11 +24,8 @@ type ReaderProps = Readonly<{
   print?: PrintDocument | undefined
   openWeb?: ((url: string) => void) | undefined
 }>
-export function OfficePreview({
-  bytes,
-  mediaType,
-  ...reader
-}: ReaderProps & Readonly<{ bytes: Uint8Array; mediaType: string }>) {
+export function OfficePreview({ bytes, mediaType, name, print, openWeb }: PreviewerProps) {
+  const reader = { name, print, openWeb }
   const [state, setState] = useState<State>({ kind: 'reading' })
   useEffect(() => {
     let live = true
@@ -62,9 +60,7 @@ function OfficeReader({
   const [selected, setSelected] = useState(0)
   const [rowPage, setRowPage] = useState(0)
   const [columnPage, setColumnPage] = useState(0)
-  const [saving, setSaving] = useState(false)
-  const [status, setStatus] = useState('')
-  const [saved, setSaved] = useState<number>()
+  const exporting = usePdfExport(print)
   const article = useRef<HTMLElement>(null)
   const names =
     view.kind === 'sheets'
@@ -73,32 +69,22 @@ function OfficeReader({
   const chosen = Math.min(selected, Math.max(0, names.length - 1))
   const sheet = view.kind === 'sheets' ? view.sheets[chosen] : undefined
   const scope = view.kind === 'sheets' ? '当前范围' : '当前页'
-  const save = async (whole = false) => {
-    if (!print || !article.current || saving) return
-    setSaving(true)
-    try {
-      const result = await print({
-        displayName: `${name}${!whole && names[chosen] ? ` - ${names[chosen]}` : ''}`,
-        html: whole ? officePrintCopy(view) : article.current.innerHTML,
-      })
-      setStatus(result.kind === 'failed' ? result.reason : '')
-      setSaved(result.kind === 'saved' ? Date.now() : undefined)
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'PDF 导出失败')
-    } finally {
-      setSaving(false)
-    }
-  }
+  const save = (whole = false) =>
+    exporting.run(() =>
+      article.current === null
+        ? undefined
+        : {
+            displayName: `${name}${!whole && names[chosen] ? ` - ${names[chosen]}` : ''}`,
+            html: whole ? officePrintCopy(view) : article.current.innerHTML,
+          },
+    )
   return (
     <div className="omne-office-reader">
-      <div className="omne-office-toolbar">
-        <strong>{view.kind === 'slides' ? 'PowerPoint' : 'Excel'}</strong>
-        {print && (
+      <PreviewTools>
+        {exporting.offered && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" disabled={saving}>
-                导出 PDF
-              </Button>
+              <ExportPdfButton exporting={exporting} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => void save(true)}>
@@ -108,9 +94,8 @@ function OfficeReader({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-      </div>
-      {status && <p role="status">{status}</p>}
-      <SaveReceipt at={saved} />
+      </PreviewTools>
+      {exporting.receipt}
       {view.kind === 'sheets' ? (
         <WorksheetReader
           sheets={view.sheets}

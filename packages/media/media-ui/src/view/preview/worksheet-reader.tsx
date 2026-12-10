@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@omne-harness/ui-kit'
-import { officeColumn, type WorksheetView } from '../model/office-preview.ts'
+import { officeColumn, type WorksheetView } from '../../model/office-preview.ts'
 
 import {
   moveCell,
@@ -16,7 +16,7 @@ import {
   type CellPosition,
   WORKSHEET_ROWS as ROWS,
   WORKSHEET_COLUMNS as COLUMNS,
-} from '../model/worksheet-navigation.ts'
+} from '../../model/worksheet-navigation.ts'
 const addressOf = (row: number, column: number) => `${officeColumn(column)}${row + 1}`
 
 function Pages({

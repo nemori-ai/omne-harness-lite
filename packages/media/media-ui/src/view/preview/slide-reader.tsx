@@ -2,7 +2,7 @@ import { BackIcon, ChoiceList, ChoiceRow, IconButton } from '@omne-harness/ui-ki
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { emptySlideWheel, slideAfterWheel, slideWheel } from './slide-wheel.ts'
 
-import { PAGING_KEYS, pageStep as slideStep } from '../model/page-step.ts'
+import { PAGING_KEYS, pageStep as slideStep } from '../../model/page-step.ts'
 
 export { slideStep }
 

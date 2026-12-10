@@ -5,7 +5,7 @@ import {
   slideWheel,
   SLIDE_WHEEL_GAP_MS,
   type SlideWheelSample,
-} from '../src/view/slide-wheel.ts'
+} from '../src/view/preview/slide-wheel.ts'
 const sample = (extra: Partial<SlideWheelSample> = {}): SlideWheelSample => ({
   deltaX: 0,
   deltaY: 100,

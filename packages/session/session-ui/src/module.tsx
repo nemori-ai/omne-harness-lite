@@ -155,7 +155,7 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
     source: BlockSource,
     fallback: ReactNode,
     point: ReadsPoint,
-    preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
+    preview?: Pick<SessionBlockSubject, 'preview' | 'delivered' | 'openPreview' | 'openWeb'>,
   ) => (
     <ReadBlock
       reads={reads}

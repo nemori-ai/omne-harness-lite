@@ -1,7 +1,8 @@
 import { BackIcon, IconButton, LoadingState } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy, PDFDocumentLoadingTask } from 'unpdf/pdfjs'
-import { PAGING_KEYS, pageStep } from '../model/page-step.ts'
+import { PAGING_KEYS, pageStep } from '../../model/page-step.ts'
+import { PreviewTools } from './preview-tools.tsx'
 
 /** Where the host serves pdf.js's character maps and standard fonts, for PDFs that do not embed their fonts. */
 export type PdfData = Readonly<{ cMapUrl: string; standardFontDataUrl: string }>
@@ -71,17 +72,29 @@ export function PdfPages({
   const turn = (key: string) => setPage(pageStep(page - 1, pdf.numPages, key) + 1)
   return (
     <div className="omne-media-pages">
-      <nav aria-label="PDF 分页">
-        <IconButton label="上一页" disabled={page === 1} onClick={() => turn('PageUp')}>
-          <BackIcon aria-hidden="true" />
-        </IconButton>
-        <span aria-live="polite">
-          第 {page} / {pdf.numPages} 页
-        </span>
-        <IconButton label="下一页" disabled={page >= pdf.numPages} onClick={() => turn('PageDown')}>
-          <BackIcon aria-hidden="true" className="omne-media-forward" />
-        </IconButton>
-      </nav>
+      <PreviewTools>
+        <nav aria-label="PDF 分页" className="omne-preview-pager">
+          <IconButton
+            label="上一页"
+            size="icon-compact"
+            disabled={page === 1}
+            onClick={() => turn('PageUp')}
+          >
+            <BackIcon aria-hidden="true" />
+          </IconButton>
+          <span aria-live="polite">
+            第 {page} / {pdf.numPages} 页
+          </span>
+          <IconButton
+            label="下一页"
+            size="icon-compact"
+            disabled={page >= pdf.numPages}
+            onClick={() => turn('PageDown')}
+          >
+            <BackIcon aria-hidden="true" className="omne-media-forward" />
+          </IconButton>
+        </nav>
+      </PreviewTools>
       <div className="omne-media-stage">
         <canvas
           ref={canvas}

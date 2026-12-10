@@ -91,7 +91,7 @@ type DrawnProps = Readonly<{
 function Drawn({ client, tenant, medium, facts, frame }: DrawnProps) {
   const content = useMemo(() => ({ kind: facts.kind, ref: medium, facts }), [facts, medium])
   const Block = MEDIA_BLOCKS[frame === 'search' ? 'file' : facts.kind]
-  return <Block client={client} tenant={tenant} content={content} opens="over" />
+  return <Block client={client} tenant={tenant} content={content} />
 }
 
 export type CanvasFilesProps = Readonly<{
