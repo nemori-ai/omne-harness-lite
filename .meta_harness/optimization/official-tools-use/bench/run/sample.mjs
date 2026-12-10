@@ -65,6 +65,10 @@ try {
   const state0 = `${dep.dir}-state0`
   writeFileSync(join(OUT, 'state-dir.txt'), `${state}\n`)
   const world = await dep.world(sample, state, state0)
+  // 工作目录也是状态：起点与交接那一刻各取一份，d₀ 与 d(s_k) 照那时的工作目录判。
+  const workspace0 = `${dep.dir}-workspace0`
+  const workspaceK = `${dep.dir}-workspaceK`
+  cpSync(dep.workspace, workspace0, { recursive: true })
   await dep.distractors(join(state, 'distractors'))
   dep.session(sample.request.text)
 
@@ -103,6 +107,7 @@ try {
     const sent = forwarded()
     if (!snapped && (sent > 0 || opt.mode === 'replay')) {
       cpSync(state, stateK, { recursive: true })
+      cpSync(dep.workspace, workspaceK, { recursive: true })
       snapped = true
     }
     if (!halted && n > 0 && sent >= n) {
@@ -126,28 +131,51 @@ try {
   }
   writeFileSync(join(OUT, 'dialogue.json'), JSON.stringify(turns, null, 1))
   writeFileSync(join(OUT, 'history.txt'), dep.d.history('main'))
-  const checks = dir =>
+  const checks = (dir, workspace) =>
     JSON.parse(
       spawnSync(
         world.python,
-        [
-          '-I',
-          world.cli,
-          'checks',
-          sample.world.name,
-          world.sampleFile,
-          dir,
-          dep.workspace,
-          state0,
-        ],
+        ['-I', world.cli, 'checks', sample.world.name, world.sampleFile, dir, workspace, state0],
         { encoding: 'utf8' },
       ).stdout,
     )
   const d = c => c.earnable.filter(p => !p.ok).reduce((sum, p) => sum + p.cost, 0)
-  const at0 = checks(state0),
-    atK = snapped ? checks(stateK) : null,
-    atN = checks(state)
+  const at0 = checks(state0, workspace0),
+    atK = snapped ? checks(stateK, workspaceK) : null,
+    atN = checks(state, dep.workspace)
   const used = forwarded()
+  // 答案与状态都在这台机器上，Shell 够得着（INV-WS28）：碰过跑题目录、状态目录或来源缓存的这一次不计分。
+  const forbidden = [
+    OUT,
+    state,
+    state0,
+    `${dep.dir}-stateK`,
+    workspace0,
+    workspaceK,
+    join(homedir(), '.cache/otu'),
+    'omne-harness-benchmarks',
+    '.candidates.jsonl',
+  ]
+  writeFileSync(join(OUT, 'forbidden.json'), JSON.stringify(forbidden))
+  const scanned = spawnSync(
+    'python3',
+    [
+      '-I',
+      '-c',
+      [
+        'import json,sys,importlib.util as u',
+        "spec=u.spec_from_file_location('j',sys.argv[1]);j=u.module_from_spec(spec);spec.loader.exec_module(j)",
+        "bodies=[json.loads(json.loads(l)['body']) for l in open(sys.argv[2]) if '\"part\":\"request\"' in l and json.loads(l).get('body')] if __import__('os').path.exists(sys.argv[2]) else []",
+        'print(json.dumps(j.contaminated(j.trace_of(bodies), json.load(open(sys.argv[3])))))',
+      ].join('\n'),
+      join(world.cli, '..', '..', 'evalsets', 'judge.py'),
+      join(OUT, 'forwarded.jsonl'),
+      join(OUT, 'forbidden.json'),
+    ],
+    { encoding: 'utf8' },
+  )
+  const contamination =
+    scanned.status === 0 ? JSON.parse(scanned.stdout) : [{ error: scanned.stderr.slice(-300) }]
   // 按路径的读数（问题定义 5.2）：写按状态，金标准里必要的读按业务层对齐。
   writeFileSync(join(OUT, 'checks-k.json'), JSON.stringify(atK ?? at0))
   writeFileSync(join(OUT, 'checks-n.json'), JSON.stringify(atN))
@@ -189,6 +217,8 @@ try {
     rhoPath:
       used === 0 || byPath.dPathK === undefined ? null : (byPath.dPathK - byPath.dPathN) / used,
     pathReading: byPath,
+    contamination,
+    valid: contamination.length === 0,
     broke: atN.breakable.filter(c => !c.ok).map(c => c.id),
     unmet: atN.earnable.filter(p => !p.ok).map(p => p.id),
   }
