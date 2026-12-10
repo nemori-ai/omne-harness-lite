@@ -4,6 +4,7 @@ import {
   createMemoryByteStore,
   createMemoryMediaIndex,
   createMemoryMedium,
+  detectBySignature,
 } from '@omne-harness/media-contract/testing'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
@@ -68,7 +69,15 @@ async function tree() {
   const index = await ctx.plugin(Index)
   await ctx.plugin(Image)
   const timer = { after: () => () => undefined }
-  await ctx.plugin(createMediaPlugin({ config: CONFIG, writeTo: store.name, timer, clock: CLOCK }))
+  await ctx.plugin(
+    createMediaPlugin({
+      config: CONFIG,
+      writeTo: store.name,
+      timer,
+      clock: CLOCK,
+      detect: detectBySignature,
+    }),
+  )
   const stores = await ctx.plugin({
     name: 'memory-store',
     inject: [mediaStoresKey],
@@ -172,7 +181,15 @@ describe('the media entry for Cordis', () => {
   it('does not start without the registry and each port, and leaves with the port it reads', async () => {
     const ctx = new Context()
     const timer = { after: () => () => undefined }
-    await ctx.plugin(createMediaPlugin({ config: CONFIG, writeTo: 'memory', timer, clock: CLOCK }))
+    await ctx.plugin(
+      createMediaPlugin({
+        config: CONFIG,
+        writeTo: 'memory',
+        timer,
+        clock: CLOCK,
+        detect: detectBySignature,
+      }),
+    )
     await ctx.plugin(DynamisService)
     await ctx.plugin(mediaStoresPlugin)
     await ctx.plugin(Image)

@@ -22,6 +22,7 @@ import {
   createMemoryByteStore,
   createMemoryMediaIndex,
   createMemoryMedium,
+  detectBySignature,
 } from '@omne-harness/media-contract/testing'
 import { createMedia, type MediaConfig } from '@omne-harness/media'
 
@@ -194,6 +195,7 @@ export function world(config: Partial<MediaConfig> = {}) {
       writeTo: store.name,
       index: crash.wrap(index),
       image: image.codec,
+      detect: detectBySignature,
       clock,
       timer,
       maintenance: tenant => void woken.push(tenant),

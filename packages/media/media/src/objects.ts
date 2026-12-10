@@ -1,5 +1,7 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
+  MEASURED_IMAGE_TYPES,
+  acceptsMediaType,
   modalityOf,
   matchesMediaType,
   mp3Facts,
@@ -22,6 +24,8 @@ export type Measured = Outcome<
   MediaFacts,
   Readonly<{ kind: 'type-mismatch' } | { kind: 'over-budget' }>
 >
+
+export const UNTYPED = 'application/octet-stream'
 
 const invalidReference = fail<InvalidReference>({ kind: 'invalid-reference' })
 const materialUnavailable = fail<MaterialUnavailable>({ kind: 'material-unavailable' })
@@ -114,10 +118,17 @@ export function createObjects(deps: MediaDependencies) {
     }
   }
 
-  async function measure(mediaType: string, bytes: Uint8Array): Promise<Measured> {
-    if (!matchesMediaType(mediaType, bytes)) return fail({ kind: 'type-mismatch' })
+  async function measure(
+    mediaType: string,
+    bytes: Uint8Array,
+    shown?: string | null,
+  ): Promise<Measured> {
+    const detected = shown === undefined ? await deps.detect(bytes) : shown
+    if (!matchesMediaType(mediaType, bytes, detected)) return fail({ kind: 'type-mismatch' })
     const modality = modalityOf(mediaType)
     if (modality === 'file' || modality === 'video') return succeed({ kind: 'file' })
+    if (modality === 'image' && !MEASURED_IMAGE_TYPES.includes(mediaType))
+      return succeed({ kind: 'file' })
     if (modality === 'voice') {
       const facts = wavFacts(bytes) ?? mp3Facts(bytes)
       return facts === null ? fail({ kind: 'type-mismatch' }) : succeed({ kind: 'voice', ...facts })
@@ -127,6 +138,22 @@ export function createObjects(deps: MediaDependencies) {
       return fail({ kind: probed.failure.kind === 'over-budget' ? 'over-budget' : 'type-mismatch' })
     const { widthPixels, heightPixels } = probed.ok
     return succeed({ kind: 'image', widthPixels, heightPixels })
+  }
+
+  async function recognizedOrUntyped(
+    bytes: Uint8Array,
+  ): Promise<Readonly<{ mediaType: string; facts: MediaFacts }>> {
+    const shown = await deps.detect(bytes)
+    if (
+      shown !== null &&
+      shown !== UNTYPED &&
+      acceptsMediaType(shown) &&
+      bytes.byteLength <= deps.config.maxBytes[modalityOf(shown)]
+    ) {
+      const measured = await measure(shown, bytes, shown)
+      if ('ok' in measured) return { mediaType: shown, facts: measured.ok }
+    }
+    return { mediaType: UNTYPED, facts: { kind: 'file' } }
   }
 
   /** Deletes an object that is marked deleting: its bytes first, its row last. */
@@ -207,7 +234,18 @@ export function createObjects(deps: MediaDependencies) {
   }
 
   const keep = keeping(deps, { storeOf, discard, settle })
-  return { storeOf, committed, measure, erase, discard, settle, resolve, whole, keep }
+  return {
+    storeOf,
+    committed,
+    measure,
+    recognized: recognizedOrUntyped,
+    erase,
+    discard,
+    settle,
+    resolve,
+    whole,
+    keep,
+  }
 }
 
 export type Objects = ReturnType<typeof createObjects>

@@ -1,6 +1,6 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
-  KNOWN_MEDIA_TYPES,
+  acceptsMediaType,
   modalityOf,
   type MediaRow,
   type MediaUnavailable,
@@ -56,7 +56,7 @@ async function begin(
   if (!UPLOAD.test(input.upload)) return fail({ kind: 'invalid', field: 'upload' })
   if (!Number.isSafeInteger(input.bytes) || input.bytes < 1)
     return fail({ kind: 'invalid', field: 'bytes' })
-  if (!KNOWN_MEDIA_TYPES.includes(input.mediaType)) return fail({ kind: 'unsupported-type' })
+  if (!acceptsMediaType(input.mediaType)) return fail({ kind: 'unsupported-type' })
   const limit = config.maxBytes[modalityOf(input.mediaType)]
   if (input.bytes > limit) return fail({ kind: 'too-large', limit })
   const key = deps.newKey()

@@ -1,61 +1,41 @@
 import { OFFICE_MEDIA_TYPES, officePackageMatches } from './office.ts'
 import type { Modality } from './values.ts'
 
-type Signature = Readonly<{
-  mediaType: string
-  offset: number
-  bytes: readonly number[]
-  /** Bits compared instead of whole bytes, and the shortest head the signature can be read from. */
-  masks?: readonly number[]
-  minLength?: number
-  also?: Readonly<{ offset: number; bytes: readonly number[] }>
-}>
-
-const ascii = (text: string): number[] => Array.from(text, character => character.charCodeAt(0))
-
-const SIGNATURES: readonly Signature[] = [
-  { mediaType: 'image/png', offset: 0, bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
-  { mediaType: 'image/jpeg', offset: 0, bytes: [0xff, 0xd8, 0xff] },
-  {
-    mediaType: 'image/webp',
-    offset: 0,
-    bytes: ascii('RIFF'),
-    also: { offset: 8, bytes: ascii('WEBP') },
-  },
-  {
-    mediaType: 'audio/wav',
-    offset: 0,
-    bytes: ascii('RIFF'),
-    also: { offset: 8, bytes: ascii('WAVE') },
-  },
-  { mediaType: 'video/mp4', offset: 4, bytes: ascii('ftyp') },
-  { mediaType: 'audio/mpeg', offset: 0, bytes: ascii('ID3'), minLength: 10 },
-  { mediaType: 'audio/mpeg', offset: 0, bytes: [0xff, 0xe0], masks: [0xff, 0xe0], minLength: 4 },
-  { mediaType: 'application/pdf', offset: 0, bytes: ascii('%PDF-') },
-]
-
-function at(
-  head: Uint8Array,
-  offset: number,
-  bytes: readonly number[],
-  masks: readonly number[] = [],
-): boolean {
-  return bytes.every((byte, index) => (head[offset + index]! & (masks[index] ?? 0xff)) === byte)
-}
-
-/** The media types this group takes in. A type outside it is refused before any byte. */
 const TEXT_TYPES = ['text/plain', 'text/markdown', 'text/html', 'text/csv', 'application/json']
-export const KNOWN_MEDIA_TYPES: readonly string[] = [
-  ...SIGNATURES.map(item => item.mediaType),
+
+/** The media types this group takes in: a name, or every subtype of a family. A type outside it is refused before any byte. */
+export const ACCEPTED_MEDIA_TYPES: readonly string[] = [
+  'image/*',
+  'video/*',
+  'audio/wav',
+  'audio/mpeg',
+  'application/pdf',
   ...TEXT_TYPES,
   ...OFFICE_MEDIA_TYPES,
   'application/octet-stream',
 ]
 
-export function matchesMediaType(mediaType: string, bytes: Uint8Array): boolean {
+/** The pictures whose width and height are read when they come in; another picture is kept unmeasured. */
+export const MEASURED_IMAGE_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/webp']
+
+const WELL_FORMED = /^[a-z]+\/[a-z0-9][a-z0-9.+-]*$/
+
+export function acceptsMediaType(mediaType: string): boolean {
+  if (!WELL_FORMED.test(mediaType)) return false
+  return ACCEPTED_MEDIA_TYPES.some(accepted =>
+    accepted.endsWith('/*') ? mediaType.startsWith(accepted.slice(0, -1)) : accepted === mediaType,
+  )
+}
+
+/** Whether bytes are what a media type says. `detected` is the type their signature shows, or null when they show none. */
+export function matchesMediaType(
+  mediaType: string,
+  bytes: Uint8Array,
+  detected: string | null,
+): boolean {
   if (OFFICE_MEDIA_TYPES.includes(mediaType)) return officePackageMatches(mediaType, bytes)
   if (mediaType === 'application/octet-stream') return true
-  if (!TEXT_TYPES.includes(mediaType)) return sniffMediaType(bytes) === mediaType
+  if (!TEXT_TYPES.includes(mediaType)) return detected === mediaType
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
     if (mediaType === 'application/json') JSON.parse(text)
@@ -63,17 +43,6 @@ export function matchesMediaType(mediaType: string, bytes: Uint8Array): boolean 
   } catch {
     return false
   }
-}
-
-/** The media type the first bytes show, or null when they show none of the known types. */
-export function sniffMediaType(head: Uint8Array): string | null {
-  for (const signature of SIGNATURES) {
-    if (head.length < (signature.minLength ?? signature.offset + signature.bytes.length)) continue
-    if (!at(head, signature.offset, signature.bytes, signature.masks ?? [])) continue
-    if (signature.also && !at(head, signature.also.offset, signature.also.bytes)) continue
-    return signature.mediaType
-  }
-  return null
 }
 
 export function modalityOf(mediaType: string): Modality {
