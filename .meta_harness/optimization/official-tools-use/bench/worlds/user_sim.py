@@ -1,4 +1,4 @@
-"""有人值守时答 agent 的模拟用户（问题定义 8.4）。系统提示词原样取 τ² 自己的用户模拟器，不另写。
+"""有人值守时答 agent 的模拟用户（问题定义 8.4）。系统提示词取世界自己的（world.user_system_prompt），没有就原样取 τ² 的用户模拟器，不另写。
 
 用法：python -I user_sim.py <样本.json> <对话.json> <型号>
 对话是 [{"role": "user"|"agent", "text": ...}]，第一条是用户的开场。打印 {"text": ..., "stop": bool, "usage": {...}}。
@@ -26,12 +26,24 @@ def instructions_of(sample):
     return json.dumps(sample.get("user_scenario"), ensure_ascii=False)
 
 
+def system_prompt(sample, model):
+    """世界自带用户模拟器提示词的（如 ECom-Bench）用它自己的；别的用 τ² 的。"""
+    import importlib.util
+    path = pathlib.Path(__file__).resolve().parent / sample["world"]["name"] / "world.py"
+    spec = importlib.util.spec_from_file_location("world", path)
+    world = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(world)
+    if hasattr(world, "user_system_prompt"):
+        return world.user_system_prompt(sample)
+    from tau2.user.user_simulator import UserSimulator
+    return UserSimulator(instructions=instructions_of(sample), llm=model).system_prompt
+
+
 def main():
     sample = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
     conversation = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
     model = sys.argv[3]
-    from tau2.user.user_simulator import UserSimulator
-    system = UserSimulator(instructions=instructions_of(sample), llm=model).system_prompt
+    system = system_prompt(sample, model)
     # 模拟器这一侧角色对调：agent 说的是「user」，模拟用户自己说过的是「assistant」。
     messages = [{"role": "system", "content": system}]
     messages += [{"role": "assistant" if turn["role"] == "user" else "user", "content": turn["text"]} for turn in conversation]
