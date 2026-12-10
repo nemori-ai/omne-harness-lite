@@ -16,7 +16,7 @@ cd "$here" || exit 2
 expected() {
   case "$1" in
     bad-scan-only-active-liveness | bad-drop-on-denied | bad-open-ignored | bad-no-abandon) echo 13 ;;
-    gone-bad-call-kept | gone-bad-maint-keeps) echo 13 ;;
+    gone-bad-call-kept | gone-bad-maint-keeps | gone-bad-sweep-forgets | gone-bad-ended-as-swept) echo 13 ;;
     gone-bad-* | gone-witness-*) echo 12 ;;
     bad-* | witness-*) echo 12 ;;
     *) echo 0 ;;
@@ -34,7 +34,7 @@ if [ $# -gt 1 ]; then
   shift
   cfgs=("$@")
 else
-  cfgs=(positive positive-many-losses witness-cancelled-then-lost witness-observing-then-lost witness-settled witness-bounded-then-open witness-abandoned-open witness-abandoned-stuck bad-scan-only-active bad-scan-only-active-liveness bad-drop-on-denied bad-takeover-attempts bad-open-ignored bad-no-abandon bad-abandon-active gone-positive gone-witness-voided gone-witness-late-result gone-witness-saved-on-tombstone gone-bad-call-kept gone-bad-void-on-any-end gone-bad-maint-keeps)
+  cfgs=(positive positive-many-losses witness-cancelled-then-lost witness-observing-then-lost witness-settled witness-bounded-then-open witness-abandoned-open witness-abandoned-stuck bad-scan-only-active bad-scan-only-active-liveness bad-drop-on-denied bad-takeover-attempts bad-open-ignored bad-no-abandon bad-abandon-active gone-positive gone-witness-voided gone-witness-late-result gone-witness-saved-on-tombstone gone-bad-call-kept gone-bad-void-on-any-end gone-bad-maint-keeps gone-witness-swept-while-owed gone-bad-sweep-forgets gone-bad-ended-as-swept)
 fi
 
 : > "$out/summary.txt"

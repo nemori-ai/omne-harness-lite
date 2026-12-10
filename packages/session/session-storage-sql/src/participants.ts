@@ -58,6 +58,7 @@ export const SESSION_WORK_HANDLER = 'session.work'
 export const SESSION_INPUT_HANDLER = 'session.input'
 export const SESSION_EXECUTION_HANDLER = 'session.execution'
 export const SESSION_EXECUTION_SESSION_HANDLER = 'session.execution-session'
+export const SESSION_EXECUTION_RUN_END_HANDLER = 'session.execution-run-end'
 export const SESSION_ENTRY_MESSAGE_HANDLER = 'session.entry-message'
 export const SESSION_COMPACTION_INPUT_CHECK_HANDLER = 'session.compaction-input-check'
 export const SESSION_INPUT_SOURCES_HANDLER = 'session.input-sources'
@@ -766,10 +767,12 @@ export {
 
 export {
   decodeSessionExecution,
+  decodeSessionExecutionRunEnd,
   readSessionExecution,
   type SessionExecution,
   type SessionExecutionAnswer,
   type SessionExecutionRead,
+  type SessionExecutionRunEnd,
 } from './execution-read.ts'
 
 /** The model call a forked session continues, and the session it was forked from. */
