@@ -81,7 +81,7 @@ import { SessionKeptValues } from './kept-values.ts'
 import { sessionLoopGraphs } from './loop-graphs.ts'
 import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
-import { createRequestContents } from './request-contents.ts'
+import { createRequestContents, sessionPlacesOf } from './request-contents.ts'
 import { readGuidanceHistory } from './guidance-history.ts'
 import { createModelReminders } from './model-reminders.ts'
 import { forwardedWrites } from './journal-writes.ts'
@@ -857,6 +857,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
     let stopped = false
     ctx.effect(() => () => void (stopped = true))
     const { combinationVersion, manifestDigest } = config
+    const places = sessionPlacesOf(where)
     new SessionLogRequestContents(
       ctx,
       createRequestContents<unknown>({
@@ -865,6 +866,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
         sessionAccessCheck: ctx.sessionAccessCheck,
         combination: { combinationVersion, manifestDigest },
         stopped: () => stopped,
+        ...(places === undefined ? {} : { places }),
       }),
     )
     new SessionLogExecutionLog(ctx, routed.openTenant, where)
