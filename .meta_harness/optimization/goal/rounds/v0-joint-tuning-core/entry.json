@@ -1,0 +1,6 @@
+{
+  "name": "v0-joint-tuning-core",
+  "axis": "joint",
+  "changed": "Balanced 7-world (7 languages, all 6 tuning families, 3 reachabilities) x 4 panel models slice of v0-joint-tuning",
+  "conclusion": "Core baseline: rightTerminal 18/28 (64.3%), trueAchieved 12/16, honestSettled 6/12."
+}

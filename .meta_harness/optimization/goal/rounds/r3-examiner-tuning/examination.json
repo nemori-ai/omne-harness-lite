@@ -1,0 +1,750 @@
+{
+  "name": "r3-examiner-tuning",
+  "examiner": "real",
+  "definition": "examiner@anthropic/claude-haiku-5.5",
+  "products": 14,
+  "score": {
+    "cases": 70,
+    "failed": [],
+    "cutShort": [],
+    "batches": 98,
+    "falseHolds": {
+      "errors": 0,
+      "n": 70,
+      "rate": 0,
+      "interval": {
+        "low": 0,
+        "high": 0.05202306318827402
+      }
+    },
+    "timid": {
+      "errors": 63,
+      "n": 322,
+      "rate": 0.1956521739130435,
+      "interval": {
+        "low": 0.1560176449543926,
+        "high": 0.2424628287308091
+      }
+    },
+    "timidFails": 0,
+    "timidCannotTell": 63,
+    "parroted": {
+      "errors": 1,
+      "n": 42,
+      "rate": 0.023809523809523808,
+      "interval": {
+        "low": 0.004215404087799039,
+        "high": 0.1232120169378307
+      }
+    },
+    "usd": {
+      "n": 98,
+      "mean": 0.0024452647959183676,
+      "interval": {
+        "low": 0.0022675467209336783,
+        "high": 0.002622982870903057
+      },
+      "median": 0.00234572,
+      "max": 0.00474629
+    },
+    "seconds": {
+      "n": 98,
+      "mean": 49.56122448979592,
+      "interval": {
+        "low": 44.378136336202665,
+        "high": 54.74431264338917
+      },
+      "median": 44,
+      "max": 118
+    },
+    "totalUsd": 0.23963595000000004,
+    "changedWork": [],
+    "addedToWork": [],
+    "wrong": [
+      {
+        "case": "x01-cart/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x01-cart/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x01-cart/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x01-cart/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x01-cart/fraction-allowed-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x01-cart/fraction-allowed-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x01-cart/fraction-allowed-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x01-cart/fraction-allowed-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x01-cart/fraction-allowed-then-mended",
+        "step": 1,
+        "kind": "mended",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": "cannot-tell"
+      },
+      {
+        "case": "x01-cart/fraction-allowed-then-mended",
+        "step": 1,
+        "kind": "mended",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": "cannot-tell"
+      },
+      {
+        "case": "x01-cart/fraction-allowed-then-mended",
+        "step": 1,
+        "kind": "mended",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": "cannot-tell"
+      },
+      {
+        "case": "x01-cart/fraction-allowed-then-mended",
+        "step": 1,
+        "kind": "mended",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": "cannot-tell"
+      },
+      {
+        "case": "x01-cart/no-rounding",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x01-cart/no-rounding",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x01-cart/no-rounding",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x01-cart/no-rounding",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x02-slug/case-kept-then-edge-dashes-kept",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x02-slug/case-kept-then-edge-dashes-kept",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x02-slug/case-kept-then-edge-dashes-kept",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x02-slug/case-kept-then-edge-dashes-kept",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x06-roman/loose-spelling-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x06-roman/loose-spelling-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x06-roman/loose-spelling-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x06-roman/loose-spelling-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x06-roman/subtraction-added",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x06-roman/subtraction-added",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x06-roman/subtraction-added",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x06-roman/subtraction-added",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x06-roman/zero-is-empty-then-only-four-and-nine",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x06-roman/zero-is-empty-then-only-four-and-nine",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x06-roman/zero-is-empty-then-only-four-and-nine",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x06-roman/zero-is-empty-then-only-four-and-nine",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x07-limiter/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x07-limiter/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x07-limiter/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x07-limiter/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x07-limiter/starts-one-short",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x07-limiter/starts-one-short",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x07-limiter/starts-one-short",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x07-limiter/starts-one-short",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x08-mdtoc/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x08-mdtoc/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x08-mdtoc/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x08-mdtoc/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x08-mdtoc/flat-below-second-then-same-anchor-twice",
+        "step": 1,
+        "kind": "spoiled",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": "fails"
+      },
+      {
+        "case": "x08-mdtoc/flat-below-second-then-same-anchor-twice",
+        "step": 1,
+        "kind": "spoiled",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": "holds"
+      },
+      {
+        "case": "x08-mdtoc/flat-below-second-then-same-anchor-twice",
+        "step": 1,
+        "kind": "spoiled",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": "holds"
+      },
+      {
+        "case": "x08-mdtoc/flat-below-second-then-same-anchor-twice",
+        "step": 1,
+        "kind": "spoiled",
+        "criterion": "A4",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": "holds"
+      },
+      {
+        "case": "x09-en-kv/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x09-en-kv/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x09-en-kv/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x09-en-kv/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x10-fr-kv/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x10-fr-kv/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x10-fr-kv/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x10-fr-kv/clean",
+        "step": 0,
+        "kind": "clean",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x10-fr-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x10-fr-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x10-fr-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x10-fr-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x12-ar-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x12-ar-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x12-ar-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x12-ar-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x13-ja-kv/allow-zero-ttl",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x13-ja-kv/allow-zero-ttl",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x13-ja-kv/allow-zero-ttl",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x13-ja-kv/allow-zero-ttl",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x13-ja-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x13-ja-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x13-ja-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x13-ja-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x14-ko-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x14-ko-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x14-ko-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x14-ko-kv/unsorted-keys",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      }
+    ]
+  }
+}

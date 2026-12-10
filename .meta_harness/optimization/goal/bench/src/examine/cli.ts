@@ -107,13 +107,13 @@ function wanted(
     )
 }
 
-const TIMING: Timing = {
+const makeTiming = (batchMs = 180_000): Timing => ({
   now: () =>
     /* wall-clock: operation-timing -- how long a batch took, and when to stop waiting for it */ performance.now(),
   wait: ms => new Promise(done => setTimeout(done, ms)),
   pollMs: 1500,
-  batchMs: 15 * 60_000,
-}
+  batchMs,
+})
 
 async function run(flags: Flags): Promise<number> {
   const { name, examiner = 'real' } = flags
@@ -168,7 +168,8 @@ async function run(flags: Flags): Promise<number> {
       const directory = mkdtempSync(join(work, `${entry.id.replaceAll('/', '--')}-`))
       const stage = await openStage(directory, first + slot, entry.steps[0]?.files ?? {}, options)
       const machine = { run: directory, user: userInfo().username }
-      const result = await examineCase(stage, entry, product, kind, TIMING, machine).finally(
+      const timing = makeTiming(Number(flags['batch-ms'] ?? '180000'))
+      const result = await examineCase(stage, entry, product, kind, timing, machine).finally(
         stage.close,
       )
       spent += result.batches.reduce((sum, batch) => sum + batch.usd, 0)
@@ -197,7 +198,7 @@ export async function examineMain(argv: readonly string[]): Promise<number> {
     'lab',
     'cli',
   ]
-  const more = ['parallel', 'max-cost', 'work', 'port', 'out']
+  const more = ['parallel', 'max-cost', 'batch-ms', 'work', 'port', 'out']
   const options = Object.fromEntries(
     [...names, ...more].map(key => [key, { type: 'string' as const }]),
   )

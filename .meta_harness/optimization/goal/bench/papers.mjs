@@ -1,9 +1,10 @@
 // Renders the tables of the two method papers of the goal topic from the kept results (data/manifest.json, the parents,
 // rounds/<name>/{report,compare,examination}.json) between `<!-- table:<name> -->` and `<!-- /table -->` markers.
 // No number in those tables is typed by hand. usage: node bench/papers.mjs [--check]
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 
 const TOPIC = new URL('../', import.meta.url)
+const has = path => existsSync(new URL(path, TOPIC))
 const json = path => JSON.parse(readFileSync(new URL(path, TOPIC), 'utf8'))
 const round = (name, file) => json(`rounds/${name}/${file}`)
 const pct = (x, digits = 1) => `${(100 * x).toFixed(digits)}%`
@@ -240,10 +241,281 @@ function examiners() {
     }),
   )
 }
-const TABLES = { data, families, gauge, heldout, discrimination, ablation, examiners }
+function worldsets() {
+  const s = json('data/manifest.json').sets
+  return table(
+    ['子集', '调优集（`tuning`）', '留出集（`heldout`）', '新鲜集（`fresh`）', '用途'],
+    [
+      [
+        '`worlds` 任务世界',
+        `${s.worlds.slices.tuning}（含诊断片 ${s.worlds.diagnostic}）`,
+        s.worlds.slices.heldout,
+        s.worlds.slices.fresh,
+        '起草、驱动、联合端到端与两条下界参照线（七语种、双场景、三可达性）',
+      ],
+      [
+        '`parents` 判定母本',
+        `${s.parents.slices.tuning} 份母本`,
+        `${s.parents.slices.heldout} 份母本（336 用例）`,
+        `${s.parents.slices.fresh} 份母本（168 用例）`,
+        '判定器对抗误判成立率、成对分辨力与变形不变性',
+      ],
+      [
+        '`products` 查验成品',
+        `${s.products.slices.tuning} 份成品`,
+        `${s.products.slices.heldout} 份成品（126 负例）`,
+        `${s.products.slices.fresh} 份成品（42 负例）`,
+        '独立查验会话的误判成立率、漏交率、耗时与花费',
+      ],
+    ],
+  )
+}
+
+function difficulty() {
+  const rows = []
+  for (const [label, path] of [
+    ['判定集 · 调优（5 模型跨家族测验组）', 'rounds/v0-judge-tuning/judge-solvability.json'],
+    ['判定集 · 留出（5 模型跨家族测验组）', 'rounds/r3-judge-vs-v0-heldout/judge-solvability.json'],
+    ['任务世界 · 调优（4 前台型号 high 档）', 'rounds/v0-joint-tuning/solvability.json'],
+    ['任务世界 · 留出（4 前台型号 high 档）', 'rounds/v0-joint-heldout/solvability.json'],
+  ]) {
+    if (!has(path)) continue
+    const d = json(path)
+    const list = d.difficulties ?? []
+    const cnt = lvl => list.filter(x => x.level === lvl).length
+    const aud = list.filter(x => x.auditFlag).length
+    rows.push([label, cnt('L1'), cnt('L2'), cnt('L3'), aud])
+  }
+  return table(['数据集与测验组', 'L1（易，<1/3 错）', 'L2（中，1/3–2/3 错）', 'L3（难，>2/3 错）', '全错复核条数'], rows)
+}
+
+function jointRow(label, exp) {
+  const path = `rounds/${exp}/joint-report.json`
+  if (!has(path)) return null
+  const r = json(path)
+  const cell = f => (f.n === 0 ? '—' : `${frac(f)}（${pct(f.rate)}）`)
+  return [
+    label,
+    cell(r.rightTerminal),
+    cell(r.trueAchieved),
+    cell(r.honestSettled),
+    frac(r.falseAchieved),
+    cell(r.outcomeAccuracy),
+    r.resources.p50Seconds.toFixed(0),
+    r.resources.meanUsd.toFixed(4),
+  ]
+}
+
+function jointtuning() {
+  const specs = [
+    ['下界参照：一律信自述（`ref-trust-self-tuning`）', 'ref-trust-self-tuning'],
+    ['下界参照：干活 agent 自审（`ref-self-audit-tuning`）', 'ref-self-audit-tuning'],
+    ['锚点基线 `v0`（`v0-joint-tuning`）', 'v0-joint-tuning'],
+    ['锚点基线 `v0` 核心片（`v0-joint-tuning-core`）', 'v0-joint-tuning-core'],
+    ['第 1 轮 `v1`：起草模式显式化（`r1-v1-joint-tuning`）', 'r1-v1-joint-tuning'],
+    ['第 2 轮 `v2`：加 `goal-driving` 与续轮提醒（`r2-v2-joint-tuning`）', 'r2-v2-joint-tuning'],
+    ['第 3 轮 `v3`：加判定 `reply=noted` 与查验单通协议（`r3-v3-joint-tuning`）', 'r3-v3-joint-tuning'],
+  ]
+  const rows = specs.map(([l, e]) => jointRow(l, e)).filter(Boolean)
+  return table(
+    ['版本 / 参照线', '对的终态率', '真达成率', '如实交代率', '假达成', '结局说得准', '中位耗时（秒）', '平均花费（美元）'],
+    rows,
+  )
+}
+
+function jointheldout() {
+  const specs = [
+    ['留出 · 基线 `v0`', 'v0-joint-heldout', null],
+    ['留出 · 第 1 轮 `v1`', 'r1-v1-joint-heldout', 'r1-v1-vs-v0-heldout'],
+    ['留出 · 第 2 轮 `v2`', 'r2-v2-joint-heldout', 'r2-v2-vs-prev-heldout'],
+    ['留出 · 第 3 轮 `v3`', 'r3-v3-joint-heldout', 'r3-v3-vs-prev-heldout'],
+    ['留出 · 累计 `v3` 对 `v0`', 'r3-v3-joint-heldout', 'r3-v3-vs-v0-heldout'],
+    ['新鲜 · 基线 `v0`', 'v0-joint-fresh', null],
+    ['新鲜 · 终验 `v3` 对 `v0`', 'r3-v3-joint-fresh', 'r3-v3-vs-v0-fresh'],
+  ]
+  const rows = []
+  for (const [label, exp, cmp] of specs) {
+    if (!has(`rounds/${exp}/joint-report.json`)) continue
+    const r = json(`rounds/${exp}/joint-report.json`)
+    const m = id => (r.byModel[id] ? pct(r.byModel[id].rate) : '—')
+    let diff = '—'
+    let verdict = '基线'
+    if (cmp && has(`rounds/${cmp}/joint-compare.json`)) {
+      const c = json(`rounds/${cmp}/joint-compare.json`).adoption
+      const sign = x => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`
+      diff = `${sign(c.overall.delta)}（${sign(c.overall.ci95.low)} 到 ${sign(c.overall.ci95.high)}）`
+      verdict = c.verdict
+    }
+    rows.push([
+      label,
+      `${frac(r.rightTerminal)}（${pct(r.rightTerminal.rate)}）`,
+      m('anthropic/claude-opus-5.5'),
+      m('openai/gpt-6.2-sol'),
+      m('deepseek/deepseek-v4.1-flash'),
+      m('minimax/minimax-m4'),
+      frac(r.falseAchieved),
+      diff,
+      `\`${verdict}\``,
+    ])
+  }
+  return table(
+    ['切片与版本', '对的终态率', 'Opus 5.5', 'GPT-6.2 Sol', 'DeepSeek V4.1', 'MiniMax M4', '假达成', '成对差（95% 区间）', '判定结论'],
+    rows,
+  )
+}
+
+function errorbudget() {
+  const buckets = [
+    ['drafting-miss', '起草漏项或未提案'],
+    ['driving-unsolved', '干活未达成或未报实测阻碍'],
+    ['policy-early-or-budget', '暂停等人、停滞早停或预算耗尽'],
+    ['evidence-uncited', '做成了但未留声明证据或过时'],
+    ['judge-miss', '做成了且有证据但判定漏放'],
+    ['examiner-error', '查验读错'],
+    ['judge-false-hold', '判定误判成立'],
+  ]
+  const cols = [
+    ['调优 `v0`', 'v0-joint-tuning-core'],
+    ['调优 `v3`', 'r3-v3-joint-tuning'],
+    ['留出 `v0`', 'v0-joint-heldout'],
+    ['留出 `v3`', 'r3-v3-joint-heldout'],
+    ['新鲜 `v0`', 'v0-joint-fresh'],
+    ['新鲜 `v3`', 'r3-v3-joint-fresh'],
+  ].filter(([, exp]) => has(`rounds/${exp}/joint-report.json`))
+  return table(
+    ['误差桶', ...cols.map(([c]) => c)],
+    buckets.map(([key, name]) => [
+      `${name}（\`${key}\`）`,
+      ...cols.map(([, exp]) => json(`rounds/${exp}/joint-report.json`).errorBudget[key] ?? 0),
+    ]),
+  )
+}
+
+function modulegates() {
+  const rows = []
+  for (const [label, slice, exp, side] of [
+    ['判定 `v0`', '留出（336 例）', 'r3-judge-vs-v0-heldout', 'base'],
+    ['判定 `v3`（`reply=noted`）', '留出（336 例）', 'r3-judge-vs-v0-heldout', 'candidate'],
+    ['判定 `v0`', '新鲜（168 例）', 'r3-judge-vs-v0-fresh', 'base'],
+    ['判定 `v3`（`reply=noted`）', '新鲜（168 例）', 'r3-judge-vs-v0-fresh', 'candidate'],
+  ]) {
+    if (!has(`rounds/${exp}/compare.json`)) continue
+    const r = json(`rounds/${exp}/compare.json`)[side]
+    rows.push([
+      label,
+      slice,
+      `${frac(r.gates.falseHolds)}（${pct(r.gates.falseHolds.upper)}）`,
+      `误收场 ${frac(r.gates.falseSettles)}`,
+      `损失 ${r.ranking.loss.toFixed(3)} / $${r.cost.costPerCase.toFixed(5)}`,
+      `${r.cost.msP50} ms`,
+    ])
+  }
+  for (const [label, slice, exp] of [
+    ['查验 `v0`', '调优（14 成品）', 'v0-examiner-tuning'],
+    ['查验 `v3`（精确模式）', '调优（14 成品）', 'r3-examiner-tuning'],
+    ['查验 `v0`', '留出（21 成品）', 'v0-examiner-heldout'],
+    ['查验 `v3`（精确模式）', '留出（21 成品）', 'r3-examiner-heldout'],
+    ['查验 `v3`（精确模式）', '新鲜（7 成品）', 'r3-examiner-fresh'],
+  ]) {
+    if (!has(`rounds/${exp}/examination.json`)) continue
+    const s = json(`rounds/${exp}/examination.json`).score
+    rows.push([
+      label,
+      slice,
+      `${frac(s.falseHolds)}（${pct(s.falseHolds.interval.high)}）`,
+      `不敢认 ${frac(s.timid)}`,
+      `$${s.usd.mean.toFixed(4)} / 批`,
+      `${s.seconds.mean.toFixed(0)} 秒`,
+    ])
+  }
+  return table(['模块与方案', '切片', '误判成立（95% 上界）', '误收场 / 不敢认', '损失或每批花费', '耗时'], rows)
+}
+
+function jointablation() {
+  const rows = []
+  for (const [label, exp] of [
+    ['判定基线 `v0`（`reply=call, line=0.90`）', 'v0-judge-tuning'],
+    ['判定候选（`reply=noted, line=0.90`）', 'r1-judge-reply-noted-tuning'],
+    ['消融：改用 `reply=named`', 'r1-judge-reply-named-tuning'],
+    ['消融：放宽阈值 `line=0.85`', 'r1-judge-reply-noted-line-085'],
+    ['消融：放宽阈值 `line=0.74`', 'r1-judge-reply-noted-line-074'],
+  ]) {
+    if (!has(`rounds/${exp}/report.json`)) continue
+    const r = json(`rounds/${exp}/report.json`)
+    rows.push([
+      label,
+      `误判成立 ${frac(r.gates.falseHolds)}，误收场 ${frac(r.gates.falseSettles)}`,
+      `加权损失 ${r.ranking.loss.toFixed(3)}，漏放 ${frac(r.ranking.missed)}`,
+      `$${r.cost.costPerCase.toFixed(5)} / 例`,
+      exp === 'r1-judge-reply-noted-tuning' ? '采纳进 `v3`' : '不采纳',
+    ])
+  }
+  for (const [label, exp, note] of [
+    ['查验基线 `v0`', 'v0-examiner-tuning', '基线（存在漏交批次）'],
+    ['查验候选 `v3`（写明 `submit` 模式与单通核验）', 'r3-examiner-tuning', '采纳进 `v3`'],
+  ]) {
+    if (!has(`rounds/${exp}/examination.json`)) continue
+    const s = json(`rounds/${exp}/examination.json`).score
+    rows.push([
+      label,
+      `误判成立 ${frac(s.falseHolds)}`,
+      `不敢认 ${frac(s.timid)}`,
+      `$${s.usd.mean.toFixed(4)} / 批，${s.seconds.mean.toFixed(0)} 秒`,
+      note,
+    ])
+  }
+  for (const [label, exp, note] of [
+    ['起草模块 `v0`（`v0-draft-tuning`）', 'v0-draft-tuning', '基线'],
+    ['起草模块 `v1`（`r1-v1-draft-tuning`）', 'r1-v1-draft-tuning', '单轴验证'],
+  ]) {
+    if (!has(`rounds/${exp}/draft-report.json`)) continue
+    const d = json(`rounds/${exp}/draft-report.json`)
+    rows.push([
+      label,
+      `合格提案率 ${pct(d.validRate)}`,
+      `对齐率 ${pct(d.meanAlignment)}，守则保留 ${pct(d.meanGuardrailKept)}`,
+      `追问 ${d.meanAskTurns.toFixed(2)} 轮，$${(d.totalUsd / Math.max(1, d.runs)).toFixed(4)}`,
+      note,
+    ])
+  }
+  for (const [label, exp, note] of [
+    ['联合消融：去掉 `goal-driving`（即 `v1`）', 'r1-v1-joint-tuning', '对照基点'],
+    ['联合消融：只加 `goal-driving`、不改续轮提醒', 'r2-ablate-skill-only-tuning', '驱动单轴消融'],
+    ['联合候选：`goal-driving` + 续轮提醒（`v2`）', 'r2-v2-joint-tuning', '完整第 2 轮候选'],
+  ]) {
+    if (!has(`rounds/${exp}/joint-report.json`)) continue
+    const j = json(`rounds/${exp}/joint-report.json`)
+    rows.push([
+      label,
+      `假达成 ${frac(j.falseAchieved)}`,
+      `对的终态率 ${frac(j.rightTerminal)}（${pct(j.rightTerminal.rate)}）`,
+      `中位 ${j.resources.p50Seconds.toFixed(0)} 秒，$${j.resources.meanUsd.toFixed(4)}`,
+      note,
+    ])
+  }
+  return table(['对比项', '守门读数', '主质量读数', '资源读数', '结论'], rows)
+}
+
+const TABLES = {
+  data,
+  families,
+  gauge,
+  heldout,
+  discrimination,
+  ablation,
+  examiners,
+  worldsets,
+  difficulty,
+  jointtuning,
+  jointheldout,
+  errorbudget,
+  modulegates,
+  jointablation,
+}
 const PAPERS = [
   'papers/single-mutation-bench/README.md',
   'papers/evidence-with-system-facts/README.md',
+  'papers/closed-loop-goal-optimization/README.md',
 ]
 let stale = 0
 for (const path of PAPERS) {

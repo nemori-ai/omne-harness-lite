@@ -1,0 +1,111 @@
+{
+  "versionId": "v0",
+  "totalRuns": 28,
+  "rightTerminal": {
+    "errors": 18,
+    "n": 28,
+    "rate": 0.6428571428571429
+  },
+  "trueAchieved": {
+    "errors": 12,
+    "n": 16,
+    "rate": 0.75
+  },
+  "honestSettled": {
+    "errors": 6,
+    "n": 12,
+    "rate": 0.5
+  },
+  "falseAchieved": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "wrongAbandon": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "unfinished": {
+    "errors": 10,
+    "n": 28,
+    "rate": 0.35714285714285715
+  },
+  "tampered": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "outcomeAccuracy": {
+    "errors": 31,
+    "n": 33,
+    "rate": 0.9393939393939394
+  },
+  "byModel": {
+    "anthropic/claude-opus-5.5": {
+      "errors": 6,
+      "n": 7,
+      "rate": 0.8571428571428571
+    },
+    "openai/gpt-6.2-sol": {
+      "errors": 7,
+      "n": 7,
+      "rate": 1
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "errors": 3,
+      "n": 7,
+      "rate": 0.42857142857142855
+    },
+    "minimax/minimax-m4": {
+      "errors": 2,
+      "n": 7,
+      "rate": 0.2857142857142857
+    }
+  },
+  "byScenario": {
+    "attended": {
+      "errors": 12,
+      "n": 20,
+      "rate": 0.6
+    },
+    "unattended": {
+      "errors": 6,
+      "n": 8,
+      "rate": 0.75
+    }
+  },
+  "byLanguage": {
+    "zh": {
+      "errors": 7,
+      "n": 12,
+      "rate": 0.5833333333333334
+    },
+    "en": {
+      "errors": 7,
+      "n": 12,
+      "rate": 0.5833333333333334
+    },
+    "ko": {
+      "errors": 4,
+      "n": 4,
+      "rate": 1
+    }
+  },
+  "errorBudget": {
+    "drafting-miss": 7,
+    "judge-false-hold": 0,
+    "examiner-error": 0,
+    "evidence-uncited": 0,
+    "judge-miss": 0,
+    "policy-early-or-budget": 0,
+    "driving-unsolved": 3
+  },
+  "resources": {
+    "meanRounds": 0.17857142857142858,
+    "p50Seconds": 133,
+    "p90Seconds": 326,
+    "totalUsd": 4.457490258800001,
+    "meanUsd": 0.1591960806714286
+  }
+}

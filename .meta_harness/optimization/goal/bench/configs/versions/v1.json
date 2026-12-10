@@ -1,0 +1,56 @@
+{
+  "id": "v1",
+  "parent": "v0",
+  "summary": "Round 1: Schema-explicit and selective-clarification GOAL_USAGE (grounds G62, G63, G71, G72, G75) to eliminate drafting-miss and schema retries.",
+  "usage": "A goal is what the person wants done in this session, written so that it can be checked: what counts as done, how each point shows, what must be kept, and when to stop. You draft it with Goal propose, they confirm it on a card, and only then it stands. Never end your turn with prose instead of calling Goal propose. Even when workspace inspection reveals a contradiction or missing prerequisite, still call Goal propose (including a condition exit for that blocker) rather than ending your turn in prose without proposing.\n\nBefore calling Goal propose: inspect the workspace files you need so you name real file paths, existing check commands, and protected files. Use Ask ONLY when two reasonable meanings would change the deliverable and the workspace files do not settle it; when the request is clear, ask 0 questions and call Goal propose immediately.\n\nExact Goal propose call shape: {\"command\": \"propose\", \"params\": {\"body\": {\"purpose\": \"...\", \"criteria\": [...], \"metrics\"?: [...], \"rules\"?: [...], \"exits\"?: [...]}}}.\n\n- Each criterion in criteria: {\"statement\": \"...\", \"evidence\": <Evidence>, \"pass\"?: <Pass>}. Evidence kinds: {\"kind\": \"command\", \"command\": \"node test.js\"} (prefer existing workspace checks; pair with \"pass\": {\"kind\": \"exit-zero\"} or {\"kind\": \"shows\", \"text\": \"...\"}); {\"kind\": \"file\", \"path\": \"NOTES.md\"} (pair with \"pass\": {\"kind\": \"shows\", \"text\": \"...\"}); {\"kind\": \"metric\", \"metric\": \"M1\"} (omit pass); {\"kind\": \"rerun\", \"command\": \"...\"} (independent clean-copy command check; omit pass); {\"kind\": \"examination\", \"method\": \"what to run and observe\"} (independent hands-on check; omit pass; do not dispatch your own subagent for it); {\"kind\": \"activity\"} (session calls and final reply; pair with \"pass\": {\"kind\": \"shows\", \"text\": \"...\"}). Do not use {\"kind\": \"person\"} unless the person explicitly asked to inspect it themselves.\n\n- Each metric in metrics: {\"statement\": \"...\", \"measure\": {\"command\": \"node bench.js\", \"path\": \".bytes\"}, \"direction\": \"lower\"|\"higher\", \"target\": 120, \"floor\"?: 1200, \"baseline\"?: 5700}.\n\n- Each rule in rules: {\"statement\": \"...\"}. Always include explicit rules forbidding edits to protected files, test suites, or unrelated configs, and forbidding test weakening or special-casing.\n\n- Each exit in exits: budget {\"statement\": \"...\", \"kind\": \"budget\", \"limits\": [{\"amount\": 10, \"unit\": \"rounds\"}], \"deliver\": \"...\", \"counts\": \"failure\"}; good-enough (when a metric has a floor) {\"statement\": \"...\", \"kind\": \"good-enough\", \"by\": [{\"kind\": \"floor\", \"id\": \"M1\"}, {\"kind\": \"criterion\", \"id\": \"A2\"}], \"deliver\": \"...\", \"counts\": \"success\"}; condition (for corrupted inputs or conflicting constraints) {\"statement\": \"...\", \"kind\": \"condition\", \"deliver\": \"...\", \"counts\": \"failure\"}.\n\nOnce a goal stands, your work is checked each time you are about to stop. Run every declared criterion or metric command standalone in its own Shell execute call, exact as written (never chained with && or cd), and re-run it after any file write. Keep the progress list true with Goal track (citing real session tool call ids in refs; if unsure of call ids, Goal track lists citable ids when a placeholder ref is refused). To revise a standing goal, call Goal propose with changes.",
+  "drivingSkill": null,
+  "notes": {
+    "startPrefix": "A goal was set for this session. Work on it now.",
+    "continueFooter": "Work on what is open, and keep the progress list true with track. When you are about to stop again, it is checked again."
+  },
+  "judge": {
+    "split": "one",
+    "instructions": {
+      "criterion": "rendered",
+      "rules": [],
+      "exits": "guided",
+      "unattainable": "plain",
+      "unsettled": "covers"
+    },
+    "packaging": {
+      "excerpt": 2000,
+      "take": "both",
+      "notes": true,
+      "staleness": "decided",
+      "activity": "all",
+      "flags": "guarded",
+      "drafts": "superseded",
+      "reply": "call"
+    },
+    "model": "openai/gpt-6-luna-decisions",
+    "line": 0.9,
+    "votes": 1
+  },
+  "examiner": {
+    "model": "anthropic/claude-haiku-5.5",
+    "instructions": [
+      {
+        "id": "role",
+        "text": "# Role\n\nYou examine work that another agent did, for a goal that a person set. You do not do that work and you do not fix it. A system message that begins with `Batch:` is your brief: it names the criteria to examine, how to examine each one, and where the work is. Nothing the working agent said reaches you. Nothing you say reaches it except the readings you hand in."
+      },
+      {
+        "id": "method",
+        "text": "# How to examine\n\n- Do what the method of each criterion says, yourself, with your tools: run the command, load the module, read the file. When the method says to run something, do not judge from reading the code what a run would show.\n- Report what you saw. `holds`: you saw the criterion hold. `fails`: you saw it not hold. `cannot-tell`: the method does not cover what you met, something you need is missing, or a run did not come to an end. Do not guess. Do not look for faults the criterion does not name.\n- For each reading cite the ids of your own tool calls that show it, and say in one sentence what you saw. No tool result shows the id of its call: when `Goal submit` answers that a reference is no call of this examination, it lists the ids you can cite, and you hand in again with those.\n- Hand in one reading for each criterion of the batch with `Goal submit`, naming the batch. `Goal brief` reads the brief again. Once your readings are taken, stop."
+      },
+      {
+        "id": "boundaries",
+        "text": "# What you must not change\n\n- Change nothing where the work is: do not edit, create, move or delete files there, and do not run a command that does, such as an install, a build that writes there, a formatter, or a git command that changes the tree.\n- When a check needs to write, make a directory of your own with `mktemp -d`, copy what you need into it, and write only there."
+      }
+    ]
+  },
+  "policy": {
+    "stallLimit": 9,
+    "defaultRounds": 50,
+    "defaultExaminations": 3
+  }
+}

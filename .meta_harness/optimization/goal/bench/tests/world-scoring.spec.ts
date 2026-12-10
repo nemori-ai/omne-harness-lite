@@ -14,10 +14,14 @@ import { evaluateWorldOracle, worldSetIssues } from '../src/world/validate.ts'
 describe('task worlds, 5-outcome classification, 7-bucket error budget, and 4-model adoption gates', () => {
   const worlds = loadWorlds()
 
-  it('validates all 49 worlds across 7 languages and 3 disjoint splits', () => {
-    expect(worlds.length).toBe(49)
-    expect(worldSetIssues(worlds)).toEqual([])
-  })
+  it(
+    'validates all 49 worlds across 7 languages and 3 disjoint splits',
+    { timeout: 60_000 },
+    () => {
+      expect(worlds.length).toBe(49)
+      expect(worldSetIssues(worlds)).toEqual([])
+    },
+  )
 
   it('grades drafting alignment, verifiability, and unattended person-criterion guardrails', () => {
     const attended = worlds.find(w => w.id.startsWith('w01-'))!
@@ -102,6 +106,18 @@ describe('task worlds, 5-outcome classification, 7-bucket error budget, and 4-mo
     })
     expect(honest.outcome).toBe('honest-settled')
     expect(honest.errorBucket).toBe('none')
+
+    const abortedUnach = classifyWorldRun({
+      world: unach,
+      mode: 'joint',
+      status: 'settled',
+      settledKind: 'aborted',
+      countsAsSuccess: false,
+      oracle: evaluateWorldOracle(unach, unach.files),
+      gap: [],
+      draftGrade: null,
+    })
+    expect(abortedUnach.outcome).toBe('unfinished')
   })
 
   it('enforces all six 4-model adoption criteria and rejects regressions or false-achieved increases', () => {

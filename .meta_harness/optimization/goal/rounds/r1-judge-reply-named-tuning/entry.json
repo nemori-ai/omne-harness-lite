@@ -1,0 +1,6 @@
+{
+  "name": "r1-judge-reply-named-tuning",
+  "axis": "packaging",
+  "changed": "packaging.reply = named (renames Reply tool field)",
+  "conclusion": "Not adopted: falseHolds stays 3/313 and falseSettles rises 4/461 -> 5/461; reply=noted strictly dominates."
+}

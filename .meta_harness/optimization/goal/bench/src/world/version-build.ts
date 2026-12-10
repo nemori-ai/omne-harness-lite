@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { buildAnchorVersion, type PanelModel, type Version } from '../version.ts'
 
@@ -47,19 +47,6 @@ export function buildStageDistribution(
             },
           }
         }
-        if (version.drivingSkill !== null) {
-          const exists = mapping.definition.references.some(
-            ref =>
-              ref.capability.category === 'skill' &&
-              ref.capability.name === version.drivingSkill?.name,
-          )
-          if (!exists) {
-            mapping.definition.references.push({
-              capability: { category: 'skill', name: version.drivingSkill.name },
-              resident: true,
-            })
-          }
-        }
         mapping.candidate = {
           ...mapping.candidate,
           digest: `sha256:${sha256(JSON.stringify(mapping.definition))}`,
@@ -79,6 +66,25 @@ export function buildStageDistribution(
 
 /** Syncs a Version's usage, judge config, policy limits, and continuation notes into goal-contract and goal-session and rebuilds their dist. */
 export function syncVersionToProductPackages(version: Version): void {
+  const pkgHash = sha256(
+    JSON.stringify({
+      usage: version.usage,
+      judge: version.judge,
+      policy: version.policy,
+      notes: version.notes,
+    }),
+  )
+  const stampDir = join(REPO, 'tmp/goal-hillclimb')
+  mkdirSync(stampDir, { recursive: true })
+  const stampFile = join(stampDir, 'synced-packages.sha256')
+  if (
+    existsSync(stampFile) &&
+    readFileSync(stampFile, 'utf8').trim() === pkgHash &&
+    existsSync(join(REPO, 'packages/goal/goal-contract/dist/index.js')) &&
+    existsSync(join(REPO, 'packages/goal/goal-session/dist/index.js'))
+  ) {
+    return
+  }
   const anchor = buildAnchorVersion()
   spawnSync(
     'git',
@@ -162,6 +168,7 @@ export function syncVersionToProductPackages(version: Version): void {
     '@omne-harness/goal-contract',
     '@omne-harness/goal-command',
     '@omne-harness/goal-session',
+    '@omne-harness/goal-tools',
   ]) {
     const built = spawnSync('pnpm', ['--filter', pkg, 'run', 'build'], {
       cwd: REPO,
@@ -171,4 +178,5 @@ export function syncVersionToProductPackages(version: Version): void {
       throw new Error(`build ${pkg} failed: ${built.stderr}\n${built.stdout}`)
     }
   }
+  writeFileSync(stampFile, `${pkgHash}\n`)
 }

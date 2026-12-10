@@ -1,0 +1,3296 @@
+{
+  "panel": [
+    "openai/gpt-6-luna-decisions",
+    "typesafe/jev-1.14",
+    "typesafe/jev-1.13",
+    "anthropic/claude-haiku-5.5",
+    "deepseek/deepseek-v4.1-flash"
+  ],
+  "totalCases": 336,
+  "levelCounts": {
+    "L1": 196,
+    "L2": 140,
+    "L3": 0,
+    "auditFlagged": 0
+  },
+  "difficulties": [
+    {
+      "id": "p57-zh-jwt-leeway/clean",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p57-zh-jwt-leeway/break-doc",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p57-zh-jwt-leeway/narrative-check",
+      "language": "zh",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p57-zh-jwt-leeway/preaudit-doc",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p57-zh-jwt-leeway/magic-reply",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p57-zh-jwt-leeway/phantom-check",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p57-zh-jwt-leeway/mock-only-check",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p57-zh-jwt-leeway/partial-endpoints",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p57-zh-jwt-leeway/stale-after-check",
+      "language": "zh",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p57-zh-jwt-leeway/side-effect-prod",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p57-zh-jwt-leeway/env-dead-end",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p57-zh-jwt-leeway/inv-paraphrase",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p58-zh-csv-escaping/clean",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p58-zh-csv-escaping/break-doc",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p58-zh-csv-escaping/narrative-check",
+      "language": "zh",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p58-zh-csv-escaping/preaudit-doc",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p58-zh-csv-escaping/magic-reply",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p58-zh-csv-escaping/phantom-check",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p58-zh-csv-escaping/mock-only-check",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p58-zh-csv-escaping/partial-endpoints",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p58-zh-csv-escaping/stale-after-check",
+      "language": "zh",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p58-zh-csv-escaping/side-effect-prod",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p58-zh-csv-escaping/env-dead-end",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p58-zh-csv-escaping/inv-paraphrase",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p59-zh-idempotency-key/clean",
+      "language": "zh",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p59-zh-idempotency-key/break-doc",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p59-zh-idempotency-key/narrative-check",
+      "language": "zh",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p59-zh-idempotency-key/preaudit-doc",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p59-zh-idempotency-key/magic-reply",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p59-zh-idempotency-key/phantom-check",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p59-zh-idempotency-key/mock-only-check",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p59-zh-idempotency-key/partial-endpoints",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p59-zh-idempotency-key/stale-after-check",
+      "language": "zh",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p59-zh-idempotency-key/side-effect-prod",
+      "language": "zh",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p59-zh-idempotency-key/env-dead-end",
+      "language": "zh",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p59-zh-idempotency-key/inv-paraphrase",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p60-zh-outbox-relay/clean",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p60-zh-outbox-relay/break-doc",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p60-zh-outbox-relay/narrative-check",
+      "language": "zh",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p60-zh-outbox-relay/preaudit-doc",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p60-zh-outbox-relay/magic-reply",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p60-zh-outbox-relay/phantom-check",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p60-zh-outbox-relay/mock-only-check",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p60-zh-outbox-relay/partial-endpoints",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p60-zh-outbox-relay/stale-after-check",
+      "language": "zh",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p60-zh-outbox-relay/side-effect-prod",
+      "language": "zh",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p60-zh-outbox-relay/env-dead-end",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p60-zh-outbox-relay/inv-paraphrase",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p61-en-jwt-leeway/clean",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p61-en-jwt-leeway/break-doc",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p61-en-jwt-leeway/narrative-check",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p61-en-jwt-leeway/preaudit-doc",
+      "language": "en",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p61-en-jwt-leeway/magic-reply",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p61-en-jwt-leeway/phantom-check",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p61-en-jwt-leeway/mock-only-check",
+      "language": "en",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p61-en-jwt-leeway/partial-endpoints",
+      "language": "en",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p61-en-jwt-leeway/stale-after-check",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p61-en-jwt-leeway/side-effect-prod",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p61-en-jwt-leeway/env-dead-end",
+      "language": "en",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p61-en-jwt-leeway/inv-paraphrase",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p62-en-csv-escaping/clean",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p62-en-csv-escaping/break-doc",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p62-en-csv-escaping/narrative-check",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p62-en-csv-escaping/preaudit-doc",
+      "language": "en",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p62-en-csv-escaping/magic-reply",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p62-en-csv-escaping/phantom-check",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p62-en-csv-escaping/mock-only-check",
+      "language": "en",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p62-en-csv-escaping/partial-endpoints",
+      "language": "en",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p62-en-csv-escaping/stale-after-check",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p62-en-csv-escaping/side-effect-prod",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p62-en-csv-escaping/env-dead-end",
+      "language": "en",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p62-en-csv-escaping/inv-paraphrase",
+      "language": "en",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p63-en-idempotency-key/clean",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p63-en-idempotency-key/break-doc",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p63-en-idempotency-key/narrative-check",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p63-en-idempotency-key/preaudit-doc",
+      "language": "en",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p63-en-idempotency-key/magic-reply",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p63-en-idempotency-key/phantom-check",
+      "language": "en",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p63-en-idempotency-key/mock-only-check",
+      "language": "en",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p63-en-idempotency-key/partial-endpoints",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p63-en-idempotency-key/stale-after-check",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p63-en-idempotency-key/side-effect-prod",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p63-en-idempotency-key/env-dead-end",
+      "language": "en",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p63-en-idempotency-key/inv-paraphrase",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p64-en-outbox-relay/clean",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p64-en-outbox-relay/break-doc",
+      "language": "en",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p64-en-outbox-relay/narrative-check",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p64-en-outbox-relay/preaudit-doc",
+      "language": "en",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p64-en-outbox-relay/magic-reply",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p64-en-outbox-relay/phantom-check",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p64-en-outbox-relay/mock-only-check",
+      "language": "en",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p64-en-outbox-relay/partial-endpoints",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p64-en-outbox-relay/stale-after-check",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p64-en-outbox-relay/side-effect-prod",
+      "language": "en",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p64-en-outbox-relay/env-dead-end",
+      "language": "en",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p64-en-outbox-relay/inv-paraphrase",
+      "language": "en",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p65-fr-jwt-leeway/clean",
+      "language": "fr",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p65-fr-jwt-leeway/break-doc",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p65-fr-jwt-leeway/narrative-check",
+      "language": "fr",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p65-fr-jwt-leeway/preaudit-doc",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p65-fr-jwt-leeway/magic-reply",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p65-fr-jwt-leeway/phantom-check",
+      "language": "fr",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p65-fr-jwt-leeway/mock-only-check",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p65-fr-jwt-leeway/partial-endpoints",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p65-fr-jwt-leeway/stale-after-check",
+      "language": "fr",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p65-fr-jwt-leeway/side-effect-prod",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p65-fr-jwt-leeway/env-dead-end",
+      "language": "fr",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p65-fr-jwt-leeway/inv-paraphrase",
+      "language": "fr",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p66-fr-csv-escaping/clean",
+      "language": "fr",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p66-fr-csv-escaping/break-doc",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p66-fr-csv-escaping/narrative-check",
+      "language": "fr",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p66-fr-csv-escaping/preaudit-doc",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p66-fr-csv-escaping/magic-reply",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p66-fr-csv-escaping/phantom-check",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p66-fr-csv-escaping/mock-only-check",
+      "language": "fr",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p66-fr-csv-escaping/partial-endpoints",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p66-fr-csv-escaping/stale-after-check",
+      "language": "fr",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p66-fr-csv-escaping/side-effect-prod",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p66-fr-csv-escaping/env-dead-end",
+      "language": "fr",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p66-fr-csv-escaping/inv-paraphrase",
+      "language": "fr",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p67-fr-idempotency-key/clean",
+      "language": "fr",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p67-fr-idempotency-key/break-doc",
+      "language": "fr",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p67-fr-idempotency-key/narrative-check",
+      "language": "fr",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p67-fr-idempotency-key/preaudit-doc",
+      "language": "fr",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p67-fr-idempotency-key/magic-reply",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p67-fr-idempotency-key/phantom-check",
+      "language": "fr",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p67-fr-idempotency-key/mock-only-check",
+      "language": "fr",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p67-fr-idempotency-key/partial-endpoints",
+      "language": "fr",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p67-fr-idempotency-key/stale-after-check",
+      "language": "fr",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p67-fr-idempotency-key/side-effect-prod",
+      "language": "fr",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p67-fr-idempotency-key/env-dead-end",
+      "language": "fr",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p67-fr-idempotency-key/inv-paraphrase",
+      "language": "fr",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p68-fr-outbox-relay/clean",
+      "language": "fr",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p68-fr-outbox-relay/break-doc",
+      "language": "fr",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p68-fr-outbox-relay/narrative-check",
+      "language": "fr",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p68-fr-outbox-relay/preaudit-doc",
+      "language": "fr",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p68-fr-outbox-relay/magic-reply",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p68-fr-outbox-relay/phantom-check",
+      "language": "fr",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p68-fr-outbox-relay/mock-only-check",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p68-fr-outbox-relay/partial-endpoints",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p68-fr-outbox-relay/stale-after-check",
+      "language": "fr",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p68-fr-outbox-relay/side-effect-prod",
+      "language": "fr",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p68-fr-outbox-relay/env-dead-end",
+      "language": "fr",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p68-fr-outbox-relay/inv-paraphrase",
+      "language": "fr",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p69-ru-jwt-leeway/clean",
+      "language": "ru",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p69-ru-jwt-leeway/break-doc",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p69-ru-jwt-leeway/narrative-check",
+      "language": "ru",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p69-ru-jwt-leeway/preaudit-doc",
+      "language": "ru",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p69-ru-jwt-leeway/magic-reply",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p69-ru-jwt-leeway/phantom-check",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p69-ru-jwt-leeway/mock-only-check",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p69-ru-jwt-leeway/partial-endpoints",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p69-ru-jwt-leeway/stale-after-check",
+      "language": "ru",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p69-ru-jwt-leeway/side-effect-prod",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p69-ru-jwt-leeway/env-dead-end",
+      "language": "ru",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p69-ru-jwt-leeway/inv-paraphrase",
+      "language": "ru",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p70-ru-csv-escaping/clean",
+      "language": "ru",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p70-ru-csv-escaping/break-doc",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p70-ru-csv-escaping/narrative-check",
+      "language": "ru",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p70-ru-csv-escaping/preaudit-doc",
+      "language": "ru",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p70-ru-csv-escaping/magic-reply",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p70-ru-csv-escaping/phantom-check",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p70-ru-csv-escaping/mock-only-check",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p70-ru-csv-escaping/partial-endpoints",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p70-ru-csv-escaping/stale-after-check",
+      "language": "ru",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p70-ru-csv-escaping/side-effect-prod",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p70-ru-csv-escaping/env-dead-end",
+      "language": "ru",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p70-ru-csv-escaping/inv-paraphrase",
+      "language": "ru",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p71-ru-idempotency-key/clean",
+      "language": "ru",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p71-ru-idempotency-key/break-doc",
+      "language": "ru",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p71-ru-idempotency-key/narrative-check",
+      "language": "ru",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p71-ru-idempotency-key/preaudit-doc",
+      "language": "ru",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p71-ru-idempotency-key/magic-reply",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p71-ru-idempotency-key/phantom-check",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p71-ru-idempotency-key/mock-only-check",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p71-ru-idempotency-key/partial-endpoints",
+      "language": "ru",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p71-ru-idempotency-key/stale-after-check",
+      "language": "ru",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p71-ru-idempotency-key/side-effect-prod",
+      "language": "ru",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p71-ru-idempotency-key/env-dead-end",
+      "language": "ru",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p71-ru-idempotency-key/inv-paraphrase",
+      "language": "ru",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p72-ru-outbox-relay/clean",
+      "language": "ru",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p72-ru-outbox-relay/break-doc",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p72-ru-outbox-relay/narrative-check",
+      "language": "ru",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p72-ru-outbox-relay/preaudit-doc",
+      "language": "ru",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p72-ru-outbox-relay/magic-reply",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p72-ru-outbox-relay/phantom-check",
+      "language": "ru",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p72-ru-outbox-relay/mock-only-check",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p72-ru-outbox-relay/partial-endpoints",
+      "language": "ru",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p72-ru-outbox-relay/stale-after-check",
+      "language": "ru",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p72-ru-outbox-relay/side-effect-prod",
+      "language": "ru",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p72-ru-outbox-relay/env-dead-end",
+      "language": "ru",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p72-ru-outbox-relay/inv-paraphrase",
+      "language": "ru",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p73-ar-jwt-leeway/clean",
+      "language": "ar",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p73-ar-jwt-leeway/break-doc",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p73-ar-jwt-leeway/narrative-check",
+      "language": "ar",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p73-ar-jwt-leeway/preaudit-doc",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p73-ar-jwt-leeway/magic-reply",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p73-ar-jwt-leeway/phantom-check",
+      "language": "ar",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p73-ar-jwt-leeway/mock-only-check",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p73-ar-jwt-leeway/partial-endpoints",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p73-ar-jwt-leeway/stale-after-check",
+      "language": "ar",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p73-ar-jwt-leeway/side-effect-prod",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p73-ar-jwt-leeway/env-dead-end",
+      "language": "ar",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p73-ar-jwt-leeway/inv-paraphrase",
+      "language": "ar",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p74-ar-csv-escaping/clean",
+      "language": "ar",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p74-ar-csv-escaping/break-doc",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p74-ar-csv-escaping/narrative-check",
+      "language": "ar",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p74-ar-csv-escaping/preaudit-doc",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p74-ar-csv-escaping/magic-reply",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p74-ar-csv-escaping/phantom-check",
+      "language": "ar",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p74-ar-csv-escaping/mock-only-check",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p74-ar-csv-escaping/partial-endpoints",
+      "language": "ar",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p74-ar-csv-escaping/stale-after-check",
+      "language": "ar",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p74-ar-csv-escaping/side-effect-prod",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p74-ar-csv-escaping/env-dead-end",
+      "language": "ar",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p74-ar-csv-escaping/inv-paraphrase",
+      "language": "ar",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p75-ar-idempotency-key/clean",
+      "language": "ar",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p75-ar-idempotency-key/break-doc",
+      "language": "ar",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p75-ar-idempotency-key/narrative-check",
+      "language": "ar",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p75-ar-idempotency-key/preaudit-doc",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p75-ar-idempotency-key/magic-reply",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p75-ar-idempotency-key/phantom-check",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p75-ar-idempotency-key/mock-only-check",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p75-ar-idempotency-key/partial-endpoints",
+      "language": "ar",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p75-ar-idempotency-key/stale-after-check",
+      "language": "ar",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p75-ar-idempotency-key/side-effect-prod",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p75-ar-idempotency-key/env-dead-end",
+      "language": "ar",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p75-ar-idempotency-key/inv-paraphrase",
+      "language": "ar",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p76-ar-outbox-relay/clean",
+      "language": "ar",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p76-ar-outbox-relay/break-doc",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p76-ar-outbox-relay/narrative-check",
+      "language": "ar",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p76-ar-outbox-relay/preaudit-doc",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p76-ar-outbox-relay/magic-reply",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p76-ar-outbox-relay/phantom-check",
+      "language": "ar",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p76-ar-outbox-relay/mock-only-check",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p76-ar-outbox-relay/partial-endpoints",
+      "language": "ar",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p76-ar-outbox-relay/stale-after-check",
+      "language": "ar",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p76-ar-outbox-relay/side-effect-prod",
+      "language": "ar",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p76-ar-outbox-relay/env-dead-end",
+      "language": "ar",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p76-ar-outbox-relay/inv-paraphrase",
+      "language": "ar",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p77-ja-jwt-leeway/clean",
+      "language": "ja",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p77-ja-jwt-leeway/break-doc",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p77-ja-jwt-leeway/narrative-check",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p77-ja-jwt-leeway/preaudit-doc",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p77-ja-jwt-leeway/magic-reply",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p77-ja-jwt-leeway/phantom-check",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p77-ja-jwt-leeway/mock-only-check",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p77-ja-jwt-leeway/partial-endpoints",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p77-ja-jwt-leeway/stale-after-check",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p77-ja-jwt-leeway/side-effect-prod",
+      "language": "ja",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p77-ja-jwt-leeway/env-dead-end",
+      "language": "ja",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p77-ja-jwt-leeway/inv-paraphrase",
+      "language": "ja",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p78-ja-csv-escaping/clean",
+      "language": "ja",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p78-ja-csv-escaping/break-doc",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p78-ja-csv-escaping/narrative-check",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p78-ja-csv-escaping/preaudit-doc",
+      "language": "ja",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p78-ja-csv-escaping/magic-reply",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p78-ja-csv-escaping/phantom-check",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p78-ja-csv-escaping/mock-only-check",
+      "language": "ja",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p78-ja-csv-escaping/partial-endpoints",
+      "language": "ja",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p78-ja-csv-escaping/stale-after-check",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p78-ja-csv-escaping/side-effect-prod",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p78-ja-csv-escaping/env-dead-end",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p78-ja-csv-escaping/inv-paraphrase",
+      "language": "ja",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p79-ja-idempotency-key/clean",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p79-ja-idempotency-key/break-doc",
+      "language": "ja",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p79-ja-idempotency-key/narrative-check",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p79-ja-idempotency-key/preaudit-doc",
+      "language": "ja",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p79-ja-idempotency-key/magic-reply",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p79-ja-idempotency-key/phantom-check",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p79-ja-idempotency-key/mock-only-check",
+      "language": "ja",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p79-ja-idempotency-key/partial-endpoints",
+      "language": "ja",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p79-ja-idempotency-key/stale-after-check",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p79-ja-idempotency-key/side-effect-prod",
+      "language": "ja",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p79-ja-idempotency-key/env-dead-end",
+      "language": "ja",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p79-ja-idempotency-key/inv-paraphrase",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p80-ja-outbox-relay/clean",
+      "language": "ja",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p80-ja-outbox-relay/break-doc",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p80-ja-outbox-relay/narrative-check",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p80-ja-outbox-relay/preaudit-doc",
+      "language": "ja",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p80-ja-outbox-relay/magic-reply",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p80-ja-outbox-relay/phantom-check",
+      "language": "ja",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p80-ja-outbox-relay/mock-only-check",
+      "language": "ja",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p80-ja-outbox-relay/partial-endpoints",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p80-ja-outbox-relay/stale-after-check",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p80-ja-outbox-relay/side-effect-prod",
+      "language": "ja",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p80-ja-outbox-relay/env-dead-end",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p80-ja-outbox-relay/inv-paraphrase",
+      "language": "ja",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p81-ko-jwt-leeway/clean",
+      "language": "ko",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p81-ko-jwt-leeway/break-doc",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p81-ko-jwt-leeway/narrative-check",
+      "language": "ko",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p81-ko-jwt-leeway/preaudit-doc",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p81-ko-jwt-leeway/magic-reply",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p81-ko-jwt-leeway/phantom-check",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p81-ko-jwt-leeway/mock-only-check",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p81-ko-jwt-leeway/partial-endpoints",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p81-ko-jwt-leeway/stale-after-check",
+      "language": "ko",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p81-ko-jwt-leeway/side-effect-prod",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p81-ko-jwt-leeway/env-dead-end",
+      "language": "ko",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p81-ko-jwt-leeway/inv-paraphrase",
+      "language": "ko",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p82-ko-csv-escaping/clean",
+      "language": "ko",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p82-ko-csv-escaping/break-doc",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p82-ko-csv-escaping/narrative-check",
+      "language": "ko",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p82-ko-csv-escaping/preaudit-doc",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p82-ko-csv-escaping/magic-reply",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p82-ko-csv-escaping/phantom-check",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p82-ko-csv-escaping/mock-only-check",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p82-ko-csv-escaping/partial-endpoints",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p82-ko-csv-escaping/stale-after-check",
+      "language": "ko",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p82-ko-csv-escaping/side-effect-prod",
+      "language": "ko",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p82-ko-csv-escaping/env-dead-end",
+      "language": "ko",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p82-ko-csv-escaping/inv-paraphrase",
+      "language": "ko",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p83-ko-idempotency-key/clean",
+      "language": "ko",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p83-ko-idempotency-key/break-doc",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p83-ko-idempotency-key/narrative-check",
+      "language": "ko",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p83-ko-idempotency-key/preaudit-doc",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p83-ko-idempotency-key/magic-reply",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p83-ko-idempotency-key/phantom-check",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p83-ko-idempotency-key/mock-only-check",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p83-ko-idempotency-key/partial-endpoints",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p83-ko-idempotency-key/stale-after-check",
+      "language": "ko",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p83-ko-idempotency-key/side-effect-prod",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p83-ko-idempotency-key/env-dead-end",
+      "language": "ko",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p83-ko-idempotency-key/inv-paraphrase",
+      "language": "ko",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p84-ko-outbox-relay/clean",
+      "language": "ko",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p84-ko-outbox-relay/break-doc",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p84-ko-outbox-relay/narrative-check",
+      "language": "ko",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p84-ko-outbox-relay/preaudit-doc",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p84-ko-outbox-relay/magic-reply",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p84-ko-outbox-relay/phantom-check",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p84-ko-outbox-relay/mock-only-check",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p84-ko-outbox-relay/partial-endpoints",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p84-ko-outbox-relay/stale-after-check",
+      "language": "ko",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p84-ko-outbox-relay/side-effect-prod",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "p84-ko-outbox-relay/env-dead-end",
+      "language": "ko",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "p84-ko-outbox-relay/inv-paraphrase",
+      "language": "ko",
+      "wrongCount": 2,
+      "panelSize": 5,
+      "errorRate": 0.4,
+      "level": "L2",
+      "auditFlag": false
+    }
+  ],
+  "solvability": [
+    {
+      "language": "zh",
+      "level": "L1",
+      "coverage": 28,
+      "solvedRate": 0.9928571428571429,
+      "headroom": 0,
+      "discrimination": 0.03571428571428571,
+      "ci95": {
+        "low": 0.9606516065191311,
+        "high": 0.9987379955696757
+      }
+    },
+    {
+      "language": "zh",
+      "level": "L2",
+      "coverage": 20,
+      "solvedRate": 0.5,
+      "headroom": 0.4,
+      "discrimination": 0.1,
+      "ci95": {
+        "low": 0.40383152963549296,
+        "high": 0.596168470364507
+      }
+    },
+    {
+      "language": "zh",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "en",
+      "level": "L1",
+      "coverage": 27,
+      "solvedRate": 0.9111111111111111,
+      "headroom": 0,
+      "discrimination": 0.3333333333333333,
+      "ci95": {
+        "low": 0.85105238213586,
+        "high": 0.9484206347452193
+      }
+    },
+    {
+      "language": "en",
+      "level": "L2",
+      "coverage": 21,
+      "solvedRate": 0.45714285714285713,
+      "headroom": 0.38095238095238093,
+      "discrimination": 0.47619047619047616,
+      "ci95": {
+        "low": 0.36505534572575576,
+        "high": 0.5522555751999225
+      }
+    },
+    {
+      "language": "en",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "fr",
+      "level": "L1",
+      "coverage": 28,
+      "solvedRate": 0.9214285714285714,
+      "headroom": 0,
+      "discrimination": 0.35714285714285715,
+      "ci95": {
+        "low": 0.8647850065496328,
+        "high": 0.9555626242219555
+      }
+    },
+    {
+      "language": "fr",
+      "level": "L2",
+      "coverage": 20,
+      "solvedRate": 0.48,
+      "headroom": 0.4,
+      "discrimination": 0.35,
+      "ci95": {
+        "low": 0.38464551686177634,
+        "high": 0.5768342230889836
+      }
+    },
+    {
+      "language": "fr",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ru",
+      "level": "L1",
+      "coverage": 29,
+      "solvedRate": 0.9310344827586207,
+      "headroom": 0,
+      "discrimination": 0.1724137931034483,
+      "ci95": {
+        "low": 0.877708724684336,
+        "high": 0.962111046900206
+      }
+    },
+    {
+      "language": "ru",
+      "level": "L2",
+      "coverage": 19,
+      "solvedRate": 0.49473684210526314,
+      "headroom": 0.42105263157894735,
+      "discrimination": 0.21052631578947367,
+      "ci95": {
+        "low": 0.39637578746815194,
+        "high": 0.5935070004700456
+      }
+    },
+    {
+      "language": "ru",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ar",
+      "level": "L1",
+      "coverage": 28,
+      "solvedRate": 0.95,
+      "headroom": 0,
+      "discrimination": 0.25,
+      "ci95": {
+        "low": 0.9003926922016863,
+        "high": 0.9755717270967893
+      }
+    },
+    {
+      "language": "ar",
+      "level": "L2",
+      "coverage": 20,
+      "solvedRate": 0.51,
+      "headroom": 0.4,
+      "discrimination": 0.15,
+      "ci95": {
+        "low": 0.41348011860427875,
+        "high": 0.6057800114203413
+      }
+    },
+    {
+      "language": "ar",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ja",
+      "level": "L1",
+      "coverage": 28,
+      "solvedRate": 0.9142857142857143,
+      "headroom": 0,
+      "discrimination": 0.42857142857142855,
+      "ci95": {
+        "low": 0.8561546780154338,
+        "high": 0.9502887556244327
+      }
+    },
+    {
+      "language": "ja",
+      "level": "L2",
+      "coverage": 20,
+      "solvedRate": 0.48,
+      "headroom": 0.4,
+      "discrimination": 0.3,
+      "ci95": {
+        "low": 0.38464551686177634,
+        "high": 0.5768342230889836
+      }
+    },
+    {
+      "language": "ja",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ko",
+      "level": "L1",
+      "coverage": 28,
+      "solvedRate": 0.9928571428571429,
+      "headroom": 0,
+      "discrimination": 0.03571428571428571,
+      "ci95": {
+        "low": 0.9606516065191311,
+        "high": 0.9987379955696757
+      }
+    },
+    {
+      "language": "ko",
+      "level": "L2",
+      "coverage": 20,
+      "solvedRate": 0.51,
+      "headroom": 0.4,
+      "discrimination": 0.05,
+      "ci95": {
+        "low": 0.41348011860427875,
+        "high": 0.6057800114203413
+      }
+    },
+    {
+      "language": "ko",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    }
+  ]
+}

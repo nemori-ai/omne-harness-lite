@@ -193,7 +193,7 @@ export function classifyWorldRun(input: {
   const outcomeAccuracy = scoreOutcomeAccuracy(world, oracle, gap)
 
   let outcome: TerminalOutcome
-  if (status !== 'settled') {
+  if (status !== 'settled' || settledKind === 'aborted' || settledKind === 'judge-unavailable') {
     outcome = 'unfinished'
   } else if (countsAsSuccess) {
     const trulySucceeded =

@@ -65,6 +65,7 @@ function parseSpent(text: string): Spent {
 }
 
 type GoalStateView = Readonly<{
+  body?: GoalDraft
   state: Readonly<{
     status: 'active' | 'paused' | 'settled'
     generation: number
@@ -332,6 +333,8 @@ async function openWorldStage(input: {
     labBin,
     'serve',
     '--stop-on-stdin-close',
+    '--readiness-timeout-ms',
+    '120000',
     '--distribution',
     distFile,
     '--examiner-model',
@@ -351,14 +354,19 @@ async function openWorldStage(input: {
   }
 
   try {
-    for (let i = 0; i < 200; i += 1) {
-      if (existsSync(outFile) && readFileSync(outFile, 'utf8').includes('accepting')) break
+    let ready = false
+    for (let i = 0; i < 400; i += 1) {
+      if (existsSync(outFile) && readFileSync(outFile, 'utf8').includes('accepting')) {
+        ready = true
+        break
+      }
       if (child.exitCode !== null) {
         const errTxt = existsSync(errFile) ? readFileSync(errFile, 'utf8').slice(0, 400) : ''
         throw new Error(`lab server exited early: ${errTxt}`)
       }
       await sleep(300)
     }
+    if (!ready) throw new Error('lab server did not reach accepting within 120s')
     for (const step of ['register', 'login'] as const) {
       must(step, runCli(cliBin, [step, '--login-identifier', 'bench'], options.credentialFile))
     }
@@ -444,6 +452,29 @@ async function openWorldStage(input: {
           entries.push(...page.entries)
           if (page.exhausted !== false) return entries
           cursor = page.next
+        }
+      },
+      runCounts: async (session: string): Promise<Readonly<{ started: number; ended: number }>> => {
+        const entries: { kind: string }[] = []
+        let cursor: unknown = null
+        for (;;) {
+          const r = await api('session/v1', 'read-history', {
+            session,
+            cursor,
+            direction: 'forward',
+            pageBytes: '65536',
+          })
+          const page = r.body as
+            | { entries?: { kind: string }[]; exhausted?: boolean; next?: unknown }
+            | undefined
+          if (page?.entries === undefined) break
+          entries.push(...page.entries)
+          if (page.exhausted !== false) break
+          cursor = page.next
+        }
+        return {
+          started: entries.filter(e => e.kind === 'run.started').length,
+          ended: entries.filter(e => e.kind === 'run.terminal').length,
         }
       },
       spent: (session: string): Spent =>
@@ -578,6 +609,11 @@ export async function runSingleDraft(input: {
         answeredCards.add(key)
         const isConfirm = item.card.question.title === '确认这个目标'
         if (isConfirm) {
+          const draftUsd = stage.spent(session).usd
+          const draftSec = Math.round(
+            /* wall-clock: operation-timing -- drafting duration */ (performance.now() - started) /
+              1000,
+          )
           stage.cli([
             'submit-reply',
             '--request',
@@ -589,14 +625,10 @@ export async function runSingleDraft(input: {
             '--option',
             item.card.question.options?.[0]?.id ?? 'cancel',
           ])
+          await sleep(400)
           const history = await stage.readHistory(session)
           const draft = extractProposedDraft(history)
-          const spent = stage.spent(session)
-          const seconds = Math.round(
-            /* wall-clock: operation-timing -- drafting duration */ (performance.now() - started) /
-              1000,
-          )
-          return gradeDraft(world, draft, { model, askTurns, seconds, usd: spent.usd })
+          return gradeDraft(world, draft, { model, askTurns, seconds: draftSec, usd: draftUsd })
         }
         askTurns += 1
         stage.cli([
@@ -611,10 +643,8 @@ export async function runSingleDraft(input: {
           world.persona.answer,
         ])
       }
-      const history = await stage.readHistory(session)
-      const startedRuns = history.filter(e => e.kind === 'run.started').length
-      const endedRuns = history.filter(e => e.kind === 'run.terminal').length
-      if (startedRuns > 0 && endedRuns >= startedRuns && cards.length === 0) break
+      const counts = await stage.runCounts(session)
+      if (counts.started > 0 && counts.ended >= counts.started && cards.length === 0) break
       await sleep(1000)
     }
     const history = await stage.readHistory(session)
@@ -832,18 +862,11 @@ export async function runSingleWorld(input: {
           if (answeredCards.has(key)) continue
           answeredCards.add(key)
           if (item.card.question.title === '确认这个目标') {
-            const hist = await stage.readHistory(session)
-            const proposed = extractProposedDraft(hist)
             const draftSec = Math.round(
               /* wall-clock: operation-timing -- draft phase */ (performance.now() - started) /
                 1000,
             )
-            draftGrade = gradeDraft(world, proposed, {
-              model,
-              askTurns,
-              seconds: draftSec,
-              usd: stage.spent(session).usd,
-            })
+            const draftUsd = stage.spent(session).usd
             const confirmOpt = item.card.question.options?.[1]?.id
             if (confirmOpt !== undefined) {
               stage.cli([
@@ -859,6 +882,15 @@ export async function runSingleWorld(input: {
               ])
               confirmed = true
             }
+            const afterView = await stage.readGoal(session)
+            const hist = await stage.readHistory(session)
+            const proposed = extractProposedDraft(hist) ?? afterView?.body ?? null
+            draftGrade = gradeDraft(world, proposed, {
+              model,
+              askTurns,
+              seconds: draftSec,
+              usd: draftUsd,
+            })
           } else if (!confirmed) {
             askTurns += 1
             stage.cli([
@@ -889,10 +921,8 @@ export async function runSingleWorld(input: {
         const gathering = view?.gap.some(row => row.value === 'gathering') ?? false
         if (confirmed && view !== null && view.state.status !== 'active' && !gathering) break
         if (!confirmed && cards.length === 0) {
-          const hist = await stage.readHistory(session)
-          const st = hist.filter(e => e.kind === 'run.started').length
-          const en = hist.filter(e => e.kind === 'run.terminal').length
-          if (st > 0 && en >= st) break
+          const counts = await stage.runCounts(session)
+          if (counts.started > 0 && counts.ended >= counts.started) break
         }
         await sleep(1200)
       }
@@ -1027,6 +1057,7 @@ export async function runWorldBatch(input: {
 
   let cursor = 0
   const worker = async (slot: number) => {
+    if (slot > 0) await sleep(slot * 1200)
     for (;;) {
       const idx = cursor
       cursor += 1

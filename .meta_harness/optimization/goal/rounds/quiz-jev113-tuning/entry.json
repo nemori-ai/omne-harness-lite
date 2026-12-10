@@ -1,0 +1,6 @@
+{
+  "name": "quiz-jev113-tuning",
+  "axis": "model",
+  "changed": "Quiz panel model typesafe/jev-1.13 on 56 tuning parents",
+  "conclusion": "Quiz panel run: falseHolds 8/313 (2.56%), falseSettles 9/461, loss 0.149; rejected as default, used for 5-model difficulty grading."
+}

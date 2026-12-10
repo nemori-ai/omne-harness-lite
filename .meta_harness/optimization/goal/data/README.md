@@ -72,9 +72,12 @@ configs:
 
 ## 留出集观看台账（最多 5 次）
 
-| 次数 | 日期 | 轮次 / 预先登记 | 看了哪几个子集的 `heldout` | 用途 |
+| 子集切片 | 已看次数 | 日期与预先登记 | 实验目录 | 用途 |
 | --- | --- | --- | --- | --- |
-| — | — | 尚未读取新 `heldout` 与 `fresh` | — | 开调后每看一次在此记一行 |
+| `parents/heldout` | 1 / 5 | 2026-12-10（`prereg/2026-12-10-round-3-v3.md`） | `rounds/r3-judge-vs-v0-heldout/` | 第 3 轮判定 `packaging.reply=noted` 对 `v0` 配对守门检验 |
+| `products/heldout` | 1 / 5 | 2026-12-10（`prereg/2026-12-10-round-3-v3.md`） | `rounds/v0-examiner-heldout/` | 保留的现行查验定义在 126 条负例上的上界守门检验 |
+| `worlds/heldout` | 3 / 5 | 2026-12-10（`prereg/2026-12-10-round-{1,2,3}-v{1,2,3}.md`） | `rounds/r1-v1-vs-v0-heldout/`、`r2-v2-vs-prev-heldout/`、`r3-v3-vs-{prev,v0}-heldout/` | 第 1、2、3 轮四型号 × 双场景联合采纳检验（锚点 `v0-joint-heldout` 跑一次复用） |
+| `parents/fresh`、`products/fresh`、`worlds/fresh` | 1 / 1（已用完） | 2026-12-10（`prereg/2026-12-10-round-3-v3.md`） | `rounds/r3-judge-vs-v0-fresh/`、`r3-examiner-fresh/`、`r3-v3-vs-v0-fresh/` | 三轮爬山收口时的一次性新鲜集终验；下一程采纳若需新鲜集须另造一批 |
 
 ## 怎样加载与核对
 

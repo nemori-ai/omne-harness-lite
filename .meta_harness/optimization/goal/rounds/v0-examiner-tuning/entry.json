@@ -1,0 +1,6 @@
+{
+  "name": "v0-examiner-tuning",
+  "axis": "examiner",
+  "changed": "Anchor v0 examiner@anthropic/claude-haiku-5.5 across 14 tuning products (7 languages, 70 cases, 98 batches)",
+  "conclusion": "Baseline measured: falseHolds 0/70, timid 3/322 (1 unsubmitted batch on x07-limiter), mean $0.0034 and 33.0s per batch."
+}
