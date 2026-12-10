@@ -586,7 +586,7 @@ if (wantPhase('r2')) {
 const r2Current = compareVerdict('r2-v2-vs-prev-heldout')
 const prevAfterR2 = r2Current.verdict === 'reject-worse' ? prevAfterR1 : 'r2-v2-joint-heldout'
 
-if (wantPhase('r3')) {
+if (wantPhase('r3') || wantPhase('r3a')) {
   runStep('r3-v3-joint-tuning', [
     'world',
     'run',
@@ -611,12 +611,12 @@ if (wantPhase('r3')) {
     '--max-cost',
     '12',
     '--timeout-ms',
-    '280000',
+    '340000',
   ])
   writeEntry(
     'r3-v3-joint-tuning',
     'joint',
-    'Round 3 v3 (v2 + judge packaging.reply=noted) on 7-world tuning core x 4 models',
+    'Round 3 v3 (inline driving notes + Files-only pre-propose + judge packaging.reply=noted) on 7-world tuning core x 4 models',
     jointBrief('r3-v3-joint-tuning'),
   )
   log(`DONE r3-v3-joint-tuning: ${jointBrief('r3-v3-joint-tuning')}`)
@@ -645,7 +645,7 @@ if (wantPhase('r3')) {
     '--max-cost',
     '25',
     '--timeout-ms',
-    '280000',
+    '340000',
   ])
   runBench([
     'world',
@@ -692,7 +692,9 @@ if (wantPhase('r3')) {
     c3V0.summary,
   )
   log(`DONE ROUND 3 HELDOUT (vs v0): ${c3V0.summary}`)
+}
 
+if (wantPhase('r3') || wantPhase('r3b')) {
   runStep('r3-v3-joint-fresh', [
     'world',
     'run',
@@ -717,7 +719,7 @@ if (wantPhase('r3')) {
     '--max-cost',
     '12',
     '--timeout-ms',
-    '280000',
+    '340000',
   ])
   runBench([
     'world',
@@ -779,7 +781,7 @@ if (wantPhase('r3')) {
   )
 }
 
-if (PHASE === 'all' || PHASE === 'r3') {
+if (PHASE === 'all' || PHASE === 'r3' || PHASE === 'r3b') {
   spawnSync(process.execPath, ['papers.mjs'], { cwd: BENCH, stdio: 'inherit' })
   log('ALL_CAMPAIGN_STEPS_COMPLETE')
 } else {

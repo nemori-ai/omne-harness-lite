@@ -314,17 +314,34 @@ async function openWorldStage(input: {
       encoding: 'utf8',
       maxBuffer: 128 * 1024 * 1024,
     })
-  const must = (label: string, res: ReturnType<typeof runCli>) => {
-    if (res.status !== 0)
-      throw new Error(
-        `${label} failed (${String(res.status)}): ${(res.stderr || res.stdout).slice(0, 400)}`,
-      )
-    return res.stdout
+  const syncWait = (ms: number) => {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+  }
+  const mustRun = (label: string, bin: string, argv: readonly string[], stdinFile?: string) => {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const res = runCli(bin, argv, stdinFile)
+      if (res.status === 0) return res.stdout
+      const msg = `${res.stderr || res.stdout}`
+      if (
+        attempt < 3 &&
+        (res.status === 4 ||
+          res.status === 5 ||
+          msg.includes('unavailable') ||
+          msg.includes('result uncertain'))
+      ) {
+        syncWait(1500 * (attempt + 1))
+        continue
+      }
+      throw new Error(`${label} failed (${String(res.status)}): ${msg.slice(0, 400)}`)
+    }
+    throw new Error(`${label} exhausted retries`)
   }
 
-  must(
+  mustRun(
     'lab setup',
-    runCli(labBin, ['setup', '--port', String(port), '--workspace', workspace], options.keyFile),
+    labBin,
+    ['setup', '--port', String(port), '--workspace', workspace],
+    options.keyFile,
   )
 
   const outFile = join(directory, 'serve.out')
@@ -368,7 +385,7 @@ async function openWorldStage(input: {
     }
     if (!ready) throw new Error('lab server did not reach accepting within 120s')
     for (const step of ['register', 'login'] as const) {
-      must(step, runCli(cliBin, [step, '--login-identifier', 'bench'], options.credentialFile))
+      mustRun(step, cliBin, [step, '--login-identifier', 'bench'], options.credentialFile)
     }
     const efforts = Object.fromEntries(PANEL_MODELS.map(m => [m, 'high']))
     runCli(cliBin, [
@@ -384,16 +401,13 @@ async function openWorldStage(input: {
       mkdirSync(skillDir, { recursive: true })
       const md = `---\nname: ${version.drivingSkill.name}\ndescription: ${version.drivingSkill.description}\n---\n\n${version.drivingSkill.body}\n`
       writeFileSync(join(skillDir, 'SKILL.md'), md)
-      must(
-        'publish driving skill',
-        runCli(cliBin, [
-          'asset',
-          'create',
-          `skill:${version.drivingSkill.name}`,
-          '--dir',
-          skillDir,
-        ]),
-      )
+      mustRun('publish driving skill', cliBin, [
+        'asset',
+        'create',
+        `skill:${version.drivingSkill.name}`,
+        '--dir',
+        skillDir,
+      ])
     }
 
     const api = async (protocol: string, operation: string, body: object) => {
@@ -444,7 +458,7 @@ async function openWorldStage(input: {
     return {
       workspace,
       cli: (argv: readonly string[]) => runCli(cliBin, argv),
-      mustCli: (label: string, argv: readonly string[]) => must(label, runCli(cliBin, argv)),
+      mustCli: (label: string, argv: readonly string[]) => mustRun(label, cliBin, argv),
       api,
       readGoal: async (session: string): Promise<GoalStateView | null> => {
         const r = await api('goal/v1', 'read-goal', { session })
@@ -1070,7 +1084,9 @@ export async function runWorldBatch(input: {
   }
 
   await Promise.all(Array.from({ length: lanes }, (_, slot) => worker(slot)))
-  return [...keptMap.values()].toSorted(
+  const sorted = [...keptMap.values()].toSorted(
     (a, b) => a.worldId.localeCompare(b.worldId) || a.model.localeCompare(b.model),
   )
+  writeFileSync(logFile, `${sorted.map(r => JSON.stringify(r)).join('\n')}\n`)
+  return sorted
 }

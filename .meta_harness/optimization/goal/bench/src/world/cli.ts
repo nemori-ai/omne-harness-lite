@@ -302,11 +302,22 @@ function compareCmd(flags: Record<string, string | undefined>): number {
     console.error('world compare needs --name, --base, and --candidate')
     return 2
   }
-  const loadRuns = (exp: string): readonly WorldRunRecord[] =>
-    readFileSync(join(ROUNDS, exp, 'world-runs.jsonl'), 'utf8')
+  const loadRuns = (exp: string): readonly WorldRunRecord[] => {
+    const byKey = new Map<string, WorldRunRecord>()
+    for (const line of readFileSync(join(ROUNDS, exp, 'world-runs.jsonl'), 'utf8')
       .split('\n')
-      .filter(Boolean)
-      .map(line => JSON.parse(line) as WorldRunRecord)
+      .filter(Boolean)) {
+      const rec = JSON.parse(line) as WorldRunRecord
+      const key = `${rec.worldId}::${rec.model}`
+      const prev = byKey.get(key)
+      if (prev === undefined || prev.status === 'error' || rec.status !== 'error') {
+        byKey.set(key, rec)
+      }
+    }
+    return [...byKey.values()].toSorted(
+      (a, b) => a.worldId.localeCompare(b.worldId) || a.model.localeCompare(b.model),
+    )
+  }
   const baseRuns = loadRuns(baseName)
   const candRuns = loadRuns(candName)
   const epsilon = Number(flags['epsilon'] ?? '0.02')
