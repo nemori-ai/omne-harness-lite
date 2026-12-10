@@ -156,12 +156,52 @@ describe('a person asks a session to compact', () => {
     expect((await read(h)).compactionRequest).toBeUndefined()
   })
 
+  it('a session archived or frozen with a request still held refuses the next one: where it stands is judged before what it holds', async () => {
+    for (const standing of ['archived', 'frozen'] as const) {
+      const { h } = await service()
+      // The run that only compacts is not opened: the request stays held with no run.
+      h.view.onCommit((input, next) =>
+        input.command.kind === 'startCompaction'
+          ? Promise.resolve({ failure: { kind: 'run-active' as const } })
+          : next(),
+      )
+      succeeded(await compact(h), 'compact')
+      if (standing === 'archived') {
+        const archive = { ...h.access(), operation: operationId('archive') }
+        succeeded(
+          await h.faces('intake').work.control({ ...archive, intent: { kind: 'archive' } }),
+          'archive',
+        )
+      } else {
+        const verdict = {
+          cause: 'tool-shape-lost' as const,
+          capability: 'wordcount',
+          evidence: evidence('tool/lost'),
+        }
+        const pinned = (await read(h)).definition.adopted
+        h.dependencies.evidence.runAdoption = async () => ({
+          ok: {
+            kind: 'adopt' as const,
+            candidate: pinned,
+            residentAdoption: { residents: [], keys: [], verdict },
+          },
+        })
+        const reload = { ...h.access(), operation: operationId('reload-1') }
+        expect(await h.faces('intake').work.reloadSession(reload)).toMatchObject({
+          failure: { kind: 'frozen' },
+        })
+      }
+      expect((await read(h)).compactionRequest).toBe(operationId('compact-1'))
+      expect(await compact(h, 'compact-2')).toMatchObject({ failure: { kind: standing } })
+    }
+  })
+
   it('one who may not continue the session is answered as for a session that is not there', async () => {
     const { h } = await service()
     const stranger = { ...h.other(), operation: operationId('compact-1') }
     const missing = { ...h.access('no-such-session'), operation: operationId('compact-1') }
     const refused = await h.faces('intake').work.compactSession(stranger)
-    expect(refused).toHaveProperty('failure')
+    expect(refused).toEqual({ failure: { kind: 'denied', action: 'compactSession' } })
     expect(refused).toEqual(await h.faces('intake').work.compactSession(missing))
     expect((await read(h)).compactionRequest).toBeUndefined()
   })

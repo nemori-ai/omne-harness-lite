@@ -110,6 +110,34 @@ describe('an assembly that is to compact says what for', () => {
     expect(result.goals).toEqual([{ metric: 'input-tokens', relation: 'at-most', limit: '800' }])
   })
 
+  it('nothing where the share is not known, also where the line is nought', () => {
+    const unknown = { alive: true, sharePercent: null }
+    for (const reloadPercent of [0, 40])
+      expect(compactionVerdictOf(asked({ prefixChange: unknown, reloadPercent }))).toEqual({
+        kind: 'none',
+      })
+    const nought = { alive: true, sharePercent: 0 }
+    expect(compactionVerdictOf(asked({ prefixChange: nought, reloadPercent: 0 }))).toEqual({
+      kind: 'compact',
+      source: 'before-prefix-change',
+    })
+  })
+
+  it('nothing again where the caller says this preparation follows a compaction, or resumes over its transition', async () => {
+    const f = fixture()
+    const held = { ...f.input, compactionRequested: true as const }
+    const result = await assemble(held, f.ports, f.policies)
+    if (result.kind !== 'needs-compaction') throw new Error(result.kind)
+    const { verdict, ...candidate } = result.candidate
+    const flat = { compactionRequested: true, previous: null, transition: null }
+    const base = { ...flat, identity: { candidate: 'candidate-1' }, beforeModelCall: null }
+    const judged = (over: object) =>
+      assemblyOutcome({ ...base, ...over } as never, candidate, verdict, result.goals, null).kind
+    expect(judged({})).toBe('needs-compaction')
+    expect(judged({ compactionEntered: true })).toBe('candidate-before-extension')
+    expect(judged({ transition: {} })).toBe('candidate-before-extension')
+  })
+
   it('nothing where a request is held and the history has nothing to compact', async () => {
     const f = fixture()
     const asked = { ...f.input, compactionRequested: true as const }
@@ -161,7 +189,10 @@ describe('what the verdict is asked of a prefix that must change', () => {
       ['500', null],
       ['500', '0'],
       ['five', '1000'],
+      ['500x', '1000'],
+      ['x500', '1000'],
       ['500', '1e3'],
+      ['500', '1000x'],
       ['', '1000'],
     ] as const)
       expect(share(used, window), `${String(used)} of ${String(window)}`).toBeNull()

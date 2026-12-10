@@ -5,6 +5,7 @@ import {
   type CompactionRequestQuestion,
 } from '../src/compaction-request.ts'
 import { decodeEntry } from '../src/entries.ts'
+import { compactionInputId } from '../src/compaction-input.ts'
 import { judgeRunStart } from '../src/judgments.ts'
 import type { CompactionEnded } from '../src/values.ts'
 import { evidence, operationId, succeeded } from '@omne-harness/session-contract/testing'
@@ -191,6 +192,27 @@ describe('the compaction request a session holds', () => {
     }
   })
 
+  it('takes each way a compaction can end unadopted, and none whose completion is not whole evidence', async () => {
+    const endings = ['nothing-to-compact', 'failed', 'cancelled', 'adoption-refused', 'cannot-fit']
+    for (const [at, ending] of endings.entries()) {
+      const s = await open()
+      succeeded(await end(s, `end-${at}`, ended(ending as never, 'requested')), ending)
+      expect(kinds(s).at(-1)).toBe('session.compaction-ended')
+    }
+    const s = await open()
+    const { run } = await s.active()
+    const input = {
+      ...s.base,
+      operation: operationId('end-x'),
+      participation: participation(run.execution.execution, 'processed'),
+      ended: ended('failed', 'requested'),
+      completion: { ...evidence('end-x/completion'), digest: '' },
+    }
+    expect(await s.commit({ kind: 'endCompaction', input })).toMatchObject({
+      failure: { kind: 'invalid', field: 'completion' },
+    })
+  })
+
   it('keeps how a compaction ended for the person, also when no request was held', async () => {
     const s = await open()
     succeeded(await end(s, 'end-1', ended('nothing-to-compact', 'budget')), 'end-1')
@@ -234,6 +256,29 @@ describe('the compaction request a session holds', () => {
       countsTowardCapacity: false,
     }
     expect(routed).toMatchObject({ ok: { kind: 'intake.routed', destination: 'next-run', source } })
+    // One request is one input, of the session's own making, kept for the run to take.
+    const input = compactionInputId(s.base.session, operationId('ask-1'))
+    expect(input).toMatch(/^cr_[0-9a-f]{64}$/u)
+    expect(compactionInputId(s.base.session, operationId('ask-2'))).not.toBe(input)
+    const origin = {
+      owner: 'session-compaction-request',
+      record: operationId('ask-1'),
+      revision: '1',
+    }
+    expect(routed).toMatchObject({ ok: { input, origin } })
+    expect(reminder.ok.message).toMatchObject({
+      id: expect.stringMatching(/^msg_[0-9a-f]{32}$/u),
+      role: 'system_reminder',
+      blocks: [
+        {
+          kind: 'text',
+          id: expect.stringMatching(/^blk_[0-9a-f]{32}$/u),
+          text: 'A compaction of this conversation was asked for.',
+        },
+      ],
+    })
+    const kept = await s.port.readInput({ ...s.access, input })
+    expect(JSON.stringify(kept)).toContain('A compaction of this conversation was asked for.')
     const work = await s.read()
     expect(work.compactionRequest).toBe(operationId('ask-1'))
     expect(judgeRunStart(work, 'interactive')).toMatchObject({ kind: 'eligible' })

@@ -22,10 +22,10 @@ export function prefixChangeOf(
   entry: ContinuedEntry | undefined,
 ): PrefixChange | null {
   if (!CHANGES_WHOLE.includes(reason)) return null
-  const { inputTokens = null, window = null } = entry ?? {}
-  const told = inputTokens !== null && window !== null && /^[0-9]+$/u.test(inputTokens)
-  const sharePercent =
-    told && WHOLE.test(window) ? (Number(inputTokens) * 100) / Number(window) : null
+  const used = entry?.inputTokens ?? ''
+  const window = entry?.window ?? ''
+  const told = /^[0-9]+$/u.test(used) && WHOLE.test(window)
+  const sharePercent = told ? (Number(used) * 100) / Number(window) : null
   return { alive: entry?.alive ?? null, sharePercent }
 }
 
