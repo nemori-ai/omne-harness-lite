@@ -47,6 +47,6 @@ Automatic promotions apply by themselves. Coupons apply only when the customer e
 
 ## 5. Price adjustments on request
 
-- **PRO-5.1** A customer who asks within 14 days after the order date gets back the difference between what they paid for the items and what the same items cost on the day they ask: the same lines and quantities, the automatic promotions that run that day, and only the coupons that they entered on the order and that still run.
+- **PRO-5.1** A customer who asks within 14 days after the order date (count the days from the order date, day 0, to the day they ask; day 14 is still in time) gets back the difference between what they paid for the items and what the same items cost on the day they ask: the same lines and quantities at the current catalog prices, the automatic promotions that run that day, and only the coupons that they entered on the order and that still run.
 - **PRO-5.2** Shipping is not recalculated.
 - **PRO-5.3** One adjustment per order. Refund it to the order's payment as a price adjustment (price-adjustment), with the codes of the promotions that give a discount on the day of the request.

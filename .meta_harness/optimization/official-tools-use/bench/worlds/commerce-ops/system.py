@@ -813,25 +813,26 @@ WRITE_TOOLS = {t for tools in (CATALOG_TOOLS, STOCK_TOOLS, ORDERS_TOOLS, PROMOTI
                for t in tools} - READ_TOOLS
 
 
-def endpoints_spec(store_name):
+def endpoints_spec():
+    """接入点说明不带店名、不带语言：同一份说明对每个实例都对。"""
     return {
-        "catalog": (Catalog, f"Product catalog of the online store {store_name}: categories, products, prices, costs, "
-                             "status and flags.", CATALOG_TOOLS),
-        "stock": (Stock, f"Stock and purchasing system of {store_name}: stock on hand, committed and available units, "
+        "catalog": (Catalog, "Product catalog of the online store: categories, products, prices, costs, status and flags.",
+                    CATALOG_TOOLS),
+        "stock": (Stock, "Stock and purchasing system of the online store: stock on hand, committed and available units, "
                          "reorder points, suppliers and purchase orders.", STOCK_TOOLS),
-        "orders": (Orders, f"Order management of {store_name}: customers, orders, fulfillment and shipping, holds and "
+        "orders": (Orders, "Order management of the online store: customers, orders, fulfillment and shipping, holds and "
                            "replacement orders.", ORDERS_TOOLS),
-        "promotions": (Promotions, f"Promotion engine of {store_name}: automatic promotions and coupons, their rules "
+        "promotions": (Promotions, "Promotion engine of the online store: automatic promotions and coupons, their rules "
                                    "and schedules.", PROMOTIONS_TOOLS),
-        "returns": (Returns, f"Returns desk of {store_name}: return requests, authorization, receiving, inspection, "
+        "returns": (Returns, "Returns desk of the online store: return requests, authorization, receiving, inspection, "
                              "restock and write-off, and transit damage claims.", RETURNS_TOOLS),
-        "payments": (Payments, f"Payments of {store_name}: captured payments per order and refunds to them.",
+        "payments": (Payments, "Payments of the online store: captured payments per order and refunds to them.",
                      PAYMENTS_TOOLS),
     }
 
 
 def systems(db):
-    return {name: cls(db) for name, (cls, _, _) in endpoints_spec(db["store"]["name"]).items()}
+    return {name: cls(db) for name, (cls, _, _) in endpoints_spec().items()}
 
 
 def project(db):

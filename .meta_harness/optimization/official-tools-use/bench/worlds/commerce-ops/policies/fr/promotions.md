@@ -47,6 +47,6 @@ Les promotions automatiques s'appliquent d'elles-mêmes. Les codes promo ne s'ap
 
 ## 5. Ajustements de prix sur demande
 
-- **PRO-5.1** Un client qui en fait la demande dans les 14 jours suivant la date de commande récupère la différence entre ce qu'il a payé pour les articles et ce que coûteraient les mêmes articles le jour de sa demande : mêmes lignes et quantités, promotions automatiques en cours ce jour-là, et seulement les codes promo saisis sur la commande et toujours valables.
+- **PRO-5.1** Un client qui en fait la demande dans les 14 jours suivant la date de commande (comptés de la date de commande, jour 0, au jour de la demande ; le jour 14 est encore dans les délais) récupère la différence entre ce qu'il a payé pour les articles et ce que coûteraient les mêmes articles le jour de sa demande : mêmes lignes et quantités aux prix actuels du catalogue, promotions automatiques en cours ce jour-là, et seulement les codes promo saisis sur la commande et toujours valables.
 - **PRO-5.2** La livraison n'est pas recalculée.
 - **PRO-5.3** Un seul ajustement par commande. Remboursez-le sur le paiement de la commande en ajustement de prix (price-adjustment), avec les codes des promotions qui donnent une remise le jour de la demande.

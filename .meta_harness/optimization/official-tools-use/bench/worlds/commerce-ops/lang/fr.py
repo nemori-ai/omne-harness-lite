@@ -102,20 +102,20 @@ FIRST = ["Camille", "Louis", "Léa", "Hugo", "Chloé", "Jules", "Manon", "Gabrie
 LAST = ["Martin", "Bernard", "Dubois", "Thomas", "Robert", "Richard", "Petit", "Durand", "Leroy", "Moreau", "Simon",
         "Laurent", "Lefebvre", "Michel", "Garcia", "David", "Bertrand", "Roux", "Vincent", "Fournier"]
 NOTES = {
-    "changed-mind": ["J'ai changé d'avis, finalement ça ne va pas avec ma cuisine.", "J'en ai commandé deux par erreur, un seul me suffit."],
+    "changed-mind": ["J'ai changé d'avis, finalement ça ne va pas chez nous.", "J'en ai commandé deux par erreur, un seul me suffit."],
     "not-as-described": ["La couleur est bien plus foncée que sur les photos.", "C'est plus petit que les dimensions indiquées sur la fiche."],
-    "defective": ["Il y a un défaut, ça ne fonctionne pas comme ça devrait.", "Ça s'est démonté dès la deuxième utilisation."],
+    "defective": ["Il y a un défaut, ça ne fonctionne pas comme ça devrait.", "Il y a un défaut de fabrication."],
     "wrong-item": ["J'avais commandé une autre couleur.", "Ce n'est pas l'article que j'ai commandé."],
-    "damaged-in-transit": ["Le carton était écrasé et l'article est cabossé.", "Reçu avec une fissure sur le côté."],
+    "damaged-in-transit": ["Le carton était écrasé et l'article à l'intérieur est abîmé.", "Reçu abîmé."],
 }
 GRADE_WORDS = {"as-new": "Comme neuf", "opened": "Ouvert", "damaged": "Abîmé", "defective": "Défectueux",
                "missing-parts": "Pièces manquantes"}
 INSPECTION_NOTES = {
-    "as-new": ["Emballage scellé, jamais utilisé.", "Jamais utilisé, emballage d'origine."],
-    "opened": ["Emballage ouvert, article propre.", "Utilisé une fois, aucune trace."],
-    "damaged": ["Abîmé après usage, invendable.", "Cassé à l'usage, invendable."],
-    "defective": ["Panne confirmée au test.", "Ne fonctionne pas correctement."],
-    "missing-parts": ["Toutes les pièces ne sont pas dans la boîte.", "Accessoires manquants."],
+    "as-new": {"any": ["Emballage scellé, jamais utilisé.", "Jamais utilisé, emballage d'origine."]},
+    "opened": {"any": ["Emballage ouvert, article propre.", "Utilisé une fois, aucune trace."], "care": ["Opercule ouvert, produit en partie utilisé."]},
+    "damaged": {"device": ["Boîtier fissuré après usage, invendable."], "hard": ["Ébréché et rayé après usage, invendable."], "soft": ["Taché et déchiré, invendable."], "care": ["Emballage écrasé, produit abîmé, invendable."]},
+    "defective": {"device": ["Ne s'allume pas, panne confirmée."], "hard": ["Défaut de fabrication confirmé : revêtement ou émail défectueux."], "soft": ["Défaut de fabrication confirmé : les coutures se défont."], "care": ["Défaut de fabrication confirmé sur le produit ou son emballage."]},
+    "missing-parts": {"device": ["Accessoires manquants dans la boîte."], "lid": ["Couvercle manquant."], "set": ["Il manque des pièces du lot."]},
 }
 CLAIM_MSGS = {
     "cosmetic": ["J'ai reçu l'article « {item} » avec une rayure à l'extérieur, mais il fonctionne bien.",
@@ -149,7 +149,8 @@ INSPECTION_ROW = "{ret} | {order} | {sku} | {name} | {qty} | {grade} | {note}"
 BULLET = "- "
 PROMO_NAMES = {
     "seasonal": ["Printemps à la maison", "Les Jours de la table", "Semaine du lin", "Douceur du foyer"],
-    "flash": ["Vente flash 48 h", "Flash du week-end", "Journée éclair"],
+    "flash1": ["Journée éclair", "Vente flash d'un jour"],
+    "flash2": ["Vente flash 48 h", "Deux jours flash"],
     "coupon": ["Code de bienvenue", "Code merci", "Récompense fidélité"],
 }
 PROMO_LINES = {

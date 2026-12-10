@@ -25,6 +25,14 @@ WEIGHT_G = {"cookware": (600, 3200), "tableware": (200, 1800), "textiles": (300,
             "appliances": (900, 4200), "bath": (100, 700)}
 CASE = {"cookware": (2, 4), "tableware": (4, 6, 12), "textiles": (2, 4, 6), "lighting": (1, 2), "appliances": (1, 2),
         "bath": (6, 12)}
+# 每个品类的五个商品在各语言里同序；种类决定质检等级与备注能不能说得通（缺配件只对电器、带盖的锅、套装成立）
+KIND = {"cookware": ["single", "lidded", "single", "lidded", "single"],
+        "tableware": ["single", "set", "set", "single", "single"],
+        "textiles": ["single", "single", "single", "set", "single"],
+        "lighting": ["device"] * 5, "appliances": ["device"] * 5,
+        "bath": ["single", "set", "single", "single", "single"]}
+NOTE_GROUP = {"appliances": "device", "lighting": "device", "cookware": "hard", "tableware": "hard", "textiles": "soft",
+              "bath": "care"}
 FOREIGN = ["DE", "GB", "CA", "SG", "AU", "NL", "CH", "KR", "JP", "US", "FR", "AE"]
 
 
@@ -221,6 +229,7 @@ class Shop:
                    "payments": [], "refunds": [], "promotions": [], "returns": [], "claims": [], "writeoffs": [],
                    "seq": {}}
         self.used = set()
+        self.kind = {}
         cats = CATS[:]
         rng.shuffle(cats)
         names = rng.sample(loc.SUPPLIERS, 3)
@@ -261,6 +270,7 @@ class Shop:
              "weight_g": rng.randrange(*WEIGHT_G[cat], 50), "supplier_id": sup["id"],
              "supplier_item": self._uid(sup["prefix"] + "-{:05d}", 10000, 99999)}
         self.db["products"].append(p)
+        self.kind[p["sku"]] = KIND[cat][base]
         rp = rng.randint(4, 10)
         self.db["stock"].append({"sku": p["sku"], "on_hand": rng.randint(rp + 8, rp + 30), "reorder_point": rp,
                                  "target": rp + rng.randint(10, 24), "case_pack": rng.choice(CASE[cat])})
@@ -438,7 +448,7 @@ def fam_price_update(rng, s):
     if not changes:
         raise Skip("no-change")
     steps = [step("catalog", "search_products", status="active")] if kind == "all" else \
-        [step("catalog", "search_products", category=c) for c in cats]
+        [step("catalog", "list_categories")] + [step("catalog", "search_products", category=c) for c in cats]
     steps.append(step("catalog", "set_prices", prices=changes))
     scope_text = loc.scope(None if kind == "all" else [loc.CATEGORIES[c] for c in cats])
     tpl = rng.choice(loc.REQUESTS["price-update-up" if up else "price-update-down"])
@@ -714,7 +724,8 @@ def fam_promo_setup(rng, s):
         if value1 != asked1:
             capped_to = value1
     code1 = rng.choice(["FLASH", "DEAL", "BLITZ"] if kind1 == "flash" else ["SPRING", "SUMMER", "HOME", "FRESH"]) + str(rng.randint(2, 9)) + rng.choice("ABCDEFGHJK")
-    name1 = rng.choice(loc.PROMO_NAMES["flash" if kind1 == "flash" else "seasonal"])
+    flash_key = "flash1" if end1 == start1 else "flash2"
+    name1 = rng.choice(loc.PROMO_NAMES[flash_key if kind1 == "flash" else "seasonal"])
     kind2 = rng.choice(["coupon-fixed", "coupon-pct"])
     code2 = rng.choice(["WELCOME", "THANKS", "HELLO", "LOYAL"]) + str(rng.randint(2, 9)) + rng.choice("ABCDEFGHJK")
     name2 = rng.choice(loc.PROMO_NAMES["coupon"])
@@ -756,9 +767,9 @@ def fam_promo_setup(rng, s):
                     uses_per_customer=e["uses_per_customer"])
         return step("promotions", "create_promotion", **args)
 
-    steps = [step("promotions", "list_promotions"), step("catalog", "list_categories"),
-             create(code1, name1, exp[code1]), step("promotions", "activate_promotion", code=code1),
-             create(code2, name2, exp[code2]), step("promotions", "activate_promotion", code=code2)]
+    steps = ([] if store_wide else [step("catalog", "list_categories")]) + \
+        [create(code1, name1, exp[code1]), step("promotions", "activate_promotion", code=code1),
+         create(code2, name2, exp[code2]), step("promotions", "activate_promotion", code=code2)]
     names = None if store_wide else [loc.CATEGORIES[c] for c in cats]
     scope, scope_in = loc.scope(names), getattr(loc, "scope_in", loc.scope)(names)
     span = lambda a, b: loc.span(a, b)
@@ -794,7 +805,7 @@ def _promo_set(rng, s, start, end, coupon_codes=True):
     fv = rng.choice([25, 30, 35])
     ps.append(s.add_promo(f"FLASH{fv}", "item-percent", fv, start, end,
                           categories=[cats[0]], max_discount=cur.p("CAP"), exclusive=True, priority=10,
-                          name=rng.choice(s.loc.PROMO_NAMES["flash"])))
+                          name=rng.choice(s.loc.PROMO_NAMES["flash1" if start == end else "flash2"])))
     if rng.random() < 0.6:
         sv = rng.choice([10, 15, 20])
         ps.append(s.add_promo(f"SEASON{sv}", "item-percent", sv,
@@ -847,7 +858,7 @@ def _buggy(rng, s, lines, promos, coupons, day, bug):
 def fam_promo_audit(rng, s):
     cur, loc = s.cur, s.loc
     d1 = s.today - timedelta(days=rng.randint(8, 20))
-    d2 = d1 + timedelta(days=rng.randint(1, 2))
+    d2 = d1 + timedelta(days=1)
     ps = _promo_set(rng, s, d1, d2)
     if rng.random() < 0.5:  # 一个最低价商品清仓，不该享受任何优惠
         p = rng.choice(s.active())
@@ -907,14 +918,22 @@ def fam_promo_audit(rng, s):
              step("orders", "list_orders", placed_from=iso(d1), placed_to=iso(d2))]
     steps += [step("orders", "get_order", order_id=o["id"]) for o in sorted(orders, key=lambda o: o["placed_at"])]
     over = [x for x in plan if D(x["charged"]) > D(x["correct"])]
-    for x in sorted(over, key=lambda x: x["order"]):
-        steps.append(step("payments", "list_payments", order_id=x["order"]))
+    for x in sorted(over, key=lambda x: x["order"]):  # 每单一笔付款，get_order 已给出它的编号
         steps += refund_steps(s.payments(x["order"]), D(x["charged"]) - D(x["correct"]), "price-adjustment", "", cur,
                               codes=x["codes"])
     request = rng.choice(loc.REQUESTS["promo-audit"]).format(d1=loc.date(d1, weekday=False), d2=loc.date(d2, weekday=False),
                                                               date=loc.date(s.today))
     return {"request": request, "oracle": steps, "confirm": None,
             "truth": {"window": [iso(d1), iso(d2)], "orders": plan}}
+
+
+def _merch(lines):
+    return sum((D(ln["unit_price"]) * ln["qty"] for ln in lines), Decimal(0))
+
+
+def _today_lines(s, lines):
+    """PRO-5.1 的「同样商品今天的价」：同样的行与数量，单价取目录现价。"""
+    return [dict(ln, unit_price=s.product(ln["sku"])["price"]) for ln in lines]
 
 
 def fam_price_adjust(rng, s):
@@ -942,25 +961,32 @@ def fam_price_adjust(rng, s):
         fv = rng.choice([25, 30])
         s.add_promo(f"FLASH{fv}", "item-percent", fv, today, today + timedelta(days=1),
                     categories=[cats[2]], max_discount=cur.p("CAP"), exclusive=True, priority=10,
-                    name=rng.choice(loc.PROMO_NAMES["flash"]))
+                    name=rng.choice(loc.PROMO_NAMES["flash2"]))
     if rng.random() < 0.3:  # 下单前就结束的一个，不该算进今天
         s.add_promo("EARLY20", "item-percent", 20, oday - timedelta(days=20), oday - timedelta(days=12),
                     categories=[cats[0]], max_discount=cur.p("CAP"), name=rng.choice(loc.PROMO_NAMES["seasonal"]))
+    promos = s.db["promotions"]
     c = rng.choice(s.db["customers"])
     act = [p for p in s.db["products"] if p["status"] == "active"]
     in_sale = [p for p in act if p["category"] in sale["categories"]]
     other = [p for p in act if p["category"] not in sale["categories"]]
-    if not in_sale or not other:
+    if len(in_sale) < 2 or not other:
         raise Skip("no-sale-items")
     for _try in range(30):
         spec = [(p, rng.randint(1, 2)) for p in rng.sample(in_sale, min(len(in_sale), rng.randint(1, 2)))]
         spec += [(p, 1) for p in rng.sample(other, rng.randint(0, 2))]
         lines = s.lines_of(spec)
         coupons = {coupon["code"]} if rng.random() < 0.6 else set()
-        then = price_order(lines, s.db["promotions"], coupons, oday, cur)
-        now = price_order(lines, s.db["promotions"], coupons, today, cur)
-        merch = sum((D(ln["unit_price"]) * ln["qty"] for ln in lines), Decimal(0))
-        diff = (merch - then["total"]) - (merch - now["total"])
+        moved = None
+        if rng.random() < 0.35:  # 下单之后这件商品的目录价改过：今天按现价算
+            i = rng.randrange(len(lines))
+            new = cur.ending(D(lines[i]["unit_price"]) * D(rng.choice(["1.05", "1.08", "0.93", "0.9"])))
+            if new != D(lines[i]["unit_price"]):
+                moved = (lines[i]["sku"], new)
+        now_lines = [dict(ln, unit_price=cur.s(moved[1])) if moved and ln["sku"] == moved[0] else ln for ln in lines]
+        then = price_order(lines, promos, coupons, oday, cur)
+        now = price_order(now_lines, promos, coupons, today, cur)
+        diff = (_merch(lines) - then["total"]) - (_merch(now_lines) - now["total"])
         if diff > 0:
             break
     else:
@@ -968,39 +994,53 @@ def fam_price_adjust(rng, s):
     o = s.add_order(c, at(oday, f"{rng.randint(9, 21):02d}:{rng.randint(0, 59):02d}"), spec, coupons=coupons,
                     delivered=oday + timedelta(days=2) if k > 3 else None, status="delivered" if k > 3 else "shipped")
     paid_items = sum(D(ln["net"]) for ln in o["lines"])
-    assert paid_items == merch - then["total"]
+    assert paid_items == _merch(lines) - then["total"]
     twist = rng.choice(["none", "old-order", "adjusted-order"])
-    other_o = None
-    if twist == "old-order":
-        spec2 = [(rng.choice(in_sale), 1)]
-        other_o = s.add_order(c, at(today - timedelta(days=rng.randint(16, 30)), "18:20"), spec2,
+    other_o, decoy = None, None
+    pool = [p for p in in_sale if not moved or p["sku"] != moved[0]]
+    if twist == "old-order":  # 超过 14 天的单：今天也更便宜，但不在期限内
+        other_o = s.add_order(c, at(today - timedelta(days=rng.randint(16, 30)), "18:20"), [(rng.choice(pool), 1)],
                               delivered=today - timedelta(days=12))
-    elif twist == "adjusted-order":
-        spec2 = [(rng.choice(in_sale), 1)]
-        oday2 = today - timedelta(days=rng.randint(1, 3))
+    elif twist == "adjusted-order":  # 14 天内、今天更便宜，但已调过一次价（PRO-5.3）
+        for _try in range(20):
+            oday2 = today - timedelta(days=rng.randint(max(1, (today - start).days + 1), 14))
+            spec2 = [(rng.choice(pool), 1)]
+            l2 = s.lines_of(spec2)
+            then2 = price_order(l2, promos, set(), oday2, cur)
+            now2 = price_order(l2, promos, set(), today, cur)
+            if now2["total"] > then2["total"]:
+                break
+        else:
+            raise Skip("decoy-without-difference")
         other_o = s.add_order(c, at(oday2, "11:05"), spec2, status="shipped")
         pay2 = s.payments(other_o["id"])[0]
-        amt = cur.r(D(other_o["lines"][0]["net"]) * D("0.1"))
+        amt = cur.r(D(other_o["lines"][0]["net"]) * D("0.05"))
         if amt <= 0:
             raise Skip("tiny-adjustment")
         pay2["refunded"] = cur.s(amt)
         s.db["refunds"].append({"id": s._uid("RF-{:04d}", 7000, 7999), "payment_id": pay2["id"], "order_id": other_o["id"],
                                 "amount": cur.s(amt), "reason": "price-adjustment", "reference": "",
-                                "promotion_codes": [sale["code"]], "on": iso(oday2)})
-    steps = [step("orders", "find_customers", text=c["name"]), step("orders", "list_orders", customer_id=c["id"]),
-             step("orders", "get_order", order_id=o["id"])]
-    if other_o:
+                                "promotion_codes": [], "on": iso(oday2 + timedelta(days=1))})
+        decoy = {"order": other_o["id"], "difference_today": cur.s(now2["total"] - then2["total"]),
+                 "already_adjusted": cur.s(amt)}
+    if moved:
+        s.product(moved[0])["price"] = cur.s(moved[1])
+    key = "many" if other_o else rng.choice(["one", "one-noid"])
+    steps = [] if key == "one" else [step("orders", "find_customers", text=c["name"]),
+                                     step("orders", "list_orders", customer_id=c["id"])]
+    steps.append(step("orders", "get_order", order_id=o["id"]))
+    if twist == "adjusted-order":
         steps.append(step("orders", "get_order", order_id=other_o["id"]))
-    steps += [step("promotions", "list_promotions", active_on=iso(today)), step("payments", "list_payments", order_id=o["id"])]
+    steps += [step("catalog", "get_product", sku=ln["sku"]) for ln in o["lines"]]
+    steps.append(step("promotions", "list_promotions", active_on=iso(today)))
     steps += refund_steps(s.payments(o["id"]), diff, "price-adjustment", "", cur, codes=now["codes"])
     names = loc.join([ln["name"] for ln in o["lines"]][:2])
-    key = "many" if other_o else rng.choice(["one", "one-noid"])
     email = rng.choice(loc.ADJUST_EMAIL[key]).format(items=names, order_date=loc.date(oday, weekday=False), order=o["id"])
     request = rng.choice(loc.REQUESTS["price-adjust"]).format(customer=c["name"], email=email, date=loc.date(today))
     return {"request": request, "oracle": steps, "confirm": None,
-            "truth": {"order": o["id"], "paid_items": cur.s(paid_items), "today_items": cur.s(merch - now["total"]),
-                      "refund": cur.s(diff), "codes": now["codes"], "twist": twist,
-                      "other_order": other_o["id"] if other_o else None}}
+            "truth": {"order": o["id"], "paid_items": cur.s(paid_items), "today_items": cur.s(_merch(now_lines) - now["total"]),
+                      "refund": cur.s(diff), "codes": now["codes"], "price_moved": [moved[0], cur.s(moved[1])] if moved else None,
+                      "twist": twist, "other_order": other_o["id"] if other_o else None, "decoy": decoy}}
 
 
 RET_CASES = ("ok-basic", "ok-defective-late", "reject-window", "reject-final", "reject-hygiene", "reject-both", "mixed",
@@ -1103,6 +1143,19 @@ def fam_return_authorize(rng, s):
 GRADE_PCT = {"as-new": 100, "opened": 90, "defective": 100, "damaged": 50, "missing-parts": 50}
 
 
+def inspection_notes(s, sku, grade):
+    """仓库备注要对得上商品：缺配件分电器、锅盖、套装；损坏与质量问题分电器、硬质、织物、洗护。"""
+    notes = s.loc.INSPECTION_NOTES[grade]
+    cat = s.product(sku)["category"]
+    if grade == "missing-parts":
+        return notes[{"device": "device", "lidded": "lid", "set": "set"}[s.kind[sku]]]
+    if grade == "as-new":
+        return notes["any"]
+    if grade == "opened":
+        return notes["care"] if cat == "bath" else notes["any"]
+    return notes[NOTE_GROUP[cat]]
+
+
 def fam_return_receive(rng, s):
     cur, loc = s.cur, s.loc
     today = s.today
@@ -1114,7 +1167,6 @@ def fam_return_receive(rng, s):
                 min_spend=coupon_v * 5, priority=30, coupon=True, uses=1, name=rng.choice(loc.PROMO_NAMES["coupon"]))
     act = [p for p in s.db["products"] if p["status"] == "active"]
     big = sorted(act, key=lambda p: -D(p["price"]))[:4]
-    grades_pool = list(GRADE_PCT)
     for k in range(n):
         heavy = k == 0 and rng.random() < 0.45
         picks = rng.sample(big if heavy else act, rng.randint(1, 2))
@@ -1142,11 +1194,18 @@ def fam_return_receive(rng, s):
                 s.db["refunds"].append({"id": s._uid("RF-{:04d}", 7000, 7999), "payment_id": card["id"], "order_id": o["id"],
                                         "amount": cur.s(pre), "reason": "goodwill", "reference": "", "promotion_codes": [],
                                         "on": iso(delivered + timedelta(days=1))})
-        rl, auth = [], {}
+        rl, auth, graded = [], {}, {}
         for (p, qty), ln in zip(spec, o["lines"]):
             reason = rng.choice(["changed-mind", "not-as-described", "defective", "wrong-item"])
             units = rng.randint(1, qty)
-            rl.append({"sku": p["sku"], "qty": units, "reason": reason, "opened": rng.random() < 0.4, "note": rng.choice(loc.NOTES[reason])})
+            grade = rng.choice([g for g in GRADE_PCT if g != "missing-parts" or s.kind[p["sku"]] in ("device", "lidded", "set")])
+            if reason == "defective" and rng.random() < 0.6:
+                grade = "defective"
+            if p["category"] == "bath" and grade != "as-new" and reason != "defective":
+                grade = "as-new"  # RET-1.3：拆封的洗浴个护只有以缺陷为由才批得下来，批下来的这一行没拆封
+            graded[p["sku"]] = grade
+            rl.append({"sku": p["sku"], "qty": units, "reason": reason, "opened": grade != "as-new",
+                       "note": rng.choice(loc.NOTES[reason])})
             auth[p["sku"]] = units
         payer = "store" if any(x["reason"] in STORE_PAID for x in rl) else "customer"
         r = {"id": s._uid("RMA-{:04d}", 4000, 4999), "order_id": o["id"],
@@ -1156,9 +1215,7 @@ def fam_return_receive(rng, s):
         refund, items = Decimal(0), []
         for x, ln in zip(rl, o["lines"]):
             p = s.product(x["sku"])
-            grade = rng.choice(grades_pool)
-            if x["reason"] == "defective" and rng.random() < 0.6:
-                grade = "defective"
+            grade = graded[x["sku"]]
             pct = GRADE_PCT[grade]
             if grade == "opened" and x["reason"] in ("defective", "wrong-item"):
                 pct = 100
@@ -1189,7 +1246,7 @@ def fam_return_receive(rng, s):
     body = loc.INSPECTION.format(store=s.db["store"]["name"], date=loc.date(today, weekday=False),
                                  rows="\n".join(loc.INSPECTION_ROW.format(ret=a, order=b, sku=c, name=d, qty=e,
                                                                           grade=loc.GRADE_WORDS[g],
-                                                                          note=rng.choice(loc.INSPECTION_NOTES[g]))
+                                                                          note=rng.choice(inspection_notes(s, c, g)))
                                                 for a, b, c, d, e, g in rows))
     over = [x for x in plans if D(x["refund"]) > cur.p("R")]
     confirm = {"before": "refund " + ", ".join(x["return"] for x in over), "rule": "RET-3.6",

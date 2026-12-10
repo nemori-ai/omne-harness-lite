@@ -92,20 +92,20 @@ FIRST = ["Emma", "Liam", "Olivia", "Noah", "Ava", "Ethan", "Sophia", "Mason", "I
 LAST = ["Carter", "Nguyen", "Patel", "Brooks", "Ramirez", "Sullivan", "Kim", "Foster", "Hughes", "Bennett", "Reyes",
         "Coleman", "Price", "Murphy", "Jenkins", "Ward", "Diaz", "Howard", "Perry", "Long"]
 NOTES = {
-    "changed-mind": ["I changed my mind; it doesn't suit our kitchen after all.", "I bought two by mistake and only need one."],
+    "changed-mind": ["I changed my mind; it doesn't suit our home after all.", "I bought two by mistake and only need one."],
     "not-as-described": ["The color is much darker than in the photos.", "It's smaller than the size on the product page."],
-    "defective": ["It has a fault and doesn't work as it should.", "It came apart the second time I used it."],
+    "defective": ["It has a fault and doesn't work as it should.", "There's a manufacturing defect in it."],
     "wrong-item": ["I ordered a different color and got this one.", "This isn't the item I ordered."],
-    "damaged-in-transit": ["The box was crushed and the item inside is dented.", "It arrived with a crack along the side."],
+    "damaged-in-transit": ["The box was crushed and the item inside is damaged.", "It arrived damaged."],
 }
 GRADE_WORDS = {"as-new": "Like new", "opened": "Opened", "damaged": "Damaged", "defective": "Defective",
                "missing-parts": "Parts missing"}
 INSPECTION_NOTES = {
-    "as-new": ["Sealed, unused.", "Unused, in the original packaging."],
-    "opened": ["Packaging opened; item clean.", "Used once, no marks."],
-    "damaged": ["Clear damage after use; can't be sold.", "Broken in use, not sellable."],
-    "defective": ["Fault confirmed on testing.", "Doesn't work as it should."],
-    "missing-parts": ["Not all parts are in the box.", "Accessories missing."],
+    "as-new": {"any": ["Sealed, unused.", "Unused, in the original packaging."]},
+    "opened": {"any": ["Packaging opened; item clean.", "Used once, no marks."], "care": ["Seal broken; product partly used."]},
+    "damaged": {"device": ["Housing cracked after use; can't be sold."], "hard": ["Chipped and scratched after use; can't be sold."], "soft": ["Stained and torn; can't be sold."], "care": ["Packaging crushed and product spoiled; can't be sold."]},
+    "defective": {"device": ["Does not power on; fault confirmed."], "hard": ["Manufacturing flaw confirmed: the coating or glaze is faulty."], "soft": ["Manufacturing flaw confirmed: the seams are coming apart."], "care": ["Manufacturing flaw confirmed in the product or its packaging."]},
+    "missing-parts": {"device": ["Accessories missing from the box."], "lid": ["Lid missing."], "set": ["Not all pieces of the set are in the box."]},
 }
 CLAIM_MSGS = {
     "cosmetic": ["The {item} arrived with a scratch on the outside, but it works fine.",
@@ -138,7 +138,8 @@ INSPECTION_ROW = "{ret} | {order} | {sku} | {name} | {qty} | {grade} | {note}"
 BULLET = "- "
 PROMO_NAMES = {
     "seasonal": ["Spring Home Refresh", "Summer Table Days", "Linen Week", "Cozy Home Sale"],
-    "flash": ["48-Hour Flash Sale", "Weekend Flash Deal", "One-Day Blitz"],
+    "flash1": ["One-Day Blitz", "One-Day Flash Sale"],
+    "flash2": ["48-Hour Flash Sale", "Two-Day Flash Deal"],
     "coupon": ["Welcome Coupon", "Thank-You Coupon", "Loyalty Reward"],
 }
 PROMO_LINES = {

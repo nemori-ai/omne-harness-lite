@@ -58,7 +58,7 @@ class _Live:
     def endpoints(self):
         return {name: {"purpose": purpose,
                        "tools": {tool: (getattr(self.systems[name], tool), desc) for tool, desc in tools.items()}}
-                for name, (_cls, purpose, tools) in S.endpoints_spec(self.db["store"]["name"]).items()}
+                for name, (_cls, purpose, tools) in S.endpoints_spec().items()}
 
 
 def open_live(sample, state):
