@@ -1,0 +1,146 @@
+[
+ {
+  "name": "DRB",
+  "desc": 4643,
+  "schema": 326,
+  "total": 4969
+ },
+ {
+  "name": "OmneExtensions",
+  "desc": 3680,
+  "schema": 310,
+  "total": 3990
+ },
+ {
+  "name": "Schedules",
+  "desc": 3384,
+  "schema": 342,
+  "total": 3726
+ },
+ {
+  "name": "Notifications",
+  "desc": 3235,
+  "schema": 310,
+  "total": 3545
+ },
+ {
+  "name": "Files",
+  "desc": 3073,
+  "schema": 300,
+  "total": 3373
+ },
+ {
+  "name": "Agents",
+  "desc": 2959,
+  "schema": 367,
+  "total": 3326
+ },
+ {
+  "name": "Canvas",
+  "desc": 2294,
+  "schema": 259,
+  "total": 2553
+ },
+ {
+  "name": "Models",
+  "desc": 1720,
+  "schema": 359,
+  "total": 2079
+ },
+ {
+  "name": "Goal",
+  "desc": 1838,
+  "schema": 216,
+  "total": 2054
+ },
+ {
+  "name": "Code",
+  "desc": 1534,
+  "schema": 234,
+  "total": 1768
+ },
+ {
+  "name": "OmneExtensionPoints",
+  "desc": 1548,
+  "schema": 204,
+  "total": 1752
+ },
+ {
+  "name": "Shell",
+  "desc": 1242,
+  "schema": 349,
+  "total": 1591
+ },
+ {
+  "name": "Tools",
+  "desc": 1275,
+  "schema": 216,
+  "total": 1491
+ },
+ {
+  "name": "Skills",
+  "desc": 1265,
+  "schema": 208,
+  "total": 1473
+ },
+ {
+  "name": "Sessions",
+  "desc": 1149,
+  "schema": 203,
+  "total": 1352
+ },
+ {
+  "name": "Web",
+  "desc": 1126,
+  "schema": 188,
+  "total": 1314
+ },
+ {
+  "name": "DynamicWorkflow",
+  "desc": 980,
+  "schema": 310,
+  "total": 1290
+ },
+ {
+  "name": "Calendar",
+  "desc": 1069,
+  "schema": 209,
+  "total": 1278
+ },
+ {
+  "name": "AppView",
+  "desc": 879,
+  "schema": 188,
+  "total": 1067
+ },
+ {
+  "name": "TodoItems",
+  "desc": 786,
+  "schema": 211,
+  "total": 997
+ },
+ {
+  "name": "BkgToolCalls",
+  "desc": 760,
+  "schema": 200,
+  "total": 960
+ },
+ {
+  "name": "Screen",
+  "desc": 628,
+  "schema": 191,
+  "total": 819
+ },
+ {
+  "name": "SwitchWorkspace",
+  "desc": 569,
+  "schema": 226,
+  "total": 795
+ },
+ {
+  "name": "Ask",
+  "desc": 426,
+  "schema": 168,
+  "total": 594
+ }
+]
