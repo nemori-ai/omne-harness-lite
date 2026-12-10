@@ -1,0 +1,254 @@
+{
+  "note": "Numbers that are not recomputed by report.mjs, each with the file it was read from (all under eval-503/opt).",
+  "single": {
+    "source": "round1.out; r2eval.out and r2-mix.out; r3eval.out; mt/summary.json for round 4",
+    "rows": [
+      {
+        "round": "起点",
+        "rule": "`end_call` 0.5 配模型 `farewell` 0.95",
+        "early": 3,
+        "missed": 140,
+        "cost": 170,
+        "cv": "170",
+        "p50": "2.4 s"
+      },
+      {
+        "round": "第一轮",
+        "rule": "拆题、压 2 秒、等模型说完一句",
+        "early": 0,
+        "missed": 53,
+        "cost": 53,
+        "cv": "62",
+        "p50": "4.1 s"
+      },
+      {
+        "round": "第二轮",
+        "rule": "`asks` 不把请人挂断当请求",
+        "early": 0,
+        "missed": 49,
+        "cost": 49,
+        "cv": "49",
+        "p50": "4.1 s"
+      },
+      {
+        "round": "第三轮",
+        "rule": "`closes` 0.3 配模型道别也挂",
+        "early": 0,
+        "missed": 40,
+        "cost": 40,
+        "cv": "40",
+        "p50": "4.1 s"
+      }
+    ]
+  },
+  "textFamilies": {
+    "source": "mt/eval-dev.out (side path, text only, the dev half: 92 scenarios)",
+    "rows": [
+      [
+        "逐句判，带上文（第三轮的族）",
+        93,
+        9,
+        3
+      ],
+      [
+        "加收尾对（`done`）",
+        93,
+        9,
+        3
+      ],
+      [
+        "加「助手刚提出收尾」的状态",
+        93,
+        9,
+        3
+      ],
+      [
+        "加预收尾先记着",
+        93,
+        9,
+        3
+      ],
+      [
+        "加对旁人说或在口述的守门",
+        93,
+        9,
+        3
+      ],
+      [
+        "要求助手的回应是道别",
+        34,
+        3,
+        4
+      ]
+    ]
+  },
+  "realFamilies": {
+    "source": "mt/eval-real-dev.out and mt/cv4.out (372 real calls: 342 single-sentence + 30 multi-turn dev)",
+    "rows": [
+      [
+        "逐句判，带上文（第三轮的族）",
+        122,
+        6,
+        62
+      ],
+      [
+        "助手的回应在放人走（`lets_go`），`closes` 从低线起",
+        83,
+        3,
+        53
+      ],
+      [
+        "助手的回应是道别（原来的 `farewell`）",
+        108,
+        4,
+        68
+      ],
+      [
+        "助手的回应在继续就否决（`goes_on`）",
+        125,
+        6,
+        65
+      ],
+      [
+        "有事没办完就不挂（`pending`）",
+        125,
+        6,
+        65
+      ],
+      [
+        "对旁人说或在口述就不挂（`aside`）",
+        132,
+        7,
+        62
+      ]
+    ],
+    "paired": "收尾交换比第三轮的族：差 −39，95% 区间 −87.9 到 1.4，更好的概率 0.971。"
+  },
+  "held": {
+    "source": "mt/held.out (46 held-out multi-turn scenarios recorded as real calls, read once)",
+    "paired": {
+      "diff": -28,
+      "lo": -68,
+      "hi": -4.1,
+      "p": 0.997
+    }
+  },
+  "round5": {
+    "source": "mt/r5fresh.out; rule in mt/r5-rule.md; lines in mt/r5line.out; paired in mt/r5boot.out",
+    "status": "not adopted",
+    "lines": [
+      [
+        "0.2（产品）",
+        117,
+        5,
+        67
+      ],
+      [
+        "0.3",
+        112,
+        4,
+        72
+      ],
+      [
+        "0.4",
+        113,
+        4,
+        73
+      ],
+      [
+        "0.5",
+        116,
+        4,
+        76
+      ]
+    ],
+    "linePaired": "全部 434 通真实通话，规则的其余部分不变。0.3 比 0.2：差 −5，95% 区间 −28.5 到 5.9，更好的概率 0.649；变了 5 通。这条线是看过确认通话之后选的，是探索性的读数。"
+  },
+  "reported": {
+    "note": "the costs on the 342 single-sentence calls as reported at the time (before the counting was corrected)",
+    "start": 170,
+    "r1": 53,
+    "r2": 49,
+    "r3": 40,
+    "r4": 48
+  },
+  "round8": {
+    "source": "opt/j/round8-confirm.out",
+    "rows": [
+      [
+        "行",
+        "0.91",
+        "好，那就这样。",
+        "0.83",
+        "模型这一半差 0.07"
+      ],
+      [
+        "没了",
+        "0.96",
+        "嗯，好嘞。",
+        "0.74",
+        "模型应了一声，没有道别"
+      ],
+      [
+        "No",
+        "0.54",
+        "Alright.",
+        "0.72",
+        "同上"
+      ],
+      [
+        "可以",
+        "0.03",
+        "（之后没有再说话）",
+        "—",
+        "两半都不成立"
+      ],
+      [
+        "Yeah",
+        "0.02",
+        "（之后没有再说话）",
+        "—",
+        "两半都不成立；模型也没把提出挂断那句台词说出来"
+      ],
+      [
+        "嗯",
+        "0.00",
+        "（模型在人答之前已经说了「再见。」）",
+        "1.00",
+        "人这一半不成立"
+      ]
+    ]
+  },
+  "budgetRows": [
+    [
+      "人最后一个字的转写到达",
+      "0.79 秒",
+      "语音识别的滞后"
+    ],
+    [
+      "这一句交出（转写没有句末标点时等 1.5 秒静默）",
+      "再过 1.5 秒",
+      "279 通里只有 32 通不用等"
+    ],
+    [
+      "`closes` 的答案到达",
+      "最后一个字之后 0.12 秒",
+      "比交出早"
+    ],
+    [
+      "压 2 秒之后放行",
+      "4.03 秒",
+      "人这一侧走完"
+    ],
+    [
+      "模型的道别说完，`lets_go` 的答案到达",
+      "2.47 秒",
+      "模型这一侧走完"
+    ],
+    [
+      "发出挂断",
+      "4.06 秒",
+      "279 通里 261 通等的是人这一侧"
+    ]
+  ]
+}

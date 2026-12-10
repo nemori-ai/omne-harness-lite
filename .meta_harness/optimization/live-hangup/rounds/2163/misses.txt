@@ -1,0 +1,14 @@
+  7 multi · caller half: closes under 0.2
+  1 multi · caller half: guard keep
+  1 multi · caller half: guard quote
+  1 multi · model half: no reply
+  4 multi · model half: reply lets_go 0.5 to 0.9
+  5 multi · model half: reply lets_go under 0.5
+  3 single · both halves pass, voided (delegation or order)
+  1 single · caller half: answer dropped (the caller spoke again or none came)
+ 17 single · caller half: closes under 0.2
+  3 single · caller half: guard later
+  1 single · caller half: guard other_end
+  2 single · model half: no reply
+ 11 single · model half: reply lets_go 0.5 to 0.9
+  8 single · model half: reply lets_go under 0.5
