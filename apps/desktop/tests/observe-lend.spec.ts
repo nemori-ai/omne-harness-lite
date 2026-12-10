@@ -291,6 +291,103 @@ describe('the ways a lend ends', () => {
   })
 })
 
+describe('the state after each step, in full', () => {
+  const person = (kind: 'pauses' | 'resumes' | 'takes-back'): ObserveEvent =>
+    ({ kind: `person-${kind}`, lend: L }) as ObserveEvent
+  const page = (kind: 'pauses' | 'resumes' | 'lets-go'): ObserveEvent =>
+    ({ kind: `page-${kind}`, lend: L }) as ObserveEvent
+  const PAUSED = { kind: 'paused', generation: 1, marked: true, inflight: false } as const
+
+  it('a pause records who paused; the person taking over a pause of the page raises no generation', () => {
+    expect(walk(...MARKED, person('pauses')).registry.get(L)).toEqual({ ...PAUSED, by: 'person' })
+    expect(walk(...MARKED, page('pauses')).registry.get(L)).toEqual({ ...PAUSED, by: 'page' })
+    const taken = walk(...MARKED, page('pauses'), person('pauses'))
+    expect(taken.answer).toEqual({ kind: 'paused' })
+    expect(taken.registry.get(L)).toEqual({ ...PAUSED, by: 'person' })
+  })
+
+  it('the page pausing what the person paused changes nothing, so the page still cannot go on with it', () => {
+    const before = walk(...MARKED, person('pauses'))
+    const again = stepped(before.registry, page('pauses'))
+    expect(again.answer).toEqual({ kind: 'paused' })
+    expect(again.registry).toBe(before.registry)
+    expect(stepped(again.registry, page('resumes')).answer).toEqual({
+      kind: 'cannot',
+      why: 'the-person-paused-it',
+    })
+    const personAgain = stepped(before.registry, person('pauses'))
+    expect(personAgain.answer).toEqual({ kind: 'paused' })
+    expect(personAgain.registry).toBe(before.registry)
+    const pageAgain = walk(...MARKED, page('pauses'), page('pauses'))
+    expect(pageAgain.registry.get(L)).toEqual({ ...PAUSED, by: 'page' })
+  })
+
+  it('the person pausing or going on with a lend still being chosen for does nothing to it', () => {
+    for (const event of [person('pauses'), person('resumes')]) {
+      const before = walk(...CHOOSING)
+      const after = stepped(before.registry, event)
+      expect(after.answer).toEqual({ kind: 'nothing-happens' })
+      expect(after.registry).toBe(before.registry)
+    }
+  })
+
+  it('a mark drawn while the page has paused is still noted, and the answer says paused', () => {
+    const paused = walk(...WATCHING, page('pauses'), drawn())
+    expect(paused.answer).toEqual({ kind: 'paused' })
+    expect(paused.registry.get(L)).toEqual({ ...PAUSED, by: 'page' })
+    expect(walk(...CHOOSING, drawn()).registry.get(L)).toEqual({ kind: 'choosing' })
+  })
+
+  it('a paused lend with its mark up takes the mark down when it ends, alone or with all the others', () => {
+    for (const end of [person('takes-back'), page('lets-go'), { kind: 'target-gone', lend: L }])
+      expect(walk(...MARKED, person('pauses'), end as ObserveEvent).effects).toEqual([
+        { kind: 'unmark', lend: L },
+      ])
+    for (const end of [{ kind: 'permission-gone' }, { kind: 'page-gone' }] as const) {
+      const all = walk(
+        ...MARKED,
+        person('pauses'),
+        ...WATCHING.map(e => ({ ...e, lend: OTHER })),
+        end,
+      )
+      expect(all.effects).toEqual([{ kind: 'unmark', lend: L }])
+      expect([...all.registry.values()].map(state => state.kind)).toEqual(['ended', 'ended'])
+    }
+  })
+
+  it('a shot coming back to a lend still being chosen for, or over, leaves it exactly as it was', () => {
+    for (const before of [walk(...CHOOSING), walk(...MARKED, person('takes-back'))])
+      for (const event of [back(0), { kind: 'shot-failed', lend: L, generation: 0, why: 'x' }]) {
+        const after = stepped(before.registry, event as ObserveEvent)
+        expect(after.answer).toEqual({ kind: 'nothing-happens' })
+        expect(after.effects).toEqual([])
+        expect(after.registry).toBe(before.registry)
+      }
+  })
+
+  it('what only the person does, and the target going, leave a lend that is over with the reason it ended of', () => {
+    const ended = walk(...MARKED, page('lets-go'))
+    for (const event of [
+      person('pauses'),
+      person('resumes'),
+      person('takes-back'),
+      { kind: 'target-gone', lend: L } as const,
+    ]) {
+      const after = stepped(ended.registry, event)
+      expect(after.answer).toEqual({ kind: 'nothing-happens' })
+      expect(after.effects).toEqual([])
+      expect(after.registry.get(L)).toEqual({ kind: 'ended', why: 'page-let-go' })
+    }
+  })
+
+  it('the target going while the person still picks ends nothing', () => {
+    const before = walk(...CHOOSING)
+    const after = stepped(before.registry, { kind: 'target-gone', lend: L })
+    expect(after.answer).toEqual({ kind: 'nothing-happens' })
+    expect(after.registry).toBe(before.registry)
+  })
+})
+
 describe('the full table has an answer in every cell', () => {
   const STATES: readonly [string, readonly ObserveEvent[]][] = [
     ['none', []],

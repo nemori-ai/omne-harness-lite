@@ -169,85 +169,106 @@ function shotBack(
   return answered(cleared, { kind: 'nothing-happens' }, [{ kind: 'give-to-page', lend, frame }])
 }
 
+type On<Kind extends ObserveEvent['kind']> = Extract<ObserveEvent, { kind: Kind }>
+type Held = LendState | undefined
+
+function picking(
+  registry: Registry,
+  state: Held,
+  event: On<'page-asks' | 'person-picks' | 'person-cancels'>,
+): Stepped {
+  if (event.kind === 'page-asks') {
+    if (state !== undefined) return answered(registry, { kind: 'cannot', why: 'already-here' })
+    if (!event.permitted) return answered(registry, { kind: 'cannot', why: 'no-permission' })
+    return answered(put(registry, event.lend, { kind: 'choosing' }), { kind: 'choosing' })
+  }
+  if (state?.kind !== 'choosing') return nothing(registry)
+  if (event.kind === 'person-cancels')
+    return ending(registry, event.lend, state, 'person-did-not-pick')
+  if (event.target === 'gone') return ending(registry, event.lend, state, 'target-gone')
+  return answered(
+    put(registry, event.lend, { kind: 'watching', generation: 0, marked: false, inflight: false }),
+    { kind: 'watching' },
+    [{ kind: 'mark', lend: event.lend }],
+  )
+}
+
+function framing(
+  registry: Registry,
+  state: Held,
+  event: On<'mark-drawn' | 'page-wants-frame' | 'shot-back' | 'shot-failed'>,
+): Stepped {
+  if (event.kind === 'shot-back')
+    return shotBack(registry, event.lend, state, event.generation, 'shot')
+  if (event.kind === 'shot-failed')
+    return shotBack(registry, event.lend, state, event.generation, { cannot: event.why })
+  if (event.kind === 'mark-drawn')
+    return state?.kind === 'watching' || state?.kind === 'paused'
+      ? answered(put(registry, event.lend, { ...state, marked: true }), { kind: state.kind })
+      : nothing(registry)
+  const gone = absent(registry, state)
+  if (gone !== null) return gone
+  if (state?.kind === 'choosing') return answered(registry, { kind: 'not-started' })
+  if (state?.kind === 'paused') return answered(registry, { kind: 'paused' })
+  if (state?.kind !== 'watching') return nothing(registry)
+  if (!state.marked || state.inflight) return answered(registry, { kind: 'coming' })
+  return answered(put(registry, event.lend, { ...state, inflight: true }), { kind: 'coming' }, [
+    { kind: 'take-a-shot', lend: event.lend, generation: state.generation },
+  ])
+}
+
+/** What only the person does to a lend, and the target going: none of them answers a lend that is not live. */
+function byThePerson(
+  registry: Registry,
+  state: Held,
+  event: On<'person-pauses' | 'person-resumes' | 'person-takes-back' | 'target-gone'>,
+): Stepped {
+  if (state === undefined || state.kind === 'ended') return nothing(registry)
+  if (event.kind === 'person-pauses') return pausing(registry, event.lend, state, 'person')
+  if (event.kind === 'person-resumes') return resuming(registry, event.lend, state, 'person')
+  if (event.kind === 'person-takes-back')
+    return ending(registry, event.lend, state, 'person-took-back')
+  return state.kind === 'choosing'
+    ? nothing(registry)
+    : ending(registry, event.lend, state, 'target-gone')
+}
+
+function byThePage(
+  registry: Registry,
+  state: Held,
+  event: On<'page-pauses' | 'page-resumes' | 'page-lets-go'>,
+): Stepped {
+  const gone = absent(registry, state)
+  if (gone !== null || state === undefined) return gone ?? nothing(registry)
+  if (event.kind === 'page-lets-go') return ending(registry, event.lend, state, 'page-let-go')
+  if (state.kind === 'choosing') return answered(registry, { kind: 'not-started' })
+  return event.kind === 'page-pauses'
+    ? pausing(registry, event.lend, state, 'page')
+    : resuming(registry, event.lend, state, 'page')
+}
+
 export function stepped(registry: Registry, event: ObserveEvent): Stepped {
   if (event.kind === 'permission-gone') return endingAll(registry, 'no-permission')
   if (event.kind === 'page-gone') return endingAll(registry, 'page-gone')
   const state = registry.get(event.lend)
   switch (event.kind) {
-    case 'page-asks': {
-      if (state !== undefined) return answered(registry, { kind: 'cannot', why: 'already-here' })
-      if (!event.permitted) return answered(registry, { kind: 'cannot', why: 'no-permission' })
-      return answered(put(registry, event.lend, { kind: 'choosing' }), { kind: 'choosing' })
-    }
-    case 'person-picks': {
-      if (state?.kind !== 'choosing') return nothing(registry)
-      if (event.target === 'gone') return ending(registry, event.lend, state, 'target-gone')
-      return answered(
-        put(registry, event.lend, {
-          kind: 'watching',
-          generation: 0,
-          marked: false,
-          inflight: false,
-        }),
-        { kind: 'watching' },
-        [{ kind: 'mark', lend: event.lend }],
-      )
-    }
+    case 'page-asks':
+    case 'person-picks':
     case 'person-cancels':
-      return state?.kind === 'choosing'
-        ? ending(registry, event.lend, state, 'person-did-not-pick')
-        : nothing(registry)
+      return picking(registry, state, event)
     case 'mark-drawn':
-      return state?.kind === 'watching' || state?.kind === 'paused'
-        ? answered(put(registry, event.lend, { ...state, marked: true }), { kind: state.kind })
-        : nothing(registry)
-    case 'page-wants-frame': {
-      const gone = absent(registry, state)
-      if (gone !== null) return gone
-      if (state?.kind === 'choosing') return answered(registry, { kind: 'not-started' })
-      if (state?.kind === 'paused') return answered(registry, { kind: 'paused' })
-      if (state?.kind !== 'watching') return nothing(registry)
-      if (!state.marked || state.inflight) return answered(registry, { kind: 'coming' })
-      return answered(put(registry, event.lend, { ...state, inflight: true }), { kind: 'coming' }, [
-        { kind: 'take-a-shot', lend: event.lend, generation: state.generation },
-      ])
-    }
+    case 'page-wants-frame':
     case 'shot-back':
-      return shotBack(registry, event.lend, state, event.generation, 'shot')
     case 'shot-failed':
-      return shotBack(registry, event.lend, state, event.generation, { cannot: event.why })
+      return framing(registry, state, event)
     case 'person-pauses':
-      return state === undefined || state.kind === 'ended'
-        ? nothing(registry)
-        : pausing(registry, event.lend, state, 'person')
-    case 'page-pauses': {
-      const gone = absent(registry, state)
-      if (gone !== null) return gone
-      if (state?.kind === 'choosing') return answered(registry, { kind: 'not-started' })
-      return pausing(registry, event.lend, state!, 'page')
-    }
     case 'person-resumes':
-      return state === undefined || state.kind === 'ended'
-        ? nothing(registry)
-        : resuming(registry, event.lend, state, 'person')
-    case 'page-resumes': {
-      const gone = absent(registry, state)
-      if (gone !== null) return gone
-      if (state?.kind === 'choosing') return answered(registry, { kind: 'not-started' })
-      return resuming(registry, event.lend, state!, 'page')
-    }
     case 'person-takes-back':
-      return state === undefined || state.kind === 'ended'
-        ? nothing(registry)
-        : ending(registry, event.lend, state, 'person-took-back')
-    case 'page-lets-go': {
-      const gone = absent(registry, state)
-      if (gone !== null) return gone
-      return ending(registry, event.lend, state!, 'page-let-go')
-    }
     case 'target-gone':
-      return state === undefined || state.kind === 'ended' || state.kind === 'choosing'
-        ? nothing(registry)
-        : ending(registry, event.lend, state, 'target-gone')
+      return byThePerson(registry, state, event)
+    case 'page-pauses':
+    case 'page-resumes':
+    case 'page-lets-go':
+      return byThePage(registry, state, event)
   }
 }

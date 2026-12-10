@@ -19,6 +19,7 @@ type Bounds = Readonly<{ x: number; y: number; width: number; height: number }>
 type Targets = Readonly<{
   at(name: string): Bounds
   tell(line: string): void
+  front(): Promise<void>
   stop(): Promise<void>
 }>
 
@@ -28,6 +29,7 @@ async function openTargets(): Promise<Targets> {
   const { ELECTRON_RUN_AS_NODE: _, ...env } = process.env
   const child: ChildProcessWithoutNullStreams = spawn(electron, [TARGET], { env })
   let windows: Readonly<Record<string, Bounds>> | undefined
+  let told = 0
   let rest = ''
   child.stdout.setEncoding('utf8')
   child.stdout.on('data', (text: string) => {
@@ -35,12 +37,20 @@ async function openTargets(): Promise<Targets> {
     const lines = rest.split('\n')
     rest = lines.pop() ?? ''
     for (const line of lines)
-      if (line.startsWith('{')) windows = (JSON.parse(line) as { windows: typeof windows }).windows
+      if (line.startsWith('{')) {
+        windows = (JSON.parse(line) as { windows: typeof windows }).windows
+        told += 1
+      }
   })
   await expect.poll(() => windows !== undefined, { timeout: 30_000 }).toBe(true)
   return {
     at: name => windows![name]!,
     tell: line => void child.stdin.write(`${line}\n`),
+    async front() {
+      const before = told
+      child.stdin.write('front\n')
+      await expect.poll(() => told, { timeout: 15_000 }).toBeGreaterThan(before)
+    },
     stop: () =>
       new Promise<void>(done => {
         child.once('exit', () => done())
@@ -138,6 +148,8 @@ test('一份 Plugin 借 observe：人在屏上点窗口，标记先于第一帧�
   /** Moves the pointer onto a target once the layer over it hears the pointer: it does from when it is told of the picking. */
   const pointAt = async (name: string) => {
     await expect.poll(() => layers(page).length, { timeout: 30_000 }).toBeGreaterThan(0)
+    // Whatever else is open on this desk, the targets are the windows in front where they stand.
+    await targets.front()
     const { layer, x, y } = await middle(name)
     await expect(layer.locator('.observe-layer[data-picking="true"]')).toBeVisible({
       timeout: 30_000,

@@ -252,6 +252,55 @@ describe('what one screen draws of the whole', () => {
     expect(layerView(whole, far).pick).toMatchObject({ at: null, hover: null })
   })
 
+  it('a screen takes only what reaches into it: touching its edge from outside is not reaching in', () => {
+    const below = { x: 0, y: 800, width: 1000, height: 600 }
+    const mark = (lend: string, x: number, y: number, width: number, height: number) => ({
+      lend,
+      bounds: { x, y, width, height },
+      covering: [{ x: x + 10, y: y + 10, width: 5, height: 5 }],
+      look: 'watching' as const,
+    })
+    const marks = [
+      mark('left-edge', -100, 900, 100, 50),
+      mark('right-edge', 1000, 900, 100, 50),
+      mark('top-edge', 100, 700, 50, 100),
+      mark('bottom-edge', 100, 1400, 50, 100),
+      mark('above', 100, 100, 50, 50),
+      mark('inside', 100, 900, 50, 50),
+      mark('one-pixel-in', -99, 900, 100, 50),
+    ]
+    const seen = layerView({ app: 'omne', pick: null, marks }, below)
+    expect(seen.marks.map(each => each.lend)).toEqual(['inside', 'one-pixel-in'])
+    expect(seen.marks[0]).toEqual({
+      lend: 'inside',
+      rect: { x: 100, y: 100, width: 50, height: 50 },
+      covered: [{ x: 110, y: 110, width: 5, height: 5 }],
+      look: 'watching',
+    })
+  })
+
+  it('the pointer and the hovered window are placed in a screen that does not start at the top', () => {
+    const below = { x: 0, y: 800, width: 1000, height: 600 }
+    const window = windowOf('w2', { bounds: { x: 200, y: 900, width: 300, height: 200 } })
+    const picking: Whole = {
+      app: 'omne',
+      pick: { why: '', at: { x: 250, y: 950 }, hover: { kind: 'window', window, covering: [] } },
+      marks: [],
+    }
+    expect(layerView(picking, below).pick).toEqual({
+      why: '',
+      at: { x: 250, y: 150 },
+      hover: {
+        kind: 'window',
+        name: 'Editor · w2.txt',
+        rect: { x: 200, y: 100, width: 300, height: 200 },
+        covered: [],
+      },
+    })
+    const unknown: Whole = { app: 'omne', pick: { why: 'a', at: null, hover: null }, marks: [] }
+    expect(layerView(unknown, below).pick).toEqual({ why: 'a', at: null, hover: null })
+  })
+
   it('names a window by its application alone when it has no title of its own', () => {
     expect(nameOf(windowOf('w', { title: '' }))).toBe('Editor')
     expect(nameOf(windowOf('w', { title: 'Editor' }))).toBe('Editor')
