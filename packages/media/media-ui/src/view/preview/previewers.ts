@@ -1,4 +1,4 @@
-import { lazy, type ComponentType } from 'react'
+import { lazy, type ComponentType, type ReactNode } from 'react'
 import { OFFICE_TYPES } from '../../model/office-preview.ts'
 import type { PrintDocument } from '../../model/preview-document.ts'
 import { CsvPreview } from './csv-preview.tsx'
@@ -11,6 +11,10 @@ import { PdfPreview } from './pdf-preview.tsx'
 import type { PdfData } from './pdf-pages.tsx'
 import { TextPreview } from './text-preview.tsx'
 
+export type RunDocument = (
+  document: Readonly<{ html: string; name: string; scope: string }>,
+) => ReactNode
+
 /** What every previewer is given: the verified bytes of the chosen version, and what the host offers. */
 export type PreviewerProps = Readonly<{
   bytes: Uint8Array
@@ -19,6 +23,9 @@ export type PreviewerProps = Readonly<{
   openWeb?: ((url: string) => void) | undefined
   print?: PrintDocument | undefined
   pdfData?: PdfData | undefined
+  identity: string
+  delivered: boolean
+  runDocument?: RunDocument | undefined
 }>
 
 /** How one kind of file is previewed. `opening` is said while a previewer that loads late is on its way. */

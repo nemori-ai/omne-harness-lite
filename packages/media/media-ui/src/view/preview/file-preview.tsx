@@ -5,7 +5,7 @@ import type { PrintDocument } from '../../model/preview-document.ts'
 import { readWhole, type MediaClient, type Reference } from '../../model/upload.ts'
 import type { PdfData } from './pdf-pages.tsx'
 import { NO_PREVIEW } from './fallback-preview.tsx'
-import { previewerOf } from './previewers.ts'
+import { previewerOf, type RunDocument } from './previewers.ts'
 
 type Read = Readonly<
   { kind: 'reading' } | { kind: 'failed'; reason: string } | { kind: 'read'; bytes: Uint8Array }
@@ -53,6 +53,8 @@ export function FilePreview({
   openWeb,
   print,
   pdfData,
+  delivered = false,
+  runDocument,
 }: Readonly<{
   client: MediaClient
   tenant: TenantId
@@ -61,6 +63,8 @@ export function FilePreview({
   openWeb?: ((url: string) => void) | undefined
   print?: PrintDocument | undefined
   pdfData?: PdfData | undefined
+  delivered?: boolean | undefined
+  runDocument?: RunDocument | undefined
 }>) {
   const previewer = previewerOf(medium.mediaType, Number(medium.bytes))
   const read = useOriginal(client, tenant, medium, previewer !== undefined)
@@ -77,6 +81,9 @@ export function FilePreview({
         openWeb={openWeb}
         print={print}
         pdfData={pdfData}
+        identity={JSON.stringify([tenant, medium.storage, medium.key, medium.digest])}
+        delivered={delivered}
+        runDocument={runDocument}
       />
     </Suspense>
   )

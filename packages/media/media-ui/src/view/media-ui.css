@@ -231,6 +231,7 @@
   /* A reader fills the column its host gives it: the tool rows stay, and only its stage scrolls. */
   .omne-media-pages,
   .omne-word-reader,
+  .omne-media-html,
   .omne-office-reader {
     display: flex;
     flex: 1 1 0;

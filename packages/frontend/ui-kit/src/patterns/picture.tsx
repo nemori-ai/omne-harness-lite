@@ -260,6 +260,7 @@ function PreviewTools({
         <button
           key={name}
           type="button"
+          data-control="picture"
           className={`${PREVIEW}-actions-action`}
           disabled={off(name)}
           aria-label={labelOf(words, name)}
@@ -344,6 +345,7 @@ function PreviewButton({
   return (
     <button
       type="button"
+      data-control="picture"
       className={className}
       disabled={disabled}
       aria-label={labelOf(words, name)}
@@ -566,6 +568,7 @@ export function Picture({
           <button
             ref={trigger}
             type="button"
+            data-control="picture"
             className="aimd-image-trigger"
             disabled={status !== 'ready'}
             aria-label={status === 'ready' ? words.openImage(alt) : undefined}

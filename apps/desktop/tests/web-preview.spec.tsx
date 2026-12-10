@@ -1,8 +1,19 @@
 /** @vitest-environment happy-dom */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { DesktopDocumentRun } from '../src/page/document-run.tsx'
 import { DesktopWebPreview } from '../src/page/web-preview.tsx'
 import type { WebPreviewCommand } from '../src/shared/preview-bridge.ts'
+const READY = {
+  kind: 'ready' as const,
+  url: 'https://example.com/',
+  title: '',
+  loading: false,
+  canGoBack: false,
+  canGoForward: false,
+  failure: null,
+  notice: null,
+}
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -12,7 +23,7 @@ it('hides native content under dialogs and closes the old session scope', async 
   const requests: WebPreviewCommand[] = []
   const bridge = vi.fn(async (command: WebPreviewCommand) => {
     requests.push(command)
-    return { kind: 'unavailable' as const }
+    return READY
   })
   Object.assign(window, { omneDesktop: { webPreview: bridge } })
   vi.stubGlobal(
@@ -143,4 +154,33 @@ it('submits an address in the existing native view, keeps drafts through updates
   expect(bridge.mock.calls.filter(([c]) => c.action === 'navigate')).toHaveLength(1)
   fireEvent.keyDown(address, { key: 'Escape' })
   expect(address.value).toBe(location)
+})
+
+it('gives a document to run with its scope, and says so where there is no desktop to run it', async () => {
+  const requests: WebPreviewCommand[] = []
+  const bridge = vi.fn(async (command: WebPreviewCommand) => {
+    requests.push(command)
+    return READY
+  })
+  Object.assign(window, { omneDesktop: { webPreview: bridge } })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  const view = render(<DesktopDocumentRun html="<p>a</p>" name="a.html" scope="file-1" />)
+  await waitFor(() =>
+    expect(requests.find(command => command.action === 'run')).toMatchObject({
+      scope: 'file-1',
+      html: '<p>a</p>',
+    }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: '重新运行' }))
+  await waitFor(() => expect(requests.some(command => command.action === 'reload')).toBe(true))
+  view.unmount()
+  delete window.omneDesktop
+  render(<DesktopDocumentRun html="<p>a</p>" name="a.html" scope="file-1" />)
+  expect(screen.getByRole('status').textContent).toBe('运行网页需要桌面应用。')
 })

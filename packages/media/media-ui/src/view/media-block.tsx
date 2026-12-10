@@ -17,6 +17,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PrintDocument } from '../model/preview-document.ts'
 import { FilePreview } from './preview/file-preview.tsx'
 import type { PdfData } from './preview/pdf-pages.tsx'
+import type { RunDocument } from './preview/previewers.ts'
 import { IMAGE_TYPES } from '../model/attachment-tray.ts'
 import { mediaFile, mediaPicture, mediaRead } from '../parts.ts'
 import { UNREADABLE, unreadableOf, type Unreadable } from '../model/prepare.ts'
@@ -33,6 +34,8 @@ export type MediaBlockProps = Readonly<{
   content: unknown
   modelRead?: string | undefined
   preview?: true | undefined
+  delivered?: true | undefined
+  runDocument?: RunDocument | undefined
   openPreview?: (() => void) | undefined
   openWeb?: ((url: string) => void) | undefined
   printDocument?: PrintDocument | undefined
@@ -343,6 +346,8 @@ function FileLine(
           openWeb={props.openWeb}
           print={props.printDocument}
           pdfData={props.pdfData}
+          delivered={props.delivered === true}
+          runDocument={props.runDocument}
         />
       )}
     </>

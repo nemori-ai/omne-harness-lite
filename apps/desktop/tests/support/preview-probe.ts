@@ -10,6 +10,10 @@ async function run() {
   app.setPath('userData', join(directory, 'user-data'))
   protocol.registerSchemesAsPrivileged([
     { scheme: 'omne-app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    {
+      scheme: 'omne-document',
+      privileges: { standard: true, secure: true, supportFetchAPI: true },
+    },
   ])
   await app.whenReady()
   protocol.handle(
@@ -120,6 +124,32 @@ async function run() {
         .kind,
       'unavailable',
     )
+    const html = `<title>Ran</title><script>document.title = 'Ran ' + (1 + 1)</script>`
+    await command({ action: 'run', id: 'doc', scope: 'file-1', html, bounds })
+    await until(() => view().webContents.getTitle() === 'Ran 2')
+    const ran = view().webContents
+    assert.equal(ran.getURL(), 'omne-document://document/')
+    assert.equal(await ran.executeJavaScript('typeof window.omneDesktop'), 'undefined')
+    assert.equal(await ran.executeJavaScript('typeof require'), 'undefined')
+    assert.equal(
+      await ran.executeJavaScript(`fetch('${origin}/x', { mode: 'no-cors' }).then(() => 'went')`),
+      'went',
+    )
+    assert.equal(
+      await ran.executeJavaScript(
+        "fetch('omne-document://document/other').then(answer => answer.status)",
+      ),
+      404,
+    )
+    assert.equal(
+      await ran.executeJavaScript("fetch('omne-app://app/').then(() => 'went', () => 'refused')"),
+      'refused',
+    )
+    assert.equal(
+      (await command({ action: 'run', id: 'big', scope: 'x', html: 'a'.repeat(9_000_000), bounds }))
+        .kind,
+      'unavailable',
+    )
     await command({ action: 'open', id: 'three', scope: 'tenant/session-1', url: origin, bounds })
     await until(() => !view().webContents.isLoading())
     assert.equal(
@@ -137,11 +167,10 @@ async function run() {
     )
     assert.equal(popup.webContents.session, view().webContents.session)
     await until(() => !main.isFocused())
-    assert.equal(view().getVisible(), false)
+    assert.equal(view().getVisible(), true)
     popup.destroy()
     main.focus()
     await until(() => main.isFocused())
-    await until(() => view().getVisible())
     assert.equal(view().getVisible(), true)
     const downloaded = new Promise<void>((resolve, reject) => {
       view().webContents.session.once('will-download', (_event, item) => {

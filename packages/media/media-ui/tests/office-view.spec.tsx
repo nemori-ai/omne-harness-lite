@@ -31,6 +31,8 @@ it('windows large worksheets and exports the complete workbook only when explici
       mediaType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       name="book.xlsx"
       print={print}
+      identity="book"
+      delivered
     />,
   )
   await screen.findByText('R1C1')

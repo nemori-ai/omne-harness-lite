@@ -133,6 +133,30 @@ describe('会话文件阅读副本', () => {
     expect(await screen.findByText('打印机不在')).not.toBeNull()
   })
 
+  it('HTML：宿主能运行时，agent 交付的先运行、人给的先读副本，两档能换；宿主不能运行时只有副本', async () => {
+    const html = '<h1>看板</h1><script>window.ran = 1</script>'
+    const runDocument = vi.fn(({ html: given, name }: { html: string; name: string }) => (
+      <output aria-label={`运行 ${name}`}>{given}</output>
+    ))
+    await shown('看板.html', 'text/html', encode(html), { runDocument, delivered: true })
+    expect((await screen.findByRole('status', { name: '运行 看板.html' })).textContent).toBe(html)
+    expect(runDocument.mock.calls[0]?.[0]).toMatchObject({
+      scope: JSON.stringify([TENANT, 'memory', '看板.html', 'sha256:看板.html']),
+    })
+    expect(screen.queryByRole('heading', { name: '看板' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '阅读' }))
+    expect(await screen.findByRole('heading', { name: '看板' })).not.toBeNull()
+    expect(document.querySelector('article script')).toBeNull()
+    cleanup()
+    await shown('收到的.html', 'text/html', encode(html), { runDocument })
+    expect(await screen.findByRole('heading', { name: '看板' })).not.toBeNull()
+    expect(screen.getByRole('button', { name: '阅读' }).getAttribute('aria-pressed')).toBe('true')
+    cleanup()
+    await shown('只读.html', 'text/html', encode(html), { delivered: true })
+    expect(await screen.findByRole('heading', { name: '看板' })).not.toBeNull()
+    expect(screen.queryByRole('button', { name: '运行' })).toBeNull()
+  })
+
   it('JSON 排成两格缩进；不是 JSON 的照原样', async () => {
     await shown('数据.json', 'application/json', encode('{"a":[1,2],"b":"字"}'))
     const article = await screen.findByRole('article', { name: '数据.json' })
