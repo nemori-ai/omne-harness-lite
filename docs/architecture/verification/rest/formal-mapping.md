@@ -73,6 +73,21 @@
 
 守着它的是 `notification-local/tests/time.spec.ts`（安静时不挂任何等待；没做成按间隔再来、翻倍、做成了不再来）、`notification/tests/delivery.spec.ts`「asks to be woken at the next beat only while something would be in it」，与发行应用的安静窗口用例。
 
+日历的供应运行器也是这个模型的一个实现，没有用 `rested`：它在 `calendar-local` 里，领域成员只声明自己要的两种等待，由装配给。对照如下。
+
+| 模型 | 日历的供应运行器 |
+| --- | --- |
+| 键 | 只有一个：系统范围的供应 |
+| `Start` | 提供者起来时 `start` 做一遍 |
+| `Wake` | `tick`：经供应提供者来的探测、刷新与种子导入答复之后 |
+| `running`、`again` | 一遍在做时来的 `tick` 只记下，这一遍结束后再做一遍 |
+| `Read`、`sawLater` | 一遍末尾读供应应用的 `outstanding`：还欠不欠，最早的到期时刻 |
+| `End` 答时刻 | 都不欠，等到最早的到期时刻 |
+| `End` 歇下 | 都不欠，也没有到期时刻 |
+| 没做成 | 一遍没做完、读不出还欠什么、做完还欠着，或供应不归本进程：过重试间隔再来 |
+
+守着它的是 `calendar-local/tests/runner/rest.spec.ts`（歇下之后时间再走不起新的一遍；到期时刻之前不来、到了才来；欠着按重试间隔再来；一遍中间的叫醒补一遍）与 `tests/cordis/wake.spec.ts`。发行应用里日历的供应风险另有一个用 `rested` 的循环（`rows/calendar/context.ts` 的 `supplyRiskWatch`）：供应运行之后叫醒，覆盖按日子跨过一条线的那一刻到点。
+
 模型里活至多两件，进程至多丢一次，至多一次没做成。它不含多个来源，不含叫醒在两个进程之间传递。
 
 运行：

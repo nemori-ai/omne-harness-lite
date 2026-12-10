@@ -27,7 +27,7 @@ function setup(
     },
     initializationOperationKey: 'initialize-intent',
     acknowledgementKey: 'ack-intent',
-    intervalMs: 1000,
+    retryMs: 1000,
     timers: hostTimers,
     drainTimeoutMs: 10,
     limit: 10,
@@ -243,7 +243,7 @@ it('keeps a late trusted context from starting work and reports the stopped cycl
   await vi.advanceTimersByTimeAsync(10)
   expect(observed).toHaveBeenCalledOnce()
   contextReply.resolve(context)
-  expect(await first).toEqual({ kind: 'stopped', events: [], observerFailure: null })
+  expect(await first).toEqual({ kind: 'stopped', events: [], observerFailure: null, next: 'rest' })
   expect(w.supply.importSeed).not.toHaveBeenCalled()
   expect(w.supply.initialize).not.toHaveBeenCalled()
   expect(vi.getTimerCount()).toBe(0)
@@ -367,10 +367,20 @@ it('does not mint a context after stop and reports context failure without calli
   expect(await w.runner.tick()).toMatchObject({ kind: 'stopped', events: [] })
   const started = w.runner.start()
   const stopped = w.runner.stop()
-  expect(await started).toEqual({ kind: 'stopped', events: [], observerFailure: null })
+  expect(await started).toEqual({
+    kind: 'stopped',
+    events: [],
+    observerFailure: null,
+    next: 'rest',
+  })
   await stopped
   expect(w.contextSupplier).not.toHaveBeenCalled()
-  expect(await w.runner.start()).toEqual({ kind: 'stopped', events: [], observerFailure: null })
+  expect(await w.runner.start()).toEqual({
+    kind: 'stopped',
+    events: [],
+    observerFailure: null,
+    next: 'rest',
+  })
   const failed = setup({
     contextSupplier: async () => {
       throw new Error('identity unavailable')
@@ -471,7 +481,7 @@ it.each([1, 2])(
   },
 )
 
-it('a wall clock moved an hour ahead is a stop of an hour: no cycle starts early, and the next comes at its interval', async () => {
+it('a wall clock moved an hour ahead is a stop of an hour: the retry of a cycle that left work does not start early', async () => {
   const time = simulatedTime({ wall: Date.parse('2026-11-18T06:00:00.000Z') })
   const w = setup({ timers: time.source })
   await w.runner.start()
@@ -486,7 +496,7 @@ it('a wall clock moved an hour ahead is a stop of an hour: no cycle starts early
   await w.runner.stop()
 })
 
-it('is left alone in a process the supply is not held by: a cycle asks first, mints no context and calls nothing, and keeps asking at its interval', async () => {
+it('is left alone in a process the supply is not held by: a cycle asks first, mints no context and calls nothing, and asks again after the retry wait', async () => {
   vi.useFakeTimers()
   let mine = false
   const owns = vi.fn(async () => mine)

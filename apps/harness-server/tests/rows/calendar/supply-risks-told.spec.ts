@@ -1,46 +1,133 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
-import { supplyRisksTold } from '../../../src/rows/calendar/context.ts'
+import { supplyRiskWatch } from '../../../src/rows/calendar/context.ts'
 
-type Health = Readonly<{ horizon: string; supply: string }>
+type Health = Readonly<{ horizon: string; supply: string; remainingCoverageDays: number | null }>
+const OK: Health = { horizon: 'ok', supply: 'ok', remainingCoverageDays: null }
+const DAY = 24 * 3_600_000
+// 00:30 of 2026-06-11 in Tokyo.
+const START = Date.parse('2026-06-10T15:30:00.000Z')
 
-function world() {
+function world(first: Health | null = OK, others: Readonly<Record<string, Health>> = {}) {
+  const time = simulatedTime({ wall: START })
   const told: string[] = []
   const ctx = { parallel: (name: string) => void told.push(name) } as unknown as Context
-  let health: Health | null = { horizon: 'ok', supply: 'ok' }
-  const projection = async (calendarId: string) =>
-    health === null
+  let health = first
+  let reads = 0
+  const projection = async (calendarId: string) => {
+    reads++
+    return health === null
       ? { kind: 'error' }
       : {
           kind: 'ok',
           value: {
             calendarId,
-            observedAt: '2026-12-10T00:00:00.000Z',
+            observedAt: new Date(time.source.now()).toISOString(),
             coverageEnd: null,
-            remainingCoverageDays: null,
             consecutiveFailures: 0,
-            ...health,
+            ...(others[calendarId] ?? health),
           },
         }
-  const ran = supplyRisksTold(ctx, projection as never, ['cn-mainland'] as never)
-  return { told, ran, set: (next: Health | null) => void (health = next) }
+  }
+  const watch = supplyRiskWatch(
+    ctx,
+    time.source,
+    projection as never,
+    ['jp-legal-holidays', ...Object.keys(others)] as never,
+    1000,
+  )
+  const settled = () => new Promise<void>(resolve => setImmediate(resolve))
+  return {
+    told,
+    reads: () => reads,
+    set: (next: Health | null) => void (health = next),
+    async ran() {
+      watch.wake()
+      await settled()
+    },
+    async passes(ms: number) {
+      time.advance(ms)
+      await settled()
+    },
+    stop: () => watch.stop(),
+  }
 }
 
-describe('telling that the open supply risks changed, after a supply run', () => {
-  it('tells nothing for the first reading nor while the risks stay, tells once when one opens and once when it closes, and reads nothing into a health that cannot be read', async () => {
+describe('telling that the open supply risks changed', () => {
+  it('tells nothing for the first reading nor while the risks stay, tells once when one opens and once when it closes', async () => {
     const w = world()
     await w.ran()
     await w.ran()
     expect(w.told).toEqual([])
-    w.set({ horizon: 'ok', supply: 'failed' })
+    w.set({ ...OK, supply: 'failed' })
     await w.ran()
     await w.ran()
     expect(w.told).toEqual(['harness-server/calendar-supply-risks'])
-    w.set(null)
-    await w.ran()
-    expect(w.told).toHaveLength(1)
-    w.set({ horizon: 'ok', supply: 'ok' })
+    w.set(OK)
     await w.ran()
     expect(w.told).toHaveLength(2)
+    w.stop()
+  })
+
+  it('rests after a reading in which no horizon can change by days passing', async () => {
+    const w = world()
+    await w.ran()
+    await w.passes(400 * DAY)
+    expect(w.reads()).toBe(1)
+    w.stop()
+  })
+
+  it('reads again at the start of the day a coverage horizon changes class, and tells the risk that opened then', async () => {
+    // Japan warns at 300 days and fewer: with 302 left, the second midnight of Tokyo from now.
+    const w = world({ ...OK, remainingCoverageDays: 302 })
+    await w.ran()
+    w.set({ horizon: 'warning', supply: 'ok', remainingCoverageDays: 300 })
+    await w.passes(DAY + 23.5 * 3_600_000 - 1)
+    expect(w.reads()).toBe(1)
+    await w.passes(1)
+    expect(w.reads()).toBe(2)
+    expect(w.told).toEqual(['harness-server/calendar-supply-risks'])
+    // The next change is the critical floor, 30 days on.
+    await w.passes(30 * DAY - 1)
+    expect(w.reads()).toBe(2)
+    w.set({ horizon: 'critical', supply: 'ok', remainingCoverageDays: 270 })
+    await w.passes(1)
+    expect(w.told).toHaveLength(2)
+    await w.passes(400 * DAY)
+    expect(w.reads()).toBe(3)
+    w.stop()
+  })
+
+  it('reads at the earliest change among the calendars', async () => {
+    // China warns at 11 days and fewer: with 50 left that is 39 days on, long after the change of Japan.
+    const w = world(
+      { ...OK, remainingCoverageDays: 302 },
+      { 'cn-legal-holidays': { ...OK, remainingCoverageDays: 50 } },
+    )
+    await w.ran()
+    expect(w.reads()).toBe(2)
+    await w.passes(2 * DAY)
+    expect(w.reads()).toBe(4)
+    w.stop()
+  })
+
+  it('reads a health that could not be read again after each retry wait, and reads nothing into it', async () => {
+    const w = world()
+    await w.ran()
+    w.set(null)
+    await w.ran()
+    expect(w.reads()).toBe(2)
+    await w.passes(1000)
+    await w.passes(999)
+    expect(w.reads()).toBe(3)
+    expect(w.told).toEqual([])
+    w.set({ ...OK, supply: 'failed' })
+    await w.passes(1)
+    expect(w.reads()).toBe(4)
+    expect(w.told).toEqual(['harness-server/calendar-supply-risks'])
+    await w.passes(400 * DAY)
+    expect(w.reads()).toBe(4)
+    w.stop()
   })
 })

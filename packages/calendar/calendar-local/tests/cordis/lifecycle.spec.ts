@@ -362,7 +362,7 @@ it('disposes a provider whose runner context supplier never settles', async () =
         seed: null,
         initializationOperationKey: 'init',
         acknowledgementKey: 'ack',
-        intervalMs: 1000,
+        retryMs: 1000,
         timers: hostTimers,
         drainTimeoutMs: 5,
         limit: 10,

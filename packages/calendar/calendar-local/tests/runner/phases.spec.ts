@@ -13,7 +13,7 @@ it('passes the same trusted context and configured budget to each phase and pres
     seed: null,
     initializationOperationKey: 'original-init',
     acknowledgementKey: 'original-ack',
-    intervalMs: 1000,
+    retryMs: 1000,
     timers: hostTimers,
     drainTimeoutMs: 10,
     limit: 7,
@@ -37,7 +37,13 @@ it('passes the same trusted context and configured budget to each phase and pres
       phase: 'deliverReactions',
       result: await supply.deliverReactions.mock.results[0]?.value,
     },
+    {
+      kind: 'result',
+      phase: 'outstanding',
+      result: await supply.outstanding.mock.results[0]?.value,
+    },
   ])
+  expect(supply.outstanding).toHaveBeenCalledWith(context)
   expect(await runner.stop()).toEqual({
     kind: 'stopped',
     timer: 'cleared',

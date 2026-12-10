@@ -76,8 +76,9 @@ function counted(readings: Readings | undefined): ReadonlyMap<string, number> {
 }
 
 const SPEED = 60
-const SETTLE_MINUTES = 15
-const WINDOW_MINUTES = 30
+/** Both pass the hour, so a source that comes hourly falls in the window. The settle also outlasts the one piece of work the round leaves for later: its tool call record is removed a minute of the host clock after the result was delivered. */
+const SETTLE_MINUTES = 75
+const WINDOW_MINUTES = 75
 const realMs = (minutes: number): number => (minutes * 60_000) / SPEED
 
 /** What still moves on a quiet instance, under the driver that moves it. Nothing does: a source found moving is fixed, not listed. */
@@ -102,7 +103,7 @@ const SCRIPT = {
 
 describe('a quiet instance leaves its storage alone', () => {
   it(
-    'reads and commits nothing over half an hour, but for the sources still listed, once a round with a tool call ended a quarter of an hour ago and nothing was asked since',
+    'reads and commits nothing over an hour and a quarter, once a round with a tool call ended as long ago and nothing was asked since',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const home = join(root, 'home')

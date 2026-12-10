@@ -42,6 +42,7 @@ const supplySchema = z.custom<CalendarSupplyApplication>(value =>
     'recover',
     'runDue',
     'deliverReactions',
+    'outstanding',
     'stop',
   ]),
 )
@@ -148,10 +149,12 @@ export class CalendarLocalSupplyProvider extends CalendarSupplyService {
         : () => (runner ? runner.stop() : supply.stop())
     this.close = () => gate.close(release)
     lifetime(ctx, config.observer, config.drainTimeoutMs, this.close)
-    this.probe = (context, input) => gate.invoke(context, () => supply.probe(context, input))
-    this.refresh = (context, input) => gate.invoke(context, () => supply.refresh(context, input))
+    const woken = <T>(call: Promise<T>): Promise<T> => call.finally(() => void runner?.tick())
+    this.probe = (context, input) => woken(gate.invoke(context, () => supply.probe(context, input)))
+    this.refresh = (context, input) =>
+      woken(gate.invoke(context, () => supply.refresh(context, input)))
     this.importSeed = (context, input) =>
-      gate.invoke(context, () => supply.importSeed(context, input))
+      woken(gate.invoke(context, () => supply.importSeed(context, input)))
     this.queryPublication = (context, input) =>
       gate.invoke(context, () => supply.queryPublication(context, input))
     this.health = (context, input) => gate.invoke(context, () => supply.health(context, input))

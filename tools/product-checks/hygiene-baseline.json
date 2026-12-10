@@ -164,10 +164,6 @@
         "count": 1,
         "longest": 229
       },
-      "packages/calendar/calendar-local/src/runner/index.ts": {
-        "count": 1,
-        "longest": 168
-      },
       "packages/common/json-text/src/read.ts": {
         "count": 1,
         "longest": 152
