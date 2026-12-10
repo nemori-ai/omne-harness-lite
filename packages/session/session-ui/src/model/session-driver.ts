@@ -1,3 +1,4 @@
+import { listedFiles, type ListedFiles } from './file-preview.ts'
 import type { SenderSeen } from './composer-assistant.ts'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
@@ -288,6 +289,15 @@ export class SessionDriver {
   readInputFate(session: string, inputId: string): Promise<FateAnswer> {
     const { client, tenant } = this.#deps
     return notSent(() => client['read-input-fate']({ tenant, session, inputId }))
+  }
+
+  async deliveredFiles(session: string): Promise<ListedFiles> {
+    const { client, tenant } = this.#deps
+    const answer = await notSent(() => client['list-delivered-files']({ tenant, session }))
+    if (answer.outcome === 'succeeded') return listedFiles(answer.body.files)
+    return answer.outcome === 'unavailable' || answer.outcome === 'basis-unavailable'
+      ? 'unavailable'
+      : 'refused'
   }
 
   /** Sends again, as a new input, words that were not sent. */

@@ -468,6 +468,19 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
     },
   }
 
+  const tagged = (value: unknown): HistoryPage['entries'][number]['payload'] => {
+    if (value === null) return { kind: 'null' }
+    if (typeof value === 'number') return { kind: 'number', lexeme: String(value) }
+    if (typeof value === 'boolean') return { kind: 'boolean', value }
+    if (Array.isArray(value)) return { kind: 'array', items: value.map(tagged) }
+    if (typeof value === 'object' && value !== null)
+      return {
+        kind: 'object',
+        entries: Object.entries(value).map(([key, item]) => ({ key, value: tagged(item) })),
+      }
+    return { kind: 'string', value: String(value) }
+  }
+
   const page = (session: SessionRecord, from: number, pageBytes: number): HistoryPage => {
     const entries = session.entries.slice(from, from + Math.max(1, Math.floor(pageBytes / 64)))
     const end = from + entries.length
@@ -485,7 +498,7 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
           revision: '1',
           digest: `sha256:${entry.kind}`,
         },
-        payload: { kind: 'string', value: String(entry.payload) },
+        payload: tagged(entry.payload),
         origin: { owner: 'double', via: null, source: evidence(`double/${entry.id}`) },
       })),
       scannedThrough: String(end),

@@ -224,6 +224,21 @@ const historyPage = object({
   from: { rule: text, optional: true },
 })
 
+const deliveredFiles = object({
+  upper: { rule: anyText },
+  files: {
+    rule: {
+      kind: 'array',
+      item: object({
+        message: { rule: text },
+        block: { rule: text },
+        revision: { rule: anyText },
+        content: { rule: json },
+      }),
+    },
+  },
+})
+
 const waiting = object({
   waiting: {
     rule: nullable(
@@ -575,6 +590,15 @@ export const sessionProtocol = defineProtocol({
       body: ruleCodec(readPending),
       outcomes: { succeeded: ruleCodec(pendingPage), invalid: empty },
       countsAsAccess: true,
+    },
+    'list-delivered-files': {
+      identity: 'login',
+      effect: 'read',
+      limit: 'small',
+      body: ruleCodec(object(target)),
+      outcomes: { succeeded: ruleCodec(deliveredFiles), invalid: empty },
+      countsAsAccess: true,
+      since: 12,
     },
     'read-waiting-calls': {
       identity: 'login',
