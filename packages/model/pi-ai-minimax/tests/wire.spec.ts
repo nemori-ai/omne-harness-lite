@@ -93,7 +93,7 @@ it('writes a reminder-only opening as an XML-wrapped user message while keeping 
             },
           ],
         },
-        ...base.messages,
+        ...(base.messages as readonly unknown[]),
       ],
     })
     expect(encode(binding, request)).toMatchObject({
