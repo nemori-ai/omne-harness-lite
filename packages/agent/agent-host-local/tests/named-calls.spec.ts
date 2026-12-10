@@ -427,6 +427,38 @@ describe('what a node hears of a named call', () => {
         }),
       ),
     ).toEqual(failed('what d-1 gave for hang_now is no probability.'))
+    expect(
+      read(
+        exchange,
+        done,
+        block({
+          choice: { type: 'choice', choice: 'complete' },
+        }),
+      ),
+    ).toEqual(failed('what d-1 gave cannot be read as the answer of a decision.'))
+    const emptyNameAndNullChecks: LoopNamedCall = {
+      command: 'decide',
+      fields: {
+        model: '',
+        name: '',
+        state: { line: 1 },
+        instructions: 'Keep?',
+        options: { keep: 'worth it', drop: null },
+        checks: null,
+      },
+    }
+    calls.gate(emptyNameAndNullChecks)
+    expect(gated.at(-1)).toMatchObject({
+      command: 'decide',
+      params: { ask: { questions: { choice: { type: 'choice' } } } },
+    })
+    expect(read(emptyNameAndNullChecks, done, answered({ type: 'refusal' }))).toEqual({
+      ok: false,
+      refused: true,
+      text: 'the decisions model refused to choose.',
+    })
+    const unnamedChat: LoopNamedCall = { command: 'chat', fields: { model: '', prompt: 'hi' } }
+    expect(read(unnamedChat, done, [])).toEqual(failed(' finished and gave no text.'))
     const unnamedModel: LoopNamedCall = {
       command: 'decide',
       fields: {
@@ -602,13 +634,38 @@ describe('the decisions model of an opportunistic decide node', () => {
         principal: 'p',
         tenant: 't',
         selected: null,
-        required: expect.objectContaining({ kind: 'decisions' }),
+        required: {
+          kind: 'decisions',
+          modalities: { input: ['text'] },
+          source: {
+            owner: '@omne-harness/agent-host-local/named-call',
+            record: 'decisions-model',
+            revision: '1',
+            digest: '7f0175186d5863abf31880abd1afab56acce28d6cd7d10377bbfacd271935400',
+          },
+        },
       },
     ])
-    const directFirst = listing(choice('openai/gpt-6-luna-decisions'), choice('gpt-6-luna'))
-    expect(await directFirst.calls.decisions?.({ principal: 'p', tenant: 't' as never })).toEqual({
+    const middleLowest = listing(
+      choice('typesafe/jev-1.14'),
+      choice('gpt-6-luna'),
+      choice('openai/gpt-6-luna-decisions'),
+    )
+    expect(await middleLowest.calls.decisions?.({ principal: 'p', tenant: 't' as never })).toEqual({
       ok: { kind: 'decisions', route: 'gpt-6-luna' },
     })
+    const listFailed = world({
+      profiles: () => ({
+        list: async () => fail({ kind: 'unavailable', owner: 'm', diagnostic: 'down' }),
+      }),
+    })
+    expect(await listFailed.calls.decisions?.({ principal: 'p', tenant: 't' as never })).toEqual(
+      fail({
+        kind: 'unavailable',
+        owner: '@omne-harness/model',
+        diagnostic: 'unavailable',
+      }),
+    )
     const none = listing(choice('gpt-6-luna', false))
     expect(await none.calls.decisions?.({ principal: 'p', tenant: 't' as never })).toEqual({
       ok: { kind: 'refused', text: 'no decisions model can be chosen now: the call names none.' },

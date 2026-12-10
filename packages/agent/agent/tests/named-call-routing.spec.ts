@@ -70,6 +70,14 @@ describe('implicit model route resolution for decide and live loop nodes', () =>
   it('resolves omitted decide models, preserves explicit models, and reports refusal or failure', async () => {
     expect(askDecisionsRoute(undefined, access, LIVE_NO_MODEL)).toBeNull()
     expect(askDecisionsRoute(undefined, access, DECIDE_WITH_MODEL)).toBeNull()
+    expect(
+      await askDecisionsRoute(undefined, access, {
+        command: 'decide',
+        fields: { ...DECIDE_NO_MODEL.fields, model: '' },
+      }),
+    ).toEqual({
+      ok: { kind: 'refused', text: 'no decisions model can be chosen now: the call names none.' },
+    })
     expect(await askDecisionsRoute(undefined, access, DECIDE_NO_MODEL)).toEqual({
       ok: { kind: 'refused', text: 'no decisions model can be chosen now: the call names none.' },
     })

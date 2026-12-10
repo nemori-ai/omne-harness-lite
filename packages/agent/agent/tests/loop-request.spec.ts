@@ -296,11 +296,25 @@ describe('a decide node with optional model, question name and companion checks'
     expect(requestOf('decide', { ...base, model: '' })).toBe('model is not the name of a model')
     expect(requestOf('decide', { ...base, model: 7 })).toBe('model is not the name of a model')
     expect(requestOf('decide', { ...base, instructions: 7 })).toBe('instructions is not text')
+    expect(requestOf('decide', { ...base, name: 7 })).toBe('name is not a question name')
     expect(requestOf('decide', { ...base, name: 'Bad' })).toBe('name is not a question name')
+    expect(requestOf('decide', { ...base, name: 'good-bad' })).toBe('name is not a question name')
+    expect(requestOf('decide', { ...base, checks: 'bad' })).toBe(
+      'checks is not a mapping of question names to instructions',
+    )
     expect(requestOf('decide', { ...base, checks: {} })).toBe(
       'checks is not a mapping of question names to instructions',
     )
     expect(requestOf('decide', { ...base, checks: { hang_now: '' } })).toBe(
+      'checks is not a mapping of question names to instructions',
+    )
+    expect(requestOf('decide', { ...base, checks: { hang_now: 7 } })).toBe(
+      'checks is not a mapping of question names to instructions',
+    )
+    expect(requestOf('decide', { ...base, checks: { Bad: 'ok' } })).toBe(
+      'checks is not a mapping of question names to instructions',
+    )
+    expect(requestOf('decide', { ...base, checks: { hang_now: 'ok', 'bad-key': 'ok' } })).toBe(
       'checks is not a mapping of question names to instructions',
     )
     expect(requestOf('decide', { ...base, checks: { choice: 'dup' } })).toBe(

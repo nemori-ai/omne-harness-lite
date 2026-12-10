@@ -272,6 +272,7 @@ describe('the official live loop: the person says goodbye (C503)', () => {
       checks: { hang_now: HANG_NOW_INSTRUCTIONS },
     })
     expect(NODES['judge_exchange']?.['model']).toBeUndefined()
+    expect(EXCHANGE_INSTRUCTIONS).toContain('Judge whether the entire phone call')
     expect(evaluateLoopExpression(String(NODES['judge_exchange']?.['instructions']), {})).toEqual({
       ok: EXCHANGE_INSTRUCTIONS,
     })
@@ -325,11 +326,14 @@ type JudgeReply =
       queuedDuring?: readonly Vars[]
     }>
 
-const PARSED_LIVE: LoopGraph = (() => {
+let cachedLiveGraph: LoopGraph | null = null
+function parsedLiveGraph(): LoopGraph {
+  if (cachedLiveGraph !== null) return cachedLiveGraph
   const parsed = parseLoopGraph(LIVE_LOOP.definition.graph, LOOP_DEFINITION_CATALOG)
   if (!('ok' in parsed)) throw new Error(JSON.stringify(parsed.failure))
-  return parsed.ok
-})()
+  cachedLiveGraph = parsed.ok
+  return cachedLiveGraph
+}
 const BUDGET = { transitions: 10_000 }
 
 function walkEngine(
@@ -338,8 +342,9 @@ function walkEngine(
     kind: 'failed',
   }),
 ) {
+  const parsedLive = parsedLiveGraph()
   const queue: LoopEngineCall[] = []
-  const begun = start(PARSED_LIVE, BUDGET)
+  const begun = start(parsedLive, BUDGET)
   let state = begun.state
   queue.push(...begun.calls)
   const pending: Vars[] = [...inputs]
@@ -399,7 +404,7 @@ function walkEngine(
         ]
         if (during.length > 0) {
           const fed = step(
-            PARSED_LIVE,
+            parsedLive,
             state,
             { call: call.call, outcome: reply[0], data: reply[1] },
             BUDGET,
@@ -410,7 +415,7 @@ function walkEngine(
           if (peek.ask.kind !== 'node' || peek.ask.entry !== 'take')
             throw new Error('expected peek_after_judge take')
           const peekFed = step(
-            PARSED_LIVE,
+            parsedLive,
             state,
             {
               call: peek.call,
@@ -446,7 +451,7 @@ function walkEngine(
       throw new Error(`unhandled kind ${kind}`)
     }
     const fed = step(
-      PARSED_LIVE,
+      parsedLive,
       state,
       { call: call.call, outcome: reply[0], data: reply[1] },
       BUDGET,
@@ -823,6 +828,11 @@ describe('the official live loop: the person closes and the model lets the perso
     )
     expect(afterFollowupLetsGo.ends).toBe(0)
     expect(afterFollowupLetsGo.judgeRequests).toHaveLength(2)
+    expect(afterFollowupLetsGo.judgeRequests[1]?.['state']).toMatchObject({
+      caller_latest: '那就古镇吧,就这样。',
+      assistant_reply: '好。 那你从哪个城市出发?',
+      prior_turns: [{ who: 'model', text: '你想去古镇还是海边?' }],
+    })
   })
 
   it('does not leak an earlier model lets_go across a subsequent overlapping zero-score model sentence into a new caller turn', () => {

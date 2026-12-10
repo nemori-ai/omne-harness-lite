@@ -225,12 +225,14 @@ const selectable = <K extends 'live' | 'decisions'>(
 function firstSelectable<K extends 'live' | 'decisions'>(
   choices: readonly ProfileResolution<K>[],
 ): ModelProfile<K> | undefined {
-  return choices
-    .filter(selectable)
-    .map(choice => choice.profile)
-    .sort((a, b) =>
-      a.identity.route < b.identity.route ? -1 : a.identity.route > b.identity.route ? 1 : 0,
-    )[0]
+  let best: ModelProfile<K> | undefined
+  for (const choice of choices) {
+    if (!selectable(choice)) continue
+    if (best === undefined || choice.profile.identity.route < best.identity.route) {
+      best = choice.profile
+    }
+  }
+  return best
 }
 
 function liveModelOf(route: string, profile: ModelProfile<'live'>): LoopLiveModel {
