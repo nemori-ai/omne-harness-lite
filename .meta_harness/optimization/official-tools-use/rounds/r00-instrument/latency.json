@@ -1,0 +1,51 @@
+[
+ {
+  "model": "anthropic/claude-opus-5.5",
+  "sec": 2.02,
+  "usd": 0.083388,
+  "in": 20562,
+  "out": 57
+ },
+ {
+  "model": "openai/gpt-6.2-sol",
+  "sec": 7.29,
+  "usd": 0.040431,
+  "in": 14701,
+  "out": 368
+ },
+ {
+  "model": "google/gemini-4-neon",
+  "sec": 3.93,
+  "usd": 0.05568,
+  "in": 17855,
+  "out": 141
+ },
+ {
+  "model": "moonshotai/kimi-k3",
+  "sec": 4.91,
+  "usd": 0.03391,
+  "in": 14813,
+  "out": 345
+ },
+ {
+  "model": "deepseek/deepseek-v4.1-flash",
+  "sec": 0.92,
+  "usd": 0.001866,
+  "in": 15121,
+  "out": 102
+ },
+ {
+  "model": "minimax/minimax-m4",
+  "sec": 4.69,
+  "usd": 0.012572,
+  "in": 14926,
+  "out": 248
+ },
+ {
+  "model": "x-ai/grok-4.7",
+  "sec": 1.7,
+  "usd": 0.03412,
+  "in": 17591,
+  "out": 111
+ }
+]
