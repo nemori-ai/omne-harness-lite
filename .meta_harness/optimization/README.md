@@ -24,6 +24,7 @@
 | 课题 | 可调件 | 状态 |
 | --- | --- | --- |
 | [live 挂断](live-hangup/README.md) | live 挂断策略 | 开着，可以爬：数据、评测脚本、台账、方法论文与技术报告已迁入；只有调优集，采纳要先补新鲜集 |
+| [compaction](compaction/README.md) | compaction 策略 | 开着，还不能爬：入口、问题定义、来源、技术报告的上层、台账与旧一程的提炼已建；数据与评测脚本还没有，第一轮没开工 |
 
 别的可调件开不开课题、什么时候开，由负责人定。
 
@@ -44,16 +45,17 @@ optimization/
 ├── README.md            本页
 ├── protocol/            本机制自己：优化协议（它的方法论文）、来源、跨课题的工具
 ├── .templates/topic/    课题的模板，形状与课题目录相同
-└── live-hangup/         一个课题一个目录；现在只有这一个
-    ├── README.md        课题的入口、阅读地图与怎样爬
-    ├── problem.md       问题定义
-    ├── sources.md       课题的来源登记
-    ├── data/            测评集：数据集卡、清单、条目（大文件在 Git LFS）
-    ├── bench/           评测脚本
-    ├── rounds/          台账与每轮的结果
-    ├── prereg/          预先登记
-    ├── papers/          方法论文，一个方法一篇
-    └── report/          技术报告的这一章；archive/ 归档换下的方法
+├── live-hangup/         一个课题一个目录
+│   ├── README.md        课题的入口、阅读地图与怎样爬
+│   ├── problem.md       问题定义
+│   ├── sources.md       课题的来源登记
+│   ├── data/            测评集：数据集卡、清单、条目（大文件在 Git LFS）
+│   ├── bench/           评测脚本
+│   ├── rounds/          台账与每轮的结果
+│   ├── prereg/          预先登记
+│   ├── papers/          方法论文，一个方法一篇
+│   └── report/          技术报告的这一章；archive/ 归档换下的方法
+└── compaction/          形状同上；现在只有 README、problem、sources、report/ 与 rounds/
 ```
 
 课题的目录在有了第一份真实内容时再建，不先建空目录。
