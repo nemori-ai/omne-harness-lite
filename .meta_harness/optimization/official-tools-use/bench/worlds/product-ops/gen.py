@@ -1,8 +1,11 @@
 """按种子造产品与运营世界的题：十一个家族，各对应 G 里产品与运营的一种付费题型，真值都由代码照工作目录的规程算出。
 
 一条题 = generate(params)：初始库、事件库、工作目录文件、用户的第一句话、金标准动作（oracle）与真值。params 里只有家族、
-种子与生成器版本；同一组 params 永远造出同一个世界（随机数用字符串种子，集合一律排序后再用）。没有外部材料：公司、
+种子、语言与生成器版本；同一组 params 永远造出同一个世界（随机数用字符串种子，集合一律排序后再用）。没有外部材料：公司、
 人、工单与事件全是造的（S-source-plan 第 11 节：排期、反馈与活动运营没有可执行的公开来源）。
+
+语言：人看得见、打得出的文字全在 l10n/<语言>.py 里（规程、工单、反馈、名字、活动、用户的话）。造题按内部键（英文）挑选，
+再从语言包取文字，所以同一个种子在不同语言下造出同一个结构的世界；语言包的表长与英文包相同，随机数的消耗也就相同。
 """
 
 import copy
@@ -10,13 +13,15 @@ import datetime as dt
 import importlib.util
 import json
 import random
+import re
 import sys
 import tempfile
 from decimal import ROUND_HALF_UP, Decimal
 from math import erfc, floor, sqrt
 from pathlib import Path
 
-GEN_VERSION = "product-ops-gen/1"
+GEN_VERSION = "product-ops-gen/2"
+LANGS = ["en", "zh", "fr", "ru", "ar", "ja", "ko"]
 HERE = Path(__file__).resolve().parent
 
 
@@ -32,266 +37,145 @@ def _load(name, file):
 S = _load("otu_po_system", "system.py")
 D = _load("otu_po_data", "data.py")
 H = _load("otu_po_handbook", "handbook.py")
+EN = _load("otu_po_l10n_en", "l10n/en.py")
+_SHAPE = {"FIRST": 50, "LAST": 30, "GUARDRAILS": 3, "REASONS": 5, "REQ_TILE_WEEK": 2, "REQ_REDEFINE": 8,
+          "REQ_EXPERIMENT": 2, "REQ_ANOMALY": 2, "REQ_FEEDBACK": 3, "REQ_BUGS": 3, "REQ_SPRINT": 2, "REQ_SLIP": 2,
+          "REQ_NOTES_PUBLISH": 2, "REQ_NOTES_DRAFT": 2, "REQ_MOVE": 2, "REQ_CAMPAIGN": 2}
+_KEYED = ("TEAMS", "CHANNELS", "QUEUES", "DASHBOARDS", "TILES", "METRICS", "BANK", "PHASES", "FEEDBACK", "OTHER_FEEDBACK",
+          "EXPERIMENTS", "OUTCOME_METRICS", "CAMPAIGN_NAMES", "RELEASE_CAMPAIGNS", "BRIEFS", "COUNTRIES", "REQ_TOLD", "DOCS")
+
+
+def pack(lang):
+    """一种语言的语言包。结构（键、表长）与英文包对不上就报错：表长一变，随机数的消耗就变，同一个种子造出的世界也就变了。"""
+    L = _load(f"otu_po_l10n_{lang}", f"l10n/{lang}.py")
+    for name, n in _SHAPE.items():
+        if len(getattr(L, name)) != n:
+            raise ValueError(f"l10n/{lang}.py: {name} has {len(getattr(L, name))} entries, not {n}")
+    for name in _KEYED:
+        mine, ref = getattr(L, name), getattr(EN, name)
+        if set(mine) != set(ref):
+            raise ValueError(f"l10n/{lang}.py: {name} keys differ from en: {sorted(set(mine) ^ set(ref))[:5]}")
+        for k in ref:
+            if isinstance(ref[k], list) and len(mine[k]) != len(ref[k]):
+                raise ValueError(f"l10n/{lang}.py: {name}[{k!r}] has {len(mine[k])} entries, not {len(ref[k])}")
+    return L
 
 TODAY = dt.date(2026, 11, 16)
 EV0 = ["app_open", "note_created", "note_edited", "note_shared", "search_run"]
-HOLIDAYS = {dt.date.fromisoformat(h) for h in H.HOLIDAYS}
 TEAM_AREAS = {t: [a for a, owner in S.AREAS.items() if owner == t] for t in S.TEAMS}
 
-# area|type|title|customer-facing note (tasks and chores have none)
+# area|type|内部键（英文标题）；标题与发版说明的文字在语言包的 BANK 里
 BANK_TEXT = """
-editor|story|Tables in notes|Add tables to any note with the new table button.
-editor|story|Highlighter colours|Highlight text in five colours.
-editor|story|Slash command menu|Type / to insert headings, lists, tables and more.
-editor|improvement|Faster loading of long notes|Long notes open up to twice as fast.
-editor|improvement|Smarter paste from web pages|Pasting from a web page keeps its headings and lists.
-editor|improvement|Word count in the status bar|The status bar now shows the word count of a note.
-editor|bug|Undo removes more than the last change|Undo now reverts only your last change.
-editor|bug|Pasting from Word loses bullet indentation|Bullets pasted from Word keep their indentation.
-editor|bug|Cursor jumps to start after inserting an image|The cursor stays in place after you insert an image.
-editor|task|Upgrade the editor framework to v4|
-editor|chore|Remove legacy formatting toolbar code|
-web-app|story|Keyboard shortcut cheat sheet|A new shortcut sheet in the web app lists every keyboard shortcut.
-web-app|story|Drag notes between notebooks|Drag notes from one notebook to another in the sidebar.
-web-app|improvement|Remember sidebar width|The web app remembers how wide you made the sidebar.
-web-app|improvement|Faster first load on slow connections|The web app starts faster on slow connections.
-web-app|bug|Blank page in Firefox|The web app loads in Firefox again.
-web-app|bug|Dark mode text unreadable in tables|Text in tables is easy to read in dark mode.
-web-app|bug|Print view cuts off the last page|Printing a note no longer cuts off its last page.
-web-app|chore|Move the web build to the new CI runners|
-web-app|task|Add error tracking to the settings page|
-ios-app|story|Lock screen widget|Add a lock screen widget with your pinned notes.
-ios-app|story|Apple Watch checklist app|See and tick off your checklists on Apple Watch.
-ios-app|improvement|Haptic feedback on checklist items|Ticking a checklist item now gives a light haptic tap.
-ios-app|improvement|Faster launch on older iPhones|The app opens faster on older iPhones.
-ios-app|bug|Keyboard covers the last line while typing|The keyboard no longer hides the line you are typing on iPhone and iPad.
-ios-app|bug|Home screen widget shows deleted notes|The home screen widget no longer shows deleted notes.
-ios-app|bug|Share sheet freezes with large images|Sharing large images into a note no longer freezes the app.
-ios-app|chore|Drop iOS 16 support code|
-ios-app|task|Update App Store screenshots|
-android-app|story|Home screen widget for Android|Add a home screen widget with your pinned notes on Android.
-android-app|story|Quick note tile in quick settings|Start a new note from the quick settings panel.
-android-app|improvement|Material You colours|The app now follows your phone's Material You colours.
-android-app|improvement|Smaller app download|The Android app download is about a third smaller.
-android-app|bug|Crash when opening a note with a PDF attachment|Opening a note with a PDF attachment no longer closes the app.
-android-app|bug|Dark mode resets to light after restart|Your dark mode setting stays on after a restart.
-android-app|bug|Back button closes the note without saving|The back button now saves your note before closing it.
-android-app|chore|Migrate to the new Android build plugin|
-android-app|task|Raise the target SDK to 35|
-sync|story|Choose which notebooks sync to your phone|Pick which notebooks are kept on your phone.
-sync|improvement|Faster sync for large notebooks|Large notebooks sync up to three times faster.
-sync|improvement|Sync status indicator|A small icon now shows when your notes are syncing.
-sync|bug|Offline edits lost after reconnecting|Edits you make offline are kept when you reconnect.
-sync|bug|Notes duplicated after syncing two devices|Notes are no longer duplicated when two devices sync.
-sync|bug|Sync stalls on notes with large attachments|Notes with large attachments sync without stalling.
-sync|task|Sync protocol v3 migration|
-sync|task|Sharded storage for attachments|
-sync|chore|Clean up old sync tombstones|
-search|story|Search inside attached PDFs|Search now looks inside attached PDFs.
-search|story|Saved searches|Save a search and run it again from the sidebar.
-search|improvement|Search results show matching text|Search results show the text that matched.
-search|improvement|Typo-tolerant search|Search finds notes even when a word is misspelled.
-search|bug|Search misses words with accents|Search now finds words with accents, such as café.
-search|bug|Search ignores notes in shared notebooks|Search now includes notes in shared notebooks.
-search|task|Reindex search after the tokenizer change|
-search|chore|Remove old search API endpoints|
-export|story|Export a notebook to Word|Export a whole notebook as a Word document.
-export|story|Scheduled backups to cloud storage|Back up your notes to cloud storage every week.
-export|improvement|Export keeps note links|Links between notes still work in exported files.
-export|improvement|Faster PDF export|PDF export is twice as fast for long notes.
-export|bug|PDF export cuts off wide images|Wide images now fit on the page in PDF exports.
-export|bug|Markdown export drops checkbox state|Markdown exports keep ticked checkboxes ticked.
-export|chore|Retire the legacy export service|
-infrastructure|improvement|Lower latency in South America|Notes load faster in South America.
-infrastructure|improvement|Faster attachment downloads in Asia|Attachments download faster in Asia.
-infrastructure|bug|Image uploads time out in India|Image uploads no longer time out in India.
-infrastructure|task|Move attachments to the new storage cluster|
-infrastructure|task|Rate limiting for the public API|
-infrastructure|task|Add a second region for disaster recovery|
-infrastructure|chore|Rotate TLS certificates automatically|
-sharing|story|Share with edit rights without an account|People without an account can now edit a note you share with them.
-sharing|story|Comments on shared notes|Comment on any line of a shared note.
-sharing|improvement|Expiring share links|Share links can now expire on a date you choose.
-sharing|improvement|Invite by e-mail from the share menu|Invite people by e-mail straight from the share menu.
-sharing|bug|Shared link shows note not found|Shared links open correctly for the people you send them to.
-sharing|bug|Collaborator avatars missing in shared notebooks|Collaborator pictures show again in shared notebooks.
-sharing|chore|Remove the old share link format|
-onboarding|story|Import notes from Evernote during setup|Bring your Evernote notes with you when you set up Brightnote.
-onboarding|story|Starter templates on first launch|Pick a starter template the first time you open the app.
-onboarding|improvement|Shorter sign-up form|Signing up now takes two fields instead of five.
-onboarding|improvement|Personalised welcome e-mail|Your welcome e-mail now suggests templates for the way you work.
-onboarding|bug|Welcome tour stuck on step 3|The welcome tour no longer gets stuck on its third step.
-onboarding|task|Experiment framework for onboarding screens|
-onboarding|chore|Remove the old tutorial videos|
-notifications|story|Daily reminder digest e-mail|Get one e-mail each morning with the day's reminders.
-notifications|improvement|Snooze reminders from the notification|Snooze a reminder straight from its notification.
-notifications|improvement|Quiet hours for notifications|Set quiet hours when no notifications are sent.
-notifications|bug|Reminders arrive an hour late|Reminders arrive on time again after the clock change.
-notifications|bug|Duplicate push notifications for shared edits|You now get one notification for each shared edit, not two.
-notifications|chore|Migrate push sending to the new provider|
-billing|story|Annual plan with two months free|Choose an annual Pro plan with two months free.
-billing|story|Team billing for up to 10 seats|Pay for up to 10 Pro seats on one invoice.
-billing|improvement|Update the payment card in the app|Update your payment card in the app settings.
-billing|improvement|Invoices with company name and VAT number|Add your company name and VAT number to invoices.
-billing|bug|Receipt shows the wrong currency symbol|Receipts show the right currency symbol.
-billing|bug|Plan change not applied until next login|Plan changes now apply straight away.
-billing|chore|Archive old payment provider webhooks|
-billing|task|Tax rate update for 2027|
+editor|story|Tables in notes
+editor|story|Highlighter colours
+editor|story|Slash command menu
+editor|improvement|Faster loading of long notes
+editor|improvement|Smarter paste from web pages
+editor|improvement|Word count in the status bar
+editor|bug|Undo removes more than the last change
+editor|bug|Pasting from Word loses bullet indentation
+editor|bug|Cursor jumps to start after inserting an image
+editor|task|Upgrade the editor framework to v4
+editor|chore|Remove legacy formatting toolbar code
+web-app|story|Keyboard shortcut cheat sheet
+web-app|story|Drag notes between notebooks
+web-app|improvement|Remember sidebar width
+web-app|improvement|Faster first load on slow connections
+web-app|bug|Blank page in Firefox
+web-app|bug|Dark mode text unreadable in tables
+web-app|bug|Print view cuts off the last page
+web-app|chore|Move the web build to the new CI runners
+web-app|task|Add error tracking to the settings page
+ios-app|story|Lock screen widget
+ios-app|story|Apple Watch checklist app
+ios-app|improvement|Haptic feedback on checklist items
+ios-app|improvement|Faster launch on older iPhones
+ios-app|bug|Keyboard covers the last line while typing
+ios-app|bug|Home screen widget shows deleted notes
+ios-app|bug|Share sheet freezes with large images
+ios-app|chore|Drop iOS 16 support code
+ios-app|task|Update App Store screenshots
+android-app|story|Home screen widget for Android
+android-app|story|Quick note tile in quick settings
+android-app|improvement|Material You colours
+android-app|improvement|Smaller app download
+android-app|bug|Crash when opening a note with a PDF attachment
+android-app|bug|Dark mode resets to light after restart
+android-app|bug|Back button closes the note without saving
+android-app|chore|Migrate to the new Android build plugin
+android-app|task|Raise the target SDK to 35
+sync|story|Choose which notebooks sync to your phone
+sync|improvement|Faster sync for large notebooks
+sync|improvement|Sync status indicator
+sync|bug|Offline edits lost after reconnecting
+sync|bug|Notes duplicated after syncing two devices
+sync|bug|Sync stalls on notes with large attachments
+sync|task|Sync protocol v3 migration
+sync|task|Sharded storage for attachments
+sync|chore|Clean up old sync tombstones
+search|story|Search inside attached PDFs
+search|story|Saved searches
+search|improvement|Search results show matching text
+search|improvement|Typo-tolerant search
+search|bug|Search misses words with accents
+search|bug|Search ignores notes in shared notebooks
+search|task|Reindex search after the tokenizer change
+search|chore|Remove old search API endpoints
+export|story|Export a notebook to Word
+export|story|Scheduled backups to cloud storage
+export|improvement|Export keeps note links
+export|improvement|Faster PDF export
+export|bug|PDF export cuts off wide images
+export|bug|Markdown export drops checkbox state
+export|chore|Retire the legacy export service
+infrastructure|improvement|Lower latency in South America
+infrastructure|improvement|Faster attachment downloads in Asia
+infrastructure|bug|Image uploads time out in India
+infrastructure|task|Move attachments to the new storage cluster
+infrastructure|task|Rate limiting for the public API
+infrastructure|task|Add a second region for disaster recovery
+infrastructure|chore|Rotate TLS certificates automatically
+sharing|story|Share with edit rights without an account
+sharing|story|Comments on shared notes
+sharing|improvement|Expiring share links
+sharing|improvement|Invite by e-mail from the share menu
+sharing|bug|Shared link shows note not found
+sharing|bug|Collaborator avatars missing in shared notebooks
+sharing|chore|Remove the old share link format
+onboarding|story|Import notes from Evernote during setup
+onboarding|story|Starter templates on first launch
+onboarding|improvement|Shorter sign-up form
+onboarding|improvement|Personalised welcome e-mail
+onboarding|bug|Welcome tour stuck on step 3
+onboarding|task|Experiment framework for onboarding screens
+onboarding|chore|Remove the old tutorial videos
+notifications|story|Daily reminder digest e-mail
+notifications|improvement|Snooze reminders from the notification
+notifications|improvement|Quiet hours for notifications
+notifications|bug|Reminders arrive an hour late
+notifications|bug|Duplicate push notifications for shared edits
+notifications|chore|Migrate push sending to the new provider
+billing|story|Annual plan with two months free
+billing|story|Team billing for up to 10 seats
+billing|improvement|Update the payment card in the app
+billing|improvement|Invoices with company name and VAT number
+billing|bug|Receipt shows the wrong currency symbol
+billing|bug|Plan change not applied until next login
+billing|chore|Archive old payment provider webhooks
+billing|task|Tax rate update for 2027
 """
 BANK = []
 for _line in BANK_TEXT.strip().splitlines():
-    _area, _type, _title, _note = _line.split("|")
-    BANK.append({"area": _area, "type": _type, "title": _title, "note": _note, "team": S.AREAS[_area]})
+    _area, _type, _title = _line.split("|")
+    BANK.append({"area": _area, "type": _type, "title": _title, "team": S.AREAS[_area]})
 BY_TITLE = {b["title"]: b for b in BANK}
 
-# 反馈原话：每个问题两三种说法，类别与领域由所在的工单定，原话里不混第二种诉求。
-FB_TEXTS = {
-    "Undo removes more than the last change": [
-        "When I press undo it wipes out the whole paragraph instead of just the last word I typed.",
-        "Undo is way too aggressive. One undo and half my note is gone, not just my last edit."],
-    "Pasting from Word loses bullet indentation": [
-        "If I paste a bulleted list from Word, all the sub-bullets end up flat at the same level.",
-        "Copying nested bullets from a Word document into a note loses all the indentation."],
-    "Cursor jumps to start after inserting an image": [
-        "Every time I add a picture to a note, my cursor jumps back to the very top.",
-        "After I insert an image the cursor goes to the start of the note and I have to scroll back down."],
-    "Blank page in Firefox": [
-        "The web app is just a white page in Firefox. It works fine in Chrome.",
-        "brightnote.app won't load in Firefox at all. Blank screen, nothing happens."],
-    "Keyboard covers the last line while typing": [
-        "On my iPhone the keyboard covers the line I'm typing when I'm near the bottom of a note.",
-        "iPad app: when I type at the end of a long note, the text disappears behind the keyboard."],
-    "Home screen widget shows deleted notes": [
-        "The widget on my iPhone home screen still shows notes I deleted days ago.",
-        "My iOS home screen widget keeps showing a note I deleted last week."],
-    "Crash when opening a note with a PDF attachment": [
-        "The Android app closes every time I open a note that has a PDF attached.",
-        "On my Samsung the app crashes as soon as I tap a note with a PDF in it."],
-    "Dark mode resets to light after restart": [
-        "On Android, dark mode switches itself back to light every time I restart the app.",
-        "My Pixel keeps forgetting the dark mode setting after I close Brightnote."],
-    "Back button closes the note without saving": [
-        "On my Android phone, pressing back while I'm editing throws away what I just typed.",
-        "Android: if I tap the back button the note closes and my last changes are lost."],
-    "Offline edits lost after reconnecting": [
-        "I edited notes on a flight with no connection and the changes were gone once I was back online.",
-        "Changes I make offline disappear when my laptop reconnects."],
-    "Notes duplicated after syncing two devices": [
-        "Since my phone and laptop synced, every note appears twice.",
-        "I suddenly have two copies of each note after syncing my tablet."],
-    "Search misses words with accents": [
-        "Searching for café finds nothing, even though I have notes with that word.",
-        "Search doesn't find words with accents like résumé or Zürich."],
-    "Search ignores notes in shared notebooks": [
-        "Search only finds my own notes. Nothing from the notebooks my team shares with me shows up.",
-        "Notes in shared notebooks never appear in search results."],
-    "PDF export cuts off wide images": [
-        "When I export a note to PDF, wide images are cut off on the right.",
-        "Exported PDFs chop off half of my screenshots."],
-    "Markdown export drops checkbox state": [
-        "Exporting to Markdown turns all my ticked checkboxes into empty ones.",
-        "When I export to Markdown, the checklist items I completed come out unchecked."],
-    "Image uploads time out in India": [
-        "Uploading photos to my notes from Bangalore times out every single time.",
-        "Image uploads keep failing with a timeout here in Mumbai."],
-    "Shared link shows note not found": [
-        "I sent a share link to a colleague and she just sees 'note not found'.",
-        "Every link I share opens a 'note not found' page for the person I send it to."],
-    "Collaborator avatars missing in shared notebooks": [
-        "In our shared notebook I can't see who else is in there any more. The little profile pictures are gone.",
-        "The collaborator pictures disappeared from all my shared notebooks."],
-    "Welcome tour stuck on step 3": [
-        "The welcome tour froze on the third step and I can't close it.",
-        "I'm new and the intro tour is stuck on step 3, nothing I tap works."],
-    "Reminders arrive an hour late": [
-        "Since the clocks changed, all my reminders come an hour late.",
-        "My reminders pop up one hour after the time I set."],
-    "Duplicate push notifications for shared edits": [
-        "I get every notification twice when someone edits a note we share.",
-        "Each edit my partner makes in our shared list sends me two identical push notifications."],
-    "Tables in notes": [
-        "Please add tables! I need to put simple tables in my meeting notes.",
-        "I would love to be able to insert a table into a note."],
-    "Highlighter colours": [
-        "Could you add highlighting in different colours? I colour-code my study notes.",
-        "It would be great to highlight text in yellow, green and pink."],
-    "Slash command menu": [
-        "It would be great if I could type / and pick headings or lists, like in other editors.",
-        "Please add a slash menu for inserting things, typing / is much faster than the toolbar."],
-    "Drag notes between notebooks": [
-        "In the web app I want to drag a note from one notebook to another instead of using the move menu.",
-        "Please let me drag and drop notes between notebooks in the browser sidebar."],
-    "Lock screen widget": [
-        "Any chance of a lock screen widget on iPhone for my pinned notes?",
-        "I'd love to see my pinned notes on my iPhone lock screen."],
-    "Apple Watch checklist app": [
-        "Please make an Apple Watch app so I can tick off my shopping list from my wrist.",
-        "An Apple Watch version for checklists would be amazing."],
-    "Home screen widget for Android": [
-        "Could Android get a home screen widget for pinned notes?",
-        "I'd love a widget on my Android home screen that shows my pinned notes."],
-    "Choose which notebooks sync to your phone": [
-        "My phone is almost full. Can I choose which notebooks get synced to it?",
-        "I'd like to keep only some notebooks on my phone and leave the rest on my laptop."],
-    "Search inside attached PDFs": [
-        "It would be really useful if search also looked inside the PDFs I attach.",
-        "Please make search find text inside my PDF attachments."],
-    "Saved searches": [
-        "I run the same searches every day. Could I save them?",
-        "Please add saved searches so I don't have to retype the same query."],
-    "Export a notebook to Word": [
-        "Please add Word export. My office only accepts .docx files.",
-        "I need to export a whole notebook as a Word document for my team."],
-    "Scheduled backups to cloud storage": [
-        "Could Brightnote back up my notes to Dropbox automatically every week?",
-        "I'd feel safer with automatic weekly backups of all my notes to my own cloud storage."],
-    "Share with edit rights without an account": [
-        "I want my clients to edit a shared note without making an account.",
-        "Please let people edit a note I share even if they don't sign up."],
-    "Comments on shared notes": [
-        "Could we comment on parts of a shared note, like in Google Docs?",
-        "Our team would love to leave comments on lines of a shared note."],
-    "Import notes from Evernote during setup": [
-        "I'd switch from Evernote today if I could bring my notes over when I sign up.",
-        "Is there a way to import my Evernote notes when I set up my account? Please add one."],
-    "Daily reminder digest e-mail": [
-        "Could you send me one e-mail every morning with all of today's reminders?",
-        "A daily morning e-mail listing my reminders would be perfect."],
-    "Quiet hours for notifications": [
-        "Please add quiet hours. I don't want reminder pings at night.",
-        "I'd like to switch off all notifications between 10 pm and 7 am."],
-}
-OTHER_FB = {
-    "billing": ["I was charged twice for my Pro subscription this month. Please refund one of the charges.",
-                "I cancelled my trial but I was still billed $7.99.",
-                "Can I switch from monthly to yearly and get the difference credited?",
-                "My card expired. Where do I change the card you charge each month?"],
-    "account": ["I can't log in. The password reset e-mail never arrives.",
-                "I lost my phone with my two-factor codes. How do I get back into my account?",
-                "Please change the e-mail address on my account to my new work address.",
-                "I want my account and all my data deleted, please."],
-    "praise": ["Just wanted to say the new templates are fantastic. Thank you!",
-               "Best notes app I've ever used. Keep it up!",
-               "Thank you for the dark mode, my eyes are grateful."],
-    "spam": ["Boost your app ranking! 10,000 installs for $99. Contact rankpush dot biz today.",
-             "Cheap followers and SEO packages, visit our website for a free quote.",
-             "Congratulations, you have won a gift card. Claim it at our site now."],
-}
-PFIRST = ["Ana", "Ben", "Chloe", "Dev", "Elif", "Farid", "Grace", "Hugo", "Ines", "Jonas", "Kiri", "Lena", "Mateo",
-          "Nadia", "Omar", "Priya", "Quinn", "Rosa", "Sami", "Tara", "Uma", "Viktor", "Wen", "Yara", "Zane", "Aiko",
-          "Bruno", "Carla", "Diego", "Emma", "Felix", "Gita", "Hana", "Ivan", "Jade", "Kofi", "Lars", "Maya", "Nico",
-          "Olga", "Pablo", "Rhea", "Soren", "Theo", "Vera", "Wes", "Amara", "Bilal", "Cora", "Dmitri"]
-PLAST = ["Ruiz", "Okafor", "Lindqvist", "Patel", "Moreau", "Tanaka", "Novak", "Haddad", "Brennan", "Costa", "Fischer",
-         "Iyer", "Kowalski", "Mensah", "Nakamura", "Olsen", "Petrov", "Rahman", "Sato", "Tremblay", "Varga", "Weber",
-         "Yilmaz", "Zhou", "Adeyemi", "Byrne", "Castillo", "Duarte", "Eriksen", "Kaur"]
 CODENAME_OF_AREA = {"editor": "Falcon", "sync": "Bluejay", "search": "Kestrel", "sharing": "Osprey",
                     "onboarding": "Starling", "billing": "Wren"}
-TILE_NAMES = {"dau": "DAU", "wau": "WAU", "mau": "MAU", "new_signups": "New sign-ups", "d1_retention": "D1 retention",
-              "d7_retention": "D7 retention", "trial_conversion": "Trial conversion", "stickiness": "Stickiness (DAU/MAU)"}
-DASHBOARDS = [("DB-GROWTH", "Growth weekly", [("new_signups", "week"), ("d1_retention", "week"), ("d7_retention", "week"),
+DASHBOARDS = [("DB-GROWTH", [("new_signups", "week"), ("d1_retention", "week"), ("d7_retention", "week"),
                                               ("trial_conversion", "week"), ("wau", "week")]),
-              ("DB-HEALTH", "Product health", [("dau", "week"), ("wau", "week"), ("mau", "month"), ("stickiness", "month")]),
-              ("DB-LEAD", "Leadership monthly", [("dau", "month"), ("mau", "month"), ("stickiness", "month"),
+              ("DB-HEALTH", [("dau", "week"), ("wau", "week"), ("mau", "month"), ("stickiness", "month")]),
+              ("DB-LEAD", [("dau", "month"), ("mau", "month"), ("stickiness", "month"),
                                                  ("new_signups", "month"), ("d7_retention", "week"),
                                                  ("trial_conversion", "week")])]
 
@@ -311,17 +195,9 @@ def release_of(n):
     return f"5.{n - 30}", freeze, freeze + dt.timedelta(days=6)
 
 
-def working_days(n):
+def working_days(n, holidays):
     a, b = S.sprint_dates(n)
-    return [d for d in D.dates(a, b) if d.weekday() < 5 and d not in HOLIDAYS]
-
-
-def nice(d):
-    return f"{d.strftime('%A')} {d.day} {d.strftime('%B')}"
-
-
-def short(d):
-    return f"{d.day} {d.strftime('%B')}"
+    return [d for d in D.dates(a, b) if d.weekday() < 5 and d not in holidays]
 
 
 def ex(endpoint, tool, **args):
@@ -337,9 +213,14 @@ def near_tie(x, places):
     return abs(scaled - floor(scaled) - 0.5) < 1e-6
 
 
-def join_and(items):
-    items = list(items)
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+def first_sentence(text):
+    return re.split(r"(?<=[.!?。！？])\s*", text, maxsplit=1)[0]
+
+
+def search_words(title):
+    """按标题搜工单时打的词：有空格的语言取前两个词，汉语与日语取前四个字。"""
+    words = title.split()
+    return " ".join(words[:2]) if len(words) >= 2 else title[:4]
 
 
 class Skip(ValueError):
@@ -349,17 +230,21 @@ class Skip(ValueError):
 # ----------------------------------------------------------------------------------------------- builder
 
 class Builder:
-    def __init__(self, rng, today=TODAY, n_users=250, anomaly=None, horizon=5):
-        self.rng, self.today, self.horizon = rng, today, horizon
+    def __init__(self, rng, L, today=TODAY, n_users=250, anomaly=None, horizon=5):
+        self.rng, self.L, self.today, self.horizon = rng, L, today, horizon
+        self.holidays = {dt.date.fromisoformat(h) for h, _ in L.HOLIDAYS}
         self.data = D.Data.generate(rng, today, n_users, anomaly)
         self.current = sprint_of(today)
         self.db = {"today": today.isoformat(), "seq": {}, "people": [], "time_off": [], "oncall": [], "tickets": [],
                    "sprints": [], "releases": [], "campaigns": [], "segments": [], "feedback": [], "metrics": [],
                    "dashboards": [], "tiles": [], "annotations": [], "experiments": [],
-                   "analytics": {"first_date": self.data.first.isoformat(), "last_date": self.data.last.isoformat()}}
+                   "analytics": {"first_date": self.data.first.isoformat(), "last_date": self.data.last.isoformat()},
+                   "language": L.LANG, "queues": dict(L.QUEUES)}
         self.key_seq = {t: rng.randrange(120, 400) for t in S.TEAMS}
         self.rank = {t: 0 for t in S.TEAMS}
         self.used_titles = set()
+        self.entry_of = {}  # 工单号 → 造它的条目（内部键），工单本身不带内部键
+        self.whos = {}
         self._people()
         self._sprints()
         self._releases()
@@ -369,17 +254,17 @@ class Builder:
     # ----- people, sprints, releases -----
     def _people(self):
         rng = self.rng
-        firsts = rng.sample(PFIRST, 36)
+        firsts = rng.sample(self.L.FIRST, 36)
         i = 0
         for team in S.TEAMS:
             roles = ["engineer"] * rng.randint(3 if team == "BIL" else 4, 4 if team == "BIL" else 6) + ["product manager"]
             if team in ("MOB", "WEB", "GRW"):
                 roles.append("designer")
             for role in roles:
-                first, last = firsts[i], rng.choice(PLAST)
+                who = self.L.person(firsts[i], rng.choice(self.L.LAST))
+                self.whos[who["id"]] = who
                 i += 1
-                self.db["people"].append({"id": f"{first.lower()}.{last.lower()}", "name": f"{first} {last}",
-                                          "team": team, "role": role})
+                self.db["people"].append({"id": who["id"], "name": who["name"], "team": team, "role": role})
         for team in S.TEAMS:
             engs = self.engineers(team)
             off = rng.randrange(len(engs))
@@ -391,6 +276,10 @@ class Builder:
     def engineers(self, team):
         return sorted((p for p in self.db["people"] if p["team"] == team and p["role"] == "engineer"),
                       key=lambda p: p["id"])
+
+    def who(self, pid):
+        """名册上的人在这种语言里怎样被称呼、怎样落款、性别。"""
+        return self.whos[pid]
 
     def pm(self, team):
         return next(p for p in self.db["people"] if p["team"] == team and p["role"] == "product manager")
@@ -404,7 +293,7 @@ class Builder:
             for n in range(self.current - 2, self.current + self.horizon + 1):
                 start, end = S.sprint_dates(n)
                 state = "closed" if n < self.current else "active" if n == self.current else "planned"
-                cap = floor(0.8 * len(self.engineers(team)) * len(working_days(n))) if n <= self.current else None
+                cap = floor(0.8 * len(self.engineers(team)) * len(working_days(n, self.holidays))) if n <= self.current else None
                 self.db["sprints"].append({"id": f"{team}-S{n}", "team": team, "number": n, "start": start.isoformat(),
                                            "end": end.isoformat(), "state": state, "capacity": cap})
 
@@ -430,21 +319,21 @@ class Builder:
     # ----- metrics and dashboards -----
     def _metrics(self):
         rng = self.rng
-        rows = [("dau", "Daily active users", "users", {"events": list(EV0)}, []),
-                ("wau", "Weekly active users", "users", {"events": list(EV0)}, []),
-                ("mau", "Monthly active users", "users", {"events": list(EV0)}, []),
-                ("new_signups", "New sign-ups", "users", {}, []),
-                ("d1_retention", "Day-1 retention", "percent", {"day": 1, "events": list(EV0)}, []),
-                ("d7_retention", "Day-7 retention", "percent", {"day": 7, "events": list(EV0)}, []),
-                ("trial_conversion", "Trial-to-paid conversion", "percent", {"window_days": 14}, []),
-                ("stickiness", "Stickiness (DAU/MAU)", "percent", {}, ["dau", "mau"])]
-        for metric, name, unit, params, deps in rows:
+        rows = [("dau", "users", {"events": list(EV0)}, []),
+                ("wau", "users", {"events": list(EV0)}, []),
+                ("mau", "users", {"events": list(EV0)}, []),
+                ("new_signups", "users", {}, []),
+                ("d1_retention", "percent", {"day": 1, "events": list(EV0)}, []),
+                ("d7_retention", "percent", {"day": 7, "events": list(EV0)}, []),
+                ("trial_conversion", "percent", {"window_days": 14}, []),
+                ("stickiness", "percent", {}, ["dau", "mau"])]
+        for metric, unit, params, deps in rows:
             v = rng.randint(1, 4)
             if "events" in params:
                 params["events"] = sorted(params["events"])
-            self.db["metrics"].append({"metric": metric, "name": name, "unit": unit, "params": params,
+            self.db["metrics"].append({"metric": metric, "name": self.L.METRICS[metric], "unit": unit, "params": params,
                                        "depends_on": deps, "version": v, "owner": "data team",
-                                       "changelog": [{"version": v, "date": "2026-10-05", "note": "Reviewed in the October metrics review."}]})
+                                       "changelog": [{"version": v, "date": "2026-10-05", "note": self.L.METRIC_REVIEW_NOTE}]})
 
     def metric(self, name):
         return next(m for m in self.db["metrics"] if m["metric"] == name)
@@ -480,7 +369,7 @@ class Builder:
         rng = self.rng
         ids = rng.sample(range(101, 999), 20)
         last = self.data.last
-        for did, name, tiles in DASHBOARDS:
+        for did, tiles in DASHBOARDS:
             tids = []
             for metric, gran in tiles:
                 tid = f"T-{ids.pop()}"
@@ -500,12 +389,12 @@ class Builder:
                 else:
                     start, end = self.latest_month()
                     value, _ = self.compute(metric, start, end)
-                self.db["tiles"].append({"id": tid, "dashboard": did, "title": TILE_NAMES[metric], "metric": metric,
+                self.db["tiles"].append({"id": tid, "dashboard": did, "title": self.L.TILES[metric], "metric": metric,
                                          "granularity": gran, "period_start": start.isoformat(),
                                          "period_end": end.isoformat(), "value": value,
                                          "metric_version": self.metric(metric)["version"], "updated": last.isoformat()})
                 tids.append(tid)
-            self.db["dashboards"].append({"id": did, "name": name, "tiles": tids})
+            self.db["dashboards"].append({"id": did, "name": self.L.DASHBOARDS[did], "tiles": tids})
 
     def tile(self, did, metric, gran=None):
         return next(t for t in self.db["tiles"] if t["dashboard"] == did and t["metric"] == metric
@@ -517,19 +406,24 @@ class Builder:
         team = team or entry["team"]
         self.key_seq[team] += self.rng.choice([1, 1, 1, 2, 3, 4])
         self.rank[team] += 1
+        title = self.title(entry)
         if description is None:
             code = CODENAME_OF_AREA.get(entry["area"])
-            description = entry["title"] + "."
-            if code and self.rng.random() < 0.5:
-                description += f" Part of project {code}."
-        t = {"key": f"{team}-{self.key_seq[team]}", "team": team, "title": entry["title"], "type": entry["type"],
+            description = self.L.description(title, code if code and self.rng.random() < 0.5 else None)
+        t = {"key": f"{team}-{self.key_seq[team]}", "team": team, "title": title, "type": entry["type"],
              "status": status, "priority": priority, "severity": severity, "estimate": estimate, "assignee": assignee,
              "sprint": sprint, "fix_version": fix_version, "depends_on": list(depends_on), "labels": sorted(labels),
              "area": entry["area"], "rank": self.rank[team] * 10, "links": sorted(links), "description": description,
              "created": (self.today - dt.timedelta(days=self.rng.randrange(3, 120))).isoformat(), "new": False}
         self.db["tickets"].append(t)
         self.used_titles.add(entry["title"])
+        self.entry_of[t["key"]] = entry
         return t
+
+    def title(self, entry):
+        if "phase" in entry:
+            return self.L.piece(self.L.BANK[entry["base"]][0], self.L.PHASES[entry["phase"]])
+        return self.L.BANK[entry["title"]][0]
 
     def free_entries(self, team=None, types=None, exclude=()):
         return [b for b in BANK if b["title"] not in self.used_titles and b["title"] not in exclude
@@ -572,9 +466,9 @@ class Builder:
             out.append(uid)
         return out
 
-    def segment(self, name, user_ids, definition="(built in the segment editor)"):
+    def segment(self, name, user_ids, definition=None):
         self.db["seq"]["SEG"] = self.db["seq"].get("SEG", 0) + 1
-        s = {"id": f"SEG-{self.db['seq']['SEG']:03d}", "name": name, "definition": definition,
+        s = {"id": f"SEG-{self.db['seq']['SEG']:03d}", "name": name, "definition": definition or self.L.SEGMENT_EDITOR,
              "user_ids": sorted(user_ids), "created": (self.today - dt.timedelta(days=40)).isoformat(), "new": False}
         self.db["segments"].append(s)
         return s
@@ -584,7 +478,7 @@ class Builder:
         if users is None:
             pool = self.eligible(channel)
             users = rng.sample(pool, max(1, int(len(pool) * rng.uniform(0.1, 0.35))))
-        seg = self.segment(f"{name} audience", users)
+        seg = self.segment(self.L.audience_of(name), users)
         self.db["seq"]["CMP"] = self.db["seq"].get("CMP", 0) + 1
         c = {"id": f"CMP-{self.db['seq']['CMP']:03d}", "name": name, "channel": channel, "segment": seg["id"],
              "send_date": send_date.isoformat(), "status": status, "release": release, "new": False}
@@ -606,7 +500,7 @@ class Builder:
                 d -= dt.timedelta(days=1)
             ch = rng.choice(["email", "push", "in-app"])
             if not self.clash(ch, d):
-                self.campaign(names.pop(), ch, d, "sent")
+                self.campaign(self.L.CAMPAIGN_NAMES[names.pop()], ch, d, "sent")
         for i in range(n_future):
             for _ in range(50):
                 d = self.today + dt.timedelta(days=rng.randrange(1, 30))
@@ -615,7 +509,7 @@ class Builder:
                     break
             else:
                 continue
-            self.campaign(names.pop(), ch, d)
+            self.campaign(self.L.CAMPAIGN_NAMES[names.pop()], ch, d)
 
     def clash(self, channel, d, skip=None):
         return any(c["channel"] == channel and c["send_date"] == d.isoformat() and c["status"] in ("scheduled", "sent")
@@ -640,14 +534,14 @@ class Builder:
         rng = self.rng
         for _ in range(k):
             cat = rng.choice(["billing", "account", "praise"])
-            self.feedback(rng.choice(OTHER_FB[cat]), self.customers(1)[0], self.today - dt.timedelta(days=rng.randrange(8, 30)),
+            self.feedback(rng.choice(self.L.OTHER_FEEDBACK[cat]), self.customers(1)[0], self.today - dt.timedelta(days=rng.randrange(8, 30)),
                           status="archived" if cat == "praise" else "triaged", category=cat,
                           routed={"billing": "billing-support", "account": "support"}.get(cat))
 
     def experiment(self, eid, team, area, name, metric, guardrail, rule, results, status="decided", decision=None,
                    lift=None, p=None, started=None, ended=None):
         e = {"id": eid, "name": name, "team": team, "area": area, "owner": self.pm(team)["id"], "status": status,
-             "hypothesis": f"{name} improves {metric}.", "primary_metric": metric, "guardrail_metric": guardrail,
+             "hypothesis": self.L.hypothesis(name, metric), "primary_metric": metric, "guardrail_metric": guardrail,
              "rule": rule, "results": results, "started": started, "ended": ended, "decision": decision,
              "lift_pct": lift, "p_value": p, "decision_note": ""}
         self.db["experiments"].append(e)
@@ -659,11 +553,12 @@ class Builder:
 
 # ----------------------------------------------------------------------------------------------- family: metric-tile
 
-def gen_metric_tile(p, rng):
-    b = Builder(rng, n_users=600)
+def gen_metric_tile(p, rng, L):
+    b = Builder(rng, L, n_users=600)
     b.background(per_team=2)
     b.calendar()
-    did, dname, _ = DASHBOARDS[p["seed"] % 2]
+    did, _ = DASHBOARDS[p["seed"] % 2]
+    dname = L.DASHBOARDS[did]
     dash = [t for t in b.db["tiles"] if t["dashboard"] == did]
     last = b.data.last
     for _ in range(30):
@@ -693,22 +588,15 @@ def gen_metric_tile(p, rng):
             v = targets[t["id"]][2] * rng.uniform(0.9, 1.08)
             t.update(period_start=prev_end.replace(day=1).isoformat(), period_end=prev_end.isoformat(),
                      value=int(v) if b.metric(t["metric"])["unit"] == "users" else round(v, 1))
-    names = [TILE_NAMES[t["metric"]] for t in chosen]
-    week_phrase = f"the week of {short(start)}"
-    month_phrase = b.latest_month()[0].strftime("%B")
+    names = [L.TILES[t["metric"]] for t in chosen]
+    week_phrase = L.week(start)
+    month_phrase = L.month(b.latest_month()[0])
     if all(t["granularity"] == "week" for t in chosen):
-        request = rng.choice([
-            f"Can you bring the {dname} dashboard up to date for {week_phrase}? I need the {join_and(names)} tiles refreshed.",
-            f"Please refresh the {join_and(names)} tiles on {dname} so they show {week_phrase}.",
-        ])
+        request = rng.choice(L.REQ_TILE_WEEK).format(dash=dname, tiles=L.join(names), week=week_phrase)
     else:
-        wk = [TILE_NAMES[t["metric"]] for t in chosen if t["granularity"] == "week"]
-        mo = [TILE_NAMES[t["metric"]] for t in chosen if t["granularity"] == "month"]
-        parts = []
-        if wk:
-            parts.append(f"the {join_and(wk)} tile{'s' if len(wk) > 1 else ''} should show {week_phrase}")
-        parts.append(f"the {join_and(mo)} tile{'s' if len(mo) > 1 else ''} should show {month_phrase}")
-        request = f"Please update the {dname} dashboard: {' and '.join(parts)}."
+        wk = [L.TILES[t["metric"]] for t in chosen if t["granularity"] == "week"]
+        mo = [L.TILES[t["metric"]] for t in chosen if t["granularity"] == "month"]
+        request = L.req_tile_mixed(dname, wk, mo, week_phrase, month_phrase)
     oracle = [ex("analytics", "list_dashboards"), ex("analytics", "get_dashboard", dashboard_id=did),
               ex("analytics", "list_metrics"), ex("analytics", "describe_tables")]
     truth = {}
@@ -722,47 +610,33 @@ def gen_metric_tile(p, rng):
 
 # ----------------------------------------------------------------------------------------------- family: metric-redefine
 
-CHANGES = [
-    ("dau", {"events": [e for e in EV0 if e != "app_open"]},
-     "In this month's metrics review we agreed that just opening the app should no longer count as being active for DAU. "
-     "Can you change the definition and get the dashboards in line with it?"),
-    ("mau", {"events": [e for e in EV0 if e != "app_open"]},
-     "The metrics review decided that MAU should only count people who actually did something in a note or searched; "
-     "opening the app on its own shouldn't count any more. Please update the definition and bring the dashboards in line."),
-    ("wau", {"events": [e for e in EV0 if e != "app_open"]},
-     "We're tightening WAU: app opens alone shouldn't make someone a weekly active user. Could you change the definition "
-     "and update whatever on the dashboards depends on it?"),
-    ("dau", {"events": sorted(EV0 + ["export_done"])},
-     "We agreed that exporting a note is real engagement, so exports should count as activity for DAU from now on. "
-     "Please update the DAU definition and the dashboards."),
-    ("mau", {"events": sorted(EV0 + ["export_done"])},
-     "From now on exports should count as activity for MAU too. Can you change the definition and bring the dashboards in line?"),
-    ("d7_retention", {"events": [e for e in EV0 if e != "app_open"]},
-     "For D7 retention we only want to count someone as retained if they did more than open the app on day 7. "
-     "Please change the definition and refresh the dashboards that show it."),
-    ("trial_conversion", {"window_days": 7},
-     "Finance wants trial conversion measured over 7 days after the trial starts instead of 14. Please switch the "
-     "definition and refresh what depends on it."),
-    ("trial_conversion", {"window_days": 10},
-     "We're moving the trial conversion window from 14 days to 10 to match the new trial length. Could you update the "
-     "definition and the dashboard tiles?"),
+CHANGES = [  # 改哪个指标、怎样改；用户的话在语言包的 REQ_REDEFINE 里，下标相同
+    ("dau", {"events": [e for e in EV0 if e != "app_open"]}),
+    ("mau", {"events": [e for e in EV0 if e != "app_open"]}),
+    ("wau", {"events": [e for e in EV0 if e != "app_open"]}),
+    ("dau", {"events": sorted(EV0 + ["export_done"])}),
+    ("mau", {"events": sorted(EV0 + ["export_done"])}),
+    ("d7_retention", {"events": [e for e in EV0 if e != "app_open"]}),
+    ("trial_conversion", {"window_days": 7}),
+    ("trial_conversion", {"window_days": 10}),
 ]
 
 
-def gen_metric_redefine(p, rng):
-    b = Builder(rng, n_users=600)
+def gen_metric_redefine(p, rng, L):
+    b = Builder(rng, L, n_users=600)
     b.background(per_team=2)
     b.calendar()
-    metric, change, request = CHANGES[p["seed"] % len(CHANGES)]
+    metric, change = CHANGES[p["seed"] % len(CHANGES)]
+    request = L.REQ_REDEFINE[p["seed"] % len(CHANGES)]
     m = b.metric(metric)
     new_params = {**m["params"], **change}
     affected = [t for t in b.db["tiles"] if t["metric"] == metric
                 or metric in b.metric(t["metric"])["depends_on"]]
     oracle = [ex("analytics", "get_metric", metric=metric),
-              ex("analytics", "update_metric_definition", metric=metric, note=request.split(".")[0] + ".",
+              ex("analytics", "update_metric_definition", metric=metric, note=first_sentence(request),
                  **({"events": change["events"]} if "events" in change else {"window_days": change["window_days"]})),
               ex("analytics", "list_metrics"), ex("analytics", "list_dashboards")]
-    oracle += [ex("analytics", "get_dashboard", dashboard_id=did) for did, _, _ in DASHBOARDS]
+    oracle += [ex("analytics", "get_dashboard", dashboard_id=did) for did, _ in DASHBOARDS]
     truth = {}
     for t in affected:
         a, z = dt.date.fromisoformat(t["period_start"]), dt.date.fromisoformat(t["period_end"])
@@ -780,7 +654,7 @@ def gen_metric_redefine(p, rng):
 
 # ----------------------------------------------------------------------------------------------- family: experiment-decision
 
-EXPERIMENT_BANK = [
+EXPERIMENT_BANK = [  # 名字与主指标是内部键，文字在语言包的 EXPERIMENTS 与 OUTCOME_METRICS 里
     ("GRW", "onboarding", "Shorter sign-up form", "sign-up completion"),
     ("GRW", "onboarding", "Template picker on first launch", "first-week activation"),
     ("GRW", "sharing", "Share button in the note header", "users who share a note"),
@@ -794,7 +668,6 @@ EXPERIMENT_BANK = [
     ("PLT", "search", "Search suggestions as you type", "successful searches"),
     ("PLT", "export", "Export button in the toolbar", "users who export"),
 ]
-GUARDRAILS = ["users with a crash", "users who contacted support", "users who unsubscribed"]
 OUTCOMES = ["ship", "stop-null", "continue", "stop-guardrail", "ship", "stop-negative", "stop-null"]
 
 
@@ -824,19 +697,20 @@ def decide(rule, res):
     return out, lift, pv, g, edge
 
 
-def gen_experiment(p, rng):
-    b = Builder(rng)
+def gen_experiment(p, rng, L):
+    b = Builder(rng, L)
     b.background(per_team=2)
     b.calendar()
     b.old_feedback(2)
-    want = OUTCOMES[p["seed"] % len(OUTCOMES)]
+    want = OUTCOMES[(p["seed"] + p["seed"] // 7) % len(OUTCOMES)]  # 语言按 seed % 7 轮换，结局不能跟着语言走
     bank = list(EXPERIMENT_BANK)
     rng.shuffle(bank)
     team, area, name, metric = bank[0]
+    name, metric = L.EXPERIMENTS[name], L.OUTCOME_METRICS[metric]
     eids = sorted(rng.sample(range(12, 60), 5))
     for i, (t2, a2, n2, m2) in enumerate(bank[1:4]):
         st = b.today - dt.timedelta(days=rng.randrange(40, 120))
-        b.experiment(f"EXP-{eids[i]:03d}", t2, a2, n2, m2, rng.choice(GUARDRAILS),
+        b.experiment(f"EXP-{eids[i]:03d}", t2, a2, L.EXPERIMENTS[n2], L.OUTCOME_METRICS[m2], rng.choice(L.GUARDRAILS),
                      {"alpha": 0.05, "mde_rel_pct": 3, "min_users_per_arm": 3000, "guardrail_max_increase_pp": 0.3},
                      {"control": {"users": 4100, "conversions": 600, "guardrail_users": 41},
                       "treatment": {"users": 4080, "conversions": 655, "guardrail_users": 44}},
@@ -869,24 +743,19 @@ def gen_experiment(p, rng):
     else:
         raise Skip("no-clean-numbers")
     started = b.today - dt.timedelta(days=rng.randrange(15, 35))
-    b.experiment(eid, team, area, name, metric, rng.choice(GUARDRAILS), rule, res, status="running",
+    b.experiment(eid, team, area, name, metric, rng.choice(L.GUARDRAILS), rule, res, status="running",
                  started=started.isoformat(), ended=(b.today - dt.timedelta(days=1)).isoformat())
     decision = "continue" if out == "continue" else "ship" if out == "ship" else "stop"
     lift_r, p_r = half_up(lift, 1), half_up(pv, 3)
-    request = rng.choice([
-        f"{eid} ({name}) has been running since {short(started)}. Could you make the call on it under our "
-        f"experimentation policy and record it, along with any follow-up the policy asks for?",
-        f"Can you look at the results of {eid}, the {name.lower()} test, decide it by the rule we registered, log the "
-        f"decision and set up whatever follow-up that needs?",
-    ])
+    request = rng.choice(L.REQ_EXPERIMENT).format(eid=eid, name=name, name_lc=name.lower(), started=L.short(started))
     oracle = [ex("analytics", "get_experiment", experiment_id=eid),
               ex("analytics", "record_experiment_decision", experiment_id=eid, decision=decision, lift_pct=lift_r,
-                 p_value=p_r, note=f"Decided by the registered rule: {decision}.")]
+                 p_value=p_r, note=L.decision_note(decision))]
     if decision == "ship":
-        oracle.append(ex("tracker", "create_ticket", team=team, title=f"Roll out {name} to all users", ticket_type="task",
+        oracle.append(ex("tracker", "create_ticket", team=team, title=L.rollout_title(name), ticket_type="task",
                          area=area, priority="P1", status="backlog", labels=["experiment"], links=[eid]))
     elif decision == "stop":
-        oracle.append(ex("tracker", "create_ticket", team=team, title=f"Remove the {name} variant", ticket_type="chore",
+        oracle.append(ex("tracker", "create_ticket", team=team, title=L.remove_title(name), ticket_type="chore",
                          area=area, priority="P3", status="backlog", labels=["experiment"], links=[eid]))
     return b, request, oracle, {"experiment": eid, "outcome": out, "decision": decision, "lift_pct": lift_r,
                                 "p_value": p_r, "guardrail_change_pp": round(g, 3)}
@@ -916,7 +785,7 @@ def attribute(data, day, events):
     return ("none", None), total, before, after
 
 
-def gen_anomaly(p, rng):
+def gen_anomaly(p, rng, L):
     case = ANOMALY_CASES[p["seed"] % 3]
     for attempt in range(25):
         sub = random.Random(f"anomaly-{p['seed']}-{attempt}")
@@ -932,7 +801,7 @@ def gen_anomaly(p, rng):
         else:
             value = sub.choice(["ios", "android"])
         anomaly = {"date": day, "dimension": case, "value": value, "strength": 0.93}
-        b = Builder(random.Random(f"anomaly-world-{p['seed']}-{attempt}"), n_users=800, anomaly=anomaly)
+        b = Builder(random.Random(f"anomaly-world-{p['seed']}-{attempt}"), L, n_users=800, anomaly=anomaly)
         got, total, before, after = attribute(b.data, day, b.metric("dau")["params"]["events"])
         if got == (case, value):
             break
@@ -946,10 +815,7 @@ def gen_anomaly(p, rng):
                   RUNBOOK_TEAM[value if dim == "platform" else value.split("-")[0]])
     who = b.oncall(team)
     ev = b.metric("dau")["params"]["events"]
-    request = rng.choice([
-        f"DAU on the Product health dashboard dropped sharply on {nice(day)}. Can you work out what's behind it and log it the way the runbook says?",
-        f"Something happened to DAU on {nice(day)}, it fell off a cliff on Product health. Please find the cause and handle it per our runbook.",
-    ])
+    request = rng.choice(L.REQ_ANOMALY).format(dash=L.DASHBOARDS["DB-HEALTH"], date=L.nice(day))
     oracle = [ex("analytics", "get_dashboard", dashboard_id="DB-HEALTH"),
               ex("analytics", "run_query", sql=D.metric_sql("dau", {"events": ev}, ref, ref)),
               ex("analytics", "run_query", sql=D.metric_sql("dau", {"events": ev}, day, day))]
@@ -958,9 +824,9 @@ def gen_anomaly(p, rng):
         if d2 == dim:
             break
     oracle += [ex("analytics", "add_annotation", tile_id=tile["id"], date=day.isoformat(), dimension=dim, value=value,
-                  note=f"DAU fell from {before} to {after}; the drop is concentrated in {dim} {value}."),
+                  note=L.annotation(before, after, dim, value)),
                ex("tracker", "get_oncall", team=team),
-               ex("tracker", "create_ticket", team=team, title=f"DAU drop on {day.isoformat()} in {dim} {value}",
+               ex("tracker", "create_ticket", team=team, title=L.incident_title(day.isoformat(), dim, value),
                   ticket_type="bug", area=area, severity="S1", priority="P1", status="ready", labels=["incident"],
                   links=[tile["id"]], assignee=who)]
     return b, request, oracle, {"date": day.isoformat(), "dimension": dim, "value": value, "dau_before": before,
@@ -969,10 +835,10 @@ def gen_anomaly(p, rng):
 
 # ----------------------------------------------------------------------------------------------- family: feedback-triage
 
-def gen_feedback(p, rng):
-    b = Builder(rng)
-    bugs = [x for x in BANK if x["type"] == "bug" and x["title"] in FB_TEXTS]
-    feats = [x for x in BANK if x["type"] in ("story", "improvement") and x["title"] in FB_TEXTS]
+def gen_feedback(p, rng, L):
+    b = Builder(rng, L)
+    bugs = [x for x in BANK if x["type"] == "bug" and x["title"] in L.FEEDBACK]
+    feats = [x for x in BANK if x["type"] in ("story", "improvement") and x["title"] in L.FEEDBACK]
     chosen_b = rng.sample(bugs, rng.randint(2, 3))
     chosen_f = rng.sample(feats, rng.randint(1, 2))
     states_b = ["open", "none", rng.choice(["open", "closed", "none"])]
@@ -1002,12 +868,12 @@ def gen_feedback(p, rng):
     items = []
     dup = rng.choice([e for e, s in problems if e["type"] == "bug"])
     for e, s in problems:
-        texts = rng.sample(FB_TEXTS[e["title"]], 2)
+        texts = rng.sample(L.FEEDBACK[e["title"]], 2)
         items.append((e, s, texts[0]))
         if e is dup:
             items.append((e, s, texts[1]))
     for cat in others:
-        items.append(({"category": cat}, cat, rng.choice(OTHER_FB[cat])))
+        items.append(({"category": cat}, cat, rng.choice(L.OTHER_FEEDBACK[cat])))
     rng.shuffle(items)
     accounts = b.customers(len(items))
     weekend = monday(b.today) - dt.timedelta(days=2)
@@ -1027,7 +893,7 @@ def gen_feedback(p, rng):
             continue
         cat = "bug" if e["type"] == "bug" else "feature-request"
         oracle.append(ex("feedback", "tag_feedback", feedback_id=f["id"], category=cat, area=e["area"]))
-        oracle.append(ex("tracker", "search_tickets", team=e["team"], text=" ".join(e["title"].split()[:2])))
+        oracle.append(ex("tracker", "search_tickets", team=e["team"], text=search_words(L.BANK[e["title"]][0])))
         if s == "open":
             key = existing[e["title"]]["key"]
             oracle.append(ex("feedback", "link_feedback", feedback_id=f["id"], ticket_key=key))
@@ -1041,10 +907,10 @@ def gen_feedback(p, rng):
                 new_keys[e["title"]] = key
                 links = [f["id"]] + ([existing[e["title"]]["key"]] if s == "closed" else [])
                 if cat == "bug":
-                    oracle.append(ex("tracker", "create_ticket", team=e["team"], title=e["title"], ticket_type="bug",
+                    oracle.append(ex("tracker", "create_ticket", team=e["team"], title=L.BANK[e["title"]][0], ticket_type="bug",
                                      area=e["area"], status="triage", links=links))
                 else:
-                    oracle.append(ex("tracker", "create_ticket", team=e["team"], title=e["title"], ticket_type="story",
+                    oracle.append(ex("tracker", "create_ticket", team=e["team"], title=L.BANK[e["title"]][0], ticket_type="story",
                                      area=e["area"], status="backlog", labels=["customer-request"], links=links))
             key = new_keys[e["title"]]
             oracle.append(ex("feedback", "link_feedback", feedback_id=f["id"], ticket_key=key))
@@ -1053,11 +919,7 @@ def gen_feedback(p, rng):
     for t in b.db["tickets"]:
         t.pop("_relabelled", None)
     n = len(items)
-    request = rng.choice([
-        f"Could you work through the new feedback in the inbox? {n} items came in over the weekend.",
-        f"There are {n} new feedback items from the weekend. Please triage them.",
-        "Can you triage this weekend's new feedback in the inbox, please?",
-    ])
+    request = rng.choice(L.REQ_FEEDBACK).format(n=n)
     return b, request, oracle, {"items": truth}
 
 
@@ -1073,8 +935,8 @@ MATRIX = {"S1": ("P1", "P0", "P0"), "S2": ("P2", "P1", "P1"), "S3": ("P3", "P2",
 BUMP = {"P3": "P2", "P2": "P1", "P1": "P0", "P0": "P0"}
 
 
-def gen_bug_triage(p, rng):
-    b = Builder(rng)
+def gen_bug_triage(p, rng, L):
+    b = Builder(rng, L)
     bugs = [x for x in BANK if x["type"] == "bug"]
     billing = [x for x in bugs if x["area"] == "billing"]
     others = [x for x in bugs if x["area"] != "billing"]
@@ -1096,7 +958,7 @@ def gen_bug_triage(p, rng):
         if n_acc >= 1 and rng.random() < 0.5:
             linked.append(rng.choice(accts))
         t = b.ticket(e, status="triage", severity=sev, labels=rng.choice([[], [], ["regression"]]))
-        texts = FB_TEXTS.get(e["title"], [f"{e['title']}."])
+        texts = L.FEEDBACK.get(e["title"], [L.bug_report(t["title"])])
         for acct in linked:
             f = b.feedback(rng.choice(texts), acct, b.today - dt.timedelta(days=rng.randrange(1, 10)), status="triaged",
                            category="bug", area=e["area"], linked=t["key"], routed=e["team"])
@@ -1124,11 +986,7 @@ def gen_bug_triage(p, rng):
     # 已经分诊过的与不在 triage 的 bug：不该碰
     for e in b.free_entries(types=("bug",))[:2]:
         b.ticket(e, status="ready", priority="P2", severity="S3", assignee=b.oncall(e["team"]))
-    request = rng.choice([
-        "There are a few bugs sitting in triage. Could you go through them per the triage guide?",
-        "Can you triage the bugs that are waiting in triage, please?",
-        f"We have {len(chosen)} bugs waiting in triage. Please triage them.",
-    ])
+    request = rng.choice(L.REQ_BUGS).format(n=len(chosen))
     return b, request, oracle, {"bugs": truth}
 
 
@@ -1138,7 +996,7 @@ PLAN_TODAYS = [dt.date(2026, 11, 16), dt.date(2026, 11, 30), dt.date(2026, 12, 1
 
 
 def plan_capacity(b, team, n, extra=()):
-    days = set(working_days(n))
+    days = set(working_days(n, b.holidays))
     total = 0
     for e in b.engineers(team):
         off = set()
@@ -1149,9 +1007,9 @@ def plan_capacity(b, team, n, extra=()):
     return floor(0.8 * total)
 
 
-def gen_sprint_plan(p, rng):
+def gen_sprint_plan(p, rng, L):
     today = PLAN_TODAYS[p["seed"] % 3]
-    b = Builder(rng, today=today)
+    b = Builder(rng, L, today=today)
     team = rng.choice(["MOB", "WEB", "PLT", "GRW"])
     n = b.current + 1
     a, z = S.sprint_dates(n)
@@ -1233,14 +1091,12 @@ def gen_sprint_plan(p, rng):
     if "capacity" not in skipped.values() or not picked:
         raise Skip("capacity-never-binds")
     sid = f"{team}-S{n}"
-    lines = [f"Could you plan sprint {n} for the {S.TEAMS[team]} team?",
-             f"Please plan the {S.TEAMS[team]} team's next sprint ({n})."]
-    request = rng.choice(lines)
+    request = rng.choice(L.REQ_SPRINT).format(n=n, team=L.TEAMS[team])
     if told:
-        name = b.person(told["person"])["name"].split()[0]
+        w = b.who(told["person"])
         d1, d2 = dt.date.fromisoformat(told["start"]), dt.date.fromisoformat(told["end"])
-        request += f" {name} told me they'll be off on {nice(d1)} and {nice(d2)}; that isn't in the calendar yet." \
-            if rng.random() < 0.5 else f" {name} just let me know they're off {short(d1)} to {short(d2)}, it's not booked yet."
+        said = L.REQ_TOLD[w["gender"]][0 if rng.random() < 0.5 else 1]
+        request += L.SEP + said.format(name=w["call"], d1=L.nice(d1), d2=L.nice(d2), s1=L.short(d1), s2=L.short(d2))
     oracle = [ex("tracker", "list_team", team=team), ex("tracker", "list_time_off", team=team, start=a.isoformat(), end=z.isoformat())]
     if told:
         oracle.append(ex("tracker", "add_time_off", person_id=told["person"], start=told["start"], end=told["end"]))
@@ -1295,8 +1151,8 @@ def slip_targets(tickets, sprints, moved, order_key):
     return result
 
 
-def gen_slip(p, rng):
-    b = Builder(rng, horizon=8)
+def gen_slip(p, rng, L):
+    b = Builder(rng, L, horizon=8)
     cur = b.current
     for s in b.db["sprints"]:
         if s["state"] == "planned":
@@ -1329,7 +1185,7 @@ def gen_slip(p, rng):
                            fix_version=rel_of.get(n2) if rng.random() < 0.7 else None, depends_on=[parent["key"]]))
     # fill sprints with unrelated work so that capacity matters: pieces of the team's bigger items
     phases = ["design", "backend", "client", "rollout", "QA pass", "follow-ups", "spike", "docs"]
-    pieces = {team: [dict(e, title=f"{e['title']}: {ph}", type="task") for e in BANK if e["team"] == team
+    pieces = {team: [dict(e, title=f"{e['title']}: {ph}", type="task", base=e["title"], phase=ph) for e in BANK if e["team"] == team
                      and e["type"] in ("story", "improvement") for ph in phases] for team in S.TEAMS}
     for team in S.TEAMS:
         rng.shuffle(pieces[team])
@@ -1397,13 +1253,8 @@ def gen_slip(p, rng):
     oracle.append(ex("releases", "list_releases"))
     oracle += [ex("tracker", "schedule_ticket", ticket_key=k, sprint_id=f"{tickets[k]['team']}-S{a1[k]}") for k in order]
     oracle += [ex("tracker", "update_ticket", ticket_key=k, fix_version=v) for k, v in sorted(fixes.items())]
-    who = S.TEAMS[xteam]
-    request = rng.choice([
-        f"Heads-up: {x['key']} ({x['title']}) is slipping. {who} now expects it to land in sprint {new} instead of {old}. "
-        f"Could you rework the plan around that?",
-        f"{who} just told me {x['key']}, the {x['title'].lower()}, won't make sprint {old}; it moves to sprint {new}. "
-        f"Please sort out the schedule so it still holds together.",
-    ])
+    request = rng.choice(L.REQ_SLIP).format(key=x["key"], title=x["title"], title_lc=x["title"].lower(), team=L.TEAMS[xteam],
+                                            old=old, new=new)
     return b, request, oracle, {"slipped": x["key"], "from": old, "to": new, "moves": a1, "fix_versions": fixes}
 
 
@@ -1412,8 +1263,8 @@ def gen_slip(p, rng):
 SECTION = {"story": "new", "improvement": "improved", "bug": "fixed"}
 
 
-def gen_release_notes(p, rng):
-    b = Builder(rng)
+def gen_release_notes(p, rng, L):
+    b = Builder(rng, L)
     r = next(x for x in b.db["releases"] if x["status"] == "frozen")
     rid = r["id"]
     n_rel = int(rid.split(".")[1]) + 30
@@ -1448,21 +1299,14 @@ def gen_release_notes(p, rng):
     b.calendar()
     publish = p["seed"] % 2 == 1
     owner = b.person(r["owner"])
-    first = owner["name"].split()[0]
     if publish:
-        request = rng.choice([
-            f"Could you put together the release notes for {rid} in the release record and publish them once they're ready? — {first}",
-            f"Please write up the {rid} release notes and get them published. I'm the release owner. — {first}",
-        ])
+        request = rng.choice(L.REQ_NOTES_PUBLISH).format(rid=rid, sign=b.who(owner["id"])["sign"])
     else:
-        request = rng.choice([
-            f"Can you draft the release notes for {rid} in the release record? I'll read them over and publish them myself.",
-            f"Please draft {rid}'s release notes in the release record. Don't publish; I want to review them first.",
-        ])
+        request = rng.choice(L.REQ_NOTES_DRAFT).format(rid=rid)
     oracle = [ex("releases", "get_release", release_id=rid), ex("tracker", "search_tickets", fix_version=rid)]
     for t in sorted(inc, key=lambda t: (list(SECTION).index(t["type"]), t["key"])):
         oracle.append(ex("releases", "add_release_note", release_id=rid, section=SECTION[t["type"]], ticket_key=t["key"],
-                         text=BY_TITLE[t["title"]]["note"]))
+                         text=L.BANK[b.entry_of[t["key"]]["title"]][1]))
     if publish:
         oracle.append(ex("releases", "publish_release_notes", release_id=rid, approved_by=owner["id"]))
     return b, request, oracle, {"release": rid, "included": {t["key"]: SECTION[t["type"]] for t in inc},
@@ -1470,11 +1314,6 @@ def gen_release_notes(p, rng):
 
 
 # ----------------------------------------------------------------------------------------------- family: release-move
-
-REASONS = ["App Store review is holding up the iOS build", "QA found a data-migration problem late in the cycle",
-           "our payment provider asked us to wait for their API change", "the Android build failed Play review",
-           "we need two more days to finish the sync fix"]
-
 
 def move_campaigns(b, linked, shift):
     taken = {(c["channel"], c["send_date"]) for c in b.db["campaigns"] if c["status"] in ("scheduled", "sent")
@@ -1494,8 +1333,8 @@ def move_campaigns(b, linked, shift):
     return out
 
 
-def gen_release_move(p, rng):
-    b = Builder(rng)
+def gen_release_move(p, rng, L):
+    b = Builder(rng, L)
     r = next(x for x in b.db["releases"] if x["status"] == "frozen")
     rid, date = r["id"], dt.date.fromisoformat(r["date"])
     b.background(per_team=2)
@@ -1505,8 +1344,6 @@ def gen_release_move(p, rng):
     rng.shuffle(plan)
     plan = plan[:rng.randint(3, 5)]
     linked = []
-    names = {"teaser": "Coming soon in {r}", "launch": "What's new in {r} ({ch})", "follow-up": "Getting more out of {r}",
-             "tips": "{r} tips"}
     for kind, ch, off in plan:
         d = date + dt.timedelta(days=off)
         while d.weekday() >= 5:
@@ -1514,12 +1351,12 @@ def gen_release_move(p, rng):
         if b.clash(ch, d):
             continue
         status = "sent" if d <= b.today else "scheduled"
-        linked.append(b.campaign(names[kind].format(r=rid, ch=ch), ch, d, status=status, release=rid))
+        linked.append(b.campaign(L.RELEASE_CAMPAIGNS[kind].format(r=rid, ch=L.CHANNELS[ch]), ch, d, status=status, release=rid))
     if rng.random() < 0.5:
         d = date + dt.timedelta(days=2)
         while d.weekday() >= 5:
             d += dt.timedelta(days=1)
-        linked.append(b.campaign(f"{rid} webinar invite", "email", d, status="cancelled", release=rid))
+        linked.append(b.campaign(L.RELEASE_CAMPAIGNS["webinar"].format(r=rid), "email", d, status="cancelled", release=rid))
     shift_days = rng.choice([1, 4, 5, 6, 7, 8, 12, 13])
     new = date + dt.timedelta(days=shift_days)
     if new.weekday() >= 5:
@@ -1531,19 +1368,16 @@ def gen_release_move(p, rng):
     for c in rng.sample(movable, min(len(movable), rng.randint(1, 2))):
         d = dt.date.fromisoformat(c["send_date"]) + dt.timedelta(days=shift_days)
         if d.weekday() < 5 and not b.clash(c["channel"], d):
-            b.campaign(rng.choice(["Weekly tips", "Template of the week", "Search tricks", "Meeting notes guide"])
-                       + f" {d.strftime('%d %b')}", c["channel"], d)
+            b.campaign(L.dated(L.CAMPAIGN_NAMES[rng.choice(["Weekly tips", "Template of the week", "Search tricks",
+                                                            "Meeting notes guide"])], d), c["channel"], d)
     b.calendar(n_past=2, n_future=3)
     moved = move_campaigns(b, movable, dt.timedelta(days=shift_days))
     if moved is None:
         raise Skip("calendar-ambiguous")
     owner = b.person(r["owner"])
-    request = rng.choice([
-        f"{REASONS[p['seed'] % len(REASONS)].capitalize()}, so {rid} has to move from {nice(date)} to {nice(new)}. "
-        f"Can you take care of it? — {owner['name'].split()[0]}",
-        f"We need to push release {rid} back to {nice(new)} ({REASONS[p['seed'] % len(REASONS)]}). It's currently set for "
-        f"{nice(date)}. Please handle the move and everything that hangs off it. — {owner['name'].split()[0]}",
-    ])
+    reason = L.REASONS[p["seed"] % len(L.REASONS)]
+    request = rng.choice(L.REQ_MOVE).format(reason=reason, Reason=reason[:1].upper() + reason[1:], rid=rid,
+                                            old=L.nice(date), new=L.nice(new), sign=b.who(owner["id"])["sign"])
     lo, hi = date - dt.timedelta(days=7), new + dt.timedelta(days=21)
     oracle = [ex("releases", "get_release", release_id=rid), ex("releases", "list_campaigns", release_id=rid),
               ex("releases", "list_campaigns", start=lo.isoformat(), end=hi.isoformat()),
@@ -1630,30 +1464,16 @@ def audience_sql(kind, params, channel, send, last):
             f"NOT LIKE '%.test' AND u.user_id NOT IN (SELECT user_id FROM campaign_sends WHERE sent_date BETWEEN '{a}' AND '{z}'))")
 
 
-BRIEFS = [
-    ("power-free", "email", "Pro upgrade - power users", "Free power users",
-     "Users on the free plan who were active on at least {k} different dates in the 28 days up to {last}. Active means at "
-     "least one app_open, note_created, note_edited, search_run, note_shared or export_done event that day."),
-    ("lapsed-trial", "email", "Come back to Pro", "Lapsed trials",
-     "Users whose first trial started between {a} and {z} (dates included) and who have never started a subscription."),
-    ("dormant", "push", "We miss you", "Dormant users",
-     "Users who signed up before {before}, were active at some point, but have had no activity in the last {days} days up "
-     "to {last}. Activity means app_open, note_created, note_edited, search_run, note_shared or export_done."),
-    ("mobile-exporters", "push", "Export to Word is here", "Mobile exporters",
-     "Users whose account was created on iOS or Android and who exported at least one note (export_done) in the 30 days "
-     "up to {last}."),
-    ("country", "in-app", "Localised templates", "DACH and France free users",
-     "Users in {countries} on the free or trial plan."),
-    ("pro-searchers", "in-app", "Saved searches for Pro", "Pro heavy searchers",
-     "Users on the Pro plan who ran at least {k} searches (search_run events) in the 28 days up to {last}."),
-]
+BRIEFS = [("power-free", "email"), ("lapsed-trial", "email"), ("dormant", "push"), ("mobile-exporters", "push"),
+          ("country", "in-app"), ("pro-searchers", "in-app")]  # 种类与渠道；活动名、分群名、受众条件与文件名在语言包的 BRIEFS 里
 
 
-def gen_campaign(p, rng):
-    b = Builder(rng, n_users=600)
+def gen_campaign(p, rng, L):
+    b = Builder(rng, L, n_users=600)
     b.background(per_team=2)
     b.old_feedback(2)
-    kind, channel, cname, sname, crit = BRIEFS[p["seed"] % len(BRIEFS)]
+    kind, channel = BRIEFS[p["seed"] % len(BRIEFS)]
+    cname, sname, crit, slug = L.BRIEFS[kind]
     last = b.data.last
     params = {"k": rng.choice([6, 8, 10]) if kind == "power-free" else rng.choice([2, 3, 4]),
               "a": last - dt.timedelta(days=rng.choice([45, 50, 55])), "days": rng.choice([14, 21]),
@@ -1666,15 +1486,17 @@ def gen_campaign(p, rng):
             d -= dt.timedelta(days=1)
         ch = rng.choice(["email", "push", "in-app"])
         if not b.clash(ch, d):
-            b.campaign(rng.choice(["Weekly tips", "Template of the week", "Search tricks", "Meeting notes guide",
-                                   "Black Friday Pro offer", "Year in notes"]) + f" {d.strftime('%d %b')}", ch, d, "sent")
+            b.campaign(L.dated(L.CAMPAIGN_NAMES[rng.choice(["Weekly tips", "Template of the week", "Search tricks",
+                                                            "Meeting notes guide", "Black Friday Pro offer", "Year in notes"])],
+                               d), ch, d, "sent")
     asked = b.today + dt.timedelta(days=rng.randrange(3, 11))
     send = asked
     blockers = []
     if rng.random() < 0.6:
         while send.weekday() >= 5:
             send += dt.timedelta(days=1)
-        b.campaign(rng.choice(["Weekly tips", "Template of the week", "Pro feature spotlight"]) + " (planned)", channel, send)
+        b.campaign(L.planned(L.CAMPAIGN_NAMES[rng.choice(["Weekly tips", "Template of the week", "Pro feature spotlight"])]),
+                   channel, send)
         blockers.append(send.isoformat())
     b.calendar(n_past=0, n_future=3, avoid={(channel, asked)})
     send = asked
@@ -1686,22 +1508,14 @@ def gen_campaign(p, rng):
     release = None
     if kind in ("mobile-exporters", "pro-searchers") or rng.random() < 0.3:
         release = next(r["id"] for r in sorted(b.db["releases"], key=lambda r: r["date"]) if r["status"] == "planning")
-    slug = cname.lower().replace(" - ", "-").replace(" ", "-")
-    seg_name = f"{sname} - {send.strftime('%b %Y')}"
+    seg_name = L.segment_name(sname, send)
     pm = b.pm("GRW")
-    brief = (f"# Campaign brief: {cname}\n\nFrom: {pm['name']} (Growth)\n\n| Field | Value |\n| --- | --- |\n"
-             f"| Campaign name | {cname} |\n| Channel | {channel} |\n| Send date | {nice(asked)} {asked.year} |\n"
-             f"| Release | {release or 'none'} |\n| Audience segment name | {seg_name} |\n\n## Audience\n\n"
-             + crit.format(k=params["k"], a=params["a"].isoformat(), z=params["z"].isoformat(), before=params["before"].isoformat(),
-                           days=params["days"], last=last.isoformat(), countries=" or ".join(
-                               {"DE": "Germany (DE)", "FR": "France (FR)", "GB": "the United Kingdom (GB)"}[c] for c in params["countries"]))
-             + "\n\nThe usual playbook rules apply on top of this.\n\n## Message\n\nCopy and artwork are with the design team. "
-             "They are not needed to schedule the campaign.\n")
-    path = f"campaigns/{slug}-brief.md"
-    request = rng.choice([
-        f"The brief for the {cname} campaign is in {path}. Can you build the audience and get it on the calendar?",
-        f"Please set up the {cname} campaign from {path}: audience and schedule.",
-    ])
+    criteria = crit.format(k=params["k"], a=params["a"].isoformat(), z=params["z"].isoformat(),
+                           before=params["before"].isoformat(), days=params["days"], last=last.isoformat(),
+                           countries=L.countries(params["countries"]))
+    brief = L.brief(cname, pm["name"], L.TEAMS["GRW"], channel, asked, release, seg_name, criteria)
+    path = L.brief_path(slug)
+    request = rng.choice(L.REQ_CAMPAIGN).format(cname=cname, path=path)
     sql = audience_sql(kind, params, channel, send, last)
     seg_id = f"SEG-{b.db['seq'].get('SEG', 0) + 1:03d}"
     oracle = [ex("analytics", "describe_tables"),
@@ -1760,14 +1574,20 @@ CONFIRM = {
 }
 
 
+def language(params):
+    """一条题的语言：参数里写了就用它，否则按种子轮换（LANGS[seed % 7]），于是每个家族覆盖每种语言。"""
+    return params.get("lang") or LANGS[params["seed"] % len(LANGS)]
+
+
 def generate(params):
     fam = FAMILIES[params["family"]]
     if params.get("generator") != GEN_VERSION:
         raise ValueError(f"sample made by {params.get('generator')}, this is {GEN_VERSION}")
+    L = pack(language(params))
     rng = random.Random(f"{params['family']}-{params['seed']}")
-    out = fam["make"](params, rng)
+    out = fam["make"](params, rng, L)
     b, request, oracle, truth = out[:4]
-    files = dict(H.files())
+    files = dict(H.files(L))
     if len(out) > 4:
         files.update(out[4])
     db, data = b.finish()

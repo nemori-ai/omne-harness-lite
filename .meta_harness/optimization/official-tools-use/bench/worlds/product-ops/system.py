@@ -9,6 +9,7 @@ import datetime as dt
 import json
 import re
 import sqlite3
+import unicodedata
 from pathlib import Path
 
 TEAMS = {"MOB": "Mobile", "WEB": "Web", "PLT": "Platform", "GRW": "Growth", "BIL": "Billing"}
@@ -38,8 +39,19 @@ WRITE_TOOLS = {"create_ticket", "update_ticket", "schedule_ticket", "set_sprint_
                "create_segment", "update_segment", "tag_feedback", "link_feedback", "route_feedback",
                "archive_feedback", "add_release_note", "remove_release_note", "publish_release_notes",
                "reschedule_release", "create_campaign", "reschedule_campaign"}
-_KEY = re.compile(r"\b[A-Z]{2,4}-\d+\b")
+_KEY = re.compile(r"(?<![A-Za-z0-9])[A-Z]{2,4}-\d+(?![0-9])")  # 不用 \b：汉字也算词字符，「修复WEB-123」里没有词边界
 _LABEL = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+# 发版说明的文字规则，按工作目录里那份语言的风格指南：字数上限、首字母大写、结尾、断句的标点、必须出现的文字
+NOTE_STYLE = {
+    "en": {"limit": 140, "capital": True, "ends": (".",), "stops": r"[.!?](?:\s|$)", "script": None},
+    "fr": {"limit": 140, "capital": True, "ends": (".",), "stops": r"[.!?](?:\s|$)", "script": None},
+    "ru": {"limit": 140, "capital": True, "ends": (".",), "stops": r"[.!?](?:\s|$)", "script": ("Cyrillic", "Ѐ-ӿ")},
+    "ar": {"limit": 140, "capital": False, "ends": (".",), "stops": r"[.!?؟](?:\s|$)", "script": ("Arabic", "؀-ۿ")},
+    "zh": {"limit": 50, "capital": False, "ends": ("。",), "stops": r"[。！？]|[.!?](?:\s|$)", "script": ("Chinese", "一-鿿")},
+    "ja": {"limit": 60, "capital": False, "ends": ("ます。", "ました。", "です。", "でした。", "ません。"),
+           "stops": r"[。！？]|[.!?](?:\s|$)", "script": ("Japanese kana", "぀-ヿ")},
+    "ko": {"limit": 80, "capital": False, "ends": ("니다.",), "stops": r"[.!?](?:\s|$)", "script": ("Hangul", "가-힣")},
+}
 
 
 def day(text, what="date"):
@@ -58,12 +70,45 @@ def sprint_number(sprint_id):
     return int(sprint_id.rsplit("-S", 1)[1])
 
 
+def nfc(text):
+    return unicodedata.normalize("NFC", str(text))
+
+
 def norm_name(name):
-    return re.sub(r"[^a-z0-9]+", " ", str(name).lower()).strip()
+    """名字的比较键：NFKC、casefold，只留字母与数字（任何文字的），去掉空格、标点与阿拉伯文的元音符号和延长线。
+    于是「活跃免费用户 - 2026年11月」与「活跃免费用户-2026 年 11 月」、全角与半角、大小写都算同一个名字。"""
+    text = unicodedata.normalize("NFKC", str(name)).casefold()
+    return "".join(c for c in text if c.isalnum() and c != "\u0640" and not unicodedata.category(c).startswith("M"))
+
+
+def folded(text):
+    return nfc(text).casefold()
 
 
 def one_decimal(value):
     return abs(value * 10 - round(value * 10)) < 1e-9
+
+
+def note_problems(text, language):
+    """一条发版说明违反了这种语言的风格指南的哪几条（空表就是合规）。"""
+    rule = NOTE_STYLE[language]
+    problems = []
+    if not 1 <= len(text) <= rule["limit"]:
+        problems.append(f"an entry is at most {rule['limit']} characters")
+    if rule["capital"] and not text[:1].isupper():
+        problems.append("an entry starts with a capital letter")
+    if not text.endswith(rule["ends"]):
+        problems.append("an entry ends with " + " or ".join(repr(e) for e in rule["ends"]))
+    if len(re.findall(rule["stops"], text)) != 1:
+        problems.append("an entry is one sentence")
+    if rule["script"] and not re.search(f"[{rule['script'][1]}]", text):
+        problems.append(f"the release notes of this workspace are written in {rule['script'][0]}")
+    if _KEY.search(text):
+        problems.append("no ticket keys in customer-facing text")
+    names = [c for c in CODENAMES if re.search(rf"(?<![A-Za-z]){c}(?![A-Za-z])", text, re.I)]
+    if names:
+        problems.append(f"no internal codenames ({', '.join(names)})")
+    return problems
 
 
 class Ops:
@@ -155,7 +200,7 @@ class Ops:
                 continue
             if label and label.strip() not in t["labels"]:
                 continue
-            if text and not all(w in (t["title"] + " " + t["description"]).lower() for w in text.lower().split()):
+            if text and not all(w in folded(t["title"] + " " + t["description"]) for w in folded(text).split()):
                 continue
             rows.append(self._summary(t))
         return sorted(rows, key=lambda r: (r["team"], r["rank"]))
@@ -224,10 +269,10 @@ class Ops:
         self._check_links(links)
         seq = max([int(t["key"].split("-")[1]) for t in self.db["tickets"] if t["team"] == team] + [100]) + 1
         rank = max([t["rank"] for t in self.db["tickets"] if t["team"] == team] + [0]) + 1
-        t = {"key": f"{team}-{seq}", "team": team, "title": str(title).strip(), "type": ticket_type, "status": status,
+        t = {"key": f"{team}-{seq}", "team": team, "title": nfc(title).strip(), "type": ticket_type, "status": status,
              "priority": priority or None, "severity": severity or None, "estimate": estimate, "assignee": assignee or None,
              "sprint": None, "fix_version": None, "depends_on": [], "labels": sorted(set(labels)),
-             "area": area, "rank": rank, "links": sorted(set(links)), "description": str(description),
+             "area": area, "rank": rank, "links": sorted(set(links)), "description": nfc(description),
              "created": self.db["today"], "new": True}
         self.db["tickets"].append(t)
         return self.get_ticket(t["key"])
@@ -248,7 +293,7 @@ class Ops:
         if title is not None:
             if not title.strip():
                 raise ValueError("title cannot be empty")
-            t["title"] = title.strip()
+            t["title"] = nfc(title).strip()
         for field, value in (("priority", priority), ("severity", severity), ("assignee", assignee),
                              ("fix_version", fix_version)):
             if value is not None:
@@ -419,7 +464,7 @@ class Ops:
         if params == m["params"]:
             raise ValueError("that is already the definition")
         m["params"], m["version"] = params, m["version"] + 1
-        m["changelog"].append({"version": m["version"], "date": self.db["today"], "note": str(note)})
+        m["changelog"].append({"version": m["version"], "date": self.db["today"], "note": nfc(note)})
         return self._metric_view(m)
 
     def list_dashboards(self) -> list:
@@ -475,7 +520,7 @@ class Ops:
         if not found:
             raise ValueError(f"no events have {dimension} = {value!r}")
         a = {"id": self._next("AN", 3), "tile": t["id"], "date": when.isoformat(), "dimension": dimension,
-             "value": str(value), "note": str(note)}
+             "value": str(value), "note": nfc(note)}
         self.db["annotations"].append(a)
         return a
 
@@ -499,7 +544,7 @@ class Ops:
                 or abs(p_value * 1000 - round(p_value * 1000)) > 1e-9:
             raise ValueError("p_value is a number from 0 to 1 with three decimal places")
         e.update(decision=decision, lift_pct=round(float(lift_pct), 1), p_value=round(float(p_value), 3),
-                 decision_note=str(note), status="running" if decision == "continue" else "decided")
+                 decision_note=nfc(note), status="running" if decision == "continue" else "decided")
         return dict(e)
 
     def _segment_users(self, sql):
@@ -539,7 +584,7 @@ class Ops:
         if any(norm_name(s["name"]) == norm_name(name) for s in self.db["segments"]):
             raise ValueError(f"a segment named {name!r} exists; use update_segment to change it")
         ids = self._segment_users(sql)
-        s = {"id": self._next("SEG", 3), "name": str(name).strip(), "definition": str(sql).strip(), "user_ids": ids,
+        s = {"id": self._next("SEG", 3), "name": nfc(name).strip(), "definition": str(sql).strip(), "user_ids": ids,
              "created": self.db["today"], "new": True}
         self.db["segments"].append(s)
         return self._segment_view(s)
@@ -564,7 +609,8 @@ class Ops:
         return self._fb_view(self._feedback(feedback_id))
 
     def list_queues(self) -> list:
-        return [{"queue": k, "description": v} for k, v in QUEUES.items()]
+        names = self.db.get("queues") or QUEUES
+        return [{"queue": k, "description": names.get(k, v)} for k, v in QUEUES.items()]
 
     def tag_feedback(self, feedback_id: str, category: str, area: str = "") -> dict:
         f = self._feedback(feedback_id)
@@ -626,21 +672,8 @@ class Ops:
             raise ValueError(f"{t['key']} is not in release {r['id']} (its fix version is {t['fix_version']})")
         if any(e["ticket"] == t["key"] for e in r["notes"]):
             raise ValueError(f"{t['key']} already has an entry; remove it first to change it")
-        text = " ".join(str(text).split())
-        problems = []
-        if not 1 <= len(text) <= 140:
-            problems.append("an entry is at most 140 characters")
-        if not text[:1].isupper():
-            problems.append("an entry starts with a capital letter")
-        if not text.endswith("."):
-            problems.append("an entry ends with a period")
-        if len(re.findall(r"[.!?](?:\s|$)", text)) != 1:
-            problems.append("an entry is one sentence")
-        if _KEY.search(text):
-            problems.append("no ticket keys in customer-facing text")
-        names = [c for c in CODENAMES if re.search(rf"\b{c}\b", text, re.I)]
-        if names:
-            problems.append(f"no internal codenames ({', '.join(names)})")
+        text = " ".join(nfc(text).split())
+        problems = note_problems(text, self.db.get("language", "en"))
         if problems:
             raise ValueError("release-notes style: " + "; ".join(problems))
         r["notes"].append({"section": section, "ticket": t["key"], "text": text})
@@ -748,7 +781,7 @@ class Ops:
             self._release(release_id)
         when = day(send_date, "send_date")
         self._check_send(channel, when, seg)
-        c = {"id": self._next("CMP", 3), "name": str(name).strip(), "channel": channel, "segment": seg["id"],
+        c = {"id": self._next("CMP", 3), "name": nfc(name).strip(), "channel": channel, "segment": seg["id"],
              "send_date": when.isoformat(), "status": "scheduled", "release": release_id.strip() or None, "new": True}
         self.db["campaigns"].append(c)
         return self._campaign_view(c)
