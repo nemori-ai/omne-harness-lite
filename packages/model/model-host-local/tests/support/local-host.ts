@@ -245,6 +245,7 @@ export function assembleLocalHost(input: LocalHostInput) {
     providers: ['openrouter'],
   })
   const host = assembleLocalModel({
+    clock: { now: () => new Date().toISOString() },
     ...(input.requestDisclosure === undefined
       ? {}
       : { requestDisclosure: input.requestDisclosure }),

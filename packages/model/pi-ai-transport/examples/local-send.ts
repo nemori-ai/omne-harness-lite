@@ -190,6 +190,8 @@ const network = createNetworkResources({
 })
 let secret: string | undefined
 const pi = createPiTransport({
+  now: () =>
+    /* wall-clock: clock-source -- an example run has no clock of Model: the system one ages its marks */ Date.now(),
   network,
   families,
   routes: {

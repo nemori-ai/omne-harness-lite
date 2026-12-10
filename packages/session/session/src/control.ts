@@ -13,6 +13,7 @@ import type { Lifecycle } from './lifecycle.ts'
 import type { SchedulingPolicy } from './policy.ts'
 import { sessionKey, type Scheduling, type SessionRef } from './scheduling.ts'
 import { createDirectControl } from './direct-control.ts'
+import { createRefusalHandOff } from './control-refusal.ts'
 import type { SessionFaces } from '@omne-harness/session-contract'
 
 export type ControlPropagation = Readonly<{ trigger(ref: SessionRef): void }>
@@ -101,6 +102,14 @@ function originalExecution(snapshot: WorkSnapshot, progress: ControlProgress): s
   return null
 }
 
+function driveOf<P>(dependencies: SessionDependencies<P>): AgentDrivePort | null {
+  try {
+    return dependencies.agentDrive.current()
+  } catch {
+    return null
+  }
+}
+
 export function createControlPropagation<P>(
   input: Readonly<{
     dependencies: SessionDependencies<P>
@@ -125,13 +134,6 @@ export function createControlPropagation<P>(
     const snapshot = await coordinator.work.readWork({ principal: principal.ok, ...ref })
     return lifecycle.closed || 'failure' in snapshot ? null : snapshot.ok
   }
-  const drive = (): AgentDrivePort | null => {
-    try {
-      return dependencies.agentDrive.current()
-    } catch {
-      return null
-    }
-  }
   const replayKey = (ref: SessionRef, operation: ControlProgress['operation']): string =>
     `${sessionKey(ref)}\u0000${operation}`
   const plan = async (
@@ -150,7 +152,7 @@ export function createControlPropagation<P>(
     if (progress.intent.kind !== 'control' || !controlRoutes(snapshot, progress).agent) return stop
     const execution = originalExecution(snapshot, progress)
     if (execution === null) return stop
-    const port = drive()
+    const port = driveOf(dependencies)
     replay.attempts += 1
     if (port === null || lifecycle.closed) return { kind: 'done', next: 'wait' }
     const request = {
@@ -162,6 +164,7 @@ export function createControlPropagation<P>(
     }
     return { kind: 'call', port, request }
   }
+  const handedToSession = createRefusalHandOff({ read, scheduling, coordinator })
   const exchange = async (
     round: Extract<Round, { kind: 'call' }>,
     replay: Replay,
@@ -200,6 +203,7 @@ export function createControlPropagation<P>(
         return lifecycle.closed ? 'stop' : await asked()
       }
       if (answer.failure.kind === 'busy' || answer.failure.kind === 'unavailable') return 'wait'
+      if (!(await handedToSession(request))) return 'wait'
       replay.phase = 'stopped'
       return 'stop'
     } catch {

@@ -94,6 +94,7 @@ export type PiTransportConfig = Readonly<{
   routes: Readonly<Record<string, PiRoute>>
   credential: PiCredentialSlot
   limits: PiTransportLimits
+  now: () => number
   onConnectRetry?: (event: ConnectRetryDiagnostic) => void
   onResponseBody?: () => void
   /** Reads the media of this transport's requests; absent, a request that refers to media is unavailable. */
@@ -144,6 +145,7 @@ export type CheckedConfig = Readonly<{
   routes: ReadonlyMap<string, CheckedProviderRoute>
   credential: PiCredentialSlot
   limits: PiTransportLimits
+  now: () => number
   onConnectRetry?: ((event: ConnectRetryDiagnostic) => void) | undefined
   onResponseBody?: (() => void) | undefined
   media?: PiMediaReader | undefined
@@ -165,6 +167,7 @@ export function checkConfig(config: PiTransportConfig): CheckedConfig {
     throw new RangeError('families must have an acquire function')
   if (!isObject(config.credential) || typeof config.credential.read !== 'function')
     throw new RangeError('credential must have a read function')
+  if (typeof config.now !== 'function') throw new RangeError('now must be a function')
   for (const name of [
     'onConnectRetry',
     'onResponseBody',
@@ -181,6 +184,7 @@ export function checkConfig(config: PiTransportConfig): CheckedConfig {
     routes: checkRoutes(config.routes),
     credential: config.credential,
     limits: checkLimits(config.limits),
+    now: config.now,
     onConnectRetry: config.onConnectRetry,
     onResponseBody: config.onResponseBody,
     media: config.media,

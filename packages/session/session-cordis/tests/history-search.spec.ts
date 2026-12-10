@@ -50,7 +50,6 @@ const CONFIG: SessionSearchConfig = {
   follow: {
     pageBytes: 1 << 20,
     maxSteps: 16,
-    intervalMs: 60_000,
     settleMs: 0,
     compactPages: 8,
     restRatio: 0,

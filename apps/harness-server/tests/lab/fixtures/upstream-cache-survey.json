@@ -1,0 +1,160 @@
+{
+  "run": "f6045a59-baba-49af-b50d-4838df37afe1",
+  "route": "anthropic/claude-haiku-5.5",
+  "exchanges": [
+    {
+      "id": "a1",
+      "at": "2026-12-09T10:38:27.072Z",
+      "answered": "2026-12-09T10:38:30.255Z",
+      "digest": "19ed8be0c8e7221975971bf9667fc52c4fcd5e7baa21e754837961cdc5b91479",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7703,
+      "cost": 0.000967275
+    },
+    {
+      "id": "b1",
+      "at": "2026-12-09T10:38:27.084Z",
+      "answered": "2026-12-09T10:38:29.561Z",
+      "digest": "afef3b6ed1e9e6875ec546ecf2b21ed84e0be97c24e0b880304ea38e6440dabf",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7503,
+      "cost": 0.000942275
+    },
+    {
+      "id": "c1",
+      "at": "2026-12-09T10:38:27.085Z",
+      "answered": "2026-12-09T10:38:29.682Z",
+      "digest": "009edf2cc2a5202d235bc20b057d39b43f5719a766ed642cb4981642d22bc5e5",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7505,
+      "cost": 0.000942525
+    },
+    {
+      "id": "d1",
+      "at": "2026-12-09T10:38:27.085Z",
+      "answered": "2026-12-09T10:38:29.297Z",
+      "digest": "f2b82309a8b84af4b28c6a39cec01a008eeda0905637b06833e4489abd00d9ad",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7707,
+      "cost": 0.000967775
+    },
+    {
+      "id": "e1",
+      "at": "2026-12-09T10:38:27.085Z",
+      "answered": "2026-12-09T10:38:28.397Z",
+      "digest": "a0e316ecd6ee85442542233975e78cd26ab9cda65279a0a4e11a7399df51a44e",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7693,
+      "cost": 0.000966025
+    },
+    {
+      "id": "f1",
+      "at": "2026-12-09T10:38:27.237Z",
+      "answered": "2026-12-09T10:38:28.382Z",
+      "digest": "42d6ba00c47a90b256b99a3c4e7b858768bab7bcf09fc32339c7ff7ffe595701",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7696,
+      "cost": 0.0009664
+    },
+    {
+      "id": "e3",
+      "at": "2026-12-09T10:38:33.397Z",
+      "answered": "2026-12-09T10:38:34.487Z",
+      "digest": "c316d3816631db0c3f68a4fd4305201edf7b8173b2b91c8ea50fc19d8ffa48d8",
+      "status": 200,
+      "input": 4,
+      "read": 7693,
+      "write": 695,
+      "cost": 0.000168205
+    },
+    {
+      "id": "b2",
+      "at": "2026-12-09T10:38:34.562Z",
+      "answered": "2026-12-09T10:38:36.014Z",
+      "digest": "eb6607eb21184c27511cf02d9509c8f6037833f92f048e7893a073de9d3da8b8",
+      "status": 200,
+      "input": 4,
+      "read": 7503,
+      "write": 695,
+      "cost": 0.000166305
+    },
+    {
+      "id": "a2",
+      "at": "2026-12-09T10:38:35.257Z",
+      "answered": "2026-12-09T10:38:37.048Z",
+      "digest": "c2a24a3236a56775479b565a83a6e54d64856a7cf14a04a683ffc2e93e216390",
+      "status": 200,
+      "input": 4,
+      "read": 7703,
+      "write": 695,
+      "cost": 0.000168305
+    },
+    {
+      "id": "b3",
+      "at": "2026-12-09T10:38:39.016Z",
+      "answered": "2026-12-09T10:38:39.503Z",
+      "digest": "5d97f256f9274d00075ce91517f27e785af1d4547481661e4bb7ee44caf341a1",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7483,
+      "cost": 0.000939775
+    },
+    {
+      "id": "a3",
+      "at": "2026-12-09T10:38:40.050Z",
+      "answered": "2026-12-09T10:38:40.435Z",
+      "digest": "d720730acf7c827eefbfed10796df70cbb0666228a0585d50e225c813b2da92d",
+      "status": 200,
+      "input": 4,
+      "read": 6995,
+      "write": 688,
+      "cost": 0.00016035
+    },
+    {
+      "id": "c2",
+      "at": "2026-12-09T10:41:59.685Z",
+      "answered": "2026-12-09T10:42:00.847Z",
+      "digest": "44143d5861db2b3d7a9250db39cdd70a253618df0623e5f32449ab41197b59b6",
+      "status": 200,
+      "input": 4,
+      "read": 7505,
+      "write": 695,
+      "cost": 0.000166325
+    },
+    {
+      "id": "d3",
+      "at": "2026-12-09T10:44:59.300Z",
+      "answered": "2026-12-09T10:45:00.753Z",
+      "digest": "cfd969251bf1b5d3f9e1658fbc2cfb6a3f8f859db936964434b90327e4bcaf52",
+      "status": 200,
+      "input": 4,
+      "read": 0,
+      "write": 7687,
+      "cost": 0.000965275
+    },
+    {
+      "id": "c3",
+      "at": "2026-12-09T10:45:00.848Z",
+      "answered": "2026-12-09T10:45:01.973Z",
+      "digest": "37895a08a0ab5d3caca2a3109fb7a1d157900d9583773d216f39437a91b1398a",
+      "status": 200,
+      "input": 4,
+      "read": 6797,
+      "write": 688,
+      "cost": 0.00015837
+    }
+  ]
+}

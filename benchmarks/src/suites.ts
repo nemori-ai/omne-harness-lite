@@ -9,6 +9,7 @@ import {
   MULTI_STEP,
   TOOL_RESULT,
 } from './suites/sessions.ts'
+import { CACHE } from './suites/cache.ts'
 import { LONG_SESSION } from './suites/long.ts'
 import { SWARM } from './suites/swarm.ts'
 import { TWO_TENANTS } from './suites/tenants.ts'
@@ -25,4 +26,5 @@ export const SUITES: readonly Suite[] = [
   TWO_TENANTS,
   SWARM,
   LONG_SESSION,
+  CACHE,
 ]

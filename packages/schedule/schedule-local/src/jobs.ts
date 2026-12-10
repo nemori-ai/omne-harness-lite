@@ -58,7 +58,7 @@ export type JobsDispatcher = Readonly<{
   cancel(
     jobId: never,
     operation: string,
-  ): Promise<Readonly<{ kind: 'changed' | 'unchanged' | 'absent' | 'unknown' }>>
+  ): Promise<Readonly<{ kind: 'changed' | 'unchanged' | 'absent' | 'unknown' | 'contended' }>>
   startDirect(
     work: ScheduleWork,
     key: string,
@@ -83,7 +83,7 @@ type Ports = Readonly<{
 export function createScheduleJobs(ports: Ports): ScheduleJobs {
   const fail = (
     ctx: ScheduleCallContext,
-    code: 'not_found' | 'operation_key_conflict' | 'provider_failure',
+    code: 'not_found' | 'operation_key_conflict' | 'provider_failure' | 'revision_conflict',
   ) => ({
     kind: 'error' as const,
     error: domainError(code, ctx.requestId, `schedule job: ${code}`),
@@ -153,6 +153,7 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
       if (before.kind === 'error') return before
       const answer = await ports.dispatcher.cancel(input.jobId as never, input.operationKey)
       if (answer.kind === 'absent') return fail(ctx, 'not_found')
+      if (answer.kind === 'contended') return fail(ctx, 'revision_conflict')
       if (answer.kind === 'unknown')
         return { kind: 'ok', value: { outcome: 'unknown', detail: null } }
       const detail = (await read(input.jobId)) ?? null

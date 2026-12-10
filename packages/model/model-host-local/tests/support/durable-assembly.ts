@@ -1102,6 +1102,7 @@ export async function durableSubject(
   const stageOver = (coordinator: SendCoordinator<unknown>) =>
     sendStagePluginOver({
       options: {
+        clock: { now: () => new Date().toISOString() },
         coordinator,
         materialization: {
           maxRecords: STAGE_SETTINGS.maxRetainedAttempts,

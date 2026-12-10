@@ -61,6 +61,14 @@ export type StepLine = Readonly<{
   gatewayMs?: number
   storage: Readings
   receivedMs: number
+  /** With the cache simulation on: the request on the wire, in tokens. */
+  wire?: Readonly<{
+    tokens: number
+    tools: number
+    fixed: number
+    marked: number
+    best: number
+  }>
 }>
 
 export type Lab = Readonly<{
@@ -68,7 +76,11 @@ export type Lab = Readonly<{
   steps: () => readonly StepLine[]
   readings: () => Promise<Readings>
   entryKinds: () => Promise<readonly string[]>
+  /** Every reason the product can give for a request to read less of the cache. */
+  cacheReasons: () => Promise<readonly string[]>
   script: (script: object) => void
+  /** Moves the clock of the lab on: `90s`, `15m`, `3h`. */
+  skip: (duration: string) => Promise<void>
   processorMs: () => number | null
   residentBytes: () => number | null
   stateBytes: () => number
@@ -164,6 +176,10 @@ export async function startLab(
     script: object
     files?: Readonly<Record<string, number>>
     compactionTrigger?: string
+    /** The most bytes a model request may be, in place of the limit of the release. */
+    requestBytes?: string
+    /** The model every examination of a goal runs under, in place of the one the tenant set. */
+    examinerModel?: string
     profileTo?: string
   }>,
 ): Promise<Lab> {
@@ -211,6 +227,8 @@ export async function startLab(
       ...(input.compactionTrigger === undefined
         ? []
         : ['--compaction-trigger', input.compactionTrigger]),
+      ...(input.requestBytes === undefined ? [] : ['--request-bytes', input.requestBytes]),
+      ...(input.examinerModel === undefined ? [] : ['--examiner-model', input.examinerModel]),
     ],
     { cwd: input.directory, env, stdio: ['pipe', 'pipe', 'pipe'] },
   )
@@ -262,7 +280,22 @@ export async function startLab(
       const line = await until(() => alive(of('lab-entry-kinds')[0]), 'the entry kinds', STOP_MS)
       return line['kinds'] as readonly string[]
     },
+    cacheReasons: async () => {
+      child.stdin.write('cache-reasons\n')
+      const line = await until(
+        () => alive(of('lab-cache-reasons')[0]),
+        'the cache reasons',
+        STOP_MS,
+      )
+      return line['reasons'] as readonly string[]
+    },
     script: script => writeFileSync(scriptFile, JSON.stringify(script)),
+    skip: async duration => {
+      const before = of('lab-time').length
+      child.stdin.write(`skip ${duration}\n`)
+      const line = await until(() => alive(of('lab-time')[before]), 'the lab to skip', STOP_MS)
+      if (line['ok'] !== true) throw new Error(`the lab did not skip: ${String(line['error'])}`)
+    },
     processorMs: () => processorMsOf(child.pid),
     residentBytes: () => residentBytesOf(child.pid),
     stateBytes: () => bytesUnder(home),

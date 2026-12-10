@@ -115,6 +115,7 @@ function sender(limit: number | undefined, imageCount?: number) {
   const network = openNetwork({ maxConnections: 1, idleConnectionTimeoutMs: 1_000 })
   networks.push(network)
   const built = createPiTransport({
+    now: () => Date.now(),
     network: network.handle,
     families,
     routes: {

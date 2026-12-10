@@ -233,6 +233,7 @@ function observed(
   for (const [position, fault] of faults) factory.fail(position, fault)
   const resources = sendResourcesOver<Principal>({
     config: {
+      now: () => Date.now(),
       network,
       families: composeFamilies<PiFamilyBinding>([]),
       routes: ROUTES,
@@ -558,6 +559,7 @@ describe('the ownership of a materialized transport', () => {
       },
     })
     const resources = createPiSendResources<Principal>({
+      now: () => Date.now(),
       network,
       families: composeFamilies(families),
       routes: {
@@ -809,6 +811,7 @@ describe('release and close', () => {
     network = shared
     expect(() =>
       createPiSendResources({
+        now: () => Date.now(),
         network: shared,
         families: composeFamilies([]),
         routes: {
@@ -830,6 +833,7 @@ describe('the connect retry limits', () => {
     const shared = createNetworkResources({ maxConnections: 2, idleConnectionTimeoutMs: 1_000 })
     network = shared
     return createPiSendResources({
+      now: () => Date.now(),
       network: shared,
       families: composeFamilies([]),
       routes: ROUTES,

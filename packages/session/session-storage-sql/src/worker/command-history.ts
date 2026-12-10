@@ -10,6 +10,7 @@ import { commandScope } from './input-rows.ts'
 import type { Executor } from './support.ts'
 
 // A result decision reads the execution it names, so a binding its Agent records carry is visible before Session interprets it.
+// A refused control reads the one it names too: whether that execution is read out is judged from its boundary.
 function commandFocus(command: SessionCommand, previous: WorkSnapshot): HistoryFocus {
   const named =
     command.kind === 'preserveResult' || command.kind === 'completeConsumption'
@@ -20,7 +21,11 @@ function commandFocus(command: SessionCommand, previous: WorkSnapshot): HistoryF
     previous.run.kind === 'active'
       ? previous.run.execution.execution
       : undefined
-  const execution = named ?? active
+  const refused =
+    command.kind === 'receive' && command.input.fact.kind === 'control-refused'
+      ? command.input.fact.execution
+      : undefined
+  const execution = named ?? refused ?? active
   return execution === undefined ? NO_FOCUS : { executions: [execution], event: null }
 }
 

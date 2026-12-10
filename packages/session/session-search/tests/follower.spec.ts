@@ -189,7 +189,7 @@ describe('reading ahead while appending', () => {
 })
 
 describe('the follower of a process (SH-2, SH-4)', () => {
-  function following(over: { intervalMs?: number; settleMs?: number; maxSteps?: number } = {}) {
+  function following(over: { settleMs?: number; maxSteps?: number } = {}) {
     const { w } = logged()
     const reports: string[] = []
     const compacted: number[] = []
@@ -198,7 +198,6 @@ describe('the follower of a process (SH-2, SH-4)', () => {
       index: w.index,
       log: w.log.reader,
       limits: { pageBytes: 1, maxSteps: over.maxSteps ?? 2 },
-      intervalMs: over.intervalMs ?? 60_000,
       settleMs: over.settleMs ?? 60_000,
       compactPages: 7,
       report: diagnostic => reports.push(diagnostic),
@@ -402,12 +401,18 @@ describe('the follower of a process (SH-2, SH-4)', () => {
     follower.stop()
   })
 
-  it('looks again at the tenants it knows on its interval, and no more once stopped', async () => {
-    const { w, follower } = following({ intervalMs: 5, maxSteps: 100 })
+  it('sets no timer of its own: a commit that woke nobody is followed at the next wake-up or search, and nothing is read in between; nothing more once stopped', async () => {
+    const { w, follower } = following({ maxSteps: 100 })
     follower.poke(TENANT)
     await follower.idle()
+    const before = w.index.coverOf(1, S3).through
+    const stamps = w.log.reads.stamps
     w.log.commit(S3, [said('needle with no wake-up')], 92)
     await new Promise(resolve => setTimeout(resolve, 40))
+    await follower.idle()
+    expect(w.log.reads.stamps).toBe(stamps)
+    expect(w.index.coverOf(1, S3).through).toBe(before)
+    follower.poke(TENANT)
     await follower.idle()
     expect(w.index.coverOf(1, S3).through).toBe('4')
     follower.stop()

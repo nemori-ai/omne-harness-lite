@@ -2,7 +2,10 @@
 export type ChatUsage = Readonly<{
   prompt_tokens?: number
   completion_tokens?: number
-  prompt_tokens_details?: Readonly<{ cached_tokens?: number; cache_write_tokens?: number }>
+  prompt_tokens_details?: Readonly<{
+    cached_tokens?: number
+    cache_write_tokens?: number | undefined
+  }>
   completion_tokens_details?: Readonly<{ reasoning_tokens?: number }>
   cost?: number
 }>

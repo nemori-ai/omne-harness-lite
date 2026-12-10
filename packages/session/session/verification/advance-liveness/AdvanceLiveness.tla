@@ -12,10 +12,16 @@
 (*   "void-answered"         a cancel returns answered inputs to pending    *)
 (*   "reject-drops-batch"    a rejected invoke drops the whole batch        *)
 (*   "no-halt-bound"         halts at one step are resumed without a bound  *)
-(* Bugs = {} is the design, with Deterministic either way.                 *)
-(* Deterministic = TRUE lets the finishing commit of a Run fail for a      *)
-(* reason that does not pass: each take-over halts again, and after        *)
-(* HaltLimit halts the Run is closed as failed.                            *)
+(*   "unattended-awaits"     a failed Run leaves an unattended session      *)
+(*                           waiting for a person                           *)
+(*   "unattended-keeps-batch" a failed Run of an unattended session leaves  *)
+(*                           what it carried pending, and nothing waits     *)
+(* Bugs = {} is the design, with Deterministic and Attended either way.    *)
+(* Deterministic = TRUE lets the commits of a Run fail for a reason that   *)
+(* does not pass: each take-over halts again, and after HaltLimit halts    *)
+(* the Run is closed as failed.                                            *)
+(* Attended = FALSE is a session with nobody at its other end: a failed    *)
+(* Run closes the inputs it carried, and the session never waits.          *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets
 
@@ -27,13 +33,16 @@ CONSTANTS Inputs,        \* the inputs a person sends
           MaxOutages,    \* after the last outage the dependencies stay up
           MaxHalts,      \* halts for a reason that passes
           HaltLimit,     \* policy: halts at one step before the Agent refuses the resume
-          Deterministic, \* the environment may make a finishing commit fail for good
+          Deterministic, \* the environment may make the commits of a Run fail for good
+          Attended,      \* a person is at the other end of the session
           Bugs
 
 ASSUME Bad \subseteq Inputs
 ASSUME Deterministic \in BOOLEAN
+ASSUME Attended \in BOOLEAN
 ASSUME Bugs \subseteq {"first-only", "halt-pins-slot", "failed-finish-blocked",
-                       "no-scan", "void-answered", "reject-drops-batch", "no-halt-bound"}
+                       "no-scan", "void-answered", "reject-drops-batch", "no-halt-bound",
+                       "unattended-awaits", "unattended-keeps-batch"}
 ASSUME HaltLimit \in Nat \ {0}
 
 VARIABLES
@@ -41,6 +50,7 @@ VARIABLES
   pending,   \* log: accepted, not yet taken
   answered,  \* log: taken by a step and answered
   rejected,  \* log: lost the pending standing because admission rejected it
+  closed,    \* log: closed with the failed Run that carried it, in an unattended session
   run,       \* log: the current Run, "none" | "open" | "terminal"
   awaiting,  \* log: the last Run failed, the session waits for the person
   batch,     \* log: the inputs the start of the current Run recorded
@@ -53,14 +63,14 @@ VARIABLES
   known,     \* Session process: the inputs handed to the Agent; lost on restart
   drive,     \* Agent process: a driver advances the execution, "none" | "live"
   slot,      \* Agent process: the execution slot of the instance, "free" | "held"
-  poison,    \* environment: the finishing commit of the current Run fails for good
+  poison,    \* environment: the commits of the current Run fail for good
   wake,      \* a wake-up waits for the advance coordinator
   depUp,     \* storage and the Agent drive port are available
   cancels, restarts, outages, halts,
   streak,    \* Agent process: halts of the current execution at one step, gone on a restart
   split      \* sentinel: a first step left behind an input that waited at the start
 
-vars == <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns, stepped,
+vars == <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns, stepped,
           steps, execOpen, agentAcc, known, drive, slot, poison, wake, depUp,
           cancels, restarts, outages, halts, streak, split>>
 
@@ -72,6 +82,14 @@ Checked == Active /\ execOpen /\ (batch \subseteq known \/ batch \cap pending = 
 \* What the hand-in owes: pending inputs outside the batch, not yet handed over.
 Due == pending \ (known \cup batch)
 
+\* A failed Run leaves the session waiting only when a person is there to release it.
+Stays == Attended \/ "unattended-awaits" \in Bugs
+
+\* What a failed Run of an unattended session closes with it: the pending inputs it carried,
+\* its batch and what its execution accepted. Nobody is there to ask for them again.
+Lapsing == IF Stays \/ "unattended-keeps-batch" \in Bugs THEN {}
+           ELSE pending \cap (batch \cup agentAcc)
+
 CanOpen    == ~Active /\ ~awaiting /\ pending # {} /\ depUp
 CanInvoke  == Active /\ ~execOpen /\ slot = "free" /\ depUp
 CanReplay  == Active /\ execOpen /\ ~Checked /\ depUp
@@ -79,7 +97,7 @@ CanSubmit  == Active /\ execOpen /\ Due # {} /\ depUp
 CanResume  == Checked /\ drive = "none" /\ slot = "free" /\ depUp
 
 Init ==
-  /\ sent = {} /\ pending = {} /\ answered = {} /\ rejected = {}
+  /\ sent = {} /\ pending = {} /\ answered = {} /\ rejected = {} /\ closed = {}
   /\ run = "none" /\ awaiting = FALSE
   /\ batch = {} /\ waiting0 = {} /\ runAns = {} /\ stepped = FALSE /\ steps = 0
   /\ execOpen = FALSE /\ agentAcc = {} /\ known = {} /\ drive = "none" /\ slot = "free"
@@ -92,34 +110,34 @@ Init ==
 Send(i) ==
   /\ i \notin sent
   /\ sent' = sent \cup {i} /\ pending' = pending \cup {i} /\ wake' = TRUE /\ awaiting' = FALSE
-  /\ UNCHANGED <<answered, rejected, run, batch, waiting0, runAns, stepped, steps, execOpen,
+  /\ UNCHANGED <<answered, rejected, closed, run, batch, waiting0, runAns, stepped, steps, execOpen,
                  agentAcc, known, drive, slot, poison, depUp, cancels, restarts, outages,
                  halts, streak, split>>
 
 DepDown ==
   /\ depUp /\ outages < MaxOutages
   /\ depUp' = FALSE /\ outages' = outages + 1
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, steps, execOpen, agentAcc, known, drive, slot, poison, wake,
                  cancels, restarts, halts, streak, split>>
 
 DepRecover ==
   /\ ~depUp /\ depUp' = TRUE
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, steps, execOpen, agentAcc, known, drive, slot, poison, wake,
                  cancels, restarts, outages, halts, streak, split>>
 
 \* The bounded retries run out while a dependency is down: the wake-up is spent.
 WakeLost ==
   /\ wake /\ ~depUp /\ wake' = FALSE
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, steps, execOpen, agentAcc, known, drive, slot, poison, depUp,
                  cancels, restarts, outages, halts, streak, split>>
 
 WakeDone ==
   /\ wake /\ depUp /\ ~CanOpen /\ ~CanInvoke /\ ~CanReplay /\ ~CanSubmit /\ ~CanResume
   /\ wake' = FALSE
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, steps, execOpen, agentAcc, known, drive, slot, poison, depUp,
                  cancels, restarts, outages, halts, streak, split>>
 
@@ -127,7 +145,7 @@ Scan ==
   /\ "no-scan" \notin Bugs
   /\ ~wake /\ (pending # {} \/ Active)
   /\ wake' = TRUE
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, steps, execOpen, agentAcc, known, drive, slot, poison, depUp,
                  cancels, restarts, outages, halts, streak, split>>
 
@@ -141,20 +159,20 @@ Cancel ==
   /\ slot' \in IF "halt-pins-slot" \in Bugs /\ drive = "live" THEN {"free", "held"}
                ELSE {"free"}
   /\ wake' = TRUE
-  /\ UNCHANGED <<sent, answered, rejected, awaiting, waiting0, stepped, steps, depUp,
+  /\ UNCHANGED <<sent, answered, rejected, closed, awaiting, waiting0, stepped, steps, depUp,
                  restarts, outages, halts, streak, split>>
 
 \* The process restarts: what it held in memory is gone, the log and the record stay.
 Restart ==
   /\ restarts < MaxRestarts /\ restarts' = restarts + 1
   /\ known' = {} /\ drive' = "none" /\ slot' = "free" /\ wake' = TRUE /\ streak' = 0
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, steps, execOpen, agentAcc, poison, depUp, cancels, outages, halts,
                  split>>
 
 Poison ==
   /\ Deterministic /\ Active /\ ~poison /\ poison' = TRUE
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, steps, execOpen, agentAcc, known, drive, slot, wake, depUp,
                  cancels, restarts, outages, halts, streak, split>>
 
@@ -167,7 +185,7 @@ Halt ==
   /\ streak' = IF poison /\ streak < HaltLimit THEN streak + 1 ELSE streak
   /\ drive' = "none"
   /\ slot' = IF "halt-pins-slot" \in Bugs THEN "held" ELSE "free"
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, steps, execOpen, agentAcc, known, poison, wake, depUp, cancels,
                  restarts, outages, split>>
 
@@ -181,7 +199,7 @@ OpenRun ==
   /\ waiting0' = pending
   /\ run' = "open" /\ runAns' = {} /\ stepped' = FALSE /\ steps' = 0
   /\ execOpen' = FALSE /\ agentAcc' = {} /\ known' = {} /\ poison' = FALSE /\ streak' = 0
-  /\ UNCHANGED <<sent, pending, answered, rejected, awaiting, drive, slot, wake, depUp,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, awaiting, drive, slot, wake, depUp,
                  cancels, restarts, outages, halts, split>>
 
 \* The Agent admits every input of the batch, creates the execution and accepts them all.
@@ -189,7 +207,7 @@ InvokeOk ==
   /\ wake /\ CanInvoke /\ batch \cap Bad = {}
   /\ execOpen' = TRUE /\ agentAcc' = batch /\ known' = known \cup batch
   /\ drive' = "live" /\ slot' = "held"
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, steps, poison, wake, depUp, cancels, restarts, outages, halts,
                  streak, split>>
 
@@ -198,9 +216,11 @@ InvokeOk ==
 InvokeRejected ==
   /\ wake /\ CanInvoke
   /\ \E r \in batch \cap Bad :
-       /\ pending' = IF "reject-drops-batch" \in Bugs THEN pending \ batch ELSE pending \ {r}
+       /\ pending' = (IF "reject-drops-batch" \in Bugs THEN pending \ batch ELSE pending \ {r})
+                      \ Lapsing
        /\ rejected' = rejected \cup {r}
-  /\ run' = "terminal" /\ awaiting' = TRUE
+       /\ closed' = closed \cup (Lapsing \ {r})
+  /\ run' = "terminal" /\ awaiting' = Stays
   /\ batch' = {} /\ runAns' = {} /\ agentAcc' = {} /\ known' = {} /\ wake' = TRUE
   /\ UNCHANGED <<sent, answered, waiting0, stepped, steps, execOpen, drive, slot, poison,
                  depUp, cancels, restarts, outages, halts, streak, split>>
@@ -210,7 +230,7 @@ InvokeRejected ==
 ReplayOk ==
   /\ wake /\ CanReplay
   /\ known' = known \cup batch
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, steps, execOpen, agentAcc, drive, slot, poison, wake, depUp,
                  cancels, restarts, outages, halts, streak, split>>
 
@@ -218,7 +238,7 @@ ReplayOk ==
 SubmitOk ==
   /\ wake /\ CanSubmit
   /\ \E i \in Due \ Bad : agentAcc' = agentAcc \cup {i} /\ known' = known \cup {i}
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, steps, execOpen, drive, slot, poison, wake, depUp, cancels,
                  restarts, outages, halts, streak, split>>
 
@@ -226,8 +246,8 @@ SubmitOk ==
 SubmitRejected ==
   /\ wake /\ CanSubmit
   /\ \E i \in Due \cap Bad : pending' = pending \ {i} /\ rejected' = rejected \cup {i}
-  /\ UNCHANGED <<sent, answered, run, awaiting, batch, waiting0, runAns, stepped, steps,
-                 execOpen, agentAcc, known, drive, slot, poison, wake, depUp, cancels,
+  /\ UNCHANGED <<sent, answered, closed, run, awaiting, batch, waiting0, runAns, stepped,
+                 steps, execOpen, agentAcc, known, drive, slot, poison, wake, depUp, cancels,
                  restarts, outages, halts, streak, split>>
 
 \* Recovery asks the attachment, the host answers lost, a new driver takes over.
@@ -235,7 +255,7 @@ RecoverResume ==
   /\ wake /\ CanResume
   /\ "no-halt-bound" \in Bugs \/ streak < HaltLimit
   /\ drive' = "live" /\ slot' = "held"
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, steps, execOpen, agentAcc, known, poison, wake, depUp, cancels,
                  restarts, outages, halts, streak, split>>
 
@@ -244,10 +264,11 @@ RecoverResume ==
 CloseHalted ==
   /\ wake /\ CanResume
   /\ "no-halt-bound" \notin Bugs /\ streak >= HaltLimit
-  /\ run' = "terminal" /\ awaiting' = TRUE
+  /\ run' = "terminal" /\ awaiting' = Stays
+  /\ pending' = pending \ Lapsing /\ closed' = closed \cup Lapsing
   /\ batch' = {} /\ runAns' = {} /\ agentAcc' = {} /\ known' = {}
   /\ execOpen' = FALSE /\ wake' = TRUE
-  /\ UNCHANGED <<sent, pending, answered, rejected, waiting0, stepped, steps, drive, slot,
+  /\ UNCHANGED <<sent, answered, rejected, waiting0, stepped, steps, drive, slot,
                  poison, depUp, cancels, restarts, outages, halts, streak, split>>
 
 ---------------------------------------------------------------------------
@@ -255,28 +276,30 @@ CloseHalted ==
 
 \* A step takes every accepted input that is still pending and answers it.
 AgentStep ==
-  /\ Active /\ drive = "live" /\ depUp /\ steps < MaxSteps
+  /\ Active /\ drive = "live" /\ depUp /\ ~poison /\ steps < MaxSteps
   /\ LET S == agentAcc \cap pending IN
        /\ S # {}
        /\ split' = (split \/ (~stepped /\ ~((waiting0 \cap pending) \subseteq S)))
        /\ answered' = answered \cup S /\ pending' = pending \ S /\ runAns' = runAns \cup S
   /\ stepped' = TRUE /\ steps' = steps + 1 /\ wake' = TRUE
-  /\ UNCHANGED <<sent, rejected, run, awaiting, batch, waiting0, execOpen, agentAcc, known,
+  /\ UNCHANGED <<sent, rejected, closed, run, awaiting, batch, waiting0, execOpen, agentAcc, known,
                  drive, slot, poison, depUp, cancels, restarts, outages, halts, streak>>
 
 \* The model asks for one more tool: a step that takes no input. Not fair.
 ToolStep ==
-  /\ Active /\ drive = "live" /\ depUp /\ steps < MaxSteps /\ stepped
+  /\ Active /\ drive = "live" /\ depUp /\ ~poison /\ steps < MaxSteps /\ stepped
   /\ steps' = steps + 1 /\ wake' = TRUE
-  /\ UNCHANGED <<sent, pending, answered, rejected, run, awaiting, batch, waiting0, runAns,
+  /\ UNCHANGED <<sent, pending, answered, rejected, closed, run, awaiting, batch, waiting0, runAns,
                  stepped, execOpen, agentAcc, known, drive, slot, poison, depUp, cancels,
                  restarts, outages, halts, streak, split>>
 
 Close(failed) ==
-  /\ run' = "terminal" /\ awaiting' = failed
+  /\ run' = "terminal" /\ awaiting' = (failed /\ Stays)
+  /\ pending' = IF failed THEN pending \ Lapsing ELSE pending
+  /\ closed' = IF failed THEN closed \cup Lapsing ELSE closed
   /\ batch' = {} /\ runAns' = {} /\ agentAcc' = {} /\ known' = {}
   /\ execOpen' = FALSE /\ drive' = "none" /\ slot' = "free" /\ wake' = TRUE
-  /\ UNCHANGED <<sent, pending, answered, rejected, waiting0, stepped, steps, poison, depUp,
+  /\ UNCHANGED <<sent, answered, rejected, waiting0, stepped, steps, poison, depUp,
                  cancels, restarts, outages, halts, streak, split>>
 
 \* A finish that concludes complete is turned back while an input is pending.
@@ -316,7 +339,7 @@ Spec == Init /\ [][Next]_vars /\ Fairness
 ---------------------------------------------------------------------------
 TypeOK ==
   /\ sent \subseteq Inputs /\ pending \subseteq Inputs /\ answered \subseteq Inputs
-  /\ rejected \subseteq Inputs
+  /\ rejected \subseteq Inputs /\ closed \subseteq Inputs
   /\ run \in {"none", "open", "terminal"} /\ awaiting \in BOOLEAN
   /\ batch \subseteq Inputs /\ waiting0 \subseteq Inputs /\ runAns \subseteq Inputs
   /\ stepped \in BOOLEAN /\ steps \in 0..MaxSteps
@@ -333,18 +356,26 @@ AnsweredNotPending == answered \cap pending = {}
 \* The first step of a Run takes everything that waited at its start and still waits.
 BatchNotSplit == ~split
 
-\* Every input sent is pending, answered or rejected: none is lost without a record.
-NoSilentLoss == sent = pending \cup answered \cup rejected
+\* Every input sent is pending, answered, rejected or closed: none is lost without a record.
+NoSilentLoss == sent = pending \cup answered \cup rejected \cup closed
+
+\* A closed input is in one place only, and only an unattended session closes one.
+ClosedApart == closed \cap (pending \cup answered \cup rejected) = {} /\ (Attended => closed = {})
 
 \* Only what admission rejects loses its standing, and it is never answered.
 RejectedAreBad == rejected \subseteq Bad /\ answered \cap Bad = {}
 
 DriveHoldsSlot == drive = "live" => slot = "held"
 
+\* An unattended session never waits for a person.
+NeverAwaits == ~awaiting
+
 \* An open Run settles.
 ActiveRunSettles == Active ~> (run = "terminal")
 
-\* Every pending input is answered or rejected, or the session stops and waits.
+\* Every pending input is answered, rejected or closed, or the session stops and waits for
+\* the person at its other end.
 EveryInputSettles ==
-  \A i \in Inputs : (i \in pending) ~> (i \in answered \/ i \in rejected \/ awaiting)
+  \A i \in Inputs : (i \in pending) ~>
+    (i \in answered \/ i \in rejected \/ i \in closed \/ (Attended /\ awaiting))
 ==============================================================================

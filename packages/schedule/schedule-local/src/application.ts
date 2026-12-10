@@ -22,6 +22,7 @@ import {
 import { ScheduleLocalLifetime, stoppedError } from './lifetime.ts'
 import { createScheduleDispatcher, type ScheduleDispatchOptions } from './dispatch.ts'
 import { createScheduleHistoryReader, createScheduleJobs } from './jobs.ts'
+import { waking } from './waking.ts'
 
 export type ScheduleLocalOptions = Readonly<{
   sql: ScheduleManagementSqlOptions
@@ -107,22 +108,6 @@ export async function createScheduleLocalApplication(
       throw new AggregateError([error, cleanup], 'Schedule initialization and cleanup failed')
     }
     throw error
-  }
-}
-
-/** A committed management command wakes the dispatcher: what it changed is seen now, not a round later. */
-function waking(commands: ScheduleCommands, wake: () => void): ScheduleCommands {
-  const told = async <T extends { kind: string }>(answer: Promise<T>): Promise<T> => {
-    const result = await answer
-    if (result.kind === 'committed') wake()
-    return result
-  }
-  return {
-    ...commands,
-    create: (context, input) => told(commands.create(context, input)),
-    execute: (context, input) => told(commands.execute(context, input)),
-    subscribe: (context, input) => told(commands.subscribe(context, input)),
-    changeSubscription: (context, input) => told(commands.changeSubscription(context, input)),
   }
 }
 

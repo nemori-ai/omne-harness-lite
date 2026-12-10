@@ -8,6 +8,7 @@ import {
 import type { ModelFailure, ModelPreparationResources } from '@omne-harness/model-contract'
 import type {
   CredentialPort,
+  ModelClock,
   ModelCommands,
   ModelSendBoundary,
 } from '@omne-harness/model-contract/provider'
@@ -42,6 +43,8 @@ export type LocalModelConfig<P> = Readonly<{
   credentials: CredentialPort<P>
   commands: ModelCommands<P>
   coordinator: SendCoordinator<P>
+  /** The clock of Model: the marks of a continued request are aged by it, as the moment of a send is taken from it. */
+  clock: Pick<ModelClock, 'now'>
   families: PiFamilyContributions
   network: NetworkConfig
   routes: Readonly<Record<string, PiRoute>>
@@ -90,6 +93,17 @@ export function assembleLocalModel<P>(config: LocalModelConfig<P>): LocalModel<P
   })
 }
 
+/** The clock in milliseconds; a clock that gives no moment ages no mark as live, and the request goes out as it is. */
+export function millisOf(clock: Pick<ModelClock, 'now'>): () => number {
+  return () => {
+    try {
+      return Date.parse(clock.now())
+    } catch {
+      return Number.NaN
+    }
+  }
+}
+
 function abandon<P>(network: ClosableNetwork, resources: PiSendResources<P> | undefined): void {
   const released = resources === undefined ? Promise.resolve() : resources.close()
   released.finally(() => network.close()).catch(() => undefined)
@@ -122,6 +136,7 @@ const sendResourcesOf = <P, N extends ClosableNetwork>(
     families: config.families,
     routes: config.routes,
     limits: config.transportLimits,
+    now: millisOf(config.clock),
     materialization: config.materialization,
     ...(config.requestDisclosure === undefined
       ? {}

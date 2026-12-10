@@ -50,6 +50,7 @@ function configWith(overrides: Partial<PiTransportConfig> = {}): PiTransportConf
     },
     credential: { read: () => new Map([['apiKey', 'test-secret']]) },
     limits: LIMITS,
+    now: () => Date.now(),
     ...overrides,
   }
 }

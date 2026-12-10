@@ -117,6 +117,7 @@ async function transportObligations(
         })
         let reads = 0
         const built = createPiTransport({
+          now: () => Date.now(),
           network,
           families: FAMILIES,
           routes: {

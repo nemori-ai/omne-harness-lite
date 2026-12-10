@@ -12,6 +12,7 @@ import {
   toolCallsThenText,
   toolLedger,
   type ReleaseTree,
+  unsettledExecutions,
 } from '../../support/release-tree.ts'
 
 const TITLE = 'Which port should the dev server use?'
@@ -183,11 +184,12 @@ describe('a waiting Ask goes on after the service restarts on the same state', (
         },
         async world => {
           await pollUntil(
-            'the cancelled execution to end',
-            async () =>
-              (await world.cli(['read-session-diagnostics', '--session', session])).stdout,
-            text => text.includes('reason: no-failure cancelled'),
+            'the cancelled execution to settle',
+            () => unsettledExecutions(world.storageRoot, session),
+            open => open === 0,
           )
+          const read = await world.cli(['read-session-diagnostics', '--session', session])
+          expect(read.stdout).toContain('reason: no-failure cancelled')
         },
       ])
       expect(exits[1]).toBe(0)

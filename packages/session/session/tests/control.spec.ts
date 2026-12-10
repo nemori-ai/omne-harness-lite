@@ -881,3 +881,98 @@ it('受理方与协调方按短号认一项：本会话的认得出，别的会�
     await f.h.faces('maintainer').work.resolveBackgroundCall({ ...f.h.access(), id: 'b1' }),
   ).toMatchObject({ failure: { kind: 'denied' } })
 })
+
+it('执行读完之后才来的停止：Agent 确定拒绝时由会话把它对上账；执行还没读完时同样的拒绝不改变控制', async () => {
+  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 5 } } })
+  open.push(f.h)
+  const [binding] = await f.calls()
+  if (binding === undefined) throw new Error('no call')
+  f.control.mockResolvedValue(fail({ kind: 'terminal' }))
+  await f.cancel()
+  await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(1))
+  await turn()
+  const state = async (name: string) =>
+    (await readControlWork(f.h)).controls.find(item => item.operation === operationId(name))?.state
+  expect(await state('cancel')).toBe('propagating')
+  await f.project({
+    ...f.h.access(),
+    run: f.original.run,
+    execution: f.original.execution.execution,
+    sequence: '2',
+    revision: '3',
+    executionEvidence: evidence('agent/head/3'),
+    source: evidence('agent/ended'),
+    consequences: [
+      {
+        kind: 'ended',
+        outcome: 'failed',
+        cause: evidence('agent/cause'),
+        disposition: evidence('agent/disposition'),
+        end: null,
+      },
+    ],
+  })
+  expect(await state('cancel')).toBe('reconciled')
+  const evidenced = f.h.evidence.calls()
+  succeeded(
+    await f.h.faces('intake').work.stopCall({
+      ...f.h.access(),
+      operation: operationId('late-stop'),
+      producer: binding.producer,
+    }),
+    'stopCall',
+  )
+  await vi.waitFor(async () => expect(await state('late-stop')).toBe('reconciled'))
+  expect(f.control).toHaveBeenCalledTimes(2)
+  // The refusal cites no producer evidence: Session judges it from its own index, and asks no source.
+  expect(f.h.evidence.calls()).toBe(evidenced)
+})
+
+it.each(['busy', 'unavailable'] as const)(
+  'Agent 答 %s 不是确定的拒绝：控制照间隔再送，不由会话收口',
+  async kind => {
+    const f = await controlFixture({
+      policy: { controlReplay: { intervalMs: 100, maxReplays: 5 } },
+    })
+    open.push(f.h)
+    const [binding] = await f.calls()
+    if (binding === undefined) throw new Error('no call')
+    await f.cancel()
+    await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(1))
+    await f.project({
+      ...f.h.access(),
+      run: f.original.run,
+      execution: f.original.execution.execution,
+      sequence: '2',
+      revision: '3',
+      executionEvidence: evidence('agent/head/3'),
+      source: evidence('agent/ended'),
+      consequences: [
+        {
+          kind: 'ended',
+          outcome: 'failed',
+          cause: evidence('agent/cause'),
+          disposition: evidence('agent/disposition'),
+          end: null,
+        },
+      ],
+    })
+    f.control.mockResolvedValue(
+      kind === 'busy' ? fail({ kind }) : fail({ kind, owner: 'agent', diagnostic: 'away' }),
+    )
+    succeeded(
+      await f.h.faces('intake').work.stopCall({
+        ...f.h.access(),
+        operation: operationId('late-stop'),
+        producer: binding.producer,
+      }),
+      'stopCall',
+    )
+    await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(2))
+    await turn()
+    const late = (await readControlWork(f.h)).controls.find(
+      item => item.operation === operationId('late-stop'),
+    )
+    expect(late?.state).toBe('propagating')
+  },
+)

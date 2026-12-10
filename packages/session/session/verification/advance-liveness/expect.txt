@@ -8,3 +8,7 @@ bad-failed-finish-blocked.cfg ActiveRunSettles
 bad-no-scan.cfg ActiveRunSettles
 ought-deterministic.cfg pass
 bad-no-halt-bound.cfg ActiveRunSettles
+ought-unattended.cfg pass
+ought-unattended-reject.cfg pass
+bad-unattended-awaits.cfg EveryInputSettles
+bad-unattended-keeps-batch.cfg EveryInputSettles

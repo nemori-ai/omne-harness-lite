@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { CacheUsage } from './cache.ts'
 import type { ChatFrame } from './chat-frames.ts'
 import type { GatewayAnswer, GatewayScript } from './gateway.ts'
 import { interfacePath } from './wire.ts'
@@ -35,7 +36,21 @@ const ANSWERS =
 const answers = (given: Answer): boolean =>
   (given.say === undefined || given.text === undefined) &&
   (given.say !== undefined || given.text !== undefined || given.call !== undefined)
-const step = z.strictObject({ when, ...answer }).refine(answers, ANSWERS)
+const REFUSES = 'a step that refuses answers nothing else'
+const step = z
+  .strictObject({
+    when,
+    ...answer,
+    refuse: z.literal('reasoning').optional(),
+    delayMs: z.number().int().min(0).max(60_000).optional(),
+  })
+  .refine(given => given.refuse !== undefined || answers(given), ANSWERS)
+  .refine(
+    given =>
+      given.refuse === undefined ||
+      [given.say, given.text, given.call, given.reasoning].every(each => each === undefined),
+    REFUSES,
+  )
 const MARK = /^[A-Za-z0-9_]+$/u
 const follow = z
   .strictObject({
@@ -53,13 +68,16 @@ const judging = z.strictObject({
   rule: z.string().min(1).default('kept'),
   exit: z.number().min(0).max(1).default(0.01),
 })
-const script = z.strictObject({
-  steps: z.array(step),
-  follow: follow.optional(),
-  judgings: z.array(judging).default([]),
-  provider: z.array(when).default([]),
-  usage: z.boolean().default(false),
-})
+const script = z
+  .strictObject({
+    steps: z.array(step),
+    follow: follow.optional(),
+    judgings: z.array(judging).default([]),
+    provider: z.array(when).default([]),
+    usage: z.boolean().default(false),
+    cache: z.boolean().default(false),
+  })
+  .refine(given => given.usage || !given.cache, 'a script that simulates the cache reports usage')
 
 /** What the agent answers at each step, and what the judge says of a goal: the first entry that fits a request answers it. */
 export type ModelScript = z.infer<typeof script>
@@ -148,17 +166,23 @@ const reasoningOf = (found: Answer | undefined): object[] =>
 
 const tokens = (text: string): number => Math.ceil(Buffer.byteLength(text) / 4)
 
+const NOTHING_CACHED = { cached_tokens: 0, cache_write_tokens: 0 }
+
 // What an upstream sends last: how much it read and wrote. The script counts four bytes to a token.
-function usageFrame(asked: string, said: string, found: Answer | undefined): ChatFrame {
+function usageFrame(counted: Counted, said: string, found: Answer | undefined): ChatFrame {
   const reasoning =
     found?.reasoning === undefined
       ? 0
       : tokens(generatedText(found.reasoning.seed, found.reasoning.bytes))
+  const { cached } = counted
   return {
     choices: [],
     usage: {
-      prompt_tokens: tokens(asked),
-      prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
+      prompt_tokens: cached?.prompt ?? tokens(counted.asked),
+      prompt_tokens_details:
+        cached === undefined
+          ? NOTHING_CACHED
+          : { cached_tokens: cached.read, cache_write_tokens: cached.written },
       completion_tokens: tokens(said) + reasoning,
       completion_tokens_details: { reasoning_tokens: reasoning },
       cost: 0,
@@ -171,10 +195,12 @@ function spokenBy(found: Answer | undefined): string | undefined {
   return found.text === undefined ? found.say : generatedText(found.text.seed, found.text.bytes)
 }
 
+type Counted = Readonly<{ asked: string; cached?: CacheUsage | undefined }>
+
 function chatAnswer(
   found: Answer | undefined,
   model: string,
-  counted: string | null,
+  counted: Counted | null,
 ): GatewayAnswer {
   const serving = { model, provider: model.startsWith('anthropic/') ? 'Anthropic' : 'OpenAI' }
   const framed = (delta: object) => ({ ...serving, choices: [{ delta }] })
@@ -250,7 +276,9 @@ export function providerUrlOf(
   return `${origin}${path}`
 }
 
-type Fitting = Readonly<{ index: number; answer: Answer }>
+/** What a step of the script says beyond an answer: only a step of `steps` refuses or answers late. */
+type Said = Answer & Readonly<{ refuse?: 'reasoning' | undefined; delayMs?: number | undefined }>
+type Fitting = Readonly<{ index: number; answer: Said }>
 const tables = new WeakMap<Follow, ReadonlyMap<string, Fitting>>()
 
 function tableOf(given: Follow): ReadonlyMap<string, Fitting> {
@@ -282,8 +310,23 @@ function followed(given: Follow, body: string): Fitting | undefined {
   return undefined
 }
 
+const CARRIED = '"reasoning.encrypted"'
+const REASONING_REFUSED: GatewayAnswer = {
+  status: 400,
+  contentType: 'application/json',
+  body: JSON.stringify({
+    type: 'error',
+    error: {
+      type: 'invalid_request_error',
+      message: 'messages.1.content.0: Invalid `signature` in `thinking` block',
+    },
+  }),
+}
+
 function fitting(given: ModelScript, body: string): Fitting | undefined {
-  const at = given.steps.findIndex(rule => fits(rule.when, body))
+  const at = given.steps.findIndex(
+    rule => fits(rule.when, body) && (rule.refuse === undefined || body.includes(CARRIED)),
+  )
   const rule = given.steps[at]
   if (rule !== undefined) return { index: at, answer: rule }
   const found = given.follow === undefined ? undefined : followed(given.follow, body)
@@ -295,18 +338,21 @@ function fitting(given: ModelScript, body: string): Fitting | undefined {
 export function answeredBy(
   given: ModelScript,
   request: Parameters<GatewayScript>[0],
-): Readonly<{ step: number | null; answer: GatewayAnswer }> {
+  cached?: (delayMs: number) => CacheUsage | undefined,
+): Readonly<{ step: number | null; answer: GatewayAnswer; delayMs: number }> {
   const decision = decisionOf(request.rawBody)
   if (decision !== null) {
     const judged = given.judgings.find(rule => fits(rule.when, request.rawBody))
-    return { step: null, answer: decisionAnswer(judged, decision) }
+    return { step: null, answer: decisionAnswer(judged, decision), delayMs: 0 }
   }
   const found = fitting(given, request.body)
+  if (found?.answer.refuse !== undefined)
+    return { step: found.index, answer: REASONING_REFUSED, delayMs: 0 }
+  const said = found?.answer
+  const delayMs = said?.delayMs ?? 0
   const model = (JSON.parse(request.body) as { model?: string }).model ?? 'm'
-  return {
-    step: found?.index ?? null,
-    answer: chatAnswer(found?.answer, model, given.usage ? request.body : null),
-  }
+  const counted = given.usage ? { asked: request.body, cached: cached?.(delayMs) } : null
+  return { step: found?.index ?? null, answer: chatAnswer(said, model, counted), delayMs }
 }
 
 export const fittingStep = (
@@ -345,6 +391,17 @@ const withSendStage = <L extends Layer>(layer: L, row: Operation, sendStage: obj
 export function withModelRoute<L extends Layer>(layer: L, url: string): L {
   const { row, sendStage } = sendingRow(layer, 'model script')
   return withSendStage(layer, row, { ...sendStage, endpoints: { openrouter: url } })
+}
+
+export function withRequestBytes<L extends Layer>(layer: L, bytes: string): L {
+  if (!/^[1-9][0-9]*$/u.test(bytes))
+    throw new Error(`request bytes: ${bytes} is not a whole number of bytes above 0`)
+  const { row, sendStage } = sendingRow(layer, 'request bytes')
+  const limits = sendStage['transportLimits'] as Readonly<Record<string, unknown>> | undefined
+  return withSendStage(layer, row, {
+    ...sendStage,
+    transportLimits: { ...limits, maxRequestBytes: Number(bytes) },
+  })
 }
 
 const PROFILES_ROW = 'model-profiles'

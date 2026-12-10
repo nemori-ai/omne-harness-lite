@@ -121,6 +121,8 @@ const echoes = { count: 0 }
 let secrets: ReadonlyMap<string, string> | undefined
 const network = createNetworkResources({ maxConnections: 2, idleConnectionTimeoutMs: 1_000 })
 const transport = createPiTransport({
+  now: () =>
+    /* wall-clock: clock-source -- an example run has no clock of Model: the system one ages its marks */ Date.now(),
   network,
   families: composeFamilies([createOpenAiLiveFamily()]),
   routes: {
