@@ -166,6 +166,7 @@ describe('the path a page takes a file of a plugin from', () => {
     ['art/sea.webp', 'image/webp'],
     ['art/sea.avif', 'image/avif'],
     ['art/mark.svg', 'image/svg+xml'],
+    ['kernel.wasm', 'application/wasm'],
   ])('types %s as %s', async (path, type) => {
     const t = await start()
     t.reads(() => part('x', null, 1))
@@ -203,7 +204,7 @@ describe('the path a page takes a file of a plugin from', () => {
   })
 
   it.each([
-    ['a suffix a package may not carry', '/bridge/plugins/p/v1/a.wasm'],
+    ['a suffix a package may not carry', '/bridge/plugins/p/v1/a.wat'],
     ['a font', '/bridge/plugins/p/v1/a.woff2'],
     ['no suffix', '/bridge/plugins/p/v1/readme'],
     ['a step up', '/bridge/plugins/p/v1/../../index.html'],

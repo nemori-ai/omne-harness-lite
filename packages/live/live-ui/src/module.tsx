@@ -1,7 +1,7 @@
 import { liveProtocol, type LiveProtocol } from '@omne-harness/live-protocol'
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { needProtocol } from '@omne-harness/shell-contract'
+import { needProtocol, PORTS_POINT } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { liveCallFaceKey, type LiveCallFace, type LivePlace } from './face.ts'
 import {
@@ -10,6 +10,7 @@ import {
   type CallBrowser,
   type DeviceClock,
 } from './model/connection.ts'
+import { CALL_TELLS, callPort, SPEECH_EVERY_MS } from './model/call-port.ts'
 import { SourceBoard } from './model/sources.ts'
 import { liveParts } from './parts.ts'
 import { browserCall, systemClock } from './view/browser.ts'
@@ -23,6 +24,9 @@ export type LiveUiOptions = Readonly<{
   graceMs?: number
   browser?: CallBrowser
   clock?: DeviceClock
+  /** How often the port `call` reads the levels, at most 50 ms; and the timer it reads on, this page's own by default. */
+  speechEveryMs?: number
+  every?: (ms: number, tick: () => void) => () => void
 }>
 
 /** Whether a round runs in the open session, and stopping it, as the session module's action says: read through the shell. */
@@ -54,6 +58,12 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
   const graceMs = options.graceMs ?? CALL_GRACE_MS
   const browser = options.browser ?? browserCall
   const clock = options.clock ?? systemClock
+  const every =
+    options.every ??
+    ((ms: number, tick: () => void) => {
+      const timer = setInterval(tick, ms)
+      return () => clearInterval(timer)
+    })
   return defineUiModule({
     name: 'live-ui',
     needs: { live: needProtocol<ClientOf<LiveProtocol>>(liveProtocol) },
@@ -88,7 +98,30 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
         ...cells,
       }
       provide(liveCallFaceKey, face)
+      const lent = callPort({
+        watched: () => {
+          const call = devices.all().find(device => device.read().state.phase === 'in-call')
+          if (call === undefined) return undefined
+          return {
+            session: call.session(),
+            inCallSince: () => {
+              const { state } = call.read()
+              return state.phase === 'in-call' ? state.since : null
+            },
+            levels: () => call.levels(),
+          }
+        },
+        now: clock.now,
+        everyMs: options.speechEveryMs ?? SPEECH_EVERY_MS,
+        every,
+      })
+      const dropPort = shell.putItem(
+        { point: PORTS_POINT, key: 'call' },
+        { make: lent.hand, tells: CALL_TELLS },
+      )
       return () => {
+        dropPort()
+        lent.shut()
         for (const device of devices.all()) device.dispose()
       }
     },

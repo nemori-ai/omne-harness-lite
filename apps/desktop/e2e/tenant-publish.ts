@@ -40,13 +40,13 @@ export async function publish(
   dir = join(FIXTURES, name),
   operation = `e2e-${name}`,
 ): Promise<string> {
-  const encoder = new TextEncoder()
   const paths = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(path =>
     statSync(join(dir, path)).isFile(),
   )
+  // Read as bytes, so a file a package may carry that is not text (a module, an image) goes up as it is.
   const files = paths.map(path => ({
     path,
-    bytes: encoder.encode(readFileSync(join(dir, path), 'utf8')),
+    bytes: new Uint8Array(readFileSync(join(dir, path))),
   }))
   const manifest = files.map(({ path, bytes }) => ({ path, bytes: bytes.length }))
   const begun = await assets['begin-asset-upload']({ tenant, operation, category, name, manifest })
