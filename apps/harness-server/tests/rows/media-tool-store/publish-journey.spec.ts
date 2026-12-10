@@ -14,7 +14,27 @@ import {
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { savedClients, sessionRef } from '../../support/protocol-clients.ts'
 import { digestOf, mediaClientOf } from '../media-access/support.ts'
+
+type Tree = Readonly<
+  | { kind: 'null' }
+  | { kind: 'boolean'; value: boolean }
+  | { kind: 'string'; value: string }
+  | { kind: 'number'; lexeme: string }
+  | { kind: 'array'; items: readonly Tree[] }
+  | { kind: 'object'; entries: readonly { key: string; value: Tree }[] }
+>
+const toPlain = (tree: Tree): unknown =>
+  tree.kind === 'object'
+    ? Object.fromEntries(tree.entries.map(entry => [entry.key, toPlain(entry.value)]))
+    : tree.kind === 'array'
+      ? tree.items.map(toPlain)
+      : tree.kind === 'number'
+        ? Number(tree.lexeme)
+        : tree.kind === 'null'
+          ? null
+          : tree.value
 
 const stringsOf = (value: unknown): string[] =>
   typeof value === 'string'
@@ -169,6 +189,30 @@ it(
           })
           expect(forged).toEqual({ outcome: 'not-found', body: { reason: 'reference' } })
         }
+        const sessions = savedClients(tree.port, tree.home).session
+        const listed = await sessions['list-delivered-files']({
+          tenant,
+          session: sessionRef(session),
+        })
+        expect(listed.outcome, JSON.stringify(listed)).toBe('succeeded')
+        if (listed.outcome !== 'succeeded') throw new Error(JSON.stringify(listed))
+        const named = listed.body.files.map(file => {
+          const content = toPlain(file.content) as { name: string; ref: { bytes: string } }
+          return [content.name, content.ref.bytes, file.block.length > 0, file.message.length > 0]
+        })
+        expect(named).toEqual(
+          reports.map(([name, body]) => [
+            name,
+            String(new TextEncoder().encode(body).length),
+            true,
+            true,
+          ]),
+        )
+        const strange = savedClients(tree.port, join(dirname(tree.home), 'other-publisher-reader'))
+        expect(
+          (await strange.session['list-delivered-files']({ tenant, session: sessionRef(session) }))
+            .outcome,
+        ).toBe('denied')
       },
     )
     expect(exit).toBe(0)

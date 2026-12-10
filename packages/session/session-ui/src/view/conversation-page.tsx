@@ -308,6 +308,7 @@ function Page({
           known === null ? fallback : parts.fileName(known, source, fallback)
         }
         {...(parts.webPreview === undefined ? {} : { webPreview: parts.webPreview })}
+        listFiles={known === null ? undefined : () => driver.deliveredFiles(known)}
       >
         {preview => (
           <OpenHistoryContext.Provider value={history}>
