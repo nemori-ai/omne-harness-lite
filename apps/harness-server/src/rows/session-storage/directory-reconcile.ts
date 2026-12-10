@@ -48,11 +48,26 @@ function sameDirectory(left: DirectoryRow, right: DirectoryRow): boolean {
   )
 }
 
+const EXECUTION = 'execution'
+
+async function unsettledOf(
+  read: Read,
+  domain: DomainRef,
+  tenant: string,
+  session: string,
+): Promise<boolean | null> {
+  const asked = { tenant, session, until: 'settled' }
+  const output = await read(domain, 'execution-record.open-executions', asked).catch(() => null)
+  const open = output as { kind?: unknown; executions?: unknown } | null
+  return open?.kind === 'open' && Array.isArray(open.executions) ? open.executions.length > 0 : null
+}
+
 /** The operations that take the tenant view from what it holds now to what the session says. */
 export function reconcileOps(
   expected: SessionDirectoryExpected,
   current: SessionDirectoryCurrent,
   executions: readonly SessionExecutionRow[],
+  unsettled: boolean | null = null,
 ): readonly SessionDirectoryOperation[] {
   const { tenant, session } = expected.directory
   const ops: SessionDirectoryOperation[] = []
@@ -67,9 +82,12 @@ export function reconcileOps(
   )
     ops.push({ kind: 'archive', row: expected.archive })
   const held = new Set(current.pending)
-  for (const reason of expected.pending)
+  const marked = unsettled ?? held.has(EXECUTION)
+  const pending = expected.pending.filter(reason => reason !== EXECUTION)
+  if (marked) pending.push(EXECUTION)
+  for (const reason of pending)
     if (!held.has(reason)) ops.push({ kind: 'pending', row: { tenant, reason, session } })
-  const wanted = new Set(expected.pending)
+  const wanted = new Set(pending)
   for (const reason of current.pending)
     if (!wanted.has(reason)) ops.push({ kind: 'pending-remove', row: { tenant, reason, session } })
   const scoped = new Map(current.scopes.map(item => [item.scope, item.generation]))
@@ -220,7 +238,9 @@ export function createDirectoryReconciler(
     const executions =
       found.kind === 'ready' ? await indexedExecutions(read, found.domain, tenant, session) : null
     if (executions === null) return true
-    const ops = reconcileOps(expected, parsed.data, executions)
+    const unsettled =
+      found.kind === 'ready' ? await unsettledOf(read, found.domain, tenant, session) : null
+    const ops = reconcileOps(expected, parsed.data, executions, unsettled)
     for (let index = 0; index < ops.length; index += MAX_OPS)
       if (!(await repair(tenant, domain, ops.slice(index, index + MAX_OPS)))) return false
     return true
