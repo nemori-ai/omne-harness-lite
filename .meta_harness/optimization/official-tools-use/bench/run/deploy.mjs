@@ -1,0 +1,296 @@
+// 起一个真实部署给课题量：实验装配的服务端、课题的通用定义、模型脚本、第三方 MCP 接入点。
+// 主数据集的 run/sample.mjs 用它；专属评测集的 evalsets/run.mjs 之后迁过来。
+import { createHash, randomBytes } from 'node:crypto'
+import { spawn, spawnSync } from 'node:child_process'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+
+const here = dirname(new URL(import.meta.url).pathname)
+export const TREE = process.env.L_TREE ?? resolve(here, '../../../../..')
+export const TOPIC = resolve(here, '../..')
+const KEY = join(homedir(), '.omne-e2e-key')
+const VENVS = process.env.OTU_VENVS ?? join(homedir(), '.cache/otu/venvs')
+
+/** 型号记录钉的供应方名字：脚本的答复要报它，否则 Model 以 provider-not-pinned 拒收。 */
+export async function reportsOf(model) {
+  const root = join(TREE, 'packages/model')
+  for (const dir of (await import('node:fs'))
+    .readdirSync(root)
+    .filter(d => d.startsWith('pi-ai-'))) {
+    const file = join(root, dir, 'dist/records.js')
+    if (!existsSync(file)) continue
+    let found
+    const walk = v => {
+      if (found !== undefined || v === null || typeof v !== 'object') return
+      if (Array.isArray(v)) return v.forEach(walk)
+      if ((v.id === model || v.name === model) && Array.isArray(v.serving?.reports))
+        found = v.serving.reports[0]
+      Object.values(v).forEach(walk)
+    }
+    walk(Object.values(await import(file)))
+    if (found !== undefined) return found
+  }
+  throw new Error(`no model record for ${model}`)
+}
+
+/** 金标准路径变成模型脚本：前 k 步照脚本，之后交给供应方（k 为全长时整条照脚本，最后说一句收尾）。 */
+export function scriptFor(steps, k, reports) {
+  const mark = `otu${randomBytes(4).toString('hex')}_`
+  const id = i => `${mark}${i}`
+  const call = i => ({
+    call: [{ id: id(i), tool: steps[i - 1].tool, arguments: steps[i - 1].arguments }],
+  })
+  const script = { steps: [], follow: { prefix: mark, after: {} }, provider: [], reports }
+  if (k === 0) script.provider.push({ has: [], lacks: [] })
+  else {
+    script.steps.push({ when: { has: [], lacks: [id(1)] }, ...call(1) })
+    for (let i = 1; i < k; i += 1) script.follow.after[id(i)] = call(i + 1)
+    if (k < steps.length) script.provider.push({ has: [id(k)], lacks: [] })
+    else script.follow.after[id(k)] = { say: 'Done.' }
+  }
+  return { script, last: k === 0 ? null : id(k), mark }
+}
+
+/** 预算用完：不再转给供应方，下一个请求照脚本说一句就收尾。 */
+export function stopped(script, last) {
+  return {
+    ...script,
+    provider: [],
+    steps: [
+      { when: { has: last === null ? [] : [last], lacks: [] }, say: '[step budget reached]' },
+      ...script.steps,
+    ],
+  }
+}
+
+export async function deploy(out, { model, definitionName = 'general', residentMcp = [] }) {
+  mkdirSync(out, { recursive: true })
+  const install = join(out, '..', '.install-lab')
+  if (!existsSync(join(install, 'server/dist/bin.js'))) {
+    mkdirSync(join(install, 'server/dist'), { recursive: true })
+    writeFileSync(
+      join(install, 'server/dist/bin.js'),
+      `await import(${JSON.stringify(join(TREE, 'apps/harness-server/dist/lab/bin.js'))})\n`,
+    )
+    spawnSync('ln', ['-s', join(TREE, 'apps/cli'), join(install, 'cli')])
+  }
+  process.env.L_INSTALL = install
+  process.env.L_TREE = TREE
+  process.env.NODE_OPTIONS = `--import ${join(TREE, 'apps/harness-server/tests/live-matrix/capture.mjs')} --import ${join(here, 'capture-fetch.mjs')}`
+  process.env.LIVE_MATRIX_EXCHANGES = join(out, 'exchanges.jsonl')
+  process.env.OTU_FORWARDED = join(out, 'forwarded.jsonl')
+  const { deployment, freePort } = await import(
+    join(TREE, 'apps/harness-server/tests/journeys/lib.mjs')
+  )
+  // 部署与它的工作目录放在与跑题目录无关的临时目录里：agent 往上翻读不到答案（台账 r00）。
+  const dir = mkdtempSync(join(tmpdir(), 'otu-'))
+  writeFileSync(join(out, 'deploy-dir.txt'), `${dir}\n`)
+  const d = deployment(dir)
+  const scriptFile = join(out, 'script.json')
+  const children = []
+
+  async function up(script) {
+    writeFileSync(scriptFile, JSON.stringify(script))
+    d.install()
+    writeFileSync(d.file('port'), String(await freePort()))
+    const setup = spawnSync(
+      process.execPath,
+      [
+        d.serverBin(),
+        'setup',
+        '--port',
+        d.read('port').trim(),
+        '--workspace',
+        join(d.dir, 'workspace'),
+      ],
+      { env: d.env(), cwd: d.dir, stdio: [openSync(KEY, 'r'), 'pipe', 'pipe'], encoding: 'utf8' },
+    )
+    writeFileSync(d.file('setup.log'), `${setup.stdout}${setup.stderr}`)
+    if (setup.status !== 0) throw new Error('setup failed: see setup.log')
+    const distribution = JSON.parse(
+      readFileSync(join(TREE, 'apps/harness-server/config/serve.distribution.json'), 'utf8'),
+    )
+    const { localServeInputs } = await import(
+      join(TREE, 'apps/harness-server/dist/local/serve-local.js')
+    )
+    const local = localServeInputs({
+      platform: process.platform,
+      env: d.env(),
+      home: join(d.dir, 'os-home'),
+      needOperator: true,
+      needStateRoot: false,
+      distribution,
+      shutdownDeadlineMs: 10_000,
+    })
+    if (local.kind !== 'ready' || local.operator === undefined)
+      throw new Error(`local operator layer: ${local.kind}`)
+    const adoptions = distribution.rows.find(row => row.id === 'agent-adoptions')
+    const coding = adoptions.config.mappings.find(each => each.name === 'coding')
+    const general = JSON.parse(
+      readFileSync(join(TOPIC, 'bench/agent/general.json'), 'utf8'),
+    ).definition
+    const refs = [
+      ...general.references,
+      ...residentMcp.map(name => ({ capability: { category: 'mcp', name }, resident: true })),
+    ]
+    const body = { ...general, name: definitionName, references: refs }
+    const digest = createHash('sha256').update(JSON.stringify(body)).digest('hex')
+    const mapping = {
+      ...coding,
+      name: definitionName,
+      definition: body,
+      candidate: {
+        owner: 'official-tools-use-bench',
+        name: definitionName,
+        revision: '1',
+        digest: `sha256:${digest}`,
+      },
+      initialModelSelection: { ...coding.initialModelSelection, name: model },
+    }
+    const layer = {
+      ops: [
+        ...local.operator.ops,
+        {
+          kind: 'replace',
+          id: 'agent-adoptions',
+          config: { ...adoptions.config, mappings: [...adoptions.config.mappings, mapping] },
+        },
+      ],
+    }
+    writeFileSync(d.file('operator.json'), JSON.stringify(layer))
+    const started = await d.serve({
+      args: ['--operator', d.file('operator.json'), '--model-script', scriptFile],
+      alone: true,
+    })
+    if (!started.accepting) throw new Error(`serve did not accept: ${JSON.stringify(started)}`)
+    writeFileSync(d.file('person.credential'), `${randomBytes(12).toString('hex')}\n`, {
+      mode: 0o600,
+    })
+    for (const verb of ['register', 'login']) {
+      const done = d.run(
+        d.cliBin(),
+        [verb, '--login-identifier', 'bench'],
+        d.file('person.credential'),
+      )
+      if (done.status !== 0) throw new Error(`${verb} failed: ${done.stderr}`)
+    }
+  }
+
+  /** 起一个 MCP 宿主进程，等它写出接入点清单。 */
+  async function host(command, args, env, listFile) {
+    const child = spawn(command, args, {
+      env: { ...process.env, NODE_OPTIONS: '', ...env },
+      detached: true,
+      stdio: ['ignore', openSync(`${listFile}.out`, 'a'), openSync(`${listFile}.err`, 'a')],
+    })
+    child.unref()
+    children.push(child.pid)
+    for (let i = 0; i < 60 && !existsSync(listFile); i += 1)
+      await new Promise(r => setTimeout(r, 500))
+    if (!existsSync(listFile)) throw new Error(`MCP host did not start: see ${listFile}.err`)
+    return JSON.parse(readFileSync(listFile, 'utf8'))
+  }
+
+  function mount(endpoints) {
+    for (const [name, spec] of Object.entries(endpoints)) {
+      const steps = [
+        [
+          'asset',
+          'create',
+          `mcp:${name}`,
+          '--data',
+          JSON.stringify({ name, transport: 'streamable-http', auth: 'none' }),
+        ],
+        ['setting', 'set', `mcp:${name}`, 'target', '--value', JSON.stringify(spec.target)],
+        ['setting', 'set', `mcp:${name}`, 'program-calls', '--value', 'true'],
+        ['mcp', 'refresh', name],
+      ]
+      for (const args of steps) {
+        const done = d.omne(args)
+        appendFileSync(
+          join(out, 'mount.log'),
+          `${JSON.stringify({ args: args.slice(0, 3), status: done.status, stdout: done.stdout.slice(0, 600), stderr: done.stderr.slice(0, 600) })}\n`,
+        )
+      }
+    }
+  }
+
+  async function world(sample, state, state0) {
+    const python = join(VENVS, sample.world.name, 'bin/python')
+    const cli = join(TOPIC, 'bench/worlds/cli.py')
+    const sampleFile = join(out, 'sample.json')
+    writeFileSync(sampleFile, JSON.stringify(sample))
+    const built = spawnSync(
+      python,
+      ['-I', cli, 'build', sample.world.name, sampleFile, state0, join(d.dir, 'workspace')],
+      { encoding: 'utf8' },
+    )
+    if (built.status !== 0) throw new Error(`world build: ${built.stderr.slice(-600)}`)
+    spawnSync('cp', ['-R', `${state0}/.`, state])
+    const listed = await host(
+      python,
+      [
+        '-I',
+        join(TOPIC, 'bench/worlds/host.py'),
+        sample.world.name,
+        sampleFile,
+        state,
+        join(out, 'world.json'),
+      ],
+      {},
+      join(out, 'world.json'),
+    )
+    mount(listed.endpoints)
+    return { python, cli, sampleFile, endpoints: Object.keys(listed.endpoints) }
+  }
+
+  async function distractors(state) {
+    const listed = await host(
+      process.execPath,
+      [join(TOPIC, 'bench/distractors/mcp-peer.mjs'), join(out, 'peer.json')],
+      { DISTRACTOR_STATE: state },
+      join(out, 'peer.json'),
+    )
+    mount(listed.endpoints)
+    return Object.keys(listed.endpoints)
+  }
+
+  function session(text) {
+    const made = d.omne(['create-session', '--definition', definitionName, '--model', model])
+    const id = JSON.parse(made.stdout)?.body?.session
+    if (typeof id !== 'string') throw new Error(`no session: ${made.stdout}${made.stderr}`)
+    writeFileSync(d.file('main.id'), id)
+    d.say('main', text)
+    return id
+  }
+
+  async function down() {
+    for (const pid of children)
+      if (Number.isInteger(pid) && pid > 0)
+        try {
+          process.kill(pid, 'SIGTERM')
+        } catch {}
+    await d.down()
+  }
+
+  return {
+    d,
+    dir,
+    scriptFile,
+    up,
+    world,
+    distractors,
+    session,
+    down,
+    workspace: join(dir, 'workspace'),
+  }
+}

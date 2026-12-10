@@ -59,7 +59,7 @@ def _task(sample):
 
 
 def build(sample, state, workspace):
-    """初始状态：tau2 的初始库（题自带初始化的再照它改），工作目录放这家店的规矩。"""
+    """初始状态：tau2 的初始库（题自带初始化的再照它改），工作目录放这家店的店规。"""
     state.mkdir(parents=True, exist_ok=True)
     env = _env(_domain(sample))
     task = _task(sample)
@@ -67,7 +67,8 @@ def build(sample, state, workspace):
         env.set_state(task.initial_state.initialization_data, task.initial_state.initialization_actions, [])
     (state / "db.json").write_text(env.tools.db.model_dump_json(), encoding="utf-8")
     workspace.mkdir(parents=True, exist_ok=True)
-    (workspace / "AGENTS.md").write_text(env.get_policy(), encoding="utf-8")
+    # 店规是业务文档，放成普通文件：不进系统提示词，也不放会被自动注入的 AGENTS.md（问题定义 15.3）。
+    (workspace / "policy.md").write_text(env.get_policy(), encoding="utf-8")
 
 
 class _Live:

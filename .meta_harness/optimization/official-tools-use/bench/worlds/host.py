@@ -19,6 +19,7 @@ import time
 
 import anyio
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -36,6 +37,13 @@ def free_port():
         return sock.getsockname()[1]
 
 
+def _plain(value):
+    """业务系统回的是 pydantic 对象：照 JSON 交出去，不交它的 repr。"""
+    if hasattr(value, "model_dump"):
+        return value.model_dump(mode="json")
+    return str(value)
+
+
 def recorded(endpoint, name, fn, state, lock, after_call):
     """包一层：记调用、串行执行、调用之后写回状态。签名照原函数，MCP 从它推 schema。"""
 
@@ -51,8 +59,8 @@ def recorded(endpoint, name, fn, state, lock, after_call):
                 log.write(json.dumps({"endpoint": endpoint, "tool": name, "args": kwargs, "error": error,
                                       "at": time.time()}, ensure_ascii=False, default=str) + "\n")
         if error is not None:
-            raise RuntimeError(error)
-        return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, default=str)
+            raise ToolError(error)  # SDK 只把 ToolError 的原文交给调用方，别的异常一律换成「Error executing tool」
+        return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, default=_plain)
 
     call.__signature__ = inspect.signature(fn).replace(return_annotation=str)
     return call
@@ -70,10 +78,11 @@ def main():
     for endpoint, spec in live.endpoints().items():
         app = MCPServer(endpoint, instructions=spec.get("instructions"))
         for name, (fn, description) in spec["tools"].items():
-            app.add_tool(recorded(endpoint, name, fn, state, lock, live.save), name=name, description=description)
+            app.add_tool(recorded(endpoint, name, fn, state, lock, live.save), name=name, description=description,
+                         structured_output=False)
         port = free_port()
         servers.append((app, port, endpoint))
-        endpoints[endpoint] = {"target": {"url": f"http://127.0.0.1:{port}/mcp/{endpoint}"}, "tier": "target",
+        endpoints[endpoint] = {"target": f"http://127.0.0.1:{port}/mcp/{endpoint}", "tier": "target",
                                "purpose": spec["purpose"]}
 
     async def serve_all():
