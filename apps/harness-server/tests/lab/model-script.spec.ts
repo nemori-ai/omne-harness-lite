@@ -267,6 +267,24 @@ describe('a model script of the lab assembly', () => {
     })
   })
 
+  it('reports the provider the script names, for a model record that pins another provider than the default', () => {
+    const pinned = parseModelScript(
+      JSON.stringify({ steps: [{ when: {}, say: '好了。' }], reports: 'DeepInfra' }),
+    )
+    const flash = JSON.stringify({
+      model: 'deepseek/deepseek-v4.1-flash',
+      messages: [{ role: 'user', content: '你好' }],
+    })
+    expect(frames(scriptedAnswer(pinned, asked(flash)).body)[0]).toEqual({
+      model: 'deepseek/deepseek-v4.1-flash',
+      provider: 'DeepInfra',
+      choices: [{ delta: { content: '好了。' } }],
+    })
+    expect(frames(scriptedAnswer(SCRIPT, asked(flash)).body)[0]).toMatchObject({
+      provider: 'OpenAI',
+    })
+  })
+
   it('answers a request with the first step whose words are all in it and whose barred words are not', () => {
     const first = scriptedAnswer(SCRIPT, asked(chat('请整理待办')))
     expect(first).toMatchObject({ status: 200, contentType: 'text/event-stream' })

@@ -74,6 +74,7 @@ const script = z
     follow: follow.optional(),
     judgings: z.array(judging).default([]),
     provider: z.array(when).default([]),
+    reports: z.string().min(1).optional(),
     usage: z.boolean().default(false),
     cache: z.boolean().default(false),
   })
@@ -201,8 +202,10 @@ function chatAnswer(
   found: Answer | undefined,
   model: string,
   counted: Counted | null,
+  reports: string | undefined,
 ): GatewayAnswer {
-  const serving = { model, provider: model.startsWith('anthropic/') ? 'Anthropic' : 'OpenAI' }
+  const provider = reports ?? (model.startsWith('anthropic/') ? 'Anthropic' : 'OpenAI')
+  const serving = { model, provider }
   const framed = (delta: object) => ({ ...serving, choices: [{ delta }] })
   const content = spokenBy(found)
   const calls = (found?.call ?? []).map((made, index) => ({
@@ -352,7 +355,11 @@ export function answeredBy(
   const delayMs = said?.delayMs ?? 0
   const model = (JSON.parse(request.body) as { model?: string }).model ?? 'm'
   const counted = given.usage ? { asked: request.body, cached: cached?.(delayMs) } : null
-  return { step: found?.index ?? null, answer: chatAnswer(said, model, counted), delayMs }
+  return {
+    step: found?.index ?? null,
+    answer: chatAnswer(said, model, counted, given.reports),
+    delayMs,
+  }
 }
 
 export const fittingStep = (
