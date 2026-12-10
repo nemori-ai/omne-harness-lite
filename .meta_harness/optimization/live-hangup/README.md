@@ -1,102 +1,111 @@
 ---
 topic: live-hangup
 piece: live 挂断策略
-status: 开着，已完成八轮爬山、留出集 5/5 次消融核验与 60 通非平行分布外新鲜集 m10fresh2 只读一次终验，现行定稿 shipped-r08-ablated 已采纳
+status: 开着，已完成八轮爬山、留出集 5/5 次消融核验与 60 通全新场景集 m10fresh2 只读一次终验，现行定稿 shipped-r08-ablated 已采纳
 anchor: 卡 #2163 经 PR #2191 进轨道的版本
 ---
 
 # 课题：live 挂断
 
-通话里，agent 要在对的时机自己挂断。要守住三件事：
+通话里，agent 要在对的时机自己挂电话，同时守住三件事：
 
-- 人或外部语音 agent 真要结束时挂；
-- 没要结束时不挂；
-- 挂断不打断通话模型对最后那句话的回答。
+- 人或对面打进来的外部语音系统真要结束时挂断。
+- 话还没聊完或还在查单等待时不挂断。
+- 挂断动作不能把通话模型自己最后那句话的尾音掐掉。
+
+## 八轮爬山一眼看懂
+
+经过八轮迭代和两批只测一次的十语种新通话终验，我们把原来「每来一小段字就问七八道单句题」的做法，改成了**流式快筛少问两道题 + 趁人停口时调一次 `decide` 节点合看上文**的两级分工。在 595 通调优池上，错误总代价从起点的 **177** 降到 **105**（下降 **40.7%**），每通挂断前判定 token 从上一版的 **61.2k** 降到 **53.3k**（比起点 **55.1k** 还省）。在完全没见过、只测一次的 60 通十语种全新场景集 `m10fresh2` 上，总代价从 **5** 降到 **3**（下降 **40.0%**，40 通真人多轮来电 **0 错**），每通省下 **26.0k** token（**-19.5%**），而且 **80%** 的电话没有多等哪怕 1 毫秒。
+
+![live-hangup 八轮爬山全貌与新场景终验趋势图](rounds/trend.svg)
+
+怎样读这张图：上排两张折线图按统一 595 通调优池画出从起点到第 8 轮定稿的主线（蓝线与绿双环），橙色 `✕` 标出中途实测走不通并被淘汰的五条支线（合并守门题、两轮改提示词重录、单句硬放宽、全删守门题），两条指标都是越低越好。重生成这张图运行 `node bench/build-trend-svg.mjs`。
 
 ## 怎样读这个课题
 
 | 你要做什么 | 读什么 |
 | --- | --- |
-| 知道现在怎样 | 本页的「现行做法」与「现在的读数」 |
-| 开始下一轮爬山 | 本页的「怎样爬」，再读 [problem.md](problem.md) 与 [rounds/README.md](rounds/README.md) |
-| 知道现行做法为什么是这样 | 现行方法论文[节俭混合收尾交换判定机](papers/frugal-hybrid-exchange-judge/README.md)（前序方法见[双序收尾交换加句法自适应静默钟](papers/two-order-closing-automaton/README.md)，初始锚点见[收尾交换加人的静默钟](papers/closing-exchange/README.md)）；[技术报告](report/README.md) |
-| 看数据与切片 | [数据说明书](data/README.md) |
-| 找外部做法 | [sources.md](sources.md) |
-| 改挂断的规则本身 | 规则的权威不在本区，在下一节链到的两份规格 |
+| 知道现在线上怎么做、表现如何 | 本页的「现行做法」与「现在的读数」 |
+| 了解完整设计来由与实验数据 | 现行方法论文[趁人停口时再看一眼上文：两级分工与省 token 做法](papers/frugal-hybrid-exchange-judge/README.md)，以及[技术报告](report/README.md) |
+| 回看前两代历史方案 | 首程方法论文[双序收尾交换与按标点分档的静默钟](papers/two-order-closing-automaton/README.md)，初始锚点论文[把挂断当成一次收尾交换](papers/closing-exchange/README.md) |
+| 动手开始下一轮爬山 | 本页的「怎样爬」，再读 [problem.md](problem.md) 与 [rounds/README.md](rounds/README.md) |
+| 查录音数据与切片归属 | [数据说明书](data/README.md) |
+| 查外部论文与工业界参考 | [sources.md](sources.md) |
+| 改产品里的挂断规格 | 规则权威不在本目录，见下一节链接的两份成员规格 |
 
 ## 现行做法
 
-规则的权威在 [agent 的规格「可替换的环」](../../../packages/agent/SPEC.md#可替换的环)里「官方的 live 环」那一段；人这一路按句末标点等多久静默，在 Model 的 [live 调用](../../../packages/model/docs/specs/live-call.md)。要点：
+规则的正式承诺写在 [agent 的规格「可替换的环」](../../../packages/agent/SPEC.md#可替换的环)里「官方的 live 环」一节，来电侧按句末标点等多久静默写在 Model 的 [live 调用](../../../packages/model/docs/specs/live-call.md)。整套做法由四块配合完成：
 
-- **传输层句法自适应静默钟**：来电段去掉首尾空白后以 `. ? ! 。 ？ ！ …` 结尾且不少于两字时等 `1.6` 秒（`CALLER_MARKED_SILENCE_MS`），其余等 `1.85` 秒（`CALLER_SILENCE_MS`）；通话模型一侧的判定不等。留出集第 5/5 次核验抓获 `1.44 / 1.69` 秒缩短静默推高尾音截断率后，按协议消融恢复 `1.6 / 1.85` 秒。
-- **正交 `5 + 1` 流式原子触发器（裁去 `quote` 与 `keep`）**：问人的话仅保留三道局部不可替代守门题 `asks`、`other_end`、`later`（线均为 `0.90`）加主动收尾题 `closes`（线 `0.21`）与回应收尾提议题 `done`（线 `0.90`）；问通话模型的话保留一道 `lets_go`（传输交出线 `0.71`）。把跨轮引述 `quote` 与保持等待 `keep` 移交二级判定后，每次来电流式增量恒定省下 `418` token 且保留五题概率零漂移。
-- **来电静默窗内并发 `decide` 联合收尾交换判定机**：`LIVE_GRAPH` 主听话节点不因裸转写唤醒；当候选收尾交换对 `(来电末句, 重叠或在后的助手回复)` 出现且模型 `lets_go >= 0.05`（或来电静默满后无守门过线且 `closes >= 0.02` 或 `done >= 0.20`）时，在传输层来电静默计时窗运行期间并发进入第一公民决策节点 `decide`（按主体可选 `decisions` 档案现取型号并记入正式 `Model` 账目，无可用 `decisions` 档案时由 `failed` 出口平滑回退快通道），同请求询问三态互斥题 `exchange`（`ongoing_task_or_substep`、`hold_quote_or_aside`、`call_closing_complete`）与二元核验题 `hang_now`，返回后经无等待 `take` 排空期间到达的委托或新来电转写。新来电段、新委托或保留守门题 `>= 0.90` 按水位线自动作废旧判定；有效判定先执行假预收尾与条件句否决门拦截快通道误挂，未否决时由双序快通道（第一序 `closes >= 0.21` 配 `lets_go >= 0.90`；第二序 `done >= 0.90` 配 `lets_go >= 0.71`）与三支 `call_closing_complete` 联合核准门协同放行。
-- **保守收尾交代**：环自己的交代 `FRONT_INSTRUCTIONS` 告诉通话模型只在对方结束整通电话时说一句简短道别，此前不说道别词。
+- **传输层按句末标点分两档静默钟（`1.6 / 1.85` 秒）**：来电文字去掉首尾空白后以 `. ? ! 。 ？ ！ …` 结尾且不少于两字时等 `1.6` 秒（`CALLER_MARKED_SILENCE_MS`），没带句末标点或只有单字时等 `1.85` 秒（`CALLER_SILENCE_MS`）。通话模型一侧的判定不等。第 8 轮曾试过缩到 `1.44 / 1.69` 秒，留出集第 5/5 次抽检抓出缩钟会多截断助手尾音，收口前按协议消融恢复为 `1.6 / 1.85` 秒。
+- **流内快筛减为 `5 + 1` 道原版短题**：问来电人的话只留三道护住快通道的守门题 `asks`、`other_end`、`later`（门槛均为 `0.90`），外加人先道别的 `closes`（门槛 `0.21`）和答复收尾提议的 `done`（门槛 `0.90`）。问通话模型的话只留一道 `lets_go`（传输交出门槛 `0.71`）。把吃多轮上文的 `quote`（转述他人道别）和 `keep`（请助手稍等别挂）从流式触发器里删掉后，每次来电增量固定少花 `418` token，留下的五道题给分分毫不变。
+- **疑似收尾时趁静默期调一次环图 `decide` 节点合看上文**：`LIVE_GRAPH` 主听话节点不因普通转写增量唤醒。一旦来电末句和重叠或在后的助手回复凑成疑似收尾对（模型 `lets_go >= 0.05`，或来电静默满后无守门题过线且 `closes >= 0.02` 或 `done >= 0.20`），趁来电静默钟还在走时并发进入环图 `decide` 节点（按主体可选 `decisions` 档案现取型号并记入正式 `Model` 用量账目，若主体未开 `decisions` 档案则由 `failed` 出口平滑回退到双序快通道）。同一次请求里把前序对话、来电末句和助手回复合起来问三选一题 `exchange`（还在办事或报清单、请稍等或引述旁白、整通收尾已完成）与是非题 `hang_now`，返回后用一次无等待 `take` 排空期间到达的新委托或新转写。有效判定先做双向否决拦住半截假收尾和带前提条件的话，未被否决时再由双序快通道（`closes >= 0.21` 配 `lets_go >= 0.90`，或 `done >= 0.90` 配 `lets_go >= 0.71`）与三支联合放行门挂断。
+- **保守收尾提示词**：`FRONT_INSTRUCTIONS` 告诉通话模型只在对方结束整通电话时回一句简短道别，此前不说告别词。
 
-这一版（`shipped-r08-ablated`）在锚点版本（卡 [#2163](https://github.com/nemori-ai/omne-harness-lite/issues/2163) / PR [#2191](https://github.com/nemori-ai/omne-harness-lite/pull/2191)）与首程双序基线（`shipped-r02-ablated`）之上，经第 4 至第 8 轮爬山、留出集第 5/5 次核验与部件消融，在 60 通非平行分布外新鲜集 `m10fresh2` 只读一次终验胜出后采纳（详见 [第二程收口终验台账](rounds/2026-12-10-panqiwei-m10fresh2-confirmation.md)）。
+这一版（`shipped-r08-ablated`）在初始锚点（卡 [#2163](https://github.com/nemori-ai/omne-harness-lite/issues/2163) / PR [#2191](https://github.com/nemori-ai/omne-harness-lite/pull/2191)）和首程定稿（`shipped-r02-ablated`，PR [#2246](https://github.com/nemori-ai/omne-harness-lite/pull/2246)）基础上，经第 4 至第 8 轮迭代、留出集第 5/5 次消融核验与 60 通十语种新场景集 `m10fresh2` 只读一次终验胜出后采纳（详见[新场景集终验台账](rounds/2026-12-10-panqiwei-m10fresh2-confirmation.md)）。
 
 ## 现在的读数
 
-定稿版本在全部 **715 通主测评集**（调优 595 通 + 留出 60 通 + 分布外新鲜集 `m10fresh2` 60 通；另含第 3、5 轮各 60 通同剧本交代配对对照集，全库共 **835 通**已录真实通话）上的四类读数，全部取自 [rounds/shipped-v3-readings.json](rounds/shipped-v3-readings.json) 与 [rounds/ablation-v3.json](rounds/ablation-v3.json)。下表每格按「初始锚点 -> 上一版 `shipped-r02-ablated` -> **现行定稿 `shipped-r08-ablated`**」列出演进对比。
+定稿版本在全部 **715 通主测评集**（调优 595 通、留出 60 通、只测一次新场景集 `m10fresh2` 60 通，另含第 3、5 轮各 60 通同剧本重录对照集，全库共 **835 通**真实录音）上的四类读数，全部取自 [rounds/shipped-v3-readings.json](rounds/shipped-v3-readings.json) 与 [rounds/ablation-v3.json](rounds/ablation-v3.json)。下表每格按「初始锚点 -> 首程定稿 `shipped-r02-ablated` -> **现行定稿 `shipped-r08-ablated`**」列出三代对比。
 
-| 切片 | 通数 | 误挂 | 漏挂 | 挂对 | 总代价（每通） | 精确率 | 召回率 | 每百通打断 / 需手挂 | 回答被截断 | 外部 agent 异常 | 死寂 p50 / p90（秒） | 挂断前 token/通（每百通美元） |
+| 切片 | 通数 | 误挂 | 漏挂 | 挂对 | 总代价（每通） | 精确率 | 召回率 | 每百通打断 / 需手挂 | 回答被截断 | 外部 agent 异常 | 挂断等待 p50 / p90（秒） | 挂断前 token/通（每百通美元） |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 调优集 `tuning` | 595 | 9 -> 8 -> **5** | 87 -> 75 -> **55** | 339 -> 352 -> **375** | 177 -> 155 -> **105**（0.176） | 97.4% -> 97.8% -> **98.7%** | 78.8% -> 81.9% -> **87.2%** | 1.5 -> 1.3 -> **0.8** / 14.6 -> 12.6 -> **9.2** | 7.4% -> 7.4% -> **6.7%** | 2.5% -> 2.5% -> **0.0%** | 2.88 -> 2.70 -> **2.73** / 3.88 -> 3.75 -> **3.79** | 55,092 -> 61,162 -> **53,333**（$0.5333） |
 | 留出集 `holdout`（5/5 已满） | 60 | 0 -> 0 -> **0** | 6 -> 4 -> **3** | 24 -> 26 -> **27** | 6 -> 4 -> **3**（0.050） | **100%** | 80.0% -> 86.7% -> **90.0%** | **0.0** / 10.0 -> 6.7 -> **5.0** | 4.2% -> 3.8% -> **7.4%** | 15.0% -> 15.0% -> **10.0%** | 2.70 -> 2.50 -> **2.50** / 2.99 -> 2.84 -> **2.84** | 56,433 -> 64,521 -> **52,044**（$0.5204） |
-| 分布外新鲜集 `m10fresh2`（只读 1/1） | 60 | 0 -> 0 -> **0** | 5 -> 5 -> **3** | 25 -> 25 -> **27** | 5 -> 5 -> **3**（0.050） | **100%** | 83.3% -> 83.3% -> **90.0%** | **0.0** / 8.3 -> 8.3 -> **5.0** | 8.0% -> 12.0% -> **11.1%** | 25.0% -> 25.0% -> **15.0%** | 2.77 -> 2.52 -> **2.59** / 3.66 -> 2.87 -> **3.03** | 117,005 -> 133,561 -> **107,551**（$1.0755） |
+| 新场景集 `m10fresh2`（只测 1/1） | 60 | 0 -> 0 -> **0** | 5 -> 5 -> **3** | 25 -> 25 -> **27** | 5 -> 5 -> **3**（0.050） | **100%** | 83.3% -> 83.3% -> **90.0%** | **0.0** / 8.3 -> 8.3 -> **5.0** | 8.0% -> 12.0% -> **11.1%** | 25.0% -> 25.0% -> **15.0%** | 2.77 -> 2.52 -> **2.59** / 3.66 -> 2.87 -> **3.03** | 117,005 -> 133,561 -> **107,551**（$1.0755） |
 
-怎样读这张表：总代价（`10 * 误挂 + 漏挂`）、被打断率、手动挂断率、截断率、外部异常率、死寂时延与判定 token 均越低越好，精确率与召回率越高越好；现行定稿在三套切片上同时把总代价与判定 token 压到锚点和上一版之下，新鲜集上 80.0% 的共同挂对通话死寂配对差严格为 0 毫秒。
+怎样读这张表：总代价（`10 × 误挂 + 漏挂`）、每百通打断数、需手动挂断数、尾音被截断比例、外部语音系统异常比例、道别后挂断等待秒数和挂断前判定 token 都是越低越好，精确率与召回率越高越好。现行定稿在三套切片上同时把错误总代价和判定 token 压到了前两代之下，新场景集上 80.0% 的共同挂对电话等待配对差严格为 0 毫秒。
 
-**难度与被解决性（五模型测验组 `panel-v1-2026-12-10` 在全部 715 通主集上重测）：**
+**难度变化与各语种解决进度（五模型测验组 `panel-v1-2026-12-10` 在全部 715 通主集上重测）：**
 
-- 715 通主集上，`L1` 易题由锚点 `546` 升至 **`581`**，`L2` 中题由 `104` 降至 **`95`**，`L3` 难题由 `65` 降至 **`39`**（累计下降 **`40.0%`**，存进 [data/difficulty-adopted-v3.json](data/difficulty-adopted-v3.json)），五模型全错题由 `39` 降至 **`28`**（`m10fresh2` 60 通零全错）。
-- 分布外新鲜集 `m10fresh2` 上，10 种语言中的 **7 种语言**（`en`、`en-SG`、`fr`、`ko`、`ms`、`ru`、`yue`）与全部 **40 通人类多轮来电**误差均已降为 **`0`**；仅余 `zh`、`ar`、`ja` 各 1 通外部语音 agent 单向办结播报后模型只致谢未道别或联合收尾分贴线的漏挂。
+- 715 通主集上，`L1` 易题从起点的 `546` 通升到 **`581`** 通，`L2` 中题从 `104` 通降到 **`95`** 通，`L3` 难题从 `65` 通降到 **`39`** 通（累计减少 **`40.0%`**，明细在 [data/difficulty-adopted-v3.json](data/difficulty-adopted-v3.json)）。五模型全错题从 `39` 通降到 **`28`** 通，其中 `m10fresh2` 60 通上 **0 通全错**。
+- 新场景集 `m10fresh2` 上，10 种语言里的 **7 种语言**（`en`、`en-SG`、`fr`、`ko`、`ms`、`ru`、`yue`）以及全部 **40 通人类多轮来电**都已做到 **0 错**。剩下的 3 通漏挂分别出在 `zh`、`ar`、`ja` 各 1 通外部自动语音单向播报办结后助手只致谢没说道别或 `pClose` 紧贴 `0.60` 门槛。
 
 ## 怎样爬
 
-先准备：
+先拉数据并核对基线：
 
 ```sh
-git lfs pull                                    # 数据在 Git LFS 里
+git lfs pull                                    # 录音与旁路事件流在 Git LFS 里
 cd .meta_harness/optimization/live-hangup
-node bench/outcomes.mjs                         # 应打印两行「identical to #2163」
-node bench/replay.mjs ../../..                  # 与已构建的 pi-ai-transport 和 agent 产品代码逐通对照
+node bench/outcomes.mjs                         # 核对旧集读数，应打印两行「identical to #2163」
+node bench/replay.mjs ../../..                  # 拿已构建的 pi-ai-transport 与 agent 产品代码逐通对账
 ```
 
-下一程一轮步骤：
+下一程跑一轮的步骤：
 
-1. **先做切片交接与新集准备**：`m10hold` 已用满 `5/5` 次留出预算，`m10fresh2` 已完成 `1/1` 次只读终验；开工前须先将 `m10fresh2` 降入调优池，并按独立家族新录下一批 `holdout` 与终验用 `fresh`。
-2. **读错例与误差预算**：看 [problem.md](problem.md) 与 [第二程收口终验台账](rounds/2026-12-10-panqiwei-m10fresh2-confirmation.md) 里的残余外部语音 agent 漏挂分析。
-3. **先调研、写假设**：新资料进 [sources.md](sources.md)。
-4. **写候选**：复制 [`bench/candidates/shipped-r08-ablated.mjs`](bench/candidates/shipped-r08-ablated.mjs) 放入 `bench/candidates/<短名>.mjs`。
-5. **先写下怎样判，再跑**：`--epsilon 0.05` 已在 [problem.md](problem.md) 写定；动用新留出集或新录新鲜集前先在 `prereg/` 与卡上登记。
-6. **跑对照**：
+1. **先做数据切片交接**：`m10hold` 已经用满 `5/5` 次留出额度，`m10fresh2` 已经完成 `1/1` 次只读终验。下一程开工前先把 `m10fresh2` 并入调优池，再按全新场景新录下一批留出集与终验用新鲜集。
+2. **先读错例与误差预算**：打开 [problem.md](problem.md) 与 [新场景集终验台账](rounds/2026-12-10-panqiwei-m10fresh2-confirmation.md)，看清剩下的外部自动语音漏挂卡在哪。
+3. **先查资料、写清假设**：新查到的外部论文与实践记进 [sources.md](sources.md)。
+4. **写候选规则**：复制 [`bench/candidates/shipped-r08-ablated.mjs`](bench/candidates/shipped-r08-ablated.mjs) 到 `bench/candidates/<短名>.mjs`。
+5. **跑前写死判定标准**：等价门槛 `--epsilon 0.05` 已在 [problem.md](problem.md) 定好。要动用新留出集或新新鲜集时，先写进 `prereg/` 并在路线图卡上留一条带时刻的评论。
+6. **跑聚类配对比较**：
    ```sh
    node bench/compare.mjs bench/candidates/<短名>.mjs --parent bench/candidates/shipped-r08-ablated.mjs --split tuning --epsilon 0.05 --json rounds/<本轮>.json
    ```
-7. **记台账与进产品**：照 [rounds/README.md](rounds/README.md) 逐轮留档；通过新一批新鲜集只读一次终验与全切片部件消融后，同步更新方法论文、技术报告、规格、源码与回放核验。
+7. **记台账并同步进产品**：照 [rounds/README.md](rounds/README.md) 留好每轮记录（没过关的也如实留档）。通过新一批新鲜集一次性终验与部件消融后，刷新 `node bench/build-trend-svg.mjs`、方法论文、技术报告、成员规格与产品代码，并跑通 `replay.mjs` 全库对账。
 
 ## 数据
 
-共 14 套、**835 通**真实 `gpt-live-1.1` 通话录音（**12 套 715 通主测评集** = `595 tuning + 60 holdout + 60 m10fresh2`；外加 **2 套 120 通**第 2 阶同剧本交代配对对照集 `m10tune_r03` 与 `m10tune_r05`），覆盖十种语音语言（`zh`、`en`、`fr`、`ru`、`ar`、`ja`、`ko`、`yue`、`ms`、`en-SG`）以及人类来电（`human`）与外部语音 agent 来电（`external_agent`）。详见 [data/README.md](data/README.md)。
+全库共维护 14 套、**835 通**真实 `gpt-live-1.1` 通话录音，其中 **12 套 715 通主测评集**（调优 595 通、留出 60 通、全新场景新鲜集 `m10fresh2` 60 通），外加 **2 套 120 通**同剧本提示词重录对照集（`m10tune_r03` 与 `m10tune_r05`）。语种覆盖中文（`zh`）、英语（`en`）、法语（`fr`）、俄语（`ru`）、阿拉伯语（`ar`）、日语（`ja`）、韩语（`ko`）、粤语（`yue`）、马来语（`ms`）与新加坡口音英语（`en-SG`）十种语言，来电方覆盖真人角色与外部自动语音系统。详见 [data/README.md](data/README.md)。
 
 ## 目录
 
-| 路径 | 写什么 |
+| 路径 | 放什么 |
 | --- | --- |
-| [problem.md](problem.md) | 问题定义：两段拓扑不变式、三类人指标、评分器 v2 四类读数、判定参数、上下界与误差预算 |
-| [data/](data/README.md) | 测评集：Hugging Face 数据集卡、14 套 835 通清单、十语种与非平行分布外录音、三版五模型难度定级与旁路判定层 |
-| `bench/` | 评测脚本：`outcomes.mjs`、`replay.mjs`、`readings.mjs`（评分器 v2）、`compare.mjs`（家族聚类 TOST + Holm 护栏）及 `candidates/` |
-| [rounds/](rounds/README.md) | 台账、第 1 至第 8 轮实测 JSON/Markdown、两批新鲜集终验与 `ablation-v3.json` 全切片消融读数 |
-| `prereg/` | 预先登记（含路线图卡评论链接、UTC 时刻与预锁定语料 sha256） |
-| [papers/frugal-hybrid-exchange-judge/](papers/frugal-hybrid-exchange-judge/README.md) | 现行版本（`shipped-r08-ablated`）方法论文（零手打结果数字，全自动交叉断言插数）；历史方法论文在 [papers/two-order-closing-automaton/](papers/two-order-closing-automaton/README.md) 与 [papers/closing-exchange/](papers/closing-exchange/README.md) |
+| [problem.md](problem.md) | 问题定义、不变式、三类人指标、评分器 v2 四类读数、统计判定参数与误差预算 |
+| [data/](data/README.md) | 数据集卡、14 套 835 通清单、十语种与全新场景录音、三版五模型难度定级及旁路判定层 |
+| `bench/` | 评测与对账脚本：`outcomes.mjs`、`replay.mjs`、`readings.mjs`、`compare.mjs`、`build-trend-svg.mjs` 及 `candidates/` |
+| [rounds/](rounds/README.md) | 八轮爬山台账、两批新鲜集终验记录、`ablation-v3.json` 全切片消融读数与首页趋势图 `trend.svg` |
+| `prereg/` | 每次留出与新鲜集检验前的预先登记（含卡评论链接、UTC 时刻与语料 sha256） |
+| [papers/frugal-hybrid-exchange-judge/](papers/frugal-hybrid-exchange-judge/README.md) | 现行版本（`shipped-r08-ablated`）方法论文，前两代方法论文在 [papers/two-order-closing-automaton/](papers/two-order-closing-automaton/README.md) 与 [papers/closing-exchange/](papers/closing-exchange/README.md) |
 | [report/](report/README.md) | 技术报告这一章（上层只写现行版本，`archive/` 归档换下的历史版本） |
-| [sources.md](sources.md) | 来源登记（`L01` 至 `L42`） |
+| [sources.md](sources.md) | 外部文献与工业界做法登记（`L01` 至 `L42`） |
 
 ## 下一程待做的
 
-1. **新一批独立留出集、新鲜集与外部语音 agent `L3` 对抗题**：`m10hold`（5/5 次已满）与 `m10fresh2`（1/1 次只读已完成）均已结束当程使命；下一程需将 `m10fresh2` 降入调优池，专门围绕「外部自动语音单向办结播报加助手礼貌感谢无告别词」以及真人式长停顿新建独立留出集与新鲜集。
-2. **真人语音漂移哨兵**：补充少量经本人同意的真人十语种自然通话（含笑声、清嗓、多人环境音与犹豫停顿）作为声学漂移哨兵。
-3. **跨厂商测验组 `panel-v2`**：待接入多供应商网关默认密钥后，在难度测验组中加入非 OpenAI 家族模型（如 Claude、DeepSeek、Gemini）升级为跨厂商逐前缀因果测验组。
+1. **新录下一批留出集、新鲜集与外部自动语音收尾难题**：`m10hold`（5/5 已满）与 `m10fresh2`（1/1 已读）都已走完使命。下一程先把 `m10fresh2` 降进调优池，再围绕「外部自动语音播报完正事直接收线、助手只礼貌道谢没说再见」和真人式长犹豫停顿专门录一批新数据。
+2. **补充真人自然通话哨兵**：征集少量经本人同意的十语种真人实打录音（含笑声、清嗓、旁人插话与长停顿），当做线上声学漂移监控哨兵。
+3. **扩建跨厂商难度测验组 `panel-v2`**：待多供应商网关默认密钥就位后，往难度测验组里补入 Claude、DeepSeek、Gemini 等非 OpenAI 家族模型。
 
 返回 [优化区](../README.md)。

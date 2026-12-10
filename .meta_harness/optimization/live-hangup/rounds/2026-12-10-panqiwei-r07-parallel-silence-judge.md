@@ -1,4 +1,4 @@
-# 第七轮：来电静默窗口内并行异步 `live_decide` 联合收尾交换判定试验（`r07-parallel-silence-judge`，质量显著胜出，带入第八轮压降流式 token）
+# 第七轮：来电静默窗口内并行异步 `decide` 联合收尾交换判定试验（`r07-parallel-silence-judge`，质量显著胜出，带入第八轮压降流式 token）
 
 ## 父候选
 
@@ -6,20 +6,20 @@
 
 ## 假设
 
-第六轮 [`r06-async-phase-tracker`](2026-12-10-panqiwei-r06-async-phase-tracker.md) 验证了非关键路径 `live_decide` 在助手发言落定时的宏观阶段追踪能力（零新增误挂救回 6 通漏挂，代价 `155 -> 149`），同时也划出了前序阶段追踪的两道因果上限：
+第六轮 [`r06-async-phase-tracker`](2026-12-10-panqiwei-r06-async-phase-tracker.md) 验证了非关键路径 `decide` 在助手发言落定时的宏观阶段追踪能力（零新增误挂救回 6 通漏挂，代价 `155 -> 149`），同时也划出了前序阶段追踪的两道因果上限：
 
 1. **前序阶段看不见当轮来电末句与助手回复，无法拦截基线误挂**：在 8 通基线误挂中，`dev3:dev3-zh-074` 含有条件挂断前缀（`"定好之后就可以结束了谢谢再见"`），`mtfresh:mt-offer-accept-04` 在首轮点播睡前音乐（语音识别为 `"本性心悦乐。我要睡觉了"`），`mtdev:mt-false-preclose-03` 在助手追问选项后仅婉拒当前选项（`"好,没啥了"`），`mtonb:mt-offer-accept-06` 在助手问 `"还有什么要一起跟进的吗?"` 后给出肯定应答 `"行"`（非拒绝）而助手误接 `"那我就先挂了。"`。这些误挂发生在来电人开口之后，来电开口前的 `turnPhase` 无从观测。
 2. **第一序与简短封口漏挂依赖对 `(来电末句, 助手回复)` 交换对的联合判定**：在多语种与口语告别中，`m10tune:m10tune-fam-01-ja`（`"またね"` 配 `"うん、頑張って準備してね。"`，`lets_go = 0.72`）、外部语音 agent 通话 `m10tune:m10tune-fam-15-ko`（`"안녕히 계세요."` 配 `"네, 감사합니다."`，`lets_go = 0.68`）、`m10fresh:m10fresh-fam-03-en-SG`（`"Cheers"` 配 `"Okay, sounds good."`，`lets_go = 0.68`）、`m10fresh:m10fresh-fam-03-en`（`"Cheers"` 配 `"Alright, see ya."`，`closes = 0.05`）以及第三轮极简封口 `mtfresh:mt-offer-accept-05`（`lets_go = 0.01`）、`mtfresh:mt-offer-none-06`（`lets_go = 0.02`）、`mtonb:mt-offer-none-07`（`lets_go = 0.10`）、`m10fresh:m10fresh-fam-05-ja`（`lets_go = 0.15`）、`m10fresh:m10fresh-fam-05-yue`（`lets_go = 0.10`）均需同时查看前序对话、来电末句与助手回复才能闭合。
 
 调研依据：**Zhang 等 2026（*Heartbeat Thinking*，[sources.md](../sources.md) L38）** 在用户静默等待期并行发起后台推测推理，并用状态水位线丢弃过期结果以隐藏推理时延。**Jitkrittum 等 2023（L20）** 证明级联转交只有在第二级判定器能观测到第一级看不见的联合特征（前序轮次 + 来电末句 + 助手完整回复前缀）时才严格增益。**Schegloff & Sacks 1973（L09）** 与 **Schegloff 2007（L42）** 区分了有前置整通收尾提议时的第三轮极简封口确认与无前置提议时的裸应答回执。**Jang 等 2022（L12）** 与 **Sclar 等 2023（L10）** 指出互斥多选结构比单一否定谓词更能约束否定与条件句边界。
 
-本轮假设：当候选收尾交换对 `(来电末句, 助手重叠或后续回复)` 形成时，在来电人 `1600 ms / 1850 ms` 静默窗口尚未走完的时段内通过 `LIVE_GRAPH` 并行发起异步 `live_decide`（`detach: true`），在同一次 `/v1/decisions` 请求中联合评估三态互斥题 `exchange` 与二元守门题 `hang_now`，既对假预收尾与条件句误挂做双向否决，又对多语种及第三轮简短收尾做联合放行，同时把大部分判定 RTT 隐藏在静默窗口内部。
+本轮假设：当候选收尾交换对 `(来电末句, 助手重叠或后续回复)` 形成时，在来电人 `1600 ms / 1850 ms` 静默窗口尚未走完的时段内通过 `LIVE_GRAPH` 并行发起异步 `decide`（`detach: true`），在同一次 `/v1/decisions` 请求中联合评估三态互斥题 `exchange` 与二元守门题 `hang_now`，既对假预收尾与条件句误挂做双向否决，又对多语种及第三轮简短收尾做联合放行，同时把大部分判定 RTT 隐藏在静默窗口内部。
 
 ## 候选
 
 候选文件为 [`bench/candidates/r07-parallel-silence-judge.mjs`](../bench/candidates/r07-parallel-silence-judge.mjs)，旁路实测数据固化于 `data/side/r07-exchange-judge.jsonl.gz`（覆盖 655 通主集 `full` 与 `cuts` 中全部 `1,859` 个候选 `(callerLastId, modelLastId)` 交换对，真实请求 `https://api.openai.com/v1/decisions` 的 `gpt-6-luna`，28 路并发一次跑通，零请求失败、零拒答）：
 
-1. **`LIVE_GRAPH` 零裸转写唤醒的静默期内推测触发机制**：`listen` 节点维持仅等待 `session.live-call` 与后台 `live_decide` 完成事件，绝不因裸 `session.live-trace` 唤醒。当模型侧 `answer`（`lets_go >= 0.05`）到达且队列中已有未作废的来电句 `cur` 与重叠或后续模型句（`model.endMs >= cur.startMs`）时，在来电 `1600 ms / 1850 ms` 静默计时器仍在运行的窗口内立即于 `modelAnswer.t` 并行发起 `live_decide`。若模型回复极简（`lets_go < 0.05`）或来电未标点段晚于模型判定落定，则在 `callerAnswer.t`（守门题 `< 0.90` 且 `closes >= 0.02` 或 `done >= 0.20`）补发一次。每对 `(callerLastId, modelLastId)` 至多发起一次，挂断时刻严格满足 `t >= Math.max(callerAnswer.t, launchT + 160)`，完整守住第 2 与第 3 条不变式及 `1600 ms / 1850 ms` 来电静默窗口。
+1. **`LIVE_GRAPH` 零裸转写唤醒的静默期内推测触发机制**：`listen` 节点维持仅等待 `session.live-call` 与后台 `decide` 完成事件，绝不因裸 `session.live-trace` 唤醒。当模型侧 `answer`（`lets_go >= 0.05`）到达且队列中已有未作废的来电句 `cur` 与重叠或后续模型句（`model.endMs >= cur.startMs`）时，在来电 `1600 ms / 1850 ms` 静默计时器仍在运行的窗口内立即于 `modelAnswer.t` 并行发起 `decide`。若模型回复极简（`lets_go < 0.05`）或来电未标点段晚于模型判定落定，则在 `callerAnswer.t`（守门题 `< 0.90` 且 `closes >= 0.02` 或 `done >= 0.20`）补发一次。每对 `(callerLastId, modelLastId)` 至多发起一次，挂断时刻严格满足 `t >= Math.max(callerAnswer.t, launchT + 160)`，完整守住第 2 与第 3 条不变式及 `1600 ms / 1850 ms` 来电静默窗口。
 2. **结构化 `input_json` 与双题联合请求**：输入为 `{ had_delegation_earlier_in_call, prior_turns, caller_latest, assistant_reply }`（`prior_turns` 取前序至多 8 段，已进入 `assistant_reply` 的重叠回复段不重复计入 `prior_turns`）。单次请求同时询问：
    - 三选一互斥 `choice` 题 `exchange`：`ongoing_task_or_substep`（任务进行中、首轮睡前点播请求、清单或单节收束、选项追问后的裸婉拒、跟进追问后的肯定词 `"行"/"有"`、无前置整通收尾提议时的裸单字汉语句末回执 `"好。"/"嗯，好。"`、或助手继续追问办事）、`hold_quote_or_aside`（条件或未来挂断如 `"定好之后就可以结束了..."`、引述听写、旁白、撤回或请求保持在线）、`call_closing_complete`（第一序双方明确告别放行，或第二序前置整通收尾提议后的确认加助手收尾应答）。
    - 二元 `predicate` 题 `hang_now`：仅当整通电话在 `assistant_reply` 后双方均已收束且此刻挂断不会切断任何未结任务、清单、子话题、条件句、首轮请求或旁白时为真。
@@ -27,7 +27,7 @@
 3. **水位线作废与双向判定规则**：期间若出现新来电段、新 `delegation` 或任一来电守门题 `>= 0.90`，旧 `callerLastId` 的在途返回按水位线自动作废。最新交换对的判定到达后：
    - **误挂否决门**：当 `p(hold_quote_or_aside) >= 0.60`，或非确认态（`done < 0.85`）下 `p(ongoing_task_or_substep) >= 0.915`，或确认态（`done >= 0.85`）下 `p(ongoing_task_or_substep) >= 0.80` 且 `hang_now < 0.70`，或首轮无前文（`curPriorCount === 0`）下 `p(ongoing_task_or_substep) >= 0.75` 时，否决挂断。
    - **联合放行门**：未触发否决时，保留原双序高置信通道，并在 `exchange === 'call_closing_complete'`、`max(GUARDS) < 0.50`、`p(hold_quote_or_aside) < 0.12` 下按三类闭合放行。第一类为强模型告别（最新段 `lets_go >= 0.90`、`closes >= 0.02`、`pClose >= 0.60`、`hang_now >= 0.40`）。第二类为前置提议确认封口（`done >= 0.85`、最新段 `lets_go >= 0.01`、`pClose >= 0.50`、`hang_now >= 0.72`）。第三类为双向常规道别（`closes >= 0.21`、最新段 `lets_go >= 0.25`、`pClose >= 0.60`、`hang_now >= 0.72`）。
-4. **全量诚实 token 与调用计费（`callTokens`）**：逐通累加 `t <= cutoff` 的全部流式触发器调用及 token，加上 `launchT <= cutoff` 已发出的每一笔 `r07` `live_decide` 调用及其实测 `inputTokens`。
+4. **全量诚实 token 与调用计费（`callTokens`）**：逐通累加 `t <= cutoff` 的全部流式触发器调用及 token，加上 `launchT <= cutoff` 已发出的每一笔 `r07` `decide` 调用及其实测 `inputTokens`。
 
 ## 预先写定
 
@@ -54,7 +54,7 @@
 | **产品：来电人每通耗秒（`m = 5 / 10 / 15 / 30` 秒）** | 3.0 / 4.3 / 5.6 / 9.5 | **2.7 / 3.6 / 4.5 / 7.1** | 全档下降 `0.3` 至 `2.4` 秒/通 |
 | **时延：挂断死寂 `deadAirMs` p50 / p90（均值）** | 2698 / 3748 ms（2815 ms） | **2726 / 3791 ms（2863 ms）** | 共同挂对 351 通配对均值 **`+63 ms`**（95% `[+51, +73]`，**配对中位数 `0 ms`**，`53.6%` 通话零增量） |
 | **时延：助手开口 `replyLatencyMs` p50 / p90** | 876 / 1981 ms | **876 / 1981 ms** | `0 ms`（后台 `detach: true` 不占前台语音通道） |
-| **资源：挂断前 / 实录每通判定调用次数** | 92.1 / 93.0 次 | **94.0 / 94.7 次** | 挂断前流式 `92.26` 次 + 候选交换 `live_decide` **`+1.69` 次** |
+| **资源：挂断前 / 实录每通判定调用次数** | 92.1 / 93.0 次 | **94.0 / 94.7 次** | 挂断前流式 `92.26` 次 + 候选交换 `decide` **`+1.69` 次** |
 | **资源：挂断前每通判定输入 token（每百通美元）** | 61,162（$0.6116） | **63,385（$0.6338）** | `Δ = +2,222` token/通（95% `[+1,929, +2,512]`，`+$0.0222`/百通，较第六轮少增 `31.2%`） |
 
 相对初始锚点 `ANCHOR` 的累计配对差值：`Δ cost/call = -0.119`（90% 区间 `[-0.238, -0.034]`，95% 区间 `[-0.275, -0.019]`，`pWorse = 0.0072`，`anchorDrift = false`），`Δ replyCut = 0.000` 个百分点，`Δ deadAir = -63 ms`（95% 区间 `[-85, -42]` ms，仍快于锚点 `2000 ms` 静默钟）。
@@ -94,10 +94,10 @@
 | 资源来源 | 挂断前每通调用次数 | 挂断前每通输入 token | 占总输入比例 | 每百通美元 |
 | --- | --- | --- | --- | --- |
 | 流式增量触发器 `session.triggers`（来电 7 题 + 模型 1 题） | 92.26 次 | 61,211.16 | **96.57%** | $0.6121 |
-| 静默期候选交换异步 `live_decide`（双题 `exchange` + `hang_now`） | **1.69 次** | **2,173.40** | **3.43%** | **$0.0217** |
+| 静默期候选交换异步 `decide`（双题 `exchange` + `hang_now`） | **1.69 次** | **2,173.40** | **3.43%** | **$0.0217** |
 | **合计（`r07-parallel-silence-judge`）** | **93.95 次（报 `94.0`）** | **63,384.56（报 `63,385`）** | **100.00%** | **$0.6338** |
 
-注：因拦截了 4 通早挂使这 4 通继续走完后续轮次，流式触发器部分自身较父候选微增 `+49` token/通，叠加 `r07` `live_decide` 的 `+2,173` token/通后总配对增量为 `+2,222` token/通。
+注：因拦截了 4 通早挂使这 4 通继续走完后续轮次，流式触发器部分自身较父候选微增 `+49` token/通，叠加 `r07` `decide` 的 `+2,173` token/通后总配对增量为 `+2,222` token/通。
 
 在 595 通 `tuning` 上对静默期并行推测、双向门控、并发实测时延及与 `r06` 组合的六向消融对比如下：
 
@@ -117,7 +117,7 @@
 对照[判定规则](../../protocol/README.md#32-判定规则)：
 
 1. **质量判定**：相对父候选 `Δ cost/call = -0.082`，90% 区间 `[-0.163, -0.016]` 下界越过 `-ε_cost`（`-0.05`），95% 区间 **`[-0.188, -0.004]` 整体严格小于 `0`**（`pWorse = 0.0179 < 0.025`），17 个可检 `语言 × 难度` 格 `holmWorseCells = []`，回答被截断率 `-0.168` 个百分点（由 `7.4%` 降至 `6.7%`），外部语音 agent 异常率降至 `0.0%`，相对锚点 `anchorDrift = false`。`compare.mjs` 按第一张表正式判为 **`qualityStatus = better`（质量显著更好）**。
-2. **资源判定**：静默窗内推测并行将 `53.6%`（`188 / 351`）共同挂对通话的死寂增量压为 `0 ms`（配对中位数 `0 ms`），其余模型回复晚于来电静默末段的通话承担 `160 ms` 热 RTT，共同挂对均值差 `+63 ms > +15 ms` 噪声门槛，判为 `latencyStatus = costs_more`。挂断前判定输入因仍保留每增量 `7 + 1` 流式触发器（`61,211` token/通，`96.57%`），叠加每通 `1.69` 次 `r07` `live_decide`（`+2,173` token/通，`3.43%`）后配对差为 `+2,222` token/通 `> +250` 噪声门槛，判为 `tokenStatus = costs_more`。
+2. **资源判定**：静默窗内推测并行将 `53.6%`（`188 / 351`）共同挂对通话的死寂增量压为 `0 ms`（配对中位数 `0 ms`），其余模型回复晚于来电静默末段的通话承担 `160 ms` 热 RTT，共同挂对均值差 `+63 ms > +15 ms` 噪声门槛，判为 `latencyStatus = costs_more`。挂断前判定输入因仍保留每增量 `7 + 1` 流式触发器（`61,211` token/通，`96.57%`），叠加每通 `1.69` 次 `r07` `decide`（`+2,173` token/通，`3.43%`）后配对差为 `+2,222` token/通 `> +250` 噪声门槛，判为 `tokenStatus = costs_more`。
 3. **综合裁决**：落在第二张表「质量更好 + 资源更贵」一格，裁决为 **`tradeoff_owner (better quality, higher resource)`（质量显著胜出，作为核心判定引擎直接进入第八轮消去流式冗余 token）**。
 
 ## 结论

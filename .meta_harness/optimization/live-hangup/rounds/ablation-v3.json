@@ -1,6 +1,6 @@
 {
  "scorer": "v2",
- "candidate": "shipped-v3 (r08-ablated): 1600/1850 ms syntax-adaptive silence + 5+1 frugal stream triggers + parallel silence-window live_decide exchange judge",
+ "candidate": "shipped-v3 (r08-ablated): 1600/1850 ms syntax-adaptive silence + 5+1 frugal stream triggers + parallel silence-window decide exchange judge",
  "parent": "shipped-v2: syntax-adaptive silence (1600/1850 ms) + two-order closing exchange (closes ≥ 0.21 & lets_go ≥ 0.90, or done ≥ 0.90 & lets_go ≥ 0.71)",
  "splits": {
   "tuning": {
@@ -9,7 +9,7 @@
    "rows": [
     {
      "id": "shipped_r08_ablated",
-     "label": "定稿 shipped-r08-ablated（1.6/1.85s 句法静默钟 + 5+1 流式裁剪 + 静默窗并行 live_decide 否决与核准）",
+     "label": "定稿 shipped-r08-ablated（1.6/1.85s 句法静默钟 + 5+1 流式裁剪 + 静默窗并行 decide 否决与核准）",
      "pairedVsShippedR02": {
       "sharedRightCalls": 351,
       "deadAirMeanDeltaMs": 62.9,
@@ -264,7 +264,7 @@
     },
     {
      "id": "minus_speculative_launch",
-     "label": "去掉静默窗并行推测发起（改为静默期满后串行发起 live_decide）",
+     "label": "去掉静默窗并行推测发起（改为静默期满后串行发起 decide）",
      "pairedVsShippedR02": {
       "sharedRightCalls": 351,
       "deadAirMeanDeltaMs": 156.4,
@@ -423,7 +423,7 @@
    "rows": [
     {
      "id": "shipped_r08_ablated",
-     "label": "定稿 shipped-r08-ablated（1.6/1.85s 句法静默钟 + 5+1 流式裁剪 + 静默窗并行 live_decide 否决与核准）",
+     "label": "定稿 shipped-r08-ablated（1.6/1.85s 句法静默钟 + 5+1 流式裁剪 + 静默窗并行 decide 否决与核准）",
      "pairedVsShippedR02": {
       "sharedRightCalls": 26,
       "deadAirMeanDeltaMs": 17.5,
@@ -678,7 +678,7 @@
     },
     {
      "id": "minus_speculative_launch",
-     "label": "去掉静默窗并行推测发起（改为静默期满后串行发起 live_decide）",
+     "label": "去掉静默窗并行推测发起（改为静默期满后串行发起 decide）",
      "pairedVsShippedR02": {
       "sharedRightCalls": 26,
       "deadAirMeanDeltaMs": 158.7,
@@ -837,7 +837,7 @@
    "rows": [
     {
      "id": "shipped_r08_ablated",
-     "label": "定稿 shipped-r08-ablated（1.6/1.85s 句法静默钟 + 5+1 流式裁剪 + 静默窗并行 live_decide 否决与核准）",
+     "label": "定稿 shipped-r08-ablated（1.6/1.85s 句法静默钟 + 5+1 流式裁剪 + 静默窗并行 decide 否决与核准）",
      "pairedVsShippedR02": {
       "sharedRightCalls": 25,
       "deadAirMeanDeltaMs": 28.4,
@@ -1092,7 +1092,7 @@
     },
     {
      "id": "minus_speculative_launch",
-     "label": "去掉静默窗并行推测发起（改为静默期满后串行发起 live_decide）",
+     "label": "去掉静默窗并行推测发起（改为静默期满后串行发起 decide）",
      "pairedVsShippedR02": {
       "sharedRightCalls": 25,
       "deadAirMeanDeltaMs": 160,

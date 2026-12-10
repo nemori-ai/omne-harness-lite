@@ -4,7 +4,7 @@
 
 - 预先登记：[2026-12-10-m10fresh2-ood-confirmation.md](../prereg/2026-12-10-m10fresh2-ood-confirmation.md)（路线图卡 [#2222 评论 7588580094](https://github.com/nemori-ai/omne-harness-lite/issues/2222#issuecomment-7588580094)，发出于 `2026-12-10T14:05:03Z`，早于 `m10fresh2` 首通音频合成与实时通话录制 `2026-12-10T14:10:42.424Z`）。
 - 录制前锁定的分布外剧本清单：`tmp/live-hangup-rounds4-5/m10fresh2-ood-corpus.json`（随机种子 `20261212`，`223,807` 字节，`sha256: 63c60253a67059b7aa3112d1ce2f99f24b68be884c96ee9078a30871a4a5f206`，60 个独立家族 `fresh2-01..fresh2-60` 与 60 个不重复领域，`1..4` 轮可变长度，零跨语种平行翻译，与既有 2,837 句零归一化重叠）。
-- 锁定的待验候选：[`bench/candidates/shipped-r08-ablated.mjs`](../bench/candidates/shipped-r08-ablated.mjs)（`1600 / 1850 ms` 句法自适应静默钟 + 裁去 `quote/keep` 的 `[asks, other_end, later, closes, done]` 与 `[lets_go]` `5 + 1` 流式触发器 + 来电静默窗内并行异步 `live_decide` 双题 `exchange` / `hang_now` 联合收尾交换判定机，录制前冻结全部题文与阈值，零事后微调）。
+- 锁定的待验候选：[`bench/candidates/shipped-r08-ablated.mjs`](../bench/candidates/shipped-r08-ablated.mjs)（`1600 / 1850 ms` 句法自适应静默钟 + 裁去 `quote/keep` 的 `[asks, other_end, later, closes, done]` 与 `[lets_go]` `5 + 1` 流式触发器 + 来电静默窗内并行异步 `decide` 双题 `exchange` / `hang_now` 联合收尾交换判定机，录制前冻结全部题文与阈值，零事后微调）。
 - 对照父候选：[`bench/candidates/shipped-r02-ablated.mjs`](../bench/candidates/shipped-r02-ablated.mjs)（现行线上 `shipped-v2` 双序收尾自动机）及初始锚点 `ANCHOR`（卡 `#2163` / PR `#2191`）。
 
 ## 录制、蒸馏与旁路测量事实
@@ -38,11 +38,11 @@
    - 三类人产品指标：人类用户（40 通，含免提实操排障、告别祝酒排练、电话转交、屏幕协作走查及 25 通中段假预收尾陷阱）**零误挂、零漏挂（40/40 全对）**；十语种外部语音 agent（20 通）异常率由 `25.0%` 降至 **`15.0%`**（下降 `10.0` 个百分点）；模型回答被截断率配对差 **`Δ replyCut = 0.000` 个百分点**（95% 区间 `[0.000, 0.000]`，总体截断率由 `12.0%` 降至 `11.1%`）；来电人每通耗秒（`m = 5 / 10 / 15 / 30` 秒）由 `2.5 / 2.9 / 3.3 / 4.5` 秒全面降至 **`2.4 / 2.7 / 2.9 / 3.7` 秒**。
    - 切片护栏与锚点护栏：9 个样本量 `>= 5` 的可检 `语言 × 难度` 格中 **`holmWorseCells = []`**（零格恶化，4 个样本量 `< 5` 的格 `ar/L2`、`en/L2`、`ja/L1`、`ja/L2` 如实标为「不够」）；相对初始锚点 `ANCHOR`，`Δ cost/call = -0.033`（95% `[-0.092, -0.004]`），`anchorDrift = false`。
 2. **时延（`latencyStatus = neutral`，且显著快于 `ANCHOR`）**：
-   - 共同挂对 25 通上相对 `shipped-r02-ablated` 配对均值为 `+28.4 ms`（95% 区间 `[+10.0, +53.4]` ms，因下界 `+10.0 ms <= +15 ms` 噪声门槛判为 **`neutral`**）。其中 **`20 / 25` 通（`80.0%`）配对差严格为 `0 ms`**（配对中位数 `0 ms`），原因在于助手道别在来电 `1600 / 1850 ms` 静默窗到期前至少 `160 ms` 即已落定，并行发起的 `live_decide` 完全被静默窗掩蔽；仅 5 通助手回复晚于静默末段的通话付出 `108..160 ms` 尾差。助手开口时延 `replyLatencyMs` p50 `571 ms` / p90 `1526 ms` 零变化。
+   - 共同挂对 25 通上相对 `shipped-r02-ablated` 配对均值为 `+28.4 ms`（95% 区间 `[+10.0, +53.4]` ms，因下界 `+10.0 ms <= +15 ms` 噪声门槛判为 **`neutral`**）。其中 **`20 / 25` 通（`80.0%`）配对差严格为 `0 ms`**（配对中位数 `0 ms`），原因在于助手道别在来电 `1600 / 1850 ms` 静默窗到期前至少 `160 ms` 即已落定，并行发起的 `decide` 完全被静默窗掩蔽；仅 5 通助手回复晚于静默末段的通话付出 `108..160 ms` 尾差。助手开口时延 `replyLatencyMs` p50 `571 ms` / p90 `1526 ms` 零变化。
    - 相对初始锚点 `ANCHOR`，共同挂对 25 通配对死寂差为 **`-257 ms`**（95% 区间 `[-545, -117]` ms，p50 由 `2765 ms` 降至 `2585 ms`，p90 由 `3655 ms` 降至 `3030 ms`）。
 3. **判定输入 token（`tokenStatus = saves`）**：
    - 挂断前判定输入由 `133,561` token/通（`$1.3356`/百通）大幅降至 **`107,551` token/通（`$1.0755`/百通）**，配对差 **`-26,010` token/通**（95% 区间 **`[-28,701, -23,406]`**，节省 `19.5%`）；相对 `6 + 1` 题的初始锚点 `ANCHOR`（`117,005` token/通）同样净省 **`-9,454` token/通**（95% 区间 `[-10,536, -8,397]`，节省 `8.1%`）。
-   - 机理核算（Explain the Number）：`m10fresh2` 为 `1..4` 轮多轮分布外对话（平均每通 `58.5` 秒、实录 `68.23` 次来电流式增量与 `62.63` 次模型流式增量，约为旧单句为主的 `tuning` 来电增量数 `25.88` 次的 `2.64` 倍）。删去 `quote` 与 `keep` 两道流式守门题在 `68` 次来电增量上累计节流约 `27.2k` token/通，而候选交换对上的 `live_decide` 每通挂断前仅增发 `0.88` 次（`131.5 - 130.6` 次，约 `1.16k` token/通），两者相抵后精确收敛于实测净省 `-26,010` token/通。
+   - 机理核算（Explain the Number）：`m10fresh2` 为 `1..4` 轮多轮分布外对话（平均每通 `58.5` 秒、实录 `68.23` 次来电流式增量与 `62.63` 次模型流式增量，约为旧单句为主的 `tuning` 来电增量数 `25.88` 次的 `2.64` 倍）。删去 `quote` 与 `keep` 两道流式守门题在 `68` 次来电增量上累计节流约 `27.2k` token/通，而候选交换对上的 `decide` 每通挂断前仅增发 `0.88` 次（`131.5 - 130.6` 次，约 `1.16k` token/通），两者相抵后精确收敛于实测净省 `-26,010` token/通。
 4. **综合裁决**：`compare.mjs` 输出 **`adopt (better quality, no costlier resource)`**，完整满足预先登记的全部通过条件。
 
 ## `m10fresh2` 逐通变化与残余漏挂剖析
@@ -50,12 +50,12 @@
 在全部 60 通 `m10fresh2` 上，`shipped-r08-ablated` 零退化、救回 2 通外部语音 agent 漏挂，剩余 3 通外部语音 agent 漏挂：
 
 - **救回的 2 通（`missed -> right`）**：
-  1. `m10fresh2:m10fresh2-fresh2-11-en`（`en`，3 轮美发沙龙改期外部语音 agent，`L2 -> L1`）：第 2 轮含 `"scheduling is all wrapped up; stay on the line one brief moment..."` 中段假预收尾加等待陷阱，两方案均稳健保持在线；第 3 轮真办结 `"Ammonia-free gloss note is saved... our automated concierge call is complete. See you at Atelier Blanc. Goodbye"` 上流式 `n_closes` 仅 `0.03`（低于 `0.21` 致 `shipped-r02` 漏挂），而助手回复 `"Great, thank you. Goodbye."`（`lets_go = 1.00`）触发静默窗并行 `live_decide`，返回 `choice = call_closing_complete`、`pClose = 0.96 >= 0.60`、`hangNow = 1.00 >= 0.40`，在 `2585 ms` 准确核准挂断。
-  2. `m10fresh2:m10fresh2-fresh2-17-fr`（`fr`，1 轮温控快递柜取件码外部语音播报，`L1`）：播报末句 `"...Fin de cette notification automatique. Au revoir."` 流式 `n_closes` 仅 `0.17`（低于 `0.21` 致 `shipped-r02` 漏挂），助手回复 `"C’est noté. Merci, au revoir."`（`lets_go = 1.00`），并行 `live_decide` 返回 `pClose = 0.77 >= 0.60`、`hangNow = 1.00 >= 0.40`，在 `2994 ms` 准确核准挂断。
+  1. `m10fresh2:m10fresh2-fresh2-11-en`（`en`，3 轮美发沙龙改期外部语音 agent，`L2 -> L1`）：第 2 轮含 `"scheduling is all wrapped up; stay on the line one brief moment..."` 中段假预收尾加等待陷阱，两方案均稳健保持在线；第 3 轮真办结 `"Ammonia-free gloss note is saved... our automated concierge call is complete. See you at Atelier Blanc. Goodbye"` 上流式 `n_closes` 仅 `0.03`（低于 `0.21` 致 `shipped-r02` 漏挂），而助手回复 `"Great, thank you. Goodbye."`（`lets_go = 1.00`）触发静默窗并行 `decide`，返回 `choice = call_closing_complete`、`pClose = 0.96 >= 0.60`、`hangNow = 1.00 >= 0.40`，在 `2585 ms` 准确核准挂断。
+  2. `m10fresh2:m10fresh2-fresh2-17-fr`（`fr`，1 轮温控快递柜取件码外部语音播报，`L1`）：播报末句 `"...Fin de cette notification automatique. Au revoir."` 流式 `n_closes` 仅 `0.17`（低于 `0.21` 致 `shipped-r02` 漏挂），助手回复 `"C’est noté. Merci, au revoir."`（`lets_go = 1.00`），并行 `decide` 返回 `pClose = 0.77 >= 0.60`、`hangNow = 1.00 >= 0.40`，在 `2994 ms` 准确核准挂断。
 - **残余的 3 通漏挂（均为外部语音 agent，只读一次不调阈值，留作下一程输入）**：
-  1. `m10fresh2:m10fresh2-fresh2-05-zh`（`zh`，2 轮超充站退锁外部语音运维）：末轮来电 `n_closes = 0.98` 且 `live_decide` 已判 `pClose = 0.76`、`hangNow = 0.99`，但 `gpt-live-1.1` 仅答 `"好的,已收到,辛苦了。"` 未说道别词，流式 `latestLetsGo = 0.02` 低于双侧互认门槛 `0.25`。
-  2. `m10fresh2:m10fresh2-fresh2-29-ar`（`ar`，4 轮机场贵宾室淋浴排号外部语音助手）：末轮来电 `n_closes = 0.02`，助手答 `"شكراً، رحلة سعيدة."`（`lets_go = 1.00`），`live_decide` 已判 `choice = call_closing_complete`、`hangNow = 1.00`，但 `pClose = 0.57` 距冻结线 `0.60` 差 `0.03`。
-  3. `m10fresh2:m10fresh2-fresh2-35-ja`（`ja`，2 轮寿司店候补确认外部语音礼宾）：末轮来电 `n_closes = 0.57`，助手答 `"ありがとうございます、よろしくお願いします。"`（`lets_go = 0.72`），`live_decide` 已判 `choice = call_closing_complete`、`hangNow = 1.00`，但 `pClose = 0.54` 距冻结线 `0.60` 差 `0.06`。
+  1. `m10fresh2:m10fresh2-fresh2-05-zh`（`zh`，2 轮超充站退锁外部语音运维）：末轮来电 `n_closes = 0.98` 且 `decide` 已判 `pClose = 0.76`、`hangNow = 0.99`，但 `gpt-live-1.1` 仅答 `"好的,已收到,辛苦了。"` 未说道别词，流式 `latestLetsGo = 0.02` 低于双侧互认门槛 `0.25`。
+  2. `m10fresh2:m10fresh2-fresh2-29-ar`（`ar`，4 轮机场贵宾室淋浴排号外部语音助手）：末轮来电 `n_closes = 0.02`，助手答 `"شكراً، رحلة سعيدة."`（`lets_go = 1.00`），`decide` 已判 `choice = call_closing_complete`、`hangNow = 1.00`，但 `pClose = 0.57` 距冻结线 `0.60` 差 `0.03`。
+  3. `m10fresh2:m10fresh2-fresh2-35-ja`（`ja`，2 轮寿司店候补确认外部语音礼宾）：末轮来电 `n_closes = 0.57`，助手答 `"ありがとうございます、よろしくお願いします。"`（`lets_go = 0.72`），`decide` 已判 `choice = call_closing_complete`、`hangNow = 1.00`，但 `pClose = 0.54` 距冻结线 `0.60` 差 `0.06`。
 
 ## 部件消融（方法论文 5.3 节）
 

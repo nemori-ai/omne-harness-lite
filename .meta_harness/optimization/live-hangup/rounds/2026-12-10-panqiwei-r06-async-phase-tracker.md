@@ -1,4 +1,4 @@
-# 第六轮：助手轮次落定非关键路径异步 `live_decide` 宏观阶段状态追踪试验（`r06-async-phase-tracker`，保留现行并转入第七、八轮组合）
+# 第六轮：助手轮次落定非关键路径异步 `decide` 宏观阶段状态追踪试验（`r06-async-phase-tracker`，保留现行并转入第七、八轮组合）
 
 ## 父候选
 
@@ -13,13 +13,13 @@
 
 调研依据：**Li & Chu 2026（*Decoupling Turn-Taking from Semantics*，[sources.md](../sources.md) L39）** 主张把全双工轮次静默切分与有限状态机的语义对话状态追踪显式解耦；**Zhou 等 2026（*S-MARC*，L40）** 通过因果流式推理同时追踪宏观任务目标与微观即时响应；**Zhang 等 2026（*Heartbeat Thinking*，L38）** 在用户听话与说话的非关键路径时刻异步发起后台状态推理，靠水位线因果消费结果而不阻塞主回路；**Schegloff 2007（L42）** 指出序列收尾第三轮简短封口仅在前两轮已完成「整通预收尾提议 + 来电确认」时成立。
 
-本轮开启第二段（`LIVE_GRAPH` 异步 `live_decide` 持续上下文感知状态判定机），单独检验一项机制：在每次助手发言片段落定时（来电人正在收听或准备开口，不处挂断静默关键路径上，因此对挂断死寂增加 `0 ms`），异步发起一次结构化 `input_json` 的 `live_decide`（`detach: true`），追踪宏观对话阶段 `phase`，用因果到达的 `turnPhase` 门控双序收尾自动机。
+本轮开启第二段（`LIVE_GRAPH` 异步 `decide` 持续上下文感知状态判定机），单独检验一项机制：在每次助手发言片段落定时（来电人正在收听或准备开口，不处挂断静默关键路径上，因此对挂断死寂增加 `0 ms`），异步发起一次结构化 `input_json` 的 `decide`（`detach: true`），追踪宏观对话阶段 `phase`，用因果到达的 `turnPhase` 门控双序收尾自动机。
 
 ## 候选
 
 候选文件为 [`bench/candidates/r06-async-phase-tracker.mjs`](../bench/candidates/r06-async-phase-tracker.mjs)，旁路实测数据固化于 `data/side/r06-phase-tracker.jsonl.gz`（覆盖 655 通主集 `full` 与 `cuts` 中全部 `4,408` 个唯一模型落定片段，真实请求 `https://api.openai.com/v1/decisions` 的 `gpt-6-luna`，零请求失败、零拒答）：
 
-1. **非关键路径结构化 `live_decide` 阶段题 `phase`**：每当模型片段落定（`fact.kind === 'segment' && fact.who === 'model'`），向 `/v1/decisions` 发送结构化 `input_json` `{ has_delegation: hadDelegationSoFar, turns: turnsUpToHere.slice(-10) }`，问单道四选一 `choice` 题 `phase`：
+1. **非关键路径结构化 `decide` 阶段题 `phase`**：每当模型片段落定（`fact.kind === 'segment' && fact.who === 'model'`），向 `/v1/decisions` 发送结构化 `input_json` `{ has_delegation: hadDelegationSoFar, turns: turnsUpToHere.slice(-10) }`，问单道四选一 `choice` 题 `phase`：
    - `task_or_list`：助手正在追问澄清、记录或回读清单/听写/引文、在任务内提供选项，或任务仍在分步推进中；
    - `subtopic_wrap`：单个子话题、小节或条目刚确认或婉拒，会话内仍有其他事项或下一步敞开；
    - `whole_call_close_offered`：助手最新话语明确询问整通电话是否还需要其他帮助（非清单加项），或明确提议挂断收线；
@@ -31,7 +31,7 @@
    - 当 `turnPhase.probabilities.task_or_list >= 0.75` 或 `turnPhase.choice === 'subtopic_wrap'` 时：完全关闭第二序（`done`），仅允许明确第一序告别（`closes >= 0.21` 且严格 `lets_go >= 0.90`）；
    - 当 `turnPhase` 处于 `open_ready`（及其他非强任务态）时：保持原双序收尾门限（第一序 `closes >= 0.21` 且 `lets_go >= 0.90`，第二序 `done >= 0.90` 且 `lets_go >= 0.71`）。
    在 `tuning` 上同步比对了改配第四轮 `side/r04-calibrated-triggers.jsonl.gz` 流式触发器的组合（见下文消融表），确认现行流式触发器在零误挂增量与总代价上均严格占优。
-4. **全量诚实 token 与调用计费（`callTokens`）**：逐通累加 `t <= cutoff`（`o.hangT ?? Infinity`）的全部流式触发器调用及 token（来电 `7/6`、模型 `1`），加上 `modelFact.t <= cutoff` 已发出的每一笔 `r06` `live_decide` 调用次数及其实测 `inputTokens`（即便响应在 `cutoff` 之后返回，只要在挂断前已发出请求即全额计费）。
+4. **全量诚实 token 与调用计费（`callTokens`）**：逐通累加 `t <= cutoff`（`o.hangT ?? Infinity`）的全部流式触发器调用及 token（来电 `7/6`、模型 `1`），加上 `modelFact.t <= cutoff` 已发出的每一笔 `r06` `decide` 调用次数及其实测 `inputTokens`（即便响应在 `cutoff` 之后返回，只要在挂断前已发出请求即全额计费）。
 
 ## 预先写定
 
@@ -58,7 +58,7 @@
 | **产品：来电人每通耗秒（`m = 5 / 10 / 15 / 30` 秒）** | 3.0 / 4.3 / 5.6 / 9.5 | **2.9 / 4.2 / 5.4 / 9.2** | 全档下降 `0.1` 至 `0.3` 秒/通 |
 | **时延：挂断死寂 `deadAirMs` p50 / p90（均值）** | 2698 / 3748 ms（2815 ms） | **2698 / 3748 ms（2814 ms）** | 共同挂对 352 通配对 **`0 ms`**（95% `[0, 0]`） |
 | **时延：助手开口 `replyLatencyMs` p50 / p90** | 876 / 1981 ms | **876 / 1981 ms** | `0 ms`（后台 `detach: true` 不占前台语音通道） |
-| **资源：挂断前 / 实录每通判定调用次数** | 92.1 / 93.0 次 | **99.0 / 99.9 次** | 挂断前流式 `92.13` 次 + 轮次落定 `live_decide` **`+6.83` 次** |
+| **资源：挂断前 / 实录每通判定调用次数** | 92.1 / 93.0 次 | **99.0 / 99.9 次** | 挂断前流式 `92.13` 次 + 轮次落定 `decide` **`+6.83` 次** |
 | **资源：挂断前每通判定输入 token（每百通美元）** | 61,162（$0.6116） | **64,390（$0.6439）** | `Δ = +3,228` token/通（95% `[+3,017, +3,445]`，`+$0.0323`/百通） |
 
 相对初始锚点 `ANCHOR` 的累计配对差值：`Δ cost/call = -0.047`（90% 区间 `[-0.100, -0.013]`，95% 区间 `[-0.116, -0.011]`，`pWorse = 0.0000`，`anchorDrift = false`），`Δ deadAir = -128 ms`（95% 区间 `[-142, -114]` ms），`Δ preTok = +9,298` token/通。
@@ -86,14 +86,14 @@
 
 阈值与时延敏感度核查：`OFFERED_ACK_LETS_GO_FROM` 在 `[0.20, 0.30]`、`ACTIVE_TASK_PROB_FROM` 在 `[0.75, 0.85]` 整个宽平台上，595 通结局逐通完全不变（均为上述 6 通纯正收益，`cost = 149`）；因果到达延迟由热连接 `160 ms` 换为 28 路高负载实测逐段 `latencyMs`（p50 `223 ms`），595 通结局同样 `0` 通差异。
 
-### 流式触发器与 `live_decide` 的 token 拆解及与第四轮触发器的交叉消融
+### 流式触发器与 `decide` 的 token 拆解及与第四轮触发器的交叉消融
 
 把 `r06-async-phase-tracker` 在 595 通上的挂断前调用与输入 token 按来源拆开：
 
 | 资源来源 | 挂断前每通调用次数 | 挂断前每通输入 token | 占总输入比例 | 每百通美元 |
 | --- | --- | --- | --- | --- |
 | 流式增量触发器 `session.triggers`（来电 7 题 + 模型 1 题） | 92.13 次 | 61,162.28 | **94.99%** | $0.6116 |
-| 轮次落定异步 `live_decide`（结构化 `input_json` 单题 `phase`） | **6.83 次** | **3,227.93** | **5.01%** | **$0.0323** |
+| 轮次落定异步 `decide`（结构化 `input_json` 单题 `phase`） | **6.83 次** | **3,227.93** | **5.01%** | **$0.0323** |
 | **合计（`r06-async-phase-tracker`）** | **98.96 次（报 `99.0`）** | **64,390.21（报 `64,390`）** | **100.00%** | **$0.6439** |
 
 在 595 通 `tuning` 上同步检验将 `r06` 阶段门控叠加在第四轮 `r04` 流式触发器之上的交叉消融，以回答为何现行流式触发器配 `r06` 严格占优：
@@ -111,13 +111,13 @@
 对照[判定规则](../../protocol/README.md#32-判定规则)：
 
 1. **质量判定**：`Δ cost/call = -0.010`，95% 区间 `[-0.023, -0.002]` 整体严格小于 `0`（`pWorse = 0.0000`），且无任何 `语言 × 难度` 格变差、回答截断率 `0.000` 个百分点变化；但因预设实践等价门槛为 `ε_cost = 0.05`（在 595 通上对应 `29.75` 个代价点），其 90% 区间 `[-0.021, -0.003]` 落在 `[-0.05, +0.05]` 等价带内部，`compare.mjs` 按第一张表判为 **`qualityStatus = equivalent`（质量相当，带确定性小幅正改进）**。
-2. **资源判定**：挂断死寂配对差 `0 ms`（`latencyStatus = neutral`）；挂断前判定输入因在保留每增量流式触发（`61,162` token/通）的同时叠加了每轮落定 `live_decide`（`+3,228` token/通 > `+250` 噪声门槛），判为 **`tokenStatus = costs_more`**。
+2. **资源判定**：挂断死寂配对差 `0 ms`（`latencyStatus = neutral`）；挂断前判定输入因在保留每增量流式触发（`61,162` token/通）的同时叠加了每轮落定 `decide`（`+3,228` token/通 > `+250` 噪声门槛），判为 **`tokenStatus = costs_more`**。
 3. **综合裁决**：落在第二张表「质量相当 + 时延相当 + token 更贵」一格，裁决为 **`keep_current`（单轮不单独采纳，保留 `shipped-r02-ablated` 为对照基线，把已验证的 `phase` 状态机直接带入第七、八轮组合）**。
 
 ## 结论
 
-**单轮不单独合入产品，保留 `shipped-r02-ablated` 为对比父候选，将 `r06` 已实测验证的 `live_decide` 宏观阶段信号带入第 7 轮与第 8 轮。** 本轮零消耗留出集预算，为第二段状态判定机拿到了三条决定性的机制与量化证据：
+**单轮不单独合入产品，保留 `shipped-r02-ablated` 为对比父候选，将 `r06` 已实测验证的 `decide` 宏观阶段信号带入第 7 轮与第 8 轮。** 本轮零消耗留出集预算，为第二段状态判定机拿到了三条决定性的机制与量化证据：
 
-1. **非关键路径 `live_decide` 宏观阶段消歧有效且零死寂代价**：仅用每通平均 `6.83` 次、合计 `3,228` token 的轮次落定结构化 `choice` 调用，`gpt-6-luna` 就能以 `p = 0.89..0.98` 把字面同为 `"还有别的吗?"` / `"¿Algo más?"` 的清单追问（`task_or_list`）与整通收尾提议（`whole_call_close_offered`）干净分开，在 `0 ms` 死寂增量、零新增误挂的前提下救回 6 通 `L2/L3` 多轮与多语种三轮收尾漏挂（`pWorse = 0.0000`）。
+1. **非关键路径 `decide` 宏观阶段消歧有效且零死寂代价**：仅用每通平均 `6.83` 次、合计 `3,228` token 的轮次落定结构化 `choice` 调用，`gpt-6-luna` 就能以 `p = 0.89..0.98` 把字面同为 `"还有别的吗?"` / `"¿Algo más?"` 的清单追问（`task_or_list`）与整通收尾提议（`whole_call_close_offered`）干净分开，在 `0 ms` 死寂增量、零新增误挂的前提下救回 6 通 `L2/L3` 多轮与多语种三轮收尾漏挂（`pWorse = 0.0000`）。
 2. **前序阶段与当轮静默期判定的精确职责边界（直指第 7 轮 `r07-parallel-silence-judge`）**：前序助手落定时的 `turnPhase` 只能刻画来电人开口前的对话阶段，因此能解决 `whole_call_close_offered` 后的极简确认（除了 `shipped` `lets_go` 低至 `0.01..0.15` 的 `mt-offer-accept-05`、`mtonb:mt-offer-none-07`、`m10fresh-fam-05-yue`），却无法在来电人开口前预知 `open_ready` 下的分步假预收尾（`mt-false-preclose-02`）、无法消解父候选原有的 8 通误挂（如 `mt-false-preclose-03/04`、`mtonb:mt-offer-accept-06`），也无法救回非预收尾阶段的简短告别回应（`m10tune-fam-01-ja`、`m10tune-fam-15-ko`、`m10fresh-fam-05-ja/en-SG`）。这些剩余误差全部需要把**当前来电收尾句文本**连同前序 `phase` 一起送入来电 `1.6 / 1.85` 秒静默窗口内并行发起的 `r07-parallel-silence-judge`。
-3. **token 瓶颈不在轮次级 `live_decide` 而在逐增量盲问（直指第 8 轮 `r08-frugal-hybrid-state-machine`）**：本轮全通轮次级 `live_decide` 仅占总输入 token 的 **`5.01%`**（`3,228 / 64,390`），而 `94.99%`（`61,162` token/通，`92.13` 次调用）消耗在每个流式转写增量上重复询问 `7 + 1` 道触发题。第 8 轮将流内触发器裁剪为轻量粗筛门并交由轮次/静默期异步 `live_decide` 接管后，可直接把每通判定 token 压降 `70%` 以上，一举跨过资源节省门槛。
+3. **token 瓶颈不在轮次级 `decide` 而在逐增量盲问（直指第 8 轮 `r08-frugal-hybrid-state-machine`）**：本轮全通轮次级 `decide` 仅占总输入 token 的 **`5.01%`**（`3,228 / 64,390`），而 `94.99%`（`61,162` token/通，`92.13` 次调用）消耗在每个流式转写增量上重复询问 `7 + 1` 道触发题。第 8 轮将流内触发器裁剪为轻量粗筛门并交由轮次/静默期异步 `decide` 接管后，可直接把每通判定 token 压降 `70%` 以上，一举跨过资源节省门槛。
