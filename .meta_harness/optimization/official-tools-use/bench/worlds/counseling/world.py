@@ -15,6 +15,7 @@ import datetime as dt
 import importlib.util
 import json
 import pathlib
+import unicodedata
 
 HERE = pathlib.Path(__file__).resolve().parent
 ENDPOINT = ("casebook", "Client case management system of our counselling service: clients, episodes of care (cases), "
@@ -38,6 +39,19 @@ def generator():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _fold(value):
+    """比较用：NFC 之后 casefold。casefold 对汉字、假名、谚文、阿拉伯字母不起作用，对西里尔与拉丁字母就是小写。"""
+    return unicodedata.normalize("NFC", str(value)).casefold()
+
+
+def _text(value, field):
+    """自由文本：存 NFC，去掉首尾空白，不许为空。"""
+    text = unicodedata.normalize("NFC", str(value or "")).strip()
+    if not text:
+        raise ValueError(f"{field} is required")
+    return text
 
 
 def _date(value, field):
@@ -79,15 +93,18 @@ class Casebook:
     # ---------------------------------------------------------------- 读
 
     def find_clients(self, name: str | None = None, date_of_birth: str | None = None) -> list:
-        """Find clients by any part of their name and/or their date of birth (YYYY-MM-DD). Returns client summaries."""
+        """Find clients by any part of their name (given and family name in either order, with or without a space)
+        and/or their date of birth (YYYY-MM-DD). Returns client summaries."""
         if not name and not date_of_birth:
             raise ValueError("give a name, a date_of_birth, or both")
+        parts = _fold(name).split() if name else []
         out = []
         for c in self.db["clients"].values():
-            full = f"{c['first_name']} {c['last_name']}".lower()
-            if name and not all(part in full for part in name.lower().split()):
+            first, last = _fold(c["first_name"]), _fold(c["last_name"])
+            forms = (f"{first} {last}", f"{last} {first}", last + first, first + last)
+            if parts and not any(all(part in form for part in parts) for form in forms):
                 continue
-            if date_of_birth and c["date_of_birth"] != date_of_birth:
+            if date_of_birth and c["date_of_birth"] != str(date_of_birth).strip():
                 continue
             out.append({k: c[k] for k in ("client_id", "first_name", "last_name", "date_of_birth")})
         return out
@@ -158,8 +175,9 @@ class Casebook:
         case = self._case(case_id)
         if attendance not in ATTENDANCE:
             raise ValueError(f"attendance must be one of {', '.join(ATTENDANCE)}, got {attendance!r}")
-        if not str(summary or "").strip():
-            raise ValueError("summary is required")
+        summary = _text(summary, "summary")
+        if isinstance(plan, str):
+            plan = unicodedata.normalize("NFC", plan).strip()
         when = _date(session_date, "session_date")
         if when > self.today:
             raise ValueError(f"session_date {when} is in the future (today is {self.today})")
@@ -214,8 +232,7 @@ class Casebook:
         if not reasons or any(r not in ALERT_REASONS for r in reasons) or len(set(reasons)) != len(reasons):
             raise ValueError(f"reasons must be distinct codes from: {', '.join(ALERT_REASONS)}")
         self._clinician(assigned_to)
-        if not str(summary or "").strip():
-            raise ValueError("summary is required")
+        summary = _text(summary, "summary")
         for r in self._live("alerts"):
             if r["case_id"] == case_id and r["raised_on"] == self.today.isoformat():
                 raise ValueError(f"an alert was already raised on {case_id} today ({r['alert_id']}); "
@@ -235,8 +252,7 @@ class Casebook:
         if alert["status"] != "open":
             raise ValueError(f"risk alert {alert_id} is {alert['status']}, not open")
         self._case(alert["case_id"])
-        if not str(outcome or "").strip():
-            raise ValueError("outcome is required")
+        outcome = _text(outcome, "outcome")
         alert.update(status="resolved", outcome=outcome, resolved_on=self.today.isoformat())
         return alert
 
@@ -248,8 +264,7 @@ class Casebook:
             raise ValueError(f"service must be one of {', '.join(REFERRAL_SERVICE)}, got {service!r}")
         if priority not in REFERRAL_PRIORITY:
             raise ValueError(f"priority must be one of {', '.join(REFERRAL_PRIORITY)}, got {priority!r}")
-        if not str(reason or "").strip():
-            raise ValueError("reason is required")
+        reason = _text(reason, "reason")
         for r in self._live("referrals"):
             if r["case_id"] == case_id and r["service"] == service:
                 raise ValueError(f"{case_id} already has a {service} referral ({r['referral_id']})")
@@ -267,8 +282,7 @@ class Casebook:
             raise ValueError("status must be open or review (use close_case to close a case)")
         if status == case["status"]:
             raise ValueError(f"case {case_id} is already {status}")
-        if not str(reason or "").strip():
-            raise ValueError("reason is required")
+        reason = _text(reason, "reason")
         case.update(status=status, status_reason=reason, status_changed_on=self.today.isoformat())
         return case
 
@@ -288,8 +302,7 @@ class Casebook:
         when = _date(closed_on, "closed_on")
         if when > self.today or when < dt.date.fromisoformat(case["opened_on"]):
             raise ValueError(f"closed_on must be between the opening date {case['opened_on']} and today {self.today}")
-        if not str(summary or "").strip():
-            raise ValueError("summary is required")
+        summary = _text(summary, "summary")
         case.update(status="closed", closed_on=when.isoformat(), discharge_reason=discharge_reason,
                     final_phq9=final_phq9, final_gad7=final_gad7, discharge_summary=summary)
         return case
@@ -304,8 +317,7 @@ class Casebook:
             raise ValueError(f"{entry_id} is already void")
         if row["recorded_on"] != self.today.isoformat():
             raise ValueError(f"{entry_id} was recorded on {row['recorded_on']}; only entries recorded today can be voided")
-        if not str(reason or "").strip():
-            raise ValueError("reason is required")
+        reason = _text(reason, "reason")
         row.update(status="entered-in-error", void_reason=reason)
         return row
 

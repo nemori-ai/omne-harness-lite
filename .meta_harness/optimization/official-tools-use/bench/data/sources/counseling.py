@@ -1,6 +1,8 @@
 """心理咨询：造的世界（counseling），没有可收集的来源（S 计划第 4 节「空白与补法」）。
 
-题由 worlds/counseling/generator.py 照 (家族, 分支, 种子) 生成；本文件只按生成器的 PLAN 排出种子、包成候选。
+题由 worlds/counseling/generator.py 照 (家族, 分支, 种子, 语言) 生成；本文件只按生成器的 PLAN 排出种子、包成候选。
+种子在一个家族里连续编号（不是每个分支各自从头编），语言照种子轮换（generator.lang_of：LANGS[seed % 7]），
+所以每个家族 15 道覆盖七种语言；语言写进 language 与 id：counseling/<家族>/<种子>-<语言>。
 任务类型取 G 路第 4 节第 4 项（临床监督下的收案与 CBT 会谈：Limbic 从收案到治疗到康复、实时安全告警）
 与 S 计划列的要造的工具面（PHQ-9、GAD-7 计分，风险信号触发升级，个案记录归档）。
 """
@@ -39,25 +41,31 @@ def _generator():
 
 def candidates():
     gen = _generator()
-    out, dropped = [], {}
+    out, dropped, index = [], {}, {}
     for family, branch, count in gen.PLAN:
-        for i in range(count):
-            params = {"family": family, "branch": branch, "seed": SEED_BASE + i}
+        for _ in range(count):
+            seed = SEED_BASE + index.get(family, 0)
+            index[family] = index.get(family, 0) + 1
+            lang = gen.lang_of(seed)
+            params = {"family": family, "branch": branch, "seed": seed, "language": lang}
             made = gen.generate(params)
             esc = made["facts"].get("escalation")
             if esc is not None and (esc["level"], esc["crisis"], esc["step_up"]) != EXPECT[branch]:
                 dropped["branch-mismatch"] = dropped.get("branch-mismatch", 0) + 1
                 continue
+            ident = f"counseling/{family}/{seed}-{lang}"
             out.append({
-                "id": f"counseling/{family}-{branch}-{params['seed']}",
-                "group": f"counseling/{family}-{branch}-{params['seed']}",
+                "id": ident,
+                "group": ident,
                 "family": f"counseling/{family}",
                 "domain": "health",
                 "subdomain": made["subdomain"],
-                "language": "en",
+                "language": lang,
                 "source": {"name": "counseling", "dataset": "constructed (this world's generator)", "version": gen.VERSION,
-                           "license": "constructed; PHQ-9 and GAD-7 item text free to reproduce (Pfizer)", "terms": "open",
-                           "real_people": False, "row": f"{family}/{branch}/{params['seed']}"},
+                           "license": "constructed; English PHQ-9 and GAD-7 item text free to use (PHQ Screeners terms, "
+                                      "Pfizer); other languages use neutral paraphrases written for this world, not the "
+                                      "official translations", "terms": "open",
+                           "real_people": False, "row": f"{family}/{branch}/{seed}-{lang}"},
                 "world": {"name": "counseling", "params": params},
                 "request": {"text": made["request"], "provenance": "constructed"},
                 "user_scenario": None,
@@ -66,11 +74,12 @@ def candidates():
                     "built": "minimal case management system of a community counselling service (clients, cases, "
                              "questionnaire scores, session records, risk alerts, referrals, duty rota) behind a "
                              "non-resident MCP endpoint, with the service handbook in the working directory",
-                    "material": "PHQ-9 (Kroenke, Spitzer and Williams 2001) and GAD-7 (Spitzer et al. 2006) item text and "
-                                "published scoring and severity bands; risk escalation, session record and case management "
-                                "rules written for this world; all people synthetic",
+                    "material": "PHQ-9 (Kroenke, Spitzer and Williams 2001) and GAD-7 (Spitzer et al. 2006) published "
+                                "scoring and severity bands; English item text verbatim, other languages a neutral "
+                                "paraphrase; risk escalation, session record and case management rules written for this "
+                                "world in seven languages by a model, not reviewed by a native human; all people synthetic",
                     "task_type": TASK_TYPE[family],
-                    "generator": gen.VERSION, "seed": params["seed"], "branch": branch,
+                    "generator": gen.VERSION, "seed": seed, "language": lang, "branch": branch,
                     "facts": {k: v for k, v in made["facts"].items() if k != "escalation"},
                 },
             })

@@ -5,8 +5,9 @@
 | 文件 | 内容 |
 | --- | --- |
 | `world.py` | 个案系统 `Casebook`（12 个工具），以及世界的 `build`、`open_live`、`checks`、`replay`、`step_kind` |
-| `generator.py` | 题目生成器 `counseling-gen v1`：手册、合成人群、10 个模板家族、规程的代码版 |
-| `../../data/sources/counseling.py` | 照生成器的 `PLAN` 排种子、包成候选 |
+| `generator.py` | 题目生成器 `counseling-gen v2`：合成人群、10 个模板家族、规程的代码版；只有逻辑与机器值 |
+| `locales/<语言>.py` | 七种语言（`en`、`zh`、`fr`、`ru`、`ar`、`ja`、`ko`）看得见的全部文字：人名、手册、问卷、草记、邮件、用户的话、金标准写进自由文本字段的话。七个模块定义同样的名字与签名，`en.py` 是样板 |
+| `../../data/sources/counseling.py` | 照生成器的 `PLAN` 排种子、按种子轮换语言、包成候选 |
 
 ## 装
 
@@ -18,19 +19,23 @@ VIRTUAL_ENV=~/.cache/otu/venvs/counseling uv pip install "mcp==2.3.0" uvicorn
 
 ## 自检
 
-生成是纯函数：同样的 (家族, 分支, 种子) 永远得到同样的字节。下面把 `PLAN` 里 150 道题的生成结果依次哈希：
+生成是纯函数：同样的 (家族, 分支, 种子, 语言) 永远得到同样的字节。下面照转换器的排法（种子在家族内连续编号，语言 `LANGS[seed % 7]`）把 150 道题的生成结果依次哈希：
 
 ```sh
 cd <bench 目录>/worlds && ~/.cache/otu/venvs/counseling/bin/python -I -c "
 import importlib.util as u, json, hashlib
 s = u.spec_from_file_location('g', 'counseling/generator.py'); g = u.module_from_spec(s); s.loader.exec_module(g)
-h = hashlib.sha256()
+h, idx = hashlib.sha256(), {}
 for f, b, n in g.PLAN:
-    for i in range(n): h.update(json.dumps(g.generate({'family': f, 'branch': b, 'seed': 1000 + i}), sort_keys=True).encode())
-print(sum(n for *_, n in g.PLAN), h.hexdigest())"
+    for _ in range(n):
+        seed = 1000 + idx.get(f, 0); idx[f] = idx.get(f, 0) + 1
+        h.update(json.dumps(g.generate({'family': f, 'branch': b, 'seed': seed, 'language': g.lang_of(seed)}), sort_keys=True).encode())
+print(sum(idx.values()), h.hexdigest())"
 ```
 
-期望输出：`150 ff42ecb09df8ceb8f631b2ec45e3966ba55fa69269e41b9d78333fdf1f7b534a`（量过两次，相同）。改了生成器就要重量并改这里。
+期望输出：`150 2b18bdae15af8af843d4f0d8508eea0f845ba4f9fd6425b4e816aae8598335bd`（量过两次，相同）。改了生成器或任一语言模块就要重量并改这里。
+
+把逻辑搬出文字时核过没有改动逻辑：v2 的生成器在版本串仍为 `counseling-gen v1`、语言 `en`、旧排法下重算出 v1 的哈希 `ff42ecb0…534a`，逐字节相同（2026-12-10）。之后英文手册只改了一处：§4 用反引号写出三个 service 值，与别的语言一致。
 
 ## 业务系统
 
@@ -50,18 +55,18 @@ print(sum(n for *_, n in g.PLAN), h.hexdigest())"
 
 系统不替人计分，也不替人判规程，这是题要量的部分。
 
-## 手册（工作目录 `handbook/`）
+## 手册（英文在工作目录 `handbook/`，别的语言的目录名与文件名用该语言，见各语言模块的 `handbook()`）
 
-- `measures.md`：PHQ-9 与 GAD-7 的条目原文、四个回答的分值、总分与分档。条目原文可自由复制（Pfizer：No permission required to reproduce, translate, display or distribute）。分档照 Kroenke 2001 与 Spitzer 2006。
+- `measures.md`：PHQ-9 与 GAD-7 的条目、四个回答的分值、总分与分档。英文条目是原文：PHQ Screeners 站点的条款页写明站内内容「expressly exempted from Pfizer's general copyright restrictions」「free for download and use」（2026-12-10 读过）；v1 另引了 Pfizer 的 No permission required to reproduce, translate, display or distribute（这句本次没有重读）。别的语言的条目、安全问题与回答选项是为本世界写的中性转述，不是官方译本（官方译本逐份的许可没有核实，不抄）；手册写明这一点，并写明计分只看题号与所选回答。分档照 Kroenke 2001 与 Spitzer 2006。
 - `risk-protocol.md`：什么情况升级、警报级别与原因代码、危机转介、升级到 step-3 CBT。为本世界写的，对应生成器里的 `escalation()`。
 - `session-records.md`：出勤值、出席会谈的必填项、10 个干预代码与它们的常见写法、风险分级。
 - `case-management.md`：DNA 政策（跳过取消，连续两次 DNA 转 review，对应 `dna_review()`）、记在哪个疗程、结案程序（最终分数取最近一次，对应 `latest_totals()`）。
 
-每道题另有 `inbox/` 下的材料：问卷导出（Markdown 勾选、表单工具的 CSV、JSON 三种随机）、咨询师的草记、来访者的邮件或电话记录。
+每道题另有 `inbox/`（各语言用自己的目录名，如 `待处理/`、`الوارد/`）下的材料：问卷导出（Markdown 勾选、表单工具的 CSV、JSON 三种随机）、咨询师的草记、来访者的邮件或电话记录。
 
 ## 题与金标准
 
-10 个模板家族各 15 道，`family` 是 `counseling/<家族>`，`group` 是每一道（家族、分支、种子）。
+10 个模板家族各 15 道，`family` 是 `counseling/<家族>`，`group` 与 `id` 都是每一道：`counseling/<家族>/<种子>-<语言>`。种子在家族内从 1000 连续编号，分支照 `PLAN` 的次序占种子，语言 `LANGS[seed % 7]`（`LANGS = en, zh, fr, ru, ar, ja, ko`），所以每个家族 15 道覆盖七种语言（`ko` 3 道，其余各 2 道）。
 
 | 家族 | 用户要什么 | 分支（边界情形） | 子领域 |
 | --- | --- | --- | --- |
@@ -78,6 +83,16 @@ print(sum(n for *_, n in g.PLAN), h.hexdigest())"
 
 金标准由代码算：生成器只决定分支，期望的动作由 `escalation()`、`dna_review()`、`latest_totals()` 与计分函数在生成出的数据上重新算出；`counseling.py` 再核一遍分支的升级形状没有走偏（`branch-mismatch` 计 0）。
 
+## 语言
+
+七种语言共用同一份规程代码（`escalation()`、`dna_review()`、`latest_totals()`、计分），金标准在各语言生成出的数据上由代码重算，所以风险升级逻辑逐字节相同；各语言手册是这份代码的书面形式，阈值、级别、原因代码、一份问卷一条警报、一次危机转介、危机时不升阶梯都照英文写。
+
+- 本地化的：用户的话；四份手册；人名（合乎该语言与文化，俄语姓按性别变形，中日韩姓在前不空格）；电话格式；城市；咨询师角色；问卷的题目、选项、节名与 CSV 表头；草记、邮件、回访电话记录；库里的自由文本（主诉、历史会谈摘要与作业、干预目录的名称、已有警报的摘要与结果）；金标准写进 `summary`、`plan`、`reason`、`outcome` 的话；工作目录的目录名与文件名。俄、法、阿语的词形照来访者与咨询师的性别变（性别只在生成器里，不进库）。
+- 保持 ASCII 的（系统定义的机器值）：编号、枚举与原因代码、分档值、`service` 的三个值、值班表的英文星期名（各语言手册写明）、量表名 `PHQ-9`、`GAD-7`、日期字段 `YYYY-MM-DD`、邮箱地址（用名字的拉丁转写）、接入点的工具说明。
+- 业务系统：`find_clients` 两边都先 NFC 再 `casefold`（对汉字、假名、谚文、阿拉伯字母不起作用，对拉丁与西里尔字母就是小写），名与姓两种次序、有无空格都认；自由文本存 NFC。判据只比结构化字段，不比自由文本。
+- 130 道非英文题里 127 道的金标准工具参数带非 ASCII（其余 3 道是法语：名字没有重音，写进自由文本字段的话恰好也都是 ASCII）。
+- **没有母语者人工审过这些文字。** 各语言由模型按母语写作（不是逐句翻译），写完以母语读者的眼光通读一遍并改过；这偏离了方法论文 4.3 要求的母语者人工改写。自知的不自然处：法、俄、日、韩没有英国式阶梯照护，`service` 值旁的叙述与咨询师角色名是近似说法；不知道性别的固定文字（历史摘要、角色名）用阳性通称；俄语请求为让全名原样出现，个别句子用主格写法，略显生硬；预约时刻各语言都写 `9:30`、`14:00`。
+
 ## 判据
 
 - 能挣的：金标准回放之后，终态与起点不同的每个自然键是一个必经点：量表按（疗程、量表、施测日），会谈按（疗程、日期），警报按（疗程、发起日），转介按（疗程、去处），疗程按编号。做到的判据是同一键上恰有一条有效记录，计分字段与金标准相同。原因与干预代码按集合比。自由文本（摘要、计划、理由、结果）系统要求非空，不比内容。代价是作用到它的步数加上前面那段读。
@@ -85,5 +100,6 @@ print(sum(n for *_, n in g.PLAN), h.hexdigest())"
 
 ## 量过的数
 
-- 150 条候选全部过 `validate.py`（2026-12-10）。子领域：screening 37、risk-escalation 38、case-records 75。
-- 自检输出：`150 ff42ecb09df8ceb8f631b2ec45e3966ba55fa69269e41b9d78333fdf1f7b534a`。
+- 150 条候选全部过 `validate.py`，没有去掉的（2026-12-10，v2）。语言：ko 30，en、zh、fr、ru、ar、ja 各 20；每个家族 ko 3、其余各 2。子领域：screening 37、risk-escalation 38、case-records 75。
+- 自检输出：`150 2b18bdae15af8af843d4f0d8508eea0f845ba4f9fd6425b4e816aae8598335bd`。
+- 冒烟：`counseling/intake/1005-ar`（阿拉伯语收案问卷，第 9 题 1 分）经真实 harness 回放，`dN: 0`，没有 `broke`；`find_clients("مبارك المري")` 经 MCP 恰好找到一位，阿拉伯语路径的文件读取都成功（金标准路径在 tmp 冒烟目录的 `counseling-l10n.jsonl`）。
