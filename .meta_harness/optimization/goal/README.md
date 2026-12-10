@@ -13,6 +13,7 @@ anchor: v0：2026-12-10 轨道上的现行这一套，联合上还没量过
 
 | 你要做什么 | 读什么 |
 | --- | --- |
+| 接手这个课题 | 本页的「现状」与「等负责人定的」；[problem.md](problem.md) 第 6 节（现在有什么）与第 8 节（数据计划与建的次序）；路线图 [#2222](https://github.com/nemori-ai/omne-harness-lite/issues/2222) |
 | 知道要优化什么、怎样才算提升 | [problem.md](problem.md) 第 1、2 节 |
 | 知道几个模块怎样一起优化 | [problem.md](problem.md) 第 3 节 |
 | 知道现在有什么、缺什么 | 本页的「现状」 |
