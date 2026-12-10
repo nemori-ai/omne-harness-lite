@@ -43,14 +43,22 @@ def is_read(step):
 
 
 def computed_shapes(sample):
-    """组合形状里能从路径算的就算（问题定义 15.5）：标注者在形状上只有六成多一致（office 的双标），不拿它当真值。"""
+    """组合形状（问题定义 15.5）。路径证得出的从路径算，证不出的用标注者的：
+    - discover：路径里第一次写之前有读，或者标注者判了。机械路径不记读文件，造的世界的路径常常只有写，
+      光看路径会把要先读文档、记录的任务都算成不用发现（finance 的双标 0/20 一致就是这么来的）；
+    - ask：跟着 needs_ask；
+    - recover、background：路径看不出，用标注者的。
+    """
     steps = sample["gold"]["paths"][0]["steps"]
+    labels = sample.get("labels") or {}
+    labeled = set(labels.get("shapes_labeler") or labels.get("shapes") or [])
     writes = [i for i, st in enumerate(steps) if not is_read(st) and not (st["tool"] == "Tools" and st["arguments"].get("command") == "search")]
     shapes = []
-    if writes and any(is_read(st) for st in steps[: writes[0]]):
+    if (writes and any(is_read(st) for st in steps[: writes[0]])) or "discover" in labeled:
         shapes.append("discover")
-    if (sample.get("labels") or {}).get("needs_ask", {}).get("needed"):
+    if labels.get("needs_ask", {}).get("needed"):
         shapes.append("ask")
+    shapes += [x for x in ("recover", "background") if x in labeled]
     return shapes
 
 
