@@ -634,7 +634,7 @@ class SessionLogExecutionLog extends SessionExecutionLogService {
   readonly openTenant: SessionExecutionLog['openTenant']
   readonly unsettled: SessionExecutionLog['unsettled']
 
-  constructor(ctx: Context, open: TenantOpening) {
+  constructor(ctx: Context, open: TenantOpening, where: JournalStateSource) {
     super(ctx)
     let active = true
     ctx.effect(() => () => {
@@ -659,7 +659,9 @@ class SessionLogExecutionLog extends SessionExecutionLogService {
         return unread(failure.kind === 'unavailable' ? failure.diagnostic : failure.kind)
       }
       const scope = { tenant: text.value, session }
-      const read = await readOpenExecutions(readerOf(ctx.storage, domain.ok), scope, 'settled')
+      const own = await resolveSessionDomain(where, text.value, session)
+      if (own.kind === 'unavailable') return unread(own.diagnostic)
+      const read = await readOpenExecutions(readerOf(ctx.storage, own.domain), scope, 'settled')
       return read.kind === 'unavailable' ? read : { kind: 'read', executions: read.executions }
     }
   }
@@ -838,7 +840,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
     new SessionLogReceptionTargets(ctx, routed.targets)
     new SessionLogToolReceptionTargets(ctx, routed.toolTargets)
     new SessionLogAdoptedRequests(ctx, routed.adoptedRequests)
-    new SessionLogExecutionLog(ctx, routed.openTenant)
+    new SessionLogExecutionLog(ctx, routed.openTenant, where)
     ctx.effect(() => () => routed.close())
   }
 }
