@@ -52,6 +52,7 @@ SPEC避免重复形状，不能删去必要条件、失败、生命周期或验�
 | 拥有者 | 保存什么 |
 |---|---|
 | [design/](design/README.md) | 统一语言与产品；已采用顶层要求、架构与领域正文归执行仓库docs |
+| [optimization/](optimization/README.md) | harness 组件持续优化的课题（测评集、评测脚本、轮次记录）、方法论文、技术报告与来源登记 |
 | [agents/](agents/README.md) | 技能、钩子、云端环境与外部技能集的源 |
 | [tooling/](tooling/README.md) | 确定性的生成、检查与项目链接 |
 | [human/](human/README.md) | 写给人类协作者的学习指南。它不是规则，agent 不以它为任务依据 |
@@ -84,6 +85,7 @@ SPEC避免重复形状，不能删去必要条件、失败、生命周期或验�
 | 上游 Cordis 到底保证什么 | [Cordis 集成约定](../docs/architecture/cordis-integration-conventions.md)的规则，与 `packages/assembly/kernel-basis/tests/` 下的探针用例；**不在本次分析里重新推导一遍** |
 | 已有契约、映射或证据发生变化 | 执行仓库的文档治理与维护入口：定位拥有者与受影响消费者，只展开变化涉及的范围 |
 | 知识该落哪里、怎样建 topic | [design/AGENTS.md](design/AGENTS.md) 的准入四步，再读目标目录 README；**不要求每项需求创建所有目录** |
+| 优化一样 harness 组件，或接着做一个优化课题 | 先读 [optimization/AGENTS.md](optimization/AGENTS.md)，再读课题的入口；规矩的来由在它的方法论文 |
 | 已有架构或规格待审稿 | 派只读子代理，带 `harness-design-handbook` 本次那一种判断的评审判据页；给出对象/版本、依据与范围，意见不代替接受 |
 | 派发或接手实现 | 研发流程走 pqw；每条流程事实的拥有者见[研发流程](../AGENTS.md#研发流程) |
 | 几种做法都成立，要选方向 | [来源与采用](tooling/README.md#来源与采用)；[研发品味](agents/roles/engineering-taste.md)拥有[维度分解与正交](agents/roles/engineering-taste.md#维度分解与正交)这一判断方法 |

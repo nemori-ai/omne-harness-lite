@@ -1,0 +1,57 @@
+# Harness 组件的持续优化
+
+这里存长期优化 harness 组件要继续用的东西，按课题放：每个课题一个目录，课题的测评集、评测脚本、轮次记录、来源、方法论文与技术报告的那一章都在里面。负责人定的规矩与路线在 [#2222](https://github.com/nemori-ai/omne-harness-lite/issues/2222)。
+
+## 调什么，不调什么
+
+模型的权重和两个官方环（`default`、`live`）的拓扑不动。在这副骨架里长期调六样，本区把它们合称**可调件**：
+
+| 可调件 | 归谁 |
+| --- | --- |
+| Agent 定义 | 发行带的官方 [Agent 定义](../design/ubiquitous_language/terms/capabilities-and-composition.md#ul-agent-definition--agent-定义--agent-definition) |
+| 工具 | Tool 组与各官方工具 |
+| Skill | skills 组与官方 Skill |
+| goal 策略 | goal 组的[目标判定](../design/ubiquitous_language/terms/agent-runtime-loop.md#ul-goal-judgment--目标判定--goal-judgment)与[目标查验](../design/ubiquitous_language/terms/agent-runtime-loop.md#ul-goal-examination--目标查验--goal-examination) |
+| compaction 策略 | Context 组定什么时候压，压缩服务的提供者定怎样压 |
+| live 挂断策略 | agent 组的 `live` 环，model 组传输的分段与静默 |
+
+前三样是[官方件](../design/ubiquitous_language/terms/circulation-and-entitlement.md#ul-official-asset--官方件--official-asset)，即出厂层的资产；后三样是成员代码里的策略。
+
+「可调件」「课题」「被解决性」这些词说的是我们怎样调这个系统，不是系统里的概念，所以只在本区用，不进统一语言。
+
+## 课题
+
+| 课题 | 可调件 | 状态 |
+| --- | --- | --- |
+| [live 挂断](live-hangup/README.md) | live 挂断策略 | 开着；入口、问题定义与来源已建，数据、评测脚本、台账、方法论文与技术报告的这一章还没迁进来 |
+
+别的可调件开不开课题、什么时候开，由负责人定。
+
+## 怎样读
+
+| 你要做什么 | 读什么 |
+| --- | --- |
+| 接手一个课题 | [AGENTS.md](AGENTS.md)，再读那个课题的 README，照它的阅读地图只读这次要的文件；不读别的课题的目录 |
+| 只想知道系统现在用的是什么 | 各课题的 README 与 `report/README.md`（技术报告的上层）；不读 `report/archive/` |
+| 开一个新课题 | 先问负责人；同意后照[课题的模板](.templates/topic/README.md)建目录 |
+| 改这套机制本身 | [method/](method/README.md)：本机制的方法论文与它的[来源](method/sources.md) |
+
+## 目录
+
+```text
+research/
+├── AGENTS.md            进本区先读：规矩与读法
+├── README.md            本页
+├── method/              本机制自己：方法论文与它的来源，不属于任何课题
+├── .templates/topic/    课题的模板，形状与课题目录相同
+└── live-hangup/         一个课题一个目录；现在只有这一个
+    ├── README.md        课题的入口与阅读地图
+    ├── problem.md       问题定义
+    └── sources.md       课题的来源登记
+```
+
+课题目录以后还会有：`papers/<方法>/`（课题发展出的方法论文，一个方法一篇）、`report/`（技术报告的这一章：`README.md` 是上层，写系统现在的版本；`archive/` 是下层，归档换下的方法）、`data/`、`bench/`、`rounds/`、`prereg/`。它们在有了第一份真实内容时再建，不先建空目录。
+
+整份技术报告是各课题那一章拼起来的视图，不另存一份。讲各课题合起来的全系统一章，等有了第二个课题再放在本区的根上。
+
+返回 [Meta Harness](../README.md)。
