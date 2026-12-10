@@ -22,6 +22,8 @@ def checks(sample, state: Path, workspace: Path, state0: Path) -> {"earnable": [
 def replay(sample, state: Path, workspace: Path, k: int) -> None
 ```
 
+**接入点的名字是一个英文单词**（实测：`project_management` 建资产时答 invalid-input，带连字符的名字程序调不了），并且不与干扰接入点重名（`bench/distractors/mcp-peer.mjs` 已占 `fx-rates`、`currency`、`docs-store`、`crm`、`weather`、`inventory`、`big-report`）。
+
 `host.py` 把 `endpoints()` 挂成 MCP（每个接入点一个端口，路径 `/mcp/<名字>`），工具函数的签名就是参数 schema，所以函数要有类型标注与说明；业务系统拒绝时抛异常，原文会交给 agent。`cli.py` 给跑题脚本调 `build` 与 `checks`。
 
 ## 候选样本长什么样
