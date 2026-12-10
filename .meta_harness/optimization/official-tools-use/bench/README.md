@@ -13,7 +13,7 @@ python3 -I bench/agent/make_general.py \
   bench/agent/general.json
 ```
 
-读于轨道 `72b54fb6df`：**13 段 → 8 段，22,516 → 7,567 字节**；常驻工具 26 个、Skill 8 个。产物是 [`agent/general.json`](agent/general.json)。
+读于轨道 `8d3e215949`：**13 段 → 8 段，22,516 → 9,466 字节**；常驻工具 26 个、Skill 8 个。产物是 [`agent/general.json`](agent/general.json)。每段的去留与改写理由在[问题定义第 6 节](../problem.md#6-课题用的-agent-定义)。
 
 它取代了早先的「裸定义」：负责人定课题的定义是一个完整的通用 agent，只去掉工具与 Skill 的用法，不是一份只剩骨架的提示词。
 

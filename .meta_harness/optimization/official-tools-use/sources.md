@@ -100,3 +100,17 @@
 | H14 | How Many Sources, Not Just How Many Problems | arXiv:2611.33622v1（2026-11-25） | 2026-12-10 | 用设计效应与组内相关。GSM-Symbolic 固定 100 题：10 模板 × 10 变体标准差约 9.2pp，100 个不同模板约 2.7pp（**3.4 倍**）。15 道题的小试点预测该比值 3.49，实测 3.52。漏掉有限总体校正误差 13–35%。**宽优于深**；试点与留出按**题目来源**切，不按难度变体切；pass@k 的覆盖率仍只有 0.76–0.85 | problem 10、16.4 |
 | H17 | What Do Language Models Need to Know About Their Tools? | alphaXiv 2611.singh2026tooldocs v1（2026-11-05），DOI 10.83249/6s72-9a08 | 2026-12-10 | 逐块摘工具文档，五条件 D0/D2/D5/D6/D9，三个基准、五个型号。**只有 D2（删参数说明）对每个型号都掉**（Luna 带推理 56.0%→32.5%）；**掉在表达那一段**：工具选择只动 2.6–8.8 点，参数正确率从 90.7–94.7% 掉到 79.5–86.3%。**D6（约束写进 schema 字段）恢复到 D0 的 3.5 点以内，比 D2 好 17.5–31.0 点**；D9 只对两个型号有效。D2 在 τ²-bench airline 上测不出效应（枚举留在 schema 里、值在对话里出现过）。逐参数审计 1954 个标准答案参数：772 个（39.5%）约束只在说明里，其中 495 个的值在对话里已逐字出现，**真正依赖说明的只有 277 个（约 14%）**。自述：审计是事后解释；BFCL 判分区分大小写，11%–50% 的 D2 失败只差大小写 | problem 1、16.1.2；report 吸收表 |
 | H18 | What Does Tool Ablation Measure?（text-to-SQL） | arXiv:2611.41327v1（2026-12-01） | 2026-12-10 | 标准消融把「工具的能力」与「工具顺带给的信息」绑在一起。六条件含 **S₂ₘ 信息匹配只读替身**；分解 `A−C=(A−S₂ₘ)+(S₂ₘ−S₂)+(S₂−C)`。332 道 Spider 2.0-Lite、3 个底座、每条件 3 轮、按题配对加 bootstrap 加置换检验。Qwen-27B BigQuery：`A−C=+35.4pp` 但 `A−S₂ₘ=−12.9pp`，**+48.2pp 全是信息效应**；8 个设置里匹配替身都胜过原工具。信息匹配要量不要断言（数所见文本里的物理列名与覆盖率）。**约 19–20% 的题轮间翻转，所以每题先平均 3 轮**；别用 `min(1, SR(S)/SR(A))` 这种单边比值 | problem 4.4、16.1.1；report 吸收表 |
+
+## I：通用 agent 的系统提示词
+
+课题量具用的通用 agent 定义（problem 6）照这一路改写。全表 14 份提示词原文与 17 份指导、论文留在过程目录，这里只登记改写实际依据的条目。
+
+| 编号 | 资料 | 版本与链接 | 读的日期 | 我们取了什么 | 用在哪 |
+| --- | --- | --- | --- | --- | --- |
+| I01 | Claude Code 主 agent 的系统提示词 | Piebald-AI/claude-code-system-prompts，抽取自 npm `@anthropic-ai/claude-code` v2.1.337（2026-12-04） | 2026-12-10 | 「任务大不是先停下来问的理由」；验证过就直说、不含糊；读者没看过过程，不用自造的代号；用法写在工具描述里，提示词几乎不写 | problem 6（autonomy、reporting、communication） |
+| I04 | Codex CLI 的型号模板 | github.com/openai/codex main，`codex-rs/models-manager/models.json`（读于 2026-12-10） | 2026-12-10 | 用户的授权与偏好跨回合有效；会话内的长期指示也算同意 | problem 6（safety） |
+| G02 | Prompting Claude Fable 5.2 | platform.claude.com 文档，网页（读于 2026-12-10） | 2026-12-10 | 厂商实测：含 never 的句子被读成绝对；一条宽泛的审批规则压下约一半例行请求；收尾段（卡住的部分先做完其余、开头说卡在哪）让未完会话约减半 | problem 6（role、safety、autonomy） |
+| G03 | Prompting Claude Opus 5 | platform.claude.com 文档，网页（读于 2026-12-10） | 2026-12-10 | 厂商实测：删掉验证指令不掉质量，验证要按风险而不是一律 | problem 6（reporting） |
+| G08 | Prompting guidance for GPT-5.6 Sol | developers.openai.com/api/docs/guides/prompt-guidance-gpt-5p6，网页无日期 | 2026-12-10 | 厂商称方向性实测：精简提示词分数 +10–15%、token −41–66%；ALWAYS/NEVER 只给真不变量；冲突规则比缺细节更不稳 | problem 6（总则） |
+| G11 | Codex Prompting Guide | developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide，网页无日期 | 2026-12-10 | 要求先报计划的提示会让模型提前收尾 | problem 6（method 去掉「动手前先写编号计划」） |
+| P02 | ImpossibleBench | arXiv:2510.20270（ICLR 2026） | 2026-12-10 | 规格与测试冲突时，明说「冲突就停下指出」把作弊率从 >85% 压到约 1%；只读了摘要 | problem 6（reporting 的诚实出口） |

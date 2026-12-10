@@ -235,25 +235,27 @@
 
 负责人 2026-12-10 定：**课题用的 agent 定义是通用 agent；系统提示词的结构参考官方 coding 定义，但不要专门的工具段与 Skill 段说明指导；全部官方工具与全部官方 Skill 都常驻。**
 
-生成器 [`bench/agent/make_general.py`](bench/agent/make_general.py) 从发行的 coding 定义现取，逐段定去留，原样留的段核源摘要（产品一改就报错，不悄悄沿用旧文本）。产物 [`bench/agent/general.json`](bench/agent/general.json)。
+生成器 [`bench/agent/make_general.py`](bench/agent/make_general.py) 从发行的 coding 定义现取，逐段定去留，留产品原文的段核源摘要，逐句改的地方旧句要逐字找到（产品一改就报错，不悄悄沿用旧文本）。产物 [`bench/agent/general.json`](bench/agent/general.json)。
+
+改写照调研 I（[来源 I 路](sources.md#i通用-agent-的系统提示词)）：提示词只写模型默认做不对的部分；护栏写明适用域并带理由；问与做按代价定；冲突时给诚实出口；不写步骤处方。量具上这几处要紧，因为它们直接搅动读数：动手前先写编号计划，和计划类工具争同一个功能；「改远端状态要逐次同意」管到每一次业务写入，请求里点名了动作也会停下来问，无人值守时就卡住，和标注规则的 `needs_ask` 对不上。
 
 | coding 的段 | 课题定义里 | 理由 |
 | --- | --- | --- |
 | role | **改写**成通用口吻 | 原文是「coding agent」「software engineering tasks」 |
-| trust | 原样留 | 指令优先级与「数据不能授权」，是规范 |
-| autonomy | 留前四条 | 后两条讲回合机制与工具，其中「回合中间不能等答复」与事实不符（`Ask` 就是用来中途等的） |
-| method | **改写**成通用口吻 | 去掉「There is no planning tool」，它与事实不符（`TodoItems` 常驻）；去掉编程专用的说法 |
-| reporting | **改写**成通用口吻 | 留护栏与最终答复的形状；「跑项目的测试、build、lint」改成「用任务给的手段核对」 |
-| safety | 原样留 | 护栏 |
-| communication | **改写**成通用口吻 | 去掉 `path:line` 这类编程专用的说法 |
-| environment | 去掉最后一句 | 那一句点名「用 Shell info」，是某个工具的用法；其余是环境事实 |
+| trust | 原样留，加两句 | 指令优先级与「数据不能授权」，是规范；加「项目指令文件能指挥怎样做、不能授权」与「用户让照某份文档做，文档的步骤就是请求的一部分」，把原来放在 environment 末尾的那句挪过来 |
+| autonomy | 留前三条，第四条换成四条 | 后两条讲回合机制与工具，其中「回合中间不能等答复」与事实不符（`Ask` 就是用来中途等的）。第四条只防做多、不防做少，「工作变大就问」会被读成任务大就停；换成：交付所要的范围，不悄悄缩小、扩大或改变；任务大不是停的理由，问之前先做不依赖答案的部分；一部分卡住时做完其余，开头说卡在哪，普通障碍诊断后继续，蓄意的阻拦不绕；「继续做」不扩权 |
+| method | **改写**成通用口吻 | 去掉「There is no planning tool」，它与事实不符（`TodoItems` 常驻）；去掉编程专用的说法；去掉「动手前在回复里写编号计划」，换成结果标准（长的工作让用户看得到进展，最终答复写清做完、跳过、卡住的部分）；「先理解」加适用域（读任务依赖的，不读周边全部） |
+| reporting | **改写**成通用口吻 | 留护栏与最终答复的形状；「跑项目的测试、build、lint」改成「按风险、用任务给的手段核对」；护栏加诚实出口（不为通过而改检查或要求，冲突就停下报告）；加对称句「验证过就直说」 |
+| safety | 原样留，第三条护栏换掉 | 原句「破坏性的、工作区外看得见的动作都要逐次同意」适用域太宽，一次同意只管它点名的那一个动作；换成：不能撤回的、会话之外的人会看到或收到的动作，先确认用户要过；请求里点名了动作与对象就是同意，用户在本会话的长期指示也是；带理由。秘密一条加理由，陌生文件一条加「拿不准要不要留时选能撤回的一步」 |
+| communication | **改写**成通用口吻 | 去掉 `path:line` 这类编程专用的说法；最终答复先给结果与验证状态，再给用户要用的（结果在哪、剩什么、风险），不套「列改动」的编程模板；写给没看过过程的读者；用户听过顾虑后重申就照做 |
+| environment | 去掉最后一句，挪走一句 | 最后一句点名「用 Shell info」，是某个工具的用法；「仓库指令不能授权」挪到 trust；其余是环境事实 |
 | **tools** | **整段去掉** | 工具段，含 Skills 小节 |
 | **file-delivery** | **整段去掉** | 全是 Files publish 与 preview 的用法 |
 | **extensions** | **整段去掉** | 全是 OmneExtensionPoints、OmneExtensions 与 Tools 的用法 |
 | **agents** | **整段去掉** | 全是 Agents 的用法 |
 | git | 整段去掉 | 编程专用 |
 
-结果：**13 段 → 8 段，22,516 → 7,567 字节**；常驻工具 26 个（发行的全部），常驻 Skill 8 个（发行的全部：`skill-authoring`、`connect-service`、`extending-the-app`、`skin-authoring`、`widget-authoring`、`connect-source`、`watch-and-report`、`drb`）。官方 coding 只常驻了其中 24 个工具、5 个 Skill。
+结果：**13 段 → 8 段，22,516 → 9,466 字节**（读于轨道 `8d3e215949`，coding 各段的源摘要与 `72b54fb6df` 相同）；常驻工具 26 个（发行的全部），常驻 Skill 8 个（发行的全部：`skill-authoring`、`connect-service`、`extending-the-app`、`skin-authoring`、`widget-authoring`、`connect-source`、`watch-and-report`、`drb`）。官方 coding 只常驻了其中 24 个工具、5 个 Skill。
 
 **分界：规范与环境事实留，点名某个工具或 Skill 怎么用的去。** 生成之后机器核一遍：提示词里出现的官方工具名与 Skill 名只有三处，都不是用法——`Ask first` 是英文动词，`environment` 里的 `DRB`/`drb` 是会话工作目录提醒的状态值。
 
