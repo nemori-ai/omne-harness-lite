@@ -544,7 +544,10 @@ describe('using, handing over and ending a DRB', () => {
     passes.push(await w.services.close.idle(ASKER, sweep))
     await w.drain()
     expect([passes, after, await users(a), w.ports.subscribed.get(a)]).toEqual([
-      [0, 1].map(() => ({ kind: 'done', value: { slept: [], woke: [], unread: [] } })),
+      [0, 1].map(() => ({
+        kind: 'done',
+        value: { slept: [], woke: [], unread: [], due: null, asleep: 0 },
+      })),
       [
         [
           ['system', 'used', 'session-1'],

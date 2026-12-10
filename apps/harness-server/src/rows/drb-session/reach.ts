@@ -6,6 +6,8 @@ import type { SessionId } from '@omne-harness/session-contract'
 import type {} from '@omne-harness/session-cordis-contract/cordis'
 import type { ConsumerReads, WorkFacts } from './consumers.ts'
 
+/** The entry a Run starts with: the session is busy from here. */
+const RUN_STARTED = 'run.started'
 const KINDS = [
   'session.created',
   'session.workspace-changed',
@@ -38,8 +40,18 @@ export function followReach(
     if (to === undefined || use === undefined) return
     const asker = { tenant: text.value as DrbTenantId, principal: reads.system }
     await use.moved(asker, by, session, to)
+    void ctx
+      .parallel('drb-cordis-contract/users-changed', asker.tenant, 'moved')
+      .catch(() => undefined)
   }
   ctx.on('session-cordis-contract/committed', (tenant, session, _revision, _source, kinds) => {
+    if (kinds.includes(RUN_STARTED)) {
+      const text = tenantCodec.encode(tenant)
+      if (text.ok)
+        void ctx
+          .parallel('drb-cordis-contract/users-changed', text.value as DrbTenantId, 'busy')
+          .catch(() => undefined)
+    }
     if (!mayChange(kinds)) return
     const key = `${String(tenant)}/${session}`
     const next = (chains.get(key) ?? Promise.resolve())

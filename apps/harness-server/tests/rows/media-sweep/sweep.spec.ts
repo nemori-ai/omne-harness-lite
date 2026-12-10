@@ -1,7 +1,12 @@
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { TenantDomainListing } from '@omne-harness/sql-contract'
 import { describe, expect, it } from 'vitest'
-import { sweepEveryTenant, type MediaSweepPorts } from '../../../src/rows/media-sweep/sweep.ts'
+import {
+  sweepTenant,
+  tenantKey,
+  tenantsToSweep,
+  type MediaSweepPorts,
+} from '../../../src/rows/media-sweep/sweep.ts'
 
 const text = (digit: string) =>
   JSON.stringify({ organization: `org_${digit.repeat(26)}`, account: `acc_${digit.repeat(26)}` })
@@ -23,57 +28,71 @@ const encoded = (tenant: TenantId) => {
   return made.ok ? made.value : ''
 }
 
-function world(
-  listing: () => Promise<TenantDomainListing>,
-  removedOf: (tenant: string) => number | 'fail' | 'throw' = () => 1,
-) {
+type Swept = Readonly<{ removed: number; more: boolean; next: string | null }>
+
+function world(answer: Swept | 'fail' | 'throw') {
   const swept: { tenant: string; limit: number }[] = []
-  const warned: string[] = []
   const ports: MediaSweepPorts = {
     custody: () => ({
       async sweep({ tenant, limit }) {
-        const name = encoded(tenant)
-        swept.push({ tenant: name, limit })
-        const removed = removedOf(name)
-        if (removed === 'throw') throw new Error('the custody broke')
-        if (removed === 'fail') return { failure: { kind: 'unavailable', dependency: 'index' } }
-        return { ok: { removed, more: false } }
+        swept.push({ tenant: encoded(tenant), limit })
+        if (answer === 'throw') throw new Error('the custody broke')
+        if (answer === 'fail') return { failure: { kind: 'unavailable', dependency: 'index' } }
+        return { ok: answer }
       },
     }),
-    listing,
     limit: 7,
-    warn: message => warned.push(message),
+    againMs: 60_000,
   }
-  return { ports, swept, warned }
+  return { ports, swept }
 }
 
-describe('one beat of the media sweep', () => {
-  it('sweeps every tenant that has a storage domain once, with the limit of the row', async () => {
-    const { ports, swept, warned } = world(async () => ready(entry(text('1')), entry(text('2'))))
-    expect(await sweepEveryTenant(ports)).toEqual({ tenants: 2, removed: 2, failed: 0 })
-    expect(swept).toEqual([
-      { tenant: text('1'), limit: 7 },
-      { tenant: text('2'), limit: 7 },
-    ])
-    expect(warned).toEqual([])
+describe('one round of the media sweep for a tenant', () => {
+  it('sweeps the tenant with the limit of the row, and rests when nothing can expire', async () => {
+    const { ports, swept } = world({ removed: 2, more: false, next: null })
+    expect(await sweepTenant(ports, text('1'))).toBe('rest')
+    expect(swept).toEqual([{ tenant: text('1'), limit: 7 }])
   })
 
-  it('leaves out a domain that is not of a tenant and a tenant text that is no tenant', async () => {
-    const { ports, swept } = world(async () =>
-      ready(entry(text('1')), entry(text('3'), 'system'), entry('not a tenant')),
-    )
-    expect(await sweepEveryTenant(ports)).toEqual({ tenants: 1, removed: 1, failed: 0 })
-    expect(swept.map(call => call.tenant)).toEqual([text('1')])
+  it('comes at the instant the first row expires', async () => {
+    const { ports } = world({ removed: 0, more: false, next: '2026-10-19T00:10:00.000Z' })
+    expect(await sweepTenant(ports, text('1'))).toEqual({
+      at: Date.parse('2026-10-19T00:10:00.000Z'),
+    })
   })
 
-  it('goes on to the next tenant when one sweep fails or throws, and says how many failed', async () => {
-    const { ports, swept, warned } = world(
-      async () => ready(entry(text('1')), entry(text('2')), entry(text('3'))),
-      tenant => (tenant === text('1') ? 'fail' : tenant === text('2') ? 'throw' : 4),
+  it('comes again after the wait of the row while something to delete is left, whatever expires later', async () => {
+    const { ports } = world({ removed: 7, more: true, next: '2026-10-19T00:10:00.000Z' })
+    expect(await sweepTenant(ports, text('1'))).toEqual({ after: 60_000 })
+  })
+
+  it.each(['fail', 'throw'] as const)(
+    'throws when the sweep answers no result (%s): the round stays owed',
+    async answer => {
+      const { ports } = world(answer)
+      await expect(sweepTenant(ports, text('1'))).rejects.toThrow()
+    },
+  )
+
+  it('throws while media is not loaded', async () => {
+    const { ports } = world({ removed: 0, more: false, next: null })
+    await expect(sweepTenant({ ...ports, custody: () => undefined }, text('1'))).rejects.toThrow(
+      'media is not there now',
     )
-    expect(await sweepEveryTenant(ports)).toEqual({ tenants: 3, removed: 4, failed: 2 })
-    expect(swept).toHaveLength(3)
-    expect(warned).toEqual(['the media sweep failed for 2 of 3 tenants'])
+  })
+
+  it('rests for a text that is no tenant, and sweeps nothing', async () => {
+    const { ports, swept } = world({ removed: 0, more: false, next: null })
+    expect(await sweepTenant(ports, 'not a tenant')).toBe('rest')
+    expect(swept).toEqual([])
+  })
+})
+
+describe('the tenants the start sweeps', () => {
+  it('are those that have a storage domain of their own, each by its one key', async () => {
+    const listing = async () =>
+      ready(entry(text('1')), entry(text('3'), 'system'), entry('not a tenant'), entry(text('2')))
+    expect(await tenantsToSweep(listing)).toEqual([text('1'), text('2')])
   })
 
   it.each([
@@ -83,23 +102,17 @@ describe('one beat of the media sweep', () => {
       async (): Promise<TenantDomainListing> => ({ kind: 'unavailable', diagnostic: 'off' }),
     ],
     ['breaks', async (): Promise<TenantDomainListing> => Promise.reject(new Error('off'))],
-  ])('sweeps nobody when the listing of tenants %s', async (_, listing) => {
-    const { ports, swept } = world(listing)
-    expect(await sweepEveryTenant(ports)).toEqual({ tenants: 0, removed: 0, failed: 0 })
-    expect(swept).toEqual([])
+  ])('are not known when the listing %s: the start throws', async (_, listing) => {
+    await expect(tenantsToSweep(listing)).rejects.toThrow()
   })
 
-  it('asks for no listing and sweeps nobody while media is not loaded', async () => {
-    let asked = 0
-    const { ports } = world(async () => {
-      asked += 1
-      return ready(entry(text('1')))
+  it('keys a tenant the same however its text is written', () => {
+    const one = text('1')
+    const other = JSON.stringify({
+      account: `acc_${'1'.repeat(26)}`,
+      organization: `org_${'1'.repeat(26)}`,
     })
-    expect(await sweepEveryTenant({ ...ports, custody: () => undefined })).toEqual({
-      tenants: 0,
-      removed: 0,
-      failed: 0,
-    })
-    expect(asked).toBe(0)
+    expect(tenantKey(other)).toBe(tenantKey(one))
+    expect(tenantKey('not a tenant')).toBeNull()
   })
 })
