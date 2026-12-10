@@ -504,6 +504,12 @@ export const HANDLERS: readonly Handler[] = [
     migrations: [indexMigrationRef],
   },
   {
+    handler: 'session.execution-run-end',
+    file: 'read-execution-run-end',
+    tables: ['sl_execution_idx', 'sl_entry'],
+    migrations: [migrationRef, indexMigrationRef],
+  },
+  {
     handler: 'session.execution-session',
     file: 'read-execution-session-view',
     tables: ['sl_execution_session'],
