@@ -38,6 +38,12 @@ export abstract class ScheduleCommandsService extends Service implements Schedul
 }
 export const scheduleCommandsKey = ScheduleCommandsService.provide
 
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    'schedule-cordis-contract/managed'(tenant: string): void
+  }
+}
+
 /** @owner packages/schedule/schedule-cordis-contract */
 export abstract class ScheduleQueriesService extends Service implements ScheduleQueries {
   static readonly provide = 'scheduleQueries'

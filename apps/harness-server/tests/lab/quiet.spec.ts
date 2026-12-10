@@ -80,17 +80,8 @@ const SETTLE_MINUTES = 15
 const WINDOW_MINUTES = 30
 const realMs = (minutes: number): number => (minutes * 60_000) / SPEED
 
-/** What still moves on a quiet instance, under the driver that moves it. A source that stops must leave its list; every list is empty when #2179 closes. */
-const STILL_MOVING: Readonly<Record<string, readonly string[]>> = {
-  'the due scan of notification, which asks every standing-item block each minute (#2179)': [
-    'read system.calendar calendar.repository',
-    'read system.calendar calendar.supply-read',
-    'read tenant assets.list',
-    'read tenant drb.repository',
-    'read tenant notification.repository',
-    'read tenant schedule.management.repository',
-  ],
-}
+/** What still moves on a quiet instance, under the driver that moves it. Nothing does: a source found moving is fixed, not listed. */
+const STILL_MOVING: Readonly<Record<string, readonly string[]>> = {}
 
 const WORDS = '把待办整理一下'
 const SCRIPT = {
@@ -170,11 +161,11 @@ describe('a quiet instance leaves its storage alone', () => {
       await new Promise(done => setTimeout(done, realMs(WINDOW_MINUTES)))
       const after = await readings()
 
-      const moved = [...after]
-        .filter(([name, count]) => count !== (settled.get(name) ?? 0))
-        .map(([name]) => name)
-        .sort()
-      expect(moved).toEqual(Object.values(STILL_MOVING).flat().sort())
+      const counts = [...after]
+        .map(([name, count]) => [name, count - (settled.get(name) ?? 0)] as const)
+        .filter(([, count]) => count !== 0)
+      const moved = counts.map(([name]) => name).sort()
+      expect(moved, JSON.stringify(counts)).toEqual(Object.values(STILL_MOVING).flat().sort())
 
       serving.child.stdin?.end()
       expect(await serving.ended, serving.err()).toBe(0)

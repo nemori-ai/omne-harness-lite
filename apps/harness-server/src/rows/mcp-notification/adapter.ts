@@ -58,6 +58,7 @@ export type AdapterPorts = Readonly<{
   place(tenant: string, declaration: SourceDeclaration): () => void
   send(event: SentEvent): Promise<SourceSendAnswer>
   tenantText(ref: SubscriptionRef): string | null
+  troubled(tenant: string): void
   now(): string
   /** Calls back once at the moment or later; the answer cancels. */
   at(moment: string, run: () => void): () => void
@@ -317,7 +318,9 @@ function mark(
   const key = gapKey(tenant, name, type)
   kind.gapSince = mine ? (w.lost.get(key) ?? kind.gapSince) : null
   if (!mine) w.lost.delete(key)
+  const wasDown = kind.downSince !== null
   kind.downSince = units.some(down) ? (kind.downSince ?? w.ports.now()) : null
+  if (wasDown !== (kind.downSince !== null)) w.ports.troubled(tenant)
 }
 
 async function settleSource(

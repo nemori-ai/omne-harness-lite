@@ -59,6 +59,20 @@
 
 `time-source` 的 `rest.spec.ts` 有一条随机交错的用例，判据就是这两条性质：活都做掉了，最后没有挂着的等待，之后时间再走也不起新的一遍。把循环改成上面五种改坏的任何一种，这份用例变红。
 
+通知的投递与拉取是这个模型的另一个实现，没有用 `rested`：它原来就有自己的轮次（`notification-local` 的 `createTurns` 与 `createWakeUps`），启动那一遍要等到做完（`scan`）。对照如下。
+
+| 模型 | 通知 |
+| --- | --- |
+| 键 | 租户；投递与拉取各一条 |
+| `Start` | 启动时 `scan` 对每个租户各做一遍 |
+| `Wake` | 接下发送、收件箱与订阅的写、投递地址的写、目录变化、`NotificationStandingService.changed`、租户归本进程 |
+| `running`、`again` | `delivery.advance`：一遍在做时再叫，这一遍结束后再做一遍 |
+| `End` 答时刻 | 一遍里挂下的最早时刻（`createWakeUps` 每个租户只留最早的一个）：重试、下一拍、打盹到点 |
+| `End` 歇下 | 一遍没有挂任何时刻。下一拍只在那一拍有东西可汇时才挂 |
+| 没做成 | 这一遍里有读不出、提交没成或持续事项答不知道的：`createRetries` 隔重试间隔再来，翻倍，封顶八倍 |
+
+守着它的是 `notification-local/tests/time.spec.ts`（安静时不挂任何等待；没做成按间隔再来、翻倍、做成了不再来）、`notification/tests/delivery.spec.ts`「asks to be woken at the next beat only while something would be in it」，与发行应用的安静窗口用例。
+
 模型里活至多两件，进程至多丢一次，至多一次没做成。它不含多个来源，不含叫醒在两个进程之间传递。
 
 运行：

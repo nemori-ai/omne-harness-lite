@@ -245,6 +245,20 @@ const wakeOf = (box: readonly BoxEntry[] | null, now: Instant) =>
     .filter((at): at is Instant => at !== null && at > now)
     .reduce<Instant | null>(earliest, null)
 
+function nextBeat(
+  pass: Pass,
+  destination: Destination,
+  standing: Standing,
+  slot: ReturnType<typeof beatSlot>,
+  minutes: number,
+  box: readonly BoxEntry[],
+): Instant | null {
+  const facts = { ...destination, channelPresent: true, minIntervalMs: 0 }
+  const next = { index: slot.index + 1, start: startOf(slot.index + 1, minutes) }
+  const openNow = standing.openAt(destination.recipient, pass.now)
+  return planBeat(next, facts, box, openNow).kind === 'form' ? next.start : null
+}
+
 export function createDelivery(deps: DeliveryDependencies): NotificationDelivery {
   const { store, channels, config, defaults } = deps
 
@@ -324,11 +338,12 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
     const minutes = pass.beatMinutes(destination.recipient)
     if (minutes === null || destination.minLevel !== 'weak') return
     const slot = beatSlot(pass.now, minutes)
-    wake(pass, startOf(slot.index + 1, minutes))
     const box = await pass.box(destination.recipient)
     if (box === null) return
-    const standingOpen = standing.openAt(destination.recipient, slot.start)
     const facts = { ...destination, channelPresent: true, minIntervalMs: 0 }
+    const next = nextBeat(pass, destination, standing, slot, minutes, box)
+    if (next !== null) wake(pass, next)
+    const standingOpen = standing.openAt(destination.recipient, slot.start)
     if (planBeat(slot, facts, box, standingOpen).kind !== 'form') return
     const { now } = pass
     const command = { destination, slot, now, listLimit: config.listLimit, standingOpen, defaults }

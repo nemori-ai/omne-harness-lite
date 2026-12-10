@@ -38,7 +38,7 @@ export const policy = (overrides: Partial<NotificationPolicy> = {}): Notificatio
   retry: { maxAttempts: 3, backoffMs: [MINUTE] },
   deliverTimeoutMs: 5000,
   beat: { defaultMinutes: 30, minMinutes: 5, maxMinutes: 1440 },
-  scanIntervalMs: 60_000,
+  retryIntervalMs: 60_000,
   recipients: {
     person: { channel: channelNameSchema.parse('in-app'), minLevel: 'weak' },
     agent: null,

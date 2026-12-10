@@ -43,7 +43,7 @@ import {
 } from '../governance/independent-settings-service.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { CALENDAR_DOMAIN, CALENDAR_PARTICIPANTS, calendarAuthority } from './authority.ts'
-import { calendarContext } from './context.ts'
+import { calendarContext, supplyRisksTold } from './context.ts'
 import { calendarEntries } from './entries.ts'
 import {
   CALENDAR_OWNER,
@@ -175,7 +175,10 @@ export const calendarRow = defineRow({
       ctx
         .logger('calendar')
         .warn(`calendar seed import answered ${imported.error.code}: ${imported.error.message}`)
-    const supplyKey = provideCalendarSupply(ctx, supply, rowConfig, ownsSystemOf(storage))
+    let risksRead = async (): Promise<void> => {}
+    const supplyKey = provideCalendarSupply(ctx, supply, rowConfig, ownsSystemOf(storage), () => {
+      risksRead().catch(() => undefined)
+    })
     const projection = healthProjection(supply)
     const catalog = shippedCalendarSupplyPolicies.map(
       ({ calendarId, timezone, semanticBoundary }) => ({
@@ -183,6 +186,11 @@ export const calendarRow = defineRow({
         timezone: timezoneSchema.parse(timezone),
         semanticBoundary,
       }),
+    )
+    risksRead = supplyRisksTold(
+      ctx,
+      projection,
+      catalog.map(entry => entry.calendarId),
     )
     const queries = createCalendarQueries({
       repository: stores.repository,

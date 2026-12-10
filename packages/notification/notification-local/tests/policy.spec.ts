@@ -43,7 +43,7 @@ describe('the policy the provider loads', () => {
       policy({ deliverTimeoutMs: 600_000 }),
       policy({ deliverTimeoutMs: 600_001 }),
     ],
-    ['scanIntervalMs', policy({ scanIntervalMs: 1000 }), policy({ scanIntervalMs: 999 })],
+    ['retryIntervalMs', policy({ retryIntervalMs: 1000 }), policy({ retryIntervalMs: 999 })],
     ['beat.minMinutes', withBeat({ minMinutes: 1 }), withBeat({ minMinutes: 0 })],
     [
       'beat.maxMinutes',
