@@ -1542,25 +1542,25 @@ const FIGURES = {
     const rXTicks = [108000, 120000, 132000].filter(t => t >= R.minT && t <= R.maxT)
     const rYTicks = [0.05, 0.07, 0.09].filter(c => c >= R.minC && c <= R.maxC)
 
-    const svg = `<svg viewBox="0 0 780 300" width="100%" role="img" aria-label="质量与判定 token 帕累托演进轨迹">
+    const svg = `<svg viewBox="0 0 780 300" width="100%" role="img" aria-label="错误代价与判定 token 演进图">
       <g font-size="10.5" fill="var(--muted)">
-        <circle cx="58" cy="18" r="5" fill="var(--viz-blue)"/><circle cx="58" cy="18" r="7.5" fill="none" stroke="var(--viz-blue)" stroke-width="1.5"/><text x="70" y="22" fill="var(--fg)">异步 decide 演进与定稿 (Track 2)</text>
-        <rect x="276" y="13.5" width="9" height="9" rx="2" fill="var(--viz-aqua)"/><text x="290" y="22" fill="var(--fg)">静态双序基线 (Track 1)</text>
-        <circle cx="436" cy="18" r="5.5" fill="var(--card)" stroke="var(--viz-orange)" stroke-width="2.2"/><text x="447" y="22" fill="var(--fg)">静态无状态放宽否证 (r04)</text>
+        <circle cx="58" cy="18" r="5" fill="var(--viz-blue)"/><circle cx="58" cy="18" r="7.5" fill="none" stroke="var(--viz-blue)" stroke-width="1.5"/><text x="70" y="22" fill="var(--fg)">静默期看上文 + 流里减两题 (R6-R8)</text>
+        <rect x="286" y="13.5" width="9" height="9" rx="2" fill="var(--viz-aqua)"/><text x="300" y="22" fill="var(--fg)">单句流式双序基线 (R1-R3)</text>
+        <circle cx="448" cy="18" r="5.5" fill="var(--card)" stroke="var(--viz-orange)" stroke-width="2.2"/><text x="459" y="22" fill="var(--fg)">单句硬放宽翻车 (r04)</text>
       </g>
       <text x="16" y="156" transform="rotate(-90 16 156)" text-anchor="middle" font-size="10.5" fill="var(--muted)">每通总代价（越低越好）</text>
-      ${renderGrid(L, leftBox, lXTicks, lYTicks, `A. 调优集 (${tuneV3.calls} 通) 八轮帕累托演进`)}
+      ${renderGrid(L, leftBox, lXTicks, lYTicks, `A. 调优集 (${tuneV3.calls} 通) 八轮变化`)}
       <path d="${pathRejectL}" fill="none" stroke="var(--viz-orange)" stroke-width="1.8" stroke-dasharray="4,3"/>
       <path d="${pathMainL}" fill="none" stroke="var(--viz-blue)" stroke-width="2"/>
       ${L.pts.map(renderMark).join('')}
-      ${renderGrid(R, rightBox, rXTicks, rYTicks, `B. 分布外新鲜集 m10fresh2 (${freshV3.calls} 通，只读 1/1)`)}
+      ${renderGrid(R, rightBox, rXTicks, rYTicks, `B. 全新场景集 m10fresh2 (${freshV3.calls} 通，只测 1 次)`)}
       <path d="${pathR}" fill="none" stroke="var(--viz-blue)" stroke-width="2"/>
       ${R.pts.map(renderMark).join('')}
     </svg>`
     return fig(
       svg,
-      `调优集（左，${tuneV3.calls} 通）与只读一次非平行分布外新鲜集 m10fresh2（右，${freshV3.calls} 通）上的「每通算法代价对每通判定输入 token」帕累托轨迹`,
-      '横轴越靠左代表每通消耗的判定 token 越少，纵轴越靠下代表误挂与漏挂综合代价越低，因此左下角为理想占优区；静态放宽 r04 向右上恶化，而定稿 shipped-v3 在两套切片上同时跳入左下角，质量与 token 同步胜过 ANCHOR 与 shipped-v2。',
+      `调优集（左，${tuneV3.calls} 通）与只测一次全新场景集 m10fresh2（右，${freshV3.calls} 通）上的「每通错误代价对每通判定输入 token」变化`,
+      '横轴越往左花掉的 token 越少，纵轴越往下挂错的代价越低，左下角代表又准又省。第 4 轮单句硬放宽（r04）往右上角恶化，而定稿 shipped-v3 在两套数据上都落进左下角，错误更少且比 ANCHOR 和上一版都更省 token。',
     )
   },
   timeline: () => {
@@ -1589,49 +1589,49 @@ const FIGURES = {
       )
       .join('')
 
-    const tipSilence = `句法自适应来电静默窗：带终结标点等 ${markedSilenceMs} ms，无标点等 ${unmarkedSilenceMs} ms（锚点固定 ${anchorSilenceMs} ms）`
-    const tipParallel = `静默窗内并行推测 decide：热连接 RTT ${WARM_DECIDE_RTT_MS} ms 完全落在 ${markedSilenceMs} ms 静默到期前，调优集 ${splitLive.tuning.maskedPct}%、留出集 ${splitLive.holdout.maskedPct}%、新鲜集 ${splitLive.fresh.maskedPct}% 共同挂对通话实现 <=0 ms 零死寂增量`
-    const tipSerial = `串行对照（去掉推测并行）：等 ${markedSilenceMs}/${unmarkedSilenceMs} ms 静默期满才发起 decide，三切片配对死寂增加 ${VALS.ablSerialTuneDeltaMs}..${VALS.ablSerialFreshDeltaMs} ms`
+    const tipSilence = `来电静默钟：带句末标点等 ${markedSilenceMs} ms，不带标点等 ${unmarkedSilenceMs} ms（最初锚点固定等 ${anchorSilenceMs} ms）`
+    const tipParallel = `趁静默期同时跑 decide：热连接耗时 ${WARM_DECIDE_RTT_MS} ms 落在 ${markedSilenceMs} ms 静默到期前，调优集 ${splitLive.tuning.maskedPct}%、留出集 ${splitLive.holdout.maskedPct}%、新鲜集 ${splitLive.fresh.maskedPct}% 共同挂对通话没有多等 1 毫秒`
+    const tipSerial = `串行对照：如果傻等 ${markedSilenceMs}/${unmarkedSilenceMs} ms 静默跑完才发 decide，三套数据平均要多等 ${VALS.ablSerialTuneDeltaMs}..${VALS.ablSerialFreshDeltaMs} ms`
 
-    const svg = `<svg viewBox="0 0 780 292" width="100%" role="img" aria-label="静默窗内并行推测 decide 时序掩蔽与流式裁剪机理">
+    const svg = `<svg viewBox="0 0 780 292" width="100%" role="img" aria-label="趁静默等待期同时复核上文的时间图">
       <g font-size="10.5">
-        <rect x="158" y="8" width="12" height="10" rx="2" fill="var(--viz-aqua)"/><text x="175" y="17" fill="var(--fg)">来电句法静默等待窗 (${markedSilenceMs}/${unmarkedSilenceMs} ms)</text>
-        <rect x="392" y="8" width="12" height="10" rx="2" fill="var(--viz-blue)"/><text x="409" y="17" fill="var(--fg)">并行推测 decide (${WARM_DECIDE_RTT_MS} ms 热 RTT 被掩蔽)</text>
-        <rect x="628" y="8" width="12" height="10" rx="2" fill="var(--viz-orange)"/><text x="645" y="17" fill="var(--fg)">串行附加等待</text>
+        <rect x="158" y="8" width="12" height="10" rx="2" fill="var(--viz-aqua)"/><text x="175" y="17" fill="var(--fg)">等来电人安静 (${markedSilenceMs}/${unmarkedSilenceMs} ms)</text>
+        <rect x="382" y="8" width="12" height="10" rx="2" fill="var(--viz-blue)"/><text x="399" y="17" fill="var(--fg)">同时跑 decide 看上文 (${WARM_DECIDE_RTT_MS} ms 藏进等待期)</text>
+        <rect x="634" y="8" width="12" height="10" rx="2" fill="var(--viz-orange)"/><text x="651" y="17" fill="var(--fg)">串行多等的时间</text>
       </g>
       ${tickEls}
-      <text x="12" y="70" font-size="11" font-weight="600" fill="var(--fg)">1. 来电静默计时</text>
+      <text x="12" y="70" font-size="11" font-weight="600" fill="var(--fg)">1. 来电静默钟</text>
       <g class="viz-pt" data-tip="${esc(tipSilence)}"><title>${esc(tipSilence)}</title>
         <rect x="${sx(0).toFixed(1)}" y="56" width="${(sx(markedSilenceMs) - sx(0)).toFixed(1)}" height="20" rx="4" fill="var(--viz-aqua)"/>
         <rect x="${sx(markedSilenceMs).toFixed(1)}" y="56" width="${(sx(unmarkedSilenceMs) - sx(markedSilenceMs)).toFixed(1)}" height="20" rx="3" fill="var(--viz-aqua)" fill-opacity="0.45"/>
-        <text x="${sx(markedSilenceMs / 2).toFixed(1)}" y="70" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">标点完整句 ${markedSilenceMs} ms（无标点 ${unmarkedSilenceMs} ms）</text>
+        <text x="${sx(markedSilenceMs / 2).toFixed(1)}" y="70" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">带标点句等 ${markedSilenceMs} ms（无标点等 ${unmarkedSilenceMs} ms）</text>
       </g>
 
-      <text x="12" y="118" font-size="11" font-weight="600" fill="var(--fg)">2. 定稿并行推测</text>
+      <text x="12" y="118" font-size="11" font-weight="600" fill="var(--fg)">2. 定稿同时跑</text>
       <g class="viz-pt" data-tip="${esc(tipParallel)}"><title>${esc(tipParallel)}</title>
         <rect x="${sx(replyOnsetMs).toFixed(1)}" y="104" width="${(sx(replyDoneExampleMs) - sx(replyOnsetMs)).toFixed(1)}" height="20" rx="4" fill="var(--viz-neutral)" fill-opacity="0.35"/>
-        <text x="${((sx(replyOnsetMs) + sx(replyDoneExampleMs)) / 2).toFixed(1)}" y="118" text-anchor="middle" font-size="10" fill="var(--fg)">助手道别播报</text>
+        <text x="${((sx(replyOnsetMs) + sx(replyDoneExampleMs)) / 2).toFixed(1)}" y="118" text-anchor="middle" font-size="10" fill="var(--fg)">助手回话</text>
         <rect x="${sx(replyDoneExampleMs).toFixed(1)}" y="104" width="${(sx(decideDoneMs) - sx(replyDoneExampleMs)).toFixed(1)}" height="20" rx="4" fill="var(--viz-blue)"/>
-        <text x="${(sx(decideDoneMs) + 6).toFixed(1)}" y="118" font-size="10.5" font-weight="600" fill="var(--fg)">${markedSilenceMs} ms 准点挂断（0 ms 增量）</text>
-        <text x="${sx(replyOnsetMs).toFixed(1)}" y="138" font-size="10" fill="var(--muted)">静默窗掩蔽覆盖率：调优 ${splitLive.tuning.maskedPct}% · 留出 ${splitLive.holdout.maskedPct}% · 新鲜 ${splitLive.fresh.maskedPct}%</text>
+        <text x="${(sx(decideDoneMs) + 6).toFixed(1)}" y="118" font-size="10.5" font-weight="600" fill="var(--fg)">${markedSilenceMs} ms 准点挂断（多等 0 ms）</text>
+        <text x="${sx(replyOnsetMs).toFixed(1)}" y="138" font-size="10" fill="var(--muted)">零多等比例：调优 ${splitLive.tuning.maskedPct}% · 留出 ${splitLive.holdout.maskedPct}% · 新鲜 ${splitLive.fresh.maskedPct}%</text>
       </g>
 
-      <text x="12" y="182" font-size="11" font-weight="600" fill="var(--fg)">3. 串行消融对照</text>
+      <text x="12" y="182" font-size="11" font-weight="600" fill="var(--fg)">3. 若静默后串行</text>
       <g class="viz-pt" data-tip="${esc(tipSerial)}"><title>${esc(tipSerial)}</title>
         <rect x="${sx(0).toFixed(1)}" y="168" width="${(sx(markedSilenceMs) - sx(0)).toFixed(1)}" height="20" rx="4" fill="var(--viz-neutral)" fill-opacity="0.25"/>
-        <text x="${sx(markedSilenceMs / 2).toFixed(1)}" y="182" text-anchor="middle" font-size="10" fill="var(--muted)">静默期满后才串行发起 decide</text>
+        <text x="${sx(markedSilenceMs / 2).toFixed(1)}" y="182" text-anchor="middle" font-size="10" fill="var(--muted)">等静默跑完才去问 decide</text>
         <rect x="${sx(markedSilenceMs).toFixed(1)}" y="168" width="${(sx(serialDoneMs) - sx(markedSilenceMs)).toFixed(1)}" height="20" rx="4" fill="var(--viz-orange)"/>
-        <text x="${(sx(serialDoneMs) + 6).toFixed(1)}" y="182" font-size="10.5" font-weight="600" fill="var(--fg)">${VALS.ablSerialTuneDeltaMs}..${VALS.ablSerialFreshDeltaMs} ms</text>
+        <text x="${(sx(serialDoneMs) + 6).toFixed(1)}" y="182" font-size="10.5" font-weight="600" fill="var(--fg)">多等 ${VALS.ablSerialTuneDeltaMs}..${VALS.ablSerialFreshDeltaMs} ms</text>
       </g>
 
       <rect x="12" y="226" width="752" height="52" rx="6" fill="var(--bg)" stroke="var(--line)"/>
-      <text x="24" y="247" font-size="11" font-weight="700" fill="var(--fg)">流式裁剪省 token 账本（每次来电增量恒省 -${SHIPPED_MINUS_R08_CALLER_TOKENS} tok，保留 ${VALS.callerKeptQuestions} 题概率漂移 MAE = ${VALS.zeroDriftMae}）：</text>
-      <text x="24" y="266" font-size="10.5" fill="var(--muted)">移交 quote + keep 后每通挂断前净省：调优集 -${VALS.tuneTokSavedVsV2Abs} tok (-${VALS.tuneTokDropVsV2Pct}%) · 留出集 -${VALS.holdTokSavedVsV2Abs} tok · 分布外多轮新鲜集 m10fresh2 -${VALS.freshTokSavedVsV2Abs} tok (-${VALS.freshTokDropVsV2Pct}%)</text>
+      <text x="24" y="247" font-size="11" font-weight="700" fill="var(--fg)">流里少问两题的省钱账（每次来电增量固定少花 ${SHIPPED_MINUS_R08_CALLER_TOKENS} tok，留下的 ${VALS.callerKeptQuestions} 道题概率误差 = ${VALS.zeroDriftMae}）：</text>
+      <text x="24" y="266" font-size="10.5" fill="var(--muted)">扣掉 decide 开销后每通净省：调优集 -${VALS.tuneTokSavedVsV2Abs} tok (-${VALS.tuneTokDropVsV2Pct}%) · 留出集 -${VALS.holdTokSavedVsV2Abs} tok · 多轮全新场景集 m10fresh2 -${VALS.freshTokSavedVsV2Abs} tok (-${VALS.freshTokDropVsV2Pct}%)</text>
     </svg>`
     return fig(
       svg,
-      'Heartbeat Thinking 来电静默窗内并行推测 decide 时序掩蔽原理与正交三守门流式裁剪账本',
-      `时间轴以人最后一句尾音结束时刻为 0 ms；由于助手道别通常在 ${markedSilenceMs}/${unmarkedSilenceMs} ms 静默到期前至少 ${WARM_DECIDE_RTT_MS} ms 落定，后台并行发起的 decide 完全藏在来电静默等待期内，在 ${splitLive.tuning.maskedPct}% 至 ${splitLive.holdout.maskedPct}%（新鲜集 ${splitLive.fresh.maskedPct}%）的共同挂对通话上做到零死寂增量，同时删去 quote 与 keep 在每次流式增量上持续节流。`,
+      '为什么加了一次上下文复核却没有变慢、反而更省 token',
+      `横轴 0 ms 是来电人最后一个字说完的时刻。助手回完话往往早于 ${markedSilenceMs}/${unmarkedSilenceMs} ms 静默钟到点，趁这段空当把 ${WARM_DECIDE_RTT_MS} ms 的 decide 跑完，${splitLive.tuning.maskedPct}% 到 ${splitLive.holdout.maskedPct}%（新鲜集 ${splitLive.fresh.maskedPct}%）的挂对通话不用多等一毫秒。同时流里每小段少问 quote 和 keep 两道题，整通算下来反而净省一两成 token。`,
     )
   },
   difficulty: () => {
