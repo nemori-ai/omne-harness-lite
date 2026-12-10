@@ -2,11 +2,11 @@
 
 usage:
   uv run --no-project --with huggingface_hub==1.2.0 --with pyarrow==22.0.0 --with pyyaml==6.0.3 --with zstandard==0.25.0 \
-    python -I bench/collect.py --cache <dir> --data <omne-harness-benchmarks checkout>/compaction [--only <source,...>] [--verify]
+    python -I bench/collect.py --cache <dir> --data <candidates dir> --repo <omne-harness-benchmarks checkout>/compaction [--only <source,...>] [--verify]
 
 Every source is read at a fixed revision, converted to one of two shapes (a session with a long
-prefix, or a task without one) and split by family into tuning and holdout. Every source goes to the
-private data repository; each one carries its licence class (terms) and whether it holds real people's
+prefix, or a task without one) and split by family into tuning and holdout. All of them go to the candidates dir,
+which is not committed anywhere; bench/select.py picks the dataset from it into the private data repository. Each source carries its licence class (terms) and whether it holds real people's
 conversations, so a reading can be reported per class. Nothing is generated: every item is a row of its source.
 """
 
@@ -72,8 +72,18 @@ class Fetch:
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
             request = urllib.request.Request(url, headers={"User-Agent": "compaction-collect"})
-            with urllib.request.urlopen(request, timeout=600) as response:
-                path.write_bytes(response.read())
+            for attempt in range(4):
+                try:
+                    with urllib.request.urlopen(request, timeout=600) as response:
+                        data = response.read()
+                    break
+                except urllib.error.HTTPError:
+                    raise
+                except (urllib.error.URLError, ConnectionError, TimeoutError):  # dropped TLS connections happen on long runs
+                    if attempt == 3:
+                        raise
+                    time.sleep(10 * (attempt + 1))
+            path.write_bytes(data)
         return self._record(url, path)
 
     def gh(self, repo: str, commit: str, path: str) -> Path:
@@ -235,7 +245,7 @@ def hf_info(repo: str):
     return HfApi().dataset_info(repo, revision=PINS[repo])
 
 
-# Set by main() to <data>/labels and <data>/wildchat-ids.json: labels and the pinned WildChat selection are data,
+# Set by main() to <repo>/labels and <repo>/wildchat-ids.json: labels and the pinned WildChat selection are data,
 # derived partly from real people's conversations, so they live in the private data repository, not here.
 LABELS = Path("labels")
 WILDCHAT_IDS = Path("wildchat-ids.json")
@@ -519,7 +529,7 @@ WILDCHAT = "allenai/WildChat-1M"
         notes="七种语言各取 20 轮以上的前 25 段，再按 8K 筛剩下钉在 wildchat-ids.json 的这些；场景由两家型号打标、分歧主会话裁定，判为不在范围的不收")
 def wildchat(f: Fetch):
     """First selection: per language, the first 25 conversations with 20 turns or more. The chosen ids are then pinned in
-    <data>/wildchat-ids.json, and every later run fetches exactly those conversations, so an upstream update cannot change the set."""
+    <repo>/wildchat-ids.json, and every later run fetches exactly those conversations, so an upstream update cannot change the set."""
     if WILDCHAT_IDS.exists():
         rows = []
         for code, ids in json.loads(WILDCHAT_IDS.read_text()).items():
@@ -920,15 +930,16 @@ ARENA_PREF = ("lmarena-ai/arena-webdev-preferences", "f7f123807f6713ff86912758bf
 
 @source(name="arena-webdev-preferences", subset="sessions", terms="open", real_people=True, dataset=ARENA_PREF[0], revision=ARENA_PREF[1], license="CC-BY-4.0（用户提示）",
         terms_note="真人用户的对战，只做了 PII 去标识；模型输出受各模型提供方的条款约束",
-        notes="每场对战两条轨迹各算一条，同一场对战算一家；每个类别取最长的 10 场；游戏类归 game-dev，其余归 design")
+        notes="只收有胜方的对战里胜方那条轨迹，一场对战算一家；每个类别取胜方轨迹最长的 20 场；游戏类归 game-dev，其余归 design")
 def arena_preferences(f: Fetch):
     by_cat: dict[str, list] = {}
     for r in parquet_rows(f.hf(*ARENA_PREF, "data/preference.parquet")):
-        by_cat.setdefault(r["category"], []).append(r)
+        if r["winner"] in ("model_a", "model_b"):
+            by_cat.setdefault(r["category"], []).append(r)
     for cat, group in sorted(by_cat.items()):
-        group.sort(key=lambda r: -(len(r["generation_trace_a"] or "") + len(r["generation_trace_b"] or "")))
-        for r in group[:10]:
-            for side in ("a", "b"):
+        group.sort(key=lambda r: -len(r[f"generation_trace_{r['winner'][-1]}"] or ""))
+        for r in group[:20]:
+            for side in (r["winner"][-1],):
                 messages = arena_messages(r[f"generation_trace_{side}"] or {"events": []})
                 yield item("arena-webdev-preferences", f"{r['id']}/{side}", r["id"], "game-dev" if "gam" in cat else "design", cat,
                            r.get("language") or "en", r["id"], shape="agent-trajectory", messages=messages, approx_tokens=approx_tokens(messages),
@@ -950,8 +961,9 @@ def openai_messages(raw: list[dict]) -> list[dict]:
         out = {"role": m["role"], "content": text_of(m.get("content"))}
         calls = []
         for c in m.get("tool_calls") or []:
-            args = (c.get("function") or {}).get("arguments") or ""
-            calls.append({"id": c.get("id"), "name": (c.get("function") or {}).get("name"),
+            fn = c.get("function") or c  # nested OpenAI shape, or the flat {id, name, arguments} some exporters write
+            args = fn.get("arguments") or ""
+            calls.append({"id": c.get("id"), "name": fn.get("name"),
                           "arguments": args if isinstance(args, str) else json.dumps(args, ensure_ascii=False)})
         if calls:
             out["tool_calls"] = calls
@@ -1387,6 +1399,375 @@ def es_memeval(f: Fetch):
                    grader={"kind": "probe-answers", "detail": None})
 
 
+# ---- agent trajectories for legal, finance, office, academic research, data analysis and design (scouted 2026-12-10)
+
+def load_json(path: Path):
+    """JSON that a server may have stored gzip-compressed (S3 objects with Content-Encoding: gzip, TheAgentCompany's .json.gz)."""
+    data = path.read_bytes()
+    return json.loads(gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data)
+
+
+TAU2_S3 = "https://sierra-tau-bench-public.s3.amazonaws.com/"
+TAU2_BANK_SUBMISSIONS = ("claude-opus-4-6_sierra_2026-05-05", "gpt-5-5_sierra_2026-05-05", "glm-5-2_sierra_2026-08-04")
+
+
+@source(name="tau2-banking-knowledge", subset="sessions", terms="no-licence", dataset="s3:sierra-tau-bench-public", revision="listed 2026-12-10",
+        license="桶内数据没有单列许可（基准代码 MIT）",
+        terms_note="τ²-bench 排行榜公开桶里 banking_knowledge 领域的提交；客户由 GPT-5.2 模拟，代理要检索知识库并做写操作；桶没有版本，文件哈希记在 fetched",
+        notes="取三个文字型号的提交，只取得分为 1 的模拟；同一道题算一家；奖励与逐个写操作的检查放在 grader.detail")
+def tau2_banking(f: Fetch):
+    for sub in TAU2_BANK_SUBMISSIONS:
+        base = f"{TAU2_S3}submissions/{sub}/trajectories/banking_knowledge/"
+        index = load_json(f.url(base + "results.json", "results.json"))
+        for s in index["simulation_index"]:
+            if s.get("reward") != 1.0:
+                continue
+            sim = load_json(f.url(f"{base}simulations/{s['id']}.json", f"{s['id']}.json"))
+            messages = []
+            for m in sim["messages"]:
+                out = {"role": m["role"], "content": text_of(m.get("content"))}
+                if m.get("tool_calls"):
+                    out["tool_calls"] = [{"id": c["id"], "name": c["name"], "arguments": json.dumps(c["arguments"], ensure_ascii=False)} for c in m["tool_calls"]]
+                if m["role"] == "tool":
+                    out["tool_call_id"] = m["id"]
+                messages.append(out)
+            yield item("tau2-banking-knowledge", f"{sub}/{s['id']}", s["task_id"], "finance", "banking-support", "en", s["id"],
+                       shape="agent-trajectory", messages=messages, approx_tokens=approx_tokens(messages), continuation=None, probes=[],
+                       grader={"kind": "tests", "detail": {"benchmark": "tau2-bench banking_knowledge", "submission": sub, "task_id": s["task_id"],
+                               "reward_info": sim["reward_info"]}})
+
+
+TAC_EXP = ("TheAgentCompany/experiments", "f9b1e9411fcb554e76509a0e1bc8fe7f8b0e69d6")
+TAC_RUNS = ("20241217_OpenHands-0.14.2-gemini-1.5-pro", "20241217_OpenHands-0.14.2-gemini-2.0-flash", "20241217_OpenHands-0.14.2-gpt-4o-2024-08-06",
+            "20241217_OpenHands-0.14.2-llama-3.1-405b", "20241217_OpenHands-0.14.2-llama-3.1-70b", "20241217_OpenHands-0.14.2-llama-3.3-70b",
+            "20241217_OpenHands-0.14.2-nova-pro-v1:0", "20241217_OpenHands-0.14.2-qwen2-72b", "20241217_OpenHands-0.14.2-qwen2.5-72b",
+            "20241217_OpenHands-0.14.2-sonnet-20241022", "20250510_OWL-RolePlay-gpt-4o-o3-mini", "20250510_OpenHands-0.28.1-gemini-2.5-pro",
+            "20250510_OpenHands-0.28.1-sonnet-20250219", "20250614_OpenHands-Versa-claude-3.7-sonnet", "20250614_OpenHands-Versa-claude-sonnet-4",
+            "20250729_OpenHands-0.28.1-claude37-deepseekv3", "20250729_OpenHands-0.28.1-claude37-gpt4o", "20251013_MUSE-gemini-2.5-flash",
+            "20251110_TTE-MatrixAgent-Deepseek-V3.2")
+TAC_KIND = {"admin": ("office", "admin"), "hr": ("office", "hr"), "pm": ("office", "project-management"),
+            "finance": ("finance", "finance-work"), "ds": ("data-analysis", "data-science")}
+OH_SKIP = {"agent_state_changed", "null", "recall", "system"}
+
+
+def openhands_messages(events: list[dict]) -> list[dict]:
+    """OpenHands event stream: an agent action becomes an assistant tool call (its thought is the text), the observation that
+    names it as cause becomes the tool result; screenshots and accessibility objects in extras are not kept."""
+    messages, calls = [], set()
+    for e in events:
+        if "observation" in e:
+            if e["observation"] in OH_SKIP or not e.get("content"):
+                continue
+            if e.get("cause") in calls:
+                messages.append({"role": "tool", "content": e["content"], "tool_call_id": str(e["cause"])})
+            else:
+                messages.append({"role": "user", "content": e["content"], "name": "environment"})
+            continue
+        action, args = e.get("action"), dict(e.get("args") or {})
+        if action is None or action in OH_SKIP:
+            continue
+        if e.get("source") == "user":
+            messages.append({"role": "user", "content": args.get("content") or e.get("message") or ""})
+        elif action in ("message", "finish"):
+            messages.append({"role": "assistant", "content": args.get("content") or args.get("final_thought") or e.get("message") or ""})
+        else:
+            thought = args.pop("thought", "") or ""
+            for key in ("image_urls", "images_urls", "screenshot", "set_of_marks"):
+                args.pop(key, None)
+            messages.append({"role": "assistant", "content": thought,
+                             "tool_calls": [{"id": str(e["id"]), "name": action, "arguments": json.dumps(args, ensure_ascii=False)}]})
+            calls.add(e["id"])
+    return messages
+
+
+@source(name="theagentcompany-runs", subset="sessions", terms="no-licence", dataset="github:" + TAC_EXP[0], revision=TAC_EXP[1],
+        license="实验仓库没有许可（基准代码 MIT）",
+        terms_note="TheAgentCompany 官方实验仓库里各代理的运行轨迹；同事由模拟 NPC 在 RocketChat 里扮演",
+        notes="取全部 19 次运行，只取行政、人事、项目管理、财务、数据科学五类里检查点全过的轨迹；同一任务算一家；检查点得分放在 grader.detail")
+def tac_runs(f: Fetch):
+    for run in TAC_RUNS:
+        folder = f"evaluation/1.0.0/{run}"
+        results = {name for name, _ in f.gh_dir(*TAC_EXP, f"{folder}/results")}
+        for name, _ in sorted(f.gh_dir(*TAC_EXP, f"{folder}/trajectories")):
+            task = re.sub(r"^traj_|-image\.json(\.gz)?$", "", name)
+            kind = TAC_KIND.get(task.split("-")[0])
+            if kind is None or f"eval_{task}-image.json" not in results:
+                continue
+            score = load_json(f.gh(*TAC_EXP, f"{folder}/results/eval_{task}-image.json"))
+            final = score.get("final_score") or {}
+            if not final.get("total") or final.get("result") != final.get("total"):
+                continue
+            events = load_json(f.gh(*TAC_EXP, f"{folder}/trajectories/{name}"))
+            messages = openhands_messages(events if isinstance(events, list) else events.get("history", []))
+            yield item("theagentcompany-runs", f"{run}/{task}", task, kind[0], kind[1], "en", f"{run}/{name}",
+                       shape="agent-trajectory", messages=messages, approx_tokens=approx_tokens(messages), continuation=None, probes=[],
+                       grader={"kind": "tests", "detail": {"benchmark": "TheAgentCompany", "run": run, "task": task, "checkpoints": score.get("checkpoints"),
+                               "final_score": final}})
+
+
+WILDCLAW = ("internlm/WildClawBench-Trajectories", "f2cafb4e53d0f5ae8edd2097c3b60276ecf2d04f")
+WILDCLAW_RUNS = ("openclaw-claude-opus-4.8-thinking", "openclaw-gpt-5.6-sol", "openclaw-glm-5.2", "openclaw-kimi-k3", "openclaw-qwen3.8-max", "openclaw-claude-fable-5")
+WILDCLAW_DESIGN = ("poster", "homepage", "slides")
+WILDCLAW_ACADEMIC = ("scholar", "paper", "arxiv", "bibtex", "conference")
+
+
+def wildclaw_scenario(task_id: str, category: str) -> tuple[str, str] | None:
+    name = task_id.lower()
+    if category == "Productivity Flow":
+        return ("academic-research", "paper-workflow") if any(k in name for k in WILDCLAW_ACADEMIC) else ("office", "productivity")
+    if category == "Social Interaction":
+        return "office", "team-communication"
+    if category == "Search & Retrieval":
+        return ("academic-research", "literature-search") if any(k in name for k in WILDCLAW_ACADEMIC) else ("general-research", "search")
+    if category == "Creative Synthesis" and any(k in name for k in WILDCLAW_DESIGN):
+        return "design", "visual-design"
+    return None  # code intelligence (coding is full), safety tasks, video tasks
+
+
+def pi_session_messages(lines: list[dict]) -> list[dict]:
+    """OpenClaw (pi) session log: message lines carry user, assistant (text, thinking, toolCall blocks) and toolResult; thinking is not kept."""
+    messages = []
+    for line in lines:
+        m = line.get("message") if line.get("type") == "message" else None
+        if not m:
+            continue
+        blocks = m.get("content") if isinstance(m.get("content"), list) else [{"type": "text", "text": text_of(m.get("content"))}]
+        if m["role"] == "toolResult":
+            messages.append({"role": "tool", "content": "\n".join("[image]" if b.get("type") == "image" else text_of(b) for b in blocks),
+                             "tool_call_id": m.get("toolCallId")})
+            continue
+        out = {"role": "user" if m["role"] == "user" else "assistant",
+               "content": "\n".join("[image]" if b.get("type") == "image" else text_of(b) for b in blocks if b.get("type") in ("text", "image"))}
+        calls = [{"id": b.get("id"), "name": b.get("name"), "arguments": json.dumps(b.get("arguments"), ensure_ascii=False)} for b in blocks if b.get("type") == "toolCall"]
+        if calls:
+            out["tool_calls"] = calls
+        messages.append(out)
+    return messages
+
+
+@source(name="wildclawbench", subset="sessions", terms="open", dataset=WILDCLAW[0], revision=WILDCLAW[1], license="MIT",
+        terms_note="MIT；十二个型号在 OpenClaw 里做 60 个真实任务的完整会话，任务正文是人写的",
+        notes="取六个型号得分不低于 0.8 的会话；同一任务算一家；办公流程与协作沟通归日常办公，找论文与整理文献归学术深度调研，其余检索归通用深度调研，海报、主页与幻灯片归设计；编程、安全与视频类不收")
+def wildclawbench(f: Fetch):
+    for run in WILDCLAW_RUNS:
+        for line in filter(str.strip, f.hf(*WILDCLAW, f"data/{run}.jsonl").read_text().split("\n")):
+            r = json.loads(line)
+            where = wildclaw_scenario(r["task_id"], r["category"])
+            if where is None or r.get("status") != "completed" or (r.get("score") or 0) < 0.8:
+                continue
+            lines = [json.loads(x) for x in f.hf(*WILDCLAW, r["trace"]).read_text().split("\n") if x.strip()]
+            messages = pi_session_messages(lines)
+            lang = "zh" if r["task_id"].endswith("_zh") else "en"
+            yield item("wildclawbench", f"{run}/{r['task_id']}", r["task_id"], where[0], where[1], lang, r["trace"],
+                       shape="agent-trajectory", messages=messages, approx_tokens=approx_tokens(messages), continuation=None, probes=[],
+                       grader={"kind": "rubric", "detail": {"benchmark": "WildClawBench", "model": r.get("model"), "score": r["score"],
+                               "metrics": json.loads(r["metrics"]) if isinstance(r.get("metrics"), str) else r.get("metrics")}})
+
+
+FINRET = ("daloopa/finretrieval", "86a111357cffa181b3ba0a6b5ce94625d4511176")
+REASONING_BLOCK = re.compile(r"\[THINKING\].*?(?=\[(?:RESPONSE|ANSWER|TEXT)\]|\Z)", re.S)
+
+
+@source(name="finretrieval", subset="sessions", terms="open", dataset=FINRET[0], revision=FINRET[1], license="MIT",
+        terms_note="MIT；500 道人写的财务数据检索题，14 种型号与工具配置的运行",
+        notes="只取答对的运行；原数据把工具调用与回答分表存，这里按时间顺序拼成一次工具调用一条助手消息加一条结果，最后接回答（去掉 [THINKING] 段）；同一道题算一家")
+def finretrieval(f: Fetch):
+    questions = {r["index"]: r for r in parquet_rows(f.hf(*FINRET, "questions.parquet"))}
+    correct = {(r["index"], r["configuration"]): r for r in parquet_rows(f.hf(*FINRET, "scores.parquet")) if r["is_correct"]}
+    responses = {(r["index"], r["configuration"]): r for r in parquet_rows(f.hf(*FINRET, "responses.parquet"))}
+    for t in parquet_rows(f.hf(*FINRET, "tool_traces.parquet")):
+        key = (t["index"], t["configuration"])
+        if key not in correct or not t["tool_calls"]:
+            continue
+        q = questions[t["index"]]
+        messages = [{"role": "user", "content": q["question"]}]
+        for c in sorted(json.loads(t["tool_calls"]), key=lambda c: c.get("timestamp") or 0):
+            out = c.get("output")
+            if isinstance(out, dict):
+                out = text_of(out.get("content")) or json.dumps({k: v for k, v in out.items() if k != "structuredContent"}, ensure_ascii=False)
+            messages.append({"role": "assistant", "content": "", "tool_calls": [{"id": c["id"], "name": c["name"], "arguments": json.dumps(c.get("input"), ensure_ascii=False)}]})
+            messages.append({"role": "tool", "content": text_of(out) if not isinstance(out, str) else out, "tool_call_id": c["id"]})
+        messages.append({"role": "assistant", "content": REASONING_BLOCK.sub("", responses[key]["response"] or "").strip()})
+        yield item("finretrieval", f"{t['configuration']}/{t['index']}", str(t["index"]), "finance", "financial-data", "en", f"{t['index']}/{t['configuration']}",
+                   shape="agent-trajectory", messages=messages, approx_tokens=approx_tokens(messages), continuation=None, probes=[],
+                   grader={"kind": "reference", "detail": {"answer": q["answer"], "value": q["value"], "unit": q["unit"], "category": q["category"],
+                           "configuration": t["configuration"]}})
+
+
+FINTRACE = ("YupengCao/FinTrace", "59bd0b566099a30239ca8494680ecf5bf42a930b")
+
+
+@source(name="fintrace", subset="sessions", terms="open", dataset=FINTRACE[0], revision=FINTRACE[1], license="MIT",
+        terms_note="MIT；金融数据 MCP 上的工具调用轨迹评测集，题目一部分来自 FinCoT 等公开集，多数由生成管线产生",
+        notes="取模型轨迹 output_trajectory：每一轮的计划写成助手正文，并行的工具调用与结果按 call_id 配对；参考答案作评分依据；每条一家")
+def fintrace(f: Fetch):
+    for r in json.loads(f.hf(*FINTRACE, "evaluation/testset.json").read_text()):
+        messages = [{"role": "user", "content": r["source_query"]}]
+        for turn in r["output_trajectory"]:
+            calls = [o for o in turn["output"] if o.get("type") == "function_call"]
+            if calls:
+                messages.append({"role": "assistant", "content": turn.get("reasoning") or "",
+                                 "tool_calls": [{"id": c["call_id"], "name": c["name"], "arguments": c.get("arguments") or ""} for c in calls]})
+            for o in turn["output"]:
+                if o.get("type") == "function_call_output":
+                    messages.append({"role": "tool", "content": text_of(o.get("output")), "tool_call_id": o["call_id"]})
+                elif o.get("type") == "message":
+                    messages.append({"role": "assistant", "content": text_of(o.get("content"))})
+        rid = str(r["id"])
+        yield item("fintrace", rid, rid, "finance", "financial-reports", "en", rid,
+                   shape="agent-trajectory", messages=messages, approx_tokens=approx_tokens(messages), continuation=None, probes=[],
+                   grader={"kind": "reference", "detail": {"answer": r["reference_answer"], "task_type": r["task_type"], "difficulty": r["difficulty_tier"],
+                           "data_source": r["data_source"]}})
+
+
+DACODE = ("analytics-agents-uncertainty/da-code-evaluation-results", "a9614baa6868deb17334d15a9e9536191340170c")
+DACODE_CONFIGS = ("Qwen3-Coder-30B-A3B-Instruct-logprobs", "Qwen3-8B-xml", "Qwen3-8B-yaml", "Ministral-3-8B-Instruct-2512")
+DACODE_AREA = {"data wrangling": "data-wrangling", "machine learning": "machine-learning", "machine learning competition": "machine-learning",
+               "data manipulation": "data-wrangling", "data insight": "eda", "statistical analysis": "eda", "data visualization": "visualization"}
+
+
+@source(name="da-code-runs", subset="sessions", terms="no-licence", dataset=DACODE[0], revision=DACODE[1], license="没有许可",
+        terms_note="数据卡没有许可；四种开源型号在 DA-Code 500 道数据分析题上的运行，Bash 与 Python 动作",
+        notes="只取得满分、走了 8 步以上的运行；最后一步的输入就是到那一步为止的整段对话，再接上最后的输出；同一道题算一家")
+def da_code(f: Fetch):
+    for config in DACODE_CONFIGS:
+        summary = json.loads(f.hf(*DACODE, f"{config}/evaluation_summary.json").read_text())
+        for t in summary["stats"]["per_task_summary"]:
+            if t.get("score") != 1.0 or (t.get("steps") or 0) < 8:
+                continue
+            raw = json.loads(f.hf(*DACODE, f"{config}/{t['id']}/raw_trajectory.json").read_text())
+            last = raw["raw_steps"][-1]
+            messages = [{"role": m["role"], "content": text_of(m.get("content"))} for m in last["input_messages"]]
+            messages.append({"role": "assistant", "content": text_of(last["output"])})
+            messages = [{**m, "role": "user"} if m["role"] not in ROLES else m for m in messages]
+            yield item("da-code-runs", f"{config}/{t['id']}", t["id"], "data-analysis", DACODE_AREA[t["task"]], "en", f"{config}/{t['id']}",
+                       shape="agent-trajectory", messages=messages, approx_tokens=approx_tokens(messages), continuation=None, probes=[],
+                       grader={"kind": "tests", "detail": {"benchmark": "DA-Code", "config": config, "task": t["task"], "result_type": t["result_type"],
+                               "hardness": t["hardness"], "score": t["score"]}})
+
+
+DABSTEP = ("adyen/DABstep", "45c3747b869b8ef41dc9c43f5968b715f3050d0b")
+DABSTEP_SUBMISSION = "v1__TogetherAI-Open Data Scientist__24-06-2025.jsonl"
+
+
+@source(name="dabstep-open-data-scientist", subset="sessions", terms="open", dataset=DABSTEP[0], revision=DABSTEP[1], license="CC-BY-4.0",
+        terms_note="CC-BY-4.0；DABstep 排行榜上 TogetherAI Open Data Scientist 的提交，在支付流水、手续费规则与商户数据的多个文件上做 ReAct 分析",
+        notes="各家提交的轨迹格式不同，这一版只接这一家（标准消息格式）；只取判对的题，判对的答案作参考答案；同一道题算一家")
+def dabstep_ods(f: Fetch):
+    scores = {r["task_id"]: r for r in map(json.loads, filter(str.strip, f.hf(*DABSTEP, f"data/task_scores/{DABSTEP_SUBMISSION}").read_text().split("\n")))}
+    for r in map(json.loads, filter(str.strip, f.hf(*DABSTEP, f"data/submissions/{DABSTEP_SUBMISSION}").read_text().split("\n"))):
+        s = scores.get(str(r["task_id"]))
+        if not s or s["score"] is not True:
+            continue
+        messages = openai_messages(json.loads(r["reasoning_trace"]))
+        tid = str(r["task_id"])
+        yield item("dabstep-open-data-scientist", tid, tid, "data-analysis", "payments-analysis", "en", tid,
+                   shape="agent-trajectory", messages=messages, approx_tokens=approx_tokens(messages), continuation=None, probes=[],
+                   grader={"kind": "reference", "detail": {"benchmark": "DABstep", "answer": s["agent_answer"], "level": s["level"],
+                           "judged_correct_by": f"hf:{DABSTEP[0]}@{DABSTEP[1]}:data/task_scores/{DABSTEP_SUBMISSION}"}})
+
+
+HARVEY_GLM = ("ShubyM/harvey-lab-glm-traces", "bb78219e20d3cd2e67f53ce9d925afeff767c4d9")
+
+
+@source(name="harvey-lab-glm-traces", subset="sessions", terms="open", dataset=HARVEY_GLM[0], revision=HARVEY_GLM[1], license="MIT",
+        terms_note="MIT；GLM-5.2 在沙箱里做 Harvey LAB 法律任务（任务 MIT，由执业律师写），产物是 .docx",
+        notes="取 raw 里专家细则奖励不低于 0.7 的轨迹；思维链不收；同一任务算一家，子场景是执业领域")
+def harvey_glm(f: Fetch):
+    for r in parquet_rows(f.hf(*HARVEY_GLM, "data/raw-00000-of-00001.parquet")):
+        if (r["reward"] or 0) < 0.7:
+            continue
+        messages = openai_messages(r["messages"])
+        run = hashlib.sha256(f"{r['run_id']}/{r['rollout']}/{r['teacher']}".encode()).hexdigest()[:10]  # one task, several rollouts and runs
+        yield item("harvey-lab-glm-traces", f"{r['task']}/{run}", r["task"], "legal", r["task"].split("/")[0], "en", r["run_id"],
+                   shape="agent-trajectory", messages=messages, approx_tokens=approx_tokens(messages), continuation=None, probes=[],
+                   grader={"kind": "rubric", "detail": {"benchmark": "Harvey LAB", "task": r["task"], "reward": r["reward"],
+                           "criteria_passed": r["metrics"].get("lab/criteria_passed"), "criteria_total": r["metrics"].get("lab/criteria_total"),
+                           "rubric": f"github:harveyai/harvey-labs@{HARVEY[1]}"}})
+
+
+JUBARTE = ("arthrod/redline-bench-jubarte-trajectories", "17af69f8a65c4872aba25db64802b209ab9b1e4a")
+
+
+def atif_messages(steps: list[dict]) -> list[dict]:
+    """ATIF steps (Harbor's trajectory format): user and agent steps; an agent step's tool calls and the observation results that
+    name them become assistant tool calls and tool results. reasoning_content is not kept."""
+    messages = []
+    for s in steps:
+        if s.get("source") in ("user", "system"):
+            messages.append({"role": "user", "content": text_of(s.get("message"))})
+            continue
+        calls = [{"id": c["tool_call_id"], "name": c.get("function_name"), "arguments": json.dumps(c.get("arguments"), ensure_ascii=False)}
+                 for c in s.get("tool_calls") or []]
+        out = {"role": "assistant", "content": text_of(s.get("message"))}
+        if calls:
+            out["tool_calls"] = calls
+        messages.append(out)
+        for res in (s.get("observation") or {}).get("results") or []:
+            messages.append({"role": "tool", "content": text_of(res.get("content")), "tool_call_id": res.get("source_call_id")})
+    return messages
+
+
+@source(name="redline-bench-jubarte", subset="sessions", terms="open", dataset=JUBARTE[0], revision=JUBARTE[1], license="CC-BY-4.0",
+        terms_note="CC-BY-4.0；Claude Haiku 5.5 与 GLM-5.3-Flash 在 Claude Code 里代表一方红线修改合同，合同与谈判手册由基准作者写",
+        notes="只取评审加权分不低于 0.5 的轨迹；细则逐条的判定放在 grader.detail；同一任务算一家")
+def jubarte(f: Fetch):
+    columns = ["task", "trial_name", "model_family", "reward", "grade_n_pass", "grade_n_total", "trajectory_json"]
+    for r in parquet_rows(f.hf(*JUBARTE, "data/redline_bench_trajectories.parquet"), columns=columns):
+        if (r["reward"] or 0) < 0.5 or not r["trajectory_json"]:
+            continue
+        messages = atif_messages(json.loads(r["trajectory_json"]))
+        yield item("redline-bench-jubarte", r["trial_name"], r["task"], "legal", "contract-redline", "en", r["trial_name"],
+                   shape="agent-trajectory", messages=messages, approx_tokens=approx_tokens(messages), continuation=None, probes=[],
+                   grader={"kind": "rubric", "detail": {"benchmark": "RedlineBench", "model": r["model_family"], "reward": r["reward"],
+                           "rubrics_passed": r["grade_n_pass"], "rubrics_total": r["grade_n_total"]}})
+
+
+UNDERWRITING = ("snorkelai/Multi-Turn-Insurance-Underwriting", "9aa8782f850a41de2e7d21edf4def91ce99c0d08")
+
+
+@source(name="insurance-underwriting", subset="sessions", terms="open", dataset=UNDERWRITING[0], revision=UNDERWRITING[1], license="Apache-2.0",
+        terms_note="Apache-2.0；带工具的模型助手与模拟核保员的多轮对话，题目由领域专家定",
+        notes="只取答对的；助手对核保员说的话与它内部的工具调用分开记，这里内部调用写成工具调用、对外的话写成助手正文；工具结果按调用顺序配对；同一家公司的同一题算一家")
+def underwriting(f: Fetch):
+    for r in parquet_rows(f.hf(*UNDERWRITING, "data/train-00000-of-00001.parquet")):
+        if not r["correct"]:
+            continue
+        messages, pending = [], []
+        for m in r["trace"]:
+            if m["type"] == "underwriter":
+                messages.append({"role": "user", "content": m["content"]})
+            elif m["type"] == "user-facing assistant":
+                messages.append({"role": "assistant", "content": m["content"]})
+            elif m["type"] == "internal assistant":
+                for x in blocks_to_messages("assistant", m["content"]):
+                    if x.get("tool_calls"):
+                        messages.append(x)
+                        pending += [c["id"] for c in x["tool_calls"]]
+            elif m["type"] == "tool":
+                messages.append({"role": "tool", "content": m["content"], "tool_call_id": pending.pop(0) if pending else None})
+        rid = str(r["primary id"])
+        yield item("insurance-underwriting", rid, f"{r['company task id']}/{r['task']}", "finance", "insurance", "en", rid,
+                   shape="agent-trajectory", messages=messages, approx_tokens=approx_tokens(messages), continuation=None, probes=[],
+                   grader={"kind": "reference", "detail": {"answer": r["reference answer"], "task": r["task"], "model": r["assistant model name"]}})
+
+
+SIMSCHOLAR = ("trillionlabs/SimScholar-SFT", "db65ed940ae56b94ed5dc3f26a8c1d8506f2d4d9")
+
+
+@source(name="simscholar", subset="sessions", terms="open", dataset=SIMSCHOLAR[0], revision=SIMSCHOLAR[1], license="Apache-2.0",
+        terms_note="Apache-2.0；模型在模拟的 Semantic Scholar 文献库（真实论文）上找论文、读全文、回答细节",
+        notes="只读第 2 个分片，只取答对的；标准答案作评分依据；每条一家，子场景是单跳或多跳")
+def simscholar(f: Fetch):
+    for r in parquet_rows(f.hf(*SIMSCHOLAR, "data/train-00002-of-00003.parquet")):
+        if not r["correct"]:
+            continue
+        messages = openai_messages(r["messages"])
+        yield item("simscholar", r["sample_id"], r["sample_id"], "academic-research", "literature-qa", "en", r["sample_id"],
+                   shape="agent-trajectory", messages=messages, approx_tokens=approx_tokens(messages), continuation=None, probes=[],
+                   grader={"kind": "reference", "detail": {"answer": r["gold_answer"], "query": r["query"], "hop": r["hop"], "grade_method": r["grade_method"]}})
+
+
 # ---- pointers only: recorded, not fetched
 
 POINTERS = [
@@ -1407,6 +1788,23 @@ POINTERS = [
     {"name": "mem-pal", "dataset": "github:hzp3517/Mem-PAL", "revision": "ad290d4a1d", "scenario": "daily-life",
      "why": "够长、带偏好标注，但是个人助理的长期交互，不是陪伴；个人日常生活已有同类", "use": "偏好记忆的参照"},
     {"name": "rmtbench", "dataset": "RMTBench", "revision": "—", "scenario": "health", "why": "门控，要登录", "use": "多轮角色扮演评测"},
+    # agent trajectories scouted 2026-12-10 for the six empty scenarios, not taken
+    {"name": "idea-trail", "dataset": "AliceKJ/IdeaTrail", "revision": "56a26582c8", "scenario": "academic-research",
+     "why": "CC-BY-4.0；够长，但轨迹是合成的，只有管线的质量分级，没有参考答案或测试", "use": "科研构思的检索、阅读与改稿全过程"},
+    {"name": "dabstep-submissions", "dataset": "adyen/DABstep", "revision": "45c3747b86", "scenario": "data-analysis",
+     "why": "CC-BY-4.0；其余各家提交的轨迹是各自的日志或对象文本，要逐家写解析器，这一版只接了 TogetherAI 一家", "use": "多文件支付数据分析的长轨迹"},
+    {"name": "gui-360", "dataset": "vyokky/GUI-360", "revision": "1c46362efa", "scenario": "office",
+     "why": "MIT；只有算上控件树才够 8K token，去掉控件树一段也不够，文字是带坐标的控件树", "use": "Word、Excel、PowerPoint 的图形界面操作"},
+    {"name": "webgen-agent-sft / webgen-bench-train", "dataset": "luzimu/webgen-agent_train_sft、luzimu/WebGen-Bench_train_data", "revision": "b8ffb7fcd9、b5d94e5a89", "scenario": "design",
+     "why": "MIT；够长，但是筛过的训练数据，没有逐段的得分", "use": "带截图评审反馈的网站生成"},
+    {"name": "designworld-sft", "dataset": "perpetual-research/designworld-sft", "revision": "088f906763", "scenario": "design",
+     "why": "许可 other；以截图为主，去掉图片后多数不够 8K token", "use": "图形设计软件里的操作轨迹"},
+    {"name": "s1-deepresearch", "dataset": "ScienceOne-AI/S1-DeepResearch-15k", "revision": "1e9685c7c7", "scenario": "academic-research",
+     "why": "Apache-2.0；学术题要另按题目筛出，前缀里看到的全是多跳事实题，这一版没接", "use": "带答案的深度调研轨迹"},
+    {"name": "legalagentbench-logs / legal-agent-traces", "dataset": "github:CSHaitao/LegalAgentBench、juliensimon/agent-traces-legal-document-analysis", "revision": "ec14d8ab1f、5ca323d75b", "scenario": "legal",
+     "why": "GLM-4 的 ReAct 记录够 8K token 的只有 2 段；另一份是模板化的模拟数据", "use": "中文法律检索 agent"},
+    {"name": "finance-agent-logs / agent-finance-reasoning", "dataset": "benstaf/finance-agent-logs、snorkelai/agent-finance-reasoning", "revision": "b4274c8bec、4c89e0aa83", "scenario": "finance",
+     "why": "前者没有对错只记跑没跑完；后者够 8K token 的只有 3 段", "use": "尽调与 10-K 分析"},
     {"name": "meddialog", "dataset": "bigbio/meddialog", "revision": "—", "scenario": "health", "why": "只有加载脚本，数据要从原站另取；真人问诊对话，多数很短", "use": "真人问诊对话"},
     # gated: needs a Hugging Face login and accepting terms - not used
     {"name": "paralax-harvey-lab-traces", "dataset": "AbeHou/paralax-harvey-lab-traces", "revision": "8f4527bc", "scenario": "legal", "why": "门控，要登录并申请", "use": "现成的长法律 agent 轨迹 1200 条"},
@@ -1481,12 +1879,13 @@ def write_gz(path: Path, rows: list[dict], subset: str, write: bool = True) -> d
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cache", type=Path, required=True)
-    parser.add_argument("--data", type=Path, required=True)
+    parser.add_argument("--data", type=Path, required=True, help="candidates dir")
+    parser.add_argument("--repo", type=Path, required=True, help="the compaction dir of the data repository: labels and pins are read from it")
     parser.add_argument("--only", default="")
     parser.add_argument("--verify", action="store_true", help="rebuild and compare with the hashes in sources.json; change nothing, exit 1 on any difference")
     args = parser.parse_args()
     global LABELS, WILDCHAT_IDS
-    LABELS, WILDCHAT_IDS = args.data / "labels", args.data / "wildchat-ids.json"
+    LABELS, WILDCHAT_IDS = args.repo / "labels", args.repo / "wildchat-ids.json"
     only = {s for s in args.only.split(",") if s}
 
     previous = json.loads((args.data / "sources.json").read_text()) if (args.data / "sources.json").exists() else {"sources": {}}
