@@ -109,6 +109,7 @@ const ENDS = new Map<string, (heard: LoopData) => string>([
   ['compact', () => 'done'],
   ['runtime_context', contextRead],
   ['live_say', saidOf(['taken', 'seen', 'refused', 'unavailable'])],
+  ['live_decide', saidOf(['taken', 'seen', 'refused', 'unavailable'])],
   ['live_end', saidOf(['requested', 'settled', 'unavailable'])],
 ])
 

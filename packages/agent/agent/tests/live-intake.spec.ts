@@ -117,6 +117,7 @@ const NODE_ANSWERS: Readonly<Record<string, readonly [string, LoopData]>> = {
   live_open: ['opened', { call: CALL }],
   agent: ['backgrounded', { backgrounded: { session: BACK } }],
   live_say: ['taken', {}],
+  live_decide: ['taken', {}],
   live_end: ['requested', {}],
   select_loop: ['selected', {}],
 }

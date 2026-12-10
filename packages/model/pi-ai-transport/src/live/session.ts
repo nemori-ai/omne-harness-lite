@@ -1,8 +1,11 @@
 import type { LiveAsk } from '@omne-harness/model-contract'
 import type { LiveFact, LiveSession } from '@omne-harness/model-contract/provider'
 import type { RouteAccounting } from '../config.ts'
+import { sendLiveDecide, type LiveDecider } from './decide.ts'
 import { transcriptSegments, unrefTimer } from './segments.ts'
 import { commandMessage, deltaIdOf, factsOf, LIVE_CLOSE, mediaMessage } from './wire.ts'
+
+export type { LiveDecider }
 
 /** The part of a WebSocket a session uses; Node's own `WebSocket` is one. */
 export type LiveSocket = Readonly<{
@@ -22,6 +25,7 @@ export type LiveSessionInput = Readonly<{
   accounting: Pick<RouteAccounting, 'place' | 'costUnit' | 'generation'>
   /** The questions of the request, weighed on the decisions of the upstream. */
   asks?: readonly LiveAsk[]
+  decide?: LiveDecider
   socket: LiveSocketFactory
   signal: AbortSignal
   /** The socket is gone: its connection seat is free again. Called once. */
@@ -63,11 +67,13 @@ export function factQueue(gone: () => boolean, stop: () => void) {
 
 /** One live session over one socket: its messages read as facts, commands and media said as messages. */
 export function openLiveSession(input: LiveSessionInput): LiveSession {
+  const open = new AbortController()
   let phase: Phase = 'connecting'
   let socket: LiveSocket | null = null
   const finish = () => {
     if (phase === 'gone') return
     phase = 'gone'
+    open.abort()
     input.signal.removeEventListener('abort', finish)
     socket?.close()
     segments.end()
@@ -109,6 +115,16 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
     input: {
       send(command, id) {
         if (phase !== 'open') return 'closed'
+        if (command.type === 'decide')
+          return sendLiveDecide({
+            command,
+            id,
+            decide: input.decide,
+            signal: open.signal,
+            gone: () => phase === 'gone',
+            emitEvent: fact => segments.take(fact),
+            emitCommand: push,
+          })
         const message = commandMessage(command, id)
         if (message === null)
           push({

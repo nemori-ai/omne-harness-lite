@@ -49,12 +49,17 @@ const SEVEN: readonly LiveFrameFact[] = [
   { call, kind: 'ended' },
 ]
 // Every kind of frame once: an answer comes on the live-call source, as a delegation does (C503).
-const EVERY: readonly LiveFrameFact[] = [...SEVEN, { call, kind: 'answer', seq: 9 }]
+const EVERY: readonly LiveFrameFact[] = [
+  ...SEVEN,
+  { call, kind: 'answer', seq: 9 },
+  { call, kind: 'decided', seq: 10 },
+]
 const SOURCE_OF: Readonly<Record<LiveFrameFact['kind'], InputSourceName>> = {
   started: TRACE,
   transcript: TRACE,
   delegation: LIVE,
   answer: LIVE,
+  decided: LIVE,
   asleep: TRACE,
   awake: TRACE,
   command: TRACE,
@@ -209,6 +214,7 @@ describe('what the model view holds of a live call (Session SPEC: when an input 
       `Live call ${call}, frames 1-1:\ncaller: a`,
     ])
     expect(foldLive([{ call, kind: 'command', seq: 1 }])).toEqual([])
+    expect(foldLive([{ call, kind: 'decided', seq: 1 }])).toEqual([])
   })
 })
 

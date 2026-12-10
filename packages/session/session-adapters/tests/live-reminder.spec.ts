@@ -122,6 +122,31 @@ describe('what the model is told of a live call, one reminder for each frame and
     ])
   })
 
+  it('says a decided event with its operation id and optional tag, and frames it as decided', () => {
+    const answers = { closes: { type: 'noul' as const, noul: 0.91 } }
+    const frames: LiveFrame[] = [
+      {
+        seq: 1,
+        at: 't1',
+        event: { t: 'decided', id: command, tag: null, answers, startMs: null, endMs: null },
+      },
+      {
+        seq: 2,
+        at: 't2',
+        event: { t: 'decided', id: command, tag: 'silence-1', answers, startMs: 10, endMs: 90 },
+      },
+    ]
+    const heard = liveFramesHeard(producer, frames, source)
+    expect(heard.map(textOf)).toEqual([
+      'Live call call-7: decision mop_1 answered.',
+      'Live call call-7: decision mop_1 (silence-1) answered.',
+    ])
+    expect(heard.map(each => each.frame)).toEqual([
+      { call: 'call-7', kind: 'decided', seq: 1 },
+      { call: 'call-7', kind: 'decided', seq: 2 },
+    ])
+  })
+
   it('keeps the mark what was said ends in, a comma too, and adds a full stop only where there is none', () => {
     const say = (seq: number, text: string): LiveFrame => ({
       seq,

@@ -17,7 +17,10 @@ export type LiveClose =
   | Readonly<{ closeFor: 'end' | 'stop' }>
 export type LiveDeadline = 'open' | 'session' | 'close' | 'drain'
 export type LiveDeliveryAnswer = 'saved' | 'unknown' | 'waiting' | 'refused'
-type UpstreamEvent = Extract<LiveEvent, { t: 'transcript' | 'answer' | 'delegation' | 'asleep' }>
+type UpstreamEvent = Extract<
+  LiveEvent,
+  { t: 'transcript' | 'answer' | 'decided' | 'delegation' | 'asleep' }
+>
 export type LiveAccount = Readonly<{ event: string; value: CallAccountReport }>
 
 type Shared = Readonly<{

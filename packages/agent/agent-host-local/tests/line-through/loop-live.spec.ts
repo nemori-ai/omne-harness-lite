@@ -457,4 +457,89 @@ describe('the nodes of a live call, on a held call (C216)', () => {
     expect(await reply(w)).toContain('it failed')
     expect(await reply(w)).toContain('runtime-lost')
   })
+
+  it('dispatches live_decide without waiting, wakes a take on decided from live-call, and leaves LiveFold empty of it', async () => {
+    const deciding: LoopData = {
+      start: 'take',
+      vars: { call: '', out: '' },
+      nodes: {
+        take: { kind: 'take', exits: { taken: { to: 'open' } } },
+        open: {
+          ...OPEN[1],
+          exits: {
+            opened: { to: 'decide', set: { call: 'answer.call', out: "out + 'opened'" } },
+            failed: { to: 'end' },
+            blocked: { to: 'end' },
+          },
+        },
+        decide: {
+          kind: 'live_decide',
+          call: 'call',
+          state: "'bye then'",
+          questions: "{'closes': {'type': 'noul', 'instructions': 'Did they close?'}}",
+          tag: "'win-1'",
+          at: "{'startMs': 100, 'endMs': 420}",
+          exits: {
+            taken: { to: 'wait', set: { out: "out + ' taken'" } },
+            seen: { to: 'end' },
+            refused: { to: 'end' },
+            unavailable: { to: 'end' },
+          },
+        },
+        wait: {
+          kind: 'take',
+          wait: [LIVE],
+          exits: {
+            taken: {
+              to: 'bye',
+              set: {
+                out: "out + ' ' + answer.inputs[0].live.event.tag + ':' + string(answer.inputs[0].live.event.answers.closes.noul)",
+              },
+            },
+            unreachable: { to: 'bye' },
+          },
+        },
+        bye: {
+          ...BYE[1],
+          exits: Object.fromEntries(
+            BYE[2].map(o => [o, { to: 'end', set: { out: `out + ' ${o}'` } }]),
+          ),
+        },
+        end: { kind: 'finish', reply: 'out', exits: { vetoed: { to: 'wait', back: 'budget' } } },
+      },
+    }
+    const double = liveDouble()
+    const w = await ran(deciding, double, 'live-decide')
+    await w.until(() => double.calls()[0]?.decided.length === 1, 30_000)
+    expect(double.calls()[0]?.decided).toEqual([
+      {
+        ask: {
+          state: 'bye then',
+          questions: { closes: { type: 'noul', instructions: 'Did they close?' } },
+        },
+        tag: 'win-1',
+        at: { startMs: 100, endMs: 420 },
+      },
+    ])
+    await double.frames(0, [
+      {
+        seq: 1,
+        at: AT,
+        event: {
+          t: 'decided',
+          id: 'mop_decide-1' as ModelOperationId,
+          tag: 'win-1',
+          answers: { closes: { type: 'noul', noul: 0.96 } },
+          startMs: 100,
+          endMs: 420,
+        },
+      },
+    ])
+    await w.until(() => double.calls()[0]?.phase === 'closing', 30_000)
+    double.close(0)
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    const view = await reply(w)
+    expect(view).toContain('opened taken win-1:0.96 requested')
+    expect(view).not.toContain('frames 1-')
+  })
 })

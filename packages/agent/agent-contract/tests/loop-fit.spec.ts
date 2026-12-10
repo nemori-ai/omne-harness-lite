@@ -80,6 +80,19 @@ describe('what a loop asks of the definition it runs for', () => {
     ).toEqual({ ...NOTHING, modelKinds: ['generation'] })
   })
 
+  it('a live_decide node asks for no model kind beyond what the graph already uses', () => {
+    const graph = fanning()
+    const ends = ['taken', 'seen', 'refused', 'unavailable']
+    graph['nodes']['each']['body']['nodes']['read'] = {
+      kind: 'live_decide',
+      call: "'c-1'",
+      state: "'bye'",
+      questions: "{'closes': {'type': 'noul'}}",
+      exits: Object.fromEntries(ends.map(end => [end, { to: end === 'taken' ? 'ok' : 'bad' }])),
+    }
+    expect(loopNeeds(graphOf(graph), LOOP_DEFINITION_CATALOG)).toEqual(NOTHING)
+  })
+
   it('an agent node that spawns asks for no definition; one that writes its model asks for a chat model (C106)', () => {
     const agent = (node: Record<string, unknown>) => {
       const graph = fanning()

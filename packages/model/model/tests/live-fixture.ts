@@ -48,7 +48,7 @@ export const liveRequest: LiveModelRequest = {
   media: { via: 'link', audio: 'pcm16' },
 }
 /** A command showing a picture, which the live profile here does not take in. */
-export function show(): LiveCommand {
+export function show(): Extract<LiveCommand, { type: 'say' }> {
   const judged = judgeContentBlock({
     kind: 'image',
     id: 'picture',
@@ -59,7 +59,7 @@ export function show(): LiveCommand {
   if ('rejected' in judged) throw new Error(`invalid image block: ${judged.rejected}`)
   return { type: 'say', use: 'context', about: null, content: [judged.ok] }
 }
-export function say(text: string): LiveCommand {
+export function say(text: string): Extract<LiveCommand, { type: 'say' }> {
   const part = judgePart({
     kind: 'text',
     id: 'say',

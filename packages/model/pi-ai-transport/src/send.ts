@@ -18,6 +18,7 @@ import type {
 import type { JsonLimits, JsonValue } from '@omne-harness/json-text'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
+  DecisionsEndpoint,
   LiveDirectEndpoint,
   LiveEndpoint,
   PiTransportLimits,
@@ -100,6 +101,7 @@ export type PiLiveSend = Readonly<{
   via: 'link' | 'direct'
   start: Readonly<Record<string, unknown>>
   asks?: readonly LiveAsk[]
+  decisions?: Readonly<{ model: string; endpoint: DecisionsEndpoint }>
   release(): Promise<void>
 }>
 export type PiSend = PiRequestSend | PiLiveSend
@@ -209,7 +211,7 @@ function liveSend(
       ? startMessage({ model, instructions, history, voice, audio: media.audio, asks })
       : directSession({ model, instructions, history, voice, asks })
   if ('failure' in start) return unsupported(start.failure)
-  const { adoption, release } = binding
+  const { adoption, decisions, release } = binding
   return {
     ok: {
       adoption,
@@ -218,6 +220,7 @@ function liveSend(
       via: media.via,
       start: start.ok,
       ...(asks.length === 0 ? {} : { asks }),
+      ...(decisions === undefined ? {} : { decisions }),
       release,
     },
   }

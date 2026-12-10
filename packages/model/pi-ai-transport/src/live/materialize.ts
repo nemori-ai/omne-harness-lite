@@ -10,9 +10,10 @@ import type {
   MaterializeFailure,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
-import type { CheckedConfig, CheckedRoute } from '../config.ts'
+import { routeFor, type CheckedConfig, type CheckedRoute } from '../config.ts'
 import { canonicalDigest } from '../canonical-json.ts'
 import type { PiLiveSend } from '../send.ts'
+import { createLiveDecider } from './decide.ts'
 import { fetchCreate, openDirectSession } from './direct.ts'
 import { openLiveSession, type LiveSocket, type LiveSocketFactory } from './session.ts'
 
@@ -31,13 +32,18 @@ const gone = (): LiveSession => ({
   input: { send: () => 'closed', media: () => 'dropped', close: () => {} },
 })
 
-/** The headers a live session connects with: the bearer of the route's credential; undefined while it cannot be read. */
-function headersOf(config: CheckedConfig, route: CheckedRoute) {
+/** The headers a live session connects with: the auth of the route's credential; undefined while it cannot be read. */
+function headersOf(
+  config: CheckedConfig,
+  route: CheckedRoute,
+): Readonly<Record<string, string>> | undefined {
   const secrets = config.credential.read()
   if (secrets === undefined) return undefined
   if (route.auth === null) return {}
   const secret = secrets.get(route.auth.item)
-  return secret === undefined ? undefined : { authorization: `Bearer ${secret}` }
+  if (secret === undefined) return undefined
+  const scheme = route.auth.kind === 'key' ? 'Key' : 'Bearer'
+  return { authorization: `${scheme} ${secret}` }
 }
 
 // One connection seat per live session, consumed by its one open in the send boundary's synchronous window where
@@ -78,7 +84,29 @@ export async function materializeLive(
         }
         const socket = config.liveSocket ?? nodeSocket
         const asks = send.asks ?? []
-        const common = { url: route.url, headers, accounting: route.accounting, asks, socket }
+        const provider =
+          send.decisions === undefined ? undefined : config.routes.get(supplier.provider)
+        const decisionsRoute =
+          provider === undefined || send.decisions === undefined
+            ? undefined
+            : routeFor(provider, send.decisions.endpoint)
+        const decide =
+          decisionsRoute === undefined || send.decisions === undefined
+            ? undefined
+            : createLiveDecider({
+                config,
+                route: decisionsRoute,
+                headers: headersOf(config, decisionsRoute),
+                decisions: send.decisions,
+              })
+        const common = {
+          url: route.url,
+          headers,
+          accounting: route.accounting,
+          asks,
+          ...(decide === undefined ? {} : { decide }),
+          socket,
+        }
         const ended = () => seat.ok.release()
         if (device === undefined)
           return openLiveSession({ ...common, start: body, signal: openSignal, ended })

@@ -1,6 +1,11 @@
 import { judgeContentBlock, type ContentBlock } from '@omne-harness/content-block'
 import { judgeMessage } from '@omne-harness/message'
-import type { LiveCommand } from '@omne-harness/model-contract'
+import {
+  encodeModelInvocationRef,
+  judgeModelDelivery,
+  type DecisionAsk,
+  type LiveCommand,
+} from '@omne-harness/model-contract'
 import {
   createLiveDouble,
   createScriptedConformanceSubject,
@@ -160,6 +165,67 @@ describe('the controlled live double', () => {
     const target = { tenant: w.tenant, call: callId('unknown') }
     await expect(w.live.upstream({ ...target, step: 'open' })).rejects.toThrow('no live call')
     await expect(w.live.loseBody(target)).rejects.toThrow('no live call')
+  })
+
+  it('takes a decide command when text is taken and the ask is valid, and judges a decided frame delivery', async () => {
+    const ask: DecisionAsk = {
+      state: 'bye for now',
+      questions: { closes: { type: 'noul', instructions: 'Did the caller close?' } },
+    }
+    const decide: LiveCommand = {
+      type: 'decide',
+      ask,
+      tag: 'silence-1',
+      at: { startMs: 100, endMs: 450 },
+    }
+    const w = world()
+    const call = await w.open('decide')
+    expect(await w.command(call, 'd-1', decide)).toEqual({ ok: { state: 'taken' } })
+    expect(await w.command(call, 'd-1', decide)).toEqual({
+      ok: { state: 'seen', outcome: 'pending' },
+    })
+    const invalidAsk = { ...decide, ask: { state: 'hi', questions: {} } as never }
+    expect(await w.command(call, 'd-bad', invalidAsk)).toEqual({
+      failure: { kind: 'invalid', field: 'ask', reason: 'invalid-ask' },
+    })
+    const { principal, tenant } = createScriptedConformanceSubject()
+    const voiceOnly = createLiveDouble<ScriptedPrincipal>({ tenant, input: ['voice'] })
+    const target = await voiceOnly.admit('voice-only')
+    await voiceOnly.upstream({ ...target, step: 'open' })
+    expect(
+      await voiceOnly.calls.command({
+        principal,
+        ...target,
+        operation: operationId('d-voice'),
+        command: decide,
+      }),
+    ).toEqual(MODALITY)
+    const reference = encodeModelInvocationRef({
+      tenant,
+      call,
+      admission: operationId('admit-decide'),
+    })
+    if (!('ok' in reference)) throw new Error('reference')
+    const delivery = {
+      kind: 'live' as const,
+      key: { kind: 'live' as const, reference: reference.ok, from: 1, to: 1 },
+      consumer: { owner: 'session', work: 'run-1', position: '1', purpose: 'live' },
+      frames: [
+        {
+          seq: 1,
+          at: '2026-12-10T00:00:00.000Z',
+          event: {
+            t: 'decided' as const,
+            id: operationId('d-1'),
+            tag: 'silence-1',
+            answers: { closes: { type: 'noul' as const, noul: 0.94 } },
+            startMs: 100,
+            endMs: 450,
+          },
+        },
+      ],
+    }
+    expect(judgeModelDelivery({ tenant, delivery })).toEqual({ ok: delivery })
   })
 })
 

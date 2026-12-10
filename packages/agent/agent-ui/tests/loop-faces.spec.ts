@@ -306,6 +306,7 @@ describe('what the faces keep exact', () => {
     'generate',
     'live_open',
     'live_say',
+    'live_decide',
     'live_end',
     'agent',
     'workflow',
@@ -326,11 +327,14 @@ describe('what the faces keep exact', () => {
     const faces = facesOf(chart, { kind: 'resting' }, false)
     const shown = CATALOG.map(kind => faces.stop([kind]))
     const known = new Set(iconNames())
-    expect(shown.filter(face => !known.has(face.icon)).map(face => face.icon)).toEqual([])
+    expect(
+      shown.filter(face => !known.has(face.icon) || face.icon === 'unknown').map(face => face.icon),
+    ).toEqual([])
     expect(new Set(shown.map(face => face.icon)).size).toBe(CATALOG.length)
     expect(new Set(shown.map(face => face.hint).filter(words => words !== '')).size).toBe(
       CATALOG.length,
     )
+    expect(faces.stop(['live_decide'])).toMatchObject({ icon: 'question', hint: '判定' })
     expect(faces.stop(['later'])).toMatchObject({ icon: 'unknown', hint: 'later' })
   })
 

@@ -109,11 +109,22 @@ describe('the deltas of a transcript joined into segments', () => {
     expect(s.pending()).toBe(0)
   })
 
-  it('lets the outcome of a command, the usage and the voice pass without giving a segment out', () => {
+  it('lets the outcome of a command, a decided event, the usage and the voice pass without giving a segment out', () => {
     const s = segmenter()
+    const decided: LiveFact = {
+      kind: 'event',
+      event: {
+        t: 'decided',
+        id: decoded.ok,
+        tag: 'silence',
+        answers: { closes: { type: 'noul', noul: 0.92 } },
+        startMs: 0,
+        endMs: 200,
+      },
+    }
     s.take(said('caller', 0, 200, 'Book'))
-    for (const fact of [COMMAND, ACCOUNT, MEDIA]) s.take(fact)
-    expect(s.out).toEqual([COMMAND, ACCOUNT, MEDIA])
+    for (const fact of [COMMAND, decided, ACCOUNT, MEDIA]) s.take(fact)
+    expect(s.out).toEqual([COMMAND, decided, ACCOUNT, MEDIA])
     s.take(said('caller', 200, 400, ' it.'))
     expect(s.out.at(-1)).toEqual(said('caller', 0, 400, 'Book it.'))
   })

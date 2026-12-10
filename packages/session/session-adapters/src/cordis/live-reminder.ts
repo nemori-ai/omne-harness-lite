@@ -24,6 +24,8 @@ function eventText(event: LiveEvent): string {
       return `${event.who === 'caller' ? 'the caller' : 'the model'} said: ${event.text}`
     case 'answer':
       return `question ${event.name} on the ${event.who}'s last words: probability ${String(event.probability)}`
+    case 'decided':
+      return `decision ${event.id}${event.tag === null ? '' : ` (${event.tag})`} answered`
     case 'delegation':
       return `the model handed over work ${event.id}`
     case 'asleep':

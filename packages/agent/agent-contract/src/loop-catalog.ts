@@ -249,6 +249,19 @@ export const LOOP_DEFINITION_CATALOG = {
     uses: [],
     variants: [],
   },
+  live_decide: {
+    where: 'anywhere',
+    fields: {
+      call: expression(true),
+      state: expression(true),
+      questions: expression(true),
+      tag: expression(false),
+      at: expression(false),
+    },
+    outcomes: ['taken', 'seen', 'refused', 'unavailable'],
+    uses: [],
+    variants: [],
+  },
   live_end: {
     where: 'anywhere',
     fields: { call: expression(true) },

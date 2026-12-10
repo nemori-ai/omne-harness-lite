@@ -2595,6 +2595,7 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly generate: 'Asks the generation model in model to make media from parameters. answer.products lists each product with kind and ref.';
     readonly live_open: 'Opens a live call with the live model in model and gives it instructions. Without model, it takes the live model the person can choose now, the first by name when there are several. With conversation true, the call opens on the conversation of the session so far: the instructions of the Agent definition come before instructions, and the words said so far are the history of the call. Give history or conversation, not both. media is a handshake reference: with it, the voice goes straight between a device and the model. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call. asks lists questions about what one side just said, each with name, about (caller or model), instructions and from, the line between 0 and 1: when the answer to the last part of a sentence of that side is at least from, an event of kind answer comes with the name and the probability.';
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
+    readonly live_decide: 'Asks the open live call in call to judge state on the named questions in questions without waiting. tag and at ({ startMs, endMs }) come back on the decided event from session.live-call when given. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
     readonly live_end: 'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.';
     readonly agent: 'Gives instruction to an agent. mode delegate (the default) hands it to the Agent definition in agent; mode spawn starts a new agent, from agent when given. loop, model, effort, expectation and shape are passed on when given; model is the name of a chat model and effort is low, medium, high or xhigh. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool. A live loop cannot dispatch to a live loop: the node leaves by blocked.';
     readonly select_loop: 'Selects the loop in loop for the next runs of this session, or clears the selection when loop is null: a call of Loops use or clear. The run under way keeps its loop. answer.data has outcome, loop and detail. unavailable: nothing changed. unknown: the change may have been sent; the node can run again, as the same selection changes nothing twice.';
@@ -2941,6 +2942,26 @@ export declare const LOOP_DEFINITION_CATALOG: {
             readonly use: LoopFieldRule;
             readonly about: LoopFieldRule;
             readonly content: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "taken",
+            "seen",
+            "refused",
+            "unavailable"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly live_decide: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly call: LoopFieldRule;
+            readonly state: LoopFieldRule;
+            readonly questions: LoopFieldRule;
+            readonly tag: LoopFieldRule;
+            readonly at: LoopFieldRule;
         };
         readonly outcomes: readonly [
             "taken",
@@ -3709,7 +3730,7 @@ export type LoopReadTarget = Readonly<{
 }>;
 export type LoopLiveTarget = Readonly<{
     kind: 'live';
-    act: 'say' | 'end';
+    act: 'say' | 'end' | 'decide';
     action: ActionId;
 }>;
 export type LoopAtOnceTarget = LoopReadTarget | LoopLiveTarget;

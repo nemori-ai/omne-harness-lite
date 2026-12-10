@@ -1,16 +1,18 @@
 import type { AgentModelReceiver } from '@omne-harness/agent'
 import { succeed } from '@omne-harness/operation-result'
-import type {
-  ConsumerRef,
-  ControlState,
-  LiveCommandOutcome,
-  LiveFrame,
-  ModelCallId,
-  ModelFailure,
-  ModelInvocationRef,
-  ModelLiveCalls,
-  ModelRuntime,
-  LiveModelRequest,
+import {
+  judgeDecisionAsk,
+  type ConsumerRef,
+  type ControlState,
+  type DecisionAsk,
+  type LiveCommandOutcome,
+  type LiveFrame,
+  type LiveModelRequest,
+  type ModelCallId,
+  type ModelFailure,
+  type ModelInvocationRef,
+  type ModelLiveCalls,
+  type ModelRuntime,
 } from '@omne-harness/model-contract'
 import type { LoopNamedCalls } from '@omne-harness/agent-contract'
 import { testAdoption, testEvidence, testModelRequest } from '@omne-harness/agent/testing'
@@ -57,6 +59,11 @@ type Held = {
   control: ControlState
   cancelled: boolean
   readonly said: { use: string; about: string | null; text: string }[]
+  readonly decided: {
+    ask: DecisionAsk
+    tag: string | null
+    at: { startMs: number; endMs: number } | null
+  }[]
   readonly commands: Map<string, LiveCommandOutcome | 'pending'>
 }
 
@@ -80,13 +87,20 @@ export function liveDouble(options: Readonly<{ opens: boolean }> = { opens: true
     async command(input) {
       const held = find(input.call)
       if (held === undefined) return refused('call', 'not-found')
+      if (input.command.type === 'decide' && judgeDecisionAsk(input.command.ask) === null)
+        return refused('ask', 'invalid-ask')
       const known = held.commands.get(input.operation)
       if (known !== undefined) return succeed({ state: 'seen', outcome: known })
       if (held.phase !== 'open') return phased(held.phase)
       held.commands.set(input.operation, 'pending')
-      const { use, about, content } = input.command
-      const text = content.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('')
-      held.said.push({ use, about, text })
+      if (input.command.type === 'say') {
+        const { use, about, content } = input.command
+        const text = content.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('')
+        held.said.push({ use, about, text })
+      } else {
+        const { ask, tag, at } = input.command
+        held.decided.push({ ask, tag, at })
+      }
       return succeed({ state: 'taken' })
     },
     async end(input) {
@@ -132,6 +146,7 @@ export function liveDouble(options: Readonly<{ opens: boolean }> = { opens: true
                 control: { kind: 'none' },
                 cancelled: false,
                 said: [],
+                decided: [],
                 commands: new Map(),
               })
             return admitted

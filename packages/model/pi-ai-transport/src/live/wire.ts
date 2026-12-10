@@ -18,7 +18,8 @@ type Accounting = Pick<RouteAccounting, 'place' | 'costUnit' | 'generation'>
 const AUDIO: Readonly<Record<string, Readonly<{ type: string; rate: number }>>> = {
   pcm16: { type: 'audio/pcm', rate: 24000 },
 }
-const APPEND: Readonly<Record<LiveCommand['use'], string>> = {
+type SayCommand = Extract<LiveCommand, { type: 'say' }>
+const APPEND: Readonly<Record<SayCommand['use'], string>> = {
   directive: 'session.instructions.append',
   context: 'session.thinking.append',
   speak: 'session.commentary.append',
@@ -136,7 +137,7 @@ export function directSession(
 }
 
 /** The append a command is said as; null when its content is not all text, which no append carries. */
-export function commandMessage(command: LiveCommand, id: ModelOperationId): Message | null {
+export function commandMessage(command: SayCommand, id: ModelOperationId): Message | null {
   const parts: string[] = []
   for (const block of command.content) {
     if (block.kind !== 'text') return null

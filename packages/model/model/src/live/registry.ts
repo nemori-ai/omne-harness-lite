@@ -1,16 +1,17 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type {
-  CallState,
-  ControlState,
-  LiveCommand,
-  LiveMedia,
-  MediaFrame,
-  ModelCallId,
-  ModelFailure,
-  ModelLiveCalls,
-  ModelModality,
-  Reply,
+import {
+  judgeDecisionAsk,
+  type CallState,
+  type ControlState,
+  type LiveCommand,
+  type LiveMedia,
+  type MediaFrame,
+  type ModelCallId,
+  type ModelFailure,
+  type ModelLiveCalls,
+  type ModelModality,
+  type Reply,
 } from '@omne-harness/model-contract'
 import type { FixedRequestHead, ModelCommands } from '@omne-harness/model-contract/provider'
 import type { LiveRunner } from './runner.ts'
@@ -64,6 +65,9 @@ const DIRECT: { failure: ModelFailure } = {
 const MODALITY: { failure: ModelFailure } = {
   failure: { kind: 'invalid', field: 'content', reason: 'modality' },
 }
+const INVALID_ASK: { failure: ModelFailure } = {
+  failure: { kind: 'invalid', field: 'ask', reason: 'invalid-ask' },
+}
 const MODALITY_OF: Readonly<Record<ContentBlock['kind'], ModelModality | null>> = {
   text: 'text',
   thinking: 'text',
@@ -74,6 +78,7 @@ const MODALITY_OF: Readonly<Record<ContentBlock['kind'], ModelModality | null>> 
 /** Whether the call takes every block of the command in: a live call, by the modalities fixed with it. */
 function takes(request: FixedRequestHead | null, command: LiveCommand): boolean {
   if (request?.kind !== 'live') return true
+  if (command.type === 'decide') return request.input.includes('text')
   return command.content.every(block => {
     const modality = MODALITY_OF[block.kind]
     return modality !== null && request.input.includes(modality)
@@ -89,6 +94,8 @@ export function createLiveCalls<P>(
     async command(input) {
       const known = await commands.loadControl(input)
       if ('failure' in known) return known
+      if (input.command.type === 'decide' && judgeDecisionAsk(input.command.ask) === null)
+        return INVALID_ASK
       if (!takes(known.ok.request, input.command)) return MODALITY
       const runner = bodies.get(input)
       if (runner === undefined) return absent(known.ok.state)

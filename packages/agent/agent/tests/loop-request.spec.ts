@@ -182,10 +182,85 @@ describe('the live calls a loop makes: what they ask and how they read against t
       )
     expect(requestOf('live_end', { call: 'c-1' })).toEqual(ENDING)
     expect(requestOf('live_end', { call: 7 })).toBe('call is not the reference of a live call')
+
+    const ask = {
+      state: { caller: 'bye' },
+      questions: {
+        closes: { type: 'noul', instructions: 'Did the caller close?' },
+        mode: { type: 'choice', criteria: { close: 'close', stay: 'stay' } },
+        score: { type: 'score', criteria: ['low', 'high'] },
+      },
+    }
+    expect(requestOf('live_decide', { call: 'c-1', ...ask })).toEqual({
+      kind: 'live',
+      live: { act: 'decide', call: 'c-1', ask, tag: null, at: null },
+    })
+    expect(
+      requestOf('live_decide', {
+        call: 'c-1',
+        ...ask,
+        tag: 'w1',
+        at: { startMs: 100, endMs: 400 },
+      }),
+    ).toEqual({
+      kind: 'live',
+      live: { act: 'decide', call: 'c-1', ask, tag: 'w1', at: { startMs: 100, endMs: 400 } },
+    })
+    expect(requestOf('live_decide', { call: '', ...ask })).toBe(
+      'call is not the reference of a live call',
+    )
+    expect(requestOf('live_decide', { call: 'c-1', state: 'hi', questions: {} })).toBe(
+      'state or questions is not a decision ask',
+    )
+    expect(requestOf('live_decide', { call: 'c-1', ...ask, tag: 3 })).toBe('tag is not text')
+    for (const badAt of [
+      'now',
+      { startMs: -1, endMs: 10 },
+      { startMs: 0, endMs: 1.5 },
+      { startMs: 0, endMs: 10, extra: 1 },
+    ])
+      expect(requestOf('live_decide', { call: 'c-1', ...ask, at: badAt })).toBe(
+        'at is not { startMs, endMs }',
+      )
   })
 
-  it('is the recorded say or end only when it does the same with the same fields', () => {
+  it('is the recorded say, decide or end only when it does the same with the same fields', () => {
+    const deciding: LoopRequest = {
+      kind: 'live',
+      live: {
+        act: 'decide',
+        call: 'c-1',
+        ask: { state: 'bye', questions: { q: { type: 'noul' } } },
+        tag: 'w1',
+        at: { startMs: 0, endMs: 200 },
+      },
+    }
     expect(differs(SAYING, held('asked', live('say'), SAY))).toBeNull()
+    expect(
+      differs(
+        deciding,
+        held('asked', live('decide'), {
+          call: 'c-1',
+          ask: { state: 'bye', questions: { q: { type: 'noul' } } },
+          tag: 'w1',
+          at: { startMs: 0, endMs: 200 },
+        }),
+      ),
+    ).toBeNull()
+    expect(differs(deciding, held('asked', live('say'), SAY))).toBe(
+      'the record has asked live, not a decision on a live call',
+    )
+    expect(
+      differs(
+        deciding,
+        held('asked', live('decide'), {
+          call: 'c-1',
+          ask: { state: 'bye', questions: { q: { type: 'noul' } } },
+          tag: 'w2',
+          at: { startMs: 0, endMs: 200 },
+        }),
+      ),
+    ).toBe('the record decided on a live call with other fields')
     expect(differs(ENDING, held('asked', live('end'), { call: 'c-1' }))).toBeNull()
     expect(differs(ENDING, held('asked', live('say'), { call: 'c-1' }))).toBe(
       'the record has asked live, not an end of a live call',

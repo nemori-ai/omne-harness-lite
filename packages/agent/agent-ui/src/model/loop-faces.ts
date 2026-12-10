@@ -59,6 +59,7 @@ const KINDS: Readonly<Record<string, readonly [glyph: string, words: string]>> =
   generate: ['generate', '生成'],
   live_open: ['call', '接通'],
   live_say: ['speak', '说'],
+  live_decide: ['question', '判定'],
   live_end: ['hangup', '挂断'],
   agent: ['assistant', '派 agent'],
   workflow: ['workflow', '发起工作流'],

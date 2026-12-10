@@ -230,7 +230,7 @@ describe('what the check refuses in the shape of a graph', () => {
       Object.fromEntries(
         outcomes.map(outcome => [outcome, { to: ended.includes(outcome) ? 'bad' : 'ok' }]),
       )
-    const wrong = (code: string) => at(code, 'read', null, ['each'])
+    const wrong = (code: string, exit: string | null = null) => at(code, 'read', exit, ['each'])
 
     it('live_open opens a call of a live model by its name with instructions, and leaves by opened, failed or blocked', () => {
       const opening = exits('opened', 'failed', 'blocked')
@@ -274,6 +274,25 @@ describe('what the check refuses in the shape of a graph', () => {
       expect(placed(node)).toEqual([])
       expect(placed({ ...node, use: 'context', about: "'d-1'" })).toEqual([])
       expect(placed({ ...node, use: 'shout' })).toEqual([wrong('invalid-field')])
+    })
+
+    it('live_decide asks an open call to decide questions on a state, and leaves by taken, seen, refused or unavailable', () => {
+      const deciding = exits('taken', 'seen', 'refused', 'unavailable')
+      const node = {
+        kind: 'live_decide',
+        call: "'c-1'",
+        state: "'bye'",
+        questions: "{'closes': {'type': 'noul'}}",
+        exits: deciding,
+      }
+      expect(placed(node)).toEqual([])
+      expect(placed({ ...node, tag: "'w1'", at: "{'startMs': 0, 'endMs': 400}" })).toEqual([])
+      expect(
+        placed({ kind: 'live_decide', call: "'c-1'", state: "'bye'", exits: deciding }),
+      ).toEqual([wrong('missing-field')])
+      expect(placed({ ...node, exits: exits('taken', 'seen', 'refused') })).toEqual([
+        wrong('missing-exit', 'unavailable'),
+      ])
     })
 
     it('live_end asks a call to end, and leaves by requested, settled or unavailable', () => {

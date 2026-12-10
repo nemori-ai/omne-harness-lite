@@ -695,8 +695,8 @@ describe('reading a stored entry', () => {
     })
   })
 
-  it('reads a live call opened by its name, and a say or an end of it as asked then fed, never issued (C216)', () => {
-    const live = (call: number, act: 'say' | 'end'): LoopLiveTarget => ({
+  it('reads a live call opened by its name, and a say, a decide or an end of it as asked then fed, never issued (C216)', () => {
+    const live = (call: number, act: 'say' | 'decide' | 'end'): LoopLiveTarget => ({
       kind: 'live',
       act,
       action: action(`loop-live-${call}`),
@@ -711,14 +711,24 @@ describe('reading a stored entry', () => {
       { kind: 'fed', call: 1, answer: { kind: 'inline', value: { opened: { call: 'ref-1' } } } },
       { kind: 'asked', call: 2, target: live(2, 'say'), request: { use: 'speak', content: 'hi' } },
       { kind: 'fed', call: 2, answer: { kind: 'inline', value: { taken: true } } },
-      { kind: 'asked', call: 3, target: live(3, 'end'), request: { call: 'ref-1' } },
-      { kind: 'fed', call: 3, answer: { kind: 'inline', value: { requested: true } } },
+      {
+        kind: 'asked',
+        call: 3,
+        target: live(3, 'decide'),
+        request: { call: 'ref-1', ask: { state: 'bye', questions: { q: { type: 'noul' } } } },
+      },
+      { kind: 'fed', call: 3, answer: { kind: 'inline', value: { taken: true } } },
+      { kind: 'asked', call: 4, target: live(4, 'end'), request: { call: 'ref-1' } },
+      { kind: 'fed', call: 4, answer: { kind: 'inline', value: { requested: true } } },
     ] satisfies LoopRecordEntry[]
     for (const entry of entries)
       expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
-    expect(view(entries).fed).toEqual([1, 2, 3])
+    expect(view(entries).fed).toEqual([1, 2, 3, 4])
     expect(
       decodeLoopRecordEntry({ kind: 'issued', call: 2, target: live(2, 'say') }),
+    ).toMatchObject({ failure: expect.any(String) })
+    expect(
+      decodeLoopRecordEntry({ kind: 'issued', call: 3, target: live(3, 'decide') }),
     ).toMatchObject({ failure: expect.any(String) })
     const humming = { kind: 'live', act: 'hum', action: 'loop-live-2' }
     expect(
