@@ -28,7 +28,12 @@ import {
 } from '../../src/rows/tool-hitl/holder.ts'
 import { runServe, type S0Record } from '../../src/run.ts'
 import type { EntryEnv, EntryObjectModule } from '../../src/types.ts'
-import { startModelGateway, type GatewayScript } from '../fixtures/model-gateway.ts'
+import {
+  startModelGateway,
+  type GatewayRoute,
+  type GatewayScript,
+} from '../fixtures/model-gateway.ts'
+import type { LiveScript } from '../../src/lab/model-gateway/live-socket.ts'
 import {
   bodyOf,
   freePort,
@@ -168,6 +173,9 @@ export function likeARealModel(script: GatewayScript, asked: { ownReply: number 
   }
 }
 
+/** The server may be writing the file: the read waits for it, it does not fail at once. */
+const READING = { readOnly: true, timeout: 5000 } as const
+
 function withHistoryKinds(layer: unknown, extra: readonly string[] = []): unknown {
   const { ops } = layer as { ops: Readonly<{ kind: string; id: string; config?: object }>[] }
   return {
@@ -258,6 +266,32 @@ function withObservation(
   return { ops: [...ops, { kind: 'replace', id: 'session-observation', config }] }
 }
 
+/** Other addresses for some providers of the release than the gateway, by provider name. */
+function withModelEndpoints(
+  layer: unknown,
+  endpoints: Readonly<Record<string, string>> | undefined,
+): unknown {
+  if (endpoints === undefined) return layer
+  const { ops } = layer as {
+    ops: Readonly<{ kind: string; id: string; config?: Record<string, unknown> }>[]
+  }
+  return {
+    ...(layer as object),
+    ops: ops.map(op => {
+      if (op.id !== 'model-records') return op
+      const sendStage = op.config?.['sendStage'] as Record<string, unknown>
+      const given = sendStage['endpoints'] as Readonly<Record<string, string>>
+      return {
+        ...op,
+        config: {
+          ...op.config,
+          sendStage: { ...sendStage, endpoints: { ...given, ...endpoints } },
+        },
+      }
+    }),
+  }
+}
+
 function withAgentWaitInterval(layer: unknown, delays: readonly number[] = [50]): unknown {
   const { ops } = layer as { ops: Readonly<{ kind: string; id: string; config?: object }>[] }
   return {
@@ -344,7 +378,7 @@ export function sqliteFiles(storageRoot: string): string[] {
 export function unsettledExecutions(storageRoot: string, session?: string): number {
   let open = 0
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, READING)
     try {
       const held = db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'er_execution'")
@@ -374,7 +408,7 @@ export function storedModelRequests(
 ): readonly Readonly<Record<string, unknown>>[] {
   const requests: Readonly<Record<string, unknown>>[] = []
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, READING)
     try {
       const table = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'md_call'"
       if (db.prepare(table).get() === undefined) continue
@@ -390,10 +424,30 @@ export function storedModelRequests(
   return requests
 }
 
+/** The diagnostics of every model dispatch, in the order of the dispatches. */
+export function storedDispatchDiagnostics(storageRoot: string): readonly unknown[] {
+  const diagnostics: unknown[] = []
+  for (const file of sqliteFiles(storageRoot)) {
+    const db = new DatabaseSync(file, READING)
+    try {
+      const table = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'md_dispatch'"
+      if (db.prepare(table).get() === undefined) continue
+      for (const row of db.prepare('SELECT diagnostics FROM md_dispatch ORDER BY rowid').all()) {
+        const raw = row['diagnostics']
+        const text = typeof raw === 'string' ? raw : unpackText(raw as Uint8Array)
+        diagnostics.push(...(JSON.parse(text) as unknown[]))
+      }
+    } finally {
+      db.close()
+    }
+  }
+  return diagnostics
+}
+
 export function executionFailures(storageRoot: string): readonly unknown[] {
   const failures: unknown[] = []
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, READING)
     try {
       if (
         db
@@ -437,7 +491,7 @@ function ledgerRows(storageRoot: string): readonly LedgerRow[] {
   const rows: LedgerRow[] = []
   const unpacked = (value: unknown) => JSON.parse(unpackText(value as Uint8Array)) as unknown
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, READING)
     try {
       const table = db
         .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tl_record'`)
@@ -537,7 +591,7 @@ export type ToolUsageRow = Readonly<{ call: string; tool: string; outcome: strin
 export function toolUsage(storageRoot: string): readonly ToolUsageRow[] {
   const rows: ToolUsageRow[] = []
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, READING)
     try {
       const table = db
         .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tl_usage'`)
@@ -771,6 +825,10 @@ export type ReleaseTree = Readonly<{
 
 export type ReleaseTreeOptions = Readonly<{
   script: GatewayScript
+  /** Where the gateway passes a request on as it came, answered as the target answers; the script answers the rest. */
+  route?: GatewayRoute
+  /** How the gateway answers a live session a client opens on it; without it the gateway takes none. */
+  live?: LiveScript
   permission?: string
   collaboration?: 'co-work' | 'auto-drive'
   model?: string
@@ -807,6 +865,10 @@ export type ReleaseTreeOptions = Readonly<{
   publisherKeys?: readonly string[]
   /** How many Model results a tenant may hold unacknowledged at once; absent: 1. */
   unacknowledgedResults?: number
+  /** Addresses of providers the gateway does not stand in for, by provider name. */
+  modelEndpoints?: Readonly<Record<string, string>>
+  /** External rows the operator inserts after the last release row, in the order given. */
+  externalRows?: readonly Readonly<{ id: string; directory: string; config: unknown }>[]
 }>
 
 export type AddedRow = Readonly<{
@@ -822,6 +884,21 @@ const rowsLeftOut = (left: ReleaseTreeOptions['withoutRows'], run: number): read
 function withoutRows<T>(layered: T, key: 'rows' | 'ops', left: readonly string[] = []): T {
   const list = (layered as Record<string, readonly { id: string }[]>)[key] ?? []
   return { ...layered, [key]: list.filter(entry => !left.includes(entry.id)) }
+}
+
+function withExternalRows(
+  layer: unknown,
+  distribution: unknown,
+  external: ReleaseTreeOptions['externalRows'] = [],
+): unknown {
+  const { ops } = layer as { ops: readonly object[] }
+  const last = (distribution as { rows: readonly { id: string }[] }).rows.at(-1)?.id
+  const inserts = external.map((row, index) => ({
+    kind: 'insert',
+    after: external[index - 1]?.id ?? last,
+    row,
+  }))
+  return { ...(layer as object), ops: [...ops, ...inserts] }
 }
 
 function withAddedRows(distribution: unknown, added: readonly AddedRow[] = []): unknown {
@@ -858,7 +935,7 @@ export async function onReleaseTreeRuns(
   const dir = newScratch('release-tree-')
   let port = await freePort()
   const home = join(dir.base, 'home')
-  const gateway = await startModelGateway(options.script)
+  const gateway = await startModelGateway(options.script, options.route, options.live)
   gateway.trustInProcess()
   const exitCodes: (number | undefined)[] = []
   const serve = async (run: number, body: (tree: ReleaseTree) => Promise<void>) => {
@@ -951,6 +1028,14 @@ async function serveOnce(
         }
       : object,
   )
+  const distribution = withAddedRows(
+    withoutRows(
+      withRowConfig(releaseDistribution(options), options.rowConfig),
+      'rows',
+      rowsLeftOut(options.withoutRows, 0),
+    ),
+    options.addedRows,
+  )
   const finished = runServe({
     ...(options.hostScreen === undefined ? {} : { hostScreen: options.hostScreen }),
     ...(options.time === undefined ? {} : { time: options.time }),
@@ -958,47 +1043,47 @@ async function serveOnce(
       ? {}
       : { dependencyDeadlineMs: options.dependencyDeadlineMs }),
     ...(options.publisherKeys === undefined ? {} : { publisherKeys: options.publisherKeys }),
-    distribution: withAddedRows(
+    distribution,
+    operator: withExternalRows(
       withoutRows(
-        withRowConfig(releaseDistribution(options), options.rowConfig),
-        'rows',
+        withProgramLimits(
+          withToolSettings(
+            withObservation(
+              withAgentWaitInterval(
+                withQueueCapacity(
+                  withHistoryKinds(
+                    withCompaction(
+                      withModelEndpoints(
+                        operatorLayer({
+                          storageRoot: dir.storageRoot,
+                          port,
+                          modelRoute: state.modelRoute,
+                          ...(options.unacknowledgedResults === undefined
+                            ? {}
+                            : { unacknowledgedResults: options.unacknowledgedResults }),
+                        }),
+                        options.modelEndpoints,
+                      ),
+                      options,
+                    ),
+                    options.extraHistoryKinds,
+                  ),
+                  options.queueCapacity,
+                ),
+                options.reconciliationDelaysMs,
+              ),
+              options.observationPolicy,
+              options.observationLocatePages,
+            ),
+            options.toolSettings,
+          ),
+          options.programLimits,
+        ),
+        'ops',
         rowsLeftOut(options.withoutRows, 0),
       ),
-      options.addedRows,
-    ),
-    operator: withoutRows(
-      withProgramLimits(
-        withToolSettings(
-          withObservation(
-            withAgentWaitInterval(
-              withQueueCapacity(
-                withHistoryKinds(
-                  withCompaction(
-                    operatorLayer({
-                      storageRoot: dir.storageRoot,
-                      port,
-                      modelRoute: state.modelRoute,
-                      ...(options.unacknowledgedResults === undefined
-                        ? {}
-                        : { unacknowledgedResults: options.unacknowledgedResults }),
-                    }),
-                    options,
-                  ),
-                  options.extraHistoryKinds,
-                ),
-                options.queueCapacity,
-              ),
-              options.reconciliationDelaysMs,
-            ),
-            options.observationPolicy,
-            options.observationLocatePages,
-          ),
-          options.toolSettings,
-        ),
-        options.programLimits,
-      ),
-      'ops',
-      rowsLeftOut(options.withoutRows, 0),
+      distribution,
+      options.externalRows,
     ),
     plugins: {
       ...cordis,

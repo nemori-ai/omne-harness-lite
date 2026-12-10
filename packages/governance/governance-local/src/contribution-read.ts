@@ -9,38 +9,54 @@ import { readScope } from './scope.ts'
 
 export const CONTRIBUTION_HANDLER = {
   handler: 'governance.contribution-state',
-  protocol: 'governance-contribution-state/1',
+  protocol: 'governance-contribution-state/2',
 }
+export const CONTRIBUTION_READ_LIMIT = 128
+/** The leases of one registrar in one scope, read together and answered in their order. */
 export const contributionReadSchema = z.strictObject({
-  contribution: GovernanceContributionRefSchema,
+  contributions: z.array(GovernanceContributionRefSchema).min(1).max(CONTRIBUTION_READ_LIMIT),
   principalRef: GovernanceIdSchema,
 })
 const stateSchema = z.enum(['active', 'closing', 'released'])
 export const contributionReadingSchema = z.discriminatedUnion('kind', [
-  contributionReadSchema.extend({ kind: z.literal('found'), state: stateSchema }),
+  z.strictObject({
+    kind: z.literal('found'),
+    principalRef: GovernanceIdSchema,
+    contributions: z.array(
+      z.strictObject({ contribution: GovernanceContributionRefSchema, state: stateSchema }),
+    ),
+  }),
   z.strictObject({ kind: z.literal('denied') }),
 ])
 export default {
   ...CONTRIBUTION_HANDLER,
   read(raw, port) {
     const input = contributionReadSchema.parse(raw)
-    const ref = input.contribution
-    const row = port.execute(
-      'SELECT contributor_id,generation,registrar_ref,epoch,state FROM gc_contribution WHERE scope_key=? AND registration_id=? LIMIT 1',
-      [scopeKey(ref.scope), ref.registrationId],
-    ).rows[0]
-    if (!row || !equal(row.slice(0, 3), [ref.contributorId, ref.generation, input.principalRef]))
+    const [first] = input.contributions
+    if (first === undefined || input.contributions.some(ref => !equal(ref.scope, first.scope)))
       return { kind: 'read', output: { kind: 'denied' } }
-    const current = readScope(port, ref.scope)
+    const key = scopeKey(first.scope)
+    const rows = input.contributions.flatMap(contribution => {
+      const row = port.execute(
+        'SELECT contributor_id,generation,registrar_ref,epoch,state FROM gc_contribution WHERE scope_key=? AND registration_id=? LIMIT 1',
+        [key, contribution.registrationId],
+      ).rows[0]
+      const registered = [contribution.contributorId, contribution.generation, input.principalRef]
+      return row && equal(row.slice(0, 3), registered)
+        ? [{ contribution, epoch: row[3], state: stateSchema.parse(row[4]) }]
+        : []
+    })
+    if (rows.length !== input.contributions.length)
+      return { kind: 'read', output: { kind: 'denied' } }
+    const current = readScope(port, first.scope)
     if (!current) throw new Error('Missing contribution scope')
-    const state = stateSchema.parse(row[4])
+    const contributions = rows.map(({ contribution, epoch, state }) => ({
+      contribution,
+      state: epoch === current.epoch ? state : 'released',
+    }))
     return {
       kind: 'read',
-      output: json({
-        ...input,
-        kind: 'found',
-        state: current.epoch === row[3] ? state : 'released',
-      }),
+      output: json({ kind: 'found', principalRef: input.principalRef, contributions }),
     }
   },
 } satisfies ReadHandlerModule

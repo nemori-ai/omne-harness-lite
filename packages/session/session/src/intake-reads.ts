@@ -168,7 +168,7 @@ export function readInputFateOf<P>(
     if ('failure' in snapshot) return snapshot
     const rows = await rowsOf(view, access, { kinds: INPUT_FATE_KINDS, direction: 'forward' })
     if ('failure' in rows) return rows
-    const folded = inputFateOfRows(value.input, rows.ok)
+    const folded = inputFateOfRows(value.input, rows.ok, snapshot.ok.attendance ?? 'attended')
     if (folded === 'unreadable') return unreadable('readInputFate')
     // An input the session never accepted answers as a session the caller may not read.
     return folded.fate === null ? fail(denied('readInputFate')) : succeed(folded.fate)

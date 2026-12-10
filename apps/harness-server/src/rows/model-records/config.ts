@@ -22,11 +22,7 @@ const jsonLimits = z.strictObject({
 
 export const modelRecordsAppConfig = z
   .object({
-    initial: z.strictObject({
-      maxRecords: count,
-      maxBindings: count,
-      maxCallsPerBinding: count,
-    }),
+    initial: z.strictObject({ maxBindings: count }),
     sendStage: z.strictObject({
       maxRetainedAttempts: count,
       materialization: z.strictObject({ maxRecords: count }),
@@ -48,6 +44,8 @@ export const modelRecordsAppConfig = z
         /** The most bytes of one decision request. Absent: this release sends no decision. */
         maxDecisionBytes: count.optional(),
         maxProductBytes: count.optional(),
+        maxDownloadBytes: count.optional(),
+        maxRequestBytes: count.optional(),
         maxErrorBodyBytes: count,
         maxEventBytes: count,
         json: jsonLimits,

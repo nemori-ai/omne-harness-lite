@@ -1,5 +1,13 @@
 import { ConfigError, distributionSchema, operatorSchema, parseBoundary } from './config-schema.ts'
-import type { LayerSource, OperatorOp, Role, RowId, TreeRow } from './types.ts'
+import {
+  isDirectoryRow,
+  type LayerSource,
+  type OperatorOp,
+  type PluginRow,
+  type Role,
+  type RowId,
+  type TreeRow,
+} from './types.ts'
 
 /** A parsed row keeps `roles` off the object when it named none, as the tree type promises. */
 type ParsedRow = Readonly<{
@@ -9,7 +17,7 @@ type ParsedRow = Readonly<{
   roles?: readonly Role[] | undefined
 }>
 
-function rowOf(parsed: ParsedRow, source: LayerSource): TreeRow {
+function rowOf(parsed: ParsedRow, source: LayerSource): PluginRow {
   return {
     id: parsed.id,
     plugin: parsed.plugin,
@@ -17,15 +25,6 @@ function rowOf(parsed: ParsedRow, source: LayerSource): TreeRow {
     source,
     ...(parsed.roles === undefined ? {} : { roles: parsed.roles }),
   }
-}
-
-type ParsedOp =
-  | Readonly<{ kind: 'replace'; id: RowId; config: unknown }>
-  | Readonly<{ kind: 'disable'; id: RowId }>
-  | Readonly<{ kind: 'insert'; after: RowId; row: ParsedRow }>
-
-function opOf(op: ParsedOp): OperatorOp {
-  return op.kind === 'insert' ? { ...op, row: rowOf(op.row, 'distribution') } : op
 }
 
 export type DisabledRow = Readonly<{ id: RowId; source: 'operator' }>
@@ -105,10 +104,13 @@ export function loadTree(
       ? { ops: [] }
       : parseBoundary(operatorSchema(pluginAllowlist), operatorInput)
   const rows: TreeRow[] = distribution.rows.map(row => rowOf(row, 'distribution'))
-  const tree = applyOperatorOps(rows, operator.ops.map(opOf))
-  return 'versionDirectories' in operator && operator.versionDirectories !== undefined
-    ? { ...tree, profile: distribution.profile ?? 'single', named: operator.versionDirectories }
-    : { ...tree, profile: distribution.profile ?? 'single' }
+  const tree = applyOperatorOps(rows, operator.ops as readonly OperatorOp[])
+  const external = tree.rows.filter(isDirectoryRow).map(row => row.directory)
+  const listed = 'versionDirectories' in operator ? operator.versionDirectories : undefined
+  const profile = distribution.profile ?? 'single'
+  return listed === undefined && external.length === 0
+    ? { ...tree, profile }
+    : { ...tree, profile, named: [...(listed ?? []), ...external] }
 }
 
 function canonicalJson(value: unknown): string {
@@ -125,7 +127,7 @@ function canonicalJson(value: unknown): string {
 export function printTree(tree: ResolvedTree): string {
   const lines = tree.rows.map(
     (row, index) =>
-      `${index} ${row.id} plugin=${row.plugin} source=${row.source} config=${canonicalJson(row.config)}`,
+      `${index} ${row.id} ${isDirectoryRow(row) ? `directory=${row.directory}` : `plugin=${row.plugin}`} source=${row.source} config=${canonicalJson(row.config)}`,
   )
   for (const row of tree.disabled) lines.push(`- ${row.id} disabled source=${row.source}`)
   return `${lines.join('\n')}\n`

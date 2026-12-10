@@ -22,12 +22,13 @@ import {
   createAnthropicFamily,
   officialAnthropicProfiles,
   ANTHROPIC_OWNER,
-  ANTHROPIC_RECORDS,
   anthropicTokenizerResources,
   type AnthropicFamilyConfig,
   type AnthropicRecord,
 } from '@omne-harness/pi-ai-anthropic'
-import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
+import { defineAnthropicFamily } from '@omne-harness/pi-ai-anthropic/testing'
+import { componentAdoption, officialProfilesOf } from '@omne-harness/pi-ai-transport/family-kit'
+import { LAB_OWNER, LAB_RECORDS, labEfforts } from './lab.ts'
 
 export function adoption(name: string): Adoption {
   return { owner: 'pi-ai-anthropic-tests', name, revision: '1', digest: 'a'.repeat(64) }
@@ -68,17 +69,18 @@ export const CONFIG: AnthropicFamilyConfig = {
 }
 
 export const FAMILY = createAnthropicFamily(CONFIG)
+export const LAB_FAMILY = defineAnthropicFamily(LAB_OWNER, LAB_RECORDS, CONFIG, labEfforts)
 
-export function recordNamed(name: string): AnthropicRecord {
-  const records: readonly AnthropicRecord[] = ANTHROPIC_RECORDS
-  const record = records.find(item => item.name === name && item.status === 'current')
-  if (record === undefined) throw new Error(`no current record ${name}`)
-  return record
+const LAB_NAMES: ReadonlySet<string> = new Set(LAB_RECORDS.map(record => record.name))
+
+/** The owner a record is published under: the product family, or the records of these tests. */
+export function ownerOf(record: AnthropicRecord): string {
+  return LAB_NAMES.has(record.name) ? LAB_OWNER : ANTHROPIC_OWNER
 }
 
 export function supplierOf(record: AnthropicRecord): Supplier {
   return {
-    adoption: recordAdoption(ANTHROPIC_OWNER, record),
+    adoption: recordAdoption(ownerOf(record), record),
     provider: recordProvider(record),
     model: record.route.model,
     credential: { layer: 'official' },
@@ -86,7 +88,7 @@ export function supplierOf(record: AnthropicRecord): Supplier {
 }
 
 export async function bindingOf(record: AnthropicRecord): Promise<PiChatBinding> {
-  const acquired = await composeFamilies([FAMILY]).acquire(
+  const acquired = await composeFamilies([FAMILY, LAB_FAMILY]).acquire(
     supplierOf(record),
     new AbortController().signal,
   )
@@ -207,7 +209,7 @@ export function requestJson(record: AnthropicRecord, parts: RequestParts = {}): 
     tools: parts.tools ?? [],
     toolChoice: parts.toolChoice ?? 'auto',
     declarations: [parts.declaration ?? declarationOf(record)],
-    representation: componentAdoption(ANTHROPIC_OWNER, record, 'representation'),
+    representation: componentAdoption(ownerOf(record), record, 'representation'),
     parameterAdoptions:
       parts.parameterAdoptions ??
       parameters.map(requested => ({
@@ -253,6 +255,9 @@ export function encodeInput(
 
 export function assembledOf(request: LlmModelRequest): AssembledModelInput {
   return {
+    followUp: 'expected',
+    change: 'none',
+    continues: null,
     system: request.system,
     messages: request.messages,
     tools: request.tools,
@@ -266,10 +271,16 @@ export function assembledOf(request: LlmModelRequest): AssembledModelInput {
 export function officialProfile(record: AnthropicRecord): ModelProfile<'llm'> {
   const revision = decodeRevision('1')
   if (!('ok' in revision)) throw new Error('revision')
-  const definition = officialAnthropicProfiles({
-    retryPolicy: RETRY,
-    compactionTriggerPercent: '80',
-  }).find(item => item.suppliers[0].model === record.route.model)
+  const input = { retryPolicy: RETRY, compactionTriggerPercent: '80' }
+  const { adoption } = supplierOf(record)
+  const definition = [
+    ...officialAnthropicProfiles(input),
+    ...officialProfilesOf(LAB_OWNER, LAB_RECORDS, input, labEfforts),
+  ].find(
+    item =>
+      item.suppliers[0].adoption.owner === adoption.owner &&
+      item.suppliers[0].adoption.name === adoption.name,
+  )
   if (definition === undefined) throw new Error(`no official profile of ${record.name}`)
   return {
     identity: { kind: 'llm', scope: { kind: 'factory' }, route: record.name },

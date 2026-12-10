@@ -52,7 +52,11 @@ it('closes a main call the Model lost in the Session log Journal, and a new call
     expect(w.endedRuns()).toHaveLength(1)
     const [ended] = w.endedRuns()
     expect(ended?.execution).toBe(first)
-    expect(await w.runEnd(ended!.run)).toEqual({ conclusion: 'complete', failure: null })
+    expect(await w.runEnd(ended!.run)).toEqual({
+      conclusion: 'complete',
+      failure: null,
+      standing: expect.any(Object),
+    })
     await w.until(() => w.settled(first), 10_000)
   } finally {
     hold.resolve()

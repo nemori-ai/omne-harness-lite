@@ -15,13 +15,12 @@ import {
   officialProfile,
   RETRY,
 } from './support/openai.ts'
+import { LAB_CHAT } from './support/lab.ts'
 
 const RECORDS: readonly OpenAiRecord[] = OPENAI_RECORDS
 const PROFILES = officialOpenAiProfiles({ retryPolicy: RETRY, compactionTriggerPercent: '80' })
 
-const [FIRST] = RECORDS
-if (FIRST === undefined) throw new Error('no OpenAI record')
-await (await bindingOf(FIRST)).release()
+await (await bindingOf(LAB_CHAT)).release()
 
 describe('officialOpenAiProfiles', () => {
   it('gives one profile per current record, in record order', () => {
@@ -35,6 +34,7 @@ describe('officialOpenAiProfiles', () => {
     (_name, record, index) => {
       const supplier = recordAdoption(OPENAI_OWNER, record)
       const evidence = componentAdoption(OPENAI_OWNER, record, 'evidence')
+      const file = 'file' in record.wire ? record.wire.file : undefined
       const finite = (amount: string) => [
         { supplier, limit: { kind: 'finite', amount, source: evidence } },
       ]
@@ -50,7 +50,7 @@ describe('officialOpenAiProfiles', () => {
         ],
         fallback: false,
         input: ['text', 'image'],
-        ...(record.name === 'openai/gpt-5.6-luna' ? { fileTypes: ['application/pdf'] } : {}),
+        ...(file === undefined ? {} : { fileTypes: file.mediaTypes }),
         output: ['text'],
         context: {
           window: { provided: '1050000', upstream: finite('1050000') },
@@ -64,11 +64,11 @@ describe('officialOpenAiProfiles', () => {
             provided: '4194304',
             upstream: [{ supplier, limit: { kind: 'unknown' } }],
           },
-          ...(record.name === 'openai/gpt-5.6-luna'
+          ...(file !== undefined
             ? [
                 {
                   metric: 'file-bytes',
-                  provided: '33554432',
+                  provided: String(file.maxBytes),
                   upstream: [{ supplier, limit: { kind: 'unknown' } }],
                 },
               ]

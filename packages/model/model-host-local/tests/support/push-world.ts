@@ -48,6 +48,7 @@ import {
   createModelRuntimeLocalPlugin,
   type ResultPushLedger,
   type ResultPushLimits,
+  type ResultPushOptions,
 } from '../../src/cordis.ts'
 import { providerName } from './credentials.ts'
 
@@ -61,7 +62,7 @@ const organization = organizationCodec.parse('org_abcdefghjkmnpqrstvwxyz2345')
 if (!account.ok || !organization.ok) throw new Error('fixture identity')
 const TENANT: TenantId = tenant(organization.value, account.value)
 const PRINCIPAL = Object.freeze({ subject: 'model-host' })
-const CONSUMER = 'agent-consumer'
+export const CONSUMER = 'agent-consumer'
 const callOf = (name: string): ModelCallId => unbox(decodeModelCallId(`mcall_${name}`))
 const op = (name: string) => unbox(decodeModelOperationId(`mop_${name}`))
 const ADOPTION = { owner: 'o', name: 'n', revision: '1', digest: '0'.repeat(64) }
@@ -218,6 +219,7 @@ export function world(
     custodyEvidence?: 'verified' | 'unavailable'
     share?: number
     lostContact?: (instance: string) => DurableEvidence | null
+    crossing?: ResultPushOptions['crossing']
   }> = {},
 ) {
   const ledger = input.ledger ?? createMemoryResultPushLedger()
@@ -420,6 +422,7 @@ export function world(
     declare readonly decideRetry: ModelCommands<unknown>['decideRetry']
     declare readonly settle: ModelCommands<unknown>['settle']
     declare readonly control: ModelCommands<unknown>['control']
+    declare readonly recordPropagation: ModelCommands<unknown>['recordPropagation']
     declare readonly acquireRead: ModelCommands<unknown>['acquireRead']
     declare readonly nextRead: ModelCommands<unknown>['nextRead']
     declare readonly endRead: ModelCommands<unknown>['endRead']
@@ -453,7 +456,11 @@ export function world(
       )
     },
     qualifyObservation: async () => ({ ok: undefined }),
-    results: { ledger, limits: input.limits ?? LIMITS },
+    results: {
+      ledger,
+      limits: input.limits ?? LIMITS,
+      ...(input.crossing === undefined ? {} : { crossing: input.crossing }),
+    },
     ...(input.lostContact === undefined ? {} : { lostContact: input.lostContact }),
   })
   const ctx = new Context()

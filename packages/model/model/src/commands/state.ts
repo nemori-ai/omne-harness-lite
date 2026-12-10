@@ -1,4 +1,5 @@
 import { admitRevision, judgeCallAccount } from '@omne-harness/call-account'
+import { withCache } from '../cache/record.ts'
 import { initialRunPort, type BoundCommandAccess, type ModelInitialRun } from './initial.ts'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
@@ -50,8 +51,8 @@ import {
 } from './value.ts'
 import {
   completionOf,
+  carriesContent,
   encodedBytes,
-  hasContent,
   makePage,
   MAX_TERMINATION_BYTES,
   pageEnd,
@@ -128,7 +129,10 @@ export function accountFact(
     if ('rejected' in next) return invalid('account', next.rejected)
   }
   dispatch.events.set(`account:${event}`, fingerprint)
-  dispatch.record = { ...dispatch.record, account: structuredClone(judged.ok) }
+  dispatch.record = withCache(call.request, {
+    ...dispatch.record,
+    account: structuredClone(judged.ok),
+  })
   return null
 }
 function endDispatch(
@@ -156,7 +160,10 @@ function endDispatch(
           }
       : received
   dispatch.logicalTerminal = structuredClone(actual)
-  dispatch.record = { ...dispatch.record, terminal: structuredClone(actual) }
+  dispatch.record = withCache(call.request, {
+    ...dispatch.record,
+    terminal: structuredClone(actual),
+  })
   return null
 }
 function openBlock(
@@ -185,7 +192,7 @@ function fillBlock(
   const value = fact.kind === 'block-delta' ? prior.value + fact.delta : fact.value
   dispatch.blocks = dispatch.blocks.map(b => (b.index === prior.index ? { ...prior, value } : b))
   dispatch.nextSeq.set(fact.index, String(BigInt(dispatch.nextSeq.get(fact.index) ?? '0') + 1n))
-  if ((fact.kind === 'block-delta' ? fact.delta : fact.value).length > 0) {
+  if (carriesContent(fact)) {
     dispatch.hadContent.add(fact.index)
     dispatch.record = { ...dispatch.record, firstContent: 'observed' }
   }
@@ -195,8 +202,10 @@ function sealBlock(
   dispatch: DispatchDocument,
   fact: Extract<TransportFact, { kind: 'block-seal' }>,
   prior: VisibleBlock | undefined,
+  generation: boolean,
 ): ModelFailure | null {
-  if (!prior && !sealsWhole(fact.block)) return invalid('block', 'unopened')
+  const whole = sealsWhole(fact.block) || (generation && 'ref' in fact.block)
+  if (!prior && !whole) return invalid('block', 'unopened')
   if (!prior && dispatch.blocks.some(b => BigInt(b.index) >= BigInt(fact.index)))
     return invalid('index', 'order')
   const failure = sealed(
@@ -214,7 +223,7 @@ function sealBlock(
   dispatch.blocks = prior
     ? dispatch.blocks.map(b => (b.index === fact.index ? next : b))
     : [...dispatch.blocks, next]
-  if (hasContent(fact.block)) dispatch.record = { ...dispatch.record, firstContent: 'observed' }
+  if (carriesContent(fact)) dispatch.record = { ...dispatch.record, firstContent: 'observed' }
   return null
 }
 function trimBlock(
@@ -259,8 +268,9 @@ function reduceFact(
   if (fact.kind === 'diagnostic') return diagnosticFact(dispatch, fact.value)
   if (fact.kind === 'response') return responseFact(dispatch, fact.request)
   if (fact.kind === 'connect-retry') return connectRetryFact(dispatch, fact.reason)
+  if (fact.kind === 'submitted') return submittedFact(dispatch, fact.job)
   if (fact.kind === 'ended') return endDispatch(call, dispatch, fact.termination)
-  return reduceBlock(dispatch, fact)
+  return reduceBlock(dispatch, fact, call.request?.kind === 'generation')
 }
 const MAX_REQUEST_BYTES = 256
 /** The first identity the upstream gave the request is kept; an empty or oversized one is not an identity. */
@@ -273,6 +283,15 @@ function responseFact(dispatch: DispatchDocument, request: string | null): Model
     Buffer.byteLength(request) <= MAX_REQUEST_BYTES
   )
     dispatch.record = { ...dispatch.record, request }
+  return null
+}
+/** A job handle is written once, with the save that received it; a later submission is not this dispatch's. */
+function submittedFact(
+  dispatch: DispatchDocument,
+  job: Extract<TransportFact, { kind: 'submitted' }>['job'],
+): ModelFailure | null {
+  if (dispatch.record.job !== undefined) return invalid('job', 'duplicate')
+  dispatch.record = { ...dispatch.record, job: structuredClone(job) }
   return null
 }
 function connectRetryFact(dispatch: DispatchDocument, reason: string): ModelFailure | null {
@@ -300,8 +319,9 @@ function reduceBlock(
   dispatch: DispatchDocument,
   fact: Exclude<
     TransportFact,
-    { kind: 'account' | 'diagnostic' | 'response' | 'connect-retry' | 'ended' }
+    { kind: 'account' | 'diagnostic' | 'response' | 'connect-retry' | 'submitted' | 'ended' }
   >,
+  generation: boolean,
 ): ModelFailure | null {
   if (!decimal(fact.index) || !Number.isSafeInteger(Number(fact.index)))
     return invalid('index', 'safe-integer')
@@ -309,7 +329,7 @@ function reduceBlock(
   if (fact.kind === 'block-open') return openBlock(dispatch, fact, prior)
   if (fact.kind === 'block-delta' || fact.kind === 'block-replace')
     return fillBlock(dispatch, fact, prior)
-  if (fact.kind === 'block-seal') return sealBlock(dispatch, fact, prior)
+  if (fact.kind === 'block-seal') return sealBlock(dispatch, fact, prior, generation)
   return trimBlock(dispatch, fact, prior)
 }
 export function reduceFacts(
@@ -393,7 +413,10 @@ export function lateTerminal(
   actual: Termination,
 ): ModelFailure | null {
   if (malformedFault(actual)) return invalid('termination', 'fault-shape')
-  dispatch.record = { ...dispatch.record, terminal: structuredClone(actual) }
+  dispatch.record = withCache(call.request, {
+    ...dispatch.record,
+    terminal: structuredClone(actual),
+  })
   if (dispatch.logicalTerminal !== null) return null
   const completion = completionOf(call, dispatch, actual)
   if (completion.kind === 'replay-unknown') return completion.failure

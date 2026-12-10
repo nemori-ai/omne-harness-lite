@@ -98,7 +98,7 @@ type RecoveryTask = 'execute' | 'control' | 'handoff' | 'cleanup' | 'account'
 function producerTasks(call: CallDocument): RecoveryTask[] {
   const result: RecoveryTask[] = []
   if (call.state.phase !== 'settled') result.push('execute')
-  if (call.state.control.kind === 'requested' && call.state.control.propagation !== 'sent')
+  if (call.state.control.kind === 'requested' && call.state.control.propagation === 'pending')
     result.push('control')
   if (call.state.phase === 'settled') result.push('handoff')
   return result
@@ -466,6 +466,11 @@ export function hasContent(block: ModelBlock): boolean {
   if (block.kind === 'text' || block.kind === 'thinking') return block.text.length > 0
   return 'inline' in block ? block.inline.length > 0 : true
 }
+export function carriesContent(fact: TransportFact): boolean {
+  if (fact.kind === 'block-delta') return fact.delta.length > 0
+  if (fact.kind === 'block-replace') return fact.value.length > 0
+  return fact.kind === 'block-seal' && hasContent(fact.block)
+}
 export function sealsWhole(block: ModelBlock): boolean {
   return block.kind === 'image' || block.kind === 'file' || block.kind === 'reasoning_state'
 }
@@ -597,6 +602,7 @@ const DIAGNOSTIC_FIELDS: Readonly<Record<ProviderDiagnostic['kind'], readonly st
   'reasoning-state-dropped': ['kind', 'reason', 'length'],
   'usage-inconsistent': ['kind', 'field'],
   'upstream-transformed': ['kind', 'type', 'path', 'reason'],
+  'event-skipped': ['kind', 'type'],
 }
 const REPLAY_OMISSIONS: ReadonlySet<string> = new Set([
   'scope',
@@ -646,6 +652,8 @@ export function wellFormed(diagnostic: ProviderDiagnostic): boolean {
       return [diagnostic.type, diagnostic.path, diagnostic.reason].every(word =>
         UPSTREAM_WORD.test(word),
       )
+    case 'event-skipped':
+      return UPSTREAM_WORD.test(diagnostic.type)
     default: {
       const _exhaustive: never = diagnostic
       return _exhaustive

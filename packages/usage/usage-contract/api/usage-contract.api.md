@@ -6,6 +6,8 @@
 
 ## 入口 `.` · `index.d.ts`
 
+- `CACHE_LOSS_KINDS` · `values.d.ts`
+- `CacheLossKind` · `values.d.ts`
 - `CheckedUsageQuery` · `check.d.ts`
 - `ContextOccupancy` · `values.d.ts`
 - `TOKEN_KINDS` · `values.d.ts`
@@ -15,6 +17,7 @@
 - `Usage` · `ports.d.ts`
 - `UsageBucket` · `values.d.ts`
 - `UsageBucketResult` · `values.d.ts`
+- `UsageCache` · `values.d.ts`
 - `UsageCell` · `values.d.ts`
 - `UsageConsumer` · `values.d.ts`
 - `UsageCost` · `values.d.ts`
@@ -94,7 +97,7 @@ export declare function fold(facts: readonly UsageFact[], query: CheckedUsageQue
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { TOKEN_KINDS, USAGE_BUCKETS, USAGE_DIMENSIONS, type ContextOccupancy, type TokenKind, type UsageBucket, type UsageBucketResult, type UsageCell, type UsageConsumer, type UsageCost, type UsageCoverage, type UsageDimension, type UsageDistribution, type UsageFact, type UsageInstant, type UsageMeasures, type UsageQuery, type UsageRatio, type UsageRecordPage, type UsageRecordsQuery, type UsageResult, type UsageScope, type UsageSum, } from './values.ts';
+export { CACHE_LOSS_KINDS, TOKEN_KINDS, USAGE_BUCKETS, USAGE_DIMENSIONS, type ContextOccupancy, type TokenKind, type UsageBucket, type UsageBucketResult, type UsageCell, type UsageConsumer, type UsageCost, type UsageCoverage, type UsageDimension, type UsageDistribution, type UsageFact, type UsageInstant, type UsageMeasures, type UsageQuery, type CacheLossKind, type UsageCache, type UsageRatio, type UsageRecordPage, type UsageRecordsQuery, type UsageResult, type UsageScope, type UsageSum, } from './values.ts';
 export type { Usage, UsageDependency, UsageFailure, UsagePortFailure, UsageReply, UsageSessionScope, UsageSource, UsageSourcePage, } from './ports.ts';
 export { checkUsageQuery, edgesOf, type CheckedUsageQuery, type UsageEdge } from './check.ts';
 export { addLexemes } from './decimal.ts';
@@ -233,6 +236,21 @@ export type UsageFact = Readonly<{
         compactAtPercent: string | null;
     }> | null;
     accounted: boolean;
+    cache?: UsageCache;
+}>;
+export declare const CACHE_LOSS_KINDS: readonly [
+    'declared',
+    'expired',
+    'upstream',
+    'unexplained'
+];
+export type CacheLossKind = (typeof CACHE_LOSS_KINDS)[number];
+export type UsageCache = Readonly<{
+    kind: 'measured';
+    read: string;
+    lost: Readonly<Record<CacheLossKind, string>>;
+}> | Readonly<{
+    kind: 'unmeasured';
 }>;
 export type UsageConsumer = Readonly<{
     owner: string;
@@ -318,8 +336,10 @@ export type UsageMeasures = Readonly<{
         toFirstContent: UsageDistribution;
         whole: UsageDistribution;
     }>;
+    cacheLost?: Readonly<Record<CacheLossKind, string>>;
     rates: Readonly<{
         cacheHit: UsageRatio;
+        cacheEfficiency?: UsageRatio;
         reasoningShare: UsageRatio;
         retry: UsageRatio;
         failure: UsageRatio;
@@ -342,6 +362,7 @@ export type UsageCoverage = Readonly<{
     costUnknown: number;
     excluded: Readonly<{
         cacheHit: number;
+        cacheEfficiency?: number;
         reasoningShare: number;
         outputPerSecond: number;
     }>;

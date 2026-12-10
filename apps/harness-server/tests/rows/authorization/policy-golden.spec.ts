@@ -56,6 +56,7 @@ const SESSION_GOLDEN = {
   removeTodo: WORK_ONLY,
   listTodos: WORK_ONLY,
   interrupt: [M, D, D],
+  withdrawInput: [M, D, D],
   cancelRun: BOTH,
   stopCall: BOTH,
   retryRun: BOTH,
@@ -96,9 +97,9 @@ const AGENT_GOLDEN = {
   events: NOT_MEMBER_ROW,
   acknowledge: NOT_MEMBER_ROW,
   takeover: WORK_ONLY,
-  observe: NOT_MEMBER_ROW,
+  observe: [M, D, D],
   resolve: WORK_ONLY,
-  connect: NOT_MEMBER_ROW,
+  connect: [M, D, D],
   reserve: WORK_ONLY,
   publish: [D, D, 'matrix agent-instance-publish'],
   withdraw: [D, D, 'matrix agent-instance-withdraw'],
@@ -165,7 +166,7 @@ compare('Agent', AGENT_POLICY, AGENT_GOLDEN)
 
 describe('the golden itself', () => {
   it('has the 55 Session rows and 30 Agent rows of the baseline enumerations', () => {
-    expect(Object.keys(SESSION_GOLDEN)).toHaveLength(55)
+    expect(Object.keys(SESSION_GOLDEN)).toHaveLength(56)
     expect(Object.keys(AGENT_GOLDEN)).toHaveLength(30)
   })
 })

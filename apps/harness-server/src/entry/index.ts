@@ -4,10 +4,12 @@ import type { EntryObjectModule } from '../types.ts'
 import { agentClock } from './agent-clock.ts'
 import { agentHostPrincipal } from './agent-host-principal.ts'
 import { cursorSigning } from './cursor-signing.ts'
+import { servedDefinitions } from './served-definitions.ts'
 import { dispatchPrincipal } from './dispatch-principal.ts'
 import { drbPrincipal } from './drb-principal.ts'
 import { goalPrincipal } from './goal-principal.ts'
 import { mcpNotificationPrincipal } from './mcp-notification-principal.ts'
+import { livePrincipal } from './live-principal.ts'
 import { modelToolsPrincipal } from './model-tools-principal.ts'
 import { notificationPrincipal } from './notification-principal.ts'
 import { schedulePrincipal } from './schedule-principal.ts'
@@ -43,6 +45,7 @@ export const entryObjects: readonly EntryObjectModule[] = [
   schedulePrincipal,
   notificationPrincipal,
   modelToolsPrincipal,
+  livePrincipal,
   drbPrincipal,
   mcpNotificationPrincipal,
   toolReleaseRegistrant,
@@ -67,4 +70,5 @@ export const entryObjects: readonly EntryObjectModule[] = [
   storageHost,
   storageSync,
   cursorSigning,
+  servedDefinitions,
 ]

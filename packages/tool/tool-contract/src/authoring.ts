@@ -32,6 +32,11 @@ export type ToolDeclarations = Readonly<{
   inputModalities: readonly Modality[]
   outputModalities: readonly Modality[]
   settings: ToolSettingsDeclaration | null
+  placement?: ToolPlacement
+}>
+export type ToolPlacement = Readonly<{
+  resources: readonly ('mcp-endpoint' | 'plugin-tool' | 'workspace-mount')[]
+  execution: 'pure' | 'pty' | 'host-files'
 }>
 export type ToolSettingPresentation = Omit<SettingItem['presentation'], 'enumLabels'>
 export type ToolSettingsDeclaration = Readonly<{

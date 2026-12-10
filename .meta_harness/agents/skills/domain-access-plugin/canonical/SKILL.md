@@ -76,8 +76,8 @@ description: >
 ### 4. 客户端
 
 - 命令行：在 `apps/cli` 加命令，经协议客户端调。本机状态文件的形状不动。
-- 界面模块：`defineUiModule({ name, inject, apply })`，在 `apply` 里往外壳的插入位置放东西（登录门、页面、侧栏区）。它依赖的协议客户端写在 `inject` 里：协议没挂着时界面模块不加载，撤了就卸载，放的东西随作用域撤掉，不写撤下的代码。
-- 界面模块之间互不导入，要配合就经外壳（切页用 `shell.navigate`，租户用 `shell.scope`）。控件、图标、样式变量用 `@omne-harness/ui-kit` 的，成员里不自己写按钮、提示这一类基础样式。文案是中文，失败码到文案的映射归界面模块。
+- 界面模块：`defineUiModule({ name, needs, apply })`，在 `apply` 里往外壳的插入位置放东西（登录门、页面、侧栏区）。它依赖的协议客户端写在 `needs` 里（`needs: { session: needProtocol(sessionProtocol) }`）：协议没挂着时界面模块不加载，撤了就卸载，放的东西随作用域撤掉，不写撤下的代码。
+- 界面模块之间互不导入，要配合就经外壳（切页用 `shell.navigate`，租户用 `shell.scope`），或经一个服务：给的一方在 `apply` 的第三个参数上 `provide(<键>, <值>)`，要的一方在自己的选项里收一个键、在 `needs` 里写 `needPoint(<键>, { optional: true })`，由应用的装配文件把给的一方的键交给要的一方（`agent-ui` 的 `sessionLoopViewKey` 交给 `session-ui` 的 `sessionLoop`）。控件、图标、样式变量用 `@omne-harness/ui-kit` 的，成员里不自己写按钮、提示这一类基础样式。文案是中文，失败码到文案的映射归界面模块。
 - 服务端是事实的权威：界面模块不从历史里推服务端的状态，要知道就读协议给的那个操作。
 - 应用的装配文件是唯一列出界面模块的地方。外壳的其余代码不导入任何领域。
 
@@ -97,6 +97,6 @@ description: >
 
 - 新地址答 404：行没进发行树，或依赖的服务不齐插件没启动。先看 `tests/serve.spec.ts` 里的行清单，再看行的 `inject`。
 - 协议挂着但调用答 `basis-unavailable`：领域的面按调用现取时没取到。这是设计好的答复，查领域那一行起没起来。
-- 界面模块不出现：它 `inject` 的协议客户端不在。协议在服务端没挂着，或客户端装配没拿到这份协议契约。
+- 界面模块不出现：它 `needs` 里的协议客户端不在。协议在服务端没挂着，或客户端装配没拿到这份协议契约。
 - 依赖检查拦了界面模块：它导入了别的领域的成员，或别的领域的界面模块。
 - `lint:deps` 崩溃，报 `Cannot read properties of undefined (reading 'includes')` 并点名一个导入 `./module.tsx` 的文件：这是 dependency-cruiser 18.6.0 的缺陷，18.9.0 已经修好（#1444）。仓库检查用的是 `@omne-harness/repo-toolchain` 钉住的版本，升级之前把那个文件改个名字（`usage-ui` 用的是 `places.tsx`），不要靠排除配置绕开。

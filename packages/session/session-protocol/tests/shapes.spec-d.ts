@@ -155,13 +155,14 @@ type SessionOutcomes = {
     | 'unsupported'
 }
 
-test('the operations are exactly the twenty-nine of session/v1', () => {
+test('the operations are exactly the thirty-one of session/v1', () => {
   expectTypeOf<Name>().toEqualTypeOf<
     | 'create-session'
     | 'query-create-session'
     | 'send-input'
     | 'interrupt-input'
     | 'query-send-input'
+    | 'withdraw-input'
     | 'read-history'
     | 'read-waiting'
     | 'read-pending'
@@ -186,6 +187,7 @@ test('the operations are exactly the twenty-nine of session/v1', () => {
     | 'change-permission-mode'
     | 'select-loop'
     | 'read-loop-selection'
+    | 'read-call-record'
   >()
   expectTypeOf<keyof SessionProtocol['observations']>().toEqualTypeOf<'observe-session'>()
   expectTypeOf(sessionProtocol.name).toEqualTypeOf<'session'>()
@@ -238,12 +240,14 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
   expectTypeOf<Outcomes<'list-sessions'>['basis-unavailable']>().toEqualTypeOf<true>()
 })
 
-test('create-session differs only in that definition may be left out, and a model and a resource may be named', () => {
+test('create-session differs only in that definition may be left out, and a model with its effort, a resource and a loop may be named', () => {
   expectTypeOf<BodyOf<'create-session'>>().toEqualTypeOf<
     Flat<
       Omit<SessionRequestBodies['create-session'], 'definition'> & {
         readonly definition?: string
         readonly model?: string
+        readonly loop?: string
+        readonly reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh'
         readonly resource?:
           | {
               readonly kind: 'workspace'
@@ -283,10 +287,15 @@ test('each succeeded body is the old success body', () => {
   >()
 })
 
-test('limited carries the resource and its limit; the other non-fixed outcomes are empty', () => {
+type LoopRefusal = 'unknown-name' | 'disabled' | 'not-allowed' | 'unfit'
+
+test('limited carries the resource and its limit; a refused creation says which loop or what of the model it could not start with; the other non-fixed outcomes are empty', () => {
   expectTypeOf<ResultBody<'create-session', 'limited'>>().toEqualTypeOf<Limited>()
   expectTypeOf<ResultBody<'send-input', 'limited'>>().toEqualTypeOf<Limited>()
-  expectTypeOf<ResultBody<'create-session', 'invalid'>>().toExtend<Empty>()
+  expectTypeOf<ResultBody<'create-session', 'invalid'>>().toEqualTypeOf<{
+    readonly loop?: { readonly reason: LoopRefusal; readonly detail: string | null }
+    readonly model?: { readonly reason: 'unsupported-effort' | 'effort-without-model' }
+  }>()
   expectTypeOf<ResultBody<'send-input', 'frozen'>>().toExtend<Empty>()
   expectTypeOf<ResultBody<'query-send-input', 'not-committed'>>().toExtend<Empty>()
   expectTypeOf<ResultBody<'stop-call', 'unsupported'>>().toExtend<Empty>()

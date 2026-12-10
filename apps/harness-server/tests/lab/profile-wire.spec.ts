@@ -219,7 +219,8 @@ async function journey(profile: Profile): Promise<Seen> {
   writeFileSync(script, JSON.stringify(SCRIPT))
   const distribution = join(base, 'distribution.json')
   const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
-  writeFileSync(distribution, JSON.stringify({ ...bundled, profile }))
+  // Three workers whatever the machine: a keyless request then lands on another worker than the session's.
+  writeFileSync(distribution, JSON.stringify({ ...bundled, profile, workers: 3 }))
   const port = await freePort()
   const key = ['sk', 'or', 'v1', 'sentinel', randomBytes(12).toString('hex')].join('-')
   const setup = lab(['setup', '--port', String(port), '--workspace', workspace], `${key}\n`)
@@ -309,8 +310,7 @@ async function journey(profile: Profile): Promise<Seen> {
     if (!quiet) await new Promise(done => setTimeout(done, 1500))
     return quiet
   }, `${profile}: the observation to go quiet`)
-  const inOrder = shaper()
-  const frames = watching.events().map(data => inOrder(JSON.parse(data)))
+  const frames = watching.events().map(data => JSON.parse(data) as unknown)
   watching.leave()
 
   // A client that leaves gives its place back: far more than a login may hold at once come and go.
@@ -337,23 +337,37 @@ async function journey(profile: Profile): Promise<Seen> {
 
 describe('the wire of the two profiles', () => {
   it(
-    'answers the front door with the same bytes, sends an observation the same frames in the same order, and frees the place of a client that left',
+    'answers the front door with the same bytes, shows an observation the same runs and the same last state, and frees the place of a client that left',
     { tags: ['slow'], timeout: 600_000 },
     async () => {
       const single = await journey('single')
       const daemon = await journey('daemon')
-      // The `refreshing` frames are left out: the daemon profile sends one fewer than the single one
-      // (after the third state), and the single one itself sent three once and four at other runs.
-      // Every other frame is compared in order, with its revisions and runs numbered.
-      const states = (seen: Seen) =>
-        seen.frames.filter(
-          frame => JSON.stringify(frame) !== '{"frame":{"kind":"refreshing"},"kind":"frame"}',
-        )
-      expect(states(single).length).toBeGreaterThan(3)
+      // An observation looks when a commit wakes it, so which revisions it shows, and whether it
+      // catches the model call running, settled or streaming, differ from one run to the next
+      // within one profile. What both profiles must send alike: the kinds of frames, the runs in
+      // the order they came and went, and the state the session is left in.
+      const TIMED = new Set(['refreshing', 'snapshot', 'delta'])
+      type State = { kind?: string; run?: unknown; target?: unknown }
+      const framesOf = (seen: Seen): State[] =>
+        (seen.frames as { frame?: State }[]).map(event => event.frame ?? { kind: 'none' })
+      const told = (seen: Seen) => {
+        const states = framesOf(seen).filter(frame => !TIMED.has(frame.kind ?? ''))
+        const runs: unknown[] = []
+        for (const { run } of states) if (runs.at(-1) !== run) runs.push(run)
+        const { target: _target, ...last } = states.at(-1) ?? {}
+        const inOrder = shaper()
+        return {
+          kinds: [...new Set(states.map(frame => frame.kind))].sort(),
+          runs: runs.map(run => inOrder({ run })),
+          last: shapeOf(last),
+        }
+      }
+      expect(told(single).runs).toEqual([{ run: 'object' }, { run: 'run 1' }, { run: 'object' }])
+      expect(told(single).last).toMatchObject({ kind: 'state', phase: 'settled' })
       expect(single.afterLeaving).toEqual({ status: 200, stream: true })
       expect(daemon.frontDoor).toEqual(single.frontDoor)
       expect(daemon.signedIn).toEqual(single.signedIn)
-      expect(states(daemon)).toEqual(states(single))
+      expect(told(daemon)).toEqual(told(single))
       expect(daemon.afterLeaving).toEqual(single.afterLeaving)
     },
   )

@@ -1,6 +1,6 @@
 import { enabledExtensionsOf } from './rows/agent-host/enabled-extensions.ts'
 import { systemExtensionsOf } from './rows/system-extensions/index.ts'
-import { releaseToolRequestsOf } from './entry/tool-requests.ts'
+import { releaseLoopCallSources } from './entry/named-calls.ts'
 import { createAgentHostRow } from './rows/agent-host/index.ts'
 export { createStubPlugin as stubPlugin } from './s0/stub-plugin.ts'
 export { agentAdoptionsRow } from './rows/agent-adoptions/index.ts'
@@ -45,12 +45,15 @@ export { drbSessionRow } from './rows/drb-session/index.ts'
 export { drbNotificationRow } from './rows/drb-notification/index.ts'
 export { drbResourcesRow } from './rows/drb-resources/index.ts'
 export { drbAccessRow } from './rows/drb-access/index.ts'
+export { liveRow } from './rows/live/index.ts'
+export { liveAccessRow } from './rows/live-access/index.ts'
 export { mediaStorageSqlRow } from './rows/media-storage-sql/index.ts'
 export { mcpStorageSqlRow } from './rows/mcp-storage-sql/index.ts'
 export { mediaImageRow } from './rows/media-image/index.ts'
 export { mediaRow } from './rows/media/index.ts'
 export { mediaStorageLocalRow } from './rows/media-storage-local/index.ts'
 export { mediaSweepRow } from './rows/media-sweep/index.ts'
+export { workUnitRow } from './rows/work-unit/index.ts'
 export { mediaIntakeRow } from './rows/media-intake/index.ts'
 export { mediaModelSourceRow } from './rows/media-model-source/index.ts'
 export { mediaModelStoreRow } from './rows/media-model-store/index.ts'
@@ -106,6 +109,7 @@ export { modelAccessRow } from './rows/model-access/index.ts'
 export { scheduleAccessRow } from './rows/schedule-access/index.ts'
 export { notificationAccessRow } from './rows/notification-access/index.ts'
 export { canvasAccessRow } from './rows/canvas-access/index.ts'
+export { agentAccessRow } from './rows/agent-access/index.ts'
 export { interfaceAccessRow } from './rows/interface-access/index.ts'
 export { mediaAccessRow } from './rows/media-access/index.ts'
 export { workspaceAccessRow } from './rows/workspace-access/index.ts'
@@ -149,7 +153,7 @@ export { sessionHandoffRow } from './rows/session-handoff/index.ts'
 export { sessionConditionsRow } from './rows/session-conditions/index.ts'
 
 export const agentHostRow = createAgentHostRow({
-  toolRequestsOf: releaseToolRequestsOf,
+  ...releaseLoopCallSources,
   enabledExtensionsOf,
   systemExtensionsOf,
 })

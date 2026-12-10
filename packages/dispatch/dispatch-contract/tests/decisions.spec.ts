@@ -15,11 +15,15 @@ import {
 const sound: AcceptFacts = {
   mode: 'delegate',
   permitted: true,
-  dispatcher: { depth: 0, archived: false },
+  dispatcher: { room: 2, archived: false },
   agentType: 'non-master',
   open: 0,
   maxOpen: 4,
   contextCopy: 'given',
+  loop: 'none',
+  model: 'none',
+  graph: { kind: 'none' },
+  definition: { kind: 'none' },
 }
 const accept = (change: Partial<AcceptFacts>) => decideAccept({ ...sound, ...change })
 const refuse = (reason: string) => ({ kind: 'refuse', reason })
@@ -29,18 +33,34 @@ describe('a request that does not hold when it is asked for is refused with its 
     expect(accept({})).toEqual({ kind: 'accept' })
     expect(accept({ mode: 'spawn' })).toEqual({ kind: 'accept' })
     expect(accept({ mode: 'handoff', agentType: 'master' })).toEqual({ kind: 'accept' })
+    for (const mode of ['delegate', 'spawn'] as const)
+      expect(accept({ mode, loop: 'fits', model: 'fits' })).toEqual({ kind: 'accept' })
+  })
+
+  it('a loop is judged against a definition the tenant sees: an unknown definition is said first', () => {
+    expect(accept({ agentType: null, loop: 'unfit' })).toEqual(refuse('unknown-agent'))
   })
 
   it.each([
     ['the principal may not dispatch now', { permitted: false }, 'not-permitted'],
     [
       'the dispatching session is archived',
-      { dispatcher: { depth: 0, archived: true } },
+      { dispatcher: { room: 2, archived: true } },
       'dispatcher-archived',
     ],
     ['the tenant sees no definition of that name', { agentType: null }, 'unknown-agent'],
     ['a handoff to a definition that is not master', { mode: 'handoff' }, 'agent-not-master'],
     ['as many open dispatches as the limit', { open: 4 }, 'too-many-open'],
+    [
+      'the loop it names does not fit the target definition (DP-13)',
+      { loop: 'unfit' },
+      'loop-unfit',
+    ],
+    [
+      'the model or the effort it names is not one the new session may start on (C104)',
+      { model: 'unfit' },
+      'model-unfit',
+    ],
     [
       'a spawn whose session has no moment to fork at',
       { mode: 'spawn', contextCopy: 'none' },
@@ -50,12 +70,77 @@ describe('a request that does not hold when it is asked for is refused with its 
     expect(accept(change)).toEqual(refuse(reason))
   })
 
-  it('a session on layer 2 dispatches no spawn and no delegate, and still hands off', () => {
-    const deep = { dispatcher: { depth: 2, archived: false } }
+  it('a session on the deepest layer dispatches no spawn and no delegate, and still hands off', () => {
+    const deep = { dispatcher: { room: 0, archived: false } }
     expect(accept({ ...deep, mode: 'spawn' })).toEqual(refuse('too-deep'))
     expect(accept({ ...deep, mode: 'delegate' })).toEqual(refuse('too-deep'))
     expect(accept({ ...deep, mode: 'handoff', agentType: 'master' })).toEqual({ kind: 'accept' })
-    expect(accept({ dispatcher: { depth: 1, archived: false } })).toEqual({ kind: 'accept' })
+    expect(accept({ dispatcher: { room: 1, archived: false } })).toEqual({ kind: 'accept' })
+  })
+
+  describe('a workflow (C305)', () => {
+    const workflow = (graph: AcceptFacts['graph'], room = 2) =>
+      accept({ mode: 'workflow', graph, dispatcher: { room, archived: false } })
+    const problems = ['node "ask": the kind "model" is not in the catalog', 'node "take": wait']
+
+    it('runs a graph that checks and fits, with room for the layers it needs', () => {
+      expect(workflow({ kind: 'fits', layers: 1 }, 1)).toEqual({ kind: 'accept' })
+      expect(workflow({ kind: 'fits', layers: 2 }, 2)).toEqual({ kind: 'accept' })
+    })
+
+    it('refuses a graph that does not check or fit with every place that is wrong, before its depth is judged', () => {
+      expect(workflow({ kind: 'problems', problems })).toEqual({
+        kind: 'refuse',
+        reason: 'graph-refused',
+        problems,
+      })
+      expect(workflow({ kind: 'problems', problems }, 0)).toEqual({
+        kind: 'refuse',
+        reason: 'graph-refused',
+        problems,
+      })
+    })
+
+    it('is too deep when the layers the graph needs are more than the room below the session (DP-09)', () => {
+      expect(workflow({ kind: 'fits', layers: 2 }, 1)).toEqual(refuse('too-deep'))
+      expect(workflow({ kind: 'fits', layers: 1 }, 0)).toEqual(refuse('too-deep'))
+    })
+
+    describe('asked for by the name of a workflow definition (C309)', () => {
+      const graph = { kind: 'fits', layers: 1 } as const
+      const named = (definition: AcceptFacts['definition'], over: Partial<AcceptFacts> = {}) =>
+        accept({ mode: 'workflow', graph, definition, ...over })
+
+      it('runs the definition that was found when the input fits the shape it declares, or it declares none', () => {
+        expect(named({ kind: 'found', misfit: null })).toEqual({ kind: 'accept' })
+      })
+
+      it('refuses a name no definition is found by, before anything of a graph is judged', () => {
+        expect(named({ kind: 'absent' })).toEqual(refuse('no-such-workflow'))
+        expect(named({ kind: 'absent' }, { graph: { kind: 'none' }, open: 4 })).toEqual(
+          refuse('no-such-workflow'),
+        )
+      })
+
+      it('refuses an input that does not fit the declared shape, saying where, before the graph is judged', () => {
+        const detail = 'the input does not fit its schema: the value/city is not text'
+        expect(named({ kind: 'found', misfit: detail })).toEqual({
+          kind: 'refuse',
+          reason: 'input-unfit',
+          detail,
+        })
+        const problems = ['node "ask": wrong']
+        expect(
+          named({ kind: 'found', misfit: detail }, { graph: { kind: 'problems', problems } }),
+        ).toMatchObject({ reason: 'input-unfit' })
+      })
+    })
+
+    it('counts against the open dispatches as any dispatch does', () => {
+      expect(accept({ mode: 'workflow', graph: { kind: 'fits', layers: 1 }, open: 4 })).toEqual(
+        refuse('too-many-open'),
+      )
+    })
   })
 
   it('needs no moment for a delegate or a handoff, and one less than the limit is open', () => {

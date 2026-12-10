@@ -27,6 +27,7 @@
     "media-image",
     "media",
     "media-storage-local",
+    "work-unit",
     "media-sweep",
     "media-intake",
     "media-model-source",
@@ -121,6 +122,7 @@
     "drb-session",
     "drb-resources",
     "drb-notification",
+    "live",
     "server-entry",
     "identity-access",
     "session-access",
@@ -134,12 +136,14 @@
     "schedule-access",
     "notification-access",
     "drb-access",
+    "live-access",
     "media-access",
     "workspace-access",
     "tool-access",
     "model-access",
     "usage-access",
     "canvas-access",
+    "agent-access",
     "interface-access",
     "plugin-access",
     "plugin-host",
@@ -183,7 +187,9 @@
         "standingDestinationResolver",
         "currentToolPermission",
         "sessionModesInstallation",
-        "tenantDomainRegistration"
+        "tenantDomainRegistration",
+        "tenantRegistrations",
+        "tenantDomainScannerPrincipal"
       ]
     },
     {
@@ -210,7 +216,6 @@
         "storage",
         "tenantDomainLookup",
         "tenantDomainRegistration",
-        "tenantDomainScannerPrincipal",
         "tenantStanding"
       ]
     },
@@ -234,9 +239,10 @@
       ]
     },
     {
-      "row": "media-sweep",
+      "row": "work-unit",
       "names": [
-        "tenantDomainScannerPrincipal"
+        "tenantDomainScannerPrincipal",
+        "storage"
       ]
     },
     {
@@ -275,6 +281,7 @@
         "systemActionAuthorization",
         "sessionPermissionBackend",
         "tenantDomainRegistration",
+        "tenantRegistrations",
         "tenantScopePrincipals"
       ]
     },
@@ -626,15 +633,17 @@
       ]
     },
     {
-      "row": "drb-notification",
+      "row": "live",
       "names": [
-        "tenantDomainScannerPrincipal"
+        "principalIssuer",
+        "livePrincipal"
       ]
     },
     {
       "row": "server-entry",
       "names": [
         "principalIssuer",
+        "principalVerifier",
         "identityGovernance"
       ]
     },
@@ -739,6 +748,13 @@
       ]
     },
     {
+      "row": "live-access",
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
+    },
+    {
       "row": "media-access",
       "names": [
         "principalIssuer",
@@ -777,6 +793,14 @@
     {
       "row": "canvas-access",
       "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
+    },
+    {
+      "row": "agent-access",
+      "names": [
+        "definitionMappings",
         "principalIssuer",
         "tenantStanding"
       ]

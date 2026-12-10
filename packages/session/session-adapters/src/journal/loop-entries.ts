@@ -1,4 +1,9 @@
-import type { LoopData, LoopOutcome, LoopRecordEntry } from '@omne-harness/agent-contract'
+import type {
+  LoopData,
+  LoopFinalStanding,
+  LoopOutcome,
+  LoopRecordEntry,
+} from '@omne-harness/agent-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { Blob, BlobStore } from './decide.ts'
 import { refOf, type Ref } from './facts.ts'
@@ -10,6 +15,7 @@ type Free = Readonly<{
   chain?: readonly string[]
   text?: string
   state?: JsonValue
+  standing?: LoopFinalStanding
 }>
 
 type Split = Readonly<{ skeleton: LoopRecordEntry; free: Free | null }>
@@ -58,9 +64,14 @@ function split(entry: LoopRecordEntry): Split {
             free: { data: entry.answer.value },
           }
         : { skeleton: entry, free: null }
+    // The standing lists every route of the graph: it grows with the graph, so it is kept in the block.
     case 'finished': {
       const { outcome, text } = failed(entry.outcome)
-      return { skeleton: { ...entry, outcome }, free: text === undefined ? null : { text } }
+      const { standing } = entry
+      return {
+        skeleton: { ...entry, outcome, standing: { exits: [], shares: [], stopped: [] } },
+        free: text === undefined ? { standing } : { text, standing },
+      }
     }
     case 'judged':
     case 'nested-judged':
@@ -84,16 +95,19 @@ function split(entry: LoopRecordEntry): Split {
       return { skeleton: { ...entry, answer: null }, free: { data: entry.answer } }
     case 'adopted':
     case 'taken':
+    case 'withdrawing':
     case 'reminded':
     case 'sent':
     case 'said':
     case 'card-presented':
     case 'card-closed':
     case 'custody':
+    case 'stopping':
     case 'cancelled':
     case 'compacting':
     case 'compacted':
     case 'voided':
+    case 'live-ended':
       return { skeleton: entry, free: null }
     // The state of a saved preparation is what is large in it: the fact keeps the rest, the block the state.
     case 'compaction-needed':
@@ -136,7 +150,11 @@ function join(skeleton: LoopRecordEntry, free: Free): LoopRecordEntry {
     case 'fed':
       return { ...skeleton, answer: { kind: 'inline', value: data } }
     case 'finished':
-      return { ...skeleton, outcome: joined(skeleton.outcome, free.text) }
+      return {
+        ...skeleton,
+        outcome: joined(skeleton.outcome, free.text),
+        standing: free.standing ?? skeleton.standing,
+      }
     case 'judged':
     case 'nested-judged':
       return skeleton.verdict.kind === 'denied'

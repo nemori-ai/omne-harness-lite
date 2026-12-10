@@ -18,7 +18,6 @@ import {
   str,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import { IMAGE_MEDIA_TYPES, IMAGE_RULES } from './images.ts'
-import { ANTHROPIC_OWNER } from './owner.ts'
 import type { AnthropicRecord } from './record.ts'
 
 export const OUTPUT_GROUP_METHOD =
@@ -160,8 +159,8 @@ function contentOf(tokenInput: JsonValue): readonly UnitContent[] | null {
   return units
 }
 
-function unavailable(diagnostic: string): Outcome<never, TransportFailure> {
-  return { failure: { kind: 'unavailable', dependency: ANTHROPIC_OWNER, diagnostic } }
+function unavailable(owner: string, diagnostic: string): Outcome<never, TransportFailure> {
+  return { failure: { kind: 'unavailable', dependency: owner, diagnostic } }
 }
 
 function isImageMediaType(mediaType: string): boolean {
@@ -169,41 +168,43 @@ function isImageMediaType(mediaType: string): boolean {
 }
 
 function imageTokens(
+  owner: string,
   record: AnthropicRecord,
   units: readonly UnitContent[],
   media: readonly MediaMeasurementFact[],
 ): Outcome<readonly bigint[], TransportFailure> {
   const facts = media.filter(fact => fact.kind === 'image')
-  const owners = units.flatMap((unit, index) => Array.from({ length: unit.images }, () => index))
-  if (facts.length !== owners.length) return unavailable('image-measurement-missing')
+  const holders = units.flatMap((unit, index) => Array.from({ length: unit.images }, () => index))
+  if (facts.length !== holders.length) return unavailable(owner, 'image-measurement-missing')
   const rule = IMAGE_RULES[record.meter.image]
   const extras = units.map(() => 0n)
   for (const [position, fact] of facts.entries()) {
-    const owner = owners[position]
+    const holder = holders[position]
     const tokens =
-      owner !== undefined && fact.kind === 'image' && isImageMediaType(fact.mediaType)
+      holder !== undefined && fact.kind === 'image' && isImageMediaType(fact.mediaType)
         ? rule({ width: Number(fact.widthPixels), height: Number(fact.heightPixels) })
         : null
-    if (tokens === null || owner === undefined)
+    if (tokens === null || holder === undefined)
       return {
         failure: {
           kind: 'unsupported',
           field: `image ${position}`,
-          adapter: componentAdoption(ANTHROPIC_OWNER, record, 'media'),
+          adapter: componentAdoption(owner, record, 'media'),
         },
       }
-    extras[owner] = (extras[owner] ?? 0n) + BigInt(tokens)
+    extras[holder] = (extras[holder] ?? 0n) + BigInt(tokens)
   }
   return { ok: extras }
 }
 
 export function createAnthropicMeter(
+  owner: string,
   record: AnthropicRecord,
   tokenizer: ModelTextTokenizer,
   margin: MeterMargin,
 ): FamilyMeter {
   return createGatewayMeter<UnitContent>({
-    owner: ANTHROPIC_OWNER,
+    owner,
     record,
     tokenizer,
     margin,
@@ -211,7 +212,7 @@ export function createAnthropicMeter(
     uncountable: 'signed-reasoning-not-countable',
     form: 'nfkc',
     contentOf,
-    imageTokens: ({ units, media }) => imageTokens(record, units, media),
+    imageTokens: ({ units, media }) => imageTokens(owner, record, units, media),
     represent: view => representationOf(record, view),
   })
 }

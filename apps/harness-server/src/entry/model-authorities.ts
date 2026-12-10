@@ -34,6 +34,8 @@ import {
   type ModelScanIssue,
 } from '../model/composition.ts'
 import { registerModelRowPorts } from '../model/ports.ts'
+import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
+import { sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
 import { MODEL_HOST_COMPONENT, MODEL_SCAN_OWNER, MODEL_WORK_OWNER } from '../model/principals.ts'
 import { ACTOR_OWNER, readSubject } from '../model/qualification.ts'
 import { sameTenant } from '../model/tenant-call.ts'
@@ -234,6 +236,10 @@ export const modelHostAuthority: EntryObjectModule = {
       records: composition.records,
       host: composition.host,
       readers: composition.readers,
+      sessionWork: () =>
+        env.readTrusted(sessionWorkPrincipalsKey).get(sessionWorkPrincipalsKey) as
+          | SessionWorkPrincipals<unknown>
+          | undefined,
     })
     const issuers = modelIssuersOf(env)
     composition.useScanIssue(issuers?.scan)

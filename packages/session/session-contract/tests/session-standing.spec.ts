@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   childRecorded,
+  closingOf,
   judgeStanding,
   standingOf,
   type RelatedSession,
@@ -89,10 +90,16 @@ const CELLS: readonly Cell[] = [
     answer: { tree: { root: sessionId('root'), depth: 2 } },
   },
   {
-    name: 'a child of a depth 2 session is refused',
+    name: 'a child of a depth 2 session stands at depth 3, the deepest layer',
     creation: { relation: child, attendance: 'unattended' },
     related: related(2),
-    answer: invalid('creation.relation', 'the depth would exceed 2'),
+    answer: { tree: { root: sessionId('root'), depth: 3 } },
+  },
+  {
+    name: 'a child of a depth 3 session is refused',
+    creation: { relation: child, attendance: 'unattended' },
+    related: related(3),
+    answer: invalid('creation.relation', 'the depth would exceed 3'),
   },
   {
     name: 'a child of a session the tenant does not have is denied',
@@ -217,7 +224,7 @@ describe('a child session and the record of it in its parent commit together', (
     expect(childEntries(parent)).toHaveLength(1)
   })
 
-  it('lets a tree grow two layers below its root and no further', async () => {
+  it('lets a tree grow three layers below its root and no further', async () => {
     const root = scene()
     await root.create()
     const first = root.peer('child-1')
@@ -227,19 +234,22 @@ describe('a child session and the record of it in its parent commit together', (
     expect(grandchild.state.tree).toEqual({ root: parentId, depth: 2 })
     expect((await first.read()).children).toEqual([sessionId('child-2')])
     const third = root.peer('child-3')
-    const refused = await third.commit({
+    const deepest = await third.create(childCreation('child-2'))
+    expect(deepest.state.tree).toEqual({ root: parentId, depth: 3 })
+    const fourth = root.peer('child-4')
+    const refused = await fourth.commit({
       kind: 'create',
       input: {
-        ...third.base,
+        ...fourth.base,
         operation: operationId('create'),
-        creation: childCreation('child-2'),
+        creation: childCreation('child-3'),
       },
     })
     expect(refused).toEqual({
-      failure: invalid('creation.relation', 'the depth would exceed 2'),
+      failure: invalid('creation.relation', 'the depth would exceed 3'),
     })
-    expect((await second.read()).children ?? []).toEqual([])
-    expect(childEntries(second)).toHaveLength(0)
+    expect((await third.read()).children ?? []).toEqual([])
+    expect(childEntries(third)).toHaveLength(0)
   })
 
   it('refuses a child of an archived parent and leaves no child behind', async () => {
@@ -328,6 +338,18 @@ describe('what a snapshot says of its standing, and what the parent log takes', 
       attendance: 'unattended',
       tree: { root: parentId, depth: 1 },
     })
+  })
+
+  it('reads the closing disposition fixed at creation, custody when the creation names none, and the same once the session moves on', async () => {
+    const parent = scene()
+    await parent.create()
+    expect(closingOf(await parent.read())).toBe('custody')
+    const kid = parent.peer('child-1')
+    const created = await kid.create(childCreation('session-1', { closing: 'withdraw' }))
+    expect(closingOf(created.state)).toBe('withdraw')
+    await kid.accept('in-1')
+    await kid.control('archive')
+    expect(closingOf(await kid.read())).toBe('withdraw')
   })
 
   it('derives the operation of the parent record from the child and its create alone', () => {

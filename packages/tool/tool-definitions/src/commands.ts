@@ -13,6 +13,12 @@ const value = (required: readonly string[], properties: object): Data => ({
   schema: { type: 'object', required, properties },
 })
 const WRITTEN = value(['version', 'effect'], { version: text, effect: text })
+const SAVED = value(['version', 'effect', 'media_type', 'bytes'], {
+  version: text,
+  effect: text,
+  media_type: text,
+  bytes: integer,
+})
 
 const path: Field = {
   name: 'path',
@@ -20,6 +26,13 @@ const path: Field = {
   required: true,
   description:
     'Absolute path, or a path relative to the workspace root, such as "." or "sub/file.txt".',
+}
+const mode: Field = {
+  name: 'mode',
+  kind: 'string',
+  required: true,
+  choices: ['create', 'replace'],
+  description: 'Create a new file or replace an existing file.',
 }
 const old: Field = {
   name: 'old_text',
@@ -149,19 +162,34 @@ export const filesCommands: readonly Command[] = withHelp([
         required: true,
         description: 'Complete UTF-8 text. No newline conversion occurs.',
       },
-      {
-        name: 'mode',
-        kind: 'string',
-        required: true,
-        choices: ['create', 'replace'],
-        description: 'Create a new file or replace an existing file.',
-      },
+      mode,
       {
         name: 'parents',
         kind: 'boolean',
         description: 'Create missing parent directories first. Omit for false.',
       },
       version,
+    ],
+  },
+  {
+    name: 'save',
+    summary: 'Create or replace a file with the original bytes of a content reference.',
+    program: SAVED,
+    fields: [
+      path,
+      {
+        name: 'ref',
+        kind: 'reference',
+        required: true,
+        description:
+          'The content reference as a receipt gives it: storage, key, mediaType, bytes and digest.',
+      },
+      mode,
+      {
+        name: 'parents',
+        kind: 'boolean',
+        description: 'Create missing parent directories first. Omit for false.',
+      },
     ],
   },
   {
@@ -388,6 +416,7 @@ export const codeCommands: readonly Command[] = [
   {
     name: 'execute',
     summary: 'Run one TypeScript program and return its result.',
+    program: { kind: 'value', external: true, schema: {} },
     fields: [
       {
         name: 'code',

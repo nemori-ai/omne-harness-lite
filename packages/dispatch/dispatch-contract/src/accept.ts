@@ -1,4 +1,4 @@
-import { MAX_DISPATCH_DEPTH, type DispatchMode } from './values.ts'
+import type { DispatchMode } from './values.ts'
 
 export type AcceptRefusal =
   | 'not-permitted'
@@ -6,6 +6,12 @@ export type AcceptRefusal =
   | 'unknown-agent'
   | 'agent-not-master'
   | 'too-deep'
+  | 'no-such-workflow'
+  | 'input-unfit'
+  | 'graph-refused'
+  | 'loop-unfit'
+  | 'model-unfit'
+  | 'shape-outside-subset'
   | 'too-many-open'
   | 'context-unavailable'
   | 'conflict'
@@ -14,7 +20,7 @@ export type AcceptRefusal =
 export type AcceptFacts = Readonly<{
   mode: DispatchMode
   permitted: boolean
-  dispatcher: Readonly<{ depth: number; archived: boolean }>
+  dispatcher: Readonly<{ room: number; archived: boolean }>
   /** The type of the target definition as the tenant sees it now, or null when it sees none. */
   agentType: 'master' | 'non-master' | null
   /** How many dispatches of the dispatching session are accepted or started. */
@@ -22,20 +28,42 @@ export type AcceptFacts = Readonly<{
   maxOpen: number
   /** Whether the moment of the dispatching call to fork the session at is known. Only `spawn` needs it. */
   contextCopy: 'given' | 'none'
+  /** The loop the request names, as Agent judges it against the target definition now; `none`: it names none. */
+  loop: 'none' | 'fits' | 'unfit'
+  model: 'none' | 'fits' | 'unfit'
+  graph: Readonly<{ kind: 'none' }> | GraphFact
+  definition:
+    | Readonly<{ kind: 'none' | 'absent' }>
+    | Readonly<{ kind: 'found'; misfit: string | null }>
 }>
+
+export type GraphFact =
+  | Readonly<{ kind: 'fits'; layers: 1 | 2 }>
+  | Readonly<{ kind: 'problems'; problems: readonly string[] }>
 
 export type AcceptDecision =
   | Readonly<{ kind: 'accept' }>
-  | Readonly<{ kind: 'refuse'; reason: AcceptRefusal }>
+  | Readonly<{ kind: 'refuse'; reason: Exclude<AcceptRefusal, 'graph-refused' | 'input-unfit'> }>
+  | Readonly<{ kind: 'refuse'; reason: 'input-unfit'; detail: string }>
+  | Readonly<{ kind: 'refuse'; reason: 'graph-refused'; problems: readonly string[] }>
 
-const refuse = (reason: AcceptRefusal): AcceptDecision => ({ kind: 'refuse', reason })
+const problemsOf = ({ graph }: AcceptFacts): readonly string[] =>
+  graph.kind === 'problems' ? graph.problems : []
+const layersOf = ({ graph }: AcceptFacts): number => (graph.kind === 'fits' ? graph.layers : 1)
+const misfitOf = ({ definition }: AcceptFacts): string | null =>
+  definition.kind === 'found' ? definition.misfit : null
 
 const CHECKS: readonly (readonly [(facts: AcceptFacts) => boolean, AcceptRefusal])[] = [
   [facts => !facts.permitted, 'not-permitted'],
   [facts => facts.dispatcher.archived, 'dispatcher-archived'],
   [facts => facts.agentType === null, 'unknown-agent'],
   [facts => facts.mode === 'handoff' && facts.agentType !== 'master', 'agent-not-master'],
-  [facts => facts.mode !== 'handoff' && facts.dispatcher.depth >= MAX_DISPATCH_DEPTH, 'too-deep'],
+  [facts => facts.definition.kind === 'absent', 'no-such-workflow'],
+  [facts => misfitOf(facts) !== null, 'input-unfit'],
+  [facts => problemsOf(facts).length > 0, 'graph-refused'],
+  [facts => facts.mode !== 'handoff' && facts.dispatcher.room < layersOf(facts), 'too-deep'],
+  [facts => facts.loop === 'unfit', 'loop-unfit'],
+  [facts => facts.model === 'unfit', 'model-unfit'],
   [facts => facts.open >= facts.maxOpen, 'too-many-open'],
   [facts => facts.mode === 'spawn' && facts.contextCopy === 'none', 'context-unavailable'],
 ]
@@ -43,5 +71,9 @@ const CHECKS: readonly (readonly [(facts: AcceptFacts) => boolean, AcceptRefusal
 /** A request that does not hold when it is asked for is refused with the first reason that fits. */
 export function decideAccept(facts: AcceptFacts): AcceptDecision {
   const failed = CHECKS.find(([fails]) => fails(facts))
-  return failed === undefined ? { kind: 'accept' } : refuse(failed[1])
+  if (failed === undefined) return { kind: 'accept' }
+  const reason = failed[1]
+  if (reason === 'graph-refused') return { kind: 'refuse', reason, problems: problemsOf(facts) }
+  if (reason === 'input-unfit') return { kind: 'refuse', reason, detail: misfitOf(facts) ?? '' }
+  return { kind: 'refuse', reason }
 }

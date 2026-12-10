@@ -1,6 +1,11 @@
 import { mkdirSync, realpathSync, statSync } from 'node:fs'
 import { openSecretVault } from '@omne-harness/settings-local/secrets'
-import { LocalProfileError, localOperatorLayer, type OperatorLayer } from './operator-defaults.ts'
+import {
+  LocalProfileError,
+  externalRowInserts,
+  localOperatorLayer,
+  type LocalLayer,
+} from './operator-defaults.ts'
 import { resolveLocations, type LocationInput } from './locations.ts'
 import { readSettings, type ServerSettings } from './settings.ts'
 
@@ -15,7 +20,7 @@ export type LocalServeInput = LocationInput &
 export type LocalServe =
   | Readonly<{
       kind: 'ready'
-      operator?: OperatorLayer
+      operator?: LocalLayer
       stateRoot?: string
       settings?: ServerSettings
     }>
@@ -97,13 +102,15 @@ export function localServeInputs(input: LocalServeInput): LocalServe {
     }
   try {
     mkdirSync(locations.hostFilesDir, { recursive: true, mode: 0o700 })
-    const operator = localOperatorLayer({
+    const profile = localOperatorLayer({
       distribution: input.distribution,
       locations,
       settings: { ...settings, workspace },
       shutdownDeadlineMs: input.shutdownDeadlineMs,
       platform: input.platform,
     })
+    const external = externalRowInserts(input.distribution, settings.externalRows)
+    const operator = { ops: [...profile.ops, ...external] }
     return { kind: 'ready', operator, settings, ...stateRoot }
   } catch (error: unknown) {
     if (error instanceof LocalProfileError) return { kind: 'refused', message: error.message }

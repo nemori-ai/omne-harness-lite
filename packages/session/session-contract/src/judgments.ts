@@ -132,6 +132,7 @@ export type Decision =
   | Readonly<{
       kind: 'entries'
       entries: readonly EncodedEntry[]
+      withdrawal?: Pick<IngressFacts, 'admitted'>
       progress?: Readonly<{
         run: RunId
         execution: string
@@ -148,7 +149,9 @@ export type Decision =
     }>
   | Readonly<{ kind: 'recovered'; receipt: CommitReceipt }>
   | Readonly<{ kind: 'rejected'; failure: SessionFailure }>
+export type IngressFacts = Readonly<{ withdrawn: boolean; admitted: CommitReceipt | null }>
 export type DecideReads = Readonly<{
+  ingress?: IngressFacts
   permissionChange?: SessionPermissionChangeBasis
   intakeLimits?: SessionIntakeLimits
   history?: SessionHistoryReads
@@ -254,12 +257,21 @@ export function routeInput(snapshot: WorkSnapshot, input: RoutedInput): RouteJud
   }
 }
 
+type RunStartBar = 'archived' | 'frozen' | 'not-ready' | 'run-active' | 'awaiting-person'
+
+export function runStartBar(
+  snapshot: Pick<WorkSnapshot, 'lifecycle' | 'frozen' | 'run' | 'awaitingPerson'>,
+): RunStartBar | null {
+  if (snapshot.lifecycle === 'archived') return 'archived'
+  if (snapshot.frozen !== null) return 'frozen'
+  if (snapshot.lifecycle === 'initializing') return 'not-ready'
+  if (snapshot.run.kind === 'active') return 'run-active'
+  return snapshot.awaitingPerson === true ? 'awaiting-person' : null
+}
+
 export function judgeRunStart(snapshot: WorkSnapshot, _entry: EntryClass): RunStartJudgment {
-  if (snapshot.lifecycle === 'archived') return { kind: 'archived' }
-  if (snapshot.frozen !== null) return { kind: 'frozen' }
-  if (snapshot.lifecycle === 'initializing') return { kind: 'not-ready' }
-  if (snapshot.run.kind === 'active') return { kind: 'run-active' }
-  if (snapshot.awaitingPerson === true) return { kind: 'awaiting-person' }
+  const bar = runStartBar(snapshot)
+  if (bar !== null) return { kind: bar }
   const [first, ...rest] = runStartInputs(snapshot)
   if (first === undefined) return { kind: 'no-input' }
   return { kind: 'eligible', initial: [first, ...rest] }

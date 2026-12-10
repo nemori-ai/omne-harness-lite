@@ -65,7 +65,13 @@ export type IndexedEntry = Readonly<{
 
 export type IndexFailure = 'generation-gone' | 'unavailable'
 
+export type IndexWriter = Readonly<{
+  here(tenant: TenantId): Promise<boolean>
+  gained(listener: (tenant: TenantId) => void): () => void
+}>
+
 export interface HistoryIndex {
+  readonly writer?: IndexWriter
   state(tenant: TenantId): Promise<IndexState>
   candidates(input: CandidateRequest): Promise<Outcome<Candidates, IndexFailure>>
   covers(

@@ -6,6 +6,7 @@ import {
   fakeClock,
   fakeCopies,
   fakeDefinitions,
+  fakeModels,
   fakeSessions,
   fakeWaits,
   sessionNamed,
@@ -26,6 +27,7 @@ export function world(maxOpen = 4, reports?: DispatchReports) {
   const authority = fakeAuthority()
   const definitions = fakeDefinitions()
   const copies = fakeCopies()
+  const models = fakeModels()
   const clock = fakeClock()
   const woken: string[] = []
   const deps = {
@@ -35,6 +37,7 @@ export function world(maxOpen = 4, reports?: DispatchReports) {
     waits,
     copies,
     definitions,
+    models,
     clock,
     limits: { maxOpen },
     hints: { wake: (tenant: string) => void woken.push(tenant) },
@@ -56,6 +59,7 @@ export function world(maxOpen = 4, reports?: DispatchReports) {
     waits,
     authority,
     definitions,
+    models,
     copies,
     clock,
     registry,
@@ -73,7 +77,11 @@ export function valueOf<T>(outcome: Outcome<T, string>): T {
 }
 
 /** A delegate of the parent session, started: its session exists and its run goes on. */
-export async function started(w: World, call = 'call-1', mode: Dispatch['mode'] = 'delegate') {
+export async function started(
+  w: World,
+  call = 'call-1',
+  mode: Exclude<Dispatch['mode'], 'workflow'> = 'delegate',
+) {
   const dispatch = valueOf(
     await w.registry.dispatch(w.ctx(), {
       mode,

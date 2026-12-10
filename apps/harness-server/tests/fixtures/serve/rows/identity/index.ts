@@ -1,9 +1,11 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import {
   identityClockKey,
+  principalStandingKey,
   StandingReservationsService,
   standingReservationsKey,
 } from '@omne-harness/identity/cordis'
+import { PrincipalStandingProvider } from '@omne-harness/identity-access/cordis'
 import { defineRow } from '../../../../../src/row.ts'
 import {
   FixtureIdentityGovernanceService,
@@ -34,6 +36,7 @@ const memberPlugin: Plugin.Object = {
     new TenantStandingSourceImpl(ctx)
     new IdentityGovernanceImpl(ctx)
     new ReservationsImpl(ctx)
+    new PrincipalStandingProvider(ctx)
   },
 }
 
@@ -46,6 +49,7 @@ export const fixtureIdentity = defineRow({
       tenantStandingSourceKey,
       identityGovernanceKey,
       standingReservationsKey,
+      principalStandingKey,
     ],
     injects: [storageKey, identityClockKey],
     sameProviderGroup: null,

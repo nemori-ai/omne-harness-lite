@@ -136,6 +136,7 @@ export type {
   ToolCatalogSearchEntry,
   ToolConsumerProfile,
   ToolDeclarations,
+  ToolPlacement,
   ToolInspection,
   ToolSettingPresentation,
   ToolSettingsDeclaration,

@@ -48,6 +48,7 @@ it('installs every release provider as an official holding of the tenant, pinned
   expect(installed).toEqual([
     { provider: 'openrouter', kind: 'ready', target: expect.anything() },
     { provider: 'openai', kind: 'ready', target: expect.anything() },
+    { provider: 'fal', kind: 'ready', target: expect.anything() },
   ])
   const lookup = {
     holdingRef: 'harness.preinstalled.model-provider.openrouter',
@@ -83,15 +84,17 @@ it('a holding that could not be made is made at the next opening, and the failur
     providers: releaseProviders(),
     warn: log.warn,
   }
-  // Only the first holding is refused: OpenRouter's; OpenAI's is made on the first opening.
+  // Only the first holding is refused: OpenRouter's; those of OpenAI and fal are made on the first opening.
   expect(await installReleaseProviders(input)).toEqual([
     { provider: 'openrouter', kind: 'unavailable', phase: 'holding' },
     { provider: 'openai', kind: 'ready', target: expect.anything() },
+    { provider: 'fal', kind: 'ready', target: expect.anything() },
   ])
   expect(log.said).toEqual(['the release provider openrouter is not installed yet (holding)'])
   expect(await installReleaseProviders(input)).toMatchObject([
     { provider: 'openrouter', kind: 'ready' },
     { provider: 'openai', kind: 'ready' },
+    { provider: 'fal', kind: 'ready' },
   ])
   expect(log.said).toHaveLength(1)
 })
@@ -116,6 +119,7 @@ it('a holding whose reply was lost is recognised rather than made twice', async 
   expect(await installReleaseProviders(input)).toMatchObject([
     { provider: 'openrouter', kind: 'ready' },
     { provider: 'openai', kind: 'ready' },
+    { provider: 'fal', kind: 'ready' },
   ])
   expect(log.said).toEqual([])
 })
@@ -135,8 +139,8 @@ it('a provider the release no longer brings is withdrawn, and comes back as it w
     holdingRef: 'harness.preinstalled.model-provider.openai',
     scopeRef: w.domain.scope.tenant,
   }
-  expect(await install(all)).toHaveLength(2)
-  expect(await install(all.filter(provider => provider.body.name !== 'openai'))).toHaveLength(1)
+  expect(await install(all)).toHaveLength(3)
+  expect(await install(all.filter(provider => provider.body.name !== 'openai'))).toHaveLength(2)
   expect(await w.owner.readHolding(lookup)).toMatchObject({ holding: { state: 'withdrawn' } })
   const again = await install(all)
   expect(again.find(each => each.provider === 'openai')).toMatchObject({ kind: 'ready' })

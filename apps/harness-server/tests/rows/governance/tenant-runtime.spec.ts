@@ -105,10 +105,8 @@ import {
 import { governanceStorageCombinations } from '../../../src/rows/governance/storage-combinations.ts'
 import { parseInstant } from '@omne-harness/utc-instant'
 import { productionStorageCatalog } from '../../../dist/rows/storage/production-catalog.js'
-import {
-  deriveTransactionDomain,
-  openTenantDirectory,
-} from '../../../src/rows/session-storage/directory.ts'
+import { deriveTransactionDomain } from '../../../src/rows/session-storage/directory.ts'
+import { openTenantDirectory } from '../../../src/rows/session-storage/tenant-directory.ts'
 import { prepareTenantDirectory } from '../../../src/rows/session-storage/initialize.ts'
 import { TenantGovernanceHost } from '../../../src/rows/governance/tenant-host.ts'
 import { createTenantSettingsFace } from '../../../src/rows/governance/tenant-settings-service.ts'
@@ -832,6 +830,7 @@ it('installs the actual Tool release and adopts its original holdings before exp
     'tool.Canvas',
     'tool.Code',
     'tool.DRB',
+    'tool.DynamicWorkflow',
     'tool.Files',
     'tool.Goal',
     'tool.Jobs',
@@ -877,6 +876,7 @@ it('installs the actual Tool release and adopts its original holdings before exp
         'Canvas',
         'Code',
         'DRB',
+        'DynamicWorkflow',
         'Files',
         'Goal',
         'Jobs',
@@ -2158,9 +2158,10 @@ it('lists the settings of a holding whose category exists only in this test, bes
         : `independent/${item.item}`,
     )
   }
-  const tools = w.release.manifest.entries
-    .flatMap(entry => entry.gates.map(gate => `tool/${entry.asset.name}/${gate.id}`))
-    .sort()
+  const gates = w.release.manifest.entries.flatMap(entry =>
+    entry.gates.map(gate => `tool/${entry.asset.name}/${gate.id}`),
+  )
+  const tools = [...gates, 'tool/Web/searchConfiguration'].sort()
   const first = await listed()
   expect(first).toEqual(['gadget/one/enabled', ...tools])
 

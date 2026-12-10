@@ -216,6 +216,21 @@ export function runSupervisor(plan: Plan, io: Io): Promise<number> {
         dispatch({ kind: 'exited', code })
       })
     }
+    // The child was started to stop when its standard input closes: the one way that works on every platform.
+    const stopServe = (): void => {
+      const stopped = child
+      stopped?.stdin?.end()
+      if (stopped === undefined) return
+      stopGrace?.cancel()
+      const grace = shutdownDeadlineOf(plan.serveArgs) + STOP_MARGIN_MS
+      const timer = monotonicClock.after(grace)
+      stopGrace = timer
+      void timer.promise.then(() => {
+        if (stopGrace !== timer || child !== stopped) return
+        say(`serve did not leave within ${String(grace)} ms of the stop; it is killed`)
+        stopped.kill('SIGKILL')
+      })
+    }
     const act = (action: SuperviseAction): void => {
       switch (action.kind) {
         case 'start':
@@ -231,22 +246,8 @@ export function runSupervisor(plan: Plan, io: Io): Promise<number> {
           wait?.cancel()
           wait = undefined
           return
-        case 'stop-child': {
-          // The child was started to stop when its standard input closes: the one way that works on every platform.
-          const stopped = child
-          stopped?.stdin?.end()
-          if (stopped === undefined) return
-          stopGrace?.cancel()
-          const grace = shutdownDeadlineOf(plan.serveArgs) + STOP_MARGIN_MS
-          const timer = monotonicClock.after(grace)
-          stopGrace = timer
-          void timer.promise.then(() => {
-            if (stopGrace !== timer || child !== stopped) return
-            say(`serve did not leave within ${String(grace)} ms of the stop; it is killed`)
-            stopped.kill('SIGKILL')
-          })
-          return
-        }
+        case 'stop-child':
+          return stopServe()
         case 'give-up': {
           const verdict =
             action.reason === 'configuration'

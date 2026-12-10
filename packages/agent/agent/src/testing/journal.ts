@@ -53,6 +53,7 @@ import {
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { ModelReceptionTargets } from '../receiving-types.ts'
 import { createJournalReceiving, type JournalReceivingControls } from './journal-receiving.ts'
+import { createJournalOrigins, type JournalOriginControls } from './journal-origins.ts'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   attachmentIdOf,
@@ -63,12 +64,14 @@ import {
   invalid,
   journalEvidence,
   revisionOf,
+  sameEvidence,
   sameValue,
   semanticKey,
   sequenceOf,
   JOURNAL_OWNER,
 } from './journal-values.ts'
 import { canonical } from '../canonical.ts'
+import { endingWrites } from './journal-ending.ts'
 
 export type JointCommitKind = Exclude<CallerCommit['kind'], 'none'>
 
@@ -78,6 +81,7 @@ export type JournalWrite =
   | 'submit'
   | 'control'
   | 'acknowledge'
+  | 'abandon'
   | 'recordResult'
   | 'recordControl'
   | 'received'
@@ -168,6 +172,7 @@ export type MemoryAgentJournal<P> = Readonly<{
       }>
   failNext(method: JournalWrite, fault: WriteFault): void
   failNextRead(method: JournalRead): void
+  origins: JournalOriginControls
   respond(kind: CoordinatedOperation, response: ParticipantResponse): void
   settle(
     execution: AgentExecutionId,
@@ -455,16 +460,6 @@ function attachedRecord(
   }
 }
 
-function sameEvidence(left: DurableEvidence | null, right: DurableEvidence | null): boolean {
-  if (left === null || right === null) return left === right
-  return (
-    left.owner === right.owner &&
-    left.record === right.record &&
-    left.revision === right.revision &&
-    left.digest === right.digest
-  )
-}
-
 function handoffRecord(
   execution: Execution,
   reference: HandoffReference,
@@ -528,6 +523,25 @@ function receiptOf(
   }
 }
 
+function latestAttachment(execution: Execution): Attachment | undefined {
+  return execution.attachments.at(-1)
+}
+
+function activeAttachment(execution: Execution): Attachment | undefined {
+  const latest = latestAttachment(execution)
+  return latest?.status === 'active' ? latest : undefined
+}
+
+function holds(execution: Execution, authority: Authority): boolean {
+  const active = activeAttachment(execution)
+  return (
+    active !== undefined &&
+    active.authority.executionAttachment === authority.executionAttachment &&
+    active.authority.generation === authority.generation &&
+    active.authority.instance === authority.instance
+  )
+}
+
 export function createMemoryAgentJournal<P>(
   options: MemoryAgentJournalOptions<P>,
 ): MemoryAgentJournal<P> {
@@ -550,6 +564,7 @@ export function createMemoryAgentJournal<P>(
   const operations = new Map<string, OperationRecord>()
   const writeFaults = new Map<JournalWrite, WriteFault[]>()
   const readFaults = new Map<JournalRead, number>()
+  const { controls: origins, originOf, reachOf } = createJournalOrigins()
   const responses = new Map<CoordinatedOperation, ParticipantResponse[]>()
   const coordinator = options.coordinator ?? {}
 
@@ -608,25 +623,6 @@ export function createMemoryAgentJournal<P>(
   function nextEvidence(execution: Execution, what: string, revision: number): DurableEvidence {
     execution.serial += 1
     return journalEvidence(`${execution.id}/${what}/${execution.serial}`, revision)
-  }
-
-  function latestAttachment(execution: Execution): Attachment | undefined {
-    return execution.attachments.at(-1)
-  }
-
-  function activeAttachment(execution: Execution): Attachment | undefined {
-    const latest = latestAttachment(execution)
-    return latest?.status === 'active' ? latest : undefined
-  }
-
-  function holds(execution: Execution, authority: Authority): boolean {
-    const active = activeAttachment(execution)
-    return (
-      active !== undefined &&
-      active.authority.executionAttachment === authority.executionAttachment &&
-      active.authority.generation === authority.generation &&
-      active.authority.instance === authority.instance
-    )
   }
 
   function appendEvents(
@@ -1170,42 +1166,15 @@ export function createMemoryAgentJournal<P>(
       })
     },
 
-    acknowledge(input) {
-      const key = semanticKey('acknowledge', input)
-      return write('acknowledge', input, key, () => {
-        const found = owned(input, 'acknowledge')
-        if ('failure' in found) return answer(found)
-        const execution = found.ok
-        const original = recognized<CommandReceipt>(input, key)
-        if (original !== undefined) return answer(original)
-        const through = sequenceOf(input.through)
-        if (through === undefined || through < 1 || through > execution.events.length) {
-          return answer(fail(invalid('through', 'beyond the emitted events')))
-        }
-        if (through <= execution.acknowledged) {
-          const receipt = recognition(
-            execution,
-            input.operation,
-            execution.acknowledgedAt,
-            'applied',
-          )
-          return recognize(receipt, receipt)
-        }
-        const revision = execution.revision + 1
-        const evidence = nextEvidence(execution, 'acknowledge', revision)
-        const receipt = receiptOf(execution, input.operation, revision, evidence, 'applied')
-        return {
-          kind: 'write',
-          value: receipt,
-          receipt,
-          apply: () => {
-            execution.acknowledged = through
-            execution.acknowledgedAt = revision
-            execution.revision = revision
-          },
-        }
-      })
-    },
+    ...endingWrites<P>({
+      write,
+      owned,
+      recognized,
+      recognition,
+      nextEvidence,
+      receiptOf,
+      appendEvents,
+    }),
 
     recordResult(input) {
       const key = semanticKey('recordResult', input)
@@ -1439,17 +1408,19 @@ export function createMemoryAgentJournal<P>(
       const execution = found.ok
       const to = execution.watermarks.get(input.watermark.record)
       if (to === undefined) return fail(invalid('watermark', 'not a watermark of this execution'))
-      const taken = execution.inputs.slice(0, to)
+      const taken = execution.inputs.slice(0, Math.min(to, input.most ?? to))
       return succeed({
         batch: {
-          id: batchIdOf(execution.id, 0, to),
+          id: batchIdOf(execution.id, 0, taken.length),
           watermark: copy(input.watermark),
           ordered: taken.map(accepted => accepted.id),
         },
         messages: copy(taken.map(accepted => accepted.content)),
+        provenance: taken.map(accepted => originOf(accepted.id)),
       })
     },
 
+    reach: async input => reachOf(owned(input, 'reach')),
     async query(input) {
       const rejected = receiving.queryQualification(input) ?? unreadable(input, 'query')
       if (rejected) return fail(rejected)
@@ -1660,6 +1631,7 @@ export function createMemoryAgentJournal<P>(
       queue.push(fault)
       writeFaults.set(method, queue)
     },
+    origins,
     failNextRead(method) {
       readFaults.set(method, (readFaults.get(method) ?? 0) + 1)
     },

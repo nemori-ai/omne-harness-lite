@@ -39,11 +39,13 @@ export function sessionView<P>(
       control: input => invoke(input, 'journal.control', view => view.journal.control(input)),
       acknowledge: input =>
         invoke(input, 'journal.acknowledge', view => view.journal.acknowledge(input)),
+      abandon: input => invoke(input, 'journal.abandon', view => view.journal.abandon(input)),
       recordResult: input =>
         invoke(input, 'journal.recordResult', view => view.journal.recordResult(input)),
       recordControl: input =>
         invoke(input, 'journal.recordControl', view => view.journal.recordControl(input)),
       inputs: input => invoke(input, 'journal.inputs', view => view.journal.inputs(input)),
+      reach: input => invoke(input, 'journal.reach', view => view.journal.reach(input)),
       query: input => invoke(input, 'journal.query', view => view.journal.query(input)),
       inputAcceptance: input =>
         invoke(input, 'journal.inputAcceptance', view => view.journal.inputAcceptance(input)),

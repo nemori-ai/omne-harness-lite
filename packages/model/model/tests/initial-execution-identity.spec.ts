@@ -11,7 +11,7 @@ function subject() {
   const f = fixture()
   const makeRun = () =>
     createModelInitialRun<typeof f.principal>({
-      limits: { maxRecords: 8, maxBindings: 2, maxCallsPerBinding: 2 },
+      limits: { maxBindings: 2 },
       checkOriginRead: () => ({ ok: undefined }),
     })
   const run = makeRun()

@@ -119,9 +119,12 @@ const shapes = {
   generate: z.strictObject({
     model,
     parameters: z
-      .record(z.string().min(1).max(64), z.union([text, z.number(), z.boolean()]))
+      .record(
+        z.string().min(1).max(64),
+        z.union([text, z.number(), z.boolean(), reference, z.array(reference).min(1).max(16)]),
+      )
       .describe(
-        'Each parameter by its name, as inspect of the model declares them; prompt is one.',
+        'Each parameter by its name, as inspect of the model declares them; prompt is one. A media parameter takes a content reference or a list of them.',
       ),
   }),
   chat: z.strictObject({
@@ -130,6 +133,12 @@ const shapes = {
     system: text.optional(),
     media: z.array(reference).min(1).max(8).optional(),
     maxOutputTokens: z.int().min(1).max(1_000_000).optional(),
+    output: z
+      .record(z.string(), z.unknown())
+      .optional()
+      .describe(
+        'A JSON Schema the reply is held to by the provider. Every object lists all its properties in required and sets additionalProperties to false.',
+      ),
   }),
   decide: z.strictObject({ model, ask }),
 } as const satisfies Record<ModelsCommandName, z.ZodType>

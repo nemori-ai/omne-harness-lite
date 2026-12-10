@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { recordAdoption } from '@omne-harness/pi-ai-transport'
 import { writeJsonText } from '@omne-harness/json-text'
 import type { Parameter } from '@omne-harness/model-contract'
-import { ANTHROPIC_OWNER, type AnthropicRecord } from '@omne-harness/pi-ai-anthropic'
+import type { AnthropicRecord } from '@omne-harness/pi-ai-anthropic'
 import {
   assembledOf,
   bindingOf,
@@ -12,16 +12,14 @@ import {
   imageBlock,
   message,
   officialProfile,
-  recordNamed,
   resultBlock,
   supplierOf,
   textBlock,
   tool,
   type RequestParts,
 } from './support/anthropic.ts'
+import { LAB_MESSAGES as LAB, LAB_OWNER, LAB_PREFIX } from './support/lab.ts'
 
-const SONNET = recordNamed('anthropic/claude-sonnet-5')
-const OPUS = recordNamed('anthropic/claude-opus-5.5')
 const CACHE = { type: 'ephemeral', ttl: '1h' }
 
 async function plan(record: AnthropicRecord, parameters: readonly Parameter[]) {
@@ -54,21 +52,21 @@ describe('parameters', () => {
     'passes the effort %s and writes it as itself',
     async value => {
       const effort: Parameter = { kind: 'reasoning-effort', value }
-      const outcome = await plan(SONNET, [effort])
+      const outcome = await plan(LAB, [effort])
       if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome.failure))
       expect(outcome.ok.parameters.map(item => item.applied)).toEqual([effort])
-      expect(await bodyOf(SONNET, { parameters: [effort] })).toMatchObject({
+      expect(await bodyOf(LAB, { parameters: [effort] })).toMatchObject({
         output_config: { effort: value },
       })
     },
   )
 
   it('refuses the effort none, which the family does not offer', async () => {
-    expect(await plan(SONNET, [{ kind: 'reasoning-effort', value: 'none' }])).toEqual({
+    expect(await plan(LAB, [{ kind: 'reasoning-effort', value: 'none' }])).toEqual({
       failure: {
         kind: 'unsupported',
         field: 'reasoning-effort',
-        adapter: recordAdoption(ANTHROPIC_OWNER, SONNET),
+        adapter: recordAdoption(LAB_OWNER, LAB),
       },
     })
   })
@@ -78,18 +76,18 @@ describe('parameters', () => {
       { kind: 'max-output-tokens', value: '4096' },
       { kind: 'stop', value: ['END', 'STOP'] },
     ]
-    const outcome = await plan(SONNET, parameters)
+    const outcome = await plan(LAB, parameters)
     if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome.failure))
     expect(outcome.ok.parameters.map(item => item.applied)).toEqual(parameters)
     expect(outcome.ok.parameters.every(item => item.origin.kind === 'explicit')).toBe(true)
-    expect(await bodyOf(SONNET, { parameters })).toMatchObject({
+    expect(await bodyOf(LAB, { parameters })).toMatchObject({
       max_tokens: 4096,
       stop_sequences: ['END', 'STOP'],
     })
   })
 
   it('adds no default: an omitted parameter is not written', async () => {
-    expect(await plan(SONNET, [])).toMatchObject({ ok: { parameters: [] } })
+    expect(await plan(LAB, [])).toMatchObject({ ok: { parameters: [] } })
   })
 
   it.each([
@@ -101,22 +99,22 @@ describe('parameters', () => {
   ] satisfies readonly Parameter[])(
     'refuses $kind $value before sending, never drops it',
     async parameter => {
-      expect(await plan(SONNET, [parameter])).toEqual({
+      expect(await plan(LAB, [parameter])).toEqual({
         failure: {
           kind: 'unsupported',
           field: parameter.kind,
-          adapter: recordAdoption(ANTHROPIC_OWNER, SONNET),
+          adapter: recordAdoption(LAB_OWNER, LAB),
         },
       })
     },
   )
 
   it('refuses values outside the record range', async () => {
-    expect(await plan(OPUS, [{ kind: 'max-output-tokens', value: '128001' }])).toEqual({
+    expect(await plan(LAB_PREFIX, [{ kind: 'max-output-tokens', value: '128001' }])).toEqual({
       failure: { kind: 'invalid', field: 'max-output-tokens', reason: 'out-of-range' },
     })
     const many = Array.from({ length: 17 }, (_, index) => `S${index}`)
-    expect(await plan(OPUS, [{ kind: 'stop', value: many }])).toEqual({
+    expect(await plan(LAB_PREFIX, [{ kind: 'stop', value: many }])).toEqual({
       failure: { kind: 'invalid', field: 'stop', reason: 'out-of-range' },
     })
   })
@@ -124,7 +122,7 @@ describe('parameters', () => {
 
 describe('the 1h cache marker', () => {
   it('marks the last part of the last message, an image after text, and nothing else', async () => {
-    const body = await bodyOf(SONNET, {
+    const body = await bodyOf(LAB, {
       messages: [message('u1', 'user', [textBlock('b1', 'question'), imageBlock('i1')])],
     })
     expect(body).toMatchObject({
@@ -146,7 +144,7 @@ describe('the 1h cache marker', () => {
   })
 
   it('marks the last image of a last user message of images only', async () => {
-    const body = await bodyOf(SONNET, {
+    const body = await bodyOf(LAB, {
       messages: [
         message('u1', 'user', [textBlock('b1', 'look')]),
         message('a1', 'assistant', [textBlock('t1', 'send it')]),
@@ -180,7 +178,7 @@ describe('the 1h cache marker', () => {
       [[textBlock('b1', ''), imageBlock('i1')], 'image'],
       [[imageBlock('i1'), textBlock('b1', '')], 'text'],
     ] as const) {
-      const body = await bodyOf(SONNET, { messages: [message('u1', 'user', blocks)] })
+      const body = await bodyOf(LAB, { messages: [message('u1', 'user', blocks)] })
       const messages = Reflect.get(Object(body), 'messages') as readonly {
         content: readonly { type: string }[]
       }[]
@@ -196,7 +194,7 @@ describe('the 1h cache marker', () => {
   })
 
   it('marks the tool result of a last message that has no text', async () => {
-    const body = await bodyOf(SONNET, {
+    const body = await bodyOf(LAB, {
       messages: [
         message('u1', 'user', [textBlock('b1', 'look up x')]),
         message('a1', 'assistant', [callBlock('c1', 'call_1')]),
@@ -215,14 +213,16 @@ describe('the 1h cache marker', () => {
           ],
         },
       ],
+      tools: [{ name: 'lookup', cache_control: CACHE }],
     })
-    expect(JSON.stringify(body).split('cache_control')).toHaveLength(2)
+    // The end of the request and the end of the tools.
+    expect(JSON.stringify(body).split('cache_control')).toHaveLength(3)
   })
 })
 
 describe('request body', () => {
   it('writes every content as parts: tool calls, tool results and tool-result images', async () => {
-    const body = await bodyOf(SONNET, {
+    const body = await bodyOf(LAB, {
       messages: [
         message('u1', 'user', [textBlock('b1', 'look up x')]),
         message('a1', 'assistant', [callBlock('c1', 'call 1')]),
@@ -279,26 +279,26 @@ describe('request body', () => {
 
   it('refuses an image media type outside png, jpeg, webp and gif', async () => {
     expect(
-      await encode(SONNET, {
+      await encode(LAB, {
         messages: [message('u1', 'user', [textBlock('b1', 'look'), imageBlock('i1', 'image/bmp')])],
       }),
     ).toEqual({
       failure: {
         kind: 'unsupported',
         field: '/messages/0/blocks/1',
-        adapter: recordAdoption(ANTHROPIC_OWNER, SONNET),
+        adapter: recordAdoption(LAB_OWNER, LAB),
       },
     })
   })
 
   it('refuses a tool whose schema root is not an object', async () => {
     expect(
-      await encode(SONNET, { tools: [tool('lookup', { kind: 'string', value: 'object' })] }),
+      await encode(LAB, { tools: [tool('lookup', { kind: 'string', value: 'object' })] }),
     ).toEqual({
       failure: {
         kind: 'unsupported',
         field: '/tools/0/argumentsSchema',
-        adapter: recordAdoption(ANTHROPIC_OWNER, SONNET),
+        adapter: recordAdoption(LAB_OWNER, LAB),
       },
     })
   })

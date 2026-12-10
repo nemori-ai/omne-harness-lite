@@ -1,6 +1,8 @@
+import type { LiveAsk } from '@omne-harness/model-contract'
 import type { LiveFact, LiveSession } from '@omne-harness/model-contract/provider'
 import type { RouteAccounting } from '../config.ts'
-import { commandMessage, factsOf, LIVE_CLOSE, mediaMessage } from './wire.ts'
+import { transcriptSegments, unrefTimer } from './segments.ts'
+import { commandMessage, deltaIdOf, factsOf, LIVE_CLOSE, mediaMessage } from './wire.ts'
 
 /** The part of a WebSocket a session uses; Node's own `WebSocket` is one. */
 export type LiveSocket = Readonly<{
@@ -18,6 +20,8 @@ export type LiveSessionInput = Readonly<{
   headers: Readonly<Record<string, string>>
   start: Readonly<Record<string, unknown>>
   accounting: Pick<RouteAccounting, 'place' | 'costUnit' | 'generation'>
+  /** The questions of the request, weighed on the decisions of the upstream. */
+  asks?: readonly LiveAsk[]
   socket: LiveSocketFactory
   signal: AbortSignal
   /** The socket is gone: its connection seat is free again. Called once. */
@@ -26,26 +30,52 @@ export type LiveSessionInput = Readonly<{
 
 type Phase = 'connecting' | 'open' | 'gone'
 
-/** One live session over one socket: its messages read as facts, commands and media said as messages. */
-export function openLiveSession(input: LiveSessionInput): LiveSession {
+/** The facts of one session as they come, read once; ending them lets every waiting read finish. */
+export function factQueue(gone: () => boolean, stop: () => void) {
   const queue: LiveFact[] = []
   const waiting: ((result: IteratorResult<LiveFact>) => void)[] = []
+  const facts: AsyncIterable<LiveFact> = {
+    [Symbol.asyncIterator]: () => ({
+      next: () => {
+        const fact = queue.shift()
+        if (fact !== undefined) return Promise.resolve({ done: false, value: fact })
+        if (gone()) return Promise.resolve({ done: true, value: undefined })
+        return new Promise(resolve => waiting.push(resolve))
+      },
+      return: () => {
+        stop()
+        return Promise.resolve({ done: true, value: undefined })
+      },
+    }),
+  }
+  return {
+    facts,
+    push(fact: LiveFact) {
+      const next = waiting.shift()
+      if (next === undefined) queue.push(fact)
+      else next({ done: false, value: fact })
+    },
+    end() {
+      for (const next of waiting.splice(0)) next({ done: true, value: undefined })
+    },
+  }
+}
+
+/** One live session over one socket: its messages read as facts, commands and media said as messages. */
+export function openLiveSession(input: LiveSessionInput): LiveSession {
   let phase: Phase = 'connecting'
   let socket: LiveSocket | null = null
-
-  const push = (fact: LiveFact) => {
-    const next = waiting.shift()
-    if (next === undefined) queue.push(fact)
-    else next({ done: false, value: fact })
-  }
   const finish = () => {
     if (phase === 'gone') return
     phase = 'gone'
     input.signal.removeEventListener('abort', finish)
     socket?.close()
-    for (const next of waiting.splice(0)) next({ done: true, value: undefined })
+    segments.end()
+    end()
     input.ended()
   }
+  const { facts, push, end } = factQueue(() => phase === 'gone', finish)
+  const segments = transcriptSegments({ emit: push, timer: unrefTimer, asks: input.asks ?? [] })
   const say = (message: Readonly<Record<string, unknown>>) => socket?.send(JSON.stringify(message))
 
   try {
@@ -63,7 +93,8 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
       } catch {
         return
       }
-      for (const fact of factsOf(message, input.accounting)) push(fact)
+      const id = deltaIdOf(message)
+      for (const fact of factsOf(message, input.accounting)) segments.take(fact, id)
     })
     socket.addEventListener('close', finish)
     socket.addEventListener('error', finish)
@@ -74,20 +105,7 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
   }
 
   return {
-    facts: {
-      [Symbol.asyncIterator]: () => ({
-        next: () => {
-          const fact = queue.shift()
-          if (fact !== undefined) return Promise.resolve({ done: false, value: fact })
-          if (phase === 'gone') return Promise.resolve({ done: true, value: undefined })
-          return new Promise(resolve => waiting.push(resolve))
-        },
-        return: () => {
-          finish()
-          return Promise.resolve({ done: true, value: undefined })
-        },
-      }),
-    },
+    facts,
     input: {
       send(command, id) {
         if (phase !== 'open') return 'closed'

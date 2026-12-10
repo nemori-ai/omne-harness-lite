@@ -14,6 +14,7 @@ import {
   fakeClock,
   fakeCopies,
   fakeDefinitions,
+  fakeModels,
   fakeSessions,
   fakeWaits,
   sessionNamed,
@@ -225,6 +226,7 @@ describe('the steps after a change', () => {
       waits: fakeWaits(),
       copies: fakeCopies(),
       definitions: fakeDefinitions(),
+      models: fakeModels(),
       clock: fakeClock(),
       limits: { maxOpen: 4 },
     }

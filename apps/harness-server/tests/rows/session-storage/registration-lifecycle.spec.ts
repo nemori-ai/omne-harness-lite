@@ -8,7 +8,10 @@ import { sessionStorageRow } from '../../../src/rows/session-storage/index.ts'
 import { deriveTransactionDomain } from '../../../src/rows/session-storage/directory.ts'
 import { TENANT_A, TENANT_B, textOf } from '../storage/fixtures/tree.ts'
 
-async function assembly(register: SqlStorage['registerCombination']) {
+async function assembly(
+  register: SqlStorage['registerCombination'],
+  tenants: readonly string[] = [textOf(TENANT_A), textOf(TENANT_B)],
+) {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'registration-lifecycle-')))
   const file = join(directory, 'tenants.json')
   writeFileSync(
@@ -16,7 +19,7 @@ async function assembly(register: SqlStorage['registerCombination']) {
     JSON.stringify({
       format: 'tenant-domain-directory/1',
       domainRule: 'organization-account/1',
-      tenants: [textOf(TENANT_A), textOf(TENANT_B)],
+      tenants,
     }),
   )
   const root = new Context()
@@ -123,6 +126,28 @@ it('does not publish services when an existing tenant registration fails', async
     expect(register).toHaveBeenCalledTimes(1)
     expect(app.root.get('tenantDomainLookup', false)).toBeUndefined()
     expect(app.registered).not.toHaveBeenCalled()
+  } finally {
+    await app.close()
+  }
+})
+
+it('tells whoever listens of a tenant registered after the services are published, until they stop listening', async () => {
+  const register = vi.fn<SqlStorage['registerCombination']>(async input => ({
+    kind: 'registered',
+    registration: input,
+  }))
+  const app = await assembly(register, [])
+  try {
+    await app.row
+    const told: string[] = []
+    const stop = app.root.tenantRegistrations.subscribe(tenant => told.push(tenant))
+    const registration = app.root.tenantDomainRegistration
+    expect(await registration.ensure({ tenant: textOf(TENANT_B) })).toEqual({ kind: 'ready' })
+    expect(await registration.ensure({ tenant: textOf(TENANT_B) })).toEqual({ kind: 'ready' })
+    expect(told).toEqual([textOf(TENANT_B)])
+    stop()
+    expect(await registration.ensure({ tenant: textOf(TENANT_A) })).toEqual({ kind: 'ready' })
+    expect(told).toEqual([textOf(TENANT_B)])
   } finally {
     await app.close()
   }

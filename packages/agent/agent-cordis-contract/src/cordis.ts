@@ -34,6 +34,7 @@ import {
   type ToolReceptionTargets,
   type AgentLoopJournal,
   type LoopDefinitions,
+  type LoopGraphs,
   type LoopSelection,
   type ModelSelection,
   type NestedActionAdmission,
@@ -73,9 +74,11 @@ export abstract class AgentJournalService<P> extends Service implements AgentJou
   abstract readonly submit: AgentJournal<P>['submit']
   abstract readonly control: AgentJournal<P>['control']
   abstract readonly acknowledge: AgentJournal<P>['acknowledge']
+  abstract readonly abandon: AgentJournal<P>['abandon']
   abstract readonly recordResult: AgentJournal<P>['recordResult']
   abstract readonly recordControl: AgentJournal<P>['recordControl']
   abstract readonly inputs: AgentJournal<P>['inputs']
+  abstract readonly reach: AgentJournal<P>['reach']
   abstract readonly query: AgentJournal<P>['query']
   abstract readonly inputAcceptance: AgentJournal<P>['inputAcceptance']
   abstract readonly output: AgentJournal<P>['output']
@@ -132,8 +135,19 @@ export abstract class LoopDefinitionsService<P> extends Service implements LoopD
     super(ctx, LoopDefinitionsService.provide)
   }
   abstract readonly resolve: LoopDefinitions<P>['resolve']
+  abstract readonly facts: LoopDefinitions<P>['facts']
 }
 export const agentLoopDefinitionsKey = LoopDefinitionsService.provide
+
+/** @owner packages/agent/agent-cordis-contract */
+export abstract class LoopGraphsService<P> extends Service implements LoopGraphs<P> {
+  static readonly provide = 'agentLoopGraphs'
+  constructor(ctx: Context) {
+    super(ctx, LoopGraphsService.provide)
+  }
+  abstract readonly read: LoopGraphs<P>['read']
+}
+export const agentLoopGraphsKey = LoopGraphsService.provide
 
 /** @owner packages/agent/agent-cordis-contract */
 export abstract class ActionAdmissionService<P> extends Service implements ActionAdmission<P> {
@@ -226,6 +240,7 @@ export abstract class RequestPreparationService<P>
   abstract readonly prepare: RequestPreparation<P>['prepare']
   abstract readonly assessCompaction: RequestPreparation<P>['assessCompaction']
   abstract readonly resume: RequestPreparation<P>['resume']
+  abstract readonly prepareOpening: RequestPreparation<P>['prepareOpening']
 }
 export const agentRequestsKey = RequestPreparationService.provide
 
@@ -889,6 +904,7 @@ declare module '@deepseek-ai/cordis' {
     agentModelSelection: ModelSelectionService<unknown>
     agentLoopSelection: LoopSelectionService<unknown>
     agentLoopDefinitions: LoopDefinitionsService<unknown>
+    agentLoopGraphs: LoopGraphsService<unknown>
     agentActionAdmission: ActionAdmissionService<unknown>
     agentDecisionCards: DecisionCardsService<unknown>
     agentMessageHandoff: MessageHandoffService<unknown>

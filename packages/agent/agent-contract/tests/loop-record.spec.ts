@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
 import {
@@ -18,6 +19,8 @@ import {
   type InputBatchId,
   type LoopEffectTarget,
   type LoopIssueTarget,
+  type LoopLiveTarget,
+  type LoopReadTarget,
   type LoopRecordEntry,
   type LoopRecordView,
   type LoopSlot,
@@ -30,7 +33,7 @@ const EVIDENCE = { owner: 'agent', record: 'admitted', revision: '1', digest: 's
 const ADMITTED = { evidence: EVIDENCE, notice: null }
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'careful', version: 'sha256:v1', attendance: 'attended' },
+  adoption: { name: 'careful', version: 'sha256:v1', attendance: 'attended', closing: 'custody' },
 }
 const taken = (call: number): LoopRecordEntry => ({
   kind: 'taken',
@@ -146,6 +149,7 @@ const FAULT: ModelFault = {
 }
 const finished = (outcome: 'complete' | 'cancelled' | 'fail'): LoopRecordEntry => ({
   kind: 'finished',
+  standing: NO_STANDING,
   outcome: outcome === 'fail' ? { kind: 'fail', failure: FAILURE } : { kind: outcome },
 })
 
@@ -240,6 +244,39 @@ describe('folding a loop execution record', () => {
     })
   })
 
+  it('opens a withdrawal of a call still waited on at a call of its own, and feeds it only an inline answer (C208)', () => {
+    const withdrawing = (call: number, of: number): LoopRecordEntry => ({
+      kind: 'withdrawing',
+      call,
+      of,
+    })
+    const receipt = (call: number): LoopRecordEntry => ({
+      kind: 'fed',
+      call,
+      answer: { kind: 'inline', value: { withdrawn: 1 } },
+    })
+    const open = [ADOPTED, ...tool(1)]
+    expect(breaks([...open, withdrawing(2, 1), receipt(2)])).toBeNull()
+    expect(view([...open, withdrawing(2, 1), receipt(2)]).fed).toEqual([2])
+    expect(decodeLoopRecordEntry(withdrawing(2, 1))).toEqual({ ok: withdrawing(2, 1) })
+    expect(decodeLoopRecordEntry({ kind: 'withdrawing', call: 2, of: 0 })).toMatchObject({
+      failure: expect.stringContaining('the withdrawn call'),
+    })
+    expect(view([...open, withdrawing(2, 1), receipt(2)]).calls[1]).toEqual({
+      kind: 'withdrawal',
+      call: 2,
+      of: 1,
+      fed: true,
+      held: false,
+    })
+    expect(breaks([...open, withdrawing(2, 1), fed(2)])).toMatchObject({ rule: 'answer-shape' })
+    expect(breaks([...open, withdrawing(2, 3)])).toMatchObject({ rule: 'withdrawn-unwaited' })
+    expect(breaks([...open, fed(1), withdrawing(2, 1)])).toMatchObject({
+      rule: 'withdrawn-unwaited',
+    })
+    expect(breaks([...open, withdrawing(2, 2)])).toMatchObject({ rule: 'withdrawn-unwaited' })
+  })
+
   it('feeds a call once, also one handed over to the background; after a cancel it still records an answer', () => {
     expect(breaks([ADOPTED, fed(1)])).toEqual({ at: 1, rule: 'unknown-call' })
     expect(breaks([ADOPTED, ...model(1), fed(1), fed(1)])).toEqual({ at: 6, rule: 'settled' })
@@ -272,6 +309,34 @@ describe('folding a loop execution record', () => {
     })
   })
 
+  it('records why a withdrawing cancel stops a call: once, only once cancelled, only while the call is owed (AG-54)', () => {
+    const stopping = (call: number): LoopRecordEntry => ({
+      kind: 'stopping',
+      call,
+      action: action(`tool-${call}`),
+    })
+    expect(view([ADOPTED, ...tool(1), CANCELLED, stopping(1)]).stopping).toEqual([action('tool-1')])
+    expect(breaks([ADOPTED, ...tool(1), stopping(1)])).toEqual({
+      at: 5,
+      rule: 'stopping-before-cancel',
+    })
+    expect(breaks([ADOPTED, ...tool(1), CANCELLED, stopping(1), stopping(1)])).toEqual({
+      at: 7,
+      rule: 'stopping-again',
+    })
+    for (const done of [fed(1), custody(1, 'cancel')])
+      expect(breaks([ADOPTED, ...tool(1), CANCELLED, done, stopping(1)])).toEqual({
+        at: 7,
+        rule: 'settled',
+      })
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(stopping(1))))).toEqual({
+      ok: stopping(1),
+    })
+    expect(decodeLoopRecordEntry({ kind: 'stopping', call: 1 })).toMatchObject({
+      failure: expect.stringContaining('action'),
+    })
+  })
+
   it('is cancelled once', () => {
     expect(view([ADOPTED, CANCELLED]).state).toEqual({ kind: 'cancelled', control: 'op-cancel' })
     expect(breaks([ADOPTED, CANCELLED, CANCELLED])).toEqual({ at: 2, rule: 'already-cancelled' })
@@ -280,6 +345,7 @@ describe('folding a loop execution record', () => {
   it('finishes only with every responsibility handed over, and only as its state allows', () => {
     expect(view([ADOPTED, finishing(1), finished('complete')]).state).toEqual({
       kind: 'finished',
+      standing: NO_STANDING,
       outcome: { kind: 'complete' },
     })
     expect(breaks([ADOPTED, finished('complete')])).toEqual({ at: 1, rule: 'finish-outcome' })
@@ -386,6 +452,19 @@ describe("Agent's points on a loop execution record", () => {
     })
   })
 
+  it('let a model call a node asked by the name of the model out after the pass of the action it is judged as', () => {
+    // Which kind of call it is stands in the target: a fold of the shapes alone, the request blanked, judges the same.
+    const model = { kind: 'model' as const, action: action('model-1'), named: 'chat' as const }
+    const named: LoopRecordEntry = { kind: 'asked', call: 1, target: model, request: null }
+    const issue: LoopRecordEntry = { kind: 'issued', call: 1, target: model }
+    const judged = [ADOPTED, named, agentPass(1, before), agentPassed(1, before)]
+    expect(breaks([...judged, issue])).toBeNull()
+    const conversing = 'before_model_call' as const
+    const prepared = [ADOPTED, named, agentPass(1, conversing), agentPassed(1, conversing)]
+    expect(breaks([...prepared, issue])).toEqual({ at: 4, rule: 'not-passed' })
+    expect(breaks([ADOPTED, named, issue])).toEqual({ at: 2, rule: 'not-passed' })
+  })
+
   it('open once per call and point, conclude in order, and keep the execution from ending while open', () => {
     expect(breaks([ADOPTED, asked(1), agentPass(1, before), agentPass(1, before)])).toEqual({
       at: 3,
@@ -452,7 +531,11 @@ describe("Agent's points on a loop execution record", () => {
   it('let the observers of the end conclude after it, and nothing else', () => {
     const after = 'after_terminal' as const
     const ended = [ADOPTED, finishing(1), agentPass(1, after, ['m', 'n']), finished('complete')]
-    expect(view(ended).state).toEqual({ kind: 'finished', outcome: { kind: 'complete' } })
+    expect(view(ended).state).toEqual({
+      kind: 'finished',
+      standing: NO_STANDING,
+      outcome: { kind: 'complete' },
+    })
     const observed = [...ended, agentMember(1, after, 0), agentMember(1, after, 1)]
     expect(breaks([...observed, agentPassed(1, after)])).toBeNull()
     expect(view([...observed, agentPassed(1, after)]).passes.at(-1)?.outcome).toBe('go')
@@ -544,11 +627,179 @@ describe('reading a stored entry', () => {
           admission: { evidence: EVIDENCE, notice: 'counts once' },
         },
       },
+      {
+        kind: 'asked',
+        call: 7,
+        target: { kind: 'model', action: action('named-7'), named: 'decide' },
+        request: { model: 'd-1' },
+      },
+      {
+        kind: 'issued',
+        call: 7,
+        target: { kind: 'model', action: action('named-7'), named: 'chat' },
+      },
       CANCELLED,
       finished('fail'),
     ] satisfies LoopRecordEntry[]
     for (const entry of entries)
       expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+  })
+
+  it('reads a read of the runtime context or of a medium as asked, or blocked, then fed; it never goes out (C215)', () => {
+    const target = (call: number, from: 'runtime_context' | 'media'): LoopReadTarget => ({
+      kind: 'read',
+      from,
+      action: action(`loop-read-${call}`),
+    })
+    const entries = [
+      ADOPTED,
+      { kind: 'asked', call: 1, target: target(1, 'runtime_context'), request: { blocks: ['b'] } },
+      {
+        kind: 'fed',
+        call: 1,
+        answer: { kind: 'inline', value: { values: { b: 1 }, missing: [] } },
+      },
+      { kind: 'asked', call: 2, target: target(2, 'media'), request: { as: 'text' } },
+      { kind: 'blocked', call: 2, target: target(2, 'media'), by: 'assembly', reason: 'none' },
+      { kind: 'fed', call: 2, answer: { kind: 'inline', value: { ok: false, text: 'none' } } },
+    ] satisfies LoopRecordEntry[]
+    for (const entry of entries)
+      expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+    expect(view(entries).fed).toEqual([1, 2])
+    expect(loopObligations(view(entries.slice(0, 2)))).toEqual([])
+    const issued = { kind: 'issued', call: 1, target: target(1, 'media') }
+    expect(decodeLoopRecordEntry(issued)).toMatchObject({ failure: expect.any(String) })
+    const elsewhere = { kind: 'read', from: 'disk', action: 'loop-read-1' }
+    expect(
+      decodeLoopRecordEntry({ kind: 'asked', call: 1, target: elsewhere, request: null }),
+    ).toMatchObject({
+      failure: expect.stringContaining('what the read reads'),
+    })
+  })
+
+  it('reads a blocked model call or compaction, and no target with a field of another kind (C215)', () => {
+    const blockedOf = (target: object) => ({
+      kind: 'blocked',
+      call: 1,
+      target,
+      by: 'admission',
+      reason: 'denied',
+    })
+    for (const kind of ['model', 'compact']) {
+      const entry = blockedOf({ kind, action: 'loop-call-1' })
+      expect(decodeLoopRecordEntry(entry)).toEqual({ ok: entry })
+    }
+    const strayed = blockedOf({ kind: 'compact', from: 'media', action: 'loop-call-1' })
+    expect(decodeLoopRecordEntry(strayed)).toMatchObject({
+      failure: expect.stringContaining('the field "from"'),
+    })
+  })
+
+  it('reads a live call opened by its name, and a say or an end of it as asked then fed, never issued (C216)', () => {
+    const live = (call: number, act: 'say' | 'end'): LoopLiveTarget => ({
+      kind: 'live',
+      act,
+      action: action(`loop-live-${call}`),
+    })
+    const opening = { kind: 'model', action: action('loop-call-1'), named: 'live' } as const
+    const entries = [
+      ADOPTED,
+      { kind: 'asked', call: 1, target: opening, request: { model: 'v-1', instructions: 'hi' } },
+      agentPass(1, 'before_action'),
+      agentPassed(1, 'before_action'),
+      { kind: 'issued', call: 1, target: opening },
+      { kind: 'fed', call: 1, answer: { kind: 'inline', value: { opened: { call: 'ref-1' } } } },
+      { kind: 'asked', call: 2, target: live(2, 'say'), request: { use: 'speak', content: 'hi' } },
+      { kind: 'fed', call: 2, answer: { kind: 'inline', value: { taken: true } } },
+      { kind: 'asked', call: 3, target: live(3, 'end'), request: { call: 'ref-1' } },
+      { kind: 'fed', call: 3, answer: { kind: 'inline', value: { requested: true } } },
+    ] satisfies LoopRecordEntry[]
+    for (const entry of entries)
+      expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+    expect(view(entries).fed).toEqual([1, 2, 3])
+    expect(
+      decodeLoopRecordEntry({ kind: 'issued', call: 2, target: live(2, 'say') }),
+    ).toMatchObject({ failure: expect.any(String) })
+    const humming = { kind: 'live', act: 'hum', action: 'loop-live-2' }
+    expect(
+      decodeLoopRecordEntry({ kind: 'asked', call: 2, target: humming, request: null }),
+    ).toMatchObject({ failure: expect.stringContaining('what is done to the live call') })
+  })
+
+  it('keeps a live call an obligation from its opening until its end is recorded; nothing finishes or hands it over before (C216)', () => {
+    const opening = { kind: 'model', action: action('loop-call-1'), named: 'live' } as const
+    const opened: LoopRecordEntry = {
+      kind: 'fed',
+      call: 1,
+      answer: { kind: 'inline', value: { ok: true } },
+    }
+    const ended: LoopRecordEntry = { kind: 'live-ended', call: 1 }
+    const issuing: LoopRecordEntry[] = [
+      { kind: 'asked', call: 1, target: opening, request: { model: 'v-1', instructions: 'hi' } },
+      agentPass(1, 'before_action'),
+      agentPassed(1, 'before_action'),
+      { kind: 'issued', call: 1, target: opening },
+    ]
+    const open = [ADOPTED, ...issuing, opened]
+    expect(loopObligations(view(open))).toEqual([{ call: 1, kind: 'model', action: 'loop-call-1' }])
+    expect(breaks([...open, finishing(2), finished('complete')])).toEqual({
+      at: 7,
+      rule: 'obligations-open',
+    })
+    expect(breaks([...open, CANCELLED, custody(1, 'cancel')])).toEqual({ at: 7, rule: 'settled' })
+    expect(view(open).openLive).toEqual([1])
+    const extended = extendLoopRecord(view(open), [])
+    expect('ok' in extended && extended.ok.openLive).toEqual([1])
+    const unopened: LoopRecordEntry = {
+      kind: 'fed',
+      call: 1,
+      answer: {
+        kind: 'failed',
+        consumption: null,
+        cause: { kind: 'message-rejected' },
+        diagnostic: 'x',
+      },
+    }
+    expect(view([ADOPTED, ...issuing, unopened]).openLive).toEqual([])
+    expect(view([ADOPTED, ...tool(1), fed(1)]).openLive).toEqual([])
+    expect(view([...open, ended]).openLive).toEqual([])
+    expect(loopObligations(view([...open, ended]))).toEqual([])
+    expect(breaks([...open, ended, finishing(2), finished('complete')])).toBeNull()
+    expect(breaks([...open, CANCELLED, ended, finished('cancelled')])).toBeNull()
+    expect(breaks([...open, ended, ended])).toEqual({ at: 7, rule: 'settled' })
+    expect(breaks([ADOPTED, ...issuing, ended])).toEqual({ at: 5, rule: 'unanswered' })
+    expect(breaks([ADOPTED, ...model(1), fed(1), ended])).toEqual({ at: 6, rule: 'not-live' })
+    expect(breaks([ADOPTED, ended])).toEqual({ at: 1, rule: 'unknown-call' })
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(ended)))).toEqual({ ok: ended })
+    expect(decodeLoopRecordEntry({ ...ended, consumption: 'c-1' })).toMatchObject({
+      failure: expect.any(String),
+    })
+  })
+
+  it('reads no command of a named call that is none of the three, and none on a target that is no model call', () => {
+    const target = (over: object) => ({ kind: 'model', action: 'loop-call-1', ...over })
+    const asked = (aimed: object) => ({ kind: 'asked', call: 1, target: aimed, request: null })
+    for (const named of ['chat', 'decide', 'generate'])
+      expect(decodeLoopRecordEntry(asked(target({ named })))).toEqual({
+        ok: {
+          kind: 'asked',
+          call: 1,
+          target: { kind: 'model', action: 'loop-call-1', named },
+          request: null,
+        },
+      })
+    expect(decodeLoopRecordEntry(asked(target({ named: 'sing' })))).toMatchObject({
+      failure: expect.stringContaining('the command of the named call'),
+    })
+    expect(decodeLoopRecordEntry(asked(target({ named: 'chat', more: 1 })))).toMatchObject({
+      failure: expect.stringContaining('the target has the field "more"'),
+    })
+    expect(decodeLoopRecordEntry(asked({ kind: 'model', action: 7, named: 'chat' }))).toMatchObject(
+      { failure: expect.stringContaining('the action') },
+    )
+    expect(
+      decodeLoopRecordEntry(asked({ kind: 'compact', action: 'loop-call-1', named: 'chat' })),
+    ).toMatchObject({ failure: expect.stringContaining('the target') })
   })
 
   it.each([
@@ -576,7 +827,12 @@ describe('reading a stored entry', () => {
   })
 
   it('keeps the name, the version and the attendance of the adopted loop and nothing else: a start time or a seed is refused by its name (D5)', () => {
-    const adoption = { name: 'careful', version: 'sha256:v1', attendance: 'attended' }
+    const adoption = {
+      name: 'careful',
+      version: 'sha256:v1',
+      attendance: 'attended',
+      closing: 'custody',
+    }
     expect(decodeLoopRecordEntry({ kind: 'adopted', adoption })).toEqual({ ok: ADOPTED })
     for (const field of ['startedAt', 'seed']) {
       const old = { kind: 'adopted', adoption: { ...adoption, [field]: 7 } }
@@ -601,6 +857,7 @@ describe('reading a stored entry', () => {
         name: 'careful',
         version: 'sha256:v1',
         ...(attendance === undefined ? {} : { attendance }),
+        closing: 'custody',
       },
     })
     for (const attendance of ['attended', 'unattended'])
@@ -609,6 +866,52 @@ describe('reading a stored entry', () => {
       expect(decodeLoopRecordEntry(pinned(other)), String(other)).toMatchObject({
         failure: expect.stringContaining('the attendance is unknown'),
       })
+  })
+
+  it('pins what a cancel does with the calls still out: custody or withdraw, and nothing is assumed when it is not said', () => {
+    const pinned = (closing?: unknown) => ({
+      kind: 'adopted',
+      adoption: {
+        name: 'careful',
+        version: 'sha256:v1',
+        attendance: 'unattended',
+        ...(closing === undefined ? {} : { closing }),
+      },
+    })
+    for (const closing of ['custody', 'withdraw'])
+      expect(decodeLoopRecordEntry(pinned(closing))).toEqual({ ok: pinned(closing) })
+    for (const other of [undefined, 'keep', true, null])
+      expect(decodeLoopRecordEntry(pinned(other)), String(other)).toMatchObject({
+        failure: expect.stringContaining('the closing disposition is unknown'),
+      })
+  })
+
+  it('pins a graph handed in with the session by its digest, which is its version; a pin names a loop or a digest, never both or neither', () => {
+    const standing = { attendance: 'unattended', closing: 'withdraw' } as const
+    const delivered: LoopRecordEntry = {
+      kind: 'adopted',
+      adoption: { digest: 'sha256:graph', ...standing },
+    }
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(delivered)))).toEqual({ ok: delivered })
+    expect(view([delivered]).adoption).toEqual({ digest: 'sha256:graph', ...standing })
+    const named = { name: 'careful', version: 'sha256:v1' }
+    for (const adoption of [
+      { ...named, digest: 'sha256:graph', ...standing },
+      { ...standing },
+      { name: 'careful', ...standing },
+      { digest: '', ...standing },
+    ])
+      expect(
+        decodeLoopRecordEntry({ kind: 'adopted', adoption }),
+        JSON.stringify(adoption),
+      ).toMatchObject({
+        failure: expect.any(String),
+      })
+    expect(
+      decodeLoopRecordEntry({ kind: 'adopted', adoption: { digest: '', ...standing } }),
+    ).toEqual({
+      failure: 'the graph digest is not text',
+    })
   })
 })
 
@@ -1265,6 +1568,7 @@ describe('compaction on a loop execution record', () => {
       },
       {
         kind: 'finished',
+        standing: NO_STANDING,
         outcome: {
           kind: 'fail',
           failure: {

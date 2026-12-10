@@ -1056,6 +1056,25 @@
         "reasoning.text:unknown"
       ],
       "answer": "Based on the image provided:\n\n*   The left color is **red**.\n*   The right color is **blue**."
+    },
+    "images-30": {
+      "status": 200,
+      "requestSha256": "0511695f86fe4d66491fcb6ab6dd44e55824f22a149bc3519386ecd7239ff766",
+      "responseSha256": "f4dc48e198afd33d91ab33d20d2559bc363080dc558ad904c272702c89eb1cf8",
+      "requestBytes": 8023,
+      "images": 30,
+      "imageBase64Bytes": 5280,
+      "requestId": "gen-1796649698-rYBu8YlOdymWiNcDbsrl",
+      "provider": "DeepInfra"
+    },
+    "images-31": {
+      "status": 404,
+      "requestSha256": "58d09fc942553be57bf71542314548c97f848b4f8b983f1ce255a24233f72477",
+      "responseSha256": "2ff0fc1f64ae8f1ac714b220de82fe12a930c0926494aa060a089fb8f8a31c3a",
+      "requestBytes": 8281,
+      "images": 31,
+      "imageBase64Bytes": 5456,
+      "error": "No endpoints found for deepseek/deepseek-v4.1-flash. Every candidate endpoint was removed during routing: Filter by Image Support removed deepinfra/fp8/flex, re"
     }
   },
   "coldCalibration": {

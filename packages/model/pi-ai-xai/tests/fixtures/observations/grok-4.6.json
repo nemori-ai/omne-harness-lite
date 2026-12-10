@@ -1,0 +1,2422 @@
+{
+  "observedOn": "2026-12-04",
+  "model": "x-ai/grok-4.6",
+  "providerOrder": [
+    "xai"
+  ],
+  "allowFallbacks": false,
+  "note": "Hashes are of the request and response bodies kept with the probe output; requireParameters says whether the request asked the gateway to refuse parameters the endpoint does not take.",
+  "calibration": [
+    {
+      "name": "system-none",
+      "upstream": 1222,
+      "counted": 53
+    },
+    {
+      "name": "system-short",
+      "upstream": 1228,
+      "counted": 70
+    },
+    {
+      "name": "calib-code",
+      "upstream": 1292,
+      "counted": 123
+    },
+    {
+      "name": "image-base",
+      "upstream": 1231,
+      "counted": 61
+    },
+    {
+      "name": "tool-auto-strict",
+      "upstream": 1310,
+      "counted": 97
+    },
+    {
+      "name": "tools-two",
+      "upstream": 1365,
+      "counted": 139
+    },
+    {
+      "name": "replay-bare",
+      "upstream": 1252,
+      "counted": 116
+    }
+  ],
+  "samples": {
+    "cache-1": {
+      "requireParameters": false,
+      "requestSha256": "57009b0bc3e75415076454c464c244931f6de09a30520ec313d9ff218122b99e",
+      "responseSha256": "e979561d4828ab0feec1444ee766723d9045821a651b76ef719e161bab98aff7",
+      "status": 200,
+      "requestId": "gen-1796362365-XD8U3HXjYLV41Cg0rCEM",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 2603,
+        "completion_tokens": 654,
+        "total_tokens": 3257,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007402,
+          "upstream_inference_prompt_cost": 0.003478,
+          "upstream_inference_completions_cost": 0.003924
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 636,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.007402"
+      }
+    },
+    "cache-2": {
+      "requireParameters": false,
+      "requestSha256": "64312b591d7c475c2c44de9943d7147b37222603d8a291ef6413b8b1cf2f3243",
+      "responseSha256": "b97af9a555fe9451e335992236987c42b85c78f82dfcf7732915fe981f0d05a6",
+      "status": 200,
+      "requestId": "gen-1796362376-oYfdtD69HNDz5d7LRjYA",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 3278,
+        "completion_tokens": 234,
+        "total_tokens": 3512,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 2560,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00412,
+          "upstream_inference_prompt_cost": 0.002716,
+          "upstream_inference_completions_cost": 0.001404
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 217,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00412"
+      }
+    },
+    "cache-3": {
+      "requireParameters": false,
+      "requestSha256": "3a766527d6be1635861f9860a323a7752760bff0784f8d0ce985efee81391b0c",
+      "responseSha256": "c47556a65a8730f28bdfa228273c261f642442c70d816fb563128a7d2cff5645",
+      "status": 200,
+      "requestId": "gen-1796362381-GhwJ0ybzHs0uPWzmYqx5",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 3533,
+        "completion_tokens": 129,
+        "total_tokens": 3662,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 3200,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00304,
+          "upstream_inference_prompt_cost": 0.002266,
+          "upstream_inference_completions_cost": 0.000774
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 111,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00304"
+      }
+    },
+    "cachenobp-1": {
+      "requireParameters": true,
+      "requestSha256": "3ecb1e16336a7711e36d7a2021ac433bc510147fbb285aa355ec6c343c0585e5",
+      "responseSha256": "0a1c3e015a387f2c3284eb4d7039e2daf5e1f9272f506e5ad4e8c76967fe01ae",
+      "status": 200,
+      "requestId": "gen-1796362765-QuUHCEZ8s9rbfglr7ZQZ",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 5323,
+        "completion_tokens": 864,
+        "total_tokens": 6187,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.014102,
+          "upstream_inference_prompt_cost": 0.008918,
+          "upstream_inference_completions_cost": 0.005184
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 851,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.014102"
+      }
+    },
+    "cachenobp-2": {
+      "requireParameters": true,
+      "requestSha256": "7409e1dfdda14e934e017ad2defb4b46d32f7c71cb24a4a068ff64d05d29a8ee",
+      "responseSha256": "12e89532afe856506e22345bd4aacb89801b396f07303fe377f329263a013e45",
+      "status": 200,
+      "requestId": "gen-1796362778-q1pEJHzlhIp68qEw7E3V",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 6208,
+        "completion_tokens": 299,
+        "total_tokens": 6507,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 5248,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.006338,
+          "upstream_inference_prompt_cost": 0.004544,
+          "upstream_inference_completions_cost": 0.001794
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 281,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.006338"
+      }
+    },
+    "cachenobp-3": {
+      "requireParameters": true,
+      "requestSha256": "1edac851de143d90ba629d7c55293e4f9f1dbe1de12814e4a085e9dfa9ce7976",
+      "responseSha256": "dee29a887526f9260f9ad85e4e568d41d0ba1419aa8fdd09d6423b31386e8676",
+      "status": 200,
+      "requestId": "gen-1796362783-CBXDYpfko4X5JS1JZPy2",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 6528,
+        "completion_tokens": 183,
+        "total_tokens": 6711,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 6144,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004938,
+          "upstream_inference_prompt_cost": 0.00384,
+          "upstream_inference_completions_cost": 0.001098
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 163,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.004938"
+      }
+    },
+    "calib-code": {
+      "requireParameters": true,
+      "requestSha256": "2836d9a5761b90fcfa524801aae7a945cc6468a5f555cb4f048ba2ef463233d2",
+      "responseSha256": "845bd360a5932d6e0e4fff86ac38739131fa1a4538c916795ca3c6b704c2c3c4",
+      "status": 200,
+      "requestId": "gen-1796362798-edvYdG2JaidWPBMe0cq5",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1292,
+        "completion_tokens": 210,
+        "total_tokens": 1502,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002116,
+          "upstream_inference_prompt_cost": 0.000856,
+          "upstream_inference_completions_cost": 0.00126
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 177,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002116"
+      }
+    },
+    "calib-plain": {
+      "requireParameters": true,
+      "requestSha256": "8915ed42beed9a18f41c3537efffa067eb58b8c843d85fc2c38b9f8480a5e561",
+      "responseSha256": "b17fd331003c3c2ad7f5a9c09a62a293d8b9822c59133bbe41102c9217e8b715",
+      "status": 200,
+      "requestId": "gen-1796362794-m7CgUcfHNGHtClU2Fgux",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 242,
+        "total_tokens": 1464,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002168,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.001452
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 241,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002168"
+      }
+    },
+    "changed-prefix": {
+      "requireParameters": true,
+      "requestSha256": "1a85c507e8225f65ad8ae4652aea2081d950a783e0a83a274f385d26c6a13854",
+      "responseSha256": "11b1f1e58f6dfa7b98c8e42f431fa587f18bbe1af31f06ef424f5f39473577b8",
+      "status": 200,
+      "requestId": "gen-1796362711-tWryos1qbW5WpMA4S8n4",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1530,
+        "completion_tokens": 627,
+        "total_tokens": 2157,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005094,
+          "upstream_inference_prompt_cost": 0.001332,
+          "upstream_inference_completions_cost": 0.003762
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 619,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.005094"
+      }
+    },
+    "changed-prefix-bare": {
+      "requireParameters": true,
+      "requestSha256": "f2cd1ae229fa6a966e79d523c7537599ef1141b7455e9466f16abfca70cc3f94",
+      "responseSha256": "e08fa3999fa524387f094f5df5ab43010bc7cde6b2aec1991883cff43ffec9b1",
+      "status": 200,
+      "requestId": "gen-1796362722-8Z2JZUmJAo3ZK4a8cG8v",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1259,
+        "completion_tokens": 1171,
+        "total_tokens": 2430,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007816,
+          "upstream_inference_prompt_cost": 0.00079,
+          "upstream_inference_completions_cost": 0.007026
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1164,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.007816"
+      }
+    },
+    "consecutive-user": {
+      "requireParameters": true,
+      "requestSha256": "e0ae03caa86425a1c5863997d9b1a16805f95daff863a3d49933374eeddacb86",
+      "responseSha256": "a02ce001e4ef1e1cc7a3845dc5f0654c7de8b08b754d1835df0d08a26261b95e",
+      "status": 200,
+      "requestId": "gen-1796362601-yMNUNQSPXH8k1WQym0Uk",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1225,
+        "completion_tokens": 713,
+        "total_tokens": 1938,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005,
+          "upstream_inference_prompt_cost": 0.000722,
+          "upstream_inference_completions_cost": 0.004278
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 704,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.005"
+      }
+    },
+    "default": {
+      "requireParameters": false,
+      "requestSha256": "8959870765d799106a411e2580e234da41f8950a5d47fa4bcd6482c2182edeeb",
+      "responseSha256": "f4a89add70ce384a10917c862d5bfe09e64bb34e529a7ce5977a0d217efb5207",
+      "status": 200,
+      "requestId": "gen-1796362254-nDVzzYj28NSSSymFdfKP",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 865,
+        "total_tokens": 2087,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005906,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.00519
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 864,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.005906"
+      }
+    },
+    "effort-high": {
+      "requireParameters": false,
+      "requestSha256": "280266fcf5ae746fbab587ad5770361ed852497a6a7033046cdf1cf4c89c19e1",
+      "responseSha256": "8be310002367b45096380548e568f856ed25b345f47d227bada630ace1a4dac4",
+      "status": 200,
+      "requestId": "gen-1796362279-rOHUuqiRKqoc5JIVXEaX",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 160,
+        "total_tokens": 1382,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001676,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.00096
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 159,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001676"
+      }
+    },
+    "effort-low": {
+      "requireParameters": false,
+      "requestSha256": "3ca99ed126aa8e0bf870de8b5d115db3dc7c87a63e178db7332e4c2b707685b5",
+      "responseSha256": "53b5b9ab962075e60d993033c21e8fdf83d18484054c6012142617421509be9f",
+      "status": 200,
+      "requestId": "gen-1796362268-5ohoa1F9abWwGqbkGzrC",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 492,
+        "total_tokens": 1714,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003668,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.002952
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 491,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.003668"
+      }
+    },
+    "effort-max": {
+      "requireParameters": false,
+      "requestSha256": "7aa5b2e91d42c24aee47fe96589abc105499d393a7aa23612ec53cb326812855",
+      "responseSha256": "7ce57c6b4f6e3aa802508e1366d990f8185e6e896452effc99b72df57f37e11c",
+      "status": 200,
+      "requestId": "gen-1796362286-DQzwHFanttgF3JU4mQiP",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1223,
+        "completion_tokens": 130,
+        "total_tokens": 1353,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001498,
+          "upstream_inference_prompt_cost": 0.000718,
+          "upstream_inference_completions_cost": 0.00078
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 129,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001498"
+      }
+    },
+    "effort-medium": {
+      "requireParameters": false,
+      "requestSha256": "a21945d0a227dc46ddd87f1fc613caad0d7550731c04538950c70cc5f768b3c1",
+      "responseSha256": "1059d9aee80dd2fb8acaed837b9bf1b5c518e0d738f7c7c5a2440a7fa949ffa7",
+      "status": 200,
+      "requestId": "gen-1796362276-vG5I0D9dcwflHhjydRN6",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 134,
+        "total_tokens": 1356,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00152,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.000804
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 133,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00152"
+      }
+    },
+    "effort-minimal": {
+      "requireParameters": false,
+      "requestSha256": "773d5333e753378e897dc2b7c8415c8df54313b6dcba1cb1809e3c5d4c330dfb",
+      "responseSha256": "1c86f9e0a8b24e4f5f8fd0c0be4d564b4c4d20192c121e50c2f9807cac8d8725",
+      "status": 200,
+      "requestId": "gen-1796362267-jBiwwcHbrQvOyDo35aub",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 32,
+        "total_tokens": 1254,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000908,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.000192
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 31,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000908"
+      }
+    },
+    "effort-none": {
+      "requireParameters": false,
+      "requestSha256": "24ccbea8fe7b51842474e22938b69890836b8a24ec6ff9a10f613184712ed283",
+      "responseSha256": "c16ea617ac31c062c094064275186f1393392d5588a283ef34d927341e0fcd32",
+      "status": 400,
+      "error": "Reasoning is mandatory for this endpoint and cannot be disabled."
+    },
+    "effort-xhigh": {
+      "requireParameters": false,
+      "requestSha256": "80e6d0a9eb2ef9ece20dc8bee9f8ab033d0e88bb9196d5f6636a95bc752df157",
+      "responseSha256": "4f274dcb2dfa3f41139dd702fcb7afa6ac0c176d4cab594ccd5f126a80999f41",
+      "status": 200,
+      "requestId": "gen-1796362283-0JLbjRWipbh2gcqJUi8e",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1223,
+        "completion_tokens": 148,
+        "total_tokens": 1371,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001606,
+          "upstream_inference_prompt_cost": 0.000718,
+          "upstream_inference_completions_cost": 0.000888
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 147,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001606"
+      }
+    },
+    "empty-user": {
+      "requireParameters": true,
+      "requestSha256": "4f5bc220b9eea9a8a9199a0aee672e9a88e45e46f06562e1414a4fcd122732ce",
+      "responseSha256": "66f98361358257178a3959fc34a767c7462ea2b03696ca8f0772a203c07eee68",
+      "status": 400,
+      "error": "Input must have at least 1 token."
+    },
+    "ends-with-assistant": {
+      "requireParameters": false,
+      "requestSha256": "e95dc4eddb3fe82f1762100255079dbe6a6700f8d36ec2821018e37ad7a9b068",
+      "responseSha256": "cbca15c1c2def71c4ecd0e5cc6bdee26f1ac03a951e225b8592a3ac469864b25",
+      "status": 200,
+      "requestId": "gen-1796362339-46oU1ESVytp9c3k2cCSo",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1228,
+        "completion_tokens": 178,
+        "total_tokens": 1406,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001796,
+          "upstream_inference_prompt_cost": 0.000728,
+          "upstream_inference_completions_cost": 0.001068
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 177,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001796"
+      }
+    },
+    "image-1024x1024": {
+      "requireParameters": true,
+      "requestSha256": "d1f19b1d3d7002e5ce3460962bdc4fc6a873b12eda4eb6e5416f0f6d2499f862",
+      "responseSha256": "514e23cdc73dfcf1894afc7b9a837024d1b3ebd912da56982474d60f377cd794",
+      "status": 200,
+      "requestId": "gen-1796362835-opJCpt19Tfbnp9dEjWHc",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 2294,
+        "completion_tokens": 203,
+        "total_tokens": 2497,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004078,
+          "upstream_inference_prompt_cost": 0.00286,
+          "upstream_inference_completions_cost": 0.001218
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 199,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.004078"
+      }
+    },
+    "image-2048x2048": {
+      "requireParameters": true,
+      "requestSha256": "29aba23275dc4d51fdbce15babff0956a72741d37bff9002ff96ebfca4520b19",
+      "responseSha256": "d43cdb7a6b109b7b7fc4be9fc875afe3ea55af2fdd9c304d6b1b918ab85796fc",
+      "status": 200,
+      "requestId": "gen-1796362838-SGnozSKjXvoETcspmW52",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 3671,
+        "completion_tokens": 225,
+        "total_tokens": 3896,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.006964,
+          "upstream_inference_prompt_cost": 0.005614,
+          "upstream_inference_completions_cost": 0.00135
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 221,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.006964"
+      }
+    },
+    "image-28x28": {
+      "requireParameters": true,
+      "requestSha256": "4d47d9dac2ab2aef55e5c73d34f19d18d29ad8c88d62d90ad90bd47fa3ead627",
+      "responseSha256": "7f7952c921cc3dcc7835f9180923467c89b0d0c76d011c891b6b1474ec9f6938",
+      "status": 200,
+      "requestId": "gen-1796362806-ulhM1zTKGpHHXuujWHOU",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1271,
+        "completion_tokens": 1374,
+        "total_tokens": 2645,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.009058,
+          "upstream_inference_prompt_cost": 0.000814,
+          "upstream_inference_completions_cost": 0.008244
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1371,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.009058"
+      }
+    },
+    "image-base": {
+      "requireParameters": true,
+      "requestSha256": "6bc03a789fb3bbffb6e25923055a7fc7842c972344a64aa539d6b675c0eb0526",
+      "responseSha256": "16883be5c0c614625a11365140723b63a07c14375d76c14333306e336f112923",
+      "status": 200,
+      "requestId": "gen-1796362801-eCpiXvMg8sPvl8NSL0fk",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1231,
+        "completion_tokens": 248,
+        "total_tokens": 1479,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002222,
+          "upstream_inference_prompt_cost": 0.000734,
+          "upstream_inference_completions_cost": 0.001488
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 243,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002222"
+      }
+    },
+    "image-detail-auto-1024x1024": {
+      "requireParameters": true,
+      "requestSha256": "b2042507b103a9ea1227b3ea69dfdd78347188b9f2f88491f5552cb02b5c9de2",
+      "responseSha256": "67c2a450fbd28a3b4258d1bbb38cdc0c600c609a89594e6e9c6768a34b4c4f59",
+      "status": 200,
+      "requestId": "gen-1796362848-rmq5hFEXhNmkj9KTqynd",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 2294,
+        "completion_tokens": 263,
+        "total_tokens": 2557,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004438,
+          "upstream_inference_prompt_cost": 0.00286,
+          "upstream_inference_completions_cost": 0.001578
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 259,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.004438"
+      }
+    },
+    "length": {
+      "requireParameters": true,
+      "requestSha256": "a01e643bf6095ea335191bbc2263abb77eeb9eb38c32e27cf3c14dabe65b3448",
+      "responseSha256": "89eec6412a47cae027e698c6d4c0d7f5a9581f9ccac6a97f237b521cdefe2626",
+      "status": 200,
+      "requestId": "gen-1796362786-ZAnAuDinLw1lI2GyxJqi",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1245,
+        "completion_tokens": 533,
+        "total_tokens": 1778,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00396,
+          "upstream_inference_prompt_cost": 0.000762,
+          "upstream_inference_completions_cost": 0.003198
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 532,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00396"
+      }
+    },
+    "length-visible": {
+      "requireParameters": true,
+      "requestSha256": "3dbf5230401f334c3dd540c2d1b375fcba20ecf41bfd9bd6f06f4a7c4bdf4272",
+      "responseSha256": "92e50da5ce3448cd44058e309337350afdcae0e2fd5468dd36f753037e01bbdf",
+      "status": 200,
+      "requestId": "gen-1796362883-KwEIEj4PcvpAMDDoUj5i",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "length",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1235,
+        "completion_tokens": 115,
+        "total_tokens": 1350,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001432,
+          "upstream_inference_prompt_cost": 0.000742,
+          "upstream_inference_completions_cost": 0.00069
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 99,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001432"
+      }
+    },
+    "output-schema": {
+      "requireParameters": true,
+      "requestSha256": "99b7c82f8ffcf9a991113d9449ff038251606af1ba9378fe16d4f88181841cca",
+      "responseSha256": "2bc6ee011787b86059d45cc018e67ed6e72b802f0b365e92f3510d6e7db61089",
+      "status": 200,
+      "requestId": "gen-1796362843-dCqy1j5zC8FQHsy6ZaLx",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1290,
+        "completion_tokens": 300,
+        "total_tokens": 1590,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002652,
+          "upstream_inference_prompt_cost": 0.000852,
+          "upstream_inference_completions_cost": 0.0018
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 289,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002652"
+      }
+    },
+    "output-schema-loose": {
+      "requireParameters": false,
+      "requestSha256": "6ef3a585f38b9594d92adc4ba4d21229abc486ccb96b24fa986cee80ec3a5900",
+      "responseSha256": "a53a1c94c450e851d8b1784c3da7d03d8305d6b86e4b809d66455cf5496625c9",
+      "status": 200,
+      "requestId": "gen-1796362857-WOqmA7P8AHpYAnxw7sMi",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1290,
+        "completion_tokens": 292,
+        "total_tokens": 1582,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002412,
+          "upstream_inference_prompt_cost": 0.00066,
+          "upstream_inference_completions_cost": 0.001752
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 281,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002412"
+      }
+    },
+    "reasoning-off": {
+      "requireParameters": false,
+      "requestSha256": "095a341bbd0620deba5cf4ae8ece22a557605e06c94c2c527f013a6c7b2c2980",
+      "responseSha256": "c16ea617ac31c062c094064275186f1393392d5588a283ef34d927341e0fcd32",
+      "status": 400,
+      "error": "Reasoning is mandatory for this endpoint and cannot be disabled."
+    },
+    "reminder-developer": {
+      "requireParameters": true,
+      "requestSha256": "25f7a190c23a7a9b57da69ca2da24c0d33f6b95f0e54278173c57053269be6c3",
+      "responseSha256": "21ae3a2c0806095edd616c9298a88e68c9c96fc1c2e3046cec8dfee79ad44c30",
+      "status": 200,
+      "requestId": "gen-1796362630-QrDey0L15eOGEAU4NWV3",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1253,
+        "completion_tokens": 813,
+        "total_tokens": 2066,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005656,
+          "upstream_inference_prompt_cost": 0.000778,
+          "upstream_inference_completions_cost": 0.004878
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 812,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.005656"
+      }
+    },
+    "reminder-system": {
+      "requireParameters": true,
+      "requestSha256": "46eca7151ad7fd9c369af73a754f9419a363b4bac8fc38320fcb776169245a18",
+      "responseSha256": "c1938dc8c825c6a1f55516da851594e8c52c3a113781a68e02787bb570ee79f4",
+      "status": 200,
+      "requestId": "gen-1796362613-JvQBTi7jrlAoV3ZFLtvp",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1253,
+        "completion_tokens": 999,
+        "total_tokens": 2252,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.006772,
+          "upstream_inference_prompt_cost": 0.000778,
+          "upstream_inference_completions_cost": 0.005994
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 998,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.006772"
+      }
+    },
+    "replay-1": {
+      "requireParameters": false,
+      "requestSha256": "bf18ff40559ffd5b3ad574b8d5fc30ba621529d9f91c14469d8bfb5bb9c7c547",
+      "responseSha256": "f4d2ffae36ecb13037f0b33abbbc5f26bcdeb1a5dd50ad54c1ed7f25a1742629",
+      "status": 200,
+      "requestId": "gen-1796362342-tqi3mGd4AoRY4srmL6S4",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1229,
+        "completion_tokens": 276,
+        "total_tokens": 1505,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002386,
+          "upstream_inference_prompt_cost": 0.00073,
+          "upstream_inference_completions_cost": 0.001656
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 268,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002386"
+      }
+    },
+    "replay-2": {
+      "requireParameters": false,
+      "requestSha256": "0fe6f4642029e96851259bb186bb6d58c38a9eaaae318d0801bfaa509a0b6123",
+      "responseSha256": "dabcee4b2bcabb98066df35b6ee1b268f3d8c3f6ac6addac28ce171a88fb63dc",
+      "status": 200,
+      "requestId": "gen-1796362348-mQKoyr16pXSNvM9fhTKY",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1523,
+        "completion_tokens": 1013,
+        "total_tokens": 2536,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007396,
+          "upstream_inference_prompt_cost": 0.001318,
+          "upstream_inference_completions_cost": 0.006078
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1005,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.007396"
+      }
+    },
+    "replay-bare": {
+      "requireParameters": true,
+      "requestSha256": "7a6805f649034ca447740fe15c3d8834080fbbdfa5b68419e0c945a5476ad328",
+      "responseSha256": "38525d30ae7c749d85d7f131820120de331ef482a7e17b26b1b4c446d29ea5da",
+      "status": 200,
+      "requestId": "gen-1796362667-RQ3oGl6ARZVlBsHRGdN3",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1252,
+        "completion_tokens": 932,
+        "total_tokens": 2184,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.006368,
+          "upstream_inference_prompt_cost": 0.000776,
+          "upstream_inference_completions_cost": 0.005592
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 922,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.006368"
+      }
+    },
+    "replay-corrupt": {
+      "requireParameters": true,
+      "requestSha256": "24d0298d24cd4ffd02a1fb4ed5326de766f883cf6d140bcd92e61771a8117d68",
+      "responseSha256": "e89d46555a6cfeaf7e0bb4fce4bd0433484c86439b2bce70cfe398eb324156d0",
+      "status": 200,
+      "requestId": "gen-1796362691-YvQq4fVWhdeUSUHS1fp8",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1252,
+        "completion_tokens": 1091,
+        "total_tokens": 2343,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007322,
+          "upstream_inference_prompt_cost": 0.000776,
+          "upstream_inference_completions_cost": 0.006546
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1076,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.007322"
+      }
+    },
+    "replay-details": {
+      "requireParameters": true,
+      "requestSha256": "1c4cc96a3f5351cf4f6fa14f708fad182e23d01b51063f70a432f13a846957b3",
+      "responseSha256": "2d5a844a1ba0a0a09bcf7d3d918358fdec195d16299d61671790f30af73a47c8",
+      "status": 200,
+      "requestId": "gen-1796362643-9efJ7RbSiGlnudkeH3g7",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1523,
+        "completion_tokens": 1188,
+        "total_tokens": 2711,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1408,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.008062,
+          "upstream_inference_prompt_cost": 0.000934,
+          "upstream_inference_completions_cost": 0.007128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1179,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.008062"
+      }
+    },
+    "replay-encrypted": {
+      "requireParameters": true,
+      "requestSha256": "4110ec859f8d25394394348160d766f8dc25025a6e7c20bece9d25c65c4a34f6",
+      "responseSha256": "c5fb37a3354151a8e02b2a0f22b9f9d9334afdd7a12b9b050e3e51325ca619e5",
+      "status": 200,
+      "requestId": "gen-1796362683-QV0rsHBPy07aRwQ4hRFT",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1523,
+        "completion_tokens": 455,
+        "total_tokens": 1978,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1408,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003664,
+          "upstream_inference_prompt_cost": 0.000934,
+          "upstream_inference_completions_cost": 0.00273
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 447,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.003664"
+      }
+    },
+    "sampling-seed": {
+      "requireParameters": false,
+      "requestSha256": "f291a4a43903f0ab32eb0ef843fd158dc76b7938813061878fb89e22b7e5022c",
+      "responseSha256": "e394ab0cabc6f2f2b05837a7bf1ee7a74a36462dc9d082786c5806f08d8f4be1",
+      "status": 200,
+      "requestId": "gen-1796362315-NLz1umJY1BbBIMSWG52d",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 139,
+        "total_tokens": 1361,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00155,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.000834
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 138,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00155"
+      }
+    },
+    "sampling-temperature": {
+      "requireParameters": false,
+      "requestSha256": "f39086c1d95e4c0ff23dc22ae6cdb95875b110e1979838ce19492f0936e421ca",
+      "responseSha256": "9cab1858044c172914f96b258d35463bb73a012b2958a27bf9beaa277735603c",
+      "status": 200,
+      "requestId": "gen-1796362288-p0v5GfBxUGqHYJkRRsj4",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 113,
+        "total_tokens": 1335,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001394,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.000678
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 112,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001394"
+      }
+    },
+    "sampling-top_k": {
+      "requireParameters": false,
+      "requestSha256": "d2083baede9dbc9aadc7b0fe08569b992c821406395c344a9be91260938d6ff4",
+      "responseSha256": "538611efe5aa263a81c47a656e8774a82ce134a96cb8b298185f5b097e5e7186",
+      "status": 200,
+      "requestId": "gen-1796362306-dDwotwSMDr9fUCfFWCvu",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 508,
+        "total_tokens": 1730,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003764,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.003048
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 507,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.003764"
+      }
+    },
+    "sampling-top_p": {
+      "requireParameters": false,
+      "requestSha256": "9e3688dc64c31c59fd565e57000d9261aad3d76c78e047f82ec37bb6474708bd",
+      "responseSha256": "99af4d9389acfff3a392ece65dac77620b3bcd3e76943413da89929f5b00364d",
+      "status": 200,
+      "requestId": "gen-1796362292-OmviC6K2yjSvq2mVxnDL",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 846,
+        "total_tokens": 2068,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005792,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.005076
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 845,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.005792"
+      }
+    },
+    "stream-tool": {
+      "requireParameters": true,
+      "requestSha256": "64d1af6fdfc407f01d6ddcb788bbecceb862018e5399aa033469b4c889b71267",
+      "status": 200,
+      "responseSha256": "45ea8f3712d99c78b6e0e578bddbf20552c594620552f3348b3a07b4c2a055fd",
+      "requestId": "gen-1796362742-XnAtcj1DdTndlbshNLwS",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "frames": 21,
+      "finish": "tool_calls",
+      "usage": {
+        "prompt_tokens": 1355,
+        "completion_tokens": 373,
+        "total_tokens": 1728,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00322,
+          "upstream_inference_prompt_cost": 0.000982,
+          "upstream_inference_completions_cost": 0.002238
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 361,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00322"
+      }
+    },
+    "strict-frequency_penalty": {
+      "requireParameters": true,
+      "requestSha256": "fea15f23d02fb975f6f0e2ad328364183d9d49d5c7bef6ecbed243ddc518684a",
+      "responseSha256": "2002220299c2d97d97009606656666dbd8a0a91633c167f45a62074c0e79c9ef",
+      "status": 404,
+      "error": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"
+    },
+    "strict-presence_penalty": {
+      "requireParameters": true,
+      "requestSha256": "a4f5c77065ff76bcb03752bfc0c3d7861a5993b01d759d61511c5448769e8bf8",
+      "responseSha256": "2002220299c2d97d97009606656666dbd8a0a91633c167f45a62074c0e79c9ef",
+      "status": 404,
+      "error": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"
+    },
+    "strict-seed": {
+      "requireParameters": true,
+      "requestSha256": "2593f97c199782b438697eb9c4de6aacc8826fdf79b76544d58f6cbdba75ab21",
+      "responseSha256": "794dc7f9f86679bf8df20c63d2be20d2d59319e6f2432a403feb2e83c86f487f",
+      "status": 200,
+      "requestId": "gen-1796362568-aseCcgItETuzaUTvqmwy",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 211,
+        "total_tokens": 1433,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001982,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.001266
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 210,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001982"
+      }
+    },
+    "strict-stop": {
+      "requireParameters": true,
+      "requestSha256": "1e32acf2385c681ce7d395199b67494dbd84ff30d552458732890bffc9a6d3d0",
+      "responseSha256": "2002220299c2d97d97009606656666dbd8a0a91633c167f45a62074c0e79c9ef",
+      "status": 404,
+      "error": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"
+    },
+    "strict-temperature": {
+      "requireParameters": true,
+      "requestSha256": "5ff65077c67b1ecc1111c1b22d273e28eaf4f0c8da4ef974f14931c28f0725d6",
+      "responseSha256": "c869baee2e79abf9fc162600925bf1c572235ac1c9671605e3a70d1dcf87ac70",
+      "status": 200,
+      "requestId": "gen-1796362559-8iqLCWaghfqr9dEQod3G",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 315,
+        "total_tokens": 1537,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002606,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.00189
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 314,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002606"
+      }
+    },
+    "strict-top_p": {
+      "requireParameters": true,
+      "requestSha256": "8e9fe9e019c6cd117523a2523fd4644bea4aa2642f0a7ca86e27e3a29b87d1cd",
+      "responseSha256": "e0a32bcc9b97d10808ad3b602e7444e407f81046944556958c1b0d03888b3311",
+      "status": 200,
+      "requestId": "gen-1796362564-HId5wpugc6CnUH3jPS9J",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 177,
+        "total_tokens": 1399,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001778,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.001062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 176,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001778"
+      }
+    },
+    "system-none": {
+      "requireParameters": true,
+      "requestSha256": "8915ed42beed9a18f41c3537efffa067eb58b8c843d85fc2c38b9f8480a5e561",
+      "responseSha256": "d359d545ff9ee78c916aab01b6f220dbfb93e691bf06f142ddfb20a980689d1a",
+      "status": 200,
+      "requestId": "gen-1796362596-4kmwNLlw780OUleXMk1t",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1222,
+        "completion_tokens": 171,
+        "total_tokens": 1393,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001742,
+          "upstream_inference_prompt_cost": 0.000716,
+          "upstream_inference_completions_cost": 0.001026
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 170,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001742"
+      }
+    },
+    "system-short": {
+      "requireParameters": true,
+      "requestSha256": "dc26f98f5a2f1f1e4da95e3ee698718640c3948e78a811129155300e1dd5736e",
+      "responseSha256": "04134924b3ae9835ff92ebc33bbc67c61d4069dfc81d7821aacdb979f5b1e38f",
+      "status": 200,
+      "requestId": "gen-1796362599-fCOOeslgWvju7J4UmULo",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1228,
+        "completion_tokens": 64,
+        "total_tokens": 1292,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001112,
+          "upstream_inference_prompt_cost": 0.000728,
+          "upstream_inference_completions_cost": 0.000384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 63,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001112"
+      }
+    },
+    "tool-auto": {
+      "requireParameters": false,
+      "requestSha256": "369cc42143e986050d96a11f292b8d1af9a8a0ffe91085cbffdf422da7684204",
+      "responseSha256": "767ead296d3a90cf9d74e4fba72046dda0f3a05cecd82cd9d7042301d314010c",
+      "status": 200,
+      "requestId": "gen-1796362318-gEZvRlmxZO0vf78lZYh8",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 1310,
+        "completion_tokens": 78,
+        "total_tokens": 1388,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00136,
+          "upstream_inference_prompt_cost": 0.000892,
+          "upstream_inference_completions_cost": 0.000468
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 66,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00136"
+      }
+    },
+    "tool-auto-strict": {
+      "requireParameters": true,
+      "requestSha256": "7984a527fa9d4db36cbebb60b0ef3b74ef457cfb455cf0f8cd2bef2adb545bc8",
+      "responseSha256": "85738c86f8e4188a34feb7c3ef722962229897f8dac75bd75d5d5a227e62f250",
+      "status": 200,
+      "requestId": "gen-1796362572-XksQICVVxQkdy5L7mMWT",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 1310,
+        "completion_tokens": 78,
+        "total_tokens": 1388,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001168,
+          "upstream_inference_prompt_cost": 0.0007,
+          "upstream_inference_completions_cost": 0.000468
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 66,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001168"
+      }
+    },
+    "tool-continuation": {
+      "requireParameters": true,
+      "requestSha256": "5cf416d425a06e72a8aea05642fa33bd9a9e02ba3c9b81919faf24310af6298c",
+      "responseSha256": "669c10ea829accd1801b008d5e234f6b7a45cffba4e5be58525c665efafff807",
+      "status": 200,
+      "requestId": "gen-1796362751-5nm2QPKB4J2JZteKSevm",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1689,
+        "completion_tokens": 70,
+        "total_tokens": 1759,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00207,
+          "upstream_inference_prompt_cost": 0.00165,
+          "upstream_inference_completions_cost": 0.00042
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 61,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00207"
+      }
+    },
+    "tool-continuation-bare": {
+      "requireParameters": true,
+      "requestSha256": "d818bbdd19b3b2d1bf6954d5aa0fd6ed56d128e66632723a3c546f1fbcb4ccf2",
+      "responseSha256": "0684d2a8e37568004f6a2b43066bfef3f56982f018e9d930830c06fe8045c96a",
+      "status": 200,
+      "requestId": "gen-1796362753-nqPYGxVK0RmfCybWSzlK",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1381,
+        "completion_tokens": 334,
+        "total_tokens": 1715,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002846,
+          "upstream_inference_prompt_cost": 0.000842,
+          "upstream_inference_completions_cost": 0.002004
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 325,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002846"
+      }
+    },
+    "tool-continuation-encrypted": {
+      "requireParameters": true,
+      "requestSha256": "e1dd98c1344dbb257448bc20cea86bfd389335b1f4e5b8fcb01d1bcf387cab9c",
+      "responseSha256": "c7ebe663a441926945e513aaac704ef35fcd4c887156e8fb2ffd84ef04d79f9f",
+      "status": 200,
+      "requestId": "gen-1796362757-SSxeqk4UNvbKuujNBFpF",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1689,
+        "completion_tokens": 73,
+        "total_tokens": 1762,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00132,
+          "upstream_inference_prompt_cost": 0.000882,
+          "upstream_inference_completions_cost": 0.000438
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 64,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00132"
+      }
+    },
+    "tool-continuation-textonly": {
+      "requireParameters": true,
+      "requestSha256": "690576c5f552cf425571079b38c94540ef2b06524961a793f535b4118083e8e1",
+      "responseSha256": "53e95f1cfdca55006421a7c5a9e3e7eb33c4502e39c8ffeba14b510fe4efc788",
+      "status": 200,
+      "requestId": "gen-1796362759-pG5y9zIGwZ6Bm31UFYUX",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1381,
+        "completion_tokens": 434,
+        "total_tokens": 1815,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003446,
+          "upstream_inference_prompt_cost": 0.000842,
+          "upstream_inference_completions_cost": 0.002604
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 425,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.003446"
+      }
+    },
+    "tool-first": {
+      "requireParameters": true,
+      "requestSha256": "e59ba2b5ae54d238c23488dd9caa8e07cc5baee5824b7f4214ac9ca02edf24cb",
+      "responseSha256": "c9ac178e0a9777ac7e30f114f50bfdc078014c61e9f1054981b0438bc599b22a",
+      "status": 200,
+      "requestId": "gen-1796362747-PpaSxmItcFpyykjoyYYf",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 1355,
+        "completion_tokens": 317,
+        "total_tokens": 1672,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002692,
+          "upstream_inference_prompt_cost": 0.00079,
+          "upstream_inference_completions_cost": 0.001902
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 305,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002692"
+      }
+    },
+    "tool-forced": {
+      "requireParameters": false,
+      "requestSha256": "8f7540bc0d12a8b6c6dff7f91124d3fc180cb6cad511d1fcd2e816c5872e5201",
+      "responseSha256": "f38eb8d73d8fbadf0f34cac3f15b574344b639c72a67fd08b5718b3a9147aae8",
+      "status": 200,
+      "requestId": "gen-1796362331-hY9npWipi0hf4oNmmXg3",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 1321,
+        "completion_tokens": 155,
+        "total_tokens": 1476,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001844,
+          "upstream_inference_prompt_cost": 0.000914,
+          "upstream_inference_completions_cost": 0.00093
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 143,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001844"
+      }
+    },
+    "tool-name-64": {
+      "requireParameters": true,
+      "requestSha256": "88d330a1f9f80b69009787e3d51fa5f04b85fe455761a0aee030096ea91ae19b",
+      "responseSha256": "70771bfc9a0a008545ff0f85391b609022b5f335a789fb11965a56925da5bae6",
+      "status": 200,
+      "requestId": "gen-1796362854-yJwBEC0aALpnVTkEPkwX",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [
+        "get_weather_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "usage": {
+        "prompt_tokens": 1317,
+        "completion_tokens": 131,
+        "total_tokens": 1448,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001692,
+          "upstream_inference_prompt_cost": 0.000906,
+          "upstream_inference_completions_cost": 0.000786
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 112,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001692"
+      }
+    },
+    "tool-named": {
+      "requireParameters": false,
+      "requestSha256": "577c15af8b4eaa182fca66c9df4c35fdd03528dfa6920a6c50c4e185c42d0a9b",
+      "responseSha256": "0fa080e07ee00d87d7e002470f7df7f6b085d450c6b22e9501e5bfeffa74079d",
+      "status": 200,
+      "requestId": "gen-1796362334-xTZ9xJ3v0NPMJsn3d5da",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 1325,
+        "completion_tokens": 148,
+        "total_tokens": 1473,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001618,
+          "upstream_inference_prompt_cost": 0.00073,
+          "upstream_inference_completions_cost": 0.000888
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 136,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001618"
+      }
+    },
+    "tool-named-other": {
+      "requireParameters": true,
+      "requestSha256": "7b496b7d5209498a49bda97a22ca7d451eb70db08f1941dad772a4cadcfad5cc",
+      "responseSha256": "6c098017566b4a522f2e96d848aab76ba9691c0a826bf4f4f756f1865b46dcf4",
+      "status": 200,
+      "requestId": "gen-1796362592-syPbclPBL6Sdj5cH2HJ2",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [
+        "get_time"
+      ],
+      "usage": {
+        "prompt_tokens": 1380,
+        "completion_tokens": 258,
+        "total_tokens": 1638,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002388,
+          "upstream_inference_prompt_cost": 0.00084,
+          "upstream_inference_completions_cost": 0.001548
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 246,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002388"
+      }
+    },
+    "tool-none": {
+      "requireParameters": false,
+      "requestSha256": "2ca159ab0879c91d15f6da6022a2c8df815f9f3fd476f3bac6f3312e373c98d6",
+      "responseSha256": "a46b592263f2715d7417646305c0c72f6e125e29dafd30df62fcaefba2f66da4",
+      "status": 200,
+      "requestId": "gen-1796362320-lh5CYDbwX6yrgmUuOwKC",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1331,
+        "completion_tokens": 561,
+        "total_tokens": 1892,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004108,
+          "upstream_inference_prompt_cost": 0.000742,
+          "upstream_inference_completions_cost": 0.003366
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 532,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.004108"
+      }
+    },
+    "tool-none-strict": {
+      "requireParameters": true,
+      "requestSha256": "f1d2cd77b943761758fb2ee4a0ef38250d290a69bf6dc866f24002702a041848",
+      "responseSha256": "3af3b7577591463e77212dd6144f9f45fddd7172d4a791973cbab1ab397f2358",
+      "status": 200,
+      "requestId": "gen-1796362574-iDaQQQ7VKfCnF78FI5Sf",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1331,
+        "completion_tokens": 361,
+        "total_tokens": 1692,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002908,
+          "upstream_inference_prompt_cost": 0.000742,
+          "upstream_inference_completions_cost": 0.002166
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 341,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002908"
+      }
+    },
+    "tool-required-plain": {
+      "requireParameters": true,
+      "requestSha256": "ccc313b4f2f8f7c3f521e5f811159688c742a196967737954ae3706b0ee3754d",
+      "responseSha256": "09778659af847bc5c42bd1ca4120742d39bdfdcc795db52e5ac1f8c05524d32c",
+      "status": 200,
+      "requestId": "gen-1796362582-AP8RWaWTVhk1NMbnFNGU",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 1317,
+        "completion_tokens": 587,
+        "total_tokens": 1904,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004428,
+          "upstream_inference_prompt_cost": 0.000906,
+          "upstream_inference_completions_cost": 0.003522
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 576,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.004428"
+      }
+    },
+    "tools-two": {
+      "requireParameters": true,
+      "requestSha256": "1b216830d5e2f4cb9946d0f79b604a6adaa6f6955c9a744eff4ad427b86ada60",
+      "responseSha256": "1f668b4e833b5b34b99df6d96ac40475ad53768d75cbee6ce9b320072eb6b0c8",
+      "status": 200,
+      "requestId": "gen-1796362853-TCUvYRzRPKyPypLTb9gR",
+      "provider": "xAI",
+      "upstreamModel": "x-ai/grok-4.6",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.summary/unknown",
+        "reasoning.encrypted/unknown"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 1365,
+        "completion_tokens": 77,
+        "total_tokens": 1442,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001272,
+          "upstream_inference_prompt_cost": 0.00081,
+          "upstream_inference_completions_cost": 0.000462
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 65,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001272"
+      }
+    }
+  }
+}

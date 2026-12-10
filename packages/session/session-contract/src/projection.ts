@@ -13,6 +13,7 @@ import type {
   CallBinding,
   ControlProgress,
   InputBatch,
+  RunCallRecord,
   RunEnd,
   RunTerminal,
   Waiting,
@@ -34,6 +35,7 @@ import {
 } from './call-state.ts'
 import { validateControlProgress } from './control-state.ts'
 import {
+  callRecordFields,
   equalValue,
   evidenceFields,
   inconsistent,
@@ -43,6 +45,7 @@ import {
   SessionValidationFailure,
   unavailableAt,
 } from './session-validation.ts'
+import { releasedControls } from './control-release.ts'
 import { encodeEntry, type SessionEntry } from './entries.ts'
 import { entries, invalid, originOf, rejected, terminalEntries } from './decision-support.ts'
 
@@ -82,6 +85,7 @@ export type SessionLogConsequence =
       disposition: DurableEvidence
       end: RunEnd | null
     }>
+  | Readonly<{ kind: 'call-recorded'; record: RunCallRecord }>
   | Readonly<{ kind: 'observed' }>
 export type SessionLogObservation = Omit<SessionAccess<never>, 'principal'> &
   Readonly<{
@@ -242,31 +246,24 @@ function projectObservation(
           other: consequence.other,
         })
         break
-      case 'waiting': {
-        const calls = consequence.waiting.flatMap(wait => {
-          if (wait.kind !== 'producer') return []
-          const record = draft.callRegistrations?.find(
-            item =>
-              item.registration.kind === 'associated' &&
-              equalValue(item.registration.binding, wait.binding),
-          )
-          if (record === undefined) missingAt('waiting.registration')
-          return [{ consumption: record.consumption, position: wait.position }]
-        })
+      case 'waiting':
         append({
           kind: 'extension.passage',
           run: observation.run,
-          calls,
+          calls: producerWaits(draft, consequence.waiting),
           other: consequence.waiting.filter(wait => wait.kind !== 'producer'),
         })
         break
-      }
+      case 'call-recorded':
+        callRecordFields(consequence.record)
+        append({ kind: 'run.call-recorded', run: observation.run, record: consequence.record })
+        break
       case 'control':
         validateControlProgress(draft, consequence.progress)
         append({ kind: 'control.progress', progress: consequence.progress, fact: null })
         break
       case 'ended':
-        out.push(...endedEntries(draft, observation, consequence, origin))
+        out.push(...endedEntries(draft, observation, consequence, origin, checked))
         break
       default: {
         const exhaustive: never = consequence
@@ -293,13 +290,31 @@ function projectObservation(
   return entries(out)
 }
 
+function producerWaits(draft: WorkSnapshot, waiting: readonly Waiting[]) {
+  return waiting.flatMap(wait => {
+    if (wait.kind !== 'producer') return []
+    const record = draft.callRegistrations?.find(
+      item =>
+        item.registration.kind === 'associated' &&
+        equalValue(item.registration.binding, wait.binding),
+    )
+    if (record === undefined) missingAt('waiting.registration')
+    return [{ consumption: record.consumption, position: wait.position }]
+  })
+}
+
 // A Run's end: its terminal entries while it is the current Run, an annotation on its history once it is not.
 function endedEntries(
   draft: WorkSnapshot,
   observation: SessionLogObservation,
   consequence: Extract<SessionLogConsequence, { kind: 'ended' }>,
   origin: HistoryEntry['origin'],
+  checked: ReturnType<typeof validateObservation>,
 ): EncodedEntry[] {
+  // The end is the last event: no stop of a call of this Run can be recorded after it.
+  const released = releasedControls(draft, observation.run, checked.context.index.attempts).map(
+    progress => encodeEntry({ kind: 'control.progress', progress, fact: null }, origin),
+  )
   evidenceFields(consequence.disposition, 'ended.disposition')
   if (consequence.cause !== null) evidenceFields(consequence.cause, 'ended.cause')
   const terminal: RunTerminal = {
@@ -307,11 +322,18 @@ function endedEntries(
     outcome: consequence.outcome,
     evidence: consequence.disposition,
   }
-  if (draft.run.kind !== 'active' || draft.run.run !== observation.run)
-    return [encodeEntry({ kind: 'history.annotated', run: observation.run, terminal }, origin)]
+  if (draft.run.kind !== 'active' || draft.run.run !== observation.run) {
+    const standing = consequence.end?.standing
+    const annotation = { kind: 'history.annotated', run: observation.run, terminal } as const
+    const noted = encodeEntry(
+      standing === undefined ? annotation : { ...annotation, standing },
+      origin,
+    )
+    return [noted, ...released]
+  }
   const sequence = observation.sequence
   const entries = terminalEntries(draft, terminal, observation.source, { ...consequence, sequence })
-  return entries.map(entry => ({ ...entry, origin }))
+  return [...entries.map(entry => ({ ...entry, origin })), ...released]
 }
 
 function deferredConsequences(

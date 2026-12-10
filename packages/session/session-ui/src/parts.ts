@@ -185,6 +185,15 @@ export const sessionTranscriptAgentMessage = definePart<MessageDrawing>({
   when: '有回复时',
 })
 
+export const sessionTranscriptCall = definePart({
+  name: 'session.transcript.call',
+  label: '通话转写',
+  summary: '一通通话里两边说的话，按句一行，带它在通话里的时刻',
+  within: 'session.transcript',
+  depths: ['tokens', 'style'],
+  when: '会话里打过通话时',
+})
+
 export const sessionTranscriptBubble = definePart<BubbleDrawing>({
   name: 'session.transcript.bubble',
   label: '气泡',
@@ -239,6 +248,23 @@ export const sessionQueue = definePart({
 
 /** The composer as a drawing gets it: whether a turn runs, and whether nothing is written yet. */
 export type ComposerDrawing = Readonly<{ running: boolean; empty: boolean }>
+
+export const sessionCallBar = definePart({
+  name: 'session.call-bar',
+  label: '通话条',
+  summary: '和输入框同一张纸的上沿：通话的状态与时长、输入来源、专注、静音与挂断',
+  depths: ['tokens', 'style'],
+  when: '这个会话在通话，或上一通没接通、断了时',
+})
+
+export const sessionCallStage = definePart({
+  name: 'session.call-stage',
+  label: '通话的舞台',
+  summary:
+    '专注时对话页头部以下整页换成的舞台：形与它在听在说、交出了几件事、当前这一句，旁边是等你决定的卡',
+  depths: ['tokens', 'style'],
+  when: '接通之后点了「专注」，或这台设备上次选了专注时',
+})
 
 export const sessionComposer = definePart<ComposerDrawing>({
   name: 'session.composer',
@@ -335,11 +361,14 @@ export const sessionParts = [
   sessionTranscriptUserMessage,
   sessionTranscriptAgentMessage,
   sessionTranscriptBubble,
+  sessionTranscriptCall,
   sessionBackdrop,
   sessionTranscriptToolCall,
   sessionTranscriptReasoning,
   sessionTranscriptFailure,
   sessionQueue,
+  sessionCallBar,
+  sessionCallStage,
   sessionComposer,
   sessionComposerInput,
   sessionComposerSend,

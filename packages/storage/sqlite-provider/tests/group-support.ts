@@ -24,7 +24,7 @@ export default {
       case 'exit': process.exit(7)
       case 'hang': Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, facts.ms); break
       case 'probe': {
-        const db = new DatabaseSync(facts.file, { readOnly: true })
+        const db = new DatabaseSync(facts.file, { readOnly: true, timeout: 5000 })
         try {
           const rows = db.prepare('select count(*) n from t_seq').get().n
           const receipts = db.prepare('select count(*) n from _sql_receipt').get().n
@@ -59,7 +59,7 @@ export default {
   execute(facts, port) {
     const n = port.requireFact({ key: 'seq.n', protocol: '1' })
     if (facts.mode === 'probe') {
-      const db = new DatabaseSync(facts.file, { readOnly: true })
+      const db = new DatabaseSync(facts.file, { readOnly: true, timeout: 5000 })
       try {
         const rows = db.prepare('select count(*) n from t_seq').get().n
         return { kind: 'participated', response: { saw: n, rows } }
@@ -224,7 +224,7 @@ export const domainFile = (workspace: Workspace, domain = DOMAIN): string =>
   join(workspace.storageRoot, 'domains', `${Buffer.from(domain).toString('hex')}.sqlite`)
 
 export function readRows(workspace: Workspace, sql: string, domain?: string): unknown[] {
-  const db = new DatabaseSync(domainFile(workspace, domain), { readOnly: true })
+  const db = new DatabaseSync(domainFile(workspace, domain), { readOnly: true, timeout: 5000 })
   try {
     return db.prepare(sql).all()
   } finally {

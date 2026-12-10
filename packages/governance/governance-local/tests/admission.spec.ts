@@ -27,7 +27,7 @@ function setup(required: Qualification[] = []) {
   const request = {
     action: 'contribute' as const,
     scope: structuredClone(scope),
-    declaration: declaration(),
+    declarations: [declaration()],
   }
   const grant: AdmissionGrant = {
     principalRef: standingPrincipalRef(issued.ok),
@@ -35,8 +35,8 @@ function setup(required: Qualification[] = []) {
     action: 'contribute',
     owners: [
       {
-        ownerId: request.declaration.reference.ownerId,
-        enforcementBindings: structuredClone(request.declaration.enforcementBindings),
+        ownerId: request.declarations[0]!.reference.ownerId,
+        enforcementBindings: structuredClone(request.declarations[0]!.enforcementBindings),
       },
     ],
     required,
@@ -87,7 +87,7 @@ it.each([
 ] as const)('refuses an ungranted enforcement %s even under the same publisher', async field => {
   const w = setup()
   const admission = new GovernanceAdmission(w.options)
-  w.request.declaration.enforcementBindings[0]![field] = 'ungranted'
+  w.request.declarations[0]!.enforcementBindings[0]![field] = 'ungranted'
   expect(await admission.check(w.access, w.request)).toEqual({ kind: 'denied' })
 })
 
@@ -99,18 +99,18 @@ it('does not form an owner by enforcement Cartesian product', async () => {
   other.enforcementBindings[0]!.implementationRef = 'other-implementation'
   w.grant.owners.push(other)
   const admission = new GovernanceAdmission(w.options)
-  w.request.declaration.enforcementBindings = structuredClone(other.enforcementBindings)
+  w.request.declarations[0]!.enforcementBindings = structuredClone(other.enforcementBindings)
   expect(await admission.check(w.access, w.request)).toEqual({ kind: 'denied' })
-  w.request.declaration.reference.ownerId = 'other'
+  w.request.declarations[0]!.reference.ownerId = 'other'
   expect(await admission.check(w.access, w.request)).toMatchObject({ kind: 'admitted' })
 })
 
 it('permits a new version within the fixed owner and enforcement delegation', async () => {
   const w = setup()
   const admission = new GovernanceAdmission(w.options)
-  w.request.declaration.reference.version = '2'
+  w.request.declarations[0]!.reference.version = '2'
   expect(await admission.check(w.access, w.request)).toMatchObject({ kind: 'admitted' })
-  w.request.declaration.reference.ownerId = 'unknown'
+  w.request.declarations[0]!.reference.ownerId = 'unknown'
   expect(await admission.check(w.access, w.request)).toEqual({ kind: 'denied' })
 })
 
@@ -264,7 +264,7 @@ it('keeps construction and call inputs fixed across an asynchronous identity che
   const admission = new GovernanceAdmission(w.options)
   w.options.grants.length = 0
   const result = admission.check(w.access, w.request)
-  w.request.declaration.reference.ownerId = 'changed'
+  w.request.declarations[0]!.reference.ownerId = 'changed'
   w.request.scope.logicalServiceId = 'changed'
   pending.resolve()
   const observed = await result
@@ -296,10 +296,10 @@ it('cannot upgrade an initially denied request by rewriting it while Identity wa
     },
   }
   const admission = new GovernanceAdmission(w.options)
-  const originalOwner = w.request.declaration.reference.ownerId
-  w.request.declaration.reference.ownerId = 'ungranted'
+  const originalOwner = w.request.declarations[0]!.reference.ownerId
+  w.request.declarations[0]!.reference.ownerId = 'ungranted'
   const result = admission.check(w.access, w.request)
-  w.request.declaration.reference.ownerId = originalOwner
+  w.request.declarations[0]!.reference.ownerId = originalOwner
   pending.resolve()
   expect(await result).toEqual({ kind: 'denied' })
 })
@@ -347,7 +347,7 @@ it('bounds malformed and excessive input before consulting Identity', async () =
 
 it('does not normalize declaration text before the later publication comparison', async () => {
   const w = setup()
-  w.request.declaration.permissions[0]!.supportedScopes[0]!.description = ' changed text '
+  w.request.declarations[0]!.permissions[0]!.supportedScopes[0]!.description = ' changed text '
   expect(await new GovernanceAdmission(w.options).check(w.access, w.request)).toMatchObject({
     kind: 'invalid-input',
   })

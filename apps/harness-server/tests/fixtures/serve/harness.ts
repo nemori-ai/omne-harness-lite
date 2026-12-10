@@ -19,6 +19,8 @@ export type ServeOnceOptions = Omit<
     stop?: AbortSignal
     /** Runs while the process serves, once its control port is open; the run stops when it settles. */
     serving?: (at: Readonly<{ stateRoot: string }>) => Promise<void>
+    /** Told of each record as it is written. */
+    seen?: (record: S0Record) => void
   }>
 
 export type ServeRun = Readonly<{
@@ -32,7 +34,7 @@ export type ServeRun = Readonly<{
 }>
 
 export async function serveOnce(options: ServeOnceOptions): Promise<ServeRun> {
-  const { readinessTimeoutMs, shutdownDeadlineMs, stopAfterStartup, stop, serving, ...rest } =
+  const { readinessTimeoutMs, shutdownDeadlineMs, stopAfterStartup, stop, serving, seen, ...rest } =
     options
   let served: Promise<void> | undefined
   const stateRoot = realpathSync(mkdtempSync(join(tmpdir(), 'serve-fixture-')))
@@ -54,6 +56,7 @@ export async function serveOnce(options: ServeOnceOptions): Promise<ServeRun> {
       stop: controller.signal,
       write: record => {
         records.push(record)
+        seen?.(record)
         if (record.kind === 'control-port' && serving !== undefined)
           served = serving({ stateRoot }).finally(pass)
         if (record.kind !== 'startup-result') return

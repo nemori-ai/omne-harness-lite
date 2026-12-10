@@ -1,22 +1,27 @@
 import type {
   Access,
+  CompactionFailure,
   CompactionReply,
   CompactionRequest,
   DurableEvidence,
 } from '@omne-harness/agent-contract'
-import { judgeCompaction, judgeMessage, type CompactionContext } from '@omne-harness/message'
+import {
+  judgeCompaction,
+  judgeMessage,
+  type CompactionContext,
+  type Message,
+} from '@omne-harness/message'
 import type * as M from '@omne-harness/model-contract'
 import type { ModelRequestPreparation } from '@omne-harness/model-contract/provider'
-import { succeed } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { planDefaultCompaction } from './default-plan.ts'
+import { assembledFor, fits, inputTokens, measureDefaultInput } from './default-measurement.ts'
+import { fromModel, refusalOutcome } from './default-failures.ts'
 import {
-  assembledFor,
-  fits,
-  inputTokens,
-  measureDefaultInput,
-  measurementUnavailable,
-} from './default-measurement.ts'
-import type { DefaultExecutionState, SummaryOutcome } from './default-state.ts'
+  SUMMARY_CALLED_A_TOOL,
+  type DefaultExecutionState,
+  type SummaryOutcome,
+} from './default-state.ts'
 import { canonical } from './evidence.ts'
 import type { DefaultCompactionConfiguration } from './default-configuration.ts'
 
@@ -28,7 +33,25 @@ const instructionText =
   'Summarize the conversation so far for a later request. Keep the user goals, decisions, ' +
   'facts, file names and open questions. Do not invent anything that is not in the material.'
 
+// A refusal ends the task with its cause; only a failure that may pass is answered as a failure.
+function ended<T>(
+  reply: Outcome<T | SummaryOutcome, CompactionFailure>,
+): Outcome<T | SummaryOutcome, CompactionFailure> {
+  if (!('failure' in reply)) return reply
+  const outcome = refusalOutcome(reply.failure)
+  return outcome === null ? reply : succeed(outcome)
+}
+
 export async function prepareDefaultSummary<P>(
+  options: DefaultPreparation<P>,
+  access: Access<P>,
+  request: CompactionRequest,
+  configuration: DefaultCompactionConfiguration,
+): CompactionReply<DefaultExecutionState | SummaryOutcome> {
+  return ended(await prepareSummary(options, access, request, configuration))
+}
+
+async function prepareSummary<P>(
   options: DefaultPreparation<P>,
   access: Access<P>,
   request: CompactionRequest,
@@ -70,12 +93,12 @@ export async function prepareDefaultSummary<P>(
     throw new TypeError('invalid summary instruction')
   // The instruction is the last message, in the user role: some models refuse a request that
   // ends with their own turn, and the material it summarizes stays as it was in the history.
-  const assembled: M.AssembledModelInput = {
+  const material: M.AssembledModelInput = {
     ...assembledFor(input, [...planned.ok.messages, instruction.ok], false),
     toolChoice: 'none',
     source: request.provider,
   }
-  const measured = await measureDefaultInput(options.resources, access, input, assembled)
+  const measured = await measureDefaultInput(options.resources, access, input, material)
   if ('failure' in measured) return measured
   if (!fits(input, measured.ok, false))
     return succeed({
@@ -84,33 +107,54 @@ export async function prepareDefaultSummary<P>(
       diagnostic:
         'the fixed summary material exceeds the summary model input limit; recursive compaction is disabled',
     })
-  const fixed = await options.requests.prepare({
-    ...access,
-    profile: input.target.profile.profile,
-    required: {
-      modalities: input.target.profile.profile.definition.input,
-      source: input.history.source,
-    },
-    assembled,
-  })
-  if ('failure' in fixed)
-    return fixed.failure.kind === 'invalid'
-      ? succeed({
-          kind: 'failed',
-          reason: 'execution-failed',
-          diagnostic: canonical(fixed.failure),
-        })
-      : measurementUnavailable(canonical(fixed.failure))
+  const original = originalRequest(input, instruction.ok, request.provider)
+  const whole = await measureDefaultInput(options.resources, access, input, original)
+  if ('failure' in whole) return whole
+  const prepare = (assembled: M.AssembledModelInput) =>
+    options.requests.prepare({
+      ...access,
+      profile: input.target.profile.profile,
+      required: {
+        modalities: input.target.profile.profile.definition.input,
+        source: input.history.source,
+      },
+      assembled,
+    })
+  const fixed = await prepare(material)
+  if ('failure' in fixed) return fail(fromModel(fixed.failure, 'compaction-model-preparation'))
+  const shapes = fits(input, whole.ok, false)
+    ? await prepare(original).then(first =>
+        'failure' in first ? first : { ok: { fixed: first.ok, fallback: fixed.ok } },
+      )
+    : { ok: { fixed: fixed.ok } }
+  if ('failure' in shapes) return fail(fromModel(shapes.failure, 'compaction-model-preparation'))
   return succeed({
     version: 1,
     phase: 'running',
     configuration,
-    fixed: fixed.ok,
+    ...shapes.ok,
     coverTo: planned.ok.coverTo,
     retained: planned.ok.retained,
     attempt: 1,
     processed: [],
   })
+}
+
+/** The request of the main loop as it last went out, with the instruction after it: it continues the main loop's last call. */
+function originalRequest(
+  input: CompactionRequest['input'],
+  instruction: Message,
+  provider: M.Adoption,
+): M.AssembledModelInput {
+  const byRef = new Map(input.history.entries.map(entry => [entry.ref, entry]))
+  const entries = input.history.logOrder.flatMap(ref => byRef.get(ref) ?? [])
+  return {
+    ...assembledFor(input, [...entries.flatMap(entry => entry.represented), instruction], true),
+    source: provider,
+    followUp: 'none',
+    change: input.continues?.change ?? 'none',
+    continues: input.continues?.call ?? null,
+  }
 }
 
 export async function processDefaultSummary<P>(
@@ -132,7 +176,10 @@ export async function processDefaultSummary<P>(
     return succeed({
       kind: 'failed',
       reason: 'invalid-output',
-      diagnostic: 'the no-tools summary call returned tool suggestions',
+      diagnostic:
+        state.fallback === undefined
+          ? 'the no-tools summary call returned tool suggestions'
+          : SUMMARY_CALLED_A_TOOL,
     })
   const input = request.input
   const blocks = parts.flatMap(part =>
@@ -185,7 +232,7 @@ export async function processDefaultSummary<P>(
     input,
     assembledFor(input, messages, true),
   )
-  if ('failure' in measured) return measured
+  if ('failure' in measured) return ended<never>(measured)
   return fits(input, measured.ok, true)
     ? succeed({ kind: 'completed', message: candidate.ok })
     : succeed({

@@ -1,0 +1,2289 @@
+{
+  "observedOn": "2026-12-04",
+  "model": "google/gemini-4-argon",
+  "providerOrder": [
+    "google-ai-studio"
+  ],
+  "allowFallbacks": false,
+  "note": "Hashes are of the request and response bodies kept with the probe output; requireParameters says whether the request asked the gateway to refuse parameters the endpoint does not take.",
+  "calibration": [
+    {
+      "name": "system-none",
+      "upstream": 38,
+      "counted": 53
+    },
+    {
+      "name": "system-short",
+      "upstream": 46,
+      "counted": 70
+    },
+    {
+      "name": "calib-code",
+      "upstream": 112,
+      "counted": 123
+    },
+    {
+      "name": "image-base",
+      "upstream": 47,
+      "counted": 61
+    },
+    {
+      "name": "tool-auto-strict",
+      "upstream": 96,
+      "counted": 97
+    },
+    {
+      "name": "tools-two",
+      "upstream": 146,
+      "counted": 139
+    },
+    {
+      "name": "replay-bare",
+      "upstream": 70,
+      "counted": 116
+    }
+  ],
+  "samples": {
+    "cache-1": {
+      "requireParameters": false,
+      "requestSha256": "ba419529af601c2243fa2c1a4338fdd6156d6119b671485723853c291248476a",
+      "responseSha256": "37361bf51f203266541b3c02c15268123e8f6daa2f8585739a5da3dcfa76337c",
+      "status": 200,
+      "requestId": "gen-1796360453-J5osh91gx8cZQxCELtQW",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1440,
+        "completion_tokens": 5,
+        "total_tokens": 1445,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00586,
+          "upstream_inference_prompt_cost": 0.00576,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00586"
+      }
+    },
+    "cache-2": {
+      "requireParameters": false,
+      "requestSha256": "138b083dc6910f592cd5b94d47dfa753ac8bfecefbdb2e20213166e5afb38b70",
+      "responseSha256": "539cc216cbb296365cb1d7e215d14bd810989a9f924dc32fe9b88c7765169731",
+      "status": 200,
+      "requestId": "gen-1796360475-5elxkVOjrwe7f6oivkUY",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1465,
+        "completion_tokens": 5,
+        "total_tokens": 1470,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00596,
+          "upstream_inference_prompt_cost": 0.00586,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00596"
+      }
+    },
+    "cache-3": {
+      "requireParameters": false,
+      "requestSha256": "c862283766eb3efc9ed2dbc623234659ac461d006d6cbee7b66dcd3b42e818f9",
+      "responseSha256": "7937d060d25b0562f4af7bb19ee6a02ce09f9ce2fdf9e9e082628a68f368feae",
+      "status": 200,
+      "requestId": "gen-1796360479-DUyRlF7xmEz7JZhbP0FW",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1490,
+        "completion_tokens": 5,
+        "total_tokens": 1495,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00606,
+          "upstream_inference_prompt_cost": 0.00596,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00606"
+      }
+    },
+    "cachenobp-1": {
+      "requireParameters": true,
+      "requestSha256": "0178d41b88bc6f053ee68b36cba612299f42eb402036ea61c60dfb15ea6b82a0",
+      "responseSha256": "13e5f8114b38996520fdcfe201536394a8b3fa4c31a13068c7a55073fa7cd56b",
+      "status": 200,
+      "requestId": "gen-1796360916-TWafPgCuYeW8SF5mGBFP",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 4159,
+        "completion_tokens": 5,
+        "total_tokens": 4164,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.016736,
+          "upstream_inference_prompt_cost": 0.016636,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.016736"
+      }
+    },
+    "cachenobp-2": {
+      "requireParameters": true,
+      "requestSha256": "cfcf7534e8f30caf5feccc606cc3f9eab67e1b2d5f2d308b61dbfd9d0152f76f",
+      "responseSha256": "1220839f873e2d23d7faa77dd66e7add69361767686b8a612f7a2a52b35bcfe2",
+      "status": 200,
+      "requestId": "gen-1796360922-8CMAJVxNkz3v9tn4wQsw",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 4184,
+        "completion_tokens": 5,
+        "total_tokens": 4189,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 2105,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.008837,
+          "upstream_inference_prompt_cost": 0.008737,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.008837"
+      }
+    },
+    "cachenobp-3": {
+      "requireParameters": true,
+      "requestSha256": "4e00e9b1ba8208de13667855b3fb46f6548b3f2006710870c59afda67be27d45",
+      "responseSha256": "b08f0e122635ea10105c6bb1522bd73d9d7318ea20c1152c7c641f3d4e22e433",
+      "status": 200,
+      "requestId": "gen-1796360926-R7Da2NIqWqNxieFkBLoV",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 4209,
+        "completion_tokens": 5,
+        "total_tokens": 4214,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 2135,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.008823,
+          "upstream_inference_prompt_cost": 0.008723,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.008823"
+      }
+    },
+    "calib-code": {
+      "requireParameters": true,
+      "requestSha256": "a64749fc83b1507fc07809d0c18e7d4c620439e07fd858c71e0a364402c93d75",
+      "responseSha256": "da837a77bcc864f5a29753e28281a3e7c110168bfb0425049daaab1019007932",
+      "status": 200,
+      "requestId": "gen-1796360944-ilcvoSocBurVrkH6K4N2",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 112,
+        "completion_tokens": 33,
+        "total_tokens": 145,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001108,
+          "upstream_inference_prompt_cost": 0.000448,
+          "upstream_inference_completions_cost": 0.00066
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001108"
+      }
+    },
+    "calib-plain": {
+      "requireParameters": true,
+      "requestSha256": "1454b6d3831a3aeefa4ee89ec56ab4207e5e08a7faa95d760e51ea2b173171a8",
+      "responseSha256": "69d89b6008f1664e76098b99cafaa2c65bc06c25701ac4fbc67484efebffb168",
+      "status": 200,
+      "requestId": "gen-1796360938-cphxkIXRfaTjg9BYef74",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "changed-prefix": {
+      "requireParameters": true,
+      "requestSha256": "57f4e62a6f9c77a70bb73cd2916d9394b22b727f2e86770acd8f1b2ee698b026",
+      "responseSha256": "8026e03dae89e325c20568b2176c8115bb9ecfe26568fd2f40e29dc422be99d8",
+      "status": 200,
+      "requestId": "gen-1796360868-GTWyF3lOWtRj3fuGGMou",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 216,
+        "completion_tokens": 64,
+        "total_tokens": 280,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002144,
+          "upstream_inference_prompt_cost": 0.000864,
+          "upstream_inference_completions_cost": 0.00128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 59,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002144"
+      }
+    },
+    "changed-prefix-bare": {
+      "requireParameters": true,
+      "requestSha256": "2fdbf1d2f2e1f7d3f563cadfa1503b1ec8fd7e5ca5a6c02df612bdf96b22eb07",
+      "responseSha256": "d67c27f3693e520eff082b35ed6a136331f886dd92ef5fd138d07e59ddb37c58",
+      "status": 200,
+      "requestId": "gen-1796360873-Lf0bVmc0doQGfll45Wk1",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 79,
+        "completion_tokens": 67,
+        "total_tokens": 146,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001656,
+          "upstream_inference_prompt_cost": 0.000316,
+          "upstream_inference_completions_cost": 0.00134
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 62,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001656"
+      }
+    },
+    "consecutive-user": {
+      "requireParameters": true,
+      "requestSha256": "a6537b31bd17fa3e5299f064300cd686fdce431994c7463b0e77620e529feb93",
+      "responseSha256": "ee888a6ae39c1cb7edf14ee239f9485f4d2385013a475d76c4f5e1c6c922dac9",
+      "status": 200,
+      "requestId": "gen-1796360841-PtuoeYGUdKZ9y7dFIjN5",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 41,
+        "completion_tokens": 5,
+        "total_tokens": 46,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000264,
+          "upstream_inference_prompt_cost": 0.000164,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000264"
+      }
+    },
+    "default": {
+      "requireParameters": false,
+      "requestSha256": "0c5bc7ccf3e7cc31ccc553820a9954fa5c0fadac70cb8fe4236ad0ef61cafd2e",
+      "responseSha256": "d814e652bfbf860291bbe6b0ab307f530bcc44c5de1c473856bf735be1b85b2b",
+      "status": 200,
+      "requestId": "gen-1796360355-toaeX0JvaRNGF42NAPRr",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "effort-high": {
+      "requireParameters": false,
+      "requestSha256": "eb31a0febce715f9eef768ffdf0ef528c7f2293200a555c776f7b14ae4dd40ac",
+      "responseSha256": "937a21a9e6f793963e2c1966e519d2dd704c39243369553e9b62af79aba0f202",
+      "status": 200,
+      "requestId": "gen-1796360381-IYNI4bQYJg0VlfT6UNvd",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 85,
+        "total_tokens": 123,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001852,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0017
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 80,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001852"
+      }
+    },
+    "effort-low": {
+      "requireParameters": false,
+      "requestSha256": "fbccb53392e00df4020054155bab4f625be940d0a71c614fbee3a3278df7e62a",
+      "responseSha256": "2469b04e8e67406ddb6d0950eb0eceb3a982edfe593d388f95a4d8c795f855cc",
+      "status": 200,
+      "requestId": "gen-1796360368-9wNUVFg4Pc43sffXBWfj",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "effort-max": {
+      "requireParameters": false,
+      "requestSha256": "5ce4af6945dc6db31736b91372fb07b06b6c38e6098a330188540fce730d218f",
+      "responseSha256": "7cb5887a12db52d6d5385571a4ee655aff12e2f24dd04090a47a8ff991eebfb8",
+      "status": 200,
+      "requestId": "gen-1796360391-WfYiJG4cdbdg8IgAy7VY",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 97,
+        "total_tokens": 135,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002092,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.00194
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 92,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002092"
+      }
+    },
+    "effort-medium": {
+      "requireParameters": false,
+      "requestSha256": "72fe53d5f23fcdf2986190baaee73db6e2a806e4fe92a20a113f9bf3a2cac230",
+      "responseSha256": "8b11b455a3b91acc43eef3897cdc9701bc2a622f7613ccfd612c9ef47a4867e8",
+      "status": 200,
+      "requestId": "gen-1796360377-px2pokI6pPXDMtZfAJd2",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "effort-minimal": {
+      "requireParameters": false,
+      "requestSha256": "0503abf94399fdf43a98e4576b31c54838240dcd5107354dca3015cfa00ecc11",
+      "responseSha256": "88f6b26378e0e8522807f11271e96cde26bf7b9fc5230eb52ea94964cc0f706f",
+      "status": 200,
+      "requestId": "gen-1796360363-kJ8d5fUBGOhOCt1Mwv6D",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "effort-none": {
+      "requireParameters": false,
+      "requestSha256": "fede227dfe560c5fad18ef4569658d2b107192458d7a85d6dd60ed4a6ea5a5c4",
+      "responseSha256": "c16ea617ac31c062c094064275186f1393392d5588a283ef34d927341e0fcd32",
+      "status": 400,
+      "error": "Reasoning is mandatory for this endpoint and cannot be disabled."
+    },
+    "effort-xhigh": {
+      "requireParameters": false,
+      "requestSha256": "aee997f103ac634f5a5ae09c103a0d0d3262acf8c58b85159dcc408529c34368",
+      "responseSha256": "3a1d7eceab717cfe2ddef8cc6ac0c3af22caf50928289cda6242b65dfa95cee7",
+      "status": 200,
+      "requestId": "gen-1796360385-pdEqhmTCNA6rR7gRuXBs",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 79,
+        "total_tokens": 117,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001732,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.00158
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 74,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001732"
+      }
+    },
+    "empty-user": {
+      "requireParameters": true,
+      "requestSha256": "43ba7da390a7041a7f505451840f3b64e7b88616adabc3af49ea4e47374c8746",
+      "responseSha256": "66f98361358257178a3959fc34a767c7462ea2b03696ca8f0772a203c07eee68",
+      "status": 400,
+      "error": "Input must have at least 1 token."
+    },
+    "ends-with-assistant": {
+      "requireParameters": false,
+      "requestSha256": "0757d99afc5984335618db84ac14492776240831f389a9076d902b4fbf35ccfc",
+      "responseSha256": "d28666480a6a3885ade7a2577a2d1462410bd739ac3cd37e461302f23423e59d",
+      "status": 400,
+      "error": "Provider returned error"
+    },
+    "image-1024x1024": {
+      "requireParameters": true,
+      "requestSha256": "8118dbc0e5260acb78c2b8155e96ba16b4f8a2963aa88c3b3730c066a085d0f9",
+      "responseSha256": "56eb8354a13922909207b5e04882e11be5637ea39c94cc8f2d52d2179c16761f",
+      "status": 200,
+      "requestId": "gen-1796360965-FIEvojLncFTROBP8ah01",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1138,
+        "completion_tokens": 8,
+        "total_tokens": 1146,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004712,
+          "upstream_inference_prompt_cost": 0.004552,
+          "upstream_inference_completions_cost": 0.00016
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.004712"
+      }
+    },
+    "image-2048x2048": {
+      "requireParameters": true,
+      "requestSha256": "edd549d3ed27cff5c1a807d6d1ba4b8fba29b26e9d8eb624fc8604f959704caa",
+      "responseSha256": "616930cb7bf7438d0f83cb737e7128cc0f12d30bcf3b0baa897a9201697ea1dc",
+      "status": 200,
+      "requestId": "gen-1796360970-VlNa4iQQ8iC2Dof4gNJQ",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1138,
+        "completion_tokens": 8,
+        "total_tokens": 1146,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004712,
+          "upstream_inference_prompt_cost": 0.004552,
+          "upstream_inference_completions_cost": 0.00016
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.004712"
+      }
+    },
+    "image-28x28": {
+      "requireParameters": true,
+      "requestSha256": "3139a228315794f270595614ca092ac35042dd43090110363b743e0ac28eaf63",
+      "responseSha256": "24bf02888f1a53887899ec22218a2fc6637fcf6f6150fd93655bd68f8a3b8b15",
+      "status": 200,
+      "requestId": "gen-1796360958-tjWWh7kXQmMctwsvtIAk",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1138,
+        "completion_tokens": 8,
+        "total_tokens": 1146,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004712,
+          "upstream_inference_prompt_cost": 0.004552,
+          "upstream_inference_completions_cost": 0.00016
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.004712"
+      }
+    },
+    "image-base": {
+      "requireParameters": true,
+      "requestSha256": "59305f8e85a3779f4f47cc5e43a82782665bb86dcda81ee860621a7dfd67eb7f",
+      "responseSha256": "0d63550f929ee0ad2a5e2cba08c39b45e1e81d739dc3e575857513c54da92fbc",
+      "status": 200,
+      "requestId": "gen-1796360949-Kv5j8hlMA9uW4hy941io",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 47,
+        "completion_tokens": 31,
+        "total_tokens": 78,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000808,
+          "upstream_inference_prompt_cost": 0.000188,
+          "upstream_inference_completions_cost": 0.00062
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000808"
+      }
+    },
+    "image-detail-auto-1024x1024": {
+      "requireParameters": true,
+      "requestSha256": "a1db13f4aaf1fe736bdc66f0fb52a1fcffadba4997303f83991c9f48348bf883",
+      "responseSha256": "43fdcec5ffe7b4a08e1889d3a94e90f753ac075c77278ae58549d98e91e0f136",
+      "status": 200,
+      "requestId": "gen-1796360982-lllJdmUVlqPEOFfJRlhk",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 1138,
+        "completion_tokens": 8,
+        "total_tokens": 1146,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004712,
+          "upstream_inference_prompt_cost": 0.004552,
+          "upstream_inference_completions_cost": 0.00016
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.004712"
+      }
+    },
+    "length": {
+      "requireParameters": true,
+      "requestSha256": "8de04c7208437914e1b0f034031866df292510b368a673a445c5d17a6c914298",
+      "responseSha256": "81d8babf8ea7e63765b6c598cdfc6c6a11ce3d4819906e604b699480ba0734ea",
+      "status": 200,
+      "requestId": "gen-1796360932-5e9bqq3Cvg1Tku14R0R1",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "length",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 62,
+        "completion_tokens": 16,
+        "total_tokens": 78,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000568,
+          "upstream_inference_prompt_cost": 0.000248,
+          "upstream_inference_completions_cost": 0.00032
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000568"
+      }
+    },
+    "output-schema": {
+      "requireParameters": true,
+      "requestSha256": "bf683b03f3f101a43e5105159d61102215d0e60a5b821c3992fb3fa1346c3918",
+      "responseSha256": "88f7f037e8dda7b9a35512ac1ab9d5a365f0b66a274bafb3877b938641f08fab",
+      "status": 200,
+      "requestId": "gen-1796360977-Ap1TaOZiMTKlp1hyDb1B",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 215,
+        "completion_tokens": 29,
+        "total_tokens": 244,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00144,
+          "upstream_inference_prompt_cost": 0.00086,
+          "upstream_inference_completions_cost": 0.00058
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00144"
+      }
+    },
+    "output-schema-loose": {
+      "requireParameters": false,
+      "requestSha256": "fc3653ab1bcdd458aac8cbbeb93ee4d0ba370fa3b2395b397311501c9d106b48",
+      "responseSha256": "1035d533935300a3520bb7fdbe92dd5a55089f3af6c3a615148a6c3a54bac738",
+      "status": 200,
+      "requestId": "gen-1796360995-ew4WQV1QlulvGXhA8dqY",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 215,
+        "completion_tokens": 29,
+        "total_tokens": 244,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00144,
+          "upstream_inference_prompt_cost": 0.00086,
+          "upstream_inference_completions_cost": 0.00058
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00144"
+      }
+    },
+    "reasoning-off": {
+      "requireParameters": false,
+      "requestSha256": "66c39ddd8e2ad9c04236b7d61f7fdb23d205e104496d5b8a5df87809ae93df21",
+      "responseSha256": "c16ea617ac31c062c094064275186f1393392d5588a283ef34d927341e0fcd32",
+      "status": 400,
+      "error": "Reasoning is mandatory for this endpoint and cannot be disabled."
+    },
+    "reminder-developer": {
+      "requireParameters": true,
+      "requestSha256": "a2b61374417640eaf459744a8a835f8a4684519abe251ef476c4c6d3f0a50185",
+      "responseSha256": "f96456dc96160ed24ecb143d672ba8b775ea220e2ed510d653f10b86a4e7bcdf",
+      "status": 200,
+      "requestId": "gen-1796360849-zrE3xIvriAtJ1vBtfoGV",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 71,
+        "completion_tokens": 6,
+        "total_tokens": 77,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000404,
+          "upstream_inference_prompt_cost": 0.000284,
+          "upstream_inference_completions_cost": 0.00012
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000404"
+      }
+    },
+    "reminder-system": {
+      "requireParameters": true,
+      "requestSha256": "5e1d29e24337b2f2bb9ef6f319b21fdb72da973289c61cd0340798f50943cd15",
+      "responseSha256": "a7669c40d8286b6a6ac02aa10b1f991035ef67ab52ebfab1542c15c4ae13e0b0",
+      "status": 200,
+      "requestId": "gen-1796360845-l69R1Dfv5HpeSWxGSVNK",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 71,
+        "completion_tokens": 6,
+        "total_tokens": 77,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000404,
+          "upstream_inference_prompt_cost": 0.000284,
+          "upstream_inference_completions_cost": 0.00012
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000404"
+      }
+    },
+    "replay-1": {
+      "requireParameters": false,
+      "requestSha256": "a38f11fa876e26e412e43791dff1d0c3cbd472adb5740193ae6acf92eb3f15fc",
+      "responseSha256": "5989cacd738fbc11bb7423e1e200ff72909180965f61d6e4a9fdbd711143b823",
+      "status": 200,
+      "requestId": "gen-1796360441-nNjvsEEWMrGkzKGO78FH",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 45,
+        "completion_tokens": 145,
+        "total_tokens": 190,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00308,
+          "upstream_inference_prompt_cost": 0.00018,
+          "upstream_inference_completions_cost": 0.0029
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 133,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00308"
+      }
+    },
+    "replay-2": {
+      "requireParameters": false,
+      "requestSha256": "a9425c25989278afe1a26a2121f25f08de72d71a8ac1e99a2c6603b51746ba52",
+      "responseSha256": "0e16a59a3d2d87ec345914872f1699fa4b29862da1e7639693bf31042a75ffc3",
+      "status": 200,
+      "requestId": "gen-1796360447-FzAz4298ZcYnYYGlwDK8",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 207,
+        "completion_tokens": 55,
+        "total_tokens": 262,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001928,
+          "upstream_inference_prompt_cost": 0.000828,
+          "upstream_inference_completions_cost": 0.0011
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 50,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001928"
+      }
+    },
+    "replay-bare": {
+      "requireParameters": true,
+      "requestSha256": "808ae13912b0776646fdaf2cf4a0877c7278256d9199a9c30c8322c6cb15b96b",
+      "responseSha256": "05348c0410d1bdb9b887602b6eacad63f0f31de77e2aa08d608957cb6927d647",
+      "status": 200,
+      "requestId": "gen-1796360859-4zlsi3cP3b0g4lOyVJLb",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 70,
+        "completion_tokens": 68,
+        "total_tokens": 138,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00164,
+          "upstream_inference_prompt_cost": 0.00028,
+          "upstream_inference_completions_cost": 0.00136
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 63,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00164"
+      }
+    },
+    "replay-corrupt": {
+      "requireParameters": true,
+      "requestSha256": "ea140cad959eeeb6253233c0ef23303efcf41c429ede195d3edd419cbac945ca",
+      "responseSha256": "4ad8fddb0e586b65418b0bcfa895e343b0be59b45b718fe6b6d6513b4d077b36",
+      "status": 400,
+      "error": "Provider returned error"
+    },
+    "replay-details": {
+      "requireParameters": true,
+      "requestSha256": "4bb1e2dac768cb59d16282f2074fd94b1b83ed0367d10dcbbd538aaee7d0b3b1",
+      "responseSha256": "331fc7322cedb175bbb139c46143faa2367a11e14d135cf346c7dab26533edae",
+      "status": 200,
+      "requestId": "gen-1796360854-0ECvtPd1uwAjDWY5sHX4",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 207,
+        "completion_tokens": 64,
+        "total_tokens": 271,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002108,
+          "upstream_inference_prompt_cost": 0.000828,
+          "upstream_inference_completions_cost": 0.00128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 59,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002108"
+      }
+    },
+    "replay-encrypted": {
+      "requireParameters": true,
+      "requestSha256": "4bb1e2dac768cb59d16282f2074fd94b1b83ed0367d10dcbbd538aaee7d0b3b1",
+      "responseSha256": "cd5db07c4461e821e7f2cb5cfe5f74dbb5b14bed29c3a67cd12535ea909da89a",
+      "status": 200,
+      "requestId": "gen-1796360864-7JJK4cUy6IsUHd5kxALe",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 207,
+        "completion_tokens": 59,
+        "total_tokens": 266,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002008,
+          "upstream_inference_prompt_cost": 0.000828,
+          "upstream_inference_completions_cost": 0.00118
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 54,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.002008"
+      }
+    },
+    "sampling-seed": {
+      "requireParameters": false,
+      "requestSha256": "aa844efba68f3cb6bd71448bb84853487920b3f6378d524eb81640d5a166fc34",
+      "responseSha256": "058f899b8f4927100d69a5c0023868e564f5868e56e33833c32a81486dc7ef75",
+      "status": 200,
+      "requestId": "gen-1796360412-BrYpg6XSvcaliMLZ4V27",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "sampling-temperature": {
+      "requireParameters": false,
+      "requestSha256": "5ad49be3a5c20c5cbcc98d1d204395ace7c5765182196f850cedd8959b9dd7fe",
+      "responseSha256": "2ef676cd2d7be6223536c3c2f24334934da1527509bb44578face99c156c9092",
+      "status": 200,
+      "requestId": "gen-1796360400-XC96UXD13eSA5mtsLXZI",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "sampling-top_k": {
+      "requireParameters": false,
+      "requestSha256": "7e591d0b2f7b91f68d62a2d4fe579a14879a070ec2d85206c7d8ea71884b82ed",
+      "responseSha256": "be583584cd00a7150739afbef0cfc6a594afacbb0c569b87f98db7b73c6756ae",
+      "status": 200,
+      "requestId": "gen-1796360409-sD0MP7MvuT5HZobaNmSN",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "sampling-top_p": {
+      "requireParameters": false,
+      "requestSha256": "825c0434d94adf2b645e513fcdf7222af62a2001068090ad079486be429c493c",
+      "responseSha256": "adaf5a221a9733d76c33503767e19056bde0437f7fa8542583d9ed0d5b0ed791",
+      "status": 200,
+      "requestId": "gen-1796360404-JJAapzEKQlc6HJYFbyL2",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "stream-tool": {
+      "requireParameters": true,
+      "requestSha256": "028455e9a7e0b0e400965313476bdfad4900a259ae0df53d4d7dee172c04500e",
+      "status": 200,
+      "responseSha256": "e560d376cbe7e5099079237ca07cf80d2859601f96b9744e601b31f3fd6118e8",
+      "requestId": "gen-1796360878-ut8OOJKMVTet7jBIGhVW",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "frames": 6,
+      "finish": "tool_calls",
+      "usage": {
+        "prompt_tokens": 140,
+        "completion_tokens": 473,
+        "total_tokens": 613,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.01002,
+          "upstream_inference_prompt_cost": 0.00056,
+          "upstream_inference_completions_cost": 0.00946
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 451,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.01002"
+      }
+    },
+    "strict-frequency_penalty": {
+      "requireParameters": true,
+      "requestSha256": "b477390983ed4233656c5f5d1ae0760ffe9a844be04eb4bf3aa4b89b2b7c9a20",
+      "responseSha256": "c7d5e7ee78019ddb5d6cbf082d6e9d73e2ac92d8edf60635f81762882de41602",
+      "status": 404,
+      "error": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"
+    },
+    "strict-presence_penalty": {
+      "requireParameters": true,
+      "requestSha256": "62ed77dae14b2b8ec543464bdc860a4e6ea7087912ff6ff8ae8949864b1e5ac4",
+      "responseSha256": "c7d5e7ee78019ddb5d6cbf082d6e9d73e2ac92d8edf60635f81762882de41602",
+      "status": 404,
+      "error": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection"
+    },
+    "strict-seed": {
+      "requireParameters": true,
+      "requestSha256": "aa454bfd0fc9a7c6774bc4e76f126cf819306f6ea6edc2beb7caa3e9081f2a07",
+      "responseSha256": "0a7954be137a30b166022f1d898ad48afffb6c7ade3ead768bdf013d12593360",
+      "status": 200,
+      "requestId": "gen-1796360797-jOcWRC6ovPGaUTNviqMO",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "strict-stop": {
+      "requireParameters": true,
+      "requestSha256": "825ac947703858634cc29c693e9b057dff7c108c884541bc7c0506fb92188189",
+      "responseSha256": "e3e6b7d6dc96c682ad56cd7fc20f1a8114e3d8f40da2f87e92290d7a9c54210c",
+      "status": 404,
+      "error": "No endpoints found for google/gemini-4-argon. Every candidate endpoint was removed during routing: Filter by Regional Surcharge removed google-vertex/us; Filter by Tier Endpoint Rows removed google-ai-studio/flex, google-vertex/global/priority, google-ai-studio/priority (Excluded tier endpoint rows "
+    },
+    "strict-temperature": {
+      "requireParameters": true,
+      "requestSha256": "f3c6c85096982da96084802cd155fbe7dd600b78fc1cb10753edc202093d17b0",
+      "responseSha256": "1acb8836890a9f7892c921ff4558543e29e408a0d0d9974e0d23bcc82efdb5f2",
+      "status": 200,
+      "requestId": "gen-1796360789-IAIccshgEqjGgMK9xaCP",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "strict-top_p": {
+      "requireParameters": true,
+      "requestSha256": "fa132c3952e6be01426936f954cca38ea867d82a5166dcddca292621a75da8f0",
+      "responseSha256": "1e87a43d9b7135e303ed9fa8e72fc2cdb9ef041ab2a340db2d567a83b5377ae6",
+      "status": 200,
+      "requestId": "gen-1796360792-Z4sy5gBSCo47kGuffxtG",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "system-none": {
+      "requireParameters": true,
+      "requestSha256": "1454b6d3831a3aeefa4ee89ec56ab4207e5e08a7faa95d760e51ea2b173171a8",
+      "responseSha256": "10272ff79c53da9930b3b273ca5cbc003476d3f490c883a4ced1d72c21c3983c",
+      "status": 200,
+      "requestId": "gen-1796360824-59A7niGB68n0hpT6Mx9w",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 5,
+        "total_tokens": 43,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000252,
+          "upstream_inference_prompt_cost": 0.000152,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000252"
+      }
+    },
+    "system-short": {
+      "requireParameters": true,
+      "requestSha256": "46213455c40edcde53cb4843228a8917985da39ea8f112f5cc03308f461f7b0c",
+      "responseSha256": "bd2b326f94878179287531e2669efad297bc48029c2bc67b446adf62daded9a6",
+      "status": 200,
+      "requestId": "gen-1796360831-r5WkJbtlDUJBHfhk9sGa",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 46,
+        "completion_tokens": 5,
+        "total_tokens": 51,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000284,
+          "upstream_inference_prompt_cost": 0.000184,
+          "upstream_inference_completions_cost": 0.0001
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000284"
+      }
+    },
+    "tool-auto": {
+      "requireParameters": false,
+      "requestSha256": "fd324c45d8272069e7f00013f09f9a1bbb08e624522475bed73c849c1f232921",
+      "responseSha256": "793ddab3de200ca8ec627f66872654e039dca8d3a8e2dfd2fb2cebb849be0699",
+      "status": 200,
+      "requestId": "gen-1796360420-LveUenHvofYpynpQQ6H4",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 96,
+        "completion_tokens": 23,
+        "total_tokens": 119,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000844,
+          "upstream_inference_prompt_cost": 0.000384,
+          "upstream_inference_completions_cost": 0.00046
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000844"
+      }
+    },
+    "tool-auto-strict": {
+      "requireParameters": true,
+      "requestSha256": "756624899351971f62e7ecfb20b9162af75ccb996688312670229db9cc25434e",
+      "responseSha256": "a5611e56c292618f22bf822c482d3c9a03fc993a8b8c4bcaece86b6ca7dd429c",
+      "status": 200,
+      "requestId": "gen-1796360803-HeMCVFoQUsI3e65JkKAc",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 96,
+        "completion_tokens": 23,
+        "total_tokens": 119,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000844,
+          "upstream_inference_prompt_cost": 0.000384,
+          "upstream_inference_completions_cost": 0.00046
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000844"
+      }
+    },
+    "tool-continuation": {
+      "requireParameters": true,
+      "requestSha256": "be1520432de57632dd960217d13f9e646233d1a283b2eab87ce88ca2c2ff0273",
+      "responseSha256": "730b1a30ef1c4b2b1cd60792b3abf70c4115260e417115464d77e675179db840",
+      "status": 200,
+      "requestId": "gen-1796360895-G0g92TzKarNXOsSFAWuU",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 615,
+        "completion_tokens": 215,
+        "total_tokens": 830,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00676,
+          "upstream_inference_prompt_cost": 0.00246,
+          "upstream_inference_completions_cost": 0.0043
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 113,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00676"
+      }
+    },
+    "tool-continuation-bare": {
+      "requireParameters": true,
+      "requestSha256": "6e593b0f7e8c29dbc0af442eeeeb978060be3b9fc087b37841879d9b70bdeda5",
+      "responseSha256": "7c75028809939b679ba8db358d8c6d57b6f1494210d233661f36fe72805d276f",
+      "status": 200,
+      "requestId": "gen-1796360901-RNvjiQs7aQr2Tek8unfE",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 188,
+        "completion_tokens": 49,
+        "total_tokens": 237,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001732,
+          "upstream_inference_prompt_cost": 0.000752,
+          "upstream_inference_completions_cost": 0.00098
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001732"
+      }
+    },
+    "tool-continuation-encrypted": {
+      "requireParameters": true,
+      "requestSha256": "5c6168c6b78ab5fc612bd8fd1b73c3d0f1309416867825b67c57fac020f42f68",
+      "responseSha256": "7ef964beed1e37792e8f7517038d96e2fd726e53ef31e3983b12f67ac86917a4",
+      "status": 200,
+      "requestId": "gen-1796360905-ogp9SsYnplXC4eSZHzH0",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 615,
+        "completion_tokens": 147,
+        "total_tokens": 762,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0054,
+          "upstream_inference_prompt_cost": 0.00246,
+          "upstream_inference_completions_cost": 0.00294
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 71,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.0054"
+      }
+    },
+    "tool-continuation-textonly": {
+      "requireParameters": true,
+      "requestSha256": "7e9191a177c74e68132fdc6c4ed6269b29512afc0ef71118ba6e33939748996d",
+      "responseSha256": "2e86e619d834b0f7ef61981c8f6396ec39013153d379db7b5139738350e89361",
+      "status": 200,
+      "requestId": "gen-1796360911-10M4XLPgxzpgsfh5H8AD",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 188,
+        "completion_tokens": 49,
+        "total_tokens": 237,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001732,
+          "upstream_inference_prompt_cost": 0.000752,
+          "upstream_inference_completions_cost": 0.00098
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001732"
+      }
+    },
+    "tool-first": {
+      "requireParameters": true,
+      "requestSha256": "830c217b74788afed6cc0328aaaded3dd50b94f415adfd05a3f4406dec857ca3",
+      "responseSha256": "24dfbf36c2a4f002fb9c3e22ef465854365ac0ab1c9926460b007fcbfbbf1acc",
+      "status": 200,
+      "requestId": "gen-1796360886-GZGrJWBsb5zdAAFQTyR5",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.text/google-gemini-v1",
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 140,
+        "completion_tokens": 449,
+        "total_tokens": 589,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00954,
+          "upstream_inference_prompt_cost": 0.00056,
+          "upstream_inference_completions_cost": 0.00898
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 427,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.00954"
+      }
+    },
+    "tool-forced": {
+      "requireParameters": false,
+      "requestSha256": "879a57ee664d63683c83cebae9bceea3e0e2096b86ffc9eec074a5e28cef86fb",
+      "responseSha256": "0d0a2f2751c157ad297ba10fc665c2310edcdbd589ffae0dddcd11047a2905bd",
+      "status": 200,
+      "requestId": "gen-1796360430-nQd3qgHU27HFPAP5QkYD",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 96,
+        "completion_tokens": 23,
+        "total_tokens": 119,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000844,
+          "upstream_inference_prompt_cost": 0.000384,
+          "upstream_inference_completions_cost": 0.00046
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000844"
+      }
+    },
+    "tool-name-64": {
+      "requireParameters": true,
+      "requestSha256": "568bc28f975a4002e4e0fca3a41384f809f8fd4ab72a1a5a79c02eb6bc71d00d",
+      "responseSha256": "39ba64259a0278e00f14a4cd7bff3ad404d5aad549b347e3155095de013850aa",
+      "status": 200,
+      "requestId": "gen-1796360992-mqhy3Kbt5kuqtIOgEqW2",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "usage": {
+        "prompt_tokens": 101,
+        "completion_tokens": 28,
+        "total_tokens": 129,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000964,
+          "upstream_inference_prompt_cost": 0.000404,
+          "upstream_inference_completions_cost": 0.00056
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000964"
+      }
+    },
+    "tool-named": {
+      "requireParameters": false,
+      "requestSha256": "c2a100b042d5b7448b80eaab203efc4bc933f1ec466ed21b239dae49ad03e768",
+      "responseSha256": "e82ee313bf13b046d0e25e071b5d99f2f670ddb4087c1653b39cffa8aa8bbf04",
+      "status": 200,
+      "requestId": "gen-1796360435-hWQCZcCvuMxbvup3tqI8",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 96,
+        "completion_tokens": 23,
+        "total_tokens": 119,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000844,
+          "upstream_inference_prompt_cost": 0.000384,
+          "upstream_inference_completions_cost": 0.00046
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000844"
+      }
+    },
+    "tool-named-other": {
+      "requireParameters": true,
+      "requestSha256": "c688951e3498b233881ed09eec589779c10268892c046d375d352185f7860010",
+      "responseSha256": "be65013e2722a7331d755526dde50e930bb662252ab0066625629021d7a9f2ab",
+      "status": 200,
+      "requestId": "gen-1796360820-697hFBdN05LoMHKFax7z",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_time"
+      ],
+      "usage": {
+        "prompt_tokens": 97,
+        "completion_tokens": 23,
+        "total_tokens": 120,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000848,
+          "upstream_inference_prompt_cost": 0.000388,
+          "upstream_inference_completions_cost": 0.00046
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000848"
+      }
+    },
+    "tool-none": {
+      "requireParameters": false,
+      "requestSha256": "1024afd7d1ca0054dcc158edf39bd202e92f9053a2eaf4e388fec020271c1d9a",
+      "responseSha256": "2c83920c51c27ac04c77a9c7c65795ed9e51a0bb262dc96976bd5d30847cd198",
+      "status": 200,
+      "requestId": "gen-1796360423-MGuLSIXBKlVOWkRbFm5b",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 42,
+        "completion_tokens": 47,
+        "total_tokens": 89,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001108,
+          "upstream_inference_prompt_cost": 0.000168,
+          "upstream_inference_completions_cost": 0.00094
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001108"
+      }
+    },
+    "tool-none-strict": {
+      "requireParameters": true,
+      "requestSha256": "fa0e9e609a4b3be557f32b516bf7c4c0ddcb7f4408ffa7960bd75255406379a4",
+      "responseSha256": "22b972e2fc1a120e80b1a62466abfc265436d02cf846626f789f0250f9220ab8",
+      "status": 200,
+      "requestId": "gen-1796360811-tKIbPqVjg1qjgfVdU28C",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [],
+      "usage": {
+        "prompt_tokens": 42,
+        "completion_tokens": 87,
+        "total_tokens": 129,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001908,
+          "upstream_inference_prompt_cost": 0.000168,
+          "upstream_inference_completions_cost": 0.00174
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001908"
+      }
+    },
+    "tool-required-plain": {
+      "requireParameters": true,
+      "requestSha256": "167413d34a0f77478737a564081c7a694dfeb332d54ba7d1c2ae504d359044e9",
+      "responseSha256": "34e5db19e73316208ab7e16f6de27b22193ad08e445aa1321db77f991901b3e0",
+      "status": 200,
+      "requestId": "gen-1796360815-aNEQQCdqzVqbxEICV10z",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 92,
+        "completion_tokens": 22,
+        "total_tokens": 114,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000808,
+          "upstream_inference_prompt_cost": 0.000368,
+          "upstream_inference_completions_cost": 0.00044
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.000808"
+      }
+    },
+    "tools-two": {
+      "requireParameters": true,
+      "requestSha256": "fc3f5dc6bafd262a6ea2052165bc18c49cfe650ced71f38abd06de6eef1b08fc",
+      "responseSha256": "179b795bcb119edea8f18857d3b847b68461a132c614d94abe46ca346f5f49fb",
+      "status": 200,
+      "requestId": "gen-1796360987-UACcqU9x8TmRjoR13fcT",
+      "provider": "Google AI Studio",
+      "upstreamModel": "google/gemini-4-argon",
+      "finish": "tool_calls",
+      "reasoningDetails": [
+        "reasoning.encrypted/google-gemini-v1"
+      ],
+      "toolCalls": [
+        "get_weather"
+      ],
+      "usage": {
+        "prompt_tokens": 146,
+        "completion_tokens": 23,
+        "total_tokens": 169,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001044,
+          "upstream_inference_prompt_cost": 0.000584,
+          "upstream_inference_completions_cost": 0.00046
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        },
+        "cost": "0.001044"
+      }
+    },
+    "body-19mb": {
+      "requireParameters": true,
+      "requestSha256": "62909a87ee9cff8103a7fecb10e3d9fd5c7586941db6da92ab92d6b9e886cfd1",
+      "responseSha256": "173ecd222e8ae1a51ef6a52f91c8904044fce355ca50d293a1f48f3829b3a6fe",
+      "status": 200,
+      "requestId": "gen-1796644009-wvYj0bVa0GakeMwCGmWc",
+      "provider": "Google AI Studio",
+      "requestBytes": 19669855,
+      "usage": {
+        "prompt_tokens": 4302,
+        "cost": 0.017308
+      }
+    },
+    "body-24mb": {
+      "requireParameters": true,
+      "requestSha256": "508f6aeba89f010bb1188c8e6bbb225b80682c8fdebe1535dd68c5dd9bddaa4d",
+      "responseSha256": "06266ef7ee64fbb81f81d589dda3c10cfffc87384792ec71904a18ef39dcc2de",
+      "status": 413,
+      "requestBytes": 24587249,
+      "error": "Request body exceeds the provider maximum size: 24588992 bytes exceeds the 20000000 byte limit for Google AI Studio"
+    }
+  }
+}

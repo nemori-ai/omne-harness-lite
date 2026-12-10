@@ -32,7 +32,7 @@ import { storageCatalog } from './rows/storage/catalog.ts'
 import { copyForkPrefix } from './state-layout-fork.ts'
 import { STATE_LAYOUT } from './state-stamp.ts'
 import { productionStorageCatalog } from './rows/storage/production-catalog.ts'
-import type { TreeRow } from './types.ts'
+import type { PluginRow } from './types.ts'
 
 export const LAYOUT_MARKER_FILE = 'layout.json'
 export const LAYOUT_BACKUP_DIRECTORY = join('backups', 'state-directory-1')
@@ -524,7 +524,7 @@ export async function migrateStateLayout(input: LayoutInput): Promise<LayoutResu
 
 export async function migrateServeState(
   stateRoot: string,
-  rows: readonly TreeRow[],
+  rows: readonly PluginRow[],
 ): Promise<LayoutResult> {
   const storage = rows.find(row => row.id === 'storage' && row.plugin === 'storageRow')
   const sessions = rows.find(

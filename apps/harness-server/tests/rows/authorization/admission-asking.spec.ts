@@ -46,6 +46,7 @@ type Setup = Readonly<{
   express?: (input: unknown) => Promise<'written'>
   resolved?: (input: unknown) => void
   ungated?: true
+  warn?: (line: string) => void
 }>
 
 async function world(setup: Setup = {}) {
@@ -87,6 +88,7 @@ async function world(setup: Setup = {}) {
     ...(setup.searchDestination === undefined
       ? {}
       : { searchDestination: setup.searchDestination }),
+    ...(setup.warn === undefined ? {} : { warn: setup.warn }),
     actionRules: setup.rules ?? rules('Tools', 'ToyEcho'),
     readAdmission: () => allowing,
     readPermission: () => check,
@@ -593,3 +595,59 @@ it.each(['Web', 'Tools'] as const)(
     }
   },
 )
+
+describe('a Web search the tool cannot read', () => {
+  const destination = {
+    basis: 'fixture',
+    fingerprint: 'A',
+    rows: [{ label: '搜索配置', value: 'A' }],
+  } as const
+  const search = (params: unknown) => JSON.stringify({ command: 'search', params })
+
+  it('is judged as any other action, with no search destination, and is not undecidable', async () => {
+    const asked: unknown[] = []
+    const warned: string[] = []
+    const w = await world({
+      rules: rules('Web'),
+      searchDestination: async (_tenant, requested) => {
+        asked.push(requested)
+        return destination
+      },
+      warn: line => warned.push(line),
+    })
+    try {
+      const written = await w.admit('Web', search({ query: 'omne', limit: '8' }))
+      expect(written).toMatchObject({ kind: 'allow' })
+      expect(written).not.toHaveProperty('releaseTarget')
+      expect(asked).toEqual([])
+      expect(await w.admit('Web', search({ query: 'omne', limit: 8 }))).toMatchObject({
+        kind: 'allow',
+        releaseTarget: 'A',
+      })
+      expect(asked).toEqual([{ query: 'omne', limit: 8 }])
+      expect(warned).toEqual([])
+    } finally {
+      await w.forward.close()
+    }
+  })
+
+  it('leaves the reason of every undecidable answer in the log', async () => {
+    const warned: string[] = []
+    const w = await world({
+      rules: rules('Web'),
+      searchDestination: async () => undefined,
+      warn: line => warned.push(line),
+    })
+    try {
+      expect(await w.admit('Web', search({ query: 'omne' }))).toMatchObject({
+        kind: 'undecidable',
+      })
+      expect(warned).toEqual([
+        expect.stringContaining('The selected search configuration is unavailable.'),
+      ])
+      expect(warned[0]).toContain('Web')
+    } finally {
+      await w.forward.close()
+    }
+  })
+})

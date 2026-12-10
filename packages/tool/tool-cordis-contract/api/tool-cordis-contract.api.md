@@ -149,6 +149,7 @@ export declare abstract class ToolRuntimeService<P, B extends ContentBlock> exte
     registerResultReceiver(owner: ConsumerRef['owner'], receiver: ToolResultReceiver<P, B>): () => void;
     protected resultReceiver(owner: ConsumerRef['owner']): ToolResultReceiver<P, B> | undefined;
     abstract readonly invoke: ToolRuntime<P, B>['invoke'];
+    placing?: NonNullable<ToolRuntime<P, B>['placing']>;
     abstract readonly inspect: ToolRuntime<P, B>['inspect'];
     abstract readonly queries: ToolRuntime<P, B>['queries'];
     abstract readonly commands: ToolRuntime<P, B>['commands'];
@@ -356,6 +357,7 @@ export declare abstract class ToolMediaStoreService<P> extends Service implement
     constructor(ctx: Context);
     abstract readonly put: ToolMediaStore<P>['put'];
     abstract readonly hold: ToolMediaStore<P>['hold'];
+    abstract readonly read: ToolMediaStore<P>['read'];
 }
 export declare const toolMediaStoreKey = "toolMediaStore";
 export type ToolPublication = Extract<Awaited<ReturnType<ToolInstanceHost<never>['publish']>>, {

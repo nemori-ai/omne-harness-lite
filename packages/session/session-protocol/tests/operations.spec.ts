@@ -7,6 +7,7 @@ const table = {
   'send-input': { identity: 'login', effect: 'commit', limit: 'input' },
   'interrupt-input': { identity: 'login', effect: 'commit', limit: 'input' },
   'query-send-input': { identity: 'login', effect: 'read', limit: 'small' },
+  'withdraw-input': { identity: 'login', effect: 'commit', limit: 'small' },
   'read-history': { identity: 'login', effect: 'read', limit: 'small' },
   'read-waiting': { identity: 'login', effect: 'read', limit: 'small' },
   'read-pending': { identity: 'login', effect: 'read', limit: 'small' },
@@ -29,6 +30,7 @@ const table = {
   'select-resource': { identity: 'login', effect: 'commit', limit: 'small' },
   'select-loop': { identity: 'login', effect: 'commit', limit: 'small' },
   'read-loop-selection': { identity: 'login', effect: 'read', limit: 'small' },
+  'read-call-record': { identity: 'login', effect: 'read', limit: 'small' },
   'read-permission-mode': { identity: 'login', effect: 'read', limit: 'small' },
   'change-permission-mode': { identity: 'login', effect: 'commit', limit: 'small' },
 } as const
@@ -39,6 +41,7 @@ const outcomes = {
   'send-input': ['limited', 'invalid', 'archived', 'frozen', 'conflict', 'unknown'],
   'interrupt-input': ['limited', 'invalid', 'archived', 'frozen', 'conflict', 'unknown'],
   'query-send-input': ['not-committed', 'unknown'],
+  'withdraw-input': ['unknown'],
   'read-history': ['invalid'],
   'read-waiting': ['invalid'],
   'read-pending': ['invalid'],
@@ -61,6 +64,7 @@ const outcomes = {
   'select-resource': ['invalid', 'archived', 'frozen', 'conflict', 'not-found', 'unknown'],
   'select-loop': ['no-change', 'invalid', 'archived', 'frozen', 'not-found', 'conflict', 'unknown'],
   'read-loop-selection': ['not-found'],
+  'read-call-record': ['not-found'],
   'read-permission-mode': ['invalid'],
   'change-permission-mode': ['invalid', 'no-change', 'conflict', 'unknown'],
 } as const
@@ -69,7 +73,7 @@ const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 const operations = sessionProtocol.operations
 
 describe('session/v1', () => {
-  it('is session major 1 with exactly the twenty-nine operations and one observation', () => {
+  it('is session major 1 with exactly the thirty-one operations and one observation', () => {
     expect(sessionProtocol.name).toBe('session')
     expect(sessionProtocol.major).toBe(1)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())

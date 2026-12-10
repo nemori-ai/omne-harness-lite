@@ -10,6 +10,7 @@ import type {
   AgentJournal,
   AgentJournalEntries,
   AgentLoopJournal,
+  LoopGraphs,
   AgentMaterials,
   AgentReceivedCommits,
   AgentReceivedRecords,
@@ -23,6 +24,7 @@ import type {
 import {
   AgentJournalEntriesService,
   LoopJournalService,
+  LoopGraphsService,
   AgentJournalService,
   AgentMaterialsService,
   AgentReceivedCommitsService,
@@ -44,6 +46,7 @@ import {
   SessionAdoptedRequestsService,
   SessionExecutionLogService,
   sessionAccessCheckKey,
+  sessionDerivedInputsKey,
   sessionKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
@@ -70,11 +73,15 @@ import { adoptedRequestsOf } from './adopted-requests.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
 import { readOpenItems } from './item-read.ts'
 import { readerOf, readOpenExecutions } from './journal-read.ts'
-import { resolveSessionDomain } from './journal-state.ts'
+import { resolveSessionDomain, type JournalStateSource } from './journal-state.ts'
+import { readKeptValue, type KeptBlobsOptions } from './kept-blobs.ts'
+import { SessionKeptValues } from './kept-values.ts'
+import { sessionLoopGraphs } from './loop-graphs.ts'
 import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
 import { readGuidanceHistory } from './guidance-history.ts'
 import { createModelReminders } from './model-reminders.ts'
+import { forwardedWrites } from './journal-writes.ts'
 import type { StepDirectory } from './working-directory-step.ts'
 import type { DescriptorCatalog } from '@omne-harness/runtime-context-contract'
 import {
@@ -90,6 +97,10 @@ export type ExecutionRoutedJournalOptions<P> = SessionLogJournalOptions<P> &
   Readonly<{ routeCacheEntries?: number }>
 
 type Journal<P> = AgentJournal<P>
+const CAPABILITIES: Journal<unknown>['capabilities'] = {
+  coordination: 'coordinated',
+  participants: new Set(['message', 'context-transition', 'custody', 'processed']),
+}
 
 type Materials<P> = AgentMaterials<P, ContentBlock>
 type SessionView<P> = SessionLogJournalProvider<P>
@@ -105,8 +116,8 @@ const unavailable = (diagnostic: string): Failure => ({
 const isSettled = (value: unknown): value is ReceptionSettled =>
   typeof value === 'object' && value !== null && 'kind' in value
 
-async function indexedSession<P>(
-  options: ExecutionRoutedJournalOptions<P>,
+async function indexedSession(
+  options: JournalStateSource,
   tenant: string,
   execution: Scope['execution'],
   action: string,
@@ -218,6 +229,29 @@ function sourced<P, A>(
   return call(journals.forSession({ tenant: input.tenant, session: named.session }).materials)
 }
 
+/** Where the rows kept for a session are read: its own domain when sessions keep theirs apart, found by the session or by its execution. */
+export function keptIn(options: JournalStateSource, unplaced: string): KeptBlobsOptions {
+  const { storage, tenantDomainLookup } = options
+  if (options.sessionDomainLookup === undefined) return { storage, tenantDomainLookup }
+  return {
+    storage,
+    tenantDomainLookup,
+    keptDomain: async (tenant, { session, execution }) => {
+      if (session !== undefined) return resolveSessionDomain(options, tenant, session)
+      if (execution === undefined) return { kind: 'unavailable', diagnostic: unplaced }
+      const of = execution as Scope['execution']
+      const indexed = await indexedSession(options, tenant, of, 'read-loop-graph')
+      if ('ok' in indexed) return resolveSessionDomain(options, tenant, indexed.ok)
+      const diagnostic = `the session of execution ${execution} is not known`
+      return { kind: 'unavailable', diagnostic }
+    },
+  }
+}
+
+export function executionLoopGraphs(options: JournalStateSource): LoopGraphs<unknown> {
+  return sessionLoopGraphs(keptIn(options, 'the graph is asked for without its execution'))
+}
+
 export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalOptions<P>) {
   const journals = createSessionLogJournal<P>(options)
   const limit = options.routeCacheEntries ?? ROUTE_CACHE_ENTRIES
@@ -290,18 +324,10 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
   }
 
   const journal: Journal<P> = {
-    capabilities: {
-      coordination: 'coordinated',
-      participants: new Set(['message', 'context-transition', 'custody', 'processed']),
-    },
-    attach: input => written('attach', input, j => j.attach(input)),
-    detach: input => written('detach', input, j => j.detach(input)),
-    submit: input => written('submit', input, j => j.submit(input)),
-    control: input => written('control', input, j => j.control(input)),
-    acknowledge: input => written('acknowledge', input, j => j.acknowledge(input)),
-    recordResult: input => written('recordResult', input, j => j.recordResult(input)),
-    recordControl: input => written('recordControl', input, j => j.recordControl(input)),
+    capabilities: CAPABILITIES,
+    ...forwardedWrites<P>(written),
     inputs: input => routed('inputs', input, j => j.inputs(input)),
+    reach: input => routed('reach', input, j => j.reach(input)),
     query: input => routed('query', input, j => j.query(input)),
     inputAcceptance: input => routed('inputAcceptance', input, j => j.inputAcceptance(input)),
     output: {
@@ -505,6 +531,15 @@ class SessionLogLoopJournal extends LoopJournalService<unknown> {
   }
 }
 
+class SessionLoopGraphs extends LoopGraphsService<unknown> {
+  readonly read: LoopGraphs<unknown>['read']
+
+  constructor(ctx: Context, graphs: LoopGraphs<unknown>) {
+    super(ctx)
+    this.read = graphs.read
+  }
+}
+
 class SessionLogJournalEntries extends AgentJournalEntriesService<unknown> {
   readonly record: AgentJournalEntries<unknown>['record']
   readonly read: AgentJournalEntries<unknown>['read']
@@ -664,9 +699,11 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
   readonly submit: AgentJournal<unknown>['submit']
   readonly control: AgentJournal<unknown>['control']
   readonly acknowledge: AgentJournal<unknown>['acknowledge']
+  readonly abandon: AgentJournal<unknown>['abandon']
   readonly recordResult: AgentJournal<unknown>['recordResult']
   readonly recordControl: AgentJournal<unknown>['recordControl']
   readonly inputs: AgentJournal<unknown>['inputs']
+  readonly reach: AgentJournal<unknown>['reach']
   readonly query: AgentJournal<unknown>['query']
   readonly inputAcceptance: AgentJournal<unknown>['inputAcceptance']
   readonly output: AgentJournal<unknown>['output']
@@ -691,6 +728,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
       false,
     )
     const routed = createExecutionRoutedJournal<unknown>({
+      derived: { admission: kind => ctx.get(sessionDerivedInputsKey)?.admission(kind) ?? null },
       published: (tenant, session, execution) =>
         announcePublished(ctx, line => logger.warn(line), { tenant, session, execution }),
       fault: diagnostic => logger.error(diagnostic),
@@ -760,9 +798,11 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
     this.submit = journal.submit
     this.control = journal.control
     this.acknowledge = journal.acknowledge
+    this.abandon = journal.abandon
     this.recordResult = journal.recordResult
     this.recordControl = journal.recordControl
     this.inputs = journal.inputs
+    this.reach = journal.reach
     this.query = journal.query
     this.inputAcceptance = journal.inputAcceptance
     this.output = journal.output
@@ -781,6 +821,14 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
         ),
     )
     new SessionLogLoopJournal(ctx, routed.loopJournal)
+    const where = {
+      storage: ctx.storage,
+      tenantDomainLookup: ctx.tenantDomainLookup,
+      ...(sessionDomainLookup === undefined ? {} : { sessionDomainLookup }),
+    }
+    new SessionLoopGraphs(ctx, executionLoopGraphs(where))
+    const kept = keptIn(where, 'the value is asked for without its session')
+    new SessionKeptValues(ctx, input => readKeptValue(kept, input))
     new SessionExecutionStatus(ctx, routed.status)
     new SessionLogJournalEntries(ctx, routed.entries)
     new SessionLogMaterials(ctx, routed.materials)

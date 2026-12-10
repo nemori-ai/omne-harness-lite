@@ -417,6 +417,8 @@ export type ObserveSessionFrame = RuleValue<typeof observeSessionFrame>
 
 const blockPosition = object({ message: { rule: text }, block: { rule: text } })
 
+const loopRefusal = literal('unknown-name', 'disabled', 'not-allowed', 'unfit')
+
 export const sessionProtocol = defineProtocol({
   name: 'session',
   major: 1,
@@ -432,12 +434,29 @@ export const sessionProtocol = defineProtocol({
           model: { rule: text, optional: true },
           resource: { rule: resource, optional: true },
           purpose: { rule: anyText },
+          loop: { rule: text, optional: true, since: 8 },
+          reasoningEffort: { ...modelSelection.reasoningEffort, since: 9 },
         }),
       ),
       outcomes: {
         succeeded: ruleCodec(object({ session: { rule: session }, recovered: { rule: boolean } })),
         limited,
-        invalid: empty,
+        invalid: ruleCodec(
+          object({
+            loop: {
+              rule: object({ reason: { rule: loopRefusal }, detail: { rule: nullable(anyText) } }),
+              optional: true,
+              since: 8,
+            },
+            model: {
+              rule: object({
+                reason: { rule: literal('unsupported-effort', 'effort-without-model') },
+              }),
+              optional: true,
+              since: 9,
+            },
+          }),
+        ),
         conflict: empty,
       },
       countsAsAccess: true,
@@ -516,6 +535,22 @@ export const sessionProtocol = defineProtocol({
       body: ruleCodec(object({ ...target, acceptId: { rule: text } })),
       outcomes: { succeeded: empty, 'not-committed': empty, unknown: true },
       countsAsAccess: true,
+    },
+    'withdraw-input': {
+      identity: 'login',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(object({ ...target, acceptId: { rule: text } })),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            kind: { rule: literal('withdrawn', 'already-accepted') },
+            recovered: { rule: boolean },
+          }),
+        ),
+      },
+      countsAsAccess: true,
+      since: 7,
     },
     'read-history': {
       identity: 'login',
@@ -842,6 +877,7 @@ export const sessionProtocol = defineProtocol({
           object({
             reason: { rule: literal('unknown-name', 'disabled') },
             detail: { rule: nullable(anyText) },
+            refusal: { rule: loopRefusal, optional: true, since: 8 },
           }),
         ),
         archived: empty,
@@ -859,12 +895,29 @@ export const sessionProtocol = defineProtocol({
       body: ruleCodec(object(target)),
       outcomes: {
         succeeded: ruleCodec(
-          object({ loop: { rule: nullable(text) }, revision: { rule: anyText } }),
+          object({
+            loop: { rule: nullable(text) },
+            selected: { rule: literal('none', 'named', 'graph'), optional: true, since: 10 },
+            revision: { rule: anyText },
+          }),
         ),
         'not-found': empty,
       },
       countsAsAccess: true,
       since: 6,
+    },
+    // What a call the loop made of its own was asked and gave back, by its record in this session's history.
+    'read-call-record': {
+      identity: 'login',
+      effect: 'read',
+      limit: 'small',
+      body: ruleCodec(object({ ...target, entry: { rule: text } })),
+      outcomes: {
+        succeeded: ruleCodec(object({ request: { rule: json }, answer: { rule: json } })),
+        'not-found': empty,
+      },
+      countsAsAccess: true,
+      since: 11,
     },
   },
   observations: {

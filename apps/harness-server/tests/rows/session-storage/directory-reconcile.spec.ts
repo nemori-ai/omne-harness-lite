@@ -136,6 +136,24 @@ describe('reconcile operations', () => {
     )
   })
 
+  test('the reason `execution` follows whether an execution record of the session is unsettled, not what the session keeps of itself', () => {
+    const marked = currentOf({ pending: ['controls', 'execution'] })
+    const told = expectedOf({ pending: ['controls'] })
+    const add = { kind: 'pending', row: { tenant: TENANT, reason: 'execution', session: SESSION } }
+    const remove = { ...add, kind: 'pending-remove' }
+    expect(reconcileOps(told, marked, [], true)).toEqual([])
+    expect(reconcileOps(told, marked, [], false)).toEqual([remove])
+    expect(reconcileOps(told, currentOf({ pending: ['controls'] }), [], true)).toEqual([add])
+    expect(reconcileOps(told, currentOf({ pending: ['controls'] }), [], false)).toEqual([])
+  })
+
+  test('when the records cannot be read the reason `execution` is left as the view has it', () => {
+    const told = expectedOf({ pending: [] })
+    expect(reconcileOps(told, currentOf({ pending: ['execution'] }), [], null)).toEqual([])
+    expect(reconcileOps(told, currentOf({ pending: [] }), [], null)).toEqual([])
+    expect(reconcileOps(told, currentOf({ pending: ['execution'] }), [])).toEqual([])
+  })
+
   test('an archive the session no longer holds is removed', () => {
     const current = currentOf({
       archive: {

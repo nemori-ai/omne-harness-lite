@@ -35,21 +35,31 @@ export type RunOfExecution = Readonly<{
   snapshot: WorkSnapshot
 }>
 
-export async function runOfExecution(
-  ports: RunOfExecutionPorts,
-  input: RunOfExecutionInput,
-): Promise<Outcome<RunOfExecution, Failure>> {
-  const unavailable = (diagnostic: string): Outcome<never, Failure> =>
-    fail({ kind: 'unavailable', owner: input.owner, diagnostic })
+export type ExecutionIndexPorts = Pick<
+  RunOfExecutionPorts,
+  'storage' | 'tenantDomainLookup' | 'sessionDomains'
+>
 
-  const tenantText = tenantCodec.encode(input.tenant)
-  if (!tenantText.ok) return fail({ kind: 'denied', action: input.action })
+type IndexedExecution =
+  | Readonly<{ kind: 'row'; row: Readonly<{ session: string; run: string }> | null }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+/** The row of an execution in the execution index of a tenant, the tenant given as text. */
+async function indexedExecution(
+  ports: ExecutionIndexPorts,
+  tenant: string,
+  execution: string,
+): Promise<IndexedExecution> {
+  const unavailable = (diagnostic: string): IndexedExecution => ({
+    kind: 'unavailable',
+    diagnostic,
+  })
   const { storage, tenantDomainLookup } = ports
   if (tenantDomainLookup === undefined)
     return unavailable('the tenant domain lookup is not visible to this row')
   if (storage === undefined) return unavailable('the storage is not visible to this row')
 
-  const domain = await tenantDomainLookup.lookup({ tenant: tenantText.value })
+  const domain = await tenantDomainLookup.lookup({ tenant })
   if (domain.kind === 'unregistered') return unavailable('the tenant has no transaction domain')
   if (domain.kind !== 'ready')
     return unavailable(`the tenant domain cannot be read (${domain.diagnostic})`)
@@ -61,12 +71,36 @@ export async function runOfExecution(
         ? SESSION_EXECUTION_HANDLER
         : SESSION_EXECUTION_SESSION_HANDLER,
     protocol: SESSION_READ_PROTOCOL,
-    tenant: tenantText.value,
-    execution: input.execution,
+    tenant,
+    execution,
   })
   if (read.kind === 'unreadable')
     return unavailable(`the execution index is not readable (${read.reason})`)
   if (read.kind === 'malformed') return unavailable('the execution index row is malformed')
+  return read
+}
+
+export async function sessionOfExecution(
+  ports: ExecutionIndexPorts,
+  tenant: string,
+  execution: string,
+): Promise<string | null | undefined> {
+  const read = await indexedExecution(ports, tenant, execution)
+  if (read.kind !== 'row') return undefined
+  return read.row === null ? null : read.row.session
+}
+
+export async function runOfExecution(
+  ports: RunOfExecutionPorts,
+  input: RunOfExecutionInput,
+): Promise<Outcome<RunOfExecution, Failure>> {
+  const unavailable = (diagnostic: string): Outcome<never, Failure> =>
+    fail({ kind: 'unavailable', owner: input.owner, diagnostic })
+
+  const tenantText = tenantCodec.encode(input.tenant)
+  if (!tenantText.ok) return fail({ kind: 'denied', action: input.action })
+  const read = await indexedExecution(ports, tenantText.value, input.execution)
+  if (read.kind === 'unavailable') return unavailable(read.diagnostic)
   const indexed = read.row
   if (indexed === null)
     return unavailable('the execution is not in the execution index of the tenant')

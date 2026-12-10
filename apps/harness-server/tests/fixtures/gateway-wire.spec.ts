@@ -50,6 +50,7 @@ const PARAMETERS: ParameterTable = {
   seed: UNSUPPORTED,
   'frequency-penalty': UNSUPPORTED,
   'presence-penalty': UNSUPPORTED,
+  'output-schema': UNSUPPORTED,
 }
 
 const HEAD = {
@@ -499,7 +500,7 @@ describe('renderReply: an error in the stream', () => {
     const body = rendered(RESPONSES, failing)
     expect(body).toContain('"type":"error","code":"server_error","message":"upstream went away"')
     expect((await decode(RESPONSES, body)).termination).toMatchObject({
-      termination: { kind: 'failed', fault: { diagnostic: 'in-band-error' } },
+      termination: { kind: 'failed', fault: { diagnostic: 'in-band-error: upstream went away' } },
     })
   })
 
@@ -509,7 +510,7 @@ describe('renderReply: an error in the stream', () => {
       'event: error\ndata: {"type":"error","error":{"code":"server_error","message":"upstream went away"}}',
     )
     expect((await decode(MESSAGES, body)).termination).toMatchObject({
-      termination: { kind: 'failed', fault: { diagnostic: 'in-band-error' } },
+      termination: { kind: 'failed', fault: { diagnostic: 'in-band-error: upstream went away' } },
     })
   })
 })
@@ -800,6 +801,8 @@ describe('startModelGateway: the script reads chat, the release gets the interfa
       expect(seen).toEqual([
         {
           index: 0,
+          method: 'POST',
+          origin: new URL(gateway.url).origin,
           body: chatRequestOf(RESPONSES, raw),
           rawBody: raw,
           path: '/api/v1/chat/completions',

@@ -35,6 +35,28 @@ function admittedSourceOf(
   return source
 }
 
+/** The most bytes of JSON what a producer said of an input may take. */
+export const MAX_INPUT_SAID_BYTES = 1_048_576
+
+const isData = (value: unknown): boolean =>
+  value === null ||
+  typeof value === 'string' ||
+  typeof value === 'boolean' ||
+  (typeof value === 'number' && Number.isFinite(value)) ||
+  (Array.isArray(value)
+    ? value.every(isData)
+    : typeof value === 'object' &&
+      Object.getPrototypeOf(value) === Object.prototype &&
+      Object.values(value).every(isData))
+
+function saidRefusal(said: unknown): string | null {
+  if (said === undefined) return null
+  if (!isData(said)) return 'not JSON data'
+  return Buffer.byteLength(JSON.stringify(said)) > MAX_INPUT_SAID_BYTES
+    ? `more than ${MAX_INPUT_SAID_BYTES} bytes of JSON`
+    : null
+}
+
 type Admitted = Readonly<{ source: AdmittedSource }>
 type Intake = Readonly<{ reads: DecideReads; limits: SessionIntakeLimits }>
 
@@ -47,6 +69,8 @@ export function admitInput(
 ): Admitted | Decision {
   const source = admittedSourceOf(input, intake.reads, field)
   if ('kind' in source) return source
+  const said = saidRefusal(input.said)
+  if (said !== null) return invalid(`${field}.said`, said)
   if (!source.countsTowardCapacity) return { source }
   const limits = budgetLimits(intake.reads.intake?.budget, pending, intake.limits)
   if (typeof limits === 'string')

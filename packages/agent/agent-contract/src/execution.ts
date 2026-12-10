@@ -14,6 +14,7 @@ import type {
 } from './evaluation.ts'
 import type { LoopExtensionDeclaration } from './extensions.ts'
 import type { LoopAttendance } from './loop-unattended.ts'
+import type { LoopCallAnswer, LoopClosing, LoopData } from './loop-record-shape.ts'
 import type {
   Access,
   Adoption,
@@ -31,6 +32,7 @@ import type {
   PassageId,
 } from './identity.ts'
 import type { AgentJournalEntry } from './receiving.ts'
+import type { LoopStandingObservation } from './loop-standing.ts'
 
 export type ExecutionState =
   | Readonly<{ kind: 'reconciling' | 'advancing' }>
@@ -79,10 +81,11 @@ export type ExecutionControl =
   // Each Tool control asks Tool for one intent. An urgent input sends `release-tool`; a
   // cancellation sends `withdraw-tool`.
   | Readonly<{
-      kind: 'interrupt-tool' | 'background-tool' | 'release-tool' | 'withdraw-tool'
+      kind: 'interrupt-tool' | 'background-tool' | 'release-tool'
       call: T.ToolCallId
       reason: DurableEvidence
     }>
+  | Readonly<{ kind: 'withdraw-tool'; call: T.ToolCallId; reason: DurableEvidence; reach?: 'all' }>
   | Readonly<{ kind: 'cancel'; reason: DurableEvidence }>
   | Readonly<{ kind: 'suspend'; reason: DurableEvidence }>
 export type ControlStage =
@@ -167,6 +170,13 @@ export type AgentEventBody =
       basis: DurableEvidence
     }>
   | Readonly<{ kind: 'unassociated'; consumption: ConsumptionId; basis: DurableEvidence }>
+  | Readonly<{
+      kind: 'call-recorded'
+      call: number
+      node: string
+      request: LoopData
+      answer: LoopCallAnswer
+    }>
 export type AgentEvent = Readonly<{
   execution: AgentExecutionId
   sequence: string
@@ -213,6 +223,7 @@ export interface AgentRuntime<P> {
         initial: InitialInputs
         grant: DurableEvidence | null
         attendance: LoopAttendance
+        closing?: LoopClosing
       }>,
   ): Reply<AgentExecutionHandle<P>>
   resume(
@@ -229,6 +240,9 @@ export type AgentObservation =
 export interface AgentHandle<P> {
   readonly instance: AgentInstanceId
   observe(input: Access<P> & Readonly<{ signal: AbortSignal }>): AsyncIterable<AgentObservation>
+  standing?(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId; signal: AbortSignal }>,
+  ): AsyncIterable<LoopStandingObservation>
 }
 export interface AgentDirectory<P> {
   resolve(input: Access<P> & Readonly<{ instance: AgentInstanceId }>): Reply<AgentRuntime<P>>

@@ -75,7 +75,7 @@ function tablesHolding(root: string, text: string): string[] {
   return readdirSync(directory)
     .filter(name => name.endsWith('.sqlite'))
     .flatMap(file => {
-      const sql = new DatabaseSync(`${directory}/${file}`, { readOnly: true })
+      const sql = new DatabaseSync(`${directory}/${file}`, { readOnly: true, timeout: 5000 })
       try {
         return sql
           .prepare("SELECT name FROM sqlite_schema WHERE type = 'table'")

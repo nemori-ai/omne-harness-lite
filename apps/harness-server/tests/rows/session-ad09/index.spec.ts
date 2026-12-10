@@ -74,6 +74,7 @@ describe('the session-ad09 row: declaration', () => {
     expect(rowDeclarationOf(sessionAd09Row)).toEqual({
       row: 'session-ad09',
       implementation: 'real',
+      swap: 'rerun',
       manifest: {
         provides: ['sessionIdentity'],
         injects: ['principalVerifier'],

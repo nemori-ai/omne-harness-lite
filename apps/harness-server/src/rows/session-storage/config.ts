@@ -28,6 +28,8 @@ export const sessionStorageRowConfigSchema = z.strictObject({
   tenantBudget: z.boolean().default(false),
   /** Which execution slot this process holds; model and tool facts of a tenant live in its domain. */
   slot: z.string().min(1).max(120).default('local'),
+  /** A worker of a daemon: the directory is kept by the storage service on this socket, not here. */
+  directoryService: z.strictObject({ socket: z.string().min(1) }).optional(),
 })
 
 export type SessionStorageRowConfig = z.infer<typeof sessionStorageRowConfigSchema>

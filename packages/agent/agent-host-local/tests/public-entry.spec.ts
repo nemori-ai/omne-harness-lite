@@ -6,6 +6,7 @@ it('root entry exposes the independent host receiver and its retained state', as
     'agentPortrait',
     'createLocalModelReceiver',
     'createLocalToolReceiver',
+    'createLoopNamedCalls',
     'createModelReceiverState',
     'createToolReceiverState',
     'drawAgentPortrait',

@@ -150,6 +150,10 @@ function contentPart(
     return heard === null ? unsupported(path, adapter) : { ok: { type: 'audio', ...heard } }
   }
   if (block.kind === 'file') return filePart(block, path, senses, adapter, media)
+  if (block.kind === 'image' && 'ref' in block) {
+    const left = media.omitted(block)
+    if (left !== null) return { ok: { type: 'text', text: left } }
+  }
   const { image } = senses
   const sent = sentImage(block, image?.mediaTypes, media)
   if (sent === null || image === null) return unsupported(path, adapter)
@@ -626,7 +630,7 @@ export function messagesJson(
   target: CacheTarget | null,
 ): JsonValue {
   const cache =
-    wire.cache.kind === 'last-message'
+    wire.cache.kind === 'explicit'
       ? object({ type: text('ephemeral'), ttl: text(wire.cache.ttl) })
       : object({})
   return list(

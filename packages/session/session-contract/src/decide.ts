@@ -1,3 +1,5 @@
+import { initialLoopProblem, loopChoiceProblem } from './loop-selection.ts'
+import { declaredEntries } from './declared-entries.ts'
 import { decideModelProjection } from './model-projection.ts'
 import { acceptedOrdinary } from './accepted-ordinary.ts'
 import { validSelectionEffort } from './control-values.ts'
@@ -10,9 +12,10 @@ import {
   type SessionIntakeLimits,
 } from './intake.ts'
 import { decideTodos } from './decide-todos.ts'
+import { decideAccept } from './decide-accept.ts'
 import { decideDelivery } from './decide-delivery.ts'
 import { requiredWorkEntries } from './work-entry-state.ts'
-import { decodeEntries, type SessionEntry } from './entries.ts'
+import { decodeEntries } from './entries.ts'
 import { validateFrontierBatch } from './frontier-state.ts'
 import { SessionValidationFailure } from './session-validation.ts'
 import { CallConflict } from './call-state.ts'
@@ -31,6 +34,7 @@ import type {
   DeclarationChange,
   RoutedInput,
   RunTerminal,
+  SessionCreation,
   WorkSnapshot,
 } from './values.ts'
 import type { HistoryEntry, ProducerFact } from './faces.ts'
@@ -48,7 +52,6 @@ import {
   judgeRunStart,
   reloadRefusal,
   resolveOperation,
-  routeInput,
   type DecideReads,
   type Decision,
   type EncodedEntry,
@@ -68,7 +71,9 @@ import {
   adoptionEntries,
   adoptionNoted,
   completeEvidence,
+  sessionOrigin,
 } from './decision-support.ts'
+import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
 import { judgeSelected } from './judge-selected.ts'
 import { judgeFork, judgeStanding } from './standing.ts'
 import { closingEntries } from './run-closure.ts'
@@ -106,10 +111,6 @@ export function executionIdOf(run: RunId): string {
   return `${run}/execution`
 }
 
-function sessionOrigin(source: DurableEvidence, via: Origin['via'] = 'direct'): Origin {
-  return { owner: 'session', via, source }
-}
-
 function commandEvidence(operation: SessionOperationId, what: string): DurableEvidence {
   return {
     owner: '@omne-harness/session-contract',
@@ -117,6 +118,17 @@ function commandEvidence(operation: SessionOperationId, what: string): DurableEv
     revision: '1',
     digest: `sha256:${digestOf({ operation, what })}`,
   }
+}
+
+/** The model and the loop a creation starts with each carry a name and the evidence of the judgment that let them in. */
+function initialSelectionsRefusal(creation: SessionCreation): Decision | null {
+  const { initialModelSelection: model, initialLoop: loop } = creation
+  if (model !== undefined && (!model.name || !completeEvidence(model.basis)))
+    return invalid('creation.initialModelSelection', 'empty name or incomplete evidence')
+  if (!validSelectionEffort(model?.reasoningEffort))
+    return invalid('creation.initialModelSelection.reasoningEffort', 'invalid reasoning effort')
+  const wrong = initialLoopProblem(loop)
+  return wrong === null ? null : invalid(wrong.field, wrong.reason)
 }
 
 function decideCreate(
@@ -134,11 +146,8 @@ function decideCreate(
   if (emptyAdoption(creation.execution)) return invalid('creation.execution', 'incomplete adoption')
   if (emptyAdoption(creation.entryContract))
     return invalid('creation.entryContract', 'incomplete adoption')
-  const initialModel = creation.initialModelSelection
-  if (initialModel !== undefined && (!initialModel.name || !completeEvidence(initialModel.basis)))
-    return invalid('creation.initialModelSelection', 'empty name or incomplete evidence')
-  if (!validSelectionEffort(initialModel?.reasoningEffort))
-    return invalid('creation.initialModelSelection.reasoningEffort', 'invalid reasoning effort')
+  const initial = initialSelectionsRefusal(creation)
+  if (initial !== null) return initial
   const selected = judgeSelected(creation, creation.workspaceAttachment, {
     workspace: 'creation.workspace',
     attachment: 'creation.workspaceAttachment',
@@ -164,61 +173,6 @@ function decideCreate(
     out.push(...acceptedOrdinary(creation.initial, 'next-run', null, admitted.source))
   }
   return entries(out)
-}
-
-function decideAccept(
-  snapshot: WorkSnapshot,
-  command: Extract<SessionCommand, { kind: 'accept' }>,
-  limits: SessionIntakeLimits,
-  reads: DecideReads,
-): Decision {
-  const { value } = command.input
-  const route = routeInput(snapshot, value)
-  switch (route.kind) {
-    case 'rejected':
-      if (route.reason === 'archived') return rejected({ kind: 'archived' })
-      if (route.reason === 'frozen') return rejected({ kind: 'frozen', verdict: null })
-      return invalid('value', 'the input has no identity or no content')
-    case 'card':
-    case 'business': {
-      if (value.kind === 'ordinary') return invalid('value', 'not a routed input')
-      const source = value.kind === 'card-decision' ? value.decision : value.input
-      if (!completeEvidence(source) || !completeEvidence(value.destination))
-        return invalid('value', 'incomplete route evidence')
-      const routed = encodeEntry(
-        {
-          kind: 'intake.routed',
-          task: {
-            kind: 'routed-input',
-            originalOperation: command.input.operation,
-            value,
-            state: 'pending',
-          },
-        },
-        sessionOrigin(source),
-      )
-      return entries(
-        value.kind === 'card-decision'
-          ? [
-              routed,
-              encodeEntry(
-                { kind: 'hitl.decision', value },
-                { owner: 'hitl', via: 'intake', source },
-              ),
-            ]
-          : [routed],
-      )
-    }
-    case 'queue': {
-      if (value.kind !== 'ordinary') return invalid('value', 'not an ordinary input')
-      if (snapshot.pending.includes(value.input))
-        return invalid('value.input', 'an input of that identity was already accepted')
-      const admitted = admitInput(value, pendingIntakeCount(snapshot), { reads, limits }, 'value')
-      if ('kind' in admitted) return admitted
-      const run = snapshot.run.kind === 'active' ? snapshot.run.run : null
-      return entries(acceptedOrdinary(value, route.destination, run, admitted.source))
-    }
-  }
 }
 
 function decideStartRun(
@@ -508,20 +462,6 @@ function modeRevisionRefusal(
     : { kind: 'rejected', failure: { kind: 'changed', revision: snapshot.revision } }
 }
 
-const DECLARED_ENTRY = {
-  model: 'session.model-selected',
-  loop: 'session.loop-selected',
-  'permission-mode': 'session.mode-changed',
-  'collaboration-mode': 'session.mode-changed',
-  'environment-mode': 'session.mode-changed',
-  'context-registration': 'session.context-registration-changed',
-  'context-step-commit': 'session.recovery-input-adopted',
-  'recovery-input': 'session.recovery-input-adopted',
-  'permission-assignment': 'session.declaration-adopted',
-  'authorization-expression': 'session.declaration-adopted',
-  declaration: 'session.declaration-adopted',
-} as const satisfies Record<Exclude<DeclarationChange['kind'], 'workspace'>, SessionEntry['kind']>
-
 function decideChange(
   snapshot: WorkSnapshot,
   command: Extract<SessionCommand, { kind: 'change' }>,
@@ -537,8 +477,11 @@ function decideChange(
   const moved =
     declaration.kind === 'permission-mode' ? modeRevisionRefusal(snapshot, declaration) : null
   if (moved !== null) return moved
-  if (declaration.kind === 'loop' && declaration.name === '')
-    return invalid('declaration.name', 'empty loop selection')
+  if (declaration.kind === 'loop') {
+    const fields = { choice: 'declaration', name: 'declaration.name' }
+    const wrong = loopChoiceProblem(snapshot, declaration, fields)
+    if (wrong !== null) return invalid(wrong.field, wrong.reason)
+  }
   if (declaration.kind === 'model') {
     if (!declaration.name) return invalid('declaration.name', 'empty model selection')
     if (!validSelectionEffort(declaration.reasoningEffort))
@@ -588,21 +531,7 @@ function decideChange(
         sessionOrigin(source),
       ),
     ])
-  const scope = snapshot.contextScopes?.at(-1)?.scope ?? null
-  return entries([
-    encodeEntry(
-      { kind: DECLARED_ENTRY[declaration.kind], declaration, scope },
-      sessionOrigin(source),
-    ),
-    ...(declaration.kind === 'environment-mode'
-      ? [
-          encodeEntry(
-            { kind: 'session.declaration-adopted', declaration, scope },
-            sessionOrigin(source),
-          ),
-        ]
-      : []),
-  ])
+  return entries(declaredEntries(snapshot, command.input.operation, declaration))
 }
 
 /** A reload that names no run records what the next run adopts; it starts nothing. */
@@ -884,6 +813,8 @@ function decideCommand(
   const limits = reads.intakeLimits ?? DEFAULT_SESSION_INTAKE_LIMITS
   if (command.kind === 'create') return decideCreate(previous, command, guards, limits, reads)
   if (previous === null) return rejected({ kind: 'denied', action: command.kind })
+  const gated = ingressGate(command, reads)
+  if (gated !== null) return gated
   switch (command.kind) {
     case 'addTodo':
     case 'removeTodo':
@@ -893,6 +824,8 @@ function decideCommand(
       return decideInitializationComplete(previous, command, guards, reads)
     case 'accept':
       return decideAccept(previous, command, limits, reads)
+    case 'withdrawInput':
+      return decideWithdrawal(command, reads)
     case 'startRun':
       return decideStartRun(previous, command)
     case 'recordMessage':

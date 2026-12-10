@@ -28,6 +28,7 @@ import {
   type ModelReceiveEvidenceReader,
 } from '@omne-harness/model-host-local'
 import { createTestCredentials } from './credentials.ts'
+import { labFamilies } from './lab.ts'
 import { factorySupplier } from './profiles.ts'
 
 export const PLACEHOLDER = 'placeholder-factory-credential'
@@ -87,6 +88,7 @@ export const FAMILIES = composeFamilies([
     limits: FAMILY_LIMITS,
     margin: MARGIN,
   }),
+  ...labFamilies({ executor: EXECUTOR, limits: FAMILY_LIMITS, margin: MARGIN }),
 ])
 export const TRANSPORT_LIMITS = {
   connectTimeoutMs: 5_000,
@@ -243,6 +245,7 @@ export function assembleLocalHost(input: LocalHostInput) {
     providers: ['openrouter'],
   })
   const host = assembleLocalModel({
+    clock: { now: () => new Date().toISOString() },
     ...(input.requestDisclosure === undefined
       ? {}
       : { requestDisclosure: input.requestDisclosure }),

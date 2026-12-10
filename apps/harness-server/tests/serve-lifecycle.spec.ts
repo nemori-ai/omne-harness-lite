@@ -22,7 +22,7 @@ import type {
   LifecyclePhase,
   RowId,
   ServiceName,
-  TreeRow,
+  PluginRow,
   Visibility,
 } from '../src/types.ts'
 import { FixtureStorageService } from './fixtures/serve/definitions.ts'
@@ -54,17 +54,21 @@ afterEach(async () => {
   }
 })
 
-function treeRow(id: string, plugin: string, source: TreeRow['source'] = 'distribution'): TreeRow {
+function treeRow(
+  id: string,
+  plugin: string,
+  source: PluginRow['source'] = 'distribution',
+): PluginRow {
   return { id: id as RowId, plugin, config: {}, source }
 }
 
-function declared(id: string, plugin: Plugin, source?: TreeRow['source']): RowSpec {
+function declared(id: string, plugin: Plugin, source?: PluginRow['source']): RowSpec {
   const declaration = rowDeclarationOf(plugin)
   if (declaration === undefined) throw new Error('not a declared row')
   return { row: treeRow(id, 'declared', source), ...declaredParts(declaration), plugin }
 }
 
-function stub(id: string, events: StubEvent[], source?: TreeRow['source']): RowSpec {
+function stub(id: string, events: StubEvent[], source?: PluginRow['source']): RowSpec {
   const manifest = profile.stubManifests.get(id as RowId)
   if (manifest === undefined) throw new Error(`no stub manifest for ${id}`)
   return {

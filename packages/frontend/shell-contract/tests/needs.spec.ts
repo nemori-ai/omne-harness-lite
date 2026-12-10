@@ -261,6 +261,28 @@ describe('a view module that declares its needs', () => {
     expect(w.shell.owner('pages', 'notes')).toBe('notes-ui')
   })
 
+  it('while a required need is missing, several items put at once stay out as one put alone does, and come with the need', async () => {
+    const w = await world()
+    w.root.plugin(
+      defineUiModule({
+        name: 'notes-ui',
+        needs: { notes: needProtocol<Notes>(NOTES) },
+        apply(shell) {
+          const withdraw = shell.contributeAll('sidebar', [
+            { id: 'notes.one', order: 0, render },
+            { id: 'notes.two', order: 1, render },
+          ])
+          return () => void withdraw()
+        },
+      }),
+    )
+    await settled()
+    expect(w.shell.items('sidebar')).toEqual([])
+    await w.serve('notes', 1)
+    await settled()
+    expect(w.shell.items('sidebar').map(item => item.id)).toEqual(['notes.one', 'notes.two'])
+  })
+
   it('while a required need is missing it puts its pages and its gate, nothing on the sidebar, over the application, on the back or on an attached point, and provides nothing', async () => {
     const w = await world()
     const handed: BackProps[] = []

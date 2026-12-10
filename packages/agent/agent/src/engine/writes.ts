@@ -1,10 +1,15 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type {
   AgentOperationId,
+  Failure,
   LoopJournalCommit,
+  LoopRecordEntry,
   LoopRecordRead,
+  LoopRecordView,
 } from '@omne-harness/agent-contract'
 import { decodeAgentOperationId } from '@omne-harness/agent-contract'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
+import { recordedForPeople, type CallRecord, type Told } from './call-records.ts'
 import type { AgentConfiguration } from '../construction.ts'
 import type { Commit, LoopDrive, Step } from './drive.ts'
 import { minted } from './requests.ts'
@@ -12,6 +17,7 @@ import { minted } from './requests.ts'
 export type Committed = Step | 'changed'
 type JointKind = AgentConfiguration['jointCommits'][number]
 const NONE = { kind: 'none' } as const
+const WITHDRAWN = Object.freeze({ kind: 'withdrawn' as const })
 
 /** The record's commits: one whose outcome is unknown is kept as it was and submitted again before anything else. A
  * commit names only the participants the configuration declares (Agent SPEC 153); another one it names none. */
@@ -33,20 +39,64 @@ export class Writes<P, B extends ContentBlock> {
     return this.joint.has(kind)
   }
 
-  write(read: LoopRecordRead, call: number, phase: string, change: Commit): Promise<Committed> {
+  async write(
+    read: LoopRecordRead,
+    call: number,
+    phase: string,
+    change: Commit,
+  ): Promise<Committed> {
     const operation = minted(decodeAgentOperationId(`loop-${call}-${phase}`), phase)
-    const { caller = NONE } = change
+    const { caller = NONE, append = [], events = [] } = change
+    const records = await this.records(read, append)
+    if ('failure' in records) return this.drive.unless(records.failure)
     return this.submit({
       ...this.drive.at(),
       operation,
       authority: this.drive.authority,
       expected: read.revision,
-      append: [],
-      events: [],
       effects: [],
       ...change,
+      append,
+      events: [...events, ...records.ok],
       caller: caller.kind === 'none' || this.joins(caller.kind) ? caller : NONE,
     })
+  }
+
+  // A decider taken over afresh may not know the call yet: only then it is woken to the record to name the node.
+  private async records(
+    read: LoopRecordRead,
+    append: readonly LoopRecordEntry[],
+  ): Promise<Outcome<readonly CallRecord[], Failure>> {
+    if (!append.some(entry => entry.kind === 'fed' || entry.kind === 'stopping')) return succeed([])
+    const view = this.drive.folded(read)
+    const told = recordedForPeople(view, append)
+    if (told.length === 0) return succeed([])
+    const { decider } = this.drive
+    if (told.some(({ call }) => decider.nodeOf(call) === null)) {
+      const woken = await this.drive.answers.wake(read, view)
+      if ('failure' in woken) return woken
+    }
+    const records: CallRecord[] = []
+    for (const each of told) {
+      const record = await this.record(view, each)
+      if ('failure' in record) return record
+      records.push(record.ok)
+    }
+    return succeed(records)
+  }
+
+  private async record(
+    view: LoopRecordView,
+    { call, request, fed }: Told,
+  ): Promise<Outcome<CallRecord, Failure>> {
+    const node = this.drive.decider.nodeOf(call)
+    if (node === null) throw new TypeError(`call ${call} was not asked by the graph`)
+    if (fed === null)
+      return succeed({ kind: 'call-recorded', call, node, request, answer: WITHDRAWN })
+    const heard = await this.drive.answers.heard(view, fed)
+    if ('failure' in heard) return heard
+    const answer = { kind: 'heard', value: heard.ok } as const
+    return succeed({ kind: 'call-recorded', call, node, request, answer })
   }
 
   /** Recognises the commit left unknown: committed before or now, it moves on; refused as stale, it is read again. */

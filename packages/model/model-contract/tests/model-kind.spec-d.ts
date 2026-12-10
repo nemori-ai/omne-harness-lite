@@ -1,3 +1,4 @@
+import type { ContentReference } from '@omne-harness/content-block'
 import { describe, expectTypeOf, it } from 'vitest'
 import {
   KIND_TRAITS,
@@ -9,6 +10,7 @@ import {
   type ProfileCommon,
   type ProfileIdentity,
   type DecisionsModelRequest,
+  type LiveLimits,
   type LiveModelRequest,
   type LiveProfile,
   type LiveRequest,
@@ -18,6 +20,7 @@ import {
   type GenerationProfile,
   type GenerationRequest,
   type GenerationOutput,
+  type GenerationMedia,
   type GenerationParameter,
   type GenerationParameterDeclaration,
   type GenerationParameterName,
@@ -40,6 +43,13 @@ describe('a generation call', () => {
     expectTypeOf<GenerationOutput>().toEqualTypeOf<'image' | 'video' | 'voice'>()
     expectTypeOf<GenerationRequestHead>().not.toHaveProperty('parameters')
   })
+
+  it('gives a media parameter at least one content reference, never bytes', () => {
+    expectTypeOf<GenerationMedia>().toEqualTypeOf<
+      readonly [ContentReference, ...ContentReference[]]
+    >()
+    expectTypeOf<GenerationParameter['value']>().toEqualTypeOf<string | boolean | GenerationMedia>()
+  })
 })
 
 describe('the kinds of model', () => {
@@ -56,6 +66,10 @@ describe('the kinds of model', () => {
       ProfileCommon & DecisionsProfile
     >()
     expectTypeOf<ModelProfileDefinition<'live'>>().toEqualTypeOf<ProfileCommon & LiveProfile>()
+    expectTypeOf<LiveProfile['limits']>().toEqualTypeOf<LiveLimits>()
+    expectTypeOf<keyof LiveLimits>().toEqualTypeOf<
+      'instructionsTokens' | 'historyMessages' | 'historyTokens' | 'commandTokens'
+    >()
     expectTypeOf<ModelProfileDefinition<'generation'>>().toEqualTypeOf<
       Omit<ProfileCommon, 'output'> & GenerationProfile
     >()

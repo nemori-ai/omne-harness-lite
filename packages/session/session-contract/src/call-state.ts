@@ -37,7 +37,12 @@ function validateCallFields(
 }
 export function associated(binding: CallBinding, purpose: string): SessionCallRegistration {
   if (binding.producer.kind === 'model') {
-    if (purpose !== 'main' && purpose !== 'compaction' && purpose !== 'extension')
+    if (
+      purpose !== 'main' &&
+      purpose !== 'compaction' &&
+      purpose !== 'extension' &&
+      purpose !== 'live'
+    )
       invalidAt('registration.purpose', 'invalid Model purpose')
     return { kind: 'associated', binding: { ...binding, producer: binding.producer }, purpose }
   }

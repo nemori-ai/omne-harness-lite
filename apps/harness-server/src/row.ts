@@ -57,6 +57,7 @@ type Common = Readonly<{
   swap?: Swap
   /** For each service key the row provides, the digest of its contract. */
   contracts?: Readonly<Record<ServiceName, string>>
+  forExternalRows?: readonly ServiceName[]
   entries?: readonly RowEntry[]
   isolates?: readonly ServiceName[]
   /** What the row brings that no generation changes: loaded once beside the entries. */
@@ -88,6 +89,7 @@ export type RowDeclaration = Readonly<{
   /** Absent: the row takes a new process. */
   swap?: Swap
   contracts?: Readonly<Record<ServiceName, string>>
+  forExternalRows?: readonly ServiceName[]
   entries?: readonly RowEntry[]
   fixed?: readonly Plugin.Object[]
 }>
@@ -210,6 +212,9 @@ export function defineRow(definition: RowDefinition): Plugin.Object {
     lifecycle,
     ...(definition.swap === undefined ? {} : { swap: definition.swap }),
     ...(definition.contracts === undefined ? {} : { contracts: definition.contracts }),
+    ...(definition.forExternalRows === undefined
+      ? {}
+      : { forExternalRows: definition.forExternalRows }),
     ...(definition.entries === undefined ? {} : { entries: definition.entries }),
     ...(definition.fixed === undefined ? {} : { fixed: definition.fixed }),
   })
@@ -217,7 +222,7 @@ export function defineRow(definition: RowDefinition): Plugin.Object {
 }
 
 export function declaredParts(declaration: RowDeclaration) {
-  const { lifecycle, swap, contracts, entries, fixed } = declaration
+  const { lifecycle, swap, contracts, forExternalRows, entries, fixed } = declaration
   return {
     manifest: declaration.manifest,
     implementation: declaration.implementation,
@@ -227,6 +232,7 @@ export function declaredParts(declaration: RowDeclaration) {
     },
     ...(swap === undefined ? {} : { swap }),
     ...(contracts === undefined ? {} : { contracts }),
+    ...(forExternalRows === undefined ? {} : { forExternalRows }),
     ...(entries === undefined ? {} : { entries }),
     ...(fixed === undefined ? {} : { fixed }),
   }

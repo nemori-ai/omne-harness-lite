@@ -13,9 +13,13 @@ import {
 } from './operator-defaults.ts'
 import { processSecretReader } from './secret-input.ts'
 import { PathRefused, rolePaths } from './platform-paths.ts'
+import { prepareSocketDirectory, releaseSocketDirectory } from '../control-path.ts'
 import { localServeInputs } from './serve-local.ts'
 import { runSetup } from './setup.ts'
 import { watchProcessFalls } from '../process-fall.ts'
+import { ownSlots } from '../slot-budget.ts'
+import { slotStandings } from '../slot-standing.ts'
+import { unitActivity } from '../unit-activity.ts'
 import { runDaemon, type DaemonOptions } from '../daemon.ts'
 import { declaredProfile } from '../plugin-tree.ts'
 import {
@@ -152,6 +156,25 @@ export type ServeInputs = Readonly<{
   slot?: number
 }>
 
+/** Refuses a state root whose socket paths this process cannot use, and prepares their directory. */
+function usablePaths(stateRoot: string, served: ReturnType<typeof serveRoleOf>): void {
+  try {
+    rolePaths({
+      stateRoot,
+      role: served.role ?? 'single',
+      ...(served.slot === undefined ? {} : { slot: served.slot }),
+    })
+  } catch (error) {
+    if (error instanceof PathRefused) throw new UsageError(error.message)
+    throw error
+  }
+  try {
+    prepareSocketDirectory(stateRoot)
+  } catch (error) {
+    throw new UsageError((error as Error).message)
+  }
+}
+
 export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
   const readinessText = values['readiness-timeout-ms']
   const deadlineText = values['shutdown-deadline-ms']
@@ -186,16 +209,7 @@ export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
   const resolvedRoot = root ?? local.stateRoot
   if (resolvedRoot === undefined) throw new UsageError('missing --state-root')
   const served = serveRoleOf(values.role, values.slot)
-  try {
-    rolePaths({
-      stateRoot: resolvedRoot,
-      role: served.role ?? 'single',
-      ...(served.slot === undefined ? {} : { slot: served.slot }),
-    })
-  } catch (error) {
-    if (error instanceof PathRefused) throw new UsageError(error.message)
-    throw error
-  }
+  usablePaths(resolvedRoot, served)
   return {
     distribution,
     ...served,
@@ -241,9 +255,20 @@ export async function serveUntilStopped(
   const onSigterm = () => requestStop('SIGTERM')
   // A child of the daemon leaves when the daemon does: its channel to the daemon closes with it.
   const onParentGone = () => requestStop('parent gone')
+  // The daemon's heartbeat: a stopped process does not answer it, so its holder can be replaced.
+  const onMessage = (said: unknown) => {
+    if (typeof said !== 'object' || said === null) return
+    if (Reflect.get(said, 'control') !== 'ping') return
+    slotStandings.heard(Reflect.get(said, 'slots'), Reflect.get(said, 'placement'))
+    const budget = ownSlots.beat(Reflect.get(said, 'budget'))
+    process.send?.({ control: 'pong', ...unitActivity.beat(), ...slotStandings.beat(), ...budget })
+  }
   process.once('SIGINT', onSigint)
   process.once('SIGTERM', onSigterm)
-  if (process.connected) process.once('disconnect', onParentGone)
+  if (process.connected) {
+    process.once('disconnect', onParentGone)
+    process.on('message', onMessage)
+  }
   if (stopOnStdinClose) {
     process.stdin.once('end', () => requestStop('stdin closed'))
     process.stdin.once('close', () => requestStop('stdin closed'))
@@ -271,10 +296,12 @@ export async function serveUntilStopped(
     return result.exitCode
   } finally {
     unwatch()
+    if (inputs.role === undefined) releaseSocketDirectory(inputs.stateRoot)
     clearInterval(keepAlive)
     process.off('SIGINT', onSigint)
     process.off('SIGTERM', onSigterm)
     process.off('disconnect', onParentGone)
+    process.off('message', onMessage)
     if (stopOnStdinClose) process.stdin.destroy()
   }
 }

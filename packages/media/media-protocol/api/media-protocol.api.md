@@ -435,6 +435,49 @@ export declare const mediaProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly 'hold-media': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly facts: {
+                        readonly heightPixels: number;
+                        readonly kind: "image";
+                        readonly widthPixels: number;
+                    } | {
+                        readonly channels: number;
+                        readonly durationMs: number;
+                        readonly kind: "voice";
+                        readonly sampleRate: number;
+                    } | {
+                        readonly kind: "file";
+                    };
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 4;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly holder: {
+                    readonly position: string;
+                    readonly purpose: string;
+                    readonly work: string;
+                };
+                readonly ref: {
+                    readonly bytes: string;
+                    readonly digest: string;
+                    readonly key: string;
+                    readonly mediaType: string;
+                    readonly storage: string;
+                };
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
     };
     readonly name: "media";
     readonly major: 1;

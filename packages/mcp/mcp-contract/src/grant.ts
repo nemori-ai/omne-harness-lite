@@ -116,6 +116,7 @@ export type ConnectInput = Readonly<{
   target: string
   configured?: Readonly<{ clientId: string; secret?: string }>
   metadataDocument?: string
+  declaredScopes?: readonly string[]
   redirectUri: string
   initiator: string
   signal: AbortSignal

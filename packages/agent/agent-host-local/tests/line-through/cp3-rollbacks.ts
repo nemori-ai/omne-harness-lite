@@ -8,6 +8,7 @@ export function sessionOnlyRollbackExplained(
   commits: readonly SeenCommit[],
   position: number,
   readThroughOf: (execution: string) => string | null,
+  pending: (input: string) => boolean = () => true,
 ): boolean {
   const seen = commits[position]
   if (seen === undefined || seen.result.kind !== 'rolled_back') return false
@@ -31,6 +32,8 @@ export function sessionOnlyRollbackExplained(
       later => later.result.kind === 'committed' && later.result.identity.operation === operation,
     )
   if (retried) return true
+  // Session SPEC: a receipt is void once its input left the pending view; nothing is owed then.
+  if (seen.handover != null && !pending(seen.handover.input)) return true
   const log = seen.log
   if (log === null || log.sequence === null) return false
   const { execution, sequence } = log

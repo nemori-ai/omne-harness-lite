@@ -1,5 +1,5 @@
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
-import type { Codec } from '@omne-harness/public-contract'
+import { revisionOf, type Codec } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
 import { assetsProtocol } from '@omne-harness/assets-protocol'
 
@@ -46,6 +46,8 @@ const table = {
   'begin-asset-upload': { identity: 'login', effect: 'commit', limit: 'input' },
   'append-asset-upload': { identity: 'login', effect: 'commit', limit: 'input' },
   'commit-asset-upload': { identity: 'login', effect: 'commit', limit: 'small' },
+  'check-asset': { identity: 'login', effect: 'read', limit: 'input' },
+  'read-asset-version': { identity: 'login', effect: 'read', limit: 'small' },
   'set-asset-enabled': { identity: 'login', effect: 'commit', limit: 'small' },
   'remove-asset': { identity: 'login', effect: 'commit', limit: 'small' },
   'query-asset-operation': { identity: 'login', effect: 'read', limit: 'input' },
@@ -68,6 +70,8 @@ const outcomes = {
   'begin-asset-upload': ['invalid', 'not-found', 'conflict', 'limited', 'unknown'],
   'append-asset-upload': ['not-found', 'invalid', 'unknown'],
   'commit-asset-upload': published,
+  'check-asset': ['invalid', 'not-found', 'conflict'],
+  'read-asset-version': ['not-found'],
   'set-asset-enabled': holding,
   'remove-asset': holding,
   'query-asset-operation': [
@@ -223,6 +227,14 @@ describe('bodies', () => {
       { tenant, upload: 'up-1' },
       { tenant, operation: 'up-1' },
     ],
+    'check-asset': [
+      { tenant, ...skill, expect: 'absent', content: { kind: 'upload', upload: 'up-1' } },
+      { tenant, ...skill, content: { kind: 'zip', upload: 'up-1' } },
+    ],
+    'read-asset-version': [
+      { tenant, ...skill, version: 'sha256:1', path: 'SKILL.md', offset: 0, limit: 4 },
+      { tenant, ...skill, version: 'sha256:1', offset: -1 },
+    ],
     'set-asset-enabled': [
       { tenant, operation: 'op-2', holding: 'held-1', enabled: false },
       { tenant, operation: 'op-2', ...skill, enabled: false },
@@ -248,6 +260,65 @@ describe('bodies', () => {
         const { tenant: _tenant, ...withoutTenant } = good as Record<string, unknown>
         rejects(operations[name as Name].body, withoutTenant)
       }
+  })
+
+  it('create-asset, begin-asset-upload and their recall take expect absent alone, from revision 12 (AS-37)', () => {
+    const create = { tenant, operation: 'op-1', ...skill, body: {}, expect: 'absent' }
+    expectRoundTrip(operations['create-asset'].body, create)
+    rejects(operations['create-asset'].body, { ...create, expect: 'present' })
+    expectRoundTrip(operations['begin-asset-upload'].body, {
+      tenant,
+      operation: 'up-1',
+      ...skill,
+      manifest,
+      expect: 'absent',
+    })
+    const { tenant: _tenant, operation: _operation, ...request } = create
+    expectRoundTrip(operations['query-asset-operation'].body, {
+      tenant,
+      operation: 'op-1',
+      request: { kind: 'create-asset', ...request },
+    })
+    expect(revisionOf(assetsProtocol)).toBe(12)
+    const read = operations['create-asset'].body.read(tree(create), limits)
+    if (!read.ok) throw new Error('create did not read')
+    const older = operations['create-asset'].body.write(read.value, limits, 11)
+    if (!older.ok) throw new Error('create did not write at revision 11')
+    expect(JSON.parse(writeJsonText(older.value))).not.toHaveProperty('expect')
+  })
+
+  it('check-asset answers the version and references, or a refusal of a publish (AS-38)', () => {
+    const answers = operations['check-asset'].outcomes
+    expectRoundTrip(answers.succeeded, {
+      version: 'sha256:1',
+      references: [{ category: 'skill', name: 'helper' }],
+    })
+    expectRoundTrip(answers.invalid, { reason: 'incomplete', missing: ['SKILL.md'] })
+    expectRoundTrip(answers['not-found'], {})
+    expectRoundTrip(answers.conflict, {})
+    expectRoundTrip(operations['check-asset'].body, {
+      tenant,
+      ...skill,
+      content: { kind: 'data', body: { depth: [1] } },
+    })
+  })
+
+  it('read-asset-version answers a body, a manifest with digests, or one page of a file (AS-39)', () => {
+    const answers = operations['read-asset-version'].outcomes
+    expectRoundTrip(answers.succeeded, { kind: 'data', body: { depth: [1] } })
+    expectRoundTrip(answers.succeeded, {
+      kind: 'directory',
+      entries: [{ path: 'SKILL.md', bytes: 9, digest: 'sha256:2' }],
+    })
+    expectRoundTrip(answers.succeeded, { kind: 'part', part: 'IyBS', next: 3, bytes: 9 })
+    expectRoundTrip(answers.succeeded, { kind: 'part', part: '', next: null, bytes: 9 })
+    expectRoundTrip(answers['not-found'], {})
+    expectRoundTrip(operations['read-asset-version'].body, {
+      tenant,
+      ...skill,
+      version: 'sha256:1',
+    })
+    rejects(answers.succeeded, { kind: 'directory', entries: [{ path: 'SKILL.md', bytes: 9 }] })
   })
 
   it('an appended part is base64 text, read back to the same bytes', () => {

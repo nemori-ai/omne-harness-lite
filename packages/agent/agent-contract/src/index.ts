@@ -4,9 +4,13 @@ export {
   LOOP_POINT_ALLOWS,
   LOOP_GRAPH_FILE,
   OFFICIAL_LOOP_NAME,
+  OFFICIAL_LOOP_NAMES,
+  checkLoopGraph,
+  isOfficialLoopName,
   decodeLoopDefinition,
   isLoopPointPosition,
   loopDefinitionCategoryDisplay,
+  loopGraphProblemText,
   loopPointPosition,
   pointObjectProblem,
 } from './loop-definition.ts'
@@ -17,14 +21,48 @@ export type {
   LoopPointAllow,
   LoopPointDeclaration,
 } from './loop-definition.ts'
+export { GRAPH_BODY_LIMITS } from './graph-package.ts'
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts'
+export {
+  WORKFLOW_FILE,
+  WORKFLOW_GRAPH_FILE,
+  decodeWorkflowDefinition,
+  workflowDefinitionCategoryDisplay,
+} from './workflow-definition.ts'
+export type {
+  WorkflowDefinition,
+  WorkflowDefinitionProblem,
+  WorkflowDefinitionRefusal,
+  WorkflowRules,
+  WorkflowShape,
+} from './workflow-definition.ts'
+export { workflowBodyContract } from './workflow-package.ts'
 export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts'
 export type * from './loop-graph.ts'
-export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts'
+export { loopExitRoutes, loopGraphData, loopNodeExits, loopNodeWays } from './loop-graph.ts'
 export type * from './loop-catalog.ts'
-export { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
+export { LOOP_DEFINITION_CATALOG, narrowLoopCatalog } from './loop-catalog.ts'
+export { loopGraphGuide } from './loop-authoring.ts'
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts'
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts'
+export type * from './loop-fit.ts'
+export {
+  definitionLoopStanding,
+  LIVE_FROM_LIVE,
+  loopFit,
+  loopGraphDispatches,
+  loopGraphNeeds,
+  loopLackText,
+  loopNeeds,
+  withLoopFacts,
+} from './loop-fit.ts'
+export {
+  LIVE_LOOP_NAME,
+  isLiveLoop,
+  isLiveLoopGraph,
+  liveLoopDispatches,
+  type LiveLoopDispatch,
+} from './loop-live.ts'
 export {
   AGENT_TYPES,
   ATTRIBUTE_ITEMS,
@@ -63,6 +101,12 @@ export type {
 export {
   AGENT_IDENTITY_MAX_LENGTH,
   admissionActionOf,
+  awaitsOutcome,
+  isLoopDetachAction,
+  loopCallAction,
+  loopDetachAction,
+  loopLiveAction,
+  loopReadAction,
   stepOfToolAction,
   toolActionOf,
   admissionPassageOf,
@@ -120,16 +164,21 @@ export type * from './journal.ts'
 export type * from './passages.ts'
 export type * from './receiving.ts'
 export type * from './request.ts'
+export { OPENING_INSTRUCTIONS_JOINT, openingInstructions } from './request.ts'
+export type * from './loop-named.ts'
+export { loopNamedCallOf } from './loop-named.ts'
 export type * from './loop-ports.ts'
 export type * from './loop-act.ts'
 export type * from './loop-record-rules.ts'
 export type * from './loop-record.ts'
 export type * from './loop-outcome.ts'
+export type * from './loop-standing.ts'
 export { loopConclusion } from './loop-outcome.ts'
 export type * from './loop-journal.ts'
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts'
 export {
   AGENT_POINTS,
+  answersAtOnce,
   extendLoopRecord,
   foldLoopRecord,
   LOOP_CARD_CLOSINGS,
@@ -138,7 +187,7 @@ export {
   loopSendable,
   NEEDS_COMPACTION,
 } from './loop-record.ts'
-export { decodeLoopRecordEntry } from './loop-record-codec.ts'
+export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts'
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts'
 
 export type * from './action-qualification.ts'

@@ -8,13 +8,11 @@ import {
   type AuthorSegment,
   type OutputCodec,
   type TextRenderer,
-  type ToolExecutionContext,
   type ToolPrimitiveFailure,
   type ToolProgramOutput,
   type ToolReturnValidator,
 } from '@omne-harness/tool-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
-import { agentsOf } from './port.ts'
 import { agentsAdoption, tree, type AgentsArguments, type AgentsCommandName } from './protocol.ts'
 
 /** What an open command answers: the text a reader gets and, in a program call, the value the text shows. */
@@ -47,6 +45,7 @@ const DOCUMENTS = {
       report: string,
       reportIs: string,
       truncated: string,
+      value: {},
       expectation: stringOrNull,
       note: string,
     },
@@ -64,6 +63,7 @@ const DOCUMENTS = {
       report: object,
       failure: object,
       stop: object,
+      interrupted: object,
       delivery: stringOrNull,
       expectation: stringOrNull,
     },
@@ -198,19 +198,15 @@ export function openParts(name: OpenCommand, maximum: number): Parts {
   }
 }
 
-/** A completed answer's text is its head line and the JSON of its value: a program gets that value. */
-export function said(text: string, context: Pick<ToolExecutionContext, 'signal'>): Said {
-  if (agentsOf(context)?.byProgram !== true) return { text }
+/** A completed answer's text is its head line and the JSON of its value: every caller gets that value. */
+export function said(text: string): Said {
   return { text, data: JSON.parse(text.slice(text.indexOf('\n') + 1)) as unknown }
 }
 
 type Segment<R> = Outcome<AuthorSegment<Uint8Array, R>, ToolPrimitiveFailure>
 
 /** A segment of the dispatch command as an open command ends it. */
-export function saidSegment(
-  segment: Segment<string>,
-  context: Pick<ToolExecutionContext, 'signal'>,
-): Segment<Said> {
+export function saidSegment(segment: Segment<string>): Segment<Said> {
   if ('failure' in segment || segment.ok.kind !== 'completed') return segment as Segment<never>
-  return succeed({ kind: 'completed', value: said(segment.ok.value, context) })
+  return succeed({ kind: 'completed', value: said(segment.ok.value) })
 }

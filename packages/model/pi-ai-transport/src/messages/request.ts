@@ -1,8 +1,14 @@
-import { mediaPending, mediaRead, nativeParsing, type MediaView } from '../media.ts'
+import {
+  mediaPlanned,
+  mediaRead,
+  nativeParsing,
+  type MediaView,
+  type OmittedBlocks,
+} from '../media.ts'
 import type { JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
-  AssembledModelInput,
+  AssembledContent,
   LlmModelRequest,
   MeterRepresentation,
   ModelProfile,
@@ -28,8 +34,10 @@ import {
   type Materialized,
 } from '../engine-request.ts'
 import type { GatewayParam, ProjectedRequest } from '../chat-completions/vocabulary.ts'
-import { projectMessages, type MessagesProjection, type MessagesTurn } from './projection.ts'
+import { projectMessages, type MessagesProjection } from './projection.ts'
 import type { MessagesRecord } from './vocabulary.ts'
+import { cacheMarks, type MarkBelief, type MarkLayout } from './marks.ts'
+import { wireBlocks, type ContinuedMarks } from '../wire-prefix.ts'
 
 export type MessagesContext = EngineBinding & Readonly<{ record: MessagesRecord }>
 
@@ -50,6 +58,7 @@ function parameterMembers(
   if (context.record.replay.binding === 'prefix')
     adaptive['block_binding'] = object({ prefix_mismatch_behavior: text('drop_block') })
   members['thinking'] = object(adaptive)
+  const output: Members = {}
   for (const param of params)
     switch (param.field) {
       case 'max_tokens':
@@ -63,48 +72,51 @@ function parameterMembers(
         members[param.field] = finite(param.value)
         continue
       case 'reasoning.effort':
-        members['output_config'] = object({ effort: text(param.value) })
+        output['effort'] = text(param.value)
+        continue
+      case 'response_format':
+        output['format'] = object({ type: text('json_schema'), schema: param.value })
         continue
       default:
         return { failure: { kind: 'unsupported', field: param.field, adapter: context.adapter } }
     }
+  if (Object.keys(output).length > 0) members['output_config'] = object(output)
   return { ok: members }
 }
 
-type CacheTarget = Readonly<{ turn: number; part: number }>
+type Ttl = '5m' | '1h'
 
-function cacheTarget(turns: readonly MessagesTurn[]): CacheTarget | null {
-  const turn = turns.length - 1
-  const last = turns[turn]
-  return last === undefined || last.content.length === 0
-    ? null
-    : { turn, part: last.content.length - 1 }
-}
-
-function marked(part: JsonValue, ttl: '5m' | '1h'): JsonValue {
+function marked(part: JsonValue, ttl: Ttl): JsonValue {
   if (part.kind !== 'object') throw new Error('a content part is an object')
   const members = Object.fromEntries(part.entries.map(entry => [entry.key, entry.value]))
   return object({ ...members, cache_control: object({ type: text('ephemeral'), ttl: text(ttl) }) })
 }
 
-function turnsJson(
-  turns: readonly MessagesTurn[],
-  cache: Readonly<{ target: CacheTarget; ttl: '5m' | '1h' }> | null,
-): JsonValue {
-  return list(
-    turns.map((turn, index) =>
-      object({
-        role: text(turn.role),
-        content: list(
-          turn.content.map((part, at) =>
-            cache !== null && cache.target.turn === index && cache.target.part === at
-              ? marked(part, cache.ttl)
-              : part,
-          ),
-        ),
-      }),
-    ),
+export function markLayout(projection: MessagesProjection): MarkLayout {
+  return {
+    tools: projection.tools.length,
+    system: projection.system.length,
+    turns: projection.turns.map(turn => ({ role: turn.role, parts: turn.content.length })),
+  }
+}
+
+/** The body parts in wire order, each marked when its position, counted from the first tool, is one to mark. */
+function markedParts(
+  projection: MessagesProjection,
+  positions: ReadonlySet<number>,
+  ttl: Ttl | null,
+) {
+  let at = 0
+  const mark = (part: JsonValue): JsonValue => {
+    at += 1
+    return ttl !== null && positions.has(at) ? marked(part, ttl) : part
+  }
+  const tools = projection.tools.map(mark)
+  const system = projection.system.map(mark)
+  const turns = projection.turns.map(turn =>
+    object({ role: text(turn.role), content: list(turn.content.map(mark)) }),
   )
+  return { tools, system, turns }
 }
 
 function bodyOf(
@@ -112,16 +124,13 @@ function bodyOf(
   projection: MessagesProjection,
   params: readonly GatewayParam[],
   plugins: JsonValue | undefined,
+  positions: ReadonlySet<number>,
 ): Outcome<JsonValue, TransportFailure> {
   const { record } = context
   const members = parameterMembers(context, params)
   if (!('ok' in members)) return members
-  // The cache is an optimisation: a request with no text to mark goes out unmarked.
-  const target = record.wire.cache.kind === 'last-message' ? cacheTarget(projection.turns) : null
-  const cache =
-    target === null || record.wire.cache.kind !== 'last-message'
-      ? null
-      : { target, ttl: record.wire.cache.ttl }
+  const { cache } = record.wire
+  const parts = markedParts(projection, positions, cache.kind === 'explicit' ? cache.ttl : null)
   return {
     ok: object({
       model: text(record.route.model),
@@ -131,9 +140,9 @@ function bodyOf(
       }),
       stream: bool(true),
       ...members.ok,
-      system: projection.system.length > 0 ? list(projection.system) : undefined,
-      messages: turnsJson(projection.turns, cache),
-      tools: projection.tools.length > 0 ? list(projection.tools) : undefined,
+      system: parts.system.length > 0 ? list(parts.system) : undefined,
+      messages: list(parts.turns),
+      tools: parts.tools.length > 0 ? list(parts.tools) : undefined,
       tool_choice: projection.toolChoice,
       plugins,
     }),
@@ -157,11 +166,13 @@ function shown(
     applied: readonly Parameter[]
     representation: Adoption
     media: MediaView
+    marks: readonly number[]
   }>,
 ) {
   const params = wiredParams(context, input.applied)
   if (!('ok' in params)) return params
-  const body = bodyOf(context, input.projection, params.ok, nativeParsing(input.media))
+  const plugins = nativeParsing(input.media)
+  const body = bodyOf(context, input.projection, params.ok, plugins, new Set(input.marks))
   if (!('ok' in body)) return body
   const { representation, media } = input
   const view = viewOf(input.projection, input.applied)
@@ -171,7 +182,7 @@ function shown(
 type PlanInput = Readonly<{
   profile: ModelProfile<'llm'>
   supplier: Supplier
-  assembled: AssembledModelInput
+  assembled: AssembledContent
 }>
 
 export function messagesParameters(
@@ -212,7 +223,7 @@ export function planMessages(
   const declared = declaredParameters(context, input)
   if (!('ok' in declared)) return declared
   const { declaration, parameters } = declared.ok
-  const media = mediaPending()
+  const media = mediaPlanned(assembled, context.images)
   const projection = projectMessages({
     record: context.record,
     adapter: context.adapter,
@@ -231,11 +242,24 @@ export function planMessages(
     applied: parameters.map(adoption => adoption.applied),
     representation: assembled.representation,
     media,
+    marks: cacheMarks(markLayout(projection.ok), null, 'expected'),
   })
   if (!('ok' in request)) return request
   const encoded = represented(context, request.ok)
   if (!('ok' in encoded)) return encoded
   return { ok: { parameters, representation: encoded.ok.representation } }
+}
+
+/** The marks of the request continued that are live and that this request still begins with. */
+function beliefOf(body: JsonValue, continued: ContinuedMarks | undefined): MarkBelief | null {
+  if (continued === undefined) return null
+  const wire = wireBlocks(body)
+  if (wire === null) return null
+  const { prefix, live } = continued
+  return {
+    extends: wire.digestAt(prefix.blocks) === prefix.whole,
+    held: live.filter(mark => wire.digestAt(mark.at) === mark.digest).map(mark => mark.at),
+  }
 }
 
 export function encodeMessages(
@@ -245,6 +269,8 @@ export function encodeMessages(
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
     resent: TransportDispatch['resent']
+    omitted?: OmittedBlocks
+    continued?: ContinuedMarks
   }>,
 ): Outcome<
   Readonly<{
@@ -257,7 +283,7 @@ export function encodeMessages(
   TransportFailure
 > {
   const { request } = input
-  const media = mediaRead(input.media)
+  const media = mediaRead(input.media, input.omitted)
   const projection = projectMessages({
     record: context.record,
     adapter: context.adapter,
@@ -271,12 +297,18 @@ export function encodeMessages(
     media,
   })
   if (!('ok' in projection)) return projection
-  const sent = shown(context, {
+  const common = {
     projection: projection.ok,
     applied: appliedFor(context, request),
     representation: request.representation,
     media,
-  })
+  }
+  const bare = shown(context, { ...common, marks: [] })
+  if (!('ok' in bare)) return bare
+  const belief = beliefOf(bare.ok.body, input.continued)
+  const followUp = request.chain?.followUp ?? 'expected'
+  const marks = cacheMarks(markLayout(projection.ok), belief, followUp)
+  const sent = marks.length === 0 ? bare : shown(context, { ...common, marks })
   if (!('ok' in sent)) return sent
   const encoded = materialize(context, sent.ok)
   if (!('ok' in encoded)) return encoded

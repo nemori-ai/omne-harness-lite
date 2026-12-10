@@ -15,6 +15,7 @@ import type {
 import { describe, expect, test } from 'vitest'
 import {
   runOfExecution,
+  sessionOfExecution,
   type RunOfExecutionPorts,
 } from '../../../src/rows/session-adapters/run-of-execution.ts'
 import {
@@ -100,5 +101,30 @@ describe('the execution index the row reads', () => {
     const located = await runOfExecution(ports, input)
     expect('failure' in located && located.failure.kind).toBe('unavailable')
     expect(TENANT_TEXT).not.toBe('')
+  })
+})
+
+describe('the session an execution of a tenant belongs to', () => {
+  test('is the session of its row in the index', async () => {
+    const { ports } = portOf({ indexRow: row, sessionDomains: true })
+    expect(await sessionOfExecution(ports, TENANT_TEXT, EXECUTION)).toBe(SESSION)
+  })
+
+  test('is none when the index does not name the execution', async () => {
+    const { ports } = portOf({ indexRow: null, sessionDomains: true })
+    expect(await sessionOfExecution(ports, TENANT_TEXT, EXECUTION)).toBeNull()
+  })
+
+  test('cannot be told when the index row is malformed', async () => {
+    const { ports } = portOf({ indexRow: { session: SESSION } as never, sessionDomains: true })
+    expect(await sessionOfExecution(ports, TENANT_TEXT, EXECUTION)).toBeUndefined()
+  })
+
+  test('cannot be told when the row does not see the storage or the tenant domains', async () => {
+    const { ports } = portOf({ indexRow: row })
+    for (const hidden of [{ storage: undefined }, { tenantDomainLookup: undefined }])
+      expect(
+        await sessionOfExecution({ ...ports, ...hidden }, TENANT_TEXT, EXECUTION),
+      ).toBeUndefined()
   })
 })

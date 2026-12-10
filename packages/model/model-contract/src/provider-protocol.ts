@@ -22,10 +22,18 @@ import type {
   Supplier,
   ToolDeclaration,
 } from './root.ts'
-import type { LiveCommand, LiveCommandOutcome, LiveEvent, MediaFrame } from './live-call.ts'
+import type {
+  LiveCommand,
+  LiveCommandOutcome,
+  LiveEvent,
+  LiveNotOpened,
+  MediaFrame,
+} from './live-call.ts'
+import type { ContinuedCall, WirePrefix, WireRecord } from './cache-account.ts'
 import type {
   AbandonInput,
   AbandonReceipt,
+  AccountClosure,
   AckInput,
   AckReceipt,
   Admission,
@@ -88,13 +96,24 @@ export type ProductStoreFailure =
 export interface ModelProductStore<P> {
   store(
     input: Access<P> &
-      Readonly<{ call: ModelCallId; holder: ConsumerRef; mediaType: string; bytes: Uint8Array }>,
+      Readonly<{
+        call: ModelCallId
+        holder: ConsumerRef
+        mediaType: string
+        bytes: AsyncIterable<Uint8Array>
+      }>,
     signal: AbortSignal,
   ): Promise<Outcome<Readonly<{ ref: ContentReference; facts: MediaFacts }>, ProductStoreFailure>>
 }
 export type MediaRefusal = Readonly<{ kind: 'media'; reference: ContentReference }> &
   (Readonly<{ reason: 'material-unavailable' }> | Readonly<{ reason: 'over-limit'; limit: string }>)
-export type MaterializeFailure = TransportFailure | MediaRefusal
+export type RequestRefusal = Readonly<{
+  kind: 'over-limit'
+  metric: 'request-bytes'
+  limit: string
+  actual: string
+}>
+export type MaterializeFailure = TransportFailure | MediaRefusal | RequestRefusal
 export type CallAccountReport = Omit<CallAccount, 'subject' | 'receipt'>
 export type ProviderDiagnostic =
   | Readonly<{
@@ -110,9 +129,16 @@ export type ProviderDiagnostic =
   | Readonly<{ kind: 'usage-inconsistent'; field: string }>
   /** The upstream changed the request before it ran: what it did, where, and why; never content. */
   | Readonly<{ kind: 'upstream-transformed'; type: string; path: string; reason: string }>
+  | Readonly<{ kind: 'event-skipped'; type: string }>
 export type TransportTermination =
   | Exclude<Termination, { kind: 'interrupted' }>
   | Readonly<{ kind: 'interrupted'; stop: 'confirmed' }>
+export type JobHandle = Readonly<{
+  id: string
+  poll: string
+  result: string | null
+  cancel: string | null
+}>
 export type TransportFact =
   | Readonly<{
       kind: 'block-open'
@@ -128,13 +154,14 @@ export type TransportFact =
   | Readonly<{ kind: 'diagnostic'; value: ProviderDiagnostic }>
   | Readonly<{ kind: 'response'; request: string | null }>
   | Readonly<{ kind: 'connect-retry'; reason: ConnectRetryReason }>
+  | Readonly<{ kind: 'submitted'; job: JobHandle }>
   | Readonly<{ kind: 'ended'; termination: TransportTermination }>
 export type ProductFact = Readonly<{
   kind: 'product'
   index: string
   output: GenerationOutput
   mediaType: string | null
-  bytes: Uint8Array
+  bytes: AsyncIterable<Uint8Array>
 }>
 export type SentFact = TransportFact | ProductFact
 export type IndependentModelFact =
@@ -146,16 +173,23 @@ export type MaterializedMedium = Readonly<{
   mediaType: string
   bytes: string
 }>
+export type OmittedMedium = Readonly<{
+  reference: ContentReference
+  reason: 'request-over-limit'
+  placeholder: string
+}>
 export type MaterializationReceipt = Readonly<{
   supplier: Adoption
   representation: Adoption
   payloadDigest: string
   media?: readonly MaterializedMedium[]
+  omitted?: readonly OmittedMedium[]
   replayFormat?: string
   /** The prefix the request was encoded on; present with a replay format. */
   replayPrefix?: string
   /** The request carried reasoning state back; present, with a replay format, only when it did. */
   replayCarried?: true
+  wire?: WireRecord
 }>
 export interface MaterializedTransport {
   readonly receipt: MaterializationReceipt
@@ -166,11 +200,12 @@ export type LiveFact =
   | Readonly<{ kind: 'opened'; expiresAt: string | null }>
   | Readonly<{
       kind: 'event'
-      event: Extract<LiveEvent, { t: 'transcript' | 'delegation' | 'asleep' }>
+      event: Extract<LiveEvent, { t: 'transcript' | 'answer' | 'delegation' | 'asleep' }>
     }>
   | Readonly<{ kind: 'command'; id: ModelOperationId; outcome: LiveCommandOutcome }>
   | Readonly<{ kind: 'media'; frame: MediaFrame }>
   | Readonly<{ kind: 'account'; event: string; value: CallAccountReport }>
+  | Readonly<{ kind: 'upstream'; session: string }>
   | Readonly<{ kind: 'closed' }>
 export interface LiveInput {
   send(command: LiveCommand, id: ModelOperationId): 'sent' | 'closed'
@@ -189,15 +224,33 @@ export interface PreparedTransport {
   ): Promise<Outcome<MaterializedTransport | MaterializedLiveTransport, MaterializeFailure>>
   close(): Promise<void>
 }
+export type ContinuedPrefix =
+  | Readonly<{ kind: 'none' }>
+  | Readonly<{ kind: 'unreadable' }>
+  | Readonly<{ kind: 'known'; prefix: WirePrefix; sentAt: string | null }>
+export type LiveDevice = Readonly<{
+  offer: string
+  answer(sdp: string): Promise<boolean>
+  notOpened(reason: LiveNotOpened): void
+}>
 export type TransportDispatch = Readonly<{
   resent: readonly MessageId[]
+  continued?: ContinuedPrefix
+  device?: LiveDevice
 }>
+export type JobAnswer<F = TransportFact> =
+  | Readonly<{ kind: 'running' }>
+  | Readonly<{ kind: 'finished'; facts: AsyncIterable<F> }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+export type JobCancelAnswer = 'requested' | 'unsupported' | 'unavailable'
 export interface ModelTransport {
   prepare(
     request: FixedModelRequest,
     supplier: Supplier,
     dispatch: TransportDispatch,
   ): Promise<Outcome<PreparedTransport, TransportFailure>>
+  follow?(supplier: Supplier, job: JobHandle, signal: AbortSignal): Promise<JobAnswer<SentFact>>
+  cancelJob?(supplier: Supplier, job: JobHandle, signal: AbortSignal): Promise<JobCancelAnswer>
 }
 export type ExecutionRef = Readonly<{
   tenant: TenantId
@@ -289,7 +342,12 @@ export interface ModelCommands<P> {
   prepareDispatch(input: WriteContext & DispatchPlan): Reply<Revision>
   recordMaterialization(
     input: WriteContext &
-      Readonly<{ dispatch: DispatchId; receipt: MaterializationReceipt; window: string }>,
+      Readonly<{
+        dispatch: DispatchId
+        receipt: MaterializationReceipt
+        window: string
+        continued?: ContinuedCall
+      }>,
   ): Reply<Readonly<{ revision: Revision; source: DurableEvidence }>>
   recordSend(
     input: WriteContext &
@@ -330,6 +388,9 @@ export interface ModelCommands<P> {
     input: Mutation<P> &
       Readonly<{ intent: Extract<ControlState, { kind: 'requested' }>['intent'] }>,
   ): Reply<ControlState>
+  recordPropagation(
+    input: WriteContext & Readonly<{ propagation: 'sent' | 'unavailable' }>,
+  ): Reply<ControlState>
   acquireRead(input: Mutation<P> & Readonly<{ result: ResultVersion }>): Reply<ReadStart>
   nextRead(input: CallAccess<P> & Readonly<{ read: ReadId; after: string }>): Reply<ReadState>
   endRead(input: CallAccess<P> & Readonly<{ read: ReadId }>): Reply<ReadState>
@@ -341,7 +402,7 @@ export interface ModelCommands<P> {
         operation: ModelOperationId
         dispatch: DispatchId
         revision: string
-        receipt: DurableEvidence
+        closure: AccountClosure
       }>,
   ): Reply<Revision>
   advanceCleanup(
@@ -372,6 +433,11 @@ export interface ModelSendBoundary<P> {
     input: CallAccess<P> & Readonly<{ dispatch: DispatchId }>,
     signal: AbortSignal,
   ): Promise<CostLookupAnswer>
+  follow?(input: SendDemand<P>, signal: AbortSignal): Promise<JobAnswer>
+  cancelJob?(
+    input: CallAccess<P> & Readonly<{ dispatch: DispatchId }>,
+    signal: AbortSignal,
+  ): Promise<JobCancelAnswer>
 }
 export interface ModelRetryPolicy<P> {
   decide(

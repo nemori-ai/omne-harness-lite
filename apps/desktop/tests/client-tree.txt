@@ -2,6 +2,8 @@ system
   server
     dynamis
       dynamis.points  [keyed-one]
+        agent.session-loop
+          agent-ui#1  [effective]
         assets.category
           assets-ui#1  [effective]
         assets.category-page
@@ -34,6 +36,8 @@ system
           human-intervention-ui#1  [effective]
         identity.account-preferences
           identity-ui#1  [effective]
+        live.call-face
+          live-ui#1  [effective]
         media.picture-intake
           media-ui#1  [effective]
         model.choices
@@ -123,6 +127,9 @@ system
         workspace.choices
           workspace-ui#1  [effective]
   client
+    agent
+      agent.session-loop  [one, closed: grants-itself]
+        agent-ui#1  [effective]
     assets
       assets.category-page  [list, v1.2]
         mcp  [effective, mcp-ui#1]
@@ -160,6 +167,8 @@ system
       canvas.app-render  [keyed-one]
     connection
       connection.protocols  [keyed-one, closed: grants-itself]
+        agent/v1
+          served:agent/v1#1  [effective]
         assets/v1
           served:assets/v1#1  [effective]
         calendar/v1
@@ -176,6 +185,8 @@ system
           served:identity/v1#1  [effective]
         interface/v1
           served:interface/v1#1  [effective]
+        live/v1
+          served:live/v1#1  [effective]
         mcp/v1
           served:mcp/v1#1  [effective]
         media/v1
@@ -215,6 +226,9 @@ system
     identity
       identity.account-preferences  [one, closed: grants-itself]
         identity-ui#1  [effective]
+    live
+      live.call-face  [one, closed: grants-itself]
+        live-ui#1  [effective]
     media
       media.picture-intake  [one, closed: grants-itself]
         media-ui#1  [effective]
@@ -354,6 +368,8 @@ system
         commands-and-keys  [effective, slash-command-ui#1]
         usage  [effective, usage-ui#1]
       shell.parts  [keyed-one, v1.3]
+        agent.session-loop
+          agent-ui#1  [effective]
         assets.asset
           assets-ui#1  [effective]
         assets.asset.actions
@@ -486,6 +502,18 @@ system
           identity-ui#1  [effective]
         identity.login.submit
           identity-ui#1  [effective]
+        live.call.busy
+          live-ui#1  [effective]
+        live.call.entry
+          live-ui#1  [effective]
+        live.call.mic
+          live-ui#1  [effective]
+        live.call.sources
+          live-ui#1  [effective]
+        live.call.status
+          live-ui#1  [effective]
+        live.call.time
+          live-ui#1  [effective]
         mcp.create
           mcp-ui#1  [effective]
         mcp.endpoint
@@ -628,6 +656,10 @@ system
           session-ui#1  [effective]
         session.backdrop
           session-ui#1  [effective]
+        session.call-bar
+          session-ui#1  [effective]
+        session.call-stage
+          session-ui#1  [effective]
         session.companion
           session-ui#1  [effective]
         session.companion.figure
@@ -675,6 +707,8 @@ system
         session.transcript.agent-message
           session-ui#1  [effective]
         session.transcript.bubble
+          session-ui#1  [effective]
+        session.transcript.call
           session-ui#1  [effective]
         session.transcript.failure
           session-ui#1  [effective]

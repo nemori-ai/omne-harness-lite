@@ -1,7 +1,8 @@
 import type { ContentBlock } from '@omne-harness/content-block'
+import type { TenantId } from '@omne-harness/legal-identity'
 import type { ModelModality } from './profile.ts'
-import type { ControlState, Reply } from './result.ts'
-import type { Adoption, CallAccess, ModelOperationId, Mutation } from './root.ts'
+import type { ControlState, Reply, Termination } from './result.ts'
+import type { Adoption, CallAccess, ModelCallId, ModelOperationId, Mutation } from './root.ts'
 
 export const LIVE_REPRESENTATION: Adoption = Object.freeze({
   owner: 'model-contract',
@@ -39,6 +40,14 @@ export type LiveEvent =
       endMs: number
       text: string
     }>
+  | Readonly<{
+      t: 'answer'
+      name: string
+      who: 'caller' | 'model'
+      probability: number
+      startMs: number
+      endMs: number
+    }>
   | Readonly<{ t: 'delegation'; id: string; offsetMs: number }>
   | Readonly<{ t: 'asleep'; on: boolean }>
   | Readonly<{ t: 'command'; id: ModelOperationId; outcome: LiveCommandOutcome }>
@@ -63,4 +72,23 @@ export interface ModelLiveCalls<P> {
   command(input: Mutation<P> & Readonly<{ command: LiveCommand }>): Reply<LiveCommandReceipt>
   end(input: Mutation<P>): Reply<ControlState>
   media(input: CallAccess<P>): Reply<LiveMedia>
+}
+
+export type LiveHandshakeTarget = Readonly<{
+  tenant: TenantId
+  handshake: string
+  call: ModelCallId
+}>
+export type LiveOffer =
+  | Readonly<{ kind: 'offer'; sdp: string }>
+  | Readonly<{ kind: 'unknown-handshake' }>
+  | Readonly<{ kind: 'unavailable' }>
+export type LiveAnswerGiven = 'given' | 'unknown-handshake' | 'unavailable'
+export type LiveNotOpened = 'rejected' | 'unreachable' | 'unknown'
+
+export interface ModelLiveHandshake {
+  offer(input: LiveHandshakeTarget): Promise<LiveOffer>
+  answer(input: LiveHandshakeTarget & Readonly<{ sdp: string }>): Promise<LiveAnswerGiven>
+  notOpened(input: LiveHandshakeTarget & Readonly<{ reason: LiveNotOpened }>): Promise<void>
+  ended(input: LiveHandshakeTarget & Readonly<{ end: Termination['kind'] }>): Promise<void>
 }

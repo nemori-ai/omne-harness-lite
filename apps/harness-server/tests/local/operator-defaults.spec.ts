@@ -1,3 +1,4 @@
+import { GRAPH_BODY_LIMITS } from '@omne-harness/agent-contract'
 import { canvasConfig } from '../../src/rows/canvas/index.ts'
 import { notificationConfig } from '../../src/rows/notification/index.ts'
 import { notificationSessionConfig } from '../../src/rows/notification-session/index.ts'
@@ -15,7 +16,8 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { SEARCH_RANKING } from '../../src/entry/search-ranking.ts'
 import { resolveLocations } from '../../src/local/locations.ts'
-import { captureShellEnvironment, isSecretName } from '../../src/local/settings.ts'
+import { captureShellEnvironment, isSecretName, parseSettings } from '../../src/local/settings.ts'
+import { loadTree } from '../../src/plugin-tree.ts'
 import {
   LOCAL_CONCURRENT_MODEL_CALLS,
   LOCAL_DIAGNOSTICS_KINDS,
@@ -24,6 +26,7 @@ import {
   LOCAL_HISTORY_KINDS,
   WINDOWS_POWERSHELL_PRELUDE,
   LocalProfileError,
+  externalRowInserts,
   localOperatorLayer,
   shellArguments,
   storageCloseDeadlineMs,
@@ -138,6 +141,11 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(JSON.stringify(layer)).not.toMatch(/factorySecret|must-not-leak/)
   })
 
+  it('gives the storage room for the deepest body a graph category allows: a body kept as a tree takes three levels per level of its JSON', () => {
+    const depth = releaseRow('storage')?.config?.['maxJsonDepth']
+    expect(depth).toBeGreaterThanOrEqual(3 * GRAPH_BODY_LIMITS.maxDepth + 16)
+  })
+
   it('keeps the values the release owns: maxJsonDepth, jointCommits, coordination', () => {
     expect(configOf(layer, 'storage')).toMatchObject({
       maxJsonDepth: releaseRow('storage')?.config?.['maxJsonDepth'],
@@ -200,6 +208,82 @@ describe('localOperatorLayer over the bundled distribution', () => {
           ),
         ),
       ).toEqual({ maxWorkers: 8, reservedWriterSlots: 0, maxReadWorkersPerDomain: 3 })
+    })
+  })
+
+  describe('the limits of one worker process, against the sessions its storage threads keep hot', () => {
+    const storage = configOf(layer, 'storage') as Record<string, number>
+    const tools = configOf(layer, 'tool-records') as {
+      capacity: number
+      configuration: { queueCapacity: number }
+    }
+    const agent = configOf(layer, 'agent-host') as { toolConcurrency: number }
+    const hot = Math.floor(Number(storage['maxWorkers']) / 2)
+    const READS_A_STARTING_SESSION_ISSUES = 18
+
+    it('are sized for sixteen hot sessions: each holds one write thread and one read thread', () => {
+      expect({ hot, toolConcurrency: agent.toolConcurrency }).toEqual({
+        hot: 16,
+        toolConcurrency: 8,
+      })
+    })
+
+    it('hold every tool call and every model call those sessions may have under way', () => {
+      expect(tools.capacity).toBeGreaterThanOrEqual(hot * agent.toolConcurrency)
+      expect(tools.configuration.queueCapacity).toBeGreaterThanOrEqual(agent.toolConcurrency)
+      expect(LOCAL_CONCURRENT_MODEL_CALLS).toBeGreaterThanOrEqual(hot)
+    })
+
+    it('let a write wait for its place as long as it may wait for the lock', () => {
+      expect(storage['admissionWaitMs']).toBeGreaterThanOrEqual(Number(storage['lockWaitMs']))
+      expect(storage['admissionWaitMs']).toBe(5000)
+    })
+
+    it('count the writes under way before the bytes of their answers: two for every thread', () => {
+      const byBytes = Math.floor(
+        Number(storage['globalWriteResponseBytes']) / Number(storage['maxOperationResponseBytes']),
+      )
+      expect(byBytes).toBeGreaterThanOrEqual(2 * Number(storage['maxWorkers']))
+      expect(byBytes).toBeLessThanOrEqual(Number(storage['globalAdmissionLimit']))
+    })
+
+    it('let one domain take the reads of those sessions starting at once, under way or waiting', () => {
+      const places = 2 * Number(storage['readQueuePerDomain'])
+      expect(places).toBeGreaterThanOrEqual(hot * READS_A_STARTING_SESSION_ISSUES)
+      expect(storage['readQueueGlobal']).toBeGreaterThanOrEqual(
+        2 * Number(storage['readQueuePerDomain']),
+      )
+    })
+
+    it('grow with the thread count the settings give, and never go below the fixed values they had before', () => {
+      const base = input('linux')
+      const sized = (maxWorkers: number) => {
+        const config = configOf(
+          localOperatorLayer({ ...base, settings: { ...base.settings, storage: { maxWorkers } } }),
+          'storage',
+        )
+        return {
+          answers: config?.['globalWriteResponseBytes'],
+          perDomain: config?.['readQueuePerDomain'],
+          everyDomain: config?.['readQueueGlobal'],
+        }
+      }
+      expect(sized(64)).toEqual({ answers: 268_435_456, perDomain: 512, everyDomain: 2048 })
+      expect(sized(32)).toEqual({ answers: 134_217_728, perDomain: 256, everyDomain: 1024 })
+      expect(sized(8)).toEqual({ answers: 33_554_432, perDomain: 64, everyDomain: 256 })
+      expect(sized(5)).toEqual({ answers: 33_554_432, perDomain: 40, everyDomain: 256 })
+    })
+
+    it('try a refused hand-over of a round again within tens of milliseconds, every 160 in the first second, and for as long as before', () => {
+      const delays = (
+        configOf(layer, 'session-provider') as {
+          policy: { advance: { retryDelaysMs: number[] } }
+        }
+      ).policy.advance.retryDelaysMs
+      expect(delays).toEqual([
+        20, 40, 80, 160, 160, 160, 160, 160, 320, 640, 1280, 2500, 5000, 30_000,
+      ])
+      expect(delays.reduce((sum, each) => sum + each, 0)).toBeGreaterThanOrEqual(36_000)
     })
   })
 
@@ -387,7 +471,10 @@ describe('localOperatorLayer over the bundled distribution', () => {
   })
 
   it('lists the Run frame, the tool messages and why a session froze in the history, and uses the settings port', () => {
-    expect(configOf(layer, 'server-entry')).toEqual({ listenPort: 8965 })
+    expect(configOf(layer, 'server-entry')).toEqual({
+      listenPort: 8965,
+      callerTokenKeyFile: `${input('linux').locations.storageRoot}/caller-token.key`,
+    })
     expect(LOCAL_HISTORY_KINDS).toEqual(
       expect.arrayContaining([
         'run.started',
@@ -397,9 +484,17 @@ describe('localOperatorLayer over the bundled distribution', () => {
         'session.frozen',
       ]),
     )
-    // The client reads the bindings of the calls; an agent reading sessions with the Sessions tool does not.
-    expect(LOCAL_CLIENT_HISTORY_KINDS).toEqual([...LOCAL_HISTORY_KINDS, 'call.bound'])
+    // The client reads the bindings of the calls, what a loop's own calls left for a person and how each input
+    // was routed (a live call's frames ride on it); an agent reading sessions with the Sessions tool reads none.
+    expect(LOCAL_CLIENT_HISTORY_KINDS).toEqual([
+      ...LOCAL_HISTORY_KINDS,
+      'call.bound',
+      'run.call-recorded',
+      'intake.routed',
+    ])
     expect(LOCAL_HISTORY_KINDS).not.toContain('call.bound')
+    expect(LOCAL_HISTORY_KINDS).not.toContain('run.call-recorded')
+    expect(LOCAL_HISTORY_KINDS).not.toContain('intake.routed')
   })
 
   const resultBounds = z.record(z.string(), z.object({ resultMaxBytes: z.number() }))
@@ -424,6 +519,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Canvas',
       'Code',
       'DRB',
+      'DynamicWorkflow',
       'Files',
       'Goal',
       'Jobs',
@@ -451,6 +547,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Skills',
       'Sessions',
       'Agents',
+      'DynamicWorkflow',
       'Models',
       'Goal',
       'OmneExtensionPoints',
@@ -611,5 +708,49 @@ describe('storageCloseDeadlineMs', () => {
   ])('D = %i gives %i, never above D', (deadline, close) => {
     expect(storageCloseDeadlineMs(deadline)).toBe(close)
     expect(storageCloseDeadlineMs(deadline)).toBeLessThanOrEqual(deadline)
+  })
+})
+
+describe('external rows of the local settings', () => {
+  const lastRelease = distribution.rows.at(-1)!.id
+  const ext = [
+    { id: 'ext-a', directory: '/versions/a', config: {} },
+    { id: 'ext-b', directory: '/versions/b', config: { k: 1 } },
+  ]
+
+  it('the settings file may list external rows; a relative directory is not valid', () => {
+    const settings = { ...input('linux').settings, externalRows: ext }
+    expect(parseSettings(settings)).toEqual({ kind: 'read', settings })
+    const relative = parseSettings({
+      ...settings,
+      externalRows: [{ id: 'ext', directory: 'versions/a', config: {} }],
+    })
+    expect(relative).toMatchObject({ kind: 'invalid' })
+  })
+
+  it('each becomes an insert after the last release row, in the order listed', () => {
+    expect(externalRowInserts(distribution, ext)).toEqual([
+      { kind: 'insert', after: lastRelease, row: ext[0] },
+      { kind: 'insert', after: 'ext-a', row: ext[1] },
+    ])
+    expect(externalRowInserts(distribution, [])).toEqual([])
+  })
+
+  it('the tree gets them after every release row and keeps the release rows as they were', () => {
+    const allowlist = [...new Set(distribution.rows.map(row => row.plugin))]
+    const plain = loadTree(distribution, { ops: [] }, allowlist)
+    const tree = loadTree(distribution, { ops: externalRowInserts(distribution, ext) }, allowlist)
+    expect(tree.rows.slice(0, -2)).toEqual(plain.rows)
+    expect(tree.rows.slice(-2).map(row => row.id)).toEqual(['ext-a', 'ext-b'])
+    expect(tree.named).toEqual(['/versions/a', '/versions/b'])
+  })
+
+  it('a distribution without rows takes no external row', () => {
+    expect(() => externalRowInserts({ rows: [] }, ext)).toThrow(LocalProfileError)
+    expect(() => externalRowInserts({ rows: [] }, ext)).toThrow(
+      'the distribution has no row to place the external rows after',
+    )
+    expect(externalRowInserts({ rows: [] }, [])).toEqual([])
+    expect(externalRowInserts({ rows: [] })).toEqual([])
   })
 })

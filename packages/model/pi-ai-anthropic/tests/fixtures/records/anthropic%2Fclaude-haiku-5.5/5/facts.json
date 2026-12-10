@@ -1,0 +1,246 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "'m counting the integ"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "ers from 1 to 99"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " that"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " are divisible by 3 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "or 7 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "but not both."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " That gives 33 mult"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "iples of 3 and "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "14 of"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 7, min"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "us the over"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "lap,"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " which le"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "aves 39."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " Since 39 is odd,"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " I'll"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " go with Lima, so"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " I need to call get_weather"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " for Lima."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\": \"Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I'm counting the integers from 1 to 99 that are divisible by 3 or 7 but not both. That gives 33 multiples of 3 and 14 of 7, minus the overlap, which leaves 39. Since 39 is odd, I'll go with Lima, so I need to call get_weather for Lima.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "toolu_01PAZqyc8jXohVuff9VBB2k8",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "[{\"signature\":\"CAQSuAcKEAgUGAI4AUIIdGhpbmtpbmcSDOYyx1EJOInnsTa+IRoMsOJmjajN4+f7CsCEIjBJQwX4wq4OdkkUcz8/w8jOWzytp3/ptoV3/w0frH+3HuafibXE83oQl+h9ObK5XmUq1QYNXQZKb5ly9ruxoQMRIY2L0VbKV0I7VCNUJML6ChwdUSQkI2yX8Tt6u5CbSTdOHTlVrX40pr+jB+xSI/p/J09sL0bSZ/7RK0H4qE2gV5jSBO9ZN07Gs/C9+a59RL79Wc1Uzs2cPVdgUe0Yu/U9Zhd1dFU4kd3sK75oueOSHF587zP9QdiRcXIRiki0eG6Z9xmHxvrRWbUMjPSdwCRdWEahv/LAtUH1I2ouXiP2OcZcqLS0k9daNFxcw47+xahe2E7Fc3JzhnAfKYiG2HYLS7VFKWhYbt1m7XzeTh1ceHmn7BOqKnA5yo/5FDL1Be/exREg3DT+GuVP8Kvtg7fip0WdCI8k45GeGsM/C8WBBI0OIWQ0bj+lC/VC5Aa41xoOl5Bn+/mRAqxpizj4XMT22nQKsqGGShCeTThMT89Bo5SiBxuoE8avBxn1nzEQDDQwnnEEIgeGehNf4rNlrH/6ZJSA1748pCPfqlqB0dta0iOoQkZ2mDPSle56qjgcEbvOR/ZOLra8O4jLUOXtUff476g76jNXs7sjcdnGE1rGs3tuESk9T/YUngXi+rFWTZdFb0PF+7Ver9Y0FCagsK0MXA7Qzu6vULDfGrbu34ZnX2auISHMEkiyWO1kuHpUsGJ6w7zbV81RHmkdEAUdeJHFL6oZ907lzwFWKIzBcQ9rMHK608Gw8eZXoxHcryvs7sMVfchd+6x7mP6XlFYeiP7znUYpMqeuMJd+ZC+96jok2YYXiy8GIDkbIj8ricQ4AF56ZpXPiUCqsQXhMrbHRD8ZwytFBDgbojK3tMSQRKfrQ9WGSD6FsLmLD8wTiE+RuJhfstAngovTK7xiI1RdclcQpw6BxyCyIXHs0rS19tSSsUUCdtgATlBQEjbsBmBCx9wbnwjTc9x6DdCUGBwvoboSo06Cuw68KF+bf9FMmb74bUH0+NAY5xutvIF3lZQ/c53TVwqGvbA8bxdphlMnBoTh7kS8CSiHVQ7lFEzHDgFHXH562JZ7lh+uOhB/AnyH+13XE4FHPaQQZrh22TJ7JpeKzwWfFuRhKu+GlImeVvZ9NUlCitjoYpBDqvm58dv24zoEVuYngcrlP8hVRSLdPyRIJ/PUumdw07N/vWa5+6+MjFxjJoXiSgVsGAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1oYWlrdS01LjUtMjAyNjEwMDd8YW50aHJvcGljIn0\",\"thinking\":\"I'm counting the integers from 1 to 99 that are divisible by 3 or 7 but not both. That gives 33 multiples of 3 and 14 of 7, minus the overlap, which leaves 39. Since 39 is odd, I'll go with Lima, so I need to call get_weather for Lima.\\n\\n\",\"type\":\"thinking\"}]",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "445",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "186",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "135",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.0001375",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Anthropic",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

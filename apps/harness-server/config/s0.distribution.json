@@ -131,6 +131,11 @@
       "config": {}
     },
     {
+      "id": "work-unit",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "media-sweep",
       "plugin": "stubPlugin",
       "config": {}
@@ -601,6 +606,11 @@
       "config": {}
     },
     {
+      "id": "live",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "stubPlugin",
       "config": {}
@@ -666,6 +676,11 @@
       "config": {}
     },
     {
+      "id": "live-access",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "media-access",
       "plugin": "stubPlugin",
       "config": {}
@@ -692,6 +707,11 @@
     },
     {
       "id": "canvas-access",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "agent-access",
       "plugin": "stubPlugin",
       "config": {}
     },

@@ -129,6 +129,8 @@ function factElements(fact: ProducerFact): unknown {
       }
     case 'release':
       return { kind: fact.kind, consumption: fact.consumption, version: fact.result.version }
+    case 'control-refused':
+      return { kind: fact.kind, control: fact.control, execution: fact.execution }
     case 'cascade':
       return {
         kind: fact.kind,
@@ -165,6 +167,7 @@ export const INGRESS_FAMILIES = Object.freeze({
   accept: 'session-public/1-accept',
   create: 'session-public/1-create',
   mode: 'session-public/1-mode',
+  withdraw: 'session-public/1-withdraw',
 } as const)
 export type IngressFamily = (typeof INGRESS_FAMILIES)[keyof typeof INGRESS_FAMILIES]
 
@@ -173,4 +176,37 @@ export function deriveIngressOperation(
   fields: readonly string[],
 ): SessionOperationId {
   return `sop_${digestOf([family, ...fields])}` as SessionOperationId
+}
+
+/** The operations of one input sent through the entry: as a message, as its command, withdrawn. */
+export type IngressOperations = Readonly<{
+  message: SessionOperationId
+  command: SessionOperationId
+  withdrawal: SessionOperationId
+}>
+
+export function ingressOperations(
+  tenantText: string,
+  sessionText: string,
+  acceptId: string,
+): IngressOperations {
+  const message = deriveIngressOperation(INGRESS_FAMILIES.accept, [
+    tenantText,
+    sessionText,
+    acceptId,
+  ])
+  return {
+    message,
+    command: deriveIngressOperation(INGRESS_FAMILIES.accept, [
+      tenantText,
+      sessionText,
+      `command:${acceptId}`,
+    ]),
+    withdrawal: withdrawalOf(message),
+  }
+}
+
+/** The withdrawal of an input, from its message operation alone: an accept knows only that one. */
+export function withdrawalOf(message: SessionOperationId): SessionOperationId {
+  return deriveIngressOperation(INGRESS_FAMILIES.withdraw, [message])
 }

@@ -10,6 +10,7 @@ import {
   type PackageManifest,
   type PackageReader,
   type PackageRejection,
+  type PublishExpectation,
 } from '@omne-harness/assets'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { DurableFiles } from '@omne-harness/sql-contract'
@@ -33,7 +34,12 @@ export type UploadAppend =
   | Readonly<{ kind: 'absent' | 'unavailable' }>
   | Readonly<{ kind: 'invalid'; reason: 'undeclared-path' | 'beyond-declared' }>
 export type UploadReader =
-  | Readonly<{ kind: 'ready'; capability: CapabilityId; from: PackageReader }>
+  | Readonly<{
+      kind: 'ready'
+      capability: CapabilityId
+      from: PackageReader
+      expect?: PublishExpectation | undefined
+    }>
   | Readonly<{ kind: 'incomplete'; missing: readonly string[] }>
   | Readonly<{ kind: 'absent' | 'unavailable' }>
 
@@ -41,6 +47,7 @@ type BeginRequest = Readonly<{
   operationId: string
   capability: CapabilityId
   entries: readonly UploadEntry[]
+  expect?: PublishExpectation | undefined
 }>
 
 /** A directory sent in parts before it is published; it is no asset record, so nothing sees it. */
@@ -57,11 +64,13 @@ export interface LocalUploads {
   sweep(): Promise<number>
 }
 
+/** What `begin` was asked; kept in the upload, so its commit publishes with the same expectation. */
 type Declaration = Readonly<{
   operationId: string
   category: string
   name: string
   entries: readonly UploadEntry[]
+  expect?: PublishExpectation | undefined
 }>
 
 const UPLOADS = '.uploads'
@@ -91,15 +100,22 @@ function rejectionReason(rejection: PackageRejection): string {
 function declarationOf(text: string): Declaration | undefined {
   const value: unknown = JSON.parse(text)
   if (typeof value !== 'object' || value === null) return undefined
-  const { operationId, category, name, entries } = value as Record<string, unknown>
+  const { operationId, category, name, entries, expect } = value as Record<string, unknown>
   if (
     typeof operationId !== 'string' ||
     typeof category !== 'string' ||
     typeof name !== 'string' ||
-    !Array.isArray(entries)
+    !Array.isArray(entries) ||
+    (expect !== undefined && expect !== 'absent')
   )
     return undefined
-  return { operationId, category, name, entries: entries as UploadEntry[] }
+  return {
+    operationId,
+    category,
+    name,
+    entries: entries as UploadEntry[],
+    expect,
+  }
 }
 
 /** One queue per upload: its appends, its reads and its sweep never interleave. */
@@ -212,6 +228,7 @@ function declarationOfRequest(request: BeginRequest): Declaration {
     category: request.capability.category,
     name: request.capability.name,
     entries: request.entries.map(({ path, bytes }) => ({ path, bytes })),
+    expect: request.expect,
   }
 }
 
@@ -309,7 +326,12 @@ async function reader(staging: Staging, operationId: string): Promise<UploadRead
         digest: digestBytes(await readFile(join(files, entry.path))),
       })),
     )
-    return { kind: 'ready', capability: id.id, from: stagedReader(files, { entries }) }
+    return {
+      kind: 'ready',
+      capability: id.id,
+      from: stagedReader(files, { entries }),
+      expect: declaration.expect,
+    }
   })
 }
 

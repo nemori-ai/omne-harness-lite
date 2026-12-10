@@ -16,11 +16,13 @@ import {
   processDefaultSummary,
   type DefaultPreparation,
 } from './default-preparation.ts'
+import { fromModel, refusalOutcome } from './default-failures.ts'
 import {
   readDefaultState,
   saveDefaultState,
   type ProcessedSummary,
   type SummaryOutcome,
+  retriesWithMaterial,
 } from './default-state.ts'
 import {
   DEFAULT_COMPACTION_CONSUMER,
@@ -173,12 +175,17 @@ async function processedTurn<P>(
     )
     return 'failure' in saved ? saved : succeed(pending())
   }
+  const material = state.fallback !== undefined && retriesWithMaterial(completed.outcome)
   if (
     !cancelling &&
-    completed.outcome.kind === 'cannot-fit' &&
+    (completed.outcome.kind === 'cannot-fit' || material) &&
     state.attempt < state.configuration.summaryAttempts
   ) {
-    const next = { ...state, attempt: state.attempt + 1 }
+    const { fallback, ...rest } = state
+    const next =
+      material && fallback !== undefined
+        ? { ...rest, attempt: state.attempt + 1, fixed: fallback }
+        : { ...state, attempt: state.attempt + 1 }
     const saved = await saveDefaultState(options.store, request, checkpoint, next, true)
     return 'failure' in saved ? saved : succeed(pending())
   }
@@ -204,7 +211,11 @@ async function summaryCallTurn<P>(
       request: state.fixed,
       consumer: ids.consumer,
     })
-    if ('failure' in admitted) return dependency(admitted.failure)
+    if ('failure' in admitted) {
+      // A refused admission leaves no call behind, so the task ends and nothing runs on.
+      const refusal = refusalOutcome(fromModel(admitted.failure, 'compaction-model'))
+      return refusal === null ? dependency(admitted.failure) : succeed(terminal(refusal))
+    }
     if (cancelling) await cancel()
     return succeed(pending())
   }

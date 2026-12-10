@@ -179,6 +179,7 @@ export type ScriptedRequestPreparation<P> = Readonly<{
   prepare: ScriptOf<RequestPreparation<P>['prepare']>
   assessCompaction: ScriptOf<RequestPreparation<P>['assessCompaction']>
   resume: ScriptOf<RequestPreparation<P>['resume']>
+  prepareOpening: ScriptOf<RequestPreparation<P>['prepareOpening']>
 }>
 
 type PrepareInput<P> = In<RequestPreparation<P>['prepare']>
@@ -252,10 +253,16 @@ export function createScriptedRequestPreparation<P>(): ScriptedRequestPreparatio
     const { request, ...common } = readyPreparation(input)
     if (input.previous !== null) return succeed({ ...common, kind: 'ready', request })
     const { system, messages, tools, toolChoice, parameters, representation, source } = request
+    const content = { system, messages, tools, toolChoice, parameters, representation, source }
     return succeed({
       ...common,
       kind: 'assembled',
-      input: { system, messages, tools, toolChoice, parameters, representation, source },
+      input: {
+        ...content,
+        followUp: 'expected',
+        change: 'none',
+        continues: null,
+      },
     })
   })
   const assessCompaction = scriptedMethod<
@@ -266,11 +273,21 @@ export function createScriptedRequestPreparation<P>(): ScriptedRequestPreparatio
     In<RequestPreparation<P>['resume']>,
     Out<RequestPreparation<P>['resume']>
   >(() => fail({ kind: 'unsupported' }))
+  const prepareOpening = scriptedMethod<
+    In<RequestPreparation<P>['prepareOpening']>,
+    Out<RequestPreparation<P>['prepareOpening']>
+  >(() => fail({ kind: 'unsupported' }))
   return {
-    port: { prepare: prepare.call, assessCompaction: assessCompaction.call, resume: resume.call },
+    port: {
+      prepare: prepare.call,
+      assessCompaction: assessCompaction.call,
+      resume: resume.call,
+      prepareOpening: prepareOpening.call,
+    },
     prepare: prepare.script,
     assessCompaction: assessCompaction.script,
     resume: resume.script,
+    prepareOpening: prepareOpening.script,
   }
 }
 

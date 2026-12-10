@@ -23,6 +23,8 @@ export type ReportWaitResponse = Readonly<{
   report: Readonly<{ text: string; origin: 'report' | 'final-reply'; truncated: boolean }> | null
   failure: Readonly<{ cause: string; detail: string }> | null
   expectation: string | null
+  shaped: boolean
+  interrupted: Readonly<{ by: string; done: readonly string[]; stopped: readonly string[] }> | null
 }>
 
 const string = { type: 'string' } as const
@@ -48,6 +50,14 @@ const responseDocument = closed({
   ),
   failure: orNull(closed({ cause: string, detail: string })),
   expectation: orNull(string),
+  shaped: { type: 'boolean' },
+  interrupted: orNull(
+    closed({
+      by: string,
+      done: { type: 'array', items: string },
+      stopped: { type: 'array', items: string },
+    }),
+  ),
 })
 
 const sha256 = (text: string): string => `sha256:${createHash('sha256').update(text).digest('hex')}`
@@ -75,9 +85,9 @@ const defined = defineToolWaitContract<ReportWaitResponse, 'ask'>({
   adoption: describedAdoption({
     owner: DISPATCH_TOOL_OWNER,
     name: 'report-wait',
-    revision: '1',
+    revision: '3',
     changes:
-      'A tool waits for the outcome of one dispatch: its report, its failure or its withdrawal.',
+      'A tool waits for the outcome of one dispatch: its report, its failure or its withdrawal. The answer says whether the report was held to a declared shape, and for an interrupted workflow who stopped it and which nodes finished and which were stopped.',
   }),
   expiry: 'forbidden',
   // A dispatching call waits for its report from the background: nobody answers it but the dispatch.
@@ -139,6 +149,14 @@ function reportOf(report: WaitOutcome['report']): JsonValue {
   })
 }
 
+const names = (items: readonly string[]): JsonValue => ({ kind: 'array', items: items.map(text) })
+
+function interruptedOf({ interrupted }: WaitOutcome): JsonValue {
+  if (interrupted === null || interrupted.nodes === null) return NULL
+  const { by, nodes } = interrupted
+  return object({ by: text(by), done: names(nodes.done), stopped: names(nodes.stopped) })
+}
+
 /** The answer of the wait: the outcome as the dispatch keeps it, with a long report cut and marked. */
 export function reportWaitAnswer(outcome: WaitOutcome): JsonValue {
   const { failure } = outcome
@@ -152,5 +170,7 @@ export function reportWaitAnswer(outcome: WaitOutcome): JsonValue {
         ? NULL
         : object({ cause: text(failure.cause), detail: text(failure.detail) }),
     expectation: outcome.expectation === null ? NULL : text(outcome.expectation),
+    shaped: { kind: 'boolean', value: outcome.shape !== null },
+    interrupted: interruptedOf(outcome),
   })
 }

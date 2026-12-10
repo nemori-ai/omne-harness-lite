@@ -1,5 +1,5 @@
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
-import type { SessionAccess, SessionOperationId } from '@omne-harness/session-contract'
+import type { Adoption, SessionAccess, SessionOperationId } from '@omne-harness/session-contract'
 import {
   commitCall,
   readCall,
@@ -35,21 +35,22 @@ async function current(
   return read === 'basis-unavailable' || read.kind === 'unavailable' ? 'unavailable' : read
 }
 
-/** The name as Agent's assets judge it for this tenant now; a check that cannot answer is unavailable. */
+/** The name as Agent judges it for this tenant and the definition of the session now; a check that cannot answer is unavailable. */
 async function checked(
   ports: SelectLoopPorts,
   access: SessionAccess<Principal>,
-  name: string,
+  asked: Readonly<{ name: string; definition: Adoption }>,
 ): Promise<Answer<'select-loop'> | null> {
   const targets = ports.loops()
   if (targets === undefined) return UNAVAILABLE
   const check = await readCall(() =>
-    targets.check({ principal: access.principal, tenant: access.tenant, name }),
+    targets.check({ principal: access.principal, tenant: access.tenant, ...asked }),
   )
   if (check === 'basis-unavailable' || check.kind === 'unavailable') return UNAVAILABLE
-  return check.kind === 'refused'
-    ? { outcome: 'invalid', body: { reason: check.reason, detail: check.detail } }
-    : null
+  if (check.kind !== 'refused') return null
+  const { reason: refusal, detail } = check
+  const reason = refusal === 'unknown-name' ? refusal : 'disabled'
+  return { outcome: 'invalid', body: { reason, detail, refusal } }
 }
 
 /** The same value commits nothing; the same control identity still recalls a choice it committed. */
@@ -83,7 +84,9 @@ export async function selectLoop(
   if (now === 'unavailable') return UNAVAILABLE
   if (now.kind === 'refused') return refused('select-loop', now.failure)
   if (now.loop === body.loop) return unchanged(admitted, operation, body)
-  const refusal = body.loop === null ? null : await checked(ports, access, body.loop)
+  const { definition } = now
+  const refusal =
+    body.loop === null ? null : await checked(ports, access, { name: body.loop, definition })
   if (refusal !== null) return refusal
   const result = await commitCall(() =>
     faces.management.change({
@@ -111,5 +114,8 @@ export async function readLoopSelection(
   const now = await current(ports, admitted.access)
   if (now === 'unavailable') return UNAVAILABLE
   if (now.kind === 'refused') return refused('read-loop-selection', now.failure)
-  return { outcome: 'succeeded', body: { loop: now.loop, revision: now.revision } }
+  return {
+    outcome: 'succeeded',
+    body: { loop: now.loop, selected: now.selected, revision: now.revision },
+  }
 }

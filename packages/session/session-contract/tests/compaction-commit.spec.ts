@@ -114,7 +114,7 @@ it('refuses an unrelated execution, a backwards participation and an unsupported
   ).toMatch(/backwards/)
   expect(
     projectCompactionCommit(
-      { ...state, interpreter: { ...state.interpreter, digest: 'other' } },
+      { ...state, interpreter: { ...state.interpreter, revision: '4' } },
       execution,
       batch,
     ),

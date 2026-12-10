@@ -79,41 +79,44 @@ const guide = [
   'A failure starts with its reason, then says what to do. After a failure that says unknown, send the same command again: what took effect is recalled, not done twice.',
 ].join('\n\n')
 
-const returns = {
-  kind: 'ordinary',
-  value: {
-    kind: 'encoded-value',
-    codec: agentsAdoption,
+/** What a command of this group returns: text, encoded under the protocol of its tool. */
+export const textReturns = (protocol: typeof agentsAdoption) =>
+  ({
+    kind: 'ordinary',
     value: {
-      identity: {
-        id: '@omne-harness/dispatch-tools/text',
-        revision: '1',
-        digest: describedAdoption({
-          owner: '@omne-harness/dispatch-tools',
-          name: 'text',
+      kind: 'encoded-value',
+      codec: protocol,
+      value: {
+        identity: {
+          id: '@omne-harness/dispatch-tools/text',
           revision: '1',
-          schema: { type: 'string' },
-        }).digest,
-      },
-      definition: {
-        schema: tree({ type: 'string' }),
-        vocabulary: agentsAdoption,
-        descriptions: [],
+          digest: describedAdoption({
+            owner: '@omne-harness/dispatch-tools',
+            name: 'text',
+            revision: '1',
+            schema: { type: 'string' },
+          }).digest,
+        },
+        definition: {
+          schema: tree({ type: 'string' }),
+          vocabulary: protocol,
+          descriptions: [],
+        },
       },
     },
-  },
-  program: { kind: 'none' },
-  body: {
-    kind: 'text',
-    codec: describedAdoption({
-      owner: '@omne-harness/dispatch-tools',
-      name: 'utf8-text-body',
-      revision: '1',
-      encoding: 'UTF-8',
-    }),
-  },
-  offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
-} as const
+    program: { kind: 'none' },
+    body: {
+      kind: 'text',
+      codec: describedAdoption({
+        owner: '@omne-harness/dispatch-tools',
+        name: 'utf8-text-body',
+        revision: '1',
+        encoding: 'UTF-8',
+      }),
+    },
+    offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
+  }) as const
+const returns = textReturns(agentsAdoption)
 
 const returnsOf = (name: AgentsCommandName) =>
   isOpen(name) ? openReturns(name, returns.body) : returns
@@ -154,7 +157,7 @@ export const agentsExecutor = {
       throw new Error('dispatch runs through its checkpoint executor')
     const answer = await answerAgents(args, context)
     if ('failure' in answer) throw new Error(answer.failure.reason)
-    return isOpen(args.command) ? said(answer.ok, context) : answer.ok
+    return isOpen(args.command) ? said(answer.ok) : answer.ok
   },
 }
 
@@ -164,18 +167,18 @@ type DispatchArgs = Extract<AgentsArguments, { command: 'dispatch' }>
 const dispatchSaid: CheckpointedToolExecutor<DispatchArgs, Said, null> = {
   checkpoint: dispatchExecutor.checkpoint,
   initial: async (args, environment, context) =>
-    saidSegment(await dispatchExecutor.initial(args, environment, context), context),
+    saidSegment(await dispatchExecutor.initial(args, environment, context)),
   resume: async (input, environment, context) =>
-    saidSegment(await dispatchExecutor.resume(input, environment, context), context),
+    saidSegment(await dispatchExecutor.resume(input, environment, context)),
 }
 
-const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
+export const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
 
 type Operation = ToolOperation<null, ToolMessageContentBlock>
 
-const textParts = (maximum: number) => ({
+export const textParts = (maximum: number, protocol = agentsAdoption) => ({
   codec: {
-    adoption: agentsAdoption,
+    adoption: protocol,
     encode: (value: unknown) =>
       typeof value === 'string' ? succeed(utf8(value)) : fail({ reason: 'text-required' }),
     decode(bytes: Uint8Array) {
@@ -187,11 +190,11 @@ const textParts = (maximum: number) => ({
     },
   },
   output: {
-    adoption: agentsAdoption,
+    adoption: protocol,
     check: ({ value }: { value: unknown }) =>
       typeof value === 'string' && utf8(value).byteLength <= maximum
         ? succeed(value)
-        : fail({ reason: 'the Agents result exceeds resultMaxBytes' }),
+        : fail({ reason: 'the result exceeds resultMaxBytes' }),
   },
   renderer: { render: (value: string) => succeed(value) },
   program: { kind: 'none' } as const,
@@ -232,24 +235,23 @@ function operationOf(name: AgentsCommandName, maximum: number) {
 
 type Declared = Extract<ToolOperationParameters, { kind: 'declared' }>
 
+export type CommandEntry = Readonly<{
+  summary: string
+  operation: Operation
+  release: Readonly<{ gate: string }>
+  conditions?: readonly string[]
+  background?: ToolCommandBackground
+  program: ToolProgramAccess
+  readOnly: boolean
+}>
+
 export function createAgentsAuthor(
   construction: JsonValue,
 ): ReturnType<ToolImplementationModule<null, ToolMessageContentBlock>['createAuthor']> {
   const read = constructionSchema.safeParse(JSON.parse(writeJsonText(construction)))
   if (!read.success)
     return fail({ field: 'construction', reason: 'Agents takes only resultMaxBytes, at least 64' })
-  const operations: Record<
-    string,
-    {
-      summary: string
-      operation: Operation
-      release: Readonly<{ gate: string }>
-      conditions?: readonly string[]
-      background?: ToolCommandBackground
-      program: ToolProgramAccess
-      readOnly: boolean
-    }
-  > = {}
+  const operations: Record<string, CommandEntry> = {}
   for (const name of agentsCommandNames) {
     const operation = operationOf(name, read.data.resultMaxBytes)
     if ('failure' in operation)

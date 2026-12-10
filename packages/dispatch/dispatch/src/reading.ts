@@ -5,6 +5,7 @@ import type {
   Dispatching,
   TenantId,
 } from '@omne-harness/dispatch-contract'
+import { there } from './advance.ts'
 import { UNAVAILABLE, done, type Environment } from './answers.ts'
 import type { StoreRead } from './store.ts'
 
@@ -39,12 +40,19 @@ async function each(
 }
 
 const ARCHIVED: DispatchEvent = { kind: 'dispatcher-archived' }
+const CALL_STOPPED: DispatchEvent = { kind: 'withdraw', by: 'call-stopped' }
+const CALL_WITHDRAWN: DispatchEvent = { kind: 'withdraw', by: 'dispatcher' }
 
 export function createReconciling(env: Environment): DispatchReconciling {
-  const { store, clock, advance } = env
+  const { store, sessions, clock, advance } = env
   const withdrawOpen = async (tenant: TenantId, item: Dispatch) => {
     await store.apply(tenant, { of: { id: item.id }, event: ARCHIVED, at: clock.now() })
     await advance(tenant, item.id)
+  }
+  const withdrawnBy = async (tenant: TenantId, { dispatcher }: Dispatch) => {
+    const row = await sessions.row(tenant, dispatcher)
+    if (row.kind !== 'read') return null
+    return there(row.value) ? CALL_WITHDRAWN : ARCHIVED
   }
   return {
     advance,
@@ -54,6 +62,23 @@ export function createReconciling(env: Environment): DispatchReconciling {
       const states = ['accepted', 'started', 'reported'] as const
       const found = await store.list(tenant, { by: { dispatcher }, states })
       return each(found, item => withdrawOpen(tenant, item))
+    },
+    callClosed: async (tenant, call, how) => {
+      const found = await store.unfinished(tenant)
+      if (found.kind !== 'read') return 'unavailable'
+      const dispatch = found.value.find(item => item.call === call)
+      if (dispatch === undefined) return 'done'
+      if (how === 'ended' || (how === 'stopped' && dispatch.mode !== 'workflow')) {
+        await advance(tenant, dispatch.id).catch(() => undefined)
+        return 'done'
+      }
+      const event = how === 'stopped' ? CALL_STOPPED : await withdrawnBy(tenant, dispatch)
+      if (event === null) return 'unavailable'
+      const of = { id: dispatch.id }
+      const answer = await store.apply(tenant, { of, event, at: clock.now() })
+      if (answer.kind !== 'committed') return 'unavailable'
+      await advance(tenant, dispatch.id).catch(() => undefined)
+      return 'done'
     },
   }
 }

@@ -182,6 +182,11 @@
               "pending": false
             },
             {
+              "name": "LiveAsk",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "LiveRequest",
               "kind": "type",
               "pending": false
@@ -322,7 +327,27 @@
               "pending": false
             },
             {
+              "name": "GenerationMedia",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "GENERATION_REPRESENTATION",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "generationMediaOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "generationReference",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "judgeGenerationMedia",
               "kind": "value",
               "pending": false
             }
@@ -568,6 +593,11 @@
             },
             {
               "name": "AbandonBasis",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "AccountClosure",
               "kind": "type",
               "pending": false
             },
@@ -958,6 +988,11 @@
               "pending": false
             },
             {
+              "name": "assembledContent",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "chatNeedOf",
               "kind": "value",
               "pending": false
@@ -1028,6 +1063,16 @@
               "pending": false
             },
             {
+              "name": "LiveLimits",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LiveMediaVia",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "ProfileKind",
               "kind": "type",
               "pending": false
@@ -1069,6 +1114,11 @@
             },
             {
               "name": "GenerationProfile",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "AssembledContent",
               "kind": "type",
               "pending": false
             }
@@ -1263,6 +1313,31 @@
               "pending": false
             },
             {
+              "name": "LiveHandshakeTarget",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LiveOffer",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LiveAnswerGiven",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LiveNotOpened",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ModelLiveHandshake",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "decisionAnswersBlock",
               "kind": "value",
               "pending": false
@@ -1275,6 +1350,216 @@
             {
               "name": "decisionAnswersOf",
               "kind": "value",
+              "pending": false
+            }
+          ]
+        },
+        {
+          "title": "点名型号的调用：形成请求与读结局",
+          "names": [
+            {
+              "name": "NamedCallPorts",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedCallOrigin",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedCallRefusal",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedChat",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedDecision",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedGeneration",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedLive",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedCallEnd",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "formNamedChat",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "formNamedDecision",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "formNamedGeneration",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "formNamedLive",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "estimateLiveTokens",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "namedCallEnd",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "namedCallReply",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "namedCallProducts",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputSchemaDefect",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputMisfit",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputValueOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "readOutputSchema",
+              "kind": "value",
+              "pending": false
+            }
+          ]
+        },
+        {
+          "title": "缓存分账：调用方的声明、线上前缀的指纹与分账",
+          "names": [
+            {
+              "name": "CACHE_LOSSES",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "DECLARED_CHANGES",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "OWN_CHANGES",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "WIRE_LAYERS",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "chainOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "CacheAccount",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "CacheLoss",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "CacheLossPart",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ContinuedCall",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "DeclaredChange",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FollowUp",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LayerMark",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "OwnChange",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "PlacedMark",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "RequestChain",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "WireLayer",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "WirePrefix",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "WireRecord",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "WireRelation",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ChainBasis",
+              "kind": "type",
               "pending": false
             }
           ]
@@ -1407,6 +1692,11 @@
               "pending": false
             },
             {
+              "name": "OmittedMedium",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "ModelMedia",
               "kind": "type",
               "pending": false
@@ -1453,6 +1743,11 @@
             },
             {
               "name": "LiveFact",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LiveDevice",
               "kind": "type",
               "pending": false
             },
@@ -1628,6 +1923,23 @@
             },
             {
               "name": "SentFact",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "JobAnswer",
+              "kind": "type"
+            },
+            {
+              "name": "JobCancelAnswer",
+              "kind": "type"
+            },
+            {
+              "name": "JobHandle",
+              "kind": "type"
+            },
+            {
+              "name": "ContinuedPrefix",
               "kind": "type",
               "pending": false
             }
@@ -1937,6 +2249,21 @@
             },
             {
               "name": "ConformanceLive",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ConformanceDirect",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "HandshakeCall",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LiveHandshakeDouble",
               "kind": "type",
               "pending": false
             },
@@ -2255,6 +2582,11 @@
               "pending": false
             },
             {
+              "name": "createHandshakeDouble",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "ScriptedPrincipal",
               "kind": "type",
               "pending": false
@@ -2407,6 +2739,10 @@
               "name": "GenerationCatalog",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "ProviderAuth",
+              "kind": "type"
             }
           ]
         }

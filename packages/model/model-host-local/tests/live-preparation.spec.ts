@@ -1,18 +1,29 @@
 import { accountCodec, organizationCodec, tenant as tenantOf } from '@omne-harness/legal-identity'
 import { createModelProfiles, NO_RESEND_RETRY_POLICY, type SupplierPort } from '@omne-harness/model'
-import type { ModelFailure } from '@omne-harness/model-contract'
+import {
+  estimateLiveTokens,
+  formNamedLive,
+  type LiveAsk,
+  type ModelFailure,
+  type NamedCallOrigin,
+} from '@omne-harness/model-contract'
 import { judgeFixedModelRequest } from '@omne-harness/model-contract/provider'
-import { OPENAI_LIVE_OWNER } from '@omne-harness/pi-ai-openai'
 import { describe, expect, it } from 'vitest'
 import { createLivePreparation } from '../src/live-preparation.ts'
-import { officialProfiles } from '../src/official-profiles.ts'
 import { createOfficialProfileSource, officialProfileAdoption } from '../src/profile-source.ts'
+import {
+  LAB_DECISIONS,
+  LAB_LIVE,
+  LAB_LIVE_OWNER,
+  LAB_OPENAI,
+  labDefinitions,
+} from './support/lab.ts'
 
 const organization = organizationCodec.parse('org_00000000000000000000000001')
 const account = accountCodec.parse('acc_00000000000000000000000001')
 if (!organization.ok || !account.ok) throw new Error('no tenant for the tests')
 const tenant = tenantOf(organization.value, account.value)
-const MODEL = 'gpt-live-1.1'
+const MODEL = LAB_LIVE.name
 const adoption = (name: string, digit: string) => ({
   owner: 'tests',
   name,
@@ -20,7 +31,7 @@ const adoption = (name: string, digit: string) => ({
   digest: digit.repeat(64),
 })
 const SOURCE = adoption('live-probe', '2')
-const DEFINITIONS = officialProfiles({
+const DEFINITIONS = labDefinitions({
   retryPolicy: adoption('retry', '3'),
   compactionTriggerPercent: '80',
 })
@@ -41,7 +52,34 @@ const liveTaking = (input: ['text'] | ['voice', 'text'], output: ['text'] | ['vo
     updatedAt: '2026-11-27T00:00:00Z',
   })
 const HEARS_ONLY = liveTaking(['voice', 'text'], ['text'])
+const goingOnly = (media: readonly ['link'] | readonly ['direct']) =>
+  createOfficialProfileSource<string>({
+    definitions: DEFINITIONS.map(definition =>
+      definition.kind === 'live' ? { ...definition, media } : definition,
+    ),
+    updatedAt: '2026-11-27T00:00:00Z',
+  })
 const SPEAKS_ONLY = liveTaking(['text'], ['voice', 'text'])
+const ANSWERING = createOfficialProfileSource<string>({
+  definitions: DEFINITIONS.map(definition =>
+    definition.kind === 'live' ? { ...definition, asks: true as const } : definition,
+  ),
+  updatedAt: '2026-11-27T00:00:00Z',
+})
+const ASKS: readonly LiveAsk[] = [
+  {
+    name: 'end_call',
+    about: 'caller',
+    instructions: 'True when: the caller ends the call.',
+    from: 0.9,
+  },
+  {
+    name: 'farewell',
+    about: 'model',
+    instructions: 'True when: the model says goodbye.',
+    from: 0.9,
+  },
+]
 
 type Scene = Readonly<{
   off?: readonly string[]
@@ -81,7 +119,13 @@ function scene({
     },
   })
   const prepare = (
-    more: Readonly<{ model?: string; voice?: string; history?: readonly never[] }> = {},
+    more: Readonly<{
+      model?: string
+      voice?: string
+      history?: readonly never[]
+      handshake?: string
+      asks?: readonly LiveAsk[]
+    }> = {},
   ) =>
     preparation.prepare({
       principal: 'alice',
@@ -90,9 +134,11 @@ function scene({
       instructions: 'Answer the caller briefly.',
       ...(more.voice === undefined ? {} : { voice: more.voice }),
       ...(more.history === undefined ? {} : { history: more.history }),
+      ...(more.handshake === undefined ? {} : { handshake: more.handshake }),
+      ...(more.asks === undefined ? {} : { asks: more.asks }),
       source: SOURCE,
     })
-  return { asked, prepare }
+  return { asked, prepare, preparation }
 }
 
 describe('the fixed request of a live call', () => {
@@ -104,7 +150,7 @@ describe('the fixed request of a live call', () => {
     expect(judgeFixedModelRequest(request)).toEqual({ ok: request })
     const [supplier] = request.suppliers
     expect(supplier).toMatchObject({
-      adoption: { owner: OPENAI_LIVE_OWNER, name: MODEL, revision: '1' },
+      adoption: { owner: LAB_LIVE_OWNER, name: MODEL, revision: '1' },
       provider: 'openai',
       model: MODEL,
     })
@@ -129,6 +175,49 @@ describe('the fixed request of a live call', () => {
     })
   })
 
+  it('goes direct by the handshake reference given, when the profile has evidence for that way (C301)', async () => {
+    const prepared = await scene().prepare({ handshake: 'hs-1' })
+    if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared))
+    expect(judgeFixedModelRequest(prepared.ok)).toEqual({ ok: prepared.ok })
+    expect(prepared.ok.media).toEqual({ via: 'direct', handshake: 'hs-1' })
+  })
+
+  it.each([
+    ['direct', goingOnly(['link']), 'hs-1'],
+    ['link', goingOnly(['direct']), undefined],
+  ] as const)(
+    'forms no request %s when the profile has no evidence for that way, before any credential is read (C301)',
+    async (via, source, handshake) => {
+      const { prepare, asked } = scene({ source })
+      expect(await prepare(handshake === undefined ? {} : { handshake })).toEqual({
+        failure: { kind: 'invalid', field: 'media', reason: `no-evidence-for-${via}` },
+      })
+      expect(asked).toEqual([])
+    },
+  )
+
+  it('carries the questions as given when the profile answers questions; not counted in any limit (C503)', async () => {
+    const long = ASKS.map(ask => ({ ...ask, instructions: 'x'.repeat(200_000) }))
+    for (const asks of [ASKS, long]) {
+      const prepared = await scene({ source: ANSWERING }).prepare({ asks })
+      if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared))
+      expect(prepared.ok.asks).toEqual(asks)
+      expect(judgeFixedModelRequest(prepared.ok)).toEqual({ ok: prepared.ok })
+    }
+    const none = await scene({ source: ANSWERING }).prepare({ asks: [] })
+    expect(none).toEqual(await scene({ source: ANSWERING }).prepare())
+    expect('ok' in none && 'asks' in none.ok).toBe(false)
+  })
+
+  it('forms no request that asks a question of a profile that answers none, before any credential is read (C503)', async () => {
+    const { prepare, asked } = scene()
+    expect(await prepare({ asks: ASKS })).toEqual({
+      failure: { kind: 'invalid', field: 'asks', reason: 'not-answered' },
+    })
+    expect(asked).toEqual([])
+    expect(await scene().prepare({ asks: [] })).toMatchObject({ ok: { kind: 'live' } })
+  })
+
   it('keeps a voice the profile offers, and refuses another before any credential is read', async () => {
     const offered = await scene().prepare({ voice: 'marin' })
     expect(offered).toMatchObject({ ok: { voice: 'marin' } })
@@ -151,7 +240,7 @@ describe('the fixed request of a live call', () => {
     },
   )
 
-  it.each(['gpt-6-luna', 'openai/gpt-6-luna-decisions'])(
+  it.each([LAB_OPENAI.name, LAB_DECISIONS.name])(
     'is refused for %s, which is no live model, before any credential is read',
     async model => {
       const { prepare, asked } = scene()
@@ -196,5 +285,63 @@ describe('the fixed request of a live call', () => {
     expect(await prepare({ history: [{ role: 'nobody' }] as never })).toEqual({
       failure: { kind: 'invalid', field: '/history/0', reason: 'message' },
     })
+  })
+})
+
+describe('the limits of the live profile on the fixed request', () => {
+  const origin: NamedCallOrigin = {
+    evidence: { owner: 'tests', record: 'call-1', revision: '1', digest: '4'.repeat(64) },
+    message: `msg_${'a'.repeat(22)}`,
+    source: SOURCE,
+  }
+  const access = { principal: 'alice', tenant }
+  const limits = DEFINITION.kind === 'live' ? DEFINITION.limits : undefined
+  // Through the named call, which makes the history the preparation is given.
+  async function form(instructions: string, history: readonly { role: string; text: string }[]) {
+    const { preparation } = scene()
+    const lives = () => preparation
+    return formNamedLive({ lives }, access, origin, { model: MODEL, instructions, history })
+  }
+  const turns = (count: number, text = 'hi') =>
+    Array.from({ length: count }, (_, at) => ({ role: at % 2 === 0 ? 'user' : 'assistant', text }))
+  const refusal = (text: string) => ({ failure: { kind: 'refused', code: 'prepare', text } })
+  // A text the estimate counts as exactly this many tokens.
+  const sized = (tokens: number) => 'abc'.repeat(tokens)
+
+  it('reads the four limits of the profile', () => {
+    expect(limits).toEqual({
+      instructionsTokens: '16384',
+      historyMessages: '128',
+      historyTokens: '8192',
+      commandTokens: '500',
+    })
+    expect(estimateLiveTokens(sized(8192))).toBe(8192)
+  })
+
+  it('forms a request at each limit', async () => {
+    const most = await form(sized(16384), turns(128, sized(64)))
+    if (!('ok' in most)) throw new Error(JSON.stringify(most))
+    expect(most.ok.history).toHaveLength(128)
+    expect(most.ok.instructions).toBe(sized(16384))
+  })
+
+  it.each([
+    [
+      'a history of 129 messages',
+      () => form('be brief', turns(129)),
+      'the request to lab/live is not valid at history: 129 messages, at most 128.',
+    ],
+    [
+      'a history of 8193 tokens by the estimate',
+      () => form('be brief', [...turns(127, sized(64)), { role: 'user', text: sized(65) }]),
+      'the request to lab/live is not valid at history: 8193 tokens by the estimate, at most 8192.',
+    ],
+    [
+      'instructions of 16385 tokens by the estimate',
+      () => form(sized(16385), []),
+      'the request to lab/live is not valid at instructions: 16385 tokens by the estimate, at most 16384.',
+    ],
+  ] as const)('refuses %s, naming the limit, given and most', async (_case, run, text) => {
+    expect(await run()).toEqual(refusal(text))
   })
 })

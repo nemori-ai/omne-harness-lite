@@ -27,6 +27,7 @@
 - `GovernanceContributionOutcome` · `ports.d.ts`
 - `GovernanceContributionRef` · `schema.d.ts`
 - `GovernanceContributionRefSchema` · `schema.d.ts`
+- `GovernanceContributionState` · `ports.d.ts`
 - `GovernanceContributions` · `ports.d.ts`
 - `GovernanceDefinitionBundle` · `schema.d.ts`
 - `GovernanceDefinitionBundleSchema` · `schema.d.ts`
@@ -105,27 +106,34 @@ export type GovernanceFailure = Readonly<{
     kind: 'invalid-input';
     field: string;
     reason: string;
+    member?: number;
 }> | Readonly<{
     kind: 'limited';
     resource: string;
+    member?: number;
 }> | Readonly<{
     kind: 'denied';
 }> | Readonly<{
     kind: 'unavailable';
     owner: string;
+    member?: number;
 }> | Readonly<{
     kind: 'conflict';
     reason: 'operation' | 'definition' | 'basis' | 'selection';
+    member?: number;
 }>;
 export type GovernanceUnknown = Readonly<{
     kind: 'unknown';
     operation: GovernanceOperationRef;
 }>;
+export type GovernanceContributionState = Readonly<{
+    contribution: GovernanceContributionRef;
+    state: 'active' | 'closing' | 'released';
+}>;
 export type GovernanceRegistration = Readonly<{
     kind: 'registered';
-    contribution: GovernanceContributionRef;
     declarationRevision: number;
-    state: 'active' | 'closing' | 'released';
+    contributions: readonly GovernanceContributionState[];
 }>;
 export type GovernanceRelease = Readonly<{
     kind: 'released' | 'already-released';
@@ -162,10 +170,7 @@ export type GovernanceOperationOutcome = Readonly<{
 }> | GovernanceUnknown | GovernanceFailure;
 export type GovernanceCatalogItem = Readonly<{
     declaration: GovernanceDefinitionBundle;
-    contributions: readonly Readonly<{
-        contribution: GovernanceContributionRef;
-        state: 'active' | 'closing' | 'released';
-    }>[];
+    contributions: readonly GovernanceContributionState[];
     selectedTargets: readonly SettingsTarget[];
     availability: 'available' | 'unavailable';
 }>;
@@ -436,7 +441,7 @@ export declare const GovernanceContributionCommandSchema: z.ZodObject<{
     contributorId: z.ZodString;
     generation: z.ZodString;
     operationId: z.ZodString;
-    declaration: z.ZodObject<{
+    declarations: z.ZodArray<z.ZodObject<{
         reference: z.ZodObject<{
             ownerId: z.ZodString;
             definitionId: z.ZodString;
@@ -580,7 +585,7 @@ export declare const GovernanceContributionCommandSchema: z.ZodObject<{
             action: z.ZodString;
             interpretationRef: z.ZodString;
         }, z.core.$strict>>;
-    }, z.core.$strict>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export declare const GovernanceWithdrawalCommandSchema: z.ZodObject<{
     operationId: z.ZodString;

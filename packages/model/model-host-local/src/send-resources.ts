@@ -69,6 +69,7 @@ export type PiSendResourcesConfig<P = unknown> = Readonly<{
   families: PiFamilyContributions
   routes: Readonly<Record<string, PiRoute>>
   limits: PiTransportLimits
+  now: PiTransportConfig['now']
   materialization: PiMaterializationOptions
   requestDisclosure?: RequestDisclosure
   onConnectRetry?: (retry: ConnectRetryReport) => void
@@ -158,6 +159,8 @@ export function sendResourcesOver<P>(
   )
   const open = new Set<SendResource>()
   let closing: Promise<void> | undefined
+  const transportFor = (secrets: Secrets) =>
+    createTransport({ ...transportBase, credential: { read: () => secrets } })
 
   function acquireOne(demand: SendDemand<P>, owner: object): SendResource {
     let secrets: ReadonlyMap<string, string> | undefined
@@ -262,19 +265,54 @@ export function sendResourcesOver<P>(
         throw error
       }
     },
-    async lookupCost({ supplier, request, secrets }, signal) {
-      if (closing !== undefined) return { kind: 'unavailable', diagnostic: 'send-resources-closed' }
-      const pi = createTransport({ ...transportBase, credential: { read: () => secrets } })
-      try {
-        return await pi.lookupCost(supplier, request, signal)
-      } finally {
-        await pi.close()
-      }
-    },
+    ...upstreamPorts(transportFor, () => closing !== undefined, products),
     close() {
       closing ??= closeAll()
       return closing
     },
+  }
+}
+
+function upstreamPorts<P>(
+  transportFor: (secrets: Secrets) => PiTransport,
+  closed: () => boolean,
+  products: CurrentProductStore<P> | undefined,
+): Pick<SendResources<P>, 'lookupCost' | 'follow' | 'cancelJob'> {
+  const refused = { kind: 'unavailable' as const, diagnostic: 'send-resources-closed' }
+  return {
+    async lookupCost({ supplier, request, secrets }, signal) {
+      if (closed()) return refused
+      return viaTransport(transportFor(secrets), pi => pi.lookupCost(supplier, request, signal))
+    },
+    async follow({ supplier, job, secrets, demand }, signal) {
+      if (closed()) return refused
+      const answer = await viaTransport(transportFor(secrets), async ({ transport }) =>
+        transport.follow === undefined
+          ? { kind: 'unavailable' as const, diagnostic: 'job-follow-unsupported' }
+          : transport.follow(supplier, job, signal),
+      )
+      if (answer.kind !== 'finished') return answer
+      return {
+        kind: 'finished' as const,
+        facts: storingProducts(answer.facts, demand, products, signal),
+      }
+    },
+    async cancelJob({ supplier, job, secrets }, signal) {
+      if (closed()) return 'unavailable' as const
+      return viaTransport(transportFor(secrets), async ({ transport }) =>
+        transport.cancelJob === undefined
+          ? ('unsupported' as const)
+          : transport.cancelJob(supplier, job, signal),
+      )
+    },
+  }
+}
+
+async function viaTransport<R>(pi: PiTransport, use: (pi: PiTransport) => Promise<R>): Promise<R> {
+  try {
+    return await use(pi)
+  } finally {
+    await pi.close()
   }
 }
 

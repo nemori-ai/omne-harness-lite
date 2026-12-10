@@ -106,7 +106,7 @@ function owed(tree: ReleaseTree): number {
   const domains = join(tree.storageRoot, 'domains')
   let count = 0
   for (const file of readdirSync(domains).filter(name => name.endsWith('.sqlite'))) {
-    const db = new DatabaseSync(join(domains, file), { readOnly: true })
+    const db = new DatabaseSync(join(domains, file), { readOnly: true, timeout: 5000 })
     try {
       const has = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'canvas_pile_events'").get()
       if (has !== undefined)

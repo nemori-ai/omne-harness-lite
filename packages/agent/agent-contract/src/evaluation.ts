@@ -139,13 +139,15 @@ export type PendingCall = PendingCommon &
     | Readonly<{
         kind: 'model'
         reference: M.ModelInvocationRef
-        purpose: ModelPurpose
+        purpose: ModelPurpose | 'live'
       }>
     | (Readonly<{
         kind: 'tool'
         purpose: 'action'
         call?: never
         admission?: never
+        /** The execution slot the call was given to when it was intended, by the name Tool gave it; absent where Tool names no slots. */
+        slot?: string
       }> &
         (
           | Readonly<{ association: 'intent'; reference?: never; acceptance?: never }>

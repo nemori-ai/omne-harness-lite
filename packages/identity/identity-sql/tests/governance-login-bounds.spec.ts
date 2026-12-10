@@ -41,7 +41,10 @@ async function revokeEndedTarget(build: IdentitySqlBuild) {
     await opened.close()
     open = false
     await storage.close()
-    const db = new DatabaseSync(identityDomainFile(storage.storageRoot), { readOnly: true })
+    const db = new DatabaseSync(identityDomainFile(storage.storageRoot), {
+      readOnly: true,
+      timeout: 5000,
+    })
     try {
       const row = db.prepare('SELECT count(*) AS n FROM id_login_revocation').get() as {
         n: number

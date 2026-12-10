@@ -7,6 +7,7 @@ import {
   type DispatchAuthority,
   type DispatchReports,
   type DispatchSessions,
+  type ModelChoices,
   type ReportWaits,
 } from '@omne-harness/dispatch'
 import { parsePolicy } from './policy.ts'
@@ -28,7 +29,9 @@ export type DispatchLocalOptions = Readonly<{
     waits: ReportWaits
     copies: ContextCopies
     definitions: AgentDefinitions
+    models: ModelChoices
     reports?: DispatchReports
+    owns?: (tenant: TenantId) => Promise<boolean>
   }>
   clock: Clock
   timers: Timers
@@ -49,15 +52,26 @@ const STOPPED = { kind: 'basis-unavailable' } as const
 function createLifetime() {
   const pending = new Set<Promise<unknown>>()
   let stopping = false
+  let changes = 0
+  const keep = <T>(work: Promise<T>): Promise<T> => {
+    pending.add(work)
+    const done = () => void pending.delete(work)
+    work.then(done, done)
+    return work
+  }
   return {
     get stopping() {
       return stopping
     },
+    get changes() {
+      return changes
+    },
+    keep,
     track<T>(work: Promise<T>): Promise<T> {
-      pending.add(work)
-      const done = () => void pending.delete(work)
+      changes += 1
+      const done = () => void (changes += 1)
       work.then(done, done)
-      return work
+      return keep(work)
     },
     async drain(): Promise<void> {
       stopping = true
@@ -95,30 +109,45 @@ export async function createDispatchLocalApplication(
     woken.add(tenant)
     timers.after(0, () => {
       woken.delete(tenant)
-      if (!lifetime.stopping) lifetime.track(registry.reconcile(tenant)).catch(report)
+      if (!lifetime.stopping) lifetime.track(reconcile(tenant)).catch(report)
     })
   }
 
+  const { owns = () => Promise.resolve(true), ...ports } = options.ports
   const registry = createDispatching({
-    ...options.ports,
+    ...ports,
     store,
     clock: options.clock,
     limits: { maxOpen: policy.maxOpen },
     hints: { wake },
   })
-  const { advance, reconcile, dispatcherArchived, ...dispatching } = registry
+  const { advance, reconcile: settle, dispatcherArchived, callClosed, ...dispatching } = registry
+  const reconcile: typeof settle = async tenant => ((await owns(tenant)) ? settle(tenant) : 'done')
+
+  const quiet = new Set<string>()
+  let still = lifetime.changes
+
+  async function pass(tenant: TenantId): Promise<void> {
+    if (still !== lifetime.changes) quiet.clear()
+    still = lifetime.changes
+    const key = JSON.stringify(tenant)
+    if (quiet.has(key)) return
+    const open = await store.unfinished(tenant)
+    if (open.kind !== 'read' || open.value.length > 0) return void (await reconcile(tenant))
+    quiet.add(key)
+  }
 
   async function scan(): Promise<void> {
     const tenants = await options.sql.tenants()
     if (tenants === null) return
-    await Promise.all(tenants.map(tenant => lifetime.track(reconcile(tenant))))
+    await Promise.all(tenants.map(tenant => lifetime.keep(pass(tenant))))
   }
 
   let cancelPeriodic = (): void => {}
   const schedule = () => {
     cancelPeriodic = timers.after(policy.reconcileIntervalMs, () => {
       if (lifetime.stopping) return
-      lifetime.track(scan()).catch(report)
+      lifetime.keep(scan()).catch(report)
       schedule()
     })
   }
@@ -131,7 +160,7 @@ export async function createDispatchLocalApplication(
     reconciling: {
       advance: (tenant, id) =>
         lifetime.stopping ? Promise.resolve() : lifetime.track(advance(tenant, id)),
-      ...guarded({ reconcile, dispatcherArchived }, lifetime, 'unavailable'),
+      ...guarded({ reconcile, dispatcherArchived, callClosed }, lifetime, 'unavailable'),
     },
     scan,
     close() {

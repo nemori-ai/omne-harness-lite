@@ -68,6 +68,12 @@ const PARAMETERS = {
   seed: { support: 'unsupported' },
   'frequency-penalty': { support: 'unsupported' },
   'presence-penalty': { support: 'unsupported' },
+  'output-schema': {
+    support: 'supported',
+    default: { kind: 'absent' },
+    accept: {},
+    wire: { field: 'response_format' },
+  },
 } as const satisfies ParameterTable
 
 /** The payload of a reasoning state on the Messages interface: its thinking blocks, in order. */
@@ -77,7 +83,7 @@ const COMMON = {
   engine: 'messages',
   serving: { order: ['anthropic'], reports: ['Anthropic', 'anthropic'] },
   wire: {
-    cache: { kind: 'last-message', ttl: '1h' },
+    cache: { kind: 'explicit', ttl: '1h' },
     image: { mediaTypes: IMAGE_MEDIA_TYPES },
     thinking: { display: 'summarized' },
     toolNames: { rule: 'underscore/1', maxLength: 64 },
@@ -105,6 +111,13 @@ const COMMON = {
 } as const
 
 const MEASURED = '2026-11-18'
+
+/** Measured apart from the record streams: output_config.format on the Messages interface. */
+const OUTPUT_SCHEMA_FACT = {
+  measuredAt: '2026-12-04',
+  evidence: 'packages/model/pi-ai-anthropic/tests/fixtures/observations/output-schema.json',
+  note: 'one request with a three-property schema and a prompt that did not ask for JSON: the reply was a JSON object that fits the schema',
+} as const
 
 const MATRIX: Readonly<Partial<Record<RecordFact, string>>> = {
   efforts: 'one request per effort: low to max accepted; minimal and none refused with 400',
@@ -139,6 +152,7 @@ function provenanceOf(model: string, revision: string): RecordProvenance {
     cache: fact('cache'),
     'system-placement': fact('system-placement'),
     'usage-fields': fact('usage-fields'),
+    'output-schema': OUTPUT_SCHEMA_FACT,
   }
 }
 
@@ -187,28 +201,28 @@ function recordOf(item: Measured) {
 export const ANTHROPIC_RECORDS = [
   recordOf({
     model: 'claude-fable-5.2',
-    revision: '1',
+    revision: '3',
     forcedToolChoice: false,
     binding: 'prefix',
   }),
   recordOf({
     model: 'claude-fable-5.1',
-    revision: '3',
+    revision: '5',
     forcedToolChoice: false,
     binding: 'prefix',
   }),
-  recordOf({ model: 'claude-opus-5.5', revision: '3', forcedToolChoice: false, binding: 'prefix' }),
-  recordOf({ model: 'claude-opus-5', revision: '3', forcedToolChoice: true, binding: 'none' }),
+  recordOf({ model: 'claude-opus-5.5', revision: '5', forcedToolChoice: false, binding: 'prefix' }),
+  recordOf({ model: 'claude-opus-5', revision: '5', forcedToolChoice: true, binding: 'none' }),
   recordOf({
     model: 'claude-sonnet-5.5',
-    revision: '2',
+    revision: '4',
     forcedToolChoice: false,
     binding: 'prefix',
   }),
-  recordOf({ model: 'claude-sonnet-5', revision: '3', forcedToolChoice: true, binding: 'none' }),
+  recordOf({ model: 'claude-sonnet-5', revision: '5', forcedToolChoice: true, binding: 'none' }),
   recordOf({
     model: 'claude-haiku-5.5',
-    revision: '3',
+    revision: '5',
     forcedToolChoice: true,
     binding: 'prefix',
     files: {

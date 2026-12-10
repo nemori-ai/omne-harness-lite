@@ -58,6 +58,9 @@ const config = {
   kimi: family,
   deepseek: family,
   glm: family,
+  minimax: family,
+  google: family,
+  xai: family,
 }
 const profilesConfig = {
   retryPolicy: ADOPTION,
@@ -146,9 +149,17 @@ const REQUIRED = {
 }
 const ACCESS = { principal: Object.freeze({ subject: 'test' }), tenant: TENANT }
 
+// Any chat route of the release through OpenRouter: the credentials of these cases are OpenRouter's.
+const [CHAT_ROUTE] = officialProfiles(profilesConfig).flatMap(definition =>
+  definition.kind === 'llm' && definition.suppliers[0].provider === 'openrouter'
+    ? [definition.suppliers[0].model]
+    : [],
+)
+if (CHAT_ROUTE === undefined) throw new Error('the release has no chat route through OpenRouter')
+
 async function profileOf(
   ctx: { get(name: string): unknown },
-  route = 'openai/gpt-5.6-sol',
+  route = CHAT_ROUTE,
 ): Promise<ModelProfile<'llm'>> {
   const profiles = ctx.get('modelProfiles') as ModelProfilesLike
   const resolved = await profiles.resolve({
@@ -246,6 +257,9 @@ describe('the model-request-preparation row', () => {
     const { value } = await withLiveRows({ rows, plugins, probe }, async ctx => {
       const profile = await profileOf(ctx)
       const assembled: AssembledModelInput = {
+        followUp: 'expected',
+        change: 'none',
+        continues: null,
         system: [],
         messages: [
           {

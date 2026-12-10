@@ -485,3 +485,40 @@ it('a wall clock moved an hour ahead is a stop of an hour: no cycle starts early
   expect(w.events.filter(event => event.kind === 'failure')).toEqual([])
   await w.runner.stop()
 })
+
+it('is left alone in a process the supply is not held by: a cycle asks first, mints no context and calls nothing, and keeps asking at its interval', async () => {
+  vi.useFakeTimers()
+  let mine = false
+  const owns = vi.fn(async () => mine)
+  const w = setup({ owns })
+  expect(await w.runner.start()).toMatchObject({ kind: 'settled', events: [] })
+  expect(owns).toHaveBeenCalledOnce()
+  expect(w.contextSupplier).not.toHaveBeenCalled()
+  expect(w.supply.importSeed).not.toHaveBeenCalled()
+  expect(w.supply.initialize).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(owns).toHaveBeenCalledTimes(2)
+  expect(w.supply.recover).not.toHaveBeenCalled()
+
+  mine = true
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(w.supply.importSeed).toHaveBeenCalledOnce()
+  expect(w.supply.initialize).toHaveBeenCalledOnce()
+  expect(w.supply.recover).toHaveBeenCalledOnce()
+  expect(w.events.some(event => event.kind === 'failure')).toBe(false)
+  await w.runner.stop()
+})
+
+it('does not run a cycle when asking whose the supply is throws, and says so as a failure of the cycle', async () => {
+  const w = setup({
+    owns: async () => {
+      throw new Error('the storage service is away')
+    },
+  })
+  const cycle = await w.runner.start()
+  expect(cycle.events).toEqual([
+    { kind: 'failure', phase: 'context', message: 'Error: the storage service is away' },
+  ])
+  expect(w.supply.importSeed).not.toHaveBeenCalled()
+  await w.runner.stop()
+})

@@ -8,12 +8,23 @@ import {
 } from '../src/commands/index.ts'
 import type { ModelInitialRunAdopt } from '../src/commands/index.ts'
 import { MemoryState } from '../src/testing/state.ts'
-import { fixture, instance, op, unbox, callId } from './memory-fixture.ts'
+import { fixture, instance, op, proof, unbox, callId } from './memory-fixture.ts'
 
-function assembly(maxRecords = 8) {
-  const f = fixture()
+/** `share`: the unacknowledged results a tenant may hold, the bound admission has besides this run. */
+function assembly(share?: number) {
+  const base = fixture()
+  const f =
+    share === undefined
+      ? base
+      : {
+          ...base,
+          options: {
+            ...base.options,
+            limits: { ...base.options.limits, unacknowledgedResults: share },
+          },
+        }
   const run = createModelInitialRun<typeof f.principal>({
-    limits: { maxRecords, maxBindings: 2, maxCallsPerBinding: 2 },
+    limits: { maxBindings: 2 },
     checkOriginRead: () => ({ ok: undefined }),
   })
   const memory = new MemoryState(f.options)
@@ -45,10 +56,9 @@ function laterProcess(
   memory: MemoryState<ReturnType<typeof fixture>['principal']>,
   adopt?: ModelInitialRunAdopt,
   name = 'later',
-  maxRecords = 8,
 ) {
   const run = createModelInitialRun<typeof f.principal>({
-    limits: { maxRecords, maxBindings: 2, maxCallsPerBinding: 2 },
+    limits: { maxBindings: 2 },
     checkOriginRead: () => ({ ok: undefined }),
     ...(adopt === undefined ? {} : { adopt }),
   })
@@ -101,18 +111,41 @@ it('takes over a call an earlier process claimed only with the evidence that nob
   })
 })
 
-it('takes over no more calls than its records hold', async () => {
-  const { f, memory, commands } = assembly()
+it('takes over a call an earlier process left settled with its body released: what is left of it needs no execution', async () => {
+  const { f, memory, core, initial, commands } = assembly()
   unbox(await commands.admit(f.admit))
-  const second = { ...f.admit, call: callId('second'), operation: op('admit-second') }
-  unbox(await commands.admit(second))
-  const held = () => ({ owner: 'test', record: 'state-lock', revision: '1', digest: 'held' })
-  const later = laterProcess(f, memory, held, 'small', 1)
   const access = { tenant: f.tenant, principal: f.principal, call: f.admit.call }
-  unbox(await later.prepare(access))
-  expect(await later.prepare({ ...access, call: second.call })).toMatchObject({
-    failure: { diagnostic: 'record-capacity' },
+  const first = unbox(initial.openHost({ instance: instance('earlier') }))
+  unbox(await first.commands.claim(unbox(await first.prepare(access))))
+  const key = core.identity(access)
+  if (typeof key !== 'string') throw new Error('fixture tenant')
+  const call = memory.documents(key).calls.get(access.call)
+  if (!call) throw new Error('fixture call')
+  const held = { owner: 'test', record: 'state-lock', revision: '1', digest: 'held' }
+  const released = { ...call, request: null }
+
+  memory.publish(key, released)
+  expect(await laterProcess(f, memory, () => held).prepare(access)).toMatchObject({
+    failure: { diagnostic: 'successor-unavailable' },
   })
+
+  memory.publish(key, { ...released, state: { ...call.state, phase: 'settled' } as never })
+  const prepared = unbox(await laterProcess(f, memory, () => held).prepare(access))
+  expect(prepared.instance).toBe(instance('later'))
+})
+
+it('takes over every call an earlier process left, however many', async () => {
+  const { f, memory, commands } = assembly(100)
+  const admits = Array.from({ length: 40 }, (_, index) => ({
+    ...f.admit,
+    call: callId(`left-${String(index)}`),
+    operation: op(`admit-left-${String(index)}`),
+  }))
+  for (const admit of admits) unbox(await commands.admit(admit))
+  const held = () => ({ owner: 'test', record: 'state-lock', revision: '1', digest: 'held' })
+  const later = laterProcess(f, memory, held, 'small')
+  for (const admit of admits)
+    unbox(await later.prepare({ tenant: f.tenant, principal: f.principal, call: admit.call }))
 })
 
 it('refuses the claim of a second taker once the first took the call over', async () => {
@@ -180,14 +213,19 @@ it('unknown admission is not first-run authority until the original operation re
   expect(await channel.prepare(access)).toHaveProperty('ok')
 })
 
-it('capacity is reserved before commit and replay cannot manufacture a missing process record', async () => {
-  const { f, memory, commands } = assembly(1)
+it('admits however many calls are in flight, and replay cannot manufacture a missing process record', async () => {
+  const { f, memory, commands } = assembly(2000)
+  for (let index = 0; index < 1100; index += 1)
+    unbox(
+      await commands.admit({
+        ...f.admit,
+        call: callId(`flight-${String(index)}`),
+        operation: op(`flight-${String(index)}`),
+      }),
+    )
   unbox(await commands.admit(f.admit))
-  expect(
-    await commands.admit({ ...f.admit, call: callId('two'), operation: op('two') }),
-  ).toMatchObject({ failure: { diagnostic: 'record-capacity' } })
   const run = createModelInitialRun<typeof f.principal>({
-    limits: { maxRecords: 2, maxBindings: 1, maxCallsPerBinding: 1 },
+    limits: { maxBindings: 1 },
     checkOriginRead: () => ({ ok: undefined }),
   })
   const bridge = createModelObservationStorage({
@@ -239,10 +277,10 @@ it('only the original run object and explicit positive limits are accepted', () 
   expect(() =>
     createModelCommandsCore({ ...f.options, initialRun: structuredClone(run) }, memory),
   ).toThrow(TypeError)
-  for (const maxRecords of [0, -1, Infinity, 1.5])
+  for (const maxBindings of [0, -1, Infinity, 1.5])
     expect(() =>
       createModelInitialRun({
-        limits: { maxRecords, maxBindings: 1, maxCallsPerBinding: 1 },
+        limits: { maxBindings },
         checkOriginRead: () => ({ ok: undefined }),
       }),
     ).toThrow(RangeError)
@@ -253,7 +291,7 @@ it('cannot turn a stored old call into a first admission through run or construc
   const memory = new MemoryState(f.options)
   unbox(await modelCommands(memory.core).admit(f.admit))
   const options = {
-    limits: { maxRecords: 2, maxBindings: 1, maxCallsPerBinding: 1 },
+    limits: { maxBindings: 1 },
     checkOriginRead: () => ({ ok: undefined }),
   }
   const run = createModelInitialRun<typeof f.principal>(options)
@@ -333,4 +371,71 @@ it('cannot turn a stored old call into a first admission through run or construc
     createModelCommandsCore({ ...f.options, initialRun: Object.create(prototype) }, memory),
   ).toThrow(TypeError)
   channel.close()
+})
+
+const ENDED = {
+  kind: 'failed',
+  fault: { cause: 'persistence', diagnostic: 'ended by the test', upstreamStatus: null },
+} as const
+
+/** One call through this channel up to the end of its work, or to `until` when given. */
+async function oneCall(
+  { f, commands }: ReturnType<typeof assembly>,
+  channel: ReturnType<typeof laterProcess>,
+  name: string,
+  until: 'acknowledged' | 'released' = 'released',
+) {
+  const admit = { ...f.admit, call: callId(name), operation: op(`admit-${name}`) }
+  unbox(await commands.admit(admit))
+  const access = { tenant: f.tenant, principal: f.principal, call: admit.call }
+  const execution = unbox(await channel.commands.claim(unbox(await channel.prepare(access))))
+  const expected = unbox(await commands.loadRecovery(admit)).state.revision
+  const settlement = unbox(
+    await channel.commands.settle({
+      ...execution,
+      operation: op(`settle-${name}`),
+      expected,
+      termination: ENDED,
+    }),
+  )
+  unbox(
+    await commands.handoff({
+      ...admit,
+      operation: op(`ack-${name}`),
+      result: settlement.version,
+      evidence: {
+        kind: 'processed',
+        completion: proof(`${admit.call}/${settlement.version}`, 'consumer'),
+      },
+    }),
+  )
+  const release = async () =>
+    unbox(await channel.commands.advanceCleanup({ ...execution, operation: op(`clean-${name}`) }))
+  if (until === 'released') expect(await release()).toMatchObject({ cleanup: 'released' })
+  return { access, release }
+}
+
+it('lets a call go once its work is done, so the records follow the calls in flight', async () => {
+  const world = assembly()
+  const channel = unbox(world.initial.openHost({ instance: instance('long') }))
+  for (const name of ['first', 'second', 'third', 'fourth']) await oneCall(world, channel, name)
+  const { access } = await oneCall(world, channel, 'fifth')
+  expect(await channel.prepare(access)).toEqual(
+    await laterProcess(world.f, world.memory).prepare(access),
+  )
+})
+
+it('keeps the record of a call that still has work after it settled and was acknowledged', async () => {
+  const world = assembly()
+  const channel = unbox(world.initial.openHost({ instance: instance('busy') }))
+  const busy = await oneCall(world, channel, 'busy', 'acknowledged')
+  const kept = unbox(await channel.prepare(busy.access))
+  expect(unbox(await channel.prepare(busy.access))).toEqual(kept)
+  expect(await laterProcess(world.f, world.memory).prepare(busy.access)).toMatchObject({
+    failure: { diagnostic: 'initial-record-missing' },
+  })
+  expect(await busy.release()).toMatchObject({ cleanup: 'released' })
+  expect(await channel.prepare(busy.access)).toEqual(
+    await laterProcess(world.f, world.memory, undefined, 'after').prepare(busy.access),
+  )
 })

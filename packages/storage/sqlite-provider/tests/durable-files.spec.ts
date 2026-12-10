@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { localDurableFiles, probeDurableFiles } from '../src/durable-files.ts'
+import { localDurableFiles, medianSyncMs, probeDurableFiles } from '../src/durable-files.ts'
 
 const homes: string[] = []
 
@@ -92,5 +92,30 @@ describe('probeDurableFiles', () => {
     expect(Number.isFinite(probe.datasyncMs)).toBe(true)
     expect(Number.isFinite(probe.fsyncMs)).toBe(true)
     expect(probe.directorySync).toBeTypeOf('string')
+  })
+})
+
+describe('what one sync is priced at', () => {
+  /** A clock that moves by the next cost at each sync: five syncs read it ten times. */
+  function timed(costs: readonly number[]) {
+    let at = 1000
+    let synced = 0
+    const sync = (): Promise<void> => {
+      at += costs[synced] ?? 0
+      synced += 1
+      return Promise.resolve()
+    }
+    return { sync, now: () => at, synced: () => synced }
+  }
+
+  it('is the middle of five syncs, by size and not by how the numbers read', async () => {
+    const run = timed([10, 9, 100, 1, 2])
+    expect(await medianSyncMs(run.sync, run.now)).toBe(9)
+    expect(run.synced()).toBe(5)
+  })
+
+  it('is not moved by one slow sync or one that cost nothing', async () => {
+    const run = timed([4, 5000, 4, 0, 4])
+    expect(await medianSyncMs(run.sync, run.now)).toBe(4)
   })
 })

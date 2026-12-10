@@ -12,6 +12,19 @@ export type InProcessCall = Readonly<{
   id: string
 }>
 
+/** One operation of a protocol, done inside the server on a caller token: who acts is the login the host sealed into the token, as a call from a client by that login. */
+export type CredentialedCall = Readonly<{
+  protocol: ProtocolKey
+  operation: string
+  body: unknown
+  token: string
+  tenant: string
+  id: string
+}>
+
+/** A caller the host handed a lender of a port: the principal of that call and the tenant it acted for. */
+export type CallerToKeep = Readonly<{ principal: unknown; tenant: string }>
+
 export type NotExecuted = 'not-mounted' | 'not-offered' | 'conflict' | 'unavailable'
 
 export type InProcessAnswer =

@@ -84,6 +84,34 @@ describe('the registry is in the storage of the tenant, and reconciliation goes 
     await second.application.close()
   })
 
+  it('takes up what was left only in the process that owns the tenant', async () => {
+    const sql = await world()
+    const ports = fakePorts()
+    const first = await openApplication(sql, ports)
+    ports.sessions.createNext('unknown')
+    const accepted = done(await first.application.dispatching.dispatch(ctx(), ASK))
+    expect((await stored(sql, accepted.id)).state).toBe('accepted')
+    await first.application.close()
+
+    const theirs = fakePorts()
+    const elsewhere = await openApplication(sql, theirs, {
+      ports: { ...theirs, owns: () => Promise.resolve(false) },
+    })
+    await elsewhere.application.scan()
+    await elsewhere.application.reconciling.reconcile(T1)
+    expect((await stored(sql, accepted.id)).state).toBe('accepted')
+    expect(theirs.sessions.created).toEqual([])
+
+    const mine = fakePorts()
+    const here = await openApplication(sql, mine, {
+      ports: { ...mine, owns: () => Promise.resolve(true) },
+    })
+    expect((await stored(sql, accepted.id)).state).toBe('started')
+    expect(mine.sessions.created.map(item => item.creation.session)).toEqual([accepted.session])
+    await elsewhere.application.close()
+    await here.application.close()
+  })
+
   it('scans nothing while the tenants are not known, and scans on its interval afterwards', async () => {
     const sql = await world()
     const ports = fakePorts()
@@ -107,6 +135,76 @@ describe('the registry is in the storage of the tenant, and reconciliation goes 
     await settled()
     expect((await stored(sql, accepted.id)).state).toBe('started')
     expect(manual.delays()).toEqual([60_000])
+    await application.close()
+  })
+
+  it('reads the registry of a tenant with nothing unfinished once, and again only after something was done there', async () => {
+    const sql = await world()
+    const ports = fakePorts()
+    let reads = 0
+    const storage = new Proxy(sql.storage, {
+      get(target, key, receiver) {
+        if (key !== 'read') return Reflect.get(target, key, receiver) as unknown
+        return (...args: Parameters<typeof target.read>) => {
+          reads += 1
+          return target.read(...args)
+        }
+      },
+    })
+    const { application, manual } = await openApplication(sql, ports, {
+      sql: { storage, bind: tenant => sql.bind(tenant), tenants: async () => [T1] },
+    })
+    const round = async () => {
+      const before = reads
+      expect(manual.fire(60_000)).toBe(1)
+      await settled()
+      return reads - before
+    }
+    expect(reads).toBe(1)
+    expect([await round(), await round(), await round()]).toEqual([0, 0, 0])
+    ports.sessions.createNext('unknown')
+    done(await application.dispatching.dispatch(ctx(), ASK))
+    expect(await round()).toBeGreaterThan(0)
+    expect(await round()).toBeGreaterThan(0)
+    await application.close()
+  })
+
+  it('reads the tenant again when a dispatch was made while the pass that found nothing was still reading', async () => {
+    const sql = await world()
+    const ports = fakePorts()
+    let held: Promise<void> | null = null
+    let reads = 0
+    const storage = new Proxy(sql.storage, {
+      get(target, key, receiver) {
+        if (key !== 'read') return Reflect.get(target, key, receiver) as unknown
+        return async (...args: Parameters<typeof target.read>) => {
+          reads += 1
+          const answer = await target.read(...args)
+          const gate = held
+          held = null
+          await gate
+          return answer
+        }
+      },
+    })
+    const { application, manual } = await openApplication(sql, ports, {
+      sql: { storage, bind: tenant => sql.bind(tenant), tenants: async () => [T1] },
+    })
+    const gate = Promise.withResolvers<void>()
+    held = gate.promise
+    expect(manual.fire(60_000)).toBe(1)
+    await settled()
+    ports.sessions.createNext('unknown')
+    const making = application.dispatching.dispatch(ctx(), ASK)
+    await settled()
+    gate.resolve()
+    const made = done(await making)
+    await settled()
+    const before = reads
+    expect(manual.fire(60_000)).toBe(1)
+    await settled()
+    expect(reads).toBeGreaterThan(before)
+    expect((await stored(sql, made.id)).state).toBe('started')
     await application.close()
   })
 
@@ -165,6 +263,9 @@ describe('the lifecycle of the provider', () => {
     ).toEqual({ kind: 'basis-unavailable' })
     expect(await application.reconciling.reconcile(T1)).toBe('unavailable')
     expect(await application.reconciling.dispatcherArchived(T1, PARENT)).toBe('unavailable')
+    expect(await application.reconciling.callClosed(T1, dispatch.call, 'withdrawn')).toBe(
+      'unavailable',
+    )
     await expect(application.reconciling.advance(T1, dispatch.id)).resolves.toBeUndefined()
     expect(manual.delays().includes(60_000)).toBe(false)
     expect(manual.fire(0)).toBeLessThanOrEqual(1)

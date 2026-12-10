@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { fail, succeed } from '@omne-harness/operation-result'
 import {
+  MAX_VERSION_PART,
   capabilityId,
   createCategoryPoint,
   createTenantManagement,
@@ -9,10 +11,12 @@ import {
   type Candidate,
   type CapabilityId,
   type HoldingChange,
+  type PackageReader,
   type StoreChange,
   type StoreOperation,
   type TenantActing,
   type TenantLayerStore,
+  digestBytes,
 } from '@omne-harness/assets'
 
 type Principal = Readonly<{ tenant: string }>
@@ -119,6 +123,7 @@ function setup(
       settings: false,
     }),
     files: async () => ({ kind: 'body', version: 'v1', body: { kind: 'null' } }),
+    version: async () => ({ kind: 'absent' }),
     async holding(ref) {
       reads.push(ref)
       const holding = options.holding ?? HELD
@@ -159,7 +164,10 @@ function setup(
         }),
     },
     categories,
-    publishing: { publish: async () => ({ kind: 'unavailable' }) },
+    publishing: {
+      publish: async () => ({ kind: 'unavailable' }),
+      check: async () => ({ kind: 'unavailable' as const }),
+    },
     official: () => [],
     async storeOf() {
       if (options.store === 'throws') throw new Error('the tenant set does not open')
@@ -699,4 +707,133 @@ describe('the files of the held version', () => {
       expect(await setup({ store }).management.files(asking)).toEqual({ kind: 'unavailable' })
     },
   )
+})
+
+describe('a version read back (AS-39)', () => {
+  const asking = { ...scope, capability: id('note', 'a'), version: 'v1' }
+  const encoder = new TextEncoder()
+  const LONG = 'x'.repeat(MAX_VERSION_PART + 10)
+  const FILES: Record<string, string> = { 'a.txt': 'abc', 'big.bin': LONG }
+  const entries = Object.entries(FILES).map(([path, text]) => {
+    const bytes = encoder.encode(text)
+    return { path, bytes: bytes.byteLength, digest: digestBytes(bytes) }
+  })
+  function readerOf(over: Partial<PackageReader> = {}): PackageReader {
+    return {
+      manifest: async () => succeed({ entries }),
+      async open(path, expected) {
+        const text = FILES[path]
+        if (text === undefined) return fail('entry-not-found')
+        const bytes = encoder.encode(text)
+        return digestBytes(bytes) === expected ? succeed(bytes) : fail('material-unavailable')
+      },
+      ...over,
+    }
+  }
+  const asked: string[] = []
+  const directory = (over: Partial<PackageReader> = {}) => ({
+    version: async (_: CapabilityId, version: string) => {
+      asked.push(version)
+      return { kind: 'files' as const, version, from: readerOf(over) }
+    },
+  })
+  const text = (read: unknown) => new TextDecoder().decode((read as { part: Uint8Array }).part)
+
+  it('data answers its body; a path into data is not there', async () => {
+    const store = {
+      version: async () => ({
+        kind: 'body' as const,
+        version: 'v1',
+        body: { kind: 'null' } as const,
+      }),
+    }
+    const s = setup({ store })
+    expect(await s.management.readVersion(asking)).toEqual({ kind: 'body', body: { kind: 'null' } })
+    expect(await s.management.readVersion({ ...asking, path: 'a.txt' })).toEqual({ kind: 'absent' })
+  })
+
+  it('a directory answers its manifest, and the store is asked for that version, held or not', async () => {
+    asked.length = 0
+    const s = setup({ store: directory() })
+    expect(await s.management.readVersion({ ...asking, version: 'v0' })).toEqual({
+      kind: 'manifest',
+      entries,
+    })
+    expect(asked).toEqual(['v0'])
+  })
+
+  it('a file answers one page at a time: its bytes, the size of the whole and where the next starts', async () => {
+    const s = setup({ store: directory() })
+    const read = (path: string, page: { offset?: number; limit?: number } = {}) =>
+      s.management.readVersion({ ...asking, path, ...page })
+    const first = await read('big.bin')
+    expect(first).toMatchObject({ kind: 'part', next: MAX_VERSION_PART, bytes: LONG.length })
+    expect(text(first)).toBe(LONG.slice(0, MAX_VERSION_PART))
+    const last = await read('big.bin', { offset: MAX_VERSION_PART, limit: MAX_VERSION_PART * 2 })
+    expect(last).toMatchObject({ kind: 'part', next: null, bytes: LONG.length })
+    expect(text(last)).toBe('x'.repeat(10))
+    const head = await read('a.txt', { limit: 2 })
+    expect(head).toMatchObject({ kind: 'part', next: 2, bytes: 3 })
+    expect(text(head)).toBe('ab')
+    const tail = await read('a.txt', { offset: 2, limit: 2 })
+    expect(tail).toMatchObject({ kind: 'part', next: null, bytes: 3 })
+    expect(text(tail)).toBe('c')
+    const none = await read('a.txt', { limit: 0 })
+    expect(none).toMatchObject({ kind: 'part', next: null, bytes: 3 })
+    expect(text(none)).toBe('')
+    const past = await read('a.txt', { offset: 9 })
+    expect(past).toMatchObject({ kind: 'part', next: null, bytes: 3 })
+    expect(text(past)).toBe('')
+  })
+
+  it('a path not in the manifest is not there', async () => {
+    expect(
+      await setup({ store: directory() }).management.readVersion({ ...asking, path: 'b.txt' }),
+    ).toEqual({ kind: 'absent' })
+  })
+
+  it('a principal for another tenant is denied, before the store is opened', async () => {
+    asked.length = 0
+    const s = setup({ store: directory() })
+    expect(await s.management.readVersion({ ...asking, tenant: 'bob' })).toEqual({
+      kind: 'denied',
+    })
+    expect(asked).toEqual([])
+  })
+
+  it.each([
+    ['answers absent', 'absent', { version: async () => ({ kind: 'absent' as const }) }],
+    ['cannot read', 'unavailable', { version: async () => ({ kind: 'unavailable' as const }) }],
+    [
+      'throws',
+      'unavailable',
+      {
+        version: async (): Promise<{ kind: 'absent' }> => {
+          throw new Error('read failed')
+        },
+      },
+    ],
+    [
+      'has no such package',
+      'absent',
+      directory({ manifest: async () => fail('package-not-found') }),
+    ],
+    [
+      'cannot list the package',
+      'unavailable',
+      directory({ manifest: async () => fail('unavailable') }),
+    ],
+  ])('a store that %s answers %s', async (_, kind, store) => {
+    expect(await setup({ store }).management.readVersion(asking)).toEqual({ kind })
+  })
+
+  it.each([
+    ['is gone', 'absent', 'entry-not-found'],
+    ['does not match its digest', 'unavailable', 'material-unavailable'],
+  ] as const)('a file that %s answers %s', async (_, kind, failure) => {
+    const store = directory({ open: async () => fail(failure) })
+    expect(await setup({ store }).management.readVersion({ ...asking, path: 'a.txt' })).toEqual({
+      kind,
+    })
+  })
 })

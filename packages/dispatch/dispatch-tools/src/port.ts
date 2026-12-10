@@ -33,7 +33,6 @@ export type AgentsCallSource = Readonly<{
   tenant: string
   /** The reference of this call as Tool names it: the identity of a dispatch made from it. */
   call: string
-  byProgram: boolean
   dispatching(): Dispatching | undefined
   /** The context of the session this call runs for. Nothing of it comes from the model. */
   context(): Promise<CallContext | undefined>
@@ -47,7 +46,6 @@ export type Unreachable = Readonly<{ unreachable: 'unavailable' | 'forbidden' }>
 /** The dispatch services bound to one call. */
 export type BoundAgents = Readonly<{
   call: string
-  byProgram: boolean
   reach(): Promise<Reached | Unreachable>
   targets: AgentsCallSource['targets']
   sessions: AgentsCallSource['sessions']
@@ -59,7 +57,6 @@ export type ListedState = DispatchState | null
 export function bindAgents(source: AgentsCallSource): BoundAgents {
   return {
     call: source.call,
-    byProgram: source.byProgram,
     async reach() {
       const dispatching = source.dispatching()
       if (dispatching === undefined) return { unreachable: 'unavailable' }

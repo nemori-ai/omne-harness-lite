@@ -26,7 +26,9 @@ import type {
   InitializationResult,
   Participation,
   RecoveryTask,
+  RunCallRecord,
   RunEnd,
+  RunStanding,
   RunTerminal,
   SessionCreation,
   ResidentAdoption,
@@ -59,13 +61,13 @@ import type {
   InitializationRequirement,
   InitializationRegistration,
 } from './values.ts'
-import { equalValue } from './session-validation.ts'
 import { SESSION_RELEASE_DIGEST } from './release-digests.ts'
 import { member } from './payload-members.ts'
 import type { SessionCallRegistration, SessionCallWait } from './call-values.ts'
 import type { SessionEntriesChannel } from './interpretation-values.ts'
 import type { BackgroundCallLabel, BackgroundCallSource } from './background-calls.ts'
 import type { AuthorizationExpression } from './authorizations.ts'
+import type { LiveFrameFact } from './live-fold.ts'
 
 export const SESSION_INTERPRETER: Adoption = Object.freeze({
   owner: '@omne-harness/session-contract',
@@ -74,24 +76,12 @@ export const SESSION_INTERPRETER: Adoption = Object.freeze({
   digest: SESSION_RELEASE_DIGEST,
 })
 
-// Releases whose revision 5 logs this interpreter reads as they are: two wrote selections without a reasoning
-// effort, one no DRB as a selected resource, one outcome reminders whose own blocks had no id suffix.
-const READABLE_BEFORE: readonly Adoption[] = [
-  'sha256:5f2509c9e01e5e248f8ea47eca236bdeec25981cd6b62e89c4e166175743f196',
-  'sha256:ebca6f5b3f2831d77efc80b3e91bf8f66d01a76297c0d82341441dcb048909db',
-  'sha256:46c57d0bda8e58aa139fea36f567ad9fe59ae6a4b78a2549df86555556979613',
-  'sha256:caff56cf07b9e9f5207ad2634a9888d64e371093018318ddfac0036b38da52df',
-].map(digest => ({
-  owner: '@omne-harness/session-contract',
-  name: 'session-log',
-  revision: '5',
-  digest,
-}))
-
+// The revision says what the interpreter reads; the digest only names the build that wrote the row or snapshot.
 export function readsSessionInterpreter(schema: Adoption): boolean {
   return (
-    equalValue(schema, SESSION_INTERPRETER) ||
-    READABLE_BEFORE.some(prior => equalValue(schema, prior))
+    schema.owner === SESSION_INTERPRETER.owner &&
+    schema.name === SESSION_INTERPRETER.name &&
+    schema.revision === SESSION_INTERPRETER.revision
   )
 }
 
@@ -161,6 +151,7 @@ export type SessionEntry =
       provenance?: readonly ModelProvenance[]
       message: Message
       source: DurableEvidence
+      sender?: SessionId
       admission: DurableEvidence | null
       consumption: ConsumptionId | null
       participation: Participation | null
@@ -183,6 +174,9 @@ export type SessionEntry =
       origin: DurableEvidence
       /** The values this admission fixed; every later judgment reads them, never the declaration. */
       source: AdmittedSource
+      said?: unknown
+      /** The frame of a live call this input is; a take folds it. */
+      frame?: LiveFrameFact
       /** Held back until `run` ends. */
       after?: true
     }>
@@ -226,6 +220,7 @@ export type SessionEntry =
       bounded: BoundedClose | null
       end: RunEnd | null
     }>
+  | Readonly<{ kind: 'run.call-recorded'; run: RunId; record: RunCallRecord }>
   | Readonly<{ kind: 'session.tool-resident-admitted'; resident: ResidentTool }>
   | Readonly<{ kind: 'session.prompt-segment-admitted'; segment: ResidentSegment }>
   | Readonly<{
@@ -255,6 +250,12 @@ export type SessionEntry =
   | Readonly<{ kind: 'session.declaration-adopted'; policy: AutoArchivePolicy }>
   | Readonly<{ kind: 'session.resident'; resident: boolean }>
   | Readonly<{ kind: 'session.command-recorded'; name: string; args: string }>
+  | Readonly<{ kind: 'intake.withdrawn'; original: SessionOperationId }>
+  | Readonly<{
+      kind: 'intake.acceptance-confirmed'
+      original: SessionOperationId
+      admitted: SessionOperationId
+    }>
   | Readonly<{ kind: 'session.adoption-noted'; note: AdoptionNote }>
   | Readonly<{ kind: 'session.child-recorded'; child: SessionId; basis: DurableEvidence }>
   | Readonly<{ kind: 'session.idle-evidence'; observation: IdleObservation | null }>
@@ -317,6 +318,7 @@ export type SessionEntry =
       kind: 'call.background-settled'
       consumption: ConsumptionId
       result: string
+      ended?: string
       disposition: BackgroundDisposition
     }>
   | Readonly<{ kind: 'extension.passage'; run: RunId; waiting: readonly Waiting[] }>
@@ -341,7 +343,12 @@ export type SessionEntry =
   | Readonly<{ kind: 'session.unarchived'; scope: ContextScopeBinding }>
   | Readonly<{ kind: 'history.annotated'; targets: readonly string[]; source: DurableEvidence }>
   | Readonly<{ kind: 'history.annotated'; run: RunId; execution: ExecutionRef }>
-  | Readonly<{ kind: 'history.annotated'; run: RunId; terminal: RunTerminal }>
+  | Readonly<{
+      kind: 'history.annotated'
+      run: RunId
+      terminal: RunTerminal
+      standing?: RunStanding
+    }>
   | Readonly<{
       kind: 'entries.interpreted'
       run: RunId
@@ -606,6 +613,8 @@ export const SESSION_ENTRY_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.workspace-changed',
   'session.resident',
   'session.command-recorded',
+  'intake.withdrawn',
+  'intake.acceptance-confirmed',
   'session.adoption-noted',
   'session.child-recorded',
   'session.idle-evidence',
@@ -629,6 +638,7 @@ export const SESSION_ENTRY_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.archived',
   'session.unarchived',
   'history.annotated',
+  'run.call-recorded',
   'entries.interpreted',
 ])
 

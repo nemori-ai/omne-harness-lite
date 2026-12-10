@@ -121,6 +121,7 @@ export async function freezeCompaction<P>(
         protected: window.open.filter(ref => visible.has(ref)),
       },
       frame: representation.frame,
+      ...continuesOf(need.candidate.assembled),
       target: {
         profile: input.selection.resolution,
         parameters: input.selection.parameters,
@@ -130,6 +131,12 @@ export async function freezeCompaction<P>(
       },
     },
   })
+}
+
+function continuesOf(assembled: M.AssembledModelInput) {
+  return assembled.continues === null
+    ? {}
+    : { continues: { call: assembled.continues, change: assembled.change } }
 }
 
 function windowFor(
@@ -228,6 +235,9 @@ export function createCompactionAssessment<P>(
       parameters: frozen.target.parameters,
       representation: frozen.target.profile.profile.definition.representation,
       source: frozen.target.representation,
+      followUp: 'expected',
+      change: 'compaction',
+      continues: null,
     }
     const budget = await measureCandidate(
       { access, preparation: options.preparation },
@@ -258,11 +268,7 @@ export function createCompactionAssessment<P>(
             !(goal.metric === 'context-tokens' && check.metric === 'input-tokens')
           )
             return false
-          const amount =
-            roundedAmount(check) +
-            (goal.metric === 'context-tokens'
-              ? BigInt(frozen.target.profile.profile.definition.context.output.provided)
-              : 0n)
+          const amount = roundedAmount(check)
           return goal.relation === 'less-than'
             ? amount >= BigInt(goal.limit)
             : amount > BigInt(goal.limit)

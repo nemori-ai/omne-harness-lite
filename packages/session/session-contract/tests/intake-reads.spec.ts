@@ -54,13 +54,31 @@ describe('the pending inputs of a session, as the log accepted them', () => {
     ])
   })
 
+  it('carries the words a producer said with the input they came in, and nothing when none came', () => {
+    const said = { call: 'call-live', seq: 1 }
+    const spoken = row('3', {
+      kind: 'intake.routed',
+      input: 'c' as InputId,
+      destination: 'next-run',
+      run: null,
+      origin: evidence('live'),
+      source: SOURCE,
+      said,
+    })
+    const found = pendingAcceptances([routedRow('1', 'a'), spoken])
+    expect([...found!.entries()]).toStrictEqual([
+      ['a', { position: '1', source: SOURCE }],
+      ['c', { position: '3', source: SOURCE, said }],
+    ])
+  })
+
   it('answers null for a row that does not read', () => {
     const broken = {
       ...routedRow('1', 'a'),
       payload: { kind: 'string', value: 'x' },
     } as HistoryEntry
     expect(pendingAcceptances([broken])).toBeNull()
-    expect(inputFateOfRows('a' as InputId, [broken])).toBe('unreadable')
+    expect(inputFateOfRows('a' as InputId, [broken], 'attended')).toBe('unreadable')
   })
 
   it('gives the source, the role, the wake and a preview of the message', () => {
@@ -156,10 +174,12 @@ describe('the pending inputs of a session, as the log accepted them', () => {
   })
 
   it('folds the fate of an input from stored rows', () => {
-    expect(inputFateOfRows('a' as InputId, [routedRow('1', 'a')])).toEqual({
+    expect(inputFateOfRows('a' as InputId, [routedRow('1', 'a')], 'attended')).toEqual({
       fate: { kind: 'pending', returnedFrom: null },
     })
-    expect(inputFateOfRows('z' as InputId, [routedRow('1', 'a')])).toEqual({ fate: null })
+    expect(inputFateOfRows('z' as InputId, [routedRow('1', 'a')], 'attended')).toEqual({
+      fate: null,
+    })
   })
 })
 

@@ -1,6 +1,7 @@
 import { Service, type Context, type Plugin } from '@deepseek-ai/cordis'
 import type { ProtocolContract } from '@omne-harness/public-contract'
-import type { InProcessAnswer, InProcessCall } from './calls.ts'
+import type { CallerToKeep, CredentialedCall, InProcessAnswer, InProcessCall } from './calls.ts'
+import type { KeptCaller } from './identity.ts'
 import type { AccessContribution } from './contribution.ts'
 
 /** @owner packages/access/access-cordis-contract */
@@ -27,10 +28,24 @@ export abstract class AccessCallsService extends Service {
 }
 export const accessCallsKey = AccessCallsService.provide
 
+/** @owner packages/access/access-cordis-contract */
+export abstract class ProtocolCallsService extends Service {
+  static readonly provide = 'protocolCalls'
+  constructor(ctx: Context) {
+    super(ctx, ProtocolCallsService.provide)
+  }
+
+  abstract call(input: CredentialedCall): Promise<InProcessAnswer>
+  /** Seals the caller a port was opened for, so its lender can act for that caller in later calls. */
+  abstract keep(input: CallerToKeep): Promise<KeptCaller>
+}
+export const protocolCallsKey = ProtocolCallsService.provide
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     accessRegistry: AccessRegistryService
     accessCalls: AccessCallsService
+    protocolCalls: ProtocolCallsService
   }
 }
 

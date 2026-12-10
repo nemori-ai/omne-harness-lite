@@ -29,12 +29,13 @@ export async function endLive<P>(
   if (signal.aborted) stop()
   const ended = await ending
   signal.removeEventListener('abort', stop)
-  const { termination, account } = ended
+  const { termination, account, upstream } = ended
+  const made: TransportFact[] = upstream === null ? [] : [{ kind: 'response', request: upstream }]
   const usage: TransportFact[] = account === null ? [] : [{ kind: 'account', ...account }]
   const end: TransportFact = {
     kind: 'ended',
     termination:
       termination.kind === 'interrupted' ? { kind: 'interrupted', stop: 'confirmed' } : termination,
   }
-  return { last: ended.last, facts: streamOf([...usage, end]) }
+  return { last: ended.last, facts: streamOf([...made, ...usage, end]) }
 }

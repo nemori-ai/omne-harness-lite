@@ -90,11 +90,12 @@ export function healthProjection(supply: CalendarSupplyApplication): CalendarHea
     })
 }
 
-/** Hands the supply application to the local provider, which owns the runner and its stop. */
+/** Hands the supply application to the local provider, which owns the runner and its stop; the runner works where the system unit is held. */
 export function provideCalendarSupply(
   ctx: Context,
   supply: CalendarSupplyApplication,
   config: CalendarRowConfig,
+  owns: () => Promise<boolean>,
 ) {
   const logger = ctx.logger('calendar')
   ctx.plugin(CalendarLocalSupplyProvider, {
@@ -107,6 +108,7 @@ export function provideCalendarSupply(
       kind: 'owned',
       create: () => supply,
       runner: {
+        owns,
         contextSupplier: async () => systemContext('runner'),
         seed: null,
         initializationOperationKey: `${CALENDAR_OWNER}.initialize`,

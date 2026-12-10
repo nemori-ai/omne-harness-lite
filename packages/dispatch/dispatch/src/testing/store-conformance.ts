@@ -19,6 +19,10 @@ const T2 = 'conformance-tenant-2' as TenantId
 const PARENT = 'conformance-parent' as SessionRef
 const at = (second: number) => `2026-11-20T00:00:${String(second).padStart(2, '0')}.000Z` as Instant
 
+const LOOP_BASIS = { owner: 'loops', record: 'careful', revision: '1', digest: 'sha256:loop' }
+const NO_NODES = { done: [], stopped: [] }
+const ENDED = { done: ['take'], stopped: ['hold'] }
+
 /** An accepted dispatch of the conformance parent, numbered so that identities and times differ. */
 export function acceptedDispatch(number: number, change: Partial<Dispatch> = {}): Dispatch {
   return {
@@ -30,6 +34,7 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     agent: 'helper',
     instruction: `work ${number}`,
     expectation: null,
+    shape: null,
     context: null,
     session: `conformance-child-${number}` as SessionRef,
     state: 'accepted',
@@ -38,6 +43,9 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     stop: null,
     delivery: null,
     notice: null,
+    loop: null,
+    model: null,
+    interrupted: null,
     acceptedAt: at(number),
     changedAt: at(number),
     ...change,
@@ -95,6 +103,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         { agent: 'another-agent' },
         { instruction: 'something else' },
         { expectation: 'three bullets' },
+        { loop: { name: 'careful', basis: LOOP_BASIS } },
       ]
       for (const change of others)
         same(
@@ -103,6 +112,38 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
           JSON.stringify(change),
         )
       same(read(await store.dispatch(T1, dispatch.id), 'read'), dispatch, 'the stored dispatch')
+      // The loop of a request is its name: the judgment it was accepted by stays the first one.
+      const named = { ...acceptedDispatch(2), loop: { name: 'careful', basis: LOOP_BASIS } }
+      const later = { name: 'careful', basis: { ...LOOP_BASIS, revision: '2' } }
+      same(await accept(store, named), { kind: 'accepted', dispatch: named }, 'with a loop')
+      same(
+        await accept(store, { ...named, loop: later }),
+        { kind: 'recalled', dispatch: named },
+        'the same loop judged again',
+      )
+      same(await accept(store, { ...named, loop: null }), { kind: 'conflict' }, 'without its loop')
+      // The loop of a workflow is its graph: the same graph is the same request, and is read back whole.
+      const graph = {
+        start: 'take',
+        nodes: { take: { kind: 'take', exits: { taken: { to: 'end' } } } },
+      }
+      const run = acceptedDispatch(3, { mode: 'workflow', agent: 'coding', loop: { graph } })
+      same(await accept(store, run), { kind: 'accepted', dispatch: run }, 'with a graph')
+      same(
+        await accept(store, { ...run, loop: { graph: structuredClone(graph) } }),
+        { kind: 'recalled', dispatch: run },
+        'the same graph again',
+      )
+      same(
+        await accept(store, { ...run, loop: { graph: { ...graph, start: 'end' } } }),
+        { kind: 'conflict' },
+        'another graph',
+      )
+      same(read(await store.dispatch(T1, run.id), 'read'), run, 'the stored workflow')
+      const model = { name: 'gpt-x', reasoningEffort: 'high', basis: LOOP_BASIS } as const
+      const chosen = acceptedDispatch(4, { mode: 'spawn', model })
+      same(await accept(store, chosen), { kind: 'accepted', dispatch: chosen }, 'with a model')
+      same(read(await store.dispatch(T1, chosen.id), 'read'), chosen, 'the stored model')
     },
   },
   {
@@ -115,7 +156,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       same(read(await store.dispatch(T1, acceptedDispatch(3).id), 'read'), null, 'not registered')
       same(read(await store.openOf(T1, PARENT), 'openOf'), 2, 'two open')
       same((await accept(store, acceptedDispatch(1), 2)).kind, 'recalled', 'a recall at the limit')
-      await apply(store, acceptedDispatch(1).id, { kind: 'withdraw' })
+      await apply(store, acceptedDispatch(1).id, { kind: 'withdraw', by: 'dispatcher' })
       same(read(await store.openOf(T1, PARENT), 'openOf'), 1, 'one open after an end')
       same((await accept(store, acceptedDispatch(3), 2)).kind, 'accepted', 'the third after an end')
       const elsewhere = acceptedDispatch(4, { dispatcher: 'another-parent' as SessionRef })
@@ -152,17 +193,16 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
     async run(open) {
       const store = await open()
       const before = await reported(store, 1)
-      const refused = await apply(store, before.id, { kind: 'withdraw' })
+      const refused = await apply(store, before.id, { kind: 'withdraw', by: 'dispatcher' })
       same(refused, { kind: 'refused', reason: 'already-reported', dispatch: before }, 'withdraw')
       const unchanged = await apply(store, before.id, {
         kind: 'run-failed',
-        cause: 'run-failed',
         detail: 'x',
       })
       same(unchanged, { kind: 'unchanged', dispatch: before }, 'a late failure')
       same(read(await store.dispatch(T1, before.id), 'read'), before, 'the row')
       same(
-        await apply(store, acceptedDispatch(9).id, { kind: 'withdraw' }),
+        await apply(store, acceptedDispatch(9).id, { kind: 'withdraw', by: 'dispatcher' }),
         { kind: 'absent' },
         'no row',
       )
@@ -237,18 +277,51 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const dispatch = acceptedDispatch(1)
       await accept(store, dispatch)
       await apply(store, dispatch.id, { kind: 'session-created' })
-      const before = committed(await store.confirmStop(T1, { id: dispatch.id, at: at(50) }), 'stop')
+      const before = committed(
+        await store.confirmStop(T1, { id: dispatch.id, at: at(50), nodes: NO_NODES }),
+        'stop',
+      )
       same(before?.stop, null, 'no stop was asked for')
-      await apply(store, dispatch.id, { kind: 'withdraw' })
+      await apply(store, dispatch.id, { kind: 'withdraw', by: 'dispatcher' })
       const confirmed = committed(
-        await store.confirmStop(T1, { id: dispatch.id, at: at(51) }),
+        await store.confirmStop(T1, { id: dispatch.id, at: at(51), nodes: NO_NODES }),
         'stop',
       )
       same([confirmed?.stop, confirmed?.changedAt], ['confirmed', at(51)], 'confirmed')
-      const again = committed(await store.confirmStop(T1, { id: dispatch.id, at: at(52) }), 'stop')
+      const again = committed(
+        await store.confirmStop(T1, { id: dispatch.id, at: at(52), nodes: NO_NODES }),
+        'stop',
+      )
       same(again?.changedAt, at(51), 'confirmed once')
-      const none = await store.confirmStop(T1, { id: acceptedDispatch(9).id, at: at(53) })
+      const none = await store.confirmStop(T1, {
+        id: acceptedDispatch(9).id,
+        at: at(53),
+        nodes: NO_NODES,
+      })
       same(committed(none, 'stop'), null, 'no row')
+    },
+  },
+  {
+    name: 'confirms the stop of an interrupted workflow with the nodes its run ended on, and its outcome is due from then',
+    async run(open) {
+      const store = await open()
+      const dispatch = acceptedDispatch(1, { mode: 'workflow' })
+      await accept(store, dispatch)
+      await apply(store, dispatch.id, { kind: 'session-created' })
+      await apply(store, dispatch.id, { kind: 'withdraw', by: 'call-stopped' })
+      const asked = read(await store.dispatch(T1, dispatch.id), 'read')
+      same(
+        [asked?.interrupted, asked?.delivery],
+        [{ by: 'call-stopped', nodes: null }, null],
+        'asked',
+      )
+      committed(await store.confirmStop(T1, { id: dispatch.id, at: at(60), nodes: ENDED }), 'stop')
+      const stopped = read(await store.dispatch(T1, dispatch.id), 'read')
+      same(
+        [stopped?.stop, stopped?.interrupted, stopped?.delivery],
+        ['confirmed', { by: 'call-stopped', nodes: ENDED }, { kind: 'pending' }],
+        'confirmed with its nodes',
+      )
     },
   },
   {
@@ -259,7 +332,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const first = acceptedDispatch(1)
       const second = acceptedDispatch(2, { dispatcher: 'another-parent' as SessionRef })
       for (const dispatch of [third, first, second]) await accept(store, dispatch)
-      await apply(store, first.id, { kind: 'withdraw' })
+      await apply(store, first.id, { kind: 'withdraw', by: 'dispatcher' })
       const list = async (query: Parameters<DispatchStore['list']>[1]) =>
         ids(read(await store.list(T1, query), 'list'))
       same(await list({ by: { dispatcher: PARENT } }), [first.id, third.id], 'by dispatcher')
@@ -323,7 +396,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const stopping = acceptedDispatch(4)
       await accept(store, stopping)
       await apply(store, stopping.id, { kind: 'session-created' })
-      await apply(store, stopping.id, { kind: 'withdraw' })
+      await apply(store, stopping.id, { kind: 'withdraw', by: 'dispatcher' })
       await store.recordDelivery(T1, {
         id: stopping.id,
         delivery: { kind: 'wait-closed' },
@@ -331,7 +404,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       })
       const unfinished = async () => ids(read(await store.unfinished(T1), 'unfinished'))
       same(await unfinished(), [accepted.id, pending.id, stopping.id, owing.id], 'four unfinished')
-      await store.confirmStop(T1, { id: stopping.id, at: at(43) })
+      await store.confirmStop(T1, { id: stopping.id, at: at(43), nodes: NO_NODES })
       same(await unfinished(), [accepted.id, pending.id, owing.id], 'the stop is finished')
       await store.recordNotice(T1, { id: owing.id, notice: 'taken', at: at(44) })
       same(await unfinished(), [accepted.id, pending.id], 'the told event is finished')
@@ -348,7 +421,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       same(read(await store.openOf(T2, PARENT), 'read'), 0, 'the count')
       same(read(await store.list(T2, { by: { dispatcher: PARENT } }), 'read'), [], 'the list')
       same(read(await store.unfinished(T2), 'read'), [], 'the unfinished')
-      const event = { kind: 'withdraw' } as const
+      const event = { kind: 'withdraw', by: 'dispatcher' } as const
       const applied = await store.apply(T2, { of: { id: dispatch.id }, event, at: at(40) })
       same(committed(applied, 'apply'), { kind: 'absent' }, 'an event of another tenant')
       const theirs = { ...dispatch, tenant: T2 }

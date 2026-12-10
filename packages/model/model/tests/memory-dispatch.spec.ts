@@ -500,6 +500,67 @@ it('does not admit unopened voice or discard prior voice fragments in a referenc
     }),
   ).toMatchObject({ failure: { kind: 'invalid' } })
 })
+it('takes a referenced voice whole in a generation call, as a product comes from media', async () => {
+  const f = fixture()
+  const memory = createMemoryModelCommands<Principal>(f.options)
+  const commands = memory.commands
+  const { request } = f.admit
+  const admit = {
+    ...f.admit,
+    request: {
+      kind: 'generation' as const,
+      profile: request.profile,
+      suppliers: request.suppliers,
+      fallback: false,
+      retryPolicy: request.retryPolicy,
+      parameters: [{ name: 'text' as const, value: 'read this' }],
+      deadline: '2026-10-19T01:00:00.000Z',
+      source: request.source,
+    },
+  }
+  unbox(await commands.admit(admit))
+  const execution = unbox(
+    await commands.claim({
+      ...admit,
+      operation: op('claim'),
+      instance: instance(),
+      continuity: proof(admit.call),
+    }),
+  )
+  const dispatch = unbox(decodeDispatchId('mdisp_voice'))
+  let serial = 0
+  const write = async (): Promise<WriteContext> => ({
+    ...execution,
+    operation: op(`gen-write-${++serial}`),
+    expected: unbox(await commands.loadRecovery(admit)).state.revision,
+  })
+  unbox(
+    await commands.prepareDispatch({
+      ...(await write()),
+      dispatch,
+      supplier: request.suppliers[0],
+      policyDecision: null,
+    }),
+  )
+  unbox(await commands.openReceiveWindow({ ...(await write()), dispatch, window: 'voice-whole' }))
+  const voice = judgeContentBlock({
+    kind: 'voice',
+    id: 'voice',
+    visibility: { toHuman: true, toModel: true },
+    ref: { storage: 'test', key: 'voice', mediaType: 'audio/wav', bytes: '123', digest: 'digest' },
+    transcript: null,
+  })
+  if ('rejected' in voice) throw new Error('fixture')
+  const kept = unbox(
+    await commands.preserve({
+      ...(await write()),
+      dispatch,
+      window: 'voice-whole',
+      facts: [{ kind: 'block-seal', index: '0', block: voice.ok }],
+    }),
+  )
+  expect(kept.blocks).toEqual([{ kind: 'sealed', index: '0', block: voice.ok }])
+})
 for (const bad of ['window', 'batchDigest', 'paused', 'noPrefetch'])
   it(`does not close an unproven receive window after mismatched ${bad} evidence`, async () => {
     const f = await running()
@@ -722,6 +783,7 @@ it('keeps provider diagnostics on the dispatch without changing blocks, first co
       path: 'messages.1.content.0',
       reason: 'prefix_binding_mismatch',
     },
+    { kind: 'event-skipped', type: 'response.output_text.annotation.added' },
   ]
   const facts: readonly TransportFact[] = [
     ...diagnostics.map(value => ({ kind: 'diagnostic', value }) as const),
@@ -793,6 +855,9 @@ it('refuses a diagnostic that carries more than its kind allows, and keeps nothi
     { kind: 'upstream-transformed', type: 'Xword', path: 'messages.1', reason: 'r' } as const,
     { kind: 'upstream-transformed', type: 'word-X', path: 'messages.1', reason: 'r' } as const,
     { kind: 'upstream-transformed', type: '', path: 'messages.1', reason: 'r' } as const,
+    { kind: 'event-skipped', type: 'Response Paused' } as const,
+    { kind: 'event-skipped', type: '' } as const,
+    Object.assign({ kind: 'event-skipped', type: 'response.queued' } as const, { data: 'x' }),
     ...[{ message: 'not-a-message-id' }, { scope: '' }, { format: '' }].map(
       broken =>
         ({

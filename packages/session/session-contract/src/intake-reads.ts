@@ -4,7 +4,7 @@ import type { HistoryEntry } from './faces.ts'
 import type { DurableEvidence, EntryId, InputId, RunId } from './identity.ts'
 import { foldInputFate, type InputFate } from './input-fate.ts'
 import type { AdmittedSource } from './input-sources.ts'
-import type { RoutedInput, WorkSnapshot } from './values.ts'
+import type { Attendance, RoutedInput, WorkSnapshot } from './values.ts'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 
@@ -71,18 +71,24 @@ function decoded(rows: Iterable<HistoryEntry>): SessionEntry[] | null {
   return out
 }
 
+type Accepted = Readonly<{ position: EntryId; source: AdmittedSource; said?: unknown }>
+
 /** The acceptance of each pending input, by input. Null: a row of the log does not read. */
 export function pendingAcceptances(
   rows: Iterable<HistoryEntry>,
-): ReadonlyMap<InputId, Readonly<{ position: EntryId; source: AdmittedSource }>> | null {
-  const found = new Map<InputId, Readonly<{ position: EntryId; source: AdmittedSource }>>()
+): ReadonlyMap<InputId, Accepted> | null {
+  const found = new Map<InputId, Accepted>()
   for (const row of rows) {
     if (row.kind !== 'intake.routed') continue
     const entry = decodeEntry(row)
     if (!('ok' in entry)) return null
     const routed = entry.ok
     if (routed.kind === 'intake.routed' && 'input' in routed)
-      found.set(routed.input, { position: row.id, source: routed.source })
+      found.set(routed.input, {
+        position: row.id,
+        source: routed.source,
+        ...(routed.said === undefined ? {} : { said: routed.said }),
+      })
   }
   return found
 }
@@ -122,7 +128,8 @@ export function pendingPageOf(
 export function inputFateOfRows(
   input: InputId,
   rows: Iterable<HistoryEntry>,
+  attendance: Attendance,
 ): Readonly<{ fate: InputFate | null }> | 'unreadable' {
   const entries = decoded(rows)
-  return entries === null ? 'unreadable' : { fate: foldInputFate(input, entries) }
+  return entries === null ? 'unreadable' : { fate: foldInputFate(input, entries, attendance) }
 }

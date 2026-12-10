@@ -4,9 +4,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { TranscriptRow } from '../src/view/transcript-arrivals.tsx'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 import { userMessageId } from '@omne-harness/session-protocol'
+import { judgeMessage } from '@omne-harness/message'
 import {
   assistantEntry,
   deliveredEntry,
+  messageEntry,
   deltaTree,
   listed,
   listPage,
@@ -364,4 +366,28 @@ it('没有发出的话下面有「重新发送」：按下带原话发一条新�
   expect(inputOf(again.body)).not.toBe(inputOf(sent.body))
   const pending = [...transcript().querySelectorAll('article[data-pending]')]
   expect(pending.map(article => article.getAttribute('data-pending'))).toEqual(['sending'])
+})
+
+it('一条人的消息只有对人不可见的块时不画气泡：读屏与对话里都没有它，后面的话照常', async () => {
+  const made = judgeMessage({
+    id: 'msg_hidden00000000000000000000000000000000',
+    role: 'user',
+    blocks: [
+      {
+        kind: 'text',
+        id: 'blk_00000000000000000000000000000000',
+        visibility: { toHuman: false, toModel: true },
+        text: 'Started a call',
+      },
+    ],
+  })
+  if (!('ok' in made)) throw new Error('not a message')
+  const hidden = messageEntry('1', '1', 'user', JSON.parse(JSON.stringify(made.ok.blocks)))
+  const fake = createFakeClient()
+  await opened(fake, [hidden, assistantEntry('2', '2', '在的')], '2')
+  const bodies = [...transcript().querySelectorAll('.omne-message-body')].map(
+    body => body.textContent,
+  )
+  expect(bodies).toEqual(['在的'])
+  expect(transcript().textContent).not.toContain('Started a call')
 })

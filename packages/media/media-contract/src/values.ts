@@ -16,7 +16,7 @@ export type RowState = MediaState | 'deleting'
 export type Holder = ConsumerRef
 export type Instant = string
 
-export type Modality = 'image' | 'voice' | 'file'
+export type Modality = 'image' | 'voice' | 'video' | 'file'
 
 export type UploadTicket = Readonly<{ upload: string; nextSequence: number; partBytes: number }>
 export type Committed = Readonly<{ ref: ContentReference; facts: MediaFacts }>

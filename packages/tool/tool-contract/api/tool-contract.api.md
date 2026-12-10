@@ -146,6 +146,7 @@
 - `ToolOperationParts` · `reference.d.ts`
 - `ToolOperationRef` · `reference.d.ts`
 - `ToolOutputReadRequest` · `body-reads.d.ts`
+- `ToolPlacement` · `authoring.d.ts`
 - `ToolProgramAccess` · `definitions.d.ts`
 - `ToolProgramDeclaration` · `definitions.d.ts`
 - `ToolPublishedSchema` · `definitions.d.ts`
@@ -389,6 +390,7 @@
 - `ToolLiveExecution` · `ports.d.ts`
 - `ToolLoadedRegistration` · `authoring.d.ts`
 - `ToolLoader` · `authoring.d.ts`
+- `ToolMediaOriginal` · `author-context.d.ts`
 - `ToolMediaProduct` · `author-context.d.ts`
 - `ToolMediaSink` · `author-context.d.ts`
 - `ToolMediaStore` · `ports.d.ts`
@@ -700,6 +702,10 @@ export type ToolMediaProduct = Readonly<{
     ref: ContentReference;
     facts: MediaFacts;
 }>;
+export type ToolMediaOriginal = Readonly<{
+    mediaType: string;
+    bytes: Uint8Array;
+}>;
 export interface ToolMediaSink {
     put(input: Readonly<{
         mediaType: string;
@@ -708,6 +714,9 @@ export interface ToolMediaSink {
     hold(input: Readonly<{
         ref: ContentReference;
     }>): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>;
+    read(input: Readonly<{
+        ref: ContentReference;
+    }>): Promise<Outcome<ToolMediaOriginal, ToolPrimitiveFailure>>;
 }
 declare const toolWaitContract: unique symbol;
 export type ToolWaitProtocolDefinition<A, K extends 'ask' | 'resource'> = Readonly<{
@@ -847,6 +856,11 @@ export type ToolDeclarations = Readonly<{
     inputModalities: readonly Modality[];
     outputModalities: readonly Modality[];
     settings: ToolSettingsDeclaration | null;
+    placement?: ToolPlacement;
+}>;
+export type ToolPlacement = Readonly<{
+    resources: readonly ('mcp-endpoint' | 'plugin-tool' | 'workspace-mount')[];
+    execution: 'pure' | 'pty' | 'host-files';
 }>;
 export type ToolSettingPresentation = Omit<SettingItem['presentation'], 'enumLabels'>;
 export type ToolSettingsDeclaration = Readonly<{
@@ -2712,7 +2726,7 @@ export type { BackgroundSource, ControlReceipt, ForegroundReturn, Handoff, Invoc
 export type { ToolDecision, ToolWaitSchemaSnapshot } from './author-context.ts';
 export type { ToolExecutionRef } from './execution.ts';
 export type { DecisionValue, ToolStartRecord } from './ports.ts';
-export type { ToolCatalog, ToolCatalogSearchEntry, ToolConsumerProfile, ToolDeclarations, ToolInspection, ToolSettingPresentation, ToolSettingsDeclaration, ToolUsage, } from './authoring.ts';
+export type { ToolCatalog, ToolCatalogSearchEntry, ToolConsumerProfile, ToolDeclarations, ToolPlacement, ToolInspection, ToolSettingPresentation, ToolSettingsDeclaration, ToolUsage, } from './authoring.ts';
 export { toolAssetBody } from './asset-body.ts';
 export { toolBodyContract, toolCategoryDisplay } from './contract.ts';
 export type { ClockSegment, ControlProgress, ControlRecord, ExternalResponse, PhysicalExecution, ProtocolIdentity, QueuePosition, ResponseProgress, ResponseRecord, ToolTiming, WaitIntent, WaitRecord, } from './records.ts';
@@ -3080,7 +3094,11 @@ export interface ToolRuntime<P, B extends ContentBlock> {
     readonly body: import('./body-reads.ts').ToolInvocationBodyReader<P>;
     invoke(input: Access<P> & Readonly<{
         request: ToolInvokeRequest;
+        slot?: string;
     }>): Promise<ToolInvokeOutcome>;
+    placing?(input: Access<P> & Readonly<{
+        request: ToolInvokeRequest;
+    }>): Promise<string | undefined>;
     inspect(input: ToolInspection<P>): Reply<ToolAvailability>;
     readonly queries: ToolInvocationQueries<P, B>;
     readonly commands: ToolInvocationCommands<P>;
@@ -3130,7 +3148,7 @@ import type { ContentBlock, ContentReference } from '@omne-harness/content-block
 import type { JsonValue } from '@omne-harness/json-text';
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { Outcome } from '@omne-harness/operation-result';
-import type { ToolDecision, ToolMediaProduct, ToolPrimitiveFailure } from './author-context.ts';
+import type { ToolDecision, ToolMediaOriginal, ToolMediaProduct, ToolPrimitiveFailure } from './author-context.ts';
 import type { ToolInspection } from './authoring.ts';
 import type { ToolPlannedFinal } from './materials.ts';
 import type { FixedToolRequest, ToolAvailability } from './definitions.ts';
@@ -3150,6 +3168,9 @@ export interface ToolMediaStore<P> {
         holder: ConsumerRef;
         ref: ContentReference;
     }>): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>;
+    read(input: Access<P> & Readonly<{
+        ref: ContentReference;
+    }>): Promise<Outcome<ToolMediaOriginal, ToolPrimitiveFailure>>;
 }
 export interface ToolDecisionBridge<P> {
     inspectOperation(input: Mutation<P>): Reply<ExternalOperationResolution>;
@@ -3627,7 +3648,7 @@ export { projectToolResult } from './result-projection.ts';
 export type { ToolAssetVersion, ToolGovernance, ToolImplementationFacts, ToolValueSchema, } from './definitions.ts';
 export type { ToolMessageContentBlock } from './results.ts';
 export type { ToolDirectory, ToolHandle } from './operations.ts';
-export type { IndependentToolScopeInput, ToolAskRequest, ToolAuthorLimits, ToolEmitReceipt, ToolExecutionContext, ToolExecutionScope, ToolMediaProduct, ToolMediaSink, ToolPrimitiveFailure, ToolProcessEmitter, ToolProcessReceiver, ToolProcessUpdate, ToolResourceReply, ToolResourceWaitRequest, ToolResponseCandidate, ToolWaitContract, ToolWaitProtocolDefinition, ToolWaitResponseValidator, ToolWaitValidation, ToolWaiter, } from './author-context.ts';
+export type { IndependentToolScopeInput, ToolAskRequest, ToolAuthorLimits, ToolEmitReceipt, ToolExecutionContext, ToolExecutionScope, ToolMediaOriginal, ToolMediaProduct, ToolMediaSink, ToolPrimitiveFailure, ToolProcessEmitter, ToolProcessReceiver, ToolProcessUpdate, ToolResourceReply, ToolResourceWaitRequest, ToolResponseCandidate, ToolWaitContract, ToolWaitProtocolDefinition, ToolWaitResponseValidator, ToolWaitValidation, ToolWaiter, } from './author-context.ts';
 export type { AuthorSegment, AuthorWait, CheckpointedToolExecutor, ToolCheckpointDeclaration, ToolSegmentContext, } from './checkpointed-author.ts';
 export { authorDecision, CHECKPOINT_STATE_MAX_BYTES, CLOSED_RESULT_MAX_BYTES, } from './checkpointed-author.ts';
 export type { ResultPolicy, TextRenderer, ToolCommands, ToolExecutor, ToolRecovery, WriteContext, } from './execution.ts';
@@ -5837,7 +5858,7 @@ export type ToolsExecuteAnswer = Readonly<{
     kind: 'pending';
     reference: ToolInvocationRef;
     parent: ToolInvocationRef;
-    reason: 'waiting' | 'background' | 'commit-unknown';
+    reason: 'waiting' | 'suspended' | 'background' | 'commit-unknown';
 }> | Readonly<{
     kind: 'association-unknown';
     parent: ToolInvocationRef;

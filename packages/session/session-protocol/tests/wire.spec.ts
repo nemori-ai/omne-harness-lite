@@ -50,11 +50,13 @@ const validBodies: Samples = {
   'archive-session': [{ ...target, controlId: 'control' }],
   'unarchive-session': [{ ...target, controlId: 'control' }],
   'reload-session': [{ ...target, controlId: 'control' }],
+  'withdraw-input': [{ ...target, acceptId: 'accept-1' }],
   'select-loop': [
     { ...target, controlId: 'control', loop: 'careful' },
     { ...target, controlId: 'control', loop: null },
   ],
   'read-loop-selection': [{ ...target }],
+  'read-call-record': [{ ...target, entry: '42' }],
   'stop-call': [
     { ...target, controlId: 'control', producer },
     { ...target, controlId: 'control', producer, reason: 'not needed' },
@@ -89,12 +91,14 @@ const invalidBodies: Samples = {
   'archive-session': [{ ...target }, { ...target, controlId: 'control', run: 'run-1' }],
   'unarchive-session': [{ ...target, controlId: '' }],
   'reload-session': [{ ...target, controlId: '' }],
+  'withdraw-input': [{ ...target }, { ...target, acceptId: '' }],
   'select-loop': [
     { ...target, controlId: 'control' },
     { ...target, controlId: 'control', loop: 7 },
     { ...target, controlId: '', loop: 'careful' },
   ],
   'read-loop-selection': [{ tenant }],
+  'read-call-record': [{ ...target }, { ...target, entry: 42 }],
   'stop-call': [
     { ...target, controlId: 'control', producer: { kind: 'agent', call: 'c' } },
     { ...target, controlId: 'control', producer, reason: 7 },
@@ -137,6 +141,10 @@ const successBodies: Samples = {
     { kind: 'not-archived', controlId: 'control' },
   ],
   'reload-session': [{ kind: 'handed-over' }, { kind: 'adopted' }, { kind: 'no-change' }],
+  'withdraw-input': [
+    { kind: 'withdrawn', recovered: false },
+    { kind: 'already-accepted', recovered: true },
+  ],
   'select-loop': [
     { controlId: 'control', loop: 'careful' },
     { controlId: 'control', loop: null },
@@ -144,6 +152,12 @@ const successBodies: Samples = {
   'read-loop-selection': [
     { loop: 'careful', revision: '7' },
     { loop: null, revision: '7' },
+    { loop: 'careful', selected: 'named', revision: '7' },
+    { loop: 'sha256:1', selected: 'graph', revision: '7' },
+    { loop: null, selected: 'none', revision: '7' },
+  ],
+  'read-call-record': [
+    { request: { instruction: '读', n: [1, null] }, answer: { kind: 'withdrawn' } },
   ],
   'cancel-run': [
     { kind: 'requested', controlId: 'control', run: 'run-1' },
@@ -176,6 +190,8 @@ function expectedRequest(sample: Readonly<Record<string, unknown>>): unknown {
 }
 
 function expectedSuccess(sample: Readonly<Record<string, unknown>>): unknown {
+  if (Object.hasOwn(sample, 'request') && Object.hasOwn(sample, 'answer'))
+    return { request: tree(sample.request), answer: tree(sample.answer) }
   if (!Array.isArray(sample.entries)) return sample
   const entries = sample.entries as readonly Readonly<Record<string, unknown>>[]
   return { ...sample, entries: entries.map(entry => ({ ...entry, payload: tree(entry.payload) })) }
@@ -287,6 +303,10 @@ describe('select-loop', () => {
   it('is new in revision 6, with the read of the selection', () => {
     expect(sessionProtocol.operations['select-loop'].since).toBe(6)
     expect(sessionProtocol.operations['read-loop-selection'].since).toBe(6)
+  })
+
+  it('reads one record of the loop by its entry, new in revision 11', () => {
+    expect(sessionProtocol.operations['read-call-record'].since).toBe(11)
   })
 })
 
@@ -482,5 +502,16 @@ describe('list-archived-sessions', () => {
         completeness: 'complete',
       }),
     ).toMatchObject({ ok: false })
+  })
+})
+
+describe('withdraw-input', () => {
+  it('is new in revision 7 and answers one of the two decisions, saying whether it recalled one', () => {
+    const operation = sessionProtocol.operations['withdraw-input']
+    expect(operation.since).toBe(7)
+    expect(readNew(operation.outcomes.succeeded, { kind: 'dropped', recovered: false }).ok).toBe(
+      false,
+    )
+    expect(readNew(operation.outcomes.succeeded, { kind: 'withdrawn' }).ok).toBe(false)
   })
 })

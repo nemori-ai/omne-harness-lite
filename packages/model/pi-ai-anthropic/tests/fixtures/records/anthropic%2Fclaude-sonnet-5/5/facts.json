@@ -1,0 +1,231 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I'm coun"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "ting the mult"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "iples of 3,"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 7, and 21 up"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " to 99 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "and"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " get"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "ting 33, 14, and"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 4. Applying incl"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "usion-exclusion for"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " \"divisible by 3 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "or 7 but not both\""
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " gives 33 + 14"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " - 2×"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "4 = 39, which"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " is odd, so the answ"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "er is Lima."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\": \"Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I'm counting the multiples of 3, 7, and 21 up to 99 and getting 33, 14, and 4. Applying inclusion-exclusion for \"divisible by 3 or 7 but not both\" gives 33 + 14 - 2×4 = 39, which is odd, so the answer is Lima.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "toolu_01LKJCNtTQSMRvADu6Fehh7y",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "[{\"signature\":\"Ev8ECucCCBQYAipAZDJNF1uNiIPdznr9NSVTnojNhWgcqAKolFzRUpzL7ZqJQfqSJmNSrRcNovrugo7lr+xK22kER7bDdd9UNXJxdzIPY2xhdWRlLXNvbm5ldC01OABCCHRoaW5raW5nWiQwZDk4M2YzZi00OWZhLTRhNDYtODI1NC1iMWJiMjQ5MWEyYTl6HnVwcm9mXzAxMUNlU1dQR2FOOUQ2V1dIeTdvbkpOZ5oBEQoPY2xhdWRlLXNvbm5ldC01qAH8yN3YBsIBPQgFEAAaDwGDcAIQlwNPNwXWdAQmrSACMgQScc8lOgQSkTOhQgTxkkZ2SgSXpKaKUAFaBNkF4VZgAmgBcAHaAWAKFnByZWZpeF9iZWZvcmVfYmxvY2tfdjESIJVtgjhUEL2QgiN8wcUdoVIRZYIG059CIPpgPgWN75m9IgAyIMLAE8hqnJLiL5ZvPYYXdo+LekTJAq3MCXv6HgmK+04fSAkSDL2EhKF/frZ9oUJR/RoMPgJo9oYw7NZ8vKnQIjD0ONvtBhOJp+yqQAmRTNzlrQ9F3KSwlaWnucpO26BCCw+B4wN4svxyLqRb8yEJeP4qxAHoefDakbm3frMvjNf8Za8vKKdS6ASZCnf/UndupIMRR9MiHP3Qm6/rciAbOOjzsQszSDUxzWj69eAHt1LJwri0qxSg5zC9dvQsuGpMUEY+/ELWKRsZjSqUrpocvuiAIPtfyPZc8VhTT6WfogR2XF7UcdcSIgrzwGjyWMP32RE7KdUAGA8ACDUJiIFvqXyA7kkZzx5gMr63PRsUV43Z+sY9en2YoI8nBrTSdT0OiclaAj09R3ebqaPRbeuh6W96zj4Fk4G4GAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS0yMDI2MDYzMHxhbnRocm9waWMifQ\",\"thinking\":\"I'm counting the multiples of 3, 7, and 21 up to 99 and getting 33, 14, and 4. Applying inclusion-exclusion for \\\"divisible by 3 or 7 but not both\\\" gives 33 + 14 - 2×4 = 39, which is odd, so the answer is Lima.\\n\\n\",\"type\":\"thinking\"}]",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "511",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "154",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "103",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.002562",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Anthropic",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

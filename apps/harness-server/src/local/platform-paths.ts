@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { controlPath } from '../control-path.ts'
+import { controlPath, socketDirectory, SUN_PATH_BYTES } from '../control-path.ts'
 import { STATE_LOCK_FILE } from '../state-lock.ts'
 import { pathsOf } from './locations.ts'
 
@@ -17,7 +17,6 @@ export type RolePaths = Readonly<{
 /** The state directory cannot hold this role within the platform's path limits. */
 export class PathRefused extends Error {}
 
-const SUN_PATH_BYTES: Partial<Record<NodeJS.Platform, number>> = { darwin: 104, linux: 108 }
 const PIPE_CHARS = 256
 const FILE_CHARS = 260
 const DOMAIN_FILE = `${'0'.repeat(64)}.sqlite`
@@ -28,6 +27,8 @@ export function rolePaths(
     role: ProcessRole
     slot?: number
     platform?: NodeJS.Platform
+    /** Where the short socket directory goes when the state directory is too long; the user's home. */
+    home?: string
   }>,
 ): RolePaths {
   const platform = input.platform ?? process.platform
@@ -37,7 +38,7 @@ export function rolePaths(
     throw new PathRefused('role worker needs a slot number')
   if (role !== 'worker' && slot !== undefined) throw new PathRefused(`role ${role} takes no slot`)
   const suffix = role === 'worker' ? `-${String(slot)}` : ''
-  const socket = socketOf(role, stateRoot, suffix, platform)
+  const socket = socketOf(role, stateRoot, suffix, platform, input.home)
   const lock = role === 'single' || role === 'daemon' ? path.join(stateRoot, STATE_LOCK_FILE) : null
   const db = path.join(stateRoot, 'storage')
   const log = path.join(stateRoot, 'logs', `${role}${suffix}.log`)
@@ -50,9 +51,14 @@ function socketOf(
   stateRoot: string,
   suffix: string,
   platform: NodeJS.Platform,
+  home: string | undefined,
 ): string {
-  if (role === 'single' || role === 'daemon') return controlPath(stateRoot, platform)
-  if (platform !== 'win32') return pathsOf(platform).join(stateRoot, `${role}${suffix}.sock`)
+  if (role === 'single' || role === 'daemon') return controlPath(stateRoot, platform, home)
+  if (platform !== 'win32')
+    return pathsOf(platform).join(
+      socketDirectory(stateRoot, platform, home),
+      `${role}${suffix}.sock`,
+    )
   const digest = createHash('sha256').update(stateRoot).digest('hex').slice(0, 32)
   return `\\\\.\\pipe\\omne-${role}${suffix}-${digest}`
 }

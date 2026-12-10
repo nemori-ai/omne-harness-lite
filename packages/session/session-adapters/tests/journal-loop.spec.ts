@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import {
   decodeActionId,
@@ -215,7 +217,11 @@ describe('a loop execution in the Session log', () => {
       failure: { kind: 'invalid', field: 'effects' },
     })
     ok(await append(s, 'issue', { append: [issued], effects: [effect] }))
-    const ends: LoopRecordEntry = { kind: 'finished', outcome: { kind: 'complete' } }
+    const ends: LoopRecordEntry = {
+      kind: 'finished',
+      standing: NO_STANDING,
+      outcome: { kind: 'complete' },
+    }
     expect(await append(s, 'early', { append: [finishing(3), ends] })).toMatchObject({
       failure: { kind: 'invalid', field: 'append' },
     })
@@ -299,6 +305,37 @@ describe('a loop execution in the Session log', () => {
     expect((await read(s)).entries.at(-1)).toEqual(sent(first))
   })
 
+  it('keeps what a call of the loop left for a person: its node and the digests of what it was asked and what the graph heard (C311)', async () => {
+    const s = await loopScene('loop-recorded')
+    const request = { name: 'read_file', arguments: { path: 'NOTES.md' } }
+    const answer = { kind: 'heard' as const, value: { ok: false, blocked: true, text: 'no' } }
+    const event = { kind: 'call-recorded' as const, call: 1, node: 'fan/read', request, answer }
+    const next = { ...event, call: 2, node: 'fan/write' }
+    const { write } = await taking(s, 1)
+    ok(await append(s, 'take', { ...write, events: [...(write.events ?? []), event, next] }))
+    const events = ok(await s.view.journal.output.read({ ...at(s), after: null, limit: 10 }))
+    if (events.kind !== 'page') throw new Error('the events are unavailable')
+    expect(events.events.map(each => each.body)).toContainEqual(event)
+    for (const each of events.events)
+      ok(
+        await s.backend.controls.interpret({
+          ...at(s),
+          sequence: each.sequence,
+          operation: operationId(`interpret-${each.sequence}`),
+        }),
+      )
+    const digest = (value: unknown) => createHash('sha256').update(canonical(value)).digest('hex')
+    const records = s.backend.controls
+      .entriesOf(s.access.tenant, s.access.session)
+      .filter(row => row.kind === 'run.call-recorded')
+      .map(row => rowData(row)['record'])
+    const kept = { request: digest(request), outcome: { kind: 'heard', answer: digest(answer) } }
+    expect(records).toEqual([
+      { call: 1, node: 'fan/read', ...kept },
+      { call: 2, node: 'fan/write', ...kept },
+    ])
+  })
+
   it('ends a failed loop with a reason Session reads as a node failure', async () => {
     const s = await loopScene('loop-fail')
     ok(await append(s, 'take', (await taking(s, 1)).write))
@@ -310,9 +347,14 @@ describe('a loop execution in the Session log', () => {
       at: '2026-11-28T09:00:00.000Z',
       cause: { owner: 'agent', record: 'run/loop/stopped', revision: '1', digest: 'sha256:x' },
     }
+    const standing = {
+      exits: [{ node: 'take', exit: 'taken', to: 'model', times: 1 }],
+      shares: [{ node: 'fan', returned: 2, raised: 0, withdrawn: 1 }],
+      stopped: [],
+    }
     ok(
       await append(s, 'fail', {
-        append: [{ kind: 'finished', outcome: { kind: 'fail', failure } }],
+        append: [{ kind: 'finished', outcome: { kind: 'fail', failure }, standing }],
       }),
     )
     expect((await read(s)).state).toMatchObject({ kind: 'ended', conclusion: { kind: 'fail' } })
@@ -334,6 +376,7 @@ describe('a loop execution in the Session log', () => {
       {
         conclusion: 'fail',
         failure: { kind: 'node-failed', node: 'loop:careful', category: 'rejected' },
+        standing,
       },
     ])
   })
@@ -349,7 +392,7 @@ describe('a loop execution that a call ended as failed', () => {
       cause: { owner: 'agent', record: 'run/step-2/x', revision: '1', digest: 'sha256:x' },
     }
     const outcome = { kind: 'fail', failure: { ...failure, ...stamp } } as unknown as LoopOutcome
-    ok(await append(s, 'fail', { append: [{ kind: 'finished', outcome }] }))
+    ok(await append(s, 'fail', { append: [{ kind: 'finished', standing: NO_STANDING, outcome }] }))
     const events = ok(await s.view.journal.output.read({ ...at(s), after: null, limit: 10 }))
     if (events.kind !== 'page') throw new Error('the events are unavailable')
     for (const event of events.events)
@@ -366,6 +409,21 @@ describe('a loop execution that a call ended as failed', () => {
       .map(row => rowData(row)['end'])
   }
 
+  it('ends the Run with the node of the graph the loop stopped at, when the failure names one (C307)', async () => {
+    const failure = {
+      kind: 'node-failed',
+      category: 'exception',
+      failureKind: 'invalid',
+      node: 'fan/give-up',
+    }
+    expect(await endedOn('loop-failed-at', failure)).toMatchObject([
+      {
+        conclusion: 'fail',
+        failure: { kind: 'node-failed', node: 'fan/give-up', category: 'exception' },
+      },
+    ])
+  })
+
   it('ends the Run as no-reply with the fault Model gave, and with no fault when the reply was cut off', async () => {
     const fault = {
       cause: 'upstream-unavailable',
@@ -378,6 +436,7 @@ describe('a loop execution that a call ended as failed', () => {
     ).toEqual([
       {
         conclusion: 'fail',
+        standing: NO_STANDING,
         failure: {
           kind: 'no-reply',
           cause: 'upstream-unavailable',
@@ -391,6 +450,7 @@ describe('a loop execution that a call ended as failed', () => {
     ).toEqual([
       {
         conclusion: 'fail',
+        standing: NO_STANDING,
         failure: { kind: 'no-reply', cause: null, upstreamStatus: null, diagnostic: null },
       },
     ])
@@ -399,9 +459,15 @@ describe('a loop execution that a call ended as failed', () => {
   it('ends the Run as cannot-fit with its reason, and an extension stop as its kind', async () => {
     expect(
       await endedOn('loop-cannot-fit', { kind: 'cannot-fit', reason: 'after-compaction' }),
-    ).toEqual([{ conclusion: 'fail', failure: { kind: 'cannot-fit', reason: 'after-compaction' } }])
+    ).toEqual([
+      {
+        conclusion: 'fail',
+        standing: NO_STANDING,
+        failure: { kind: 'cannot-fit', reason: 'after-compaction' },
+      },
+    ])
     expect(await endedOn('loop-stopped', { kind: 'extension-stop' })).toEqual([
-      { conclusion: 'fail', failure: { kind: 'extension-stop' } },
+      { conclusion: 'fail', standing: NO_STANDING, failure: { kind: 'extension-stop' } },
     ])
   })
 })
@@ -423,7 +489,7 @@ describe("the observers of a loop execution's end", () => {
       append: [
         { kind: 'issued', call: 2, target: { kind: 'finish', outcome } },
         { kind: 'agent-pass', call: 2, point: 'after_terminal', action: null, chain: ['witness'] },
-        { kind: 'finished', outcome },
+        { kind: 'finished', standing: NO_STANDING, outcome },
       ],
     })
     ok(await s.view.loopJournal.appendLoop(ended))
@@ -448,7 +514,7 @@ describe("the observers of a loop execution's end", () => {
       }),
     )
     const kept = await read(s)
-    expect(kept.entries.at(-1)).toEqual({ kind: 'finished', outcome })
+    expect(kept.entries.at(-1)).toEqual({ kind: 'finished', standing: NO_STANDING, outcome })
     // Session revoked the advancement with the Run's end: the holder is refused before the end is.
     expect(await append(s, 'late', (await taking(s, 3)).write)).toEqual({
       failure: { kind: 'stale-advance' },
@@ -772,7 +838,11 @@ describe('what the writer refuses of a loop execution', () => {
     const s = await loopScene('loop-end-untaken')
     ok(await append(s, 'take', (await taking(s, 1)).write))
     await accept(s, 'input-2')
-    const ends: LoopRecordEntry = { kind: 'finished', outcome: { kind: 'complete' } }
+    const ends: LoopRecordEntry = {
+      kind: 'finished',
+      standing: NO_STANDING,
+      outcome: { kind: 'complete' },
+    }
     expect(await append(s, 'finish', { append: [finishing(2), ends] })).toMatchObject({
       failure: { kind: 'changed' },
     })
@@ -1110,7 +1180,11 @@ describe('a main model call of a loop execution that the Model did not take or l
         cause: 'lost',
       }),
     ])
-    const ends: LoopRecordEntry = { kind: 'finished', outcome: { kind: 'complete' } }
+    const ends: LoopRecordEntry = {
+      kind: 'finished',
+      standing: NO_STANDING,
+      outcome: { kind: 'complete' },
+    }
     ok(await append(s, 'finish', { append: [finishing(3), ends] }))
   })
 })

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { succeed } from '@omne-harness/operation-result'
+import { awaitsOutcome } from '@omne-harness/agent-contract'
 import type {
   AgentExecutionId,
   AgentLoopJournal,
@@ -17,9 +18,7 @@ import type {
 import { reactLoop } from '@omne-harness/agent-contract/testing'
 import {
   agentDecisionCardsKey,
-  agentExecutionRecoveryKey,
   agentJournalEntriesKey,
-  agentJournalKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { ModelRuntime } from '@omne-harness/model-contract'
@@ -40,8 +39,11 @@ import {
 import {
   answered,
   askingAdmission,
+  boundRun,
   cancelRun,
+  instanceOf,
   loopJournal,
+  nextAfter,
   recordUntilSettled,
   seatPerson,
   type Person,
@@ -89,6 +91,8 @@ type Process = Readonly<{
   calls?: readonly string[]
   /** The compaction provider, kept across processes as its store would be; the loop compacts with it. */
   compacting?: Compacting
+  /** Tool answers the call the loop makes for itself with a background placeholder first, its result after. */
+  background?: boolean
 }>
 
 const RELEASE: DecisionCardDraft = {
@@ -99,6 +103,7 @@ const RELEASE: DecisionCardDraft = {
 
 async function openProcess(process: Process) {
   const { root, asked, lostContact, person, calls = ['call-read'], compacting } = process
+  const placed = process.background === true ? { background: true as const } : {}
   const loops = loopsOf({
     worker: compacting === undefined ? worker : compactingWorker,
   })
@@ -111,7 +116,10 @@ async function openProcess(process: Process) {
           earlier: 'session' as const,
           measure: (input: unknown) => Math.ceil(JSON.stringify(input).length / 4),
         }),
-    tool: () => ({ content: [replyText('readme', README)] }),
+    tool: (_index, { consumer }) => ({
+      content: [replyText('readme', README)],
+      ...(awaitsOutcome(consumer.position) ? placed : {}),
+    }),
     loops,
     ...(root === undefined ? {} : { root }),
     ...(lostContact === undefined
@@ -187,20 +195,24 @@ async function quiet(w: W2World, execution: AgentExecutionId, commits: readonly 
   }, 15_000)
 }
 
-async function instanceOf(w: W2World, execution: AgentExecutionId) {
-  const recovery = w.ctx.get(agentExecutionRecoveryKey)
-  if (recovery === undefined) throw new Error('no execution recovery is assembled')
-  const status = await recovery.status({ ...w.agentAccess, execution })
-  const attachment = 'ok' in status ? status.ok.executionAttachment : null
-  if (attachment === null) throw new Error('the execution has no attachment')
-  return attachment.instance
+// A draft kept ahead of its entry is one per pass, named by the revision that pass read and by what it holds (Agent
+// SPEC, the identity of a draft). A drive that comes back reads a later revision, so the records are compared without it.
+function passless<E>(entries: readonly E[]): E[] {
+  const named = /\/\d+\/([0-9a-f]{32}\/(?:request|allowed))/g
+  return JSON.parse(JSON.stringify(entries).replace(named, '/$1')) as E[]
 }
 
-async function straightRun(person?: Person, calls?: readonly string[], compaction = false) {
+async function straightRun(
+  person?: Person,
+  calls?: readonly string[],
+  compaction = false,
+  background = false,
+) {
   const asked = { count: 0 }
   const compacting = compaction ? scriptedCompaction(() => 'summary') : undefined
   const w = await openProcess({
     asked,
+    background,
     ...(person === undefined ? {} : { person }),
     ...(calls === undefined ? {} : { calls }),
     ...(compacting === undefined ? {} : { compacting }),
@@ -210,7 +222,7 @@ async function straightRun(person?: Person, calls?: readonly string[], compactio
   await w.runRound(1, 'what does the readme say', 30_000, 'settled')
   return {
     outcome: await w.lastOutcome(),
-    entries: commits.flatMap(commit => commit.entries),
+    entries: passless(commits.flatMap(commit => commit.entries)),
     commits: commits.length,
     models: asked.count,
     tools: w.tools.invoke.calls.length,
@@ -225,12 +237,14 @@ async function lostAfter(
   person?: Person,
   calls?: readonly string[],
   compaction = false,
+  background = false,
 ) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-crash-')))
   roots.push(root)
   const asked = { count: 0 }
   const compacting = compaction ? scriptedCompaction(() => 'summary') : undefined
   const seated = {
+    background,
     ...(person === undefined ? {} : { person }),
     ...(calls === undefined ? {} : { calls }),
     ...(compacting === undefined ? {} : { compacting }),
@@ -259,7 +273,7 @@ async function lostAfter(
   const { settled } = await recordUntilSettled(next, execution, 15_000)
   return {
     outcome: next.endedRuns()[0]?.outcome,
-    entries: [...before, ...after].flatMap(commit => commit.entries),
+    entries: passless([...before, ...after].flatMap(commit => commit.entries)),
     commits: before.length + after.length,
     models: asked.count,
     tools: firstTools + next.tools.invoke.calls.length,
@@ -324,6 +338,20 @@ describe('C7: a loop execution loses its live drive after any commit', () => {
         ...same,
         settled: true,
       })
+  }, 900_000)
+})
+
+describe('C206: a loop call its node waits for, answered with a background placeholder first, loses its live drive after any commit', () => {
+  it('goes on from its record each time: the placeholder feeds nothing, the real outcome is fed once, and the record is the one of a call that never left the foreground', async () => {
+    const foreground = await straightRun()
+    const straight = await straightRun(undefined, undefined, false, true)
+    expect(straight).toEqual(foreground)
+    const { processed: _once, ...same } = straight
+    for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1)
+      expect({
+        freezeAfter,
+        ...unvoided(await lostAfter(freezeAfter, undefined, undefined, false, true)),
+      }).toEqual({ freezeAfter, ...same, settled: true })
   }, 900_000)
 })
 
@@ -396,25 +424,6 @@ describe('C4: a loop execution that compacts loses its live drive after any comm
 })
 
 /** The process that drove the execution is gone; the next one opens on the same root and counts the attachments it makes. */
-async function nextAfter(first: W2World, open: (gone: string) => Promise<W2World>) {
-  const execution = await first.execution()
-  const gone = await instanceOf(first, execution)
-  worlds.splice(worlds.indexOf(first), 1)
-  await first.close()
-  const next = await open(gone)
-  const journal = next.ctx.get(agentJournalKey)
-  if (journal === undefined) throw new Error('no journal is assembled')
-  const attached = { count: 0 }
-  const attach = journal.attach.bind(journal)
-  Object.assign(journal, {
-    attach: (input: Parameters<typeof attach>[0]) => {
-      attached.count += 1
-      return attach(input)
-    },
-  })
-  return { next, execution, attached }
-}
-
 describe('AG-55: a Run already has its terminal, its execution record is still open, and the live drive is lost', () => {
   it('a cancel taken before the drive was lost is closed out by the next process: no attachment is made and the Run stays cancelled', async () => {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-terminal-')))
@@ -433,13 +442,39 @@ describe('AG-55: a Run already has its terminal, its execution record is still o
       return 'ok' in read && read.ok.controls.some(control => control.command.kind === 'cancel')
     }, 15_000)
 
-    const { next, execution, attached } = await nextAfter(first, gone =>
+    const { next, execution, attached } = await nextAfter(worlds, first, gone =>
       openProcess({ root, asked, lostContact: instance => instance === gone }),
     )
     const { settled } = await recordUntilSettled(next, execution, 15_000)
     expect(settled).toBe(true)
     expect(attached.count).toBe(0)
     expect(await next.lastOutcome()).toBe('cancelled')
+  }, 90_000)
+
+  it('a Run bounded because its resume was refused leaves its record open, and the next process abandons the record: it settles, no attachment is made and the Run stays failed', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-terminal-')))
+    roots.push(root)
+    const asked = { count: 0 }
+    const first = await openProcess({ root, asked })
+    const before = landedOn(first, 3)
+    await first.createSession('loop-terminal')
+    await first.accept('in-1', 'what does the readme say')
+    await first.until(() => before.length === 3, 15_000)
+    await boundRun(first, 'bound-lost')
+    expect(await first.lastOutcome()).toBe('failed')
+    const open = await loopJournal(first).loadLoop({
+      ...first.agentAccess,
+      execution: await first.execution(),
+    })
+    expect('ok' in open && open.ok.controls).toEqual([])
+
+    const { next, execution, attached } = await nextAfter(worlds, first, gone =>
+      openProcess({ root, asked, lostContact: instance => instance === gone }),
+    )
+    const { settled } = await recordUntilSettled(next, execution, 15_000)
+    expect(settled).toBe(true)
+    expect(attached.count).toBe(0)
+    expect(await next.lastOutcome()).toBe('failed')
   }, 90_000)
 
   const WITNESS: LoopExtensionDeclaration = {
@@ -505,7 +540,7 @@ describe('AG-55: a Run already has its terminal, its execution record is still o
     expect('ok' in kept ? kept.ok.state.kind : kept.failure.kind).toBe('ended')
 
     const second = { heard: { count: 0 } }
-    const { next, execution, attached } = await nextAfter(first.w, async gone => {
+    const { next, execution, attached } = await nextAfter(worlds, first.w, async gone => {
       const opened = await witnessed(root, Promise.resolve(), gone)
       second.heard = opened.heard
       return opened.w

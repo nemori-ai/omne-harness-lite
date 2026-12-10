@@ -21,6 +21,7 @@ import {
   DecisionCardsService,
   ExtensionImplementationsService,
   LoopDefinitionsService,
+  LoopGraphsService,
   LoopJournalService,
   RunCancelsService,
   LoopSelectionService,
@@ -95,6 +96,7 @@ export const INJECTS = [
   'agentLoopJournal',
   'agentLoopSelection',
   'agentLoopDefinitions',
+  'agentLoopGraphs',
   'agentRunCancels',
   'agentHostPrincipal',
 ] as const
@@ -121,6 +123,7 @@ const definitions: Readonly<Record<ServiceInject, unknown>> = {
   agentLoopJournal: LoopJournalService,
   agentLoopSelection: LoopSelectionService,
   agentLoopDefinitions: LoopDefinitionsService,
+  agentLoopGraphs: LoopGraphsService,
   agentRunCancels: RunCancelsService,
 }
 
@@ -228,6 +231,7 @@ export function hostDoubles(omit: Inject | null): HostDoubles {
     },
     agentLoopSelection: loops.selection,
     agentLoopDefinitions: loops.definitions,
+    agentLoopGraphs: loops.graphs,
     agentRunCancels: unchosenLoops<string>().runs,
   }
   const keys = (Object.keys(definitions) as ServiceInject[]).filter(key => key !== omit)

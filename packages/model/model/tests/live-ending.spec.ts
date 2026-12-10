@@ -28,6 +28,7 @@ const completed: LiveEnd = {
   termination: { kind: 'completed', reason: 'stop' },
   last: 3,
   account: null,
+  upstream: null,
 }
 const drain = async (facts: AsyncIterable<TransportFact>) => {
   const all: TransportFact[] = []
@@ -79,16 +80,23 @@ describe('the end of a live body', () => {
     expect(done.fed).toEqual([])
   })
 
-  it('gives the usage of a close it saw before the ending, and a confirmed stop for an interruption', async () => {
+  it('gives the number a direct session was made under and the usage of a close it saw before the ending, and a confirmed stop for an interruption', async () => {
     const account = { event: 2, value: { usage: 'seen' } } as unknown as LiveEnd['account']
     const interrupted: LiveEnd = {
       termination: { kind: 'interrupted', control: op('early') },
       last: 5,
       account,
+      upstream: null,
     }
     const kept = await settle(ending(control('end')), interrupted)
     expect(kept.last).toBe(5)
     expect(await drain(kept.facts)).toEqual([
+      { kind: 'account', ...account },
+      { kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } },
+    ])
+    const made = await settle(ending(control('end')), { ...interrupted, upstream: 'live_u2_x' })
+    expect(await drain(made.facts)).toEqual([
+      { kind: 'response', request: 'live_u2_x' },
       { kind: 'account', ...account },
       { kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } },
     ])

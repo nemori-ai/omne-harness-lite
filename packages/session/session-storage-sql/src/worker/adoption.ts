@@ -16,11 +16,20 @@ const isJson = (value: JsonValue | undefined): value is Json =>
 const isText = (value: JsonValue | undefined): value is string =>
   typeof value === 'string' && value !== ''
 
+/** The blocks that had a choice: those with a medium, and those not taken as they are. */
+export function keptChoices(payload: readonly JsonValue[]): string {
+  return canonicalText(
+    payload.filter(
+      item => !isJson(item) || item['mediaType'] !== null || item['choice'] !== 'original',
+    ),
+  )
+}
+
 function parseChoice(raw: JsonValue): Choice | null {
   if (!isJson(raw)) return null
   const { reference, payload } = raw
   return isText(reference) && Array.isArray(payload)
-    ? { reference, payload: canonicalText(payload) }
+    ? { reference, payload: keptChoices(payload) }
     : null
 }
 

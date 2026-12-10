@@ -311,4 +311,26 @@ export const OBJECT_GLYPHS = {
     ],
     motion: 'rise',
   },
+  wrap: {
+    still: [
+      brush([
+        [4.6, 6.4],
+        [19.4, 6.5],
+      ]),
+      brush([
+        [4.6, 12],
+        [16.4, 12],
+        [19.2, 14.6],
+        [16.4, 17.2],
+        [8.6, 17.2],
+      ]),
+      brush([
+        [11, 14.6],
+        [8.4, 17.2],
+        [11, 19.8],
+      ]),
+    ],
+    moving: [],
+    motion: 'none',
+  },
 } satisfies Readonly<Record<string, Glyph>>

@@ -101,7 +101,7 @@
 > point is one tool entry, and its actions are the commands of that tool.
 
 - **形态**：视图
-- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 16） · [元能力 Tools()](../../product/meta-capabilities/design.md#meta-tools)（rev 25） · [MCP 产品需求描述](../../product/mcp/design.md#产品需求描述)（rev 8）
+- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 16） · [元能力 Tools()](../../product/meta-capabilities/design.md#meta-tools)（rev 26） · [MCP 产品需求描述](../../product/mcp/design.md#产品需求描述)（rev 8）
 - **别混 ①**：**不是[工具定义](execution-and-outcome.md#ul-tool-definition--工具定义--tool-definition)**——定义是条目带着的那份内容；条目是这份内容此刻在入口里的那一项
 - **别混 ②**：**不是[动作空间](capabilities-and-composition.md#ul-action-space--动作空间--action-space)里会话已知的那一项**——那一项按会话合法纳入的能力投影、在会话内只增不减；工具条目按主体此刻的事实现算。两者的关系见 [C-79](../conflicts.md#c-79能发现的范围与会话已知能力)
 - **注意**：主体此刻没有使用资格的不出现；有资格但此刻调不动的，以不可用呈现并说明原因。调一个条目就是一次工具调用
@@ -131,7 +131,7 @@
 > **EN**: The evaluated usability of a tool, skill or MCP capability: current selection and governance must permit it, and required implementations and dependencies must hold. It is evaluated from the facts at the moment on each discovery and at each attempt start, and subsequent use respects effective changes. An unavailable resident entry keeps its identity.
 
 - **形态**：视图
-- **出处**：[Skill 产品 J-SK02](../../product/skills/design.md#j-sk02-找到方法并理解当下能否使用)（rev 11） · [元能力 Tools()](../../product/meta-capabilities/design.md#meta-tools)（rev 25） · [PF-006 §4 可用性](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#可用性) · [§6.2](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#62-可用性在每次-run-开始前重算)（rev 24）
+- **出处**：[Skill 产品 J-SK02](../../product/skills/design.md#j-sk02-找到方法并理解当下能否使用)（rev 11） · [元能力 Tools()](../../product/meta-capabilities/design.md#meta-tools)（rev 26） · [PF-006 §4 可用性](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#可用性) · [§6.2](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#62-可用性在每次-run-开始前重算)（rev 24）
 - **别混**：禁用是治理输入，当下可用性是求值结果；禁用可使已知条目不可用，不能使主体此刻没有使用资格的条目凭空可见。一次动作许不许仍由[放行判断](interaction-and-dispatch.md#ul-admission-decision--放行判断--admission-decision)单独判。
 - **注意**：封存的 PF-006 把它限定为「已纳入会话的」能力。现行产品里发现不经纳入，见 [C-79](../conflicts.md#c-79能发现的范围与会话已知能力)。
 
@@ -310,7 +310,7 @@
 > offered command is not assembled into that session.**
 
 - **形态**：属性
-- **出处**：[元能力：必需入口、常驻与命令可用性](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 25）
+- **出处**：[元能力：必需入口、常驻与命令可用性](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 26）
 - **别混 ①**：**不是权限。**权限答「许不许」，由治理定；条件答「这里成不成立」，由会话的事实定，对同一种会话人人相同
 - **别混 ②**：**不是[当下可用性](#ul-current-availability--当下可用性--current-availability)里的依赖缺失**——那是设施在不在，这是会话是哪一种
 - **注意**：条件写在命令的定义里，**装配不按入口或命令的名字判断**；一轮当中变得不成立时，调到它的调用不运行并得到原因
@@ -503,5 +503,34 @@
 - **出处**：[Slash Command 入口项与它的位置](../../product/slash-commands/design.md#入口项与它的位置)（rev 5）
 - **别混**：不是[工具条目来源](#ul-tool-entry-source--工具条目来源--tool-entry-source)，那是对工具入口的同一种角色；两者同构，各归各的入口。来源不把任何东西存进命令，命令也不认识来源是谁
 - **注意**：一个来源此刻答不出，清单里只有它那一部分写明无法判断，不当成空
+
+### UL-device-port · 设备口 · Device Port
+
+> **中**：**桌面应用借给一份 [Plugin](capabilities-and-composition.md#ul-plugin--插件--plugin) 的界面代码的一样设备能力**，例如连续看一个窗口。它由应用提供，
+> Plugin 在清单里点名要它，自己造不出来；应用不认识拿它的是哪一份 Plugin。
+>
+> **EN**: **A capability of the device that the desktop application lends to the interface code of a plugin**,
+> for example watching one window continuously. The application supplies it; a plugin names it in its
+> manifest and cannot make one itself. The application does not know which plugin holds it.
+
+- **形态**：对象
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 21）
+- **别混**：不是服务端借给 Plugin 的口，那些口进的是一个领域的入口，以调用的那个人的名义行事；设备口进的是这台设备，由人当面指定对象。不是协议：协议是 Plugin 的界面向服务端发的调用
+
+### UL-observation-lend · 观测出借 · Observation Lend
+
+> **中**：**一份「此刻让一份 Plugin 的界面连续看这台设备上的一个目标」的许可**。目标是一个窗口、一块屏或屏上的一块，只由人在应用的选择框里指定。
+> 它活着时，目标外沿一直有应用画的标记；人可以让它先别看或不看了。目标没了、系统不许读屏幕了、拿着它的界面没了，它就结束。
+>
+> **EN**: **A grant that lets the interface of one plugin watch one target on this device continuously, for now.**
+> The target is a window, a screen or a region of a screen, and only the person chooses it, in the application's
+> own picker. While the grant lives, the application draws a mark around the target; the person can pause it
+> or end it. It ends when the target is gone, when the system no longer permits screen reading, or when the
+> interface that holds it is gone.
+
+- **形态**：对象
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 21）
+- **别混**：不是[观测框](interaction-and-dispatch.md#ul-observation-frame--观测框--observation-frame)，那是人拿着形按住 ⌘ 时围住一个窗口的框，读的是一次。不是屏幕截图的工具调用，那是 agent 自己发起的一次
+- **注意**：它的寿命不跟着通话。通话结束时由拿着它的 Plugin 自己放掉
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

@@ -392,6 +392,8 @@ export function applyExtended(
       draft.resident = entry.resident
       return null
     case 'session.command-recorded':
+    case 'intake.withdrawn':
+    case 'intake.acceptance-confirmed':
     case 'session.adoption-noted':
       return null
     case 'session.child-recorded':
@@ -404,6 +406,7 @@ export function applyExtended(
       return applyInputsReleased(draft, entry)
     case 'hitl.decision':
     case 'run.attempt-exited':
+    case 'run.call-recorded':
       return null
     case 'history.annotated':
       return applyHistoryAnnotated(draft, entry)

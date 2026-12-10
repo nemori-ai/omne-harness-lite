@@ -44,7 +44,9 @@ describe('runtime exports of the entries', () => {
       'inputDigestV2',
       'inputDigestV2Written',
       'isOwnerDomain',
+      'isSessionDomain',
       'manifestDigest',
+      'noticeIsNewer',
       'sessionDomainOf',
       'slotDomainOf',
     ])

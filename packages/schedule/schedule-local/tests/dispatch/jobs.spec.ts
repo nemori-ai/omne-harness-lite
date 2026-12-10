@@ -253,6 +253,32 @@ describe(
       }
     })
 
+    it('a program running in the process that dispatches the scope is left alone by another process: its round judges nothing', async () => {
+      const t = await world()
+      try {
+        await t.next()
+        expect(t.states()).toEqual(['running'])
+        const elsewhere = t.w.dispatcher(
+          '00000000-0000-8000-8000-000000000009',
+          undefined,
+          undefined,
+          async () => false,
+        )
+        expect(await elsewhere.round()).toEqual({ kind: 'done', refreshed: 0, disposed: 0 })
+        expect(t.states()).toEqual(['running'])
+        t.p.runs[0]?.release(true)
+        await settle()
+        await elsewhere.round()
+        expect(t.states()).toEqual(['running'])
+        await t.dispatcher.round()
+        expect(t.outcomes()).toEqual([['concluded', 'succeeded', 'none', null]])
+        await elsewhere.close()
+        await t.dispatcher.close()
+      } finally {
+        await t.w.close()
+      }
+    })
+
     it('a Job started directly has no slot and no count; the same key answers the same Job', async () => {
       const t = await world()
       try {

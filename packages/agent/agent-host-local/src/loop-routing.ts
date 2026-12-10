@@ -1,5 +1,4 @@
 import {
-  OFFICIAL_LOOP,
   type AgentRuntimeOptions,
   type LoopEnginePorts,
   type AgentMeasure,
@@ -16,12 +15,25 @@ import type {
   AgentState,
   ExecutionControl,
   Failure,
+  LoopChoice,
   LoopSelection,
 } from '@omne-harness/agent-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { failureText } from './failure-text.ts'
 import type { HaltLedger } from './halt-ledger.ts'
+
+// What the engine opens with: a loop by name, a graph handed in with the session by its digest, or the default.
+function chosenLoop(choice: LoopChoice): string | Readonly<{ digest: string }> | null {
+  switch (choice.kind) {
+    case 'none':
+      return null
+    case 'named':
+      return choice.name
+    case 'graph':
+      return { digest: choice.digest }
+  }
+}
 
 export type HostLoops = LoopEnginePorts<unknown> & Readonly<{ selection: LoopSelection<unknown> }>
 
@@ -87,10 +99,10 @@ export function engineReports(
     `tenant=${named.ok ? named.value : 'unknown'} instance=${binding.instance} execution=${execution}`
   return {
     ...(measure === undefined ? {} : { measure }),
-    stopped(execution, failure, calls) {
+    stopped(execution, failure, calls, closing) {
       if (failure !== null) {
         const step = `call-${calls}`
-        halts.record(execution, { step, failure: failure.kind })
+        halts.record(execution, { step, failure: failure.kind, closing })
         host.failed(execution, `failure=${failure.kind}`)
         host.warn(
           `agent run stopped on a failure: ${where(execution)} step=${step} ` +
@@ -103,7 +115,7 @@ export function engineReports(
       halts.forget(execution)
       const detail =
         failure.kind === 'node-failed'
-          ? ` category=${failure.category}`
+          ? ` category=${failure.category} kind=${failure.failureKind} node=${failure.node ?? '-'}`
           : failure.kind === 'no-reply'
             ? ` fault=${failure.fault?.cause ?? 'none'}`
             : ''
@@ -167,7 +179,10 @@ export async function withLoops(
     control: { quiesce: input => engine.quiesce(input), handOver: input => engine.handOver(input) },
     runtime: {
       instance: binding.instance,
-      close: input => held(() => engine.close(input)),
+      close: input =>
+        held(() =>
+          engine.close({ ...input, stuck: engineHost.halts.stuckClosing(input.execution) }),
+        ),
       async resume(input) {
         const { execution } = input
         const refused = engineHost.halts.refusal(execution)
@@ -179,8 +194,7 @@ export async function withLoops(
         const { principal, tenant, execution } = input
         const choice = await held(() => loops.selection.read({ principal, tenant, execution }))
         if ('failure' in choice) return choice
-        const loop = choice.ok.kind === 'named' ? choice.ok.name : OFFICIAL_LOOP.name
-        return held(() => engine.invoke({ ...input, loop }))
+        return held(() => engine.invoke({ ...input, loop: chosenLoop(choice.ok) }))
       },
     },
   })

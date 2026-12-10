@@ -305,6 +305,7 @@ describe('availability at the entry', () => {
           access: {
             registry,
             identity: testIdentity().port,
+            callerTokens: testIdentity().tokens,
             graceMs: 5000,
             frameQueueBytes: 1 << 20,
             availabilityBacklog: 4,
@@ -441,8 +442,14 @@ describe('availability at the entry', () => {
     for (const client of [anonymous, signed]) client.close()
   })
 
-  it('collapses what a subscriber that reads nothing missed into a snapshot, and never meets the byte bound', async () => {
-    const fixture = await entry({ availabilityBacklog: 4, frameQueueBytes: 64 * 1024 })
+  it('collapses what a subscriber whose frames cannot leave missed into a snapshot, and never meets the byte bound', async () => {
+    // The frames are held at the gate every outbound frame passes: how much a socket buffers differs by machine.
+    let held: Promise<void> | undefined
+    const fixture = await entry({
+      availabilityBacklog: 4,
+      frameQueueBytes: 64 * 1024,
+      beforeOutbound: () => held ?? Promise.resolve(),
+    })
     const received: string[] = []
     const socket = connect({ host: '127.0.0.1', port: fixture.port }, () => {
       socket.write(
@@ -465,10 +472,11 @@ describe('availability at the entry', () => {
       closed = true
     })
     while (!received.join('').includes('"snapshot"')) await turn()
-    socket.pause()
+    const leave = Promise.withResolvers<void>()
+    held = leave.promise
     const registry = fixture.log.registry
     let takeDown: (() => Promise<void>) | undefined
-    for (let round = 0; round < 40_000; round += 1) {
+    for (let round = 0; round < 400; round += 1) {
       if (takeDown === undefined) takeDown = registry.mount(notesContribution('n', 2))
       else {
         void takeDown()
@@ -476,7 +484,8 @@ describe('availability at the entry', () => {
       }
       await turn()
     }
-    socket.resume()
+    held = undefined
+    leave.resolve()
     const target = registryView(registry)
     let view: View | undefined
     let snapshots = 0

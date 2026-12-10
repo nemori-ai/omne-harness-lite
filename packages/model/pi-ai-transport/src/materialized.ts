@@ -1,12 +1,15 @@
 import type {
   ConnectRetryReason,
   MaterializationReceipt,
+  OwnChange,
   Supplier,
   TransportFailure,
+  WireRecord,
 } from '@omne-harness/model-contract'
 import type {
   MaterializeFailure,
   MaterializedTransport,
+  OmittedMedium,
   ProviderDiagnostic,
   TransportDispatch,
   SentFact,
@@ -19,18 +22,67 @@ import { endedBeforeSend, factsOfSend, noFacts } from './fact-stream.ts'
 import { retryBeforeRequestSent } from './retry.ts'
 import { bodyDigest, serializeBody } from './payload.ts'
 import type { PiRequestSend } from './send.ts'
+import type { PiMaterializedMedia } from './family.ts'
+import type { ImagePlace } from './media.ts'
+import {
+  continuedMarks,
+  relate,
+  wireBlocks,
+  withCarried,
+  type ContinuedMarks,
+} from './wire-prefix.ts'
+import {
+  IMAGE_PART_OVERHEAD_BYTES,
+  MEDIA_OMITTED_TEXT,
+  base64Bytes,
+  cutOf,
+  imageBudget,
+  imageRoom,
+  imagesOverCount,
+  sharedLine,
+  type ImageLimit,
+  referenceKey,
+} from './media-fit.ts'
 import type { SendEnd } from './termination.ts'
 
 export type MaterializedHandle = MaterializedTransport
 
 export type MaterializeInput = Readonly<{
   config: CheckedConfig
-  route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' }>
+  route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' | 'job' | 'media' }>
   supplier: Supplier
   resent: TransportDispatch['resent']
+  continued?: TransportDispatch['continued']
   send: PiRequestSend
   signal: AbortSignal
 }>
+
+/** The fingerprint is derived: when it cannot be computed the request goes out as it is, without one. */
+function wireOf(
+  input: MaterializeInput,
+  fitted: Fitted,
+  continued: ContinuedMarks | undefined,
+): WireRecord | undefined {
+  if (input.send.conversation !== true) return undefined
+  try {
+    const blocks = wireBlocks(fitted.encoded.body)
+    if (blocks === null) return undefined
+    const dropped =
+      input.resent.length > 0 ||
+      fitted.encoded.diagnostics.some(diagnostic => diagnostic.kind === 'replay-omitted')
+    const own: readonly OwnChange[] = [
+      ...(fitted.omitted.length > 0 ? (['media-omitted'] as const) : []),
+      ...(dropped ? (['replay-dropped'] as const) : []),
+    ]
+    return {
+      prefix: withCarried(blocks.summary, continued?.live ?? [], blocks),
+      relation: relate(input.continued, blocks),
+      ...(own.length === 0 ? {} : { own }),
+    }
+  } catch {
+    return undefined
+  }
+}
 
 type MaterializedPhase =
   | Readonly<{ kind: 'held'; reservation: ConnectionReservation; body: Uint8Array }>
@@ -47,33 +99,56 @@ export async function materialize(
   let handedOver = false
   try {
     if (signal.aborted) return { failure: capacityUnavailable('cancelled') }
-    const media = await send.media(config.media, signal)
-    if (!('ok' in media)) return media
-    const encoded = send.encode(media.ok, resent)
-    if (!('ok' in encoded)) return encoded
-    const body = serializeBody(encoded.ok.body)
-    const diagnostics = Object.freeze([...encoded.ok.diagnostics])
+    const others = await send.media(config.media, signal)
+    if (!('ok' in others)) return others
+    const limit = send.requestBytes ?? config.limits.maxRequestBytes
+    const continued = continuedMarks(input.continued, config.now())
+    const fitted = await fitImages({
+      send,
+      read: config.media,
+      others: others.ok,
+      resent,
+      continued,
+      signal,
+      limit,
+    })
+    if ('failure' in fitted) return fitted
+    const { encoded, body, omitted } = fitted.ok
+    const sentMedia = fitted.ok.media
+    if (limit !== undefined && body.byteLength > limit)
+      return {
+        failure: {
+          kind: 'over-limit',
+          metric: 'request-bytes',
+          limit: String(limit),
+          actual: String(body.byteLength),
+        },
+      }
+    const diagnostics = Object.freeze([...encoded.diagnostics])
     const { replayFormat } = send
+    const wire = wireOf(input, fitted.ok, continued)
     const receipt: MaterializationReceipt = Object.freeze({
       supplier: supplier.adoption,
       representation: send.representation,
-      payloadDigest: bodyDigest(encoded.ok.body, body),
-      ...(media.ok.length === 0
+      payloadDigest: bodyDigest(encoded.body, body),
+      ...(sentMedia.length === 0
         ? {}
         : {
             media: Object.freeze(
-              media.ok.map(({ reference, mime, bytes }) =>
+              sentMedia.map(({ reference, mime, bytes }) =>
                 Object.freeze({ reference, mediaType: mime, bytes: String(bytes.byteLength) }),
               ),
             ),
           }),
+      ...(omitted.length === 0 ? {} : { omitted: Object.freeze(omitted) }),
       ...(replayFormat === null
         ? {}
         : {
             replayFormat,
-            replayPrefix: encoded.ok.replayPrefix,
-            ...(encoded.ok.replayCarried ? { replayCarried: true as const } : {}),
+            replayPrefix: encoded.replayPrefix,
+            ...(encoded.replayCarried ? { replayCarried: true as const } : {}),
           }),
+      ...(wire === undefined ? {} : { wire }),
     })
     const materialized = createMaterialized({
       ...input,
@@ -81,13 +156,151 @@ export async function materialize(
       body,
       receipt,
       diagnostics,
-      replayCarried: encoded.ok.replayCarried,
+      replayCarried: encoded.replayCarried,
     })
     handedOver = true
     return { ok: materialized }
   } finally {
     if (!handedOver) reservation.release()
   }
+}
+
+type Fitted = Readonly<{
+  encoded: Extract<ReturnType<PiRequestSend['encode']>, { ok: unknown }>['ok']
+  media: readonly PiMaterializedMedia[]
+  omitted: readonly OmittedMedium[]
+  body: Uint8Array
+}>
+
+type ImageRead = (image: ImagePlace) => Promise<Outcome<PiMaterializedMedia, MaterializeFailure>>
+
+function imageReader(
+  send: PiRequestSend,
+  read: CheckedConfig['media'],
+  signal: AbortSignal,
+): ImageRead {
+  const known = new Map<string, PiMaterializedMedia>()
+  return async image => {
+    const key = referenceKey(image.reference)
+    const found = known.get(key)
+    if (found !== undefined) return { ok: found }
+    // A request with images was refused before this when no source reads them.
+    if (read === undefined) throw new Error('an image place has no media source')
+    const got = await send.readImage(read, image, signal)
+    if ('ok' in got) known.set(key, got.ok)
+    return got
+  }
+}
+
+/** The first image whose bytes, with those of every newer one, the request takes; none before `from` is read. */
+async function fittingFrom(
+  from: number,
+  limit: number,
+  input: Readonly<{
+    send: PiRequestSend
+    others: readonly PiMaterializedMedia[]
+    resent: TransportDispatch['resent']
+    readImage: ImageRead
+  }>,
+): Promise<Outcome<number, MaterializeFailure>> {
+  const { send, others, resent, readImage } = input
+  const { images } = send
+  const bare = send.encode(others, resent, new Set(images.map(image => image.block)))
+  if ('failure' in bare) return { failure: bare.failure }
+  const budget = imageBudget(limit, serializeBody(bare.ok.body).byteLength)
+  let kept = 0
+  let fitting = images.length
+  for (const [index, image] of [...images.entries()].slice(from).reverse()) {
+    const one = await readImage(image)
+    if (!('ok' in one)) return one
+    kept += IMAGE_PART_OVERHEAD_BYTES + base64Bytes(one.ok.bytes.byteLength)
+    if (kept > budget) break
+    fitting = index
+  }
+  return { ok: fitting }
+}
+
+/** Where the kept images begin: at a cut place, with no more images than the model takes and no more bytes than fit. */
+async function cutFor(
+  limit: number | undefined,
+  input: Parameters<typeof fittingFrom>[2],
+): Promise<Outcome<number, MaterializeFailure>> {
+  const { images, imageCount } = input.send
+  const limits: readonly ImageLimit[] = [
+    ...(imageCount === undefined ? [] : [{ takes: images.map(() => 1), most: imageCount }]),
+    ...(limit === undefined
+      ? []
+      : [{ takes: images.map(image => image.weight), most: imageRoom(limit) }]),
+  ]
+  const line = sharedLine(limits)
+  const counted = cutOf({ ...line, needed: imagesOverCount(images.length, imageCount) })
+  if (limit === undefined) return { ok: counted }
+  const fitting = await fittingFrom(counted, limit, input)
+  if (!('ok' in fitting)) return fitting
+  return { ok: cutOf({ ...line, needed: fitting.ok }) }
+}
+
+function omittedOf(left: readonly ImagePlace[]): readonly OmittedMedium[] {
+  const omitted = new Map<string, OmittedMedium>()
+  for (const { reference } of left)
+    omitted.set(referenceKey(reference), {
+      reference,
+      reason: 'request-over-limit',
+      placeholder: MEDIA_OMITTED_TEXT,
+    })
+  return [...omitted.values()]
+}
+
+/** Keeps the newest images the budget takes, from a cut place on, and encodes that one body. */
+async function fitImages(
+  input: Readonly<{
+    send: PiRequestSend
+    read: CheckedConfig['media']
+    others: readonly PiMaterializedMedia[]
+    resent: TransportDispatch['resent']
+    continued: ContinuedMarks | undefined
+    signal: AbortSignal
+    limit: number | undefined
+  }>,
+): Promise<Outcome<Fitted, MaterializeFailure>> {
+  const { send, others, resent, limit, continued } = input
+  const { images } = send
+  const readImage = imageReader(send, input.read, input.signal)
+  const cut =
+    images.length === 0 ? { ok: 0 } : await cutFor(limit, { send, others, resent, readImage })
+  if (!('ok' in cut)) return cut
+  const sent = new Map(others.map(each => [referenceKey(each.reference), each]))
+  for (const image of images.slice(cut.ok)) {
+    const one = await readImage(image)
+    if (!('ok' in one)) return one
+    sent.set(referenceKey(image.reference), one.ok)
+  }
+  const left = images.slice(0, cut.ok)
+  const media = send.references.flatMap(reference => sent.get(referenceKey(reference)) ?? [])
+  const encoded = send.encode(
+    media,
+    resent,
+    left.length === 0 ? undefined : new Set(left.map(image => image.block)),
+    continued,
+  )
+  if ('failure' in encoded) return { failure: encoded.failure }
+  return {
+    ok: {
+      encoded: encoded.ok,
+      media,
+      omitted: omittedOf(left),
+      body: serializeBody(encoded.ok.body),
+    },
+  }
+}
+
+/** The queue names the model in the path of its address; every other interface is addressed as routed. */
+function addressOf(route: MaterializeInput['route'], send: PiRequestSend, supplier: Supplier): URL {
+  if (send.endpoint !== 'queue') return route.url
+  const url = new URL(route.url)
+  const base = url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`
+  url.pathname = base + supplier.model.split('/').map(encodeURIComponent).join('/')
+  return url
 }
 
 function tell(
@@ -131,11 +344,18 @@ function createMaterialized(
       return refusedBeforeSend(held, { kind: 'credential-missing' })
     const decoder = input.send.createDecoder(route.accounting)
     const exchangeInput = {
-      url: route.url,
+      url: addressOf(route, input.send, input.supplier),
       headers: {
-        ...(secret !== null && { authorization: `Bearer ${secret}` }),
+        ...(secret !== null && {
+          authorization: `${route.auth?.kind === 'key' ? 'Key' : 'Bearer'} ${secret}`,
+        }),
         'content-type': 'application/json',
-        accept: route.framing === 'whole' ? 'application/json' : 'text/event-stream',
+        accept:
+          route.framing === 'whole' || route.framing === 'job'
+            ? 'application/json'
+            : route.framing === 'media'
+              ? '*/*'
+              : 'text/event-stream',
       },
       body: held.body,
       connectTimeoutMs: config.limits.connectTimeoutMs,
@@ -182,6 +402,7 @@ function createMaterialized(
       replayCarried: input.replayCarried,
       onResponseBody: config.onResponseBody,
       connectRetries: () => connectRetries,
+      resources: config.network,
     })
   }
 

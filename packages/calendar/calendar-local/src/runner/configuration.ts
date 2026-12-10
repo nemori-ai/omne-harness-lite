@@ -14,6 +14,8 @@ export const calendarRunnerConfigurationSchema = z.strictObject({
   contextSupplier: z.custom<() => Promise<CalendarCallContext>>(
     value => typeof value === 'function',
   ),
+  /** Whether this process is the one that runs the supply now; a cycle of another process does nothing. Absent: it is. */
+  owns: z.custom<() => Promise<boolean>>(value => typeof value === 'function').optional(),
   seed: calendarImportSeedInputSchema.nullable(),
   initializationOperationKey: operationKeySchema,
   acknowledgementKey: operationKeySchema,

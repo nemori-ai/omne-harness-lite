@@ -18,6 +18,7 @@ const closureMembers = [
   '@omne-harness/call-account',
   '@omne-harness/content-block',
   '@omne-harness/exchange-refs',
+  '@omne-harness/json-shape',
   '@omne-harness/json-text',
   '@omne-harness/legal-identity',
   '@omne-harness/message',

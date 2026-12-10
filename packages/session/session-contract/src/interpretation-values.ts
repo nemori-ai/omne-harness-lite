@@ -4,6 +4,7 @@ import type { ProducerFact } from './faces.ts'
 import type { ProducerRef } from './values.ts'
 import type { BackgroundCallLabel, BackgroundCallSource } from './background-calls.ts'
 import type { SessionLogObservation } from './projection.ts'
+import type { LiveFrameFact } from './live-fold.ts'
 
 export type SessionEntriesChannel = 'model-received' | 'tool-received'
 
@@ -28,6 +29,22 @@ export type SessionEntriesInterpretation =
       kind: 'background-outcome'
       producer: ProducerRef
       result: string
+      /** How the call ended, as its producer names it; Session carries it, it does not read it. */
+      ended: string
+      reminder: Message
+      source: DurableEvidence
+      /** The execution a node of whose loop waits for this outcome, as the owner of the consumer says; absent: the call was handed over. */
+      awaitedBy?: string
+    }>
+  | Readonly<{
+      kind: 'live-heard'
+      producer: ProducerRef
+      /** Where in the live call it is: an event's number, a gap, or its end; it names the input. */
+      at: string
+      /** What the producer said of it, as data; Session carries it, it does not read it. */
+      said: unknown
+      /** The same frame typed: what Session reads to route and fold it. */
+      frame: LiveFrameFact
       reminder: Message
       source: DurableEvidence
     }>

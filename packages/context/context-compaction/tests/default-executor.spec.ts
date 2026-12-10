@@ -1,12 +1,15 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { compactionGeneration, type CompactionRequest } from '@omne-harness/agent-contract'
-import { judgeMessage, judgePart } from '@omne-harness/message'
+import { judgeMessage, judgePart, parseRecordEntryRef } from '@omne-harness/message'
 import {
+  chainOf,
+  decodeModelCallId,
   decodeOutputCursor,
   decodeResultVersion,
   decodeRevision,
   encodeModelInvocationRef,
   resolveModelInvocationRef,
+  type AssembledContent,
   type AssembledModelInput,
   type CallState,
   type ModelPreparationResources,
@@ -32,13 +35,20 @@ import { access, adoption, ok, operation, request } from './request-fixture.ts'
 function fixture(
   options: {
     request?: CompactionRequest
-    resultAmount?: (input: AssembledModelInput) => string
+    resultAmount?: (input: AssembledContent) => string
     configuration?: DefaultCompactionConfiguration
     tooLarge?: boolean
     summaryInputTooLarge?: boolean
     loseAdmission?: boolean
     loseAck?: boolean
     invalidPreparation?: boolean
+    meter?: 'deferred-media' | Readonly<{ fail: 'invalid' | 'unsupported' | 'unavailable' }>
+    admit?: 'denied' | 'invalid'
+    originalTooLarge?: boolean
+    firstCallsTool?: boolean
+    originalUnmeasured?: boolean
+    originalUnprepared?: boolean | 'unavailable'
+    originalAmount?: string
   } = {},
 ) {
   const input = options.request ?? request()
@@ -61,6 +71,7 @@ function fixture(
   const admitted: unknown[] = []
   let loseAdmission = options.loseAdmission ?? false
   let loseAck = options.loseAck ?? false
+  let measurements = 0
   const supplier = input.input.target.profile.profile.definition.suppliers[0]
   const basis = {
     supplier,
@@ -95,14 +106,42 @@ function fixture(
             meter: {
               basis,
               async measure(given) {
+                measurements++
+                const meter = options.meter
+                if (typeof meter === 'object')
+                  return meter.fail === 'unavailable'
+                    ? fail({ kind: 'unavailable', dependency: 'meter', diagnostic: 'meter away' })
+                    : meter.fail === 'invalid'
+                      ? fail({ kind: 'invalid', field: 'tokenInput', reason: 'schema' })
+                      : fail({ kind: 'unsupported', field: 'representation', adapter: adoption })
                 const compacted = given.assembled.messages.some(
                   message => message.role === 'compaction',
                 )
                 const summary = given.assembled.messages.some(message =>
                   message.blocks.some(block => block.id === 'compaction-summary-instruction'),
                 )
+                const original = summary && given.assembled.tools.length > 0
+                if (original && options.originalUnmeasured)
+                  return fail({
+                    kind: 'unavailable',
+                    dependency: 'meter',
+                    diagnostic: 'meter away',
+                  })
                 return succeed({
-                  kind: 'complete',
+                  ...(meter === 'deferred-media'
+                    ? {
+                        kind: 'deferred-media' as const,
+                        references: [
+                          {
+                            storage: 'media',
+                            key: 'screenshot',
+                            mediaType: 'image/png',
+                            bytes: '2048',
+                            digest: 'f'.repeat(64),
+                          },
+                        ] as const,
+                      }
+                    : { kind: 'complete' as const }),
                   inputDigest: 'fixture',
                   counting: [basis],
                   checks: [
@@ -113,12 +152,15 @@ function fixture(
                       measurement: {
                         kind: 'exact',
                         amount:
-                          summary && options.summaryInputTooLarge
+                          (summary && options.summaryInputTooLarge) ||
+                          (original && options.originalTooLarge)
                             ? '1001'
-                            : compacted
-                              ? (options.resultAmount?.(given.assembled) ??
-                                (options.tooLarge ? '900' : '50'))
-                              : '200',
+                            : original && options.originalAmount !== undefined
+                              ? options.originalAmount
+                              : compacted
+                                ? (options.resultAmount?.(given.assembled) ??
+                                  (options.tooLarge ? '900' : '50'))
+                                : '200',
                         method: adoption,
                       },
                       limit: '990',
@@ -132,13 +174,23 @@ function fixture(
         ],
       }),
   }
+  const contentOf = (assembled: AssembledModelInput) => {
+    const { followUp: _followUp, change: _change, continues: _continues, ...content } = assembled
+    return content
+  }
+  const prepared: Parameters<ModelRequestPreparation<string>['prepare']>[0][] = []
   const preparation: ModelRequestPreparation<string> = {
     prepare: async given => {
       preparations++
-      return options.invalidPreparation
+      prepared.push(given)
+      if (options.originalUnprepared === 'unavailable' && given.assembled.tools.length > 0)
+        return fail({ kind: 'unavailable', dependency: 'catalog', diagnostic: 'catalog away' })
+      return options.invalidPreparation ||
+        (options.originalUnprepared === true && given.assembled.tools.length > 0)
         ? fail({ kind: 'invalid', field: '/source/digest', reason: 'adoption' })
         : succeed({
-            ...given.assembled,
+            ...contentOf(given.assembled),
+            chain: chainOf(given.assembled),
             kind: 'llm',
             profile: given.profile.adoption,
             suppliers: [{ ...supplier, credential: { layer: 'official' } }],
@@ -169,8 +221,13 @@ function fixture(
     calls: {
       async admit(given) {
         admissions++
+        if (options.admit === 'denied') return fail({ kind: 'denied', action: 'admit' })
+        if (options.admit === 'invalid')
+          return fail({ kind: 'invalid', field: '/request/toolChoice', reason: 'unsupported' })
         admitted.push(given.request)
-        expect(given.request).toMatchObject({ kind: 'llm', tools: [], toolChoice: 'none' })
+        // Either shape of the summary request says that no request will begin with it.
+        expect(given.request).toMatchObject({ kind: 'llm', chain: { followUp: 'none' } })
+        const tool = options.firstCallsTool === true && admissions === 1
         calls.set(given.call, {
           call: given.call,
           revision: ok(decodeRevision('1')),
@@ -178,7 +235,9 @@ function fixture(
           control: { kind: 'none' },
           custody: { kind: 'producer' },
           phase: 'settled',
-          settlement,
+          settlement: tool
+            ? { ...settlement, termination: { kind: 'completed', reason: 'tool-suggestions' } }
+            : settlement,
         })
         if (loseAdmission) {
           loseAdmission = false
@@ -214,15 +273,19 @@ function fixture(
       },
     },
     consumption: {
-      beginRead: async () =>
-        succeed({
+      beginRead: async given => {
+        const ref = ok(resolveModelInvocationRef(given.reference, given.tenant))
+        const state = calls.get(ref.call)
+        const own = state?.phase === 'settled' ? state.settlement : settlement
+        return succeed({
           kind: 'started',
           read: ok(decodeReadId('mread_summary')),
           value: {
             kind: 'reading',
-            page: { parts: [{ kind: 'sealed', block, trims: [] }], next: null, settlement },
+            page: { parts: [{ kind: 'sealed', block, trims: [] }], next: null, settlement: own },
           },
-        }),
+        })
+      },
       readNext: async () => {
         throw new Error('no further pages')
       },
@@ -288,6 +351,8 @@ function fixture(
     counts: () => ({ admissions, acks, cancellations }),
     admitted: () => admitted,
     preparations: () => preparations,
+    prepared: () => prepared,
+    measurements: () => measurements,
     restart(configuration?: DefaultCompactionConfiguration) {
       executor = create(configuration)
     },
@@ -367,6 +432,57 @@ it('terminates an invalid frozen summary request without repeatedly preparing or
   expect((await f.drive()).outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
   expect(f.preparations()).toBe(1)
   expect(f.counts().admissions).toBe(0)
+})
+
+// Model SPEC, measurement: while referenced bytes are unread the estimate counts the images from
+// their media facts and answers that media are pending; the byte limits are checked at materialization.
+it('summarizes a history whose media are still unread, as every other measurement consumer does', async () => {
+  const f = fixture({ meter: 'deferred-media' })
+  ok(await f.provider.service.admit({ ...access, request: f.input }))
+  expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
+  expect(f.counts().admissions).toBe(1)
+})
+
+it.each(['invalid', 'unsupported'] as const)(
+  'ends the task when the meter answers %s, since the same frozen input answers it again',
+  async refusal => {
+    const f = fixture({ meter: { fail: refusal } })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    const result = await f.drive(1)
+    expect(result.outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
+    expect(result.outcome).toHaveProperty('diagnostic', expect.stringContaining(refusal))
+    const measured = f.measurements()
+    f.restart()
+    expect(await f.drive(1)).toEqual(result)
+    expect(f.measurements()).toBe(measured)
+    expect(f.counts().admissions).toBe(0)
+  },
+)
+
+// A refused admission leaves no call behind, so the task can end without claiming more than it knows.
+it.each(['denied', 'invalid'] as const)(
+  'ends the task when Model refuses to admit the summary call (%s)',
+  async refusal => {
+    const f = fixture({ admit: refusal })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    const result = await f.drive(3)
+    expect(result.outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
+    expect(result.outcome).toHaveProperty('diagnostic', expect.stringContaining(refusal))
+    expect(result.physical).toBe('settled')
+    f.restart()
+    expect(await f.drive(1)).toEqual(result)
+    expect(f.counts().admissions).toBe(1)
+  },
+)
+
+it('keeps the task pending while the meter is unavailable, and answers why', async () => {
+  const f = fixture({ meter: { fail: 'unavailable' } })
+  ok(await f.provider.service.admit({ ...access, request: f.input }))
+  for (let i = 0; i < 3; i++)
+    expect(await f.provider.reconcile(f.input.ref)).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: expect.stringContaining('meter away') },
+    })
+  expect(ok(await f.store.read(f.input.ref))?.state).toMatchObject({ phase: 'pending' })
 })
 
 it('reports an internal summary input limit without a model call or recursive task after restart', async () => {
@@ -463,3 +579,213 @@ it.each(['system', 'tools'] as const)(
     expect(f.counts().admissions).toBe(3)
   },
 )
+
+describe('the shape of the summary request', () => {
+  const MAIN = ok(decodeModelCallId('mcall_main'))
+  const EARLIER = ok(decodeModelCallId('mcall_earlier'))
+  function framed(
+    continues: CompactionRequest['input']['continues'] | null = { call: MAIN, change: 'none' },
+  ): CompactionRequest {
+    const base = request()
+    const message = (id: string, role: 'user' | 'assistant', text: string) => {
+      const judged = judgeMessage({
+        id: `msg_${id.padEnd(22, 'x')}`,
+        role,
+        blocks: [
+          { kind: 'text', id: `b-${id}`, visibility: { toHuman: true, toModel: true }, text },
+        ],
+      })
+      if (!('ok' in judged)) throw new Error('fixture message')
+      return judged.ok
+    }
+    const [first] = base.input.history.entries
+    if (first === undefined) throw new Error('fixture history')
+    const entry = (
+      ref: string,
+      sequence: string,
+      value: ReturnType<typeof message>,
+      call?: typeof MAIN,
+    ) => {
+      const parsed = parseRecordEntryRef(ref)
+      if (parsed === null) throw new Error('fixture ref')
+      return {
+        ref: parsed,
+        sequence,
+        message: value,
+        represented: [value],
+        ...(call === undefined ? {} : { sourceCall: call }),
+      }
+    }
+    // The reply names an earlier call in its replay mark; the request continues the main loop's last call.
+    const answer = entry('visible-8', '8', message('a1', 'assistant', 'Done half.'), EARLIER)
+    const again = entry('visible-9', '9', message('u2', 'user', 'Go on.'))
+    const system = judgePart({
+      kind: 'text',
+      id: 'sys',
+      text: 'Be brief.',
+      visibility: { toHuman: false, toModel: true },
+    })
+    if ('rejected' in system || system.ok.kind !== 'text') throw new Error('fixture system')
+    const candidate: CompactionRequest = {
+      ...base,
+      input: {
+        ...base.input,
+        frame: {
+          system: [system.ok] as never,
+          tools: [
+            {
+              name: 'lookup',
+              description: 'Looks up.',
+              argumentsSchema: { kind: 'object', entries: [] },
+            },
+          ],
+        },
+        history: {
+          ...base.input.history,
+          upper: again.ref,
+          entries: [first, answer, again],
+          logOrder: [first.ref, answer.ref, again.ref],
+        },
+        ...(continues === null || continues === undefined ? {} : { continues }),
+      },
+    }
+    return {
+      ...candidate,
+      ref: { ...candidate.ref, requestDigest: compactionRequestDigest(candidate) },
+    }
+  }
+  type Sent = Readonly<{
+    system: readonly unknown[]
+    tools: readonly unknown[]
+    toolChoice: unknown
+    messages: readonly Readonly<{ id: string }>[]
+    chain?: unknown
+  }>
+  const instructionLast = (sent: Sent | undefined) => sent?.messages.at(-1)
+
+  it('is the original request with the instruction after it, continuing the last call of the main loop', async () => {
+    const f = fixture({ request: framed() })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    const result = await f.drive()
+    expect(result.outcome).toMatchObject({ kind: 'completed' })
+    const [sent] = f.admitted() as readonly Sent[]
+    expect(sent?.system).toEqual(f.input.input.frame.system)
+    expect(sent?.tools).toEqual(f.input.input.frame.tools)
+    expect(sent?.toolChoice).toBe('auto')
+    expect(sent?.messages.map(message => message.id)).toEqual([
+      ...f.input.input.history.entries.map(entry => entry.message.id),
+      f.input.input.outputMessageId,
+    ])
+    expect(sent?.chain).toEqual({
+      followUp: 'none',
+      change: 'none',
+      continues: MAIN,
+      basis: { kind: 'unreadable' },
+    })
+    expect(instructionLast(sent)).toMatchObject({ role: 'user' })
+  })
+
+  it('carries the change the main loop declared, and continues no call when the main loop had none', async () => {
+    const changed = fixture({ request: framed({ call: MAIN, change: 'tool-set' }) })
+    ok(await changed.provider.service.admit({ ...access, request: changed.input }))
+    expect((await changed.drive()).outcome).toMatchObject({ kind: 'completed' })
+    expect((changed.admitted() as readonly Sent[])[0]?.chain).toEqual({
+      followUp: 'none',
+      change: 'tool-set',
+      continues: MAIN,
+      basis: { kind: 'unreadable' },
+    })
+    const none = fixture({ request: framed(null) })
+    ok(await none.provider.service.admit({ ...access, request: none.input }))
+    expect((await none.drive()).outcome).toMatchObject({ kind: 'completed' })
+    expect((none.admitted() as readonly Sent[])[0]?.chain).toEqual({
+      followUp: 'none',
+      change: 'none',
+    })
+  })
+
+  it('is the material alone, with no tools, when the original request does not fit', async () => {
+    const f = fixture({ request: framed(), originalTooLarge: true })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
+    const sent = f.admitted() as readonly Sent[]
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({
+      system: [],
+      tools: [],
+      toolChoice: 'none',
+      chain: { followUp: 'none', change: 'none' },
+    })
+    expect(sent[0]?.chain).not.toHaveProperty('continues')
+  })
+
+  it('is the material alone in the next attempt when the model called a tool on the original request', async () => {
+    const f = fixture({ request: framed(), firstCallsTool: true })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
+    const sent = f.admitted() as readonly Sent[]
+    expect(sent.map(each => each.toolChoice)).toEqual(['auto', 'none'])
+    expect(sent[1]).toMatchObject({ system: [], tools: [] })
+  })
+
+  it('names a tool call on the material alone as such, and does not try again', async () => {
+    const f = fixture({ request: framed(), originalTooLarge: true, firstCallsTool: true })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect((await f.drive()).outcome).toMatchObject({
+      kind: 'failed',
+      reason: 'invalid-output',
+      diagnostic: 'the no-tools summary call returned tool suggestions',
+    })
+    expect(f.counts().admissions).toBe(1)
+  })
+
+  it('waits, with no call, while the original request cannot be measured', async () => {
+    const f = fixture({ request: framed(), originalUnmeasured: true })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    for (let i = 0; i < 3; i++)
+      expect(await f.provider.reconcile(f.input.ref)).toMatchObject({
+        failure: { kind: 'unavailable', diagnostic: expect.stringContaining('meter away') },
+      })
+    expect(f.counts().admissions).toBe(0)
+  })
+
+  it('fails with no call when the original request cannot be prepared', async () => {
+    const f = fixture({ request: framed(), originalUnprepared: true })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect((await f.drive()).outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
+    expect(f.preparations()).toBe(2)
+    expect(f.counts().admissions).toBe(0)
+  })
+
+  it('waits, with no call, while the original request cannot be prepared for now', async () => {
+    const f = fixture({ request: framed(), originalUnprepared: 'unavailable' })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect(await f.provider.reconcile(f.input.ref)).toMatchObject({
+      failure: {
+        kind: 'unavailable',
+        dependency: 'compaction-model-preparation',
+        diagnostic: expect.stringContaining('catalog away'),
+      },
+    })
+    expect(f.counts().admissions).toBe(0)
+  })
+
+  it('keeps the original shape that fits the model though not the target goal', async () => {
+    const f = fixture({ request: framed(), originalAmount: '850' })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
+    expect(f.preparations()).toBe(2)
+    expect(f.prepared()[1]?.assembled.tools.length).toBeGreaterThan(0)
+  })
+
+  it('prepares both shapes for the input the target takes and the source of the history', async () => {
+    const f = fixture({ request: framed() })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
+    const required = {
+      modalities: f.input.input.target.profile.profile.definition.input,
+      source: f.input.input.history.source,
+    }
+    expect(f.prepared().map(given => given.required)).toEqual([required, required])
+  })
+})

@@ -1,5 +1,9 @@
 import type { ContentBlock } from '@omne-harness/content-block'
-import { resolveToolInvocationRef, type ToolTerminal } from '@omne-harness/tool-contract'
+import {
+  resolveToolInvocationRef,
+  type ToolCallId,
+  type ToolTerminal,
+} from '@omne-harness/tool-contract'
 import type { Message } from '@omne-harness/message'
 import {
   loopSendable,
@@ -158,7 +162,7 @@ export class BatchSteps<P, B extends ContentBlock> {
       if ('failure' in kept) return host.unless(kept.failure)
       const allowed = fixedRequestOf(kept.ok)
       if (allowed === null) throw new TypeError(`${act.action} keeps no Tool request`)
-      const intent = await host.life.intentOf(act.action, { ...allowed, batchDecision })
+      const intent = await host.life.intentOf(read, act.action, { ...allowed, batchDecision })
       if ('failure' in intent) return host.unless(intent.failure)
       entries.push({ kind: 'sent', call, action: act.action })
       effects.push(intent.ok)
@@ -375,6 +379,8 @@ export class BatchSteps<P, B extends ContentBlock> {
       message: placeholderCandidate(host.execution, proposed.ok.act, call, delivery.source),
       call,
       result: toolPlaceholderProduced(call, delivery),
+      asked: proposed.ok,
+      reference: String(received.key.reference),
     })
   }
 
@@ -438,10 +444,33 @@ export class BatchSteps<P, B extends ContentBlock> {
     if ('failure' in entry) return entry
     const notice = await this.placeholderOf(batch, index, entry.ok, act.verdict)
     if ('failure' in notice) return notice
-    const text = notice.ok.message.blocks.flatMap(block =>
-      block.kind === 'text' ? [block.text] : [],
-    )
-    return succeed({ kind: 'background', ok: true, text: text.join('') })
+    const { message, asked, call, reference } = notice.ok
+    const text = message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : []))
+    const went = await this.destinationOf(asked, call)
+    if ('failure' in went) return went
+    return succeed({
+      kind: 'background',
+      ok: true,
+      text: text.join(''),
+      ...went.ok,
+      call: reference,
+    })
+  }
+
+  private async destinationOf(
+    asked: ActCall,
+    call: ToolCallId,
+  ): Promise<Outcome<Readonly<Record<string, LoopData>>, Failure>> {
+    const ports = this.host.deps.destinations
+    if (ports === undefined) return succeed({})
+    const given = JSON.parse(asked.effectiveArguments) as LoopData
+    const told = await ports.of({
+      ...this.host.access,
+      tool: asked.original.name,
+      arguments: given,
+      call,
+    })
+    return 'failure' in told ? told : succeed(told.ok ?? {})
   }
 
   private async resultOutcome(

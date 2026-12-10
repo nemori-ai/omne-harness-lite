@@ -1,0 +1,226 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I'm counting the"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " num"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "bers from 1 to "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "99 that are div"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "isible by 3, by"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 7, and by 21,"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " then"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " using inclusion-excl"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "usion to find"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " how many are div"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "isible by exactly one of"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " them. That com"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "es to"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 39, which is"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " odd, so it"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "'s Lima."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\": \"Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I'm counting the numbers from 1 to 99 that are divisible by 3, by 7, and by 21, then using inclusion-exclusion to find how many are divisible by exactly one of them. That comes to 39, which is odd, so it's Lima.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "toolu_013PiKNzSRDq2Mdc6jbGywLm",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "[{\"signature\":\"CAQStwYKEAgUGAI4AUIIdGhpbmtpbmcSDLBCGC7rbOHq5M8KTRoMNIbivlwKqqEE9ROTIjApBY9JaGnE6DMmGwFgkok0hNO0DwrIkgg0XiFKxSbs/9CVqj9FdWRUX+B/gJuQfkoq1AUD3pKBHuuurkIaKYxHZawIIs1v5eye/DDDXI3evp0rJozgKJs8F/geUUYypusA2+vf6X1BOq5LtQIpcamVDQt+oo5rbxX5BKaVJzWNP908NMgV/rku1KtITjYPvd/IzwYvCHHU85EPHIqPhy4evc6ZUN1mvIadcy18uqqO4hKqL0evbk7sY5x6bQ1s6r3Sc+vWct3VPfZ0/u3Ga+9acH3CVVDLlWoOp9QXV8JA+UaH4jtqVpPWGE3bAWSxkmMxr+Puv7Y5SHUCVOG8slyBkklVlyGvIG9R50K64B10PfpV0VgbugnD/yQPKjqSjKwY4rl/JCsW+ejxqkHmdFPgYIEATavyMrg2ZS944ZdLbfG+pbkAYNmcDPHg2PZ0GC3GTSPksAzs6ivmux9LFOXt2DY0zhFrpZqxdxd9NkzyIJ/ZKyQzn0/sbHrLMiLYy+zj62ESDTQK+siw260tFIwrgD+bC55HKvNAk89xVkpKAsbg09e6yyQSdvIA04aTyeGR0V/TlBMo5U+sjvTNfNVbsj6sAWpplzrjvjuN4MG/P3QQZFpE5YQdYHdj6wBPiMUDnq+RMTBYFNDVQk2b+OtgnUd/wStunwuwcPYNe5Mt3BbF8/jk4IgA6bZYKxZ7V6X9DZPKw0Yn33Mh1aFHW+D1IYo6koJvP3CF/XtjxMmIQGfduNef2OQWdDbz1I51GYvwJE5rUfRT0c+z3qr02F8C1R9T0QUfcc7rpEZtk7ECd/f0j2ucPFtX/bWhiOtAustnXY2i9B+otg9pCIa5ibMXpe11eiTHmFzrM2vIXUhPnWyC1etSz26vDw8g6BQsQKbxzA9SvP6yvEOXLMnMdZmS5EtYf3+2lrgd/7aKAHpzxiZN8ZfX3jlc4/jfpyaWBxk5xlxYssgNwSoDxXRykKRUN8s+WZkYeHHWcKtriVwLS+/5g4xoLpYLb+RSmJtUPTZKzf5i0UeqGAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS41LTIwMjYwOTI4fGFudGhyb3BpYyJ9\",\"thinking\":\"I'm counting the numbers from 1 to 99 that are divisible by 3, by 7, and by 21, then using inclusion-exclusion to find how many are divisible by exactly one of them. That comes to 39, which is odd, so it's Lima.\\n\\n\",\"type\":\"thinking\"}]",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "445",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "125",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "74",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.00214",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Anthropic",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

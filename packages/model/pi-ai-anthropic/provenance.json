@@ -7,7 +7,7 @@
     {
       "path": "src/official-models/anthropic.ts",
       "sha256": "193662a915eea0b9fc18ebe096d5d38cb3545c6cd714c720636d7d1c97188a88",
-      "migrated": "the 4 models, the parameter subset (drops become unsupported, efforts low to max), the user reminder role (the Messages interface has only user and assistant turns), the 1h last-message cache, capabilities and limits with every upstream value unknown, and the 4194304-byte image limit",
+      "migrated": "the 4 models, the parameter subset (drops become unsupported, efforts low to max), the user reminder role (the Messages interface has only user and assistant turns), the 1h explicit cache, capabilities and limits with every upstream value unknown, and the 4194304-byte image limit",
       "target": "src/records.ts"
     },
     {

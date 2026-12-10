@@ -2,6 +2,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import type { Access } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
+  lostSignIn,
   catalogKeyOf,
   classifyOutcome,
   isActionArgs,
@@ -53,6 +54,10 @@ const CORRELATION_KEY_IN_USE: NotSentReason = { kind: 'correlation-key-in-use' }
 const CANCELLED: NotSentReason = { kind: 'cancelled' }
 const DEFINITION_CHANGED: NotSentReason = { kind: 'definition-changed' }
 const ACTION_UNAVAILABLE: NotSentReason = { kind: 'action-unavailable' }
+
+const callable = (known: KnownAction | undefined): known is KnownAction =>
+  known !== undefined &&
+  (known.availability.kind === 'available' || lostSignIn(known.availability.reason))
 const UNKNOWN: NotSentReason = { kind: 'unknown' }
 const ABANDONED: PeerAnswer = { kind: 'no-answer', cause: 'abandoned' }
 const UNKNOWN_ABANDONED: CallOutcome = { kind: 'unknown', cause: 'abandoned' }
@@ -238,8 +243,7 @@ export function createCalls<P, S>(deps: CallsDependencies<P, S>): ActionCalls<P>
     if (read.ok === 'absent') return fail(ACTION_UNAVAILABLE)
     const action: ActionName = send.request.action
     const known = read.ok.actions.find(candidate => candidate.name === action)
-    if (known === undefined || known.availability.kind === 'unavailable')
-      return fail(ACTION_UNAVAILABLE)
+    if (!callable(known)) return fail(ACTION_UNAVAILABLE)
     if (known.definitionDigest !== send.request.expectedDefinition) return fail(DEFINITION_CHANGED)
     return succeed(known)
   }

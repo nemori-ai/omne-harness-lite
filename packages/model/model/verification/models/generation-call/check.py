@@ -10,10 +10,14 @@ import argparse, hashlib, json, os, pathlib, re, subprocess, time
 ROOT = pathlib.Path(__file__).resolve().parent
 MODULE = 'GenerationCall'
 JAR_SHA256 = '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
-CASES = [('positive', None),
+CASES = [('positive', None), ('positive-inputs', None),
+         ('send-unread', 'safety:SentWithAllInputs'), ('read-after-send', 'safety:MaterialFailedUnsent'),
+         ('failed-material-reachable', 'safety:NeverFailedMaterial'),
+         ('completed-with-inputs-reachable', 'safety:NeverCompletedWithInputs'),
          ('resubmit-on-takeover', 'safety:OneSubmission'), ('lost-with-job', 'safety:RuntimeLostOnlyWithoutJob'),
          ('seal-before-store', 'safety:SealedAreHeld'), ('settle-early', 'safety:CompletedHasStoredProducts'),
          ('interrupt-on-request', 'safety:InterruptedHonest'), ('no-deadline', 'liveness'),
+         ('deadline-discards', 'safety:DeadlineKeepsFinished'),
          ('completed-reachable', 'safety:NeverCompleted'), ('completed-sync-reachable', 'safety:NeverCompletedSync'),
          ('completed-after-crash-reachable', 'safety:NeverCompletedAfterCrash'),
          ('completed-after-cancel-reachable', 'safety:NeverCompletedAfterCancel'),

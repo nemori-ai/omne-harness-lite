@@ -1,0 +1,99 @@
+event: message_start
+data: {"type":"message_start","message":{"id":"msg_011ChoRyo9UrnvsdinFcsMWr","type":"message","role":"assistant","container":null,"content":[],"model":"anthropic/claude-opus-5.5","stop_reason":null,"stop_details":null,"stop_sequence":null,"usage":{"input_tokens":445,"output_tokens":3,"output_tokens_details":null,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"inference_geo":"global","server_tool_use":null,"service_tier":"standard","speed":"standard"},"provider":"Anthropic"}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"I'"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"m counting the"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" numbers below 100 that"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" are"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" multiples of 3, "}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"7, and"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 21:"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 33 mult"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"iples of 3, 14"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" multiples of 7,"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" and 4 multiples of"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 21. Those div"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"is"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ible by ex"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"actly one of the"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" three come"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" to"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 33 + 14 −"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 2×4 = 39"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":", which"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" is odd, so the answer"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" is Lima."}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"\n\n"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"CAQSvQYKEAgUGAI4AUIIdGhpbmtpbmcSDCny3KNDuNgfjlEwAxoMHavBwsWLrusCoUalIjCwtWPfqzYElj9ufsLjRJhnCekldgH8So8mhWBW+kRmVlCUo476/2pxExM+XObXCTIq2gUIgbWaIkBZOMHiLrxaaqqu0kK8+chemLGbUVqXmjhR2w9qoZrhSDuuzl8cxPe8uv5F/FZQbCfvNVc64e+kfW6cKfUJ8fs7h4ehKsmrbfgQ7liZz0ayb43woGPXrW4Dpf0DOYgFFy7yShmPqep+Y/byWSz2i6rG/oxkYCLiy9DK0p+44Yl8GLNfqWyndKp+PZk6geVSMf6WvnRUzakXVcm+8ShHtYtEO82lOx/O5Zl+v28FmcAHJh1254m2P7YZ44vQ3mjcFgEihGCt7jT9Lpsu3qv7pQTcRfRrkF6StJKPiT7FA9dqE0cEwkpUUSX0Xo3I2YaoyPs6GqdzoMa5h3ECpIl+V1EGmVkp06UlIfjxhRCahAhIbRmshN2vC9ZGhItnH37Gu5bFxcjlhBj8vPttxX7zYm4mZx0kD9ZN3bThbozK5/Nfe89IUEU0YyakBFhwScZwLx4U7SQLu6oO1em1CMpt+HjOqfn20Q0s6sLhpFxA4qHUIN9A2W6FP+E1ojJqlI1sU6HoZNlqrlx9jwZ5oC3VpZFEZKT3x6cAEcnfnT5SqIv6chtcG5vSFav5bVA01tSEb3s48f4/pjBHW4G5YsItkT5VRMu4FKWGQMova6m81otB4e0kPD0WXzuyOlSlEKrta22iCGTBBFiV7t+3YQ99+GsrMtpDtHgG3eE0b/4UkDdFWYccZ6jqRMRokDmVOfcyat6jXUfzPYC3rq+PF1B9i26XnI0NotDDOT/FS3jMdEycl2UaBS63iIeohRq+vWUt2hDxyDhDzJLn8dyxLeHr5o6HMoqTbOMOzd/GKtBf8k7Mu7G+64CUXYDFVhXn+zLpXDF9L71McYSW7HvzpNXSuTRE3C6YdNSkoKBCvrquUOFw+jNsMRf/wi76CcyXzUDqtRJPSLhYoJ1sJ6eWVmfpWVza5i7izwKc2gzblxhbQapxafiY9iT9OPqvqC97KcUhvkWDpderGAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1vcHVzLTUuNS0yMDI2MDkyMXxhbnRocm9waWMifQ"}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":0}
+
+event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_018amvrGrSvzGrNTLWMDs5Di","caller":{"type":"direct"},"name":"get_weather","input":{}}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"city\": \"Lima"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\"}"}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":1}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"container":null,"stop_details":null,"stop_reason":"tool_use","stop_sequence":null},"usage":{"input_tokens":445,"output_tokens":134,"output_tokens_details":{"thinking_tokens":83},"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"server_tool_use":null,"service_tier":"standard","speed":"standard","cost":0.00446,"is_byok":false,"cost_details":{"upstream_inference_cost":0.00446,"upstream_inference_prompt_cost":0.00178,"upstream_inference_completions_cost":0.00268}},"context_management":null}
+
+event: message_stop
+data: {"type":"message_stop"}
+

@@ -80,7 +80,7 @@ afterEach(() => {
 })
 
 describe('serve: the release tree of doubles', () => {
-  it('the release tree of 145 real and 2 s0-double rows loads, accepts, stops on request and exits 0', async () => {
+  it('the release tree of 149 real and 2 s0-double rows loads, accepts, stops on request and exits 0', async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'serve-release-')))
     try {
       const port = await freePort()
@@ -124,6 +124,7 @@ describe('serve: the release tree of doubles', () => {
         'media-image:real',
         'media:real',
         'media-storage-local:real',
+        'work-unit:real',
         'media-sweep:real',
         'media-intake:real',
         'media-model-source:real',
@@ -216,6 +217,7 @@ describe('serve: the release tree of doubles', () => {
         'drb-session:real',
         'drb-resources:real',
         'drb-notification:real',
+        'live:real',
         'server-entry:real',
         'identity-access:real',
         'session-access:real',
@@ -229,12 +231,14 @@ describe('serve: the release tree of doubles', () => {
         'schedule-access:real',
         'notification-access:real',
         'drb-access:real',
+        'live-access:real',
         'media-access:real',
         'workspace-access:real',
         'tool-access:real',
         'model-access:real',
         'usage-access:real',
         'canvas-access:real',
+        'agent-access:real',
         'interface-access:real',
         'plugin-access:real',
         'plugin-host:real',
@@ -250,9 +254,9 @@ describe('serve: the release tree of doubles', () => {
         scope: 'serving',
         accepting: true,
         outcome: 'ready',
-        enabledRows: 147,
+        enabledRows: 151,
         barrierCalls: 1,
-        implementations: { real: 145, 'contract-double': 0, 's0-double': 2 },
+        implementations: { real: 149, 'contract-double': 0, 's0-double': 2 },
       })
       expect(run.of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
       expect(run.stderr).toEqual(['serve: stop requested: test: startup seen'])

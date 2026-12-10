@@ -2,6 +2,8 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { DesktopWebPreview } from './web-preview.tsx'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
+import '@omne-harness/agent-ui/agent-ui.css'
+import { createAgentUiModule, sessionLoopViewKey } from '@omne-harness/agent-ui/cordis'
 import '@omne-harness/assets-ui/assets-ui.css'
 import {
   assetGovernanceKey,
@@ -34,6 +36,8 @@ import {
 } from '@omne-harness/human-intervention-ui/cordis'
 import { accountPreferencesKey, identityUiModule } from '@omne-harness/identity-ui/cordis'
 import '@omne-harness/identity-ui/identity-ui.css'
+import { CALL_GRACE_MS, createLiveUiModule, liveCallFaceKey } from '@omne-harness/live-ui/cordis'
+import '@omne-harness/live-ui/live-ui.css'
 import { createMcpUiModule, MCP_CATEGORY } from '@omne-harness/mcp-ui/cordis'
 import '@omne-harness/mcp-ui/mcp-ui.css'
 import { createMediaUiModule, mediaPictureIntakeKey } from '@omne-harness/media-ui/cordis'
@@ -223,7 +227,10 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         canvasPicker,
         composerAssistant: slashCommandComposerKey,
         pictureIntake: mediaPictureIntakeKey,
+        sessionLoop: sessionLoopViewKey,
+        callFace: liveCallFaceKey,
       }),
+      createAgentUiModule(),
       createSlashCommandUiModule({
         composer: createComposer,
         writer: sessionComposerKey,
@@ -237,6 +244,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         inboxSections,
       }),
       createGoalUiModule({ sessionSide, conversation: conversationTarget }),
+      createLiveUiModule({ graceMs: CALL_GRACE_MS }),
       createNotificationUiModule({
         sessions: sessionPickerKey,
         sessionTitles: sessionTitlesKey,

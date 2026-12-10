@@ -2,6 +2,7 @@ import type { PreparedCompactionCommit } from './compaction.ts'
 import type { ToolOperationRef } from '@omne-harness/tool-contract'
 import type { Message } from '@omne-harness/message'
 import type { InputBatch, PendingCall, ProducedResult, Reply } from './evaluation.ts'
+import type { LoopData } from './loop-record-shape.ts'
 import type {
   HandoffOutcome,
   HandoffReference,
@@ -104,6 +105,8 @@ export interface AgentJournalRecording<P> {
   ): Reply<CommandReceipt>
   control(input: Parameters<AgentExecutionControl<P>['control']>[0]): Reply<CommandReceipt>
   acknowledge(input: Parameters<AgentExecutionEvents<P>['acknowledge']>[0]): Reply<CommandReceipt>
+  /** Ends the record as failed without its loop entries; refused while the Run of the execution has no terminal (Agent SPEC「放弃」). */
+  abandon(input: ExecutionMutation<P> & Readonly<{ cause: DurableEvidence }>): Reply<CommandReceipt>
   recordResult(
     input: ExecutionMutation<P> &
       Readonly<{
@@ -128,10 +131,29 @@ export interface AgentJournalRecording<P> {
       }>,
   ): Reply<CommandReceipt>
 }
+/** Where one input came from: its source; a background outcome also names the call and how it ended, a live one what the call said, another what its producer said. */
+export type InputProvenance = Readonly<{
+  source: string
+  background?: Readonly<{ call: string; ended: string }>
+  live?: LoopData
+  said?: LoopData
+}>
+export type SourceReachAnswer = 'unreachable' | 'waiting'
 export interface AgentJournalReading<P> {
   inputs(
-    input: Access<P> & Readonly<{ execution: AgentExecutionId; watermark: DurableEvidence }>,
-  ): Reply<Readonly<{ batch: InputBatch; messages: readonly Message[] }>>
+    input: Access<P> &
+      Readonly<{ execution: AgentExecutionId; watermark: DurableEvidence; most?: number }>,
+  ): Reply<
+    Readonly<{
+      batch: InputBatch
+      messages: readonly Message[]
+      provenance: readonly InputProvenance[]
+    }>
+  >
+  /** Whether inputs of these sources can still come to the execution (SE-46); unavailable while the coordinator cannot tell yet. */
+  reach(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId; sources: readonly string[] }>,
+  ): Reply<SourceReachAnswer>
   query(input: ExecutionMutation<P>): ReturnType<AgentExecutionRecovery<P>['query']>
   /** The acceptance of one input by its identity, open or closed; null when it was never accepted. */
   inputAcceptance(

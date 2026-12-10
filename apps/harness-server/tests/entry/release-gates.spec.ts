@@ -17,7 +17,7 @@ const EXPECTED: Readonly<
   ],
   Files: [
     ['read', 'auto', ['help', 'read', 'open', 'list', 'find', 'info', 'preview', 'publish']],
-    ['write', 'ask', ['write', 'edit', 'patch', 'move', 'copy', 'delete', 'mkdir']],
+    ['write', 'ask', ['write', 'save', 'edit', 'patch', 'move', 'copy', 'delete', 'mkdir']],
   ],
   Tools: [
     ['discover', 'auto', ['help', 'search', 'inspect', 'read_result']],
@@ -68,6 +68,10 @@ const EXPECTED: Readonly<
     ['message', 'auto', ['message']],
     ['report', 'auto', ['report']],
   ],
+  DynamicWorkflow: [
+    ['read', 'auto', ['help']],
+    ['run', 'auto', ['run', 'stop']],
+  ],
   Models: [
     ['read', 'auto', ['help', 'providers', 'search', 'inspect']],
     ['call', 'ask', ['generate', 'chat', 'decide']],
@@ -81,7 +85,7 @@ const EXPECTED: Readonly<
   SwitchWorkspace: [['invoke', 'ask', []]],
   Loops: [
     ['read', 'auto', ['help', 'list', 'show', 'current']],
-    ['select', 'auto', ['use']],
+    ['select', 'auto', ['use', 'clear']],
   ],
   OmneExtensionPoints: [['read', 'auto', ['help', 'tree', 'find', 'show', 'changes']]],
   OmneExtensions: [

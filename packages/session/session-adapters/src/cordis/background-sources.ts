@@ -42,9 +42,26 @@ export const BACKGROUND_STOP_SOURCE: InputSourceDeclaration = Object.freeze({
   wake: 'never',
 })
 
+/** A live call a loop opened: its delegations, gaps and end wake an open Run; what it says as it goes never wakes. */
+export const LIVE_CALL_SOURCE: InputSourceDeclaration = Object.freeze({
+  name: inputSourceName('session.live-call'),
+  label: 'Live call',
+  accepts: FROM_SESSION,
+  wake: 'as-requested',
+})
+
+export const LIVE_TRACE_SOURCE: InputSourceDeclaration = Object.freeze({
+  name: inputSourceName('session.live-trace'),
+  label: 'Live call trace',
+  accepts: FROM_SESSION,
+  wake: 'never',
+})
+
 const DECLARED: Readonly<Record<DerivedInputKind, InputSourceDeclaration>> = Object.freeze({
   'background-outcome': BACKGROUND_OUTCOME_SOURCE,
   'background-stop': BACKGROUND_STOP_SOURCE,
+  'live-call': LIVE_CALL_SOURCE,
+  'live-trace': LIVE_TRACE_SOURCE,
 })
 
 /** The admission of a derived input is the declaration registered now, or null while it is not. */
@@ -72,7 +89,7 @@ class BackgroundDerivedInputsProvider extends SessionDerivedInputsService {
   }
 }
 
-/** Registers the two background sources while the point is there, and provides their admissions. */
+/** Registers the sources Session derives inputs from while the point is there, and provides their admissions. */
 export function provideBackgroundSources(ctx: Context): void {
   new BackgroundDerivedInputsProvider(
     ctx,
@@ -84,6 +101,8 @@ export function provideBackgroundSources(ctx: Context): void {
     apply(scope: Context) {
       scope.sessionInputSources.register(BACKGROUND_OUTCOME_SOURCE)
       scope.sessionInputSources.register(BACKGROUND_STOP_SOURCE)
+      scope.sessionInputSources.register(LIVE_CALL_SOURCE)
+      scope.sessionInputSources.register(LIVE_TRACE_SOURCE)
     },
   })
 }

@@ -1,5 +1,6 @@
 // @module-tag slow
 // Starts the release tree: an agent writes a loop, publishes it and selects it with the Loops tool; the next run is the loop's.
+import { OFFICIAL_LOOPS } from '@omne-harness/agent'
 import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
@@ -61,7 +62,16 @@ describe('the Loops tool on the release tree', () => {
         )
         expect(said).toContain('done OmneExtensions publish')
         expect(said).toContain(
-          'done Loops list loops=1\n[{"name":"terse","summary":"Answers every run with one fixed line and asks no model."',
+          `done Loops list loops=3\n${JSON.stringify(
+            OFFICIAL_LOOPS.map(({ name, version, definition }) => ({
+              name,
+              summary: definition.summary,
+              version,
+            })),
+          ).slice(
+            0,
+            -1,
+          )},{"name":"terse","summary":"Answers every run with one fixed line and asks no model."`,
         )
         expect(said).toContain('refused reason=no loop definition named nope for this user')
         expect(said).toContain('done Loops use loop=terse changed=true')

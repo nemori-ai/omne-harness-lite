@@ -9,6 +9,8 @@ import {
   ACCESS,
   WAIT,
   accepted,
+  SETTLED_DONE,
+  settledBy,
   duty,
   evidence,
   facts,
@@ -33,9 +35,10 @@ function world(
   const state = {
     facts: start.facts ?? facts(),
     dispatch: start.dispatch === undefined ? accepted : start.dispatch,
+    withdrawal: 'done' as 'done' | 'unavailable',
   }
-  const closed: DispatchId[] = []
   const asked: DispatchId[] = []
+  const told: (readonly [string, string])[] = []
   const bridge = createReportBridge({
     recoveryOf: () => Promise.resolve(succeed(state.facts)),
     dispatchOf: async (_tenant, id): Promise<Read> => {
@@ -44,9 +47,12 @@ function world(
         ? { kind: 'unavailable' }
         : { kind: 'read', value: state.dispatch }
     },
-    waitClosed: (_tenant, id) => void closed.push(id),
+    callClosed: async (_tenant, call, how) => {
+      told.push([call, how])
+      return state.withdrawal
+    },
   })
-  return { state, closed, asked, bridge }
+  return { state, asked, told, bridge }
 }
 
 const ensure = (bridge: ReturnType<typeof world>['bridge'], text = 'ensure-1') =>
@@ -134,7 +140,7 @@ describe('the bridge of the report wait', () => {
     const bridge = createReportBridge({
       recoveryOf: () => Promise.resolve(fail(failure)),
       dispatchOf: () => Promise.reject(new Error('not asked')),
-      waitClosed: () => undefined,
+      callClosed: async () => 'unavailable',
     })
     expect(await inspect(bridge)).toEqual({ failure })
   })
@@ -143,7 +149,7 @@ describe('the bridge of the report wait', () => {
     const bridge = createReportBridge({
       recoveryOf: () => Promise.resolve(succeed(facts())),
       dispatchOf: () => Promise.reject(new Error('down')),
-      waitClosed: () => undefined,
+      callClosed: async () => 'unavailable',
     })
     expect(await inspect(bridge)).toMatchObject({ failure: { kind: 'unavailable' } })
   })
@@ -197,8 +203,13 @@ describe('the bridge of the report wait', () => {
     expect(await bridge.resolve(early)).toMatchObject(refused)
   })
 
-  it('answers the closing of a wait with one evidence, and tells the dispatch that its wait is closed', async () => {
-    const { bridge, closed } = world({ facts: facts({ waits: [waitRecord('cancelled')] }) })
+  it('answers the closing of a wait with one evidence, and tells the registry the call was closed', async () => {
+    const closedFacts = facts({
+      waits: [waitRecord('cancelled')],
+      waitRequest: null,
+      state: settledBy(false),
+    })
+    const { bridge, told } = world({ facts: closedFacts })
     const close = (text: string, cause: 'cancelled' | 'terminal' = 'cancelled') =>
       bridge.invalidate({
         ...ACCESS,
@@ -211,11 +222,13 @@ describe('the bridge of the report wait', () => {
     expect(first).toMatchObject({ ok: { owner: '@omne-harness/dispatch-tool' } })
     expect(await close('close-2')).toEqual(first)
     expect(await close('close-3', 'terminal')).not.toEqual(first)
-    expect(closed).toEqual([accepted.id, accepted.id, accepted.id])
+    expect(told).toEqual([...Array(3)].map(() => [ACCESS.call, 'stopped']))
   })
 
-  it('still answers the closing when the dispatch of the wait cannot be found or told', async () => {
-    const lost = world({ facts: facts({ waitRequest: null }) })
+  it('answers the closing of a wait that is not a report wait, and asks again later when the call cannot be read', async () => {
+    const lost = world({
+      facts: facts({ waits: [waitRecord('cancelled', stranger)], waitRequest: null }),
+    })
     const closing = {
       ...ACCESS,
       operation: operation('close-1'),
@@ -226,15 +239,14 @@ describe('the bridge of the report wait', () => {
     expect(await lost.bridge.invalidate(closing)).toMatchObject({
       ok: { owner: '@omne-harness/dispatch-tool' },
     })
-    expect(lost.closed).toEqual([])
+    expect(lost.told).toEqual([])
     const throwing = createReportBridge({
       recoveryOf: () => Promise.reject(new Error('down')),
       dispatchOf: () => Promise.reject(new Error('down')),
-      waitClosed: () => {
-        throw new Error('down')
-      },
+      callClosed: () => Promise.reject(new Error('down')),
     })
-    expect(await throwing.invalidate(closing)).toEqual(await lost.bridge.invalidate(closing))
+    // The call cannot be read, so it is not known whether a withdrawal must be told: Tool asks again.
+    expect(await throwing.invalidate(closing)).toMatchObject({ failure: { kind: 'unavailable' } })
   })
 
   it('recalls an operation by the wait duty of the call that carries it', async () => {
@@ -388,10 +400,97 @@ describe('the bridge of the report wait', () => {
     const bridge = createReportBridge({
       recoveryOf: () => Promise.resolve(fail({ kind: 'denied', action: 'recover' })),
       dispatchOf: () => Promise.reject(new Error('not asked')),
-      waitClosed: () => undefined,
+      callClosed: async () => 'unavailable',
     })
     expect(await bridge.inspectOperation({ ...ACCESS, operation: operation('op') })).toEqual({
       ok: { kind: 'unknown', operation: 'op', diagnostic: 'the call cannot be read: denied' },
     })
+  })
+})
+
+describe('a wait closed by a control, with the facts Tool keeps after it: no wait request (C208, C308)', () => {
+  const close = (bridge: ReturnType<typeof world>['bridge'], text = 'close-1') =>
+    bridge.invalidate({
+      ...ACCESS,
+      operation: operation(text),
+      wait: WAIT,
+      terminal: evidence('terminal'),
+      cause: 'cancelled',
+    })
+  const after = (state: Facts['state']) =>
+    facts({ waits: [waitRecord('cancelled')], state, waitRequest: null })
+
+  it('tells the registry the call was withdrawn, or stopped, before it answers the closing', async () => {
+    const withdrawing = world({ facts: after(settledBy(true)) })
+    expect(await close(withdrawing.bridge)).toMatchObject({ ok: { owner: OWNER } })
+    expect(withdrawing.told).toEqual([[ACCESS.call, 'withdrawn']])
+    const stopping = world({ facts: after(settledBy(false)) })
+    expect(await close(stopping.bridge)).toMatchObject({ ok: { owner: OWNER } })
+    expect(stopping.told).toEqual([[ACCESS.call, 'stopped']])
+  })
+
+  it('tells the registry the call ended when its wait closed with the call and no control stopped it', async () => {
+    const ended = world({
+      facts: facts({ waits: [waitRecord('terminal')], state: SETTLED_DONE, waitRequest: null }),
+    })
+    expect(await close(ended.bridge)).toMatchObject({ ok: { owner: OWNER } })
+    expect(ended.told).toEqual([[ACCESS.call, 'ended']])
+  })
+
+  it('tells the registry the call ended when a limit interrupted it, not a control', async () => {
+    const limited = {
+      phase: 'settled',
+      terminal: { kind: 'interrupted', cause: { kind: 'foreground-limit' } },
+    } as never
+    const ended = world({ facts: after(limited) })
+    expect(await close(ended.bridge)).toMatchObject({ ok: { owner: OWNER } })
+    expect(ended.told).toEqual([[ACCESS.call, 'ended']])
+  })
+
+  it('tells nothing of a wait of someone else closed beside an open report wait of the call', async () => {
+    const beside = world({
+      facts: facts({
+        waits: [waitRecord('open'), waitRecord('cancelled', stranger, OTHER)],
+        state: settledBy(true),
+        waitRequest: null,
+      }),
+    })
+    const closed = await beside.bridge.invalidate({
+      ...ACCESS,
+      operation: operation('close-other'),
+      wait: OTHER,
+      terminal: evidence('terminal'),
+      cause: 'cancelled',
+    })
+    expect(closed).toMatchObject({ ok: { owner: OWNER } })
+    expect(beside.told).toEqual([])
+  })
+
+  it('reads no dispatch: the registry finds it by the call', async () => {
+    const w = world({ facts: after(settledBy(false)), dispatch: 'unavailable' })
+    expect(await close(w.bridge)).toMatchObject({ ok: { owner: OWNER } })
+    expect(w.asked).toEqual([])
+  })
+
+  it('asks again when the facts of the call answer a failure', async () => {
+    const unread = createReportBridge({
+      recoveryOf: () =>
+        Promise.resolve(fail({ kind: 'unavailable', dependency: 'ledger', diagnostic: 'down' })),
+      dispatchOf: () => Promise.reject(new Error('not asked')),
+      callClosed: () => Promise.reject(new Error('not asked')),
+    })
+    expect(await close(unread)).toMatchObject({ failure: { kind: 'unavailable' } })
+  })
+
+  it('does not answer the closing until the registry holds it, so Tool asks again', async () => {
+    const w = world({ facts: after(settledBy(true)) })
+    w.state.withdrawal = 'unavailable'
+    expect(await close(w.bridge)).toMatchObject({ failure: { kind: 'unavailable' } })
+    w.state.withdrawal = 'done'
+    expect(await close(w.bridge)).toMatchObject({ ok: { owner: OWNER } })
+    expect(w.told).toEqual([
+      [ACCESS.call, 'withdrawn'],
+      [ACCESS.call, 'withdrawn'],
+    ])
   })
 })

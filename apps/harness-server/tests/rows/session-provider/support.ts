@@ -35,7 +35,7 @@ import {
   type SessionProviderArrival,
 } from '../../../src/rows/session-provider/index.ts'
 import { createTrust } from '../../../src/trust.ts'
-import type { EntryEnv, EntryObjectModule, RowId, TreeRow } from '../../../src/types.ts'
+import type { EntryEnv, EntryObjectModule, RowId, PluginRow } from '../../../src/types.ts'
 
 export const TENANT_A: TenantId = testingTenant(
   'org_app8c0pr0v1der000000000000',
@@ -115,7 +115,7 @@ export const delegatedTransactionsRow = defineRow({
   },
 }) as Plugin.Object
 
-function treeRow(id: string, plugin: string): TreeRow {
+function treeRow(id: string, plugin: string): PluginRow {
   return { id: id as RowId, plugin, config: {}, source: 'distribution' }
 }
 

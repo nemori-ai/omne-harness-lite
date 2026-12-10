@@ -1,3 +1,4 @@
+import type { Message } from '@omne-harness/message'
 import type { ModelRuntime } from '../index.ts'
 import type {
   MaterializedLiveTransport,
@@ -8,6 +9,7 @@ import type {
 import { within } from './conformance-kit.ts'
 import type {
   ConformanceHooks,
+  ConformanceDirect,
   ConformanceLive,
   ConformanceSubject,
   ConformanceTransport,
@@ -175,9 +177,23 @@ function boundedLive<P>(live: ConformanceLive<P>, waitMs: number): ConformanceLi
       end: bounded(waitMs, 'live end', input => calls.end(input)),
       media: bounded(waitMs, 'live media', input => calls.media(input)),
     },
-    admit: bounded(waitMs, 'live admit', label => live.admit(label)),
+    admit: bounded(waitMs, 'live admit', (label: string, history?: readonly Message[]) =>
+      live.admit(label, history),
+    ),
+    opening: bounded(waitMs, 'live opening', input => live.opening(input)),
     upstream: bounded(waitMs, 'live upstream', input => live.upstream(input)),
     loseBody: bounded(waitMs, 'live lose body', input => live.loseBody(input)),
+    ...(live.direct && { direct: boundedDirect(live.direct, waitMs) }),
+  }
+}
+
+function boundedDirect(direct: ConformanceDirect, waitMs: number): ConformanceDirect {
+  return {
+    handshake: direct.handshake,
+    admit: bounded(waitMs, 'direct admit', (label: string, handshake: string) =>
+      direct.admit(label, handshake),
+    ),
+    sessions: bounded(waitMs, 'direct sessions', input => direct.sessions(input)),
   }
 }
 

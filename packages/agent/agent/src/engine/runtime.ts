@@ -1,8 +1,16 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
+  LOOP_DEFINITION_CATALOG,
+  checkLoopGraph,
+  definitionLoopStanding,
   foldLoopRecord,
+  loopFit,
+  loopGraphNeeds,
+  loopLackText,
+  withLoopFacts,
   type Access,
   type Adoption,
+  type AgentAdoptions,
   type AgentExecutionHandle,
   type AgentExecutionId,
   type AgentHandle,
@@ -13,18 +21,23 @@ import {
   type AgentState,
   type Authority,
   type LoopAttendance,
-  type LoopDefinition,
+  type LoopLack,
+  type LoopNeeds,
+  type LoopStanding,
   type NestedActionAdmission,
   type Failure,
   type LoopFailure,
   type LoopJournalOpen,
+  type LoopRecordRead,
+  type LoopRecordView,
   type OriginalInputAcceptance,
   type Reply,
-  type ResolvedLoop,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { accessGuard, type AccessGuard } from '../access.ts'
 import { maxLoopCallsOf, maxWakeTransitionsOf } from '../configuration.ts'
+import { controlOperation } from '../control.ts'
+import { agentEvidence } from '../identities.ts'
 import { canonical } from '../canonical.ts'
 import type { AgentDependencies, AgentRuntimeOptions } from '../construction.ts'
 import { acceptanceOf, nextInitialHandoff, nonEmpty, rejectedInput } from '../initial-admission.ts'
@@ -33,21 +46,31 @@ import { nestedInbox } from '../nested-inbox.ts'
 import { withdrawRegistration } from '../registration.ts'
 import { creationRefusal } from '../creation.ts'
 import { submitAccepting, type Ended } from '../submit.ts'
-import { resolveLoop } from '../official-loop/index.ts'
+import { OFFICIAL_LOOP, resolveLoop } from '../official-loop/index.ts'
 import { releaseWaits } from './control-steps.ts'
-import { LoopDrive, type LoopEngineDependencies } from './drive.ts'
+import { liveLoopLacks } from './live-loops.ts'
+import {
+  LoopDrive,
+  drivenLoop,
+  type DrivenLoop,
+  type LoopEngineDependencies,
+  type LoopEnginePorts,
+} from './drive.ts'
 import { RuntimeSlot, type Attempt } from './slot.ts'
 
-export type LoopInvoke<P> = Parameters<AgentRuntime<P>['invoke']>[0] & Readonly<{ loop: string }>
+export type LoopInvoke<P> = Parameters<AgentRuntime<P>['invoke']>[0] &
+  Readonly<{ loop: string | Readonly<{ digest: string }> | null }>
 
 /** The runtime of the loop engine: an execution it opens is driven by the loop the session chose. */
 export type LoopRuntime<P> = AgentRuntimeControl<P> &
   Readonly<{
     nested: NestedActionAdmission<P>
-    observation: AgentHandle<P>
+    observation: Required<AgentHandle<P>>
     invoke(input: LoopInvoke<P>): Reply<AgentExecutionHandle<P>>
     resume(input: Parameters<AgentRuntime<P>['resume']>[0]): Reply<AgentExecutionHandle<P>>
-    close: AgentRuntime<P>['close']
+    close(
+      input: Parameters<AgentRuntime<P>['close']>[0] & Readonly<{ stuck: string | null }>,
+    ): ReturnType<AgentRuntime<P>['close']>
     /** Idle; reserved while an opening it submitted has an unknown commit; occupied by the execution it drives. */
     state(): AgentState
   }>
@@ -56,7 +79,12 @@ export type LoopRuntimeDependencies<P, B extends ContentBlock> = LoopEngineDepen
   Pick<AgentDependencies<P, B>, 'access' | 'registration'>
 
 export type LoopRuntimeReports = Readonly<{
-  stopped(execution: AgentExecutionId, failure: Failure | null, calls: number): void
+  stopped(
+    execution: AgentExecutionId,
+    failure: Failure | null,
+    calls: number,
+    closing: boolean,
+  ): void
   endedFailed(execution: AgentExecutionId, failure: LoopFailure): void
   waiting(execution: AgentExecutionId, failure: Unavailable, calls: number): void
   measure?: AgentMeasure
@@ -136,28 +164,97 @@ const endedReason = ({ kind }: Failure) =>
   kind === 'denied' || kind === 'invalid' ? ('denied' as const) : ('unavailable' as const)
 
 // Every initial input passes message admission before the execution opens with them.
-type Opening<P> = Readonly<{ request: LoopJournalOpen<P>; loop: ResolvedLoop; asked: string }>
+type Opening<P> = Readonly<{ request: LoopJournalOpen<P>; loop: DrivenLoop; asked: string }>
 
 const askedOf = <P>({ execution, initial, grant, loop }: LoopInvoke<P>): string =>
   canonical({ execution, initial, grant, loop })
 
-const NOT_CLOSING = 'the execution is not closing: it has no cancel and no end'
+export type LoopPin = Readonly<{ name: string; version: string }> | Readonly<{ digest: string }>
+type Found = Readonly<{ pin: LoopPin; loop: DrivenLoop }>
+type LoopSources<P> = Pick<LoopEnginePorts<P>, 'definitions' | 'graphs'>
+
+async function loopOf<P>(
+  { definitions, graphs }: LoopSources<P>,
+  at: Access<P>,
+  asked: Readonly<{ name: string; version?: string }> | Readonly<{ digest: string }>,
+  execution: AgentExecutionId | undefined,
+): Reply<Found> {
+  if ('digest' in asked) {
+    const { digest } = asked
+    const read = await graphs.read({ ...at, digest, ...(execution ? { execution } : {}) })
+    if ('failure' in read) return read
+    const checked = checkLoopGraph(read.ok, [])
+    if ('ok' in checked)
+      return succeed({ pin: { digest }, loop: { graph: checked.ok, points: [] } })
+    const diagnostic = `the graph ${digest} does not pass its check: ${checked.failure}`
+    return fail({ kind: 'unavailable', owner: 'loop-graphs', diagnostic })
+  }
+  const resolved = await resolveLoop(definitions, { ...at, ...asked })
+  if ('failure' in resolved) return resolved
+  const { name, version, definition } = resolved.ok
+  return succeed({ pin: { name, version }, loop: drivenLoop(definition) })
+}
+
+// AG-53, AG-66: judged once, here, before the adoption is written. The scope lists names: a graph handed in is not one.
+function unfitOf(
+  pin: LoopPin,
+  needs: LoopNeeds,
+  standing: LoopStanding,
+  live: readonly LoopLack[],
+): Failure | null {
+  const handed = 'digest' in pin
+  const fit = handed
+    ? loopFit(pin.digest, needs, { ...standing, scope: { kind: 'any' } })
+    : loopFit(pin.name, needs, standing)
+  const lacks = [...(fit.fits ? [] : fit.lacks), ...live]
+  if (lacks.length === 0) return null
+  const loop = handed ? `the loop graph ${pin.digest}` : `the loop ${pin.name}`
+  const diagnostic = `${loop} does not fit this Agent definition: ${lacks.map(loopLackText).join('; ')}`
+  return { kind: 'unavailable', owner: 'agent-definition', diagnostic }
+}
+
+const CLOSED_OPEN = 'the coordinator closed the Run of an execution with no cancel and no end'
+
+export type LoopChoosing<P> = Readonly<{ adoptions: AgentAdoptions<P>; loops: LoopSources<P> }>
+
+export async function chosenLoop<P>(
+  { adoptions, loops }: LoopChoosing<P>,
+  at: Access<P>,
+  definition: Adoption,
+  loop: LoopInvoke<P>['loop'],
+  execution?: AgentExecutionId | undefined,
+): Reply<Found & Readonly<{ standing: LoopStanding }>> {
+  const adopted = await adoptions.resolve({ ...at, adoption: definition })
+  if ('failure' in adopted) return adopted
+  const standing = definitionLoopStanding(adopted.ok.definition)
+  const chosen = loop ?? standing.default ?? OFFICIAL_LOOP.name
+  const asked = typeof chosen === 'string' ? { name: chosen } : chosen
+  const found = await loopOf(loops, at, asked, execution)
+  return 'failure' in found ? found : succeed({ ...found.ok, standing })
+}
 
 async function openingOf<P, B extends ContentBlock>(
   deps: LoopRuntimeDependencies<P, B>,
   input: LoopInvoke<P>,
   runtime: InvocationRuntime,
 ): Reply<Opening<P>> {
-  const { execution, operation, loop, principal, tenant } = input
-  const resolved = await resolveLoop(deps.loops.definitions, { principal, tenant, name: loop })
-  if ('failure' in resolved) return resolved
+  const { execution, operation, principal, tenant } = input
+  const at = { principal, tenant }
+  const found = await chosenLoop(deps, at, runtime.definition, input.loop, execution)
+  if ('failure' in found) return found
+  const { pin, loop, standing } = found.ok
+  const needs = loopGraphNeeds(loop.graph, LOOP_DEFINITION_CATALOG)
+  const { definitions, modelKinds, workflows } = needs
+  const asks = { definitions, modelKinds, workflows }
+  const given = await deps.loops.definitions.facts({ principal, tenant, asks })
+  if ('failure' in given) return given
+  const live = await liveLoopLacks(deps.loops.definitions, { principal, tenant }, loop.graph)
+  if ('failure' in live) return live
+  const unfit = unfitOf(pin, needs, withLoopFacts(standing, given.ok), live.ok)
+  if (unfit !== null) return fail(unfit)
   const originals = await originalsOf(deps, input, runtime)
   if ('failure' in originals) return originals
-  const adoption = {
-    name: loop,
-    version: resolved.ok.version,
-    attendance: input.attendance,
-  }
+  const adoption = { ...pin, attendance: input.attendance, closing: input.closing ?? 'custody' }
   const request = {
     principal,
     tenant,
@@ -167,7 +264,7 @@ async function openingOf<P, B extends ContentBlock>(
     runtime,
     adoption,
   }
-  return succeed({ request, loop: resolved.ok, asked: askedOf(input) })
+  return succeed({ request, loop, asked: askedOf(input) })
 }
 
 async function originalsOf<P, B extends ContentBlock>(
@@ -206,12 +303,13 @@ function drivesOf<P, B extends ContentBlock>(
   reports: LoopRuntimeReports,
   measurer: AgentMeasurer,
   inbox: ReturnType<typeof nestedInbox>,
+  stood: () => void,
 ) {
   return (
     access: Access<P>,
     execution: AgentExecutionId,
     authority: Authority,
-    { definition }: Readonly<{ definition: LoopDefinition }>,
+    loop: DrivenLoop,
     attendance: LoopAttendance,
     closes: boolean,
   ) =>
@@ -222,7 +320,7 @@ function drivesOf<P, B extends ContentBlock>(
       scope: binding.scope,
       definition: binding.definition,
       jointCommits: configuration.jointCommits,
-      loop: definition,
+      loop,
       attendance,
       closes,
       backoffMs: configuration.denialBackoffMs,
@@ -234,6 +332,7 @@ function drivesOf<P, B extends ContentBlock>(
       nested: () => inbox.pending(execution),
       endedFailed: failure => reports.endedFailed(execution, failure),
       waiting: (failure, calls) => reports.waiting(execution, failure, calls),
+      stood,
       measurer,
     })
 }
@@ -300,14 +399,14 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     instance,
     (execution, drive, failure) => {
       inbox.stopped(execution)
-      reports.stopped(execution, failure, drive.reached)
+      reports.stopped(execution, failure, drive.reached, drive.closingOut)
     },
   )
   const inbox = nestedInbox(
     execution => slot.driveOf(execution) !== undefined,
     execution => slot.driveOf(execution)?.poke(),
   )
-  const driveOf = drivesOf(deps, options, reports, measurer, inbox)
+  const driveOf = drivesOf(deps, options, reports, measurer, inbox, () => slot.wake())
 
   const ended: Ended<P> = async at => {
     const read = await deps.loops.journal.loadLoop(at)
@@ -373,7 +472,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     async close(input) {
       const target = { kind: 'execution', execution: input.execution } as const
       const passed = await guard(input, 'resume', target)
-      return 'failure' in passed ? passed : closeOut(deps.loops, driveOf, slot, input)
+      return 'failure' in passed ? passed : closeOut(deps, driveOf, slot, input)
     },
     quiesce: input => {
       const { principal, tenant, operation, reason } = input
@@ -399,6 +498,11 @@ export function createLoopRuntime<P, B extends ContentBlock>(
         const passed = await guard(input, 'observe', { kind: 'instance', instance })
         if ('failure' in passed) return yield { kind: 'ended', reason: endedReason(passed.failure) }
         yield* slot.observe(input.signal)
+      },
+      async *standing(input) {
+        const passed = await guard(input, 'observe', { kind: 'instance', instance })
+        if ('failure' in passed) return yield { kind: 'ended', reason: endedReason(passed.failure) }
+        yield* slot.standings(input.execution, input.signal)
       },
     },
     state: () => slot.state(),
@@ -429,44 +533,77 @@ export function createLoopRuntime<P, B extends ContentBlock>(
   }
 }
 
-async function recorded<P, B extends ContentBlock>(
-  { journal, definitions }: LoopRuntimeDependencies<P, B>['loops'],
+async function folded<P>(
+  loops: Pick<LoopEnginePorts<P>, 'journal'>,
   at: Access<P>,
   execution: AgentExecutionId,
 ) {
-  const read = await journal.loadLoop({ ...at, execution })
+  const read = await loops.journal.loadLoop({ ...at, execution })
   if ('failure' in read) return read
-  const folded = foldLoopRecord(read.ok.entries)
-  if (!('ok' in folded)) {
-    const reason = `the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`
-    return fail<Failure>({ kind: 'invalid', field: 'execution', reason })
-  }
-  const { name, version } = folded.ok.adoption
-  const loop = await resolveLoop(definitions, { ...at, name, version })
-  if ('failure' in loop) return loop
-  return succeed({ read: read.ok, view: folded.ok, loop: loop.ok })
+  const view = foldLoopRecord(read.ok.entries)
+  if ('ok' in view) return succeed({ read: read.ok, view: view.ok })
+  const reason = `the loop record breaks ${view.failure.rule} at ${view.failure.at}`
+  return fail<Failure>({ kind: 'invalid', field: 'execution', reason })
+}
+
+export async function recorded<P>(
+  loops: LoopSources<P> & Pick<LoopEnginePorts<P>, 'journal'>,
+  at: Access<P>,
+  execution: AgentExecutionId,
+) {
+  const found = await folded(loops, at, execution)
+  return 'failure' in found ? found : driven(loops, at, found.ok, execution)
+}
+
+async function driven<P>(
+  loops: LoopSources<P>,
+  at: Access<P>,
+  { read, view }: Readonly<{ read: LoopRecordRead; view: LoopRecordView }>,
+  execution: AgentExecutionId,
+) {
+  const { attendance: _attendance, closing: _closing, ...pin } = view.adoption
+  const found = await loopOf(loops, at, pin, execution)
+  if ('failure' in found) return found
+  return succeed({ read, view, loop: found.ok.loop })
 }
 
 async function closeOut<P, B extends ContentBlock>(
-  loops: LoopRuntimeDependencies<P, B>['loops'],
+  { loops, journal }: Pick<LoopRuntimeDependencies<P, B>, 'loops' | 'journal'>,
   driveOf: ReturnType<typeof drivesOf<P, B>>,
   slot: RuntimeSlot<LoopDrive<P, B>, Opening<P>>,
-  { principal, tenant, execution }: Parameters<LoopRuntime<P>['close']>[0],
+  { principal, tenant, execution, stuck }: Parameters<LoopRuntime<P>['close']>[0],
 ): ReturnType<LoopRuntime<P>['close']> {
   const at = { principal, tenant }
-  const found = await recorded(loops, at, execution)
-  if ('failure' in found)
-    return found.failure.kind === 'terminal' ? succeed({ kind: 'settled' }) : found
-  const { read, view, loop } = found.ok
+  const closing = succeed({ kind: 'closing' } as const)
+  const abandon = async (reason: string): ReturnType<LoopRuntime<P>['close']> => {
+    const answered = await journal.abandon({
+      ...at,
+      execution,
+      operation: controlOperation(execution, 'loop', 'abandon'),
+      cause: agentEvidence(`${execution}/abandoned`, reason),
+    })
+    return 'ok' in answered || answered.failure.kind === 'terminal' ? closing : answered
+  }
+  const record = await folded(loops, at, execution)
+  if ('failure' in record) {
+    if (record.failure.kind === 'terminal') return succeed({ kind: 'settled' })
+    return record.failure.kind === 'invalid' ? abandon(record.failure.reason) : record
+  }
+  const { read, view } = record.ok
+  const abandoned = read.state.kind === 'ended' && view.state.kind !== 'finished'
+  if (abandoned) return closing
   const cancelling = read.controls.some(control => control.command.kind === 'cancel')
-  if (view.state.kind === 'open' && !cancelling)
-    return fail({ kind: 'invalid', field: 'execution', reason: NOT_CLOSING })
+  if (view.state.kind === 'open' && !cancelling) return abandon(CLOSED_OPEN)
   const unobserved = view.passes.some(
     pass => pass.point === 'after_terminal' && pass.outcome === null,
   )
-  if (view.state.kind === 'finished' && !unobserved) return succeed({ kind: 'closing' })
+  const waits = view.state.kind === 'finished' && !unobserved
+  if (stuck !== null && !waits) return abandon(stuck)
+  const found = await driven(loops, at, record.ok, execution)
+  if ('failure' in found) return found
+  if (waits) return closing
   const { attendance } = view.adoption
-  const drive = driveOf(at, execution, read.lastAttachment, loop, attendance, true)
+  const drive = driveOf(at, execution, read.lastAttachment, found.ok.loop, attendance, true)
   const taken = slot.close(execution, drive)
-  return 'failure' in taken ? taken : succeed({ kind: 'closing' })
+  return 'failure' in taken ? taken : closing
 }

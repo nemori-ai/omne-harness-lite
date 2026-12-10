@@ -1,12 +1,43 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import type { LoopEngineState, LoopRegionState } from '../../src/graph-engine/index.ts'
+import type { LoopExitCount, LoopRegion } from '@omne-harness/agent-contract'
+import {
+  exitCounts,
+  step,
+  type LoopEngineState,
+  type LoopRegionState,
+} from '../../src/graph-engine/index.ts'
+import { mapAt } from '../../src/graph-engine/state.ts'
 import { picksArb, regionArb } from './arbitrary.ts'
 import { graphOf } from './representative.ts'
-import { begin, feed, run, standingOf, standings, type Trace } from './support.ts'
+import { begin, BUDGET, feed, run, standingOf, standings, type Trace } from './support.ts'
 
 const RUNS = { seed: 20261203, numRuns: 300 }
 const graphs = regionArb().map(graphOf)
+
+/** The regions that stand off their start with no counted way into the node they stand on. */
+function unentered(
+  graph: LoopRegion,
+  region: LoopRegionState,
+  path: string,
+  counts: readonly LoopExitCount[],
+): string[] {
+  const at = `${path}${region.node}`
+  const inside = ({ node }: LoopExitCount) =>
+    node.startsWith(path) && !node.slice(path.length).includes('/')
+  const entered =
+    region.node === graph.start ||
+    counts.some(count => inside(count) && count.to === region.node && count.times > 0)
+  const own = entered ? [] : [at]
+  if (region.waiting.for !== 'shares') return own
+  const { body } = mapAt(graph, region.node)
+  return [
+    ...own,
+    ...Object.values(region.waiting.open).flatMap(({ region: share }) =>
+      unentered(body, share, `${at}/`, counts),
+    ),
+  ]
+}
 
 describe('the engine on any graph the check accepts', () => {
   it('takes every answer a waiting call may be given, and waits for some call until it fails', () => {
@@ -25,6 +56,41 @@ describe('the engine on any graph the check accepts', () => {
           )
           expect(trace.waiting.length).toBeGreaterThan(0)
         }
+      }),
+      RUNS,
+    )
+  })
+
+  it('counts a way into every node a region stands on but its start, so the path walked reaches where it stands (C406)', () => {
+    fc.assert(
+      fc.property(graphs, picksArb, (graph, picks) => {
+        for (const trace of run(graph, picks))
+          if (trace.state.fault === null)
+            expect(unentered(graph, trace.state.root, '', exitCounts(graph, trace.state))).toEqual(
+              [],
+            )
+      }),
+      RUNS,
+    )
+  })
+
+  it('negative control: counts that missed every way tell some run standing off its start', () => {
+    const off = fc
+      .sample(fc.tuple(graphs, picksArb), RUNS)
+      .flatMap(([graph, picks]) => run(graph, picks).map(trace => ({ graph, trace })))
+      .filter(({ graph, trace }) => {
+        const none = exitCounts(graph, trace.state).map(count => ({ ...count, times: 0 }))
+        return unentered(graph, trace.state.root, '', none).length > 0
+      })
+    expect(off.length).toBeGreaterThan(100)
+  })
+
+  it('takes the answer of a call at most once: a call it was fed is refused whenever it is fed again (AG-60)', () => {
+    fc.assert(
+      fc.property(graphs, picksArb, (graph, picks) => {
+        for (const trace of run(graph, picks))
+          for (const fed of trace.fed)
+            expect(step(graph, trace.state, fed, BUDGET)).toHaveProperty('failure')
       }),
       RUNS,
     )

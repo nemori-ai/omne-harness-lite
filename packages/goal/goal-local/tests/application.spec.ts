@@ -3,6 +3,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createGoalLocalApplication, GoalPolicyError } from '@omne-harness/goal-local'
 import {
+  CHECKED,
+  examined,
   fakePorts,
   openApplication,
   optionsOf,
@@ -10,6 +12,7 @@ import {
   SESSION,
   SET,
   settled,
+  SNAKE,
   T1,
 } from './fixture.ts'
 import { openSqlWorld, type SqlWorld } from './storage/world.ts'
@@ -74,6 +77,88 @@ describe('the local provider', () => {
     expect(woken.at(-1)).toMatchObject({ kind: 'resume', session: SESSION })
     expect(await sql.store.owing(T1)).toEqual({ kind: 'read', value: [] })
     await second.application.close()
+  })
+
+  it('settles what a goal owes only in the process that owns the tenant', async () => {
+    const sql = await world()
+    const theirs = fakePorts()
+    const mine = fakePorts()
+    theirs.sessions.sendNext('unknown')
+    const other = optionsOf(sql, theirs, {
+      ports: { ...theirs, owns: () => Promise.resolve(false) },
+    })
+    const elsewhere = await createGoalLocalApplication(other.options)
+    await elsewhere.goals.write(OWNER, SET)
+    const sentThere = theirs.sessions.woken.length
+    expect(await sql.store.owing(T1)).toMatchObject({ kind: 'read', value: [{ session: SESSION }] })
+    other.manual.fire()
+    await settled()
+    await elsewhere.scan()
+    expect(theirs.sessions.woken).toHaveLength(sentThere)
+    expect(await sql.store.owing(T1)).toMatchObject({ kind: 'read', value: [{ session: SESSION }] })
+
+    const owning = optionsOf(sql, mine, { ports: { ...mine, owns: () => Promise.resolve(true) } })
+    const here = await createGoalLocalApplication(owning.options)
+    expect(mine.sessions.woken.map(wake => wake.request)).toEqual(['start/1/1'])
+    expect(await sql.store.owing(T1)).toEqual({ kind: 'read', value: [] })
+    await elsewhere.close()
+    await here.close()
+  })
+
+  it('hands a batch over only in the process that owns the tenant: a write elsewhere leaves it owed', async () => {
+    const sql = await world()
+    const theirs = examined(fakePorts())
+    const mine = examined(fakePorts())
+    const other = optionsOf(sql, theirs, {
+      ports: { ...theirs, owns: () => Promise.resolve(false) },
+    })
+    const elsewhere = await createGoalLocalApplication(other.options)
+    await elsewhere.goals.write(OWNER, { ...SET, proposal: { kind: 'set', draft: SNAKE } })
+    const ended = await elsewhere.checking.observe({ tenant: T1, subject: 'check' }, CHECKED)
+    expect(ended).toMatchObject({ kind: 'done', value: { kind: 'pass' } })
+    expect(theirs.examining.handed).toEqual([])
+    expect(await sql.store.owing(T1)).toMatchObject({ kind: 'read', value: [{ session: SESSION }] })
+
+    const owning = optionsOf(sql, mine, { ports: { ...mine, owns: () => Promise.resolve(true) } })
+    const here = await createGoalLocalApplication(owning.options)
+    expect(mine.examining.handed).toHaveLength(1)
+    expect(theirs.examining.handed).toEqual([])
+    await elsewhere.close()
+    await here.close()
+  })
+
+  it('reads the registry of a tenant that owes nothing once, and again only after something was done there', async () => {
+    const sql = await world()
+    const ports = fakePorts()
+    let reads = 0
+    const storage = new Proxy(sql.storage, {
+      get(target, key, receiver) {
+        if (key !== 'read') return Reflect.get(target, key, receiver) as unknown
+        return (...args: Parameters<typeof target.read>) => {
+          reads += 1
+          return target.read(...args)
+        }
+      },
+    })
+    const { options, manual } = optionsOf(sql, ports, {
+      sql: { storage, bind: tenant => sql.bind(tenant), tenants: async () => [T1] },
+    })
+    const application = await createGoalLocalApplication(options)
+    const round = async () => {
+      const before = reads
+      manual.fire()
+      await settled()
+      return reads - before
+    }
+    expect(reads).toBe(1)
+    expect([await round(), await round(), await round()]).toEqual([0, 0, 0])
+    ports.sessions.sendNext('unknown')
+    await application.goals.write(OWNER, SET)
+    expect(await round()).toBeGreaterThan(0)
+    expect(await sql.store.owing(T1)).toEqual({ kind: 'read', value: [] })
+    await round()
+    expect(await round()).toBe(0)
+    await application.close()
   })
 
   it('once closing began it admits nothing and settles no goal', async () => {

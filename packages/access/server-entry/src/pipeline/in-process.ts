@@ -1,8 +1,13 @@
 import { issuedFor } from './acting.ts'
 import type {
   AccessIdentity,
+  CallerToKeep,
+  CallerTokens,
+  CredentialedCall,
   InProcessAnswer,
   InProcessCall,
+  KeptCaller,
+  LoginResult,
   LoginIdentity,
   Principal,
 } from '@omne-harness/access-cordis-contract'
@@ -34,17 +39,35 @@ const answered = (outcome: string, body?: unknown): InProcessAnswer => ({
   body,
 })
 
-async function identified(
+type Called = Readonly<{
+  protocol: InProcessCall['protocol']
+  operation: string
+  body: unknown
+  tenant: string
+  id: string
+}>
+
+/** How a call made in process says who it is for: the login it was recognised by, found again. */
+type Recognise<C extends Called> = (port: AccessIdentity, call: C) => Promise<LoginResult>
+
+const resumed: Recognise<InProcessCall> = (port, call) => port.resumeLogin(call.login, call.tenant)
+const sealedBy =
+  (tokens: CallerTokens): Recognise<CredentialedCall> =>
+  (_port, call) =>
+    tokens.identify(call.token, call.tenant)
+
+async function identified<C extends Called>(
   rule: OperationContract['identity'],
   port: AccessIdentity,
-  call: InProcessCall,
+  call: C,
+  recognise: Recognise<C>,
 ): Promise<Identified> {
   if (rule === 'none') return { kind: 'caller', principal: undefined }
   try {
-    const resumed = await port.resumeLogin(call.login, call.tenant)
-    if (resumed.outcome !== 'identified') return failed(resumed.outcome)
-    if (rule === 'login') return { kind: 'caller', principal: resumed.login }
-    const acting = await port.actFor(resumed.login, call.tenant)
+    const recognised = await recognise(port, call)
+    if (recognised.outcome !== 'identified') return failed(recognised.outcome)
+    if (rule === 'login') return { kind: 'caller', principal: recognised.login }
+    const acting = await port.actFor(recognised.login, call.tenant)
     if (acting.outcome !== 'issued') return failed(acting.outcome)
     issuedFor(acting.principal, call.tenant)
     return { kind: 'caller', principal: acting.principal }
@@ -93,10 +116,39 @@ export function createInProcessCalls(
   access: PipelineAccess,
   settings: Limits,
 ): (call: InProcessCall) => Promise<InProcessAnswer> {
+  return inProcessCalls(access, settings, resumed)
+}
+
+/** The same, for a caller that holds a caller token: the login the host sealed into it is resumed for the tenant it was sealed for. */
+export function createCredentialCalls(
+  access: PipelineAccess,
+  settings: Limits,
+): (call: CredentialedCall) => Promise<InProcessAnswer> {
+  return inProcessCalls(access, settings, sealedBy(access.callerTokens))
+}
+
+/** Seals the caller a port was opened for into a caller token; an identity that cannot answer now is unavailable. */
+export function createCallerKeeping(
+  access: PipelineAccess,
+): (caller: CallerToKeep) => Promise<KeptCaller> {
+  return async ({ principal, tenant }) => {
+    try {
+      return await access.callerTokens.keep(principal, tenant)
+    } catch {
+      return { outcome: 'basis-unavailable' }
+    }
+  }
+}
+
+function inProcessCalls<C extends Called>(
+  access: PipelineAccess,
+  settings: Limits,
+  recognise: Recognise<C>,
+): (call: C) => Promise<InProcessAnswer> {
   const clock = access.clock ?? systemClock
-  const actsFor = async (call: InProcessCall): Promise<boolean> =>
-    (await identified('acting-tenant', access.identity, call)).kind === 'caller'
-  const enter = async (call: InProcessCall): Promise<Entered | Refusal> => {
+  const actsFor = async (call: C): Promise<boolean> =>
+    (await identified('acting-tenant', access.identity, call, recognise)).kind === 'caller'
+  const enter = async (call: C): Promise<Entered | Refusal> => {
     const first = access.registry.enter(call.protocol, call.operation)
     if (!('refused' in first) || first.refused !== 'not-mounted') return first
     if (access.tenantScope === undefined || !(await actsFor(call))) return first
@@ -117,7 +169,7 @@ export function createInProcessCalls(
     }
     const { contract } = member
     const limits = settings.readLimits(settings.bodyLimits[contract.limit])
-    const caller = await identified(contract.identity, access.identity, call)
+    const caller = await identified(contract.identity, access.identity, call, recognise)
     if (caller.kind !== 'caller') {
       entered.leave()
       return answered(caller.kind === 'refused' ? 'denied' : 'basis-unavailable')

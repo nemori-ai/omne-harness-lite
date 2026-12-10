@@ -50,6 +50,7 @@ function configWith(overrides: Partial<PiTransportConfig> = {}): PiTransportConf
     },
     credential: { read: () => new Map([['apiKey', 'test-secret']]) },
     limits: LIMITS,
+    now: () => Date.now(),
     ...overrides,
   }
 }
@@ -297,7 +298,7 @@ describe('constructing the transport', () => {
       },
     }
     expect(() => createPiTransport(configWith({ routes }))).toThrow(
-      'the decisions endpoint accepts one whole response',
+      'the decisions endpoint does not read an event stream',
     )
   })
 

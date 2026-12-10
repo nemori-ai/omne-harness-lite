@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { SubscriptionKey } from '@omne-harness/mcp-contract/provider'
+import type { EventConsumer, SubscriptionKey } from '@omne-harness/mcp-contract/provider'
 import { createMemoryEventRecords, jsonOf, millisOf } from '@omne-harness/mcp-contract/testing'
 import { alice, home } from './doubles/identities.ts'
 import { desk, eventOf, eventWorld, offering, settle, typeOf } from './doubles/events.ts'
@@ -703,4 +703,91 @@ it('a poll answer that says some were missed leaves a gap before its events; an 
   })
   await settle()
   expect(await readIds(made)).toEqual(['gap:peer-truncated', 'a'])
+})
+
+describe('two processes over one storage: a tenant’s events are received by the one whose consumer takes them', () => {
+  function pair() {
+    const heard = { here: [] as string[], elsewhere: [] as string[] }
+    const consumerOf = (side: 'here' | 'elsewhere', mine: boolean): EventConsumer => ({
+      receives: async () => mine,
+      async deliver(_ref, events) {
+        heard[side].push(...events.map(event => event.eventId))
+        return 'accepted'
+      },
+      async report(_ref, notice) {
+        heard[side].push(`told:${notice.kind}`)
+        return 'accepted'
+      },
+    })
+    const here = eventWorld({
+      script: listed(typeOf('incident.created')),
+      consumer: consumerOf('here', true),
+    })
+    const elsewhere = eventWorld({
+      script: listed(typeOf('incident.created')),
+      records: here.records,
+      eventStore: here.eventStore,
+      consumer: consumerOf('elsewhere', false),
+    })
+    opened.push(here, elsewhere)
+    return { here, elsewhere, heard }
+  }
+
+  it('the other process writes the subscription and opens no stream, on subscribing, listing or reading; the receiver takes it up at its next list and says what came before that may have been missed, and what it stores the other reads', async () => {
+    const { here, elsewhere, heard } = pair()
+    expect(await elsewhere.services.subscriptions.subscribe(alice, desk, created)).toMatchObject({
+      ok: { state: 'receiving', subscribers: 1 },
+    })
+    await settle()
+    await elsewhere.services.subscriptions.list(alice, desk)
+    expect(await readIds(elsewhere)).toEqual([])
+    await settle()
+    expect(elsewhere.streams).toEqual([])
+    expect(elsewhere.polls).toEqual([])
+
+    await here.services.subscriptions.list(alice, desk)
+    await settle()
+    expect(here.streams).toHaveLength(1)
+    here.streams[0]?.send({ kind: 'active', cursor: 'c0', truncated: false, heartbeatMs: 0 })
+    here.streams[0]?.send({ kind: 'event', event: eventOf('a'), cursor: 'c1' })
+    await settle()
+    expect(await readIds(elsewhere)).toEqual(['gap:possibly-missed', 'a'])
+    await settle()
+    expect(heard).toEqual({ here: ['told:gap', 'a'], elsewhere: [] })
+    expect(elsewhere.streams).toEqual([])
+  })
+
+  it('the other process hands nothing of a terminated subscription to its consumer either', async () => {
+    const { here, elsewhere, heard } = pair()
+    await here.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    here.streams[0]?.send({ kind: 'active', cursor: 'c0', truncated: false, heartbeatMs: 0 })
+    here.streams[0]?.send({ kind: 'event', event: eventOf('a'), cursor: 'c1' })
+    await settle()
+    expect(heard.here).toEqual(['a'])
+    await here.records.end(KEY, 'refused', '2026-01-01T00:00:00.000Z')
+    await elsewhere.services.subscriptions.list(alice, desk)
+    await settle()
+    expect(heard.elsewhere).toEqual([])
+    await here.services.subscriptions.list(alice, desk)
+    await settle()
+    expect(heard.here).toEqual(['a', 'told:terminated'])
+  })
+
+  it('a consumer that cannot say whose the tenant is, is taken as not this process’s: nothing is opened', async () => {
+    const made = eventWorld({
+      script: listed(typeOf('incident.created')),
+      consumer: {
+        receives: async () => {
+          throw new Error('the storage service is away')
+        },
+        deliver: async () => 'accepted',
+        report: async () => 'accepted',
+      },
+    })
+    opened.push(made)
+    await made.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    expect(made.streams).toEqual([])
+  })
 })

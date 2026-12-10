@@ -28,13 +28,19 @@ import {
 import type { TiktokenExecutor } from '@omne-harness/tokenizer-tiktoken'
 import { modelTokenizersKey, type ModelTokenizers } from '@omne-harness/tokenizer-tiktoken/cordis'
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
-import { storageKey, slotDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  sessionDomainLookupKey,
+  slotDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
+import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
 import { currentForReader } from '../../entry/runtime-context-trust.ts'
 import { mountReads } from './diagnostics.ts'
 import { toolResultDisclosureOf } from '../../model/tool-result-disclosure.ts'
 import { agentCustodyOf, createModelEvidence } from '../../model/evidence.ts'
 import { compactionEvidenceOf } from '../../model/compaction-evidence.ts'
-import { modelRecordsPortOf } from '../../model/ports.ts'
+import { layModelCrossingGround, modelRecordsPortOf } from '../../model/ports.ts'
 import { observationTiming } from '../../model/observation.ts'
 import { createModelQualification } from '../../model/qualification.ts'
 import { officialSendSources } from '../../model/sources.ts'
@@ -44,7 +50,9 @@ import { defineRow } from '../../row.ts'
 import { providerRoutes } from '../../assets/model-providers.ts'
 import { credentialLayerSupplier } from '../../model/credential-layer.ts'
 import { SLOT_DOMAIN_PARTICIPANTS, compositeManifestDigest } from '../session-storage/composite.ts'
+import { sessionOfExecution } from '../session-adapters/run-of-execution.ts'
 import { storageCatalog } from '../storage/catalog.ts'
+import { LIVE_OPEN_MS } from '../../local/operator-defaults.ts'
 import { modelRecordsConfig, type ModelRecordsConfig } from './config.ts'
 import { slot } from './slot.ts'
 
@@ -97,19 +105,53 @@ function recordsManifestDigest(): string {
   return manifest.digest
 }
 
+function layCrossingGround(ctx: Context): void {
+  const storage = ctx.get(storageKey) as SqlStorage
+  const ground: Parameters<typeof layModelCrossingGround>[1] = {
+    peers: unitPeersOf(storage),
+    sessionOfExecution: (tenant, execution) =>
+      sessionOfExecution(
+        {
+          storage,
+          tenantDomainLookup: ctx.get(tenantDomainLookupKey, false) ?? undefined,
+          sessionDomains: ctx.get(sessionDomainLookupKey, false) ?? undefined,
+        },
+        tenant,
+        execution,
+      ),
+  }
+  ctx.effect(() => layModelCrossingGround(ctx, ground), 'model-records.crossing')
+}
+
 /** `adopt` is the assembly's evidence that no other process holds a call this run has no record of. */
 export type ModelRecordsRowInput = Readonly<{ adopt?: ModelInitialRunAdopt }>
+
+function installedPortOf(ctx: Context): NonNullable<ReturnType<typeof modelRecordsPortOf>> {
+  const port = modelRecordsPortOf(ctx)
+  if (port === undefined)
+    throw new Error(
+      'model-records: the modelHostAuthority entry object of this release is not installed',
+    )
+  return port
+}
+
+type Tokenizers = { port: ModelTokenizers | undefined }
+
+function tokenizersIn(held: Tokenizers): Pick<TiktokenExecutor, 'acquire'> {
+  return {
+    acquire: (definition, signal) =>
+      held.port?.acquire(definition, signal) ?? {
+        failure: { kind: 'unavailable', diagnostic: 'tokenizer-provider-unavailable' },
+      },
+  }
+}
 
 function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelRecordsRowInput): void {
   const toolResults = toolResultDisclosureOf(ctx)
   // Only a chat request carries tool results; a request of another kind discloses none.
   const requestDisclosure: RequestDisclosure = request =>
     request.kind === 'llm' ? toolResults(request) : null
-  const port = modelRecordsPortOf(ctx)
-  if (port === undefined)
-    throw new Error(
-      'model-records: the modelHostAuthority entry object of this release is not installed',
-    )
+  const port = installedPortOf(ctx)
   const manifestDigest = recordsManifestDigest()
   const given = injected(ctx)
   const pass = outboundGateOf(ctx)
@@ -127,7 +169,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
   })
   const { sendStage } = config.app
   const sendCredential: { port: CredentialPort | undefined } = { port: undefined }
-  const sendTokenizers: { port: ModelTokenizers | undefined } = { port: undefined }
+  const sendTokenizers: Tokenizers = { port: undefined }
   const Records = createSqlModelRecordsPlugin<unknown, ModelSendStageSettings>({
     inject: [...INJECT],
     resolve: () => ({
@@ -172,16 +214,11 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
         live.initial = undefined
         handle.detach()
       })
-      const executor: Pick<TiktokenExecutor, 'acquire'> = {
-        acquire: (definition, signal) =>
-          sendTokenizers.port?.acquire(definition, signal) ?? {
-            failure: { kind: 'unavailable', diagnostic: 'tokenizer-provider-unavailable' },
-          },
-      }
       const Stage = createModelSendStagePlugin<unknown>({
         requestDisclosure,
-        families: releaseFamilies(sendStage.preparation, executor),
+        families: releaseFamilies(sendStage.preparation, tokenizersIn(sendTokenizers)),
         coordinator,
+        clock: given.modelClock,
         materialization: {
           maxRecords: sendStage.materialization.maxRecords,
           execution: qualification.authority.execution,
@@ -203,6 +240,12 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
           ...(sendStage.transportLimits.maxProductBytes === undefined
             ? {}
             : { maxProductBytes: sendStage.transportLimits.maxProductBytes }),
+          ...(sendStage.transportLimits.maxDownloadBytes === undefined
+            ? {}
+            : { maxDownloadBytes: sendStage.transportLimits.maxDownloadBytes }),
+          ...(sendStage.transportLimits.maxRequestBytes === undefined
+            ? {}
+            : { maxRequestBytes: sendStage.transportLimits.maxRequestBytes }),
         },
         preparation: {
           maxCitedCalls: sendStage.preparation.maxCitedCalls,
@@ -210,6 +253,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
         },
         executionChannel: () => handle.executionChannel(),
         beforeStart: ({ tenant }) => pass(scopeOfTenant(tenant)),
+        handshakeWait: { ms: LIVE_OPEN_MS, now: () => given.modelClock.now() },
         installMaterialization: materialization.install,
         installReceive: receive.install,
       })
@@ -250,6 +294,7 @@ const recordsPlugin = (input: ModelRecordsRowInput): Plugin.Object => ({
   inject: [...INJECT],
   Config: modelRecordsConfig,
   apply(ctx: Context, config: ModelRecordsConfig) {
+    layCrossingGround(ctx)
     mountRecords(ctx, config, input)
   },
 })

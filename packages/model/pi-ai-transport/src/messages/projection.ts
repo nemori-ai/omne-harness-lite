@@ -98,6 +98,10 @@ function contentJson(
   if (!block.visibility.toModel) return { ok: null }
   if (block.kind === 'text') return { ok: object({ type: text('text'), text: text(block.text) }) }
   if (block.kind === 'file') return documentJson(block, path, input)
+  if (block.kind === 'image' && 'ref' in block) {
+    const left = input.media.omitted(block)
+    if (left !== null) return { ok: object({ type: text('text'), text: text(left) }) }
+  }
   const sent = sentImage(block, input.record.wire.image?.mediaTypes, input.media)
   if (sent === null) return unsupported(path, input.adapter)
   const source = object({

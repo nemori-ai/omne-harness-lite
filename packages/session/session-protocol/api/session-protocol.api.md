@@ -279,7 +279,15 @@ export declare const sessionProtocol: {
                     readonly limit: number;
                     readonly resource: "input-bytes" | "pending-inputs";
                 }>;
-                readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly loop?: {
+                        readonly detail: string | null;
+                        readonly reason: "disabled" | "not-allowed" | "unfit" | "unknown-name";
+                    };
+                    readonly model?: {
+                        readonly reason: "effort-without-model" | "unsupported-effort";
+                    };
+                }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
@@ -292,8 +300,10 @@ export declare const sessionProtocol: {
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly createCallId: string;
                 readonly definition?: string;
+                readonly loop?: string;
                 readonly model?: string;
                 readonly purpose: string;
+                readonly reasoningEffort?: "high" | "low" | "medium" | "xhigh";
                 readonly resource?: {
                     readonly instance: string;
                     readonly kind: "workspace";
@@ -434,6 +444,28 @@ export declare const sessionProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
             readonly countsAsAccess: true;
+        };
+        readonly 'withdraw-input': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly kind: "already-accepted" | "withdrawn";
+                    readonly recovered: boolean;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: "login";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly acceptId: string;
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly countsAsAccess: true;
+            readonly since: 7;
         };
         readonly 'read-history': {
             readonly outcomes: {
@@ -1203,6 +1235,7 @@ export declare const sessionProtocol: {
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
                     readonly detail: string | null;
                     readonly reason: "disabled" | "unknown-name";
+                    readonly refusal?: "disabled" | "not-allowed" | "unfit" | "unknown-name";
                 }>;
                 readonly archived: import("@omne-harness/public-contract").Codec<{}>;
                 readonly frozen: import("@omne-harness/public-contract").Codec<{}>;
@@ -1230,6 +1263,7 @@ export declare const sessionProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly loop: string | null;
                     readonly revision: string;
+                    readonly selected?: "graph" | "named" | "none";
                 }>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;
@@ -1245,6 +1279,28 @@ export declare const sessionProtocol: {
             }>;
             readonly countsAsAccess: true;
             readonly since: 6;
+        };
+        readonly 'read-call-record': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly answer: import("@omne-harness/json-text").JsonValue;
+                    readonly request: import("@omne-harness/json-text").JsonValue;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "login";
+            readonly effect: "read";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly entry: string;
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly countsAsAccess: true;
+            readonly since: 11;
         };
     };
     readonly name: "session";

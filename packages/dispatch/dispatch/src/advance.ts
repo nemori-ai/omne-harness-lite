@@ -1,5 +1,6 @@
 import {
   deliveryDue,
+  isOpen,
   noticeDue,
   settleNotice,
   settleSecondPlace,
@@ -32,18 +33,21 @@ const outcomeOf = (dispatch: Dispatch): WaitOutcome => ({
   report: dispatch.report,
   failure: dispatch.failure,
   expectation: dispatch.expectation,
+  shape: dispatch.shape,
+  interrupted: dispatch.interrupted,
 })
 
 const endOf = (fate: InputFate): DispatchEvent | null => {
   if (fate.kind === 'ended') return { kind: 'run-ended', reply: fate.reply }
-  if (fate.kind === 'failed' || fate.kind === 'cancelled')
-    return { kind: 'run-failed', cause: `run-${fate.kind}`, detail: fate.detail }
+  if (fate.kind === 'failed') return { kind: 'run-failed', detail: fate.detail }
+  if (fate.kind === 'cancelled') return { kind: 'run-cancelled', detail: fate.detail }
   return null
 }
 
 const CREATED: DispatchEvent = { kind: 'session-created' }
 const ARCHIVED: DispatchEvent = { kind: 'dispatcher-archived' }
-const there = (row: SessionRow | null): row is SessionRow => row !== null && !row.archived
+export const there = (row: SessionRow | null): row is SessionRow => row !== null && !row.archived
+const mayRun = (dispatch: Dispatch): boolean => isOpen(dispatch) || dispatch.stop === 'requested'
 
 /** Every step re-does the same thing under the same identity; an unknown result leaves the dispatch where it is. */
 export function createAdvance(deps: AdvanceDependencies) {
@@ -91,6 +95,7 @@ export function createAdvance(deps: AdvanceDependencies) {
       source: 'dispatch.report',
       text: dispatch.report?.text ?? '',
       from: { session: dispatch.session, agent: dispatch.agent },
+      dispatch: dispatch.id,
     })
     return answer.kind === 'sent' ? record(dispatch, { kind: 'delivered', to: 'input' }) : undefined
   }
@@ -114,10 +119,17 @@ export function createAdvance(deps: AdvanceDependencies) {
     return step.kind === 'send-input' ? sendReport(dispatch) : undefined
   }
 
+  async function nodesStopped({ mode, tenant, session }: Dispatch): Promise<boolean> {
+    if (mode !== 'workflow') return true
+    const made = await store.list(tenant, { by: { dispatcher: session } })
+    return made.kind === 'read' && !made.value.some(mayRun)
+  }
+
   async function stop(dispatch: Dispatch): Promise<unknown> {
     const answer = await sessions.cancelStart(dispatch.tenant, dispatch)
-    if (answer !== 'stopped') return undefined
-    return store.confirmStop(dispatch.tenant, { id: dispatch.id, at: clock.now() })
+    if (answer.kind !== 'stopped' || !(await nodesStopped(dispatch))) return undefined
+    const { nodes } = answer
+    return store.confirmStop(dispatch.tenant, { id: dispatch.id, at: clock.now(), nodes })
   }
 
   async function tell(dispatch: Dispatch): Promise<unknown> {

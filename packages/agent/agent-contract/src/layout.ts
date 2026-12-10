@@ -14,6 +14,7 @@ import {
   type Read,
 } from './frontmatter.ts'
 import { instructionsProblem } from './judge-definition.ts'
+import { definitionLoopsProblem } from './loop-name.ts'
 
 export const AGENT_FILE = 'AGENT.md'
 
@@ -23,7 +24,16 @@ const AGENT_PACKAGE_LIMITS = Object.freeze({
   totalBytes: 256 * 1024,
 })
 
-const FIELDS = ['name', 'summary', 'type', 'references', 'attributes', 'permissionBounds'] as const
+const FIELDS = [
+  'name',
+  'summary',
+  'type',
+  'references',
+  'attributes',
+  'permissionBounds',
+  'defaultLoop',
+  'allowedLoops',
+] as const
 const INSTRUCTIONS_ID = 'instructions'
 const BODY_LIMITS = Object.freeze({
   maxBytes: 512 * 1024,
@@ -90,7 +100,7 @@ function instructionsOf(rest: string): Read<readonly object[] | undefined> {
 
 /** The body every definition has, from the fields of the frontmatter and the text after it. */
 function project(fields: Fields, rest: string): Read<JsonValue> {
-  const { name, summary, type, permissionBounds } = fields
+  const { name, summary, type, permissionBounds, defaultLoop, allowedLoops } = fields
   if (typeof name !== 'string') return said(`${AGENT_FILE}: name is missing or is not text`)
   if (typeof summary !== 'string') return said(`${AGENT_FILE}: summary is missing or is not text`)
   const wrongType = typeProblem(type)
@@ -101,6 +111,8 @@ function project(fields: Fields, rest: string): Read<JsonValue> {
   if (!('ok' in attributes)) return attributes
   const instructions = instructionsOf(rest)
   if (!('ok' in instructions)) return instructions
+  const loops = definitionLoopsProblem(defaultLoop, allowedLoops)
+  if (loops !== undefined) return said(`${AGENT_FILE}: ${loops}`)
   const body = readBodyText(
     JSON.stringify({
       name,
@@ -110,6 +122,8 @@ function project(fields: Fields, rest: string): Read<JsonValue> {
       attributes: attributes.ok,
       ...(instructions.ok === undefined ? {} : { instructions: instructions.ok }),
       ...(permissionBounds === undefined ? {} : { permissionBounds }),
+      ...(defaultLoop === undefined ? {} : { defaultLoop }),
+      ...(allowedLoops === undefined ? {} : { allowedLoops }),
     }),
     BODY_LIMITS,
   )

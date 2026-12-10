@@ -1,7 +1,13 @@
 import type { AgentOperationId, Failure } from '@omne-harness/agent-contract'
 import type { SessionAccessDecision, SessionFailure } from '@omne-harness/session-contract'
 
-export type ParticipationMethod = 'openLoop' | 'attach' | 'submit' | 'appendLoop' | 'recordResult'
+export type ParticipationMethod =
+  | 'openLoop'
+  | 'attach'
+  | 'submit'
+  | 'appendLoop'
+  | 'recordResult'
+  | 'abandon'
 
 export function participationFailure(
   method: ParticipationMethod,
@@ -21,6 +27,7 @@ export function participationFailure(
       return failure.kind === 'denied' ? { kind: 'denied', action: 'submit' } : { kind: 'terminal' }
     case 'appendLoop':
     case 'recordResult':
+    case 'abandon':
       break
   }
   switch (failure.kind) {
@@ -57,7 +64,8 @@ export function participationMethodOf(method: string): ParticipationMethod | nul
     method === 'attach' ||
     method === 'submit' ||
     method === 'appendLoop' ||
-    method === 'recordResult'
+    method === 'recordResult' ||
+    method === 'abandon'
     ? method
     : null
 }

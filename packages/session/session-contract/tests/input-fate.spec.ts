@@ -11,7 +11,7 @@ const R2 = 'run_2' as RunId
 const entry = (value: Record<string, unknown>) => value as unknown as SessionEntry
 const routed = (input: InputId = I) =>
   entry({ kind: 'intake.routed', input, destination: 'next-run', run: null, source: {} })
-const started = (run: RunId) => entry({ kind: 'run.started', run })
+const started = (run: RunId, ...initial: InputId[]) => entry({ kind: 'run.started', run, initial })
 const taken = (run: RunId, ...ordered: InputId[]) =>
   entry({ kind: 'run.batch-taken', run, batch: { ordered } })
 const reply = () => entry({ kind: 'message.assistant', message: {} })
@@ -23,7 +23,8 @@ const released = (...inputs: InputId[]) => entry({ kind: 'intake.released', inpu
 const archived = () => entry({ kind: 'session.archived', tasks: [], scope: {} })
 const frozen = () => entry({ kind: 'session.frozen', capability: 'probe', evidence: {} })
 
-const fate = (...entries: SessionEntry[]) => foldInputFate(I, entries)
+const fate = (...entries: SessionEntry[]) => foldInputFate(I, entries, 'attended')
+const alone = (...entries: SessionEntry[]) => foldInputFate(I, entries, 'unattended')
 
 describe('where one input is now, folded from the log alone (SE-33)', () => {
   it('answers null for an input the log never accepted', () => {
@@ -86,6 +87,15 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
       by: 'cancelled',
       run: R1,
     })
+  })
+
+  it('answered by a Run that took it and completed, whether its reply came after the take, before it, or not at all', () => {
+    const answered = { kind: 'answered', run: R1, terminal: 'completed' }
+    const silent = [routed(), started(R1), taken(R1, I), terminal(R1, 'completed')]
+    expect(fate(...silent)).toEqual(answered)
+    const early = [routed(), started(R1), reply(), taken(R1, I), terminal(R1, 'completed')]
+    expect(fate(...early)).toEqual(answered)
+    expect(fate(...silent, archived())).toEqual(answered)
   })
 
   it('settled by the archive or the freeze while it was pending or taken', () => {
@@ -169,7 +179,7 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
     })
   })
 
-  it('reads only the kinds it names, and is exactly in one cell at every prefix', () => {
+  it('reads only the kinds it names, each of which reads without another entry, and is exactly in one cell at every prefix', () => {
     expect([...INPUT_FATE_KINDS].sort()).toEqual(
       [
         'intake.handed-over',
@@ -192,7 +202,7 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
       taken(R2, I),
       reply(),
     ]
-    const cells = log.map((_, at) => foldInputFate(I, log.slice(0, at + 1))?.kind)
+    const cells = log.map((_, at) => foldInputFate(I, log.slice(0, at + 1), 'attended')?.kind)
     expect(cells).toEqual([
       'pending',
       'pending',
@@ -202,5 +212,49 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
       'taken',
       'answered',
     ])
+  })
+})
+
+describe('an unattended session: a failed Run answers what it carried with its failure', () => {
+  const failedWith = { kind: 'answered', run: R1, terminal: 'failed' }
+
+  it('closes an input of the starting batch, taken or not', () => {
+    expect(alone(routed(), started(R1, I), terminal(R1, 'failed'))).toEqual(failedWith)
+    expect(alone(routed(), started(R1, I), taken(R1, I), terminal(R1, 'failed'))).toEqual(
+      failedWith,
+    )
+  })
+
+  it('closes an input the execution accepted after the start', () => {
+    const accepted = handed(I, { kind: 'accepted', receipt: {} })
+    expect(
+      alone(routed(OTHER), started(R1, OTHER), routed(), accepted, terminal(R1, 'failed')),
+    ).toEqual(failedWith)
+  })
+
+  it('leaves pending an input the failed Run was never given, and one a later Run carries', () => {
+    const log = [routed(OTHER), started(R1, OTHER), routed(), terminal(R1, 'failed')]
+    expect(alone(...log)).toEqual({ kind: 'pending', returnedFrom: null })
+    expect(alone(...log, started(R2, I), terminal(R2, 'failed'))).toEqual({
+      kind: 'answered',
+      run: R2,
+      terminal: 'failed',
+    })
+  })
+
+  it('does not close on a completed or cancelled Run, nor in an attended session', () => {
+    for (const outcome of ['completed', 'cancelled'] as const)
+      expect(alone(routed(), started(R1, I), terminal(R1, outcome))).toEqual({
+        kind: 'pending',
+        returnedFrom: null,
+      })
+    expect(fate(routed(), started(R1, I), terminal(R1, 'failed'))).toEqual({
+      kind: 'pending',
+      returnedFrom: null,
+    })
+    expect(fate(routed(), started(R1, I), taken(R1, I), terminal(R1, 'failed'))).toEqual({
+      kind: 'pending',
+      returnedFrom: R1,
+    })
   })
 })

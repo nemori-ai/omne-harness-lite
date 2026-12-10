@@ -1,0 +1,51 @@
+{
+  "name": "@omne-harness/live-adapters",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The adapters of Live to its neighbours: the handshake port of Model over the legs, and the input a leg gives Session with the reselection to live; ./cordis provides them",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./cordis": {
+      "source": "./src/cordis.ts",
+      "types": "./dist/cordis.d.ts",
+      "import": "./dist/cordis.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/legal-identity": "workspace:*",
+    "@omne-harness/live-contract": "workspace:*",
+    "@omne-harness/live-cordis-contract": "workspace:*",
+    "@omne-harness/message": "workspace:*",
+    "@omne-harness/model-contract": "workspace:*",
+    "@omne-harness/model-cordis-contract": "workspace:*",
+    "@omne-harness/session-contract": "workspace:*",
+    "@omne-harness/session-cordis-contract": "workspace:*"
+  },
+  "devDependencies": {
+    "@omne-harness/dynamis": "workspace:*",
+    "@omne-harness/dynamis-cordis": "workspace:*",
+    "@omne-harness/live": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createToolMediaStore } from '@omne-harness/media-adapters'
-import type { Custody } from '@omne-harness/media-contract'
+import type { Custody, Variants } from '@omne-harness/media-contract'
 import { ok, png, T1, T2, world } from './world.ts'
 
 const holder = { owner: 'tool-host', work: 'call-1', position: 'result', purpose: 'product' }
@@ -9,9 +9,13 @@ const PICTURE = png(4, 3, 1)
 const unasked = async (): Promise<never> => {
   throw new Error('not asked')
 }
-function storeOver(custody: Partial<Pick<Custody, 'put' | 'hold'>> | undefined) {
-  return createToolMediaStore<string>(() =>
-    custody === undefined ? undefined : { put: unasked, hold: unasked, ...custody },
+function storeOver(
+  custody: Partial<Pick<Custody, 'put' | 'hold'>> | undefined,
+  variants?: Pick<Variants, 'open'>,
+) {
+  return createToolMediaStore<string>(
+    () => (custody === undefined ? undefined : { put: unasked, hold: unasked, ...custody }),
+    () => variants,
   )
 }
 const put = (
@@ -139,6 +143,58 @@ describe('the store of products of Tool over media', () => {
     const custody = failure === undefined ? undefined : { hold: async () => ({ failure }) }
     const ref = { storage: 'memory', key: 'k', mediaType: 'image/png', bytes: '1', digest: 'd' }
     expect(await storeOver(custody).hold({ principal: 'x', tenant: T1, holder, ref })).toEqual({
+      failure: answer,
+    })
+  })
+
+  it('reads the original of a medium for Tool, and refuses as media did', async () => {
+    const ref = { storage: 'memory', key: 'k', mediaType: 'video/mp4', bytes: '3', digest: 'd' }
+    const bytes = new Uint8Array([7, 8, 9])
+    const asked: unknown[] = []
+    const variants: Pick<Variants, 'open'> = {
+      open: async input => (
+        asked.push(input),
+        { ok: { mediaType: 'video/mp4', bytes, facts: { kind: 'file' } } }
+      ),
+    }
+    expect(await storeOver({}, variants).read({ principal: 'x', tenant: T1, ref })).toEqual({
+      ok: { mediaType: 'video/mp4', bytes },
+    })
+    expect(asked).toEqual([{ tenant: T1, ref, target: null }])
+    expect(await storeOver({}).read({ principal: 'x', tenant: T1, ref })).toEqual({
+      failure: { kind: 'unavailable', operation: 'media.read', reason: 'media is not there' },
+    })
+  })
+
+  it.each([
+    [
+      { kind: 'invalid-reference' },
+      {
+        kind: 'invalid',
+        reason:
+          'the reference is not a medium of this tenant: its key, digest, bytes and type must all be as its receipt gave them',
+      },
+    ],
+    [
+      { kind: 'material-unavailable' },
+      {
+        kind: 'unavailable',
+        operation: 'media.read',
+        reason: 'the medium is kept, but its bytes cannot be read yet',
+      },
+    ],
+    [
+      { kind: 'too-large' },
+      { kind: 'too-large', reason: 'the original is over what media reads in one piece' },
+    ],
+    [
+      { kind: 'unavailable', dependency: 'storage' },
+      { kind: 'unavailable', operation: 'media.read', reason: 'media: storage is unavailable' },
+    ],
+  ] as const)('turns %o of a read into its own answer', async (failure, answer) => {
+    const ref = { storage: 'memory', key: 'k', mediaType: 'video/mp4', bytes: '3', digest: 'd' }
+    const variants: Pick<Variants, 'open'> = { open: async () => ({ failure }) }
+    expect(await storeOver({}, variants).read({ principal: 'x', tenant: T1, ref })).toEqual({
       failure: answer,
     })
   })

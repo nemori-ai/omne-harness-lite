@@ -32,6 +32,12 @@ function parameters(maxOutput: string): ParameterTable {
     seed: { support: 'unsupported' },
     'frequency-penalty': { support: 'unsupported' },
     'presence-penalty': { support: 'unsupported' },
+    'output-schema': {
+      support: 'supported',
+      default: { kind: 'absent' },
+      accept: {},
+      wire: { field: 'response_format' },
+    },
   }
 }
 
@@ -81,6 +87,11 @@ function record(route: Route): KimiRecord {
           ? ''
           : ' Cold input calibration compared the visible o200k representation with each recorded prompt: the largest non-reasoning residual was 115 tokens on this route’s tool-required input. This sample-bound allowance is omitted after an actual-usage prefix anchor hit.'),
     ),
+    'output-schema': {
+      measuredAt: '2026-12-04',
+      evidence: 'packages/model/pi-ai-kimi/tests/fixtures/observations/output-schema.json',
+      note: 'One request with a three-property schema and a prompt that did not ask for JSON: the reply was a JSON object that fits the schema.',
+    },
   }
   const limit = (amount: string) => ({
     provided: amount,
@@ -88,7 +99,7 @@ function record(route: Route): KimiRecord {
   })
   return {
     name,
-    revision: route.model === 'kimi-k2.7-code' ? '1' : '2',
+    revision: route.model === 'kimi-k2.7-code' ? '3' : '4',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.tag], reports: ['Moonshot AI'] },
@@ -112,9 +123,16 @@ function record(route: Route): KimiRecord {
       input: ['text', 'image'],
       output: ['text'],
       context: { window: limit(route.window), input: null, output: limit(route.maxOutput) },
-      limits: [{ metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } }],
+      limits: [
+        { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } },
+        {
+          metric: 'request-bytes',
+          provided: '31000000',
+          upstream: { kind: 'finite', amount: '31457280' },
+        },
+      ],
       evidence:
-        'Limits from the fixed endpoint directory. The PNG transport and image-token estimate were sampled independently at five image sizes. The 4 MiB limit is imposed by the adapter.',
+        'Limits from the fixed endpoint directory. The PNG transport and image-token estimate were sampled independently at five image sizes. The 4 MiB limit is imposed by the adapter. Measured on 2026-12-07: a request whose images are 31286604 bytes of base64 was answered (body-31.3mb); one with 31588812 bytes answered 413 "Downloaded image content cannot exceed 30MB" (body-31.6mb). The edge is taken as 30 MiB of image content, and the adapter offers 31000000 bytes for the whole request.',
     },
     rules: {
       reasoning: 'kimi-reasoning-text/1',

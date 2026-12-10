@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DISPATCH_STATES,
+  stopConfirmed,
   transition,
   type Dispatch,
   type DispatchEvent,
@@ -34,6 +35,7 @@ function dispatchIn(state: DispatchState, mode: Dispatch['mode'] = 'delegate'): 
     agent: 'helper',
     instruction: 'look into it',
     expectation: null,
+    shape: null,
     context: null,
     session: 'session-child' as SessionRef,
     state,
@@ -42,6 +44,9 @@ function dispatchIn(state: DispatchState, mode: Dispatch['mode'] = 'delegate'): 
     stop: null,
     delivery: null,
     notice: null,
+    loop: null,
+    model: null,
+    interrupted: null,
     acceptedAt: T0,
     changedAt: T0,
     ...carried,
@@ -53,8 +58,9 @@ const EVENTS: Readonly<Record<DispatchEvent['kind'], DispatchEvent>> = {
   'session-failed': { kind: 'session-failed', detail: 'no such definition' },
   report: { kind: 'report', text: 'another report' },
   'run-ended': { kind: 'run-ended', reply: 'the final reply' },
-  'run-failed': { kind: 'run-failed', cause: 'run-cancelled', detail: 'cancelled by the person' },
-  withdraw: { kind: 'withdraw' },
+  'run-failed': { kind: 'run-failed', detail: 'the model refused' },
+  'run-cancelled': { kind: 'run-cancelled', detail: 'cancelled by the person' },
+  withdraw: { kind: 'withdraw', by: 'dispatcher' },
   'dispatcher-archived': { kind: 'dispatcher-archived' },
 }
 
@@ -103,6 +109,14 @@ const TABLE: Readonly<Record<DispatchEvent['kind'], Readonly<Record<DispatchStat
     withdrawn: '.',
     'handed-off': '.',
   },
+  'run-cancelled': {
+    accepted: '!unreachable',
+    started: 'failed',
+    reported: '.',
+    failed: '.',
+    withdrawn: '.',
+    'handed-off': '.',
+  },
   withdraw: {
     accepted: 'withdrawn',
     started: 'withdrawn',
@@ -131,7 +145,7 @@ const cells = Object.entries(TABLE).flatMap(([event, row]) =>
 
 describe('the table of the specification, cell by cell', () => {
   it('has a cell for every event in every state', () => {
-    expect(cells).toHaveLength(7 * 6)
+    expect(cells).toHaveLength(8 * 6)
   })
 
   it.each(cells)('$event in $state: $cell', ({ event, state, cell }) => {
@@ -185,7 +199,11 @@ describe('what a change carries', () => {
       delivery: PENDING,
     })
     expect(next('started', EVENTS['run-failed'])).toMatchObject({
+      failure: { cause: 'run-failed', detail: 'the model refused' },
+    })
+    expect(next('started', EVENTS['run-cancelled'])).toMatchObject({
       failure: { cause: 'run-cancelled', detail: 'cancelled by the person' },
+      interrupted: null,
     })
   })
 
@@ -194,6 +212,76 @@ describe('what a change carries', () => {
     expect(next('started', EVENTS.withdraw)).toMatchObject({ stop: 'requested', delivery: PENDING })
     expect(next('started', EVENTS['dispatcher-archived'])).toMatchObject({ stop: 'requested' })
     expect(next('accepted', EVENTS['dispatcher-archived'])).toMatchObject({ stop: 'not-needed' })
+  })
+})
+
+describe('a workflow stopped (C307, C308)', () => {
+  const NONE = { done: [], stopped: [] }
+  const ENDED = { done: ['take'], stopped: ['hold'] }
+  const workflowIn = (state: DispatchState) => dispatchIn(state, 'workflow')
+  const next = (state: DispatchState, event: DispatchEvent) => {
+    const result = transition(workflowIn(state), event, T1)
+    if (result.kind !== 'changed') throw new Error(`expected a change, got ${result.kind}`)
+    return result.next
+  }
+
+  it.each([
+    ['its dispatcher', { kind: 'withdraw', by: 'dispatcher' }, 'dispatcher'],
+    ['a stop of its call', { kind: 'withdraw', by: 'call-stopped' }, 'call-stopped'],
+    ['the archive of its dispatcher', { kind: 'dispatcher-archived' }, 'dispatcher-archived'],
+    ['a cancel in its own session', { kind: 'run-cancelled', detail: 'cancelled' }, 'carrier'],
+  ] as const)(
+    'is withdrawn when %s stops its run, and its outcome waits for the run to settle',
+    (_name, event, by) => {
+      expect(next('started', event)).toMatchObject({
+        state: 'withdrawn',
+        stop: 'requested',
+        failure: null,
+        interrupted: { by, nodes: null },
+        delivery: null,
+      })
+    },
+  )
+
+  it('has its outcome at once when it is stopped before its session was made', () => {
+    expect(next('accepted', EVENTS.withdraw)).toMatchObject({
+      stop: 'not-needed',
+      interrupted: { by: 'dispatcher', nodes: NONE },
+      delivery: PENDING,
+    })
+    expect(next('accepted', EVENTS['dispatcher-archived'])).toMatchObject({
+      interrupted: { by: 'dispatcher-archived', nodes: NONE },
+      delivery: PENDING,
+    })
+  })
+
+  it('has its outcome when the stop is confirmed: the nodes the run ended on, and it is due', () => {
+    const asked = next('started', EVENTS.withdraw)
+    expect(stopConfirmed(asked, ENDED, T1)).toMatchObject({
+      stop: 'confirmed',
+      interrupted: { by: 'dispatcher', nodes: ENDED },
+      delivery: PENDING,
+      changedAt: T1,
+    })
+  })
+
+  it('a confirmed or never asked stop is not confirmed again', () => {
+    const asked = next('started', EVENTS.withdraw)
+    const confirmed = stopConfirmed(asked, ENDED, T1)
+    if (confirmed === null) throw new Error('confirmed')
+    expect(stopConfirmed(confirmed, NONE, T1)).toBeNull()
+    expect(stopConfirmed(workflowIn('started'), ENDED, T1)).toBeNull()
+  })
+
+  it('leaves any other withdrawn dispatch as it was, but for its stop', () => {
+    const asked = transition(dispatchIn('started'), EVENTS.withdraw, T1)
+    if (asked.kind !== 'changed') throw new Error('changed')
+    expect(asked.next).toMatchObject({ interrupted: null, delivery: PENDING })
+    expect(stopConfirmed(asked.next, ENDED, T1)).toMatchObject({
+      stop: 'confirmed',
+      interrupted: null,
+      delivery: PENDING,
+    })
   })
 
   it('the same report again is a recall, and another one is refused: at most one report', () => {
@@ -217,5 +305,72 @@ describe('what a change carries', () => {
     const withdrawn = dispatchIn('withdrawn')
     for (const event of Object.values(EVENTS))
       expect(transition(withdrawn, event, T1).kind, event.kind).not.toBe('changed')
+  })
+})
+
+describe('a report held to the shape the dispatcher declared', () => {
+  const SHAPE = {
+    type: 'object',
+    properties: { n: { type: 'integer' } },
+    required: ['n'],
+    additionalProperties: false,
+  }
+  const shaped = (state: DispatchState): Dispatch => ({ ...dispatchIn(state), shape: SHAPE })
+
+  it('a report that fits is the report', () => {
+    const result = transition(shaped('started'), { kind: 'report', text: '{"n": 2}' }, T1)
+    expect(result).toMatchObject({ kind: 'changed', next: { state: 'reported' } })
+  })
+
+  it('a report that does not fit is refused, saying where, and the dispatch waits for another', () => {
+    expect(transition(shaped('started'), { kind: 'report', text: '{"n": "two"}' }, T1)).toEqual({
+      kind: 'refused',
+      reason: 'unfit',
+      detail: 'the report does not fit its schema: the value/n is not a whole number',
+    })
+    expect(transition(shaped('started'), { kind: 'report', text: 'two' }, T1)).toEqual({
+      kind: 'refused',
+      reason: 'unfit',
+      detail: 'the report is not JSON',
+    })
+  })
+
+  it('a final reply that fits is the report; one that does not fails the dispatch with its cause', () => {
+    expect(
+      transition(shaped('started'), { kind: 'run-ended', reply: '{"n": 3}' }, T1),
+    ).toMatchObject({
+      kind: 'changed',
+      next: { state: 'reported', report: { origin: 'final-reply' } },
+    })
+    expect(transition(shaped('started'), { kind: 'run-ended', reply: 'done' }, T1)).toMatchObject({
+      kind: 'changed',
+      next: {
+        state: 'failed',
+        failure: { cause: 'report-unfit', detail: 'the report is not JSON' },
+        delivery: PENDING,
+      },
+    })
+  })
+
+  it('cuts the cause of an unfit final reply to the detail a failure holds', () => {
+    const reply = `{"${'k'.repeat(2100)}": 1}`
+    const ended = transition(shaped('started'), { kind: 'run-ended', reply }, T1)
+    if (ended.kind !== 'changed') throw new Error(`the dispatch did not change: ${ended.kind}`)
+    expect(ended.next.failure?.cause).toBe('report-unfit')
+    expect(ended.next.failure?.detail).toHaveLength(2000)
+  })
+
+  it('a refusal with nothing to add says only its reason', () => {
+    expect(transition(dispatchIn('accepted'), { kind: 'report', text: 'two' }, T1)).toStrictEqual({
+      kind: 'refused',
+      reason: 'not-started',
+    })
+  })
+
+  it('without a shape any text is the report', () => {
+    expect(transition(dispatchIn('started'), { kind: 'report', text: 'two' }, T1)).toMatchObject({
+      kind: 'changed',
+      next: { state: 'reported' },
+    })
   })
 })

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   MAX_ASSET_PAGE,
   projectAssetSettings,
+  referencesOf,
   summarizeVersion,
   type AssetSettingsProjection,
   type HeldHolding,
@@ -52,6 +53,7 @@ import {
 } from './results.ts'
 import { createLocalUploads } from './uploads.ts'
 import type {
+  AssetsCheckResult,
   AssetsLocal,
   AssetsLocalOptions,
   AssetsMutationResult,
@@ -300,6 +302,19 @@ async function recallOperation(
   }
 }
 
+async function checkedPublication(
+  options: AssetsLocalOptions,
+  input: AssetsPublish,
+): Promise<AssetsCheckResult> {
+  const command = await publishCommand(options, input)
+  if (command.kind === 'rejected') return command
+  const { assetRef, pinned } = input
+  return {
+    kind: 'checked',
+    references: await referencesOf(options.categories, { assetRef, pinned }),
+  }
+}
+
 export function createAssetsLocal(input: AssetsLocalOptions): AssetsLocal {
   const options = { ...input, domain: domainSchema.parse(input.domain) }
   if (options.domain.scope.kind !== 'tenant')
@@ -360,6 +375,7 @@ export function createAssetsLocal(input: AssetsLocalOptions): AssetsLocal {
         const command = await publishCommand(options, published, holding)
         return command.kind === 'rejected' ? command : commit(command, samePublication(command))
       }),
+    checkPublication: input => run(() => checkedPublication(options, input)),
     hold: input =>
       run(async () => {
         if (!withinBudget(input)) return fail('limit_exceeded')
@@ -439,15 +455,20 @@ export function createAssetsLocal(input: AssetsLocalOptions): AssetsLocal {
       return (closed ??= Promise.allSettled(active).then(() => undefined))
     },
   }
-  const packages = createPublishedPackages({
+  const packages = packagesOf(options, options.domain.scope.tenant, packageRecordsOf(local))
+  return { ...local, packages, uploads: uploadsOf(options) }
+}
+
+function packagesOf(options: AssetsLocalOptions, holdingScope: string, records: PackageRecords) {
+  return createPublishedPackages({
     root: options.packageRoot,
-    holdingScope: options.domain.scope.tenant,
+    stagingArea: options.stagingArea,
+    holdingScope,
     categories: options.categories,
     afterStep: options.afterPackageStep,
     packageDurability: options.packageDurability,
-    records: packageRecordsOf(local),
+    records,
   })
-  return { ...local, packages, uploads: uploadsOf(options) }
 }
 
 function uploadsOf(options: AssetsLocalOptions) {

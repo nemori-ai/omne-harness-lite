@@ -39,7 +39,7 @@ describe('what the check refuses in the shape of a graph', () => {
 
   it('refuses a kind the catalog does not have', () => {
     const graph = conversing()
-    graph['nodes']['fail'] = { kind: 'generate', exits: {} }
+    graph['nodes']['fail'] = { kind: 'sleep', exits: {} }
 
     expect(problemsOf(graph)).toEqual([at('unknown-kind', 'fail')])
   })
@@ -160,6 +160,14 @@ describe('what the check refuses in the shape of a graph', () => {
     expect(problemsOf(graph)).toEqual([at('unknown-field', 'model')])
   })
 
+  it('lets a model node name its model by an expression, and refuses one that is not text (C207)', () => {
+    const graph = conversing()
+    graph['nodes']['model']['model'] = "'m-' + '2'"
+    expect(problemsOf(graph)).toEqual([])
+    graph['nodes']['model']['model'] = 7
+    expect(problemsOf(graph)).toEqual([at('invalid-field', 'model')])
+  })
+
   it('refuses a node without a field its kind requires', () => {
     const graph = conversing()
     delete graph['nodes']['act']['actions']
@@ -173,6 +181,314 @@ describe('what the check refuses in the shape of a graph', () => {
     graph['nodes']['act']['actions'] = ['a1']
 
     expect(problemsOf(graph)).toEqual([at('invalid-field', 'take'), at('invalid-field', 'act')])
+  })
+
+  describe('the nodes that read the runtime context or a medium (C215)', () => {
+    const placed = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = node
+      return problemsOf(graph)
+    }
+    const ended = ['refused', 'unavailable', 'failed', 'blocked']
+    const exits = (...outcomes: string[]) =>
+      Object.fromEntries(
+        outcomes.map(outcome => [outcome, { to: ended.includes(outcome) ? 'bad' : 'ok' }]),
+      )
+    const wrong = (code: string) => at(code, 'read', null, ['each'])
+    const REF =
+      '{"storage": "s", "key": "k", "mediaType": "text/plain", "bytes": "1", "digest": "d"}'
+
+    it('runtime_context reads the blocks an expression names and leaves by read, refused or unavailable', () => {
+      const node = { kind: 'runtime_context', blocks: '["session.modes"]' }
+      expect(placed({ ...node, exits: exits('read', 'refused', 'unavailable') })).toEqual([])
+      expect(
+        placed({ kind: 'runtime_context', exits: exits('read', 'refused', 'unavailable') }),
+      ).toEqual([wrong('missing-field')])
+    })
+
+    it('media takes a reference from the data and a literal of what to read, and leaves by result, failed or blocked', () => {
+      const node = {
+        kind: 'media',
+        ref: REF,
+        as: 'text',
+        exits: exits('result', 'failed', 'blocked'),
+      }
+      expect(placed(node)).toEqual([])
+      expect(placed({ ...node, as: 'original' })).toEqual([])
+      expect(placed({ ...node, as: 'pdf' })).toEqual([wrong('invalid-field')])
+    })
+  })
+
+  describe('the nodes of a live call (C216)', () => {
+    const placed = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = node
+      return problemsOf(graph)
+    }
+    const ended = ['failed', 'blocked', 'refused', 'unavailable']
+    const exits = (...outcomes: string[]) =>
+      Object.fromEntries(
+        outcomes.map(outcome => [outcome, { to: ended.includes(outcome) ? 'bad' : 'ok' }]),
+      )
+    const wrong = (code: string) => at(code, 'read', null, ['each'])
+
+    it('live_open opens a call of a live model by its name with instructions, and leaves by opened, failed or blocked', () => {
+      const opening = exits('opened', 'failed', 'blocked')
+      const node = { kind: 'live_open', model: "'v-1'", instructions: "'be brief'", exits: opening }
+      expect(placed(node)).toEqual([])
+      expect(placed({ ...node, history: '[]', voice: "'alloy'" })).toEqual([])
+      expect(placed({ kind: 'live_open', model: "'v-1'", exits: opening })).toEqual([
+        wrong('missing-field'),
+      ])
+    })
+
+    it('live_open opens on the conversation or on a history, never both, and may leave the model and media to the data', () => {
+      const opening = exits('opened', 'failed', 'blocked')
+      const node = { kind: 'live_open', instructions: "'be brief'", exits: opening }
+      expect(placed({ ...node, conversation: true })).toEqual([])
+      expect(placed({ ...node, conversation: true, media: 'item' })).toEqual([])
+      expect(placed(node)).toEqual([])
+      expect(placed({ ...node, conversation: true, history: '[]' })).toEqual([
+        wrong('invalid-field'),
+      ])
+      expect(placed({ ...node, conversation: false })).toEqual([wrong('invalid-field')])
+      expect(placed({ ...node, conversation: 'yes' })).toEqual([wrong('invalid-field')])
+      expect(placed({ ...node, media: 7 })).toEqual([wrong('invalid-field')])
+      expect(placed({ ...node, conversation: true, asks: "[{'name': 'end_call'}]" })).toEqual([])
+      expect(placed({ ...node, asks: 7 })).toEqual([wrong('invalid-field')])
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = {
+        ...node,
+        conversation: true,
+        history: '[]',
+      }
+      const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
+      expect('failure' in parsed ? parsed.failure.map(each => each.reason) : []).toEqual([
+        'live_open: write one of conversation and history, not both',
+      ])
+    })
+
+    it('live_say says words to a call in one of three uses, and leaves by taken, seen, refused or unavailable', () => {
+      const saying = exits('taken', 'seen', 'refused', 'unavailable')
+      const node = { kind: 'live_say', call: "'c-1'", use: 'speak', content: "'hi'", exits: saying }
+      expect(placed(node)).toEqual([])
+      expect(placed({ ...node, use: 'context', about: "'d-1'" })).toEqual([])
+      expect(placed({ ...node, use: 'shout' })).toEqual([wrong('invalid-field')])
+    })
+
+    it('live_end asks a call to end, and leaves by requested, settled or unavailable', () => {
+      const ending = exits('requested', 'settled', 'unavailable')
+      expect(placed({ kind: 'live_end', call: "'c-1'", exits: ending })).toEqual([])
+      expect(placed({ kind: 'live_end', exits: ending })).toEqual([wrong('missing-field')])
+    })
+  })
+
+  describe('the nodes that call a model by its name (C207)', () => {
+    const placed = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = node
+      return problemsOf(graph)
+    }
+    const leave = { to: 'ok' }
+    const ended = ['failed', 'blocked']
+    const exits = (...outcomes: string[]) =>
+      Object.fromEntries(
+        outcomes.map(outcome => [outcome, ended.includes(outcome) ? { to: 'bad' } : leave]),
+      )
+    const wrong = (code: string, exit: string | null = null) => at(code, 'read', exit, ['each'])
+
+    it('chat takes a model and a prompt from the data, wherever it stands, and leaves by reply, failed or blocked', () => {
+      const chat = { kind: 'chat', model: "'m-1'", prompt: "'line ' + string(item)" }
+      expect(placed({ ...chat, exits: exits('reply', 'failed', 'blocked') })).toEqual([])
+      const more = { system: "'be brief'", media: '[]', max_output_tokens: '64' }
+      expect(placed({ ...chat, ...more, exits: exits('reply', 'failed', 'blocked') })).toEqual([])
+      expect(
+        placed({ kind: 'chat', model: "'m-1'", exits: exits('reply', 'failed', 'blocked') }),
+      ).toEqual([wrong('missing-field')])
+      expect(placed({ ...chat, exits: exits('reply', 'failed') })).toEqual([
+        wrong('missing-exit', 'blocked'),
+      ])
+    })
+
+    it('chat may write the schema its reply is held to: an output schema of the subset the models take, written in the graph', () => {
+      const chat = { kind: 'chat', model: "'m-1'", prompt: "'who'" }
+      const output = {
+        type: 'object',
+        properties: { city: { type: 'string' } },
+        required: ['city'],
+        additionalProperties: false,
+      }
+      const all = exits('reply', 'failed', 'blocked')
+      expect(placed({ ...chat, output, exits: all })).toEqual([])
+      for (const bad of [{ ...output, additionalProperties: true }, { type: 'string' }, 'a schema'])
+        expect(placed({ ...chat, output: bad, exits: all })).toContainEqual(wrong('invalid-field'))
+    })
+
+    it('says why an output schema is not of the subset, in the words of the shared reading of it', () => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = {
+        kind: 'chat',
+        model: "'m-1'",
+        prompt: "'who'",
+        output: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] },
+        exits: exits('reply', 'failed', 'blocked'),
+      }
+      const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
+      const reasons = 'failure' in parsed ? parsed.failure.map(problem => problem.reason) : []
+      expect(reasons).toContainEqual(expect.stringContaining('additionalProperties is not false'))
+    })
+
+    it('generate takes a model and its parameters, and leaves by made, failed or blocked', () => {
+      const generate = { kind: 'generate', model: "'g-1'", parameters: "{'prompt': 'a cat'}" }
+      expect(placed({ ...generate, exits: exits('made', 'failed', 'blocked') })).toEqual([])
+      expect(placed({ ...generate, exits: exits('made', 'failed', 'blocked', 'reply') })).toEqual([
+        wrong('extra-exit', 'reply'),
+      ])
+    })
+
+    const decide = {
+      kind: 'decide',
+      model: "'d-1'",
+      state: "{'line': item}",
+      instructions: "'Is the line worth keeping?'",
+      options: { keep: 'the line is worth keeping', drop: null },
+    }
+    it('decide asks with the instructions it writes: a decide without them is refused', () => {
+      const { instructions: _stem, ...stemless } = decide
+      const all = exits('keep', 'drop', 'refused', 'failed', 'blocked')
+      expect(placed({ ...stemless, exits: all })).toEqual([wrong('missing-field')])
+    })
+    it('decide has one outcome for each option it writes, beside refused, failed and blocked', () => {
+      const all = exits('keep', 'drop', 'refused', 'failed', 'blocked')
+      expect(placed({ ...decide, exits: all })).toEqual([])
+      const { drop: _none, ...withoutDrop } = all
+      expect(placed({ ...decide, exits: withoutDrop })).toEqual([wrong('missing-exit', 'drop')])
+      expect(placed({ ...decide, exits: { ...all, maybe: leave } })).toEqual([
+        wrong('extra-exit', 'maybe'),
+      ])
+      const three = { ...decide.options, hold: null }
+      expect(placed({ ...decide, options: three, exits: { ...all, hold: leave } })).toEqual([])
+    })
+
+    it('refuses options that are not written in the graph as at least two names, each a criterion or none, none of them an outcome every decide has', () => {
+      const all = exits('keep', 'drop', 'refused', 'failed', 'blocked')
+      const { options: _written, ...unwritten } = decide
+      expect(placed({ ...unwritten, exits: all })).toEqual([wrong('missing-field')])
+      for (const options of [
+        { keep: null },
+        { keep: null, 'Not A Name': null },
+        { keep: null, 'drop it': null },
+        { keep: null, failed: null },
+        { keep: 7, drop: null },
+        ['keep', 'drop'],
+        'keep or drop',
+      ])
+        expect(placed({ ...decide, options, exits: all })).toContainEqual(wrong('invalid-field'))
+    })
+  })
+
+  describe('the select_loop node (C107)', () => {
+    const placed = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = node
+      return problemsOf(graph)
+    }
+    const ends = ['selected', 'refused', 'blocked', 'unavailable', 'unknown']
+    const exits = Object.fromEntries(
+      ends.map(end => [end, { to: end === 'selected' ? 'ok' : 'bad' }]),
+    )
+
+    it('names a loop or null, and leaves by selected, refused, blocked, unavailable or unknown', () => {
+      expect(placed({ kind: 'select_loop', loop: "'planner'", exits })).toEqual([])
+      expect(placed({ kind: 'select_loop', loop: 'null', exits })).toEqual([])
+      expect(placed({ kind: 'select_loop', exits })).toEqual([
+        at('missing-field', 'read', null, ['each']),
+      ])
+      const { unknown: _unknown, ...fewer } = exits
+      expect(placed({ kind: 'select_loop', loop: "'planner'", exits: fewer })).toEqual([
+        at('missing-exit', 'read', 'unknown', ['each']),
+      ])
+    })
+  })
+
+  describe('the agent node (C208)', () => {
+    const placed = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = node
+      return problemsOf(graph)
+    }
+    const exits = {
+      report: { to: 'ok' },
+      failed: { to: 'bad' },
+      withdrawn: { to: 'bad' },
+      blocked: { to: 'bad' },
+    }
+    const wrong = (code: string, exit: string | null = null) => at(code, 'read', exit, ['each'])
+
+    it('takes the definition and the instruction from the data, may name a loop and write a report shape, and leaves by report, failed, withdrawn or blocked', () => {
+      const agent = { kind: 'agent', agent: "'coder'", instruction: "'fix ' + string(item)" }
+      expect(placed({ ...agent, exits })).toEqual([])
+      const shape = {
+        type: 'object',
+        properties: { n: { type: 'integer' } },
+        required: ['n'],
+        additionalProperties: false,
+      }
+      const more = { loop: "'plan-act'", expectation: "'a diff'", shape }
+      expect(placed({ ...agent, ...more, exits })).toEqual([])
+      expect(placed({ ...agent, shape: { type: 'string' }, exits })).toEqual([
+        wrong('invalid-field'),
+      ])
+      expect(placed({ kind: 'agent', agent: "'coder'", exits })).toEqual([wrong('missing-field')])
+      const { withdrawn: _withdrawn, ...fewer } = exits
+      expect(placed({ ...agent, exits: fewer })).toEqual([wrong('missing-exit', 'withdrawn')])
+    })
+
+    it('spawns without a definition, may name a model and an effort, and needs the definition when it delegates (C106)', () => {
+      const instruction = "'fix it'"
+      const chosen = { model: "'fast'", effort: "'high'" }
+      expect(placed({ kind: 'agent', mode: 'spawn', instruction, ...chosen, exits })).toEqual([])
+      expect(
+        placed({ kind: 'agent', mode: 'spawn', agent: "'coder'", instruction, exits }),
+      ).toEqual([])
+      expect(
+        placed({ kind: 'agent', mode: 'delegate', agent: "'coder'", instruction, exits }),
+      ).toEqual([])
+      const missing = at('missing-field', 'read', null, ['each'])
+      expect(placed({ kind: 'agent', mode: 'delegate', instruction, exits })).toEqual([missing])
+      expect(placed({ kind: 'agent', instruction, exits })).toEqual([missing])
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = { kind: 'agent', instruction, exits }
+      const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
+      expect('failure' in parsed && parsed.failure.map(problem => problem.reason)).toEqual([
+        'agent: agent is required unless mode is spawn',
+      ])
+      expect(placed({ kind: 'agent', mode: 'fork', instruction, exits })).toEqual([
+        wrong('invalid-field'),
+      ])
+    })
+  })
+
+  it('takes the program of a code node as the text written in the graph, and its input as an expression (C206)', () => {
+    const coded = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      const read = graph['nodes']['each']['body']['nodes']['read']
+      graph['nodes']['each']['body']['nodes']['read'] = {
+        kind: 'code',
+        exits: read['exits'],
+        ...node,
+      }
+      return problemsOf(graph)
+    }
+    expect(coded({ program: 'return input.line * 2', input: "{'line': item}" })).toEqual([])
+    // The program is never worked out: text that would read a name as an expression is the program.
+    expect(coded({ program: 'item' })).toEqual([])
+    expect(coded({})).toEqual([at('missing-field', 'read', null, ['each'])])
+    for (const program of [7, '', { text: 'return 1' }, ['return 1']])
+      expect(coded({ program })).toEqual([at('invalid-field', 'read', null, ['each'])])
+    expect(coded({ program: 'return 1', input: { line: 1 } })).toEqual([
+      at('invalid-field', 'read', null, ['each']),
+    ])
   })
 
   it('refuses a map without what it runs over, with a join it does not know, or a limit that is no positive count', () => {

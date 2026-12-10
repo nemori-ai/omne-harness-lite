@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createLoopRuntime, OFFICIAL_LOOP, type AgentMeasureEvent } from '@omne-harness/agent'
 import { createTestAgentDependencies } from '@omne-harness/agent/testing'
+import { straightLoop, NO_STANDING } from '@omne-harness/agent-contract/testing'
 import type {
   AgentExecutionHandle,
   AgentExecutionId,
@@ -12,6 +13,7 @@ import type {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { options, registrationHandle } from './factory-support.ts'
 import {
+  adoptsBare,
   access,
   acceptedInput,
   attachment,
@@ -34,15 +36,18 @@ const FAILURE: LoopFailure = {
   cause: evidence('stopped'),
 }
 const ENDED_FAILED: readonly LoopRecordEntry[] = [
-  { kind: 'adopted', adoption: { name: 'default', version: 'v1', attendance: 'attended' } },
-  { kind: 'finished', outcome: { kind: 'fail', failure: FAILURE } },
+  {
+    kind: 'adopted',
+    adoption: { name: 'default', version: 'v1', attendance: 'attended', closing: 'custody' },
+  },
+  { kind: 'finished', standing: NO_STANDING, outcome: { kind: 'fail', failure: FAILURE } },
 ]
 const PAGE = { kind: 'page', events: [], next: null } as const
 const loose = (value: unknown) => value as never
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 
 type Reports = Parameters<typeof createLoopRuntime>[2]
-type Loaded = () => Promise<Outcome<LoopRecordRead, Failure>>
+type Loaded = (input: unknown) => Promise<Outcome<LoopRecordRead, Failure>>
 type Opened = (execution: AgentExecutionId) => Promise<Outcome<unknown, Failure>>
 
 const authorityOf = (of: AgentExecutionId) => ({
@@ -60,15 +65,19 @@ type Of = Readonly<{
   loaded?: Loaded
   opened?: Opened
   submitted?: () => Promise<Outcome<unknown, Failure>>
+  abandoned?: () => Promise<Outcome<unknown, Failure>>
   delaysMs?: readonly number[]
+  graphs?: (input: Readonly<{ digest: string }>) => Promise<Outcome<unknown, Failure>>
 }>
 
 // An engine runtime over the test dependencies and a loop journal it opens on and reads as `loaded` says.
 function runtimeOf(of: Of = {}) {
   const assembly = createTestAgentDependencies<Principal>()
   const { dependencies, controls } = assembly
+  adoptsBare(controls)
   const journalReads: string[] = []
   const appended: unknown[] = []
+  const abandoned: unknown[] = []
   const withdrawn: string[] = []
   const inputs: string[] = []
   const runs: AgentMeasureEvent[] = []
@@ -93,7 +102,10 @@ function runtimeOf(of: Of = {}) {
         return succeed({})
       },
     },
-    definitions: {},
+    definitions: {
+      facts: async () => ({ ok: { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } } }),
+    },
+    graphs: { read: of.graphs ?? (async () => fail({ kind: 'unsupported' })) },
     runs: {},
   })
   const journal = {
@@ -106,6 +118,10 @@ function runtimeOf(of: Of = {}) {
     submit: async () => {
       inputs.push('submit')
       return loose(of.submitted === undefined ? succeed({}) : await of.submitted())
+    },
+    abandon: async (input: unknown) => {
+      abandoned.push(input)
+      return loose(of.abandoned === undefined ? succeed({}) : await of.abandoned())
     },
   }
   const measure = (event: AgentMeasureEvent) => {
@@ -123,7 +139,16 @@ function runtimeOf(of: Of = {}) {
     options(configured),
     reports,
   )
-  return { runtime: ok(created), controls, journalReads, appended, withdrawn, inputs, runs }
+  return {
+    runtime: ok(created),
+    controls,
+    journalReads,
+    appended,
+    abandoned,
+    withdrawn,
+    inputs,
+    runs,
+  }
 }
 
 type Runtime = ReturnType<typeof runtimeOf>['runtime']
@@ -446,25 +471,36 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
     version: OFFICIAL_LOOP.version,
     attendance: 'attended',
   } as const
-  const recordOf = (...entries: LoopRecordEntry[]) =>
-    loose({
-      revision: '2',
-      entries: [{ kind: 'adopted', adoption: pinned }, ...entries],
-      controls: [],
-      effects: [],
-      lastAttachment: { ...authorityOf(execution()), instance: 'an-instance-that-is-gone' },
-    })
+  const plain = (...entries: LoopRecordEntry[]) => ({
+    revision: '2',
+    entries: [{ kind: 'adopted', adoption: pinned }, ...entries],
+    controls: [],
+    effects: [],
+    state: { kind: 'advancing' },
+    lastAttachment: { ...authorityOf(execution()), instance: 'an-instance-that-is-gone' },
+  })
+  const recordOf = (...entries: LoopRecordEntry[]) => loose(plain(...entries))
   const finished: LoopRecordEntry = {
     kind: 'finished',
+    standing: NO_STANDING,
     outcome: { kind: 'fail', failure: FAILURE },
   }
-  const ended = recordOf(finished)
-  const owed = recordOf(
-    { kind: 'agent-pass', call: 0, point: 'after_terminal', action: null, chain: [] },
-    finished,
-  )
-  const close = (runtime: Runtime, id = 'exec-1', who: Who = access) =>
-    runtime.close({ ...who, execution: execution(id) })
+  const over = { kind: 'ended', conclusion: { kind: 'fail' } }
+  const ended = loose({ ...plain(finished), state: over })
+  const owed = loose({
+    ...plain(
+      { kind: 'agent-pass', call: 0, point: 'after_terminal', action: null, chain: [] },
+      finished,
+    ),
+    state: over,
+  })
+  const cancelled = loose({
+    ...plain(),
+    controls: [{ operation: operation('cancel'), command: { kind: 'cancel' }, stages: {} }],
+  })
+  const close = (runtime: Runtime, id = 'exec-1', who: Who = access, stuck: string | null = null) =>
+    runtime.close({ ...who, execution: execution(id), stuck })
+  const STUCK = 'halted 3 times at call-7 on unavailable'
 
   it('answers settled for a record that is settled and starts no drive', async () => {
     const { runtime, runs } = runtimeOf()
@@ -473,25 +509,77 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
     expect(runs).toEqual([])
   })
 
-  it('refuses an execution with neither a cancel nor an end, and another tenant before it reads the record', async () => {
+  it('abandons a record with neither a cancel nor an end, as the coordinator closed its Run: nothing is driven, a repeat names the same operation, and another tenant is refused before the record is read', async () => {
     let reads = 0
-    const { runtime, runs } = runtimeOf({
+    const { runtime, runs, abandoned } = runtimeOf({
       loaded: async () => {
         reads += 1
         return succeed(recordOf())
       },
     })
-    expect(await close(runtime)).toEqual({
-      failure: {
-        kind: 'invalid',
-        field: 'execution',
-        reason: 'the execution is not closing: it has no cancel and no end',
+    expect(await close(runtime)).toEqual({ ok: { kind: 'closing' } })
+    expect(await close(runtime)).toEqual({ ok: { kind: 'closing' } })
+    expect(abandoned).toMatchObject([
+      { ...access, execution: execution(), cause: { owner: expect.any(String) } },
+      { ...access, execution: execution() },
+    ])
+    const [first, second] = abandoned as Readonly<{ operation: string; cause: unknown }>[]
+    expect(second).toEqual(first)
+    expect(reads).toBe(2)
+    expect(failure(await close(runtime, 'exec-1', otherTenant)).kind).toBe('denied')
+    expect(reads).toBe(2)
+    expect(runs).toEqual([])
+  })
+
+  it('abandons an open record without fetching its loop, and answers the refusal of the Journal when it refuses the abandonment', async () => {
+    const other = loose({
+      ...plain(),
+      entries: [{ kind: 'adopted', adoption: { ...pinned, version: 'sha256:another' } }],
+    })
+    const fetched: unknown[] = []
+    const refusal = { kind: 'invalid', field: 'execution', reason: 'the Run goes on' } as const
+    const made = runtimeOf({
+      loaded: async () => succeed(other),
+      graphs: async input => {
+        fetched.push(input)
+        return fail({ kind: 'unsupported' })
       },
     })
-    expect(reads).toBe(1)
-    expect(failure(await close(runtime, 'exec-1', otherTenant)).kind).toBe('denied')
-    expect(reads).toBe(1)
-    expect(runs).toEqual([])
+    expect(await close(made.runtime)).toEqual({ ok: { kind: 'closing' } })
+    expect(fetched).toEqual([])
+    const refused = runtimeOf({
+      loaded: async () => succeed(recordOf()),
+      abandoned: async () => fail(refusal),
+    })
+    expect(await close(refused.runtime)).toEqual({ failure: refusal })
+  })
+
+  it('starts nothing for a record the Journal ended without an end of its loop: it was abandoned and waits for the coordinator', async () => {
+    for (const record of [plain(), { ...plain(), controls: [{ command: { kind: 'cancel' } }] }]) {
+      const made = runtimeOf({ loaded: async () => succeed(loose({ ...record, state: over })) })
+      expect(await close(made.runtime, 'exec-1', access, STUCK)).toEqual({
+        ok: { kind: 'closing' },
+      })
+      expect(made.abandoned).toEqual([])
+      expect(made.runs).toEqual([])
+    }
+  })
+
+  it('abandons a record that is closing once the host says its closing stopped at the limit: a cancel not closed out, and an end whose observation is open', async () => {
+    const stuck = runtimeOf({ loaded: async () => succeed(cancelled) })
+    expect(await close(stuck.runtime, 'exec-1', access, STUCK)).toEqual({ ok: { kind: 'closing' } })
+    expect(stuck.abandoned).toHaveLength(1)
+    expect(stuck.runs).toEqual([])
+
+    const observing = runtimeOf({
+      loaded: async () => succeed(owed),
+      abandoned: async () => fail({ kind: 'terminal' }),
+    })
+    expect(await close(observing.runtime, 'exec-1', access, STUCK)).toEqual({
+      ok: { kind: 'closing' },
+    })
+    expect(observing.abandoned).toHaveLength(1)
+    expect(observing.runs).toEqual([])
   })
 
   it('drives an end whose observation is open with the last attachment, though another instance made it, and makes none of its own', async () => {
@@ -505,6 +593,7 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
     while (stopped.length === 0) await settle()
     expect(stopped).toEqual([[execution(), null]])
     expect(runs).toHaveLength(1)
+    expect(made.abandoned).toEqual([])
     expect(appended).toMatchObject([
       { authority: { instance: 'an-instance-that-is-gone' }, append: [{ kind: 'agent-passed' }] },
     ])
@@ -525,7 +614,7 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
     expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
   })
 
-  it('answers what reading the record answers when it cannot be taken up: unreadable, broken, or of a loop version not held', async () => {
+  it('answers what reading the record answers when the Journal is away or the loop version of an ended record is not held, and abandons a record it cannot fold', async () => {
     const down = {
       kind: 'unavailable',
       owner: 'journal',
@@ -535,17 +624,66 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
       failure: down,
     })
     const broken = loose({ revision: '2', entries: [finished], controls: [], effects: [] })
-    expect(await close(runtimeOf({ loaded: async () => succeed(broken) }).runtime)).toMatchObject({
-      failure: { kind: 'invalid', field: 'execution', reason: /^the loop record breaks / },
-    })
+    const unreadable = runtimeOf({ loaded: async () => succeed(broken) })
+    expect(await close(unreadable.runtime)).toEqual({ ok: { kind: 'closing' } })
+    expect(unreadable.abandoned).toHaveLength(1)
     const other = loose({
       revision: '2',
       entries: [{ kind: 'adopted', adoption: { ...pinned, version: 'sha256:another' } }, finished],
       controls: [],
       effects: [],
+      state: { kind: 'ended', conclusion: { kind: 'fail' } },
     })
     expect(await close(runtimeOf({ loaded: async () => succeed(other) }).runtime)).toMatchObject({
       failure: { kind: 'unavailable', diagnostic: /version sha256:another cannot be fetched/ },
+    })
+  })
+
+  it('takes up a graph handed in with the session by the digest it pinned, checked again, or answers why it cannot', async () => {
+    const handed = { digest: 'sha256:handed', attendance: 'attended', closing: 'custody' } as const
+    const byDigest = loose({
+      revision: '2',
+      entries: [{ kind: 'adopted', adoption: handed }, finished],
+      controls: [],
+      effects: [],
+      state: { kind: 'ended', conclusion: { kind: 'fail' } },
+      lastAttachment: { ...authorityOf(execution()), instance: 'an-instance-that-is-gone' },
+    })
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      finish: 'read',
+    })
+    const asked: unknown[] = []
+    const loads: unknown[] = []
+    const held = runtimeOf({
+      loaded: async input => {
+        loads.push(input)
+        return succeed(byDigest)
+      },
+      graphs: async input => {
+        asked.push(input)
+        return succeed(reader)
+      },
+    })
+    expect(await close(held.runtime)).toEqual({ ok: { kind: 'closing' } })
+    expect(loads).toEqual([{ ...access, execution: execution() }])
+    expect(asked).toEqual([{ ...access, digest: 'sha256:handed', execution: execution() }])
+    const away = { kind: 'unavailable', owner: 'session', diagnostic: 'the store is away' } as const
+    const unread = runtimeOf({
+      loaded: async () => succeed(byDigest),
+      graphs: async () => fail(away),
+    })
+    expect(await close(unread.runtime)).toEqual({ failure: away })
+    const broken = { start: 'nowhere', vars: {}, nodes: {} }
+    const unchecked = runtimeOf({
+      loaded: async () => succeed(byDigest),
+      graphs: async () => succeed(broken),
+    })
+    expect(await close(unchecked.runtime)).toMatchObject({
+      failure: {
+        kind: 'unavailable',
+        owner: 'loop-graphs',
+        diagnostic: /^the graph sha256:handed does not pass its check: /,
+      },
     })
   })
 

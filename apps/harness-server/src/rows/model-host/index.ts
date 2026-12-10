@@ -15,6 +15,7 @@ import {
   modelHostAuthorityKey,
   modelInstanceHostKey,
   modelLiveCallsKey,
+  modelLiveHandshakeKey,
   modelRuntimeKey,
   modelSendBoundaryKey,
   modelStreamObservationKey,
@@ -27,21 +28,30 @@ import {
 } from '@omne-harness/model-host-local/cordis'
 import { tenantCodec, type Access } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
+import type { SessionId } from '@omne-harness/session-contract'
 import type { TenantDomains } from '@omne-harness/sql-contract'
 import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import type { ModelHostBinding } from '../../model/composition.ts'
 import { qualifyingCommands } from '../../model/commands-qualifying.ts'
-import { modelHostPortOf } from '../../model/ports.ts'
+import { modelCrossingGroundOf, modelHostPortOf, modelSessionWorkOf } from '../../model/ports.ts'
 import { defineRow, type RowHandle } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
+import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { modelHostConfig, type ModelHostConfig } from './config.ts'
+import { modelCrossing, type ModelCrossingDeps } from './crossing.ts'
 
 export function lateBoundSendBoundary(ctx: Context): ModelSendBoundary<unknown> {
+  const served = (): ModelSendBoundary<unknown> | null => {
+    const service: unknown = ctx.get(modelSendBoundaryKey)
+    return service instanceof ModelSendBoundaryService
+      ? (service as ModelSendBoundary<unknown>)
+      : null
+  }
   const boundary: ModelSendBoundary<unknown> = {
     async send(demand, signal) {
-      const service: unknown = ctx.get(modelSendBoundaryKey)
-      if (!(service instanceof ModelSendBoundaryService))
+      const service = served()
+      if (service === null)
         return {
           kind: 'not-started',
           failure: {
@@ -50,7 +60,20 @@ export function lateBoundSendBoundary(ctx: Context): ModelSendBoundary<unknown> 
             diagnostic: 'send boundary is not provided',
           },
         }
-      return (service as ModelSendBoundary<unknown>).send(demand, signal)
+      return service.send(demand, signal)
+    },
+    async follow(demand, signal) {
+      const service = served()
+      const port = service?.follow
+      if (service === null || port === undefined)
+        return { kind: 'unavailable', diagnostic: 'send boundary is not provided' }
+      return port.call(service, demand, signal)
+    },
+    async cancelJob(demand, signal) {
+      const service = served()
+      const port = service?.cancelJob
+      if (service === null || port === undefined) return 'unavailable'
+      return port.call(service, demand, signal)
     },
   }
   return Object.freeze(boundary)
@@ -97,6 +120,23 @@ function startScan(ctx: Context, binding: ModelHostBinding): ResultPushRecovery 
   }
 }
 
+/** What stands between this runtime and the other workers of a daemon: the ground the records row laid, and how a session is told and acted for here. */
+function crossingDeps(ctx: Context): ModelCrossingDeps {
+  const ground = modelCrossingGroundOf(ctx)
+  return {
+    peers: ground?.peers,
+    sessionOf: principal => sessionWorkOf(principal)?.session,
+    sessionOfExecution: (tenant, execution) =>
+      ground?.sessionOfExecution(tenant, execution) ?? Promise.resolve(undefined),
+    issue: async (tenant, session) => {
+      const work = { actor: 'coordinator', tenant, session: session as SessionId } as const
+      const issued = await modelSessionWorkOf(ctx)?.forSession(work)
+      return issued !== undefined && 'ok' in issued ? issued.ok : undefined
+    },
+    place: () => Promise.resolve(undefined),
+  }
+}
+
 export type ModelHostRowInput = Readonly<{
   lostContact?: (instance: string) => DurableEvidence | null
 }>
@@ -138,6 +178,7 @@ function hostPlugin(
           limits: config.results,
           recovery: startScan(ctx, binding),
           lookup: lateBoundCostLookup(ctx),
+          crossing: local => modelCrossing(crossingDeps(ctx))(local),
         },
         ...(input.lostContact === undefined ? {} : { lostContact: input.lostContact }),
         provider: ({ host, commands, clock, liveness, liveEvents }) =>
@@ -161,7 +202,12 @@ function hostPlugin(
                 { adoption: NO_RESEND_RETRY_POLICY, policy: createNoResendRetryPolicy() },
               ]),
               liveness,
-              live: { events: liveEvents, ...config.live },
+              // Asked at each call: the side holding the devices may come and go.
+              live: {
+                events: liveEvents,
+                ...config.live,
+                handshake: () => ctx.get(modelLiveHandshakeKey),
+              },
             },
             config.runtime,
           ),

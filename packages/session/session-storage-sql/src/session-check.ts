@@ -26,6 +26,7 @@ export type SessionCheck =
       }>)
   | (CheckScope & Readonly<{ kind: 'submit'; value: SessionAdmittedInput }>)
   | (CheckScope & Readonly<{ kind: 'attach'; grant: DurableEvidence }>)
+  | (CheckScope & Readonly<{ kind: 'abandon' }>)
   | (CheckScope &
       Readonly<{
         kind: 'finish'

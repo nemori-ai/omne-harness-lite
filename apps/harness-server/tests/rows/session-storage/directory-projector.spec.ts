@@ -130,6 +130,47 @@ describe('what the session commits left for the tenant view', () => {
     expect(w.commits.map(kinds)).toEqual([['pending:inputs'], ['pending:run']])
   })
 
+  test('shown writes at once what the sessions of the tenant left that a list shows, and nothing of another tenant', async () => {
+    const w = world()
+    const OTHER = '{"organization":"org_2","account":"acc_2"}'
+    w.projector.project({ kind: 'projection', ops: [pending('inputs')] })
+    w.projector.project({ kind: 'projection', ops: [pending('run', 'session-2')] })
+    w.projector.project({
+      kind: 'projection',
+      ops: [{ kind: 'pending', row: { tenant: OTHER, reason: 'inputs', session: 'session-3' } }],
+    })
+    await w.projector.shown(TENANT)
+    expect(w.commits.map(kinds).sort()).toEqual([['pending:inputs'], ['pending:run']])
+    await w.projector.shown('a tenant with no session here')
+    expect(w.commits).toHaveLength(2)
+  })
+
+  test('shown waits for a commit on its way, and leaves a row that only moved what every commit moves', async () => {
+    const w = world()
+    w.projector.project({ kind: 'projection', ops: [row()] })
+    await w.projector.shown(TENANT)
+    expect(w.commits).toHaveLength(1)
+    w.projector.project({
+      kind: 'projection',
+      ops: [row({ seq: 2, version: 4, last_activity_at: '2026-12-05T00:00:01.000Z' })],
+    })
+    await w.projector.shown(TENANT)
+    expect(w.commits).toHaveLength(1)
+
+    const release = Promise.withResolvers<void>()
+    w.gate.hold = release.promise
+    w.projector.project({ kind: 'projection', ops: [pending('inputs')] })
+    void w.projector.settled(TENANT, SESSION)
+    let shown = false
+    const waiting = w.projector.shown(TENANT).then(() => (shown = true))
+    await quiet()
+    expect(shown).toBe(false)
+    w.gate.hold = null
+    release.resolve()
+    await waiting
+    expect(w.commits.at(-1)?.map(op => op.kind)).toContain('pending')
+  })
+
   test('settled answers at once for a session that left nothing', async () => {
     const w = world()
     await w.projector.settled(TENANT, 'another-session')

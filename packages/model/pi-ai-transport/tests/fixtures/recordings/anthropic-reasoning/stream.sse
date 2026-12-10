@@ -1,119 +1,56 @@
 event: message_start
-data: {"type":"message_start","message":{"id":"msg_011ChA8h96CQ2P6b91bwyNqe","type":"message","role":"assistant","container":null,"content":[],"model":"anthropic/claude-sonnet-5","stop_reason":null,"stop_details":null,"stop_sequence":null,"usage":{"input_tokens":485,"output_tokens":2,"output_tokens_details":null,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"inference_geo":"global","server_tool_use":null,"service_tier":"standard","speed":"standard"},"provider":"Anthropic"}}
+data: {"type":"message_start","message":{"id":"msg_011ChoS2geQ3wZ5PwVW2icrh","type":"message","role":"assistant","container":null,"content":[],"model":"anthropic/claude-sonnet-5","stop_reason":null,"stop_details":null,"stop_sequence":null,"usage":{"input_tokens":485,"output_tokens":4,"output_tokens_details":null,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"inference_geo":"global","server_tool_use":null,"service_tier":"standard","speed":"standard"},"provider":"Anthropic"}}
 
 event: content_block_start
 data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"I"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"I'm counting the"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"'m coun"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" multiples of 3,"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ting multiples of 3,"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 7, and 21 up"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 7, and 21 under"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" to 199 "}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 200 to find"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"to get the"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" how"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" inclusion-exclus"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" many numbers are"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ion total"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" divisible by 3 or"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":","}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 7, and"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" then ta"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" I"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"king out"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"'ve"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" the mult"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" got 66 +"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"iples of 21 to get"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 28 −"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" the count without"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 9 = 85 "}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"so far. I"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"'m now"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" checking whether the"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" over"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"lap at"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" the"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" multiples of 21 has"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" been hand"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"led correctly."}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" them."}}
 
 event: content_block_delta
 data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"\n\n"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"I'm now d"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ropping the"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" multiples of 21 from"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" the "}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"85,"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" since"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" those sh"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ouldn't be counted,"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" which br"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ings the"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" total to 76."}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"\n\n"}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"Eu8GCucCCBMYAipALMKYBHYW1v5aC1M32qluX8AxSx7pEMNdCyDSqD1MgnshgEWTPCP/s13ngt1ZbLxe0aT8W28bayqtGncsFQrPojIPY2xhdWRlLXNvbm5ldC01OABCCHRoaW5raW5nWiQwZDk4M2YzZi00OWZhLTRhNDYtODI1NC1iMWJiMjQ5MWEyYTl6HnVwcm9mXzAxMUNlU1dQR2FOOUQ2V1dIeTdvbkpOZ5oBEQoPY2xhdWRlLXNvbm5ldC01qAGN1/XXBsIBPQgFEAAaDwGDcAIQlwNPNwVPwQQmrSACMgQScc8lOgQSkTOhQgTxkkZ2SgSXpKaKUAFaBNkF4VZgAmgBcAHaAWAKFnByZWZpeF9iZWZvcmVfYmxvY2tfdjESIMyMSdAwrFXOSLLX3x5LmHZ91mLbM2xbEOGog7UkUwx4IgAyIMLAE8hqnJLiL5ZvPYYXdo+LekTJAq3MCXv6HgmK+04fSAgSDB8kLvptboWoSDGDexoMpEJduJ5PsNRxnIouIjBZJKrMD5K6lrmrHO2r/eCvZTR9IxmCc6k+sr0/3BMfa0PI4+m5agNt/cybhpGIWSAqtAOTK2Hl6dH1t5U+EteTCr1EI5pPbwQ6yT0YOIM3+Ek+IvN0802KqLtj68hIFbLZZE/48LtfY24QAF40ZgvYoPkxLkkBkR5J7Bzn8ONa72dGlm28/BQe7UzjH9R87LNeErXd12MFA0M1ZG9GigNJ+GuDeLhC+JdJAL4rofErGaMb8gFMbmTakrByE5ov9Yf1+vk7aASoxXeM/ZMVyWzPJgfAk38jCV2OZQ89KwqNWnNn4RlfVvWUZQz7lr71V4ar8gH6USA9abkjfXy2WWfXawF5xK1fxgbuCIUbF7whftGLjciaJrhW2VZNrQesD/vQg9r88Z4EQew3+3ic/TIbY08VIFOVlEHxmGWJSjfT634xgF5zXs7n1uEnOAtmTkGDPJ/7+iWHrZ3Y3uwdCB9LgbGT8bSZ9TGi2e1sBBk+/POTH/zMBIg6bv0bakVkPh0cavhDtcIrubDrV7dN7guThRzbVmTiMxSE9+V5a3Ti0YQgJA/PWfCSt/l/eXNTj0v1lO6+1NQmqpHkQ1FpOXwT10jbZ7cEWesx3GFxUhwBhZVaevabS5T+hJdrxQp+CXr2WE16y1BTGAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS0yMDI2MDYzMHxhbnRocm9waWMifQ"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"EswFCucCCBQYAipAPHzl4mU/i2Sw5PuUm6t0+5RTeotZqgSfZkMg4vzG3Llrt6Pwiuh91UDXHHl9uqJRzIcXD9PX6WvBf2RkOLOknDIPY2xhdWRlLXNvbm5ldC01OABCCHRoaW5raW5nWiQwZDk4M2YzZi00OWZhLTRhNDYtODI1NC1iMWJiMjQ5MWEyYTl6HnVwcm9mXzAxMUNlU1dQR2FOOUQ2V1dIeTdvbkpOZ5oBEQoPY2xhdWRlLXNvbm5ldC01qAGcyd3YBsIBPQgFEAAaDwGDcAIQlwNPNwVPwQQmrSACMgQScc8lOgQSkTOhQgTxkkZ2SgSXpKaKUAFaBNkF4VZgAmgBcAHaAWAKFnByZWZpeF9iZWZvcmVfYmxvY2tfdjESIMyMSdAwrFXOSLLX3x5LmHZ91mLbM2xbEOGog7UkUwx4IgAyIMLAE8hqnJLiL5ZvPYYXdo+LekTJAq3MCXv6HgmK+04fSAkSDGdJURUSS4XCMFz71hoMf/ZJBWxbNb+MJQWlIjDBdjgzCfVc7vhTLmZZ84ai2vlEEkyau/pg4olVOZhW5+t3o7gAXgMZPaxtuG/R7jMqkQLxM2iUzU28pVvAjmCG8SHFQAUOPLlJJmIuMgo/WtW4reqGpumgQxSDdqhiY1j+vyW1V60Q62Gqa4w79FRoG5K7+thcDjdpDyrGcRNA46ivbEefg6WH24EJ2MW0bnOmK4hOxfrScKUjb0kJLRVhOaNjDeZ0zmVe/DokXWVinaXPPW6/uUWEfkmdWcOfY/069OACRh/y0HYaENklgUutptJZb3cbHO6qppOvFLmXnryxEF5s/VwgbsKW+4E5Rl/2L6zl3bRkzWqjkAkK2xtXQTDxkZHN4EnH5XOQ/wP0NMNfG8kAr4mv3JajrxgnsIBz/wBTF4kvTxuaS5r2CquKxZQ+uk9En5kKa590cJkjaGIm1nwYAQ==.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS0yMDI2MDYzMHxhbnRocm9waWMifQ"}}
 
 event: content_block_stop
 data: {"type":"content_block_stop","index":0}
@@ -128,7 +65,7 @@ event: content_block_stop
 data: {"type":"content_block_stop","index":1}
 
 event: message_delta
-data: {"type":"message_delta","delta":{"container":null,"stop_details":null,"stop_reason":"end_turn","stop_sequence":null},"usage":{"input_tokens":485,"output_tokens":191,"output_tokens_details":{"thinking_tokens":188},"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"server_tool_use":null,"service_tier":"standard","speed":"standard","cost":0.00288,"is_byok":false,"cost_details":{"upstream_inference_cost":0.00288,"upstream_inference_prompt_cost":0.00097,"upstream_inference_completions_cost":0.00191}},"context_management":null}
+data: {"type":"message_delta","delta":{"container":null,"stop_details":null,"stop_reason":"end_turn","stop_sequence":null},"usage":{"input_tokens":485,"output_tokens":119,"output_tokens_details":{"thinking_tokens":116},"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"server_tool_use":null,"service_tier":"standard","speed":"standard","cost":0.00216,"is_byok":false,"cost_details":{"upstream_inference_cost":0.00216,"upstream_inference_prompt_cost":0.00097,"upstream_inference_completions_cost":0.00119}},"context_management":null}
 
 event: message_stop
 data: {"type":"message_stop"}

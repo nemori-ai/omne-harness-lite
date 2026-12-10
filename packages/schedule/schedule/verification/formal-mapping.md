@@ -57,7 +57,7 @@
 
 ## 时隙处置
 
-[ScheduleSlotDisposition.tla](models/ScheduleSlotDisposition.tla) 是一份安排的时隙与处置它们的调度者的有限抽象：至多四个时隙、一到两个调度者、一次暂停。时间只前进；调度者可以随时丢掉内存里的东西；定时器可以丢。它检查安全性，另有一条进展性质：周期扫描不依赖定时器时，每个时隙最终有结局。分拣是模型里的一个原子步，实现里候选的枚举在事务之外，由提交时核修订来守。没有依赖受阻、提醒窗口、一次性安排的错过策略与计算预算：这几样是纯判定，由契约用例守。
+[ScheduleSlotDisposition.tla](models/ScheduleSlotDisposition.tla) 是一份安排的时隙与处置它们的调度者的有限抽象：至多四个时隙、一到两个调度者、一次暂停。时间只前进；调度者可以随时丢掉内存里的东西；定时器可以丢。它检查安全性，另有一条进展性质：周期扫描不依赖定时器时，每个时隙最终有结局。调度者可以歇下（`rest`、`GoRest`）：歇下之后不起任何一步，管理提交（暂停、恢复、停止）把它叫醒，丢了内存的调度者重启时照常扫一轮。带一次暂停与恢复的进展规约是 `LiveManaged`：恢复是弱公平的，其余同 `Live`。模型里「没有欠着的活」只有在途的 Job 一项（`open`），通知、投递与 outbox 没有建模，由 `atRest` 的用例逐类守。分拣是模型里的一个原子步，实现里候选的枚举在事务之外，由提交时核修订来守。没有依赖受阻、提醒窗口、一次性安排的错过策略与计算预算：这几样是纯判定，由契约用例守。
 
 | 规格不变式 | 模型性质 | 实现 |
 | --- | --- | --- |
@@ -66,6 +66,7 @@
 | INV-SJ08 | `EligibleBound`、`JobBound` | 两种次数与接受同提交 |
 | INV-SJ11、INV-SJ26 | `CatchUpBounded`、`InOrder` | 心跳与看护起点；分拣的一次提交；接受时核前面没有更早的待处置时隙 |
 | INV-SJ26 | `AllSettled` | 周期扫描；到点的等待只是提示 |
+| INV-SJ28 | `AllSettled`（规约 `LiveManaged`） | `src/dispatch/rest.ts` 的 `atRest`；`dispatcher.ts` 歇下时不上闹钟、撤掉提示；每个提交尝试之后叫醒（`schedule-local/src/waking.ts`、`startDirect`、`cancel`） |
 
 | 模型动作或状态 | 实现 |
 | --- | --- |
@@ -116,6 +117,9 @@
 | `slot-negative-backfill` | 负控：跳过之后从错过的里补位 | `DispositionFixed` |
 | `slot-negative-revive` | 负控：结束的安排被恢复 | `StoppedIsFinal` |
 | `slot-negative-timer` | 负控：只靠定时器，没有周期扫描 | `AllSettled` 被打破（清单里记 `temporal`） |
+| `slot-positive-rest` | 正控（进展）：调度者可以歇下，中间一次暂停与恢复 | 完整通过 |
+| `slot-negative-rest-window` | 负控：歇下的判据写成「此刻没有到期的格」，安排还生效着 | `AllSettled` 被打破（`temporal`） |
+| `slot-negative-rest-wake` | 负控：管理提交落了而没有叫醒（只认「已提交」的答复时，结局未知的那一次就是这样） | `AllSettled` 被打破（`temporal`） |
 | `job-positive-wait`、`job-positive-replace`、`job-positive-parallel` | 正控 | 完整通过 |
 | `job-negative-restart` | 负控：重试用新的身份开始 | `StartAtMostOnce` |
 | `job-negative-running` | 负控：调用发出就记为开始 | `RunningIsReal` |
@@ -125,3 +129,24 @@
 | `job-negative-confirmed` | 负控：停止送达就记已确认 | `StopIsReal` |
 | `job-negative-stop` | 负控：停止送达或未知就当前序安静 | `PredecessorEnded` |
 | `job-negative-overwrite` | 负控：收场之后取消改写结局 | `OutcomeFixed` |
+
+## 开不了的 Job 与抢修订的取消
+
+[ScheduleJobWaiting.tla](models/ScheduleJobWaiting.tla) 是一份开不了的 Job、反复来问的调度者、与它抢修订的取消。它只检查安全性。`rev` 是 Job 的修订，每次提交加一；`looked` 是这一轮看执行方的结果；`wasted` 是回到原处的开始次数；`lost` 是取消的提交结局不知道。
+
+| 性质 | 说的是什么 | 违背的后果 |
+| --- | --- | --- |
+| `WastedNeedsAChange` | 一次开始回到原处，只因为看与开之间对方变了 | 对方没准备好时每一轮都落意向、再记没开成 |
+| `CommitsBounded` | 开不了的 Job 的提交数不随轮数涨 | 等着的 Job 的修订几十秒涨到上千，别的写入者连撞过期 |
+| `UnknownOnlyWhenLost` | 取消只在提交结局不知道时答未知 | 确定没写进的取消被说成不知道 |
+
+| 配置 | 改坏了什么 | 预期 |
+| --- | --- | --- |
+| `waiting-positive` | 无 | 完整通过 |
+| `waiting-negative-blocked` | 受阻的 Job 不看就试着开（改之前的做法） | 违反 `WastedNeedsAChange` |
+| `waiting-negative-again` | 一轮里没有重新看就再试一次 | 违反 `CommitsBounded` |
+| `waiting-negative-stale` | 取消试满仍过期时答未知（改之前的做法） | 违反 `UnknownOnlyWhenLost` |
+| `waiting-witness-wasted`、`waiting-witness-unavailable` | 无 | 各打破一条「永远不会」：有一次开始回到原处；取消答了「没写进」 |
+
+到用例的对应：`WastedNeedsAChange` 与 `CommitsBounded` 对 `schedule/tests/dispatch/coordinate.spec.ts`「a blocked Job only looks」「a start that ends where it began is no progress」；`UnknownOnlyWhenLost` 对 `schedule/tests/dispatch/dispatcher.spec.ts`「a cancel whose commit keeps answering stale was not written」。模型里对方至多变一次，至多四轮，取消至多试三次。
+

@@ -48,36 +48,34 @@ async function judge(subject: Subject, seed: number, steps: number): Promise<str
       if (seen.pending !== 1) say('Q3: the delivery is no longer owed')
       continue
     }
-    if (mode === 'unavailable') {
-      if (seen.warnings.length !== 1)
-        say(`Q5: ${String(seen.warnings.length)} warnings for one paced push`)
-      if (seen.pending !== 1) say('Q3: an unavailable push ended the delivery')
-      const wait = seen.warnings.length === 0 ? null : waitOf(seen.warnings[0] as string)
-      if (wait === null) {
-        last = last === null ? INITIAL : Math.min(2 * last, CAP)
-      } else {
-        if (wait > CAP) say(`Q2: the wait ${String(wait)} is above the cap`)
-        if (last === null && wait !== INITIAL)
-          say(`Q4: the first wait of a streak is ${String(wait)}, not ${String(INITIAL)}`)
-        if (last !== null && wait <= CAP && wait !== Math.min(2 * last, CAP))
-          say(`Q1: the wait ${String(wait)} does not double ${String(last)}`)
-        last = wait
-      }
-      until = now + last
-    } else {
+    if (mode === 'saved') {
       last = null
-      if (mode === 'saved') {
-        if (seen.warnings.length !== 0) say('Q5: a warning for a push that was not paced')
-        if (seen.pending !== 0) say('Q3: a saved delivery is still owed')
-        saved = true
-      } else {
-        if (seen.warnings.length !== 1)
-          say(`Q6: ${String(seen.warnings.length)} warnings for one definite failure`)
-        else if (waitOf(seen.warnings[0] as string) !== null)
-          say('Q5: a definite failure was written as a paced push')
-        if (seen.pending !== 1) say('Q3: a denied push ended the delivery')
-      }
+      if (seen.warnings.length !== 0) say('Q5: a warning for a push that was saved')
+      if (seen.pending !== 0) say('Q3: a saved delivery is still owed')
+      saved = true
+      continue
     }
+    const [warning] = seen.warnings
+    if (seen.warnings.length !== 1 || warning === undefined)
+      say(
+        `${mode === 'unavailable' ? 'Q5' : 'Q6'}: ${String(seen.warnings.length)} warnings for one push that was not saved`,
+      )
+    else if (mode === 'denied' && !warning.includes('failed definitively'))
+      say('Q6: the warning of a definite failure does not name it')
+    if (seen.pending !== 1) say(`Q3: a push answered ${mode} ended the delivery`)
+    const wait = warning === undefined ? null : waitOf(warning)
+    if (wait === null) {
+      if (warning !== undefined) say('Q1: a push that was not saved names no wait')
+      last = last === null ? INITIAL : Math.min(2 * last, CAP)
+    } else {
+      if (wait > CAP) say(`Q2: the wait ${String(wait)} is above the cap`)
+      if (last === null && wait !== INITIAL)
+        say(`Q1: the first wait of a streak is ${String(wait)}, not ${String(INITIAL)}`)
+      if (last !== null && wait <= CAP && wait !== Math.min(2 * last, CAP))
+        say(`Q1: the wait ${String(wait)} does not double ${String(last)}`)
+      last = wait
+    }
+    until = now + last
   }
   return violations
 }
@@ -121,7 +119,14 @@ describe('the push backoff keeps the DeliveryBackoff properties under random clo
   })
 })
 
-type Fault = 'hot-loop' | 'no-cap' | 'no-reset' | 'drop' | 'silent' | 'silent-failure' | 'stuck'
+type Fault =
+  | 'hot-loop'
+  | 'hot-on-failure'
+  | 'no-cap'
+  | 'drop'
+  | 'silent'
+  | 'silent-failure'
+  | 'stuck'
 
 function toy(fault: Fault): Subject {
   let last: number | null = null
@@ -133,18 +138,21 @@ function toy(fault: Fault): Subject {
       const due = fault === 'hot-loop' || last === null || now >= until
       if (!due || (fault === 'stuck' && last !== null))
         return { pushed: false, pending, warnings: [] }
-      if (mode === 'unavailable') {
-        const doubled = last === null ? INITIAL : 2 * last
-        last = fault === 'no-cap' ? doubled : Math.min(doubled, CAP)
-        until = now + last
-        if (fault === 'drop') pending = 0
-        const warnings = fault === 'silent' ? [] : [`x; the next push is in ${String(last)} ms`]
-        return { pushed: true, pending, warnings }
+      if (mode === 'saved') {
+        pending = 0
+        return { pushed: true, pending, warnings: [] }
       }
-      if (fault !== 'no-reset') last = null
-      if (mode === 'saved') pending = 0
-      const warnings =
-        mode === 'saved' || fault === 'silent-failure' ? [] : ['y; failed definitively']
+      if (mode === 'denied' && fault === 'hot-on-failure') {
+        last = null
+        return { pushed: true, pending, warnings: ['y; failed definitively'] }
+      }
+      const doubled = last === null ? INITIAL : 2 * last
+      last = fault === 'no-cap' ? doubled : Math.min(doubled, CAP)
+      until = now + last
+      if (fault === 'drop') pending = 0
+      const named = mode === 'denied' ? 'y; failed definitively' : 'x'
+      const quiet = mode === 'denied' ? fault === 'silent-failure' : fault === 'silent'
+      const warnings = quiet ? [] : [`${named}; the next push is in ${String(last)} ms`]
       return { pushed: true, pending, warnings }
     },
   }
@@ -153,8 +161,8 @@ function toy(fault: Fault): Subject {
 describe('negative control: the judge reports a worker with one pacing rule removed', () => {
   it.each<[Fault, string]>([
     ['hot-loop', 'Q1'],
+    ['hot-on-failure', 'Q1'],
     ['no-cap', 'Q2'],
-    ['no-reset', 'Q4'],
     ['drop', 'Q3'],
     ['silent', 'Q5'],
     ['silent-failure', 'Q6'],

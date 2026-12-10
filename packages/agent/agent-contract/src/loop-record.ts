@@ -1,301 +1,32 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { nestedActionOf } from './identity.ts'
-import type {
-  ActionId,
-  AgentOperationId,
-  CardRoundId,
-  ConsumptionId,
-  DurableEvidence,
-  InputBatchId,
-  PassageId,
-} from './identity.ts'
-import type { LoopAct, LoopSlot, LoopVerdict } from './loop-act.ts'
+import type { ActionId } from './identity.ts'
+import type { LoopAct, LoopSlot } from './loop-act.ts'
 import type { LoopRecordBreak, LoopRecordRule } from './loop-record-rules.ts'
-import type { Preparation } from './request.ts'
-import type { CompactionTaskIdentity } from './compaction.ts'
-import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts'
-import type { LoopAttendance } from './loop-unattended.ts'
-import type { ConsumerRef } from './identity.ts'
-
-export type CallNo = number
-
-export type LoopData =
-  | null
-  | boolean
-  | number
-  | string
-  | readonly LoopData[]
-  | Readonly<{ [key: string]: LoopData }>
-
-export type LoopAdoptionPin = Readonly<{
-  name: string
-  version: string
-  attendance: LoopAttendance
-}>
-
-export type LoopIssueTarget =
-  | Readonly<{ kind: 'model'; action: ActionId }>
-  | Readonly<{ kind: 'tool'; tool: string; action: ActionId }>
-  | Readonly<{ kind: 'compact'; action: ActionId }>
-
-export type LoopActTarget = Readonly<{ kind: 'act'; actions: readonly ActionId[] }>
-
-export type LoopEffectTarget = LoopIssueTarget | LoopActTarget
-
-export type LoopFinishTarget = Readonly<{
-  kind: 'finish'
-  outcome: Readonly<{ kind: 'complete' }> | Readonly<{ kind: 'fail'; failure: LoopFailure }>
-  vetoable?: true
-}>
-
-export type LoopAnswer =
-  | Readonly<{ kind: 'received'; consumption: ConsumptionId }>
-  /** A model reply received whose admission rejected it: the result stays, the reply is not in the history. */
-  | Readonly<{ kind: 'rejected'; consumption: ConsumptionId; reason: string }>
-  | Readonly<{ kind: 'inline'; value: LoopData }>
-  | Readonly<{ kind: 'slots' }>
-  /** The call ends the execution as failed: a model unavailable, a request that cannot fit, a compaction that failed. */
-  | Readonly<{
-      kind: 'failed'
-      consumption: ConsumptionId | null
-      cause: LoopFailureCause
-      diagnostic: string
-    }>
-
-export type NeededCompaction = Extract<Preparation, { kind: 'needs-compaction' }>
-
-export type LoopCompactionTask = Readonly<{
-  task: CompactionTaskIdentity
-  consumption: ConsumptionId
-  consumer: ConsumerRef
-}>
-
-export const LOOP_CARD_CLOSINGS = [
-  'invalidated',
-  'superseded',
-  'refused',
-  'cancelled',
-  'released',
-  'withdrawn',
-] as const
-export type LoopCardClosing = (typeof LOOP_CARD_CLOSINGS)[number]
-
-/** Agent's points: a pass at one hangs under the call it serves (0 is the execution itself) and takes no call number. */
-export const AGENT_POINTS = [
-  'execution_started',
-  'before_model_call',
-  'after_model_call',
-  'before_action',
-  'after_action',
-  'before_terminal',
-  'after_terminal',
-] as const
-export type AgentPoint = (typeof AGENT_POINTS)[number]
-export type AgentPassOutcome = 'go' | 'veto'
-
-export type LoopRecordEntry =
-  | Readonly<{ kind: 'adopted'; adoption: LoopAdoptionPin }>
-  | Readonly<{ kind: 'taken'; call: CallNo; batch: InputBatchId }>
-  /** A call to the outside as the decider asked it, written before admission is asked. */
-  | Readonly<{ kind: 'asked'; call: CallNo; target: LoopEffectTarget; request: LoopData }>
-  | Readonly<{ kind: 'issued'; call: CallNo; target: LoopIssueTarget | LoopFinishTarget }>
-  | Readonly<{
-      kind: 'blocked'
-      call: CallNo
-      target: LoopIssueTarget
-      by: string
-      reason: string
-    }>
-  | Readonly<{
-      kind: 'pass-opened'
-      call: CallNo
-      point: string
-      object: LoopData
-      chain: readonly string[]
-    }>
-  | Readonly<{ kind: 'member'; call: CallNo; index: number; conclusion: LoopData }>
-  | Readonly<{
-      kind: 'agent-pass'
-      call: number
-      point: AgentPoint
-      action: ActionId | null
-      chain: readonly string[]
-    }>
-  | Readonly<{
-      kind: 'agent-member'
-      call: number
-      point: AgentPoint
-      action: ActionId | null
-      index: number
-      conclusion: LoopData
-    }>
-  | Readonly<{
-      kind: 'agent-passed'
-      call: number
-      point: AgentPoint
-      action: ActionId | null
-      outcome: AgentPassOutcome
-      effect: LoopData
-    }>
-  | Readonly<{
-      kind: 'reminded'
-      call: number
-      point: string
-      action: ActionId | null
-      index: number
-    }>
-  | Readonly<{ kind: 'judged'; call: CallNo; action: ActionId; verdict: LoopVerdict }>
-  | Readonly<{
-      kind: 'nested-asked'
-      call: CallNo
-      parent: ActionId
-      ordinal: number
-      request: LoopData
-    }>
-  | Readonly<{
-      kind: 'nested-judged'
-      call: CallNo
-      parent: ActionId
-      ordinal: number
-      verdict: LoopVerdict
-    }>
-  | Readonly<{ kind: 'sent'; call: CallNo; action: ActionId }>
-  | Readonly<{ kind: 'slot'; call: CallNo; action: ActionId; slot: LoopSlot }>
-  | Readonly<{ kind: 'said'; call: CallNo; action: ActionId }>
-  | Readonly<{
-      kind: 'card-opened'
-      call: number
-      action: ActionId | null
-      point: string
-      passage: PassageId
-      round: CardRoundId
-      request: LoopData
-    }>
-  | Readonly<{ kind: 'card-presented'; round: CardRoundId; cards: readonly DurableEvidence[] }>
-  | Readonly<{ kind: 'card-answered'; round: CardRoundId; answer: LoopData }>
-  | Readonly<{
-      kind: 'card-closed'
-      round: CardRoundId
-      why: Exclude<LoopCardClosing, 'released'>
-    }>
-  | Readonly<{
-      kind: 'card-closed'
-      round: CardRoundId
-      why: 'released'
-      control: AgentOperationId
-    }>
-  | Readonly<{ kind: 'fed'; call: CallNo; answer: LoopAnswer }>
-  | Readonly<{ kind: 'compaction-needed'; call: CallNo; preparation: NeededCompaction }>
-  | Readonly<{ kind: 'compacting'; call: CallNo; task: LoopCompactionTask }>
-  | Readonly<{ kind: 'compacted'; call: CallNo; transition: DurableEvidence }>
-  | Readonly<{
-      kind: 'custody'
-      call: CallNo
-      action: ActionId | null
-      why: 'background' | 'cancel'
-    }>
-  | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
-  | Readonly<{ kind: 'finished'; outcome: LoopOutcome }>
-  | Readonly<{
-      kind: 'voided'
-      call: CallNo
-      action: ActionId
-      cause: 'not-accepted' | 'lost'
-      again: ActionId | null
-      basis: DurableEvidence
-    }>
-
-type CallOpening =
-  | Extract<LoopRecordEntry, { kind: 'taken' | 'asked' }>
-  | (Extract<LoopRecordEntry, { kind: 'issued' | 'blocked' }> & Readonly<{ request?: LoopData }>)
-type CallSettling = Readonly<{ fed: boolean; held: boolean }>
-
-export type LoopCall =
-  | (CallOpening & CallSettling)
-  | (Readonly<{
-      kind: 'pass'
-      call: CallNo
-      point: string
-      object: LoopData
-      chain: readonly string[]
-    }> &
-      CallSettling &
-      Readonly<{ members: number; reminded: readonly number[] }>)
-
-export type LoopNested = Readonly<{
-  call: CallNo
-  parent: ActionId
-  ordinal: number
-  action: ActionId
-  verdict: LoopVerdict | null
-}>
-
-export type LoopCardState = 'opened' | 'presented' | 'answered' | 'closed'
-
-export type LoopCard = Readonly<{
-  call: number
-  action: ActionId | null
-  point: string
-  passage: PassageId
-  round: CardRoundId
-  state: LoopCardState
-  closing: LoopCardClosing | null
-  cards: readonly DurableEvidence[]
-}>
-
-export type LoopRecordState =
-  | Readonly<{ kind: 'open' }>
-  | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
-  | Readonly<{ kind: 'finished'; outcome: LoopOutcome }>
-
-export type AgentPass = Readonly<{
-  call: number
-  point: AgentPoint
-  action: ActionId | null
-  chain: readonly string[]
-  members: number
-  outcome: AgentPassOutcome | null
-  effect: LoopData | null
-  reminded: readonly number[]
-}>
-
-export type LoopCompaction = Readonly<{
-  call: CallNo
-  preparation: NeededCompaction
-  compact: CallNo | null
-  task: LoopCompactionTask | null
-  transition: DurableEvidence | null
-}>
-
-export type LoopRecordView = Readonly<{
-  adoption: LoopAdoptionPin
-  calls: readonly LoopCall[]
-  passes: readonly AgentPass[]
-  acts: readonly LoopAct[]
-  cards: readonly LoopCard[]
-  compactions: readonly LoopCompaction[]
-  nested: readonly LoopNested[]
-  fed: readonly CallNo[]
-  voided: readonly Pick<Extract<LoopRecordEntry, { kind: 'voided' }>, 'call' | 'action' | 'cause'>[]
-  state: LoopRecordState
-  length: number
-}>
-
-export type LoopObligation =
-  | Readonly<{ call: CallNo; kind: 'model' | 'tool' | 'compact' | 'act'; action: ActionId }>
-  | Readonly<{ call: CallNo; kind: 'pass' }>
-  | Readonly<{ call: number; kind: 'card'; round: CardRoundId }>
-
-export type LoopHumanWait = Readonly<{
-  call: number
-  action: ActionId | null
-  point: string
-  passage: PassageId
-  round: CardRoundId
-  cards: readonly DurableEvidence[]
-}>
-
-export const NEEDS_COMPACTION = 'needs-compaction'
+import type { LoopOutcome } from './loop-outcome.ts'
+import type { LoopFinalStanding } from './loop-record-shape.ts'
+export * from './loop-record-shape.ts'
+import { NEEDS_COMPACTION } from './loop-record-shape.ts'
+import type {
+  CallNo,
+  LoopAdoptionPin,
+  LoopIssueTarget,
+  LoopReadTarget,
+  LoopActTarget,
+  LoopAtOnceTarget,
+  LoopEffectTarget,
+  LoopAnswer,
+  LoopRecordEntry,
+  LoopCall,
+  LoopNested,
+  LoopCard,
+  LoopRecordState,
+  AgentPass,
+  LoopCompaction,
+  LoopRecordView,
+  LoopObligation,
+  LoopHumanWait,
+} from './loop-record-shape.ts'
 
 type Draft = {
   adoption: LoopAdoptionPin
@@ -306,7 +37,9 @@ type Draft = {
   compactions: LoopCompaction[]
   nested: LoopNested[]
   fed: CallNo[]
+  openLive: CallNo[]
   voided: LoopRecordView['voided'][number][]
+  stopping: ActionId[]
   state: LoopRecordState
   length: number
 }
@@ -327,7 +60,9 @@ export function foldLoopRecord(
     compactions: [],
     nested: [],
     fed: [],
+    openLive: [],
     voided: [],
+    stopping: [],
     state: { kind: 'open' },
     length: 1,
   }
@@ -347,7 +82,9 @@ export function extendLoopRecord(
     compactions: [...view.compactions],
     nested: [...view.nested],
     fed: [...view.fed],
+    openLive: [...view.openLive],
     voided: [...view.voided],
+    stopping: [...view.stopping],
   }
   for (const entry of entries) {
     const broken = apply(draft, entry)
@@ -364,7 +101,9 @@ export function extendLoopRecord(
       compactions: [...draft.compactions],
       nested: [...draft.nested],
       fed: [...draft.fed],
+      openLive: [...draft.openLive],
       voided: [...draft.voided],
+      stopping: [...draft.stopping],
     }),
   )
 }
@@ -372,7 +111,7 @@ export function extendLoopRecord(
 /** What is still open: outside calls neither fed nor held, sent actions without a slot, cards not answered or closed. */
 export function loopObligations(view: LoopRecordView): readonly LoopObligation[] {
   const calls = view.calls.flatMap((call): LoopObligation[] => {
-    if (call.fed || call.held) return []
+    if ((call.fed && !view.openLive.includes(call.call)) || call.held) return []
     if (call.kind === 'pass') return [{ call: call.call, kind: 'pass' }]
     if (call.kind === 'issued' && call.target.kind !== 'finish')
       return [{ call: call.call, kind: call.target.kind, action: call.target.action }]
@@ -458,6 +197,11 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
       held: false,
     }),
   member: (draft, entry) => concluded(draft, entry.call, entry.index),
+  withdrawing: (draft, { call, of }) => {
+    const waited = draft.calls[of - 1]
+    if (waited === undefined || waited.fed || of >= call) return 'withdrawn-unwaited'
+    return open(draft, call, { kind: 'withdrawal', call, of, fed: false, held: false })
+  },
   'agent-pass': (draft, entry) => agentPass(draft, entry),
   'agent-member': (draft, entry) => agentSettled(draft, entry),
   'agent-passed': (draft, entry) => agentSettled(draft, entry),
@@ -485,8 +229,10 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
     draft.state = { kind: 'cancelled', control: entry.control }
     return null
   },
-  finished: (draft, entry) => finished(draft, entry.outcome),
+  finished: (draft, entry) => finished(draft, entry.outcome, entry.standing),
   voided: (draft, entry) => voidedIntent(draft, entry),
+  'live-ended': (draft, entry) => liveEnded(draft, entry.call),
+  stopping: (draft, entry) => stopping(draft, entry.call, entry.action),
 }
 
 function apply(draft: Draft, entry: LoopRecordEntry): Step {
@@ -541,7 +287,7 @@ function settle(
 function answered(
   draft: Draft,
   entry: Extract<LoopRecordEntry, { kind: 'issued' | 'blocked' }>,
-  target: LoopIssueTarget,
+  target: LoopIssueTarget | LoopReadTarget,
 ): Step {
   if (draft.state.kind === 'cancelled') return 'after-cancel'
   const compaction = compactionRule(draft, entry, target)
@@ -549,7 +295,7 @@ function answered(
   return settle(draft, entry.call, found => {
     if (found.kind !== 'asked' || found.fed || !sameTarget(found.target, target)) return 'not-asked'
     if (entry.kind === 'issued' && target.kind !== 'compact' && !carriesPass(draft, entry.call)) {
-      const point = target.kind === 'model' ? 'before_model_call' : 'before_action'
+      const point = target.kind === 'model' && !target.named ? 'before_model_call' : 'before_action'
       if (draft.passes[passAt(draft, entry.call, point, null)]?.outcome !== 'go')
         return 'not-passed'
     }
@@ -561,7 +307,7 @@ function answered(
 function compactionRule(
   draft: Draft,
   entry: Extract<LoopRecordEntry, { kind: 'issued' | 'blocked' }>,
-  target: LoopIssueTarget,
+  target: LoopIssueTarget | LoopReadTarget,
 ): Step {
   const last = draft.calls
     .slice(0, entry.call - 1)
@@ -636,7 +382,7 @@ const isAnswered = (
   Readonly<{ target: LoopIssueTarget }> =>
   (call.kind === 'issued' || call.kind === 'blocked') && call.target.kind !== 'finish'
 
-const sameTarget = (left: LoopEffectTarget, right: LoopIssueTarget): boolean =>
+const sameTarget = (left: LoopEffectTarget, right: LoopIssueTarget | LoopReadTarget): boolean =>
   JSON.stringify(left) === JSON.stringify(right)
 
 const passAt = (draft: Draft, call: number, point: string, action: ActionId | null): number =>
@@ -923,6 +669,32 @@ function voidedIntent(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'voi
   return null
 }
 
+const isLive = (call: LoopCall): boolean =>
+  call.kind === 'issued' && call.target.kind === 'model' && call.target.named === 'live'
+
+// A live call stays open from the answer that opened it until its end is recorded; nothing else closes it.
+function liveEnded(draft: Draft, call: CallNo): Step {
+  const found = draft.calls[call - 1]
+  if (found === undefined) return 'unknown-call'
+  if (!isLive(found)) return 'not-live'
+  if (!found.fed) return 'unanswered'
+  const at = draft.openLive.indexOf(call)
+  if (at < 0) return 'settled'
+  draft.openLive.splice(at, 1)
+  return null
+}
+
+function stopping(draft: Draft, call: CallNo, action: ActionId): Step {
+  if (draft.state.kind !== 'cancelled') return 'stopping-before-cancel'
+  if (draft.stopping.includes(action)) return 'stopping-again'
+  const owed = loopObligations(draft).some(
+    o => o.call === call && 'action' in o && o.action === action,
+  )
+  if (!owed) return 'settled'
+  draft.stopping.push(action)
+  return null
+}
+
 function concluded(draft: Draft, call: CallNo, index: number): Step {
   return settle(draft, call, found => {
     if (found.kind !== 'pass') return 'not-a-pass'
@@ -932,9 +704,21 @@ function concluded(draft: Draft, call: CallNo, index: number): Step {
   })
 }
 
+const AT_ONCE: ReadonlySet<string> = new Set(['read', 'live'])
+
+/** Whether a call of this target is answered at once: asked and fed in one commit, never issued. */
+export function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTarget {
+  return AT_ONCE.has(target.kind)
+}
+
 function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
   return settle(draft, call, found => {
     if (found.fed) return 'settled'
+    if (found.kind === 'withdrawal') {
+      if (answer.kind !== 'inline') return 'answer-shape'
+      draft.fed.push(call)
+      return { ...found, fed: true }
+    }
     const batched = found.kind === 'asked' && found.target.kind === 'act'
     if (!batched && answer.kind === 'slots') return 'answer-shape'
     if (batched && answer.kind !== 'slots' && answer.kind !== 'failed') return 'answer-shape'
@@ -949,7 +733,8 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
       return 'answer-shape'
     if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
     if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
-    if (found.kind === 'asked' && !batched) return 'unanswered'
+    if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'
+    if (isLive(found) && answer.kind === 'inline') draft.openLive.push(call)
     draft.fed.push(call)
     return { ...found, fed: true }
   })
@@ -979,13 +764,13 @@ function actHeld(draft: Draft, call: CallNo, action: ActionId, why: 'background'
   return null
 }
 
-function finished(draft: Draft, outcome: LoopOutcome): Step {
+function finished(draft: Draft, outcome: LoopOutcome, standing: LoopFinalStanding): Step {
   const cancelled = draft.state.kind === 'cancelled'
   if (cancelled !== (outcome.kind === 'cancelled')) return 'finish-outcome'
   if (outcome.kind === 'complete' && !draft.calls.some(finishCalled)) return 'finish-outcome'
   if (loopObligations(draft).length > 0 || (!cancelled && draft.passes.some(passOpenAtEnd)))
     return 'obligations-open'
-  draft.state = { kind: 'finished', outcome }
+  draft.state = { kind: 'finished', outcome, standing }
   return null
 }
 

@@ -2,9 +2,9 @@ import { expect, it } from 'vitest'
 import * as contract from '@omne-harness/request-context-contract'
 import { createAssemblyFixture } from '@omne-harness/request-context-contract/testing'
 
-it('offers request assembly and resume without exposing provider execution steps', () => {
+it('offers request assembly, resume and the opening of a live call without exposing provider execution steps', () => {
   const fixture = createAssemblyFixture()
-  expect(Object.keys(fixture.operations()).sort()).toEqual(['assemble', 'resume'])
+  expect(Object.keys(fixture.operations()).sort()).toEqual(['assemble', 'open', 'resume'])
   for (const name of ['decodePlanId', 'planProgressSchema', 'compactionPlanSchema'])
     expect(contract).not.toHaveProperty(name)
 })

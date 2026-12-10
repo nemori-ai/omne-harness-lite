@@ -5,6 +5,7 @@ export {
   type LoopRuntimeReports,
 } from './engine/runtime.ts'
 export type { LoopEngineDependencies, LoopEnginePorts } from './engine/drive.ts'
+export { nextLoop, pinnedLoop, type PinnedLoop, type ShownLoop } from './engine/loop-shown.ts'
 export { askingMessageOf } from './identities.ts'
 export { toolRequestMaterial } from './tool-calls.ts'
 export type {
@@ -69,5 +70,5 @@ export {
 } from './tool-receiving-material.ts'
 
 export { createAgentActionQualification } from './action-qualification.ts'
-export { OFFICIAL_LOOP } from './official-loop/index.ts'
+export { LIVE_LOOP, OFFICIAL_LOOP, OFFICIAL_LOOPS, officialLoop } from './official-loop/index.ts'
 export type { AgentActionQualificationSources } from './action-qualification.ts'

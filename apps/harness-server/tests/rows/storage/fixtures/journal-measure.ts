@@ -100,7 +100,7 @@ export function createRecorder(storageRoot: string) {
     const known = readers.get(file)
     if (known !== undefined) return known
     try {
-      const opened = new DatabaseSync(file, { readOnly: true })
+      const opened = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
       readers.set(file, opened)
       return opened
     } catch {

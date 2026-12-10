@@ -1,10 +1,17 @@
 {
   "model": "models/DirectoryPublish.tla",
-  "scope": "finite safety model of one asset: two publish operations, two contents, one crash with startup recovery, lost commit replies with retry by operation id; staging and the rename into the final directory are atomic, the commit of version record and holding is atomic, the final directory is addressed by name and manifest digest; no liveness, no file contents, no proof of the implementation",
+  "scope": "finite safety model of one asset: two publish operations, two contents, one crash with startup recovery, lost commit replies with retry by operation id; staging and the rename into the final directory are atomic, the commit of version record and holding is atomic, the final directory is addressed by name and manifest digest; no liveness, no file contents, no proof of the implementation. PackageGc: one version directory of one content, two publishers and two scanners in separate processes, two deaths, two removals from sight; each read or write of the disk and of the record is one step; no liveness (a directory left out of sight is judged by a later scan), no file contents",
   "cases": [
     { "name": "positive", "config": "models/positive.cfg", "expected": "complete" },
     { "name": "positive-sweep-on-recover", "config": "models/positive-sweep-on-recover.cfg", "expected": "complete" },
     { "name": "negative-record-first", "config": "models/negative-record-first.cfg", "expected": "HeldInPlace" },
-    { "name": "negative-sweep", "config": "models/negative-sweep.cfg", "expected": "HeldInPlace" }
+    { "name": "negative-sweep", "config": "models/negative-sweep.cfg", "expected": "HeldInPlace" },
+    { "name": "gc-positive", "model": "models/PackageGc.tla", "config": "models/gc-positive.cfg", "expected": "complete" },
+    { "name": "gc-reaches-removal", "model": "models/PackageGc.tla", "config": "models/gc-reaches-removal.cfg", "expected": "NothingRemoved" },
+    { "name": "gc-negative-record-before-pins", "model": "models/PackageGc.tla", "config": "models/gc-negative-record-before-pins.cfg", "expected": "RecordedKept" },
+    { "name": "gc-negative-no-move", "model": "models/PackageGc.tla", "config": "models/gc-negative-no-move.cfg", "expected": "RecordedKept" },
+    { "name": "gc-negative-look-before-pin", "model": "models/PackageGc.tla", "config": "models/gc-negative-look-before-pin.cfg", "expected": "RecordedKept" },
+    { "name": "gc-negative-unpin-before-commit", "model": "models/PackageGc.tla", "config": "models/gc-negative-unpin-before-commit.cfg", "expected": "RecordedKept" },
+    { "name": "gc-negative-reuse-names", "model": "models/PackageGc.tla", "config": "models/gc-negative-reuse-names.cfg", "expected": "RecordedKept" }
   ]
 }

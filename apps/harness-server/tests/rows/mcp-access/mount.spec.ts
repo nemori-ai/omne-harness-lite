@@ -213,13 +213,13 @@ describe('mcp-access row', () => {
                 actions: [
                   {
                     name: 'echo',
-                    summary: '[peer] Echoes the text.',
+                    summary: 'Echoes the text.',
                     available: true,
                     reason: null,
                   },
                   {
                     name: 'fail',
-                    summary: '[peer] Always refuses.',
+                    summary: 'Always refuses.',
                     available: true,
                     reason: null,
                   },

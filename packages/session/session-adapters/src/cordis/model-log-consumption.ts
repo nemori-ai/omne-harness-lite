@@ -20,7 +20,9 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   judgeModelDelivery,
   resolveModelInvocationRef,
+  type LiveFrame,
   type ModelDelivery,
+  type Termination,
 } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
@@ -29,6 +31,7 @@ import type {
   RunId,
   SessionAccess,
   SessionEntriesItem,
+  SessionEntriesInterpretation,
   SessionEntriesObservation,
   SessionEntriesStart,
   SessionFailure,
@@ -43,6 +46,7 @@ import { canonical } from '../testing/canonical.ts'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { entriesAfter, entriesBatch, progressOf, savedProgress } from './entries-window.ts'
 import { announce, subscribePublished } from './published-queue.ts'
+import { liveEndHeard, liveFramesHeard } from './live-reminder.ts'
 import { acknowledgeReceived, type ReceivedAllPorts } from './received-all.ts'
 
 const OWNER = 'session-adapters/model-log'
@@ -141,7 +145,7 @@ function plain(value: Json): unknown {
     case 'boolean':
       return value.value
     case 'number':
-      return value.lexeme
+      return Number(value.lexeme)
     case 'array':
       return value.items.map(plain)
     case 'object': {
@@ -162,7 +166,7 @@ function materialRefusal(
   entry: ModelEntry,
   material: Material<ContentBlock>,
   field: string,
-): Answer<never> | null {
+): Answer<Record<string, unknown>> {
   if (material.kind !== 'facts' || canonical(material.schema) !== canonical(MODEL_DELIVERY_SCHEMA))
     return invalid(field, 'not the facts material of a received Model delivery')
   let value: unknown
@@ -184,7 +188,8 @@ function materialRefusal(
   const kept =
     'accounts' in entry.delivery
       ? canonical(delivery.accounts) === canonical(entry.delivery.accounts)
-      : canonical(delivery.account) === canonical(entry.delivery.account)
+      : !('account' in entry.delivery) ||
+        canonical(delivery.account) === canonical(entry.delivery.account)
   if (!kept) return invalid(field, 'the material holds other accounts than the entry')
   let judged
   try {
@@ -194,7 +199,29 @@ function materialRefusal(
   }
   if ('failure' in judged)
     return invalid(field, `the material fails the delivery check: ${judged.failure.reason}`)
-  return null
+  return succeed(delivery)
+}
+
+/** What one Model entry tells Session: the execution and its accounts, the events of a live call, or how it ended. */
+function interpretationOf(
+  entry: ModelEntry,
+  delivered: Readonly<Record<string, unknown>>,
+  live: boolean,
+): readonly SessionEntriesInterpretation[] {
+  const producer = { kind: 'model' as const, call: entry.delivery.key.reference }
+  const source = entry.material
+  if (entry.delivery.key.kind === 'live')
+    return liveFramesHeard(producer, delivered['frames'] as readonly LiveFrame[], source)
+  if (!('accounts' in entry.delivery)) return [{ kind: 'account', producer, source }]
+  const settlement = delivered['settlement'] as { termination: Termination } | undefined
+  const reported = entry.delivery.accounts.some(item => item.account !== null)
+  return [
+    { kind: 'execution', producer, source },
+    ...(reported ? [{ kind: 'account' as const, producer, source }] : []),
+    ...(live && settlement !== undefined
+      ? [liveEndHeard(producer, settlement.termination, source)]
+      : []),
+  ]
 }
 
 function createModelLogConsumption<P>(
@@ -229,30 +256,24 @@ function createModelLogConsumption<P>(
       source: entry.material,
     })
     if ('failure' in material) return agentFailure('materials.read', material.failure)
-    const refusal = materialRefusal(
+    const delivered = materialRefusal(
       access.tenant,
       tenantText,
       entry,
       material.ok,
       `${field}.material`,
     )
-    if (refusal !== null) return refusal
-    const producer = { kind: 'model' as const, call: key.reference }
-    const source = entry.material
-    const reported =
-      'accounts' in entry.delivery
-        ? entry.delivery.accounts.some(item => item.account !== null)
-        : true
-    const interpretation =
-      'accounts' in entry.delivery
-        ? [
-            { kind: 'execution' as const, producer, source },
-            ...(reported ? [{ kind: 'account' as const, producer, source }] : []),
-          ]
-        : [{ kind: 'account' as const, producer, source }]
+    if ('failure' in delivered) return delivered
+    const live = (work.callRegistrations ?? []).some(
+      record =>
+        record.consumption === bound.consumption &&
+        record.registration.kind === 'associated' &&
+        record.registration.purpose === 'live',
+    )
+    const interpretation = interpretationOf(entry, delivered.ok, live)
     return succeed({
       kind: 'item',
-      item: { ordinal: String(ordinal), key: canonical(key), fact: source, interpretation },
+      item: { ordinal: String(ordinal), key: canonical(key), fact: entry.material, interpretation },
     })
   }
 

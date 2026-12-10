@@ -413,3 +413,54 @@ describe('the message a classification carries', () => {
     })
   })
 })
+
+describe('a 403 without a challenge whose body answers the request settles on the body', () => {
+  // Google's MCP servers answer this way when the person's project has the service's MCP API turned off.
+  const forbidden = (body: string, headers: Readonly<Record<string, string>> = {}): WireEvent => ({
+    kind: 'http-status',
+    status: 403,
+    headers,
+    body,
+  })
+  const turnedOff = {
+    content: [
+      {
+        type: 'text',
+        text: 'Gmail MCP API has not been used in project 1 before or it is disabled.',
+      },
+    ],
+    isError: true,
+  }
+
+  it('a result is the result and an error is the error of that request', () => {
+    expect(classify(forbidden(answer({ result: turnedOff })), context('tools/call'))).toEqual({
+      kind: 'answer',
+      answer: 'result',
+    })
+    expect(
+      classify(
+        forbidden(answer({ error: { code: -32603, message: 'internal' } })),
+        context('tools/call'),
+      ),
+    ).toEqual({ kind: 'answer', answer: 'error:other' })
+  })
+
+  it('a body for another request, a plain body or a challenge keeps the 403', () => {
+    const other = JSON.stringify({ jsonrpc: '2.0', id: 8, result: turnedOff })
+    expect(classify(forbidden(other), context('tools/call'))).toEqual({
+      kind: 'answer',
+      answer: 'http:403',
+    })
+    expect(classify(forbidden('Forbidden'), context('tools/call'))).toEqual({
+      kind: 'answer',
+      answer: 'http:403',
+    })
+    const challenged = forbidden(answer({ result: turnedOff }), {
+      'www-authenticate': 'Bearer error="invalid_token"',
+    })
+    expect(classify(challenged, context('tools/call'))).toEqual({
+      kind: 'answer',
+      answer: 'http:403',
+    })
+  })
+})

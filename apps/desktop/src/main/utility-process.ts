@@ -12,7 +12,7 @@ import {
   PortClosedError,
   type PortFetch,
   type PortStats,
-} from '../port-fetch/index.ts'
+} from '@electron-webhost/port-fetch'
 import { type Logger, writeStderr, writeStdout } from './log.ts'
 
 export interface ServerProcessOptions {
@@ -65,6 +65,9 @@ const SUPERVISION: SuperviseConfig = {
   backoffMaxMs: RESTART_MAX_MS,
 }
 
+export const portFetchOf = (port: PortMainLike): PortFetch =>
+  createPortFetch(fromElectronPort(port))
+
 function electronDeps(options: ServerProcessOptions): ServerProcessDeps {
   return {
     fork() {
@@ -82,7 +85,7 @@ function electronDeps(options: ServerProcessOptions): ServerProcessDeps {
       return child
     },
     channel: () => new MessageChannelMain(),
-    createFetch: port2 => createPortFetch(fromElectronPort(port2)),
+    createFetch: portFetchOf,
   }
 }
 

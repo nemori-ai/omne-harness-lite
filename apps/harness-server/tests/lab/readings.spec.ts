@@ -2,8 +2,11 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import type { StorageReadings } from '@omne-harness/sql-contract'
 import {
+  cacheReasonsLine,
   entryKindsLine,
+  everyStorage,
   stepLine,
+  stepReadings,
   storageLine,
   withStatementReadings,
   type ReadingsSource,
@@ -41,6 +44,12 @@ describe('the line a model request leaves in the lab', () => {
     expect(stepLine({ index: 1, rawBody, path: '/p', answeredMs: 12.5 }, up).gatewayMs).toBe(12.5)
   })
 
+  it('carries the shape of the request on the wire when it is given one, and no such member otherwise', () => {
+    const wire = { tokens: 900, tools: 100, fixed: 300, marked: 850, best: 300 }
+    expect(stepLine({ index: 0, rawBody: '{}', path: '/p', wire }, up).wire).toEqual(wire)
+    expect('wire' in stepLine({ index: 0, rawBody: '{}', path: '/p' }, up)).toBe(false)
+  })
+
   it('says how many of the bytes spell the place the lab runs in, so a count can leave them out', () => {
     const at = (home: string): string =>
       JSON.stringify({ input: [`cwd ${home}/workspace`, `读 ${home}/workspace/a.txt`, 'no path'] })
@@ -66,6 +75,73 @@ describe('the line a model request leaves in the lab', () => {
     })
     expect(storageLine(up)).toEqual({ kind: 'lab-storage', ok: true, storage: COUNTED })
   })
+
+  it('reads the storage for a step line only in a run that reads those counts', async () => {
+    let asked = 0
+    const read = (): Promise<StorageReadings> => {
+      asked += 1
+      return Promise.resolve(COUNTED)
+    }
+    expect(await stepReadings(true, read)()).toEqual(COUNTED)
+    expect(asked).toBe(1)
+    expect(await stepReadings(false, read)()).toBeNull()
+    expect(asked).toBe(1)
+  })
+
+  it('adds up what every process of a daemon counted, and says which one did not answer', () => {
+    const worker: StorageReadings = {
+      reads: [],
+      commits: [
+        {
+          domain: 'session/t/s',
+          committed: 3,
+          operations: 5,
+          recalled: 0,
+          rolledBack: 0,
+          unknown: 0,
+          conflicted: 0,
+          rejected: 0,
+          bytes: 10,
+        },
+      ],
+      participants: [],
+      queries: [],
+      syncs: [{ domain: 'session/t/s', synced: 2, failed: 0 }],
+      statements: [],
+      writers: [{ domain: 'session/t/s', opened: 2, yielded: 1, idled: 0 }],
+    }
+    expect(
+      everyStorage([storageLine(up), { kind: 'lab-storage', ok: true, storage: worker }]),
+    ).toEqual({
+      kind: 'lab-storage',
+      ok: true,
+      storage: {
+        reads: COUNTED.reads,
+        commits: worker.commits,
+        participants: [],
+        queries: [],
+        syncs: worker.syncs,
+        statements: [],
+        writers: worker.writers,
+      },
+    })
+    expect(everyStorage([storageLine(up), undefined])).toEqual({
+      kind: 'lab-storage',
+      ok: false,
+      error: 'process 2 of the daemon did not answer',
+    })
+    expect(everyStorage([storageLine(up), storageLine(down)])).toEqual(storageLine(down))
+  })
+
+  it('reports statements only when some process counted them', () => {
+    const plain = COUNTED
+    const line = { kind: 'lab-storage', ok: true, storage: plain } as const
+    const summed = everyStorage([line, line])
+    expect(summed).toMatchObject({ kind: 'lab-storage', ok: true })
+    expect('statements' in (summed as { storage: object }).storage).toBe(false)
+    const mixed = everyStorage([line, { ...line, storage: { ...plain, statements: [] } }])
+    expect('statements' in (mixed as { storage: object }).storage).toBe(true)
+  })
 })
 
 describe('the entry kinds the lab tells', () => {
@@ -78,6 +154,25 @@ describe('the entry kinds the lab tells', () => {
       expect.arrayContaining(['message.user', 'run.terminal', 'message.compaction']),
     )
     expect(kinds.length).toBeGreaterThan(50)
+  })
+})
+
+describe('the reasons the lab tells for a request to read less of the cache', () => {
+  it('are those the product can give: what a caller declares, what Model does itself, and a lifetime run out', () => {
+    expect(cacheReasonsLine()).toEqual({
+      kind: 'lab-cache-reasons',
+      reasons: [
+        'none',
+        'system-prompt',
+        'tool-set',
+        'compaction',
+        'extension',
+        'withdrawn',
+        'media-omitted',
+        'replay-dropped',
+        'expired',
+      ],
+    })
   })
 })
 

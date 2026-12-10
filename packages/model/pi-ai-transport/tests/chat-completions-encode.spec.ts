@@ -1,5 +1,6 @@
+import type { ContentBlock } from '@omne-harness/content-block'
 import { createHash } from 'node:crypto'
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { LlmModelRequest, ReplayDeclaration } from '@omne-harness/model-contract'
 import type { TransportDispatch } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
@@ -10,6 +11,7 @@ import {
   type VendorHooks,
 } from '../src/chat-completions/index.ts'
 import { composeFamilies, defineFamily, type PiChatBinding } from '../src/index.ts'
+import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
 import {
   EXTENSION,
   LIMITS,
@@ -92,6 +94,26 @@ function body(outcome: ReturnType<typeof encode>): Record<string, unknown> {
 function messagesOf(outcome: ReturnType<typeof encode>): unknown {
   return body(outcome).messages
 }
+
+// An output schema as the request carries it, and the same as plain JSON.
+const PLAIN_SCHEMA = {
+  type: 'object',
+  properties: { city: { type: 'string' } },
+  required: ['city'],
+  additionalProperties: false,
+}
+const OUTPUT_SCHEMA = (() => {
+  const read = readJsonText(JSON.stringify(PLAIN_SCHEMA), {
+    maxBytes: 4096,
+    maxDepth: 16,
+    maxItems: 64,
+    maxMembers: 64,
+    maxStringLength: 256,
+    maxNumberLength: 32,
+  })
+  if (read.kind !== 'ok') throw new Error('the fixture is not JSON')
+  return read.value
+})()
 
 const adapterOf = (record: ChatCompletionsRecord) => supplierOf(record).adoption
 
@@ -207,6 +229,34 @@ describe('encode: the body', () => {
     expect(outcome.ok.representation.requestBytes).toBe(
       String(Buffer.byteLength(writeJsonText(outcome.ok.body), 'utf8')),
     )
+  })
+})
+
+describe('encode: an output schema', () => {
+  const schema = (record: ChatCompletionsRecord) => ({
+    supplier: adapterOf(record),
+    applied: { kind: 'output-schema', value: OUTPUT_SCHEMA },
+    origin: { kind: 'default', source: adapterOf(record) },
+  })
+
+  it('is written the way this interface constrains a reply to a schema', () => {
+    const record = testRecord()
+    const parsed = body(encode(record, { parameterAdoptions: [schema(record)] }))
+    expect(parsed.response_format).toEqual({
+      type: 'json_schema',
+      json_schema: { name: 'output', strict: true, schema: PLAIN_SCHEMA },
+    })
+    expect(parsed.tools).toBeUndefined()
+  })
+
+  it('is refused before anything is sent where the record does not support it', () => {
+    const base = testRecord()
+    const record = testRecord({
+      parameters: { ...base.parameters, 'output-schema': { support: 'unsupported' } },
+    })
+    expect(encode(record, { parameterAdoptions: [schema(record)] })).toEqual({
+      failure: { kind: 'unsupported', field: 'output-schema', adapter: adapterOf(record) },
+    })
   })
 })
 
@@ -580,7 +630,7 @@ describe('encode: tool calls and results', () => {
     expect(both(reference('image/png'))).toEqual({
       mediaTypes: ['image/png'],
       maxBytes: 100,
-      image: null,
+      image: { maxWidth: 2000, maxHeight: 2000 },
     })
     expect(both(reference('audio/mpeg'))).toEqual({
       mediaTypes: ['audio/wav'],
@@ -721,7 +771,7 @@ describe('encode: tool names', () => {
 
 describe('encode: cache placement', () => {
   const cached = (ttl: '5m' | '1h') =>
-    testRecord({ wire: { ...testRecord().wire, cache: { kind: 'last-message', ttl } } })
+    testRecord({ wire: { ...testRecord().wire, cache: { kind: 'explicit', ttl } } })
   const control = { type: 'ephemeral', ttl: '1h' }
 
   it('marks the last non-empty text part of the last message, turning compact text into a part', () => {
@@ -1199,5 +1249,93 @@ describe('encode: a file by reference, and words kept apart (chat-completions)',
     expect(partsOf(body)).toContainEqual({ type: 'text', text: WORDS_TEXT })
     expect(body.plugins).toBeUndefined()
     expect(sent(plain, { messages }, [])).toMatchObject({ failure: { kind: 'unsupported' } })
+  })
+})
+
+function blocksOf(request: LlmModelRequest): readonly ContentBlock[] {
+  return request.messages.flatMap(each => each.blocks as readonly ContentBlock[])
+}
+
+describe('encode: an image left out for the size of the request', () => {
+  it('is written as the line saying so, without reading a medium for it', () => {
+    const record = testRecord()
+    const request = fixedRequest(record, {
+      messages: [message('u1', 'user', [textBlock('b1', 'a'), pictureBlock('b2')])],
+    })
+    const outcome = bind(record).encode({
+      request,
+      media: [],
+      declaration: request.declarations[0],
+      resent: [],
+      omitted: new Set(blocksOf(request)),
+    })
+    expect(messagesOf(outcome)).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'a' },
+          { type: 'text', text: MEDIA_OMITTED_TEXT },
+        ],
+      },
+    ])
+  })
+
+  it('writes the line at the place left out and the bytes at the place kept, for one picture at two places', () => {
+    const record = testRecord()
+    const blocks = [pictureBlock('b1'), textBlock('t1', 'later'), pictureBlock('b2')]
+    const request = fixedRequest(record, { messages: [message('u1', 'user', blocks)] })
+    const declaration = request.declarations[0]
+    const [older] = blocksOf(request)
+    if (older === undefined) throw new Error('the test request has no block')
+    const outcome = bind(record).encode({
+      request,
+      media: [pictureRead(PICTURE)],
+      declaration,
+      resent: [],
+      omitted: new Set([older]),
+    })
+    const data = Buffer.from(PICTURE_BYTES).toString('base64')
+    expect(messagesOf(outcome)).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: MEDIA_OMITTED_TEXT },
+          { type: 'text', text: 'later' },
+          {
+            type: 'image_url',
+            image_url: { url: `data:image/png;base64,${data}`, detail: 'auto' },
+          },
+        ],
+      },
+    ])
+  })
+
+  it('leaves the images not left out as the bytes read for them', () => {
+    const record = testRecord()
+    const other = { ...PICTURE, key: 'picture-2' }
+    const request = fixedRequest(record, {
+      messages: [message('u1', 'user', [pictureBlock('b1'), pictureBlock('b2', other)])],
+    })
+    const read = pictureRead(other)
+    const outcome = bind(record).encode({
+      request,
+      media: [read],
+      declaration: request.declarations[0],
+      resent: [],
+      omitted: new Set(blocksOf(request).slice(0, 1)),
+    })
+    const data = Buffer.from(PICTURE_BYTES).toString('base64')
+    expect(messagesOf(outcome)).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: MEDIA_OMITTED_TEXT },
+          {
+            type: 'image_url',
+            image_url: { url: `data:image/png;base64,${data}`, detail: 'auto' },
+          },
+        ],
+      },
+    ])
   })
 })

@@ -1,3 +1,4 @@
+import { readOutputSchema, type ModelKind } from '@omne-harness/model-contract'
 import { z } from 'zod'
 import type { LoopData } from './loop-record.ts'
 
@@ -5,20 +6,26 @@ export type LoopFieldRule =
   | Readonly<{ form: 'expression'; required: boolean }>
   | Readonly<{ form: 'literal'; required: boolean; accepts: z.ZodType }>
 
-/** The outcomes a node has instead of its entry's own when it writes this literal. */
-export type LoopNodeVariant = Readonly<{
-  field: string
-  equals: LoopData
-  outcomes: readonly string[]
-}>
+/** The outcomes a node has instead of its entry's own when it writes this literal, or any list in the field. */
+export type LoopNodeVariant = Readonly<{ field: string; outcomes: readonly string[] }> &
+  (Readonly<{ equals: LoopData }> | Readonly<{ listed: true }>)
 
 /** A variant that waits for a person: when nobody can be waited for, the node leaves by this outcome's exit. */
 export type LoopPersonVariant = LoopNodeVariant & Readonly<{ unattended: string }>
 
-/** One kind of node that issues a call: what it asks with, what it may be answered, where it may stand. */
+/** One thing a kind of node needs the Agent definition of its loop to give: fixed, or named by a field. */
+export type LoopNodeUse =
+  | Readonly<{ of: 'tool'; name: string }>
+  | Readonly<{ of: 'tool' | 'definition' | 'workflow'; field: string }>
+  | Readonly<{ of: 'model'; kind: ModelKind }>
+
+/** One kind of node that issues a call: what it asks with, what it may be answered (each key of its literal field `named` is one more outcome), where it may stand, what it uses. */
 export type LoopNodeEntry = Readonly<{
   fields: Readonly<Record<string, LoopFieldRule>>
   outcomes: readonly string[]
+  named?: string
+  exclusive?: readonly string[]
+  uses: readonly LoopNodeUse[]
 }> &
   (
     | Readonly<{ where: 'top'; variants: readonly (LoopNodeVariant | LoopPersonVariant)[] }>
@@ -26,6 +33,33 @@ export type LoopNodeEntry = Readonly<{
   )
 
 export type LoopNodeCatalog = Readonly<Record<string, LoopNodeEntry>>
+
+export function narrowLoopCatalog(
+  catalog: LoopNodeCatalog,
+  narrowing: Readonly<{
+    kinds: readonly string[]
+    without: readonly string[]
+    required: Readonly<Record<string, readonly string[]>>
+  }>,
+): LoopNodeCatalog {
+  const without = new Set(narrowing.without)
+  const entries = narrowing.kinds.map(kind => {
+    const entry = catalog[kind]
+    if (entry === undefined) throw new TypeError(`the catalog has no node of kind ${kind}`)
+    const required = narrowing.required[kind] ?? []
+    const missing = required.find(name => entry.fields[name] === undefined)
+    if (missing !== undefined) throw new TypeError(`a node of kind ${kind} has no field ${missing}`)
+    const fields = Object.entries(entry.fields)
+      .filter(([name]) => !without.has(name))
+      .map(([name, rule]) => [name, required.includes(name) ? { ...rule, required: true } : rule])
+    const variants = entry.variants.filter(variant => !without.has(variant.field))
+    return [
+      kind,
+      { ...entry, fields: Object.fromEntries(fields), variants } as LoopNodeEntry,
+    ] as const
+  })
+  return Object.freeze(Object.fromEntries(entries))
+}
 
 const sameData = (left: LoopData, right: LoopData) => JSON.stringify(left) === JSON.stringify(right)
 
@@ -35,11 +69,34 @@ export function loopNodeVariant(
   literals: Readonly<Record<string, LoopData>>,
 ): LoopNodeVariant | LoopPersonVariant | null {
   return (
-    entry.variants.find(
-      ({ field, equals }) => Object.hasOwn(literals, field) && sameData(literals[field]!, equals),
-    ) ?? null
+    entry.variants.find(variant => {
+      const written = literals[variant.field] ?? null
+      return 'listed' in variant ? Array.isArray(written) : sameData(written, variant.equals)
+    }) ?? null
   )
 }
+
+export function loopNodeOutcomes(
+  entry: LoopNodeEntry,
+  literals: Readonly<Record<string, LoopData>>,
+): readonly string[] {
+  const own = (loopNodeVariant(entry, literals) ?? entry).outcomes
+  return entry.named === undefined ? own : [...Object.keys(literals[entry.named] ?? {}), ...own]
+}
+
+const DECIDE_ENDS = ['refused', 'failed', 'blocked']
+const OPTIONS = z
+  .record(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/u), z.string().min(1).nullable())
+  .refine(options => Object.keys(options).length >= 2)
+  .refine(options => !Object.keys(options).some(name => DECIDE_ENDS.includes(name)))
+
+const SOURCES = z.array(z.string().min(1)).min(1)
+const DETACHED = { field: 'detach', equals: true, outcomes: ['backgrounded', 'failed', 'blocked'] }
+
+const OUTPUT = z.record(z.string(), z.json()).superRefine((schema, ctx) => {
+  const read = readOutputSchema(schema)
+  if ('failure' in read) ctx.addIssue({ code: 'custom', message: read.failure })
+})
 
 const expression = (required: boolean): LoopFieldRule => ({ form: 'expression', required })
 const literal = (accepts: z.ZodType, required = false): LoopFieldRule => ({
@@ -52,15 +109,21 @@ const literal = (accepts: z.ZodType, required = false): LoopFieldRule => ({
 export const LOOP_DEFINITION_CATALOG = {
   take: {
     where: 'top',
-    fields: { wait: literal(z.literal(true)) },
+    fields: {
+      wait: literal(z.union([z.literal(true), SOURCES])),
+      most: literal(z.number().int().positive()),
+    },
     outcomes: ['taken'],
+    uses: [],
     variants: [
       { field: 'wait', equals: true, outcomes: ['taken', 'nobody'], unattended: 'nobody' },
+      { field: 'wait', listed: true, outcomes: ['taken', 'unreachable'] },
     ],
   },
   model: {
     where: 'top',
-    fields: {},
+    fields: { model: expression(false) },
+    uses: [{ of: 'model', kind: 'llm' }],
     outcomes: [
       'reply',
       'interrupted',
@@ -73,8 +136,14 @@ export const LOOP_DEFINITION_CATALOG = {
     ],
     variants: [],
   },
-  act: { where: 'top', fields: { actions: expression(true) }, outcomes: ['done'], variants: [] },
-  compact: { where: 'top', fields: {}, outcomes: ['done'], variants: [] },
+  act: {
+    where: 'top',
+    fields: { actions: expression(true) },
+    outcomes: ['done'],
+    uses: [],
+    variants: [],
+  },
+  compact: { where: 'top', fields: {}, outcomes: ['done'], uses: [], variants: [] },
   extend: {
     where: 'anywhere',
     fields: {
@@ -83,18 +152,156 @@ export const LOOP_DEFINITION_CATALOG = {
       object: expression(true),
     },
     outcomes: ['passed'],
+    uses: [],
     variants: [{ field: 'side', equals: 'before', outcomes: ['passed', 'vetoed'] }],
   },
   tool: {
     where: 'anywhere',
-    fields: { name: expression(true), arguments: expression(false) },
+    fields: {
+      name: expression(true),
+      arguments: expression(false),
+      detach: literal(z.literal(true)),
+    },
     outcomes: ['result', 'failed', 'blocked'],
+    uses: [{ of: 'tool', field: 'name' }],
+    variants: [DETACHED],
+  },
+  code: {
+    where: 'anywhere',
+    fields: { program: literal(z.string().min(1), true), input: expression(false) },
+    outcomes: ['result', 'failed', 'blocked'],
+    uses: [{ of: 'tool', name: 'Code' }],
     variants: [],
+  },
+  runtime_context: {
+    where: 'anywhere',
+    fields: { blocks: expression(true) },
+    outcomes: ['read', 'refused', 'unavailable'],
+    uses: [],
+    variants: [],
+  },
+  media: {
+    where: 'anywhere',
+    fields: { ref: expression(true), as: literal(z.enum(['original', 'text']), true) },
+    outcomes: ['result', 'failed', 'blocked'],
+    uses: [],
+    variants: [],
+  },
+  chat: {
+    where: 'anywhere',
+    fields: {
+      model: expression(true),
+      prompt: expression(true),
+      system: expression(false),
+      media: expression(false),
+      max_output_tokens: expression(false),
+      output: literal(OUTPUT),
+    },
+    outcomes: ['reply', 'failed', 'blocked'],
+    uses: [{ of: 'model', kind: 'llm' }],
+    variants: [],
+  },
+  decide: {
+    where: 'anywhere',
+    fields: {
+      model: expression(true),
+      state: expression(true),
+      instructions: expression(true),
+      options: literal(OPTIONS, true),
+    },
+    outcomes: DECIDE_ENDS,
+    named: 'options',
+    uses: [{ of: 'model', kind: 'decisions' }],
+    variants: [],
+  },
+  generate: {
+    where: 'anywhere',
+    fields: { model: expression(true), parameters: expression(true) },
+    outcomes: ['made', 'failed', 'blocked'],
+    uses: [{ of: 'model', kind: 'generation' }],
+    variants: [],
+  },
+  live_open: {
+    where: 'anywhere',
+    fields: {
+      model: expression(false),
+      instructions: expression(true),
+      history: expression(false),
+      conversation: literal(z.literal(true)),
+      voice: expression(false),
+      media: expression(false),
+      asks: expression(false),
+    },
+    exclusive: ['conversation', 'history'],
+    outcomes: ['opened', 'failed', 'blocked'],
+    uses: [{ of: 'model', kind: 'live' }],
+    variants: [],
+  },
+  live_say: {
+    where: 'anywhere',
+    fields: {
+      call: expression(true),
+      use: literal(z.enum(['directive', 'context', 'speak']), true),
+      about: expression(false),
+      content: expression(true),
+    },
+    outcomes: ['taken', 'seen', 'refused', 'unavailable'],
+    uses: [],
+    variants: [],
+  },
+  live_end: {
+    where: 'anywhere',
+    fields: { call: expression(true) },
+    outcomes: ['requested', 'settled', 'unavailable'],
+    uses: [],
+    variants: [],
+  },
+  agent: {
+    where: 'anywhere',
+    fields: {
+      mode: literal(z.enum(['delegate', 'spawn'])),
+      agent: expression(false),
+      instruction: expression(true),
+      loop: expression(false),
+      model: expression(false),
+      effort: expression(false),
+      expectation: expression(false),
+      shape: literal(OUTPUT),
+      detach: literal(z.literal(true)),
+    },
+    outcomes: ['report', 'failed', 'withdrawn', 'blocked'],
+    uses: [
+      { of: 'tool', name: 'Agents' },
+      { of: 'definition', field: 'agent' },
+    ],
+    variants: [DETACHED],
+  },
+  select_loop: {
+    where: 'anywhere',
+    fields: { loop: expression(true) },
+    outcomes: ['selected', 'refused', 'blocked', 'unavailable', 'unknown'],
+    uses: [{ of: 'tool', name: 'Loops' }],
+    variants: [],
+  },
+  workflow: {
+    where: 'anywhere',
+    fields: {
+      name: expression(true),
+      input: expression(true),
+      detach: literal(z.literal(true)),
+    },
+    outcomes: ['result', 'failed', 'withdrawn', 'blocked'],
+    uses: [
+      { of: 'tool', name: 'DynamicWorkflow' },
+      { of: 'workflow', field: 'name' },
+    ],
+    variants: [DETACHED],
   },
   finish: {
     where: 'top',
     fields: { reply: expression(false) },
     outcomes: ['vetoed'],
+    uses: [],
     variants: [],
   },
   fail: {
@@ -105,6 +312,7 @@ export const LOOP_DEFINITION_CATALOG = {
       vetoable: literal(z.literal(true)),
     },
     outcomes: [],
+    uses: [],
     variants: [{ field: 'vetoable', equals: true, outcomes: ['vetoed'] }],
   },
 } as const satisfies LoopNodeCatalog

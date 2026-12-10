@@ -25,6 +25,7 @@
 - `ModelInstanceHostService` · `cordis.d.ts`
 - `ModelInstancesService` · `instances.d.ts`
 - `ModelLiveCallsService` · `cordis.d.ts`
+- `ModelLiveHandshakeService` · `cordis.d.ts`
 - `ModelLivePreparationService` · `cordis.d.ts`
 - `ModelMediaSourceService` · `cordis.d.ts`
 - `ModelPreferencesService` · `cordis.d.ts`
@@ -58,6 +59,7 @@
 - `modelInstanceHostKey` · `cordis.d.ts`
 - `modelInstancesKey` · `instances.d.ts`
 - `modelLiveCallsKey` · `cordis.d.ts`
+- `modelLiveHandshakeKey` · `cordis.d.ts`
 - `modelLivePreparationKey` · `cordis.d.ts`
 - `modelMediaSourceKey` · `cordis.d.ts`
 - `modelPreferencesKey` · `cordis.d.ts`
@@ -96,7 +98,7 @@
 ```ts
 import { Service, type Context as CordisContext } from '@deepseek-ai/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
-import type { ConsumerRef, ModelCallId, ModelDiagnostics, ModelDispatchFacts, ModelLiveCalls, ModelPreparationResources, ModelResultReceiver, ModelRuntime, ModelStreamReferences, ModelStreamObservation, Revision } from '@omne-harness/model-contract';
+import type { ConsumerRef, ModelCallId, ModelDiagnostics, ModelDispatchFacts, ModelLiveCalls, ModelLiveHandshake, ModelPreparationResources, ModelResultReceiver, ModelRuntime, ModelStreamReferences, ModelStreamObservation, Revision } from '@omne-harness/model-contract';
 import type { CredentialPort, ModelClock, ModelCommands, ModelDecisionPreparation, ModelGenerationPreparation, ModelHostAuthority, ModelLivePreparation, ModelInstanceHost, ModelMediaSource, ModelProductStore, ModelPreferencesPort, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, ModelRetryPolicy, ModelSendBoundary } from '@omne-harness/model-contract/provider';
 import type { ModelInstancesService } from './instances.ts';
 import { type ModelResultReceiverTable } from './receivers.ts';
@@ -124,6 +126,15 @@ export declare abstract class ModelMediaSourceService<P = unknown> extends Servi
     abstract readonly open: ModelMediaSource<P>['open'];
 }
 export declare const modelMediaSourceKey = "modelMediaSource";
+export declare abstract class ModelLiveHandshakeService extends Service implements ModelLiveHandshake {
+    static readonly provide = "modelLiveHandshake";
+    constructor(ctx: CordisContext);
+    abstract readonly offer: ModelLiveHandshake['offer'];
+    abstract readonly answer: ModelLiveHandshake['answer'];
+    abstract readonly notOpened: ModelLiveHandshake['notOpened'];
+    abstract readonly ended: ModelLiveHandshake['ended'];
+}
+export declare const modelLiveHandshakeKey = "modelLiveHandshake";
 export declare abstract class ModelProductStoreService<P = unknown> extends Service implements ModelProductStore<P> {
     static readonly provide = "modelProductStore";
     constructor(ctx: CordisContext);
@@ -172,6 +183,7 @@ export declare abstract class ModelCommandsService<P> extends Service implements
     abstract readonly decideRetry: ModelCommands<P>['decideRetry'];
     abstract readonly settle: ModelCommands<P>['settle'];
     abstract readonly control: ModelCommands<P>['control'];
+    abstract readonly recordPropagation: ModelCommands<P>['recordPropagation'];
     abstract readonly acquireRead: ModelCommands<P>['acquireRead'];
     abstract readonly nextRead: ModelCommands<P>['nextRead'];
     abstract readonly endRead: ModelCommands<P>['endRead'];
@@ -187,6 +199,8 @@ export declare abstract class ModelSendBoundaryService<P> extends Service implem
     static readonly provide = "modelSendBoundary";
     constructor(ctx: CordisContext);
     abstract readonly send: ModelSendBoundary<P>['send'];
+    readonly follow?: NonNullable<ModelSendBoundary<P>['follow']>;
+    readonly cancelJob?: NonNullable<ModelSendBoundary<P>['cancelJob']>;
 }
 export declare const modelSendBoundaryKey = "modelSendBoundary";
 export declare abstract class ModelInstanceHostService<P> extends Service implements ModelInstanceHost<P> {
@@ -313,6 +327,7 @@ declare module '@deepseek-ai/cordis' {
         modelStreamObservation?: ModelStreamObservationService<unknown>;
         modelCredential?: ModelCredentialService;
         modelMediaSource?: ModelMediaSourceService;
+        modelLiveHandshake?: ModelLiveHandshakeService;
         modelProductStore?: ModelProductStoreService;
     }
     interface Events {

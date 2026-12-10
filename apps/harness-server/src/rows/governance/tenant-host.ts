@@ -163,6 +163,11 @@ export class TenantGovernanceHost {
     return renewal
   }
 
+  /** True once the host was told to close: an opening in hand should take up nothing more. */
+  get halted(): boolean {
+    return this.closing
+  }
+
   async runtime(tenantRef: string): Promise<Runtime | undefined> {
     if (this.closing) return undefined
     let entry = await this.entry(tenantRef)
@@ -175,6 +180,11 @@ export class TenantGovernanceHost {
     entry.opening ??= this.open(tenantRef, entry)
     const result = await entry.opening
     if (result?.kind !== 'created') return undefined
+    // A reader the provider left behind is opened anew at once: it is no failure of this process.
+    if ('superseded' in result && (await result.superseded())) {
+      entry.spent = { retryAt: this.now() }
+      return this.runtime(tenantRef)
+    }
     if (!this.closing) return result
     await result.close()
     return undefined

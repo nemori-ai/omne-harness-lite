@@ -31,7 +31,10 @@ const NOT_SENT: readonly (readonly [NotSentReason, string])[] = [
   [{ kind: 'blocked', reason: 'disabled' }, 'the endpoint is disabled'],
   [{ kind: 'unknown' }, 'whether the endpoint may be used could not be read'],
   [{ kind: 'config-missing', item: 'target' }, 'the address of the endpoint is not set'],
-  [{ kind: 'config-missing', item: 'credential' }, 'the credential of the endpoint is not set'],
+  [
+    { kind: 'config-missing', item: 'credential' },
+    'the endpoint is not connected and has no credential: a person connects it on the 资产 page, tab MCP, with 连接, or sets its credential in its settings',
+  ],
   [
     { kind: 'config-invalid', item: 'connect-timeout' },
     'the connection timeout of the endpoint is not valid',
@@ -42,7 +45,7 @@ const NOT_SENT: readonly (readonly [NotSentReason, string])[] = [
   [{ kind: 'action-unavailable' }, 'the endpoint does not offer this action now'],
   [
     { kind: 'credential-unavailable', cause: 'missing' },
-    'the credential of the endpoint is not set',
+    'the endpoint is not connected and has no credential: a person connects it on the 资产 page, tab MCP, with 连接, or sets its credential in its settings',
   ],
   [
     { kind: 'credential-unavailable', cause: 'rejected' },
@@ -62,7 +65,7 @@ const NOT_SENT: readonly (readonly [NotSentReason, string])[] = [
         scopes: [],
       },
     },
-    'the endpoint requires an authorization this version cannot give',
+    'the endpoint is not connected: a person connects it on the 资产 page, tab MCP, with 连接',
   ],
   [{ kind: 'connection-unavailable' }, 'the endpoint could not be reached'],
 ]

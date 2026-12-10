@@ -9,7 +9,7 @@ import {
 } from './config.ts'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/json-text'
-import type { ContentReference } from '@omne-harness/content-block'
+import type { ContentBlock, ContentReference } from '@omne-harness/content-block'
 import type {
   Adoption,
   Supplier,
@@ -35,6 +35,8 @@ import type {
   TransportDispatch,
   ProviderDiagnostic,
 } from '@omne-harness/model-contract/provider'
+import type { ProductFiles } from './product-files.ts'
+import type { ContinuedMarks } from './wire-prefix.ts'
 
 export type PiProtocolFrame =
   | Readonly<{ kind: 'data'; value: JsonValue }>
@@ -44,6 +46,9 @@ export interface PiResponseDecoder<F extends SentFact = TransportFact> {
   end(): Outcome<readonly F[], ModelFault>
   /** The fault of a refused request when the engine recognizes the refusal; null leaves it to the status. */
   refused?(status: number, body: string): ModelFault | null
+  acceptProduct?(
+    input: Readonly<{ into: string; mediaType: string | null; files: ProductFiles }>,
+  ): Outcome<readonly F[], ModelFault>
 }
 export type PiMaterializedMedia = Readonly<{
   reference: ContentReference
@@ -56,6 +61,8 @@ export type PiChatBinding = Readonly<{
   adoption: Adoption
   /** What this model takes of a referenced medium; null: it takes none of this kind. */
   mediaLimits(reference: ContentReference): ModelMediaLimits | null
+  requestBytes?: number
+  imageCount?: number
   counting: ModelCountingBasis
   rules: ModelRequestRules
   meter: CalibratedInputMeter
@@ -69,6 +76,8 @@ export type PiChatBinding = Readonly<{
       media: readonly PiMaterializedMedia[]
       declaration: ReplayDeclaration
       resent: TransportDispatch['resent']
+      omitted?: ReadonlySet<ContentBlock>
+      continued?: ContinuedMarks
     }>,
   ): Outcome<
     Readonly<{
@@ -100,10 +109,18 @@ export type PiLiveBinding = Readonly<{
   endpoint: LiveEndpoint
   release(): Promise<void>
 }>
+export type GenerationMediaWire = Readonly<{
+  mediaTypes: readonly [string, ...string[]]
+  frame?: 'first_frame' | 'last_frame'
+  framing?: 'whole'
+}>
 export type GenerationWireField = Readonly<{
   field: string
   values?: Readonly<Record<string, string>>
+  numeric?: true
+  media?: GenerationMediaWire
 }>
+export type GenerationUsage = Readonly<{ header: string; unit: string }>
 export type PiGenerationBinding = Readonly<{
   supplier: Supplier
   adoption: Adoption
@@ -111,6 +128,9 @@ export type PiGenerationBinding = Readonly<{
   output: GenerationOutput
   parameters: readonly GenerationParameterDeclaration[]
   wire: Readonly<Partial<Record<GenerationParameterName, GenerationWireField>>>
+  fixed?: Readonly<Record<string, string | number | boolean>>
+  usage?: GenerationUsage
+  framing?: 'whole'
   release(): Promise<void>
 }>
 export type PiFamilyBinding =

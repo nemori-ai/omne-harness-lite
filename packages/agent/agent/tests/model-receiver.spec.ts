@@ -15,6 +15,8 @@ import {
   encodeModelInvocationRef,
   resolveModelInvocationRef,
   type ModelDelivery,
+  type ModelFault,
+  type ModelFaultCause,
 } from '@omne-harness/model-contract'
 import { decodeAgentExecutionId } from '@omne-harness/agent-contract'
 import { canonical } from '../src/canonical.ts'
@@ -646,7 +648,7 @@ describe('receiver failure boundaries', () => {
       expect(receiver.inspect().diagnostics).toHaveLength(1)
     },
   )
-  it('refuses the events of a live call as a kind it does not receive, before any check, read or write', async () => {
+  it('takes the events of a live call through the checks of a result, and saves them as received', async () => {
     const s = await setup()
     const touched: string[] = []
     const received = s.dependencies.provider.received
@@ -681,8 +683,8 @@ describe('receiver failure boundaries', () => {
     }
     expect(
       await receiver.push({ access: alice, delivery: live, signal: new AbortController().signal }),
-    ).toEqual({ failure: { kind: 'invalid', field: 'kind', reason: 'unsupported' } })
-    expect(touched).toEqual([])
+    ).toMatchObject({ ok: { key: live.key } })
+    expect(touched).toEqual(['targets.resolve', 'received.commit'])
     expect(state.receptions.size).toBe(0)
   })
   it('recognizes saved under an already cancelled signal and verifies the original readable material', async () => {
@@ -1010,6 +1012,43 @@ it('accepts every metric an over-limit failure may report, the file one and none
     expect(readModelDeliveryMaterial(alice, material, expected)).not.toBeNull()
   }
   expect(OVER_LIMIT_METRICS).toContain('file-bytes')
+})
+
+// Typed by the union of the Model contract: a cause it gains fails typecheck here until this table has it.
+const PLAIN_CAUSES: Record<
+  Exclude<ModelFaultCause, 'input-over-limit' | 'replay-rejected'>,
+  true
+> = {
+  'profile-withdrawn': true,
+  excluded: true,
+  modality: true,
+  credential: true,
+  'input-rejected': true,
+  'upstream-unavailable': true,
+  'stream-lost': true,
+  'runtime-lost': true,
+  persistence: true,
+  'policy-unavailable': true,
+  'upstream-protocol': true,
+  'output-unavailable': true,
+  unclassified: true,
+}
+
+it('reads back a result that failed for every cause the Model contract describes', async () => {
+  const s = await setup()
+  if (s.delivery.kind !== 'result') throw new Error('result required')
+  const base = s.delivery
+  const unreadable = Object.keys(PLAIN_CAUSES).filter(cause => {
+    const fault = { cause, diagnostic: 'job-failed', upstreamStatus: null } as ModelFault
+    const delivery: ModelDelivery = {
+      ...base,
+      settlement: { ...base.settlement, termination: { kind: 'failed', fault } },
+    }
+    const material = modelDeliveryMaterial(alice, delivery)
+    const expected = modelReceivedDraft(delivery, s.pending.consumption)
+    return readModelDeliveryMaterial(alice, material, expected) === null
+  })
+  expect(unreadable).toEqual([])
 })
 
 it('rejects an arbitrary OverLimitMetric in persisted received facts', async () => {

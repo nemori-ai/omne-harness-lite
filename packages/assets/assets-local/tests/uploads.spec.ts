@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -312,6 +320,22 @@ describe('append (table one, second row)', () => {
 })
 
 describe('the reader (the start of a commit, table one, third row)', () => {
+  it('collected, it gives back the expectation begun with; a declaration with one it cannot have is no upload', async () => {
+    const w = world()
+    await w.uploads.begin({
+      operationId: 'up-1',
+      capability: BUNDLE,
+      entries: ENTRIES,
+      expect: 'absent',
+    })
+    await collect(w)
+    expect(await w.uploads.reader('up-1')).toMatchObject({ kind: 'ready', expect: 'absent' })
+    const [place] = readdirSync(join(w.root, '.uploads'))
+    const file = join(w.root, '.uploads', place ?? '', 'declared.json')
+    writeFileSync(file, readFileSync(file, 'utf8').replace('"absent"', '"later"'))
+    expect(await w.uploads.reader('up-1')).toEqual({ kind: 'absent' })
+  })
+
   it('with none it answers absent', async () => {
     expect(await world().uploads.reader('up-1')).toEqual({ kind: 'absent' })
   })

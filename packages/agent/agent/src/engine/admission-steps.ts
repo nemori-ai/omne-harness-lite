@@ -1,6 +1,7 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   admissionPassageOf,
+  isLoopDetachAction,
   cardDraftOf,
   type ActionBatchId,
   type ActionId,
@@ -28,7 +29,8 @@ import {
   type Replied,
 } from './card-steps.ts'
 import type { LoopDrive, Step } from './drive.ts'
-import { loopConsumer, minted } from './requests.ts'
+import { rewrittenArguments, vetoReason } from './passes.ts'
+import { loopConsumer, minted, type LoopToolCall } from './requests.ts'
 
 // Admission judges an action once its chain went on; a card asks a person, and admission judges again with the answer.
 
@@ -63,6 +65,7 @@ export async function allowedRequest<P, B extends ContentBlock>(
   releaseTarget?: string,
 ): Promise<Readonly<{ request: ToolInvokeRequest }> | Readonly<{ unprepared: Failure }>> {
   const consumer = loopConsumer(host.execution, action)
+  const detached = isLoopDetachAction(action)
   const input = {
     ...host.at(),
     action,
@@ -71,12 +74,14 @@ export async function allowedRequest<P, B extends ContentBlock>(
     consumer,
     definition,
     ...(releaseTarget === undefined ? {} : { releaseTarget }),
+    ...(detached ? { mode: 'background' as const } : {}),
   }
   const prepared = await requests.prepare(input)
   if ('failure' in prepared) return { unprepared: prepared.failure }
   const request = prepared.ok
   const same =
     canonical(request.consumer) === canonical(consumer) &&
+    (!detached || request.mode === 'background') &&
     request.releaseTarget === releaseTarget &&
     request.arguments.effective === effectiveArguments &&
     canonical(request.availability.definition) === canonical(definition)
@@ -225,3 +230,69 @@ export const admissionPlace = (call: number, action: ActionId | null): CardPlace
   action,
   point: 'admission',
 })
+
+export type Released =
+  | Readonly<{ step: Step }>
+  | Readonly<{
+      allowed: AdmissionAsk
+      releaseTarget: string | undefined
+      unjudged(failure: Failure): Step | Promise<Step>
+    }>
+
+export async function releaseLoopCall<P, B extends ContentBlock>(
+  host: LoopDrive<P, B>,
+  read: LoopRecordRead,
+  { call, action }: Readonly<{ call: number; action: ActionId }>,
+  tool: LoopToolCall,
+  blocked: (by: string, reason: string) => Promise<Step>,
+): Promise<Released> {
+  const requests = host.deps.toolRequests
+  if (requests === undefined)
+    return { step: await blocked('assembly', 'no trusted Tool request source is assembled') }
+  const consumer = loopConsumer(host.execution, action)
+  const input = { ...host.at(), action, ...tool, consumer }
+  const unjudged = (failure: Failure) => {
+    const halt = sourceHalt(failure)
+    return halt?.kind === 'undecidable'
+      ? blocked('tool-requests', halt.reason)
+      : host.unless(failure)
+  }
+  const described = await requests.describe(input)
+  if ('failure' in described) return { step: await unjudged(described.failure) }
+  if (described.ok.kind === 'answered')
+    return { step: await blocked('tool-requests', described.ok.text) }
+  const definition = described.ok.definition.adoption
+  const place = { id: `${action}/before_action`, action, position: 'before_action' as const }
+  const before = await host.pass(
+    read,
+    call,
+    null,
+    { ...place, dimension: null, purpose: null },
+    {
+      action,
+      original: tool.original,
+      effectiveArguments: tool.effectiveArguments,
+      definition: described.ok.definition,
+      batch: [action],
+    },
+  )
+  if (typeof before !== 'object' || !('effect' in before)) return { step: before }
+  if (before.effect.route === 'vetoed')
+    return { step: await blocked('extension', vetoReason(before.effect)) }
+  const judged = await admitAsking(host, read, host.folded(read), admissionPlace(call, null), {
+    action,
+    original: tool.original,
+    effectiveArguments: rewrittenArguments(before.effect) ?? tool.effectiveArguments,
+    definition,
+  })
+  if (judged.kind === 'step') return { step: judged.step }
+  if (judged.kind === 'refused') return { step: await blocked('admission', judged.reason) }
+  const { decision, effectiveArguments } = judged
+  if (decision.kind === 'deny') return { step: await blocked('admission', decision.reason) }
+  if (decision.kind === 'undecidable')
+    return { step: await blocked('admission', decision.diagnostic) }
+  if (decision.kind === 'unavailable')
+    return { step: await host.unless(admissionDown(decision.diagnostic)) }
+  const allowed = { action, original: tool.original, effectiveArguments, definition }
+  return { allowed, releaseTarget: decision.releaseTarget, unjudged }
+}

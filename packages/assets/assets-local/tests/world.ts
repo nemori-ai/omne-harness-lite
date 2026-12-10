@@ -194,7 +194,7 @@ export async function openWorld(
   const registered = await storage.registerCombination(combination)
   if (registered.kind !== 'registered') throw new Error(JSON.stringify(registered))
   const book = createHeldBook('tenant-a')
-  const owner = createAssetsLocal({
+  const ownerOptions: Parameters<typeof createAssetsLocal>[0] = {
     ...combination,
     domain,
     storage: options.ownerWrap?.(storage) ?? storage,
@@ -212,7 +212,20 @@ export async function openWorld(
       : options.withBook === true
         ? { held: book }
         : {}),
-  })
+  }
+  const owner = createAssetsLocal(ownerOptions)
+  const peers: ReturnType<typeof createAssetsLocal>[] = []
+  /** Another process over the same store and the same package root: a staging area of its own. */
+  function peer(afterPackageStep?: Parameters<typeof createAssetsLocal>[0]['afterPackageStep']) {
+    const { afterPackageStep: _own, ...shared } = ownerOptions
+    const made = createAssetsLocal({
+      ...shared,
+      ...(afterPackageStep === undefined ? {} : { afterPackageStep }),
+      stagingArea: `peer-${peers.length + 1}`,
+    })
+    peers.push(made)
+    return made
+  }
   if (options.withBook === true) await owner.syncHeld()
   const tenantLayer = heldLayerSource({
     layer: 'tenant',
@@ -273,6 +286,7 @@ export async function openWorld(
     domain,
     storage,
     owner,
+    peer,
     tenantLayer,
     combination,
     setup,
@@ -280,6 +294,7 @@ export async function openWorld(
     close() {
       return (closing ??= (async () => {
         await owner.close()
+        for (const made of peers) await made.close()
         const closed = await result.control.close({ initiator: 'disposal' })
         if (closed.kind !== 'closed') throw new Error(JSON.stringify(closed))
       })())

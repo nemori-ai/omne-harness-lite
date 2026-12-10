@@ -126,7 +126,7 @@ describe('serve process', () => {
       scope: 'serving',
       accepting: true,
       outcome: 'ready',
-      implementations: { real: 144, 'contract-double': 0, 's0-double': 2 },
+      implementations: { real: 149, 'contract-double': 0, 's0-double': 2 },
     })
     expect(of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
     expect(out.stderr).toContain('serve: stop requested: stdin closed')
@@ -266,7 +266,7 @@ describe('serve process', () => {
     writeFileSync(stampPath, JSON.stringify(LAYOUT_1_STAMP))
     const tenant = layout1TenantFile(storageRoot, textOf(TENANT_A))
     const journals = (file: string): number => {
-      const db = new DatabaseSync(file, { readOnly: true })
+      const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
       try {
         return Number(db.prepare('SELECT count(*) AS n FROM sl_journal').get()?.['n'])
       } finally {

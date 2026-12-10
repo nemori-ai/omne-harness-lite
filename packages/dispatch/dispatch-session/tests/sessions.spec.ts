@@ -8,6 +8,8 @@ import {
   type RunId,
   type SessionFailure,
   type WorkSnapshot,
+  MAX_SESSION_DEPTH,
+  loopGraphDigest,
 } from '@omne-harness/session-contract'
 import { DISPATCH_SOURCES } from '../src/index.ts'
 import {
@@ -38,12 +40,17 @@ function entry(kind: string, payload: unknown) {
       ? { kind: 'null' }
       : typeof value === 'string'
         ? { kind: 'string', value }
-        : Array.isArray(value)
-          ? { kind: 'array', items: value.map(tree) }
-          : {
-              kind: 'object',
-              entries: Object.entries(value as object).map(([key, v]) => ({ key, value: tree(v) })),
-            }
+        : typeof value === 'number'
+          ? { kind: 'number', lexeme: String(value) }
+          : Array.isArray(value)
+            ? { kind: 'array', items: value.map(tree) }
+            : {
+                kind: 'object',
+                entries: Object.entries(value as object).map(([key, v]) => ({
+                  key,
+                  value: tree(v),
+                })),
+              }
   return { id: `e-${kind}`, kind, payload: tree(payload) }
 }
 const page = (entries: unknown[], next: string | null = null): { ok: HistoryPage } =>
@@ -68,7 +75,7 @@ describe('the session of a dispatch', () => {
 })
 
 describe('the row of a session', () => {
-  it('reads the layer, the archive, the definition and the permission mode of now from the session itself', async () => {
+  it('reads how many layers are still below it, the archive, the definition and the permission mode of now from the session itself', async () => {
     const { sessions, script, made } = world()
     script.works.set(PEER, {
       kind: 'read',
@@ -78,18 +85,24 @@ describe('the row of a session', () => {
       kind: 'read',
       value: {
         session: PEER,
-        depth: 2,
+        room: MAX_SESSION_DEPTH - 2,
         archived: true,
         agent: 'coding',
         permission: 'auto_permission',
       },
     })
     expect(await sessions.row(TENANT, PARENT)).toMatchObject({
-      value: { depth: 0, archived: false },
+      value: { room: MAX_SESSION_DEPTH, archived: false },
     })
+    script.works.set(PEER, {
+      kind: 'read',
+      value: work(PEER, { tree: { root: PARENT as never, depth: MAX_SESSION_DEPTH } }),
+    })
+    expect(await sessions.row(TENANT, PEER)).toMatchObject({ value: { room: 0 } })
     expect(made('work')).toEqual([
       { tenant: LEGAL_TENANT, session: PEER },
       { tenant: LEGAL_TENANT, session: PARENT },
+      { tenant: LEGAL_TENANT, session: PEER },
     ])
   })
 
@@ -143,6 +156,7 @@ describe('creating the session of a dispatch', () => {
             input: identities.input,
             source: 'dispatch.instruction',
             message: { role: 'system_reminder' },
+            sender: PARENT,
           },
         },
       },
@@ -150,6 +164,64 @@ describe('creating the session of a dispatch', () => {
     const text = JSON.stringify(call.creation)
     for (const part of [dispatch.instruction, 'three lines', dispatch.id, PARENT, 'report'])
       expect(text).toContain(part)
+  })
+
+  it.each(['delegate', 'handoff'] as const)(
+    'gives the session of a %s the loop the dispatch names, with the judgment it was accepted by (C204)',
+    async mode => {
+      const basis = { owner: 'agent-loops', record: 'careful', revision: 'v1', digest: 'v1' }
+      const loop = { name: 'careful', basis }
+      const { sessions, made } = world()
+      const dispatch = dispatchOf({ mode, loop })
+      await sessions.create(TENANT, { session: PEER, dispatch, permission: 'never' })
+      expect(made('create')).toMatchObject([{ creation: { standing: { initialLoop: loop } } }])
+      const [call] = made('create') as [{ creation: { standing: object } }]
+      expect(call.creation).not.toHaveProperty('loopGraph')
+      expect(call.creation.standing).not.toHaveProperty('closing')
+      expect(call.creation.standing).not.toHaveProperty('once')
+    },
+  )
+
+  it('creates the session of a workflow unattended, under the definition of the dispatcher, starting with the graph by its digest, withdrawing what is left when it closes, running once, with the input as handed in (C306, C308, DP-14)', async () => {
+    const { sessions, made } = world()
+    const graph = { start: 'take', nodes: { take: { kind: 'take' } } }
+    const dispatch = dispatchOf({
+      mode: 'workflow',
+      agent: 'coding',
+      instruction: 'the eight items',
+      loop: { graph },
+    })
+    await sessions.create(TENANT, { session: PEER, dispatch, permission: 'never' })
+    expect(made('create')).toMatchObject([
+      {
+        creation: {
+          agent: 'coding',
+          modes: { ...MODES, permission: 'never' },
+          loopGraph: graph,
+          standing: {
+            relation: { kind: 'child', parent: PARENT },
+            attendance: 'unattended',
+            initialLoop: {
+              digest: loopGraphDigest(graph as never),
+              basis: { owner: '@omne-harness/dispatch-session', record: `dispatch/${dispatch.id}` },
+            },
+            closing: 'withdraw',
+            once: true,
+            initial: {
+              source: 'dispatch.instruction',
+              message: { role: 'system_reminder', blocks: [{ text: 'the eight items' }] },
+            },
+          },
+        },
+      },
+    ])
+  })
+
+  it('a dispatch that names no loop creates a session that starts with none', async () => {
+    const { sessions, made } = world()
+    await sessions.create(TENANT, { session: PEER, dispatch: dispatchOf(), permission: 'never' })
+    const [call] = made('create') as [{ creation: { standing: object } }]
+    expect(call.creation.standing).not.toHaveProperty('initialLoop')
   })
 
   it('creates an attended main session handed over from the dispatching session, with the defaults of the tenant', async () => {
@@ -242,9 +314,10 @@ describe('where the starting input of the session is', () => {
     fate: InputFate | { failure: SessionFailure } | Error,
     pages: unknown[] = [],
     child: Partial<WorkSnapshot> = {},
+    mode: 'delegate' | 'workflow' = 'delegate',
   ) => {
     const { sessions, script, made } = world()
-    const dispatch = dispatchOf()
+    const dispatch = dispatchOf({ mode })
     const identities = startOf(dispatch.id)
     script.fates.set(
       identities.input,
@@ -253,9 +326,149 @@ describe('where the starting input of the session is', () => {
     script.works.set(identities.session, { kind: 'read', value: work(identities.session, child) })
     script.pages.push(...(pages as never[]))
     const session = identities.session as unknown as SessionRef
-    const answer = await sessions.startFate(TENANT, { id: dispatch.id, session })
+    const answer = await sessions.startFate(TENANT, { id: dispatch.id, session, mode })
     return { answer, made, identities }
   }
+
+  describe('of a workflow, whose one run is the whole of its work (C307)', () => {
+    const failedAt = (end: unknown) =>
+      entry('run.terminal', { terminal: { run: RUN, outcome: 'failed' }, end })
+    const NODE_FAILED = {
+      kind: 'node-failed',
+      node: 'fan/read',
+      category: 'tool',
+      failureKind: 'invalid',
+      diagnostic: 'no such file',
+    }
+
+    it('answers with the last reply once that run completed, with no wait for the session to be quiet', async () => {
+      const completed: InputFate = { kind: 'answered', run: RUN, terminal: 'completed' }
+      const late = { backgroundPlaceholders: ['consumption-1'] } as never
+      const { answer } = await fateOf(
+        completed,
+        [page([ended(RUN), said('the summary')])],
+        late,
+        'workflow',
+      )
+      expect(answer).toEqual({ kind: 'read', value: { kind: 'ended', reply: 'the summary' } })
+    })
+
+    it('is running while that run goes on, and reads no history', async () => {
+      const going: InputFate = { kind: 'answered', run: RUN, terminal: 'active' }
+      const { answer, made } = await fateOf(going, [], {}, 'workflow')
+      expect(answer).toEqual({ kind: 'read', value: { kind: 'running' } })
+      expect(made('history')).toEqual([])
+    })
+
+    const endedRun = (outcome: 'completed' | 'failed') =>
+      ({ run: { kind: 'terminal', terminal: { run: RUN, outcome } } }) as never
+
+    it.each([
+      ['answered by', { kind: 'answered', run: RUN, terminal: 'failed' }],
+      ['given back by', { kind: 'pending', returnedFrom: RUN }],
+      ['never taken by', { kind: 'pending', returnedFrom: null }],
+    ] as const)(
+      'answers failed with the node it stopped at when the input is %s a run that failed',
+      async (_name, fate) => {
+        const { answer } = await fateOf(
+          fate,
+          [page([failedAt({ failure: NODE_FAILED }), entry('run.started', {})])],
+          endedRun('failed'),
+          'workflow',
+        )
+        expect(answer).toEqual({
+          kind: 'read',
+          value: { kind: 'failed', detail: 'the run failed at node fan/read: no such file' },
+        })
+      },
+    )
+
+    it('answers with the last reply when its run completed without taking the starting input', async () => {
+      const untaken: InputFate = { kind: 'pending', returnedFrom: null }
+      const { answer } = await fateOf(
+        untaken,
+        [page([ended(RUN), said('computed')])],
+        endedRun('completed'),
+        'workflow',
+      )
+      expect(answer).toEqual({ kind: 'read', value: { kind: 'ended', reply: 'computed' } })
+    })
+
+    it.each([
+      ['is running while its run goes on before it takes the input', 'active', 'running'],
+      ['waits while no run has started', 'none', 'waiting'],
+    ] as const)('%s, and reads no history', async (_name, run, expected) => {
+      const untaken: InputFate = { kind: 'pending', returnedFrom: null }
+      const state = run === 'active' ? { kind: 'active', run: RUN } : { kind: 'none' }
+      const { answer, made } = await fateOf(untaken, [], { run: state } as never, 'workflow')
+      expect(answer).toEqual({ kind: 'read', value: { kind: expected } })
+      expect(made('history')).toEqual([])
+    })
+
+    it('is unavailable while the work of its session cannot be read, and absent with no session', async () => {
+      const untaken: InputFate = { kind: 'pending', returnedFrom: null }
+      const { sessions, script } = world()
+      const dispatch = dispatchOf({ mode: 'workflow' })
+      const identities = startOf(dispatch.id)
+      script.fates.set(identities.input, { ok: untaken })
+      const at = {
+        id: dispatch.id,
+        session: identities.session as never,
+        mode: 'workflow' as const,
+      }
+      script.works.set(identities.session, { kind: 'unavailable' })
+      expect(await sessions.startFate(TENANT, at)).toEqual({ kind: 'unavailable' })
+      script.works.set(identities.session, { kind: 'read', value: null })
+      expect(await sessions.startFate(TENANT, at)).toEqual({
+        kind: 'read',
+        value: { kind: 'absent' },
+      })
+    })
+
+    it('answers failed with the reason alone when the end names no node, and is unavailable when the end cannot be read', async () => {
+      const failed: InputFate = { kind: 'answered', run: RUN, terminal: 'failed' }
+      const reason = { kind: 'no-reply', cause: null, upstreamStatus: null, diagnostic: 'over' }
+      const { answer } = await fateOf(
+        failed,
+        [page([failedAt({ failure: reason }), entry('run.started', {})])],
+        {},
+        'workflow',
+      )
+      expect(answer).toEqual({
+        kind: 'read',
+        value: { kind: 'failed', detail: 'the run failed: over' },
+      })
+      expect((await fateOf(failed, [new Error('down')], {}, 'workflow')).answer).toEqual({
+        kind: 'unavailable',
+      })
+    })
+
+    it('answers failed with the node alone when the end gives no reason', async () => {
+      const failed: InputFate = { kind: 'answered', run: RUN, terminal: 'failed' }
+      const { diagnostic: _said, ...silent } = NODE_FAILED
+      const { answer } = await fateOf(
+        failed,
+        [page([failedAt({ failure: silent }), entry('run.started', {})])],
+        {},
+        'workflow',
+      )
+      expect(answer).toEqual({
+        kind: 'read',
+        value: { kind: 'failed', detail: 'the run failed at node fan/read' },
+      })
+    })
+
+    it('an ordinary dispatch says no node of the run that failed', async () => {
+      const failed: InputFate = { kind: 'pending', returnedFrom: RUN }
+      const { answer } = await fateOf(failed, [
+        page([failedAt({ failure: NODE_FAILED }), entry('run.started', {})]),
+      ])
+      expect(answer).toEqual({
+        kind: 'read',
+        value: { kind: 'failed', detail: 'the run failed: no such file' },
+      })
+    })
+  })
 
   it.each([
     ['pending', { kind: 'pending', returnedFrom: null }, { kind: 'waiting' }],
@@ -264,11 +477,6 @@ describe('where the starting input of the session is', () => {
       'answered while the run goes on',
       { kind: 'answered', run: RUN, terminal: 'active' },
       { kind: 'running' },
-    ],
-    [
-      'answered by a run that failed',
-      { kind: 'answered', run: RUN, terminal: 'failed' },
-      { kind: 'failed', detail: 'the run failed' },
     ],
     [
       'answered by a run that was cancelled',
@@ -347,6 +555,52 @@ describe('where the starting input of the session is', () => {
     expect(answer).toEqual({ kind: 'read', value: expected })
   })
 
+  it('says no node of the latest run that failed at one, for an ordinary dispatch', async () => {
+    const completed: InputFate = { kind: 'answered', run: RUN, terminal: 'completed' }
+    const failedAt = entry('run.terminal', {
+      terminal: { run: 'run_2', outcome: 'failed' },
+      end: { failure: { kind: 'node-failed', node: 'fan/read', diagnostic: 'no such file' } },
+    })
+    const { answer } = await fateOf(completed, [page([failedAt, said('x')])])
+    expect(answer).toEqual({
+      kind: 'read',
+      value: { kind: 'failed', detail: 'the run failed: no such file' },
+    })
+  })
+
+  describe('answered by the failure of its run', () => {
+    const failed: InputFate = { kind: 'answered', run: RUN, terminal: 'failed' }
+    const failedFor = (diagnostic?: string) =>
+      entry('run.terminal', {
+        terminal: { run: RUN, outcome: 'failed' },
+        ...(diagnostic === undefined ? {} : { end: { failure: { diagnostic } } }),
+      })
+
+    it('answers failed with the reason the end of that run gives', async () => {
+      const { answer } = await fateOf(failed, [
+        page([failedFor('no such file'), entry('run.started', {})]),
+      ])
+      expect(answer).toEqual({
+        kind: 'read',
+        value: { kind: 'failed', detail: 'the run failed: no such file' },
+      })
+    })
+
+    it('answers failed without a reason when the end gives none or a later run ended otherwise', async () => {
+      const bare = await fateOf(failed, [page([failedFor(), entry('run.started', {})])])
+      const later = await fateOf(failed, [page([ended('run_2'), said('x')])])
+      for (const { answer } of [bare, later])
+        expect(answer).toEqual({
+          kind: 'read',
+          value: { kind: 'failed', detail: 'the run failed' },
+        })
+    })
+
+    it('is unavailable when the end cannot be read', async () => {
+      expect((await fateOf(failed, [])).answer).toEqual({ kind: 'unavailable' })
+    })
+  })
+
   describe('given back by a run that failed before it said a word', () => {
     const returned: InputFate = { kind: 'pending', returnedFrom: RUN }
     const blocked = 'the model call was blocked and there is nobody to wait for'
@@ -389,7 +643,11 @@ describe('where the starting input of the session is', () => {
       const dispatch = dispatchOf()
       const identities = startOf(dispatch.id)
       script.fates.set(identities.input, { ok: returned })
-      const start = { id: dispatch.id, session: identities.session as unknown as SessionRef }
+      const start = {
+        id: dispatch.id,
+        session: identities.session as unknown as SessionRef,
+        mode: dispatch.mode,
+      }
       script.works.set(identities.session, { kind: 'read', value: null })
       expect(await sessions.startFate(TENANT, start)).toEqual({
         kind: 'read',
@@ -410,12 +668,16 @@ describe('where the starting input of the session is', () => {
     script.fates.set(identities.input, { ok: completed })
     const session = identities.session as unknown as SessionRef
     script.works.set(identities.session, { kind: 'read', value: null })
-    expect(await sessions.startFate(TENANT, { id: dispatch.id, session })).toEqual({
+    expect(
+      await sessions.startFate(TENANT, { id: dispatch.id, session, mode: dispatch.mode }),
+    ).toEqual({
       kind: 'read',
       value: { kind: 'absent' },
     })
     script.works.set(identities.session, { kind: 'unavailable' })
-    expect(await sessions.startFate(TENANT, { id: dispatch.id, session })).toEqual({
+    expect(
+      await sessions.startFate(TENANT, { id: dispatch.id, session, mode: dispatch.mode }),
+    ).toEqual({
       kind: 'unavailable',
     })
   })
@@ -494,6 +756,26 @@ describe('sending an input of a dispatch', () => {
       expect(text).toContain(part)
   })
 
+  it('carries what it said as data beside the words for people: who sent it, what it is to the receiver, the text', async () => {
+    const { sessions, script, made } = world()
+    script.works.set(PEER, {
+      kind: 'read',
+      value: work(PEER, {
+        relation: { kind: 'child', parent: PARENT as never, basis: {} as never },
+        tree: { root: PARENT as never, depth: 1 },
+      }),
+    })
+    const message = { ...report('hello'), source: 'dispatch.message', input: 'message/1' } as const
+    await sessions.send(TENANT, message)
+    const dispatch = dispatchOf().id
+    await sessions.send(TENANT, { ...report('done'), dispatch })
+    const said = (made('accept') as { value: { said?: unknown } }[]).map(call => call.value.said)
+    expect(said).toEqual([
+      { from: PEER, agent: 'helper', relation: 'child', text: 'hello' },
+      { from: PEER, agent: 'helper', relation: 'child', text: 'done', dispatch },
+    ])
+  })
+
   it.each([
     ['an archived session', failure('archived'), { kind: 'refused', reason: 'archived' }],
     ['a frozen session', failure('frozen'), { kind: 'refused', reason: 'archived' }],
@@ -541,20 +823,37 @@ describe('sending an input of a dispatch', () => {
 })
 
 describe('stopping the run the starting input started', () => {
-  const stop = async (fate: InputFate | { failure: SessionFailure }, cancel?: unknown) => {
+  const stop = async (
+    fate: InputFate | { failure: SessionFailure },
+    cancel?: unknown,
+    workflow?: Readonly<{ pages: unknown[]; child?: Partial<WorkSnapshot> }>,
+  ) => {
     const { sessions, script, made } = world()
-    const dispatch = dispatchOf()
+    const dispatch = {
+      ...dispatchOf(),
+      ...(workflow === undefined ? {} : { mode: 'workflow' as const }),
+    }
+    script.pages.push(...((workflow?.pages ?? []) as never[]))
     const identities = startOf(dispatch.id)
+    if (workflow?.child !== undefined)
+      script.works.set(identities.session, {
+        kind: 'read',
+        value: work(identities.session, workflow.child),
+      })
     script.fates.set(identities.input, 'failure' in fate ? fate : { ok: fate })
     if (cancel !== undefined) script.cancel = cancel as never
     const session = identities.session as unknown as SessionRef
-    const answer = await sessions.cancelStart(TENANT, { id: dispatch.id, session })
+    const answer = await sessions.cancelStart(TENANT, {
+      id: dispatch.id,
+      session,
+      mode: dispatch.mode,
+    })
     return { answer, made, identities }
   }
 
   it('asks Session to cancel the run that took the input, under one operation identity', async () => {
     const first = await stop({ kind: 'taken', run: RUN })
-    expect(first.answer).toBe('requested')
+    expect(first.answer).toEqual({ kind: 'requested' })
     const [call] = first.made('cancelRun') as [{ operation: string; run: string; session: string }]
     expect(call).toMatchObject({
       tenant: LEGAL_TENANT,
@@ -574,13 +873,13 @@ describe('stopping the run the starting input started', () => {
     ['the session has no such input', failure('denied')],
   ] as const)('answers stopped, and cancels nothing, when %s', async (_name, fate) => {
     const { answer, made } = await stop(fate as InputFate)
-    expect(answer).toBe('stopped')
+    expect(answer).toEqual({ kind: 'stopped', nodes: { done: [], stopped: [] } })
     expect(made('cancelRun')).toEqual([])
   })
 
   it('answers requested while the input waits for a run, and cancels nothing yet', async () => {
     const { answer, made } = await stop({ kind: 'pending', returnedFrom: null })
-    expect(answer).toBe('requested')
+    expect(answer).toEqual({ kind: 'requested' })
     expect(made('cancelRun')).toEqual([])
   })
 
@@ -588,10 +887,166 @@ describe('stopping the run the starting input started', () => {
     ['the cancellation has no known result', failure('commit-unknown')],
     ['the cancellation was refused', failure('denied')],
   ])('answers unknown when %s', async (_name, cancel) => {
-    expect((await stop({ kind: 'taken', run: RUN }, cancel)).answer).toBe('unknown')
+    expect((await stop({ kind: 'taken', run: RUN }, cancel)).answer).toEqual({ kind: 'unknown' })
   })
 
   it('answers unknown when the fate cannot be read', async () => {
-    expect((await stop(failure('unavailable'))).answer).toBe('unknown')
+    expect((await stop(failure('unavailable'))).answer).toEqual({ kind: 'unknown' })
+  })
+
+  describe('of a workflow, whose stop holds once its execution settled (C307)', () => {
+    const CANCELLED: InputFate = { kind: 'answered', run: RUN, terminal: 'cancelled' }
+    const standing = {
+      exits: [
+        { node: 'take', exit: 'taken', times: 1 },
+        { node: 'hold', exit: 'result', times: 0 },
+      ],
+      shares: [],
+      stopped: [{ node: 'hold', times: 1 }],
+    }
+    const noted = (run: string) => entry('history.annotated', { run, terminal: {}, standing })
+
+    it('answers stopped, with the nodes it left by an exit and those it was stopped at, once Session noted the standing it ended on', async () => {
+      const { answer, made } = await stop(CANCELLED, undefined, { pages: [page([noted(RUN)])] })
+      expect(answer).toEqual({ kind: 'stopped', nodes: { done: ['take'], stopped: ['hold'] } })
+      expect(made('cancelRun')).toEqual([])
+    })
+
+    it('answers requested while the run has ended and its execution has not settled', async () => {
+      const cancelledOnly = entry('run.terminal', {
+        terminal: { run: RUN, outcome: 'cancelled' },
+        end: { conclusion: 'cancelled', failure: null },
+      })
+      const { answer } = await stop(CANCELLED, undefined, {
+        pages: [page([cancelledOnly, noted('run_other')])],
+      })
+      expect(answer).toEqual({ kind: 'requested' })
+    })
+
+    it('reads the standing of a run that ended by itself on its terminal entry', async () => {
+      const completed: InputFate = { kind: 'answered', run: RUN, terminal: 'completed' }
+      const ended = entry('run.terminal', {
+        terminal: { run: RUN, outcome: 'completed' },
+        end: { conclusion: 'complete', failure: null, standing },
+      })
+      const { answer } = await stop(completed, undefined, { pages: [page([ended])] })
+      expect(answer).toEqual({ kind: 'stopped', nodes: { done: ['take'], stopped: ['hold'] } })
+    })
+
+    it('reads the standing of the run when the cancel settled the input that run took, and stops at once when no run took it', async () => {
+      const settledBy: InputFate = { kind: 'settled', by: 'cancelled', run: RUN }
+      const before = await stop(settledBy, undefined, { pages: [page([])] })
+      expect(before.answer).toEqual({ kind: 'requested' })
+      const after = await stop(settledBy, undefined, { pages: [page([noted(RUN)])] })
+      expect(after.answer).toEqual({
+        kind: 'stopped',
+        nodes: { done: ['take'], stopped: ['hold'] },
+      })
+      const untaken: InputFate = { kind: 'settled', by: 'cancelled', run: null }
+      expect((await stop(untaken, undefined, { pages: [] })).answer).toEqual({
+        kind: 'stopped',
+        nodes: { done: [], stopped: [] },
+      })
+    })
+
+    describe('when its run never took the starting input', () => {
+      const UNTAKEN: InputFate = { kind: 'pending', returnedFrom: null }
+
+      it('reads the standing of that run once it ended, and cancels nothing', async () => {
+        const child = { run: { kind: 'terminal', terminal: { run: RUN, outcome: 'failed' } } }
+        const { answer, made } = await stop(UNTAKEN, undefined, {
+          pages: [page([noted(RUN)])],
+          child: child as never,
+        })
+        expect(answer).toEqual({ kind: 'stopped', nodes: { done: ['take'], stopped: ['hold'] } })
+        expect(made('cancelRun')).toEqual([])
+      })
+
+      it('asks Session to cancel that run while it goes on', async () => {
+        const child = { run: { kind: 'active', run: RUN } }
+        const { answer, made } = await stop(UNTAKEN, undefined, {
+          pages: [],
+          child: child as never,
+        })
+        expect(answer).toEqual({ kind: 'requested' })
+        expect(made('cancelRun')).toMatchObject([{ run: RUN }])
+      })
+
+      it('cancels nothing yet while no run has started', async () => {
+        const { answer, made } = await stop(UNTAKEN, undefined, {
+          pages: [],
+          child: { run: { kind: 'none' } },
+        })
+        expect(answer).toEqual({ kind: 'requested' })
+        expect(made('cancelRun')).toEqual([])
+      })
+
+      it('answers stopped with no session, and unknown while the work of its session cannot be read', async () => {
+        expect((await stop(UNTAKEN, undefined, { pages: [] })).answer).toEqual({
+          kind: 'stopped',
+          nodes: { done: [], stopped: [] },
+        })
+        const { sessions, script, made } = world()
+        const dispatch = dispatchOf({ mode: 'workflow' })
+        const identities = startOf(dispatch.id)
+        script.fates.set(identities.input, { ok: UNTAKEN })
+        script.works.set(identities.session, { kind: 'unavailable' })
+        const session = identities.session as unknown as SessionRef
+        expect(
+          await sessions.cancelStart(TENANT, { id: dispatch.id, session, mode: 'workflow' }),
+        ).toEqual({ kind: 'unknown' })
+        expect(made('cancelRun')).toEqual([])
+      })
+    })
+
+    it('answers unknown when the history cannot be read', async () => {
+      expect((await stop(CANCELLED, undefined, { pages: [] })).answer).toEqual({ kind: 'unknown' })
+    })
+
+    it('answers stopped at once, with no node, when the starting input was refused: no run took it and no history is read', async () => {
+      const refused: InputFate = { kind: 'refused', reason: 'archived' }
+      const { answer, made } = await stop(refused, undefined, { pages: [page([noted(RUN)])] })
+      expect(answer).toEqual({ kind: 'stopped', nodes: { done: [], stopped: [] } })
+      expect(made('history')).toEqual([])
+    })
+
+    it('answers unknown when the read of the history is thrown', async () => {
+      const thrown = await stop(CANCELLED, undefined, { pages: [new Error('down')] })
+      expect(thrown.answer).toEqual({ kind: 'unknown' })
+    })
+
+    it('asks the history of the session of the dispatch for the entries a standing is kept on, page after page until it finds that of the run', async () => {
+      const cancelledOnly = entry('run.terminal', {
+        terminal: { run: RUN, outcome: 'cancelled' },
+        end: { conclusion: 'cancelled', failure: null },
+      })
+      const { answer, made, identities } = await stop(CANCELLED, undefined, {
+        pages: [page([cancelledOnly], 'c1'), page([noted(RUN)])],
+      })
+      expect(answer).toEqual({ kind: 'stopped', nodes: { done: ['take'], stopped: ['hold'] } })
+      expect(made('history')).toMatchObject([
+        {
+          tenant: LEGAL_TENANT,
+          session: identities.session,
+          kinds: ['run.terminal', 'history.annotated'],
+          cursor: null,
+        },
+        { cursor: 'c1' },
+      ])
+    })
+
+    it('reads a standing that counts no stopped call, and a count that is no number, as none', async () => {
+      const bare = {
+        exits: [
+          { node: 'take', exit: 'taken', times: 1 },
+          { node: 'odd', exit: 'result' },
+        ],
+        shares: [],
+      }
+      const { answer } = await stop(CANCELLED, undefined, {
+        pages: [page([entry('history.annotated', { run: RUN, terminal: {}, standing: bare })])],
+      })
+      expect(answer).toEqual({ kind: 'stopped', nodes: { done: ['take'], stopped: [] } })
+    })
   })
 })

@@ -23,10 +23,16 @@ export type AuthKind = 'none' | 'static' | 'oauth'
 
 export type TransportDeclaration = Readonly<{ kind: 'streamable-http' }>
 
+/** Values the author gives for settings no layer has set: the address an endpoint is at by default. */
+export type EndpointDefaults = Readonly<{ target?: ConnectionTarget }>
+
 export type EndpointDefinition = Readonly<{
   name: EndpointName
   transport: TransportDeclaration
   auth: AuthKind
+  /** The scopes the endpoint asks for when it first connects; without them the protocol's choice applies. */
+  scopes?: readonly string[]
+  defaults?: EndpointDefaults
 }>
 
 export type SettingValue<T> =

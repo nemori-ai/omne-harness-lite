@@ -27,24 +27,26 @@ async function directory(path: string) {
 
 export const localDurableFiles: DurableFiles = Object.freeze({ write, directory })
 
+/** What one sync costs: the middle of five, so one slow or one cached sync does not set the price. */
+export async function medianSyncMs(
+  sync: () => Promise<void>,
+  now: () => number = () =>
+    /* wall-clock: operation-timing -- Price one sync so the startup report can quote it. */ performance.now(),
+): Promise<number> {
+  const samples: number[] = []
+  for (let index = 0; index < 5; index += 1) {
+    const started = now()
+    await sync()
+    samples.push(now() - started)
+  }
+  return samples.sort((a, b) => a - b)[2] ?? 0
+}
+
 const timeSyncs = async (path: string): Promise<readonly [number, number]> => {
   const file = await open(path, 'w+')
   try {
     await file.writeFile('probe')
-    const median = async (sync: () => Promise<void>): Promise<number> => {
-      const samples: number[] = []
-      for (let index = 0; index < 5; index += 1) {
-        const started =
-          /* wall-clock: operation-timing -- Price one sync so the startup report can quote it. */ performance.now()
-        await sync()
-        samples.push(
-          /* wall-clock: operation-timing -- Price one sync so the startup report can quote it. */ performance.now() -
-            started,
-        )
-      }
-      return samples.sort((a, b) => a - b)[2] ?? 0
-    }
-    return [await median(() => file.datasync()), await median(() => file.sync())]
+    return [await medianSyncMs(() => file.datasync()), await medianSyncMs(() => file.sync())]
   } finally {
     await file.close()
   }
@@ -52,8 +54,8 @@ const timeSyncs = async (path: string): Promise<readonly [number, number]> => {
 
 /** Records what the file system under `home` answers, so a startup can say how durable it really is. */
 export async function probeDurableFiles(home: string): Promise<DurableProbe> {
-  const a = join(home, 'probe-a')
-  const b = join(home, 'probe-b')
+  const a = join(home, `probe-a-${String(process.pid)}`)
+  const b = join(home, `probe-b-${String(process.pid)}`)
   const [datasyncMs, fsyncMs] = await timeSyncs(a)
   await localDurableFiles.write(b, draft => draft.writeFile('second'))
   await rename(b, a)

@@ -7,6 +7,7 @@ import {
   ModelSendBoundaryService,
   modelCommandsKey,
   modelCredentialKey,
+  modelLiveHandshakeKey,
   modelMediaSourceKey,
   modelProductStoreKey,
 } from '@omne-harness/model-cordis-contract/cordis'
@@ -100,6 +101,8 @@ export function sendStagePluginOver<P>(
 
     readonly send: ModelSendBoundary<P>['send']
     readonly lookupCost: NonNullable<ModelSendBoundary<P>['lookupCost']>
+    override readonly follow: NonNullable<ModelSendBoundary<P>['follow']>
+    override readonly cancelJob: NonNullable<ModelSendBoundary<P>['cancelJob']>
 
     constructor(ctx: Context, settings: ModelSendStageSettings) {
       super(ctx)
@@ -128,6 +131,7 @@ export function sendStagePluginOver<P>(
         // Asked at every read: the source may come and go while the send stage lives.
         media: () => ctx.get(modelMediaSourceKey) ?? null,
         products: () => ctx.get(modelProductStoreKey) ?? null,
+        handshake: () => ctx.get(modelLiveHandshakeKey),
         onConnectRetry: retry =>
           ctx.logger.warn(
             `model send: connect retry (call ${retry.call}, dispatch ${retry.dispatch}, retry ${retry.attempt}, delay ${retry.delayMs} ms, reason ${retry.reason})`,
@@ -147,6 +151,11 @@ export function sendStagePluginOver<P>(
       this.send = (demand, signal) => local.send.send(demand, signal)
       this.lookupCost = (input, signal) =>
         local.send.lookupCost?.(input, signal) ?? Promise.resolve({ kind: 'unsupported' })
+      this.follow = (demand, signal) =>
+        local.send.follow?.(demand, signal) ??
+        Promise.resolve({ kind: 'unavailable', diagnostic: 'job-follow-unsupported' })
+      this.cancelJob = (demand, signal) =>
+        local.send.cancelJob?.(demand, signal) ?? Promise.resolve('unsupported')
       ctx.fiber.effect(() => async () => {
         credentials.withdraw()
         withdrawEvidence(ctx, withdrawals)

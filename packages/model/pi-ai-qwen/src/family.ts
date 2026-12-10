@@ -5,6 +5,7 @@ import {
   chatTextHooks,
   defineGatewayFamily,
   type GatewayFamilyConfig,
+  requestLimitsOf,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createQwenMeter } from './meter.ts'
@@ -33,6 +34,7 @@ export function createQwenFamily(config: QwenFamilyConfig): PiFamily<PiChatBindi
         meter: createQwenMeter(record, tokenizer, config.margin),
         limits: config.limits,
         voiceBytes,
+        ...requestLimitsOf(record),
         release,
       })
     },

@@ -1,5 +1,4 @@
-import { runStartInputs, sessionIntakeLimits, type SessionIntakeLimits } from './intake.ts'
-import { advanceAnswerOf, startAnswerOf } from './start-answer.ts'
+import { sessionIntakeLimits, type SessionIntakeLimits } from './intake.ts'
 import {
   createMemorySessionHistorySource,
   entryEvidence,
@@ -66,7 +65,9 @@ import type {
 } from './ports.ts'
 import { decide, commandDigest } from './decide.ts'
 import { deliveryReads } from './decide-delivery.ts'
-import { judgeCompletion, type OperationRecord } from './judgments.ts'
+import { ingressReads } from './decide-withdrawal.ts'
+import { judgeCompletion, judgeRunStart, type OperationRecord } from './judgments.ts'
+import { resultOf, type Recall } from './testing-results.ts'
 import {
   frozenOperation,
   recordChild,
@@ -75,10 +76,8 @@ import {
 } from './testing-store-reads.ts'
 import { canonicalText, digestOf, deriveSessionOperation } from './operations.ts'
 import { projectSessionLog, type SessionLogObservation } from './projection.ts'
-import { consumptionIdOf } from './decide-results.ts'
 import type { SessionCall } from './call-settlement.ts'
 import * as gone from './testing-calls-left.ts'
-import { controlAnswer } from './call-control.ts'
 import { materializeModelView, type MaterializedModelView } from './model-view.ts'
 import { memoryCompactionContext, memoryModelViewPage } from './testing-model-view-reads.ts'
 import * as forks from './testing-fork.ts'
@@ -127,8 +126,6 @@ import {
   ordinaryInput,
   sessionId,
 } from './testing-values.ts'
-
-type Recall = (receipt: CommitReceipt) => unknown
 
 type Store = {
   snapshot: WorkSnapshot
@@ -224,7 +221,7 @@ export function pendingReasonsOf(snapshot: WorkSnapshot): readonly PendingReason
   if (snapshot.unresolved.length > 0) reasons.push('unresolved')
   if (snapshot.controls.some(control => control.state === 'propagating')) reasons.push('controls')
   if (snapshot.tasks.length > 0) reasons.push('tasks')
-  if (runStartInputs(snapshot).length > 0) reasons.push('inputs')
+  if (judgeRunStart(snapshot, 'interactive').kind === 'eligible') reasons.push('inputs')
   if (snapshot.run.kind === 'active') reasons.push('run')
   else if (
     snapshot.lifecycle !== 'archived' &&
@@ -343,58 +340,6 @@ function publishedLog(
     entries: committedEntries,
     operations,
     modelView: materializeModelView(store.modelView, entries),
-  }
-}
-
-function resultOf(command: SessionCommand, snapshot: WorkSnapshot): Recall | null {
-  switch (command.kind) {
-    case 'addTodo':
-    case 'removeTodo':
-    case 'markTodoComplete': {
-      const item = snapshot.todos?.find(todo =>
-        command.kind === 'addTodo'
-          ? todo.createdAt === snapshot.revision
-          : todo.id === command.input.item,
-      )
-      if (item === undefined) return null
-      return receipt => ({ receipt, item: Object.freeze({ ...item }) })
-    }
-    case 'create':
-      return receipt => ({ receipt, state: snapshot })
-    case 'startRun':
-      return receipt => startAnswerOf(command, snapshot, receipt)
-    case 'claim':
-    case 'reload':
-      return receipt => advanceAnswerOf(command, snapshot, receipt)
-    case 'finishRun': {
-      if (snapshot.run.kind !== 'terminal')
-        throw new Error('finishRun committed without a terminal')
-      const { terminal } = snapshot.run
-      return receipt => ({ receipt, terminal })
-    }
-    case 'preserveResult':
-    case 'completeConsumption':
-    case 'completeExternalConsumption':
-      return receipt => receipt.source
-    case 'bindExternalCall':
-      return receipt => ({ receipt, consumption: consumptionIdOf(command.input.binding) })
-    case 'control':
-    case 'interrupt':
-      return receipt => ({ receipt, ...controlAnswer(snapshot, command) })
-    case 'cancelRun':
-    case 'stopCall': {
-      const progress = snapshot.controls.find(item => item.operation === command.input.operation)
-      if (progress === undefined) return null
-      return receipt => ({
-        operation: receipt.operation,
-        source: receipt.source,
-        answer: { kind: 'requested', progress },
-      })
-    }
-    case 'considerAutoArchive':
-      return receipt => ({ result: 'archived', receipt })
-    default:
-      return receipt => receipt
   }
 }
 
@@ -631,6 +576,7 @@ export function createMemorySessionTransactionPair<P>(
         ...forks.reads(started),
         ...forks.contextReads(store, key.ok, command),
         ...deliveryReads(command, input => store?.inputs.get(input)?.message),
+        ...ingressReads(command, store?.operations),
         intakeLimits,
         ...(material === undefined ? {} : { history: material.reads }),
         ...(frozen === undefined ? {} : { frozenReceipt: frozen.record.receipt }),
@@ -714,7 +660,7 @@ export function createMemorySessionTransactionPair<P>(
               }).index,
             }
       const receipt = receiptOf(command.input.session, command.input.operation, revision, entries)
-      const recall = resultOf(command, committedSnapshot)
+      const recall = resultOf(command, committedSnapshot, decision)
       if (recall === null)
         return fail(unavailable(`${command.kind} committed without a control progress item`))
       const operations = new Map(store?.operations)

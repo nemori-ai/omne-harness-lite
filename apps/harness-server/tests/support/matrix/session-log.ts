@@ -1,4 +1,13 @@
-import { existsSync, readdirSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { inflateRawSync } from 'node:zlib'
@@ -68,6 +77,49 @@ function summarize(session: string, entries: LogEntry[]): SessionLog {
   }
 }
 
+type Stored = { position: unknown; kind: string; entry: Uint8Array }
+
+function entriesIn(file: string, session: string, readOnly: boolean): Stored[] {
+  const db = new DatabaseSync(file, { readOnly })
+  try {
+    return db
+      .prepare('select position, kind, entry from sl_entry where session like ? order by rowid')
+      .all(`${session}%`) as Stored[]
+  } finally {
+    db.close()
+  }
+}
+
+const walHeader = (file: string): string =>
+  existsSync(`${file}-wal`) ? readFileSync(`${file}-wal`).subarray(0, 32).toString('hex') : ''
+
+/** A domain its holder keeps locked cannot be opened from here; its bytes can be copied. The copy is whole
+ *  when the WAL was not started again while it was taken: the WAL then holds every frame the main file lacks. */
+function entriesOfCopy(file: string, session: string): Stored[] {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'matrix-log-')))
+  try {
+    const before = walHeader(file)
+    copyFileSync(file, join(dir, 'copy.sqlite'))
+    if (before !== '') copyFileSync(`${file}-wal`, join(dir, 'copy.sqlite-wal'))
+    if (walHeader(file) !== before) throw new Error('the WAL was started again during the copy')
+    return entriesIn(join(dir, 'copy.sqlite'), session, false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+function storedEntries(file: string, session: string): Stored[] {
+  try {
+    return entriesIn(file, session, true)
+  } catch {
+    try {
+      return entriesOfCopy(file, session)
+    } catch {
+      return []
+    }
+  }
+}
+
 export function readSessionLog(domainsDir: string, session: string): SessionLog | null {
   if (!existsSync(domainsDir)) return null
   for (const name of readdirSync(domainsDir).filter(
@@ -75,17 +127,9 @@ export function readSessionLog(domainsDir: string, session: string): SessionLog 
       n.endsWith('.sqlite') &&
       (n.startsWith(TENANT_DOMAIN_PREFIX) || n.startsWith(SESSION_DOMAIN_PREFIX)),
   )) {
-    let db: DatabaseSync
+    const rows = storedEntries(join(domainsDir, name), session)
+    if (rows.length === 0) continue
     try {
-      db = new DatabaseSync(join(domainsDir, name), { readOnly: true })
-    } catch {
-      continue
-    }
-    try {
-      const rows = db
-        .prepare('select position, kind, entry from sl_entry where session like ? order by rowid')
-        .all(`${session}%`) as { position: unknown; kind: string; entry: Uint8Array }[]
-      if (rows.length === 0) continue
       return summarize(
         session,
         rows.map(row => ({
@@ -96,8 +140,6 @@ export function readSessionLog(domainsDir: string, session: string): SessionLog 
       )
     } catch {
       continue
-    } finally {
-      db.close()
     }
   }
   return null

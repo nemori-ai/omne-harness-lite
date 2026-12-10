@@ -1,5 +1,5 @@
 // Why a session is in the pending index: the reasons its snapshot gives.
-import { runStartInputs, type WorkSnapshot } from '@omne-harness/session-contract'
+import { judgeRunStart, type WorkSnapshot } from '@omne-harness/session-contract'
 
 export function pendingReasons(snapshot: WorkSnapshot | null): readonly string[] {
   if (snapshot === null) return []
@@ -8,7 +8,7 @@ export function pendingReasons(snapshot: WorkSnapshot | null): readonly string[]
   if (snapshot.unresolved.length > 0) reasons.push('unresolved')
   if (snapshot.controls.some(control => control.state === 'propagating')) reasons.push('controls')
   if (snapshot.tasks.length > 0) reasons.push('tasks')
-  if (runStartInputs(snapshot).length > 0) reasons.push('inputs')
+  if (judgeRunStart(snapshot, 'interactive').kind === 'eligible') reasons.push('inputs')
   if (snapshot.run.kind === 'active') reasons.push('run')
   else if (
     snapshot.lifecycle !== 'archived' &&

@@ -42,12 +42,12 @@ it('unbinds a call whose association is taken back, and binds it again on the ne
   const scope = { tenant: 't', session: 's' }
   try {
     indexCompactionCall(port, scope, bound('1', 'lost', null))
-    expect(openCompactionCalls(port, scope)).toEqual(['1'])
+    expect(openCompactionCalls(port, scope).flatMap(call => call.entries)).toEqual(['1'])
     const taken = rowOf('2', 'call.unassociated', { consumption: 'c', basis: basis('not-taken') })
     indexCompactionCall(port, scope, taken)
-    expect(openCompactionCalls(port, scope)).toEqual([])
+    expect(openCompactionCalls(port, scope).flatMap(call => call.entries)).toEqual([])
     indexCompactionCall(port, scope, bound('3', 'again', basis('associated')))
-    expect(openCompactionCalls(port, scope)).toEqual(['1', '3'])
+    expect(openCompactionCalls(port, scope).flatMap(call => call.entries)).toEqual(['1', '3'])
   } finally {
     db.close()
   }
@@ -81,8 +81,7 @@ it.each([0, 2000, 20000])(
         },
       }
       expect(openCompactionCalls(read, { tenant: 't', session: 's' })).toEqual([
-        'origin',
-        'association',
+        { consumption: 'current', entries: ['origin', 'association'] },
       ])
       expect(observed.map(item => item.rows)).toEqual([1])
       const statement = observed[0]?.sql

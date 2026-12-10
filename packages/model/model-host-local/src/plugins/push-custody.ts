@@ -1,10 +1,15 @@
 // How the custody of a pushed result ends: acknowledged once its receiver saved it, or abandoned
 // once its receiver refused it for good. Neither is tried on a result whose outcome is unknown.
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { DurableEvidence, ModelFailure, ResultVersion } from '@omne-harness/model-contract'
+import type {
+  AccountClosure,
+  DurableEvidence,
+  ModelFailure,
+  ResultVersion,
+} from '@omne-harness/model-contract'
 import type { ModelCommands } from '@omne-harness/model-contract/provider'
 import { custodyEnded } from './push-values.ts'
-import type { ResultPushRecord, RuntimeEvent } from './runtime.ts'
+import type { DeliveryStanding, ResultPushRecord, RuntimeEvent } from './runtime.ts'
 
 type Access = Readonly<{ principal: unknown; tenant: TenantId }>
 type SavedResult = Readonly<{ result: ResultVersion; evidence: DurableEvidence }>
@@ -24,12 +29,22 @@ export function savedResultOf(record: ResultPushRecord): SavedResult | null {
   return { result: held.delivery.key.result, evidence: held.standing.receipt.evidence }
 }
 
-function refusalOf(record: ResultPushRecord): Refusal | null {
-  const standing = record.result?.standing
-  if (record.result === null || standing?.status !== 'failed') return null
+function definiteRefusal(standing: DeliveryStanding | undefined): Refusal['refusal'] | null {
+  if (standing?.status !== 'failed') return null
   const refusal = standing.failure.failure.kind
-  if (refusal !== 'denied' && refusal !== 'invalid' && refusal !== 'conflict') return null
+  return refusal === 'denied' || refusal === 'invalid' || refusal === 'conflict' ? refusal : null
+}
+
+function refusalOf(record: ResultPushRecord): Refusal | null {
+  const refusal = definiteRefusal(record.result?.standing)
+  if (record.result === null || refusal === null) return null
   return { result: record.result.delivery.key.result, refusal }
+}
+
+export function closureOf(standing: DeliveryStanding): AccountClosure | null {
+  if (standing.status === 'saved') return { kind: 'saved', receipt: standing.receipt.evidence }
+  const refusal = definiteRefusal(standing)
+  return refusal === null ? null : { kind: 'refused', refusal }
 }
 
 export function createCustodyEnd(input: CustodyEndInput) {

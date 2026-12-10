@@ -1,0 +1,192 @@
+{
+  "observedOn": "2026-12-04",
+  "what": "Native structured output on the interface and the pinned upstream of each record. The prompt of the first and second runs does not ask for JSON, so a reply that parses and fits the schema shows the constraint was applied. The nested runs use every keyword of the accepted subset.",
+  "verdicts": {
+    "fits": "the reply parsed as JSON and fit the schema",
+    "refused <status>": "the gateway answered that status",
+    "JSON that does not fit": "the reply parsed and did not fit the schema",
+    "reply is not JSON": "the reply did not parse"
+  },
+  "records": {
+    "minimax/minimax-m4": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 404,
+          "verdict": "refused 404",
+          "request": {
+            "model": "minimax/minimax-m4",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "minimax"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "refusal": {
+            "error": {
+              "message": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection",
+              "code": 404,
+              "metadata": {
+                "routing_funnel": [
+                  {
+                    "step": "Initial Endpoints",
+                    "endpoint_count": 1
+                  }
+                ],
+                "failed_routing_step": "Filter by Parameters"
+              }
+            }
+          }
+        },
+        {
+          "run": "nested",
+          "status": 404,
+          "verdict": "refused 404",
+          "request": {
+            "model": "minimax/minimax-m4",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "minimax"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "high"
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "refusal": {
+            "error": {
+              "message": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection",
+              "code": 404,
+              "metadata": {
+                "routing_funnel": [
+                  {
+                    "step": "Initial Endpoints",
+                    "endpoint_count": 1
+                  }
+                ],
+                "failed_routing_step": "Filter by Parameters"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

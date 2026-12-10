@@ -21,12 +21,13 @@ import type { Trust } from './trust.ts'
 import type {
   EntryEnv,
   LifecycleHandle,
+  PluginRow,
   RowId,
   RowManifest,
   ServiceName,
   StopResult,
-  TreeRow,
 } from './types.ts'
+import { pluginRows } from './types.ts'
 import type { RowSpec } from './loader.ts'
 
 type ExecutionHostBinding = ReturnType<typeof createExecutionHostBinding>
@@ -93,7 +94,7 @@ export function declaredRowPlugin(
 }
 
 export function rowSpecOf(
-  row: TreeRow,
+  row: PluginRow,
   profile: Profile,
   manifests: ReadonlyMap<RowId, RowManifest>,
   probes: Probes,
@@ -121,7 +122,7 @@ export function rowSpecOf(
 }
 
 export function parseFactoryConfigs(
-  rows: readonly TreeRow[],
+  rows: readonly PluginRow[],
   factories: Readonly<{ executionHost: ExecutionHostBinding; telemetry: TelemetryBinding }>,
 ): void {
   for (const row of rows) {
@@ -202,15 +203,16 @@ export function assembledTree(
       bindings: { ...hostFactoryBindings, ...telemetryFactoryBindings },
     })
     const tree = loadTree(options.distribution, options.operator, profile.allowlist)
-    checkModelRowConsistency(tree.rows)
-    const disclosure = compileToolResultDisclosure(tree.rows)
-    checkToolsReplyBudget(tree.rows)
-    checkSuspensionCommandBound(tree.rows)
-    parseFactoryConfigs(tree.rows, bindings)
+    const official = pluginRows(tree.rows)
+    checkModelRowConsistency(official)
+    const disclosure = compileToolResultDisclosure(official)
+    checkToolsReplyBudget(official)
+    checkSuspensionCommandBound(official)
+    parseFactoryConfigs(official, bindings)
     const selected =
       options.role === undefined
-        ? tree.rows
-        : rowsOfRole(options.role, tree.rows, options.stateRoot, options.slot)
+        ? official
+        : rowsOfRole(options.role, official, options.stateRoot, options.slot, options.distribution)
     return {
       tree,
       rows: selected.map(row => rowSpecOf(row, profile, manifests, probes)),

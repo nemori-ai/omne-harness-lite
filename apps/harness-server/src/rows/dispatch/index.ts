@@ -7,9 +7,16 @@ import {
   type TenantId,
 } from '@omne-harness/dispatch-contract'
 import {
+  workflowBodyContract,
+  workflowDefinitionCategoryDisplay,
+} from '@omne-harness/agent-contract'
+import { categoryContributionPlugin } from '@omne-harness/assets-cordis-contract/cordis'
+import {
   dispatchReconcilingKey,
+  dispatchWorkflowsPoint,
   dispatchingKey,
 } from '@omne-harness/dispatch-cordis-contract/cordis'
+import { WORKFLOW_DEFINITION_RULES } from '@omne-harness/dispatch-tools'
 import { dispatchPersistenceParticipant, dispatchPolicySchema } from '@omne-harness/dispatch-local'
 import { createDispatchLocalPlugin } from '@omne-harness/dispatch-local/cordis'
 import {
@@ -28,7 +35,14 @@ import { DISPATCH_PRINCIPAL_KEY } from '../../entry/dispatch-principal.ts'
 import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
+import { heldTenants } from '../work-unit/held-tenants.ts'
+import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
 import { agentDefinitionCatalogKey } from '../agent-adoptions/definition-catalog.ts'
+import { loopFactsOf } from '../agent-adoptions/loop-facts.ts'
+import type { SessionId } from '@omne-harness/session-contract'
+import { LOOP_CATEGORY } from '../agent-loops/catalog.ts'
+import { WORKFLOW_CATEGORY } from './workflows.ts'
+import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { DISPATCH_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import {
@@ -41,12 +55,15 @@ import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { dispatchHolder } from './holder.ts'
 import {
   lateCopies,
+  lateDefaultModels,
   createDispatchAuthority,
   definitionsOf,
   lateReports,
   lateSessions,
   lateWaits,
+  modelChoicesOf,
 } from './ports.ts'
+import { modelTargets } from '../session-access/model-targets.ts'
 
 export const dispatchConfig = z.strictObject({ policy: dispatchPolicySchema })
 const PARTICIPANTS = [dispatchPersistenceParticipant]
@@ -74,6 +91,7 @@ export const dispatchRow = defineRow({
       tenantDomainsKey,
       TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
       DISPATCH_PRINCIPAL_KEY,
+      tenantJobsKey,
     ],
     sameProviderGroup: null,
   },
@@ -87,6 +105,18 @@ export const dispatchRow = defineRow({
     const system: unknown = ctx.get(DISPATCH_PRINCIPAL_KEY)
     installRowGrant(ctx, DISPATCH_COMPONENT)
     const holder = dispatchHolder(ctx)
+    const loopLayersOf = askerLayersOf(ctx, LOOP_CATEGORY)
+    const workflowLayersOf = askerLayersOf(ctx, WORKFLOW_CATEGORY)
+    ctx.plugin(
+      categoryContributionPlugin(
+        'workflow-definition-category',
+        {
+          contract: workflowBodyContract(WORKFLOW_DEFINITION_RULES),
+          display: workflowDefinitionCategoryDisplay(WORKFLOW_DEFINITION_RULES),
+        },
+        dispatchWorkflowsPoint,
+      ),
+    )
     const bindings = createDomainBindings<TenantId>(
       {
         storage: ctx.get(storageKey) as SqlStorage,
@@ -101,10 +131,16 @@ export const dispatchRow = defineRow({
       PARTICIPANTS,
       text => tenantIdSchema.parse(text),
     )
+    // Taking up what the dispatches of a tenant left unfinished is tenant-wide work: one process does it.
+    const held = heldTenants(ctx.get(tenantJobsKey) as TenantJobsService, 'dispatch', tenant =>
+      ctx.get(dispatchReconcilingKey, false)?.reconcile(tenantIdSchema.parse(textOf(tenant))),
+    )
+    ctx.effect(() => held.withdraw, 'dispatch.tenant-job')
     const provider = ctx.plugin(createDispatchLocalPlugin(), {
       policy,
       sql: bindings,
       ports: {
+        owns: held.owns,
         authority: createDispatchAuthority({
           verifier: () => toolRuntimeHolder(ctx).verifier(),
           system: () => system,
@@ -116,7 +152,21 @@ export const dispatchRow = defineRow({
         definitions: definitionsOf(
           () => ctx.get(agentDefinitionCatalogKey),
           () => holder.turns,
+          tenant => loopLayersOf({ tenant }),
+          async (tenant, dispatcher, turn, asks) => {
+            const coordinator = await toolRuntimeHolder(ctx)
+              .workPrincipals()
+              ?.forSession({ actor: 'coordinator', tenant, session: dispatcher as SessionId })
+            if (coordinator === undefined || 'failure' in coordinator) return undefined
+            const asker = { principal: coordinator.ok, tenant, ...(turn === null ? {} : { turn }) }
+            return loopFactsOf(ctx, asker, asks)
+          },
+          tenant => workflowLayersOf({ tenant }),
         ),
+        models: modelChoicesOf({
+          targets: () => modelTargets(ctx, () => toolRuntimeHolder(ctx).workPrincipals()),
+          defaultOf: lateDefaultModels(holder),
+        }),
       },
       clock: { now: nowOf(ctx) },
       timers: runTimeOf(ctx),

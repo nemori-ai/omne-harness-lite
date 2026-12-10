@@ -34,6 +34,7 @@ import { principalKey } from '../mcp/principal-key.ts'
 import { sendAsSource } from '../notification/source-send.ts'
 import { standingItemsBinding } from '../notification/standing.ts'
 import { openRegisteredTenants } from '../registered-tenants.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import {
   createMcpNotificationAdapter,
   type AdapterPorts,
@@ -80,7 +81,12 @@ function troublesBlock(adapter: () => McpNotificationAdapter | undefined): Stati
 }
 
 /** MCP as the adapter asks it: every call as the adapter's own principal for the tenant named, read at each call. */
-function portsOf(ctx: Context, principal: unknown, connectBound: Millis): AdapterPorts {
+function portsOf(
+  ctx: Context,
+  principal: unknown,
+  connectBound: Millis,
+  owns: AdapterPorts['owns'],
+): AdapterPorts {
   const access = (tenant: string) => {
     const parsed = tenantCodec.parse(tenant)
     return parsed.ok ? { principal, tenant: parsed.value } : undefined
@@ -90,6 +96,7 @@ function portsOf(ctx: Context, principal: unknown, connectBound: Millis): Adapte
     for (const timer of timers) clearTimeout(timer)
   })
   return {
+    owns,
     async endpoints(tenant) {
       const as = access(tenant)
       const adopted = as && (await ctx.get(mcpAdoptionViewKey, false)?.endpoints(as, null))
@@ -159,7 +166,7 @@ function portsOf(ctx: Context, principal: unknown, connectBound: Millis): Adapte
 }
 
 /** The endpoints of MCP that offer events as sources of notification, and the consumer of the events MCP keeps.
- * It asks a peer for a kind of event only while a recipient subscribes to it. Without Notification it stays idle. */
+ * It asks a peer for a kind of event only while a recipient subscribes to it, and only in the process that holds the tenant. */
 export const mcpNotificationRow = defineRow({
   row: 'mcp-notification',
   implementation: 'real',
@@ -175,6 +182,7 @@ export const mcpNotificationRow = defineRow({
     const { connectBoundMs } = mcpNotificationConfig.parse(config)
     const principal = ctx.get(MCP_NOTIFICATION_PRINCIPAL_KEY) as unknown
     let adapter: McpNotificationAdapter | undefined
+    let owning: AdapterPorts['owns'] | undefined
     let started = false
     const warn = (line: string): void => ctx.logger(OWNER).warn(line)
     const later = (): Promise<'not-now'> => Promise.resolve('not-now')
@@ -184,15 +192,19 @@ export const mcpNotificationRow = defineRow({
           adapter?.consumer.deliver(ref, events) ?? later()
         readonly report: EventConsumerService['report'] = (ref, notice) =>
           adapter?.consumer.report(ref, notice) ?? later()
+        override async receives(tenant: TenantId): Promise<boolean> {
+          const text = textOf(tenant)
+          return text !== null && (await owning?.(text)) !== false
+        }
       },
     )
-    const all = async (child: Context): Promise<void> => {
+    const all = async (child: Context, cause: 'start' | 'elsewhere'): Promise<void> => {
       const directory = child.get(tenantDomainsKey, false) as TenantDomains<unknown> | undefined
       if (directory === undefined) return warn('the tenant listing is not there')
       await openRegisteredTenants('mcp sources', {
         listing: () =>
           directory.enumerate({ principal: child.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY) }),
-        open: tenant => adapter?.look(tenant, 'start'),
+        open: tenant => adapter?.look(tenant, cause),
         warn,
       })
     }
@@ -203,13 +215,25 @@ export const mcpNotificationRow = defineRow({
         notificationChangesKey,
         runtimeContextTenantBlocksKey,
         mcpEndpointStatusKey,
+        tenantUnitsKey,
       ],
       child => {
+        const units = child.get(tenantUnitsKey) as TenantUnits
+        const held = units.held('mcp-events', tenant => {
+          const text = textOf(tenant)
+          if (text !== null) void adapter?.look(text, 'elsewhere')
+        })
+        const owns = async (tenant: string) => (await held.owns(tenant)) || units.owns(tenant)
         const made = createMcpNotificationAdapter(
-          portsOf(child, principal, connectBoundMs as Millis),
+          portsOf(child, principal, connectBoundMs as Millis, owns),
           principalKey(principal),
         )
         adapter = made
+        owning = owns
+        const unnoticed = units.noticed(
+          tenant => void made.look(tenant, 'elsewhere'),
+          () => void all(child, 'elsewhere'),
+        )
         new McpEventTroublesService(child, tenant => made.troubles(tenant))
         child[runtimeContextTenantBlocksKey].register({
           blocks: [troublesBlock(() => adapter)],
@@ -231,16 +255,19 @@ export const mcpNotificationRow = defineRow({
         child.effect(() => () => {
           offMcp()
           offNotification()
+          unnoticed()
+          held.withdraw()
           made.stop()
           if (adapter === made) adapter = undefined
+          if (owning === owns) owning = undefined
         })
-        if (started) void all(child)
+        if (started) void all(child, 'start')
       },
     )
     return {
       async start() {
         started = true
-        await all(ctx)
+        await all(ctx, 'start')
       },
       stop: async () => ({ kind: 'settled' as const }),
     }

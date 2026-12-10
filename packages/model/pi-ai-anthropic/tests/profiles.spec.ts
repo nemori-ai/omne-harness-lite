@@ -30,12 +30,13 @@ describe('officialAnthropicProfiles', () => {
           ? [{ supplier, limit: { kind: 'finite', amount: data.amount, source: evidence } }]
           : unknown
       const { context } = record.profile
+      const { file } = record.wire
       expect(PROFILES[index]).toEqual({
         kind: 'llm',
         suppliers: [{ adoption: supplier, provider: 'openrouter', model: record.name, replay: {} }],
         fallback: false,
         input: ['text', 'image'],
-        ...(record.name === 'anthropic/claude-haiku-5.5' ? { fileTypes: ['application/pdf'] } : {}),
+        ...(file === undefined ? {} : { fileTypes: file.mediaTypes }),
         output: ['text'],
         context: {
           window: { provided: '1000000', upstream: upstream(context.window.upstream) },
@@ -49,11 +50,11 @@ describe('officialAnthropicProfiles', () => {
             provided: '4194304',
             upstream: [{ supplier, limit: { kind: 'unknown' } }],
           },
-          ...(record.name === 'anthropic/claude-haiku-5.5'
+          ...(file !== undefined
             ? [
                 {
                   metric: 'file-bytes',
-                  provided: '33554432',
+                  provided: String(file.maxBytes),
                   upstream: [{ supplier, limit: { kind: 'unknown' } }],
                 },
               ]

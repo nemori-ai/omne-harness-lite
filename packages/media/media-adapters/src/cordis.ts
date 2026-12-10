@@ -48,17 +48,22 @@ export class MediaModelStorePlugin extends ModelProductStoreService {
   }
 }
 
-/** Provides `toolMediaStore` while media is there; the custody is taken again at every put and hold. */
+/** Provides `toolMediaStore` while media is there; media is taken again at every put, hold and read. */
 export class MediaToolStorePlugin extends ToolMediaStoreService<unknown> {
   static readonly inject = [mediaKey]
   readonly put: ToolMediaStoreService<unknown>['put']
   readonly hold: ToolMediaStoreService<unknown>['hold']
+  readonly read: ToolMediaStoreService<unknown>['read']
 
   constructor(ctx: Context) {
     super(ctx)
-    const store = createToolMediaStore(() => ctx.get(mediaKey)?.custody)
+    const store = createToolMediaStore(
+      () => ctx.get(mediaKey)?.custody,
+      () => ctx.get(mediaKey)?.variants,
+    )
     this.put = store.put
     this.hold = store.hold
+    this.read = store.read
   }
 }
 

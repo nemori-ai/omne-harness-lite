@@ -7,6 +7,8 @@ export type {
   HeldWorkingDirectory,
   JournalRecord,
   LoopSelectionReading,
+  KeptValue,
+  KeptValues,
   LoopSelections,
   LoopTargetCheck,
   LoopTargets,

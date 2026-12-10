@@ -129,7 +129,7 @@ function mainCall(execution: AgentExecutionId, step: StepId, attempt = 0): Model
 function modelOperation(
   execution: AgentExecutionId,
   step: StepId,
-  what: 'admit' | 'read' | 'ack' | `read_${number}`,
+  what: 'admit' | 'read' | 'ack' | `read_${number}` | LiveWhat,
   attempt = 0,
 ): ModelOperationId {
   const text = `mop_${modelBody(execution, step, attempt)}_${what}`
@@ -137,6 +137,12 @@ function modelOperation(
 }
 
 export type { Message }
+
+type LiveWhat = 'live' | 'end'
+
+/** A control of a live call, named by the step that sends it and what it is; sent again, Model knows it again. */
+export const liveOperation = (execution: AgentExecutionId, step: StepId, what: LiveWhat) =>
+  modelOperation(execution, step, what)
 
 export function mainInvocation(
   tenant: TenantId,

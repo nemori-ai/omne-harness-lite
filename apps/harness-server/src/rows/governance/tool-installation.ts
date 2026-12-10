@@ -42,6 +42,8 @@ type Options = Readonly<{
   organizationTargets: ReturnType<typeof createStandaloneSettingsOwner>
   releaseSettings: ReleaseSettingsMaintenance
   warn(message: string): void
+  /** True once the installation is to stop: the tools in hand finish, no other is taken up. */
+  halted?: (() => boolean) | undefined
   /** Adopts the whole collection of the scope; absent, the release tools are the whole collection. */
   adoptCollection?(tools: readonly GovernanceCollectionMember[]): Promise<ToolInstallationResult>
 }>
@@ -49,7 +51,15 @@ export type ToolInstallationResult =
   | Readonly<{ kind: 'installed' }>
   | Readonly<{
       kind: 'unavailable'
-      phase: 'identity' | 'withdraw' | 'catalog' | 'assets' | 'source' | 'contribute' | 'adopt'
+      phase:
+        | 'identity'
+        | 'withdraw'
+        | 'catalog'
+        | 'assets'
+        | 'source'
+        | 'contribute'
+        | 'adopt'
+        | 'stopped'
     }>
 
 export function toolInstallationGrants(
@@ -165,18 +175,21 @@ export async function adoptMembers(
   return result.kind === 'adopted' ? { kind: 'installed' } : { kind: 'unavailable', phase: 'adopt' }
 }
 
-async function installEntry(
+type Entry = TrustedRelease['manifest']['entries'][number]
+type Unavailable = Extract<ToolInstallationResult, { kind: 'unavailable' }>
+type Prepared = Readonly<{
+  kind: 'prepared'
+  entry: Entry
+  selectedTargets: GovernanceCollectionMember['selectedTargets']
+  settings: GovernedToolSettings | undefined
+}>
+
+/** The asset and the settings source of one tool, ready for its declaration to be registered. */
+async function prepareEntry(
   input: Options,
-  entry: TrustedRelease['manifest']['entries'][number],
+  entry: Entry,
   organizationId: string,
-): Promise<
-  | {
-      kind: 'member'
-      member: GovernanceCollectionMember
-      settings: GovernedToolSettings | undefined
-    }
-  | Extract<ToolInstallationResult, { kind: 'unavailable' }>
-> {
+): Promise<Prepared | Unavailable> {
   const asset = await installToolAsset({
     owner: input.assets,
     tenantRef: input.scope.tenantRef,
@@ -200,25 +213,10 @@ async function installEntry(
     if (source.kind === 'unavailable') return { kind: 'unavailable', phase: 'source' }
     sourceReady = source.kind === 'ready'
   }
-  const command = {
-    scope: input.scope,
-    contributorId: TOOL_GOVERNANCE_OWNER,
-    generation: input.epoch,
-    declaration,
-  }
-  const result = await input.service.contribute(access(input.principal, input.principal.tenant), {
-    ...command,
-    operationId: canonicalDigest(command),
-  })
-  if (result.kind !== 'registered' || result.state !== 'active')
-    return { kind: 'unavailable', phase: 'contribute' }
   return {
-    kind: 'member',
-    member: {
-      contribution: result.contribution,
-      definition: declaration.reference,
-      selectedTargets: asset.kind === 'ready' && sourceReady ? [asset.target] : [],
-    },
+    kind: 'prepared',
+    entry,
+    selectedTargets: asset.kind === 'ready' && sourceReady ? [asset.target] : [],
     settings:
       definition === undefined || asset.kind === 'inactive'
         ? undefined
@@ -229,6 +227,41 @@ async function installEntry(
           },
   }
 }
+
+/** Every declaration of the release in one contribution: each gets its lease, or none does. */
+async function registerPrepared(
+  input: Options,
+  prepared: readonly Prepared[],
+): Promise<GovernanceCollectionMember[] | undefined> {
+  if (prepared.length === 0) return []
+  const command = {
+    scope: input.scope,
+    contributorId: TOOL_GOVERNANCE_OWNER,
+    generation: input.epoch,
+    declarations: prepared.map(({ entry }) => entry.governance.declaration),
+  }
+  const result = await input.service.contribute(access(input.principal, input.principal.tenant), {
+    ...command,
+    operationId: canonicalDigest(command),
+  })
+  if (result.kind !== 'registered') {
+    const member = 'member' in result ? result.member : undefined
+    const named = member === undefined ? undefined : prepared[member]?.entry.asset.name
+    if (named !== undefined)
+      input.warn(`the governance declaration of the tool ${named} was refused: ${result.kind}`)
+    return undefined
+  }
+  const leases = result.contributions
+  if (leases.length !== prepared.length || leases.some(lease => lease.state !== 'active'))
+    return undefined
+  return prepared.map(({ entry, selectedTargets }, at) => ({
+    contribution: leases[at]!.contribution,
+    definition: entry.governance.declaration.reference,
+    selectedTargets,
+  }))
+}
+
+const STOPPED = { kind: 'unavailable', phase: 'stopped' } as const
 
 async function settleAll<T, R>(
   items: readonly T[],
@@ -260,16 +293,20 @@ export async function installToolGovernance(input: Options): Promise<ToolInstall
     current: new Set(input.release.manifest.entries.map(entry => entry.asset.name)),
   })
   if (!withdrawn) return { kind: 'unavailable', phase: 'withdraw' }
-  const installed = await settleAll(input.release.manifest.entries, input.concurrency, entry =>
-    installEntry(input, entry, organization.value),
+  const halted = () => input.halted?.() === true
+  const settled = await settleAll(input.release.manifest.entries, input.concurrency, async entry =>
+    halted() ? STOPPED : prepareEntry(input, entry, organization.value),
   )
-  const members: GovernanceCollectionMember[] = []
-  const governed: GovernedToolSettings[] = []
-  for (const result of installed) {
-    if (result.kind !== 'member') return result
-    members.push(result.member)
-    if (result.settings !== undefined) governed.push(result.settings)
+  if (halted()) return STOPPED
+  const prepared: Prepared[] = []
+  for (const result of settled) {
+    if (result.kind !== 'prepared') return result
+    prepared.push(result)
   }
+  const members = await registerPrepared(input, prepared)
+  if (halted()) return STOPPED
+  if (members === undefined) return { kind: 'unavailable', phase: 'contribute' }
+  const governed = prepared.flatMap(({ settings }) => (settings === undefined ? [] : [settings]))
   const reconciliation = { ...input, tenantRef: input.scope.tenantRef }
   await settleAll(governed, input.concurrency, tool => reconcileToolSettings(reconciliation, tool))
   return (input.adoptCollection ?? (tools => adoptMembers(input, tools)))(members)

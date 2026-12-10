@@ -22,11 +22,7 @@ import {
   notificationSubscriptionsKey,
 } from '@omne-harness/notification-cordis-contract/cordis'
 import { runtimeContextTenantBlocksKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
-import type { TenantDomains } from '@omne-harness/sql-contract'
-import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
-import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
-import { openRegisteredTenants } from '../registered-tenants.ts'
 import {
   liveCallKey,
   liveCallOrigin,
@@ -38,6 +34,7 @@ import { drainOutbox, serialDrains, withFirstPass, type OutboxReads } from './ou
 import { drbAdmission, drbSource } from './source.ts'
 import { unsettledContribution } from './standing.ts'
 import { drbSubscriptions } from './subscriptions.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 
 /** The session and the tool call whose access is the asker's principal, while that call is open. */
 function originOf(ctx: Context) {
@@ -64,20 +61,19 @@ function lending(ctx: Context) {
 }
 
 /** DRB as a source of notification: the source `drb.drbs`, DRB's subscriptions port, and its outbox
- * handed over after every DRB commit and once per tenant at start. Without it DRB keeps its outbox. */
+ * handed over by the process that holds the tenant. Without it DRB keeps its outbox. */
 export const drbNotificationRow = defineRow({
   row: 'drb-notification',
   implementation: 'real',
   swap: 'implementation',
   manifest: {
     provides: [],
-    injects: [TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY],
+    injects: [],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'body', phase: 'composition' },
   async body(ctx: Context) {
-    const warn = (line: string) => ctx.logger('drb-notification').warn(line)
-    let draining: Promise<unknown> = Promise.resolve()
+    const draining = new Set<Promise<unknown>>()
     const keys = [
       notificationSourcesKey,
       notificationSendingKey,
@@ -85,6 +81,7 @@ export const drbNotificationRow = defineRow({
       drbKey,
       drbPortsKey,
       drbChangesKey,
+      tenantUnitsKey,
     ] as const
     // 收尾没收完 is bound only while Notification is there to read it.
     ctx.inject([notificationSourcesKey, runtimeContextTenantBlocksKey], child => {
@@ -109,23 +106,23 @@ export const drbNotificationRow = defineRow({
       )
       const reads: OutboxReads = { services, sending }
       const drain = serialDrains(withFirstPass(reads, tenant => drainOutbox(reads, tenant)))
+      const units = child.get(tenantUnitsKey) as TenantUnits
+      const outbox = units.outbox('drb-outbox', tenant => {
+        const parsed = tenantIdSchema.safeParse(tenant)
+        if (!parsed.success) return
+        const run = drain(parsed.data as DrbTenantId).finally(() => draining.delete(run))
+        draining.add(run)
+      })
+      child.effect(() => outbox.withdraw, 'drb-notification.outbox')
       const changes = child.get(drbChangesKey) as DrbChangesService
-      child.effect(() => changes.subscribe(tenant => void drain(tenant)), 'drb-notification.drain')
-      const directory = child.get(tenantDomainsKey) as TenantDomains<unknown> | undefined
-      if (directory === undefined) return warn('drb outbox: the tenant listing is not there')
-      draining = openRegisteredTenants('drb outbox', {
-        listing: () =>
-          directory.enumerate({ principal: child.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY) }),
-        open: tenant => {
-          const parsed = tenantIdSchema.safeParse(tenant)
-          return parsed.success ? drain(parsed.data as DrbTenantId) : undefined
-        },
-        warn,
-      }).catch(() => {})
+      child.effect(
+        () => changes.subscribe(tenant => void outbox.committed(tenant)),
+        'drb-notification.drain',
+      )
     })
     return {
       async stop() {
-        await draining
+        await Promise.allSettled(draining)
         return { kind: 'settled' as const }
       },
     }

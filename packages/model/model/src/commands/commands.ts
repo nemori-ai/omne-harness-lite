@@ -36,6 +36,8 @@ import {
   tenantKey,
   unavailable,
 } from './value.ts'
+import { continuedField } from '../cache/continued.ts'
+import { materialized } from '../cache/record.ts'
 import {
   authFailure,
   dispatchOf,
@@ -69,13 +71,14 @@ import {
   reduceFacts,
   type ModelCommandCore,
 } from './state.ts'
+import { admittedAgain } from './admitted.ts'
 import { beginDispatch, initialAttempts, positionRetry, recordRetryDecision } from './attempts.ts'
 import { readInstant } from './instants.ts'
 import type { ModelCommandStorage } from './storage.ts'
 import type { Applied, CallDocument, DispatchDocument, Draft } from './types.ts'
 import { initialRunPort, type BoundCommandAccess } from './initial.ts'
 import { handoffQuestion, provenHandoff, readHandoffProof } from './handoff-evidence.ts'
-import { controlCommands } from './control.ts'
+import { controlCommands, settledState } from './control.ts'
 import { custodyCommands } from './custody.ts'
 import { lateFactProof } from './late-evidence.ts'
 
@@ -137,10 +140,7 @@ export function callCommands<P>(
             )
           },
           apply: draft => {
-            if (draft.call)
-              return {
-                failure: { kind: 'conflict', operation, revision: draft.call.state.revision },
-              }
+            if (draft.call) return admittedAgain(draft.call, input)
             const owner = core.owner(consumer.owner)
             if (!owner) return { failure: invalid('consumer.owner', 'undeclared') }
             const refused = shareRefusal(core.options.limits.unacknowledgedResults, core.storage)
@@ -288,7 +288,7 @@ export function callCommands<P>(
               const settlement = settlementOf(call, input, resultVersion())
               if (encodedBytes(settlement) > MAX_SETTLEMENT_BYTES)
                 return { failure: invalid('settlement', 'encoded-byte-limit') }
-              call.state = { ...call.state, phase: 'settled', settlement }
+              call.state = settledState(call.state, settlement, input.termination)
               bump(call)
               return {
                 ok: { value: structuredClone(settlement), receipt: { kind: 'settle', settlement } },
@@ -615,6 +615,7 @@ export function dispatchCommands<P>(
             dispatch: input.dispatch,
             receipt: input.receipt,
             window: input.window,
+            ...continuedField(input),
           },
           check: call => core.execution(input, call, bound),
           apply: draft =>
@@ -623,13 +624,7 @@ export function dispatchCommands<P>(
               if ('failure' in proof) return proof
               const opened = openWindow(call, dispatch, input.window)
               if (opened) return { failure: opened }
-              dispatch.record = {
-                ...dispatch.record,
-                materialization: {
-                  receipt: structuredClone(input.receipt),
-                  source: structuredClone(proof.ok),
-                },
-              }
+              dispatch.record = materialized(dispatch.record, input, proof.ok)
               const revision = bump(call)
               return {
                 ok: {
@@ -1016,7 +1011,7 @@ export function modelCommands<P>(
 ): ModelCommands<P> {
   return {
     ...callCommands(core, bound),
-    ...controlCommands(core),
+    ...controlCommands(core, bound),
     ...recoveryCommands(core, bound),
     ...dispatchCommands(core, bound),
     ...consumptionCommands(core),

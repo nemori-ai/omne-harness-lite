@@ -24,6 +24,8 @@ describe('the provider bodies of the release', () => {
         },
         { protocol: 'decisions', url: 'https://openrouter.ai/api/alpha/decisions' },
         { protocol: 'images', url: 'https://openrouter.ai/api/v1/images', endMarker: '[DONE]' },
+        { protocol: 'videos', url: 'https://openrouter.ai/api/v1/videos' },
+        { protocol: 'speech', url: 'https://openrouter.ai/api/v1/audio/speech' },
       ],
       accounting: {
         place: 'openrouter',
@@ -42,13 +44,14 @@ describe('the provider bodies of the release', () => {
     })
   })
 
-  it('OpenAI: its Responses, decisions and live sessions endpoints without an end marker, an accounting with no lookup, and the one apiKey item', () => {
+  it('OpenAI: its Responses, decisions, live sessions and direct live sessions endpoints without an end marker, an accounting with no lookup, and the one apiKey item', () => {
     expect(bodyOf('openai')).toEqual({
       name: 'openai',
       endpoints: [
         { protocol: 'responses', url: 'https://api.openai.com/v1/responses' },
         { protocol: 'decisions-v1', url: 'https://api.openai.com/v1/decisions' },
         { protocol: 'live-sessions', url: 'wss://api.openai.com/v1/live/sessions' },
+        { protocol: 'live-sessions-direct', url: 'https://api.openai.com/v1/live/sessions' },
       ],
       accounting: { place: 'openai', costUnit: 'usd' },
       credentials: [

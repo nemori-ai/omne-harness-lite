@@ -78,6 +78,7 @@ export type DirectoryProjector = Readonly<{
   project(facts: SessionDirectoryFacts): void
   /** Answers once everything this session has left so far is written, or dropped with a warning. */
   settled(tenant: string, session: string): Promise<void>
+  shown(tenant: string): Promise<void>
   flushHeld(): Promise<void>
   close(): Promise<void>
 }>
@@ -210,6 +211,12 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
     async settled(tenant, session) {
       const slot = slots.get(`${tenant}\u0000${session}`)
       if (slot !== undefined) await flush(slot)
+    },
+    async shown(tenant) {
+      const owing = [...slots.values()].filter(
+        slot => slot.tenant === tenant && (slot.due || slot.flight !== undefined),
+      )
+      await Promise.all(owing.map(slot => slot.flight ?? flush(slot)))
     },
     async flushHeld() {
       await Promise.all([...slots.values()].filter(slot => slot.ops.size > 0).map(flush))

@@ -326,7 +326,7 @@ it.each(['before', 'after'] as const)(
 )
 
 function counted(file: string, queries: Record<string, string>) {
-  const db = new DatabaseSync(file, { readOnly: true })
+  const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
   try {
     return Object.fromEntries(
       Object.entries(queries).map(([name, sql]) => [

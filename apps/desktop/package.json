@@ -14,7 +14,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "rm -rf dist/forwarding dist/port-fetch dist/shared dist/standalone && tsc -p tsconfig.build.json && node scripts/build.ts",
+    "build": "rm -rf dist/forwarding dist/shared dist/standalone && tsc -p tsconfig.build.json && node scripts/build.ts",
     "build:test": "node scripts/build.ts test",
     "dev": "node scripts/dev.ts",
     "start": "node scripts/start.ts",
@@ -32,6 +32,9 @@
   },
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
+    "@electron-webhost/port-fetch": "catalog:",
+    "@omne-harness/agent-protocol": "workspace:*",
+    "@omne-harness/agent-ui": "workspace:*",
     "@omne-harness/assembly": "workspace:*",
     "@omne-harness/assembly-cordis": "workspace:*",
     "@omne-harness/assets-protocol": "workspace:*",
@@ -55,6 +58,8 @@
     "@omne-harness/interface-ui": "workspace:*",
     "@omne-harness/json-text": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
+    "@omne-harness/live-protocol": "workspace:*",
+    "@omne-harness/live-ui": "workspace:*",
     "@omne-harness/mcp-protocol": "workspace:*",
     "@omne-harness/mcp-ui": "workspace:*",
     "@omne-harness/media-protocol": "workspace:*",

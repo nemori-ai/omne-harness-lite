@@ -1,0 +1,256 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I'"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "m counting the"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " numbers below 100 that"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " are"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " multiples of 3, "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "7, and"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 21:"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 33 mult"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "iples of 3, 14"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " multiples of 7,"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " and 4 multiples of"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 21. Those div"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "is"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "ible by ex"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "actly one of the"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " three come"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " to"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 33 + 14 −"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 2×4 = 39"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ", which"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " is odd, so the answer"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " is Lima."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\": \"Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I'm counting the numbers below 100 that are multiples of 3, 7, and 21: 33 multiples of 3, 14 multiples of 7, and 4 multiples of 21. Those divisible by exactly one of the three come to 33 + 14 − 2×4 = 39, which is odd, so the answer is Lima.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "toolu_018amvrGrSvzGrNTLWMDs5Di",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "[{\"signature\":\"CAQSvQYKEAgUGAI4AUIIdGhpbmtpbmcSDCny3KNDuNgfjlEwAxoMHavBwsWLrusCoUalIjCwtWPfqzYElj9ufsLjRJhnCekldgH8So8mhWBW+kRmVlCUo476/2pxExM+XObXCTIq2gUIgbWaIkBZOMHiLrxaaqqu0kK8+chemLGbUVqXmjhR2w9qoZrhSDuuzl8cxPe8uv5F/FZQbCfvNVc64e+kfW6cKfUJ8fs7h4ehKsmrbfgQ7liZz0ayb43woGPXrW4Dpf0DOYgFFy7yShmPqep+Y/byWSz2i6rG/oxkYCLiy9DK0p+44Yl8GLNfqWyndKp+PZk6geVSMf6WvnRUzakXVcm+8ShHtYtEO82lOx/O5Zl+v28FmcAHJh1254m2P7YZ44vQ3mjcFgEihGCt7jT9Lpsu3qv7pQTcRfRrkF6StJKPiT7FA9dqE0cEwkpUUSX0Xo3I2YaoyPs6GqdzoMa5h3ECpIl+V1EGmVkp06UlIfjxhRCahAhIbRmshN2vC9ZGhItnH37Gu5bFxcjlhBj8vPttxX7zYm4mZx0kD9ZN3bThbozK5/Nfe89IUEU0YyakBFhwScZwLx4U7SQLu6oO1em1CMpt+HjOqfn20Q0s6sLhpFxA4qHUIN9A2W6FP+E1ojJqlI1sU6HoZNlqrlx9jwZ5oC3VpZFEZKT3x6cAEcnfnT5SqIv6chtcG5vSFav5bVA01tSEb3s48f4/pjBHW4G5YsItkT5VRMu4FKWGQMova6m81otB4e0kPD0WXzuyOlSlEKrta22iCGTBBFiV7t+3YQ99+GsrMtpDtHgG3eE0b/4UkDdFWYccZ6jqRMRokDmVOfcyat6jXUfzPYC3rq+PF1B9i26XnI0NotDDOT/FS3jMdEycl2UaBS63iIeohRq+vWUt2hDxyDhDzJLn8dyxLeHr5o6HMoqTbOMOzd/GKtBf8k7Mu7G+64CUXYDFVhXn+zLpXDF9L71McYSW7HvzpNXSuTRE3C6YdNSkoKBCvrquUOFw+jNsMRf/wi76CcyXzUDqtRJPSLhYoJ1sJ6eWVmfpWVza5i7izwKc2gzblxhbQapxafiY9iT9OPqvqC97KcUhvkWDpderGAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1vcHVzLTUuNS0yMDI2MDkyMXxhbnRocm9waWMifQ\",\"thinking\":\"I'm counting the numbers below 100 that are multiples of 3, 7, and 21: 33 multiples of 3, 14 multiples of 7, and 4 multiples of 21. Those divisible by exactly one of the three come to 33 + 14 − 2×4 = 39, which is odd, so the answer is Lima.\\n\\n\",\"type\":\"thinking\"}]",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "445",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "134",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "83",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.00446",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Anthropic",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

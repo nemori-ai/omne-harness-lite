@@ -2,6 +2,7 @@ import {
   MODEL_PROVENANCE_MIGRATION,
   MODEL_PROVENANCE_TABLE,
 } from './worker/model-provenance-migration.ts'
+import { PENDING_INPUTS_MIGRATION } from './worker/pending-inputs-migration.ts'
 import {
   AUTHORIZATION_CONTEXT_MIGRATION,
   AUTHORIZATION_CONTEXT_TABLES,
@@ -34,6 +35,7 @@ import {
   ADMISSION_ATTEMPT_TABLES,
   ADOPTION_MIGRATION,
   ADOPTION_TABLES,
+  CHOICE_MIGRATION,
   UNSETTLED_MIGRATION,
   BLOCK_MIGRATION,
   BLOCK_TABLES,
@@ -169,6 +171,7 @@ const unsettledMigrationRef = Object.freeze({
   owner: UNSETTLED_MIGRATION.owner,
   id: UNSETTLED_MIGRATION.id,
 })
+const choiceMigrationRef = Object.freeze({ ...CHOICE_MIGRATION })
 const indexMigrations = [
   MODEL_PROVENANCE_MIGRATION,
   migrationRef,
@@ -318,6 +321,11 @@ export const HANDLERS: readonly Handler[] = [
   },
   { handler: 'session.input', file: 'read-input', tables: ['sl_journal', 'sl_input'] },
   {
+    handler: 'session.input-sources',
+    file: 'read-input-sources',
+    tables: ['sl_journal', 'sl_entry'],
+  },
+  {
     handler: 'session.model-selection',
     file: 'read-model-selection',
     tables: ['sl_journal', 'sl_state', ...STATE_ITEM_TABLES, 'sl_entry', 'sl_operation'],
@@ -335,6 +343,13 @@ export const HANDLERS: readonly Handler[] = [
     tables: ['sl_journal', 'sl_model_view', MODEL_PROVENANCE_TABLE, 'sl_entry', ...FORK_TABLES],
     migrations: [migrationRef, FORK_MIGRATION],
     maxRowsRead: 128,
+  },
+  {
+    handler: 'session.fork-call',
+    file: 'read-fork-call',
+    tables: ['sl_model_view', ...FORK_TABLES],
+    migrations: [migrationRef, FORK_MIGRATION],
+    maxRowsRead: 4,
   },
   {
     handler: 'session.related',
@@ -548,6 +563,13 @@ export const HANDLERS: readonly Handler[] = [
     handler: 'execution-record.open-items',
     file: 'read-execution-open-items',
     tables: ['sl_journal', 'er_root', 'er_fact', 'er_execution', ...ITEM_TABLES],
+    protocol: EXECUTION_RECORD_PROTOCOL,
+    migrations: itemMigrations,
+  },
+  {
+    handler: 'execution-record.request-keys',
+    file: 'read-request-keys',
+    tables: ['er_execution', ...ITEM_TABLES],
     protocol: EXECUTION_RECORD_PROTOCOL,
     migrations: itemMigrations,
   },
@@ -776,6 +798,7 @@ export function sessionStorageMaterials(
       migrationOf(sessionStandingMigrationRef, 'session-standing-migration', [
         sessionArchiveMigrationRef,
       ]),
+      migrationOf(PENDING_INPUTS_MIGRATION, 'pending-inputs-migration', [stateItemMigrationRef]),
       migrationOf(preadmissionMigrationRef, 'preadmission-migration', [recordMigrationRef]),
       migrationOf(admissionAttemptMigrationRef, 'admission-attempt-migration', [
         recordMigrationRef,
@@ -791,6 +814,7 @@ export function sessionStorageMaterials(
       migrationOf(blockMigrationRef, 'block-migration', [itemMigrationRef]),
       migrationOf(adoptionMigrationRef, 'adoption-migration', [blockMigrationRef]),
       migrationOf(unsettledMigrationRef, 'unsettled-migration', [adoptionMigrationRef]),
+      migrationOf(choiceMigrationRef, 'request-choice-migration', [unsettledMigrationRef]),
     ],
     readHandlers: HANDLERS.map(item => {
       const file = module(item.file)

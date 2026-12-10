@@ -87,6 +87,7 @@ import { domainCallerOf } from '../tool-bindings/domain-caller.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { mcpPersonAsk } from './person.ts'
 import { mountMcpOAuth } from './oauth.ts'
+import { placedHeldOf } from './plugin-clients.ts'
 import { sweepingRemoved } from './removed-holdings.ts'
 import { mountMcpTasks } from './tasks.ts'
 
@@ -313,6 +314,7 @@ const mcpPlugin: Plugin.Object = {
       tenant => heldEndpointRefs(facts, tenant),
       () => ctx.get(mcpHoldingRowsKey, false),
       key => grants.disconnect(key),
+      placedHeldOf(ctx),
     )
     new Adoption(ctx, keptAdoption(createEndpointAdoption(facts), held, stamp))
     new Eligibility(ctx, createEndpointEligibility(facts, isNotificationAdapter))

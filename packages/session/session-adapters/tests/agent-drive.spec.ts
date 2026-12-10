@@ -306,6 +306,7 @@ async function assembled(options: { mount?: readonly string[] } = {}) {
       return succeed({
         run,
         controls: controls.get(runKey(access)) ?? [],
+        creation: {},
         ...(unattended.has(runKey(access)) ? { attendance: 'unattended' } : {}),
       } as unknown as WorkSnapshot)
     },
@@ -452,6 +453,7 @@ describe('invoke: the slot of the active Run, then acquire, resolve and invoke',
       ],
       grant: evidence('se15-grant'),
       attendance: 'attended',
+      closing: 'custody',
     })
     for (const call of f.calls)
       expect((call.input as { principal?: unknown }).principal, call.method).toBe(principal)

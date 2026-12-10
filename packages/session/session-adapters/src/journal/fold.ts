@@ -644,6 +644,7 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
       foldReplyJudged(draft, fact, pub, revision)
       break
     case 'message.published':
+    case 'loop.call-recorded':
       break
     case 'handoff.prepared':
       foldHandoffPrepared(draft, fact, pub)

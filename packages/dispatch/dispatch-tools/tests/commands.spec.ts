@@ -102,6 +102,14 @@ describe('show', () => {
     expect(w.made('show')).toEqual([[CONTEXT, reported.id]])
   })
 
+  it('reads who stopped an interrupted workflow and which nodes finished and which were stopped (C307)', async () => {
+    const interrupted = { by: 'carrier', nodes: { done: ['take'], stopped: ['hold'] } } as const
+    const ended = { ...reported, mode: 'workflow', state: 'withdrawn', report: null, interrupted }
+    const w = world({ show: async () => done(ended as never) })
+    const shown = valueOf(await ask(w, { command: 'show', params: { dispatch: reported.id } }))
+    expect(shown.value).toMatchObject({ mode: 'workflow', state: 'withdrawn', interrupted })
+  })
+
   it('leaves out the report, the failure and the stop of a dispatch that has none', async () => {
     const started = dispatchOf({ state: 'started' })
     const w = world({ show: async () => done(started) })
@@ -243,6 +251,17 @@ describe('report', () => {
       failure: { kind },
     })
   })
+
+  it('fails a report that does not fit the declared shape, saying where, so the agent hands back another', async () => {
+    const where = 'the report does not fit its schema: the value/n is not a whole number'
+    const w = world({ report: async () => ({ kind: 'refused', reason: 'unfit', detail: where }) })
+    expect(await ask(w, { command: 'report', params: { text: '{"n": 1.5}' } })).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `unfit: the report does not fit the shape the dispatcher declared: ${where}; hand back a report that does`,
+      },
+    })
+  })
 })
 
 describe('message', () => {
@@ -258,6 +277,36 @@ describe('message', () => {
       [CONTEXT, { to: PEER, text: 'hello', id: 'note-1' }],
       [CONTEXT, { to: PEER, text: 'hello', id: 'call-1' }],
     ])
+  })
+
+  it('hands on the media the message names, as given (C105-a)', async () => {
+    const w = world({ message: async () => done({ to: PEER, input: 'message/1' } as never) })
+    const ref = {
+      storage: 'local',
+      key: 'k1',
+      mediaType: 'image/png',
+      bytes: '12',
+      digest: 'sha256:d',
+    }
+    const media = [ref, { ...ref, key: 'k2' }]
+    await ask(w, { command: 'message', params: { to: PEER as never, text: 'see', media } })
+    expect(w.made('message')).toEqual([[CONTEXT, { to: PEER, text: 'see', id: 'call-1', media }]])
+  })
+
+  it('says what is wrong with a medium the message names', async () => {
+    const detail =
+      'media.references: the content reference names no medium of this tenant that is ready'
+    const w = world({
+      message: async () => ({ kind: 'refused', reason: 'media-unreadable', detail }),
+    })
+    expect(
+      await ask(w, { command: 'message', params: { to: PEER as never, text: 'see' } }),
+    ).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `media-unreadable: a medium the message names cannot go with it: ${detail}; name media of this tenant that are stored and ready`,
+      },
+    })
   })
 
   it.each([
@@ -533,8 +582,8 @@ describe('what a program gets of a command', () => {
       attached(w) as never,
     )
 
-  it('gives the value an open command shows, with its text, when a program makes the call', async () => {
-    const w = world({ show: async () => done(started) }, { byProgram: true })
+  it('gives the value an open command shows, with its text, to every caller: a program, a model, a node of a loop', async () => {
+    const w = world({ show: async () => done(started) })
     const answer = await ofShow(w)
     const text = typeof answer === 'string' ? answer : answer.text
     expect(answer).toEqual({ text, data: valueOf({ ok: text }).value })
@@ -550,11 +599,8 @@ describe('what a program gets of a command', () => {
     })
   })
 
-  it('gives only the text of an open command to a call no program makes, and only text of a closed one', async () => {
-    const w = world({ show: async () => done(started) })
-    const answer = await ofShow(w)
-    expect(answer).toEqual({ text: expect.stringMatching(/^done Agents show\n/u) as unknown })
-    const programmed = world({}, { byProgram: true })
+  it('gives only text for a command closed to programs', async () => {
+    const programmed = world({})
     const help = await agentsExecutor.execute(
       { command: 'help', params: {} },
       null,

@@ -1,5 +1,11 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import type { InProcessAnswer, InProcessCall } from '@omne-harness/access-cordis-contract'
+import type {
+  CallerToKeep,
+  CredentialedCall,
+  InProcessAnswer,
+  InProcessCall,
+  KeptCaller,
+} from '@omne-harness/access-cordis-contract'
 import {
   LOOPBACK_ADDRESS,
   OUTPUT_LIMITS,
@@ -11,7 +17,11 @@ import {
 import { accessContribution } from './availability/availability.ts'
 import type { RegistryForEntry } from './registry/registry.ts'
 import { writeBare } from './pipeline/answer.ts'
-import { createInProcessCalls } from './pipeline/in-process.ts'
+import {
+  createCallerKeeping,
+  createCredentialCalls,
+  createInProcessCalls,
+} from './pipeline/in-process.ts'
 import {
   createPipeline,
   type PipelineAccess,
@@ -29,6 +39,26 @@ export interface ServerEntry {
   start(): Promise<Listening>
   stop(): Promise<void>
   call(input: InProcessCall): Promise<InProcessAnswer>
+  callWithToken(input: CredentialedCall): Promise<InProcessAnswer>
+  keepCaller(input: CallerToKeep): Promise<KeptCaller>
+}
+
+const UNAVAILABLE: InProcessAnswer = { kind: 'not-executed', reason: 'unavailable' }
+const NOT_KEPT: KeptCaller = { outcome: 'basis-unavailable' }
+
+/** The two ways of doing an operation inside the server, for a login found again or on a caller token, and the sealing of a caller into a token. */
+function inProcessOf(access: ServerEntryAccess | undefined, config: ServerEntryConfig) {
+  if (access === undefined) return undefined
+  const limits = {
+    bodyLimits: config.maxBodyBytes,
+    readLimits: (maxBytes: number) => readLimits(config, maxBytes),
+    writeLimits: OUTPUT_LIMITS,
+  }
+  return {
+    call: createInProcessCalls(access, limits),
+    withToken: createCredentialCalls(access, limits),
+    keep: createCallerKeeping(access),
+  }
 }
 
 function listenOn(created: Server, config: ServerEntryConfig): Promise<Listening> {
@@ -96,14 +126,7 @@ export function createServerEntry(input: {
           heartbeatMs: config.heartbeatIntervalMs,
         })
 
-  const inProcess =
-    input.access === undefined
-      ? undefined
-      : createInProcessCalls(input.access, {
-          bodyLimits: config.maxBodyBytes,
-          readLimits: maxBytes => readLimits(config, maxBytes),
-          writeLimits: OUTPUT_LIMITS,
-        })
+  const inProcess = inProcessOf(input.access, config)
 
   const settle = (): void => {
     inFlight -= 1
@@ -136,8 +159,10 @@ export function createServerEntry(input: {
 
   let takeDownAccess: (() => Promise<void>) | undefined
   return {
-    call: async call =>
-      inProcess === undefined ? { kind: 'not-executed', reason: 'unavailable' } : inProcess(call),
+    call: async call => (inProcess === undefined ? UNAVAILABLE : inProcess.call(call)),
+    callWithToken: async call =>
+      inProcess === undefined ? UNAVAILABLE : inProcess.withToken(call),
+    keepCaller: async caller => (inProcess === undefined ? NOT_KEPT : inProcess.keep(caller)),
     start() {
       if (listening !== undefined) return Promise.resolve(listening)
       if (config.listenAddress !== LOOPBACK_ADDRESS)

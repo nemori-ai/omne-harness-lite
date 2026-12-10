@@ -27,7 +27,7 @@ export type ServeWatch = Readonly<{
     /** True in a child of the daemon: the daemon holds the port and passes requests on. */
     viaParent?: boolean
   }> &
-    Pick<SwapInput, 'rows' | 'trust' | 'applied' | 'wrap' | 'stopWithin'>
+    Pick<SwapInput, 'rows' | 'external' | 'trust' | 'applied' | 'wrap' | 'stopWithin'>
 }>
 
 export type Leaving = Readonly<{ code: 0 | 3 | 4; reason: string; row: string }>

@@ -150,6 +150,33 @@ it('closes admission, drains accepted calls, and leaves the shared storage avail
   expect((await world.capture()).kind).toBe('committed')
 })
 
+it('keeps a body as deep as a category may declare one: how deep a record may nest is for the storage to say', async () => {
+  const world = await open({ config: { maxJsonDepth: 128 } })
+  await world.setup()
+  const id = capabilityId('service', 'deep')
+  const nested = Array.from({ length: 30 }).reduce<unknown>(inner => ({ inside: inner }), 'leaf')
+  const parsed = readBodyText(JSON.stringify(nested), {
+    maxBytes: 4096,
+    maxDepth: 32,
+    maxItems: 64,
+    maxMembers: 16,
+    maxStringLength: 64,
+    maxNumberLength: 8,
+  })
+  if (!id.ok || parsed.kind !== 'ok') throw new Error('body parsing failed')
+  const pinnedBody = pinBody({ identity: id.id, version: '1', source: 'owner', body: parsed.value })
+  const result = await world.owner.publish({
+    operationId: 'deep',
+    assetRef: 'deep',
+    expectedRevision: 0,
+    pinned: pinnedBody,
+  })
+  expect(result).toMatchObject({ kind: 'committed' })
+  expect(await world.owner.readVersion({ assetRef: 'deep', version: '1' })).toMatchObject({
+    kind: 'version',
+  })
+})
+
 it('rejects escaping expansion before publishing an unreadable fixed body', async () => {
   const world = await open({
     config: {

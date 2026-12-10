@@ -140,7 +140,7 @@ describe('publish', () => {
     const w = world()
     const refusing = {
       ...w,
-      publishing: { publish: async () => ({ kind: 'invalid', reason }) as const },
+      publishing: { ...w.publishing, publish: async () => ({ kind: 'invalid', reason }) as const },
     }
     expect(
       await bound(refusing).failure('publish', {

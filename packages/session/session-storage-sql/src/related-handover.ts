@@ -119,6 +119,67 @@ async function imported(
   return flush()
 }
 
+type Point = Parameters<typeof judgeForkPoint>[0]
+type Create = Extract<SessionCommand, { kind: 'create' }>
+type Carried = Readonly<{ carried: Handed['carried']; takesPrefix: boolean }>
+
+function relatedCreate(
+  command: SessionCommand,
+): Readonly<{ create: Create; other: string; point: Point | null }> | null {
+  if (command.kind !== 'create') return null
+  const other = relatedSessionOf(command.input.creation)
+  if (other === null) return null
+  const { fork } = command.input.creation
+  return { create: command, other, point: fork?.source === other ? fork.point : null }
+}
+
+async function carriedFrom<P>(
+  context: Context<P>,
+  ends: Readonly<{ own: TenantDomainRef; there: TenantDomainRef; other: string }>,
+  point: Point | null,
+): Promise<Outcome<Carried, SessionFailure>> {
+  const read = await readHandler(context, ends.there.domain, 'session.related', {
+    tenant: ends.own.text,
+    session: ends.other,
+    fork: point as unknown as JsonValue,
+  })
+  if ('failure' in read) return read
+  if (read.ok['kind'] === 'absent')
+    return succeed({ carried: { related: null }, takesPrefix: false })
+  if (read.ok['kind'] !== 'related')
+    return failure(unavailable('the other end of the relation is not readable'))
+  const related = decodeValue(read.ok['related'] as JsonValue) as RelatedSession
+  const facts = read.ok['fork'] ?? null
+  if (point === null || facts === null) return succeed({ carried: { related }, takesPrefix: false })
+  const forkFacts = decodeValue(facts) as ForkFacts
+  const start = read.ok['start'] ?? null
+  const carried = { related, fork: forkFacts, ...(start === null ? {} : { start }) }
+  const takesPrefix = start !== null && judgeForkPoint(point, forkFacts) === 'boundary'
+  return succeed({ carried, takesPrefix })
+}
+
+async function broughtPrefix<P>(
+  context: Context<P>,
+  ends: Readonly<{ own: TenantDomainRef; there: TenantDomainRef; other: string }>,
+  taken: Readonly<{ session: Create['input']['session']; point: Point; submit: Submit }>,
+): Promise<Outcome<never, SessionFailure> | null> {
+  const { own, there, other } = ends
+  // A create asked again finds its session there with the prefix it took the first time.
+  const made = await sessionStands({
+    storage: context.options.storage,
+    domain: own.domain,
+    tenant: own.text,
+    session: taken.session,
+  })
+  if (made) return null
+  const { point } = taken
+  const epoch = point.epoch.slice(modelViewPrefix(own.text, other).length)
+  const pages = await exportOnce(context, there, { session: other, epoch, upper: point.upper })
+  if ('failure' in pages) return pages
+  if (await imported(taken.submit, own, pages.ok)) return null
+  return failure(unavailable('the prefix of the fork was not written to its session'))
+}
+
 /** Reads the other end of the relation of a create where it is kept, and brings the prefix of a fork
  *  into the domain of the new session. Null: one domain keeps both, and the commit reads it itself. */
 export async function handOver<P>(
@@ -127,44 +188,20 @@ export async function handOver<P>(
   own: TenantDomainRef,
   submit: Submit,
 ): Promise<Outcome<Handed | null, SessionFailure>> {
-  const other = command.kind === 'create' ? relatedSessionOf(command.input.creation) : null
-  if (command.kind !== 'create' || other === null) return succeed(null)
-  const there = await sessionDomainOf(context, command.input.tenant, other)
+  const asked = relatedCreate(command)
+  if (asked === null) return succeed(null)
+  const { input } = asked.create
+  const there = await sessionDomainOf(context, input.tenant, asked.other)
   if ('failure' in there) return there
   if (there.ok.domain.transactionDomain === own.domain.transactionDomain) return succeed(null)
-  const { fork } = command.input.creation
-  const point = fork?.source === other ? fork.point : null
+  const { point } = asked
   if (point !== null && (await context.options.onDisk?.(own.text)) === false)
     return failure(unavailable('the source of the fork is not on disk yet'))
-  const read = await readHandler(context, there.ok.domain, 'session.related', {
-    tenant: own.text,
-    session: other,
-    fork: point as unknown as JsonValue,
-  })
+  const ends = { own, there: there.ok, other: asked.other }
+  const read = await carriedFrom(context, ends, point)
   if ('failure' in read) return read
-  if (read.ok['kind'] === 'absent') return succeed({ there: there.ok, carried: { related: null } })
-  if (read.ok['kind'] !== 'related')
-    return failure(unavailable('the other end of the relation is not readable'))
-  const related = decodeValue(read.ok['related'] as JsonValue) as RelatedSession
-  const facts = read.ok['fork'] ?? null
-  if (point === null || facts === null) return succeed({ there: there.ok, carried: { related } })
-  const forkFacts = decodeValue(facts) as ForkFacts
-  const start = read.ok['start'] ?? null
-  const carried = { related, fork: forkFacts, ...(start === null ? {} : { start }) }
-  if (start === null || judgeForkPoint(point, forkFacts) !== 'boundary')
-    return succeed({ there: there.ok, carried })
-  // A create asked again finds its session there with the prefix it took the first time.
-  const made = await sessionStands({
-    storage: context.options.storage,
-    domain: own.domain,
-    tenant: own.text,
-    session: command.input.session,
-  })
-  if (made) return succeed({ there: there.ok, carried })
-  const epoch = point.epoch.slice(modelViewPrefix(own.text, other).length)
-  const pages = await exportOnce(context, there.ok, { session: other, epoch, upper: point.upper })
-  if ('failure' in pages) return pages
-  if (!(await imported(submit, own, pages.ok)))
-    return failure(unavailable('the prefix of the fork was not written to its session'))
-  return succeed({ there: there.ok, carried })
+  const handed: Handed = { there: there.ok, carried: read.ok.carried }
+  if (point === null || !read.ok.takesPrefix) return succeed(handed)
+  const lost = await broughtPrefix(context, ends, { session: input.session, point, submit })
+  return lost ?? succeed(handed)
 }

@@ -5,7 +5,7 @@ import {
   permissionDeclarationsContract,
   type PermissionDeclaration,
 } from '../../entry/permission-declarations.ts'
-import type { Context } from '@deepseek-ai/cordis'
+import { Service, type Context } from '@deepseek-ai/cordis'
 import { agentDecisionCardsKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { z } from 'zod'
 import { standingPrincipalRef } from '@omne-harness/identity'
@@ -28,7 +28,11 @@ import {
 import { IndependentSettingsService } from '@omne-harness/assets-cordis-contract/cordis'
 import { toolCategoryDisplay } from '@omne-harness/tool-contract'
 import { createSettingsRegistry } from '@omne-harness/settings'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  storageKey,
+  tenantDomainLookupKey,
+  tenantDomainsKey,
+} from '@omne-harness/sql-contract/cordis'
 import { toolToolsPoint } from '@omne-harness/tool-cordis-contract/cordis'
 import { toolEffectOf } from '../tool-host/tool-effect.ts'
 import { toolPortraitOf } from '../tool-host/tool-portrait.ts'
@@ -38,7 +42,9 @@ import { classify } from '../authorization/principals.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import { governanceInstallationPrincipalsKey } from '../../entry/governance-installation-principals.ts'
 import { governanceDirectoryPrincipalsKey } from '../../entry/governance-directory-principals.ts'
-import { releaseOf } from '../../entry/tool-release.ts'
+import { releaseOf, type ToolRelease } from '../../entry/tool-release.ts'
+import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
+import { startAndStop } from './start-and-stop.ts'
 import { epochMillisOf } from '../../entry/session-clock.ts'
 import { instantTextOf } from '../../entry/time.ts'
 import { categoryGateTemplatesSchema } from '../../entry/category-gates.ts'
@@ -50,6 +56,7 @@ import {
 } from './session-permission-backend-service.ts'
 import { createToolGovernanceDefinitionSource } from './tool-definition-source.ts'
 import { prepareInstalledTenantGovernance } from './tenant-installation.ts'
+import { tenantUnitOf } from '../../unit-gate.ts'
 import { releaseProviders } from '../../assets/model-providers.ts'
 import { createToolAssetCategory, toolAssetPublication } from './tool-assets.ts'
 import { officialItem } from '../../assets/official-holdings.ts'
@@ -156,6 +163,50 @@ class SessionBackend extends SessionPermissionBackendService {
   }
 }
 
+/** Whether this process runs the tenant-wide work: the process that opened the tenant's governance as its provider. */
+/** Declares the permission point and lays out the Tool asset category this release carries. */
+function installToolCategory(
+  ctx: Context,
+  release: Extract<ToolRelease, { kind: 'trusted' }>,
+): void {
+  ;(ctx.get(dynamisKey) as DynamisService).put([declare(permissionDeclarationsContract)])
+  ctx.assetCategories.contribute(
+    {
+      contract: createToolAssetCategory(release),
+      display: toolCategoryDisplay,
+      effect: toolEffectOf(ctx, releasedNames(release)),
+      portrait: toolPortraitOf(ctx),
+    },
+    toolToolsPoint,
+  )
+  ctx.assetCategories.bring(
+    toolToolsPoint.name,
+    release.manifest.entries.map(entry => ({
+      name: entry.asset.name,
+      item: officialItem('tool', entry.asset.name, entry.asset.adoption.digest),
+      body: toolAssetPublication(entry).pinned.body,
+    })),
+  )
+}
+
+export const governanceUnitsKey = 'governanceUnits'
+
+class GovernanceUnits extends Service {
+  static readonly provide = governanceUnitsKey
+  private readonly host: TenantGovernanceHost
+
+  constructor(ctx: Context, host: TenantGovernanceHost) {
+    super(ctx, GovernanceUnits.provide)
+    this.host = host
+  }
+
+  /** Opens the tenant's governance here when it is not open yet; provider only where the tenant unit was claimed. */
+  async provider(tenantRef: string): Promise<boolean> {
+    const runtime = await this.host.runtime(tenantRef).catch(() => undefined)
+    return runtime?.mode === 'provider'
+  }
+}
+
 class StandingDestination extends StandingDestinationResolverService {
   readonly seal: StandingDestinationResolverService['seal']
   constructor(ctx: Context, host: TenantGovernanceHost) {
@@ -174,6 +225,7 @@ export const governanceRow = defineRow({
   swap: 'rerun',
   manifest: {
     provides: [
+      governanceUnitsKey,
       sessionPermissionBackendKey,
       standingDestinationResolverKey,
       currentToolPermissionKey,
@@ -187,6 +239,8 @@ export const governanceRow = defineRow({
     injects: [
       storageKey,
       tenantDomainLookupKey,
+      tenantDomainsKey,
+      TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
       principalVerifierKey,
       identityGovernanceKey,
       tenantStandingKey,
@@ -207,24 +261,7 @@ export const governanceRow = defineRow({
     const release = releaseOf(ctx)
     const materials = await productionStorageCatalog(async () => release)
     if (release.kind !== 'trusted') throw new Error('governance Tool release unavailable')
-    ;(ctx.get(dynamisKey) as DynamisService).put([declare(permissionDeclarationsContract)])
-    ctx.assetCategories.contribute(
-      {
-        contract: createToolAssetCategory(release),
-        display: toolCategoryDisplay,
-        effect: toolEffectOf(ctx, releasedNames(release)),
-        portrait: toolPortraitOf(ctx),
-      },
-      toolToolsPoint,
-    )
-    ctx.assetCategories.bring(
-      toolToolsPoint.name,
-      release.manifest.entries.map(entry => ({
-        name: entry.asset.name,
-        item: officialItem('tool', entry.asset.name, entry.asset.adoption.digest),
-        body: toolAssetPublication(entry).pinned.body,
-      })),
-    )
+    installToolCategory(ctx, release)
     const categories = ctx.assetCategories.view
     const registry = createSettingsRegistry({ capacity: 1024 })
     ctx.effect(() => () => registry.close(), 'governance.settings-registry.close')
@@ -269,9 +306,11 @@ export const governanceRow = defineRow({
         }
         return prepareInstalledTenantGovernance({
           installationPrincipal,
+          unit: tenantUnitOf(ctx.storage),
           login: () => ctx.identityGovernance,
           release,
           installationConcurrency: config.installationConcurrency,
+          halted: () => host.halted,
           categories,
           tenantAssets: () => ctx.tenantAssets.open(tenantRef),
           independentSettings: () => independent.view.list(tenantRef),
@@ -307,6 +346,7 @@ export const governanceRow = defineRow({
       },
     })
     new StandingDestination(ctx, host)
+    new GovernanceUnits(ctx, host)
     provideExtensionSources(ctx, tenantRef => host.settings(tenantRef), config.deploymentId)
     new SessionBackend(ctx, host)
     new CurrentPermissionService(ctx, {
@@ -344,12 +384,6 @@ export const governanceRow = defineRow({
       () => () => host.close(monotonicClock.now() + config.closeTimeoutMs),
       'governance.close',
     )
-    return {
-      async stop(deadline) {
-        const result = await host.close(deadline)
-        if (result.kind === 'settled') await sources.close()
-        return result
-      },
-    }
+    return startAndStop(ctx, host, sources)
   },
 })

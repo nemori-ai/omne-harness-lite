@@ -13,7 +13,7 @@ import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import type { SessionId } from '@omne-harness/session-contract'
 import { lastTurnOf } from '../tenant-assets/turn.ts'
-import { sessionCallsOf } from './calls.ts'
+import { defaultModelsOf, sessionCallsOf } from './calls.ts'
 
 /** Dispatch's side that knows Session: its three input sources, the session port and the context copies of the provider. */
 export const dispatchSessionRow = defineRow({
@@ -47,11 +47,17 @@ export const dispatchSessionRow = defineRow({
     holder.sessions = sessions
     holder.copies = copies
     holder.turns = (tenant, session) => lastTurnOf(ctx, tenant, session as SessionId)
+    const defaults = defaultModelsOf(
+      () => ctx.get(definitionMappingsKey),
+      (tenant, session) => lastTurnOf(ctx, tenant, session),
+    )
+    holder.defaultModels = defaults
     return {
       async stop() {
         if (holder.sessions === sessions) holder.sessions = null
         if (holder.copies === copies) holder.copies = null
         holder.turns = null
+        if (holder.defaultModels === defaults) holder.defaultModels = null
         return { kind: 'settled' }
       },
     }

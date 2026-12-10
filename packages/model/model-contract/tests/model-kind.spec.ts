@@ -63,8 +63,18 @@ describe('the model kind of a fixed request', () => {
     expect(judgeFixedModelRequest(live)).toEqual({ ok: live })
     const standing = { ...live, voice: 'marin', standby: { idleSeconds: '30' } }
     expect(judgeFixedModelRequest(standing)).toEqual({ ok: standing })
+    const direct = { ...live, media: { via: 'direct', handshake: 'hs-1' } }
+    expect(judgeFixedModelRequest(direct)).toEqual({ ok: direct })
     for (const [broken, field, reason] of [
       [{ ...live, media: { via: 'direct', audio: 'pcm16' } }, '/media/via', 'value'],
+      [{ ...live, media: { via: 'link', handshake: 'hs-1' } }, '/media/via', 'value'],
+      [{ ...live, media: { via: 'direct', handshake: '' } }, '/media/handshake', 'value'],
+      [{ ...live, media: { via: 'direct', handshake: 5 } }, '/media/handshake', 'value'],
+      [
+        { ...live, media: { via: 'direct', handshake: 'hs-1', audio: 'pcm16' } },
+        '/media',
+        'unknown-field',
+      ],
       [{ ...live, media: { via: 'link', audio: '' } }, '/media/audio', 'value'],
       [{ ...live, media: 5 }, '/media', 'type'],
       [{ ...live, media: { via: 'link', audio: 'pcm16', more: 1 } }, '/media', 'unknown-field'],
@@ -82,6 +92,42 @@ describe('the model kind of a fixed request', () => {
       [{ ...live, input: 'text' }, '/input', 'type'],
     ] as const)
       expect(judgeFixedModelRequest(broken), field).toEqual({ failure: { field, reason } })
+  })
+
+  it('a live request may ask questions of each side, each named once, with a line from 0 to 1; none is the same as absent', () => {
+    const { profile, suppliers, fallback, retryPolicy, source } = request
+    const live = {
+      kind: 'live',
+      profile,
+      suppliers,
+      fallback,
+      retryPolicy,
+      source,
+      input: ['voice'],
+      instructions: 'Talk.',
+      history: [],
+      voice: null,
+      media: { via: 'link', audio: 'pcm16' },
+    }
+    const end = { name: 'end_call', about: 'caller', instructions: 'True when: bye.', from: 0.9 }
+    const bye = { name: 'farewell', about: 'model', instructions: 'True when: bye.', from: 0 }
+    const asking = { ...live, asks: [end, { ...bye, from: 1 }] }
+    expect(judgeFixedModelRequest(asking)).toEqual({ ok: asking })
+    expect(judgeFixedModelRequest({ ...live, asks: [] })).toEqual({ ok: live })
+    for (const [asks, field, reason] of [
+      ['end_call', '/asks', 'type'],
+      [[{ ...end, about: 'both' }], '/asks/0/about', 'value'],
+      [[{ ...end, from: 1.01 }], '/asks/0/from', 'range'],
+      [[{ ...end, from: -0.1 }], '/asks/0/from', 'range'],
+      [[{ ...end, from: '0.9' }], '/asks/0/from', 'type'],
+      [[{ ...end, name: '' }], '/asks/0/name', 'value'],
+      [[{ ...end, instructions: '' }], '/asks/0/instructions', 'value'],
+      [[{ ...end, more: 1 }], '/asks/0', 'unknown-field'],
+      [[end, { ...bye, name: 'end_call' }], '/asks/1/name', 'duplicate'],
+    ] as const)
+      expect(judgeFixedModelRequest({ ...live, asks }), field).toEqual({
+        failure: { field, reason },
+      })
   })
 
   it.each(['image', '', null, 1])('refuses %j and names the field', kind => {

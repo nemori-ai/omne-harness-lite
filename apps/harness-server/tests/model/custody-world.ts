@@ -83,6 +83,7 @@ import {
   ordinaryInput,
 } from '@omne-harness/session-contract/testing'
 import { sessionTransactionsKey } from '@omne-harness/session-cordis-contract/cordis'
+import { openLoopWhenLocated } from '../support/open-loop.ts'
 import { agentCustodyOf, createModelEvidence } from '../../src/model/evidence.ts'
 import { defineRow } from '../../src/row.ts'
 import {
@@ -169,6 +170,7 @@ const LOOP = {
   name: 'careful',
   version: 'sha256:careful-v1',
   attendance: 'attended',
+  closing: 'custody',
 } as const
 
 function openInputOf(
@@ -331,7 +333,10 @@ async function openRun(t: JournalTree, access: SessionAccess<string>) {
     priority: 'ordinary',
   }
   const opened = ok(
-    await loops.openLoop(openInputOf(access, execution, started.receipt.source, initial)),
+    await openLoopWhenLocated(
+      loops,
+      openInputOf(access, execution, started.receipt.source, initial),
+    ),
   )
   ok(
     await port.commit({
@@ -590,6 +595,7 @@ async function modelHost(root: Context, t: JournalTree, records: Records, tenant
     declare readonly decideRetry: ModelCommands<unknown>['decideRetry']
     declare readonly settle: ModelCommands<unknown>['settle']
     declare readonly control: ModelCommands<unknown>['control']
+    declare readonly recordPropagation: ModelCommands<unknown>['recordPropagation']
     declare readonly acquireRead: ModelCommands<unknown>['acquireRead']
     declare readonly nextRead: ModelCommands<unknown>['nextRead']
     declare readonly endRead: ModelCommands<unknown>['endRead']

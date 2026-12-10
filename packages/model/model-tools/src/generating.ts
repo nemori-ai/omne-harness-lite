@@ -1,7 +1,6 @@
 import { judgeContentBlock, type ContentReference } from '@omne-harness/content-block'
 import { readJsonText } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { FixedModelRequest } from '@omne-harness/model-contract'
 import type { ToolRenderedResult } from '@omne-harness/tool-contract'
 import {
   defaultResultPolicy,
@@ -14,39 +13,18 @@ import {
   type ToolReturnValidator,
 } from '@omne-harness/tool-contract/provider'
 import { z } from 'zod'
-import { MODELS_SOURCE } from './identities.ts'
+import { requestOf } from './forming.ts'
 import type { ModelsCallSource } from './port.ts'
 import { programValue } from './program.ts'
 import { OWNER, type ArgumentsOf, type ModelsArguments } from './protocol.ts'
-import { NOW, prepareRefusal, refused, unavailable, type Refusal } from './refusals.ts'
 
 /** A generate result: the receipt the model reads, the products only the person sees, the value for a program. */
 export type Generated = ToolRenderedResult<ToolMessageContentBlock>
 
-export async function generationRequest(
+export const generationRequest = (
   source: ModelsCallSource,
   params: ArgumentsOf<'generate'>['params'],
-): Promise<Outcome<FixedModelRequest, Refusal>> {
-  const generations = source.generations()
-  if (generations === undefined)
-    return fail(unavailable(`the generation models cannot be reached now. ${NOW}`))
-  const prepared = await generations.prepare({
-    principal: source.principal,
-    tenant: source.tenant,
-    model: params.model,
-    parameters: params.parameters,
-    source: MODELS_SOURCE,
-  })
-  if ('ok' in prepared) return succeed(prepared.ok)
-  const { failure } = prepared
-  return failure.kind === 'invalid' && failure.field === 'model'
-    ? fail(
-        refused(
-          `${params.model} cannot generate for you: ${failure.reason}. Use search with kind generation to list the models you can use.`,
-        ),
-      )
-    : fail(prepareRefusal(failure, params.model))
-}
+) => requestOf(source, { command: 'generate', params })
 
 const field = z.string().min(1)
 const contentSchema = z.strictObject({

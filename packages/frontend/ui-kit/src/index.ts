@@ -119,7 +119,7 @@ export {
 } from './patterns/time.ts'
 
 export { Prose, type ProseProps } from './prose/prose.tsx'
-export { PROSE_TRANSLATIONS } from './prose/translations.ts'
+export { PROSE_TRANSLATIONS, type ProseTranslations } from './prose/translations.ts'
 
 export * from './icons/index.ts'
 export { iconNames } from './icons/glyph.ts'
@@ -199,6 +199,16 @@ export {
 } from './charts/format.ts'
 export { AreaChart, LineChart, StackedBarChart, type SeriesChartProps } from './charts/series.tsx'
 export { ShareBar, ShareRing, Sparkline, StatBlock, type SharePart } from './charts/simple.tsx'
+export type { LineLink, LineRegion, LineStop } from './linemap/layout.ts'
+export {
+  LineMap,
+  type LineBead,
+  type LineEnd,
+  type LineFaces,
+  type LineLinkFace,
+  type LineState,
+  type LineStopFace,
+} from './linemap/line-map.tsx'
 export { type Doing, type FigureMoment } from './ink/body.ts'
 export { InkBubble } from './ink/ink-bubble.tsx'
 export { inkLookChanged } from './ink/ink-canvas.ts'

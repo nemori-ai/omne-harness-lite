@@ -48,6 +48,14 @@ export type SqliteStorageConfig = Readonly<{
   statementReadings?: boolean
   /** How long the write set of a tenant domain may stay uncommitted. Absent or 0: every group commits at once. */
   writeSetLingerMs?: number
+  /** This process is the holder of the domains of one owner: each is opened under the exclusive lock. */
+  exclusiveOwnerDomains?: boolean
+  /** How long a writer nobody used stays. Absent or 0: until another domain needs its slot. */
+  writerIdleMs?: number
+  /** Slots writers leave to readers. Absent or 0: writers may take every slot. */
+  reservedReaderSlots?: number
+  /** How long after it was last held a writer is not given away for a slot. Absent or 0: the longest unheld goes first. */
+  writerPinMs?: number
 }>
 
 export type ConfigProblem = Readonly<{ field: string; rule: string }>
@@ -58,7 +66,13 @@ export type ConfigJudgement =
 
 type NumericField = Exclude<
   keyof SqliteStorageConfig,
-  'storageRoot' | 'statementReadings' | 'writeSetLingerMs'
+  | 'storageRoot'
+  | 'statementReadings'
+  | 'writeSetLingerMs'
+  | 'exclusiveOwnerDomains'
+  | 'writerIdleMs'
+  | 'reservedReaderSlots'
+  | 'writerPinMs'
 >
 
 const NUMERIC_FIELDS: readonly NumericField[] = [
@@ -182,6 +196,33 @@ function integerOk(value: unknown, field: NumericField): value is number {
   return ZERO_ALLOWED.has(field) ? value >= 0 : value > 0
 }
 
+/** The fields a config may leave out: each is judged only when it is given. */
+function optionalProblems(input: Readonly<Record<string, unknown>>): ConfigProblem[] {
+  const given = (field: string): boolean => input[field] !== undefined
+  const whole = (value: unknown): boolean =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+  return [
+    ...['statementReadings', 'exclusiveOwnerDomains']
+      .filter(field => given(field) && typeof input[field] !== 'boolean')
+      .map(field => ({ field, rule: 'must be a boolean when given' })),
+    ...['writeSetLingerMs', 'writerIdleMs', 'reservedReaderSlots', 'writerPinMs']
+      .filter(field => given(field) && !whole(input[field]))
+      .map(field => ({ field, rule: 'must be a finite integer, 0 or more, when given' })),
+  ]
+}
+
+function readerSlotsProblems(
+  input: Record<string, unknown>,
+  bad: ReadonlySet<string>,
+): ConfigProblem[] {
+  const readers = input['reservedReaderSlots']
+  if (typeof readers !== 'number' || bad.has('maxWorkers') || bad.has('reservedWriterSlots'))
+    return []
+  const fits = readers + (input['reservedWriterSlots'] as number) < (input['maxWorkers'] as number)
+  const rule = 'reservedReaderSlots + reservedWriterSlots < maxWorkers'
+  return fits ? [] : [{ field: 'reservedReaderSlots', rule }]
+}
+
 export function validateConfig(input: unknown): ConfigJudgement {
   if (!isRecord(input))
     return { kind: 'invalid', problems: [{ field: 'config', rule: 'must be an object' }] }
@@ -189,18 +230,7 @@ export function validateConfig(input: unknown): ConfigJudgement {
   const root = input['storageRoot']
   if (typeof root !== 'string' || root === '' || !isAbsolute(root))
     problems.push({ field: 'storageRoot', rule: 'must be an absolute path' })
-  const counting = input['statementReadings']
-  if (counting !== undefined && typeof counting !== 'boolean')
-    problems.push({ field: 'statementReadings', rule: 'must be a boolean when given' })
-  const linger = input['writeSetLingerMs']
-  if (
-    linger !== undefined &&
-    !(typeof linger === 'number' && Number.isSafeInteger(linger) && linger >= 0)
-  )
-    problems.push({
-      field: 'writeSetLingerMs',
-      rule: 'must be a finite integer, 0 or more, when given',
-    })
+  problems.push(...optionalProblems(input))
   const bad = new Set<string>()
   for (const field of NUMERIC_FIELDS) {
     if (integerOk(input[field], field)) continue
@@ -232,6 +262,7 @@ export function validateConfig(input: unknown): ConfigJudgement {
         rule: 'maxReadWorkersPerDomain <= maxWorkers - reservedWriterSlots',
       })
   }
+  problems.push(...readerSlotsProblems(input, bad))
   if (problems.length > 0) return { kind: 'invalid', problems }
   return { kind: 'valid', config: input as unknown as SqliteStorageConfig }
 }

@@ -1,4 +1,10 @@
-import type { Adoption, ModelModality, ModelProfileDefinition } from '@omne-harness/model-contract'
+import type {
+  Adoption,
+  LiveLimits,
+  LiveMediaVia,
+  ModelModality,
+  ModelProfileDefinition,
+} from '@omne-harness/model-contract'
 import type { LiveEndpoint } from '../config.ts'
 import type { PiLiveBinding } from '../family.ts'
 import {
@@ -9,13 +15,23 @@ import {
   type PiModelRecordHead,
 } from '../family-table.ts'
 
-/** A live record: where it is served, what it takes and gives, its voices and audio, and the evidence. */
+/** One limit of a live session and where it was measured or read. */
+export type LiveRecordLimit = Readonly<{ max: string; evidence: string }>
+
+/** One way the voice of a session can go, and the measurement that stands behind it. */
+export type LiveRecordWay = Readonly<{ via: LiveMediaVia; evidence: string }>
+
+/** A live record: where it is served, what it takes and gives, its voices, audio and limits, and the evidence. */
 export type LiveRecord = PiModelRecordHead &
   Readonly<{
     live: Readonly<{
+      media: readonly [LiveRecordWay, ...LiveRecordWay[]]
       voices: readonly string[]
       audioFormats: readonly [string, ...string[]]
       maxSessionSeconds: string | null
+      limits: Readonly<Record<keyof LiveLimits, LiveRecordLimit>>
+      /** It answers the questions of a request, by this measurement; absent, it answers none. */
+      asks?: Readonly<{ evidence: string }>
     }>
     profile: Readonly<{
       input: readonly [ModelModality, ...ModelModality[]]
@@ -43,6 +59,21 @@ export function defineLiveFamily(
   })
 }
 
+function limitsOf(limits: LiveRecord['live']['limits']): LiveLimits {
+  const { instructionsTokens, historyMessages, historyTokens, commandTokens } = limits
+  return {
+    instructionsTokens: instructionsTokens.max,
+    historyMessages: historyMessages.max,
+    historyTokens: historyTokens.max,
+    commandTokens: commandTokens.max,
+  }
+}
+
+function viasOf(ways: LiveRecord['live']['media']): ModelProfileDefinition<'live'>['media'] {
+  const [first, ...rest] = ways
+  return [first.via, ...rest.map(way => way.via)]
+}
+
 /** The official profile of every current live record. */
 export function officialLiveProfilesOf(
   owner: string,
@@ -61,11 +92,14 @@ export function officialLiveProfilesOf(
         },
       ],
       fallback: false,
+      media: viasOf(record.live.media),
       input: record.profile.input,
       output: record.profile.output,
       voices: record.live.voices,
       audioFormats: record.live.audioFormats,
       maxSessionSeconds: record.live.maxSessionSeconds,
+      limits: limitsOf(record.live.limits),
+      ...(record.live.asks === undefined ? {} : { asks: true as const }),
       retryPolicy: input.retryPolicy,
     }))
 }

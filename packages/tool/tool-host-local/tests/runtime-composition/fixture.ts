@@ -138,12 +138,19 @@ export async function fixture(
     decisions: ToolDecisionBridge<unknown>
   }>,
   backgroundAllowed = false,
+  crossing?: LocalToolRuntimeInput['crossing'],
 ) {
   const root = new Context()
   const memory = createMemoryToolLedgerStore()
+  /** A call whose records reads no longer find: Tool deleted them. */
+  let deleted: string | null = null
   const store: ToolLedgerStore = {
     durability: 'durable',
-    read: memory.read,
+    read: async input => {
+      const read = await memory.read(input)
+      if (read.kind !== 'complete' || input.kind !== 'call' || input.call !== deleted) return read
+      return { ...read, records: read.records.filter(row => row.kind !== 'call') }
+    },
     readRecord: memory.readRecord,
     due: memory.due,
     definition: memory.definition,
@@ -450,6 +457,7 @@ export async function fixture(
     recoverResources: (...args) => resourceRecovery.answer(...args),
   }
   const input: LocalToolRuntimeInput = {
+    ...(crossing === undefined ? {} : { crossing }),
     store,
     bodies: createMemoryToolBodies(),
     content: null,
@@ -800,6 +808,9 @@ export async function fixture(
     tenantB,
     revoke: () => {
       allowed = false
+    },
+    deleteCall: (call: string) => {
+      deleted = call
     },
     holdSubjectRecovery() {
       subjectRecoveryGate = {

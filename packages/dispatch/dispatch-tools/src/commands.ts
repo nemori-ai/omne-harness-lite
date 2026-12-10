@@ -25,7 +25,7 @@ function deliveryOf({ delivery }: Dispatch): string | null {
 
 /** One dispatch as it is read: only what it has is shown. */
 function shown(dispatch: Dispatch) {
-  const { failure, stop } = dispatch
+  const { failure, stop, interrupted } = dispatch
   return {
     dispatch: dispatch.id,
     mode: dispatch.mode,
@@ -36,6 +36,7 @@ function shown(dispatch: Dispatch) {
     ...(dispatch.report === null ? {} : { report: dispatch.report }),
     ...(failure === null ? {} : { failure }),
     ...(stop === null ? {} : { stop }),
+    ...(interrupted === null ? {} : { interrupted }),
     delivery: deliveryOf(dispatch),
     expectation: dispatch.expectation,
   }
@@ -147,10 +148,16 @@ export const HANDLERS: { [K in Reaching]: Handler<K> } = {
       () => dispatching.report(context, text),
       (value, recalled) => ({ dispatch: value.id, state: value.state, recalled, note: REPORTED }),
     ),
-  message: ({ dispatching, context }, { to, text, id }, bound) =>
+  message: ({ dispatching, context }, { to, text, id, media }, bound) =>
     writing(
       'message',
-      () => dispatching.message(context, { to, text, id: id ?? bound.call }),
+      () =>
+        dispatching.message(context, {
+          to,
+          text,
+          id: id ?? bound.call,
+          ...(media === undefined ? {} : { media }),
+        }),
       value => ({ to: value.to }),
     ),
   list: (reached, params, bound) =>

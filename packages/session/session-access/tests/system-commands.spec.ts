@@ -66,8 +66,9 @@ const requested = (name: string, args: string, asked: Asked, session: string): S
   return { kind: 'unsupported', request: { name, args, asked: operation } } as SessionFailure
 }
 
-async function command(name: string, args: string, asked: Asked) {
+async function command(name: string, args: string, asked: Asked, before?: (world: World) => void) {
   const { world, session } = await opened()
+  before?.(world)
   world.session.controls.failNext(requested(name, args, asked, session))
   const answer = await ops(world)['send-input'](as(loginIdentity(ALICE)), {
     tenant: ALICE.tenant,
@@ -128,6 +129,30 @@ describe('a system command does its own operation after it is written into the s
       refused('permission: invalid: name one mode: never, auto_permission, bypass-permissions'),
     )
     expect(wrong.world.modes.calls()).toHaveLength(0)
+  })
+
+  it('/loop that the check refuses says why and what is missing, not the coarse reason of the protocol', async () => {
+    const asked = { operation: 'select-loop', fields: { loop: 'pass-mid' } }
+    const detail = 'the definition allows walk-chat, default'
+    const { answer, methods } = await command('loop', 'pass-mid', asked, world =>
+      world.loops.answer({ kind: 'refused', reason: 'not-allowed', detail }),
+    )
+    expect(answer).toEqual(refused(`loop: invalid: not-allowed: ${detail}`))
+    expect(methods).toContain('recordCommand')
+    expect(methods).not.toContain('change')
+  })
+
+  it('says the refusal alone when no more came with it, and the reason when the answer names no refusal', async () => {
+    const loop = { operation: 'select-loop', fields: { loop: 'pass-mid' } }
+    const plain = await command('loop', 'pass-mid', loop, world =>
+      world.loops.answer({ kind: 'refused', reason: 'unknown-name', detail: null }),
+    )
+    expect(plain.answer).toEqual(refused('loop: invalid: unknown-name'))
+    const model = { operation: 'select-model', fields: { model: MODEL } }
+    const unknown = await command('model', MODEL, model, world =>
+      world.targets.answer({ kind: 'refused', reason: 'unknown-name' }),
+    )
+    expect(unknown.answer).toEqual(refused('model: invalid: unknown-name'))
   })
 
   it('/archive takes no arguments', async () => {

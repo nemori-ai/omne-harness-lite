@@ -1,4 +1,4 @@
-import { PortBusyError, PortClosedError, RemoteFetchError } from '../port-fetch/index.ts'
+import { PortBusyError, PortClosedError, RemoteFetchError } from '@electron-webhost/port-fetch'
 import { INTERNAL_ORIGIN } from './app-url.ts'
 
 export const REQUEST_STAMP = 'x-omne-request'

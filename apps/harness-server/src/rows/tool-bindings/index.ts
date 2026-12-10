@@ -83,6 +83,7 @@ const DOMAIN_TOOLS = [
   ['AppView', bindReleaseAppView],
   ['Sessions', bindReleaseSessions],
   ['Agents', bindReleaseAgents],
+  ['DynamicWorkflow', bindReleaseAgents],
   ['Models', bindReleaseModels],
   ['Goal', bindReleaseGoal],
   ['SwitchWorkspace', bindReleaseSwitchWorkspace],

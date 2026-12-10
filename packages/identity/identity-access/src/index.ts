@@ -1,4 +1,8 @@
 export { createAccessIdentity, createMemberActing } from './access-identity.ts'
+export { createCallerTokens } from './caller-tokens.ts'
+export type { CallerTokenDependencies } from './caller-tokens.ts'
 export type { AccessIdentityDependencies, MemberActingDependencies } from './access-identity.ts'
 export { createIdentityOperations } from './operations.ts'
 export type { IdentityOperationHandlers, IdentityServices } from './operations.ts'
+export { principalStandingOf } from './principal-standing.ts'
+export type { PrincipalStandingDependencies } from './principal-standing.ts'

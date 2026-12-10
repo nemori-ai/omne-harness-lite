@@ -62,6 +62,7 @@ describe('the agent-journal row: declaration', () => {
           'agentCompactionInputs',
           'agentJournal',
           'agentLoopJournal',
+          'agentLoopGraphs',
           'agentJournalEntries',
           'agentMaterials',
           'agentReceivedCommits',
@@ -71,6 +72,7 @@ describe('the agent-journal row: declaration', () => {
           'sessionAdoptedRequests',
           'sessionExecutionLog',
           'sessionExecutionStatus',
+          'sessionKeptValues',
           'sessionModelHistoryReadiness',
         ],
         injects: [
@@ -96,7 +98,7 @@ describe('the agent-journal row: declaration', () => {
     const manifest = compositeManifestDigest(storageCatalog(), SESSION_DOMAIN_PARTICIPANTS)
     if (manifest.kind !== 'manifest') throw new Error(manifest.diagnostic)
     expect(agentJournalCombination()).toEqual({
-      combinationVersion: 'session-composite/38',
+      combinationVersion: 'session-composite/44',
       manifestDigest: manifest.digest,
     })
   })

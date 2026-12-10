@@ -1,10 +1,18 @@
-import type { Dispatch, DispatchId, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
+import type {
+  ContentRef,
+  Dispatch,
+  DispatchId,
+  InterruptedNodes,
+  ModelSelection,
+  SessionRef,
+  TenantId,
+} from '@omne-harness/dispatch-contract'
 import type { PortRead } from './ports.ts'
 
-/** A session as the directory of its tenant gives it: its layer, the definition it runs, its permission mode now. */
+/** A session as the directory of its tenant gives it: how many layers of sessions can still be below it, the definition it runs, its permission mode now. */
 export type SessionRow = Readonly<{
   session: SessionRef
-  depth: number
+  room: number
   archived: boolean
   agent: string
   permission: string
@@ -14,7 +22,16 @@ export type SessionToCreate = Readonly<{
   session: SessionRef
   dispatch: Pick<
     Dispatch,
-    'id' | 'mode' | 'dispatcher' | 'call' | 'agent' | 'instruction' | 'expectation' | 'context'
+    | 'id'
+    | 'mode'
+    | 'dispatcher'
+    | 'call'
+    | 'agent'
+    | 'instruction'
+    | 'expectation'
+    | 'context'
+    | 'loop'
+    | 'model'
   >
   permission: string
 }>
@@ -36,22 +53,28 @@ export type InputToSend = Readonly<{
   source: 'dispatch.report' | 'dispatch.message'
   text: string
   from: Readonly<{ session: SessionRef; agent: string | null }>
+  media?: readonly ContentRef[]
+  dispatch?: DispatchId
 }>
 
 export type SendAnswer =
   | Readonly<{ kind: 'sent' }>
   | Readonly<{ kind: 'refused'; reason: 'archived' | 'no-such-session' }>
+  | Readonly<{ kind: 'refused'; reason: 'media-unreadable'; detail: string }>
   | Readonly<{ kind: 'unknown' }>
 
-export type CancelAnswer = 'stopped' | 'requested' | 'unknown'
+export type CancelAnswer =
+  | Readonly<{ kind: 'stopped'; nodes: InterruptedNodes }>
+  | Readonly<{ kind: 'requested' | 'unknown' }>
 
-export type Started = Pick<Dispatch, 'id' | 'session'>
+export type Started = Pick<Dispatch, 'id' | 'session' | 'mode'>
 
 /** What this group needs of sessions. Every write goes through a public operation of Session, and doing it again under the same identity recalls it. */
 export interface DispatchSessions {
   sessionOf(tenant: TenantId, dispatch: DispatchId): SessionRef
   /** The row of a session of this tenant, or null when the tenant has none of that identity. */
   row(tenant: TenantId, session: SessionRef): Promise<PortRead<SessionRow | null>>
+  modelOf(tenant: TenantId, session: SessionRef): Promise<PortRead<ModelSelection | null>>
   create(tenant: TenantId, creation: SessionToCreate): Promise<CreateAnswer>
   /** Where the starting input of the session a dispatch created is now. */
   startFate(tenant: TenantId, dispatch: Started): Promise<PortRead<InputFate>>

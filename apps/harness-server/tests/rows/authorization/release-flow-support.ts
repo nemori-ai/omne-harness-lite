@@ -73,7 +73,7 @@ export function admittedReleases(storageRoot: string): readonly AdmittedRelease[
     for (const member of Object.values(value)) visit(member)
   }
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
       for (const table of tables)

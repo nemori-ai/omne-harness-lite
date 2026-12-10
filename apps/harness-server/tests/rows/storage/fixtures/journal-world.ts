@@ -158,7 +158,7 @@ function endedReasons(files: ReadonlySet<string>): string[] {
     if (file === '') continue
     let db: DatabaseSync | null = null
     try {
-      db = new DatabaseSync(file, { readOnly: true })
+      db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
       const rows = db
         .prepare(
           `SELECT pub, kind, body FROM er_fact

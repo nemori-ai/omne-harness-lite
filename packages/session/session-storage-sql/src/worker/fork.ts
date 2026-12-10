@@ -1,4 +1,12 @@
-import type { ForkFacts, ForkPoint, SessionCommand } from '@omne-harness/session-contract'
+import {
+  FORK_SETTLED_WINDOW,
+  forkRowOf,
+  settledAt,
+  type ForkFacts,
+  type ForkPoint,
+  type ForkRow,
+  type SessionCommand,
+} from '@omne-harness/session-contract'
 import { modelViewPrefix } from '../model-view-identity.ts'
 import { big, oneRow, rowsOf, text, type Executor, type Row, type Scope } from './support.ts'
 
@@ -187,6 +195,9 @@ const tailOf = (port: Executor, scope: Scope, fork: Fork | undefined): bigint =>
 export const roleOf = (message: string): ForkFacts['next'] =>
   message.startsWith('{') ? (JSON.parse(message) as { role: ForkFacts['next'] }).role : 'compaction'
 
+export const forkRowText = (message: string): ForkRow =>
+  forkRowOf(message.startsWith('{') ? JSON.parse(message) : null)
+
 type Source = Readonly<{ session: string; epoch: string; running: boolean }>
 const COUNT = /^[1-9][0-9]*$/u
 const most = (values: readonly bigint[]): bigint =>
@@ -247,11 +258,19 @@ function factsOf(port: Executor, tenant: string, source: Source, point: ForkPoin
   const shown = { ...unknown, rows: String(rows), current }
   if (!COUNT.test(point.upper) || BigInt(point.upper) > rows) return shown
   const upper = BigInt(point.upper)
-  const [last, next] = view.rows(upper - 1n, upper + 1n, 2, 'seq, entry, message')
+  const window = BigInt(FORK_SETTLED_WINDOW)
+  const from = upper > window ? upper - window : 0n
+  const near = view.rows(from, upper + 1n, FORK_SETTLED_WINDOW + 1, 'seq, entry, message')
+  const next = near.find(row => big(row['seq']) > upper)
+  const upto = near.filter(row => big(row['seq']) <= upper)
   return {
     ...shown,
     next: next === undefined ? null : roleOf(text(next['message'])),
-    floor: String(floorOf(last, epoch, fork)),
+    floor: String(floorOf(upto.at(-1), epoch, fork)),
+    settled: settledAt(
+      upto.map(row => forkRowText(text(row['message']))),
+      point.upper,
+    ),
   }
 }
 

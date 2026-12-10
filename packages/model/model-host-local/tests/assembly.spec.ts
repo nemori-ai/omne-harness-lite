@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createTestModelDependencies } from '@omne-harness/model/testing'
 import type { ModelPreparationLease, ModelProfile } from '@omne-harness/model-contract'
-import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
-import { composeFamilies } from '@omne-harness/pi-ai-transport'
+import { composeFamilies, recordAdoption } from '@omne-harness/pi-ai-transport'
 import {
   assembleLocalModel,
   type LocalModelConfig,
@@ -11,12 +10,11 @@ import {
 import { accountCodec, organizationCodec, tenant } from '@omne-harness/legal-identity'
 import { decoded, FAMILIES } from './support/local-host.ts'
 import { factorySupplier, officialProfile } from './support/profiles.ts'
-import { readRecordFixture } from './support/records.ts'
+import { LAB_OPENAI_OWNER, LAB_OPENAI_RESPONSES as RECORD, readLabFixture } from './support/lab.ts'
 import { assembleOver, type AssemblyFactories } from '../src/assembly.ts'
 
 type Principal = Readonly<{ subject: string }>
 
-const MODEL = 'openai/gpt-6-sol'
 const ACCESS = (() => {
   const account = accountCodec.parse('acc_abcdefghjkmnpqrstvwxyz2345')
   const organization = organizationCodec.parse('org_abcdefghjkmnpqrstvwxyz2345')
@@ -26,16 +24,13 @@ const ACCESS = (() => {
 
 function openAiProfile(): ModelProfile<'llm'> {
   return officialProfile({
-    family: 'pi-ai-openai',
-    model: MODEL,
+    supplier: recordAdoption(LAB_OPENAI_OWNER, RECORD),
     retryPolicy: { owner: 'tests', name: 'retry', revision: '1', digest: '0'.repeat(64) },
   })
 }
 
 async function measureOn(lease: ModelPreparationLease, profile: ModelProfile<'llm'>) {
-  const record = OPENAI_RECORDS.find(item => item.name === MODEL)
-  if (record === undefined) throw new Error(`no record ${MODEL}`)
-  const { request } = readRecordFixture('pi-ai-openai', record)
+  const { request } = readLabFixture(RECORD)
   const assembled = {
     system: request.system,
     messages: request.messages,
@@ -85,6 +80,7 @@ function config(overrides: Partial<LocalModelConfig<Principal>> = {}): LocalMode
     },
     commands: memory.dependencies.commands,
     coordinator: memory.controls.send.coordinator,
+    clock: { now: () => new Date().toISOString() },
     families: composeFamilies([]),
     network: { maxConnections: 1, idleConnectionTimeoutMs: 1_000 },
     routes: {
@@ -184,7 +180,7 @@ describe('assembleLocalModel', () => {
         diagnostic: 'adoption-not-installed',
       },
     })
-    expect(asked).toEqual([MODEL])
+    expect(asked).toEqual([RECORD.route.model])
     await local.close()
   })
 
@@ -313,6 +309,46 @@ describe('the resources of the assembly', () => {
       },
     })
     expect(local.materialization).toBe(reader)
+    await local.close()
+  })
+
+  it('gives the transport the clock of Model, so that both tell the same time', async () => {
+    const observed = observedFactories()
+    let instant = '2026-12-09T00:00:00.000Z'
+    let now: (() => number) | undefined
+    const local = assembleOver({
+      config: config({ clock: { now: () => instant } }),
+      factories: {
+        ...observed.factories,
+        createSendResources(input) {
+          now = input.now
+          return observed.factories.createSendResources(input)
+        },
+      },
+    })
+    expect(now?.()).toBe(Date.parse('2026-12-09T00:00:00.000Z'))
+    instant = '2026-12-09T01:00:00.000Z'
+    expect(now?.()).toBe(Date.parse('2026-12-09T01:00:00.000Z'))
+    await local.close()
+  })
+
+  it('gives no moment when the clock of Model throws: no mark is then taken as live', async () => {
+    const observed = observedFactories()
+    let now: (() => number) | undefined
+    const refusing = () => {
+      throw new TypeError('no reading')
+    }
+    const local = assembleOver({
+      config: config({ clock: { now: refusing } }),
+      factories: {
+        ...observed.factories,
+        createSendResources(input) {
+          now = input.now
+          return observed.factories.createSendResources(input)
+        },
+      },
+    })
+    expect(now?.()).toBeNaN()
     await local.close()
   })
 

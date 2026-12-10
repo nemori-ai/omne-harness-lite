@@ -19,6 +19,7 @@ import type {
   ModelDriveInput,
 } from '@omne-harness/model-contract/provider'
 import type { SendCoordinator } from '../send.ts'
+import { hasRecoveryWork } from './judge.ts'
 import type { ModelCommandCore } from './state.ts'
 import type { RunScope } from './storage.ts'
 import type {
@@ -34,11 +35,7 @@ import { checkedActor, digest, invalid, positiveLimit, tenantKey, unavailable } 
 export type InitialTarget = Pick<ExecutionRef, 'tenant' | 'call'>
 export type ModelAcceptedOrigin = InitialTarget &
   Readonly<{ initiator: ActorRef; consumer: ConsumerRef }>
-export type ModelInitialRunLimits = Readonly<{
-  maxRecords: number
-  maxBindings: number
-  maxCallsPerBinding: number
-}>
+export type ModelInitialRunLimits = Readonly<{ maxBindings: number }>
 declare const initialRunBrand: unique symbol
 export interface ModelInitialRun<P> {
   readonly [initialRunBrand]: (principal: P) => P
@@ -97,7 +94,7 @@ function recordMissing<T>(result: Outcome<T, ModelFailure>): Outcome<T, ModelFai
     : result
 }
 type ContinuityInput = Parameters<ModelCommandsEvidence['continuity']>[0]
-type Host = { readonly instance: ModelInstanceId; readonly binding: object; calls: number }
+type Host = { readonly instance: ModelInstanceId; readonly binding: object }
 function matchesCall(call: CallDocument, record: BoundRecord, input: ContinuityInput): boolean {
   return (
     call.admission === record.admission &&
@@ -182,8 +179,7 @@ class InitialRun<P> implements ModelInitialRun<P> {
 
   constructor(access: object, options: ModelInitialRunOptions) {
     if (access !== initialRunAccess) throw new TypeError('initialRun must come from its factory')
-    for (const name of ['maxRecords', 'maxBindings', 'maxCallsPerBinding'] as const)
-      positiveLimit(options.limits[name], name)
+    positiveLimit(options.limits.maxBindings, 'maxBindings')
     this.#limits = Object.freeze({ ...options.limits })
     this.#origin = options.checkOriginRead
     this.#adopt = options.adopt
@@ -210,8 +206,6 @@ class InitialRun<P> implements ModelInitialRun<P> {
         previous.admissionFingerprint === input.admissionFingerprint
         ? { ok: undefined }
         : { failure: failure('successor-unavailable') }
-    if (this.#records.size >= this.#limits.maxRecords)
-      return { failure: failure('record-capacity') }
     this.#records.set(key, { ...input, kind: 'admission-pending' })
     return { ok: undefined }
   }
@@ -226,7 +220,9 @@ class InitialRun<P> implements ModelInitialRun<P> {
       const record = this.#records.get(key)
       if (!record || this.#unavailable.has(key)) return
       const write = confirmedWrite(pass, pass.scope, record)
-      if (write) this.#confirmRecord(key, record, write)
+      if (!write) return
+      this.#confirmRecord(key, record, write)
+      if (!hasRecoveryWork(write.call)) this.#release(key)
     } catch (error) {
       this.#disable(pass)
       throw error
@@ -238,6 +234,9 @@ class InitialRun<P> implements ModelInitialRun<P> {
     if (record.kind !== 'bound') return
     const execution = claimedExecution(record, write)
     if (execution) this.#records.set(key, { ...record, execution: { ...execution } })
+  }
+  #release(key: string): void {
+    this.#records.delete(key)
   }
   #disable(pass: ModelConfirmationPass | null): void {
     if (pass?.scope?.call === undefined) this.#closed = true
@@ -291,9 +290,9 @@ class InitialRun<P> implements ModelInitialRun<P> {
     call: CallDocument,
     adopted: ExecutionRef | null,
   ): Outcome<ModelDriveInput<P>, ModelFailure> {
-    if (digest(call.execution) !== digest(adopted) || call.request === null)
+    const unexecutable = call.request === null && call.state.phase !== 'settled'
+    if (digest(call.execution) !== digest(adopted) || unexecutable)
       return { failure: failure('successor-unavailable') }
-    if (host.calls >= this.#limits.maxCallsPerBinding) return { failure: failure('call-capacity') }
     const minted = this.#mintIdentity(record, host.instance, call.owner.evidence)
     if ('failure' in minted) return minted
     const { operation, continuity } = minted.ok
@@ -308,7 +307,6 @@ class InitialRun<P> implements ModelInitialRun<P> {
       execution: null,
       adopted: adopted === null ? null : { ...adopted },
     })
-    host.calls += 1
     const { instance } = host
     return { ok: { ...access, instance, operation, continuity: structuredClone(continuity) } }
   }
@@ -324,8 +322,6 @@ class InitialRun<P> implements ModelInitialRun<P> {
     const held = this.#adopt?.({ tenant: access.tenant, call: access.call }) ?? null
     if (held === null || typeof tenant !== 'string')
       return { failure: failure('initial-record-missing') }
-    if (this.#records.size >= this.#limits.maxRecords)
-      return { failure: failure('record-capacity') }
     const admission = call.admission
     const record = {
       tenant,
@@ -397,7 +393,7 @@ class InitialRun<P> implements ModelInitialRun<P> {
         const binding = Object.freeze({})
         this.#bindings.set(instance, binding)
         let live = true
-        const host: Host = { instance, binding, calls: 0 }
+        const host: Host = { instance, binding }
         const belongs = (target: InitialTarget): Outcome<BoundRecord, ModelFailure> => {
           if (!live) return { failure: denied() }
           const found = locate(target)

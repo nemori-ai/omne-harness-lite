@@ -119,6 +119,11 @@
               "tool": "Agents"
             },
             {
+              "id": "dynamic-workflow",
+              "effect": "allow",
+              "tool": "DynamicWorkflow"
+            },
+            {
               "id": "models",
               "effect": "allow",
               "tool": "Models"
@@ -334,6 +339,11 @@
       "config": {}
     },
     {
+      "id": "work-unit",
+      "plugin": "workUnitRow",
+      "config": {}
+    },
+    {
       "id": "media-sweep",
       "plugin": "mediaSweepRow",
       "config": {}
@@ -462,7 +472,7 @@
       "id": "session-handoff",
       "plugin": "sessionHandoffRow",
       "config": {
-        "combinationVersion": "session-composite/39"
+        "combinationVersion": "session-composite/44"
       }
     },
     {
@@ -474,7 +484,7 @@
       "id": "agent-journal",
       "plugin": "agentJournalRow",
       "config": {
-        "combinationVersion": "session-composite/39"
+        "combinationVersion": "session-composite/44"
       }
     },
     {
@@ -514,12 +524,12 @@
               "collaboration": "co-work"
             },
             "initialModelSelection": {
-              "name": "openai/gpt-6.1-sol",
+              "name": "openai/gpt-6.2-sol",
               "basis": {
                 "owner": "harness-server-release",
                 "record": "serve.distribution.json#agent-adoptions/assistant/initialModelSelection",
-                "revision": "1",
-                "digest": "sha256:752f5b2b80e183167c034e8e4919404d7d8b36db26b941f3cadf4836a245df47"
+                "revision": "2",
+                "digest": "sha256:c82da8cd40b72818099712659d6a7c656115c43f0f069d805ca5943dff7ae447"
               }
             },
             "definition": {
@@ -538,7 +548,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:34c10337be2d2131c019c9994ef26eb3f583917ef588493d5a4962911df8de09"
+              "digest": "sha256:b49c227a2144bb30caf0efef8f684316081a0fa9eb0ccb6aaa0c83744dbeadb1"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -564,12 +574,12 @@
               "collaboration": "co-work"
             },
             "initialModelSelection": {
-              "name": "openai/gpt-6.1-sol",
+              "name": "openai/gpt-6.2-sol",
               "basis": {
                 "owner": "harness-server-release",
                 "record": "serve.distribution.json#agent-adoptions/coding/initialModelSelection",
-                "revision": "1",
-                "digest": "sha256:752f5b2b80e183167c034e8e4919404d7d8b36db26b941f3cadf4836a245df47"
+                "revision": "2",
+                "digest": "sha256:c82da8cd40b72818099712659d6a7c656115c43f0f069d805ca5943dff7ae447"
               }
             },
             "definition": {
@@ -679,6 +689,13 @@
                 {
                   "capability": {
                     "category": "tool",
+                    "name": "DynamicWorkflow"
+                  },
+                  "resident": true
+                },
+                {
+                  "capability": {
+                    "category": "tool",
                     "name": "Models"
                   },
                   "resident": true
@@ -757,6 +774,13 @@
                   "capability": {
                     "category": "skill",
                     "name": "extending-the-app"
+                  },
+                  "resident": true
+                },
+                {
+                  "capability": {
+                    "category": "skill",
+                    "name": "connect-service"
                   },
                   "resident": true
                 },
@@ -869,12 +893,12 @@
               "collaboration": "co-work"
             },
             "initialModelSelection": {
-              "name": "openai/gpt-6.1-sol",
+              "name": "openai/gpt-6.2-sol",
               "basis": {
                 "owner": "harness-server-release",
                 "record": "serve.distribution.json#agent-adoptions/examiner/initialModelSelection",
-                "revision": "1",
-                "digest": "sha256:752f5b2b80e183167c034e8e4919404d7d8b36db26b941f3cadf4836a245df47"
+                "revision": "2",
+                "digest": "sha256:c82da8cd40b72818099712659d6a7c656115c43f0f069d805ca5943dff7ae447"
               }
             },
             "definition": {
@@ -953,12 +977,12 @@
             "collaboration": "co-work"
           },
           "initialModelSelection": {
-            "name": "openai/gpt-6.1-sol",
+            "name": "openai/gpt-6.2-sol",
             "basis": {
               "owner": "harness-server-release",
               "record": "serve.distribution.json#agent-adoptions/custom/initialModelSelection",
-              "revision": "1",
-              "digest": "sha256:752f5b2b80e183167c034e8e4919404d7d8b36db26b941f3cadf4836a245df47"
+              "revision": "2",
+              "digest": "sha256:c82da8cd40b72818099712659d6a7c656115c43f0f069d805ca5943dff7ae447"
             }
           }
         }
@@ -1346,6 +1370,11 @@
       "config": {}
     },
     {
+      "id": "live",
+      "plugin": "liveRow",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "serverEntryRow",
       "config": {}
@@ -1419,6 +1448,11 @@
       "config": {}
     },
     {
+      "id": "live-access",
+      "plugin": "liveAccessRow",
+      "config": {}
+    },
+    {
       "id": "media-access",
       "plugin": "mediaAccessRow",
       "config": {}
@@ -1446,6 +1480,11 @@
     {
       "id": "canvas-access",
       "plugin": "canvasAccessRow",
+      "config": {}
+    },
+    {
+      "id": "agent-access",
+      "plugin": "agentAccessRow",
       "config": {}
     },
     {

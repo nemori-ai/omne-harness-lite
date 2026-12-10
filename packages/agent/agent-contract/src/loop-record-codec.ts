@@ -23,10 +23,19 @@ import {
   type LoopData,
   type LoopEffectTarget,
   type LoopFinishTarget,
+  type LoopAtOnceTarget,
   type LoopIssueTarget,
+  type LoopLiveTarget,
+  type LoopReadTarget,
   type LoopRecordEntry,
 } from './loop-record.ts'
 import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts'
+import type {
+  LoopExitCount,
+  LoopFinalStanding,
+  LoopShareCount,
+  LoopStopCount,
+} from './loop-record-shape.ts'
 import type { LoopAdmissionAnswer, LoopSlot, LoopVerdict } from './loop-act.ts'
 import type { DenialCategory } from './passages.ts'
 import { COMPACTION_FAILURES } from './compaction.ts'
@@ -89,6 +98,69 @@ function whole(value: unknown, least: number, what: string): Read<number> {
     : fail(`${what} is not a whole number from ${least}`)
 }
 
+function each<T>(value: unknown, read: (item: unknown) => Read<T>, what: string): Read<T[]> {
+  if (!Array.isArray(value)) return fail(`${what} is not a list`)
+  const items: T[] = []
+  for (const item of value) {
+    const one = read(item)
+    if (!('ok' in one)) return one
+    items.push(one.ok)
+  }
+  return succeed(items)
+}
+
+function exitCount(value: unknown): Read<LoopExitCount> {
+  const read = fields(value, ['node', 'exit', 'to', 'times'], 'an exit count')
+  if (!('ok' in read)) return read
+  const node = text(read.ok['node'], 'the node of an exit count')
+  if (!('ok' in node)) return node
+  const exit = text(read.ok['exit'], 'the exit of an exit count')
+  if (!('ok' in exit)) return exit
+  const to = text(read.ok['to'], 'the node an exit count led to')
+  if (!('ok' in to)) return to
+  const times = whole(read.ok['times'], 0, 'the times of an exit count')
+  return 'ok' in times
+    ? succeed({ node: node.ok, exit: exit.ok, to: to.ok, times: times.ok })
+    : times
+}
+
+function shareCount(value: unknown): Read<LoopShareCount> {
+  const ends = ['returned', 'raised', 'withdrawn'] as const
+  const read = fields(value, ['node', ...ends], 'a share count')
+  if (!('ok' in read)) return read
+  const node = text(read.ok['node'], 'the node of a share count')
+  if (!('ok' in node)) return node
+  const counted: Partial<Record<(typeof ends)[number], number>> = {}
+  for (const end of ends) {
+    const times = whole(read.ok[end], 0, `the ${end} shares of a share count`)
+    if (!('ok' in times)) return times
+    counted[end] = times.ok
+  }
+  return succeed({ node: node.ok, ...(counted as Record<(typeof ends)[number], number>) })
+}
+
+function stopCount(value: unknown): Read<LoopStopCount> {
+  const read = fields(value, ['node', 'times'], 'a stop count')
+  if (!('ok' in read)) return read
+  const node = text(read.ok['node'], 'the node of a stop count')
+  if (!('ok' in node)) return node
+  const times = whole(read.ok['times'], 1, 'the stopped calls of a stop count')
+  return 'ok' in times ? succeed({ node: node.ok, times: times.ok }) : times
+}
+
+function finalStanding(value: unknown): Read<LoopFinalStanding> {
+  const read = fields(value, ['exits', 'shares', 'stopped'], 'the standing')
+  if (!('ok' in read)) return read
+  const exits = each(read.ok['exits'], exitCount, 'the exit counts')
+  if (!('ok' in exits)) return exits
+  const shares = each(read.ok['shares'], shareCount, 'the share counts')
+  if (!('ok' in shares)) return shares
+  const stopped = each(read.ok['stopped'], stopCount, 'the stop counts')
+  return 'ok' in stopped
+    ? succeed({ exits: exits.ok, shares: shares.ok, stopped: stopped.ok })
+    : stopped
+}
+
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], what: string): Read<T> {
   return allowed.includes(value as T) ? succeed(value as T) : fail(`${what} is unknown`)
 }
@@ -98,7 +170,7 @@ function identity<T>(read: (value: unknown) => Outcome<T, unknown>, value: unkno
   return 'ok' in decoded ? succeed(decoded.ok) : fail(`${what} is not an identity`)
 }
 
-function isLoopData(value: unknown): value is LoopData {
+export function isLoopData(value: unknown): value is LoopData {
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return true
   if (typeof value === 'number') return Number.isFinite(value)
   if (Array.isArray(value)) return value.every(isLoopData)
@@ -110,15 +182,24 @@ function data(value: unknown, what: string): Read<LoopData> {
 }
 
 function adoption(value: unknown): Read<LoopAdoptionPin> {
-  const read = fields(value, ['name', 'version', 'attendance'], 'the adoption')
+  const delivered = isPlain(value) && 'digest' in value
+  const loop = delivered ? ['digest'] : ['name', 'version']
+  const read = fields(value, [...loop, 'attendance', 'closing'], 'the adoption')
   if (!('ok' in read)) return read
+  const attended = oneOf(read.ok['attendance'], ['attended', 'unattended'], 'the attendance')
+  if (!('ok' in attended)) return attended
+  const closing = oneOf(read.ok['closing'], ['custody', 'withdraw'], 'the closing disposition')
+  if (!('ok' in closing)) return closing
+  const standing = { attendance: attended.ok, closing: closing.ok }
+  if (delivered) {
+    const digest = text(read.ok['digest'], 'the graph digest')
+    return 'ok' in digest ? succeed({ digest: digest.ok, ...standing }) : digest
+  }
   const named = text(read.ok['name'], 'the loop name')
   if (!('ok' in named)) return named
   const versioned = text(read.ok['version'], 'the loop version')
   if (!('ok' in versioned)) return versioned
-  const attended = oneOf(read.ok['attendance'], ['attended', 'unattended'], 'the attendance')
-  if (!('ok' in attended)) return attended
-  return succeed({ name: named.ok, version: versioned.ok, attendance: attended.ok })
+  return succeed({ name: named.ok, version: versioned.ok, ...standing })
 }
 
 function cause(value: Plain, extra: readonly string[]): Read<LoopFailureCause> {
@@ -180,14 +261,31 @@ function failure(value: unknown): Read<LoopFailure> {
     const caused = cause(value, ['diagnostic', 'at', 'cause'])
     return 'ok' in caused ? succeed({ ...caused.ok, ...common }) : caused
   }
-  const keys = ['kind', 'category', 'failureKind', 'diagnostic', 'at', 'cause']
+  return nodeFailed(value, common)
+}
+
+function nodeFailed(
+  value: Plain,
+  common: Pick<LoopFailure, 'diagnostic' | 'at' | 'cause'>,
+): Read<LoopFailure> {
+  const keys = ['kind', 'category', 'failureKind', 'node', 'diagnostic', 'at', 'cause']
   const read = fields(value, keys, 'the failure')
   if (!('ok' in read)) return read
   const category = oneOf(read.ok['category'], CATEGORIES, 'the failure category')
   if (!('ok' in category)) return category
   const kind = oneOf(read.ok['failureKind'], FAILURE_KINDS, 'the failure kind')
   if (!('ok' in kind)) return kind
-  return succeed({ kind: 'node-failed', category: category.ok, failureKind: kind.ok, ...common })
+  const node = read.ok['node']
+  if (node !== undefined && (typeof node !== 'string' || node === ''))
+    return fail('the failed node is not text')
+  const stoppedAt = node === undefined ? {} : { node }
+  return succeed({
+    kind: 'node-failed',
+    category: category.ok,
+    failureKind: kind.ok,
+    ...stoppedAt,
+    ...common,
+  })
 }
 
 function outcome(value: unknown, kinds: readonly LoopOutcome['kind'][]): Read<LoopOutcome> {
@@ -208,14 +306,48 @@ function actionOrNull(value: unknown): Read<ActionId | null> {
   return value === null ? succeed(null) : identity(decodeActionId, value, 'the action')
 }
 
-function issueTarget(value: Plain): Read<LoopIssueTarget> {
+const NAMED = ['chat', 'decide', 'generate', 'live'] as const
+
+function namedTarget(value: Plain): Read<LoopIssueTarget> {
+  const read = fields(value, ['kind', 'action', 'named'], 'the target')
+  if (!('ok' in read)) return read
+  const action = identity(decodeActionId, value['action'], 'the action')
+  if (!('ok' in action)) return action
+  const named = oneOf(value['named'], NAMED, 'the command of the named call')
+  return 'ok' in named ? succeed({ kind: 'model', action: action.ok, named: named.ok }) : named
+}
+
+const TARGET_KEYS = new Map<unknown, readonly string[]>([
+  ['tool', ['kind', 'tool', 'action']],
+  ['read', ['kind', 'from', 'action']],
+  ['live', ['kind', 'act', 'action']],
+])
+
+function readTarget(value: Plain, action: ActionId): Read<LoopReadTarget> {
+  const from = oneOf(value['from'], READ_FROM, 'what the read reads')
+  return 'ok' in from ? succeed({ kind: 'read', from: from.ok, action }) : from
+}
+
+function liveTarget(value: Plain, action: ActionId): Read<LoopLiveTarget> {
+  const act = oneOf(value['act'], LIVE_ACTS, 'what is done to the live call')
+  return 'ok' in act ? succeed({ kind: 'live', act: act.ok, action }) : act
+}
+
+const AT_ONCE = new Map<unknown, (value: Plain, action: ActionId) => Read<LoopAtOnceTarget>>([
+  ['read', readTarget],
+  ['live', liveTarget],
+])
+
+function issueTarget(value: Plain): Read<LoopIssueTarget | LoopAtOnceTarget> {
   const kind = value['kind']
-  const keys = kind === 'tool' ? ['kind', 'tool', 'action'] : ['kind', 'action']
-  const read = fields(value, keys, 'the target')
+  if (kind === 'model' && value['named'] !== undefined) return namedTarget(value)
+  const read = fields(value, TARGET_KEYS.get(kind) ?? ['kind', 'action'], 'the target')
   if (!('ok' in read)) return read
   const action = identity(decodeActionId, value['action'], 'the action')
   if (!('ok' in action)) return action
   if (kind === 'model' || kind === 'compact') return succeed({ kind, action: action.ok })
+  const atOnce = AT_ONCE.get(kind)
+  if (atOnce !== undefined) return atOnce(value, action.ok)
   const tool = text(value['tool'], 'the tool')
   return 'ok' in tool ? succeed({ kind: 'tool', tool: tool.ok, action: action.ok }) : tool
 }
@@ -234,12 +366,15 @@ function actTarget(value: Plain): Read<LoopEffectTarget> {
   return succeed({ kind: 'act', actions })
 }
 
+const READ_FROM = ['runtime_context', 'media'] as const
+const LIVE_ACTS = ['say', 'end'] as const
+
 type TargetOf = 'asked' | 'issued' | 'blocked'
 
 const TARGET_KINDS: Readonly<Record<TargetOf, readonly string[]>> = {
-  asked: ['model', 'act', 'tool', 'compact'],
+  asked: ['model', 'act', 'tool', 'compact', 'read', 'live'],
   issued: ['model', 'tool', 'compact', 'finish'],
-  blocked: ['model', 'tool', 'compact'],
+  blocked: ['model', 'tool', 'compact', 'read'],
 }
 
 function target(value: unknown, of: TargetOf): Read<LoopEffectTarget | LoopFinishTarget> {
@@ -384,7 +519,7 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       if (!('ok' in by)) return by
       const reason = entry['reason']
       if (typeof reason !== 'string') return fail('the reason is not text')
-      const effect = aimed.ok as LoopIssueTarget
+      const effect = aimed.ok as LoopIssueTarget | LoopReadTarget
       return succeed({ kind: 'blocked', call, target: effect, by: by.ok, reason })
     },
   ],
@@ -400,6 +535,13 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
         return fail('the chain is not a list of members')
       const opened = { point: point.ok, object: object.ok, chain: chain as string[] }
       return succeed({ kind: 'pass-opened', call, ...opened })
+    },
+  ],
+  withdrawing: [
+    ['of'],
+    (entry, call) => {
+      const of = whole(entry['of'], 1, 'the withdrawn call')
+      return 'ok' in of ? succeed({ kind: 'withdrawing', call, of: of.ok }) : of
     },
   ],
   member: [
@@ -458,6 +600,14 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       if (!('ok' in basis)) return fail('the basis of the void is not evidence')
       const voided = { call, action: action.ok, cause: cause.ok, again: again.ok, basis: basis.ok }
       return succeed({ kind: 'voided', ...voided })
+    },
+  ],
+  'live-ended': [[], (_, call) => succeed({ kind: 'live-ended', call })],
+  stopping: [
+    ['action'],
+    (entry, call) => {
+      const action = identity(decodeActionId, entry['action'], 'the action')
+      return 'ok' in action ? succeed({ kind: 'stopping', call, action: action.ok }) : action
     },
   ],
   custody: [
@@ -779,10 +929,14 @@ export function decodeLoopRecordEntry(value: unknown): Read<LoopRecordEntry> {
   if (kind === 'card-presented' || kind === 'card-answered' || kind === 'card-closed')
     return cardRound(value)
   if (kind === 'finished') {
-    const read = fields(value, ['kind', 'outcome'], 'the entry')
+    const read = fields(value, ['kind', 'outcome', 'standing'], 'the entry')
     if (!('ok' in read)) return read
     const ends = outcome(value['outcome'], ['complete', 'cancelled', 'fail'])
-    return 'ok' in ends ? succeed({ kind: 'finished', outcome: ends.ok }) : ends
+    if (!('ok' in ends)) return ends
+    const standing = finalStanding(value['standing'])
+    return 'ok' in standing
+      ? succeed({ kind: 'finished', outcome: ends.ok, standing: standing.ok })
+      : standing
   }
   const agent =
     kind === 'card-opened' ? CARD_OPENED : typeof kind === 'string' ? AGENT[kind] : undefined

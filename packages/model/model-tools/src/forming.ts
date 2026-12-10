@@ -1,0 +1,57 @@
+import { createHash } from 'node:crypto'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import {
+  formNamedChat,
+  formNamedDecision,
+  formNamedGeneration,
+  type FixedModelRequest,
+  type NamedCallOrigin,
+  type NamedCallRefusal,
+} from '@omne-harness/model-contract'
+import { MODELS_SOURCE } from './identities.ts'
+import type { ModelsCallSource } from './port.ts'
+import { OWNER, type ArgumentsOf, type CallCommand } from './protocol.ts'
+import { NOW, refused, unavailable, type Refusal } from './refusals.ts'
+
+const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
+
+/** Whose call a request is formed for: this tool call and nothing else. */
+const originOf = ({ call }: ModelsCallSource): NamedCallOrigin => ({
+  evidence: { owner: OWNER, record: call, revision: '1', digest: sha256(`${OWNER}:${call}`) },
+  message: `msg_models_${sha256(`${call}/message`).slice(0, 40)}`,
+  source: MODELS_SOURCE,
+})
+
+/** What Models adds to a refusal of Model's named call: where the agent looks next. */
+const NEXT: Partial<Record<NamedCallRefusal['code'], string>> = {
+  'no-such-model': ' Use search to list the models.',
+  'cannot-generate': ' Use search with kind generation to list the models you can use.',
+}
+const NOT_A_DECISION = 'ask is not a decision: it takes state and questions; see help decide.'
+
+function told({ kind, code, text }: NamedCallRefusal): Refusal {
+  if (kind === 'unavailable') return unavailable(`${text} ${NOW}`)
+  return refused(code === 'not-a-decision' ? NOT_A_DECISION : `${text}${NEXT[code] ?? ''}`)
+}
+
+function formed(source: ModelsCallSource, args: ArgumentsOf<CallCommand>) {
+  const access = { principal: source.principal, tenant: source.tenant }
+  const origin = originOf(source)
+  switch (args.command) {
+    case 'chat':
+      return formNamedChat(source, access, origin, args.params)
+    case 'decide':
+      return formNamedDecision(source, access, origin, args.params)
+    case 'generate':
+      return formNamedGeneration(source, access, origin, args.params)
+  }
+}
+
+/** The fixed request of a call command: Model's named call forms it from what the agent gave. */
+export async function requestOf(
+  source: ModelsCallSource,
+  args: ArgumentsOf<CallCommand>,
+): Promise<Outcome<FixedModelRequest, Refusal>> {
+  const request = await formed(source, args)
+  return 'failure' in request ? fail(told(request.failure)) : succeed(request.ok)
+}

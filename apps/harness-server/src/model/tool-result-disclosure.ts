@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { LlmModelRequest, TransportFailure } from '@omne-harness/model-contract'
-import type { TreeRow } from '../types.ts'
+import type { PluginRow } from '../types.ts'
 import { ConfigError, parseBoundary } from '../config-schema.ts'
 import { toolBindingsConfig } from '../rows/tool-bindings/index.ts'
 import { toolRuntimeConfigSchema } from '../rows/tool-runtime/config.ts'
@@ -26,7 +26,7 @@ function policyFor(limit: number | null): Disclosure {
 
 const missingPolicy = policyFor(null)
 
-export function compileToolResultDisclosure(rows: readonly TreeRow[]): Disclosure {
+export function compileToolResultDisclosure(rows: readonly PluginRow[]): Disclosure {
   const source = rows.find(row => row.id === 'tool-records' && row.plugin === 'toolRecordsRow')
   if (source === undefined) return missingPolicy
   const config = parseBoundary(toolRuntimeConfigSchema, source.config)
@@ -42,7 +42,7 @@ export function toolResultDisclosureOf(ctx: Context): Disclosure {
   return policies.get(ctx.root) ?? missingPolicy
 }
 
-export function checkToolsReplyBudget(rows: readonly TreeRow[]): void {
+export function checkToolsReplyBudget(rows: readonly PluginRow[]): void {
   const records = rows.find(row => row.id === 'tool-records' && row.plugin === 'toolRecordsRow')
   const bindings = rows.find(row => row.id === 'tool-bindings' && row.plugin === 'toolBindingsRow')
   if (records === undefined || bindings === undefined) return

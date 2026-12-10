@@ -7,6 +7,7 @@ import type { HeldHolding } from '@omne-harness/assets'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { expect, it } from 'vitest'
 import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
+import { offerServed, servedNone } from '../../../src/rows/agent-adoptions/served-definitions.ts'
 import { agentDefinitionCatalogKey } from '../../../src/rows/agent-adoptions/definition-catalog.ts'
 import { agentAdoptionsRow } from '../../../src/rows/agent-adoptions/index.ts'
 import { heldOnRegistry } from '../../../src/rows/tenant-assets/held.ts'
@@ -79,6 +80,7 @@ async function treeOf(config: unknown, options: Tree = {}) {
     await new Promise<void>(resolve => setImmediate(resolve))
   }
   if (options.bare !== true) await rest()
+  offerServed(ctx, servedNone)
   await ctx.plugin(agentAdoptionsRow, agentAdoptionsConfig.parse(config))
   await new Promise<void>(resolve => setImmediate(resolve))
   const catalog = ctx.get(agentDefinitionCatalogKey)
@@ -107,6 +109,22 @@ it('lists the definitions of the release to a tenant, each with its name, type a
       summary: expect.stringMatching(/^Examines the work of another session for a goal/u),
     },
   ])
+})
+
+it('says how the definition of a name stands to loops: the tools it references, and an open scope when it writes none', async () => {
+  const catalog = await catalogOf(releaseConfig())
+  const assistant = await catalog.loopStandingOf(fixtureTenant('a'), 'assistant')
+  expect(assistant).toMatchObject({ default: null, scope: { kind: 'any' }, tools: [] })
+  const coding = await catalog.loopStandingOf(fixtureTenant('a'), 'coding')
+  expect(coding?.tools).toEqual(expect.arrayContaining(['Files', 'Shell']))
+})
+
+it('has no standing for a name the tenant does not see, and does not know one while what the tenant holds cannot be read', async () => {
+  const catalog = await catalogOf(releaseConfig())
+  expect(await catalog.loopStandingOf(fixtureTenant('a'), 'nobody')).toBeNull()
+  const { catalog: bare } = await treeOf(releaseConfig(), { bare: true })
+  expect(await bare.loopStandingOf(fixtureTenant('a'), 'nobody')).toBeUndefined()
+  expect(await bare.loopStandingOf(fixtureTenant('a'), 'coding')).toMatchObject({ default: null })
 })
 
 it('gives each entry nothing but the three members, frozen, in the order of the table', async () => {

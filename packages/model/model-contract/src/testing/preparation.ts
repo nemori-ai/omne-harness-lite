@@ -12,6 +12,7 @@ import type {
 } from '../profile.ts'
 import type { ModelTransport } from '../provider-protocol.ts'
 import { judgeReplayDeclaration } from '../replay-values.ts'
+import { chainOf } from '../cache-account.ts'
 import { createAccessRules, type ScriptedAccessDecision } from './access.ts'
 import { misuse } from './error.ts'
 import {
@@ -208,6 +209,7 @@ function formRequest(
     representation: assembled.representation,
     parameterAdoptions: plan.parameterAdoptions,
     source: assembled.source,
+    chain: chainOf(assembled),
   })
 }
 

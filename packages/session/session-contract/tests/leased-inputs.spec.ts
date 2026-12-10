@@ -10,7 +10,14 @@ import {
   type SessionLogConsequence,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { evidence, operationId, succeeded } from '@omne-harness/session-contract/testing'
+import {
+  creation,
+  evidence,
+  operationId,
+  ordinaryInput,
+  pendingReasonsOf,
+  succeeded,
+} from '@omne-harness/session-contract/testing'
 import { decodeEntry } from '../src/entries.ts'
 import { open, scene } from './scene.ts'
 
@@ -137,6 +144,7 @@ describe('a failed Run returns the inputs it took and did not answer', () => {
     expect(failed.unanswered).toBeUndefined()
     expect(failed.awaitingPerson).toBe(true)
     expect(judgeRunStart(failed, 'interactive')).toEqual({ kind: 'awaiting-person' })
+    expect(pendingReasonsOf(failed)).not.toContain('inputs')
   })
 
   it('2. a new ordinary input ends the wait and the returned input comes first', async () => {
@@ -149,6 +157,7 @@ describe('a failed Run returns the inputs it took and did not answer', () => {
       kind: 'eligible',
       initial: ['first', 'second'],
     })
+    expect(pendingReasonsOf(after)).toContain('inputs')
   })
 
   it('3. an answer closes the lease of the inputs taken before it; later ones return ahead of the pending', async () => {
@@ -324,5 +333,79 @@ describe('a failed Run returns the inputs it took and did not answer', () => {
     const after = await s.read()
     expect(after.pending).toEqual([])
     expect(after.unanswered).toEqual(['first', 'second'])
+  })
+})
+
+async function openUnattended() {
+  const s = scene()
+  await s.create({ ...creation(), attendance: 'unattended' })
+  await s.accept('first')
+  await s.start()
+  return s
+}
+
+describe('an unattended session has nobody to wait for: a failed Run closes what it carried', () => {
+  it('1. the input the Run took and did not answer closes with it, and nothing waits', async () => {
+    const s = await openUnattended()
+    await handIn(s, 'first')
+    await take(s, '1', ['first'])
+    const failed = await fail(s)
+    expect(failed.run).toMatchObject({ kind: 'terminal', terminal: { outcome: 'failed' } })
+    expect(failed.pending).toEqual([])
+    expect(failed.unanswered).toBeUndefined()
+    expect(failed.awaitingPerson).toBeUndefined()
+    expect(judgeRunStart(failed, 'interactive')).toEqual({ kind: 'no-input' })
+    expect(pendingReasonsOf(failed)).not.toContain('inputs')
+  })
+
+  it('2. the starting batch and a handed-in input close untaken; one never handed in starts the next Run', async () => {
+    const s = await openUnattended()
+    await s.accept('second')
+    await handIn(s, 'second')
+    await s.accept('late')
+    const failed = await fail(s)
+    expect(failed.pending).toEqual(['late'])
+    expect(failed.awaitingPerson).toBeUndefined()
+    expect(judgeRunStart(failed, 'interactive')).toEqual({ kind: 'eligible', initial: ['late'] })
+    expect(pendingReasonsOf(failed)).toContain('inputs')
+  })
+
+  it('3. every failed Run closes its own starting batch, so the Runs end with the inputs', async () => {
+    const s = await openUnattended()
+    await s.accept('late')
+    await fail(s)
+    await s.start('second-start')
+    const again = await fail(s)
+    expect(again.pending).toEqual([])
+    expect(judgeRunStart(again, 'interactive')).toEqual({ kind: 'no-input' })
+  })
+
+  it('4. an input sent after the failure starts a Run with that input alone', async () => {
+    const s = await openUnattended()
+    await fail(s)
+    await s.accept('second')
+    expect(judgeRunStart(await s.read(), 'interactive')).toEqual({
+      kind: 'eligible',
+      initial: ['second'],
+    })
+  })
+
+  it('5. an input held for the end of the Run may be handed in once it failed', async () => {
+    const s = await openUnattended()
+    succeeded(
+      await s.commit({
+        kind: 'accept',
+        input: {
+          ...s.base,
+          operation: operationId('accept-held'),
+          value: { ...ordinaryInput('held'), afterRun: true },
+        },
+      }),
+      'accept held',
+    )
+    const failed = await fail(s)
+    expect(failed.pending).toEqual(['held'])
+    expect(failed.deferredInputs ?? []).toEqual([])
+    expect(judgeRunStart(failed, 'interactive')).toEqual({ kind: 'eligible', initial: ['held'] })
   })
 })

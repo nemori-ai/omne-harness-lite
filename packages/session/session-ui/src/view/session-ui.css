@@ -1,5 +1,6 @@
 @import '@omne-harness/ui-kit/layers.css';
 @import './preview-tabs.css';
+@import './call-places.css';
 
 @layer omne-builtin {
   .omne-session-sidebar {
@@ -385,7 +386,7 @@
     position: absolute;
     z-index: 1;
     top: 0;
-    left: 0;
+    left: max(0px, (100% - var(--spacing) * 185) / 2);
     padding-block: var(--omne-space-inline);
     background: var(--omne-surface-page);
     color: var(--omne-ink-muted);
@@ -634,6 +635,120 @@
     margin: 0;
     font-family: var(--omne-font-mono);
   }
+  .omne-session-main:has(> .omne-session-carrier) {
+    max-width: calc(
+      var(--omne-measure-decision) + var(--omne-dialog-width) + var(--omne-space-section)
+    );
+  }
+  .omne-session-carrier {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-block);
+    min-width: 0;
+    padding-block: var(--omne-space-block);
+  }
+  .omne-session-carrier-head {
+    display: flex;
+    justify-content: flex-end;
+    min-height: var(--omne-control-height);
+  }
+  .omne-session-carrier-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--omne-space-section);
+    min-width: 0;
+  }
+  .omne-session-carrier-body > .omne-session-loop {
+    flex: 2 1 var(--omne-measure-decision);
+  }
+  .omne-session-carrier-stop {
+    display: flex;
+    flex: 1 1 calc(var(--spacing) * 80);
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
+  .omne-session-carrier-title {
+    margin: 0;
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-body);
+    font-weight: var(--omne-weight-strong);
+  }
+  .omne-session-carrier-hint {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-session-carrier-call {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+  }
+  .omne-session-loop {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-block);
+    min-width: 0;
+  }
+  .omne-session-children {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    padding-inline-start: var(--omne-space-inline);
+    border-inline-start: var(--omne-rule-width) solid var(--omne-line);
+  }
+  .omne-session-children-title,
+  .omne-session-children-station {
+    margin: 0;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-session-children-rows {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .omne-session-child,
+  .omne-session-children-group {
+    min-width: 0;
+  }
+  .omne-session-child-row {
+    display: flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
+  .omne-session-child-trigger {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: 0;
+  }
+  .omne-session-child-title {
+    flex: 0 1 auto;
+    overflow: hidden;
+    color: var(--omne-ink-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-session-child-body {
+    padding-inline-start: var(--omne-space-block);
+  }
+  .omne-session-children-drop {
+    position: absolute;
+    top: calc(var(--omne-space-inline) * -0.375);
+    inset-inline-start: calc(var(--omne-rule-width) / -2 - var(--omne-space-inline) * 0.375);
+    width: calc(var(--omne-space-inline) * 0.75);
+    aspect-ratio: 1;
+    border-radius: var(--omne-radius-pill);
+    background: var(--omne-ink-primary);
+    pointer-events: none;
+    transition: translate var(--omne-motion-layout) var(--omne-motion-ease-enter);
+  }
   /* The hint at the end of the transcript is a receipt-weight line: caption size, muted, no frame; pressing it opens 后台. */
   .omne-background-hint {
     align-self: flex-start;
@@ -643,37 +758,95 @@
     font-weight: var(--omne-weight-regular);
   }
   /* The reading column: at most 740 at the standard size, drawn at the size step, centred in what the side content
-   leaves (conversation.css `.conversation-main`). What leads it under the heading's hairline, when it is not the
+   leaves (conversation.css `.conversation-main`). The main track spans what the side content leaves; everything in it
+   but the transcript stands in the column, a box that reaches out by a margin taking that margin back in its width. What leads it under the heading's hairline, when it is not the
    transcript, stands as far below the line as the transcript's first row does. */
   .omne-session-main {
     position: relative;
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: var(--omne-space-inline);
     width: 100%;
-    max-width: calc(var(--spacing) * 185);
     min-height: 0;
-    margin: 0 auto;
+  }
+  .omne-session-main > *,
+  .omne-session-main :where(.omne-call-flow, .omne-call-deck) > * {
+    width: min(100%, calc(var(--spacing) * 185));
   }
   .omne-session-main > :first-child:not(.omne-conversation) {
     margin-top: calc(var(--spacing) * 2);
   }
-  /* The page's one scrolling face. Its scroller reaches out past the column by the bar's gutter and by the room a
-   hover fill and a focus ring need, and takes that room back as its padding, so rows land on the column's edges
-   where the composer stands (conversation.css `.conversation-transcript-frame`, `.conversation-transcript`: inset
-   6, top 8, bottom 24, floor 160, drawn at the size step). In a short window its floor gives way first, so the
-   whole composer keeps its room. */
+  /* The page's one scrolling face. Its scroller spans the conversation area out to the page's edges, past the page's
+   inline padding, so its bar stands at the edge of the area and the wheel turns it anywhere in the area; beside
+   docked side content it ends at the main track. It takes what it reaches back as its padding, so rows land on the
+   column's edges where the composer stands (conversation.css `.conversation-transcript`: top 8, bottom 24, floor
+   160, drawn at the size step). In a short window its floor gives way first, so the whole composer keeps its room. */
   .omne-conversation {
     position: relative;
     display: flex;
     flex-direction: column;
     flex: 1 1 0;
+    align-self: stretch;
+    width: auto;
     min-height: min(calc(var(--spacing) * 40), 15dvh);
-    margin-inline: calc(-1 * (var(--omne-scrollbar-size) + var(--spacing) * 1.5));
+    margin-inline: calc(var(--spacing) * -10);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable both-edges;
-    padding: calc(var(--spacing) * 2) calc(var(--spacing) * 1.5) calc(var(--spacing) * 6);
+    padding-block: calc(var(--spacing) * 2) calc(var(--spacing) * 6);
+    padding-inline: calc(
+      var(--spacing) * 10 - var(--omne-scrollbar-size) + max(0px, (100% - var(--spacing) * 185) / 2)
+    );
+  }
+  .omne-session-body:has(> .omne-session-side[data-presentation='docked'][data-open='true'])
+    .omne-conversation {
+    margin-inline-end: calc(-1 * (var(--omne-scrollbar-size) + var(--spacing) * 1.5));
+    padding-inline-end: calc(var(--spacing) * 1.5 + max(0px, (100% - var(--spacing) * 185) / 2));
+  }
+  /* Straight above the composer's sheet the transcript reaches down to the sheet, with no gap between them, and its
+   rows fade out over its end padding, fast at first: no edge cuts a row above the sheet, and the fade asks nothing
+   of the sheet's corners. The bar keeps its ink. */
+  .omne-conversation:has(
+      + .omne-conversation-end + .omne-call-deck > :is(.omne-composer, .omne-call-bar):first-child
+    ) {
+    margin-bottom: calc(var(--spacing) * -3);
+    mask:
+      linear-gradient(black, black) right / var(--omne-scrollbar-size) 100% no-repeat,
+      linear-gradient(
+        to bottom,
+        black calc(100% - var(--spacing) * 6),
+        color-mix(in srgb, black 40%, transparent) calc(100% - var(--spacing) * 4),
+        color-mix(in srgb, black 10%, transparent) calc(100% - var(--spacing) * 2),
+        transparent
+      );
+  }
+  /* The way back to the end: a round button over the foot of the transcript, its lower half in the fade above the
+   sheet. It stands outside the transcript, so the fade does not take it, takes no room of its own, and shows only
+   once the reader is away from the end. */
+  .omne-conversation-end {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: none;
+    justify-content: center;
+    height: 0;
+    margin-top: calc(-1 * var(--omne-space-inline));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
+  }
+  .omne-conversation-end[data-shown='true'] {
+    opacity: 1;
+  }
+  .omne-conversation-end > button {
+    translate: 0 calc(-100% + var(--spacing));
+    border-radius: var(--omne-radius-pill);
+    background: var(--omne-surface-overlay);
+    box-shadow: var(--omne-elevation-hairline);
+  }
+  .omne-conversation-end[data-shown='true'] > button {
+    pointer-events: auto;
   }
   /* What waits at the end of the transcript (the cards, the background line): in the column, scrolling with the
    transcript, never inside itself. The transcript's own padding is the room a raised edge and its ring need (S15). */
@@ -695,6 +868,7 @@
     margin: calc(-1 * var(--omne-ring-room)) 0 calc(-1 * var(--omne-ring-room))
       calc(var(--spacing) * -1.5);
     padding: var(--omne-ring-room) 0 var(--omne-ring-room) calc(var(--spacing) * 1.5);
+    width: calc(min(100%, calc(var(--spacing) * 185)) + var(--spacing) * 1.5);
     overflow-y: auto;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
@@ -839,6 +1013,78 @@
     flex: 1;
     height: 1px;
     background: var(--omne-line-subtle);
+  }
+  /* A live call's transcript: the head in caption, each line in the bubble of its side (the person's on the right),
+   its moment in the call before the words; a gap or a hand-over is a caption line. */
+  /* One call in the transcript: a light stretch of lines under one head, a hairline down its side to hold it
+   together. A line is when, who, and the words; nobody's words sit in a bubble here. */
+  .omne-call {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--omne-space-inline) / 2);
+    max-width: var(--omne-measure-reading);
+  }
+  .omne-call-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--omne-space-block);
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-wrapped);
+  }
+  .omne-call-head .omne-call-fold,
+  .omne-call-head .omne-call-fold * {
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  .omne-call-end[data-tone='danger'] {
+    color: var(--omne-danger-ink);
+  }
+  .omne-call-lines {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--omne-space-inline) / 2);
+    margin: 0 0 0 calc(var(--spacing) * 1.75);
+    padding: calc(var(--omne-space-inline) / 2) 0 calc(var(--omne-space-inline) / 2)
+      var(--omne-space-block);
+    box-shadow: inset 1px 0 0 var(--omne-line-subtle);
+    list-style: none;
+  }
+  .omne-call-lines:empty {
+    display: none;
+  }
+  .omne-call-line,
+  .omne-call-note {
+    display: grid;
+    grid-template-columns: 2.75em 3.25em minmax(0, 1fr);
+    align-items: baseline;
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-wrapped);
+    overflow-wrap: anywhere;
+  }
+  .omne-call-who,
+  .omne-call-at {
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-call-at {
+    font-variant-numeric: tabular-nums;
+  }
+  .omne-call-line[data-role='user'] .omne-call-who {
+    color: var(--omne-ink-primary);
+    font-weight: var(--omne-weight-strong);
+  }
+  .omne-call-words {
+    min-width: 0;
+  }
+  .omne-call-note .omne-call-words {
+    grid-column: 3;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
   }
   .omne-session-reply-receipt {
     margin: 0;

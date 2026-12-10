@@ -272,7 +272,7 @@ export async function openWorld(
         'domains',
         `${Buffer.from(combination.transactionDomain).toString('hex')}.sqlite`,
       )
-      const db = new DatabaseSync(path, { readOnly: true })
+      const db = new DatabaseSync(path, { readOnly: true, timeout: 5000 })
       try {
         return db.prepare(sql).all()
       } finally {

@@ -12,6 +12,7 @@ import { SendLifetime } from './send/lifetime.ts'
 import { createAttemptRunner, refused, unavailable, type SendAttempt } from './send/attempt.ts'
 import type { ModelSendBoundaryOptions } from './send/types.ts'
 import { createCostLookup } from './send/cost-lookup.ts'
+import { createJobPorts } from './send/job.ts'
 export type {
   CredentialSelection,
   ModelSendBoundaryOptions,
@@ -74,6 +75,7 @@ export function createModelSendBoundary<P>(
   })
   return {
     lookupCost: createCostLookup(options),
+    ...createJobPorts(options),
     async send(demand, signal) {
       let input: SendDemand<P>
       try {
@@ -111,7 +113,9 @@ export function createModelSendBoundary<P>(
         attempts.set(id, attempt)
       }
       attempt.busy = true
-      return perform(id, attempt)
+      const result = await perform(id, attempt)
+      if (result.kind === 'not-started') attempt.device?.notOpened('unreachable')
+      return result
     },
   }
 }

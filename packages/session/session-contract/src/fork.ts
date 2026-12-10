@@ -6,7 +6,7 @@ export type ForkPoint = Readonly<{ epoch: string; upper: string; position: strin
 
 export type SessionFork = Readonly<{ source: SessionId; point: ForkPoint }>
 
-/** What the source shows at a point: `rows` and `next` of its epoch (null: no such epoch, no next row). */
+/** What the source shows at a point: `rows` and `next` of its epoch (null: none), and if its calls are `settled`. */
 export type ForkFacts = Readonly<{
   rows: string | null
   next: Message['role'] | null
@@ -15,6 +15,7 @@ export type ForkFacts = Readonly<{
   /** No entry of the rows up to `upper` lies above this position. */
   floor: string
   tail: string
+  settled?: boolean
 }>
 
 export type ForkPointJudgment = 'boundary' | 'unknown-epoch' | 'out-of-bounds' | 'not-a-boundary'
@@ -31,12 +32,13 @@ function withinBounds(point: ForkPoint, facts: ForkFacts & { rows: string }): bo
   )
 }
 
-/** A point is legal on a request boundary: before an assistant message, or the whole view of an idle source. */
+/** A point is legal before an assistant message, after answered calls and before no result, or idle and whole. */
 export function judgeForkPoint(point: ForkPoint, facts: ForkFacts): ForkPointJudgment {
   const { rows } = facts
   if (rows === null) return 'unknown-epoch'
   if (!withinBounds(point, { ...facts, rows })) return 'out-of-bounds'
   if (facts.next === 'assistant') return 'boundary'
+  if (facts.settled === true && facts.next !== 'tool') return 'boundary'
   const idleWhole = facts.next === null && point.upper === rows && facts.current && !facts.running
   return idleWhole ? 'boundary' : 'not-a-boundary'
 }

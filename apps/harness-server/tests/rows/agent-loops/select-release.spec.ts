@@ -77,7 +77,7 @@ describe('selecting a loop on the release tree', () => {
         ).toEqual({ outcome: 'no-change', body: { loop: 'careful' } })
         expect(await client['select-loop']({ ...target, controlId: 'c-3', loop: 'nope' })).toEqual({
           outcome: 'invalid',
-          body: { reason: 'unknown-name', detail: null },
+          body: { reason: 'unknown-name', detail: null, refusal: 'unknown-name' },
         })
         expect(await selected()).toBe('careful')
 
@@ -92,6 +92,7 @@ describe('selecting a loop on the release tree', () => {
             candidates: [
               { value: 'careful', title: 'Asks the model and replies.', current: true },
               { value: 'default', title: '官方环' },
+              { value: 'live', title: '通话' },
             ],
           },
         })

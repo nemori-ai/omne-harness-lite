@@ -1,8 +1,14 @@
-import { mediaPending, mediaRead, nativeParsing, type MediaView } from '../media.ts'
+import {
+  mediaPlanned,
+  mediaRead,
+  nativeParsing,
+  type MediaView,
+  type OmittedBlocks,
+} from '../media.ts'
 import { sealJson, type JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
-  AssembledModelInput,
+  AssembledContent,
   LlmModelRequest,
   MeterRepresentation,
   ModelProfile,
@@ -15,6 +21,7 @@ import type {
 import type { ProviderDiagnostic, TransportDispatch } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { PiMaterializedMedia } from '../family.ts'
+import { OUTPUT_NAME } from '../chat-completions/gateway.ts'
 import { bool, finite, lexeme, list, object, text } from '../chat-completions/json.ts'
 import { planParameters } from '../chat-completions/parameters.ts'
 import {
@@ -60,6 +67,16 @@ function parameterMembers(
         continue
       case 'reasoning.effort':
         reasoning['effort'] = text(param.value)
+        continue
+      case 'response_format':
+        members['text'] = object({
+          format: object({
+            type: text('json_schema'),
+            name: text(OUTPUT_NAME),
+            strict: bool(true),
+            schema: param.value,
+          }),
+        })
         continue
       default:
         return { failure: { kind: 'unsupported', field: param.field, adapter: context.adapter } }
@@ -162,7 +179,7 @@ function shown(
 type PlanInput = Readonly<{
   profile: ModelProfile<'llm'>
   supplier: Supplier
-  assembled: AssembledModelInput
+  assembled: AssembledContent
 }>
 
 export function responsesParameters(
@@ -203,7 +220,7 @@ export function planResponses(
   const declared = declaredParameters(context, input)
   if (!('ok' in declared)) return declared
   const { declaration, parameters } = declared.ok
-  const media = mediaPending()
+  const media = mediaPlanned(assembled, context.images)
   const projection = projectResponses({
     record: context.record,
     adapter: context.adapter,
@@ -236,6 +253,7 @@ export function encodeResponses(
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
     resent: TransportDispatch['resent']
+    omitted?: OmittedBlocks
   }>,
 ): Outcome<
   Readonly<{
@@ -248,7 +266,7 @@ export function encodeResponses(
   TransportFailure
 > {
   const { request } = input
-  const media = mediaRead(input.media)
+  const media = mediaRead(input.media, input.omitted)
   const projection = projectResponses({
     record: context.record,
     adapter: context.adapter,

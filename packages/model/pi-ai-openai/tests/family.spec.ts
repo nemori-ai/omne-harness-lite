@@ -1,17 +1,37 @@
 import { describe, expect, it } from 'vitest'
+import { writeJsonText } from '@omne-harness/json-text'
 import { composeFamilies, recordAdoption } from '@omne-harness/pi-ai-transport'
+import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
 import {
   createOpenAiFamily,
   OPENAI_OWNER,
   OPENAI_RECORDS,
   openAiTokenizerResources,
+  type OpenAiFamilyConfig,
   type OpenAiRecord,
 } from '@omne-harness/pi-ai-openai'
-import { bindingOf, CONFIG, FAMILY, recordNamed, supplierOf } from './support/openai.ts'
+import { defineOpenAiFamily } from '@omne-harness/pi-ai-openai/testing'
+import {
+  bindingOf,
+  CONFIG,
+  encodeInput,
+  FAMILY,
+  fixedRequest,
+  LAB_FAMILY,
+  supplierOf,
+  tool,
+} from './support/openai.ts'
+import {
+  LAB_CHAT as LAB,
+  LAB_OWNER,
+  LAB_RECORDS,
+  LAB_RESPONSES,
+  labEfforts,
+} from './support/lab.ts'
 
 const RECORDS: readonly OpenAiRecord[] = OPENAI_RECORDS
-const SOL = recordNamed('openai/gpt-5.6-sol')
-const ASTRA = recordNamed('openai/gpt-6-astra')
+const labFamily = (config: OpenAiFamilyConfig) =>
+  defineOpenAiFamily(LAB_OWNER, LAB_RECORDS, config, labEfforts)
 const live = () => new AbortController().signal
 
 describe('createOpenAiFamily', () => {
@@ -29,6 +49,48 @@ describe('createOpenAiFamily', () => {
   })
 })
 
+describe('defineOpenAiFamily', () => {
+  it('binds the records it is given under the owner it is given: adoption, meter and rules', async () => {
+    const binding = await bindingOf(LAB)
+    try {
+      expect(binding.adoption).toEqual(recordAdoption(LAB_OWNER, LAB))
+      expect(binding.counting.meter).toEqual(componentAdoption(LAB_OWNER, LAB, 'meter'))
+      const request = fixedRequest(LAB, { tools: [tool('lookup', { kind: 'string', value: 'x' })] })
+      expect(binding.encode(encodeInput(request))).toEqual({
+        failure: {
+          kind: 'unsupported',
+          field: '/tools/0/argumentsSchema',
+          adapter: recordAdoption(LAB_OWNER, LAB),
+        },
+      })
+    } finally {
+      await binding.release()
+    }
+  })
+
+  it('binds the effort mapping it is given: xhigh goes out only when the mapping holds it', async () => {
+    const request = fixedRequest(LAB, {
+      parameters: [{ kind: 'reasoning-effort', value: 'xhigh' }],
+    })
+    const withXhigh = (record: OpenAiRecord) => ({ ...labEfforts(record), xhigh: 'xhigh' as const })
+    for (const [efforts, effort] of [
+      [labEfforts, null],
+      [withXhigh, 'xhigh'],
+    ] as const) {
+      const family = defineOpenAiFamily(LAB_OWNER, LAB_RECORDS, CONFIG, efforts)
+      const acquired = await composeFamilies([family]).acquire(supplierOf(LAB), live())
+      if (!('ok' in acquired)) throw new Error(JSON.stringify(acquired.failure))
+      const encoded = acquired.ok.encode(encodeInput(request))
+      await acquired.ok.release()
+      if (effort === null) expect(encoded).toMatchObject({ failure: { kind: 'unsupported' } })
+      else {
+        if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded.failure))
+        expect(JSON.parse(writeJsonText(encoded.ok.body)).reasoning.effort).toBe(effort)
+      }
+    }
+  })
+})
+
 describe('acquire', () => {
   it.each(RECORDS.map(record => [record.name, record] as const))(
     '%s gives one binding for exactly its supplier and adoption',
@@ -43,12 +105,11 @@ describe('acquire', () => {
       expect(binding.mediaLimits(picture)).toEqual({
         mediaTypes: record.wire.image?.mediaTypes,
         maxBytes: 4_194_304,
-        image: null,
+        image: { maxWidth: 2000, maxHeight: 2000 },
       })
+      const file = 'file' in record.wire ? record.wire.file : undefined
       expect(binding.mediaLimits({ ...picture, mediaType: 'application/pdf' })).toEqual(
-        record.name === 'openai/gpt-5.6-luna'
-          ? { mediaTypes: ['application/pdf'], maxBytes: 33_554_432, image: null }
-          : null,
+        file === undefined ? null : { ...file, image: null },
       )
       expect(binding.mediaLimits({ ...picture, mediaType: 'audio/wav' })).toBeNull()
       expect(binding.counting).toBe(binding.meter.basis)
@@ -63,12 +124,12 @@ describe('acquire', () => {
   )
 
   it.each([
-    ['openai/gpt-6-astra', 'responses', 'openai-responses-items-v1'],
-    ['openai/gpt-5.6-sol', 'chat-completions', 'openai-responses-v1'],
+    [LAB_RESPONSES.name, LAB_RESPONSES, 'responses', 'openai-responses-items-v1'],
+    [LAB.name, LAB, 'chat-completions', 'openai-responses-v1'],
   ] as const)(
     '%s binds the interface its record names: %s, with its reasoning format',
-    async (name, endpoint, format) => {
-      const binding = await bindingOf(recordNamed(name))
+    async (_name, record, endpoint, format) => {
+      const binding = await bindingOf(record)
       expect(binding.endpoint).toBe(endpoint)
       expect(binding.replayFormat).toBe(format)
       await binding.release()
@@ -76,32 +137,32 @@ describe('acquire', () => {
   )
 
   it('an adoption that no record has is not installed; no name or prefix matches it', async () => {
-    const contributions = composeFamilies([FAMILY])
-    const supplier = supplierOf(SOL)
+    const contributions = composeFamilies([LAB_FAMILY])
+    const supplier = supplierOf(LAB)
     for (const adoption of [
-      { ...supplier.adoption, name: 'openai/gpt-5.6-sol-mini' },
+      { ...supplier.adoption, name: `${LAB.name}-mini` },
       { ...supplier.adoption, revision: '2' },
       { ...supplier.adoption, digest: '0'.repeat(64) },
     ])
       expect(await contributions.acquire({ ...supplier, adoption }, live())).toEqual({
         failure: {
           kind: 'unavailable',
-          dependency: OPENAI_OWNER,
+          dependency: LAB_OWNER,
           diagnostic: 'adoption-not-installed',
         },
       })
   })
 
   it('a supplier whose model differs from the record is invalid', async () => {
-    const supplier = { ...supplierOf(SOL), model: 'openai/gpt-5.6-terra' }
-    expect(await composeFamilies([FAMILY]).acquire(supplier, live())).toEqual({
+    const supplier = { ...supplierOf(LAB), model: 'lab/another-model' }
+    expect(await composeFamilies([LAB_FAMILY]).acquire(supplier, live())).toEqual({
       failure: { kind: 'invalid', field: 'supplier.model', reason: 'route-mismatch' },
     })
   })
 
   it('a tokenizer definition other than the records name is unavailable', async () => {
     const resources = openAiTokenizerResources()
-    const family = createOpenAiFamily({
+    const family = labFamily({
       ...CONFIG,
       tokenizer: {
         ...resources,
@@ -111,26 +172,26 @@ describe('acquire', () => {
         },
       },
     })
-    expect(await composeFamilies([family]).acquire(supplierOf(SOL), live())).toEqual({
+    expect(await composeFamilies([family]).acquire(supplierOf(LAB), live())).toEqual({
       failure: {
         kind: 'unavailable',
-        dependency: OPENAI_OWNER,
+        dependency: LAB_OWNER,
         diagnostic: 'tokenizer-definition-mismatch',
       },
     })
   })
 
   it('an executor that cannot acquire the tokenizer reports unavailable, never another encoding', async () => {
-    const family = createOpenAiFamily({
+    const family = labFamily({
       ...CONFIG,
       executor: {
         acquire: () => ({ failure: { kind: 'unavailable', diagnostic: 'provider-down' } }),
       },
     })
-    expect(await composeFamilies([family]).acquire(supplierOf(SOL), live())).toEqual({
+    expect(await composeFamilies([family]).acquire(supplierOf(LAB), live())).toEqual({
       failure: {
         kind: 'unavailable',
-        dependency: OPENAI_OWNER,
+        dependency: LAB_OWNER,
         diagnostic: 'tokenizer-unavailable',
       },
     })
@@ -139,9 +200,11 @@ describe('acquire', () => {
   it('an acquire that is cancelled before it starts calls nothing and is unavailable', async () => {
     const controller = new AbortController()
     controller.abort()
-    expect(await composeFamilies([FAMILY]).acquire(supplierOf(SOL), controller.signal)).toEqual({
-      failure: { kind: 'unavailable', dependency: OPENAI_OWNER, diagnostic: 'cancelled' },
-    })
+    expect(await composeFamilies([LAB_FAMILY]).acquire(supplierOf(LAB), controller.signal)).toEqual(
+      {
+        failure: { kind: 'unavailable', dependency: LAB_OWNER, diagnostic: 'cancelled' },
+      },
+    )
   })
 
   it('an acquire that is cancelled while the family works gives no binding', async () => {
@@ -149,8 +212,8 @@ describe('acquire', () => {
     const signal: AbortSignal = Object.create(AbortSignal.prototype, {
       aborted: { get: () => reads++ > 0 },
     })
-    expect(await composeFamilies([FAMILY]).acquire(supplierOf(SOL), signal)).toEqual({
-      failure: { kind: 'unavailable', dependency: OPENAI_OWNER, diagnostic: 'cancelled' },
+    expect(await composeFamilies([LAB_FAMILY]).acquire(supplierOf(LAB), signal)).toEqual({
+      failure: { kind: 'unavailable', dependency: LAB_OWNER, diagnostic: 'cancelled' },
     })
   })
 })
@@ -158,7 +221,7 @@ describe('acquire', () => {
 it('forwards the signal and propagates tokenizer cleanup failure from binding release', async () => {
   const controller = new AbortController()
   const entered: AbortSignal[] = []
-  const family = createOpenAiFamily({
+  const family = labFamily({
     ...CONFIG,
     executor: {
       acquire(definition, signal) {
@@ -177,20 +240,20 @@ it('forwards the signal and propagates tokenizer cleanup failure from binding re
       },
     },
   })
-  const acquired = await composeFamilies([family]).acquire(supplierOf(SOL), controller.signal)
+  const acquired = await composeFamilies([family]).acquire(supplierOf(LAB), controller.signal)
   if ('failure' in acquired) throw new Error(JSON.stringify(acquired.failure))
   expect(entered).toEqual([controller.signal])
   await expect(acquired.ok.release()).rejects.toThrow('tokenizer-unavailable')
 })
 
 it.each([
-  ['chat-completions', SOL],
-  ['Responses', ASTRA],
+  ['chat-completions', LAB, labFamily],
+  ['Responses', LAB_RESPONSES, labFamily],
 ] as const)(
   'releases an acquired tokenizer when the %s binding constructor rejects its decoder limits',
-  async (_engine, record) => {
+  async (_engine, record, define) => {
     let releases = 0
-    const family = createOpenAiFamily({
+    const family = define({
       ...CONFIG,
       limits: { ...CONFIG.limits, maxReasoningText: 0 },
       executor: {

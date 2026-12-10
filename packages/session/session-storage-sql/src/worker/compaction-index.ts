@@ -1,7 +1,13 @@
-import { indexCompactionCall, openCompactionCalls } from './compaction-calls.ts'
+import {
+  closeCompactionCall,
+  indexCompactionCall,
+  openCompactionCalls,
+} from './compaction-calls.ts'
 import {
   isAcceptedInputRecord,
   requiredWorkEntries,
+  settledInBackground,
+  type ConsumptionId,
   type HistoryEntry,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
@@ -95,7 +101,12 @@ export function writeCompactionIndex(
     )
     if (row !== undefined) open.add(text(row['entry']))
   }
-  for (const entry of openCompactionCalls(port, { tenant, session })) open.add(entry)
+  // The outcome of a backgrounded call comes in as an input: once Session settles the call, the
+  // results the index still counts never pair with it, so it protects nothing and its row closes.
+  for (const call of openCompactionCalls(port, { tenant, session }))
+    if (settledInBackground(snapshot, call.consumption as ConsumptionId))
+      closeCompactionCall(port, { tenant, session }, call.consumption)
+    else for (const entry of call.entries) open.add(entry)
   port.execute(
     `INSERT INTO sl_compaction_head (tenant, session, covered, origin, protection, last_user)
     VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (tenant, session) DO UPDATE SET

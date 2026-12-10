@@ -10,6 +10,20 @@ export type StorageScope =
   | Readonly<{ kind: 'tenant'; tenant: string }>
   | Readonly<{ kind: 'system' }>
 
+export type HoldAnswer =
+  | Readonly<{ kind: 'opened'; epoch: number; took?: string }>
+  | Readonly<{ kind: 'held'; epoch: number; owner: string }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+export type HoldDomain = (domain: DomainRef) => Promise<HoldAnswer>
+
+/** The epoch this process holds the domain at now, or nothing: asking claims nothing. */
+export type HeldEpoch = (domain: DomainRef) => number | undefined
+
+export type LockedFile = Readonly<{ dev: number; ino: number }>
+
+export type HeldFile = (domain: DomainRef) => LockedFile | undefined
+
 export type DomainRef = Readonly<{
   scope: StorageScope
   transactionDomain: string
@@ -39,7 +53,12 @@ export type CommitRequestV2 = Readonly<{
   releases?: readonly SqlIdentity[]
 }>
 
-export type CommitOptions = Readonly<{ signal?: AbortSignal; share?: string }>
+export type CommitOptions = Readonly<{
+  signal?: AbortSignal
+  share?: string
+  /** The hold this write acts under: a commit whose epoch is no longer the lease answers unknown. */
+  epoch?: number
+}>
 
 export type FailureCategory =
   | 'participant_reported'
@@ -410,7 +429,6 @@ export type StorageParticipantCount = Readonly<{
   bytes?: number
 }>
 
-/** Only a provider told to count statements gives these; `plan` is the plan SQLite chose the first time it saw the text. */
 export type StorageStatementCount = Readonly<{
   domain: string
   owner: string
@@ -429,6 +447,13 @@ export type StorageQueryCount = Readonly<{ domain: string; answered: number; unk
 
 export type StorageSyncCount = Readonly<{ domain: string; synced: number; failed: number }>
 
+export type StorageWriterCount = Readonly<{
+  domain: string
+  opened: number
+  yielded: number
+  idled: number
+}>
+
 /** What a provider counted at its port since it was created. The counts only grow; a reader takes two and subtracts. */
 export type StorageReadings = Readonly<{
   reads: readonly StorageReadCount[]
@@ -437,6 +462,7 @@ export type StorageReadings = Readonly<{
   queries: readonly StorageQueryCount[]
   syncs: readonly StorageSyncCount[]
   statements?: readonly StorageStatementCount[]
+  writers?: readonly StorageWriterCount[]
 }>
 
 export type StorageSyncResult =

@@ -1,7 +1,12 @@
 import { mkdir, rm, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { isOwnerDomain } from '@omne-harness/sql-contract'
-import type { CloseLeasePort, SqlMaterialCatalog, StorageScope } from '@omne-harness/sql-contract'
+import type {
+  CloseLeasePort,
+  SqlMaterialCatalog,
+  StorageScope,
+  StorageWriterCount,
+} from '@omne-harness/sql-contract'
 import { claimWriter, releaseWriter } from './claims.ts'
 import { domainFileOf } from './domain-file.ts'
 import type { ReportLatch } from './close.ts'
@@ -9,6 +14,7 @@ import type { SqliteStorageConfig } from './config.ts'
 import type { Durability } from './durability.ts'
 import { scopeKey } from './fields.ts'
 import type {
+  FileIdentity,
   OpenReply,
   RegistrationSpec,
   SettleReply,
@@ -39,6 +45,10 @@ export const WRITE_SET_LOST = 'write_set_lost'
 /** What the control side knows of the write set of a domain, from what its writer said last. */
 type WriteSetState = { open: boolean; flight: Promise<string | null> | null }
 
+const setAtRest = (writeSet: WriteSetState): boolean => !writeSet.open && writeSet.flight === null
+
+type Left = 'yielded' | 'idled'
+
 type LiveWorker = {
   readonly domain: string
   readonly leaseName: string
@@ -55,6 +65,7 @@ export type ReadyDomain = {
   readonly leaseName: string
   readonly wal: { state: WalState }
   readonly writeSet: WriteSetState
+  readonly file: FileIdentity | undefined
 }
 
 export type VerifiedDomain = Readonly<{ domain: string; scope: StorageScope }>
@@ -97,6 +108,24 @@ async function presence(file: string): Promise<Presence> {
 
 const seenMissing = (seen: Presence): seen is SeenMissing => seen.kind === 'missing'
 
+type Opened = Readonly<{
+  domain: string
+  before: Presence
+  create: RegistrationSpec | null
+  client: WriterClient | null
+  reply: OpenReply
+  leaseName: string
+  wal: { state: WalState }
+  writeSet: WriteSetState
+}>
+
+export function notOpened(reply: Exclude<OpenReply, { kind: 'quarantined' }>): OpenOutcome {
+  if (reply.kind === 'absent') return { kind: 'absent' }
+  if (reply.kind === 'unknown') return { kind: 'unknown', diagnostic: reply.diagnostic }
+  if (reply.kind === 'ready') return { kind: 'failed', diagnostic: 'worker_unavailable' }
+  return { kind: 'failed', diagnostic: reply.diagnostic }
+}
+
 export class Domains {
   private readonly entries = new Map<string, Entry>()
   private readonly config: SqliteStorageConfig
@@ -108,11 +137,19 @@ export class Domains {
   private readonly workers = new Map<string, LiveWorker>()
   private workerGeneration = 0
   private reserved = 0
+  private limit: number
+  private pressed = 0
+  private pressedNow = 0
+  private readerStarved = false
+  private readonly heldAt = new Map<string, number>()
   private readonly holds = new Map<string, number>()
   private readonly lastHeld = new Map<string, number>()
   private holdClock = 0
   private readonly departing = new Map<string, Promise<void>>()
   private readonly verified = new Map<string, VerifiedDomain>()
+  private readonly resting = new Map<string, NodeJS.Timeout>()
+  private readonly opened = new Map<string, number>()
+  private readonly left = new Map<string, Record<Left, number>>()
 
   constructor(
     config: SqliteStorageConfig,
@@ -123,6 +160,7 @@ export class Domains {
   ) {
     this.hooks = hooks
     this.config = config
+    this.limit = config.maxWorkers
     this.catalog = catalog
     this.leases = leases
     this.lifecycle = lifecycle
@@ -155,34 +193,108 @@ export class Domains {
     return () => {
       if (!held) return
       held = false
+      this.heldAt.set(domain, this.heldNow())
       const left = (this.holds.get(domain) ?? 1) - 1
-      if (left > 0) this.holds.set(domain, left)
-      else this.holds.delete(domain)
+      if (left > 0) return void this.holds.set(domain, left)
+      this.holds.delete(domain)
+      this.restUntilIdle(domain)
     }
+  }
+
+  opens(domain: string): number {
+    return this.opened.get(domain) ?? 0
+  }
+
+  private restUntilIdle(domain: string): void {
+    const idleMs = this.config.writerIdleMs ?? 0
+    if (idleMs === 0 || this.lifecycle.closing || !isOwnerDomain(domain)) return
+    clearTimeout(this.resting.get(domain))
+    const timer = setTimeout(() => {
+      this.resting.delete(domain)
+      const entry = this.entries.get(domain)
+      if (entry?.state !== 'ready' || this.holds.has(domain)) return
+      if (!setAtRest(entry.writeSet) || entry.wal.state !== 'normal')
+        return this.restUntilIdle(domain)
+      void this.release(domain, 'idled')
+    }, idleMs)
+    timer.unref()
+    this.resting.set(domain, timer)
   }
 
   writerSlots(): number {
     return this.workers.size + this.reserved
   }
 
-  yieldIdle(except: string | null): Promise<void> | null {
-    const leaving = this.departing.values().next()
-    if (leaving.done !== true) return leaving.value
-    let victim: ReadyDomain | null = null
-    let oldest = Number.POSITIVE_INFINITY
-    for (const entry of this.entries.values()) {
-      if (entry.state !== 'ready' || entry.domain === except) continue
-      if (this.holds.has(entry.domain) || entry.wal.state !== 'normal') continue
-      const at = this.lastHeld.get(entry.domain) ?? 0
-      if (at < oldest) {
-        victim = entry
-        oldest = at
-      }
+  private pinned(domain: string): boolean {
+    const letGo = this.heldAt.get(domain) ?? -Infinity
+    return this.heldNow() - letGo < (this.config.writerPinMs ?? 0)
+  }
+
+  private heldNow(): number {
+    return /* wall-clock: operation-timing -- How long ago a writer was held is a monotonic duration. */ performance.now()
+  }
+
+  workerLimit(): number {
+    return this.limit
+  }
+
+  limitWorkers(most: number): Promise<void> {
+    const least = this.config.reservedWriterSlots + 1
+    this.limit = Math.min(Math.max(most, least), this.config.maxWorkers)
+    this.hooks.readers.slotFreed()
+    return this.trim()
+  }
+
+  readerFoundNoSlot(): void {
+    this.readerStarved = true
+  }
+
+  workerState(): Readonly<{ limit: number; used: number; waiting: number }> {
+    const waiting = this.pressed + (this.readerStarved ? 1 : 0)
+    this.pressed = this.pressedNow
+    this.readerStarved = false
+    return { limit: this.limit, used: this.writerSlots() + this.hooks.readers.count(), waiting }
+  }
+
+  private trim(): Promise<void> {
+    const fits = this.writerSlots() + this.hooks.readers.count() <= this.limit
+    if (this.lifecycle.closing || fits) return Promise.resolve()
+    return this.roomMade(null, true)?.then(() => this.trim()) ?? Promise.resolve()
+  }
+
+  private idleOldestFirst(except: string | null): ReadyDomain[] {
+    const idle = [...this.entries.values()].filter(
+      (entry): entry is ReadyDomain =>
+        entry.state === 'ready' &&
+        entry.domain !== except &&
+        !this.holds.has(entry.domain) &&
+        entry.wal.state === 'normal' &&
+        !this.pinned(entry.domain),
+    )
+    const heldAt = (entry: ReadyDomain): number => this.lastHeld.get(entry.domain) ?? 0
+    return idle.sort((left, right) => heldAt(left) - heldAt(right))
+  }
+
+  writerCounts(): StorageWriterCount[] {
+    return [...this.opened]
+      .sort(([left], [right]) => (left < right ? -1 : 1))
+      .map(([domain, opened]) => ({
+        domain,
+        opened,
+        yielded: this.left.get(domain)?.yielded ?? 0,
+        idled: this.left.get(domain)?.idled ?? 0,
+      }))
+  }
+
+  private leave({ domain, client }: ReadyDomain, why?: Left): Promise<void> {
+    if (why !== undefined) {
+      const counted = this.left.get(domain) ?? { yielded: 0, idled: 0 }
+      counted[why] += 1
+      this.left.set(domain, counted)
     }
-    if (victim === null) return null
-    const { domain, client } = victim
     this.entries.delete(domain)
     this.lastHeld.delete(domain)
+    this.heldAt.delete(domain)
     const gone = client.close().then(() => {
       if (this.departing.get(domain) === gone) this.departing.delete(domain)
     })
@@ -190,19 +302,61 @@ export class Domains {
     return gone
   }
 
+  yieldIdle(except: string | null): Promise<void> | null {
+    const leaving = this.departing.values().next()
+    if (leaving.done !== true) return leaving.value
+    const idle = this.idleOldestFirst(except)
+    const atRest = idle.find(entry => setAtRest(entry.writeSet))
+    if (atRest !== undefined) return this.leave(atRest, 'yielded')
+    const [oldest] = idle
+    return oldest === undefined ? null : this.settleWriteSet(oldest.domain).then(() => undefined)
+  }
+
+  async release(domain: string, why?: Left): Promise<boolean> {
+    await this.departing.get(domain)
+    const entry = this.entries.get(domain)
+    if (entry === undefined) return true
+    if (entry.state !== 'ready' || this.holds.has(domain) || entry.wal.state !== 'normal')
+      return false
+    if (!setAtRest(entry.writeSet)) return false
+    await this.leave(entry, why)
+    return true
+  }
+
+  private roomFor(domain: string): Promise<void> | null | 'free' {
+    const writers = this.writerSlots()
+    const full = writers + this.hooks.readers.count() >= this.limit
+    if (!full && writers < this.limit - (this.config.reservedReaderSlots ?? 0)) return 'free'
+    return this.roomMade(domain, full)
+  }
+
+  private roomMade(except: string | null, readersToo: boolean): Promise<void> | null {
+    const leaving = this.departing.values().next().value
+    return (
+      leaving ?? (readersToo ? this.hooks.readers.retireIdle() : null) ?? this.yieldIdle(except)
+    )
+  }
+
   private async takeSlot(domain: string): Promise<boolean> {
-    for (;;) {
-      if (this.lifecycle.closing) return false
-      if (this.writerSlots() + this.hooks.readers.count() < this.config.maxWorkers) {
-        this.reserved += 1
-        return true
+    let pressed = false
+    try {
+      for (;;) {
+        if (this.lifecycle.closing) return false
+        const room = this.roomFor(domain)
+        if (room === 'free') {
+          this.reserved += 1
+          return true
+        }
+        if (!pressed) {
+          pressed = true
+          this.pressed += 1
+          this.pressedNow += 1
+        }
+        if (room === null) return false
+        await room
       }
-      const room =
-        this.departing.values().next().value ??
-        this.hooks.readers.retireIdle() ??
-        this.yieldIdle(domain)
-      if (room === null) return false
-      await room
+    } finally {
+      if (pressed) this.pressedNow -= 1
     }
   }
 
@@ -262,7 +416,11 @@ export class Domains {
     const entry = this.entries.get(domain)
     if (entry?.state !== 'ready') return null
     const owned = (this.config.writeSetLingerMs ?? 0) > 0 && isOwnerDomain(domain)
-    return entry.writeSet.open || owned ? entry.client : null
+    return entry.writeSet.open || owned || this.exclusive(domain) ? entry.client : null
+  }
+
+  exclusive(domain: string): boolean {
+    return this.config.exclusiveOwnerDomains === true && isOwnerDomain(domain)
   }
 
   private noteWriteSet(domain: string, writeSet: WriteSetState, note: WriteSetNote): void {
@@ -303,23 +461,10 @@ export class Domains {
     const file = this.fileOf(domain)
     const before = await presence(file)
     const forget = (): void => void this.entries.delete(domain)
-    if (before.kind === 'unknown') {
+    const refused = await this.refusal(domain, before, create)
+    if (refused !== null) {
       forget()
-      return { kind: 'failed', diagnostic: 'domain_presence_unknown' }
-    }
-    if (before.kind === 'missing' && create === null) {
-      forget()
-      return { kind: 'absent' }
-    }
-    if (this.lifecycle.closing) {
-      forget()
-      return { kind: 'closing' }
-    }
-    if (!(await this.takeSlot(domain))) {
-      forget()
-      return this.lifecycle.closing
-        ? { kind: 'closing' }
-        : { kind: 'failed', diagnostic: 'no_worker_slot' }
+      return refused
     }
     let slotReserved = true
     const settleSlot = (): void => {
@@ -334,6 +479,7 @@ export class Domains {
       return { kind: 'failed', diagnostic: 'writer_claim_held' }
     }
     this.workerGeneration += 1
+    this.opened.set(domain, this.opens(domain) + 1)
     const leaseName = `storage/${String(this.providerGeneration)}/writer/${hex(domain)}.sqlite/${String(this.workerGeneration)}`
     let lease: object
     try {
@@ -358,6 +504,7 @@ export class Domains {
           catalog: this.catalog,
           ...this.writerLimits(),
           generation: this.workerGeneration,
+          exclusive: this.exclusive(domain),
         },
         () => {
           const current = this.entries.get(domain)
@@ -396,45 +543,72 @@ export class Domains {
       }
       return { kind: 'failed', diagnostic: 'worker_unavailable' }
     }
+    return this.settleOpen({ domain, before, create, client, reply, leaseName, wal, writeSet })
+  }
+
+  private async refusal(
+    domain: string,
+    before: Presence,
+    create: RegistrationSpec | null,
+  ): Promise<OpenOutcome | null> {
+    if (before.kind === 'unknown') return { kind: 'failed', diagnostic: 'domain_presence_unknown' }
+    if (before.kind === 'missing' && create === null) return { kind: 'absent' }
+    if (this.lifecycle.closing) return { kind: 'closing' }
+    if (await this.takeSlot(domain)) return null
+    return this.lifecycle.closing
+      ? { kind: 'closing' }
+      : { kind: 'failed', diagnostic: 'no_worker_slot' }
+  }
+
+  private async openedBroken(
+    domain: string,
+    client: WriterClient | null,
+    diagnostic: string,
+  ): Promise<OpenOutcome> {
+    await client?.close()
+    this.verified.delete(domain)
+    this.entries.set(domain, { state: 'quarantined', diagnostic })
+    return { kind: 'quarantined', diagnostic }
+  }
+
+  private readied(
+    opened: Opened,
+    client: WriterClient,
+    reply: OpenReply & { kind: 'ready' },
+  ): OpenOutcome {
+    const { domain, leaseName, wal, writeSet } = opened
+    const { scope, singletons, identity: file } = reply
+    this.hooks.durability.scoped(domain, scope)
+    const entry: ReadyDomain = {
+      state: 'ready',
+      domain,
+      client,
+      scope,
+      singletons,
+      leaseName,
+      wal,
+      writeSet,
+      file,
+    }
+    const live = this.workers.get(leaseName)
+    if (live !== undefined) live.scope = scope
+    this.entries.set(domain, entry)
+    if (!this.verified.has(domain)) this.verified.set(domain, { domain, scope })
+    if (!this.holds.has(domain)) this.restUntilIdle(domain)
+    return { kind: 'ready', entry, created: reply.created ? opened.create : null }
+  }
+
+  private async settleOpen(opened: Opened): Promise<OpenOutcome> {
+    const { domain, before, client, reply } = opened
     const broken = this.hooks.durability.brokenOf(domain)
-    if (broken !== null) {
-      await client?.close()
-      this.verified.delete(domain)
-      this.entries.set(domain, { state: 'quarantined', diagnostic: broken })
-      return { kind: 'quarantined', diagnostic: broken }
-    }
-    if (reply.kind === 'ready' && client !== null) {
-      this.hooks.durability.scoped(domain, reply.scope)
-      const entry: ReadyDomain = {
-        state: 'ready',
-        domain,
-        client,
-        scope: reply.scope,
-        singletons: reply.singletons,
-        leaseName,
-        wal,
-        writeSet,
-      }
-      const live = this.workers.get(leaseName)
-      if (live !== undefined) live.scope = reply.scope
-      this.entries.set(domain, entry)
-      if (!this.verified.has(domain)) this.verified.set(domain, { domain, scope: reply.scope })
-      return { kind: 'ready', entry, created: reply.created ? create : null }
-    }
-    if (reply.kind === 'quarantined') {
-      await client?.close()
-      this.verified.delete(domain)
-      this.entries.set(domain, { state: 'quarantined', diagnostic: reply.diagnostic })
-      return { kind: 'quarantined', diagnostic: reply.diagnostic }
-    }
-    forget()
+    if (broken !== null) return this.openedBroken(domain, client, broken)
+    if (reply.kind === 'ready' && client !== null) return this.readied(opened, client, reply)
+    if (reply.kind === 'quarantined') return this.openedBroken(domain, client, reply.diagnostic)
+    this.entries.delete(domain)
     if (seenMissing(before) && reply.kind === 'create_failed')
       await this.discardCreated(before, client, reply.identity)
     await client?.close()
-    if (reply.kind === 'absent') return { kind: 'absent' }
-    if (reply.kind === 'unknown') return { kind: 'unknown', diagnostic: reply.diagnostic }
-    if (reply.kind === 'ready') return { kind: 'failed', diagnostic: 'worker_unavailable' }
-    return { kind: 'failed', diagnostic: reply.diagnostic }
+    return notOpened(reply)
   }
 
   private writerLimits() {
@@ -477,6 +651,8 @@ export class Domains {
   }
 
   async closeAll(): Promise<void> {
+    for (const timer of this.resting.values()) clearTimeout(timer)
+    this.resting.clear()
     const closing: Promise<void>[] = []
     for (const entry of Array.from(this.entries.values())) {
       if (entry.state === 'opening')

@@ -3,6 +3,8 @@ import {
   decodeAgentOperationId,
   type Failure,
   type LoopAct,
+  type LoopData,
+  type LoopEffectTarget,
   type LoopFailureCause,
   type LoopRecordEntry,
   type LoopRecordRead,
@@ -11,13 +13,21 @@ import {
 } from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { resolveToolInvocationRef, type ToolInvocationRef } from '@omne-harness/tool-contract'
+import {
+  resolveToolInvocationRef,
+  type ToolCallId,
+  type ToolInvocationRef,
+} from '@omne-harness/tool-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { agentEvidence } from '../identities.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import type { Commit, LoopDrive, Step } from './drive.ts'
 import { isSaid, type MessageAt } from './message-steps.ts'
 import { modelResultOf } from './model-call.ts'
+import { toolPlaceholderProduced } from '../tool-calls.ts'
+import { askedTool } from './requests.ts'
+
+type Issued = Readonly<{ target: LoopEffectTarget; request?: LoopData }>
 
 type ToolDelivery = Extract<
   NonNullable<ReturnType<typeof readToolDeliveryMaterial>>,
@@ -100,6 +110,47 @@ export class ResultSteps<P, B extends ContentBlock> {
     const again = await this.host.deps.loops.journal.loadLoop(this.host.at())
     if ('failure' in again) return this.host.unless(again.failure)
     return this.processedBy(again.ok, at, processing)
+  }
+
+  async backgrounded(
+    read: LoopRecordRead,
+    call: number,
+    entry: ReceivedEntry,
+    issued: Issued,
+  ): Promise<Step> {
+    const { host } = this
+    const { material: source, ...expected } = entry
+    const material = await host.deps.materials.read({ ...host.access, source })
+    if ('failure' in material) return host.unless(material.failure)
+    const delivery = readToolDeliveryMaterial(host.access, material.ok, expected)
+    const { delivery: received } = entry
+    if (delivery?.kind !== 'placeholder' || received.key.kind !== 'placeholder')
+      throw new TypeError(`the placeholder of call ${call} is not readable`)
+    const tool = resolveToolInvocationRef(received.key.reference, host.access.tenant)
+    if ('failure' in tool) throw new TypeError(`call ${call} names no tool call`)
+    const went = await this.destinationOf(call, issued, tool.ok.call)
+    if ('failure' in went) return host.unless(went.failure)
+    const at = { call, index: undefined }
+    const value = { backgrounded: { ...went.ok, call: String(received.key.reference) } }
+    const fed: LoopRecordEntry = { kind: 'fed', call, answer: { kind: 'inline', value } }
+    const result = toolPlaceholderProduced(tool.ok.call, delivery)
+    return this.processedBy(read, at, {
+      append: [fed],
+      ...this.processing(at, entry.consumption, result),
+    })
+  }
+
+  private async destinationOf(
+    call: number,
+    { target, request }: Issued,
+    id: ToolCallId,
+  ): Promise<Outcome<Readonly<Record<string, LoopData>>, Failure>> {
+    const ports = this.host.deps.destinations
+    if (ports === undefined) return succeed({})
+    const asked = askedTool(call, target, request ?? null)
+    if (asked === null) throw new TypeError(`call ${call} records a request the engine cannot ask`)
+    const told = await ports.of({ ...this.host.access, ...asked, call: id })
+    return 'failure' in told ? told : succeed(told.ok ?? {})
   }
 
   /** Answers a call with the failure it ends the execution on; its result is processed in the same commit. */

@@ -38,6 +38,7 @@ export type AssetsLocalOptions = Readonly<{
   manifestDigest: string
   categories: CategoryContracts
   packageRoot?: string
+  stagingArea?: string | undefined
   afterPackageStep?: (step: PackageStep) => void | Promise<void>
   packageDurability: DurableFiles
   /** Without a policy, or without a package root, uploads answer unavailable. */
@@ -54,6 +55,9 @@ export type AssetsPublish = Readonly<
 export type AssetsPublishAndHold = Readonly<
   AssetsPublish & { holding: z.infer<typeof publishedHoldingSchema> }
 >
+export type AssetsCheckResult =
+  | Readonly<{ kind: 'checked'; references: readonly CapabilityId[] }>
+  | z.infer<typeof failureSchema>
 export type AssetsHold = z.infer<typeof holdSchema>
 export type AssetsHoldingChange = z.infer<typeof changeHoldingSchema>
 export type AssetsMutationResult =
@@ -80,6 +84,7 @@ export interface AssetsLocal {
   readAsset(input: z.infer<typeof assetLookupSchema>): Promise<AssetsReadResult>
   publish(input: AssetsPublish): Promise<AssetsMutationResult>
   publishAndHold(input: AssetsPublishAndHold): Promise<AssetsMutationResult>
+  checkPublication(input: AssetsPublish): Promise<AssetsCheckResult>
   hold(input: AssetsHold): Promise<AssetsMutationResult>
   changeHolding(input: AssetsHoldingChange): Promise<AssetsMutationResult>
   readHolding(input: z.infer<typeof holdingLookupSchema>): Promise<AssetsHoldingResult>

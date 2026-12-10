@@ -6,7 +6,7 @@ import type { ImageTokenRule, ProfileData } from '@omne-harness/pi-ai-transport/
 export type RuleNames = Readonly<{
   reasoning: 'deepseek-reasoning-text/1'
   usage: 'deepseek-usage/1'
-  toolSchema: 'object-root/1' | 'explicit-open-object-properties/1'
+  toolSchema: 'object-root/1'
   check: 'none/1'
 }>
 

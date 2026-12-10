@@ -24,6 +24,7 @@ const ADMITTED: Readonly<Record<FaceOperation, readonly SessionCallerClass[]>> =
   markTodoComplete: [C],
   listTodos: [C],
   accept: [I],
+  withdrawInput: [I],
   readWork: [C, M],
   readCurrentScope: [C, M],
   readWaiting: [I],

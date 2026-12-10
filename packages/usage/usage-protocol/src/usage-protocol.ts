@@ -42,6 +42,12 @@ const distribution = object({
   p50: { rule: nullable(count) },
   p90: { rule: nullable(count) },
 })
+const lost = object({
+  declared: { rule: decimal },
+  expired: { rule: decimal },
+  upstream: { rule: decimal },
+  unexplained: { rule: decimal },
+})
 const measures = object({
   calls: { rule: count },
   units: { rule: count },
@@ -70,9 +76,11 @@ const measures = object({
       whole: { rule: distribution },
     }),
   },
+  cacheLost: { rule: lost, optional: true, since: 2 },
   rates: {
     rule: object({
       cacheHit: { rule: ratio },
+      cacheEfficiency: { rule: ratio, optional: true, since: 2 },
       reasoningShare: { rule: ratio },
       retry: { rule: ratio },
       failure: { rule: ratio },
@@ -102,6 +110,7 @@ const result = object({
       excluded: {
         rule: object({
           cacheHit: { rule: count },
+          cacheEfficiency: { rule: count, optional: true, since: 2 },
           reasoningShare: { rule: count },
           outputPerSecond: { rule: count },
         }),
@@ -173,6 +182,18 @@ const fact = object({
     ),
   },
   accounted: { rule: flag },
+  cache: {
+    optional: true,
+    since: 2,
+    rule: oneOf(
+      object({
+        kind: { rule: literal('measured') },
+        read: { rule: decimal },
+        lost: { rule: lost },
+      }),
+      object({ kind: { rule: literal('unmeasured') } }),
+    ),
+  },
 })
 
 const occupancy = oneOf(

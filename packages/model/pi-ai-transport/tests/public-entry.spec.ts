@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-it('the root entry exports the family table, the network resources factory, the transport factory, the engine endpoint guard and the record fact names as its only runtime values', async () => {
+it('the root entry exports the family table, the network resources factory, the transport factory, the engine endpoint guard, the record fact names and the wire prefix of a body as its only runtime values', async () => {
   const root: object = await import('@omne-harness/pi-ai-transport')
   expect(Object.keys(root).toSorted()).toEqual([
     'PROTOCOLS',
@@ -15,7 +15,9 @@ it('the root entry exports the family table, the network resources factory, the 
     'isProviderEndpoint',
     'recordAdoption',
     'recordProvider',
+    'relate',
     'replayFormatsOf',
+    'wireBlocks',
   ])
 })
 
@@ -35,7 +37,7 @@ it('the chat-completions entry exposes the shared binding, metering and reasonin
   ])
 })
 
-it('the subpath entry testing exports the fixture check and the adoption fingerprint helpers', async () => {
+it('the subpath entry testing exports the fixture check, the adoption fingerprint helpers and the product name scan', async () => {
   const testing: object = await import('@omne-harness/pi-ai-transport/testing')
   expect(Object.keys(testing).toSorted()).toEqual([
     'FIXTURE_FILES',
@@ -48,6 +50,7 @@ it('the subpath entry testing exports the fixture check and the adoption fingerp
     'checkRecordFixtures',
     'fingerprintConfig',
     'fixtureDirectory',
+    'productNameUses',
     'renderFingerprints',
     'replayStream',
     'sortedJsonText',
@@ -78,6 +81,7 @@ it('the subpath entry family-kit exports what every gateway family declares with
     'officialLiveProfilesOf',
     'officialProfilesOf',
     'optionalImageBytes',
+    'requestLimitsOf',
     'str',
     'tileImageTokens',
   ])

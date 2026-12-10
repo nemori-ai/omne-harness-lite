@@ -1,6 +1,9 @@
 import type {
   Failure,
   LoopData,
+  LoopFinalStanding,
+  LoopNamedCall,
+  LoopRecordEntry,
   LoopRecordRead,
   LoopRecordView,
   PendingCall,
@@ -9,13 +12,25 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import type { LoopDrive } from './drive.ts'
+import type { LoopFolded } from './graph-decider.ts'
+import type { Wake } from './loop-request.ts'
 import { modelAnswer, modelResultOf } from './model-call.ts'
+import type { ModelResult } from '../model-result.ts'
 import { toolAnswer } from './reading.ts'
+import { namedCallAt } from './requests.ts'
+
+type Fed = Extract<LoopRecordEntry, { kind: 'fed' }>
+
+const foldedOf = ({ revision }: LoopRecordRead, { fed, calls }: LoopRecordView): LoopFolded => {
+  return { revision, fed, calls }
+}
 
 /** What the decider hears of each call the record fed, read once a drive and kept: inline, or from what was received. */
 export class Answers<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
   private readonly known = new Map<number, LoopData>()
+  // What an answer read from elsewhere was heard as, by the answer itself: a record and the decider read it once.
+  private readonly read = new Map<string, LoopData>()
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
@@ -31,28 +46,68 @@ export class Answers<P, B extends ContentBlock> {
   ): Promise<Outcome<ReadonlyMap<number, LoopData>, Failure>> {
     for (const entry of read.entries) {
       if (entry.kind !== 'fed' || this.known.has(entry.call)) continue
-      if (entry.answer.kind === 'inline') {
-        this.known.set(entry.call, entry.answer.value)
-        continue
-      }
-      if (entry.answer.kind === 'rejected' || entry.answer.kind === 'failed') {
-        const { answer } = entry
-        const why = answer.kind === 'rejected' ? { rejected: 'reply' } : { failed: true }
-        const text = answer.kind === 'rejected' ? answer.reason : answer.cause
-        this.known.set(entry.call, { ok: false, ...why, text })
-        continue
-      }
-      const value =
-        entry.answer.kind === 'slots'
-          ? await this.host.batches.answer(view, entry.call)
-          : await this.received(entry.call, entry.answer.consumption)
+      const value = await this.heard(view, entry)
       if ('failure' in value) return value
       this.known.set(entry.call, value.ok)
     }
     return succeed(this.known)
   }
 
+  /** What the decider hears of one answer the record feeds; a person reads the same value in the call's record. */
+  async heard(view: LoopRecordView, entry: Fed): Promise<Outcome<LoopData, Failure>> {
+    const { call, answer } = entry
+    switch (answer.kind) {
+      case 'inline':
+        return succeed(answer.value)
+      case 'rejected':
+        return succeed({ ok: false, rejected: 'reply', text: answer.reason })
+      case 'failed':
+        return succeed({ ok: false, failed: true, text: answer.cause })
+      case 'slots':
+        return this.once(`${String(call)}\u0000`, () => this.host.batches.answer(view, call))
+      case 'received':
+        return this.once(`${String(call)}\u0000${answer.consumption}`, () =>
+          this.received(view, call, answer.consumption),
+        )
+    }
+  }
+
+  private async once(
+    key: string,
+    read: () => Promise<Outcome<LoopData, Failure>>,
+  ): Promise<Outcome<LoopData, Failure>> {
+    const kept = this.read.get(key)
+    if (kept !== undefined) return succeed(kept)
+    const value = await read()
+    if ('ok' in value) this.read.set(key, value.ok)
+    return value
+  }
+
+  async wake(read: LoopRecordRead, view: LoopRecordView): Promise<Outcome<Wake, Failure>> {
+    const answers = await this.of(read, view)
+    if ('failure' in answers) return answers
+    return succeed(this.host.decider.wake(foldedOf(read, view), answers.ok))
+  }
+
+  async standingAtEnd(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+  ): Promise<Outcome<LoopFinalStanding, Failure>> {
+    const answers = await this.of(read, view)
+    if ('failure' in answers) return answers
+    return succeed(this.host.decider.standingAfter(foldedOf(read, view), answers.ok))
+  }
+
+  private named(call: number, named: LoopNamedCall, result: ModelResult): LoopData {
+    const ports = this.host.deps.namedCalls
+    if (ports === undefined)
+      throw new TypeError(`call ${call} was fed a named model call no assembly can read`)
+    const { parts, settlement } = result
+    return ports.read({ call: named, termination: settlement.termination, parts })
+  }
+
   private async received(
+    view: LoopRecordView,
     call: number,
     consumption: PendingCall['consumption'],
   ): Promise<Outcome<LoopData, Failure>> {
@@ -65,7 +120,9 @@ export class Answers<P, B extends ContentBlock> {
       throw new TypeError(`the record feeds ${consumption}, which was not received`)
     if (entry.delivery.producer === 'model') {
       const result = await modelResultOf(deps, at, call, entry)
-      return 'failure' in result ? result : succeed(modelAnswer(result.ok))
+      if ('failure' in result) return result
+      const named = namedCallAt(view, call)
+      return succeed(named === null ? modelAnswer(result.ok) : this.named(call, named, result.ok))
     }
     const { material: source, ...expected } = entry
     const material = await deps.materials.read({ ...access, source })

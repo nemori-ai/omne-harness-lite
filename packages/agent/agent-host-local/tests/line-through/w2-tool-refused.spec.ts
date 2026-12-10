@@ -278,7 +278,11 @@ it('completes the Run after the Tool refused an action for good', async () => {
     expect(w.modelCalls).toHaveLength(2)
     const [ended] = w.endedRuns()
     if (ended === undefined) throw new Error('the Run did not end')
-    expect(await w.runEnd(ended.run)).toEqual({ conclusion: 'complete', failure: null })
+    expect(await w.runEnd(ended.run)).toEqual({
+      conclusion: 'complete',
+      failure: null,
+      standing: expect.any(Object),
+    })
     await w.until(() => w.settled(ended.execution), 10_000)
   } finally {
     answer.resolve()

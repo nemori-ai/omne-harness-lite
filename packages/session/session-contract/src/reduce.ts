@@ -23,10 +23,12 @@ import {
 import type { CommittedBatch, ReduceResult } from './judgments.ts'
 import { advanceEntriesProgress, applyExtended } from './reduce-extended.ts'
 import { pruneInputLists } from './background-outcome.ts'
+import { foldsInto } from './live-fold.ts'
 import { hasUnansweredCalls, trackCalls } from './run-closure.ts'
 import { scopeBinding } from './decide-management.ts'
 import { batchEvidence } from './batch-evidence.ts'
 import { digestOf } from './operations.ts'
+import { loopSelection } from './loop-selection.ts'
 import { EMPTY_AUTHORIZATIONS, retireOnce } from './authorizations.ts'
 import { applyParticipation } from './result-state.ts'
 import { initializationProjection, validateInitializationBatch } from './reduce-initialization.ts'
@@ -71,10 +73,18 @@ function without(list: readonly InputId[], removed: readonly InputId[]): readonl
   return list.filter(input => !gone.has(input))
 }
 
-function settleLeases(draft: Draft, outcome: RunTerminal['outcome']): string | null {
+function settleLeases(
+  draft: Draft,
+  outcome: RunTerminal['outcome'],
+  carried: readonly InputId[],
+): string | null {
   const returned = draft.unanswered ?? []
   delete draft.unanswered
   if (outcome !== 'failed') return null
+  if (draft.attendance === 'unattended') {
+    draft.pending = without(draft.pending, carried)
+    return null
+  }
   if (returned.some(input => draft.pending.includes(input)))
     return 'a returned input is already pending'
   draft.pending = pendingAfterTerminal({ pending: draft.pending, unanswered: returned }, outcome)
@@ -139,8 +149,23 @@ function applyMessage(
 // The inputs delivered since the last reply of the model: a reply ends the tail.
 function trackDeliveredTail(draft: Draft, entry: SessionEntry): void {
   if (entry.kind === 'message.assistant') delete draft.deliveredTail
-  if (entry.kind === 'message.delivered')
+  if (entry.kind === 'message.delivered') {
     draft.deliveredTail = [...(draft.deliveredTail ?? []), entry.input]
+    if (draft.liveFrames !== undefined)
+      draft.liveFrames = draft.liveFrames.filter(item => item.input !== entry.input)
+  }
+}
+
+type RoutedInput = Exclude<Extract<SessionEntry, { kind: 'intake.routed' }>, { task: unknown }>
+
+// Beside the pending inputs: one that does not count toward capacity, one held for after a run, a frame of a live call.
+function noteInput(draft: Draft, entry: RoutedInput): void {
+  if (!entry.source.countsTowardCapacity)
+    draft.uncountedInputs = [...(draft.uncountedInputs ?? []), entry.input]
+  if (entry.after === true && entry.run !== null)
+    draft.deferredInputs = [...(draft.deferredInputs ?? []), { input: entry.input, run: entry.run }]
+  if (entry.frame !== undefined && foldsInto(entry.frame))
+    draft.liveFrames = [...(draft.liveFrames ?? []), { input: entry.input, frame: entry.frame }]
 }
 
 function applyIntakeRouted(
@@ -153,10 +178,7 @@ function applyIntakeRouted(
   }
   if (draft.pending.includes(entry.input)) return `input ${entry.input} accepted twice`
   draft.pending = [...draft.pending, entry.input]
-  if (!entry.source.countsTowardCapacity)
-    draft.uncountedInputs = [...(draft.uncountedInputs ?? []), entry.input]
-  if (entry.after === true && entry.run !== null)
-    draft.deferredInputs = [...(draft.deferredInputs ?? []), { input: entry.input, run: entry.run }]
+  noteInput(draft, entry)
   if (!entry.source.wakes) {
     draft.quietInputs = [...(draft.quietInputs ?? []), entry.input]
     return null
@@ -205,6 +227,7 @@ function applyRunStarted(
     ordinal: '0',
     execution: { execution: entry.execution, revision: null, evidence: null, readThrough: '0' },
     revision,
+    loop: loopSelection(draft),
   }
   draft.executions = [
     ...(draft.executions ?? []),
@@ -269,13 +292,15 @@ function applyRunTerminal(
   draft.executions = (draft.executions ?? []).map(item =>
     item.run === entry.terminal.run ? { ...item, ...closed } : item,
   )
+  const carried = [...draft.run.initial, ...draft.handed]
   draft.run = { kind: 'terminal', terminal: entry.terminal }
   if (draft.deferredInputs !== undefined) {
     const { run, outcome } = entry.terminal
+    const waits = outcome === 'failed' && draft.attendance !== 'unattended'
     draft.deferredInputs = draft.deferredInputs.flatMap(held => {
       if (!draft.pending.includes(held.input)) return []
       if (held.run !== run) return [held]
-      return outcome === 'failed' ? [{ ...held, run: null }] : []
+      return waits ? [{ ...held, run: null }] : []
     })
   }
   // No action of an ended Run starts any more: none holds a once authorization.
@@ -284,7 +309,7 @@ function applyRunTerminal(
   draft.taken = []
   draft.waiting = []
   draft.callWaits = []
-  return settleLeases(draft, entry.terminal.outcome)
+  return settleLeases(draft, entry.terminal.outcome, carried)
 }
 
 function apply(

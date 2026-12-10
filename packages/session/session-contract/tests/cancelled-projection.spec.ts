@@ -13,6 +13,7 @@ import {
   operationId,
   succeeded,
 } from '@omne-harness/session-contract/testing'
+import { decodeEntry } from '../src/entries.ts'
 import { open } from './scene.ts'
 
 type Scene = Awaited<ReturnType<typeof open>>
@@ -229,6 +230,47 @@ describe('Agent cancelled requires the original Run cancellation', () => {
       expect(await s.read()).toEqual(snapshot)
     },
   )
+
+  it.each([
+    {
+      name: 'keeps the standing the end carries',
+      standing: { exits: [{ node: 'take', exit: 'taken', times: 2 }], shares: [] },
+    },
+    { name: 'writes no standing when the end has none', standing: undefined },
+  ])('the commit recognizing Agent cancelled $name', async ({ standing }) => {
+    const s = await open()
+    const original = await s.active()
+    await cancel(s, original.run.run)
+    const observation = ended(s, original)
+    const end = {
+      conclusion: 'cancelled' as const,
+      failure: null,
+      ...(standing === undefined ? {} : { standing }),
+    }
+    const told: SessionLogObservation = {
+      ...observation,
+      consequences: observation.consequences.map(consequence =>
+        consequence.kind === 'ended' ? { ...consequence, end } : consequence,
+      ),
+    }
+    const before = s.port.controls.entriesOf(s.base.tenant, s.base.session).length
+    succeeded(await s.project(told, operationId('recognize-standing')), 'recognize')
+    const written = s.port.controls
+      .entriesOf(s.base.tenant, s.base.session)
+      .slice(before)
+      .map(row => decodeEntry(row))
+      .flatMap(value => ('ok' in value ? [value.ok] : []))
+    const annotation = written.find(
+      entry => entry.kind === 'history.annotated' && 'terminal' in entry,
+    )
+
+    expect(annotation).toMatchObject({
+      run: original.run.run,
+      terminal: { run: original.run.run, outcome: 'cancelled' },
+    })
+    if (standing === undefined) expect(annotation).not.toHaveProperty('standing')
+    else expect(annotation).toMatchObject({ standing })
+  })
 
   it('uses the original current terminal when the historical terminal is absent', async () => {
     const s = await open()

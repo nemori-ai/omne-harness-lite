@@ -12,7 +12,12 @@ export {
   officialDecisionsProfilesOf,
   type DecisionsRecord,
 } from './decisions.ts'
-export { defineLiveFamily, officialLiveProfilesOf, type LiveRecord } from './live.ts'
+export {
+  defineLiveFamily,
+  officialLiveProfilesOf,
+  type LiveRecord,
+  type LiveRecordWay,
+} from './live.ts'
 export {
   defineGenerationFamily,
   officialGenerationProfilesOf,
@@ -22,6 +27,7 @@ export {
   byteLimitOf,
   defineGatewayFamily,
   optionalImageBytes,
+  requestLimitsOf,
   type GatewayBindingInput,
   type GatewayFamilyConfig,
   type GatewayFamilySpec,

@@ -4,6 +4,8 @@ import type {
   AccessIdentity,
   ActForResult,
   CallContext,
+  CallerTokens,
+  KeptCaller,
   FrameSource,
   LoginIdentity,
   LoginResult,
@@ -66,9 +68,12 @@ export type IdentityCall =
   | { readonly method: 'actFor'; readonly login: LoginIdentity; readonly tenant: string }
   | { readonly method: 'resumeLogin'; readonly login: string; readonly tenant: string }
   | { readonly method: 'reportAccess'; readonly login: LoginIdentity }
+  | { readonly method: 'keepCaller'; readonly principal: unknown; readonly tenant: string }
+  | { readonly method: 'identifyToken'; readonly token: string; readonly tenant: string }
 
 export type TestIdentity = {
   readonly port: AccessIdentity
+  readonly tokens: CallerTokens
   readonly calls: IdentityCall[]
   readonly logins: ReadonlyMap<string, LoginIdentity>
   readonly principalOf: (login: LoginIdentity, tenant: string) => Principal
@@ -76,6 +81,8 @@ export type TestIdentity = {
   actFor?: Behaviour<ActForResult>
   resumeLogin?: Behaviour<LoginResult>
   reportAccess?: Behaviour<void>
+  keepCaller?: Behaviour<KeptCaller>
+  identifyToken?: Behaviour<LoginResult>
   readonly called: (method: IdentityCall['method'], count?: number) => Promise<void>
   readonly returned: (method: IdentityCall['method'], count?: number) => Promise<void>
 }
@@ -184,6 +191,31 @@ export function testIdentity(): TestIdentity {
           identity.calls.push({ method: 'reportAccess', login })
           if (identity.reportAccess !== undefined) return run(identity.reportAccess)
           return Promise.resolve()
+        }),
+    },
+    tokens: {
+      // A token stands for the principal it was kept from: only a principal this fake issued, for its own tenant.
+      keep: (principal, tenant) =>
+        traced('keepCaller', () => {
+          identity.calls.push({ method: 'keepCaller', principal, tenant })
+          if (identity.keepCaller !== undefined) return run(identity.keepCaller)
+          const key = [...principals].find(([, issued]) => issued === principal)?.[0]
+          return Promise.resolve<KeptCaller>(
+            key === undefined || !key.endsWith(`@${tenant}`)
+              ? { outcome: 'denied' }
+              : { outcome: 'kept', token: `token-${key}` },
+          )
+        }),
+      identify: (token, tenant) =>
+        traced('identifyToken', () => {
+          identity.calls.push({ method: 'identifyToken', token, tenant })
+          if (identity.identifyToken !== undefined) return run(identity.identifyToken)
+          const found = [...logins.values()].find(
+            each => token === `token-${(each as unknown as { label: string }).label}@${tenant}`,
+          )
+          return Promise.resolve<LoginResult>(
+            found === undefined ? { outcome: 'denied' } : { outcome: 'identified', login: found },
+          )
         }),
     },
   }
@@ -391,6 +423,7 @@ export type AccessSideOptions = Readonly<{
   frameQueueBytes?: number
   availabilityBacklog?: number
   beforeOutbound?: () => Promise<void>
+  unitHold?: NonNullable<ServerEntryAccess['unitHold']>
   server?: NonNullable<Parameters<typeof accessContribution>[3]>
 }>
 
@@ -408,11 +441,13 @@ export function accessSide(
     access: {
       registry: log.registry,
       identity: identity.port,
+      callerTokens: identity.tokens,
       graceMs: GRACE_MS,
       frameQueueBytes: options.frameQueueBytes ?? FRAME_QUEUE_BYTES,
       availabilityBacklog: options.availabilityBacklog ?? AVAILABILITY_BACKLOG,
       ...(options.server === undefined ? {} : { server: options.server }),
       ...(options.beforeOutbound === undefined ? {} : { beforeOutbound: options.beforeOutbound }),
+      ...(options.unitHold === undefined ? {} : { unitHold: options.unitHold }),
       clock: accessClock,
       diagnostics,
     },

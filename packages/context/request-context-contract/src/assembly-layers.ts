@@ -4,12 +4,16 @@ import type { Message } from '@omne-harness/message'
 import type { AssemblyInput, RequestLayers } from './values.js'
 import { adoptionDigest } from './internal.js'
 import { buildModelInput } from './model-input.js'
+import { prefixReason } from './assembly-coverage.js'
+import { chainFor } from './chain.js'
 export function assembledInput<P>(
   input: AssemblyInput<P>,
-  layers: RequestLayers,
+  prepared: StablePreparation,
   messages: readonly Message[],
 ): M.AssembledModelInput {
+  const layers = layersOf(prepared)
   return buildModelInput(input.selection, {
+    ...chainFor(input, prefixReason(input, prepared)),
     system: layers.systemPrompt,
     messages,
     tools: layers.toolDeclarations.direct,
@@ -25,7 +29,9 @@ export function assembledInput<P>(
 
 // The history layer is the model view of the session log, in log order. Nothing outside the log
 // enters a request, so a later request starts with an earlier one while the log only grows.
-export function layersOf(prepared: StablePreparation): RequestLayers {
+export function layersOf(
+  prepared: Pick<StablePreparation, 'prompt' | 'declarations' | 'view'>,
+): RequestLayers {
   return {
     systemPrompt: prepared.prompt.blocks,
     toolDeclarations: prepared.declarations,

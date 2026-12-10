@@ -1,7 +1,11 @@
+import { unitPeersOf, workerSlotsOf } from '@omne-harness/sqlite-provider/cordis'
+import { WORKER_SLOTS_TOPIC, ownSlots } from '../../slot-budget.ts'
+import { UNIT_GATE_KEY, gateOf } from '../../unit-gate.ts'
+import { bindUnitEvidence, tellingUnheld } from './unit-evidence.ts'
 import { symbols, type Context } from '@deepseek-ai/cordis'
 import type { SystemActionAuthorization } from '@omne-harness/authorization'
-import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { tenantCodec, tenantEquals } from '@omne-harness/legal-identity'
+import { fail, type Outcome } from '@omne-harness/operation-result'
 import {
   mutationAccessRequest,
   type SessionAccessCheck,
@@ -9,7 +13,6 @@ import {
   type SessionCheckedAccess,
   type SessionDelegatedTransactions,
   type SessionFailure,
-  type SessionListPage,
   type SessionPrincipalBindingSource,
   type SessionTransactionPort,
 } from '@omne-harness/session-contract'
@@ -78,6 +81,7 @@ import {
   TenantDomainRegistrationService,
   tenantDomainRegistrationKey,
 } from '../governance/tenant-domain-registration-service.ts'
+import { TenantRegistrationsService, tenantRegistrationsKey } from '../tenant-registrations.ts'
 import { boundAccessCheck } from './bound.ts'
 import { createDirectoryProjector } from './directory-projector.ts'
 import {
@@ -92,7 +96,16 @@ import {
   compositeManifestDigest,
 } from './composite.ts'
 import { sessionStorageRowConfigSchema, type SessionStorageRowConfig } from './config.ts'
-import { openTenantDirectory, type RegisterOutcome, type TenantDirectory } from './directory.ts'
+import { connectStorage } from '@omne-harness/sqlite-provider'
+import { keepCaughtUp } from './noticed-catch-up.ts'
+import { tenantLists, unregisteredTenantIsAbsent } from './standing-ports.ts'
+import { keepTenantDirectory, keptByService } from './directory.ts'
+import {
+  openTenantDirectory,
+  unheld,
+  type RegisterOutcome,
+  type TenantDirectory,
+} from './tenant-directory.ts'
 import { createTenantEnumeration } from './enumeration.ts'
 import { createOwnerDomains } from './owner-domains.ts'
 
@@ -121,6 +134,13 @@ function lateBoundCursorSigning(ctx: Context): SessionCursorSigning {
 }
 
 type RegisterEntry = Parameters<Parameters<typeof openTenantDirectory>[0]['register']>[0]
+
+async function directoryStoreOf(ctx: Context, config: SessionStorageRowConfig) {
+  if (config.directoryService === undefined) return keepTenantDirectory(config.directoryFile)
+  const service = await connectStorage(config.directoryService.socket)
+  ctx.effect(() => () => service.close(), 'session-storage.directory-service')
+  return keptByService((topic, asking) => service.ask(topic, asking))
+}
 
 function registerWith(
   storage: SqlStorage,
@@ -181,7 +201,11 @@ function registeringOnCreate<P>(
       access.session === command.input.session
     ) {
       const text = tenantCodec.encode(command.input.tenant)
-      if (text.ok && !directory.holds(text.value) && (await authorize(input))) {
+      if (
+        text.ok &&
+        (await directory.standing(text.value)) !== 'held' &&
+        (await authorize(input))
+      ) {
         const registered = await directory.ensureRegistered(text.value)
         if (registered.kind === 'unavailable')
           return unavailable(`tenant domain registration: ${registered.diagnostic}`)
@@ -233,75 +257,11 @@ function boundTenantText<P>(request: SessionAccessRequest<P>): string | null {
   return text.ok ? text.value : null
 }
 
-function unregisteredTenantIsAbsent<P>(
-  view: SessionTransactionPort<P>,
-  directory: TenantDirectory,
-  tenantText: string | null,
-): SessionTransactionPort<P> {
-  if (tenantText === null) return view
-  const absent = (action: string) =>
-    Promise.resolve(fail<SessionFailure>({ kind: 'denied', action }))
-  const guard =
-    <A extends unknown[], R>(action: string, call: (...args: A) => Promise<R>) =>
-    (...args: A): Promise<R> =>
-      directory.holds(tenantText) ? call(...args) : (absent(action) as Promise<R>)
-  const commit = async (input: CommitInput<P>): Promise<Outcome<unknown, SessionFailure>> =>
-    directory.holds(tenantText) ? view.commit(input) : absent('commit')
-  return {
-    ...view,
-    commit: commit as SessionTransactionPort<P>['commit'],
-    readWork: guard('readWork', view.readWork),
-    readCurrentScope: guard('readCurrentScope', view.readCurrentScope),
-    readCall: guard('readWork', view.readCall),
-    readInput: guard('readInput', view.readInput),
-    queryOperation: guard('queryOperation', view.queryOperation),
-    queryControlOperation: guard('queryControlOperation', view.queryControlOperation),
-    readModelSelection: guard('readModelSelection', view.readModelSelection),
-    history: {
-      begin: guard('history.begin', view.history.begin),
-      next: guard('history.next', view.history.next),
-      since: guard('history.since', view.history.since),
-      readModelView: guard('history.readModelView', view.history.readModelView),
-      readForkPoint: guard('history.readModelView', view.history.readForkPoint),
-      readCompactionContext: guard(
-        'history.readCompactionContext',
-        view.history.readCompactionContext,
-      ),
-    },
-  }
-}
-
-function emptyListWhenUnregistered<P>(
-  port: SessionTransactionPort<P>,
-  directory: TenantDirectory,
-): SessionTransactionPort<P> {
-  const inner = port.directory
-  if (inner === undefined) return port
-  const emptyWhenUnregistered =
-    <I extends Readonly<{ tenant: TenantId }>>(
-      read: (input: I) => Promise<Outcome<SessionListPage, SessionFailure>>,
-    ) =>
-    async (input: I) => {
-      const answer = await read(input)
-      if (!('failure' in answer) || answer.failure.kind !== 'unavailable') return answer
-      const text = tenantCodec.encode(input.tenant)
-      return text.ok && !directory.holds(text.value)
-        ? succeed({ items: [], next: null, completeness: 'complete' as const })
-        : answer
-    }
-  return {
-    ...port,
-    directory: {
-      list: emptyWhenUnregistered(inner.list),
-      listArchived: emptyWhenUnregistered(inner.listArchived),
-    },
-  }
-}
-
 function delegatedView(
   base: SessionStorageOptions<unknown>,
   directory: TenantDirectory,
   checked: SessionCheckedAccess<unknown>,
+  shown: (tenant: string) => Promise<void>,
 ): SessionTransactionPort<unknown> {
   const creating = boundCreateTenant(checked.request)
   const view = createSessionStorage({
@@ -319,11 +279,20 @@ function delegatedView(
     references: denied('references'),
     releasedScopes: denied('releasedScopes'),
   }
-  const listed = emptyListWhenUnregistered(bound, directory)
+  const listed = tenantLists(bound, directory, shown)
   return creating === null
     ? unregisteredTenantIsAbsent(listed, directory, boundTenantText(checked.request))
     : listed
 }
+
+const viewsOf =
+  (
+    base: SessionStorageOptions<unknown>,
+    directory: TenantDirectory,
+    shown: (tenant: string) => Promise<void>,
+  ) =>
+  (checked: SessionCheckedAccess<unknown>) =>
+    delegatedView(base, directory, checked, shown)
 
 class SessionTransactionsImpl extends SessionTransactionPortService<unknown> {
   readonly commit: SessionTransactionPort<unknown>['commit']
@@ -399,10 +368,14 @@ class TenantDomainLookupImpl extends TenantDomainLookupService {
 
 const VIEW_CATCH_UP_MS = 30_000
 
-function everyViewCatchUp(ctx: Context, ...round: Parameters<typeof viewCatchUp>): void {
-  const timer = setInterval(() => void viewCatchUp(...round), VIEW_CATCH_UP_MS)
-  timer.unref?.()
-  ctx.effect(() => () => clearInterval(timer), 'session-storage.view-catch-up')
+/** The view is caught up at each beat and right after a tenant-domain commit lands here from any process. */
+function keepViewCaughtUp(
+  ctx: Context,
+  storage: SqlStorage,
+  ...round: Parameters<typeof viewCatchUp>
+): void {
+  const kept = keepCaughtUp(storage, () => viewCatchUp(...round), VIEW_CATCH_UP_MS)
+  ctx.effect(() => () => kept.close(), 'session-storage.view-catch-up')
 }
 
 const ungated = new WeakSet<object>()
@@ -422,10 +395,8 @@ class SlotDomainLookupImpl extends SlotDomainLookupService {
   readonly lookup: TenantDomainLookup['lookup']
   constructor(ctx: Context, directory: TenantDirectory, owners: OwnerDomainAccess, slot: string) {
     super(ctx)
-    this.lookup = input => {
-      if (!directory.holds(input.tenant)) return Promise.resolve({ kind: 'unregistered' })
-      return owners.slot({ tenant: input.tenant, slot })
-    }
+    this.lookup = async input =>
+      (await unheld(directory, input.tenant)) ?? owners.slot({ tenant: input.tenant, slot })
   }
 }
 
@@ -433,10 +404,9 @@ class SessionDomainLookupImpl extends SessionDomainLookupService {
   readonly lookup: SessionDomainLookup['lookup']
   constructor(ctx: Context, directory: TenantDirectory, owners: OwnerDomainAccess) {
     super(ctx)
-    this.lookup = input => {
-      if (!directory.holds(input.tenant)) return Promise.resolve({ kind: 'unregistered' })
-      return owners.session({ tenant: input.tenant, session: input.session })
-    }
+    this.lookup = async input =>
+      (await unheld(directory, input.tenant)) ??
+      owners.session({ tenant: input.tenant, session: input.session })
   }
 }
 
@@ -447,6 +417,17 @@ class TenantDomainRegistrationImpl extends TenantDomainRegistrationService {
     this.ensure = async input => {
       const registered = await directory.ensureRegistered(input.tenant)
       return registered.kind === 'ready' ? { kind: 'ready' } : registered
+    }
+  }
+}
+
+class TenantRegistrationsImpl extends TenantRegistrationsService {
+  readonly subscribe: TenantRegistrationsService['subscribe']
+  constructor(ctx: Context, listeners: Set<(tenant: string) => void>) {
+    super(ctx)
+    this.subscribe = listener => {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
     }
   }
 }
@@ -565,25 +546,38 @@ function directoryReconcilerOf(
   })
 }
 
+function registrable(composite: ReturnType<typeof compositeManifestDigest>, what: string): string {
+  if (composite.kind === 'invalid')
+    throw new Error(`session storage ${what} is not registrable: ${composite.diagnostic}`)
+  return composite.digest
+}
+
+function keepUnitGate(ctx: Context): void {
+  const gate = gateOf(ctx.storage)
+  if (gate !== undefined) ctx.provide(UNIT_GATE_KEY, gate)
+  ownSlots.holds(workerSlotsOf(ctx.storage))
+  const peers = unitPeersOf(ctx.storage)
+  if (peers === undefined) return
+  const told = (): Promise<unknown> => Promise.resolve(ownSlots.told())
+  ctx.effect(() => peers.answer(WORKER_SLOTS_TOPIC, told), 'session-storage.worker-slots')
+}
+
 async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   const config: SessionStorageRowConfig = sessionStorageRowConfigSchema.parse(raw)
   const storage: SqlStorage = ctx.storage
   const accessCheck: SessionAccessCheck<unknown> = ctx.sessionAccessCheck
-  const manifest = compositeManifestDigest(storageCatalog())
-  if (manifest.kind === 'invalid')
-    throw new Error(`session storage composite is not registrable: ${manifest.diagnostic}`)
-  const sessionManifest = compositeManifestDigest(storageCatalog(), SESSION_DOMAIN_PARTICIPANTS)
-  if (sessionManifest.kind === 'invalid')
-    throw new Error(
-      `session storage session combination is not registrable: ${sessionManifest.diagnostic}`,
-    )
+  const digest = registrable(compositeManifestDigest(storageCatalog()), 'composite')
+  const sessionDigest = registrable(
+    compositeManifestDigest(storageCatalog(), SESSION_DOMAIN_PARTICIPANTS),
+    'session combination',
+  )
   const combination = {
     combinationVersion: config.combinationVersion,
-    manifestDigest: sessionManifest.digest,
+    manifestDigest: sessionDigest,
   }
   const tenantCombination = {
     combinationVersion: config.combinationVersion,
-    manifestDigest: manifest.digest,
+    manifestDigest: digest,
   }
   let active = true
   const origin = (value: object | undefined): unknown =>
@@ -595,15 +589,17 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     ctx.fiber.uid !== null &&
     origin(ctx.get(storageKey)) === storageOrigin &&
     origin(ctx.get(sessionAccessCheckKey)) === accessOrigin
+  const listeners = new Set<(tenant: string) => void>()
   const directory = openTenantDirectory({
-    file: config.directoryFile,
+    store: await directoryStoreOf(ctx, config),
     register: registerWith(storage, tenantCombination, isOpen),
+    registered: tenant => [...listeners].forEach(listener => listener(tenant)),
   })
   const owners = createOwnerDomains({
     storage,
     combinationVersion: config.combinationVersion,
     isOpen,
-    holds: text => directory.holds(text),
+    standing: text => directory.standing(text),
   })
   ctx.effect(
     () => () => {
@@ -624,18 +620,17 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   if (!isOpen()) throw new Error('session storage: stopped before publishing services')
   const unregister = registerSessionNotifier(storage, createSessionCommitNotifier(ctx))
   ctx.effect(() => unregister, 'session-storage.notices')
-  const tenantManifest = compositeManifestDigest(storageCatalog(), TENANT_DOMAIN_PARTICIPANTS)
-  if (tenantManifest.kind === 'invalid')
-    throw new Error(
-      `session storage tenant combination is not registrable: ${tenantManifest.diagnostic}`,
-    )
+  const tenantDigest = registrable(
+    compositeManifestDigest(storageCatalog(), TENANT_DOMAIN_PARTICIPANTS),
+    'tenant combination',
+  )
   const behind = new Map<string, readonly [tenant: string, session: string]>()
   const projector = createDirectoryProjector({
     storage,
     domains: directory.lookup,
     combination: {
       combinationVersion: config.combinationVersion,
-      manifestDigest: tenantManifest.digest,
+      manifestDigest: tenantDigest,
     },
     warn: message => ctx.logger('session-storage').warn(message),
     onDisk: tenant => viewGate(ctx, tenant),
@@ -651,7 +646,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     combination,
   })
   const reconciling: { current: DirectoryReconciler | undefined } = { current: undefined }
-  const port = emptyListWhenUnregistered(
+  const port = tenantLists(
     registeringOnCreate(
       createSessionStorage(base),
       directory,
@@ -666,29 +661,32 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
       },
     ),
     directory,
+    projector.shown,
   )
   const swept = Promise.withResolvers<void>()
   new SessionTransactionsImpl(ctx, {
     ...port,
-    pending: afterFirstSweep(swept.promise, port.pending),
+    pending: afterFirstSweep(swept.promise, tellingUnheld(storage, port.pending)),
   })
-  new DelegatedTransactionsImpl(ctx, checked => delegatedView(base, directory, checked))
+  new DelegatedTransactionsImpl(ctx, viewsOf(base, directory, projector.shown))
   new TenantDomainsImpl(ctx, directory.access)
   new TenantDomainLookupImpl(ctx, directory.lookup)
   new SlotDomainLookupImpl(ctx, directory, owners, config.slot)
   const sessionDomains = new SessionDomainLookupImpl(ctx, directory, owners)
+  await bindUnitEvidence(ctx, { storage, slot: config.slot, tenantDomains: directory.lookup })
   const reconciler = directoryReconcilerOf(ctx, {
     storage,
     directory,
     sessionDomains,
     combinationVersion: config.combinationVersion,
-    manifestDigest: tenantManifest.digest,
+    manifestDigest: tenantDigest,
   })
   reconciling.current = reconciler
   ctx.effect(() => () => reconciler.close(), 'session-storage.reconcile')
-  everyViewCatchUp(ctx, projector, reconciler, behind)
+  keepViewCaughtUp(ctx, storage, projector, reconciler, behind)
   void reconciler.sweep().finally(swept.resolve)
   new TenantDomainRegistrationImpl(ctx, directory)
+  new TenantRegistrationsImpl(ctx, listeners)
   const bindings = createSessionPrincipalBindings({
     storage,
     domains: directory.access,
@@ -702,7 +700,6 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     domains: directory.access,
     sessions: sessionDomains,
   })
-  // A search judges its index by the view of the tenant: what the projector still holds is written first.
   new HistoryLogImpl(ctx, { ...searchLog, settle: () => projector.flushHeld() })
   new SearchCursorsImpl(ctx, createSearchCursorSeal({ signing: lateBoundCursorSigning(ctx) }))
   return {
@@ -729,6 +726,7 @@ export const sessionStorageRow = defineRow({
       slotDomainLookupKey,
       sessionDomainLookupKey,
       tenantDomainRegistrationKey,
+      tenantRegistrationsKey,
       sessionPrincipalBindingsKey,
       sessionScopeOwnersKey,
       sessionHistoryLogKey,
@@ -739,5 +737,8 @@ export const sessionStorageRow = defineRow({
   },
   lifecycle: { kind: 'body', phase: 'composition' },
   Config: sessionStorageRowConfigSchema,
-  body,
+  body: (ctx, raw) => {
+    keepUnitGate(ctx)
+    return body(ctx, raw)
+  },
 })

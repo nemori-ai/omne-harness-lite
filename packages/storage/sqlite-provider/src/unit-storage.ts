@@ -1,0 +1,199 @@
+import {
+  isOwnerDomain,
+  isSessionDomain,
+  type CommitOptions,
+  type DomainRef,
+  type HeldFile,
+  type HoldAnswer,
+  type LockedFile,
+  type ReadResult,
+  type SqlStorage,
+  type StorageControl,
+  type StorageNotices,
+} from '@omne-harness/sql-contract'
+import { leaseKeyOf } from './leases.ts'
+import { attachNotices, noticesOf } from './notices.ts'
+import type { ServiceStorage } from './service.ts'
+
+export type LocalUnits = Readonly<{
+  storage: SqlStorage
+  sync: StorageControl['sync']
+  locked(domain: string): boolean
+  open(domain: string): Promise<Readonly<{ kind: string; diagnostic?: string }>>
+  release(domain: string): Promise<boolean>
+  fileOf(domain: string): LockedFile | undefined
+}>
+
+export type UnitStorageInput = Readonly<{
+  local: LocalUnits
+  service: ServiceStorage
+  peer?(owner: string): Pick<SqlStorage, 'read'> | undefined
+}>
+
+export type UnitStorage = ServiceStorage &
+  Readonly<{
+    holdDomain(domain: DomainRef): Promise<HoldAnswer>
+    heldDomain(domain: DomainRef): number | undefined
+    heldFile: HeldFile
+  }>
+
+export const UNIT_HELD_ELSEWHERE = 'epoch_not_current'
+
+const isUnit = (domain: DomainRef): boolean =>
+  domain.scope.kind === 'tenant' && isOwnerDomain(domain.transactionDomain)
+
+const keyOf = (domain: DomainRef): string => leaseKeyOf(domain.scope, domain.transactionDomain)
+
+const notHeld = (requestKey: ReadResult['requestKey'], diagnostic: string): ReadResult =>
+  ({ kind: 'unavailable', requestKey, reason: 'domain_unavailable', diagnostic }) as ReadResult
+
+/** The storage of a process that holds units: an owner's domain is kept here under the exclusive lock, every other
+ *  domain is the storage service's. A domain this process does not hold is read through its holder, never written. */
+export function unitStorage(input: UnitStorageInput): UnitStorage {
+  const { local, service } = input
+  const claiming = new Map<string, Promise<HoldAnswer>>()
+
+  const claim = async (domain: DomainRef): Promise<HoldAnswer> => {
+    const key = keyOf(domain)
+    const lease = await (isSessionDomain(domain.transactionDomain)
+      ? service.hold(key, true)
+      : service.hold(key))
+    if (lease.kind !== 'opened') return lease
+    const opened = await local.open(domain.transactionDomain)
+    if (opened.kind === 'ready' || opened.kind === 'absent') return lease
+    if (lease.took !== undefined) await service.release(key, lease.took)
+    return { kind: 'unavailable', diagnostic: opened.diagnostic ?? `unit_${opened.kind}` }
+  }
+
+  const holdDomain = (domain: DomainRef): Promise<HoldAnswer> => {
+    if (!isUnit(domain)) return service.hold(keyOf(domain))
+    const key = keyOf(domain)
+    if (local.locked(domain.transactionDomain)) {
+      const epoch = service.holding(key)
+      if (epoch !== undefined) return Promise.resolve({ kind: 'opened', epoch })
+    }
+    const running = claiming.get(key)
+    if (running !== undefined) return running
+    const asked = claim(domain).finally(() => claiming.delete(key))
+    claiming.set(key, asked)
+    return asked
+  }
+
+  const heldDomain = (domain: DomainRef): number | undefined => {
+    const epoch = service.holding(keyOf(domain))
+    if (!isUnit(domain) || epoch === undefined) return epoch
+    return local.locked(domain.transactionDomain) ? epoch : undefined
+  }
+
+  const heldFile: HeldFile = domain => local.fileOf(domain.transactionDomain)
+
+  const refusal = (held: Exclude<HoldAnswer, { kind: 'opened' }>): string =>
+    held.kind === 'held' ? UNIT_HELD_ELSEWHERE : held.diagnostic
+
+  const withoutEpoch = (options: CommitOptions | undefined): CommitOptions | undefined => {
+    if (options?.epoch === undefined) return options
+    const { epoch: _epoch, ...rest } = options
+    return rest
+  }
+
+  const storage: SqlStorage = {
+    database: service.database,
+    registerCombination: async registration => {
+      const domain = {
+        scope: registration.scope,
+        transactionDomain: registration.transactionDomain,
+      }
+      const unknown = (diagnostic: string) =>
+        ({
+          kind: 'unknown',
+          key: {
+            scope: registration.scope,
+            transactionDomain: registration.transactionDomain,
+            combinationVersion: registration.combinationVersion,
+          },
+          diagnostic,
+        }) as const
+      if (!isUnit(domain)) {
+        const lost = await restsOnDisk(registration.scope)
+        return lost === null ? service.registerCombination(registration) : unknown(lost)
+      }
+      const held = await holdDomain(domain)
+      if (held.kind !== 'opened') return unknown(refusal(held))
+      return local.storage.registerCombination(registration)
+    },
+    commit: async (request, options) => {
+      const { scope, transactionDomain } = request.identity
+      if (!isUnit({ scope, transactionDomain })) {
+        const lost = await restsOnDisk(scope)
+        if (lost !== null) return { kind: 'unknown', identity: request.identity, diagnostic: lost }
+        return service.commit(request, options)
+      }
+      const held = await holdDomain({ scope, transactionDomain })
+      if (held.kind !== 'opened')
+        return { kind: 'unknown', identity: request.identity, diagnostic: refusal(held) }
+      return local.storage.commit(request, withoutEpoch(options))
+    },
+    query: async identity => {
+      const domain = { scope: identity.scope, transactionDomain: identity.transactionDomain }
+      if (!isUnit(domain)) return service.query(identity)
+      const held = await holdDomain(domain)
+      if (held.kind !== 'opened') return { kind: 'unknown', identity, diagnostic: refusal(held) }
+      return local.storage.query(identity)
+    },
+    read: async (request, options) => {
+      if (!isUnit(request.domain)) return service.read(request, options)
+      const key = keyOf(request.domain)
+      // A read claims nothing: the unit this process holds is read here, another's through its holder.
+      if (service.holding(key) !== undefined || local.locked(request.domain.transactionDomain)) {
+        const held = await holdDomain(request.domain)
+        if (held.kind === 'opened') return local.storage.read(request, options)
+      }
+      const owner = await service.ownerOf(key)
+      if (owner === undefined) return notHeld(request.requestKey, 'storage_service_gone')
+      if (owner === null || !owner.live) return notHeld(request.requestKey, 'unit_not_held')
+      const holder = input.peer?.(owner.owner)
+      if (holder === undefined) return notHeld(request.requestKey, 'unit_held_elsewhere')
+      return holder.read(request, options)
+    },
+  }
+
+  const notices: StorageNotices = {
+    subscribe(onNotice) {
+      const mine = noticesOf(local.storage)?.subscribe(onNotice)
+      const shared = noticesOf(service)?.subscribe(onNotice)
+      return () => {
+        mine?.()
+        shared?.()
+      }
+    },
+  }
+
+  // What the service keeps is on disk when it answers; only this process's own domains wait for the gate.
+  const sync: ServiceStorage['sync'] = scope => local.sync(scope)
+
+  /** A write to a system domain may rest on any unit of this process: those are on disk before it leaves. */
+  const restsOnDisk = async (scope: DomainRef['scope']): Promise<string | null> => {
+    if (scope.kind !== 'system') return null
+    const gate = await local.sync()
+    return gate.kind === 'synced' ? null : gate.diagnostic
+  }
+
+  const unit: UnitStorage = Object.freeze({
+    ...storage,
+    sync,
+    ask: service.ask,
+    open: service.open,
+    release: async (key: string, to?: string) => service.release(key, to),
+    hold: service.hold,
+    holding: service.holding,
+    ownerOf: service.ownerOf,
+    holders: service.holders,
+    leftBy: service.leftBy,
+    close: service.close,
+    holdDomain,
+    heldDomain,
+    heldFile,
+  })
+  attachNotices(unit, notices)
+  return unit
+}

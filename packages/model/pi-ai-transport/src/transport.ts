@@ -6,6 +6,10 @@ import type {
   ModelTransport,
   PreparedTransport,
   TransportDispatch,
+  JobAnswer,
+  JobCancelAnswer,
+  JobHandle,
+  SentFact,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
@@ -18,6 +22,8 @@ import {
 import { isLiveSend, NOT_IN_REQUEST, sendOf, supplierIndex, type PiSend } from './send.ts'
 import { materializeLive } from './live/materialize.ts'
 import { lookupGenerationCost } from './cost-lookup.ts'
+import { cancelJob as cancelQueuedJob, followJob } from './job-follow.ts'
+import { jobRouteOf } from './job-route.ts'
 import { materialize, type MaterializedHandle } from './materialized.ts'
 
 export type PiTransport = Readonly<{
@@ -74,7 +80,9 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
       return paired
     }
     const send = paired.ok
-    const route = routeFor(provider, send.endpoint)
+    const routed = routeFor(provider, send.endpoint)
+    const framing = isLiveSend(send) ? undefined : send.framing
+    const route = routed === undefined || framing === undefined ? routed : { ...routed, framing }
     if (route === undefined) {
       await send.release()
       return { failure: { kind: 'unsupported', field: 'route.endpoint', adapter: send.adoption } }
@@ -84,6 +92,8 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
       route,
       supplier,
       resent: Object.freeze([...dispatch.resent]),
+      ...(dispatch.continued === undefined ? {} : { continued: dispatch.continued }),
+      device: dispatch.device,
       send,
       onClosed: () => open.delete(prepared),
     })
@@ -130,8 +140,30 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
     return lookupGenerationCost(checked.network, input, signal)
   }
 
+  async function follow(
+    supplier: Supplier,
+    job: JobHandle,
+    signal: AbortSignal,
+  ): Promise<JobAnswer<SentFact>> {
+    if (phase.kind !== 'open') return { kind: 'unavailable', diagnostic: 'transport-closed' }
+    const taken = await jobRouteOf(checked, supplier, signal)
+    if ('refused' in taken) return { kind: 'unavailable', diagnostic: taken.refused }
+    return followJob(checked.network, taken.route, job, signal)
+  }
+
+  async function cancelJob(
+    supplier: Supplier,
+    job: JobHandle,
+    signal: AbortSignal,
+  ): Promise<JobCancelAnswer> {
+    if (phase.kind !== 'open') return 'unavailable'
+    const taken = await jobRouteOf(checked, supplier, signal)
+    if ('refused' in taken) return 'unavailable'
+    return cancelQueuedJob(checked.network, taken.route, job, signal)
+  }
+
   return {
-    transport: { prepare },
+    transport: { prepare, follow, cancelJob },
     lookupCost,
     close() {
       if (phase.kind === 'open') phase = { kind: 'closing', done: drain() }
@@ -164,11 +196,13 @@ function createPrepared(
     route: CheckedRoute
     supplier: Supplier
     resent: TransportDispatch['resent']
+    continued?: TransportDispatch['continued']
+    device: TransportDispatch['device']
     send: PiSend
     onClosed: () => void
   }>,
 ): PreparedTransport {
-  const { config, route, supplier, resent, onClosed } = input
+  const { config, route, supplier, resent, continued, device, onClosed } = input
   const closing = new AbortController()
   let phase: PreparedPhase = { kind: 'open', send: input.send }
 
@@ -177,15 +211,17 @@ function createPrepared(
     signal: AbortSignal,
   ): Promise<Outcome<Child, MaterializeFailure>> {
     const either = AbortSignal.any([signal, closing.signal])
-    if (isLiveSend(send)) return materializeLive({ config, route, supplier, send, signal: either })
+    if (isLiveSend(send))
+      return materializeLive({ config, route, supplier, send, device, signal: either })
     const { framing } = route
-    if (framing === 'socket')
+    if (framing === 'socket' || framing === 'peer')
       return { failure: { kind: 'unsupported', field: 'route.endpoint', adapter: send.adoption } }
     return materialize({
       config,
       route: { ...route, framing },
       supplier,
       resent,
+      ...(continued === undefined ? {} : { continued }),
       send,
       signal: either,
     })

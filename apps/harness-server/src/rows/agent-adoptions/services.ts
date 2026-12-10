@@ -9,9 +9,11 @@ import {
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   definitionListing,
+  definitionLoopStanding,
   judgeAdoption,
   type AgentAdoptions,
   type AgentDefinitionListing,
+  type LoopStanding,
 } from '@omne-harness/agent-contract'
 import { AgentAdoptionsService } from '@omne-harness/agent-cordis-contract/cordis'
 import { fail, succeed } from '@omne-harness/operation-result'
@@ -102,6 +104,16 @@ export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {
       if (read.kind === 'found') found.push({ name, references: read.side.definition.references })
     }
     return found
+  }
+
+  async loopStandingOf(
+    tenant: TenantId,
+    name: string,
+    turn?: DefinitionAsker['turn'],
+  ): Promise<LoopStanding | null | undefined> {
+    const read = await this.reading.named({ tenant, ...(turn === undefined ? {} : { turn }) }, name)
+    if (read.kind === 'unavailable') return undefined
+    return read.kind === 'found' ? definitionLoopStanding(read.side.definition) : null
   }
 
   private async heldBy(

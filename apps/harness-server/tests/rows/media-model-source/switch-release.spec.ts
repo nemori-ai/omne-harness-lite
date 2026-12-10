@@ -19,7 +19,7 @@ import { send, treeOf, uploaded, words, type Reference } from '../media-intake/s
 import { setModelSwitches } from '../../support/model-switches.ts'
 import { selectModel } from '../session-access/words-only-route.ts'
 
-const READS_WORDS = 'openai/gpt-6.1-sol'
+const READS_WORDS = 'openai/gpt-6.2-sol'
 const HEARS = 'qwen/qwen3.8-omni-flash'
 const HEARD = '今天下午三点开会'
 const PROVIDERS: Readonly<Record<string, string>> = { [READS_WORDS]: 'OpenAI', [HEARS]: 'Alibaba' }
@@ -105,7 +105,7 @@ describe('switching the model of a history with a voice in it (C35)', () => {
       const speech = wav()
       const original = Buffer.from(speech).toString('base64')
       const exitCode = await onReleaseTree({ script, model: READS_WORDS }, async tree => {
-        // The release starts the model that hears off; the tenant turns it on.
+        // The tenant turns the model that hears on, whatever the release starts it as.
         await setModelSwitches(tree, { [HEARS]: true })
         const created = await tree.cli(['create-session', '--definition', 'coding'])
         expect(created.status, created.stderr).toBe(0)

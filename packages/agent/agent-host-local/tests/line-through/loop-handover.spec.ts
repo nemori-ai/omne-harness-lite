@@ -74,6 +74,7 @@ async function atVersion(
           const found = await loops.definitions.resolve(input)
           return 'ok' in found ? succeed({ ...found.ok, version: held() }) : found
         },
+        facts: loops.definitions.facts,
       },
     },
   })
@@ -310,7 +311,7 @@ describe('a loop execution taken up when the same name and version answer anothe
     if (ended === undefined) throw new Error('the Run did not end')
     expect(await w.runEnd(ended.run)).toMatchObject({
       conclusion: 'fail',
-      failure: { kind: 'node-failed', node: 'loop:tested', category: 'invariant' },
+      failure: { kind: 'node-failed', node: 'read', category: 'invariant' },
     })
     expect(JSON.stringify(await w.runEnd(ended.run))).toContain(
       'call 2: the record has tool read_file, not tool list_files',

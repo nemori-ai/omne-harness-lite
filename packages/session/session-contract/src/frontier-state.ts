@@ -96,6 +96,8 @@ function consequenceKind(entry: SessionEntry): string | null {
       return 'control'
     case 'run.terminal':
       return 'ended'
+    case 'run.call-recorded':
+      return 'call-recorded'
     case 'history.annotated':
       return 'terminal' in entry ? 'ended' : null
     default:
@@ -283,7 +285,11 @@ export function validateReplayHistory(
       )
       const normalize = (kind: string) =>
         kind === 'call' ? 'call-registration' : kind === 'waiting' ? 'registered-waiting' : kind
-      if (!equalValue(actual.map(normalize), required.map(normalize)))
+      // The end of an execution releases the controls it can no longer answer: that is Session's own.
+      const written = fact.kinds.includes('ended')
+        ? actual.filter(kind => kind !== 'control')
+        : actual
+      if (!equalValue(written.map(normalize), required.map(normalize)))
         inconsistent('interpretation cursor omits or replaces original consequences')
     }
   }

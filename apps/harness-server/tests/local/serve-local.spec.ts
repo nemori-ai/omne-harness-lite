@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
+import type { LocalLayer, ReplaceOperation } from '../../src/local/operator-defaults.ts'
 import { localServeInputs, type LocalServeInput } from '../../src/local/serve-local.ts'
 import { runSetup } from '../../src/local/setup.ts'
 
@@ -19,6 +20,9 @@ const memberDir = fileURLToPath(new URL('../..', import.meta.url))
 const distribution: unknown = JSON.parse(
   readFileSync(join(memberDir, 'config', 'serve.distribution.json'), 'utf8'),
 )
+
+const configOf = (operator: LocalLayer | undefined, id: string) =>
+  operator?.ops.find((op): op is ReplaceOperation => op.kind === 'replace' && op.id === id)?.config
 
 const roots: string[] = []
 afterEach(() => {
@@ -93,11 +97,11 @@ describe('localServeInputs', () => {
     if (result.kind !== 'ready') throw new Error(JSON.stringify(result))
     expect(result.stateRoot).toBe(join(h.home, 'state'))
     expect(result.settings?.port).toBe(8965)
-    expect(result.operator?.ops.find(op => op.id === 'model-credential')).toBeUndefined()
-    expect(result.operator?.ops.find(op => op.id === 'secret-custody')?.config).toEqual({
+    expect(configOf(result.operator, 'model-credential')).toBeUndefined()
+    expect(configOf(result.operator, 'secret-custody')).toEqual({
       path: join(h.home, 'state', 'model-vault.json'),
     })
-    expect(result.operator?.ops.find(op => op.id === 'telemetry')?.config).toMatchObject({
+    expect(configOf(result.operator, 'telemetry')).toMatchObject({
       implementation: 'node',
       outlet: { kind: 'stdout' },
       budgets: { maxQueueItems: expect.any(Number) },
@@ -115,7 +119,7 @@ describe('localServeInputs', () => {
     const result = localServeInputs(h.input())
     if (result.kind !== 'ready') throw new Error(JSON.stringify(result))
     const root = realpathSync.native(real)
-    const config = (id: string) => result.operator?.ops.find(op => op.id === id)?.config
+    const config = (id: string) => configOf(result.operator, id)
     // The real path is the default directory of sessions, and it is given in that one place.
     expect(config('session-ad03')).toMatchObject({ defaultDirectory: root })
     expect(JSON.stringify([config('execution-host'), config('tool-records')])).not.toContain(root)
@@ -198,6 +202,20 @@ describe('localServeInputs', () => {
     expect(invalid.kind === 'refused' && invalid.message).not.toContain('--reconfigure')
   })
 
+  it('lists the external rows of the settings after every release row; --operator would replace them with the rest', async () => {
+    const h = serverHome()
+    await h.setup()
+    const file = join(h.home, 'config', 'server.json')
+    const settings = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+    const ext = { id: 'ext', directory: join(h.root, 'versions', 'ext'), config: { k: 1 } }
+    writeFileSync(file, JSON.stringify({ ...settings, externalRows: [ext] }))
+    const result = localServeInputs(h.input())
+    if (result.kind !== 'ready' || result.operator === undefined) throw new Error(result.kind)
+    const last = (distribution as { rows: { id: string }[] }).rows.at(-1)?.id
+    expect(result.operator.ops.at(-1)).toEqual({ kind: 'insert', after: last, row: ext })
+    expect(result.operator.ops.filter(op => op.kind === 'insert')).toHaveLength(1)
+  })
+
   describe('the storage object of the settings', () => {
     const settingsWith = async (storage: unknown) => {
       const h = serverHome()
@@ -210,7 +228,7 @@ describe('localServeInputs', () => {
     const limitsOf = (result: ReturnType<typeof localServeInputs>) => {
       if (result.kind !== 'ready' || result.operator === undefined)
         throw new Error(`not ready: ${result.kind}`)
-      const config = result.operator.ops.find(op => op.id === 'storage')?.config
+      const config = configOf(result.operator, 'storage')
       return [
         config?.['maxWorkers'],
         config?.['reservedWriterSlots'],

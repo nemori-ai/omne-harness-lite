@@ -143,19 +143,20 @@ Cordis 提供机制：一棵插件树；依赖齐了才启动，依赖没了就�
 
 ## 做事方式
 
-一个前提，两句总纲，九个想法，一个立场。正文在同名技能里，记不清就加载。
+一个前提，两句总纲，十个想法，一个立场。正文在同名技能里，记不清就加载。
 
 **你不是人。** 人的做法是对人的成本最划算的做法：人读码、建模慢，跑实验时可以去做别的。你正相反：读、盘点、建模、推导快，一次运行让整个回路停下来等，发现得越晚，返工越挤占上下文。所以能读能算的不跑，能一次盘全的不逐个撞。你也有比人更重的短处：自评不可靠，会把猜的说成知道的，规则错了也照做。所以证据要确定，回看要独立，规则要懂原因。
 
 前提的展开在技能 `single-session-dev-flow` 的「你不是人」一页；每个想法的技能里另有一节「人会怎样做」。
 
-**少即是多。** 少的是范围与产出，不是验证：差异之外不做，同一个结构只设计一次，一类问题只修一次，能自己做的不转手。管拆、找差异、升维、转手。
+**少即是多。** 少的是范围与产出，不是验证：差异之外不做，同一个结构只设计一次，一类问题只修一次，已经有人解过的不重解，能自己做的不转手。管拆、找差异、升维、借力、转手。
 
 **慢即是快。** 慢的是不可逆的和决定后面很多步的地方，不是所有地方：先定形再写，先暴露再推进，先对再好，先有证据再说完成，先查再定。管定形、早暴露、建、证、问。
 
 - **拆。** 先找独立变化的量和各自的拥有者，交叉成表逐格看，同一个结构只设计一次。`think-orthogonal`
 - **找差异。** 先写它应该是什么样，再看它现在是什么样。差异就是全部工作，不多做。`think-ought-vs-is`
 - **升维。** 回到第一性原理：要守的性质、必须做的功、下限、归属。看导数，不只看值：斜率与曲率，这一类以什么速率出现、什么在产生它。在最划算的那一阶动手，往上升要有证据。`think-higher-order`
+- **借力。** 先问这件事在别的学科或领域里是不是老问题，用那里的词把它重说一遍，查已有的理论、模型与结论。对上了才当依据。记得的先核出处；猜想、下界与「最好的算法」会被改写，先查现状。借到的只落成最便宜够用的一样。`think-theory-across-fields`
 - **定形。** 碰到状态与操作先写全化表，翻成领域模型和对象模型，再写代码。`think-model-first`
 - **早暴露。** 先列会让后面白做的假设，每条放到最早、最便宜能推翻它的那一层：推导与模型、类型与静态检查、性质测试、先红的用例、影子运行、真实系统，并且先建。能读能算的不跑；要跑先写预测，一次分开全部候选。`think-expose-early`
 - **建。** 先做对，再专门做好一轮。好不好看结构读数、差分变异和品味核对单。`think-right-then-well`
@@ -168,11 +169,13 @@ Cordis 提供机制：一棵插件树；依赖齐了才启动，依赖没了就�
 
 ## 知识放哪
 
-约束后来的 agent 的只有四样：架构与领域的边界（[架构](docs/architecture/README.md)、[领域](docs/domains/README.md)），规格（每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`；一份放不下时按范畴拆进同目录的 `docs/specs/`，由 `SPEC.md` 链接），静态检查，形式化证明。源码已经表达的不另写文档。一程自己用的材料留在本工作树的 `tmp/<任务>/`，不提交。信息的源头只有一处：改承诺先改它的拥有者，再改引用它的地方。
+每条事实只有一个拥有者，别处只指过去。源码是第一事实源：名字、类型、用例与静态检查的规则都是源码。源码说清了的，不另写文档，也不写复述它的注释；说不清先改代码。
 
-[`.meta_harness/`](.meta_harness/AGENTS.md)保持产品规则、独立目标、统一语言、持续研究和项目独有的技能；根 `.agents`、`.claude`、`.codex`、`.cursor` 只暴露[生成物](.meta_harness/tooling/README.md)，不直接修改。
+源码之外约束后来的 agent 的只有五样：顶层架构（[架构](docs/architecture/README.md)、[领域](docs/domains/README.md)）；上下文图（上面[系统的最简模型](#系统的最简模型)两张图与技能 `domain-mental-models`）；规格（每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`；一份放不下时按范畴拆进同目录的 `docs/specs/`，由 `SPEC.md` 链接）；[统一语言](.meta_harness/design/ubiquitous_language/README.md)；形式化语言（跨领域的在 `docs/architecture/verification/`，领域内的随它守的成员）。设计段的单子是过程材料，一程自己用的留在本工作树的 `tmp/<任务>/`，不提交。实现与目标对不上的偏离、待办与缺口记在工单上，不写进正式文档。改承诺先改它的拥有者，再改引用它的地方。
 
-实施须依据明确且已接受的承诺。未定新方案不能凭目录或产品设计直接开包；先定位拥有者及采用范围。旧接受记录不能授予冲突设计继续采用，实际限制记录为偏离。
+[`.meta_harness/`](.meta_harness/AGENTS.md)是与源码隔离的设计区，保持产品规则、独立目标、统一语言、持续研究和项目独有的技能；根 `.agents`、`.claude`、`.codex`、`.cursor` 只暴露[生成物](.meta_harness/tooling/README.md)，不直接修改。
+
+实施须依据明确且已接受的承诺。未定新方案不能凭目录或产品设计直接开包；先定位拥有者及采用范围。旧接受记录不能授予冲突设计继续采用，实际限制作为偏离记在工单上。
 
 ## 研发流程
 
@@ -187,7 +190,7 @@ pqw 技能里写「从项目接入点取」的地方都读这一节；没填的�
 | 槽位 | omne 的值 |
 | --- | --- |
 | 类型检查与 lint 命令 | `pnpm run typecheck`；`pnpm run lint:rules`；`pnpm run lint:oxlint`；`pnpm run lint:deps` |
-| 改动成员的合入检查 | `pnpm run preflight`，再在每个改动成员目录 `pnpm exec vitest run --mode fast` 与 `--mode slow`，有 `acceptance/` 的再 `pnpm run acceptance`。准入证据不在切片之间拼，在一程最终的头上按影响面拼一次、对着基线判（见 `omne-card` 的「进轨道」）；整次 `pnpm run admission` 只在负责人点名整跑或拼不出证据时起，没通过就把失败归类后补证，不重排整跑，见 `omne-card` 技能的[准入证据怎样取得](.meta_harness/agents/skills/omne-card/canonical/references/admission-evidence.md) |
+| 改动成员的合入检查 | `pnpm run preflight` 与 `pnpm run typecheck`（vitest 不查用例文件的类型，gate 不跑测试），再在每个改动成员目录 `pnpm exec vitest run --mode fast` 与 `--mode slow`，有 `acceptance/` 的再 `pnpm run acceptance`。准入证据不在切片之间拼，在一程最终的头上按影响面拼一次、对着基线判（见 `omne-card` 的「进轨道」）；整次 `pnpm run admission` 只在负责人点名整跑或拼不出证据时起，没通过就把失败归类后补证，不重排整跑，见 `omne-card` 技能的[准入证据怎样取得](.meta_harness/agents/skills/omne-card/canonical/references/admission-evidence.md) |
 | 基线失败清单怎样取 | 在起点的干净检出上（另开一棵工作树检出起点提交，装依赖、构建被测成员），在成员目录对这组用例文件跑 `pnpm exec vitest run --mode <fast 或 slow> --reporter=json --outputFile=<工作树外的路径> <用例文件…>`；本程的报告同样出 JSON，两份交给 pqw `test-diff.mjs`。准入没过时怎样归类、对照集怎样记，见 `omne-card` 技能的[准入证据怎样取得](.meta_harness/agents/skills/omne-card/canonical/references/admission-evidence.md) |
 | 影响面怎样算到用例文件 | `BASELINE=<起点> pnpm run check:plan` 按 [`tools/test-runner/test-runs.config.json`](tools/test-runner/test-runs.config.json) 的影响面规则列出要跑的成员与层（规则见 [test-runner 的规格](tools/test-runner/SPEC.md#影响面计划)）；成员内到用例文件，在成员目录跑 `pnpm exec vitest related --run <改动的文件…>`；发行树的端到端（`apps/harness-server/tests/rows/`）不经导入图连到领域包，按改动的行名与领域名找：`git grep -l <行名> apps/harness-server/tests/rows` |
 | 结构读数的覆盖率文件、范围与带位线 | `pnpm run closeout:metrics -- --base <起点> [--scope <路径>...]`：按改动成员各出一份 lcov（写到工作树外）、各调一次 pqw `metrics.mjs`，线与断言写法取自 `repo-toolchain.config.json`；切片收口用缺省的快层，一程全量加 `--full`，并另跑 [`loop:status --base <起点>`](docs/clean-loop.md#入口)。行为见 [pqw-adapter 的规格](tools/pqw-adapter/SPEC.md)，参数见命令的帮助 |
@@ -195,7 +198,7 @@ pqw 技能里写「从项目接入点取」的地方都读这一节；没填的�
 | 项目合入检查已按整程改动跑结构读数与差分变异时的命令 | 无 |
 | 文档检查命令 | `pnpm run check:docs`；`pnpm run check:design`；`pnpm run check:agents` |
 | 文档写作规则 | 加载 pqw `clear-writing`，照它的规则写 |
-| 三层正式文档的位置 | 产品 `.meta_harness/design/product`；项目顶层 `docs/`（项目要求、架构、领域）；每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`，放不下时按范畴拆进同目录 `docs/specs/` |
+| 三层正式文档的位置 | 产品 `.meta_harness/design/product`；项目顶层 `docs/`（项目要求、架构、领域）；每个包组一份 `packages/<组>/SPEC.md`，每个应用一份 `apps/<名>/SPEC.md`，放不下时按范畴拆进同目录 `docs/specs/`；上下文图是本文件[系统的最简模型](#系统的最简模型)与技能 `domain-mental-models` |
 | 统一语言与领域对象的位置 | `.meta_harness/design/ubiquitous_language`。领域对象不另设清单，哪些词是对象看词条的「形态」字段 |
 | 形式化工具链与声明边界 | TLC，环境见 [CONTRIBUTING](CONTRIBUTING.md#形式工具链)；声明边界见[证据与有效范围](docs/architecture/assurance.md#证据与有效范围) |
 | spec 与 plan 的项目模板 | pqw 自带模板，加 [spec 附加节](.meta_harness/agents/pqw/spec-addendum.md)与 [plan 附加节](.meta_harness/agents/pqw/plan-addendum.md) |

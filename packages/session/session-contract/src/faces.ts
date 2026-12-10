@@ -87,6 +87,10 @@ export type SessionFailure =
         | 'cancelled'
     }>
 export type Reply<T> = Promise<Outcome<T, SessionFailure>>
+export type InputWithdrawal =
+  | Readonly<{ kind: 'withdrawn'; receipt: CommitReceipt }>
+  | Readonly<{ kind: 'already-accepted'; receipt: CommitReceipt; admitted: CommitReceipt }>
+
 export type CommitReceipt = Readonly<{
   operation: SessionOperationId
   revision: SessionRevision
@@ -149,8 +153,14 @@ export interface SessionWork<P> {
     input: SessionAccess<P> & Readonly<{ after: TodoPageCursor | null; limit: number }>,
   ): Reply<TodoPage>
   accept(
-    input: Mutation<P> & Readonly<{ value: RoutedInput; seen?: SenderView }>,
+    input: Mutation<P> &
+      Readonly<{
+        value: RoutedInput
+        seen?: SenderView
+        reselect?: Readonly<{ loop: string; authorization: DurableEvidence }>
+      }>,
   ): Reply<CommitReceipt>
+  withdrawInput(input: Mutation<P> & Readonly<{ acceptId: string }>): Reply<InputWithdrawal>
   readWork(input: SessionAccess<P>): Reply<WorkSnapshot>
   readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>
   readWaiting(input: SessionAccess<P>): Reply<SessionWaiting | null>
@@ -286,14 +296,16 @@ export interface SessionManagement<P> {
     input: Mutation<P> & Readonly<{ expected: SessionRevision; observation: IdleObservation }>,
   ): Reply<CommitReceipt>
   create(
-    input: Mutation<P> & Readonly<{ creation: SessionCreation }>,
+    input: Mutation<P> & Readonly<{ creation: SessionCreation; loopGraph?: JsonValue }>,
   ): Reply<Readonly<{ receipt: CommitReceipt; state: WorkSnapshot }>>
   completeInitialization(
     input: Mutation<P> & Readonly<{ result: InitializationResult }>,
   ): Reply<CommitReceipt>
   change(input: Mutation<P> & Readonly<{ declaration: DeclarationChange }>): Reply<CommitReceipt>
   setResident(input: Mutation<P> & Readonly<{ resident: boolean }>): Reply<CommitReceipt>
-  recordCommand(input: Mutation<P> & Readonly<{ name: string; args: string }>): Reply<CommitReceipt>
+  recordCommand(
+    input: Mutation<P> & Readonly<{ name: string; args: string; acceptId: string }>,
+  ): Reply<CommitReceipt>
   configureAutoArchive(
     input: Mutation<P> & Readonly<{ policy: AutoArchivePolicy }>,
   ): Reply<CommitReceipt>
@@ -356,6 +368,12 @@ export type ProducerFact =
       archive: SessionOperationId
       scope: string
       dispositions: readonly ScopeReleaseDisposition[]
+      source: DurableEvidence
+    }>
+  | Readonly<{
+      kind: 'control-refused'
+      control: SessionOperationId
+      execution: string
       source: DurableEvidence
     }>
 
@@ -450,7 +468,7 @@ export type ForkPointRead =
   | Readonly<{ kind: 'point'; point: import('./fork.ts').ForkPoint }>
   | Readonly<{ kind: 'none' }>
 export interface SessionHistory<P> {
-  readForkPoint(input: SessionAccess<P> & Readonly<{ asking: string }>): Reply<ForkPointRead>
+  readForkPoint(input: SessionAccess<P> & Readonly<{ asking: string | null }>): Reply<ForkPointRead>
   readCompactionContext(
     input: SessionAccess<P> & Readonly<{ basis: ModelViewBasis; coverTo: RecordEntryRef | null }>,
   ): Reply<CompactionContextRead>

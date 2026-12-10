@@ -25,6 +25,7 @@ import {
   type SessionAccessCheck,
   type SessionCommand,
   type SessionFailure,
+  type SessionDerivedInputs,
   type SessionId,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
@@ -71,11 +72,12 @@ import {
 import {
   readAdoptedIn,
   readChoices,
-  type AdoptedRead,
+  type AdoptedScope,
   type ChoicesRead,
   type Unread,
 } from './adopted-in.ts'
 import { CHECK_ONLY, sessionCheckOf } from './session-checks.ts'
+import { forwardedWrites } from './journal-writes.ts'
 import { adoptionRows } from './adoption-rows.ts'
 import {
   participationAccessFailure,
@@ -147,6 +149,8 @@ import {
   readOutput,
   readerOf,
   recordedStanding,
+  sqlSessionReads,
+  storageOperation,
 } from './journal-read.ts'
 import { attemptOfAuthority, attemptOfGrant } from './attempt-grant.ts'
 import { createModelTelling, type StepOpening } from './model-telling.ts'
@@ -169,6 +173,7 @@ export type SessionLogJournalOptions<P> = Readonly<{
   fault?: Fault
   report?: (report: JournalPublicationReport) => void
   published?: (tenant: TenantId, session: SessionId, execution: AgentExecutionId) => void
+  derived?: SessionDerivedInputs
 }> &
   StepOpening<P>
 
@@ -246,12 +251,11 @@ const PARTICIPANTS = ['message', 'context-transition', 'custody', 'processed'] a
 const OWNER = JOURNAL_PROVIDER
 const BLOBS_WITH_BATCH_BYTES = 256 * 1024
 
-function storageOperation(execution: string, operation: string): string {
-  return `aop_${createHash('sha256')
-    .update(JSON.stringify([execution, operation]))
-    .digest('hex')
-    .slice(0, 40)}`
-}
+const scopeOf = <P>(book: Book<P>) => ({ tenant: book.tenantText, session: book.session })
+const mintOf = <P>(book: Book<P>) => ({
+  owner: JOURNAL_OWNER,
+  session: JSON.stringify([book.tenantText, book.session]),
+})
 
 type Written = Readonly<{
   method: string
@@ -622,12 +626,6 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     return succeed(resolved.domain)
   }
 
-  const scopeOf = (book: Book<P>) => ({ tenant: book.tenantText, session: book.session })
-  const mintOf = (book: Book<P>) => ({
-    owner: JOURNAL_OWNER,
-    session: JSON.stringify([book.tenantText, book.session]),
-  })
-
   async function snapshotOf(
     book: Book<P>,
     domain: DomainRef,
@@ -746,6 +744,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     )
     putBack(book, cell)
     const core = createJournal<P>(cell, {
+      sessionReads: sqlSessionReads(options, book, { domainOf, snapshotOf }),
       participants: PARTICIPANTS,
       grant: () => true,
       participates: (input, method) =>
@@ -860,7 +859,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     }
     if (book.published === null || book.published < published) book.kept.clear()
     const read = readerOf(options.storage, domain)
-    // Cold: the session's open items. Another writer published: those of its batches' executions.
+    // Cold: the open items of the session. Another writer published: the open items of the executions its batches touched, read again.
     if (book.published === null) {
       const open = await readOpenExecutions(read, scopeOf(book))
       if (open.kind === 'unavailable') return fail(unavailable(open.diagnostic))
@@ -894,9 +893,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     return succeed(book.copy)
   }
 
-  async function readAdopted(
-    scope: Readonly<{ tenant: TenantId; session: SessionId; reference?: string | undefined }>,
-  ): Promise<AdoptedRead> {
+  async function readAdopted(scope: AdoptedScope): ReturnType<typeof readAdoptedIn> {
     const book = bookOf(scope.tenant, scope.session)
     if (book === null) return { kind: 'unavailable', diagnostic: 'the tenant is not minted' }
     return serial(book, async () => {
@@ -906,8 +903,9 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       if ('failure' in synced) return unreadOf(synced.failure)
       return readAdoptedIn({
         executions: book.view.executions.values(),
-        reference: scope.reference,
+        by: scope,
         read: readerOf(options.storage, domain.ok),
+        session: readerOf(options.storage, domain.ok, SESSION_READ_PROTOCOL),
         scope: scopeOf(book),
         blobs: book.blobs,
       })
@@ -1389,14 +1387,9 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     }
     const journal: AgentJournal<P> = {
       capabilities: { coordination: 'coordinated', participants: new Set(PARTICIPANTS) },
-      attach: input => run(input, 'attach', core => core.port.attach(input)),
-      detach: input => run(input, 'detach', core => core.port.detach(input)),
-      submit: input => run(input, 'submit', core => core.port.submit(input)),
-      control: input => run(input, 'control', core => core.port.control(input)),
-      acknowledge: input => run(input, 'acknowledge', core => core.port.acknowledge(input)),
-      recordResult: input => run(input, 'recordResult', core => core.port.recordResult(input)),
-      recordControl: input => run(input, 'recordControl', core => core.port.recordControl(input)),
+      ...forwardedWrites<P>((method, input, call) => run(input, method, core => call(core.port))),
       inputs: input => run(input, 'inputs', core => core.port.inputs(input)),
+      reach: input => run(input, 'reach', core => core.port.reach(input)),
       inputAcceptance: input =>
         run(input, 'inputAcceptance', core => core.port.inputAcceptance(input)),
       query: async input => {

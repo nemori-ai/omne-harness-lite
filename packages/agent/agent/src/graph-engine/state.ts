@@ -42,11 +42,20 @@ export type LoopFault = Readonly<{
 }>
 
 /** The fold of what an execution was fed: plain data, so a cache of it is the state itself. */
+export type LoopShareTally = Readonly<Record<LoopShareEnd['how'], number>>
+
+/** How often each exit led to each node and how each map's shares ended, by the path of the node; its keys are the graph's. */
+export type LoopTally = Readonly<{
+  exits: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, number>>>>>>
+  shares: Readonly<Record<string, LoopShareTally>>
+}>
+
 export type LoopEngineState = Readonly<{
   issued: number
   withdrawals: readonly number[]
   root: LoopRegionState
   fault: LoopFault | null
+  tally: LoopTally
 }>
 
 export type LoopAsk =

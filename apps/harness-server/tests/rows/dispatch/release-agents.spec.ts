@@ -429,7 +429,7 @@ describe('the Agents tool on the release tree', () => {
             call('c_children', 'list', { relation: 'child' }),
             call('c_reported', 'list', { dispatch: 'reported' }),
             call('c_show', 'show', { dispatch }),
-            call('c_bad', 'dispatch', { mode: 'delegate' }),
+            call('c_bad', 'dispatch', { mode: 'delegate', instruction: 'whose?' }),
             {
               id: 'c_sessions',
               tool: 'Sessions',
@@ -510,13 +510,13 @@ describe('the Agents tool on the release tree', () => {
         )
         // A dispatch starts in the background before its parameters are read: their failure comes back as its outcome.
         const failed = await settledWhen(tree, parent, 'the outcome of the bad dispatch', seen =>
-          seen.outcomes.includes('Agents dispatch: agent: Invalid input'),
+          seen.outcomes.includes('Agents dispatch: agent: only a spawn'),
         )
         expect(failed.outcomes).toContain(
-          'Agents dispatch: agent: Invalid input: expected string, received undefined',
+          'Agents dispatch: agent: only a spawn may leave agent out; see targets',
         )
         expect(failed.outcomes).toMatch(
-          /Usage: Agents \{"command": "dispatch", [^\n]*"params": \{mode=spawn\|delegate\|handoff, agent, instruction, expectation\?\}\}/u,
+          /Usage: Agents \{"command": "dispatch", [^\n]*"params": \{mode=spawn\|delegate\|handoff, agent\?, instruction, expectation\?, shape\?, loop\?, model\?, effort\?=low\|medium\|high\|xhigh\}\}/u,
         )
         expect(second.results).toContain('done Sessions list sessions=')
         const listed =

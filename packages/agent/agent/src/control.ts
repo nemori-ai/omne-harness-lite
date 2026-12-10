@@ -48,7 +48,7 @@ const toolObservationSchema = {
 
 export function controlOperation(
   execution: AgentExecutionId,
-  control: AgentOperationId,
+  control: AgentOperationId | 'loop',
   stage: string,
 ): AgentOperationId {
   const key = createHash('sha256')
@@ -357,7 +357,10 @@ export async function advanceToolControl<P>(
   const sent = await ports.tools.commands.control({
     ...access,
     reference: record.toolInvocation,
-    intent: TOOL_INTENTS[record.command.kind],
+    intent:
+      record.command.kind === 'withdraw-tool' && record.command.reach === 'all'
+        ? { kind: 'withdraw', reach: 'all' }
+        : TOOL_INTENTS[record.command.kind],
   })
   if (sent.kind === 'rejected')
     return save(

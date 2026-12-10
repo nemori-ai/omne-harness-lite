@@ -8,6 +8,7 @@ import {
 import type { ModelFailure, ModelPreparationResources } from '@omne-harness/model-contract'
 import type {
   CredentialPort,
+  ModelClock,
   ModelCommands,
   ModelSendBoundary,
 } from '@omne-harness/model-contract/provider'
@@ -42,6 +43,8 @@ export type LocalModelConfig<P> = Readonly<{
   credentials: CredentialPort<P>
   commands: ModelCommands<P>
   coordinator: SendCoordinator<P>
+  /** The clock of Model: the marks of a continued request are aged by it, as the moment of a send is taken from it. */
+  clock: Pick<ModelClock, 'now'>
   families: PiFamilyContributions
   network: NetworkConfig
   routes: Readonly<Record<string, PiRoute>>
@@ -52,6 +55,9 @@ export type LocalModelConfig<P> = Readonly<{
   onConnectRetry?: (retry: ConnectRetryReport) => void
   /** Awaited before a request starts or a live session opens; a rejection keeps it from starting. */
   beforeStart?: ModelSendBoundaryOptions<P>['beforeStart']
+  /** The side holding the devices of direct live calls, read at each send. */
+  handshake?: ModelSendBoundaryOptions<P>['handshake']
+  handshakeWait?: ModelSendBoundaryOptions<P>['handshakeWait']
   media?: PiSendResourcesConfig<P>['media']
   products?: PiSendResourcesConfig<P>['products']
   preparation: Readonly<{
@@ -87,6 +93,17 @@ export function assembleLocalModel<P>(config: LocalModelConfig<P>): LocalModel<P
   })
 }
 
+/** The clock in milliseconds; a clock that gives no moment ages no mark as live, and the request goes out as it is. */
+export function millisOf(clock: Pick<ModelClock, 'now'>): () => number {
+  return () => {
+    try {
+      return Date.parse(clock.now())
+    } catch {
+      return Number.NaN
+    }
+  }
+}
+
 function abandon<P>(network: ClosableNetwork, resources: PiSendResources<P> | undefined): void {
   const released = resources === undefined ? Promise.resolve() : resources.close()
   released.finally(() => network.close()).catch(() => undefined)
@@ -97,18 +114,55 @@ async function failureOf(closing: Promise<void>): Promise<readonly unknown[]> {
   return settled?.status === 'rejected' ? [settled.reason] : []
 }
 
+function checkMaterialization<P>(config: LocalModelConfig<P>): void {
+  const { materialization } = config
+  if (
+    !materialization ||
+    !Number.isSafeInteger(materialization.maxRecords) ||
+    materialization.maxRecords <= 0 ||
+    materialization.maxRecords < config.maxRetainedAttempts ||
+    typeof materialization.execution !== 'function'
+  )
+    throw new RangeError('materialization.maxRecords must cover maxRetainedAttempts')
+}
+
+const sendResourcesOf = <P, N extends ClosableNetwork>(
+  factories: AssemblyFactories<P, N>,
+  network: N,
+  config: LocalModelConfig<P>,
+): PiSendResources<P> =>
+  factories.createSendResources({
+    network,
+    families: config.families,
+    routes: config.routes,
+    limits: config.transportLimits,
+    now: millisOf(config.clock),
+    materialization: config.materialization,
+    ...(config.requestDisclosure === undefined
+      ? {}
+      : { requestDisclosure: config.requestDisclosure }),
+    ...(config.onConnectRetry === undefined ? {} : { onConnectRetry: config.onConnectRetry }),
+    ...(config.media === undefined ? {} : { media: config.media }),
+    ...(config.products === undefined ? {} : { products: config.products }),
+  })
+
+const sendBoundaryOf = <P>(config: LocalModelConfig<P>, resources: PiSendResources<P>) =>
+  createModelSendBoundary<P>({
+    commands: config.commands,
+    coordinator: config.coordinator,
+    credentials: config.credentials,
+    resources,
+    maxRetainedAttempts: config.maxRetainedAttempts,
+    ...(config.beforeStart === undefined ? {} : { beforeStart: config.beforeStart }),
+    ...(config.handshake === undefined ? {} : { handshake: config.handshake }),
+    ...(config.handshakeWait === undefined ? {} : { handshakeWait: config.handshakeWait }),
+  })
+
 export function assembleOver<P, N extends ClosableNetwork>(
   input: Readonly<{ config: LocalModelConfig<P>; factories: AssemblyFactories<P, N> }>,
 ): LocalModel<P> {
   const { config, factories } = input
-  if (
-    !config.materialization ||
-    !Number.isSafeInteger(config.materialization.maxRecords) ||
-    config.materialization.maxRecords <= 0 ||
-    config.materialization.maxRecords < config.maxRetainedAttempts ||
-    typeof config.materialization.execution !== 'function'
-  )
-    throw new RangeError('materialization.maxRecords must cover maxRetainedAttempts')
+  checkMaterialization(config)
   const options = config.preparation
   if (typeof options !== 'object' || options === null)
     throw new RangeError('preparation must be an object')
@@ -122,27 +176,8 @@ export function assembleOver<P, N extends ClosableNetwork>(
   let resources: PiSendResources<P> | undefined
   let send: ModelSendBoundary<P>
   try {
-    resources = factories.createSendResources({
-      network,
-      families: config.families,
-      routes: config.routes,
-      limits: config.transportLimits,
-      materialization: config.materialization,
-      ...(config.requestDisclosure === undefined
-        ? {}
-        : { requestDisclosure: config.requestDisclosure }),
-      ...(config.onConnectRetry === undefined ? {} : { onConnectRetry: config.onConnectRetry }),
-      ...(config.media === undefined ? {} : { media: config.media }),
-      ...(config.products === undefined ? {} : { products: config.products }),
-    })
-    send = createModelSendBoundary<P>({
-      commands: config.commands,
-      coordinator: config.coordinator,
-      credentials: config.credentials,
-      resources,
-      maxRetainedAttempts: config.maxRetainedAttempts,
-      ...(config.beforeStart === undefined ? {} : { beforeStart: config.beforeStart }),
-    })
+    resources = sendResourcesOf(factories, network, config)
+    send = sendBoundaryOf(config, resources)
   } catch (error) {
     abandon(network, resources)
     throw error

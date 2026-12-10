@@ -6,6 +6,8 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   decodeActionId,
+  decodeInputId,
+  type AcceptedInput,
   type AgentJournal,
   type AgentJournalEntries,
   type AgentMaterials,
@@ -32,18 +34,25 @@ import {
   sessionTransactionsKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { createSessionModelLogConsumptionPlugin } from '../src/cordis/model-log-consumption.ts'
-import { evidence, ok, operation, operationId, scene } from './fixtures/common-journal.ts'
-import { issue } from './fixtures/loop-writes.ts'
+import {
+  evidence,
+  ok,
+  operation,
+  operationId,
+  scene,
+  submitInput,
+} from './fixtures/common-journal.ts'
+import { issue, takeLoop } from './fixtures/loop-writes.ts'
 import { SCHEMA, materialOf, type Draft } from './fixtures/model-delivery.ts'
 import { textOf } from './fixtures/tool-delivery.ts'
 
-async function modelScene(name: string, bind = true) {
+async function modelScene(name: string, bind = true, purpose: 'main' | 'live' = 'main') {
   const s = await scene(name)
   const result = sampleReceivedModelResult(s.access.tenant, name)
   if (result.delivery.producer !== 'model') throw new Error('fixture: a Model entry')
   const pending: Extract<PendingCall, { kind: 'model' }> = {
     kind: 'model',
-    purpose: 'main',
+    purpose,
     action: ok(decodeActionId('action')),
     reference: result.delivery.key.reference,
     consumption: result.consumption,
@@ -280,6 +289,197 @@ describe('a Model received entry becomes one entries-channel Session batch', () 
     expect(f.commits[1]?.observation).toMatchObject({ after: '1', through: '2' })
     expect(f.commits[1]?.start).toMatchObject({ kind: 'saved', progress: { through: '1' } })
     expect(entriesKinds(s).slice(3)).toEqual(['account.linked', 'entries.interpreted'])
+  })
+
+  it('a result with one reported account among unreported ones links the account', async () => {
+    const s = await modelScene('mixed-accounts')
+    const result = s.result
+    if (!('accounts' in result.delivery)) throw new Error('fixture: a Model result')
+    const [reported] = result.delivery.accounts
+    if (reported === undefined) throw new Error('fixture: one account')
+    const dispatch = `${reported.dispatch}x` as typeof reported.dispatch
+    const mixed: ReceivedEntry = {
+      ...result,
+      delivery: { ...result.delivery, accounts: [{ dispatch, account: null }, reported] },
+    }
+    await receive(s, mixed, 'mixed')
+    const f = await assembled(s)
+
+    ok(await f.consume())
+
+    expect(entriesKinds(s)).toEqual([
+      'call.execution-fact',
+      'account.linked',
+      'entries.interpreted',
+    ])
+  })
+})
+
+describe('a live call', () => {
+  const at = '2026-12-05T00:00:00Z'
+
+  async function receiveLive(s: ModelScene, frames: readonly unknown[], to: number, from = 1) {
+    const draft: Draft = {
+      ...s.result,
+      delivery: {
+        producer: 'model',
+        key: { kind: 'live', reference: s.result.delivery.key.reference, from, to },
+      },
+    }
+    const received = s.view.received
+    if (received === null) throw new Error('fixture: the provider serves received commits')
+    ok(
+      await received.commit({
+        ...s.access,
+        execution: s.execution,
+        operation: operation(`receive-live-${from}`),
+        entry: draft,
+        material: materialOf(s.access.tenant, draft, value => ({
+          ...value,
+          delivery: { ...(value.delivery as object), frames },
+        })),
+      }),
+    )
+  }
+
+  it('each frame Model delivered is heard: an event by its number, a dropped run as a gap', async () => {
+    const s = await modelScene('live-frames', true, 'live')
+    const event = { t: 'started', expiresAt: null }
+    await receiveLive(s, [{ seq: 1, at, event }, { gap: { from: 2, to: 3 } }], 3)
+    const f = await assembled(s)
+
+    await f.consume()
+
+    const call = s.result.delivery.key.reference
+    expect(f.commits[0]?.observation.items[0]?.interpretation).toMatchObject([
+      { kind: 'live-heard', producer: { kind: 'model', call }, said: { call, seq: 1, at, event } },
+      {
+        kind: 'live-heard',
+        producer: { kind: 'model', call },
+        said: { call, gap: { from: 2, to: 3 } },
+      },
+    ])
+  })
+
+  /** Hands the live inputs Session admitted to the Run, as the drive does with every pending one. */
+  async function handIn(s: ModelScene, name: string, handed: Set<string>) {
+    const snapshot = ok(await s.backend.transactions.readWork(s.access))
+    const fresh = snapshot.pending.filter(input => input.startsWith('lv_') && !handed.has(input))
+    for (const [at, id] of fresh.entries()) {
+      handed.add(id)
+      const admitted = ok(await s.backend.transactions.readInput({ ...s.access, input: id }))
+      const value: AcceptedInput = {
+        id: ok(decodeInputId(admitted.input)),
+        content: admitted.message,
+        source: admitted.origin,
+        priority: 'ordinary',
+      }
+      const entry = operation(`submit-${name}-${at}`)
+      ok(await s.view.journal.submit(submitInput(s.access, s.execution, entry, value)))
+    }
+  }
+
+  it('a take folds what the call said since the last take into one reminder, and leaves the earlier one as it was', async () => {
+    const s = await modelScene('live-fold', true, 'live')
+    const said = (seq: number, who: 'caller' | 'model', text: string, startMs: number) => ({
+      seq,
+      at,
+      event: { t: 'transcript', who, startMs, endMs: startMs + 400, text },
+    })
+    const view = async () => {
+      const page = ok(
+        await s.backend.transactions.history.readModelView({
+          ...s.access,
+          basis: null,
+          after: null,
+          pageBytes: 1_000_000,
+        }),
+      )
+      if (page.kind !== 'page') throw new Error('a page of the model view is expected')
+      return page.rows.map(row => ({
+        role: row.message.role,
+        text: row.message.blocks.map(block => ('text' in block ? block.text : '')).join(''),
+      }))
+    }
+    const call = s.result.delivery.key.reference
+    const first = [
+      said(1, 'caller', 'book a table', 0),
+      { gap: { from: 2, to: 2 } },
+      said(3, 'model', 'for how many?', 900),
+    ]
+    await receiveLive(s, first, 3)
+    ok(await (await assembled(s)).consume())
+    const handed = new Set<string>()
+    await handIn(s, 'first', handed)
+    await takeLoop(s, 'take-1')
+    const once = await view()
+    const folded = {
+      role: 'system_reminder',
+      text: [
+        `Live call ${call}, frames 1-3:`,
+        '[0-400] caller: book a table',
+        '[frames 2-2 dropped]',
+        '[900-1300] model: for how many?',
+      ].join('\n'),
+    }
+    expect(once.at(-1)).toEqual(folded)
+
+    await receiveLive(s, [said(4, 'caller', 'two', 1500)], 4, 4)
+    ok(await (await assembled(s)).consume())
+    await handIn(s, 'second', handed)
+    await takeLoop(s, 'take-2')
+    const twice = await view()
+    expect(twice.slice(0, once.length)).toEqual(once)
+    expect(twice.slice(once.length)).toEqual([
+      {
+        role: 'system_reminder',
+        text: [`Live call ${call}, frames 4-4:`, '[1500-1900] caller: two'].join('\n'),
+      },
+    ])
+  })
+
+  it('the result of a live call is its execution fact and the end of its source', async () => {
+    const s = await modelScene('live-end', true, 'live')
+    await receive(s, s.result, 'result')
+    const f = await assembled(s)
+
+    await f.consume()
+
+    const call = s.result.delivery.key.reference
+    const parts = f.commits[0]?.observation.items[0]?.interpretation
+    expect(parts?.map(part => part.kind)).toEqual(['execution', 'account', 'live-heard'])
+    expect(parts?.[2]).toMatchObject({ said: { call, ended: { kind: 'completed' } } })
+  })
+
+  it('a result ends no live source when the live call registered in the work is another one', async () => {
+    const s = await modelScene('live-other')
+    await receive(s, s.result, 'result')
+    let added = 0
+    const f = await assembled(s, {
+      work: snapshot => ({
+        ...snapshot,
+        callRegistrations: (snapshot.callRegistrations ?? []).flatMap(record => {
+          if (record.registration.kind !== 'associated' || record.registration.purpose !== 'main')
+            return [record]
+          added += 1
+          const consumption = `${record.consumption}-other` as typeof record.consumption
+          return [
+            record,
+            {
+              ...record,
+              consumption,
+              registration: { ...record.registration, purpose: 'live' as const },
+            },
+          ]
+        }),
+      }),
+    })
+
+    ok(await f.consume())
+
+    expect(added).toBeGreaterThan(0)
+    const parts = f.commits[0]?.observation.items[0]?.interpretation
+    expect(parts?.map(part => part.kind)).toEqual(['execution', 'account'])
   })
 })
 
@@ -605,6 +805,33 @@ describe('failures stay failures and commit nothing', () => {
 
     expect(await f.consume()).toMatchObject({ failure: { kind: 'invalid' } })
     expect(f.commits).toHaveLength(0)
+  })
+
+  it('an account delivery whose material holds another account is not trusted: invalid', async () => {
+    const s = await modelScene('account-other')
+    await receive(s, s.result, 'result')
+    const account = sampleReceivedModelAccount(s.access.tenant, s.name, '1')
+    let tamper = false
+    const f = await assembled(s, {
+      read: async input => {
+        const read = await s.view.materials.read(input)
+        if (!tamper || 'failure' in read) return read
+        const { material: _material, ...draft } = account
+        return succeed(
+          materialOf(s.access.tenant, draft, value => {
+            const delivery = value.delivery as { account: { usage: object[] } }
+            const usage = [{ name: 'input', state: 'known', lexeme: '13', unit: 'token' }]
+            return { ...value, delivery: { ...delivery, account: { ...delivery.account, usage } } }
+          }),
+        )
+      },
+    })
+    ok(await f.consume())
+    await receive(s, account, 'account')
+    tamper = true
+
+    expect(await f.consume()).toMatchObject({ failure: { kind: 'invalid' } })
+    expect(f.commits).toHaveLength(1)
   })
 
   it('a consumption that is not the one Session bound to the call: invalid', async () => {

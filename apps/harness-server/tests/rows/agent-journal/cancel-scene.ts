@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import {
   decodeAgentExecutionId,
   decodeAgentInstanceId,
@@ -35,6 +36,7 @@ import {
 } from '@omne-harness/session-contract/testing'
 import { sessionTransactionsKey } from '@omne-harness/session-cordis-contract/cordis'
 import { tenantEquals } from '@omne-harness/legal-identity'
+import { openLoopWhenLocated } from '../../support/open-loop.ts'
 import { storageRow } from '../../../src/rows/storage/index.ts'
 import { sessionStorageRow } from '../../../src/rows/session-storage/index.ts'
 import {
@@ -63,6 +65,7 @@ const ADOPTION = {
   name: 'careful',
   version: 'sha256:careful-v1',
   attendance: 'attended',
+  closing: 'custody',
 } as const
 
 function openInputOf(
@@ -216,7 +219,10 @@ export async function cancelTree(): Promise<CancelTree> {
       priority: 'ordinary',
     }
     const opened = ok(
-      await loops!.openLoop(openInputOf(access, execution, started.receipt.source, initial)),
+      await openLoopWhenLocated(
+        loops!,
+        openInputOf(access, execution, started.receipt.source, initial),
+      ),
     )
     ok(
       await port!.commit({
@@ -292,7 +298,7 @@ export async function endCancelled(
     expected: current.revision,
     append: [
       { kind: 'cancelled', control },
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', standing: NO_STANDING, outcome: { kind: 'cancelled' } },
     ],
     events: [],
     effects: [],

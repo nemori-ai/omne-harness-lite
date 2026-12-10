@@ -1,10 +1,13 @@
 import {
+  dispatchLoopKey,
+  stopConfirmed,
   transition,
   type Delivery,
   type Dispatch,
   type DispatchEvent,
   type DispatchId,
   type Instant,
+  type InterruptedNodes,
   type Notice,
   type SessionRef,
   type TransitionRefusal,
@@ -19,14 +22,12 @@ export type AcceptResult =
   | Readonly<{ kind: 'conflict' }>
   | Readonly<{ kind: 'too-many-open' }>
 
-/** What a request fixes. A second request under the same identity must fix the same. */
+const FIXED = ['dispatcher', 'call', 'mode', 'agent', 'instruction', 'expectation'] as const
+
+/** What a request fixes, and of its loop the name or the graph. A second request under the same identity must fix the same. */
 const sameRequest = (known: Dispatch, asked: Dispatch): boolean =>
-  known.dispatcher === asked.dispatcher &&
-  known.call === asked.call &&
-  known.mode === asked.mode &&
-  known.agent === asked.agent &&
-  known.instruction === asked.instruction &&
-  known.expectation === asked.expectation
+  FIXED.every(member => known[member] === asked[member]) &&
+  dispatchLoopKey(known.loop) === dispatchLoopKey(asked.loop)
 
 /** One transaction: the dispatch is registered once, and the count of open dispatches is judged with it. */
 export function acceptDispatch(txn: DispatchTxn, command: AcceptCommand): AcceptResult {
@@ -49,7 +50,7 @@ export type EventCommand = Readonly<{
 
 export type EventResult =
   | Readonly<{ kind: 'changed' | 'recalled' | 'unchanged'; dispatch: Dispatch }>
-  | Readonly<{ kind: 'refused'; reason: TransitionRefusal; dispatch: Dispatch }>
+  | Readonly<{ kind: 'refused'; reason: TransitionRefusal; detail?: string; dispatch: Dispatch }>
   | Readonly<{ kind: 'absent' }>
 
 /** One transaction: the row is read, the cell of the table is applied, the row is written. */
@@ -111,13 +112,13 @@ export function recordNotice(txn: DispatchTxn, command: NoticeCommand): NoticeRe
   return { kind: 'recorded', dispatch: next }
 }
 
-export type StopCommand = Readonly<{ id: DispatchId; at: Instant }>
+export type StopCommand = Readonly<{ id: DispatchId; at: Instant; nodes: InterruptedNodes }>
 
 /** One transaction: the stop that was asked for is recorded as confirmed, once. */
 export function confirmStop(txn: DispatchTxn, command: StopCommand): Dispatch | null {
   const found = txn.dispatch(command.id)
-  if (found === null || found.stop !== 'requested') return found
-  const next = Object.freeze({ ...found, stop: 'confirmed' as const, changedAt: command.at })
+  const next = found === null ? null : stopConfirmed(found, command.nodes, command.at)
+  if (next === null) return found
   txn.replace(next)
   return next
 }

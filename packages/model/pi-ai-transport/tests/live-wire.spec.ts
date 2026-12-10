@@ -1,7 +1,6 @@
 import { judgeContentBlock, type ContentBlock } from '@omne-harness/content-block'
 import { readFileSync } from 'node:fs'
 import { decodeModelOperationId, type ModelOperationId } from '@omne-harness/model-contract'
-import type { LiveFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import {
   commandMessage,
@@ -9,7 +8,10 @@ import {
   mediaMessage,
   startMessage,
   LIVE_CLOSE,
+  type WireFact,
 } from '../src/live/wire.ts'
+import { message, textBlock } from './support/chat-record.ts'
+import { judgedLive, OPENING, OPENING_INPUT } from './support/live-history.ts'
 
 const ACCOUNTING = { place: 'live.test.invalid', costUnit: 'USD' } as const
 const op = (label: string): ModelOperationId => {
@@ -33,7 +35,7 @@ function recorded(direction: 'in' | 'out'): readonly Record<string, unknown>[] {
     .filter(line => line.dir === direction)
     .map(line => line.ev as Record<string, unknown>)
 }
-const kinds = (facts: readonly LiveFact[]) => facts.map(fact => fact.kind)
+const kinds = (facts: readonly WireFact[]) => facts.map(fact => fact.kind)
 
 describe('the messages of a live session read as facts', () => {
   const facts = recorded('in').flatMap(message => factsOf(message, ACCOUNTING))
@@ -211,6 +213,7 @@ describe('what a live session sends', () => {
     const start = startMessage({
       model: 'gpt-live-1.1',
       instructions: 'Be concise.',
+      history: [],
       voice: 'marin',
       audio: 'pcm16',
     })
@@ -226,16 +229,72 @@ describe('what a live session sends', () => {
         },
       },
     })
-    const silent = startMessage({ model: 'm', instructions: '', voice: null, audio: 'pcm16' })
+    const silent = startMessage({
+      model: 'm',
+      instructions: '',
+      history: [],
+      voice: null,
+      audio: 'pcm16',
+    })
     expect('ok' in silent && silent.ok.session).toMatchObject({
       audio: { format: { type: 'audio/pcm', rate: 24000 } },
     })
     expect('ok' in silent && (silent.ok.session as { audio: object }).audio).not.toHaveProperty(
       'output',
     )
-    expect(startMessage({ model: 'm', instructions: '', voice: null, audio: 'opus' })).toEqual({
-      failure: 'request.media.audio',
+    expect(
+      startMessage({ model: 'm', instructions: '', history: [], voice: null, audio: 'opus' }),
+    ).toEqual({ failure: 'request.media.audio' })
+  })
+
+  it('says an empty history as the start of today, byte for byte, with no input', () => {
+    const start = startMessage({
+      model: 'gpt-live-1.1',
+      instructions: 'Be concise.',
+      history: [],
+      voice: 'marin',
+      audio: 'pcm16',
     })
+    expect('ok' in start && JSON.stringify(start.ok)).toBe(
+      '{"type":"session.start","event_id":"start","session":{"model":"gpt-live-1.1","instructions":"Be concise.","audio":{"format":{"type":"audio/pcm","rate":24000},"output":{"voice":"marin"}},"delegation":{"type":"client"}}}',
+    )
+  })
+
+  it('opens with the history as the input, one text part a message, the developer as a developer', () => {
+    const { history } = judgedLive({ history: OPENING })
+    const start = startMessage({
+      model: 'gpt-live-1.1',
+      instructions: 'Be concise.',
+      history,
+      voice: 'marin',
+      audio: 'pcm16',
+    })
+    expect(start).toEqual({
+      ok: {
+        type: 'session.start',
+        event_id: 'start',
+        session: {
+          model: 'gpt-live-1.1',
+          instructions: 'Be concise.',
+          input: OPENING_INPUT,
+          audio: { format: { type: 'audio/pcm', rate: 24000 }, output: { voice: 'marin' } },
+          delegation: { type: 'client' },
+        },
+      },
+    })
+  })
+
+  it.each([
+    ['a role no live message has', message('h0', 'tool_internal', [textBlock('t0', 'x')])],
+    [
+      'a message of more than one text',
+      message('h0', 'user', [textBlock('t0', 'a'), textBlock('t1', 'b')]),
+    ],
+  ])('refuses a history with %s', (_case, odd) => {
+    const { history } = judgedLive({ history: [odd] })
+    expect(
+      startMessage({ model: 'm', instructions: '', history, voice: null, audio: 'pcm16' }),
+    ).toEqual({ failure: 'request.history' })
   })
 
   it('says a command as the append of its use, with its identity and the delegation it is about', () => {

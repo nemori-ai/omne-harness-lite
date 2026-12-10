@@ -31,11 +31,7 @@ import {
   type PiTransportLimits,
 } from '@omne-harness/pi-ai-transport'
 import { GATEWAY_END_MARKER } from '@omne-harness/pi-ai-transport/testing'
-import {
-  createOpenAiFamily,
-  OPENAI_RECORDS,
-  openAiTokenizerResources,
-} from '@omne-harness/pi-ai-openai'
+import { openAiTokenizerResources } from '@omne-harness/pi-ai-openai'
 import {
   createPiSendResources,
   SendResourceDefect,
@@ -43,7 +39,7 @@ import {
 } from '@omne-harness/model-host-local'
 import { SendResourceDefect as ModuleDefect, sendResourcesOver } from '../src/send-resources.ts'
 import { proofContext } from './support/proof-context.ts'
-import { readRecordFixture } from './support/records.ts'
+import { labFamilies, LAB_OPENAI_RESPONSES, readLabFixture } from './support/lab.ts'
 
 const executor = await testExecutor([openAiTokenizerResources()])
 
@@ -167,7 +163,7 @@ function observingFactory() {
   }
 }
 
-const REQUEST = readRecordFixture('pi-ai-openai', OPENAI_RECORDS[0]).request
+const REQUEST = readLabFixture(LAB_OPENAI_RESPONSES).request
 
 type Principal = Readonly<{ subject: string }>
 
@@ -237,6 +233,7 @@ function observed(
   for (const [position, fault] of faults) factory.fail(position, fault)
   const resources = sendResourcesOver<Principal>({
     config: {
+      now: () => Date.now(),
       network,
       families: composeFamilies<PiFamilyBinding>([]),
       routes: ROUTES,
@@ -545,8 +542,7 @@ describe('the ownership of a materialized transport', () => {
 
   it('refuses a pi materialized transport of another resource of the real pi transport', async () => {
     network = createNetworkResources({ maxConnections: 2, idleConnectionTimeoutMs: 1_000 })
-    const family = createOpenAiFamily({
-      tokenizer: openAiTokenizerResources(),
+    const families = labFamilies({
       executor,
       limits: {
         toolArguments: LIMITS.json,
@@ -563,8 +559,9 @@ describe('the ownership of a materialized transport', () => {
       },
     })
     const resources = createPiSendResources<Principal>({
+      now: () => Date.now(),
       network,
-      families: composeFamilies([family]),
+      families: composeFamilies(families),
       routes: {
         openrouter: {
           ...ROUTES.openrouter,
@@ -671,12 +668,15 @@ describe('the receive record of a resource', () => {
 
 describe('the products of a resource', () => {
   const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+  async function* once(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
+    yield bytes
+  }
   const product: SentFact = {
     kind: 'product',
     index: '0',
     output: 'image',
     mediaType: 'image/png',
-    bytes: PNG,
+    bytes: once(PNG),
   }
   const ended: TransportFact = { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } }
   const REF = {
@@ -691,7 +691,9 @@ describe('the products of a resource', () => {
     const kept: unknown[] = []
     const store: ModelProductStore<Principal> = {
       async store(input) {
-        kept.push(input)
+        const chunks: Uint8Array[] = []
+        for await (const chunk of input.bytes) chunks.push(chunk)
+        kept.push({ ...input, bytes: new Uint8Array(Buffer.concat(chunks)) })
         return { ok: { ref: REF, facts: { kind: 'image', widthPixels: 1, heightPixels: 1 } } }
       },
     }
@@ -809,6 +811,7 @@ describe('release and close', () => {
     network = shared
     expect(() =>
       createPiSendResources({
+        now: () => Date.now(),
         network: shared,
         families: composeFamilies([]),
         routes: {
@@ -830,6 +833,7 @@ describe('the connect retry limits', () => {
     const shared = createNetworkResources({ maxConnections: 2, idleConnectionTimeoutMs: 1_000 })
     network = shared
     return createPiSendResources({
+      now: () => Date.now(),
       network: shared,
       families: composeFamilies([]),
       routes: ROUTES,

@@ -1,5 +1,4 @@
-import { pendingCalls } from './pending.ts'
-import { controlStageOf, controlTarget, type ToolControlRecord } from './journal-controls.ts'
+import { causedTarget, controlStageOf, type ToolControlRecord } from './journal-controls.ts'
 import { canonical, copySharingKept } from './canonical.ts'
 import { stepOf, type LoopProgress } from './execution-progress.ts'
 import type { JournalCell, TransactionAnswer } from './root.ts'
@@ -87,11 +86,12 @@ import {
   operationText,
   revisionOf,
   semanticKey,
-  sequenceOf,
   JOURNAL_OWNER,
   activeAttachment,
+  exactDataFields,
   latestAttachment,
 } from './journal-values.ts'
+import type { JournalSessionReads } from '../journal/session-reads.ts'
 import {
   advances,
   answer as answerOf,
@@ -122,6 +122,7 @@ import {
 import { initialInputs, inputHandoff, openedExecution, openRefusal } from './journal-open.ts'
 import { participation, producerCallOf } from './commit-steps.ts'
 import { createLoopJournal } from './journal-loop.ts'
+import { endingWrites } from './journal-ending.ts'
 
 export type JointCommitKind = Exclude<CallerCommit['kind'], 'none'>
 
@@ -133,6 +134,7 @@ export type JournalWrite =
   | 'submit'
   | 'control'
   | 'acknowledge'
+  | 'abandon'
   | 'recordResult'
   | 'recordControl'
   | 'received'
@@ -201,6 +203,7 @@ export type MemoryAgentJournalOptions<P> = Readonly<{
   eventSchema?: Adoption
 
   replyAdmissionRule?: Adoption
+  sessionReads: JournalSessionReads
 }>
 
 export type MemoryAgentJournal<P> = Readonly<{
@@ -421,20 +424,6 @@ function isToolControl(record: ControlRecord): record is ToolControlRecord {
 const MALFORMED_RETAINED_TOOL_INVOCATION =
   'memory-journal:malformed-retained-tool-invocation' as ToolInvocationRef
 
-function exactDataFields(value: unknown, fields: readonly string[]): boolean {
-  if (typeof value !== 'object' || value === null) return false
-  const prototype = Object.getPrototypeOf(value)
-  if (prototype !== Object.prototype && prototype !== null) return false
-  const keys = Reflect.ownKeys(value)
-  return (
-    keys.length === fields.length &&
-    fields.every(field => {
-      const descriptor = Object.getOwnPropertyDescriptor(value, field)
-      return descriptor !== undefined && 'value' in descriptor
-    })
-  )
-}
-
 type RetainedFaultInput = Parameters<
   MemoryAgentJournal<unknown>['setRetainedToolInvocationFault']
 >[0]
@@ -576,9 +565,25 @@ function acceptanceFailure(
   return undefined
 }
 
+function pendingOf(record: OperationRecord, execution: Execution): record is Pending {
+  return (
+    record.kind === 'pending' &&
+    record.execution === execution.id &&
+    tenantEquals(record.tenant, execution.tenant)
+  )
+}
+
+function outputOf(execution: Execution): ExecutionStatus['output'] {
+  const emitted = execution.events.length
+  return {
+    emittedThrough: emitted === 0 ? null : String(emitted),
+    acknowledgedThrough: execution.acknowledged === 0 ? null : String(execution.acknowledged),
+  }
+}
+
 export function createJournal<P>(
   cell: JournalCell<P>,
-  options: MemoryAgentJournalOptions<P> = {},
+  options: MemoryAgentJournalOptions<P>,
 ): MemoryAgentJournal<P> {
   const retainedToolInvocationFaults = options.retainedToolInvocationFaults === true
   const retainedToolInvocationBaselines = new Map<string, ToolInvocationRef>()
@@ -1135,14 +1140,6 @@ export function createJournal<P>(
     })
   }
 
-  function pendingOf(record: OperationRecord, execution: Execution): record is Pending {
-    return (
-      record.kind === 'pending' &&
-      record.execution === execution.id &&
-      tenantEquals(record.tenant, execution.tenant)
-    )
-  }
-
   function fence(execution: Execution): void {
     for (const [key, record] of state().operations.pendingOf(execution.id)) {
       if (!pendingOf(record, execution) || record.key.startsWith('received:')) continue
@@ -1422,7 +1419,7 @@ export function createJournal<P>(
         const original = recognizedAnswer<CommandReceipt>(state(), input, key)
         if (original !== undefined) return answer(original)
         if (execution.state.kind === 'ended') return answer(fail({ kind: 'terminal' }))
-        const target = controlTarget(input.command, pendingCalls(execution), execution.tenant)
+        const target = causedTarget(input.command, execution)
         if ('failure' in target) return answer(target)
         const evidence = ownEvidence(execution.id, key, execution.revision + 1)
         const record: ControlRecord = {
@@ -1458,37 +1455,15 @@ export function createJournal<P>(
       })
     },
 
-    acknowledge(input) {
-      const key = semanticKey('acknowledge', input)
-      return write('acknowledge', input, key, () => {
-        const found = owned(input, 'acknowledge')
-        if ('failure' in found) return answer(found)
-        const execution = found.ok
-        const original = recognizedAnswer<CommandReceipt>(state(), input, key)
-        if (original !== undefined) return answer(original)
-        const through = sequenceOf(input.through)
-        if (through === undefined || through < 1 || through > execution.events.length)
-          return answer(fail(invalid('through', 'beyond the emitted events')))
-        if (through <= execution.acknowledged)
-          return recognitionBatch(
-            reachedStamp(state(), execution.id, execution.acknowledgedAt),
-            execution.acknowledgedAt,
-            'applied',
-          )
-        return {
-          kind: 'batch',
-          facts: [{ kind: 'ack.through', sequence: through }],
-          blobs: [],
-          kinds: [],
-          derive: receiptIn,
-          project: (_batch, view) => {
-            execution.acknowledged = through
-            execution.acknowledgedAt = view.revision
-            execution.revision = view.revision
-          },
-        }
-      })
-    },
+    ...endingWrites<P>({
+      write,
+      owned,
+      recognized: (input, key) => recognizedAnswer(state(), input, key),
+      reached: (execution, revision) => reachedStamp(state(), execution.id, revision),
+      plannedReceipt,
+      appendEvents,
+      viewOf,
+    }),
 
     recordResult(input) {
       const key = semanticKey('recordResult', input)
@@ -1746,21 +1721,14 @@ export function createJournal<P>(
       const found = owned(input, 'inputs')
       if ('failure' in found) return found
       const execution = found.ok
-      const range = ranges.watermarkRange(execution, input.watermark.record)
-      if (
-        range === undefined ||
-        !sameEvidence(
-          input.watermark,
-          journalEvidence(
-            `${cell.namespace}/${execution.id}/inputs/${range.from}-${range.to}`,
-            range.to,
-          ),
-        )
-      )
-        return fail(invalid('watermark', 'not a watermark of this execution'))
+      const range = ranges.takeRange(execution, input.watermark, input.most)
+      if (typeof range === 'string')
+        return fail(invalid(range, `not a ${range === 'most' ? 'count' : 'watermark'} it can take`))
+      const taken = execution.inputs.slice(range.from, range.to)
+      const provenance = await options.sessionReads.provenance(taken)
+      if ('failure' in provenance) return provenance
       const id = batchIdOf(execution.id, range.from, range.to)
       ranges.minted(execution, id, range)
-      const taken = execution.inputs.slice(range.from, range.to)
       return succeed({
         batch: {
           id,
@@ -1768,7 +1736,15 @@ export function createJournal<P>(
           ordered: taken.map(accepted => accepted.id),
         },
         messages: copy(taken.map(accepted => accepted.content)),
+        provenance: copy(provenance.ok),
       })
+    },
+
+    async reach({ sources, ...input }) {
+      const found = owned(input, 'reach')
+      if ('failure' in found) return found
+      const { id, entries } = found.ok
+      return options.sessionReads.reach({ execution: id, sources, entries })
     },
 
     async query(input) {
@@ -1875,14 +1851,6 @@ export function createJournal<P>(
     },
     ...(options.custodian === undefined ? {} : { custodian: options.custodian }),
   })
-  function outputOf(execution: Execution): ExecutionStatus['output'] {
-    const emitted = execution.events.length
-    return {
-      emittedThrough: emitted === 0 ? null : String(emitted),
-      acknowledgedThrough: execution.acknowledged === 0 ? null : String(execution.acknowledged),
-    }
-  }
-
   async function status(
     input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
   ): Reply<ExecutionStatus> {

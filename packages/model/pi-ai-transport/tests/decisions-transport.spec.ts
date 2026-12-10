@@ -88,6 +88,7 @@ async function run(
     defineDecisionsFamily({ owner: OWNER, endpoint: 'decisions', records: [RECORD] }),
   ])
   const built = createPiTransport({
+    now: () => Date.now(),
     network: resources.handle,
     families,
     routes: {
@@ -205,7 +206,7 @@ describe('a decision dispatch through the transport', () => {
     expect(ended(facts)).toMatchObject({
       termination: {
         kind: 'failed',
-        fault: { cause: 'upstream-unavailable', diagnostic: 'http-503' },
+        fault: { cause: 'upstream-unavailable', diagnostic: 'http-503: busy' },
       },
     })
   })

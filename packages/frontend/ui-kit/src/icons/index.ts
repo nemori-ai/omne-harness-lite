@@ -2,7 +2,16 @@ import { createElement } from 'react'
 import { useRedrawn } from '../redraw/redraw.ts'
 import { defineIcon, type Icon } from './glyph.ts'
 import { GLYPHS } from './glyphs.ts'
-import { DisclosureIcon, UnknownIcon } from './kit-only.ts'
+import {
+  DisclosureIcon,
+  EnlargeIcon,
+  FitIcon,
+  FullscreenIcon,
+  ReduceIcon,
+  STEP_ICONS,
+  UnknownIcon,
+  WrapIcon,
+} from './kit-only.ts'
 
 export { type Icon } from './glyph.ts'
 export { MOTIONS } from './glyphs.ts'
@@ -54,6 +63,11 @@ export const ConversationIcon = defineIcon('conversation', GLYPHS.conversation)
 export const QuestionIcon = defineIcon('question', GLYPHS.question)
 export const FileIcon = defineIcon('file', GLYPHS.file)
 export const ImageIcon = defineIcon('image', GLYPHS.image)
+export const CallIcon = defineIcon('call', GLYPHS.call)
+export const MicrophoneIcon = defineIcon('microphone', GLYPHS.microphone)
+export const MutedIcon = defineIcon('muted', GLYPHS.muted)
+export const HangUpIcon = defineIcon('hang-up', GLYPHS['hang-up'])
+export const ExpandIcon = defineIcon('expand', GLYPHS.expand)
 export const AudioIcon = defineIcon('audio', GLYPHS.audio)
 export const VideoIcon = defineIcon('video', GLYPHS.video)
 export const FolderIcon = defineIcon('folder', GLYPHS.folder)
@@ -100,6 +114,11 @@ export const ICONS: Readonly<Record<string, Icon>> = {
   edit: EditIcon,
   delete: DeleteIcon,
   download: DownloadIcon,
+  fullscreen: FullscreenIcon,
+  fit: FitIcon,
+  enlarge: EnlargeIcon,
+  reduce: ReduceIcon,
+  wrap: WrapIcon,
   upload: UploadIcon,
   copy: CopyIcon,
   quote: QuoteIcon,
@@ -117,6 +136,11 @@ export const ICONS: Readonly<Record<string, Icon>> = {
   question: QuestionIcon,
   file: FileIcon,
   image: ImageIcon,
+  call: CallIcon,
+  microphone: MicrophoneIcon,
+  muted: MutedIcon,
+  'hang-up': HangUpIcon,
+  expand: ExpandIcon,
   audio: AudioIcon,
   video: VideoIcon,
   folder: FolderIcon,
@@ -132,6 +156,7 @@ export const ICONS: Readonly<Record<string, Icon>> = {
   turn: TurnIcon,
   lock: LockIcon,
   magnet: MagnetIcon,
+  ...STEP_ICONS,
 }
 
 type Named = Parameters<Icon>[0] & Readonly<{ name: string }>

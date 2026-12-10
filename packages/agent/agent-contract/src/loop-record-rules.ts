@@ -6,6 +6,7 @@ export type LoopRecordRule =
   | 'after-cancel'
   | 'after-finish'
   | 'unknown-call'
+  | 'withdrawn-unwaited'
   | 'not-asked'
   | 'unanswered'
   | 'answer-shape'
@@ -44,5 +45,8 @@ export type LoopRecordRule =
   | 'unslotted'
   | 'unsaid'
   | 'not-voidable'
+  | 'not-live'
+  | 'stopping-before-cancel'
+  | 'stopping-again'
 
 export type LoopRecordBreak = Readonly<{ at: number; rule: LoopRecordRule }>

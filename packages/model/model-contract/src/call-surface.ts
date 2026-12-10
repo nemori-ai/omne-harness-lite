@@ -27,10 +27,11 @@ import type {
   Termination,
   CallState,
 } from './result.ts'
-import type { MaterializationReceipt } from './provider-protocol.ts'
+import type { JobHandle, MaterializationReceipt } from './provider-protocol.ts'
 import type { DurableEvidence } from './result.ts'
 import type { CallAccount } from '@omne-harness/call-account'
 import type { MessagesWitness } from './messages-witness.ts'
+import type { CacheAccount, ContinuedCall } from './cache-account.ts'
 
 export type GrowingContentKind = 'text' | 'thinking' | 'tool-arguments' | 'voice'
 export type VisibleBlock =
@@ -109,9 +110,12 @@ export type DispatchRecord = Readonly<{
   instants?: DispatchInstants
   /** The upstream's identity of this request, taken from a response header; used only to look up its cost. */
   request?: string
+  job?: JobHandle
   connectRetries?: readonly ConnectRetryReason[]
   lookup?: Readonly<{ misses: number; exhausted: boolean }>
   lateDelivered?: string
+  continued?: ContinuedCall
+  cache?: CacheAccount
 }>
 export interface ModelCalls<P> {
   admit(input: Admit<P>): Reply<Admission>

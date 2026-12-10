@@ -27,6 +27,10 @@ export function isOwnerDomain(domain: string): boolean {
   return domain.startsWith('session/') || domain.startsWith('slot/')
 }
 
+export function isSessionDomain(domain: string): boolean {
+  return domain.startsWith('session/')
+}
+
 /** Where the facts of one owner live, asked by that owner's storage before every commit and read. */
 export interface OwnerDomainAccess {
   session(input: Readonly<{ tenant: string; session: string }>): Promise<TenantDomainLookupResult>

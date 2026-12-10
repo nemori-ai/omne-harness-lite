@@ -3,6 +3,7 @@ import type { SqlStorage } from '@omne-harness/sql-contract'
 import { access } from '@omne-harness/legal-identity'
 import { openRegistrarWorld } from './registrar-world.ts'
 import { SCOPE_HANDLER } from '../src/scope.ts'
+import { leaseOf } from './lease.ts'
 
 const cleanups: (() => Promise<void>)[] = []
 afterEach(async () => {
@@ -18,14 +19,14 @@ it('registers and withdraws through real admission, Standing and production SQL'
   const w = await setup()
   const { registrar, sql } = w.services()
   const first = await registrar.contribute(w.context, w.command('one'))
-  expect(first).toMatchObject({ kind: 'registered', state: 'active' })
+  expect(first).toMatchObject({ kind: 'registered', contributions: [{ state: 'active' }] })
   if (first.kind !== 'registered') throw new Error(JSON.stringify(first))
   expect(await sql.observe(w.binding('one'))).toMatchObject({
     kind: 'found',
     record: {
       state: 'committed',
       execution: {
-        authority: { protocol: 'governance-admission/1', principalRef: w.principalRef },
+        authority: { protocol: 'governance-admission/2', principalRef: w.principalRef },
       },
     },
     standing: { kind: 'settled', outcome: 'committed' },
@@ -33,21 +34,21 @@ it('registers and withdraws through real admission, Standing and production SQL'
   w.setSourceAvailable(false)
   const release = await registrar.withdraw(w.context, {
     operationId: 'release',
-    contribution: first.contribution,
+    contribution: leaseOf(first),
   })
-  expect(release).toMatchObject({ kind: 'released', contribution: first.contribution })
+  expect(release).toMatchObject({ kind: 'released', contribution: leaseOf(first) })
   expect(
     await registrar.withdraw(w.context, {
       operationId: 'release',
-      contribution: first.contribution,
+      contribution: leaseOf(first),
     }),
   ).toEqual(release)
   expect(await registrar.contribute(w.context, w.command('one'))).toEqual({
     ...first,
-    state: 'released',
+    contributions: [{ contribution: leaseOf(first), state: 'released' }],
   })
   expect(await sql.observe(w.binding('one'))).toMatchObject({
-    record: { result: { state: 'active' } },
+    record: { result: { contributions: [{ state: 'active' }] } },
   })
   expect(w.sourceReads).toBe(1)
 })
@@ -62,10 +63,11 @@ it('does not accept an operation when the original declaration cannot be verifie
   expect(await sql.observe(w.binding('offline'))).toEqual({ kind: 'absent' })
   w.setSourceAvailable(true)
   const changed = w.command('changed')
-  changed.declaration.reference.digest = 'b'.repeat(64)
+  changed.declarations[0]!.reference.digest = 'b'.repeat(64)
   expect(await registrar.contribute(w.context, changed)).toEqual({
     kind: 'conflict',
     reason: 'definition',
+    member: 0,
   })
   expect(await sql.observe(w.binding('changed'))).toEqual({ kind: 'absent' })
 })
@@ -111,7 +113,11 @@ it('preserves queued acceptance uncertainty and recognizes the original completi
     proceed.resolve()
   }
   const registered = await first
-  expect(registered).toMatchObject({ kind: 'registered', declarationRevision: 1, state: 'active' })
+  expect(registered).toMatchObject({
+    kind: 'registered',
+    declarationRevision: 1,
+    contributions: [{ state: 'active' }],
+  })
   expect(await registrar.contribute(w.context, w.command('one'))).toEqual(registered)
   expect(
     await registrar.queryOperation(w.context, {
@@ -155,7 +161,7 @@ it.each(['unavailable', 'different'] as const)(
           started.resolve()
           await proceed.promise
           if (sourceResult === 'unavailable') return { kind: 'unavailable' }
-          const declaration = w.command('one').declaration
+          const declaration = w.command('one').declarations[0]!
           declaration.reference.digest = 'b'.repeat(64)
           return { kind: 'definition', declaration }
         },
@@ -170,7 +176,7 @@ it.each(['unavailable', 'different'] as const)(
     expect(await pending).toEqual({ kind: 'conflict', reason: 'operation' })
     expect(winner).toMatchObject({
       kind: 'registered',
-      contribution: { generation: 'other-generation' },
+      contributions: [{ contribution: { generation: 'other-generation' } }],
     })
   },
 )
@@ -264,29 +270,55 @@ it('keeps sibling leases independent and rejects a stale exact reference', async
   const second = await registrar.contribute(w.context, w.command('two'))
   if (first.kind !== 'registered' || second.kind !== 'registered')
     throw new Error('fixture registrations')
-  expect(first.contribution.registrationId).not.toBe(second.contribution.registrationId)
+  expect(leaseOf(first).registrationId).not.toBe(leaseOf(second).registrationId)
   expect(
     await registrar.withdraw(w.context, {
       operationId: 'wrong',
-      contribution: { ...first.contribution, generation: 'wrong' },
+      contribution: { ...leaseOf(first), generation: 'wrong' },
     }),
   ).toEqual({ kind: 'denied' })
   expect(
     await registrar.withdraw(w.context, {
       operationId: 'release',
-      contribution: first.contribution,
+      contribution: leaseOf(first),
     }),
   ).toMatchObject({ kind: 'released' })
-  expect(await sql.contribution(first.contribution, w.principalRef)).toMatchObject({
-    state: 'released',
+  expect(await sql.contributions([leaseOf(first)], w.principalRef)).toMatchObject({
+    contributions: [{ state: 'released' }],
   })
-  expect(await sql.contribution(second.contribution, w.principalRef)).toMatchObject({
-    state: 'active',
+  expect(await sql.contributions([leaseOf(second)], w.principalRef)).toMatchObject({
+    contributions: [{ state: 'active' }],
   })
-  expect(await sql.contribution(second.contribution, 'someone-else')).toEqual({ kind: 'denied' })
+  expect(await sql.contributions([leaseOf(second)], 'someone-else')).toEqual({ kind: 'denied' })
   expect(
-    await sql.contribution({ ...second.contribution, registrationId: 'missing' }, w.principalRef),
+    await sql.contributions([{ ...leaseOf(second), registrationId: 'missing' }], w.principalRef),
   ).toEqual({ kind: 'denied' })
+  const elsewhere = { ...leaseOf(second), scope: { ...w.scope, deploymentId: 'elsewhere' } }
+  expect(await sql.contributions([leaseOf(first), elsewhere], w.principalRef)).toEqual({
+    kind: 'denied',
+  })
+})
+
+it('answers a read naming a lease of another tenant as unavailable, alone or among its own', async () => {
+  const w = await setup()
+  const { registrar, sql } = w.services()
+  const registered = await registrar.contribute(w.context, w.command('one'))
+  if (registered.kind !== 'registered') throw new Error('fixture registration')
+  const own = leaseOf(registered)
+  const tenantRef = JSON.stringify({
+    ...JSON.parse(own.scope.tenantRef),
+    account: 'acc_00000000000000000000000003',
+  })
+  expect(tenantRef).not.toBe(own.scope.tenantRef)
+  const visibility = { kind: 'tenant' as const, tenantRef }
+  const foreign = { ...own, scope: { ...own.scope, tenantRef, visibility } }
+  const unavailable = { kind: 'unavailable', owner: 'sql-coordination' }
+  expect(await sql.contributions([foreign], w.principalRef)).toEqual(unavailable)
+  expect(await sql.contributions([own, foreign], w.principalRef)).toEqual(unavailable)
+  expect(await sql.contributions([own], w.principalRef)).toMatchObject({
+    kind: 'found',
+    contributions: [{ contribution: own, state: 'active' }],
+  })
 })
 
 it('reauthorizes original-result disclosure after real membership revocation', async () => {
@@ -303,7 +335,8 @@ it('reauthorizes original-result disclosure after real membership revocation', a
 it('retains original success across Worker reopen and projects old epochs as released', async () => {
   const w = await setup()
   const first = await w.services().registrar.contribute(w.context, w.command('one'))
-  expect(first).toMatchObject({ kind: 'registered', state: 'active' })
+  expect(first).toMatchObject({ kind: 'registered', contributions: [{ state: 'active' }] })
+  if (first.kind !== 'registered') throw new Error(JSON.stringify(first))
   await w.reopen()
   w.setSourceAvailable(false)
   expect(await w.services().registrar.contribute(w.context, w.command('one'))).toEqual(first)
@@ -316,10 +349,10 @@ it('retains original success across Worker reopen and projects old epochs as rel
   const current = w.services({ epoch: 'second' })
   expect(await current.registrar.contribute(w.context, w.command('one'))).toEqual({
     ...first,
-    state: 'released',
+    contributions: [{ contribution: leaseOf(first), state: 'released' }],
   })
   expect(await current.sql.observe(w.binding('one'))).toMatchObject({
-    record: { result: { state: 'active' } },
+    record: { result: { contributions: [{ state: 'active' }] } },
   })
 })
 
@@ -399,7 +432,7 @@ it('stops before acceptance while a declaration source is pending and does not c
       async resolve() {
         started.resolve()
         await proceed.promise
-        return { kind: 'definition', declaration: w.command('one').declaration }
+        return { kind: 'definition', declaration: w.command('one').declarations[0]! }
       },
     },
   })
@@ -453,7 +486,7 @@ it('rejects a membership revoked during source verification and leaves recoverab
       async resolve() {
         started.resolve()
         await proceed.promise
-        return { kind: 'definition', declaration: w.command('one').declaration }
+        return { kind: 'definition', declaration: w.command('one').declarations[0]! }
       },
     },
   })
@@ -502,18 +535,18 @@ it('freezes the complete command before an asynchronous source call', async () =
       async resolve() {
         started.resolve()
         await proceed.promise
-        return { kind: 'definition', declaration: w.command('one').declaration }
+        return { kind: 'definition', declaration: w.command('one').declarations[0]! }
       },
     },
   })
   const result = service.registrar.contribute(w.context, command)
   await started.promise
   command.generation = 'changed'
-  command.declaration.reference.digest = 'f'.repeat(64)
+  command.declarations[0]!.reference.digest = 'f'.repeat(64)
   proceed.resolve()
   expect(await result).toMatchObject({
     kind: 'registered',
-    contribution: { generation: 'generation-1' },
+    contributions: [{ contribution: { generation: 'generation-1' } }],
   })
   expect(await service.sql.observe(w.binding('one'))).toMatchObject({
     record: { state: 'committed' },

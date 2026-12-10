@@ -84,6 +84,7 @@ function fixture(runtime?: SessionModesPublisherInput<string>['runtime']) {
       interaction: {
         attendance: 'attended',
         child: false,
+        deepest: false,
         humanInteraction: true,
         source: evidence('mode'),
         translation: adoption('collaboration-translation'),

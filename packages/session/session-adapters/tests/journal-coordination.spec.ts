@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import {
   decodeAgentExecutionId,
@@ -63,7 +64,7 @@ async function cancelledEnd(
   await effective(s, control)
   const ends: LoopRecordEntry[] = [
     { kind: 'cancelled', control },
-    { kind: 'finished', outcome: { kind: 'cancelled' } },
+    { kind: 'finished', standing: NO_STANDING, outcome: { kind: 'cancelled' } },
   ]
   return append(s, name, { append: ends, authority })
 }
@@ -366,7 +367,7 @@ describe('the end of a loop record takes the Session participant into the same c
       await append(s, 'other-end', {
         append: [
           { kind: 'cancelled', control: operation('agent-only-cancel') },
-          { kind: 'finished', outcome: { kind: 'cancelled' } },
+          { kind: 'finished', standing: NO_STANDING, outcome: { kind: 'cancelled' } },
         ],
         authority: attached.authority,
       }),
@@ -421,7 +422,7 @@ describe('the end of a loop record takes the Session participant into the same c
     )
     const root = s.view.controls.root()
     const answered = await append(s, 'complete-end', {
-      append: [{ kind: 'finished', outcome: { kind: 'complete' } }],
+      append: [{ kind: 'finished', standing: NO_STANDING, outcome: { kind: 'complete' } }],
       authority: attached.authority,
     })
     // The wind-down attachment may only end the record cancelled: a complete end is an advance.

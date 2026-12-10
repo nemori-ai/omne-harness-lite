@@ -27,6 +27,7 @@ export type {
   LlmModelRequest,
   DecisionsModelRequest,
   LiveModelRequest,
+  LiveAsk,
   LiveRequest,
   GenerationModelRequest,
   GenerationRequest,
@@ -71,11 +72,33 @@ export {
   decisionAnswersOf,
   judgeDecisionAsk,
 } from './decision-call.ts'
+export type * from './named-call.ts'
+export {
+  formNamedChat,
+  formNamedDecision,
+  formNamedGeneration,
+  formNamedLive,
+  namedCallEnd,
+  namedCallProducts,
+  namedCallReply,
+} from './named-call.ts'
+export {
+  outputMisfit,
+  outputSchemaDefect,
+  outputValueOf,
+  readOutputSchema,
+} from './output-schema.ts'
 export type * from './dispatch-facts.ts'
 export type * from './live-call.ts'
 export { LIVE_REPRESENTATION } from './live-call.ts'
+export { estimateLiveTokens } from './live-tokens.ts'
 export type * from './generation-call.ts'
-export { GENERATION_REPRESENTATION } from './generation-call.ts'
+export {
+  GENERATION_REPRESENTATION,
+  generationMediaOf,
+  generationReference,
+  judgeGenerationMedia,
+} from './generation-call.ts'
 export type {
   MaterializationReceipt,
   MaterializedMedium,
@@ -86,6 +109,7 @@ export type {
 } from './provider-protocol.ts'
 export type {
   AnchorMiss,
+  AssembledContent,
   AssembledModelInput,
   BudgetCheck,
   CalibrationReport,
@@ -106,6 +130,8 @@ export type {
   ModelProfileDefinition,
   LlmProfile,
   DecisionsProfile,
+  LiveLimits,
+  LiveMediaVia,
   LiveProfile,
   GenerationOutput,
   GenerationParameterDeclaration,
@@ -127,6 +153,7 @@ export type {
   UpstreamLimit,
 } from './profile.ts'
 export {
+  assembledContent,
   GENERATION_OUTPUTS,
   GENERATION_PARAMETERS,
   isNativeFileType,
@@ -164,6 +191,30 @@ export {
 export { deriveGuardControlOperation } from './guard-control.ts'
 export { replaySourceCall } from './replay-values.ts'
 export type { MessagesWitness } from './messages-witness.ts'
+export {
+  CACHE_LOSSES,
+  DECLARED_CHANGES,
+  OWN_CHANGES,
+  WIRE_LAYERS,
+  chainOf,
+} from './cache-account.ts'
+export type {
+  CacheAccount,
+  CacheLoss,
+  CacheLossPart,
+  ChainBasis,
+  ContinuedCall,
+  DeclaredChange,
+  FollowUp,
+  LayerMark,
+  OwnChange,
+  PlacedMark,
+  RequestChain,
+  WireLayer,
+  WirePrefix,
+  WireRecord,
+  WireRelation,
+} from './cache-account.ts'
 
 export type {
   ModelInvocationParts,

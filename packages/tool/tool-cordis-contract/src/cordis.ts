@@ -95,6 +95,7 @@ export abstract class ToolRuntimeService<P, B extends ContentBlock>
     return this.resultReceivers.get(owner)?.receiver
   }
   abstract readonly invoke: ToolRuntime<P, B>['invoke']
+  placing?: NonNullable<ToolRuntime<P, B>['placing']>
   abstract readonly inspect: ToolRuntime<P, B>['inspect']
   abstract readonly queries: ToolRuntime<P, B>['queries']
   abstract readonly commands: ToolRuntime<P, B>['commands']
@@ -351,6 +352,7 @@ export abstract class ToolMediaStoreService<P> extends Service implements ToolMe
   }
   abstract readonly put: ToolMediaStore<P>['put']
   abstract readonly hold: ToolMediaStore<P>['hold']
+  abstract readonly read: ToolMediaStore<P>['read']
 }
 export const toolMediaStoreKey = ToolMediaStoreService.provide
 

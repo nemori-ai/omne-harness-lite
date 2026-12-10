@@ -13,6 +13,7 @@ import {
   ordinaryInput,
   succeeded,
 } from '@omne-harness/session-contract/testing'
+import { loopGraphDigest, loopSelection } from '@omne-harness/session-contract'
 import { memoryBackend } from './fixtures/backends.ts'
 import {
   harness,
@@ -236,6 +237,42 @@ describe('the processors before intake, in the pipeline of an accept', () => {
       owner: 'sessionAdmission',
       diagnostic: expect.stringContaining('the registry is gone') as unknown,
     })
+  })
+})
+
+type Graph = Parameters<typeof loopGraphDigest>[0]
+
+describe('a graph handed in with a creation (C304)', () => {
+  const graph = JSON.parse('{"nodes":{},"start":"take","vars":{}}') as Graph
+  const handed = { digest: loopGraphDigest(graph), basis: evidence('loop') }
+  const creating = (h: Harness, loopGraph: unknown) =>
+    h.faces('intake').management.create({
+      ...h.access(),
+      operation: operationId('create-graph'),
+      creation: creation({ initialLoop: handed }),
+      loopGraph: loopGraph as never,
+    })
+
+  it('that is not the graph its digest names is turned away before anything is committed', async () => {
+    const h = await harness({ backend: memoryBackend })
+    open.push(h)
+    const committed = commits(h)
+    expect(
+      failureOf(await creating(h, JSON.parse('{"nodes":{},"start":"other","vars":{}}'))),
+    ).toEqual({
+      kind: 'invalid',
+      field: 'loopGraph',
+      reason: 'the graph differs from its digest',
+    })
+    expect(committed).toEqual([])
+  })
+
+  it('that is the graph its digest names is taken, and the session runs it', async () => {
+    const h = await harness({ backend: memoryBackend })
+    open.push(h)
+    succeeded(await creating(h, graph), 'create')
+    const work = succeeded(await h.backend.transactions.readWork(h.access()), 'read')
+    expect(loopSelection(work)).toEqual({ kind: 'graph', digest: handed.digest })
   })
 })
 

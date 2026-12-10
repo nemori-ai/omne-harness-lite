@@ -2,7 +2,12 @@ import { GOAL_DECISIONS_CONSUMER } from '@omne-harness/goal-decisions'
 import { MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { z } from 'zod'
 import { pathsOf, type ServerLocations } from './locations.ts'
-import { isSecretName, type ServerSettings, type StorageLimits } from './settings.ts'
+import {
+  isSecretName,
+  type ExternalRowSetting,
+  type ServerSettings,
+  type StorageLimits,
+} from './settings.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
 
@@ -11,6 +16,24 @@ export const DEFAULT_SHUTDOWN_DEADLINE_MS = 10_000
 export const DEFAULT_DRAIN_DEADLINE_MS = 120_000
 export const DEFAULT_ROOT_DISPOSAL_DEADLINE_MS = 10_000
 export const DEFAULT_DEPENDENCY_DEADLINE_MS = 30_000
+
+export const WORKER_RESTART_LIMIT = { max: 5, withinMs: 10_000 } as const
+
+export const WORKER_HEARTBEAT = { everyMs: 1_000, unresponsiveMs: 5_000 } as const
+
+export const UNIT_POISON = { max: 3, withinMs: 10 * 60_000 } as const
+/** How long a request waits at the front door for the worker of its unit to come back, and how often it looks. */
+export const UNIT_RETURN = { everyMs: 200, withinMs: 30_000 } as const
+export const STORAGE_RESTART_LIMIT = { max: 3, withinMs: 60_000 } as const
+
+export const WORKER_COUNT_RULE = {
+  spareCores: 2,
+  memoryShare: 1 / 4,
+  reservedBytes: 1024 ** 3,
+  bytesPerWorker: 1.45 * 1024 ** 3,
+  share: 2 / 3,
+  max: 64,
+} as const
 
 export const LOCAL_HISTORY_KINDS = [
   'message.user',
@@ -25,7 +48,12 @@ export const LOCAL_HISTORY_KINDS = [
   'session.adoption-noted',
 ] as const
 
-export const LOCAL_CLIENT_HISTORY_KINDS = [...LOCAL_HISTORY_KINDS, 'call.bound'] as const
+export const LOCAL_CLIENT_HISTORY_KINDS = [
+  ...LOCAL_HISTORY_KINDS,
+  'call.bound',
+  'run.call-recorded',
+  'intake.routed',
+] as const
 
 export const LOCAL_HISTORY_SEARCH = {
   policy: {
@@ -54,7 +82,6 @@ export const LOCAL_HISTORY_SEARCH = {
   follow: {
     pageBytes: 512 * 1024,
     maxSteps: 32,
-    intervalMs: 5000,
     settleMs: 1000,
     compactPages: 16,
     restRatio: 1,
@@ -90,7 +117,7 @@ const ADOPTION = {
 
 const PROFILES = {
   retryPolicy: { ...ADOPTION, name: 'local-single-user/retry' },
-  compactionTriggerPercent: '80',
+  compactionTriggerPercent: '95',
   updatedAt: '2026-11-02T00:00:00Z',
 } as const
 
@@ -112,7 +139,6 @@ export const LOCAL_TOKENIZERS = {
   cancellationGraceMs: 1_000,
 } as const
 
-// The limits of decoding tool arguments and reasoning text, and the input margin, of one family.
 const FAMILY = {
   limits: {
     toolArguments: {
@@ -139,13 +165,20 @@ const PREPARATION = {
   kimi: FAMILY,
   deepseek: FAMILY,
   glm: FAMILY,
+  minimax: FAMILY,
+  google: FAMILY,
+  xai: FAMILY,
 } as const
 
 export const LOCAL_WRITE_SET_LINGER_MS = 1000
 
 export const LOCAL_CONCURRENT_MODEL_CALLS = 20
+export const LIVE_OPEN_MS = 15_000
 
 const STORAGE_LOCK_WAIT_MS = 5000
+const STORAGE_WORKERS = 32
+const TOOL_CONCURRENCY = 8
+const MAX_OPERATION_RESPONSE_BYTES = 1_048_576
 export const LOCAL_READ_WAIT_MS = 2 * STORAGE_LOCK_WAIT_MS
 export const LOCAL_MAX_RESPONSE_BYTES = 1_048_576
 
@@ -182,7 +215,7 @@ const MODEL_HOST = {
   },
   live: {
     capacity: 256,
-    deadlines: { openMs: 15_000, closeMs: 10_000, drainMs: 30_000, redeliverMs: 1000 },
+    deadlines: { openMs: LIVE_OPEN_MS, closeMs: 10_000, drainMs: 30_000, redeliverMs: 1000 },
   },
 } as const
 
@@ -242,7 +275,7 @@ function modelRecords(combinationVersion: string) {
       maxQueueResidenceMs: 30_000,
       checkIntervalMs: 1000,
     },
-    initial: { maxRecords: 1024, maxBindings: 4, maxCallsPerBinding: 1024 },
+    initial: { maxBindings: 4 },
     sendStage: {
       maxRetainedAttempts: 16,
       materialization: { maxRecords: LOCAL_CONCURRENT_MODEL_CALLS },
@@ -258,6 +291,8 @@ function modelRecords(combinationVersion: string) {
         connectRetry: { backoffMs: [500, 1000] },
         maxDecisionBytes: 524_288,
         maxProductBytes: 20_971_520,
+        maxDownloadBytes: 268_435_456,
+        maxRequestBytes: 33_554_432,
         maxErrorBodyBytes: 4096,
         maxEventBytes: 1_048_576,
         json: {
@@ -274,33 +309,35 @@ function modelRecords(combinationVersion: string) {
 }
 
 function storage(storageRoot: string, shutdownDeadlineMs: number, limits: StorageLimits = {}) {
+  const workers = limits.maxWorkers ?? STORAGE_WORKERS
   return {
     storageRoot,
     admissionQueueLimit: 64,
     admissionPerShare: limits.admissionPerShare ?? 8,
     globalAdmissionLimit: 256,
-    admissionWaitMs: 1000,
+    admissionWaitMs: STORAGE_LOCK_WAIT_MS,
     lockWaitMs: STORAGE_LOCK_WAIT_MS,
     maxCommandsPerCommit: 16,
     maxCommandBytes: MAX_COMMAND_BYTES,
     maxRequestBytes: 4_194_304,
     globalInFlightWriteBytes: 67_108_864,
     maxResponseBytes: LOCAL_MAX_RESPONSE_BYTES,
-    maxOperationResponseBytes: 1_048_576,
-    globalWriteResponseBytes: 33_554_432,
+    maxOperationResponseBytes: MAX_OPERATION_RESPONSE_BYTES,
+    globalWriteResponseBytes: Math.max(33_554_432, 4 * workers * MAX_OPERATION_RESPONSE_BYTES),
     maxDiagnosticBytes: 4096,
-    maxWorkers: limits.maxWorkers ?? 32,
+    maxWorkers: workers,
     reservedWriterSlots: limits.reservedWriterSlots ?? 4,
     maxReadWorkersPerDomain: limits.maxReadWorkersPerDomain ?? 2,
-    readQueuePerDomain: 32,
+    readQueuePerDomain: Math.max(32, 8 * workers),
     readQueuePerShare: limits.readQueuePerShare ?? 4,
-    readQueueGlobal: 256,
+    readQueueGlobal: Math.max(256, 32 * workers),
     readQueueTimeoutMs: LOCAL_READ_WAIT_MS,
     maxReadInputBytes: 262_144,
     maxReadResultBytes: 20_971_520,
     globalReadResultBytes: 268_435_456,
     readObservationMs: 2000,
     readerIdleMs: 30_000,
+    writerIdleMs: 30_000,
     queryQueuePerDomain: 16,
     queryQueueGlobal: 64,
     controlQueuePerDomain: 8,
@@ -445,7 +482,7 @@ function toolRecords(combinationVersion: string) {
         },
       },
     },
-    capacity: 64,
+    capacity: STORAGE_WORKERS * TOOL_CONCURRENCY,
     observersPerCall: 4,
     observerQueueFrames: 16,
     observerResidenceMs: 5000,
@@ -458,7 +495,7 @@ const AGENT_HOST = {
   reconciliationDelaysMs: [1000, 1000, 1000, 2000, 2000, 5000, 5000, 10_000, 30_000],
   reconciliationBatchLimit: 8,
   denialBackoffMs: 1000,
-  toolConcurrency: 8,
+  toolConcurrency: TOOL_CONCURRENCY,
   loopGuardPolicy: { ...ADOPTION, name: 'local-single-user/loop-guard' },
   instanceIdleMs: 60_000,
   haltLimit: 3,
@@ -466,6 +503,12 @@ const AGENT_HOST = {
 } as const
 
 const LOCAL_NODE = 'local'
+
+const SESSION_POLICY = {
+  advance: {
+    retryDelaysMs: [20, 40, 80, 160, 160, 160, 160, 160, 320, 640, 1280, 2500, 5000, 30_000],
+  },
+}
 
 const DISPATCH_POLICY = { maxOpen: 8, reconcileIntervalMs: 2_000 }
 
@@ -562,6 +605,21 @@ export type ReplaceOperation = Readonly<{
 
 export type OperatorLayer = Readonly<{ ops: readonly ReplaceOperation[] }>
 
+export type InsertOperation = Readonly<{ kind: 'insert'; after: string; row: ExternalRowSetting }>
+
+export type LocalLayer = Readonly<{ ops: readonly (ReplaceOperation | InsertOperation)[] }>
+
+export function externalRowInserts(
+  distribution: unknown,
+  rows: readonly ExternalRowSetting[] = [],
+): readonly InsertOperation[] {
+  if (rows.length === 0) return []
+  const last = [...releaseRows(distribution).keys()].at(-1)
+  if (last === undefined)
+    throw new LocalProfileError('the distribution has no row to place the external rows after')
+  return rows.map((row, index) => ({ kind: 'insert', after: rows[index - 1]?.id ?? last, row }))
+}
+
 const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Files: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...LOCAL_OPEN_LIMITS },
   Tools: { resultMaxBytes: 65_536, outputModalities: ['text'] },
@@ -579,6 +637,7 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   AppView: { resultMaxBytes: 65_536, ...LOCAL_IMAGE_BUDGET },
   Sessions: { resultMaxBytes: 131_072 },
   Agents: { resultMaxBytes: 1_048_576 },
+  DynamicWorkflow: { resultMaxBytes: 1_048_576 },
   Models: { resultMaxBytes: 131_072 },
   Goal: { resultMaxBytes: 1_048_576 },
   SwitchWorkspace: { resultMaxBytes: 65_536 },
@@ -607,6 +666,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       },
     ],
     ['governance', LOCAL_GOVERNANCE_OPENING],
+    ['session-provider', { policy: SESSION_POLICY }],
     ...(rows.has('session-history-index')
       ? ([['session-history-index', { root: locations.historyIndexRoot }]] as const)
       : []),
@@ -647,7 +707,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       'tool-bindings',
       {
         tools: {
-          attemptMs: 250,
+          attemptMs: 10_000,
           resultPageBytes: 65_536,
           replyMaxBytes: 65_536,
           contentPageBytes: 16_384,
@@ -711,7 +771,13 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       'session-diagnostics-access',
       { diagnosticsKinds: [...LOCAL_DIAGNOSTICS_KINDS], ...LOCAL_DIAGNOSTICS_LIMITS },
     ],
-    ['server-entry', { listenPort: settings.port }],
+    [
+      'server-entry',
+      {
+        listenPort: settings.port,
+        callerTokenKeyFile: path.join(locations.storageRoot, 'caller-token.key'),
+      },
+    ],
   ]
   return {
     ops: local.map(([id, config]) => ({

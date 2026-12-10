@@ -252,7 +252,29 @@ async function reopenDomain(
     else if (!sameRegistration(stored, declared))
       throw new DomainFault('declared_registration_conflict')
   })
-  return { kind: 'ready', scope, singletons: findSingletons(db, plan.participants), created: false }
+  const identity = fileIdentityOf(env.file)
+  return {
+    kind: 'ready',
+    scope,
+    singletons: findSingletons(db, plan.participants),
+    created: false,
+    ...(identity === undefined ? {} : { identity }),
+  }
+}
+
+/** The scope a domain opens under: its binding's, else the one it is created with. */
+function scopeOfBinding(
+  binding: ReturnType<typeof readBinding>,
+  domain: string,
+  create: RegistrationSpec | null,
+): Readonly<{ scope: StorageScope }> | (OpenReply & { kind: 'absent' | 'quarantined' }) {
+  if (binding === null && create === null) return { kind: 'absent' }
+  if (binding !== null && binding.transaction_domain !== domain)
+    return { kind: 'quarantined', diagnostic: 'binding_domain_mismatch' }
+  const scope = binding === null ? create?.scope : parseScope(binding.scope)
+  if (scope === undefined || scope === null)
+    return { kind: 'quarantined', diagnostic: 'binding_scope_invalid' }
+  return { scope }
 }
 
 export async function openDomain(
@@ -269,18 +291,17 @@ export async function openDomain(
   }
   state.db = db
   try {
+    // Set before the first access, so the lock is taken with it and no other connection maps the log.
+    if (env.exclusive) db.exec('pragma locking_mode = EXCLUSIVE')
     const version = (db.prepare('select sqlite_version() as v').get() as { v: string }).v
     if (!isSupportedSqliteVersion(version))
       return { kind: 'quarantined', diagnostic: 'sqlite_version_below_floor' }
     const pragmas = applyPragmas(db, env)
     if (pragmas.kind === 'mismatch') return { kind: 'quarantined', diagnostic: pragmas.diagnostic }
     const binding = readBinding(db)
-    if (binding === null && create === null) return { kind: 'absent' }
-    if (binding !== null && binding.transaction_domain !== env.domain)
-      return { kind: 'quarantined', diagnostic: 'binding_domain_mismatch' }
-    const scope = binding === null ? create?.scope : parseScope(binding.scope)
-    if (scope === undefined || scope === null)
-      return { kind: 'quarantined', diagnostic: 'binding_scope_invalid' }
+    const bound = scopeOfBinding(binding, env.domain, create)
+    if ('kind' in bound) return bound
+    const { scope } = bound
     const mode = applySyncMode(db, scope, env.domain)
     if (mode.kind === 'mismatch') return { kind: 'quarantined', diagnostic: mode.diagnostic }
     state.scope = scope

@@ -3,6 +3,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { z } from 'zod'
 import { copyPlain } from './check.ts'
 import {
+  loopNodeOutcomes,
   loopNodeVariant,
   type LoopFieldRule,
   type LoopNodeCatalog,
@@ -229,6 +230,15 @@ function requestOf({ fields }: LoopNodeEntry, raw: Written): Readonly<Record<str
   )
 }
 
+function unspawnedWithoutAgent(
+  { fields }: LoopNodeEntry,
+  request: Readonly<Record<string, LoopField>>,
+): boolean {
+  if (fields['agent'] === undefined) return false
+  const mode = request['mode']
+  return request['agent'] === undefined && !(mode?.form === 'literal' && mode.value === 'spawn')
+}
+
 function callOf(at: At, raw: Written, kind: string): LoopNode | undefined {
   const { catalog, path } = at.site
   const entry = Object.hasOwn(catalog, kind) ? catalog[kind] : undefined
@@ -247,13 +257,18 @@ function callOf(at: At, raw: Written, kind: string): LoopNode | undefined {
   const read = fielded(at, callShape(entry), raw)
   if (read === undefined) return undefined
   const request = requestOf(entry, raw)
+  if (unspawnedWithoutAgent(entry, request))
+    return refuse(at, 'missing-field', `${kind}: agent is required unless mode is spawn`)
+  const both = (entry.exclusive ?? []).filter(name => request[name] !== undefined)
+  if (both.length > 1)
+    return refuse(at, 'invalid-field', `${kind}: write one of ${both.join(' and ')}, not both`)
   const literals = Object.fromEntries(
     Object.entries(request).flatMap(([name, field]) =>
       field.form === 'literal' ? [[name, field.value]] : [],
     ),
   )
   const variant = loopNodeVariant(entry, literals)
-  const exits = exitsOf(at, read.exits, (variant ?? entry).outcomes)
+  const exits = exitsOf(at, read.exits, loopNodeOutcomes(entry, literals))
   const unattended = variant !== null && 'unattended' in variant ? variant.unattended : null
   return { kind: 'call', entry: kind, request, exits, unattended }
 }

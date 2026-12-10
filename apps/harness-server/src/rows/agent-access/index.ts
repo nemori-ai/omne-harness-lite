@@ -1,0 +1,170 @@
+import type { Context } from '@deepseek-ai/cordis'
+import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
+import type {
+  AgentDefinitionRead,
+  AgentDefinitions,
+  AgentPrincipals,
+  SessionLoops,
+} from '@omne-harness/agent-access'
+import { createAgentAccessPlugin } from '@omne-harness/agent-access/cordis'
+import {
+  agentAdoptionsKey,
+  agentInstancesKey,
+  agentLoopDefinitionsKey,
+  agentLoopGraphsKey,
+  agentLoopJournalKey,
+} from '@omne-harness/agent-cordis-contract/cordis'
+import { principalIssuerKey } from '@omne-harness/identity/cordis'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import type { SessionId } from '@omne-harness/session-contract'
+import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
+import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
+import { defineRow } from '../../row.ts'
+import {
+  contentDigest,
+  definitionMappingsKey,
+  type DefinitionLookup,
+  type DefinitionReading,
+} from '../agent-adoptions/definition-mappings.ts'
+import { HELD_DEFINITION_OWNER } from '../agent-adoptions/held-definitions.ts'
+import { memberActingOfCall } from '../server-entry/identity.ts'
+import { jsonOf, standingKept } from './loop-shapes.ts'
+import { createSessionLoops, type LoopsPorts } from './loops.ts'
+
+function principalsOf(ctx: Context): AgentPrincipals {
+  const actForMember = memberActingOfCall(ctx)
+  return {
+    async actingFor(login, tenant) {
+      const issued = await actForMember(login, tenant)
+      return issued.outcome === 'issued' ? { ok: issued.principal } : { refused: issued.outcome }
+    },
+  }
+}
+
+/** What a tenant sees under a name: the source, the adoption, the definition, the runtime without resident references, and one digest of the three. */
+function readOf(lookup: DefinitionLookup): AgentDefinitionRead {
+  if (lookup.kind !== 'found') return { kind: lookup.kind }
+  const { entry, side } = lookup
+  const { owner, name, revision, digest } = entry.candidate
+  const adoption = { owner, name, revision, digest }
+  const runtime = {
+    execution: entry.execution,
+    entryContract: entry.entryContract,
+    requiredIdentities: entry.requiredIdentities,
+    modes: entry.modes,
+    extensions: side.extensions,
+    ...(entry.initialModelSelection === undefined
+      ? {}
+      : { initialModelSelection: entry.initialModelSelection }),
+  }
+  return {
+    kind: 'found',
+    definition: {
+      source: owner === HELD_DEFINITION_OWNER ? 'held' : 'official',
+      adoption,
+      definition: jsonOf(side.definition),
+      runtime: {
+        execution: runtime.execution,
+        entryContract: runtime.entryContract,
+        requiredIdentities: runtime.requiredIdentities,
+        modes: jsonOf(runtime.modes),
+        extensions: runtime.extensions.map(jsonOf),
+        ...(runtime.initialModelSelection === undefined
+          ? {}
+          : { initialModelSelection: jsonOf(runtime.initialModelSelection) }),
+      },
+      digest: contentDigest({ adoption, definition: side.definition, runtime }),
+    },
+  }
+}
+
+/** The definitions port over the reading of the definition table, for the tenant the plugin hands it. */
+export function agentDefinitionsOf(reading: Pick<DefinitionReading, 'named'>): AgentDefinitions {
+  return { named: async (tenant, name) => readOf(await reading.named({ tenant }, name)) }
+}
+
+const STANDING_KINDS = ['run.terminal', 'history.annotated']
+const STANDING_PAGE_BYTES = 262_144
+
+type Held = Pick<LoopsPorts, 'readWork' | 'ended' | 'commits'>
+const held = new WeakMap<Context, Held>()
+
+// What the row keeps for one plugin scope: the reads of Session it makes for the login the plugin admitted, and one listener of its commits.
+function heldOf(ctx: Context): Held {
+  const kept = held.get(ctx)
+  if (kept !== undefined) return kept
+  const reader = ctx.intercept(sessionKey, { caller: 'reader' })
+  const hearers = new Set<Readonly<{ key: string; heard: (kinds: readonly string[]) => void }>>()
+  const keyOf = (tenant: Parameters<Held['commits']>[0], session: string) => {
+    const text = tenantCodec.encode(tenant)
+    return text.ok ? JSON.stringify([text.value, session]) : null
+  }
+  ctx.on('session-cordis-contract/committed', (tenant, session, _revision, _source, kinds) => {
+    const key = keyOf(tenant, session)
+    for (const hearer of hearers) if (hearer.key === key) hearer.heard(kinds)
+  })
+  const made: Held = {
+    readWork: sessionWorkReaderOf(ctx),
+    async ended({ principal, tenant, session }, run) {
+      const history = reader.get(sessionKey)?.history
+      const page = await history?.begin({
+        principal,
+        tenant,
+        session: session as SessionId,
+        kinds: STANDING_KINDS,
+        from: null,
+        direction: 'backward',
+        pageBytes: STANDING_PAGE_BYTES,
+      })
+      return page === undefined || !('ok' in page) ? null : standingKept(page.ok.entries, run)
+    },
+    commits(tenant, session, heard) {
+      const key = keyOf(tenant, session)
+      if (key === null) return () => undefined
+      const hearer = { key, heard }
+      hearers.add(hearer)
+      return () => hearers.delete(hearer)
+    },
+  }
+  held.set(ctx, made)
+  return made
+}
+
+/** The loops port over what the tree gives now; undefined while a port of Agent it reads through is away. */
+function sessionLoopsOf(ctx: Context): SessionLoops | undefined {
+  const journal = ctx.get(agentLoopJournalKey)
+  const definitions = ctx.get(agentLoopDefinitionsKey)
+  const graphs = ctx.get(agentLoopGraphsKey)
+  const adoptions = ctx.get(agentAdoptionsKey)
+  const instances = ctx.get(agentInstancesKey)
+  if (journal === undefined || definitions === undefined || graphs === undefined) return undefined
+  if (adoptions === undefined || instances === undefined) return undefined
+  return createSessionLoops({
+    ...heldOf(ctx),
+    loops: { journal, definitions, graphs },
+    adoptions,
+    instances,
+  })
+}
+
+const plugin = createAgentAccessPlugin({
+  principals: principalsOf,
+  definitions: ctx => {
+    const mappings = ctx.get(definitionMappingsKey)
+    return mappings === undefined ? undefined : agentDefinitionsOf(mappings)
+  },
+  loops: sessionLoopsOf,
+})
+
+export const agentAccessRow = defineRow({
+  row: 'agent-access',
+  implementation: 'real',
+  swap: 'implementation',
+  manifest: {
+    provides: [],
+    injects: [accessRegistryKey, principalIssuerKey],
+    sameProviderGroup: null,
+  },
+  lifecycle: { kind: 'none' },
+  plugin: { ...plugin, inject: [accessRegistryKey, principalIssuerKey] },
+})

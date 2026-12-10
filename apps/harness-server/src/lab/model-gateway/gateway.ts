@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { getCACertificates, setDefaultCACertificates } from 'node:tls'
+import { upgradeLive, type LiveScript } from './live-socket.ts'
 import { chatRequestOf, interfacePath, renderReply } from './wire.ts'
 
 export const GATEWAY_PATH = '/api/v1/chat/completions'
@@ -17,6 +18,7 @@ export type GatewayAnswer = Readonly<{
   status: number
   contentType: string
   body: string
+  headers?: Readonly<Record<string, string>>
   rest?: Readonly<{ after: Promise<void>; body: string }>
 }>
 
@@ -25,6 +27,8 @@ export type GatewayAnswer = Readonly<{
 export type GatewayScript = (
   request: Readonly<{
     index: number
+    method: string
+    origin: string
     body: string
     rawBody: string
     path: string
@@ -70,7 +74,11 @@ export type ModelGateway = Readonly<{
   close(): Promise<void>
 }>
 
-function certificate(directory: string): { keyPath: string; certPath: string } {
+/** A certificate for 127.0.0.1; two trusted servers of one process need two names, the issuer is found by it. */
+export function certificate(
+  directory: string,
+  name = '127.0.0.1',
+): { keyPath: string; certPath: string } {
   const keyPath = join(directory, 'key.pem')
   const certPath = join(directory, 'cert.pem')
   const { BASELINE: _inherited, ...env } = process.env
@@ -91,7 +99,7 @@ function certificate(directory: string): { keyPath: string; certPath: string } {
       '-days',
       '1',
       '-subj',
-      '/CN=127.0.0.1',
+      `/CN=${name}`,
       '-addext',
       'subjectAltName=IP:127.0.0.1',
     ],
@@ -103,6 +111,7 @@ function certificate(directory: string): { keyPath: string; certPath: string } {
 export async function startModelGateway(
   answer: GatewayScript = refusal,
   route: GatewayRoute = () => null,
+  live?: LiveScript,
 ): Promise<ModelGateway> {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'harness-model-gateway-')))
   const { keyPath, certPath } = certificate(directory)
@@ -124,7 +133,15 @@ export async function startModelGateway(
           const rawBody = Buffer.concat(chunks).toString('utf8')
           const spoken = interfacePath(path, rawBody)
           const body = chatRequestOf(spoken, rawBody)
-          const asked = { index, body, rawBody, path, answeredMs }
+          const asked = {
+            index,
+            method: request.method ?? 'GET',
+            origin: `https://${request.headers.host ?? '127.0.0.1'}`,
+            body,
+            rawBody,
+            path,
+            answeredMs,
+          }
           const to = route(asked)
           if (to === null) return renderReply(spoken, await answer(asked))
           await passOn(to, request.headers, rawBody, response)
@@ -132,7 +149,10 @@ export async function startModelGateway(
         })
         .then(reply => {
           if (reply === null) return
-          response.writeHead(reply.status, { 'content-type': reply.contentType })
+          response.writeHead(reply.status, {
+            'content-type': reply.contentType,
+            ...reply.headers,
+          })
           if (reply.rest === undefined) {
             response.end(reply.body)
             answeredMs += now() - began
@@ -151,6 +171,11 @@ export async function startModelGateway(
           response.end(JSON.stringify({ error: { message: 'test gateway script failed' } }))
         })
     })
+  })
+  // A live session is a WebSocket upgrade; without a live script the gateway takes none.
+  server.on('upgrade', (request, socket) => {
+    if (live === undefined) socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n')
+    else upgradeLive(request, socket, live)
   })
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)

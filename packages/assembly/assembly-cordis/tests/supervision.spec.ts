@@ -200,12 +200,18 @@ const provider = (name: string, key: string): Plugin.Object => ({
 const consumer = (name: string, key: string, apply: () => unknown = () => undefined) =>
   ({ name, inject: [key], apply }) satisfies Plugin.Object
 
-async function watched(swap: 'restart' | 'rerun', apply?: () => unknown, both = true) {
+async function watched(
+  swap: 'restart' | 'rerun',
+  apply?: () => unknown,
+  both = true,
+  before?: (store: Fiber) => Promise<void>,
+) {
   const clock = handClock()
   const root = new Context()
   const supervisor = new RowSupervisor({ clock })
   const store: Fiber = await root.plugin(provider('store', 'store'))
   const user: Fiber = await root.plugin(consumer('user', 'store', apply))
+  await before?.(store)
   const exits: SupervisedExit[] = []
   const moves: string[] = []
   const unwatch = supervisor.watch(
@@ -247,6 +253,19 @@ describe('运行中一行没了', () => {
     expect(exits[0]).toMatchObject({ code: 4, reason: 'dependency-deadline' })
     expect(['store', 'user']).toContain(exits[0]?.row)
     expect(supervisor.standings().get('user')).toBe('waiting')
+  })
+
+  it('一行在监督开始之前就被撤下：监督一开始就算它没了，期限到了以 4 退出并点名', async () => {
+    const { clock, exits, moves } = await watched('restart', undefined, true, async store => {
+      await store.dispose()
+      await settle()
+    })
+    expect(moves.sort()).toEqual(['store:waiting', 'user:waiting'])
+    expect(exits).toEqual([])
+    clock.expire()
+    await settle()
+    expect(exits).toHaveLength(1)
+    expect(exits[0]).toMatchObject({ code: 4, reason: 'dependency-deadline' })
   })
 
   it('依赖回来了，声明换进程的行：进程有计划地退出，期限撤掉', async () => {

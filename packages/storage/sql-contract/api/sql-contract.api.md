@@ -30,8 +30,13 @@
 - `FactKey` · `types.d.ts`
 - `FailureCategory` · `types.d.ts`
 - `GroupingDeclaration` · `types.d.ts`
+- `HeldEpoch` · `types.d.ts`
+- `HeldFile` · `types.d.ts`
+- `HoldAnswer` · `types.d.ts`
+- `HoldDomain` · `types.d.ts`
 - `IdentityConflictV2` · `types.d.ts`
 - `JsonValue` · `types.d.ts`
+- `LockedFile` · `types.d.ts`
 - `ManifestMigration` · `types.d.ts`
 - `ManifestParticipant` · `types.d.ts`
 - `MigrationDescriptor` · `types.d.ts`
@@ -83,6 +88,7 @@
 - `StorageStatementCount` · `types.d.ts`
 - `StorageSyncCount` · `types.d.ts`
 - `StorageSyncResult` · `types.d.ts`
+- `StorageWriterCount` · `types.d.ts`
 - `TenantDomain` · `types.d.ts`
 - `TenantDomainAccess` · `types.d.ts`
 - `TenantDomainListing` · `types.d.ts`
@@ -98,6 +104,7 @@
 - `inputDigestV2` · `digest.d.ts`
 - `inputDigestV2Written` · `digest.d.ts`
 - `isOwnerDomain` · `owner-domains.d.ts`
+- `isSessionDomain` · `owner-domains.d.ts`
 - `manifestDigest` · `manifest.d.ts`
 - `noticeIsNewer` · `types.d.ts`
 - `sessionDomainOf` · `owner-domains.d.ts`
@@ -168,7 +175,7 @@ export declare function jsonShape(value: JsonValue): Readonly<{
 
 ```ts
 import { Service, type Context } from '@deepseek-ai/cordis';
-import type { SqlStorage, StorageControl, StorageHost, SessionDomainLookup, TenantDomainLookup, TenantDomains } from './types.ts';
+import type { HeldEpoch, HoldDomain, SqlStorage, StorageControl, StorageHost, SessionDomainLookup, TenantDomainLookup, TenantDomains } from './types.ts';
 export declare abstract class StorageService extends Service implements SqlStorage {
     static readonly provide = "storage";
     constructor(ctx: Context);
@@ -177,6 +184,8 @@ export declare abstract class StorageService extends Service implements SqlStora
     abstract readonly commit: SqlStorage['commit'];
     abstract readonly query: SqlStorage['query'];
     abstract readonly read: SqlStorage['read'];
+    readonly hold: HoldDomain | undefined;
+    readonly holding: HeldEpoch | undefined;
 }
 export declare const storageKey = "storage";
 export declare abstract class StorageHostService extends Service implements StorageHost {
@@ -284,7 +293,7 @@ export { noticeIsNewer } from './types.ts';
 export { combinationManifest, manifestDigest } from './manifest.ts';
 export { inputDigestV2, inputDigestV2Written } from './digest.ts';
 export { commitRejectionNature, type RejectionNature } from './rejection.ts';
-export { isOwnerDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts';
+export { isOwnerDomain, isSessionDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts';
 export type { OwnerDomainAccess } from './owner-domains.ts';
 export type { DurableFiles, DurableProbe, DraftWriter } from './durable-files.ts';
 ```
@@ -307,6 +316,7 @@ import type { TenantDomainLookupResult } from './types.ts';
 export declare function sessionDomainOf(tenant: string, session: string): string;
 export declare function slotDomainOf(tenant: string, slot: string): string;
 export declare function isOwnerDomain(domain: string): boolean;
+export declare function isSessionDomain(domain: string): boolean;
 export interface OwnerDomainAccess {
     session(input: Readonly<{
         tenant: string;
@@ -495,6 +505,25 @@ export type StorageScope = Readonly<{
 }> | Readonly<{
     kind: 'system';
 }>;
+export type HoldAnswer = Readonly<{
+    kind: 'opened';
+    epoch: number;
+    took?: string;
+}> | Readonly<{
+    kind: 'held';
+    epoch: number;
+    owner: string;
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
+export type HoldDomain = (domain: DomainRef) => Promise<HoldAnswer>;
+export type HeldEpoch = (domain: DomainRef) => number | undefined;
+export type LockedFile = Readonly<{
+    dev: number;
+    ino: number;
+}>;
+export type HeldFile = (domain: DomainRef) => LockedFile | undefined;
 export type DomainRef = Readonly<{
     scope: StorageScope;
     transactionDomain: string;
@@ -522,6 +551,7 @@ export type CommitRequestV2 = Readonly<{
 export type CommitOptions = Readonly<{
     signal?: AbortSignal;
     share?: string;
+    epoch?: number;
 }>;
 export type FailureCategory = 'participant_reported' | 'sql_error' | 'port_violation' | 'fact_violation' | 'participant_threw' | 'invalid_reply' | 'response_limit';
 export type ParticipatedReply = Readonly<{
@@ -863,6 +893,12 @@ export type StorageSyncCount = Readonly<{
     synced: number;
     failed: number;
 }>;
+export type StorageWriterCount = Readonly<{
+    domain: string;
+    opened: number;
+    yielded: number;
+    idled: number;
+}>;
 export type StorageReadings = Readonly<{
     reads: readonly StorageReadCount[];
     commits: readonly StorageCommitCount[];
@@ -870,6 +906,7 @@ export type StorageReadings = Readonly<{
     queries: readonly StorageQueryCount[];
     syncs: readonly StorageSyncCount[];
     statements?: readonly StorageStatementCount[];
+    writers?: readonly StorageWriterCount[];
 }>;
 export type StorageSyncResult = Readonly<{
     kind: 'synced';

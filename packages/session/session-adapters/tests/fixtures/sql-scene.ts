@@ -431,6 +431,7 @@ export async function sqlScene(name = 'sql-session', options: SqlSceneOptions = 
     storage,
     tenantDomainLookup,
     sessionAccessCheck,
+    derived: testingDerivedInputs(),
     combination:
       options.manifest === undefined
         ? combination

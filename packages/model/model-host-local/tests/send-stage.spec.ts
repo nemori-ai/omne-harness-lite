@@ -9,6 +9,7 @@ import { createTestModelDependencies } from '@omne-harness/model/testing'
 import {
   decodeModelCallId,
   decodeModelInstanceId,
+  decodeDispatchId,
   decodeModelOperationId,
   type Adoption,
   type LlmModelRequest,
@@ -17,8 +18,10 @@ import {
 import {
   requestRepresentation,
   type CredentialPort,
+  type JobAnswer,
   type ModelCommands,
   type ModelSendBoundary,
+  type SendDemand,
   type SendResult,
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
@@ -181,6 +184,7 @@ function commandsServiceOver(commands: ModelCommands<unknown>) {
     declare readonly decideRetry: ModelCommands<unknown>['decideRetry']
     declare readonly settle: ModelCommands<unknown>['settle']
     declare readonly control: ModelCommands<unknown>['control']
+    declare readonly recordPropagation: ModelCommands<unknown>['recordPropagation']
     declare readonly acquireRead: ModelCommands<unknown>['acquireRead']
     declare readonly nextRead: ModelCommands<unknown>['nextRead']
     declare readonly endRead: ModelCommands<unknown>['endRead']
@@ -309,6 +313,7 @@ function optionsOf(scene: Scene, over: Partial<ModelSendStagePluginOptions> = {}
   return {
     families: FAMILIES,
     coordinator: scene.memory.controls.send.coordinator,
+    clock: { now: () => new Date().toISOString() },
     network: { maxConnections: 2, idleConnectionTimeoutMs: 1_000 },
     routes: ROUTES,
     transportLimits: TRANSPORT_LIMITS,
@@ -588,13 +593,72 @@ describe('the plugin and its dependencies', () => {
     expect(ctx.modelSendBoundary).toBeInstanceOf(ModelSendBoundaryService)
     expect(
       Object.keys(ctx.modelSendBoundary).filter(key => key !== 'ctx' && key !== 'name'),
-    ).toEqual(['send', 'lookupCost'])
+    ).toEqual(['send', 'lookupCost', 'follow', 'cancelJob'])
     expect(watch.events).toEqual(['network', 'resources'])
 
     await fiber.dispose()
     expect(ctx.modelSendBoundary).toBeUndefined()
     expect(watch.events).toEqual(['network', 'resources', 'resources-close', 'resources-closed'])
     await watch.dispose()
+  })
+
+  it('serves the job ports of the boundary it assembled, so a queued call is followed through the host', async () => {
+    const scene = sceneOf(REQUEST, 'job-ports')
+    const ctx = new Context()
+    await ctx.plugin(SpyCredential)
+    await ctx.plugin(commandsServiceOver(scene.memory.dependencies.commands))
+    const ended: TransportFact = {
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'stop' },
+    }
+    const answer: JobAnswer<TransportFact> = {
+      kind: 'finished',
+      facts: (async function* () {
+        yield ended
+      })(),
+    }
+    const follow = vi.fn(async () => answer)
+    const cancelJob = vi.fn(async () => 'requested' as const)
+    const Stage = sendStagePluginOver({
+      options: optionsOf(scene),
+      assemble: () => ({
+        send: { send: vi.fn(), follow, cancelJob },
+        preparation: { acquire: vi.fn() },
+        materialization: { prove: vi.fn() },
+        receive: { prove: vi.fn() },
+        close: async () => {},
+      }),
+    })
+    await ctx.plugin(Stage, SETTINGS)
+    const boundary = ctx.modelSendBoundary
+    if (boundary === undefined) throw new Error('no send boundary')
+    const signal = new AbortController().signal
+    const scope = tenantOf('5')
+    const call = decoded(decodeModelCallId('mcall_job-ports'))
+    const asked: SendDemand<unknown> = {
+      principal: { subject: 'local-model-test' },
+      tenant: scope,
+      call,
+      execution: {
+        tenant: scope,
+        call,
+        instance: decoded(decodeModelInstanceId('minst_job-ports')),
+        generation: '1',
+      },
+      dispatch: decoded(decodeDispatchId('mdisp_job-ports')),
+      request: REQUEST,
+      supplier: REQUEST.suppliers[0],
+      consumer: { owner: 'tests', work: 'work', position: '1', purpose: 'send' },
+      initiator: { owner: 'tests', subject: 'actor', revision: '1' },
+    }
+    const followPort = boundary.follow
+    const stopPort = boundary.cancelJob
+    if (followPort === undefined || stopPort === undefined)
+      throw new Error('the served boundary has no job ports')
+    expect(await followPort(asked, signal)).toBe(answer)
+    expect(follow).toHaveBeenCalledWith(asked, signal)
+    expect(await stopPort(asked, signal)).toBe('requested')
+    expect(cancelJob).toHaveBeenCalledWith(asked, signal)
   })
 
   it('waits for the credential service, and is unloaded with it', async () => {

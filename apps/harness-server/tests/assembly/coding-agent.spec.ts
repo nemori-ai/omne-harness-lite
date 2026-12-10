@@ -60,6 +60,7 @@ describe('the coding entry of the release mapping', () => {
       { capability: { category: 'tool', name: 'Canvas' }, resident: true },
       { capability: { category: 'tool', name: 'Sessions' }, resident: true },
       { capability: { category: 'tool', name: 'Agents' }, resident: true },
+      { capability: { category: 'tool', name: 'DynamicWorkflow' }, resident: true },
       { capability: { category: 'tool', name: 'Models' }, resident: true },
       { capability: { category: 'tool', name: 'Goal' }, resident: true },
       { capability: { category: 'tool', name: 'SwitchWorkspace' }, resident: true },
@@ -72,6 +73,7 @@ describe('the coding entry of the release mapping', () => {
       { capability: { category: 'tool', name: 'Loops' }, resident: false },
       { capability: { category: 'skill', name: 'skill-authoring' }, resident: true },
       { capability: { category: 'skill', name: 'extending-the-app' }, resident: true },
+      { capability: { category: 'skill', name: 'connect-service' }, resident: true },
       { capability: { category: 'skill', name: 'connect-source' }, resident: true },
       { capability: { category: 'skill', name: 'watch-and-report' }, resident: true },
     ])
@@ -114,8 +116,8 @@ describe('the coding entry of the release mapping', () => {
     expect(contentDigest(JSON.parse(JSON.stringify(entry.definition)))).toBe(entry.candidate.digest)
   })
 
-  it('the initial model route names an official OpenAI profile (openai/gpt-6.1-sol)', () => {
-    expect(entry.initialModelSelection?.name).toBe('openai/gpt-6.1-sol')
+  it('the initial model route names an official OpenAI profile (openai/gpt-6.2-sol)', () => {
+    expect(entry.initialModelSelection?.name).toBe('openai/gpt-6.2-sol')
     const routes = officialOpenAiProfiles({
       retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: '0'.repeat(64) },
       compactionTriggerPercent: '80',

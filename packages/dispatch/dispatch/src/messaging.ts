@@ -15,7 +15,7 @@ export function createMessaging(env: Environment): Pick<Dispatching, 'message'> 
       if (!parsed.success) return INVALID
       const blocked = await env.permit(ctx, 'message')
       if (blocked !== null) return blocked
-      const { to, text, id } = parsed.data
+      const { to, text, id, media = [] } = parsed.data
       const [receiver, sender] = await Promise.all([
         sessions.row(ctx.tenant, to),
         sessions.row(ctx.tenant, ctx.session),
@@ -31,9 +31,13 @@ export function createMessaging(env: Environment): Pick<Dispatching, 'message'> 
       const input = messageInputOf(ctx.session, id)
       const from = { session: ctx.session, agent: sender.value?.agent ?? null }
       const source = 'dispatch.message' as const
-      const sent = await sessions.send(ctx.tenant, { to, input, source, text, from })
+      const carried = media.length === 0 ? {} : { media }
+      const sent = await sessions.send(ctx.tenant, { to, input, source, text, from, ...carried })
       if (sent.kind === 'unknown') return UNKNOWN
-      if (sent.kind === 'refused') return { kind: 'refused', reason: sent.reason }
+      if (sent.kind === 'refused')
+        return 'detail' in sent
+          ? { kind: 'refused', reason: sent.reason, detail: sent.detail }
+          : { kind: 'refused', reason: sent.reason }
       return done({ to, input })
     },
   }

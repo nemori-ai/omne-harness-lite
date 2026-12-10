@@ -28,6 +28,7 @@ const rolledBack = (
     responses: [reply(failure)],
   } as unknown as CommitResultV2,
   log,
+  handover: null,
 })
 
 const rolledBackWithBasis = (
@@ -45,12 +46,14 @@ const rolledBackWithBasis = (
     ],
   } as unknown as CommitResultV2,
   log,
+  handover: null,
 })
 
 const committed = (log: SeenCommit['log'], operation = 'sop_later'): SeenCommit => ({
   participants: ['session'],
   result: { kind: 'committed', identity: { operation } } as unknown as CommitResultV2,
   log,
+  handover: null,
 })
 
 const changed = { kind: 'changed', revision: '4' }
@@ -168,5 +171,36 @@ describe('CP3: a rolled-back Session-only commit is explained only in the accept
       ),
     ).toBe(false)
     expect(sessionOnlyRollbackExplained([rolledBack(changed, null)], 0, () => '9')).toBe(false)
+  })
+  it('accepts the rollback of a receipt whose input left the pending view; while the input still waits, a receipt nobody offered again stays red', () => {
+    const forNow = {
+      kind: 'unavailable',
+      owner: 'session-history',
+      diagnostic: `history.prefix.${EXECUTION}.committedConsequences: required original material is missing`,
+    }
+    const receipt = {
+      ...rolledBackWithBasis(forNow, undefined, null),
+      handover: { execution: EXECUTION, input: 'input-1' },
+    }
+    const waits = (input: string) => input === 'input-1'
+    expect(
+      sessionOnlyRollbackExplained(
+        [receipt],
+        0,
+        () => '0',
+        () => false,
+      ),
+    ).toBe(true)
+    expect(sessionOnlyRollbackExplained([receipt], 0, () => '0', waits)).toBe(false)
+    expect(sessionOnlyRollbackExplained([receipt], 0, () => '0')).toBe(false)
+    const other = rolledBackWithBasis(forNow, undefined, null)
+    expect(
+      sessionOnlyRollbackExplained(
+        [other],
+        0,
+        () => '0',
+        () => false,
+      ),
+    ).toBe(false)
   })
 })

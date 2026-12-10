@@ -1,10 +1,11 @@
 {
   "digests": {
-    "1": "sha256:44c074074ca970129047ef2adfe1dcb4f4d1c08b90dafff6c259a47321a480ec"
+    "1": "sha256:44c074074ca970129047ef2adfe1dcb4f4d1c08b90dafff6c259a47321a480ec",
+    "2": "sha256:21d8dc747847365b7cd6be18c70cc7a22871ec0e931495301ead54305bc86e52"
   },
   "major": 1,
   "name": "usage",
-  "revision": 1,
+  "revision": 2,
   "rules": {
     "observations": {},
     "operations": {
@@ -178,6 +179,73 @@
                             }
                           ]
                         }
+                      },
+                      "cache": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "measured"
+                                    ]
+                                  }
+                                },
+                                "lost": {
+                                  "rule": {
+                                    "fields": {
+                                      "declared": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "expired": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "unexplained": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "upstream": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  }
+                                },
+                                "read": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "unmeasured"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            }
+                          ]
+                        },
+                        "since": 2
                       },
                       "cause": {
                         "rule": {
@@ -763,6 +831,35 @@
                               "measures": {
                                 "rule": {
                                   "fields": {
+                                    "cacheLost": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "declared": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "expired": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "unexplained": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "upstream": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      },
+                                      "since": 2
+                                    },
                                     "calls": {
                                       "rule": {
                                         "kind": "count"
@@ -941,6 +1038,46 @@
                                     "rates": {
                                       "rule": {
                                         "fields": {
+                                          "cacheEfficiency": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "one-of",
+                                              "rules": [
+                                                {
+                                                  "fields": {
+                                                    "kind": {
+                                                      "rule": {
+                                                        "kind": "literal",
+                                                        "values": [
+                                                          "known"
+                                                        ]
+                                                      }
+                                                    },
+                                                    "value": {
+                                                      "rule": {
+                                                        "kind": "text"
+                                                      }
+                                                    }
+                                                  },
+                                                  "kind": "object"
+                                                },
+                                                {
+                                                  "fields": {
+                                                    "kind": {
+                                                      "rule": {
+                                                        "kind": "literal",
+                                                        "values": [
+                                                          "unknown"
+                                                        ]
+                                                      }
+                                                    }
+                                                  },
+                                                  "kind": "object"
+                                                }
+                                              ]
+                                            },
+                                            "since": 2
+                                          },
                                           "cacheHit": {
                                             "rule": {
                                               "kind": "one-of",
@@ -1280,6 +1417,35 @@
                       "total": {
                         "rule": {
                           "fields": {
+                            "cacheLost": {
+                              "optional": true,
+                              "rule": {
+                                "fields": {
+                                  "declared": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "expired": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "unexplained": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "upstream": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "since": 2
+                            },
                             "calls": {
                               "rule": {
                                 "kind": "count"
@@ -1458,6 +1624,46 @@
                             "rates": {
                               "rule": {
                                 "fields": {
+                                  "cacheEfficiency": {
+                                    "optional": true,
+                                    "rule": {
+                                      "kind": "one-of",
+                                      "rules": [
+                                        {
+                                          "fields": {
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "known"
+                                                ]
+                                              }
+                                            },
+                                            "value": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        {
+                                          "fields": {
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "unknown"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        }
+                                      ]
+                                    },
+                                    "since": 2
+                                  },
                                   "cacheHit": {
                                     "rule": {
                                       "kind": "one-of",
@@ -1813,6 +2019,13 @@
                     "excluded": {
                       "rule": {
                         "fields": {
+                          "cacheEfficiency": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "count"
+                            },
+                            "since": 2
+                          },
                           "cacheHit": {
                             "rule": {
                               "kind": "count"
@@ -1872,6 +2085,35 @@
                       "measures": {
                         "rule": {
                           "fields": {
+                            "cacheLost": {
+                              "optional": true,
+                              "rule": {
+                                "fields": {
+                                  "declared": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "expired": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "unexplained": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "upstream": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "since": 2
+                            },
                             "calls": {
                               "rule": {
                                 "kind": "count"
@@ -2050,6 +2292,46 @@
                             "rates": {
                               "rule": {
                                 "fields": {
+                                  "cacheEfficiency": {
+                                    "optional": true,
+                                    "rule": {
+                                      "kind": "one-of",
+                                      "rules": [
+                                        {
+                                          "fields": {
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "known"
+                                                ]
+                                              }
+                                            },
+                                            "value": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        {
+                                          "fields": {
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "unknown"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        }
+                                      ]
+                                    },
+                                    "since": 2
+                                  },
                                   "cacheHit": {
                                     "rule": {
                                       "kind": "one-of",
@@ -2384,6 +2666,35 @@
               "total": {
                 "rule": {
                   "fields": {
+                    "cacheLost": {
+                      "optional": true,
+                      "rule": {
+                        "fields": {
+                          "declared": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "expired": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "unexplained": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "upstream": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      },
+                      "since": 2
+                    },
                     "calls": {
                       "rule": {
                         "kind": "count"
@@ -2562,6 +2873,46 @@
                     "rates": {
                       "rule": {
                         "fields": {
+                          "cacheEfficiency": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "one-of",
+                              "rules": [
+                                {
+                                  "fields": {
+                                    "kind": {
+                                      "rule": {
+                                        "kind": "literal",
+                                        "values": [
+                                          "known"
+                                        ]
+                                      }
+                                    },
+                                    "value": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                {
+                                  "fields": {
+                                    "kind": {
+                                      "rule": {
+                                        "kind": "literal",
+                                        "values": [
+                                          "unknown"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                }
+                              ]
+                            },
+                            "since": 2
+                          },
                           "cacheHit": {
                             "rule": {
                               "kind": "one-of",

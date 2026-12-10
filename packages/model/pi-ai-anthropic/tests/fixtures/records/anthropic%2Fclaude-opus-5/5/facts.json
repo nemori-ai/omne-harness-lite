@@ -1,0 +1,221 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I'm counting the numb"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "ers under"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 100 that are divisible"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " by 3 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "or 7 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "but not both, which"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " com"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "es to 39"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "of"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " them. That"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "'s an odd count"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ", so the"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " answer is"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " Lima."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\": \"Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I'm counting the numbers under 100 that are divisible by 3 or 7 but not both, which comes to 39 of them. That's an odd count, so the answer is Lima.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "toolu_017zJntyWZoE32pVzX5rVJQR",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "[{\"signature\":\"CAIS1QQK4wIIFBgCKkCITPMwXHeSas8DQbSMF22MlEqhDoNjaFSJuAcoZ8Ls4UxHsEXe1pLZiy3j2AIgafUMXwrkIHDn3GeFORJckdvMMg1jbGF1ZGUtb3B1cy01OAFCCHRoaW5raW5nWiQwZDk4M2YzZi00OWZhLTRhNDYtODI1NC1iMWJiMjQ5MWEyYTl6HnVwcm9mXzAxMUNlU1dQR2FOOUQ2V1dIeTdvbkpOZ5oBDwoNY2xhdWRlLW9wdXMtNagB98jd2AbCAT0IBRAAGg8Bg3ACEJcDTzcF1nQEJq0gAjIEEnHPJToEEpEzoUIE8ZJGdkoEl6SmilABWgTZBeFWYAJoAXAB2gFgChZwcmVmaXhfYmVmb3JlX2Jsb2NrX3YxEiCVbYI4VBC9kIIjfMHFHaFSEWWCBtOfQiD6YD4Fje+ZvSIAMiDCwBPIapyS4i+Wbz2GF3aPi3pEyQKtzAl7+h4JivtOH0gJEgwZVYUFleTYlmWQSmQaDKDN9ADoDoD4g2X0oSIwbP4057WMbaGjdoMZE9bGKSXJ3qfNCjUDSLYUKZuVy6YNNDwoTjTc8iTQMGkjv2gLKp4BDJop2E1me7m12VHUJ0jaajJ2l9MELoPkHSfWMeMi2pfW7KEdIObx+4XTZ99E4L4UMZR8Aihsepff+x59VhIoZJLyd6cEzXwGfgzXb3lb4MJmE9VBH4FnLP7TqrYA5Z2OYM+lZwLn3YaauOoASf2UobYpoeiAXcDCbhO+BfL65AHr4BWPuHGloiPMBVL6JwdgpF9nGgmONA2DTCdf+AEYAQ==.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1vcHVzLTUtMjAyNjA3MjN8YW50aHJvcGljIn0\",\"thinking\":\"I'm counting the numbers under 100 that are divisible by 3 or 7 but not both, which comes to 39 of them. That's an odd count, so the answer is Lima.\\n\\n\",\"type\":\"thinking\"}]",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "443",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "139",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "88",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.00569",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Anthropic",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

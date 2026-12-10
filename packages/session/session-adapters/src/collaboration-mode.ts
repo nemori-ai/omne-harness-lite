@@ -14,8 +14,12 @@ export const SESSION_COLLABORATION_MODE_TRANSLATION: Adoption = Object.freeze({
   digest: `sha256:${createHash('sha256').update(JSON.stringify(answers)).digest('hex')}`,
 })
 
-/** The facts of the session that do not change: whether a person attends, whether it is a child. */
-export type SessionStandingFacts = Readonly<{ attendance: Attendance; child: boolean }>
+/** The facts of the session that do not change: whether a person attends, whether it is a child, whether it stands at the deepest layer. */
+export type SessionStandingFacts = Readonly<{
+  attendance: Attendance
+  child: boolean
+  deepest: boolean
+}>
 
 export type SessionInteraction = SessionStandingFacts &
   Readonly<{
@@ -32,6 +36,7 @@ export function projectSessionCollaborationMode(
   return Object.freeze({
     attendance: standing.attendance,
     child: standing.child,
+    deepest: standing.deepest,
     humanInteraction: answers[standing.attendance][mode],
     source: Object.freeze({ ...source }),
     translation: SESSION_COLLABORATION_MODE_TRANSLATION,

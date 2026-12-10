@@ -746,7 +746,7 @@ describe('22 cross-domain commits and their repair', () => {
     await harness.drive('c1')
     expect((await harness.state('c1')).phase).toBe('settled')
     const pending = ok(await harness.commands.loadRecovery(admission('c1', 'op-c1')))
-    expect(pending.tasks.map(task => task.kind).sort()).toEqual(['deliver', 'queue'])
+    expect(pending.tasks.map(task => task.kind).sort()).toEqual(['deliver', 'queue', 'release'])
     expect((await harness.queue()).map(entry => entry.call)).toEqual(['c1', 'c2'])
     await harness.drive('c1')
     const repaired = ok(await harness.commands.loadRecovery(admission('c1', 'op-c1')))

@@ -1,0 +1,260 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I'm counting the numb"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "ers from 1 to 99"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ":"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 33 are"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " divisible by 3, "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "14 by 7, and "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "4 by 21."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " So the count is 33 +"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 14 − 2×"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "4,"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " which gives 39, an"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " odd number, so the answ"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "er is Lima."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "text"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "The"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " count is 33"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " + 14 − 2"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "·4 = 39, which"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " is odd, so I'll"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " check Lima."
+  },
+  {
+    "kind": "block-open",
+    "index": "2",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "2",
+    "delta": "{\"city\": \"Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "2",
+    "delta": "\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I'm counting the numbers from 1 to 99: 33 are divisible by 3, 14 by 7, and 4 by 21. So the count is 33 + 14 − 2×4, which gives 39, an odd number, so the answer is Lima.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "text",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "The count is 33 + 14 − 2·4 = 39, which is odd, so I'll check Lima."
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "tool_call",
+      "id": "b2",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "toolu_01A7X2LmPUfRwY96GoMh6Bkn",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "3",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b3",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "[{\"signature\":\"CAQSjgYKEAgUGAI4AUIIdGhpbmtpbmcSDOmomLLNgFNkERPZfBoMMpc5pV/RYStuHItsIjC/VmR7zeOle7oUjYoqki96Axs6s+NB9uVOXPio8H5cbwpeLt3XAoJuqPr8rv5YazYqqwWwZxUJEsBQ3cuQl7garEOeR9PMGUMHRl95x3O1QYPE76QDhgdXDL92pAiG49Ntei3JkYcbzk7f5WngXjUJ/XCv4UphIGYbRI2IJMq+gNpWDX6zTFUo8VkECZ+6TD+Afhi9X33eV8MY04Q5nE9FJrn1evs3INwVCg2D15MGTGNgo1LQv+JGt7XLwzR4EyOsqdc6qugJb9i0APKefyGw4oYQCQzeObGxzlEGWnzi9ker4NTLG9SJH7K8Vqgzej9H4YcuJRt42rnE7oZryBXbg0x6bJlZCSn5CbVd6nOmczZevGnfp4fkXzFbAVFIbLPoX5LpDdNMjs1IH97FBOyfcMJhslW5oEfI+snsyjNUTFaSxTDhKwomfjS2v/oK1kacLPi9zI7M3uaYdrKjyHwSOrh3Fv33k5sjRGXbMam5Qpup+43vZgTwSTtRjrOWM3gNqASCWBVUHlnMStlkJ6rex+8S1DdFBXQQ32V7dmrf79OATFwEhvLHYni/CkHWrlOaqlmIm4lMCIRQLwvMaGkkV1sGZBndFmJbX1+pKiuml/42XoV8k/+AYJ6AswqJruW76aSo8BW0KHt5nT9Bq6ivuxdAjbckvCOR9O6+OBG0n+xSgFAOAMeURryaWj1HQs+7egbbBzYbEAnvoVYYN/vE6X1LYw6MU9foLGoGkN32cqGPCssn6XOsA3dz9FYszPv5qgy7p4LUYE6FwPcbZzQwp0h2QxT6d45PC+EBA83KTHJmgzPbglKr6aYIUhEyL/54ZH3YhxaSflUirAIdBYRzoL0ba/JQjxnPk+KThNeC+eCMqvNTRa/gVfpBZK5akqjcj9JKBa1AsZK9/aBGAPwl8cx+QdPMbIQAicie4sLtqi/SCXdE0F6TaertUr40Bg1QFHzVdKREszFjVj7vABgB.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1mYWJsZS01LjItMjAyNjExMDl8YW50aHJvcGljIn0\",\"thinking\":\"I'm counting the numbers from 1 to 99: 33 are divisible by 3, 14 by 7, and 4 by 21. So the count is 33 + 14 − 2×4, which gives 39, an odd number, so the answer is Lima.\\n\\n\",\"type\":\"thinking\"}]",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "445",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "146",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "61",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.0094",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Anthropic",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

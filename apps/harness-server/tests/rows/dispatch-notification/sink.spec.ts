@@ -27,6 +27,7 @@ const dispatch = (change: Partial<Dispatch>): Dispatch =>
     agent: 'coding',
     instruction: 'look into it',
     expectation: null,
+    shape: null,
     context: null,
     session: 'session-child' as SessionRef,
     state: 'started',

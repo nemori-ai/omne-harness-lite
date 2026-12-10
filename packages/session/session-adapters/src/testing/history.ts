@@ -12,7 +12,7 @@ import type {
   PendingCall,
   ProducedResult as AgentResult,
 } from '@omne-harness/agent-contract'
-import { loopRunFailureOf } from './journal-loop.ts'
+import { loopRunFailureOf, loopStandingOf } from './journal-loop.ts'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
 import { uninterpretedCalls } from '@omne-harness/session-contract'
@@ -33,6 +33,7 @@ import type {
   SessionUninterpretedCall,
 } from '@omne-harness/session-contract'
 import { digestOf, canonical } from './session-values.ts'
+import { refOf } from '../journal/facts.ts'
 import type { CommonRoot, JournalCell } from './root.ts'
 import type { MemoryExecution } from './journal.ts'
 
@@ -134,9 +135,12 @@ function takenConsequences(
 
 function runEndOf(execution: MemoryExecution): RunEnd | null {
   if (execution.state.kind !== 'ended') return null
+  const { loop } = execution
+  const standing = loop === null ? null : loopStandingOf(loop)
   return {
     conclusion: execution.state.conclusion.kind,
-    failure: execution.loop === null ? null : loopRunFailureOf(execution.loop),
+    failure: loop === null ? null : loopRunFailureOf(loop),
+    ...(standing === null ? {} : { standing }),
   }
 }
 
@@ -156,6 +160,13 @@ export function normalizeAgentEvent(
     case 'message':
     case 'entry':
       return [{ kind: 'observed' }]
+    case 'call-recorded': {
+      const { call, node, request, answer } = body
+      const outcome = { kind: answer.kind, answer: refOf(answer).digest }
+      return [
+        { kind: 'call-recorded', record: { call, node, request: refOf(request).digest, outcome } },
+      ]
+    }
     case 'voided':
       return [
         {
@@ -484,7 +495,7 @@ export function history<P>(
     },
   }
   return {
-    index: { root: boundary, inputs, executions, attempts, batches, taken },
+    index: { root: boundary, inputs, executions, settled: [], attempts, batches, taken },
     reads: {
       root: boundary,
       scope,

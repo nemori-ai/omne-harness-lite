@@ -120,6 +120,16 @@ export function loopNodeWays(node: LoopNode): readonly LoopWay[] {
   )
 }
 
+export function loopCalls(region: LoopRegion): [name: string, node: LoopCallNode][] {
+  return Object.entries(region.nodes).flatMap(([name, node]) =>
+    node.kind === 'call'
+      ? [[name, node] satisfies [string, LoopCallNode]]
+      : node.kind === 'map'
+        ? loopCalls(node.body)
+        : [],
+  )
+}
+
 export function loopRegionReach({ start, nodes }: LoopRegion): ReadonlySet<string> {
   const seen = new Set<string>()
   const walk = (name: string): void => {

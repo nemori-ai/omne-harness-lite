@@ -86,11 +86,11 @@ export function registrationHandle(
   }
 }
 
-export async function take(
-  sequence: AsyncIterable<AgentObservation>,
+export async function take<T = AgentObservation>(
+  sequence: AsyncIterable<T>,
   count: number,
-): Promise<AgentObservation[]> {
-  const seen: AgentObservation[] = []
+): Promise<T[]> {
+  const seen: T[] = []
   if (count <= 0) return seen
   for await (const observation of sequence) {
     seen.push(observation)

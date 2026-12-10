@@ -25,12 +25,14 @@ import { endProcess } from '../process-end.ts'
 import { claimLabRoot } from '../state-instance.ts'
 import { createLabClock, readSavedTime, saveTime } from './clock.ts'
 import { answer, parseDuration, readingOf } from './control.ts'
+import { createGatewayCache, shapeOf, usageOf } from './model-gateway/cache.ts'
 import { startModelGateway, type ModelGateway } from './model-gateway/gateway.ts'
 import {
   answeredBy,
   parseModelScript,
   providerUrlOf,
   withCompactionTrigger,
+  withRequestBytes,
   withModelRoute,
   type ModelScript,
 } from './model-gateway/script.ts'
@@ -40,22 +42,35 @@ import {
   LAB_READINGS_ROW,
   labReadingsRow,
   labVisibility,
+  everyStorage,
   stepLine,
+  stepReadings,
   storageLine,
+  type ReadNow,
   type ReadingsSource,
+  cacheReasonsLine,
   entryKindsLine,
   withStatementReadings,
 } from './readings.ts'
+import { slotStandings } from '../slot-standing.ts'
+import { applyLabPlacing, labPlacingOf, type LabPlacing } from './placing.ts'
 
 const USAGE =
   'usage: harness-server-lab setup [setup options]\n' +
   '       harness-server-lab serve [serve options] [--skip <duration>] [--speed <factor>] [--model-script <file>]\n' +
-  '           [--examiner-model <model>] [--compaction-trigger <percent>]\n' +
+  '           [--examiner-model <model>] [--compaction-trigger <percent>] [--request-bytes <bytes>]\n' +
   '--model-script: the model is a script read from the file at each request, not a provider;\n' +
   '    the requests its `provider` rules fit go to the provider as they came.\n' +
   '--examiner-model: every examination of a goal runs under this model, whatever the tenant set.\n' +
   '--compaction-trigger: a compaction is due at this share of the window of the model, 1 to 100.\n' +
-  'Control lines on standard input: read | skip <duration> | set <UTC instant> | speed <factor> | readings | entry-kinds'
+  '--request-bytes: a model request may be this many bytes at most.\n' +
+  '--declare-placement <tool>=<pure|pty|host-files>: under the daemon profile, a worker takes the tool to\n' +
+  '    declare this of where it may run, though its definition declares nothing; may be given more than once.\n' +
+  '--simulate-queued <worker-n>=<count>: under the daemon profile, that worker tells of this many more\n' +
+  '    calls than it holds, so that placing sees a backlog there; may be given more than once.\n' +
+  '--no-step-readings: a step line carries no storage readings and the model is answered at once;\n' +
+  '    `readings` still answers them.\n' +
+  'Control lines on standard input: read | skip <duration> | set <UTC instant> | speed <factor> | readings | entry-kinds | cache-reasons'
 
 const LAB_OPTIONS = {
   ...SERVE_OPTIONS,
@@ -64,11 +79,14 @@ const LAB_OPTIONS = {
   'model-script': { type: 'string' },
   'examiner-model': { type: 'string' },
   'compaction-trigger': { type: 'string' },
+  'no-step-readings': { type: 'boolean' },
+  'declare-placement': { type: 'string', multiple: true },
+  'simulate-queued': { type: 'string', multiple: true },
+  'request-bytes': { type: 'string' },
 } as const
 
 const PROTOCOL = 'simulated-clock'
 
-/** The state directory a lab command works on: the one given, or the local one. */
 function labStateDir(given: string | undefined): string {
   if (given !== undefined) return given
   const located = resolveLocations({
@@ -99,11 +117,14 @@ function scriptReader(file: string): () => ModelScript {
   }
 }
 
-type ReadNow = () => Promise<StorageReadings | null>
-
 /** A gateway that answers every model request by the script in `file`; what the script leaves to the provider is passed on. */
-async function scriptedModel(file: string, readings: ReadNow): Promise<ModelGateway> {
+async function scriptedModel(
+  file: string,
+  readings: ReadNow,
+  now: () => number,
+): Promise<ModelGateway> {
   const read = scriptReader(file)
+  const cache = createGatewayCache()
   try {
     read()
   } catch (error) {
@@ -111,9 +132,18 @@ async function scriptedModel(file: string, readings: ReadNow): Promise<ModelGate
   }
   const gateway = await startModelGateway(
     async request => {
-      const { step, answer } = answeredBy(read(), request)
+      const script = read()
+      // A request the script refuses leaves nothing upstream: the simulation takes only what is answered.
+      const held: { taken: ReturnType<typeof cache.take> } = { taken: null }
+      const { step, answer, delayMs } = answeredBy(script, request, delay => {
+        const came = now()
+        held.taken = script.cache ? cache.take(request, came, came + delay) : null
+        return held.taken === null ? undefined : usageOf(held.taken)
+      })
+      const told = held.taken === null ? request : { ...request, wire: shapeOf(held.taken) }
       const storage = await readings()
-      recordWriter(stepLine(request, { read: storage === null ? null : () => storage }, step))
+      recordWriter(stepLine(told, { read: storage === null ? null : () => storage }, step))
+      if (delayMs > 0) await new Promise(done => setTimeout(done, delayMs))
       return answer
     },
     request => providerUrlOf(read(), request),
@@ -127,9 +157,13 @@ type LabModel = Readonly<{ route(inputs: ServeInputs): ServeInputs; close(): Pro
 const PROVIDERS: LabModel = { route: inputs => inputs, close: async () => {} }
 
 /** Where the model requests of this run go: to the providers, or to the script the option names. */
-async function labModel(script: string | undefined, readings: ReadNow): Promise<LabModel> {
+async function labModel(
+  script: string | undefined,
+  readings: ReadNow,
+  now: () => number,
+): Promise<LabModel> {
   if (script === undefined) return PROVIDERS
-  const gateway = await scriptedModel(script, readings)
+  const gateway = await scriptedModel(script, readings, now)
   return {
     route(inputs) {
       const layer = inputs.operator as Parameters<typeof withModelRoute>[0] | undefined
@@ -151,6 +185,17 @@ function withTrigger(inputs: ServeInputs, percent: string | undefined): ServeInp
   }
 }
 
+function withBytes(inputs: ServeInputs, bytes: string | undefined): ServeInputs {
+  if (bytes === undefined) return inputs
+  const layer = inputs.operator as Parameters<typeof withRequestBytes>[0] | undefined
+  if (layer === undefined) throw new UsageError('--request-bytes needs an operator layer')
+  try {
+    return { ...inputs, operator: withRequestBytes(layer, bytes) }
+  } catch (error) {
+    throw new UsageError(`--request-bytes: ${(error as Error).message}`)
+  }
+}
+
 /** The release distribution and, after its rows, the rows only the lab assembly has. */
 function withLabRows(inputs: ServeInputs, examiner: string | undefined): ServeInputs {
   const counted = withStatementReadings(inputs)
@@ -166,7 +211,13 @@ function withLabRows(inputs: ServeInputs, examiner: string | undefined): ServeIn
 const LAB_TOPIC = 'lab'
 const CHILD_SETTING = 'OMNE_LAB_CHILD'
 
-type ChildSetting = Readonly<{ wall: number; at: number; speed: number; examiner?: string }>
+type ChildSetting = Readonly<{
+  wall: number
+  at: number
+  speed: number
+  examiner?: string
+  placing?: LabPlacing
+}>
 
 const pluginsOf = (counted: ReadingsSource, examiner: string | undefined) => ({
   [LAB_PROGRAMS_ROW.plugin]: labProgramsRow,
@@ -179,6 +230,7 @@ async function serveChild(values: ServeValues, dir: string): Promise<number> {
   const text = process.env[CHILD_SETTING]
   if (text === undefined) throw new UsageError('--role is for the processes a lab daemon starts')
   const setting = JSON.parse(text) as ChildSetting
+  applyLabPlacing(slotStandings, setting.placing)
   const since = hostTime().source.now() - setting.at
   const clock = createLabClock({ wall: setting.wall + since * setting.speed, speed: setting.speed })
   const counted: ReadingsSource = { read: null }
@@ -207,6 +259,10 @@ async function serve(argv: readonly string[]): Promise<number> {
     'model-script': script,
     'examiner-model': examiner,
     'compaction-trigger': trigger,
+    'request-bytes': bytes,
+    'no-step-readings': unread,
+    'declare-placement': declared,
+    'simulate-queued': simulated,
     skip: skipText,
     speed: speedText,
     ...given
@@ -216,6 +272,7 @@ async function serve(argv: readonly string[]): Promise<number> {
   if (skip === undefined) throw new UsageError('--skip takes a duration such as 90s, 15m, 3h or 2d')
   const speed = speedText === undefined ? undefined : Number(speedText)
   if (speed !== undefined && !(speed > 0)) throw new UsageError('--speed takes a positive factor')
+  const placing = labPlacingOf(declared, simulated)
   const saved = readSavedTime(dir) ?? { wall: hostTime().source.now(), speed: 1 }
   const clock = createLabClock({ wall: saved.wall + skip, speed: speed ?? saved.speed })
   const persist = () => {
@@ -225,6 +282,7 @@ async function serve(argv: readonly string[]): Promise<number> {
       at: hostTime().source.now(),
       speed: clock.speed(),
       ...(examiner === undefined ? {} : { examiner }),
+      placing,
     }
     process.env[CHILD_SETTING] = JSON.stringify(setting)
   }
@@ -233,22 +291,31 @@ async function serve(argv: readonly string[]): Promise<number> {
   const control = createInterface({ input: process.stdin, terminal: false })
   const counted: ReadingsSource = { read: null }
   let ask: AskChild | undefined
-  const askLab = (role: 'storage' | 'worker', line: string) =>
-    (ask as AskChild)(role, LAB_TOPIC, { line }).then(lines => lines[0])
+  let workers = 1
+  const askLab = (role: 'storage' | 'worker', line: string, slot?: number) =>
+    (ask as AskChild)(role, LAB_TOPIC, { line }, slot).then(lines => lines[0])
   const readings = async () => {
     if (ask === undefined) return storageLine(counted)
-    const told = await askLab('storage', 'readings')
-    return told ?? { kind: 'lab-storage', ok: false, error: 'the storage service did not answer' }
+    const slots = Array.from({ length: workers }, (_, index) => index + 1)
+    return everyStorage(
+      await Promise.all([
+        askLab('storage', 'readings'),
+        ...slots.map(slot => askLab('worker', 'readings', slot)),
+      ]),
+    )
   }
   const onLine = async (line: string): Promise<void> => {
     if (line === '') return
     if (line === 'readings') return void recordWriter(await readings())
     if (line === 'entry-kinds') return void recordWriter(entryKindsLine())
+    if (line === 'cache-reasons') return void recordWriter(cacheReasonsLine())
     const reply = { kind: 'lab-time', ...answer(clock, line) }
     persist()
     if (ask === undefined) return void recordWriter(reply)
     await askLab('storage', line)
-    recordWriter((await askLab('worker', line)) ?? reply)
+    const told = []
+    for (let slot = 1; slot <= workers; slot += 1) told.push(await askLab('worker', line, slot))
+    recordWriter(told[0] ?? reply)
   }
   let lines = Promise.resolve()
   control.on('line', line => {
@@ -259,14 +326,15 @@ async function serve(argv: readonly string[]): Promise<number> {
       )
   })
   recordWriter({ kind: 'lab-time', ok: true, command: 'start', ...readingOf(clock), fired: 0 })
-  const model = await labModel(script, async () => {
+  const carried = stepReadings(unread !== true, async () => {
     const told = (await readings()) as { ok?: boolean; storage?: StorageReadings }
     return told.ok === true && told.storage !== undefined ? told.storage : null
   })
+  const model = await labModel(script, carried, () => clock.source.now())
   try {
-    const inputs = withTrigger(
-      model.route(await serveInputs({ ...given, 'state-root': dir })),
-      trigger,
+    const inputs = withBytes(
+      withTrigger(model.route(await serveInputs({ ...given, 'state-root': dir })), trigger),
+      bytes,
     )
     const stop = values['stop-on-stdin-close'] === true
     const daemon = declaredProfile(inputs.distribution) === 'daemon'
@@ -275,7 +343,14 @@ async function serve(argv: readonly string[]): Promise<number> {
       instance: 'lab',
       visibility: labVisibility,
       extraPlugins: pluginsOf(counted, examiner),
-      ...(daemon ? { children: (asker: AskChild) => void (ask = asker) } : {}),
+      ...(daemon
+        ? {
+            children: (asker: AskChild, count: number) => {
+              ask = asker
+              workers = count
+            },
+          }
+        : {}),
     })
   } finally {
     await model.close()

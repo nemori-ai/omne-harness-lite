@@ -1,3 +1,4 @@
+import { agentProtocol } from '@omne-harness/agent-protocol'
 import { assetsProtocol } from '@omne-harness/assets-protocol'
 import { calendarProtocol } from '@omne-harness/calendar-protocol'
 import { canvasProtocol } from '@omne-harness/canvas-protocol'
@@ -6,6 +7,7 @@ import { goalProtocol } from '@omne-harness/goal-protocol'
 import { humanInterventionProtocol } from '@omne-harness/human-intervention-protocol'
 import { identityProtocol } from '@omne-harness/identity-protocol'
 import { interfaceProtocol } from '@omne-harness/interface-protocol'
+import { liveProtocol } from '@omne-harness/live-protocol'
 import { mcpProtocol } from '@omne-harness/mcp-protocol'
 import { mediaProtocol } from '@omne-harness/media-protocol'
 import { modelProtocol } from '@omne-harness/model-protocol'
@@ -41,4 +43,6 @@ export const domainProtocols: readonly ProtocolContract[] = [
   canvasProtocol,
   drbProtocol,
   interfaceProtocol,
+  liveProtocol,
+  agentProtocol,
 ]

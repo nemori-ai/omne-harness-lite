@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { ScriptedSessionAccessCheck } from '@omne-harness/session-contract/testing'
 import { cursorSigning } from '../../../src/entry/cursor-signing.ts'
+import { servedDefinitions } from '../../../src/entry/served-definitions.ts'
 import {
   principalIssuer,
   principalVerifier,
@@ -48,6 +49,7 @@ export { declared }
 export const BASE_ENTRY_OBJECTS: readonly EntryObjectModule[] = [
   storageHost,
   cursorSigning,
+  servedDefinitions,
   principalVerifier,
   principalIssuer,
   sessionPrincipals,

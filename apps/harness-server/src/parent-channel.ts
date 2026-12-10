@@ -8,6 +8,18 @@ type Said = Readonly<{ control: number; line?: Line; done?: true }>
 /** The topic of what came in on the control port of the state directory and the daemon passed on. */
 export const CONTROL_TOPIC = 'control'
 
+/** The topic of a unit the daemon gives a worker to claim, with no request of a client behind it. */
+export const UNIT_TOPIC = 'unit'
+
+/** What a child says to the daemon about itself, besides the answers to what the daemon asked. */
+export type Announcement = Readonly<{ announce: string } & Record<string, unknown>>
+
+/** In a child of the daemon: says something the daemon has to know, not an answer to a question. */
+export function announceToParent(message: Announcement): void {
+  if (process.send === undefined) return
+  process.send(message, () => undefined)
+}
+
 const topics = new Map<string, ChannelHandler>()
 
 function onParentMessage(message: unknown): void {

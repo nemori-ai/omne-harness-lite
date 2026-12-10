@@ -1,3 +1,4 @@
+import { DECLARED_CHANGES, OWN_CHANGES } from '@omne-harness/model-contract'
 import { SESSION_ENTRY_KINDS } from '@omne-harness/session-contract'
 import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
@@ -8,13 +9,13 @@ import type { StorageHostAdapter } from '../entry/storage-host.ts'
 import { serveVisibility } from '../profile.ts'
 import { defineRow } from '../row.ts'
 import type { RowId, ServiceName, Visibility } from '../types.ts'
+import type { WireShape } from './model-gateway/cache.ts'
 
-/** The row lives where the storage host is: the storage service of a daemon, or the one process. */
 export const LAB_READINGS_ROW = {
   id: 'lab-readings',
   plugin: 'labReadings',
   config: {},
-  roles: ['storage'],
+  roles: ['storage', 'worker'],
 } as const
 
 /** What the rows of the release see, and the storage host for the row that reads its counts. */
@@ -63,7 +64,6 @@ export function withStatementReadings<
 /** What the storage of this run counted so far; null while the tree has no storage host. */
 export type ReadingsSource = { read: (() => StorageReadings) | null }
 
-/** Only in the lab assembly: hands the readings of the storage to whoever drives the run. */
 export const labReadingsRow = (source: ReadingsSource) =>
   defineRow({
     row: LAB_READINGS_ROW.id,
@@ -94,11 +94,18 @@ export type StepLine = Readonly<{
   step: number | null
   gatewayMs: number
   storage: StorageReadings | null
+  wire?: WireShape
 }>
 
 /** The line a model request leaves as it arrives: which request, what it carried, what the gateway had spent on the ones before, what the storage had counted. */
 export function stepLine(
-  request: Readonly<{ index: number; rawBody: string; path: string; answeredMs?: number }>,
+  request: Readonly<{
+    index: number
+    rawBody: string
+    path: string
+    answeredMs?: number
+    wire?: WireShape
+  }>,
   source: ReadingsSource,
   step: number | null = null,
   home: string = homedir(),
@@ -113,8 +120,15 @@ export function stepLine(
     step,
     gatewayMs: request.answeredMs ?? 0,
     storage: source.read?.() ?? null,
+    ...(request.wire === undefined ? {} : { wire: request.wire }),
   }
 }
+
+export type ReadNow = () => Promise<StorageReadings | null>
+
+/** The storage readings of a step line; reading them holds the model's answer back until every process answered. */
+export const stepReadings = (carried: boolean, read: ReadNow): ReadNow =>
+  carried ? read : () => Promise.resolve(null)
 
 export type StorageLine =
   | Readonly<{ kind: 'lab-storage'; ok: true; storage: StorageReadings }>
@@ -125,9 +139,48 @@ export const storageLine = (source: ReadingsSource): StorageLine =>
     ? { kind: 'lab-storage', ok: false, error: 'the storage is not up' }
     : { kind: 'lab-storage', ok: true, storage: source.read() }
 
+export function everyStorage(told: readonly unknown[]): StorageLine {
+  const parts: StorageReadings[] = []
+  for (const [index, line] of told.entries()) {
+    const answered = line as StorageLine | undefined
+    if (answered?.kind !== 'lab-storage')
+      return {
+        kind: 'lab-storage',
+        ok: false,
+        error: `process ${String(index + 1)} of the daemon did not answer`,
+      }
+    if (!answered.ok) return answered
+    parts.push(answered.storage)
+  }
+  const statements = parts.flatMap(part => part.statements ?? [])
+  return {
+    kind: 'lab-storage',
+    ok: true,
+    storage: {
+      reads: parts.flatMap(part => part.reads),
+      commits: parts.flatMap(part => part.commits),
+      participants: parts.flatMap(part => part.participants),
+      queries: parts.flatMap(part => part.queries),
+      syncs: parts.flatMap(part => part.syncs),
+      ...(parts.some(part => part.statements !== undefined) ? { statements } : {}),
+      ...(parts.some(part => part.writers !== undefined)
+        ? { writers: parts.flatMap(part => part.writers ?? []) }
+        : {}),
+    },
+  }
+}
+
 export type EntryKindsLine = Readonly<{ kind: 'lab-entry-kinds'; kinds: readonly string[] }>
 
 export const entryKindsLine = (): EntryKindsLine => ({
   kind: 'lab-entry-kinds',
   kinds: [...SESSION_ENTRY_KINDS].sort(),
+})
+
+export type CacheReasonsLine = Readonly<{ kind: 'lab-cache-reasons'; reasons: readonly string[] }>
+
+/** Every reason the product can give for a request to read less of the cache than the one before it left. */
+export const cacheReasonsLine = (): CacheReasonsLine => ({
+  kind: 'lab-cache-reasons',
+  reasons: [...DECLARED_CHANGES, ...OWN_CHANGES, 'expired'],
 })

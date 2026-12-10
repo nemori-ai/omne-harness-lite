@@ -67,7 +67,10 @@ export function attachNotices(storage: SqlStorage, notices: StorageNotices): voi
   attached.set(storage, notices)
 }
 
+export const CARRIED_NOTICES = Symbol.for('omne-harness.sqlite-provider.notices')
+
 /** The notices that belong to this storage, whichever transport it is: in-process or service client. */
 export function noticesOf(storage: SqlStorage): StorageNotices | undefined {
-  return attached.get(storage)
+  const carried = (storage as { [CARRIED_NOTICES]?: StorageNotices })[CARRIED_NOTICES]
+  return attached.get(storage) ?? carried
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { labAssembly, processTree } from '../src/driver/lab.ts'
+import { labAssembly, processTree, processorTimeMs } from '../src/driver/lab.ts'
 import { suitesUnder } from '../src/suites.ts'
 
 describe('the assembly a run asks the lab for', () => {
@@ -7,6 +7,31 @@ describe('the assembly a run asks the lab for', () => {
     expect(labAssembly({})).toBeUndefined()
     expect(labAssembly({ OMNE_LAB_PROFILE: 'single' })).toBeUndefined()
     expect(labAssembly({ OMNE_LAB_PROFILE: 'daemon' })).toEqual({ profile: 'daemon' })
+    expect(labAssembly({ OMNE_LAB_PROFILE: 'daemon', OMNE_LAB_WORKERS: '2' })).toEqual({
+      profile: 'daemon',
+      workers: 2,
+    })
+    expect(() => labAssembly({ OMNE_LAB_PROFILE: 'daemon', OMNE_LAB_WORKERS: '0' })).toThrow(
+      'OMNE_LAB_WORKERS',
+    )
+  })
+
+  it('states the Worker slots of the machine when the environment gives their total, under the daemon only', () => {
+    const daemon = { OMNE_LAB_PROFILE: 'daemon', OMNE_LAB_WORKERS: '2' }
+    expect(labAssembly({ ...daemon, OMNE_LAB_WORKER_SLOTS: '12' })).toEqual({
+      profile: 'daemon',
+      workers: 2,
+      workerSlots: { total: 12 },
+    })
+    expect(labAssembly({ OMNE_LAB_PROFILE: 'daemon', OMNE_LAB_WORKER_SLOTS: '12' })).toEqual({
+      profile: 'daemon',
+      workerSlots: { total: 12 },
+    })
+    expect(labAssembly({ OMNE_LAB_WORKER_SLOTS: '12' })).toBeUndefined()
+    for (const total of ['0', '1.5', 'many'])
+      expect(() => labAssembly({ ...daemon, OMNE_LAB_WORKER_SLOTS: total })).toThrow(
+        'OMNE_LAB_WORKER_SLOTS is a count',
+      )
   })
 
   it('refuses a profile it does not know instead of measuring another one', () => {
@@ -50,5 +75,25 @@ describe('the processes a reading of the server adds up', () => {
       [2, [1]],
     ])
     expect(processTree(1, pid => looped.get(pid) ?? [])).toEqual([1, 2])
+  })
+})
+
+describe('the processor time a process used, as `ps` prints it', () => {
+  it('reads minutes, seconds and hundredths, with hours and days when they are there', () => {
+    expect([
+      processorTimeMs('  0:00.00\n'),
+      processorTimeMs('16:51.52'),
+      processorTimeMs('75:03.10'),
+      processorTimeMs('1:02:03.45'),
+      processorTimeMs('2-01:00:00.00'),
+    ]).toEqual([0, 1_011_520, 4_503_100, 3_723_450, 176_400_000])
+  })
+
+  it('reads nothing from what is no time: a process that is gone prints nothing', () => {
+    expect([processorTimeMs(''), processorTimeMs('TIME'), processorTimeMs('1:xx.00')]).toEqual([
+      null,
+      null,
+      null,
+    ])
   })
 })

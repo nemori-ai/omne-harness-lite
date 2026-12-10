@@ -67,8 +67,8 @@ it('drops the entries of a call once each settles, and forgets an emptied call',
   expect(paced.away(call, owed('b'))).toMatchObject({ delay: 10 })
 })
 
-it('keeps only the owed digests on retain, and a failure clears its entry without pacing it', () => {
-  const { paced, said } = pacing()
+it('keeps only the owed digests on retain, and lets go of a call that is forgotten or cleared', () => {
+  const { paced } = pacing()
   paced.unavailable(call, owed('a'), { dependency: 'receiver' })
   paced.unavailable(call, owed('b'), { dependency: 'receiver' })
   paced.retain(call, new Set(['b']))
@@ -77,13 +77,25 @@ it('keeps only the owed digests on retain, and a failure clears its entry withou
   paced.retain(call, new Set())
   expect(paced.entries()).toBe(0)
   paced.unavailable(call, owed('a'), { dependency: 'receiver' })
-  paced.failed(call, owed('a'), 'denied')
-  expect(paced.entries()).toBe(0)
-  expect(said.at(-1)).toContain('failed definitively (denied)')
-  paced.unavailable(call, owed('a'), { dependency: 'receiver' })
   paced.forget(call)
   expect(paced.entries()).toBe(0)
   paced.unavailable(call, owed('a'), { dependency: 'receiver' })
   paced.clear()
   expect(paced.entries()).toBe(0)
+})
+
+it('paces a definite failure by the same rule: the delay goes on doubling, whatever the receiver said', () => {
+  const { paced, said, advance } = pacing()
+  paced.failed(call, owed('a'), 'the push answered denied')
+  expect(paced.away(call, owed('a'))).toMatchObject({ delay: 10, dependency: 'delivery-receiver' })
+  expect(said.at(-1)).toContain(
+    'failed definitively (the push answered denied); the next push is in 10 ms',
+  )
+  paced.unavailable(call, owed('a'), { dependency: 'receiver' })
+  expect(paced.away(call, owed('a'))).toMatchObject({ delay: 20, dependency: 'receiver' })
+  paced.failed(call, owed('a'), 'the push threw Error: x')
+  expect(paced.away(call, owed('a'))).toMatchObject({ delay: 40 })
+  expect(paced.entries()).toBe(1)
+  advance(40)
+  expect(paced.away(call, owed('a'))).toBeNull()
 })

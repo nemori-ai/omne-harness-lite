@@ -1,3 +1,4 @@
+import type { ContentReference } from '@omne-harness/content-block'
 import { writeJsonText, readJsonText, type JsonLimits } from '@omne-harness/json-text'
 import type {
   GenerationParameter,
@@ -8,9 +9,13 @@ import type {
 import type { CallAccountReport, SentFact } from '@omne-harness/model-contract/provider'
 import { plainDecimal } from '../chat-completions/decimal.ts'
 import type { GenerationEndpoint, RouteAccounting } from '../config.ts'
+import { PROTOCOLS } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
-import type { PiGenerationBinding, PiResponseDecoder } from '../family.ts'
+import type { PiGenerationBinding, PiMaterializedMedia, PiResponseDecoder } from '../family.ts'
+import { referenceKey } from '../media-fit.ts'
+import type { Outcome } from '@omne-harness/operation-result'
 import { recordAdoption, type PiModelRecordHead } from '../family-table.ts'
+import { inHand } from '../product-files.ts'
 import type { PiRequestSend } from '../send.ts'
 import type { GenerationRecordData } from './record.ts'
 
@@ -24,7 +29,7 @@ export function bindGeneration(
   supplier: Supplier,
   endpoint: GenerationEndpoint,
 ): PiGenerationBinding {
-  const { output, parameters, wire } = record.generation
+  const { output, parameters, wire, fixed, usage, framing } = record.generation
   return Object.freeze({
     supplier,
     adoption: recordAdoption(owner, record),
@@ -32,6 +37,9 @@ export function bindGeneration(
     output,
     parameters,
     wire,
+    ...(fixed === undefined ? {} : { fixed }),
+    ...(usage === undefined ? {} : { usage }),
+    ...(framing === undefined ? {} : { framing }),
     release: async () => {},
   })
 }
@@ -47,24 +55,79 @@ const NOT_DECLARED: TransportFailure = Object.freeze({
   reason: 'not-on-the-wire',
 })
 
-type Wire = Readonly<Record<string, string | number | boolean>>
+type WireEntry = Readonly<{
+  type: 'image_url'
+  image_url: Readonly<{ url: string }>
+  frame_type?: string
+}>
+type Wire = Readonly<Record<string, string | number | boolean | readonly WireEntry[]>>
+const MEDIA_NOT_READ: TransportFailure = Object.freeze({
+  kind: 'invalid',
+  field: 'request/parameters',
+  reason: 'media-not-read',
+})
 
-/** The body of one generation: the model, each parameter given under its wire field, and a stream asked for. */
+export function answeredWhole(
+  binding: PiGenerationBinding,
+  parameters: readonly GenerationParameter[],
+): boolean {
+  return (
+    binding.framing === 'whole' ||
+    parameters.some(
+      ({ name, value }) =>
+        typeof value === 'object' && binding.wire[name]?.media?.framing === 'whole',
+    )
+  )
+}
+
+function entriesOf(
+  references: readonly ContentReference[],
+  frame: string | undefined,
+  media: ReadonlyMap<string, PiMaterializedMedia>,
+): Outcome<readonly WireEntry[], TransportFailure> {
+  const entries: WireEntry[] = []
+  for (const reference of references) {
+    const read = media.get(referenceKey(reference))
+    if (read === undefined) return { failure: MEDIA_NOT_READ }
+    const url = `data:${read.mime};base64,${Buffer.from(read.bytes).toString('base64')}`
+    entries.push({
+      type: 'image_url',
+      image_url: { url },
+      ...(frame === undefined ? {} : { frame_type: frame }),
+    })
+  }
+  return { ok: entries }
+}
+
 function bodyOf(
   binding: PiGenerationBinding,
   parameters: readonly GenerationParameter[],
-): Wire | null {
-  const body: Record<string, string | number | boolean> = { model: binding.supplier.model }
+  media: ReadonlyMap<string, PiMaterializedMedia>,
+): Outcome<Wire, TransportFailure> {
+  const body: Record<string, string | number | boolean | readonly WireEntry[]> = {
+    ...binding.fixed,
+    ...(binding.endpoint === 'queue' ? {} : { model: binding.supplier.model }),
+  }
   for (const { name, value } of parameters) {
     const field = binding.wire[name]
     const declared = binding.parameters.find(each => each.name === name)
-    if (field === undefined || declared === undefined) return null
+    if (field === undefined || declared === undefined) return { failure: NOT_DECLARED }
+    if (typeof value === 'object') {
+      if (field.media === undefined) return { failure: NOT_DECLARED }
+      const entries = entriesOf(value, field.media.frame, media)
+      if (!('ok' in entries)) return entries
+      const listed = body[field.field]
+      body[field.field] = [...(Array.isArray(listed) ? listed : []), ...entries.ok]
+      continue
+    }
     const written = typeof value === 'string' ? (field.values?.[value] ?? value) : value
     body[field.field] =
-      declared.value.kind === 'integer' && typeof written === 'string' ? Number(written) : written
+      (field.numeric === true || declared.value.kind === 'integer') && typeof written === 'string'
+        ? Number(written)
+        : written
   }
-  body['stream'] = true
-  return body
+  if (binding.endpoint === 'images' && !answeredWhole(binding, parameters)) body['stream'] = true
+  return { ok: body }
 }
 
 type Usage = Readonly<{
@@ -104,13 +167,23 @@ function reportOf(usage: Usage | null, accounting: RouteAccounting): CallAccount
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Reads the events of one generation: each completed image is a product; the last usage is the account. */
+/** Reads one generation: each completed event, or each image of a whole answer, is a product; the last usage is the account. */
 function decoderOf(
   binding: PiGenerationBinding,
   accounting: RouteAccounting,
+  whole: boolean,
 ): PiResponseDecoder<SentFact> {
   let products = 0
   let usage: Usage | null = null
+  const productOf = (image: Readonly<Record<string, unknown>>): SentFact | null => {
+    const data = image['b64_json']
+    if (typeof data !== 'string' || data.length === 0) return null
+    const mediaType = typeof image['media_type'] === 'string' ? image['media_type'] : null
+    const index = String(products)
+    products += 1
+    const bytes = inHand(new Uint8Array(Buffer.from(data, 'base64')))
+    return { kind: 'product', index, output: binding.output, mediaType, bytes }
+  }
   return {
     accept(frame) {
       if (frame.kind === 'end-marker') return { ok: [] }
@@ -124,25 +197,17 @@ function decoderOf(
             upstreamStatus: null,
           },
         }
-      if (event['type'] !== COMPLETED) return { ok: [] }
-      const data = event['b64_json']
-      if (typeof data !== 'string' || data.length === 0)
-        return { failure: protocol('generation-image-without-bytes') }
+      if (!whole && event['type'] !== COMPLETED) return { ok: [] }
+      const data = event['data']
+      const images: readonly unknown[] = whole ? (Array.isArray(data) ? data : []) : [event]
       if (isRecord(event['usage'])) usage = event['usage'] as Usage
-      const mediaType = typeof event['media_type'] === 'string' ? event['media_type'] : null
-      const index = String(products)
-      products += 1
-      return {
-        ok: [
-          {
-            kind: 'product',
-            index,
-            output: binding.output,
-            mediaType,
-            bytes: new Uint8Array(Buffer.from(data, 'base64')),
-          },
-        ],
+      const facts: SentFact[] = []
+      for (const image of images) {
+        const fact = isRecord(image) ? productOf(image) : null
+        if (fact === null) return { failure: protocol('generation-image-without-bytes') }
+        facts.push(fact)
       }
+      return { ok: facts }
     },
     end() {
       if (products === 0) return { failure: protocol('generation-no-product') }
@@ -161,23 +226,141 @@ function decoderOf(
   }
 }
 
+/** Reads the answer to a queue submission: the job the upstream accepted, with the addresses to follow it. */
+function queueDecoderOf(): PiResponseDecoder<SentFact> {
+  let submitted = false
+  const address = (value: unknown): string | null => (typeof value === 'string' ? value : null)
+  return {
+    accept(frame) {
+      if (frame.kind === 'end-marker') return { ok: [] }
+      if (submitted) return { failure: protocol('queue-second-submission') }
+      const event: unknown = JSON.parse(writeJsonText(frame.value))
+      if (!isRecord(event)) return { failure: protocol('queue-submission-not-an-object') }
+      const id = event['request_id']
+      const poll = event['status_url']
+      if (typeof id !== 'string' || id === '' || typeof poll !== 'string')
+        return { failure: protocol('queue-submission-without-job') }
+      submitted = true
+      return {
+        ok: [
+          {
+            kind: 'submitted',
+            job: {
+              id,
+              poll,
+              result: address(event['response_url']),
+              cancel: address(event['cancel_url']),
+            },
+          },
+        ],
+      }
+    },
+    end() {
+      return submitted ? { ok: [] } : { failure: protocol('queue-no-submission') }
+    },
+  }
+}
+
+/** Reads the answer to a videos submission: the job the upstream accepted, with the one address it is asked at. */
+function videosDecoderOf(): PiResponseDecoder<SentFact> {
+  let submitted = false
+  return {
+    accept(frame) {
+      if (frame.kind === 'end-marker') return { ok: [] }
+      if (submitted) return { failure: protocol('videos-second-submission') }
+      const event: unknown = JSON.parse(writeJsonText(frame.value))
+      if (!isRecord(event)) return { failure: protocol('videos-submission-not-an-object') }
+      const id = event['id']
+      const poll = event['polling_url']
+      if (typeof id !== 'string' || id === '' || typeof poll !== 'string')
+        return { failure: protocol('videos-submission-without-job') }
+      submitted = true
+      return {
+        ok: [{ kind: 'submitted', job: { id, poll, result: null, cancel: null } }],
+      }
+    },
+    end() {
+      return submitted ? { ok: [] } : { failure: protocol('videos-no-submission') }
+    },
+  }
+}
+
+function mediaDecoderOf(
+  binding: PiGenerationBinding,
+  accounting: RouteAccounting,
+): PiResponseDecoder<SentFact> {
+  let taken = false
+  return {
+    accept() {
+      return { failure: protocol('media-answer-not-bytes') }
+    },
+    acceptProduct({ mediaType, files }) {
+      if (taken) return { failure: protocol('media-second-product') }
+      taken = true
+      return {
+        ok: [
+          {
+            kind: 'product',
+            index: '0',
+            output: binding.output,
+            mediaType,
+            bytes: files.read(0),
+          },
+        ],
+      }
+    },
+    end() {
+      if (!taken) return { failure: protocol('media-no-product') }
+      return {
+        ok: [
+          { kind: 'account', event: ACCOUNT_EVENT, value: reportOf(null, accounting) },
+          { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
+        ],
+      }
+    },
+    refused(status) {
+      return status === 400
+        ? { cause: 'input-rejected', diagnostic: 'generation-refused', upstreamStatus: '400' }
+        : null
+    },
+  }
+}
+
 /** How one generation is written for a binding, and how its events are read back; the frames bound a product. */
 export function generationCodec(
   binding: PiGenerationBinding,
   parameters: readonly GenerationParameter[],
   limits: Readonly<{ maxProductBytes: number; json: JsonLimits }>,
-): Pick<PiRequestSend, 'encode' | 'createDecoder' | 'frameLimits'> {
-  const body = bodyOf(binding, parameters)
+): Pick<PiRequestSend, 'encode' | 'createDecoder' | 'frameLimits' | 'framing'> {
+  const whole = answeredWhole(binding, parameters)
   // Base64 grows a product by a third; the rest of an event is small beside it.
   const encoded = Math.ceil((limits.maxProductBytes * 4) / 3)
   return {
-    encode() {
-      if (body === null) return { failure: NOT_DECLARED }
-      const read = readJsonText(JSON.stringify(body), limits.json)
+    encode(media) {
+      const body = bodyOf(
+        binding,
+        parameters,
+        new Map(media.map(each => [referenceKey(each.reference), each])),
+      )
+      if (!('ok' in body)) return body
+      const text = JSON.stringify(body.ok)
+      const sized = {
+        ...limits.json,
+        maxBytes: Math.max(limits.json.maxBytes, text.length),
+        maxStringLength: Math.max(limits.json.maxStringLength, text.length),
+      }
+      const read = readJsonText(text, sized)
       if (read.kind !== 'ok') return { failure: NOT_DECLARED }
       return { ok: { body: read.value, diagnostics: [], replayPrefix: '', replayCarried: false } }
     },
-    createDecoder: accounting => decoderOf(binding, accounting),
+    ...(whole ? { framing: 'whole' as const } : {}),
+    createDecoder: accounting => {
+      const framing = PROTOCOLS[binding.endpoint].framing
+      if (framing === 'media') return mediaDecoderOf(binding, accounting)
+      if (framing === 'job')
+        return binding.endpoint === 'videos' ? videosDecoderOf() : queueDecoderOf()
+      return decoderOf(binding, accounting, whole)
+    },
     frameLimits: {
       maxEventBytes: encoded + 65_536,
       json: { ...limits.json, maxBytes: encoded + 65_536, maxStringLength: encoded },

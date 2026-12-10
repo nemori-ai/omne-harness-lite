@@ -53,7 +53,7 @@ export function createWorld() {
       commit: method('commit'),
       status: method('status'),
     },
-    custody: { describe: method('describe') },
+    custody: { describe: method('describe'), hold: method('hold') },
     reads: { page: method('page') },
     representations: {
       read: method('read'),
