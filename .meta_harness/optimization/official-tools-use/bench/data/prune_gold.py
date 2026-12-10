@@ -85,6 +85,7 @@ def main():
     world_name, samples_path, out_path = sys.argv[1], pathlib.Path(sys.argv[2]), sys.argv[3]
     world = load_world(world_name)
     report = {"samples": 0, "steps_before": 0, "steps_after": 0}
+    owners_cache = {}
     with open(out_path, "w", encoding="utf-8") as out:
         for line in samples_path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
@@ -96,7 +97,7 @@ def main():
                 actions = [a for i, a in enumerate(sample["oracle"]["steps"]) if i in keep]
                 pruned = {**sample, "oracle": {**sample["oracle"], "steps": actions}}
                 import mech_gold  # 同一套生成规则：每个接入点第一次用之前搜一次
-                owners = mech_gold.endpoint_index(world, sample)
+                owners = owners_cache.get(world_name) or owners_cache.setdefault(world_name, mech_gold.endpoint_index(world, sample))
                 steps = mech_gold.path_of(pruned, owners)
                 report["samples"] += 1
                 report["steps_before"] += len(gold["steps"])
