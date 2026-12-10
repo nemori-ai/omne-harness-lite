@@ -1,11 +1,13 @@
 /**
  * The statistics of one result of the cache suite, or of two on the same sessions, as a page to read.
  * usage: node --experimental-strip-types benchmarks/src/suites/cache-stats-report.ts <result.json> [<candidate result.json>]
+ *        … cache-stats-report.ts --few <what was repeated> <share> <share> …   (a handful of repetitions, each a share between 0 and 1)
  */
 import { readFileSync } from 'node:fs'
 import { AXES, AXIS_NAMES } from './cache-space.ts'
 import {
   efficiencyOf,
+  fewOf,
   pairedOf,
   sessionsFor,
   sessionsOf,
@@ -117,6 +119,23 @@ export function comparedPage(base: Result, candidate: Result): string {
   ].join('\n')
 }
 
+/** A handful of repetitions of one thing, each a share: too few to tell a difference of less than their interval. */
+export function fewPage(label: string, values: readonly number[]): string {
+  const few = fewOf(values)
+  const each = values.map(share).join(', ')
+  const between =
+    few.interval === null
+      ? 'no interval under two repetitions'
+      : `${share(few.interval.low)} to ${share(few.interval.high)} (Student's t of ${String(few.n - 1)} degrees)`
+  return [
+    `## ${label}`,
+    '',
+    `- Repetitions: ${String(few.n)} (${each}).`,
+    `- Mean: **${share(few.mean)}**, at 95 of 100 between ${between}; deviation ${share(few.deviation)}.`,
+    '',
+  ].join('\n')
+}
+
 const read = (file: string): Result => JSON.parse(readFileSync(file, 'utf8')) as Result
 const subjectOf = (result: Result): string => {
   const subject = result.environment?.subject
@@ -127,7 +146,16 @@ const named = (result: Result, file: string): string =>
   `${result.tier ?? 'a result'} at ${subjectOf(result)} (${file})`
 
 if (import.meta.filename === process.argv[1]) {
-  const [first, second] = process.argv.slice(2)
+  const [first, second, ...rest] = process.argv.slice(2)
+  if (first === '--few' && second !== undefined && rest.length > 0) {
+    const values = rest.map(Number)
+    if (values.some(value => !(value >= 0 && value <= 1))) {
+      console.error('each repetition is a share between 0 and 1')
+      process.exit(2)
+    }
+    console.log(fewPage(second, values))
+    process.exit(0)
+  }
   if (first === undefined) {
     console.error('usage: cache-stats-report.ts <result.json> [<candidate result.json>]')
     process.exit(2)

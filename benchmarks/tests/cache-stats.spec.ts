@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { seeded } from '../src/suites/cache-space.ts'
 import {
   efficiencyOf,
+  fewOf,
   pairedOf,
   sessionsFor,
   sessionsOf,
+  studentBound,
   summaryOf,
   upperBound,
 } from '../src/suites/cache-stats.ts'
@@ -75,6 +77,67 @@ describe('the summary of a sample of sessions', () => {
     console.log(`interval: held the mean in ${String(held)} of ${String(samples)} samples of 40`)
     expect(held / samples).toBeGreaterThan(0.9)
     expect(held / samples).toBeLessThan(0.985)
+  })
+})
+
+describe('the summary of a handful of repetitions', () => {
+  it('bounds a Student t by its definition: the closed forms at one and two degrees, and 1.96 at many', () => {
+    // One degree is the Cauchy distribution: within t lies 2 atan(t) / pi.
+    expect(studentBound(1)).toBeCloseTo(Math.tan((0.95 * Math.PI) / 2), 3)
+    // Two degrees: within t lies t / sqrt(2 + t^2).
+    expect(studentBound(2)).toBeCloseTo(Math.sqrt((2 * 0.95 ** 2) / (1 - 0.95 ** 2)), 3)
+    expect(studentBound(2000)).toBeCloseTo(1.96, 2)
+    const bounds = [1, 2, 3, 4, 5, 9, 29].map(studentBound)
+    expect([...bounds].sort((a, b) => b - a)).toEqual(bounds)
+    expect(() => studentBound(0)).toThrow('degrees')
+  })
+
+  it('gives the mean, the deviation, and the mean either way by the bound of its degrees times the standard error', () => {
+    const few = fewOf([0.92, 0.93, 0.94, 0.95, 0.96])
+    expect([few.n, few.median]).toEqual([5, 0.94])
+    expect(few.mean).toBeCloseTo(0.94, 12)
+    expect(few.deviation).toBeCloseTo(Math.sqrt(0.00025), 12)
+    const half = (studentBound(4) * Math.sqrt(0.00025)) / Math.sqrt(5)
+    expect(few.interval?.low).toBeCloseTo(0.94 - half, 12)
+    expect(few.interval?.high).toBeCloseTo(0.94 + half, 12)
+    expect(fewOf([0.9]).interval).toBeNull()
+    expect(fewOf([0.9, 0.9, 0.9]).interval).toEqual({ low: 0.9, high: 0.9 })
+    expect(() => fewOf([])).toThrow('no repetition')
+  })
+
+  it('holds the mean five repetitions were drawn about in about 95 of 100 handfuls', () => {
+    const next = seeded(11)
+    const normal = (): number => {
+      // The sum of twelve uniform draws, less six: near enough a normal one for this.
+      let sum = 0
+      for (let draw = 0; draw < 12; draw += 1) sum += next() / 2 ** 32
+      return sum - 6
+    }
+    let held = 0
+    for (let handful = 0; handful < 2000; handful += 1) {
+      const { interval } = fewOf(Array.from({ length: 5 }, () => 0.9 + 0.01 * normal()))
+      if (interval !== null && interval.low <= 0.9 && 0.9 <= interval.high) held += 1
+    }
+    console.log(`handfuls of five: the interval held the mean in ${String(held)} of 2000`)
+    expect(held).toBeGreaterThan(1870)
+    expect(held).toBeLessThan(1930)
+  })
+})
+
+describe('the page of a handful of repetitions', () => {
+  it('tells each repetition, the mean, and the interval with the degrees it was taken at', async () => {
+    const { fewPage } = await import('../src/suites/cache-stats-report.ts')
+    const half = (studentBound(2) * 0.01) / Math.sqrt(3)
+    expect(fewPage('a journey', [0.92, 0.93, 0.94])).toBe(
+      [
+        '## a journey',
+        '',
+        '- Repetitions: 3 (92.0%, 93.0%, 94.0%).',
+        `- Mean: **93.0%**, at 95 of 100 between ${((0.93 - half) * 100).toFixed(1)}% to ${((0.93 + half) * 100).toFixed(1)}% (Student's t of 2 degrees); deviation 1.0%.`,
+        '',
+      ].join('\n'),
+    )
+    expect(fewPage('once', [0.9])).toContain('no interval under two repetitions')
   })
 })
 

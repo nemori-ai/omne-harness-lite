@@ -57,21 +57,61 @@ function meanInterval(values: readonly number[], seed: number): Summary['interva
   return { low: quantile(means, tail), high: quantile(means, 1 - tail) }
 }
 
-export function summaryOf(values: readonly number[], seed = 1): Summary {
-  if (values.length === 0) throw new RangeError('no session to take statistics over')
+function momentsOf(values: readonly number[]): Omit<Summary, 'interval'> {
   const mean = meanOf(values)
   const sorted = [...values].sort((a, b) => a - b)
   const spread =
     values.length < 2
       ? 0
       : Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1))
-  return {
-    n: values.length,
-    mean,
-    median: quantile(sorted, 0.5),
-    deviation: spread,
-    interval: meanInterval(values, seed),
+  return { n: values.length, mean, median: quantile(sorted, 0.5), deviation: spread }
+}
+
+export function summaryOf(values: readonly number[], seed = 1): Summary {
+  if (values.length === 0) throw new RangeError('no session to take statistics over')
+  return { ...momentsOf(values), interval: meanInterval(values, seed) }
+}
+
+/** The chance that Student's t of so many degrees lies within `t` either way: its kernel, integrated on the angle whose tangent is t over the root of the degrees. */
+function within(t: number, degrees: number): number {
+  const kernel = (angle: number): number => Math.cos(angle) ** (degrees - 1)
+  const STEPS = 2000
+  const simpson = (to: number): number => {
+    const step = to / STEPS
+    let sum = kernel(0) + kernel(to)
+    for (let at = 1; at < STEPS; at += 1) sum += kernel(at * step) * (at % 2 === 0 ? 2 : 4)
+    return (sum * step) / 3
   }
+  return simpson(Math.atan(t / Math.sqrt(degrees))) / simpson(Math.PI / 2)
+}
+
+/** How far either way Student's t of so many degrees lies 95 times of 100: found by halving, on the distribution itself. */
+export function studentBound(degrees: number): number {
+  if (!Number.isInteger(degrees) || degrees < 1)
+    throw new RangeError(`${String(degrees)} is no count of degrees`)
+  const known = BOUNDS.get(degrees)
+  if (known !== undefined) return known
+  let [low, high] = [0, 1e6]
+  for (let step = 0; step < 80; step += 1) {
+    const middle = (low + high) / 2
+    if (within(middle, degrees) < CONFIDENCE) low = middle
+    else high = middle
+  }
+  BOUNDS.set(degrees, high)
+  return high
+}
+const BOUNDS = new Map<number, number>()
+
+/**
+ * The summary of a handful of repetitions of one thing, too few to draw again from: the interval of the mean is
+ * Student's, which takes the repetitions to scatter about their mean as a normal quantity does.
+ */
+export function fewOf(values: readonly number[]): Summary {
+  if (values.length === 0) throw new RangeError('no repetition to take statistics over')
+  const { n, mean, median, deviation } = momentsOf(values)
+  if (n < 2) return { n, mean, median, deviation, interval: null }
+  const half = (studentBound(n - 1) * deviation) / Math.sqrt(n)
+  return { n, mean, median, deviation, interval: { low: mean - half, high: mean + half } }
 }
 
 /**
