@@ -275,6 +275,28 @@ describe('the compaction request a session holds', () => {
     expect((await words.read()).compactionRequest).toBe(operationId('ask-1'))
   })
 
+  const cancel = async (s: Scene, operation: string) => {
+    const { run } = await s.active()
+    const input = { ...s.base, operation: operationId(operation), run: run.run }
+    succeeded(
+      await s.commit({ kind: 'cancelRun', input: { ...input, urgency: 'graceful' } }),
+      operation,
+    )
+  }
+  const outcomeOf = async (s: Scene) => {
+    const { run } = await s.read()
+    return run.kind === 'terminal' ? run.terminal.outcome : run.kind
+  }
+
+  it('held when its run is cancelled counts as consumed with that run', async () => {
+    const s = await open()
+    succeeded(await request(s, 'ask-1'), 'ask-1')
+    await cancel(s, 'cancel-1')
+    // A cancel ends the run in the log at once; what the Agent still winds up is not the session's state.
+    expect(await outcomeOf(s)).toBe('cancelled')
+    expect((await s.read()).compactionRequest).toBeUndefined()
+  })
+
   it('is not opened for a request not held, while a run goes on, in an archived session, or without its source', async () => {
     const none = await idle()
     const written = (s: Scene) => kinds(s).filter(kind => kind === 'intake.routed').length
