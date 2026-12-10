@@ -16,8 +16,8 @@ import { canonical } from './session-values.ts'
 
 // Values of the memory Session journal factory that read none of its state.
 
-// The caller a Journal write brings to a joint Session commit. A compaction result joins only
-// through the context transition that adopts it, never through its custody or processing.
+// The caller a Journal write brings to a joint Session commit. A compaction result joins through
+// the context transition that adopts it, or through its processing when that says it ended unadopted.
 export function sessionCaller<P>(input: ExecutionMutation<P>, method: JournalWrite): CallerCommit {
   const caller =
     method === 'appendLoop'
@@ -25,10 +25,9 @@ export function sessionCaller<P>(input: ExecutionMutation<P>, method: JournalWri
       : method === 'recordResult'
         ? (input as Parameters<AgentJournal<P>['recordResult']>[0]).transfer
         : { kind: 'none' as const }
-  return (caller.kind === 'custody' || caller.kind === 'processed') &&
-    caller.result.producer.kind === 'compaction'
-    ? { kind: 'none' }
-    : caller
+  if (caller.kind !== 'custody' && caller.kind !== 'processed') return caller
+  if (caller.result.producer.kind !== 'compaction') return caller
+  return caller.kind === 'processed' && caller.compaction !== undefined ? caller : { kind: 'none' }
 }
 
 export function cancelBatchRow(root: CommonRoot, terminal: RunTerminal): HistoryEntry {

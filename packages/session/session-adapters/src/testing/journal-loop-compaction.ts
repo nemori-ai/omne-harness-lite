@@ -111,15 +111,19 @@ function failed<P>(
   const found = responsibilityOf(execution, consumed)
   if (!('ok' in found)) return found
   const current = inFlight(execution.loop.view)
+  const goesOn = caller.compaction !== undefined
   const answered = input.append.some(
     entry =>
       entry.kind === 'fed' &&
       entry.call === current?.compact &&
-      entry.answer.kind === 'failed' &&
-      entry.answer.consumption === caller.consumption,
+      (entry.answer.kind === 'failed'
+        ? entry.answer.consumption === caller.consumption
+        : goesOn && entry.answer.kind === 'inline'),
   )
   if (current?.task?.consumption !== caller.consumption || !answered)
-    return fail(invalid('caller', 'a compaction result is processed only with the failure it ends'))
+    return fail(
+      invalid('caller', 'a compaction result is processed only with the answer that ends it'),
+    )
   const known = found.ok.held.completion
   if (known !== null && !sameValue(known, caller.completion))
     return fail({ kind: 'conflict', operation: input.operation })

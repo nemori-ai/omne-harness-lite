@@ -50,7 +50,8 @@ function segments(value: unknown): NonNullable<RuntimeConditions['segments']> | 
 function conditions(value: unknown): RuntimeConditions | null {
   if (!record(value) || !record(value.progression) || !Array.isArray(value.bindings)) return null
   const kept = segments(value.segments)
-  if (kept === null) return null
+  const asked = value.compactionRequested
+  if (kept === null || (asked !== undefined && asked !== true)) return null
   const source = judgeEvidence(value.source)
   const configuration = judgeAdoption(value.configuration)
   const model = judgeAdoption(value.model)
@@ -76,6 +77,7 @@ function conditions(value: unknown): RuntimeConditions | null {
     progression: { kind, basis: basis.ok },
     bindings: bindings.flatMap(v => ('ok' in v ? [v.ok] : [])),
     segments: kept,
+    ...(asked === true ? { compactionRequested: true as const } : {}),
   }
 }
 

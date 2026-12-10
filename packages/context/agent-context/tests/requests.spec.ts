@@ -161,6 +161,21 @@ describe('prepare', () => {
     })
   })
 
+  it('compacts for the person when the conditions say a request is held, however small the input', async () => {
+    const w = await createWorld()
+    const base = w.prepareInput()
+    const asked = {
+      ...base,
+      conditions: { ...base.conditions, compactionRequested: true as const },
+    }
+    expect(okOf(await w.requests.prepare(base)).kind).toBe('assembled')
+    const needs = okOf(await w.requests.prepare(asked))
+    expect(needs).toMatchObject({ kind: 'needs-compaction', calledFor: 'requested' })
+    // The preparation after a compaction has had its one: the request counts as consumed.
+    const after = okOf(await w.requests.prepare({ ...asked, afterCompaction: true }))
+    expect(after.kind).toBe('assembled')
+  })
+
   it('declares continues in the second round when the first request is the fixed adoption', async () => {
     const w = await createWorld()
     okOf(await prepared(w, { beforeModelCall: w.passed }))
@@ -360,6 +375,15 @@ describe('the groups that Request Context reads', () => {
       ).toEqual([])
       const broken = { ...memento.conditions, segments: 'kept' }
       expect(readMemento(saveMemento({ ...memento, conditions: broken as never }))).toBeNull()
+      // A compaction request the conditions said is part of the request saved: it reads back, or the resume finds another request.
+      const asked = { ...memento.conditions, compactionRequested: true as const }
+      const back = readMemento(saveMemento({ ...memento, conditions: asked }))
+      expect(back?.conditions).toEqual(asked)
+      expect(readMemento(saveMemento(memento))?.conditions).not.toHaveProperty(
+        'compactionRequested',
+      )
+      const wrong = { ...memento.conditions, compactionRequested: 'yes' }
+      expect(readMemento(saveMemento({ ...memento, conditions: wrong as never }))).toBeNull()
     })
 
     it('a definition without sections still gets the resident segments', async () => {

@@ -400,6 +400,7 @@
 - `ToolAcceptance` · `evaluation.d.ts`
 - `ToolReceptionTarget` · `receiving.d.ts`
 - `ToolReceptionTargets` · `receiving.d.ts`
+- `UnadoptedCompaction` · `journal.d.ts`
 - `UnavailabilityPolicy` · `extensions.d.ts`
 - `UtcInstantText` · `identity.d.ts`
 - `VisibleHistoryEntry` · `compaction.d.ts`
@@ -1320,6 +1321,7 @@ export type RuntimeConditions = Readonly<{
     context: DurableEvidence;
     bindings: readonly Adoption[];
     segments?: readonly ResidentSegmentText[];
+    compactionRequested?: true;
 }>;
 export type ResidentSegmentText = Readonly<{
     key: string;
@@ -2279,6 +2281,7 @@ export { definitionImpact, definitionPlaces, type DefinitionFacts, type Resident
 
 ```ts
 import type { PreparedCompactionCommit } from './compaction.ts';
+import type { CompactionSource } from './compaction-ending.ts';
 import type { ToolOperationRef } from '@omne-harness/tool-contract';
 import type { Message } from '@omne-harness/message';
 import type { InputBatch, PendingCall, ProducedResult, Reply } from './evaluation.ts';
@@ -2307,6 +2310,12 @@ export type CallerCommit = Readonly<{
     result: ProducedResult;
     consumption: ConsumptionId;
     completion: DurableEvidence;
+    compaction?: UnadoptedCompaction;
+}>;
+export type UnadoptedCompaction = Readonly<{
+    ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
+    calledFor: CompactionSource;
+    reason: string;
 }>;
 export type EffectIntent = Readonly<{
     action: ActionId;

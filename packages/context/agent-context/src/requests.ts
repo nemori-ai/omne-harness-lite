@@ -86,6 +86,9 @@ const settledAll = (settlements: readonly SourceSettlement[]): SourceSettlement 
   return outstanding.length === 0 ? { kind: 'settled' } : { kind: 'unavailable', outstanding }
 }
 
+const askedOf = (conditions: RuntimeConditions) =>
+  conditions.compactionRequested === true ? { compactionRequested: true as const } : {}
+
 async function promptGroupOf<P>(
   definitions: DefinitionSource<P>,
   access: Access<P>,
@@ -378,15 +381,12 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
     const before = previousOf(input.previous)
     if (before !== null && 'failure' in before) return { failure: before.failure }
     const previous = before
+    const taken = { batch: batch.ok, entries, saved: input.inputs.watermark }
     return {
       ok: {
         history: {
           kind: 'value',
-          value: {
-            evidence: history,
-            inputs: { batch: batch.ok, entries, saved: input.inputs.watermark },
-            transition,
-          },
+          value: { evidence: history, inputs: taken, transition, ...askedOf(input.conditions) },
         },
         prompt: await promptGroupOf(
           definitions,

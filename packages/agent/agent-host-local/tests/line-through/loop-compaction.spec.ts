@@ -15,7 +15,10 @@ import {
 import { succeed } from '@omne-harness/operation-result'
 import { scriptedCompaction, type CompactionStep } from './compaction-world.ts'
 import { appendedTo, cancelRun, openLoop, resolvedBy, heardBy } from './loop-world.ts'
+import { intakeAccess, ok } from './world.ts'
+import { operationId } from '@omne-harness/session-contract/testing'
 import {
+  hostService,
   openW2World,
   replyText,
   toolCallBlock,
@@ -120,6 +123,11 @@ describe('a loop execution whose request needs compaction', () => {
     expect(failureOf(landed)).toEqual([expect.stringContaining('the summarizer broke')])
     expect(endOf(landed)).toMatchObject([{ kind: 'compaction-failed', reason: 'execution-failed' }])
     expect(model.asked()).toBe(1)
+    // The session is told of it too: a compaction for the budget that failed, for the person to read.
+    const told = await w.logOf(['session.compaction-ended'])
+    expect(told.map(entry => entry.payload)).toMatchObject([
+      { ended: { ending: 'failed', calledFor: 'budget' } },
+    ])
   })
 
   it('fails as cannot-fit with the reason the compaction gave when the protected entries alone do not fit', async () => {
@@ -226,6 +234,125 @@ describe('a loop execution whose request needs compaction', () => {
     expect(landed).toContainEqual(
       expect.objectContaining({ kind: 'custody', action: null, why: 'cancel' }),
     )
+  })
+})
+
+// A person asked for the compaction while the session was idle; the next round compacts before its first request.
+describe('a compaction the person asked for', () => {
+  const done = (): ModelScript & { asked: () => number } => {
+    let asked = 0
+    const script = () => {
+      asked += 1
+      return { parts: [replyText('done', 'done')], reason: 'stop' as const }
+    }
+    return Object.assign(script, { asked: () => asked })
+  }
+  const REQUEST = operationId('compact-1')
+  async function asked(step: () => CompactionStep, name: string, handoff?: 'scripted') {
+    const world = await compactingWorld(step, done(), handoff)
+    await world.w.createSession(name)
+    const answer = ok(
+      await world.w.intake.work.compactSession({ ...intakeAccess, operation: REQUEST }),
+    )
+    expect(answer).toMatchObject({ kind: 'accepted', starts: 'compact-only-run' })
+    // The conditions of this world are scripted: say what the adapter of the session says of a request held.
+    const conditions = hostService(world.w, 'conditions')
+    const read = conditions.read.bind(conditions)
+    conditions.read = async input => {
+      const answer = await read(input)
+      if ('failure' in answer || (await held(world.w)) === undefined) return answer
+      return succeed({ ...answer.ok, compactionRequested: true as const })
+    }
+    return world
+  }
+  async function held(w: W2World) {
+    return ok(await w.probe.readWork(intakeAccess)).compactionRequest
+  }
+  const ended = async (w: W2World) =>
+    (await w.logOf(['session.compaction-ended'])).map(
+      entry => (entry.payload as { ended: unknown }).ended,
+    )
+
+  it('is made before the first request however small the input, and its adoption consumes the request', async () => {
+    const { w, compaction, model } = await asked(() => 'summary', 'compact-asked')
+    expect(await held(w)).toBe(REQUEST)
+    await w.runRound(1, 'read it', 60_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heardBy(w)).toMatchObject([
+      { ok: false, blocked: 'needs-compaction' },
+      { ok: true },
+      { ok: true, text: 'done' },
+    ])
+    expect(compaction.requests).toHaveLength(1)
+    expect(model.asked()).toBe(1)
+    expect(await held(w)).toBeUndefined()
+    expect(await ended(w)).toEqual([])
+    expect((await w.modelView()).map(message => message.role)).toContain('compaction')
+  })
+
+  it('that fails does not fail the round: the model is asked, and the session keeps how it ended', async () => {
+    const failed = {
+      kind: 'failed',
+      reason: 'execution-failed',
+      diagnostic: 'the summarizer broke',
+    } as const
+    const { w, compaction, model } = await asked(() => failed, 'compact-asked-failed')
+    await w.runRound(1, 'read it', 60_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heardBy(w)).toMatchObject([
+      { ok: false, blocked: 'needs-compaction' },
+      { ok: false, ended: 'failed', calledFor: 'requested' },
+      { ok: true, text: 'done' },
+    ])
+    expect(compaction.requests).toHaveLength(1)
+    expect(model.asked()).toBe(1)
+    expect(await held(w)).toBeUndefined()
+    expect(await ended(w)).toEqual([
+      {
+        ending: 'failed',
+        calledFor: 'requested',
+        reason: expect.stringContaining('the summarizer broke'),
+      },
+    ])
+    expect((await w.modelView()).map(message => message.role)).not.toContain('compaction')
+  })
+
+  it('that finds nothing to compact goes on the same way', async () => {
+    const floor = {
+      kind: 'cannot-fit',
+      reason: 'protected-floor',
+      diagnostic: 'the protected entries alone exceed the window',
+    } as const
+    const { w, model } = await asked(() => floor, 'compact-asked-nothing')
+    await w.runRound(1, 'read it', 60_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(1)
+    expect(await held(w)).toBeUndefined()
+    expect(await ended(w)).toMatchObject([{ ending: 'nothing-to-compact', calledFor: 'requested' }])
+  })
+
+  it('whose summary the message admission refuses goes on too, with the refusal kept', async () => {
+    const { w, model } = await asked(() => 'summary', 'compact-asked-refused', 'scripted')
+    const fallback = createScriptedMessageHandoff<unknown>().port.prepare
+    w.handoff.prepare.always(async input => {
+      const { request } = input
+      if (request.kind !== 'execution' || request.source.kind !== 'context-transition')
+        return fallback(input)
+      return succeed({
+        request,
+        origin: null,
+        provider: testAdoption('message-handoff'),
+        qualification: testEvidence('qualification/summary'),
+        record: testEvidence('handoff-record/summary'),
+        decision: { kind: 'rejected', reason: 'shape', evidence: testEvidence('rejected/summary') },
+      })
+    })
+    await w.runRound(1, 'read it', 60_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(1)
+    expect(await held(w)).toBeUndefined()
+    expect(await ended(w)).toMatchObject([{ ending: 'adoption-refused', calledFor: 'requested' }])
+    expect((await w.modelView()).map(message => message.role)).not.toContain('compaction')
   })
 })
 

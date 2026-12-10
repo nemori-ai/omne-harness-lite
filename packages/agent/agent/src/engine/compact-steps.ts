@@ -14,6 +14,7 @@ import {
   type LoopRecordView,
   type PreparedCompactionCommit,
   type ProducedResult,
+  type UnadoptedCompaction,
 } from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
 import { canonical } from '../canonical.ts'
@@ -105,14 +106,12 @@ export class CompactSteps<P, B extends ContentBlock> {
       message: outcome.message,
     })
     if ('failure' in assessed) return this.host.unless(assessed.failure)
-    if (assessed.ok.kind === 'cannot-fit')
-      return this.failed(
-        read,
-        call,
-        consumed,
-        { kind: 'cannot-fit', reason: 'after-compaction' },
-        `cannot fit (after-compaction): ${assessed.ok.diagnostic}`,
-      )
+    if (assessed.ok.kind === 'cannot-fit') {
+      const reason = `cannot fit (after-compaction): ${assessed.ok.diagnostic}`
+      const caller = this.processed(call, consumed, { ending: 'cannot-fit', calledFor, reason })
+      const cause = { kind: 'cannot-fit', reason: 'after-compaction' } as const
+      return this.failed(read, call, consumed, cause, reason, { caller })
+    }
     return this.adopt(read, call, assessed.ok.value, outcome.message, calledFor)
   }
 
@@ -162,7 +161,7 @@ export class CompactSteps<P, B extends ContentBlock> {
         call,
         consumed,
         { ...refused, diagnostic: `the compaction message was rejected: ${said.rejected}` },
-        { ...said.parts, caller: this.processed(call, consumed) },
+        said.parts,
       )
     const admitted = handoff.outcome.decision
     if (admitted.kind === 'prepared' && canonical(admitted.message) !== canonical(message))
@@ -171,7 +170,7 @@ export class CompactSteps<P, B extends ContentBlock> {
         call,
         consumed,
         { ...refused, diagnostic: 'message admission rewrote the compaction message' },
-        { handoff, events: [], caller: this.processed(call, consumed) },
+        { handoff, events: [] },
       )
     return this.host.commit(read, call, 'compacted', {
       append: [
@@ -187,14 +186,17 @@ export class CompactSteps<P, B extends ContentBlock> {
     call: number,
     consumed: Consumed,
     how: Ended,
-    parts: Commit = { caller: this.processed(call, consumed) },
+    parts: Commit = {},
   ): Promise<Step> {
+    const { calledFor, diagnostic: reason } = how
+    const ending = UNADOPTED.find(known => known === how.ending) ?? 'failed'
+    const caller = this.processed(call, consumed, { ending, calledFor, reason })
     const { next } = compactionDisposition(how.calledFor, how.ending)
     if (next !== 'go-on' && next !== 'record-refusal-then-go-on')
-      return this.failed(read, call, consumed, how.cause, how.diagnostic, parts)
+      return this.failed(read, call, consumed, how.cause, how.diagnostic, { ...parts, caller })
     const value = { ok: false, ended: how.ending, calledFor: how.calledFor, text: how.diagnostic }
     const fed: LoopRecordEntry = { kind: 'fed', call, answer: { kind: 'inline', value } }
-    return this.host.commit(read, call, 'not-compacted', { ...parts, append: [fed] })
+    return this.host.commit(read, call, 'not-compacted', { ...parts, caller, append: [fed] })
   }
 
   // The call fails the execution: its result is processed in the same commit, so nothing stays open at the end.
@@ -204,7 +206,7 @@ export class CompactSteps<P, B extends ContentBlock> {
     consumed: Consumed,
     cause: LoopFailureCause,
     diagnostic: string,
-    parts: Commit = { caller: this.processed(call, consumed) },
+    parts: Commit,
   ): Promise<Step> {
     const fed: LoopRecordEntry = {
       kind: 'fed',
@@ -217,12 +219,14 @@ export class CompactSteps<P, B extends ContentBlock> {
   private processed(
     call: number,
     { result, consumption }: Consumed,
+    compaction: UnadoptedCompaction,
   ): NonNullable<Commit['caller']> {
     return {
       kind: 'processed',
       result,
       consumption,
       completion: agentEvidence(this.recordOf(call), consumption),
+      compaction,
     }
   }
 
@@ -255,6 +259,7 @@ type Ended = Readonly<{
   cause: LoopFailureCause
   diagnostic: string
 }>
+const UNADOPTED = ['nothing-to-compact', 'failed', 'cancelled', 'adoption-refused'] as const
 const INVALID_OUTPUT = { kind: 'compaction-failed', reason: 'invalid-output' } as const
 
 const endingOf = (outcome: Exclude<CompactionOutcome, { kind: 'completed' }>): CompactionEnding =>

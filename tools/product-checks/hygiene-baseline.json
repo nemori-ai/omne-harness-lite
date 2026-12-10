@@ -74,7 +74,7 @@
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1020,
-      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1494,
+      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1493,
       "packages/session/session-adapters/src/cordis/context-holder.ts": 1146,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
       "packages/session/session-adapters/src/testing/factory.ts": 1107,
@@ -174,7 +174,7 @@
       },
       "packages/context/agent-context/src/requests.ts": {
         "count": 1,
-        "longest": 400
+        "longest": 397
       },
       "packages/context/request-context-contract/src/testing/history-source.ts": {
         "count": 1,

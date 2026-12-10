@@ -311,6 +311,7 @@ export type RuntimeConditions = Readonly<{
   bindings: readonly Adoption[]
   /** The resident segments of the system prompt; absent when the session keeps none. */
   segments?: readonly ResidentSegmentText[]
+  compactionRequested?: true
 }>
 /** A segment of the system prompt the session keeps: placed as written after the sections of the definition. */
 export type ResidentSegmentText = Readonly<{ key: string; text: string }>
