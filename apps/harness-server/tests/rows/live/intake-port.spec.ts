@@ -59,10 +59,17 @@ describe('the intake port: one entry of a source of this plugin, as the caller',
       outcome: 'refused',
       reason: 'invalid: the input is { source, session, entry, request }',
     })
-    expect(await give({ ...GIVE, source: 'screen' })).toEqual({
-      outcome: 'refused',
-      reason: 'invalid: source is <domain>.<name>',
-    })
+    for (const none of [null, [GIVE]])
+      expect(await give(none)).toEqual({
+        outcome: 'refused',
+        reason: 'invalid: the input is { source, session, entry, request }',
+      })
+    // A list of one name reads as that name once it is made a text: it is still no name.
+    for (const source of ['screen', ['notes.screen'], 7])
+      expect(await give({ ...GIVE, source })).toEqual({
+        outcome: 'refused',
+        reason: 'invalid: source is <domain>.<name>',
+      })
     expect(await give({ ...GIVE, session: '' })).toEqual({
       outcome: 'refused',
       reason: 'invalid: session is the id of a session',
@@ -125,11 +132,17 @@ describe("the intake port: Live's answer", () => {
       declaredBy: () => true,
       accountOf: () => 'acc',
     })
-    expect([entry.point, entry.key, Object.keys(entry.item.methods)]).toEqual([
-      'plugin.ports',
-      INTAKE_PORT,
-      ['give'],
-    ])
+    expect(INTAKE_PORT).toBe('intake')
+    const { item, ...where } = entry
+    expect(where).toEqual({
+      point: 'plugin.ports',
+      key: 'intake',
+      id: '',
+      scope: [],
+      rank: 0,
+      digest: 'intake@live',
+    })
+    expect(Object.keys(item.methods)).toEqual(['give'])
     expect(entry.item.methods.give.takes).toContain('the same request is the same entry')
     expect(entry.item.methods.give.answers).toContain('too-fast: wait <n> ms')
   })

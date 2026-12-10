@@ -576,6 +576,37 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     ])
   })
 
+  it('media not answering, or answering facts of another kind, fails this call and names the block', async () => {
+    const withMedia = (hold: () => Promise<unknown>) =>
+      guestEntrySource<string>(
+        { tools: { chart: { ...chart, run: () => ({ content: [{ kind: 'image', ref: REF }] }) } } },
+        host([]),
+        { ...SHAPE, products: () => ({ hold }) as never },
+      )
+    const silent = withMedia(async () => {
+      throw new Error('media is away')
+    })
+    expect(resultOf(await silent.execute(call('weather__chart', {}))).content).toMatchObject([
+      {
+        text: 'weather__chart failed: block 1 of its content cannot be kept now: media did not answer',
+      },
+    ])
+    const other = withMedia(async () => ({
+      ok: { ref: REF, facts: { kind: 'voice', durationMs: 1200 } },
+    }))
+    const said = resultOf(await other.execute(call('weather__chart', {}))).content[0] as {
+      text: string
+    }
+    expect(said.text).toContain('weather__chart failed: block 1 of its content is no image block (')
+  })
+
+  it('a block of an image that carries neither a reference nor bytes is refused as one that carries no reference', async () => {
+    const said = (await failed(() => ({ content: [{ kind: 'image' }] })))[0] as { text: string }
+    expect(said.text).toMatch(
+      /^weather__chart failed: block 1 of its content was refused \([a-z-]+\): a block of an image, a voice or a file carries a content reference, never its bytes$/u,
+    )
+  })
+
   it('a write that gives back what is no result ends as a write that threw: not known, not run again', async () => {
     const source = sourceOf(() => ({ content: [{ kind: 'image', inline: 'aGk=' }] }), [], {
       ...chart,
@@ -606,7 +637,15 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     ])
     expect(pictured.declarations.outputModalities).toEqual(['text'])
     expect(pictured.adoption.digest).not.toBe(plain.adoption.digest)
-    for (const modalities of [[], ['text'], ['image', 'image'], 'image', ['video'], ['file']])
+    for (const modalities of [
+      [],
+      ['text'],
+      ['image', 'image'],
+      'image',
+      ['video'],
+      ['file'],
+      ['image', 'video'],
+    ])
       expect(() => sourceOf(() => 1, [], { ...forecast, modalities })).toThrow(
         'chart: modalities names what its result carries besides text, each once: image, voice',
       )
