@@ -71,6 +71,10 @@ configs:
   data_files:
   - split: tuning
     path: side/compact-guards.jsonl.gz
+- config_name: side-r04-calibrated-triggers
+  data_files:
+  - split: tuning
+    path: side/r04-calibrated-triggers.jsonl.gz
 ---
 
 # live 挂断：数据说明书
@@ -124,6 +128,7 @@ configs:
 | `side/model-offers-close.jsonl.gz` | 3905 | 旧单句通话模型侧 `offers_close` 与来电侧 `done`、`pending`、`aside` |
 | `side/model-lets-go.jsonl.gz` | 2522 | 旧单句通话模型侧 `goes_on` 与 `lets_go` |
 | `side/compact-guards.jsonl.gz` | 6221 | 第二轮假说（合并析取守门题 `guard_open`、`guard_noncall` 与带前文模型题）在 595 通全部片段上重问真实 `gpt-6-luna` 的答复与 `inputTokens` |
+| `side/r04-calibrated-triggers.jsonl.gz` | 6637 | 第四轮假说（`keep` 并入 `later` 后的 6 道来电题与带前文序列收尾第三轮的 1 道模型题 `lets_go`）在 655 通主集全部切分与截断片段上重问真实 `gpt-6-luna` 的答复与 `inputTokens` |
 
 ## 已知的偏差与没覆盖的
 

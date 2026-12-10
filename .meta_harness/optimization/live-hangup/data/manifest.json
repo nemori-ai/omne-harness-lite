@@ -128,6 +128,11 @@
       "bytes": 137831,
       "lines": 6221
     },
+    "side/r04-calibrated-triggers.jsonl.gz": {
+      "sha256": "70ad87e6a2d074e12fd38abf15795dd3c525221d869fb7b69df7774ab3a92ba9",
+      "bytes": 180566,
+      "lines": 6637
+    },
     "instructions/front-close-r03.txt": {
       "sha256": "b2e3a23396c585b40a85daf2e5189264e409086446b3dfa76cf91457dc49f285",
       "bytes": 1178
