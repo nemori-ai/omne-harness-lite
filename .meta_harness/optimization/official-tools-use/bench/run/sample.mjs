@@ -57,7 +57,11 @@ if (opt.mode !== 'live' && !(k >= 1 && k <= steps.length))
 const reports = await reportsOf(opt.model)
 const planned = scriptFor(steps, k, reports)
 const crowd = opt.assembly === 'resident-crowded' ? ['docs-store', 'currency'] : []
-const dep = await deploy(OUT, { model: opt.model, residentMcp: crowd })
+const dep = await deploy(OUT, {
+  model: opt.model,
+  residentMcp: crowd,
+  worldName: sample.world.name,
+})
 const started = Date.now()
 try {
   await dep.up(planned.script)

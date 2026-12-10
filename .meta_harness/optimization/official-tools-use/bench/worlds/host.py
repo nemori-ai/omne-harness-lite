@@ -91,8 +91,10 @@ def main():
                 group.start_soon(functools.partial(app.run_streamable_http_async, port=port,
                                                    streamable_http_path=f"/mcp/{endpoint}"))
             await anyio.sleep(1.0)
-            pathlib.Path(out_path).write_text(json.dumps({"endpoints": endpoints, "pid": __import__("os").getpid()}),
-                                              encoding="utf-8")
+            # 先写临时文件再改名：读的一方看到这个文件时它已经写完。
+            part = pathlib.Path(f"{out_path}.part")
+            part.write_text(json.dumps({"endpoints": endpoints, "pid": __import__("os").getpid()}), encoding="utf-8")
+            part.replace(out_path)
 
     anyio.run(serve_all)
 

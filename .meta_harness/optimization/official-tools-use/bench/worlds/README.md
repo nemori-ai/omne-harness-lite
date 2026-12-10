@@ -11,6 +11,7 @@
 | 状态 | `build(...)` 写进 `state` | 业务系统的状态存成文件，每次业务调用之后由 `save()` 写回；判分只读这里与工作目录，不问运行着的进程 |
 | 判据 | `checks(...)` | **按状态判**。能挣的必经点从来源的金标准机械推出（终态、测试、断言），每条带 `id`、`ok`、`cost`；只能破坏的检查每条带 `id`、`ok` |
 | 回放 | `replay(...)` | 把来源金标准的前 k 步直接作用到状态与工作目录上，不经模型；`../data/validate.py` 用它验每条候选 |
+| 给 agent 的命令 | `world.py` 的 `AGENT_BIN = [...]` | agent 的 Shell 要用的命令（如 `dbt`）只点名几个，`run/deploy.mjs` 把它们链进一个目录放到 PATH 前面；不交出整个 venv，venv 里装着来源的包，一 import 就读得到题与答案 |
 | 搭建指南 | `<世界>/README.md` | 装什么、钉哪个版本（提交号、pip 版本、镜像 digest），venv 放 `~/.cache/otu/venvs/<世界>`；**带自检**：装完跑一条命令，断言关键种子或文件的哈希等于记下的值 |
 
 ## `world.py` 要给的函数
@@ -22,7 +23,7 @@ def checks(sample, state: Path, workspace: Path, state0: Path) -> {"earnable": [
 def replay(sample, state: Path, workspace: Path, k: int) -> None
 ```
 
-**接入点的名字是一个英文单词**（实测：`project_management` 建资产时答 invalid-input，带连字符的名字程序调不了），并且不与干扰接入点重名（`bench/distractors/mcp-peer.mjs` 已占 `fx-rates`、`currency`、`docs-store`、`crm`、`weather`、`inventory`、`big-report`）。
+**接入点的名字用小写字母、数字与连字符，最好是一个英文单词**（实测：带下划线的 `project_management` 建资产时答 invalid-input；带连字符的能经 `Tools` 调，但程序调不了），并且不与干扰接入点重名（`bench/distractors/mcp-peer.mjs` 已占 `fx-rates`、`currency`、`docs-store`、`crm`、`weather`、`inventory`、`big-report`）。
 
 `host.py` 把 `endpoints()` 挂成 MCP（每个接入点一个端口，路径 `/mcp/<名字>`），工具函数的签名就是参数 schema，所以函数要有类型标注与说明；业务系统拒绝时抛异常，原文会交给 agent。`cli.py` 给跑题脚本调 `build` 与 `checks`。
 

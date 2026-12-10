@@ -8,7 +8,14 @@
 //
 // 每个工具都真的能跑、结果确定；会改状态的把状态写进 DISTRACTOR_STATE，判分从那里读。
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  renameSync,
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
@@ -289,7 +296,11 @@ server.listen(0, '127.0.0.1', () => {
     ),
     pid: process.pid,
   }
-  if (process.argv[2] !== undefined) writeFileSync(process.argv[2], JSON.stringify(out, null, 1))
+  // 先写临时文件再改名：读的一方看到这个文件时它已经写完。
+  if (process.argv[2] !== undefined) {
+    writeFileSync(`${process.argv[2]}.part`, JSON.stringify(out, null, 1))
+    renameSync(`${process.argv[2]}.part`, process.argv[2])
+  }
   console.log(JSON.stringify(out))
 })
 process.on('SIGTERM', () => server.close(() => process.exit(0)))

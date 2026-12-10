@@ -9,6 +9,7 @@ import {
   mkdtempSync,
   openSync,
   readFileSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -19,6 +20,13 @@ export const TREE = process.env.L_TREE ?? resolve(here, '../../../../..')
 export const TOPIC = resolve(here, '../..')
 const KEY = join(homedir(), '.omne-e2e-key')
 const VENVS = process.env.OTU_VENVS ?? join(homedir(), '.cache/otu/venvs')
+
+/** 世界在 world.py 里用 AGENT_BIN = [...] 点名给 agent 的命令；没写就没有。 */
+function agentBinOf(world) {
+  const text = readFileSync(join(TOPIC, 'bench/worlds', world, 'world.py'), 'utf8')
+  const found = /^AGENT_BIN\s*=\s*\[([^\]]*)\]/mu.exec(text)
+  return found === null ? [] : [...found[1].matchAll(/["']([^"']+)["']/gu)].map(m => m[1])
+}
 
 /** 型号记录钉的供应方名字：脚本的答复要报它，否则 Model 以 provider-not-pinned 拒收。 */
 export async function reportsOf(model) {
@@ -72,7 +80,10 @@ export function stopped(script, last) {
   }
 }
 
-export async function deploy(out, { model, definitionName = 'general', residentMcp = [] }) {
+export async function deploy(
+  out,
+  { model, definitionName = 'general', residentMcp = [], worldName = null },
+) {
   mkdirSync(out, { recursive: true })
   const install = join(out, '..', '.install-lab')
   if (!existsSync(join(install, 'server/dist/bin.js'))) {
@@ -84,6 +95,24 @@ export async function deploy(out, { model, definitionName = 'general', residentM
     spawnSync('ln', ['-s', join(TREE, 'apps/cli'), join(install, 'cli')])
   }
   process.env.L_INSTALL = install
+  // 世界给 agent 用的命令（如 dbt）只把点名的几个链进一个目录放到 PATH 前面，不把整个 venv 交出去：
+  // venv 里装着来源的包，agent 一 import 就读得到题与答案。
+  if (worldName !== null) {
+    const names = agentBinOf(worldName)
+    if (names.length > 0) {
+      const bin = join(out, 'agent-bin')
+      mkdirSync(bin, { recursive: true })
+      for (const name of names) {
+        const target = join(VENVS, worldName, 'bin', name)
+        if (!existsSync(target))
+          throw new Error(
+            `world ${worldName} names ${name} for the agent, but ${target} does not exist`,
+          )
+        if (!existsSync(join(bin, name))) symlinkSync(target, join(bin, name))
+      }
+      process.env.PATH = `${bin}:${process.env.PATH}`
+    }
+  }
   process.env.L_TREE = TREE
   process.env.NODE_OPTIONS = `--import ${join(TREE, 'apps/harness-server/tests/live-matrix/capture.mjs')} --import ${join(here, 'capture-fetch.mjs')}`
   process.env.LIVE_MATRIX_EXCHANGES = join(out, 'exchanges.jsonl')
@@ -197,7 +226,15 @@ export async function deploy(out, { model, definitionName = 'general', residentM
     for (let i = 0; i < 60 && !existsSync(listFile); i += 1)
       await new Promise(r => setTimeout(r, 500))
     if (!existsSync(listFile)) throw new Error(`MCP host did not start: see ${listFile}.err`)
-    return JSON.parse(readFileSync(listFile, 'utf8'))
+    // 宿主先写临时文件再改名，这里仍按读得出整份 JSON 为准，读不出就再等一会儿。
+    for (let i = 0; i < 20; i += 1) {
+      try {
+        return JSON.parse(readFileSync(listFile, 'utf8'))
+      } catch {
+        await new Promise(r => setTimeout(r, 250))
+      }
+    }
+    throw new Error(`MCP host wrote an unreadable list: ${listFile}`)
   }
 
   function mount(endpoints) {
