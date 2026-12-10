@@ -35,5 +35,6 @@
 | C25 | Databricks OfficeQA | [仓库与数据许可](https://github.com/databricks/officeqa)，网页 | 2026-11-24 | 沿地图找到正确的期次、页、表头与单位再答；Full 与 Pro 重叠，不能互作开发集与测试集 | 办公查证题；切片按家族 |
 | C26 | Adyen 与 Hugging Face：DABstep | [任务与数据](https://huggingface.co/datasets/adyen/DABstep)，CC-BY-4.0 | 2026-11-24 | 约 450 道需联读结构化数据与业务文档的分析题，Easy、Hard 分开报 | 数据场景的续作题；保留署名 |
 | C27 | Harvey Legal Agent Benchmark（LAB） | [公开材料](https://github.com/harveyai/harvey-labs)，MIT | 2026-11-24 | 案卷、待交付的工作成果与评分规则；逐条查引用、版本、例外与适用范围 | 法律场景的续作题；官方的双模型评分不能直接跑 |
+| C28 | Design Arena | [designarena.ai](https://www.designarena.ai/)，网页 | 2026-12-10 | 众包的设计评测：同一交代下两份产物匿名并排、人投票，用 Bradley-Terry 估分；类别有网站、UI 组件、幻灯、移动应用、数据可视化、SVG、logo、3D、游戏等，每类一张榜。类别清单各处说法不一，用前到官网核 | [问题定义](problem.md#场景)里设计与审美、游戏设计与开发两个场景的类别与评分器形状 |
 
 返回 [课题入口](README.md)。
