@@ -237,72 +237,87 @@ describe('a loop execution whose request needs compaction', () => {
   })
 })
 
-// A person asked for the compaction while the session was idle; the next round compacts before its first request.
+// A person asked for the compaction while the session was idle: the session opens a run that only compacts.
 describe('a compaction the person asked for', () => {
-  const done = (): ModelScript & { asked: () => number } => {
+  const done = (onAsked: () => void = () => {}): ModelScript & { asked: () => number } => {
     let asked = 0
     const script = () => {
       asked += 1
+      onAsked()
       return { parts: [replyText('done', 'done')], reason: 'stop' as const }
     }
     return Object.assign(script, { asked: () => asked })
   }
   const REQUEST = operationId('compact-1')
-  async function asked(step: () => CompactionStep, name: string, handoff?: 'scripted') {
-    const world = await compactingWorld(step, done(), handoff)
-    await world.w.createSession(name)
-    const answer = ok(
-      await world.w.intake.work.compactSession({ ...intakeAccess, operation: REQUEST }),
-    )
-    expect(answer).toMatchObject({ kind: 'accepted', starts: 'compact-only-run' })
-    // The conditions of this world are scripted: say what the adapter of the session says of a request held.
-    const conditions = hostService(world.w, 'conditions')
+  const NOT_ASKED = { ok: false, text: 'nothing to ask: this execution only compacts' }
+  async function held(w: W2World) {
+    return ok(await w.probe.readWork(intakeAccess)).compactionRequest
+  }
+  const ask = (w: W2World) => w.intake.work.compactSession({ ...intakeAccess, operation: REQUEST })
+  // The conditions of this world are scripted: say what the adapter of the session says of a request held.
+  function tellConditions(w: W2World): void {
+    const conditions = hostService(w, 'conditions')
     const read = conditions.read.bind(conditions)
     conditions.read = async input => {
       const answer = await read(input)
-      if ('failure' in answer || (await held(world.w)) === undefined) return answer
+      if ('failure' in answer || (await held(w)) === undefined) return answer
       return succeed({ ...answer.ok, compactionRequested: true as const })
     }
-    return world
   }
-  async function held(w: W2World) {
-    return ok(await w.probe.readWork(intakeAccess)).compactionRequest
+  async function compacted(step: () => CompactionStep, name: string, handoff?: 'scripted') {
+    const world = await compactingWorld(step, done(), handoff)
+    await world.w.createSession(name)
+    tellConditions(world.w)
+    // One ordinary round first: the session has a history to compact.
+    await world.w.runRound(1, 'read it', 60_000)
+    expect(world.model.asked()).toBe(1)
+    return {
+      ...world,
+      async run() {
+        const answer = ok(await ask(world.w))
+        expect(answer).toMatchObject({ kind: 'accepted', starts: 'compact-only-run' })
+        await world.w.until(() => world.w.endedRuns().length === 2, 30_000)
+      },
+    }
   }
   const ended = async (w: W2World) =>
     (await w.logOf(['session.compaction-ended'])).map(
       entry => (entry.payload as { ended: unknown }).ended,
     )
 
-  it('is made before the first request however small the input, and its adoption consumes the request', async () => {
-    const { w, compaction, model } = await asked(() => 'summary', 'compact-asked')
-    expect(await held(w)).toBe(REQUEST)
-    await w.runRound(1, 'read it', 60_000)
+  it('opens a run that only compacts: the summary is adopted, no request of the main loop is sent, the run ends', async () => {
+    const { w, compaction, model, run } = await compacted(() => 'summary', 'compact-only')
+    await run()
     expect(await w.lastOutcome()).toBe('completed')
     expect(heardBy(w)).toMatchObject([
+      { ok: true, text: 'done' },
       { ok: false, blocked: 'needs-compaction' },
       { ok: true },
-      { ok: true, text: 'done' },
+      NOT_ASKED,
     ])
     expect(compaction.requests).toHaveLength(1)
     expect(model.asked()).toBe(1)
     expect(await held(w)).toBeUndefined()
     expect(await ended(w)).toEqual([])
     expect((await w.modelView()).map(message => message.role)).toContain('compaction')
+    // The input that opened the run is for the person: the model view has nothing of it.
+    expect(JSON.stringify(await w.modelView())).not.toContain('A compaction of this conversation')
   })
 
-  it('that fails does not fail the round: the model is asked, and the session keeps how it ended', async () => {
+  it('that fails ends the run without failing it, and the session keeps how it ended', async () => {
     const failed = {
       kind: 'failed',
       reason: 'execution-failed',
       diagnostic: 'the summarizer broke',
     } as const
-    const { w, compaction, model } = await asked(() => failed, 'compact-asked-failed')
-    await w.runRound(1, 'read it', 60_000)
+    const { w, compaction, model, run } = await compacted(() => failed, 'compact-only-failed')
+    await run()
     expect(await w.lastOutcome()).toBe('completed')
     expect(heardBy(w)).toMatchObject([
+      { ok: true, text: 'done' },
       { ok: false, blocked: 'needs-compaction' },
       { ok: false, ended: 'failed', calledFor: 'requested' },
-      { ok: true, text: 'done' },
+      NOT_ASKED,
     ])
     expect(compaction.requests).toHaveLength(1)
     expect(model.asked()).toBe(1)
@@ -317,22 +332,22 @@ describe('a compaction the person asked for', () => {
     expect((await w.modelView()).map(message => message.role)).not.toContain('compaction')
   })
 
-  it('that finds nothing to compact goes on the same way', async () => {
+  it('that finds nothing to compact ends the same way', async () => {
     const floor = {
       kind: 'cannot-fit',
       reason: 'protected-floor',
       diagnostic: 'the protected entries alone exceed the window',
     } as const
-    const { w, model } = await asked(() => floor, 'compact-asked-nothing')
-    await w.runRound(1, 'read it', 60_000)
+    const { w, model, run } = await compacted(() => floor, 'compact-only-nothing')
+    await run()
     expect(await w.lastOutcome()).toBe('completed')
     expect(model.asked()).toBe(1)
     expect(await held(w)).toBeUndefined()
     expect(await ended(w)).toMatchObject([{ ending: 'nothing-to-compact', calledFor: 'requested' }])
   })
 
-  it('whose summary the message admission refuses goes on too, with the refusal kept', async () => {
-    const { w, model } = await asked(() => 'summary', 'compact-asked-refused', 'scripted')
+  it('whose summary the message admission refuses ends the same way, with the refusal kept', async () => {
+    const { w, model, run } = await compacted(() => 'summary', 'compact-only-refused', 'scripted')
     const fallback = createScriptedMessageHandoff<unknown>().port.prepare
     w.handoff.prepare.always(async input => {
       const { request } = input
@@ -347,12 +362,58 @@ describe('a compaction the person asked for', () => {
         decision: { kind: 'rejected', reason: 'shape', evidence: testEvidence('rejected/summary') },
       })
     })
-    await w.runRound(1, 'read it', 60_000)
+    await run()
     expect(await w.lastOutcome()).toBe('completed')
     expect(model.asked()).toBe(1)
     expect(await held(w)).toBeUndefined()
     expect(await ended(w)).toMatchObject([{ ending: 'adoption-refused', calledFor: 'requested' }])
     expect((await w.modelView()).map(message => message.role)).not.toContain('compaction')
+  })
+
+  it('in a session with no history ends the run it opened with nothing compacted, and is not held any more', async () => {
+    const { w, compaction, model } = await compactingWorld(() => 'summary', done())
+    await w.createSession('compact-only-empty')
+    tellConditions(w)
+    ok(await ask(w))
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heardBy(w)).toMatchObject([NOT_ASKED])
+    expect(compaction.requests).toEqual([])
+    expect(model.asked()).toBe(0)
+    expect(await held(w)).toBeUndefined()
+  })
+
+  it('made while a run goes on is acted on before the next request of that run, which then goes on', async () => {
+    let world: W2World | undefined
+    let asked = 0
+    // The person asks as the model is first asked; its reply calls a tool, so one more request follows.
+    const model = () => {
+      asked += 1
+      if (asked === 1 && world !== undefined) void ask(world)
+      return asked === 1
+        ? { parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' as const }
+        : { parts: [replyText('done', 'done')], reason: 'stop' as const }
+    }
+    const { w, compaction } = await compactingWorld(
+      () => 'summary',
+      Object.assign(model, { asked: () => asked }),
+    )
+    world = w
+    await w.createSession('compact-while-running')
+    tellConditions(w)
+    await w.runRound(1, 'read it', 60_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(heardBy(w)).toMatchObject([
+      { ok: true, actions: [{ id: 'call-read' }] },
+      { outcomes: [{ id: 'call-read', kind: 'result' }] },
+      { ok: false, blocked: 'needs-compaction' },
+      { ok: true },
+      { ok: true, text: 'done' },
+    ])
+    expect(compaction.requests).toHaveLength(1)
+    expect(asked).toBe(2)
+    expect(await held(w)).toBeUndefined()
+    expect(w.endedRuns()).toHaveLength(1)
   })
 })
 

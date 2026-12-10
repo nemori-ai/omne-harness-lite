@@ -54,7 +54,6 @@
 - `CompactionRequestAnswer` · 包 `@omne-harness/session-contract`
 - `CompactionRequestOutcome` · 包 `@omne-harness/session-contract`
 - `CompactionRequestQuestion` · 包 `@omne-harness/session-contract`
-- `CompactionRunStart` · 包 `@omne-harness/session-contract`
 - `Completion` · 包 `@omne-harness/session-contract`
 - `CompletionJudgment` · 包 `@omne-harness/session-contract`
 - `ConsumerRef` · 包 `@omne-harness/exchange-refs`

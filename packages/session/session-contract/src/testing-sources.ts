@@ -28,6 +28,7 @@ export const TESTING_SOURCES = Object.freeze({
   quiet: named('test.quiet'),
   outcome: named('test.background-outcome'),
   stop: named('test.background-stop'),
+  compaction: named('test.compaction-request'),
   live: named('test.live-call'),
   trace: named('test.live-trace'),
 })
@@ -50,6 +51,7 @@ export const TESTING_DECLARATIONS: readonly InputSourceDeclaration[] = Object.fr
     wake: 'as-requested',
   },
   { name: TESTING_SOURCES.stop, label: 'Background stop', accepts: SYSTEM, wake: 'never' },
+  { name: TESTING_SOURCES.compaction, label: 'Compaction', accepts: SYSTEM, wake: 'always' },
   { name: TESTING_SOURCES.live, label: 'Live call', accepts: SYSTEM, wake: 'as-requested' },
   { name: TESTING_SOURCES.trace, label: 'Live call trace', accepts: SYSTEM, wake: 'never' },
 ])
@@ -65,6 +67,7 @@ const DERIVED: Readonly<Record<DerivedInputKind, InputSourceDeclaration['name']>
   'background-stop': TESTING_SOURCES.stop,
   'live-call': TESTING_SOURCES.live,
   'live-trace': TESTING_SOURCES.trace,
+  'compaction-request': TESTING_SOURCES.compaction,
 }
 
 export function testingDerivedInputs(

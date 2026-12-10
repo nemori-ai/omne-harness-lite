@@ -6,6 +6,7 @@ import {
   type PrefixChange,
 } from '../src/compaction-verdict.ts'
 import { adoptedOf, adoption, assemble, fixture, type Snapshot } from './fixtures.ts'
+import { assemblyOutcome } from '../src/assembly-outcome.ts'
 
 const DUE: PrefixChange = { alive: true, sharePercent: 40 }
 const asked = (over: Partial<CompactionQuestion> = {}): CompactionQuestion => ({
@@ -107,6 +108,22 @@ describe('an assembly that is to compact says what for', () => {
     if (result.kind !== 'needs-compaction') throw new Error(result.kind)
     expect(result.candidate.verdict.kind).toBe('fits')
     expect(result.goals).toEqual([{ metric: 'input-tokens', relation: 'at-most', limit: '800' }])
+  })
+
+  it('nothing where a request is held and the history has nothing to compact', async () => {
+    const f = fixture()
+    const asked = { ...f.input, compactionRequested: true as const }
+    const result = await assemble(asked, f.ports, f.policies)
+    if (result.kind !== 'needs-compaction') throw new Error(result.kind)
+    const { verdict, ...candidate } = result.candidate
+    // The outcome reads only that a request is held, off the input as the assembly flattened it.
+    const identity = { candidate: 'candidate-1' }
+    const held = { compactionRequested: true, previous: null, transition: null }
+    const flat = { ...held, identity, beforeModelCall: null } as never
+    const bare = { ...candidate, preparation: { ...candidate.preparation, rows: [] } }
+    const judged = (of: typeof candidate) => assemblyOutcome(flat, of, verdict, result.goals, null)
+    expect(judged(candidate).kind).toBe('needs-compaction')
+    expect(judged(bare).kind).toBe('candidate-before-extension')
   })
 
   it('nothing again once this preparation went through a compaction: the request held counts as consumed', async () => {

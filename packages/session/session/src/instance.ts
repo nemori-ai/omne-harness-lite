@@ -65,6 +65,7 @@ const WAKES_ADVANCE: ReadonlySet<MutationName> = new Set([
   'cancelRun',
   'retryRun',
   'requestCompaction',
+  'startCompaction',
   'interrupt',
   'completeInitialization',
 ])

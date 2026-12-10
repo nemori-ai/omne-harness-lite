@@ -1,3 +1,4 @@
+import { compactionInputId } from './compaction-input.ts'
 import { applyTodo } from './reduce-todos.ts'
 import { judgeMessage } from '@omne-harness/message'
 import { projectWorkEntries, requiredWorkEntries, unsettled } from './work-entry-state.ts'
@@ -295,6 +296,9 @@ function applyRunTerminal(
   )
   const carried = [...draft.run.initial, ...draft.handed]
   draft.run = { kind: 'terminal', terminal: entry.terminal }
+  const asked = draft.compactionRequest
+  const own = asked === undefined ? null : compactionInputId(draft.session, asked)
+  if (carried.length > 0 && carried.every(input => input === own)) delete draft.compactionRequest
   if (draft.deferredInputs !== undefined) {
     const { run, outcome } = entry.terminal
     const waits = outcome === 'failed' && draft.attendance !== 'unattended'

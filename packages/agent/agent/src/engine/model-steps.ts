@@ -91,6 +91,8 @@ export class ModelSteps<P, B extends ContentBlock> {
     const selected = await this.host.deps.selection.select({ ...asking, scope: this.host.scope })
     if ('failure' in selected) return this.host.unless(selected.failure)
     const entered = followsCompaction(this.host.folded(read), call)
+    const only = onlyCompacts(read)
+    if (only && entered) return this.notAsked(read, asked)
     const prepare = (
       selection: typeof selected.ok,
       previous: Preparation | null,
@@ -130,6 +132,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       )
     const unprepared = await this.unready(read, asked, assembled.ok, resumed !== null)
     if (unprepared !== null) return unprepared
+    if (only) return this.notAsked(read, asked)
     this.assembled.set(call, assembled)
     if (assembled.ok.kind === 'ready') return this.send(read, asked, open, assembled.ok)
     if (assembled.ok.kind !== 'assembled')
@@ -211,6 +214,23 @@ export class ModelSteps<P, B extends ContentBlock> {
       effects: [effect],
       events: [{ kind: 'waiting', waits }],
       ...('state' in ready ? { adopted: adoptedOf(pending.reference, ready) } : {}),
+    })
+  }
+
+  private notAsked(
+    read: LoopRecordRead,
+    {
+      call,
+      target,
+    }: AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>,
+  ): Promise<Step> {
+    const text = 'nothing to ask: this execution only compacts'
+    const value = { ok: false, text, actions: [] }
+    return this.host.commit(read, call, 'only-compacts', {
+      append: [
+        { kind: 'blocked', call, target, by: 'only-compacts', reason: text },
+        { kind: 'fed', call, answer: { kind: 'inline', value } },
+      ],
     })
   }
 
@@ -630,6 +650,23 @@ function rejectedInARow(entries: readonly LoopRecordEntry[]): number {
   )
   const kept = replies.findLastIndex(kind => kind !== 'rejected')
   return replies.length - 1 - kept
+}
+
+function onlyCompacts(read: LoopRecordRead): boolean {
+  const fed = new Map<number, LoopData>()
+  for (const entry of read.entries)
+    if (entry.kind === 'fed' && entry.answer.kind === 'inline')
+      fed.set(entry.call, entry.answer.value)
+  let taken = 0
+  for (const entry of read.entries) {
+    if (entry.kind !== 'taken') continue
+    const answer = fed.get(entry.call)
+    const inputs = answer !== undefined && isRecord(answer) ? answer['inputs'] : undefined
+    if (!Array.isArray(inputs)) return false
+    if (inputs.some(input => !isRecord(input) || input['asks'] !== 'compaction')) return false
+    taken += inputs.length
+  }
+  return taken > 0
 }
 
 /** The compaction the history adopted for the compact call answered last before this model call, if it was one. */

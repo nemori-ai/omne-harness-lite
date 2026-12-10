@@ -324,6 +324,9 @@ export interface SessionManagement<P> {
     input: Mutation<P> & Readonly<{ name: string; args: string; acceptId: string }>,
   ): Reply<CommitReceipt>
   requestCompaction(input: Mutation<P>): Reply<CommitReceipt>
+  startCompaction(
+    input: Mutation<P> & Readonly<{ request: SessionOperationId }>,
+  ): Reply<CommitReceipt>
   configureAutoArchive(
     input: Mutation<P> & Readonly<{ policy: AutoArchivePolicy }>,
   ): Reply<CommitReceipt>

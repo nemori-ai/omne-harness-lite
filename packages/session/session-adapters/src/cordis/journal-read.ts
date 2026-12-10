@@ -410,9 +410,10 @@ export function sqlSessionReads<B extends Booked>(
       if ('failure' in sources) return sources
       const work = await ask.snapshotOf(book, domain.ok)
       const live = liveSources(derived)
+      const compaction = derived?.admission('compaction-request')?.declaration.name
       return 'failure' in work
         ? work
-        : provenanceOf(inputs, sources.ok, work.ok?.backgroundCalls, live)
+        : provenanceOf(inputs, sources.ok, work.ok?.backgroundCalls, live, compaction)
     },
     async reach(question) {
       const domain = await ask.domainOf(book)

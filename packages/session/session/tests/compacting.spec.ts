@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  expectedRevision,
-  type CompactionRunStart,
-  type WorkSnapshot,
-} from '@omne-harness/session-contract'
+import { expectedRevision, type WorkSnapshot } from '@omne-harness/session-contract'
 import { evidence, operationId, succeeded } from '@omne-harness/session-contract/testing'
-import type { SessionDependencies } from '../src/dependencies.ts'
 import { memoryBackend } from './fixtures/backends.ts'
 import { harness, type Harness } from './fixtures/harness.ts'
 
@@ -14,25 +9,18 @@ afterEach(async () => {
   for (const h of open.splice(0)) await h.close()
 })
 
-type Started = Parameters<CompactionRunStart['start']>[0]
-
-/** A session whose trusted entry for runs that only compact is counted. */
-async function service(port: 'present' | 'absent' = 'present') {
+/** A session, created and idle. */
+async function service() {
   const h = await harness({ backend: memoryBackend, advance: true })
   open.push(h)
-  const started: Started[] = []
-  const entry: CompactionRunStart = {
-    start: async input => {
-      started.push(input)
-      return { ok: null }
-    },
-  }
-  if (port === 'present')
-    (h.dependencies as { compaction?: SessionDependencies<string>['compaction'] }).compaction = {
-      current: () => entry,
-    }
   await h.create()
-  return { h, started }
+  return { h }
+}
+
+/** The inputs of the run that goes on: of the run that only compacts, the one input the session derived. */
+async function opened(h: Harness): Promise<readonly string[]> {
+  const { run } = await read(h)
+  return run.kind === 'active' ? run.initial.map(String) : []
 }
 
 const read = async (h: Harness): Promise<WorkSnapshot> =>
@@ -75,44 +63,49 @@ async function endRun(h: Harness): Promise<void> {
 // Table C-1 of the design, where the session takes the request in and where its coordinator acts on it.
 describe('a person asks a session to compact', () => {
   it('row 1: idle, it is kept as the one request and the run that only compacts is opened for it', async () => {
-    const { h, started } = await service()
+    const { h } = await service()
     const answer = succeeded(await compact(h), 'compact')
     expect(answer).toMatchObject({ kind: 'accepted', starts: 'compact-only-run' })
+    await vi.waitFor(async () => expect(await opened(h)).toHaveLength(1))
+    expect((await opened(h))[0]).toMatch(/^cr_/u)
     expect((await read(h)).compactionRequest).toBe(operationId('compact-1'))
-    await vi.waitFor(() => expect(started).toHaveLength(1))
-    const { tenant, session } = h.access()
-    expect(started[0]).toEqual({ tenant, session, request: operationId('compact-1') })
+    expect(h.diagnostics()).toEqual([])
   })
 
   it('rows 2 and 3: while a run goes on it is only kept; once the run ended with it still held, the run that only compacts is opened', async () => {
-    const { h, started } = await service()
+    const { h } = await service()
     await h.accept('input-1')
-    await vi.waitFor(async () => expect((await read(h)).run.kind).toBe('active'))
+    await vi.waitFor(async () => expect(await opened(h)).toEqual(['input-1']))
     const answer = succeeded(await compact(h), 'compact')
     expect(answer).toMatchObject({ kind: 'accepted', starts: 'before-next-request' })
     await settled()
-    expect(started).toEqual([])
+    expect(await opened(h)).toEqual(['input-1'])
+    expect((await read(h)).pending.map(String).filter(id => id.startsWith('cr_'))).toEqual([])
     await endRun(h)
-    await vi.waitFor(() => expect(started).toHaveLength(1))
-    expect(started[0]?.request).toBe(operationId('compact-1'))
+    // The run ended without a model request: the input the session derives now wakes the next one.
+    await vi.waitFor(async () =>
+      expect(await opened(h)).toContainEqual(expect.stringMatching(/^cr_/u)),
+    )
   })
 
   it('a request already held is answered as the one in hand: no second is kept, no second run is opened', async () => {
-    const { h, started } = await service()
+    const { h } = await service()
     succeeded(await compact(h), 'compact')
-    await vi.waitFor(() => expect(started).toHaveLength(1))
-    const revision = (await read(h)).revision
+    await vi.waitFor(async () => expect(await opened(h)).toHaveLength(1))
+    const before = await read(h)
     expect(succeeded(await compact(h, 'compact-2'), 'again')).toEqual({
       kind: 'already',
       request: operationId('compact-1'),
     })
-    expect((await read(h)).revision).toBe(revision)
+    await settled()
+    expect((await read(h)).revision).toBe(before.revision)
   })
 
   it('the same request sent again is answered with the receipt of the first', async () => {
     const { h } = await service()
     const first = succeeded(await compact(h), 'compact')
     if (first.kind !== 'accepted') throw new Error('not accepted')
+    await vi.waitFor(async () => expect(await opened(h)).toHaveLength(1))
     const revision = (await read(h)).revision
     expect(succeeded(await compact(h), 'replay')).toEqual({
       kind: 'recalled',
@@ -122,7 +115,7 @@ describe('a person asks a session to compact', () => {
   })
 
   it('an archived session refuses it as it refuses a reload, and keeps nothing', async () => {
-    const { h, started } = await service()
+    const { h } = await service()
     const archive = {
       ...h.access(),
       operation: operationId('archive'),
@@ -136,7 +129,7 @@ describe('a person asks a session to compact', () => {
     expect(await compact(h)).toEqual(reloaded)
     expect((await read(h)).compactionRequest).toBeUndefined()
     await settled()
-    expect(started).toEqual([])
+    expect(await opened(h)).toEqual([])
   })
 
   it('a frozen session refuses it as it refuses a reload, and keeps nothing', async () => {
@@ -173,30 +166,26 @@ describe('a person asks a session to compact', () => {
     expect((await read(h)).compactionRequest).toBeUndefined()
   })
 
-  it('with no trusted entry the request stays held, for the next run to compact before its first request', async () => {
-    const { h } = await service('absent')
-    expect(succeeded(await compact(h), 'compact')).toMatchObject({ kind: 'accepted' })
-    await settled()
-    expect((await read(h)).compactionRequest).toBe(operationId('compact-1'))
-    expect(h.diagnostics()).toEqual([])
-  })
-
-  it('says so when the trusted entry does not open the run, whether it answers a failure or throws', async () => {
-    const down = { kind: 'unavailable' as const, owner: 'test-entry', diagnostic: 'down' }
-    for (const start of [
-      async () => ({ failure: down }),
-      async () => Promise.reject(new Error('entry crashed')),
-    ]) {
-      const { h } = await service('absent')
-      const entry: CompactionRunStart = { start }
-      Object.assign(h.dependencies, { compaction: { current: () => entry } })
+  it('says so when the input cannot be written, keeps the request, and stays quiet when the session only moved on', async () => {
+    const down = { kind: 'unavailable' as const, owner: 'test-commit', diagnostic: 'down' }
+    const moved = { kind: 'run-active' as const }
+    for (const [failure, said] of [
+      [down, [{ owner: 'C2', step: 'startRun', reason: 'compaction-not-started' }]],
+      [moved, []],
+    ] as const) {
+      const { h } = await service()
+      let asked = 0
+      h.view.onCommit((input, next) => {
+        if (input.command.kind !== 'startCompaction') return next()
+        asked += 1
+        return Promise.resolve({ failure })
+      })
       succeeded(await compact(h), 'compact')
-      await vi.waitFor(() =>
-        expect(h.diagnostics()).toMatchObject([
-          { owner: 'C2', step: 'startRun', reason: 'compaction-not-started' },
-        ]),
-      )
+      await vi.waitFor(() => expect(asked).toBeGreaterThan(0))
+      await settled()
+      expect(h.diagnostics()).toMatchObject(said)
       expect((await read(h)).compactionRequest).toBe(operationId('compact-1'))
+      expect(await opened(h)).toEqual([])
     }
   })
 

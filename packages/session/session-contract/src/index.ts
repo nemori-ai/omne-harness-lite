@@ -174,7 +174,6 @@ export type {
   GuardCommand,
   MutationName,
   ScopeReleasePort,
-  CompactionRunStart,
   ScopeReleaseReadback,
   SessionCallControl,
   SessionCallStates,

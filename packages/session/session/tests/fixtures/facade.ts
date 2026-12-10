@@ -34,6 +34,7 @@ const CALLER: Readonly<Record<SessionCommand['kind'], SessionCallerClass>> = {
   setResident: 'intake',
   recordCommand: 'intake',
   requestCompaction: 'intake',
+  startCompaction: 'coordinator',
   endCompaction: 'coordinator',
   configureAutoArchive: 'intake',
   considerAutoArchive: 'maintainer',

@@ -307,6 +307,7 @@ export function createFaces<P>(
     setResident: mutation('setResident'),
     recordCommand: mutation('recordCommand'),
     requestCompaction: mutation('requestCompaction'),
+    startCompaction: mutation('startCompaction'),
     configureAutoArchive: mutation('configureAutoArchive'),
     considerAutoArchive: mutation('considerAutoArchive'),
     interrupt: mutation('interrupt'),

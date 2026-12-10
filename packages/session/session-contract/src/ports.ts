@@ -163,11 +163,6 @@ export interface SessionCallStates {
     }>,
   ): Reply<BackgroundCallState>
 }
-export interface CompactionRunStart {
-  start(
-    input: Readonly<{ tenant: TenantId; session: SessionId; request: SessionOperationId }>,
-  ): Promise<Outcome<null, SessionFailure>>
-}
 export interface ScopeReleasePort {
   release(
     input: Readonly<{
@@ -211,6 +206,7 @@ export type MutationName =
   | 'setResident'
   | 'recordCommand'
   | 'requestCompaction'
+  | 'startCompaction'
   | 'endCompaction'
   | 'configureAutoArchive'
   | 'considerAutoArchive'

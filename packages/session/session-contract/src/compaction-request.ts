@@ -1,5 +1,19 @@
-import { completeEvidence, entries, invalid, originOf, rejected } from './decision-support.ts'
+import type { MessageId, SystemReminderMessage } from '@omne-harness/message'
+import { noTerms, reminderEntries } from './background-outcome.ts'
+import {
+  completeEvidence,
+  controlSource,
+  entries,
+  invalid,
+  originOf,
+  rejected,
+} from './decision-support.ts'
 import { encodeEntry } from './entries.ts'
+import { compactionInputId, compactionRequestOf } from './compaction-input.ts'
+import type { SessionId, SessionOperationId } from './identity.ts'
+import { admitDerivedOf, type InputSourceName, type IntakeTerms } from './input-sources.ts'
+import { digestOf } from './operations.ts'
+import type { RoutedInput } from './values.ts'
 import { judgeAdvance, type Decision } from './judgments.ts'
 import type { SessionCommand } from './ports.ts'
 import type { WorkSnapshot } from './values.ts'
@@ -65,4 +79,52 @@ export function decideCompactionEnd(
   if (judgment.kind !== 'ok') return rejected(judgment)
   if (!completeEvidence(completion)) return invalid('completion', 'incomplete evidence')
   return entries([encodeEntry({ kind: 'session.compaction-ended', ended }, originOf(completion))])
+}
+
+type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
+const ASKED = 'A compaction of this conversation was asked for.'
+
+export function compactionRequestInput(
+  session: SessionId,
+  request: SessionOperationId,
+  source: InputSourceName,
+): Ordinary {
+  const of = compactionRequestOf(session, request)
+  const id = digestOf(['compaction-request', session, request]).slice(0, 32)
+  const visibility = { toHuman: true, toModel: false }
+  const block = { kind: 'text', id: `blk_${id}`, visibility, text: ASKED }
+  return {
+    kind: 'ordinary',
+    input: compactionInputId(session, request),
+    source,
+    message: {
+      id: `msg_${id}` as MessageId,
+      role: 'system_reminder',
+      blocks: [block as SystemReminderMessage['blocks'][number]],
+    },
+    origin: {
+      owner: 'session-compaction-request',
+      record: request,
+      revision: '1',
+      digest: `sha256:${digestOf(of)}`,
+    },
+  }
+}
+
+export function decideCompactionStart(
+  snapshot: WorkSnapshot,
+  command: Extract<SessionCommand, { kind: 'startCompaction' }>,
+  terms: IntakeTerms | undefined,
+): Decision {
+  const { request, operation } = command.input
+  if (snapshot.lifecycle === 'archived') return rejected({ kind: 'archived' })
+  if (snapshot.frozen !== null) return rejected({ kind: 'frozen', verdict: snapshot.frozen })
+  if (snapshot.compactionRequest !== request)
+    return rejected({ kind: 'changed', revision: snapshot.revision })
+  if (snapshot.run.kind === 'active') return rejected({ kind: 'run-active' })
+  const source = admitDerivedOf(terms?.derived, 'compaction-request', {})
+  if (source === null) return rejected(noTerms('a compaction request'))
+  const input = compactionRequestInput(snapshot.session, request, source.name)
+  const written = reminderEntries(snapshot, input, source, originOf(controlSource(operation)))
+  return { kind: 'entries', entries: written, admitted: [input] }
 }

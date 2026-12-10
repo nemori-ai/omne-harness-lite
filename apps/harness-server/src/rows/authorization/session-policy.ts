@@ -146,6 +146,13 @@ export const SESSION_POLICY = Object.freeze({
     ),
     deny(OUTSIDE_MATRIX),
   ),
+  startCompaction: row(
+    deny(NO_SOURCE),
+    member(
+      'packages/session/SPEC.md「压缩采用与有效历史」：没有在跑的一轮而要求还在时，以系统主体开一个只做压缩的 Run。协调者提交，会话在同一次提交里派生那条系统来源的输入',
+    ),
+    deny(OUTSIDE_MATRIX),
+  ),
   endCompaction: row(
     deny(NO_SOURCE),
     member(

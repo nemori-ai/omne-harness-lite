@@ -107,6 +107,7 @@ const UNIMPLEMENTED_MANAGEMENT = {
   setResident: unimplemented,
   recordCommand: unimplemented,
   requestCompaction: unimplemented,
+  startCompaction: unimplemented,
   configureAutoArchive: unimplemented,
   considerAutoArchive: unimplemented,
   interrupt: unimplemented,

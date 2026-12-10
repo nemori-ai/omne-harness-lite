@@ -23,7 +23,7 @@ export function assemblyOutcome(
         input.previous.enteredCompaction) ||
       input.transition !== null,
     overBudget: verdict.kind === 'needs-compaction',
-    requested: input.compactionRequested === true,
+    requested: input.compactionRequested === true && candidate.preparation.rows.length > 0,
     prefixChange: prefixChangeOf(coverage.prefixBreak, input.continuedEntry),
     reloadPercent,
   })

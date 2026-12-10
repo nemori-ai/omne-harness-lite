@@ -144,6 +144,7 @@ export type InputProvenance = Readonly<{
   background?: Readonly<{ call: string; ended: string }>
   live?: LoopData
   said?: LoopData
+  asks?: 'compaction'
 }>
 export type SourceReachAnswer = 'unreachable' | 'waiting'
 export interface AgentJournalReading<P> {

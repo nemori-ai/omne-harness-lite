@@ -2416,6 +2416,7 @@ export type InputProvenance = Readonly<{
     }>;
     live?: LoopData;
     said?: LoopData;
+    asks?: 'compaction';
 }>;
 export type SourceReachAnswer = 'unreachable' | 'waiting';
 export interface AgentJournalReading<P> {

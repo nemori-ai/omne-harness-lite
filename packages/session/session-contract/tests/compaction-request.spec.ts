@@ -5,9 +5,11 @@ import {
   type CompactionRequestQuestion,
 } from '../src/compaction-request.ts'
 import { decodeEntry } from '../src/entries.ts'
+import { judgeRunStart } from '../src/judgments.ts'
 import type { CompactionEnded } from '../src/values.ts'
 import { evidence, operationId, succeeded } from '@omne-harness/session-contract/testing'
-import { open, participation } from './scene.ts'
+import { expectedRevision } from '../src/judgments.ts'
+import { open, participation, scene } from './scene.ts'
 
 type Scene = Awaited<ReturnType<typeof open>>
 
@@ -197,6 +199,100 @@ describe('the compaction request a session holds', () => {
     expect(decodeEntry(row)).toEqual({
       ok: { kind: 'session.compaction-ended', ended: ended('nothing-to-compact', 'budget') },
     })
+  })
+
+  const start = (s: Scene, operation: string, asked: string) =>
+    s.commit({
+      kind: 'startCompaction',
+      input: { ...s.base, operation: operationId(operation), request: operationId(asked) },
+    })
+
+  const idle = async (extra: Parameters<typeof scene>[0] = {}) => {
+    const s = scene(extra)
+    await s.create()
+    return s
+  }
+
+  it('is opened by one input the session derives: a reminder for the person only, that wakes a run', async () => {
+    const s = await idle()
+    succeeded(await request(s, 'ask-1'), 'ask-1')
+    const before = kinds(s).length
+    succeeded(await start(s, 'start-1', 'ask-1'), 'start-1')
+    expect(kinds(s).slice(before)).toEqual(['message.system_reminder', 'intake.routed'])
+    const rows = s.port.controls.entriesOf(s.access.tenant, s.access.session).slice(before)
+    const [reminder, routed] = rows.map(row => decodeEntry(row))
+    if (reminder === undefined || !('ok' in reminder)) throw new Error('no reminder')
+    if (reminder.ok.kind !== 'message.system_reminder') throw new Error('not a reminder')
+    expect(reminder.ok.message.blocks.map(block => block.visibility)).toEqual([
+      { toHuman: true, toModel: false },
+    ])
+    // Nobody's words: the system's trusted entry, outside the budget of ordinary inputs.
+    const source = {
+      wakes: true,
+      entry: 'trusted',
+      role: 'system_reminder',
+      countsTowardCapacity: false,
+    }
+    expect(routed).toMatchObject({ ok: { kind: 'intake.routed', destination: 'next-run', source } })
+    const work = await s.read()
+    expect(work.compactionRequest).toBe(operationId('ask-1'))
+    expect(judgeRunStart(work, 'interactive')).toMatchObject({ kind: 'eligible' })
+    // The same request is the same input: sent again, the first receipt answers and nothing is written.
+    const again = kinds(s).length
+    succeeded(await start(s, 'start-1', 'ask-1'), 'start-1 again')
+    expect(kinds(s)).toHaveLength(again)
+  })
+
+  const finish = async (s: Scene, operation: string) => {
+    const { run } = await s.active()
+    const expected = expectedRevision(await s.read(), 'finishRun')
+    const bounded = { kind: 'uninterpretable' as const, evidence: evidence(`${operation}/bounded`) }
+    const input = { ...s.base, operation: operationId(operation), run: run.run, expected, bounded }
+    succeeded(await s.commit({ kind: 'finishRun', input }), operation)
+  }
+
+  it('is consumed where the run it opened ends without a compaction: that run only compacts', async () => {
+    const s = await idle()
+    succeeded(await request(s, 'ask-1'), 'ask-1')
+    succeeded(await start(s, 'start-1', 'ask-1'), 'start-1')
+    await s.start()
+    expect((await s.read()).compactionRequest).toBe(operationId('ask-1'))
+    await finish(s, 'end-1')
+    expect((await s.read()).compactionRequest).toBeUndefined()
+  })
+
+  it('stays held where a run of other inputs ends without a compaction', async () => {
+    const mixed = await idle()
+    await mixed.accept('words')
+    succeeded(await request(mixed, 'ask-1'), 'ask-1')
+    succeeded(await start(mixed, 'start-1', 'ask-1'), 'start-1')
+    await mixed.start()
+    await finish(mixed, 'end-1')
+    expect((await mixed.read()).compactionRequest).toBe(operationId('ask-1'))
+    const words = await open()
+    succeeded(await request(words, 'ask-1'), 'ask-1')
+    await finish(words, 'end-1')
+    expect((await words.read()).compactionRequest).toBe(operationId('ask-1'))
+  })
+
+  it('is not opened for a request not held, while a run goes on, in an archived session, or without its source', async () => {
+    const none = await idle()
+    const written = (s: Scene) => kinds(s).filter(kind => kind === 'intake.routed').length
+    expect(await start(none, 'start-1', 'ask-1')).toMatchObject({ failure: { kind: 'changed' } })
+    succeeded(await request(none, 'ask-1'), 'ask-1')
+    expect(await start(none, 'start-2', 'ask-2')).toMatchObject({ failure: { kind: 'changed' } })
+    const running = await open()
+    const inputs = written(running)
+    succeeded(await request(running, 'ask-1'), 'ask-1')
+    expect(await start(running, 'start-1', 'ask-1')).toMatchObject({
+      failure: { kind: 'run-active' },
+    })
+    const bare = await idle({ derived: null })
+    succeeded(await request(bare, 'ask-1'), 'ask-1')
+    expect(await start(bare, 'start-1', 'ask-1')).toMatchObject({
+      failure: { kind: 'unavailable' },
+    })
+    expect([none, running, bare].map(written)).toEqual([0, inputs, 0])
   })
 
   it('refuses an ending that is not of the execution advancing the run, or names an ending or a source it does not know', async () => {

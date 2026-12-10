@@ -133,22 +133,29 @@ const reporterOf =
     })
   }
 
-async function startCompaction<P>(
-  dependencies: SessionDependencies<P>,
+const MOVED: ReadonlySet<SessionFailure['kind']> = new Set([
+  'changed',
+  'run-active',
+  'archived',
+  'frozen',
+])
+
+async function compactOnly<P>(
+  scheduling: Scheduling<P>,
+  faces: Faces<P>,
+  report: Report,
   ref: SessionRef,
   request: SessionOperationId,
-  report: Report,
 ): Promise<void> {
-  const port = dependencies.compaction?.current() ?? null
-  if (port === null) return
-  let failure: unknown = null
-  try {
-    const started = await port.start({ ...ref, request })
-    if ('failure' in started) failure = started.failure
-  } catch (error) {
-    failure = messageOf(error)
-  }
-  if (failure !== null) report(ref, 'C2', 'startRun', null, 'compaction-not-started', failure)
+  const coordinator = faces.coordinator.management
+  const principal = await scheduling.principal('coordinator', ref)
+  const operation = deriveSessionOperation({ kind: 'compaction-start', ...ref, request })
+  const started =
+    'failure' in principal
+      ? principal
+      : await coordinator.startCompaction({ principal: principal.ok, ...ref, operation, request })
+  if ('failure' in started && !MOVED.has(started.failure.kind))
+    report(ref, 'C2', 'startRun', null, 'compaction-not-started', started.failure)
 }
 
 const acceptedHandovers = (
@@ -754,7 +761,7 @@ export function createAdvance<P>(
     if (step.kind === 'hand-in') return scheduling.serial(sessionKey(ref), () => handIn(ref))
     if (step.kind === 'open')
       return scheduling.serial(sessionKey(ref), () => openRun(ref, opened, step.opener))
-    if (step.kind === 'compact') return startCompaction(dependencies, ref, step.request, report)
+    if (step.kind === 'compact') return compactOnly(scheduling, faces, report, ref, step.request)
   }
 
   const triggers = new Map<string, { again: boolean }>()
