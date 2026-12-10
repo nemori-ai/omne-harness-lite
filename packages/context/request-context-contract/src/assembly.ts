@@ -9,6 +9,7 @@ import { representLayers } from './assembly-representation.js'
 import { measureLayers } from './assembly-budget.js'
 import { assemblyCoverage } from './assembly-coverage.js'
 import { assemblyOutcome } from './assembly-outcome.js'
+import { previousModelOf } from './previous-model.js'
 import { CHANGES_WHOLE, type ContinuedEntry } from './compaction-verdict.js'
 import { continuationFacts, messageTexts } from './model-input.js'
 import { triggerOf } from './budget.js'
@@ -112,9 +113,10 @@ async function continuedEntryOf<P>(
   const asked = { ...context.access, call: input.adopted.call.call }
   const read = await context.sources.preparation.continued(asked).catch(() => null)
   if (read === null || 'failure' in read || read.ok === null) return undefined
-  // The window is that of the call it continues: this model's own, unless the model is what changed.
+  // The window is that of the call it continues: this model's own, or the one its record tells where the model changed.
   const own = String(input.selection.profile.definition.context.window.provided)
-  const window = read.ok.window ?? (reason === 'model-changed' ? null : own)
+  const before = reason === 'model-changed' ? (previousModelOf(input)?.window ?? null) : own
+  const window = read.ok.window ?? before
   return { alive: read.ok.alive, inputTokens: read.ok.inputTokens, window }
 }
 

@@ -990,6 +990,22 @@ export declare function contradictoryPreparation<P>(input: AssemblyInput<P>, reu
 export declare function prepareStable<P>(input: AssemblyInput<P>, key: PreparedInputKey, rows: readonly HistoryRow[], basis?: ReuseBasis): StablePreparation | AssemblyFailure;
 ```
 
+## 声明文件 `previous-model.d.ts`
+
+```ts
+import type * as M from '@omne-harness/model-contract';
+import type { Adoption } from './refs.js';
+import type { AssemblyInput } from './values.js';
+export type PreviousModel = Readonly<{
+    call: M.ModelCallId;
+    profile: Adoption;
+    route: string;
+    parameters: readonly M.Parameter[];
+    window: string;
+}>;
+export declare function previousModelOf(input: AssemblyInput<unknown>): PreviousModel | null;
+```
+
 ## 声明文件 `projection.d.ts`
 
 ```ts
@@ -1338,6 +1354,11 @@ export declare const coverageSchema: import("@standard-schema/spec").StandardSch
         recipient: string;
         parametersDigest: string;
         replay: 'on' | 'off';
+        sent?: Readonly<{
+            route: string;
+            parameters: readonly import("@omne-harness/model-contract").Parameter[];
+            window: string;
+        }>;
     }>;
     tools: Readonly<{
         direct: readonly string[];
@@ -2056,6 +2077,11 @@ export type Coverage = Readonly<{
         recipient: string;
         parametersDigest: string;
         replay: 'on' | 'off';
+        sent?: Readonly<{
+            route: string;
+            parameters: readonly M.Parameter[];
+            window: string;
+        }>;
     }>;
     tools: Readonly<{
         direct: readonly string[];
@@ -2172,6 +2198,7 @@ export type AssemblyOutcome = Readonly<{
     calledFor: import('./compaction-verdict.js').CompactionSource;
     candidate: RequestCandidate;
     continued?: import('./layers-basis.js').FixedLayers;
+    previousModel?: import('./previous-model.js').PreviousModel;
     goals: readonly Readonly<{
         metric: M.BudgetCheck['metric'];
         relation: 'at-most';

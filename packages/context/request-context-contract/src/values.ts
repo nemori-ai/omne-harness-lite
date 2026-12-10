@@ -239,6 +239,7 @@ export type Coverage = Readonly<{
     recipient: string
     parametersDigest: string
     replay: 'on' | 'off'
+    sent?: Readonly<{ route: string; parameters: readonly M.Parameter[]; window: string }>
   }>
   tools: Readonly<{ direct: readonly string[]; programmatic: readonly string[]; digest: string }>
   conditions: ConditionsEvidence
@@ -362,6 +363,7 @@ export type AssemblyOutcome =
       calledFor: import('./compaction-verdict.js').CompactionSource
       candidate: RequestCandidate
       continued?: import('./layers-basis.js').FixedLayers
+      previousModel?: import('./previous-model.js').PreviousModel
       goals: readonly Readonly<{
         metric: M.BudgetCheck['metric']
         relation: 'at-most'

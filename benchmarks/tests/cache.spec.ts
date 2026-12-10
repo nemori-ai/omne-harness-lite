@@ -1198,6 +1198,23 @@ describe('the cache suite', () => {
         reasons: ['compaction'],
       },
       {
+        name: 'model switch over a long history',
+        reloadShare: '10',
+        trigger: '60',
+        acts: [
+          ...Array.from({ length: 7 }, () => round([], 100_000)),
+          {
+            kind: 'command',
+            args: ['select-model', '--model', 'anthropic/claude-sonnet-5.5'],
+            makes: 'first',
+          },
+          round([]),
+          round([]),
+        ],
+        reaches: ['the summary of a compaction'],
+        reasons: [],
+      },
+      {
         name: 'condition flips',
         acts: [round([]), { kind: 'goal', examiner: { chain: 'examiner', event: 'first' } }],
         reaches: [],
@@ -1459,7 +1476,11 @@ describe('the labs a run of the cache suite starts', () => {
         .filter(lab => lab.reloadShare !== undefined || lab.trigger !== undefined)
         .map(lab => [lab.reloadShare, lab.trigger, lab.scenarios.map(each => each.name)]),
     ).toEqual([
-      ['10', '60', ['reload over a long history', 'manual compaction']],
+      [
+        '10',
+        '60',
+        ['reload over a long history', 'manual compaction', 'model switch over a long history'],
+      ],
       [undefined, '60', ['reload over a long history, under the share']],
     ])
   })
@@ -1480,11 +1501,11 @@ describe('the labs a run of the cache suite starts', () => {
 
   it('are three for the short tier: the scenario that leaves an image out and the one with a long history run alone', () => {
     const short = (CACHE.plan('short').workload as { scenarios: Scenario[] }).scenarios
-    const alone = ['image left out', 'manual compaction']
+    const alone = ['image left out', 'manual compaction', 'model switch over a long history']
     expect(labsOf(short).map(lab => lab.scenarios.map(each => each.name))).toEqual([
       short.map(each => each.name).filter(name => !alone.includes(name)),
       ['image left out'],
-      ['manual compaction'],
+      ['manual compaction', 'model switch over a long history'],
     ])
   })
 })

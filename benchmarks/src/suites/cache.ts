@@ -703,8 +703,7 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   {
     name: 'model switch',
     // Another model is another receiver: its first request continues nothing, and what the model before left
-    // is neither read nor lost. Once a change of the beginning compacts first (C19 of #2160) and the session is
-    // long enough, a summary request to the model before comes in between.
+    // is neither read nor lost. These rounds are under the share that calls for a compaction first.
     acts: [
       round(LISTING),
       { kind: 'command', args: ['select-model', '--model', OTHER_MODEL], makes: 'first' },
@@ -899,6 +898,21 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
     ],
     reaches: [SUMMARY_LABEL],
     reasons: ['compaction'],
+  },
+  {
+    name: 'model switch over a long history',
+    // A change of the model compacts first as a reload does (C19 of #2160). The summary request goes to the model
+    // before and reads everything that model holds; a summary sent to the model after would read nothing, as each
+    // model has a cache of its own. The first request to the model after writes only what the compaction left.
+    ...LONG_HISTORY,
+    acts: [
+      ...long(LONG_ROUNDS),
+      { kind: 'command', args: ['select-model', '--model', OTHER_MODEL], makes: 'first' },
+      PLAIN,
+      PLAIN,
+    ],
+    reaches: [SUMMARY_LABEL],
+    reasons: [],
   },
   {
     name: 'condition flips',

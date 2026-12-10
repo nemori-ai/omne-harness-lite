@@ -24,6 +24,7 @@ import {
   type RequestCandidate,
 } from '@omne-harness/request-context-contract'
 import { canonical, digest } from './records.ts'
+import type { FollowedModel } from './previous-model.ts'
 import { failureOfAssembly, selectedModel, unavailable } from './translate.ts'
 
 type Prepare<P> = Parameters<RequestPreparation<P>['prepare']>[0]
@@ -51,8 +52,10 @@ export async function freezeCompaction<P>(
   need: Need,
   source: HistorySource<P>,
   store: CompactionInputStore<P>,
+  followed: FollowedModel | null = null,
 ) {
   const access = { principal: input.principal, tenant: input.tenant }
+  const profile = followed?.resolution ?? input.selection.resolution
   const context = await source.compactionContext({ access, evidence: history, coverTo: null })
   if (context.kind !== 'context') {
     const failure: Failure =
@@ -121,12 +124,12 @@ export async function freezeCompaction<P>(
         protected: window.open.filter(ref => visible.has(ref)),
       },
       frame: frameOf(need) ?? representation.frame,
-      ...continuesOf(need.candidate.assembled),
+      ...continuesOf(need.candidate.assembled, followed),
       target: {
-        profile: input.selection.resolution,
-        parameters: input.selection.parameters,
+        profile,
+        parameters: followed?.parameters ?? input.selection.parameters,
         representation: candidate.continuation.projection,
-        measurement: input.selection.resolution.profile.definition.meter,
+        measurement: profile.profile.definition.meter,
         goals: need.goals,
       },
     },
@@ -141,7 +144,9 @@ function frameOf(need: Need) {
     : { system: kept.prompt.blocks, tools: kept.declarations.direct }
 }
 
-function continuesOf(assembled: M.AssembledModelInput) {
+// A summary request sent to the model before continues the call before as it was: nothing of it changed.
+function continuesOf(assembled: M.AssembledModelInput, followed: FollowedModel | null) {
+  if (followed !== null) return { continues: { call: followed.call, change: 'none' as const } }
   return assembled.continues === null
     ? {}
     : { continues: { call: assembled.continues, change: assembled.change } }

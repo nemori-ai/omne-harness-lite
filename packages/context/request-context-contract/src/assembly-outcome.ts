@@ -1,4 +1,5 @@
 import { CHANGES_WHOLE, compactionVerdictOf, prefixChangeOf } from './compaction-verdict.js'
+import { previousModelOf } from './previous-model.js'
 import type { AssemblyInput, AssemblyResult, RequestCandidate, FitVerdict } from './values.js'
 /** This preparation went through a compaction already: the caller says so, the one before did, or it resumes over one. */
 const entered = (input: AssemblyInput<unknown>): boolean =>
@@ -10,6 +11,12 @@ const entered = (input: AssemblyInput<unknown>): boolean =>
 function continuedOf(input: AssemblyInput<unknown>, reason: string) {
   const kept = input.adopted?.layers
   return CHANGES_WHOLE.includes(reason) && kept?.kind === 'read' ? { continued: kept.layers } : {}
+}
+
+/** The model a summary request goes to in place of this one: that of the call before, where the model is what changed. */
+function previousOf(input: AssemblyInput<unknown>, reason: string) {
+  const previous = reason === 'model-changed' ? previousModelOf(input) : null
+  return previous === null ? {} : { previousModel: previous }
 }
 
 export function assemblyOutcome(
@@ -50,6 +57,7 @@ export function assemblyOutcome(
       candidate: { ...candidate, verdict },
       goals,
       ...continuedOf(input, coverage.prefixBreak),
+      ...previousOf(input, coverage.prefixBreak),
     }
   return {
     kind: input.beforeModelCall === null ? 'candidate-before-extension' : 'candidate-fixable',

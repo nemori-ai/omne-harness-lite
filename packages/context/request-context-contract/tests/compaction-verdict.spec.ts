@@ -261,20 +261,29 @@ describe('an assembly whose system prompt changed since the call it continues', 
 
   // The same change, with the entry as Model tells it of the call the request continues.
   type Told = M.ContinuedEntryFacts | null | Readonly<{ failure: M.ModelFailure }>
-  async function toldByModel(continued: (call: string) => Told, other?: string) {
+  type Switched = Readonly<{ model?: string; sent?: false; window?: string; requested?: true }>
+  async function toldByModel(continued: (call: string) => Told, over: Switched = {}) {
     const f = withLine('40')
     const before = { ...f.input, promptContributions: contributed('1', 'You review code.') }
     const first = await assemble(before, f.ports, f.policies)
     if (first.kind !== 'candidate-before-extension') throw new Error(first.kind)
-    const adopted = adoptedOf(first.candidate)
+    const made = adoptedOf(first.candidate)
+    const { sent, ...told } = made.coverage.model
+    if (sent === undefined) throw new Error('the record tells nothing of its model')
+    const kept =
+      over.sent === false
+        ? told
+        : { ...told, sent: { ...sent, window: over.window ?? sent.window } }
+    const adopted = { ...made, coverage: { ...made.coverage, model: kept } }
     const to = before.selection.recipient
     const after = {
       ...before,
       adopted,
       promptContributions: contributed('2', 'You review code with care.'),
-      ...(other === undefined
+      ...(over.model === undefined
         ? {}
-        : { selection: { ...before.selection, recipient: { ...to, model: other } } }),
+        : { selection: { ...before.selection, recipient: { ...to, model: over.model } } }),
+      ...(over.requested === true ? { compactionRequested: true as const } : {}),
     }
     const asked: string[] = []
     const ports = {
@@ -313,16 +322,59 @@ describe('an assembly whose system prompt changed since the call it continues', 
     expect(little.result.kind).toBe('candidate-before-extension')
   })
 
-  it('tells no share where the model is what changed and Model tells no window: the window of the new model is not that of the call', async () => {
+  // The model changed: the share is taken over the window of the model the call went to, as its record tells it.
+  const whole = (own: string) => () => ({ alive: true, inputTokens: own, window: null })
+
+  it('takes the window the record of the call tells where the model is what changed, and hands on the model it went to', async () => {
     const probe = await toldByModel(() => null)
-    const told = () => ({ alive: true, inputTokens: probe.own, window: null })
-    const switched = await toldByModel(told, 'another-model')
-    if (!('candidate' in switched.result)) throw new Error(switched.result.kind)
+    const switched = await toldByModel(whole(probe.own), { model: 'another-model' })
+    if (switched.result.kind !== 'needs-compaction') throw new Error(switched.result.kind)
     expect(switched.result.candidate.coverage.prefixBreak).toBe('model-changed')
-    expect(switched.result.kind).toBe('candidate-before-extension')
+    expect(switched.result.calledFor).toBe('before-prefix-change')
     expect(switched.asked).toEqual([switched.call])
-    const known = await toldByModel(() => ({ ...told(), window: probe.own }), 'another-model')
-    expect(known.result).toMatchObject({ calledFor: 'before-prefix-change' })
+    expect(switched.result.previousModel).toEqual({
+      call: switched.call,
+      profile: switched.result.candidate.coverage.model.profile,
+      route: 'route',
+      parameters: [],
+      window: probe.own,
+    })
+    const under = await toldByModel(() => ({ alive: true, inputTokens: '1', window: null }), {
+      model: 'another-model',
+    })
+    expect(under.result.kind).toBe('candidate-before-extension')
+  })
+
+  it('tells no share where the record of the call tells no window: one written before it told them', async () => {
+    const probe = await toldByModel(() => null)
+    const older = await toldByModel(whole(probe.own), { model: 'another-model', sent: false })
+    if (!('candidate' in older.result)) throw new Error(older.result.kind)
+    expect(older.result.candidate.coverage.prefixBreak).toBe('model-changed')
+    expect(older.result.kind).toBe('candidate-before-extension')
+  })
+
+  it('does not go back to a model whose window is above that of the model the request is for', async () => {
+    const probe = await toldByModel(() => null)
+    const wider = String(Number(probe.own) + 1)
+    const smaller = await toldByModel(whole(wider), { model: 'another-model', window: wider })
+    expect(smaller.result.kind).toBe('candidate-before-extension')
+    const equal = await toldByModel(whole(probe.own), { model: 'another-model', window: probe.own })
+    expect(equal.result).toMatchObject({ calledFor: 'before-prefix-change' })
+  })
+
+  it('hands on no model where the model stays, and none where it changed and its record tells none', async () => {
+    const stays = await toldByModel(() => ({ alive: true, inputTokens: '400', window: '1000' }))
+    expect(stays.result.kind).toBe('needs-compaction')
+    expect(stays.result).not.toHaveProperty('previousModel')
+    const asked = { model: 'another-model', sent: false, requested: true } as const
+    const older = await toldByModel(() => null, asked)
+    expect(older.result).toMatchObject({ kind: 'needs-compaction', calledFor: 'requested' })
+    expect(older.result).not.toHaveProperty('previousModel')
+    const known = await toldByModel(() => null, { model: 'another-model', requested: true })
+    expect(known.result).toMatchObject({
+      calledFor: 'requested',
+      previousModel: { route: 'route' },
+    })
   })
 
   it('does not compact where Model answers a failure for that call', async () => {
