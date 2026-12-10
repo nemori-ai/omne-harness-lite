@@ -3,7 +3,7 @@
 用法：python -I select.py <候选目录> <每领域上限> <输出.jsonl> [<子领域权重.json>]
 
 规则：
-1. 只收过了机械自检的候选（<来源>.validated.jsonl 里 ok 的）。
+1. 只收过了机械自检的候选（<来源>.validated.jsonl 里 ok 的），并跳过标注审查后裁定去掉的（同目录 adjudication.json 的 drop）。
 2. 领域的名额按子领域分：给了权重就按权重（取自商业产品调研），没给就平分；一个子领域用不满的分给别的。
 3. 子领域内按来源平分，一个来源在一个子领域里至多拿领域上限的一半（同一来源出自同一种做法，彼此相关；同 compaction 的 SOURCE_CAP）。
 4. 来源内每个同源组至多一条、每个模板家族至多领域上限的五分之一（同模板派生的题彼此相关，H 路）；家族内先在语言之间轮、同一语言里再在起点距离档之间轮，次序由固定种子定。
@@ -16,6 +16,7 @@ import sys
 from collections import defaultdict
 
 SEED = "official-tools-use-select-2026-12-10"
+DROPPED = json.loads((pathlib.Path(__file__).resolve().parent / "adjudication.json").read_text(encoding="utf-8"))["drop"]
 
 
 def rank(sample_id):
@@ -43,7 +44,7 @@ def load(folder):
                 continue
             sample = json.loads(line)
             v = verdicts.get(sample["id"])
-            if v is None or not v.get("ok"):
+            if v is None or not v.get("ok") or sample["id"] in DROPPED:
                 continue
             sample["d0"] = v.get("d0")
             sample["dag"] = v.get("dag")

@@ -262,8 +262,13 @@ def oracle_steps(sample):
     shop = _shop(sample)
     product = shop.items[goal["asin"]]
     query = goal["instruction_text"].split(", and price lower than")[0]
-    steps = [{"tool": "search_products", "args": {"query": query}},
-             {"tool": "view_product", "args": {"asin": goal["asin"]}}]
+    steps = [{"tool": "search_products", "args": {"query": query}}]
+    # 目标不在第 1 页时逐页翻到它所在的那页：agent 不翻页就见不到它的编号（标注审查指出，2026-12-10）。
+    found = [p["asin"] for p in shop.search(query.lower().split(" "))]
+    if goal["asin"] in found:
+        for page in range(2, found.index(goal["asin"]) // 10 + 2):
+            steps.append({"tool": "search_products", "args": {"query": query, "page": page}})
+    steps.append({"tool": "view_product", "args": {"asin": goal["asin"]}})
     for option in _goal_options(goal):
         name, value = _option_choice(product, option)
         if name is not None:

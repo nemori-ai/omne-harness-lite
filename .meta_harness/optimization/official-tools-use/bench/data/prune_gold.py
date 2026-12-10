@@ -6,6 +6,7 @@
   而前面已经有一页是空的。第一个空页留着：agent 靠它才知道列表到头了；
 - 与前面某一步一字不差的读（同一个接入点、同一个工具、同样的参数），且两次之间状态没变。
 空的读本身不去掉：查无此人（利益冲突检查里登记簿搜不到）正是要靠这一次读才知道的（标注批次指出过）。
+另外按内容去掉标注审查后裁定多余的步（同目录 adjudication.json 的 drop_steps，例如来源金标准里查一个不存在的商品）。
 状态变了的一步一律保留；读的结果拿去做了计算的也保留（不做「结果有没有被用到」的推断，那会误删求和、计数用到的读）。
 
 用法：python -I prune_gold.py <世界> <样本.jsonl> <输出.jsonl>
@@ -22,6 +23,11 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 EMPTY = ("[]", "{}", "", "null", "None", '""')
 PAGING = ("page_index", "page", "offset", "cursor", "after", "start")
+DROP_STEPS = json.loads((HERE / "adjudication.json").read_text(encoding="utf-8")).get("drop_steps", {})
+
+
+def canonical(step):
+    return json.dumps(step, ensure_ascii=False, sort_keys=True)
 
 
 def load_world(name):
@@ -107,6 +113,12 @@ def main():
                 import mech_gold  # 同一套生成规则：每个接入点第一次用之前搜一次
                 owners = owners_cache.get(world_name) or owners_cache.setdefault(world_name, mech_gold.endpoint_index(world, sample))
                 steps = mech_gold.path_of(pruned, owners)
+                unwanted = {canonical(x) for x in DROP_STEPS.get(sample["id"], [])}
+                if unwanted:
+                    found = {canonical(x) for x in steps} & unwanted
+                    if found != unwanted:
+                        raise SystemExit(f"{sample['id']}: adjudication.json 的 drop_steps 有步在路径里找不到，先核对")
+                    steps = [x for x in steps if canonical(x) not in unwanted]
                 report["samples"] += 1
                 report["steps_before"] += len(gold["steps"])
                 report["steps_after"] += len(steps)
