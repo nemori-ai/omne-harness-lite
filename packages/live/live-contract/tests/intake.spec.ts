@@ -21,6 +21,13 @@ describe('an entry of an input source (C7)', () => {
   it('takes text alone, originals alone, both, from none to eight originals, with or without wake', () => {
     expect(INTAKE_CONTENTS_MOST).toBe(8)
     const taken = [
+      {
+        text: 'a map',
+        contents: [
+          { ...ref('a'), bytes: '0' },
+          { ...ref('b'), bytes: '1048576' },
+        ],
+      },
       { text: 'a map' },
       { text: '', contents: [ref('a')] },
       { text: 'a map', contents: refs(8) },
@@ -47,6 +54,20 @@ describe('an entry of an input source (C7)', () => {
         'content 1 of the entry is no reference',
       ],
       [{ text: 'a', wake: 'yes' }, 'wake of the entry is no boolean'],
+      ...[
+        'a reference',
+        [ref('a')],
+        { ...ref('a'), storage: '' },
+        { ...ref('a'), key: undefined },
+        { ...ref('a'), mediaType: 7 },
+        { ...ref('a'), digest: '' },
+        { ...ref('a'), bytes: 12 },
+        { ...ref('a'), bytes: '12 bytes' },
+        { ...ref('a'), bytes: '012' },
+      ].map((wrong): [unknown, string] => [
+        { text: 'a', contents: [wrong] },
+        'content 1 of the entry is no reference',
+      ]),
       [
         { text: 'a', content: ref('a') },
         'the entry names content; an entry names contents, a list of references',
