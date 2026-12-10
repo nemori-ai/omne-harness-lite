@@ -13,6 +13,7 @@ import {
   mine,
   whenQuiet,
   never,
+  readPriorContext,
   unknown,
   type Facts,
 } from './job-in-session.ts'
@@ -52,15 +53,39 @@ function blockOf({ standing, goal }: Facts): string | null {
   return standing.quiet ? null : BUSY
 }
 
+function existingSessionAcceptance(
+  calls: ExecutorCalls,
+): NonNullable<ScheduleJobExecutor['accepts']> {
+  const judged = acceptanceOf(calls, refusalOf)
+  return async (work, owner) => {
+    const answer = await judged(work, owner)
+    if (answer.kind !== 'accepted' || owner.kind !== 'tenant') return answer
+    const session =
+      work.kind === 'agent' && work.session.mode === 'existing' ? work.session.sessionRef : ''
+    const standing = await calls.sessions
+      .standing({ tenant: owner.tenantId, session })
+      .catch(() => UNAVAILABLE)
+    if (standing.kind !== 'read') return unknown('the session cannot be read now')
+    if (standing.value === null) return { kind: 'refused', reason: ABSENT }
+    return standing.value.usable ? answer : { kind: 'refused', reason: CLOSED }
+  }
+}
+
 /** Carries out agent work in a session that exists: the Job opens a round of its own there by setting its goal, and never joins a round of another. */
 export function createExistingSessionExecutor(calls: ExecutorCalls): ScheduleJobExecutor {
   const { sessions, goals } = calls
   const inSession = jobInSession(calls)
 
   /** Sets the goal of the Job. A round another input opened is not the Job's: the goal just set is cancelled and the Job waits. */
-  async function begin({ ids, work }: Carried) {
+  async function begin({ ids, work }: Carried, priorContext: string | null) {
     const set = await goals
-      .set({ ...at(ids), operation: ids.goal, by: ids.by, draft: work.instruction })
+      .set({
+        ...at(ids),
+        operation: ids.goal,
+        by: ids.by,
+        draft: work.instruction,
+        ...(priorContext === null ? {} : { priorContext }),
+      })
       .catch(() => UNKNOWN)
     if (set.kind === 'refused') {
       const { reason } = set
@@ -84,7 +109,7 @@ export function createExistingSessionExecutor(calls: ExecutorCalls): ScheduleJob
   }
 
   return {
-    accepts: acceptanceOf(calls, refusalOf),
+    accepts: existingSessionAcceptance(calls),
 
     async describe(job) {
       const taken = carried(job)
@@ -114,7 +139,7 @@ export function createExistingSessionExecutor(calls: ExecutorCalls): ScheduleJob
         return { kind: 'started', executionRef: ids.session, running: facts.standing.run !== null }
       if (!facts.standing.usable) return never(CLOSED)
       const block = blockOf(facts)
-      if (block === null) return begin(taken)
+      if (block === null) return begin(taken, await readPriorContext(goals, ids.tenant, job))
       return block === BUSY ? whenQuiet(block) : later(block)
     },
 

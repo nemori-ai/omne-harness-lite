@@ -9,6 +9,7 @@ import {
   observedReadings,
   openGap,
   pausedNote,
+  priorPeriodNote,
   progressSummary,
   STALL_LIMIT,
   validateDraft,
@@ -288,6 +289,60 @@ describe('what a goal says when a round does not simply end', () => {
       ),
     ).toBe(
       'Progress: criteria 1/2 holding (A1 — keep holding); open now 1; round 3. Run each declared command or metric command standalone (not chained with && or ;) so its output and exit code are recorded.',
+    )
+  })
+
+  it('priorPeriodNote summarizes open rows, obstacles, and deliverables only for settled unachieved goals', () => {
+    expect(priorPeriodNote(going.record)).toBeNull()
+    const achieved = seen(recordOf(active('unattended')), DONE)
+    if (achieved.kind !== 'next') throw new Error(achieved.kind)
+    expect(priorPeriodNote(achieved.record)).toBeNull()
+
+    const stalledRecord: GoalRecord = {
+      ...going.record,
+      state: {
+        status: 'settled',
+        attendance: 'unattended',
+        generation: 1,
+        revision: 1,
+        rounds: 4,
+        outcome: { kind: 'stalled' },
+      },
+      progress: {
+        ...NO_PROGRESS,
+        obstacle: { what: 'CHANGELOG 权限只读', tried: ['call-write-1'], exit: null },
+        deliverables: ['dist/home.js'],
+      },
+    }
+    const note = priorPeriodNote(stalledRecord)
+    expect(note).toBe(
+      [
+        'Outcome of prior period: stalled (4 rounds).',
+        'Unclosed from prior period:\n- [A3] 改动说明写进了 CHANGELOG：证据显示没做到（判定）',
+        'Obstacle recorded in prior period: CHANGELOG 权限只读 (tried: call-write-1)',
+        'Deliverables from prior period: dist/home.js',
+      ].join('\n\n'),
+    )
+    expect(
+      priorPeriodNote({
+        ...stalledRecord,
+        state: { ...stalledRecord.state, outcome: { kind: 'cancelled' } },
+      }),
+    ).toBeNull()
+    expect(
+      priorPeriodNote({
+        ...stalledRecord,
+        state: {
+          ...stalledRecord.state,
+          outcome: { kind: 'exit', exit: 'X1', counts: 'failure' },
+        },
+        progress: NO_PROGRESS,
+      }),
+    ).toBe(
+      [
+        'Outcome of prior period: exit X1 (4 rounds).',
+        'Unclosed from prior period:\n- [A3] 改动说明写进了 CHANGELOG：证据显示没做到（判定）',
+      ].join('\n\n'),
     )
   })
 })

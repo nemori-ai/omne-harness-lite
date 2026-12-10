@@ -41,8 +41,35 @@ describe('the identities of a Job in a session that exists', () => {
 })
 
 describe('whether work for a session that exists stands', () => {
-  it('takes a goal body that stands for a goal nobody of the session owns', async () => {
-    expect(await world().existing.accepts?.(there(), OWNER)).toEqual({ kind: 'accepted' })
+  it('takes a goal body that stands for a goal nobody of the session owns, and refuses an absent or closed session', async () => {
+    const w = opened()
+    expect(await w.existing.accepts?.(there(), OWNER)).toEqual({ kind: 'accepted' })
+    expect(await w.existing.accepts?.(there('nowhere'), OWNER)).toEqual({
+      kind: 'refused',
+      reason: 'the session does not exist',
+    })
+    w.at(HERE, { usable: false })
+    expect(await w.existing.accepts?.(there(), OWNER)).toEqual({
+      kind: 'refused',
+      reason: 'the session takes no work any more',
+    })
+    w.faults.standing = true
+    expect(await w.existing.accepts?.(there(), OWNER)).toEqual({
+      kind: 'unknown',
+      reason: 'the session cannot be read now',
+    })
+    expect(await opened().existing.accepts?.(there(), SYSTEM)).toEqual({ kind: 'accepted' })
+  })
+
+  it('carries prior period unclosed summary into the start wake on an existing session', async () => {
+    const w = opened()
+    w.priorNotes.set('sched-9', 'Outcome of prior period: exit X1 (1 rounds).')
+    const periodic = jobOf({ scheduleId: 'sched-9' as never, work: there() })
+    expect(await w.existing.start(periodic)).toMatchObject({ kind: 'started' })
+    expect(w.goalSessions.woken.at(-1)).toMatchObject({
+      kind: 'start',
+      priorContext: 'Outcome of prior period: exit X1 (1 rounds).',
+    })
   })
 
   it.each([

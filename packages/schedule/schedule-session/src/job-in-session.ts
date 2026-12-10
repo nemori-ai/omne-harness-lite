@@ -3,6 +3,7 @@ import type {
   ScheduleExecutionAccount,
   ScheduleExecutorAcceptance,
   ScheduleExecutorInspection,
+  ScheduleExecutorJob,
   ScheduleExecutorStop,
   ScheduleExecutorUnknown,
   ScheduleOwner,
@@ -49,6 +50,18 @@ export function acceptanceOf(calls: ExecutorCalls, refusalOf: Refusal) {
     const reason = refusalOf(work, rules.value)
     return reason === null ? { kind: 'accepted' } : { kind: 'refused', reason }
   }
+}
+
+export async function readPriorContext(
+  goals: ExecutorCalls['goals'],
+  tenant: string,
+  job: Pick<ScheduleExecutorJob, 'scheduleId' | 'jobId'>,
+): Promise<string | null> {
+  if (job.scheduleId === null || goals.priorContext === undefined) return null
+  const prior = await goals
+    .priorContext({ tenant, scheduleId: job.scheduleId, jobId: job.jobId })
+    .catch(() => UNAVAILABLE)
+  return prior.kind === 'read' ? prior.value : null
 }
 
 /** What a Job reads and does in the session it runs in, the same whichever way the session came to be. */

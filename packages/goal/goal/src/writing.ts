@@ -52,6 +52,7 @@ export function createWriting(deps: GoalsDependencies) {
       ...(!implied && record.wake.kind === 'continue'
         ? { progress: progressSummary(body, readings, state) }
         : {}),
+      ...(record.wake.priorContext === undefined ? {} : { priorContext: record.wake.priorContext }),
     }
     const unknown = () => 'unknown' as const
     const answer = await Promise.resolve()

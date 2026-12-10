@@ -34,6 +34,9 @@ export type SessionCalls = Readonly<{
   definition(input: Readonly<{ tenant: string; agent: string }>): Promise<Read<boolean>>
   /** Whether a new session of the tenant can select this DRB now: null when it can, else why not. */
   selectable(input: Readonly<{ tenant: string; drb: string }>): Promise<Read<string | null>>
+  workspace?(
+    input: Readonly<{ tenant: string; workspace: NonNullable<NewSession['workspace']> }>,
+  ): Promise<Read<string | null>>
   create(input: At & Readonly<{ operation: string; creation: CreationOfJob }>): Promise<Created>
   standing(input: At): Promise<Read<SessionStanding | null>>
   cancelRun(
@@ -47,9 +50,20 @@ export type SessionCalls = Readonly<{
 type Goal<T> = Promise<Outcome<T, GoalRefusal>>
 export type GoalCalls = Readonly<{
   read(at: At): Goal<GoalRecord | null>
-  set(at: At & Readonly<{ operation: string; by: string; draft: unknown }>): Goal<GoalRecord>
+  set(
+    at: At &
+      Readonly<{
+        operation: string
+        by: string
+        draft: unknown
+        priorContext?: string | null | undefined
+      }>,
+  ): Goal<GoalRecord>
   command(at: At & Readonly<{ command: 'cancel' | 'abort' }>): Goal<GoalRecord | null>
   rules(input: Readonly<{ tenant: string }>): Promise<Read<JobRules>>
+  priorContext?(
+    input: Readonly<{ tenant: string; scheduleId: string; jobId: string }>,
+  ): Promise<Read<string | null>>
 }>
 export type JobRules = Readonly<{ maxExaminations: number; job: JobAwaited }>
 

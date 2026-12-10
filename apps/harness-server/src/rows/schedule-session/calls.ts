@@ -1,9 +1,21 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
+import { priorPeriodNote } from '@omne-harness/goal-contract'
 import { goalsKey, type GoalsService } from '@omne-harness/goal-cordis-contract/cordis'
 import { GOAL_SOURCES, NO_ENTRY } from '@omne-harness/goal-session'
 import type { JsonValue } from '@omne-harness/json-text'
-import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
+import {
+  accountCodec,
+  tenantCodec,
+  workspaceCodec,
+  type TenantId,
+} from '@omne-harness/legal-identity'
+import {
+  ScheduleIdSchema,
+  type ScheduleCallContext,
+  type ScheduleExecutionRow,
+} from '@omne-harness/schedule-contract'
+import { scheduleQueriesKey } from '@omne-harness/schedule-cordis-contract/cordis'
 import type {
   Created,
   CreationOfJob,
@@ -217,6 +229,12 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
         if (chosen.kind === 'unavailable') return UNAVAILABLE
         return { kind: 'read', value: chosen.kind === 'refused' ? chosen.reason : null }
       },
+      async workspace({ workspace }) {
+        return {
+          kind: 'read',
+          value: placedIn(workspace) === undefined ? 'invalid: workspace: not a workspace' : null,
+        }
+      },
       async create(input) {
         const tenant = legal(input.tenant)
         if (tenant === undefined)
@@ -289,8 +307,75 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
         }
       },
     },
-    goals: { ...goalCallsOf(goals, system), rules: ({ tenant }) => jobRulesOf(ctx, tenant) },
+    goals: {
+      ...goalCallsOf(goals, system),
+      rules: ({ tenant }) => jobRulesOf(ctx, tenant),
+      priorContext: input => priorContextOf(ctx, goals, system, input),
+    },
   }
+}
+
+function ownerCallContext(tenantRef: string, request: string): ScheduleCallContext | undefined {
+  const tenant = tenantCodec.parse(tenantRef)
+  const account = tenant.ok ? accountCodec.encode(tenant.value.account) : undefined
+  if (!tenant.ok || account === undefined || !account.ok) return undefined
+  const owner = { kind: 'tenant' as const, tenantId: tenantRef, ownerId: account.value }
+  return {
+    principalRef: 'schedule-session/prior',
+    owner,
+    actor: { kind: 'human', actorRef: owner.ownerId },
+    authContextRef: 'schedule-session/prior',
+    requestId: `schedule-session/prior/${request}`,
+    originatingSessionRef: null,
+  }
+}
+
+function latestConcludedPrior(
+  rows: readonly ScheduleExecutionRow[],
+  currentJobId: string,
+): Readonly<{ jobId: string; sessionRef: string }> | null {
+  for (const row of rows) {
+    if (row.kind !== 'slot' || row.job === null || row.job.jobId === currentJobId) continue
+    const { body } = row.job
+    if (
+      body.kind !== 'execution' ||
+      body.executionState !== 'concluded' ||
+      body.executionRef === null
+    )
+      continue
+    return { jobId: row.job.jobId, sessionRef: body.executionRef }
+  }
+  return null
+}
+
+async function priorContextOf(
+  ctx: Context,
+  goals: () => GoalsService | undefined,
+  system: unknown,
+  input: Readonly<{ tenant: string; scheduleId: string; jobId: string }>,
+): ReturnType<NonNullable<ExecutorCalls['goals']['priorContext']>> {
+  const queries = ctx.get(scheduleQueriesKey, false)
+  const parsedId = ScheduleIdSchema.safeParse(input.scheduleId)
+  const callCtx = ownerCallContext(input.tenant, input.jobId)
+  if (queries === undefined || !parsedId.success || callCtx === undefined) return UNAVAILABLE
+  const page = await queries
+    .executions(callCtx, {
+      scheduleId: parsedId.data,
+      from: null,
+      to: null,
+      cursor: null,
+      limit: 20,
+    })
+    .catch(() => undefined)
+  if (page?.kind !== 'ok') return UNAVAILABLE
+  const prior = latestConcludedPrior(page.value.items, input.jobId)
+  if (prior === null) return { kind: 'read', value: null }
+  const read = await goals()?.read({ tenant: input.tenant, subject: system }, prior.sessionRef)
+  if (read === undefined || read.kind !== 'done') return UNAVAILABLE
+  const record = read.value
+  if (record === null || record.history[0]?.operation !== `schedule-job:${prior.jobId}`)
+    return { kind: 'read', value: null }
+  return { kind: 'read', value: priorPeriodNote(record) }
 }
 
 async function jobRulesOf(
@@ -305,13 +390,13 @@ async function jobRulesOf(
 function goalCallsOf(
   goals: () => GoalsService | undefined,
   system: unknown,
-): Omit<ExecutorCalls['goals'], 'rules'> {
+): Omit<ExecutorCalls['goals'], 'rules' | 'priorContext'> {
   return {
     read: async ({ tenant, session }) =>
       (await goals()?.read({ tenant, subject: system }, session)) ?? {
         kind: 'basis-unavailable',
       },
-    set: async ({ tenant, session, operation, by, draft }) =>
+    set: async ({ tenant, session, operation, by, draft, priorContext }) =>
       (await goals()?.write(
         { tenant, subject: system },
         {
@@ -321,6 +406,7 @@ function goalCallsOf(
           proposal: { kind: 'set', draft },
           words: null,
           draftedBy: 'creator',
+          ...(priorContext === undefined ? {} : { priorContext }),
         },
       )) ?? { kind: 'basis-unavailable' },
     command: async ({ tenant, session, command }) =>

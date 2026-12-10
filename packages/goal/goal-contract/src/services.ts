@@ -47,6 +47,7 @@ export type DirectWrite = Readonly<{
   words: string | null
   draftedBy: 'person' | 'creator'
   by: string
+  priorContext?: string | null | undefined
 }>
 
 export type Check = Readonly<{ session: string; call: string; candidate: 'complete' | 'failed' }>

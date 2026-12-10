@@ -7,11 +7,14 @@ const CHECKED =
   'Each time you are about to stop, what you did is checked against this goal. While it is not met and no exit of it came about, you are sent on.'
 
 /** The first input of work on a goal nobody proposed in this session: the goal, and what stopping means under it. */
-export function startText(rendered: string): string {
+export function startText(rendered: string, priorContext?: string): string {
   return [
     'A goal was set for this session. Work on it now.',
     CHECKED,
     `The goal:\n${rendered}`,
+    ...(priorContext === undefined || priorContext === ''
+      ? []
+      : [`Prior period handover:\n${priorContext}`]),
   ].join('\n\n')
 }
 

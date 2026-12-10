@@ -11,6 +11,7 @@ import {
   instructionRefusal,
   jobInSession,
   never,
+  readPriorContext,
   unknown,
 } from './job-in-session.ts'
 import { issuesText } from './outcome.ts'
@@ -40,16 +41,45 @@ function carried(job: ScheduleExecutorJob): Carried | string {
   return refusal ?? { ids, work: job.work as NewWork }
 }
 
-/** Work that selects a DRB stands while the DRB is one a session of the owner can select. */
-function drbAcceptance(calls: ExecutorCalls): NonNullable<ScheduleJobExecutor['accepts']> {
+async function checkNewResources(
+  calls: ExecutorCalls,
+  tenant: string,
+  session: NewWork['session'],
+): Promise<ReturnType<NonNullable<ScheduleJobExecutor['accepts']>> | null> {
+  const agent = session.agentDefinitionRef
+  const found = await calls.sessions.definition({ tenant, agent }).catch(() => UNAVAILABLE)
+  if (found.kind !== 'read')
+    return Promise.resolve(unknown('the Agent definition cannot be read now'))
+  if (!found.value)
+    return Promise.resolve({
+      kind: 'refused',
+      reason: `the tenant has no Agent definition ${agent}`,
+    })
+  if (session.workspace !== null && calls.sessions.workspace !== undefined) {
+    const ws = await calls.sessions
+      .workspace({ tenant, workspace: session.workspace })
+      .catch(() => UNAVAILABLE)
+    if (ws.kind !== 'read') return Promise.resolve(unknown('the workspace cannot be verified now'))
+    if (ws.value !== null) return Promise.resolve({ kind: 'refused', reason: ws.value })
+  }
+  return null
+}
+
+/** Work in a new session stands while its definition, workspace and DRB can be selected by the owner. */
+function newSessionAcceptance(calls: ExecutorCalls): NonNullable<ScheduleJobExecutor['accepts']> {
   const judged = acceptanceOf(calls, refusalOf)
   return async (work, owner) => {
     const answer = await judged(work, owner)
-    const drb =
-      work.kind === 'agent' && work.session.mode === 'new' ? work.session.drbRef : undefined
-    if (answer.kind !== 'accepted' || drb === undefined) return answer
+    if (answer.kind !== 'accepted' || work.kind !== 'agent' || work.session.mode !== 'new')
+      return answer
+    const drb = work.session.drbRef
     if (owner.kind !== 'tenant')
-      return { kind: 'refused', reason: 'work of no tenant selects no DRB' }
+      return drb === undefined
+        ? answer
+        : { kind: 'refused', reason: 'work of no tenant selects no DRB' }
+    const resourceIssue = await checkNewResources(calls, owner.tenantId, work.session)
+    if (resourceIssue !== null) return resourceIssue
+    if (drb === undefined) return answer
     const read = await calls.sessions
       .selectable({ tenant: owner.tenantId, drb })
       .catch(() => UNAVAILABLE)
@@ -64,7 +94,7 @@ export function createNewSessionExecutor(calls: ExecutorCalls): ScheduleJobExecu
   const inSession = jobInSession(calls)
 
   return {
-    accepts: drbAcceptance(calls),
+    accepts: newSessionAcceptance(calls),
 
     async describe(job) {
       const taken = carried(job)
@@ -96,8 +126,15 @@ export function createNewSessionExecutor(calls: ExecutorCalls): ScheduleJobExecu
       if (created.kind === 'unknown') return unknown('whether the session was created is not known')
       if (created.kind === 'refused')
         return { kind: 'notStarted', recoverable: created.recoverable, reason: created.reason }
+      const priorContext = await readPriorContext(goals, ids.tenant, job)
       const set = await goals
-        .set({ ...at(ids), operation: ids.goal, by: ids.by, draft: work.instruction })
+        .set({
+          ...at(ids),
+          operation: ids.goal,
+          by: ids.by,
+          draft: work.instruction,
+          ...(priorContext === null ? {} : { priorContext }),
+        })
         .catch(() => UNKNOWN)
       if (set.kind === 'refused') return never(`goal: ${refusalText(set.reason)}`)
       if (set.kind !== 'done') return unknown('whether the goal was set is not known')

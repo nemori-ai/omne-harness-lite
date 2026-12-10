@@ -20,7 +20,9 @@ const textOf = (wake: Parameters<GoalSessions['wake']>[1]): string => {
     return wake.implied
       ? impliedText(wake.open, wake.left)
       : continueText(wake.open, wake.left, wake.progress)
-  return wake.kind === 'start' ? startText(wake.rendered) : resumeText(wake.rendered)
+  return wake.kind === 'start'
+    ? startText(wake.rendered, wake.priorContext)
+    : resumeText(wake.rendered)
 }
 
 function legalTenantOf(tenant: string) {
