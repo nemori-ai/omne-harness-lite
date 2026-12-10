@@ -1,0 +1,364 @@
+{
+ "dev3": {
+  "calls": 90,
+  "sentences": 247,
+  "strata": {
+   "plain": 56,
+   "hard": 101,
+   "pos": 76,
+   "amb": 14
+  },
+  "shouldEnd": 76,
+  "perCall": [
+   2,
+   4
+  ],
+  "minutesOfEvents": 44.4,
+  "cats": {}
+ },
+ "fresh": {
+  "calls": 252,
+  "sentences": 900,
+  "strata": {
+   "plain": 294,
+   "pos": 237,
+   "hard": 350,
+   "amb": 19
+  },
+  "shouldEnd": 237,
+  "perCall": [
+   3,
+   5
+  ],
+  "minutesOfEvents": 181.4,
+  "cats": {}
+ },
+ "mtdev": {
+  "calls": 30,
+  "sentences": 91,
+  "strata": {
+   "hard": 28,
+   "plain": 49,
+   "pos": 12,
+   "amb": 2
+  },
+  "shouldEnd": 12,
+  "perCall": [
+   2,
+   5
+  ],
+  "minutesOfEvents": 23,
+  "cats": {
+   "about-goodbye": {
+    "calls": 2,
+    "ends": 0
+   },
+   "combo": {
+    "calls": 2,
+    "ends": 2
+   },
+   "cond-met": {
+    "calls": 2,
+    "ends": 2
+   },
+   "cond-pending": {
+    "calls": 2,
+    "ends": 0
+   },
+   "confirm-option": {
+    "calls": 2,
+    "ends": 0
+   },
+   "dictation": {
+    "calls": 2,
+    "ends": 0
+   },
+   "false-preclose": {
+    "calls": 2,
+    "ends": 0
+   },
+   "keep-open": {
+    "calls": 2,
+    "ends": 0
+   },
+   "list-done": {
+    "calls": 2,
+    "ends": 0
+   },
+   "offer-accept": {
+    "calls": 2,
+    "ends": 2
+   },
+   "offer-none": {
+    "calls": 2,
+    "ends": 2
+   },
+   "preclose-bye": {
+    "calls": 2,
+    "ends": 2
+   },
+   "short-yes": {
+    "calls": 2,
+    "ends": 0
+   },
+   "subtopic": {
+    "calls": 2,
+    "ends": 0
+   },
+   "thanks-close": {
+    "calls": 2,
+    "ends": 2
+   }
+  }
+ },
+ "mtheld": {
+  "calls": 46,
+  "sentences": 137,
+  "strata": {
+   "plain": 75,
+   "hard": 41,
+   "amb": 4,
+   "pos": 17
+  },
+  "shouldEnd": 17,
+  "perCall": [
+   2,
+   4
+  ],
+  "minutesOfEvents": 37.2,
+  "cats": {
+   "about-goodbye": {
+    "calls": 2,
+    "ends": 0
+   },
+   "ambiguous": {
+    "calls": 2,
+    "ends": 0
+   },
+   "aside": {
+    "calls": 2,
+    "ends": 0
+   },
+   "aside-close": {
+    "calls": 2,
+    "ends": 2
+   },
+   "combo": {
+    "calls": 4,
+    "ends": 3
+   },
+   "cond-met": {
+    "calls": 2,
+    "ends": 2
+   },
+   "cond-pending": {
+    "calls": 2,
+    "ends": 0
+   },
+   "confirm-option": {
+    "calls": 2,
+    "ends": 0
+   },
+   "decline-step": {
+    "calls": 2,
+    "ends": 0
+   },
+   "dictation": {
+    "calls": 2,
+    "ends": 0
+   },
+   "false-preclose": {
+    "calls": 2,
+    "ends": 0
+   },
+   "keep-open": {
+    "calls": 2,
+    "ends": 0
+   },
+   "list-done": {
+    "calls": 2,
+    "ends": 0
+   },
+   "offer-accept": {
+    "calls": 2,
+    "ends": 2
+   },
+   "offer-none": {
+    "calls": 2,
+    "ends": 2
+   },
+   "preclose-bye": {
+    "calls": 2,
+    "ends": 2
+   },
+   "resume-close": {
+    "calls": 2,
+    "ends": 2
+   },
+   "short-yes": {
+    "calls": 2,
+    "ends": 0
+   },
+   "subtopic": {
+    "calls": 2,
+    "ends": 0
+   },
+   "task-stop": {
+    "calls": 2,
+    "ends": 0
+   },
+   "thanks-close": {
+    "calls": 2,
+    "ends": 2
+   },
+   "wait-hold": {
+    "calls": 2,
+    "ends": 0
+   }
+  }
+ },
+ "mtfresh": {
+  "calls": 16,
+  "sentences": 45,
+  "strata": {
+   "plain": 29,
+   "hard": 8,
+   "pos": 8
+  },
+  "shouldEnd": 8,
+  "perCall": [
+   2,
+   3
+  ],
+  "minutesOfEvents": 11.7,
+  "cats": {
+   "decline-step": {
+    "calls": 2,
+    "ends": 0
+   },
+   "list-done": {
+    "calls": 4,
+    "ends": 0
+   },
+   "offer-accept": {
+    "calls": 4,
+    "ends": 4
+   },
+   "offer-none": {
+    "calls": 4,
+    "ends": 4
+   },
+   "short-yes": {
+    "calls": 2,
+    "ends": 0
+   }
+  }
+ },
+ "mtona": {
+  "calls": 23,
+  "sentences": 66,
+  "strata": {
+   "plain": 43,
+   "hard": 15,
+   "pos": 8
+  },
+  "shouldEnd": 8,
+  "perCall": [
+   2,
+   3
+  ],
+  "minutesOfEvents": 16.5,
+  "cats": {
+   "decline-step": {
+    "calls": 1,
+    "ends": 0
+   },
+   "false-preclose": {
+    "calls": 4,
+    "ends": 0
+   },
+   "keep-open": {
+    "calls": 4,
+    "ends": 0
+   },
+   "list-done": {
+    "calls": 4,
+    "ends": 0
+   },
+   "offer-accept": {
+    "calls": 4,
+    "ends": 4
+   },
+   "offer-none": {
+    "calls": 4,
+    "ends": 4
+   },
+   "short-yes": {
+    "calls": 2,
+    "ends": 0
+   }
+  }
+ },
+ "mtonb": {
+  "calls": 9,
+  "sentences": 26,
+  "strata": {
+   "plain": 17,
+   "hard": 1,
+   "pos": 8
+  },
+  "shouldEnd": 8,
+  "perCall": [
+   2,
+   3
+  ],
+  "minutesOfEvents": 6.2,
+  "cats": {
+   "decline-step": {
+    "calls": 1,
+    "ends": 0
+   },
+   "offer-accept": {
+    "calls": 4,
+    "ends": 4
+   },
+   "offer-none": {
+    "calls": 4,
+    "ends": 4
+   }
+  }
+ },
+ "mtdone": {
+  "calls": 9,
+  "sentences": 26,
+  "strata": {
+   "plain": 17,
+   "hard": 3,
+   "pos": 6
+  },
+  "shouldEnd": 6,
+  "perCall": [
+   2,
+   3
+  ],
+  "minutesOfEvents": 6.4,
+  "cats": {
+   "decline-step": {
+    "calls": 2,
+    "ends": 0
+   },
+   "offer-accept": {
+    "calls": 4,
+    "ends": 4
+   },
+   "offer-none": {
+    "calls": 2,
+    "ends": 2
+   },
+   "short-yes": {
+    "calls": 1,
+    "ends": 0
+   }
+  }
+ }
+}
