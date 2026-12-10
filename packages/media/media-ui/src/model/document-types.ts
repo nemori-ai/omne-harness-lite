@@ -44,3 +44,18 @@ export function kindName(mediaType: string): string {
   const family = mediaType.slice(0, mediaType.indexOf('/'))
   return KIND_NAMES[mediaType] ?? FAMILY_NAMES[family] ?? mediaType
 }
+
+const VIDEO_NAMES: Readonly<Record<string, string>> = {
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+}
+
+/** The video type a file plays as: its own, or for a file kept with no type the one its name tells. */
+export function videoTypeOf(mediaType: string, name: string | undefined): string | null {
+  if (mediaType.startsWith('video/')) return mediaType
+  if (mediaType !== 'application/octet-stream' || name === undefined) return null
+  const at = name.lastIndexOf('.')
+  return at <= 0 ? null : (VIDEO_NAMES[name.slice(at + 1).toLowerCase()] ?? null)
+}

@@ -19,6 +19,7 @@ import {
   createMemoryByteStore,
   createMemoryMediaIndex,
   createScriptedEngine,
+  detectBySignature,
 } from '@omne-harness/media-contract/testing'
 
 function id<T>(
@@ -125,6 +126,7 @@ export function world(
     writeTo: 'memory',
     index,
     image: { probe, fit },
+    detect: detectBySignature,
     clock: { now: () => '2026-10-19T00:00:00.000Z' },
     timer: { after: () => () => undefined },
     maintenance: () => undefined,

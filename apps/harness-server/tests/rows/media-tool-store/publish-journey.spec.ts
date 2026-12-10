@@ -56,7 +56,7 @@ function model(): GatewayScript {
     const request = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
     const lastUser = request.messages.findLastIndex(message => message.role === 'user')
     if (request.messages.slice(lastUser + 1).some(message => message.role === 'tool')) return []
-    const path = /PUBLISH (report\.(?:md|html))/u.exec(
+    const path = /PUBLISH (report\.(?:md|html)|clip\.mp4)/u.exec(
       stringsOf(request.messages[lastUser]?.content).join(' '),
     )?.[1]
     return path === undefined
@@ -125,12 +125,18 @@ it(
         const session = String(bodyOf(created)['session'])
         const directory = join(dirname(tree.storageRoot), 'workspace')
         mkdirSync(directory, { recursive: true })
+        const words = (text: string) => new TextEncoder().encode(text)
+        const clip = new Uint8Array([0, 0, 0, 0x18, ...words('ftypisom'), 0, 0, 2, 0])
         const reports = [
-          ['report.md', '# Immutable report\nVersion one.\n'],
-          ['report.html', '<!doctype html><h1>Immutable report</h1><p>Version one.</p>'],
+          ['report.md', words('# Immutable report\nVersion one.\n'), 'text/markdown'],
+          [
+            'report.html',
+            words('<!doctype html><h1>Immutable report</h1><p>Version one.</p>'),
+            'text/html',
+          ],
+          ['clip.mp4', new Uint8Array([...clip, ...words('isomiso2avc1mp41')]), 'video/mp4'],
         ] as const
-        for (const [index, [name, body]] of reports.entries()) {
-          const bytes = new TextEncoder().encode(body)
+        for (const [index, [name, bytes, mediaType]] of reports.entries()) {
           writeFileSync(join(directory, name), bytes)
           const sent = await tree.cli([
             'send-input',
@@ -153,6 +159,7 @@ it(
           if (file === undefined) throw new Error('missing published file')
           expect(file.visibility).toEqual({ toHuman: true, toModel: false })
           expect(file.ref.digest).toBe(digestOf(bytes))
+          expect(file.ref.mediaType).toBe(mediaType)
           const href = `#omne-file/${encodeURIComponent(file.ref.digest)}/${name}`
           const assistant = entries
             .filter(entry => entry.kind === 'message.assistant')
@@ -201,12 +208,7 @@ it(
           return [content.name, content.ref.bytes, file.block.length > 0, file.message.length > 0]
         })
         expect(named).toEqual(
-          reports.map(([name, body]) => [
-            name,
-            String(new TextEncoder().encode(body).length),
-            true,
-            true,
-          ]),
+          reports.map(([name, bytes]) => [name, String(bytes.length), true, true]),
         )
         const strange = savedClients(tree.port, join(dirname(tree.home), 'other-publisher-reader'))
         expect(

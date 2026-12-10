@@ -55,9 +55,9 @@ describe('Office publication verifies the package without extracting it', () => 
   it.each(types)(
     'accepts a %s package and refuses a different Office document type',
     (type, main) => {
-      expect(matchesMediaType(type, archive([...base, main]))).toBe(true)
-      expect(matchesMediaType(type, archive([...base, 'other.xml']))).toBe(false)
-      expect(matchesMediaType(type, new Uint8Array([0x50, 0x4b, 3, 4]))).toBe(false)
+      expect(matchesMediaType(type, archive([...base, main]), null)).toBe(true)
+      expect(matchesMediaType(type, archive([...base, 'other.xml']), null)).toBe(false)
+      expect(matchesMediaType(type, new Uint8Array([0x50, 0x4b, 3, 4]), null)).toBe(false)
     },
   )
 
@@ -70,6 +70,6 @@ describe('Office publication verifies the package without extracting it', () => 
       archive([...base, main, main]),
       archive([...base, main]).slice(0, -1),
     ])
-      expect(matchesMediaType(type, bytes)).toBe(false)
+      expect(matchesMediaType(type, bytes, null)).toBe(false)
   })
 })

@@ -736,6 +736,45 @@ describe('消息里一块非文字内容', () => {
     expect(screen.getByText('视频 · 3 B')).not.toBeNull()
   })
 
+  it('没有类型的文件名字是视频的也放播放器，交给播放器的类型照名字', async () => {
+    const media = fakeMedia(4)
+    media.stored.set('key-untyped', {
+      mediaType: 'application/octet-stream',
+      bytes: new Uint8Array([1, 2, 3]),
+    })
+    const blobs = keptBlobs()
+    const { shell } = await mounted(media)
+    const file = {
+      ...picture,
+      kind: 'file',
+      id: 'blk_untyped',
+      name: 'fat-fish.mp4',
+      ref: { ...ref, key: 'key-untyped', mediaType: 'application/octet-stream', bytes: '3' },
+      facts: { kind: 'file' },
+    }
+    render(<>{drawn(shell, file)}</>)
+    await settle()
+    expect(document.querySelector('video')?.getAttribute('src')).toBe('blob:made-1')
+    expect(blobs[0]!.type).toBe('video/mp4')
+    expect(screen.getByText('fat-fish.mp4 · 视频 · 3 B')).not.toBeNull()
+  })
+
+  it('没有类型的文件名字不是视频的不放播放器', async () => {
+    const media = fakeMedia(4)
+    const { shell } = await mounted(media)
+    const file = {
+      ...picture,
+      kind: 'file',
+      id: 'blk_bin',
+      name: 'data.bin',
+      ref: { ...ref, key: 'key-bin', mediaType: 'application/octet-stream', bytes: '3' },
+      facts: { kind: 'file' },
+    }
+    render(<>{drawn(shell, file)}</>)
+    await settle()
+    expect(document.querySelector('video')).toBeNull()
+  })
+
   it('语音写时长与大小，旁边是转写；按「播放」之前不读字节，按了读原件交给播放器', async () => {
     const media = fakeMedia(4)
     stored(media)
