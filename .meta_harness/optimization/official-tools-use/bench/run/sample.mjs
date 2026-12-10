@@ -84,6 +84,7 @@ try {
           .filter(l => l.includes('"part":"request"')).length
       : 0
   const stateK = `${dep.dir}-stateK`
+  let lastHistory = 0
   let snapped = false,
     halted = false,
     ended = null
@@ -121,6 +122,12 @@ try {
       writeFileSync(dep.scriptFile, JSON.stringify(stopped(planned.script, planned.last)))
       halted = true
     }
+    // 读历史要起一个 CLI 进程，贵：两秒读一次；便宜的转发计数（读文件）照旧 200 毫秒看一次，交接时的状态快照靠它。
+    if (Date.now() - lastHistory < 2000) {
+      await new Promise(r => setTimeout(r, 200))
+      continue
+    }
+    lastHistory = Date.now()
     const history = dep.d.history('main')
     const runs = history.match(/^#\d+ run\.terminal:.*$/gmu) ?? []
     if (runs.length > turns.ended) {

@@ -237,28 +237,46 @@ export async function deploy(
     throw new Error(`MCP host wrote an unreadable list: ${listFile}`)
   }
 
-  function mount(endpoints) {
-    for (const [name, spec] of Object.entries(endpoints)) {
-      const steps = [
-        [
-          'asset',
-          'create',
-          `mcp:${name}`,
-          '--data',
-          JSON.stringify({ name, transport: 'streamable-http', auth: 'none' }),
-        ],
-        ['setting', 'set', `mcp:${name}`, 'target', '--value', JSON.stringify(spec.target)],
-        ['setting', 'set', `mcp:${name}`, 'program-calls', '--value', 'true'],
-        ['mcp', 'refresh', name],
-      ]
-      for (const args of steps) {
-        const done = d.omne(args)
-        appendFileSync(
-          join(out, 'mount.log'),
-          `${JSON.stringify({ args: args.slice(0, 3), status: done.status, stdout: done.stdout.slice(0, 600), stderr: done.stderr.slice(0, 600) })}\n`,
-        )
-      }
-    }
+  /** 一条 omne 命令，异步：几个接入点同时挂，省下逐条起进程的时间（AppWorld 连干扰工具 17 个接入点、68 条命令）。 */
+  function omneAsync(args) {
+    return new Promise(done => {
+      const child = spawn(process.execPath, [d.cliBin(), ...args], {
+        env: d.env(),
+        cwd: d.dir,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      let stdout = '',
+        stderr = ''
+      child.stdout.on('data', chunk => (stdout += chunk))
+      child.stderr.on('data', chunk => (stderr += chunk))
+      child.on('close', status => done({ status, stdout, stderr }))
+    })
+  }
+
+  async function mount(endpoints) {
+    await Promise.all(
+      Object.entries(endpoints).map(async ([name, spec]) => {
+        const steps = [
+          [
+            'asset',
+            'create',
+            `mcp:${name}`,
+            '--data',
+            JSON.stringify({ name, transport: 'streamable-http', auth: 'none' }),
+          ],
+          ['setting', 'set', `mcp:${name}`, 'target', '--value', JSON.stringify(spec.target)],
+          ['setting', 'set', `mcp:${name}`, 'program-calls', '--value', 'true'],
+          ['mcp', 'refresh', name],
+        ]
+        for (const args of steps) {
+          const done = await omneAsync(args)
+          appendFileSync(
+            join(out, 'mount.log'),
+            `${JSON.stringify({ args: args.slice(0, 3), status: done.status, stdout: done.stdout.slice(0, 600), stderr: done.stderr.slice(0, 600) })}\n`,
+          )
+        }
+      }),
+    )
   }
 
   async function world(sample, state, state0) {
@@ -286,7 +304,7 @@ export async function deploy(
       {},
       join(out, 'world.json'),
     )
-    mount(listed.endpoints)
+    await mount(listed.endpoints)
     return { python, cli, sampleFile, endpoints: Object.keys(listed.endpoints) }
   }
 
@@ -297,7 +315,7 @@ export async function deploy(
       { DISTRACTOR_STATE: state },
       join(out, 'peer.json'),
     )
-    mount(listed.endpoints)
+    await mount(listed.endpoints)
     return Object.keys(listed.endpoints)
   }
 
