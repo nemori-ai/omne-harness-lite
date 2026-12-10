@@ -169,8 +169,6 @@ describe('system features on the release tree', () => {
             (await a['list-features']({ tenant: aTenant } as never)) as Answer,
           )
           expect((listed['items'] as { name: string }[]).map(each => each.name)).toEqual([
-            'drb.idle-check',
-            'drb.settle',
             'test.ping',
           ])
 

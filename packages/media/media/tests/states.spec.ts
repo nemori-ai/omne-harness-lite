@@ -21,6 +21,9 @@ const hold = (w: World, ref: ContentReference, work = 'w1') =>
 const read = (w: World, ref: ContentReference) =>
   w.media.variants.open({ tenant: T1, ref, target: null })
 const sweep = (w: World) => w.media.custody.sweep({ tenant: T1, limit: 10 })
+/** The instant this long after the clock of the world started. */
+const after = (ms: number): string =>
+  new Date(Date.parse('2026-10-19T00:00:00.000Z') + ms).toISOString()
 /** The reference the staged medium of these tests would have, for the states that have none. */
 const wouldBe = (key = '0'.repeat(32)): ContentReference => ({
   storage: 'memory',
@@ -56,7 +59,7 @@ describe('no medium', () => {
     expect(failureOf(await read(world(), wouldBe()))).toBe('invalid-reference')
   })
   it('the sweep has nothing to take', async () => {
-    expect(ok(await sweep(world()))).toEqual({ removed: 0, more: false })
+    expect(ok(await sweep(world()))).toEqual({ removed: 0, more: false, next: null })
   })
 })
 
@@ -108,9 +111,9 @@ describe('an uploading medium', () => {
   it('the sweep leaves it until its upload time is over, then deletes it', async () => {
     const w = await uploading()
     w.advance(59_000)
-    expect(ok(await sweep(w))).toEqual({ removed: 0, more: false })
+    expect(ok(await sweep(w))).toEqual({ removed: 0, more: false, next: after(60_000) })
     w.advance(2_000)
-    expect(ok(await sweep(w))).toEqual({ removed: 1, more: false })
+    expect(ok(await sweep(w))).toEqual({ removed: 1, more: false, next: null })
     expect(w.medium.writes.size).toBe(0)
     expect(failureOf(await append(w, 1, IMAGE.subarray(8)))).toBe('not-found')
   })
@@ -157,9 +160,9 @@ describe('a staged medium', () => {
   it('the sweep leaves it until its staging time is over, then deletes bytes and row', async () => {
     const { w, ref } = await staged()
     w.advance(599_000)
-    expect(ok(await sweep(w))).toEqual({ removed: 0, more: false })
+    expect(ok(await sweep(w))).toEqual({ removed: 0, more: false, next: after(600_000) })
     w.advance(2_000)
-    expect(ok(await sweep(w))).toEqual({ removed: 1, more: false })
+    expect(ok(await sweep(w))).toEqual({ removed: 1, more: false, next: null })
     expect(await w.liveKeys()).toEqual([])
     expect(failureOf(await read(w, ref))).toBe('invalid-reference')
   })
@@ -199,7 +202,7 @@ describe('a held medium', () => {
   it('the sweep never takes it, however late', async () => {
     const { w, ref } = await held()
     w.advance(10 * 600_000)
-    expect(ok(await sweep(w))).toEqual({ removed: 0, more: false })
+    expect(ok(await sweep(w))).toEqual({ removed: 0, more: false, next: null })
     expect(ok(await read(w, ref)).bytes).toEqual(IMAGE)
   })
 })
@@ -211,7 +214,7 @@ describe('a medium being deleted', () => {
     const { ref } = await w.staged(T1, 'up', IMAGE)
     w.advance(601_000)
     w.faults.methods.set('remove', 'unavailable')
-    expect(ok(await sweep(w))).toEqual({ removed: 0, more: false })
+    expect(ok(await sweep(w))).toEqual({ removed: 0, more: true, next: null })
     return { w, ref }
   }
   it('begin with the same upload starts another medium', async () => {
@@ -242,8 +245,32 @@ describe('a medium being deleted', () => {
   it('the sweep goes on deleting: bytes first, then the row', async () => {
     const { w } = await deleting()
     w.faults.methods.delete('remove')
-    expect(ok(await sweep(w))).toEqual({ removed: 1, more: false })
+    expect(ok(await sweep(w))).toEqual({ removed: 1, more: false, next: null })
     expect(await w.liveKeys()).toEqual([])
     expect(ok(await w.index.listDeleting(tenantText(T1), 10))).toEqual([])
+  })
+})
+
+describe('the wake of the maintainer', () => {
+  it('follows each write of a row that expires: the begin of an upload, and its staging', async () => {
+    const w = world()
+    ok(await begin(w))
+    expect(w.woken).toEqual([tenantText(T1)])
+    const staged = world()
+    await staged.staged(T1, 'up', IMAGE)
+    expect(staged.woken).toEqual([tenantText(T1), tenantText(T1)])
+  })
+  it('follows an abandoned upload whose bytes could not be deleted, and not one that was deleted', async () => {
+    const gone = world()
+    ok(await begin(gone))
+    ok(await abandon(gone))
+    expect(gone.woken).toHaveLength(1)
+    const left = world()
+    ok(await begin(left))
+    left.faults.methods.set('remove', 'unavailable')
+    ok(await abandon(left))
+    expect(left.woken).toEqual([tenantText(T1), tenantText(T1)])
+    left.faults.methods.clear()
+    expect(ok(await sweep(left))).toEqual({ removed: 1, more: false, next: null })
   })
 })

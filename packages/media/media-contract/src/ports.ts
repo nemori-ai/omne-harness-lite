@@ -107,6 +107,7 @@ export interface MediaIndex {
     limit: number
   }): PortReply<readonly MediaRow[]>
   listDeleting(tenant: string, limit: number): PortReply<readonly MediaRow[]>
+  earliestExpiry(tenant: string): PortReply<Instant | null>
   dropRow(tenant: string, key: string): PortReply<null>
   recordRepresentation(input: {
     tenant: string

@@ -390,8 +390,11 @@ describe('localOperatorLayer over the bundled distribution', () => {
     )
   })
 
-  it('gives the DRB row the bound of one question to a resource kind, as its schema takes it', () => {
-    expect(drbConfig.parse(configOf(layer, 'drb'))).toEqual({ kindTimeoutMs: 10_000 })
+  it('gives the DRB row the bound of one question to a resource kind, and its schema gives the wait of its maintenance', () => {
+    expect(drbConfig.parse(configOf(layer, 'drb'))).toEqual({
+      kindTimeoutMs: 10_000,
+      retryMs: 300_000,
+    })
   })
 
   it('gives the row that puts deliveries into sessions the least time between two strong units, as its schema takes it', () => {

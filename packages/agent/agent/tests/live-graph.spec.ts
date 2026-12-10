@@ -12,6 +12,7 @@ import {
 } from '@omne-harness/agent-contract'
 import { canonical } from '../src/canonical.ts'
 import { LIVE_LOOP, OFFICIAL_LOOP, OFFICIAL_LOOPS } from '../src/official-loop/index.ts'
+import { HAND_MEDIA_CEILING } from '../src/official-loop/live-graph.ts'
 import {
   BACK_INSTRUCTIONS,
   CLOSES,
@@ -117,14 +118,17 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
 
   it('HandedOnce: the errand is handed with an identity its number gives, the same each time the same record is folded', () => {
     const args = String(NODES['hand']?.['arguments'])
-    const data = { back: 's-1', deleg: 'd1', fresh: 'by train', handed: true, count: 1 }
+    const taken = (deleg: string) => ({ lines: [`${deleg}\nby train`], refs: [] })
+    const data = { back: 's-1', deleg: 'd1', handed: true, count: 1, ...taken('d1') }
     const handed = {
       command: 'message',
       params: { to: 's-1', text: 'd1\nby train', id: 'live-d1' },
     }
     expect(evaluateLoopExpression(args, data)).toEqual({ ok: handed })
     expect(evaluateLoopExpression(args, data)).toEqual({ ok: handed })
-    expect(evaluateLoopExpression(args, { ...data, deleg: 'call id/7' })).toEqual({
+    expect(
+      evaluateLoopExpression(args, { ...data, deleg: 'call id/7', ...taken('call id/7') }),
+    ).toEqual({
       ok: { command: 'message', params: { to: 's-1', text: 'call id/7\nby train', id: 'live-n1' } },
     })
     expect(evaluateLoopExpression(args, { ...data, handed: false })).toEqual({
@@ -132,22 +136,93 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
     })
   })
 
-  it('IntakeBothSides: an entry goes to the session with the references it carries', () => {
-    const args = String(NODES['pass']?.['arguments'])
-    const ref = {
-      storage: 'local',
-      key: 'k-1',
-      mediaType: 'image/png',
-      bytes: '12',
-      digest: 'sha256:aa',
-    }
-    const entry = { id: 'in-1', source: 'live.intake', text: 'a map', media: [ref] }
-    expect(evaluateLoopExpression(args, { batch: [entry], i: 0, back: 's-1' })).toEqual({
-      ok: { command: 'message', params: { to: 's-1', text: 'a map', media: [ref] } },
+  const ref = (key: string) => ({
+    storage: 'local',
+    key,
+    mediaType: 'image/png',
+    bytes: '12',
+    digest: `sha256:${key}`,
+  })
+  const entry = (said: Readonly<Record<string, LoopData>>, media: readonly LoopData[] = []) => ({
+    id: 'in-1',
+    source: 'live.intake',
+    text: 'a map',
+    media,
+    said: { source: 'screen', text: 'a map', carry: 1, ...said },
+  })
+  const routes = (node: string) => [NODES[node]?.exits?.['evaluated']].flat() as readonly Exit[]
+  const at = (batch: LoopData, more: Readonly<Record<string, LoopData>> = {}) => ({
+    batch: [batch],
+    i: 0,
+    back: 's-1',
+    ...more,
+  })
+
+  it('IntakeKeptForBack (AG-67): an ordinary entry stays with the front, its words and each original a part', () => {
+    const keeps = routes('told')[1]
+    const held = [{ source: 'screen', seq: 3, text: 'older', ref: null }]
+    const data = at(entry({}, [ref('k-1')]), { held, seq: 4 })
+    expect(evaluateLoopExpression(String(keeps?.when), data)).toEqual({ ok: true })
+    expect(evaluateLoopExpression(String(keeps?.set?.['held']), data)).toEqual({
+      ok: [
+        { source: 'screen', seq: 4, text: 'a map', ref: null },
+        { source: 'screen', seq: 4, text: '', ref: ref('k-1') },
+      ],
     })
+    expect(keeps?.to).toBe('next')
+  })
+
+  it('IntakeOnlyWithHand (AG-67): a message goes out at a delegation, at what the member types and at an entry that wakes, nowhere else', () => {
+    const tools = Object.entries(NODES).flatMap(([name, node]) =>
+      node.kind === 'tool' && String(node['arguments']).includes("'message'") ? [name] : [],
+    )
+    expect(tools).toEqual(['pass', 'hand'])
+    expect(routesInto('hand')).toEqual(['handover.evaluated'])
+    expect(routesInto('pass')).toEqual(['route.evaluated', 'told.evaluated'])
+    const member = routes('route').find(route => route.to === 'pass')
     const typed = { id: 'in-2', source: 'session.member', text: 'hello', media: [] }
-    expect(evaluateLoopExpression(args, { batch: [typed], i: 0, back: 's-1' })).toEqual({
-      ok: { command: 'message', params: { to: 's-1', text: 'hello' } },
+    expect(evaluateLoopExpression(String(member?.when), at(typed))).toEqual({ ok: true })
+    expect(evaluateLoopExpression(String(member?.when), at(entry({})))).toEqual({ ok: false })
+  })
+
+  it('HeldHandedOnce (AG-67): every way into a message empties what the front kept, and so does the end of the call', () => {
+    const into = [
+      routes('handover')[0],
+      routes('told')[0],
+      routes('route').find(r => r.to === 'pass'),
+    ]
+    expect(into.map(route => route?.set?.['held'])).toEqual(['[]', '[]', '[]'])
+    expect(routes('route').find(route => route.to === 'after_hangup')?.set).toEqual({ held: '[]' })
+    const args = String(NODES['pass']?.['arguments'])
+    const refs = Array.from({ length: 10 }, (_, k) => ref(`k-${String(k)}`))
+    expect(evaluateLoopExpression(args, { back: 's-1', lines: ['hello'], refs })).toEqual({
+      ok: {
+        command: 'message',
+        params: {
+          to: 's-1',
+          text: 'hello\n2 earlier originals are not attached.',
+          media: refs.slice(2),
+        },
+      },
+    })
+    expect(HAND_MEDIA_CEILING).toBe(8)
+  })
+
+  it('UrgeAtOnce (AG-67): an entry that wakes goes to the session at once with what was kept, and is not kept', () => {
+    const urges = routes('told')[0]
+    const held = [
+      { source: 'screen', seq: 3, text: 'older', ref: null },
+      { source: 'screen', seq: 3, text: '', ref: ref('k-0') },
+    ]
+    const data = at(entry({ wake: true }, [ref('k-1')]), { held })
+    expect(evaluateLoopExpression(String(urges?.when), data)).toEqual({ ok: true })
+    expect(evaluateLoopExpression(String(urges?.when), at(entry({})))).toEqual({ ok: false })
+    expect(urges?.to).toBe('pass')
+    expect(evaluateLoopExpression(String(urges?.set?.['lines']), data)).toEqual({
+      ok: ['a map', 'older'],
+    })
+    expect(evaluateLoopExpression(String(urges?.set?.['refs']), data)).toEqual({
+      ok: [ref('k-0'), ref('k-1')],
     })
   })
 })
