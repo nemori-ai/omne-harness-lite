@@ -200,10 +200,7 @@ export type LiveFact =
   | Readonly<{ kind: 'opened'; expiresAt: string | null }>
   | Readonly<{
       kind: 'event'
-      event: Extract<
-        LiveEvent,
-        { t: 'transcript' | 'answer' | 'decided' | 'delegation' | 'asleep' }
-      >
+      event: Extract<LiveEvent, { t: 'transcript' | 'answer' | 'delegation' | 'asleep' }>
     }>
   | Readonly<{ kind: 'command'; id: ModelOperationId; outcome: LiveCommandOutcome }>
   | Readonly<{ kind: 'media'; frame: MediaFrame }>

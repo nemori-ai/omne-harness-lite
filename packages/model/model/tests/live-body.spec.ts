@@ -218,40 +218,6 @@ describe('a live body while open', () => {
     expect(body).toMatchObject({ phase: 'closing', ...close })
     expect(kinds(effects)).toEqual(['close', 'deadline'])
   })
-
-  it('submits a decide command once and numbers a decided event like any upstream event', () => {
-    const command = {
-      type: 'decide' as const,
-      ask: {
-        state: 'goodbye',
-        questions: { closes: { type: 'noul' as const, instructions: 'Closing?' } },
-      },
-      tag: 'w1',
-      at: { startMs: 10, endMs: 90 },
-    }
-    const id = op('decide-1')
-    const takenStep = submit(open(), id, command)
-    if (takenStep.kind !== 'receipt') throw new Error('expected receipt')
-    expect(takenStep.receipt).toEqual({ state: 'taken' })
-    expect(takenStep.step.effects).toEqual([{ kind: 'send', id, command }])
-    const repeated = submit(takenStep.step.body, id, command)
-    expect(repeated).toMatchObject({
-      kind: 'receipt',
-      receipt: { state: 'seen', outcome: 'pending' },
-    })
-    const event = {
-      t: 'decided' as const,
-      id,
-      tag: 'w1',
-      answers: { closes: { type: 'noul' as const, noul: 0.88 } },
-      startMs: 10,
-      endMs: 90,
-    }
-    const { effects } = run(takenStep.step.body, { kind: 'event', at: AT, event })
-    expect(effects).toEqual([
-      { kind: 'deliver', from: 2, to: 2, frames: [{ seq: 2, at: AT, event }] },
-    ])
-  })
 })
 
 describe('a live body while closing', () => {

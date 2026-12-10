@@ -5,7 +5,7 @@ import type {
   ModelModality,
   ModelProfileDefinition,
 } from '@omne-harness/model-contract'
-import type { DecisionsEndpoint, LiveEndpoint } from '../config.ts'
+import type { LiveEndpoint } from '../config.ts'
 import type { PiLiveBinding } from '../family.ts'
 import {
   defineFamily,
@@ -31,11 +31,7 @@ export type LiveRecord = PiModelRecordHead &
       maxSessionSeconds: string | null
       limits: Readonly<Record<keyof LiveLimits, LiveRecordLimit>>
       /** It answers the questions of a request, by this measurement; absent, it answers none. */
-      asks?: Readonly<{
-        evidence: string
-        decisionsModel?: string
-        decisionsEndpoint?: DecisionsEndpoint
-      }>
+      asks?: Readonly<{ evidence: string }>
     }>
     profile: Readonly<{
       input: readonly [ModelModality, ...ModelModality[]]
@@ -52,22 +48,14 @@ export function defineLiveFamily(
   return defineFamily({
     owner,
     records,
-    acquire: async (record, supplier) => {
-      const asks = record.live.asks
-      const decisions =
-        asks?.decisionsModel !== undefined && asks.decisionsEndpoint !== undefined
-          ? Object.freeze({ model: asks.decisionsModel, endpoint: asks.decisionsEndpoint })
-          : undefined
-      return {
-        ok: Object.freeze({
-          supplier,
-          adoption: recordAdoption(owner, record),
-          endpoint,
-          ...(decisions === undefined ? {} : { decisions }),
-          release: async () => {},
-        }),
-      }
-    },
+    acquire: async (record, supplier) => ({
+      ok: Object.freeze({
+        supplier,
+        adoption: recordAdoption(owner, record),
+        endpoint,
+        release: async () => {},
+      }),
+    }),
   })
 }
 

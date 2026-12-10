@@ -35,9 +35,7 @@ function said(answer: Outcome<LiveCommandReceipt, ModelFailure>): LoopData {
           ? failure.reason
           : failure.field === 'content'
             ? 'modality'
-            : failure.field === 'ask'
-              ? 'invalid-ask'
-              : NOT_FOUND,
+            : NOT_FOUND,
     }
   if (failure.kind === 'denied') return { refused: NOT_FOUND }
   return down(failure)
@@ -81,14 +79,10 @@ export class LiveSteps<P, B extends ContentBlock> {
     const { access, execution } = this.host
     const resolved = resolveModelInvocationRef(live.call as ModelInvocationRef, access.tenant)
     if ('failure' in resolved)
-      return live.act === 'end' ? { unavailable: NOT_FOUND } : { refused: NOT_FOUND }
+      return live.act === 'say' ? { refused: NOT_FOUND } : { unavailable: NOT_FOUND }
     const operation = liveOperation(execution, stepOf(call), 'live')
     const mutation = { ...access, call: resolved.ok.call, operation }
     if (live.act === 'end') return ended(await port.end(mutation))
-    if (live.act === 'decide') {
-      const command = { type: 'decide' as const, ask: live.ask, tag: live.tag, at: live.at }
-      return said(await port.command({ ...mutation, command }))
-    }
     const block = judgeContentBlock({
       id: 'live-say',
       visibility: { toHuman: true, toModel: true },

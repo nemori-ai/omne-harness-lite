@@ -43,11 +43,7 @@ export type LoopActTarget = Readonly<{ kind: 'act'; actions: readonly ActionId[]
 
 export type LoopReadTarget = Readonly<{ kind: 'read'; from: LoopReadFrom; action: ActionId }>
 
-export type LoopLiveTarget = Readonly<{
-  kind: 'live'
-  act: 'say' | 'end' | 'decide'
-  action: ActionId
-}>
+export type LoopLiveTarget = Readonly<{ kind: 'live'; act: 'say' | 'end'; action: ActionId }>
 
 /** Asked and answered at once, never issued: a read has no effect; Model knows a say or an end again by its identity. */
 export type LoopAtOnceTarget = LoopReadTarget | LoopLiveTarget

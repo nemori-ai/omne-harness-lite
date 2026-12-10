@@ -426,7 +426,7 @@ const LIVE = OPENAI_LIVE_RECORDS.find(each => each.name === 'gpt-live-1.1')
 
 describe('the live record of gpt-live-1.1', () => {
   it('states the four limits of a session, each with where it was measured or read', () => {
-    expect(LIVE?.revision).toBe('5')
+    expect(LIVE?.revision).toBe('4')
     const limits = LIVE?.live.limits
     expect(limits === undefined ? null : Object.keys(limits)).toEqual([
       'instructionsTokens',
@@ -465,8 +465,6 @@ describe('the live record of gpt-live-1.1', () => {
   })
 
   it('states that it answers the questions of a request, by the calls of probe 503, and its profile says so (C503)', () => {
-    expect(LIVE?.live.asks?.decisionsModel).toBe('gpt-6-luna')
-    expect(LIVE?.live.asks?.decisionsEndpoint).toBe('decisions-v1')
     const asks = LIVE?.live.asks?.evidence ?? ''
     expect(asks).toMatch(/^measured 2026-12-08 \(probe 503,/)
     for (const fact of [

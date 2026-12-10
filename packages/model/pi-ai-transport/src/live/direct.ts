@@ -1,7 +1,6 @@
 import type { LiveNotOpened } from '@omne-harness/model-contract'
 import type { LiveDevice, LiveSession } from '@omne-harness/model-contract/provider'
 import type { RouteAccounting } from '../config.ts'
-import { sendLiveDecide, type LiveDecider } from './decide.ts'
 import { transcriptSegments, unrefTimer } from './segments.ts'
 import { factQueue, type LiveSocket, type LiveSocketFactory } from './session.ts'
 import type { LiveAsk } from '@omne-harness/model-contract'
@@ -36,7 +35,6 @@ export type DirectSessionInput = Readonly<{
   accounting: Pick<RouteAccounting, 'place' | 'costUnit' | 'generation'>
   /** The questions of the request, weighed on the decisions of the upstream. */
   asks?: readonly LiveAsk[]
-  decide?: LiveDecider
   create: LiveCreate
   socket: LiveSocketFactory
   signal: AbortSignal
@@ -76,7 +74,6 @@ export function attachUrl(made: URL, session: string): URL {
 /** Made once with the offer; the number is told and the device answered before the side channel is attached. */
 export function openDirectSession(input: DirectSessionInput): LiveSession {
   const making = new AbortController()
-  const open = new AbortController()
   const seen = new Set<string>()
   let phase: Phase = 'making'
   let socket: LiveSocket | null = null
@@ -92,7 +89,6 @@ export function openDirectSession(input: DirectSessionInput): LiveSession {
     if (phase === 'making') notOpened('unknown')
     phase = 'gone'
     making.abort()
-    open.abort()
     input.signal.removeEventListener('abort', finish)
     socket?.close()
     segments.end()
@@ -169,16 +165,6 @@ export function openDirectSession(input: DirectSessionInput): LiveSession {
     input: {
       send(command, id) {
         if (phase !== 'open') return 'closed'
-        if (command.type === 'decide')
-          return sendLiveDecide({
-            command,
-            id,
-            decide: input.decide,
-            signal: open.signal,
-            gone: () => phase === 'gone',
-            emitEvent: fact => segments.take(fact),
-            emitCommand: push,
-          })
         const message = commandMessage(command, id)
         if (message === null)
           push({

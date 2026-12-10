@@ -5,7 +5,6 @@ import {
   type LoopNamedCall,
 } from '@omne-harness/agent-contract'
 import type { ContentReference } from '@omne-harness/content-block'
-import { judgeDecisionAsk, type DecisionAsk } from '@omne-harness/model-contract'
 import { canonical } from '../canonical.ts'
 
 // What a decider asks of the driver and how it reads against the record: one call per ordinal.
@@ -36,41 +35,18 @@ export type LoopRead =
 type LiveUse = 'directive' | 'context' | 'speak'
 const USES: readonly LoopData[] = ['directive', 'context', 'speak']
 
-export type LiveSpan = Readonly<{ startMs: number; endMs: number }>
-
 export type LoopLive =
   | Readonly<{ act: 'say'; call: string; use: LiveUse; about: string | null; content: string }>
-  | Readonly<{
-      act: 'decide'
-      call: string
-      ask: DecisionAsk
-      tag: string | null
-      at: LiveSpan | null
-    }>
   | Readonly<{ act: 'end'; call: string }>
 
 export const liveRequest = (live: LoopLive): LoopData =>
   live.act === 'end'
     ? { call: live.call }
-    : live.act === 'decide'
-      ? {
-          call: live.call,
-          ask: JSON.parse(JSON.stringify(live.ask)) as LoopData,
-          tag: live.tag,
-          at: live.at,
-        }
-      : { call: live.call, use: live.use, about: live.about, content: live.content }
+    : { call: live.call, use: live.use, about: live.about, content: live.content }
 
 const NOT_A_CALL = 'call is not the reference of a live call'
 const isCall = (call: LoopData | undefined): call is string =>
   typeof call === 'string' && call !== ''
-const isCount = (value: LoopData | undefined): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-const isLiveSpan = (value: LoopData): value is LiveSpan =>
-  isRecord(value) &&
-  Object.keys(value).length === 2 &&
-  isCount(value['startMs']) &&
-  isCount(value['endMs'])
 
 export const readRequest = (read: LoopRead): LoopData =>
   read.from === 'media' ? { ref: { ...read.ref }, as: read.as } : { blocks: [...read.blocks] }
@@ -176,15 +152,6 @@ const ASKING = new Map<string, Asking>(
             : about !== null && typeof about !== 'string'
               ? 'about is not a delegation'
               : { kind: 'live', live: { act: 'say', call, use: use as LiveUse, about, content } },
-    live_decide: ({ call, state, questions, tag = null, at = null }) => {
-      if (!isCall(call)) return NOT_A_CALL
-      const ask = judgeDecisionAsk({ state, questions })
-      if (ask === null) return 'state or questions is not a decision ask'
-      if (tag !== null && typeof tag !== 'string') return 'tag is not text'
-      if (at !== null && !isLiveSpan(at)) return 'at is not { startMs, endMs }'
-      const span = at === null ? null : { startMs: at.startMs, endMs: at.endMs }
-      return { kind: 'live', live: { act: 'decide', call, ask, tag, at: span } }
-    },
     live_end: ({ call }) =>
       isCall(call) ? { kind: 'live', live: { act: 'end', call } } : NOT_A_CALL,
     chat: fields =>
@@ -324,13 +291,11 @@ const AGAINST: { readonly [K in LoopRequest['kind']]: Against<K> } = {
   live: (request, recorded) => {
     const call = held(recorded)
     const { act } = request.live
-    const what = act === 'say' ? 'a say into' : act === 'decide' ? 'a decision on' : 'an end of'
-    const did = act === 'say' ? 'said into' : act === 'decide' ? 'decided on' : 'ended'
     if (call?.target.kind !== 'live' || call.target.act !== act)
-      return `the record has ${describe(recorded)}, not ${what} a live call`
+      return `the record has ${describe(recorded)}, not ${act === 'say' ? 'a say into' : 'an end of'} a live call`
     return canonical(call.request ?? null) === canonical(liveRequest(request.live))
       ? null
-      : `the record ${did} a live call with other fields`
+      : `the record ${act === 'say' ? 'said into' : 'ended'} a live call with other fields`
   },
   read: (request, recorded) => {
     const call = held(recorded)

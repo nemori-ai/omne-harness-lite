@@ -6135,8 +6135,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai/live",
           "name": "gpt-live-1.1",
-          "revision": "5",
-          "digest": "69519997a11197c6f7d78483daa82bb9a57ba565fbc36af4f812852d2d422986"
+          "revision": "4",
+          "digest": "01ee700d7c4e00470e99e27f21530b33034b6f5e5c3fba1e886208cc41b97a2a"
         },
         "provider": "openai",
         "model": "gpt-live-1.1"

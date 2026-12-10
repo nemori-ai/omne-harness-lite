@@ -12,7 +12,7 @@ export const OPENAI_LIVE_OWNER = '@omne-harness/pi-ai-openai/live'
 export const OPENAI_LIVE_RECORDS: readonly LiveRecord[] = [
   {
     name: 'gpt-live-1.1',
-    revision: '5',
+    revision: '4',
     route: { provider: 'openai', model: 'gpt-live-1.1' },
     status: 'current',
     live: {
@@ -29,8 +29,6 @@ export const OPENAI_LIVE_RECORDS: readonly LiveRecord[] = [
         },
       ],
       asks: {
-        decisionsModel: 'gpt-6-luna',
-        decisionsEndpoint: 'decisions-v1',
         evidence:
           'measured 2026-12-08 (probe 503, calls E to I over a socket and one call direct, records r1.jsonl to r11.jsonl, *.events.json and probe 00 t503.jsonl): session.start with triggers, each of type decisions on session.input_transcript.delta or session.output_transcript.delta with predicate questions of a name and instructions, opened the session beside delegation client; any other field of a trigger answered 400. Each delta of the side asked was answered about 0.1 s later by a decision.event naming the delta by source_event_id with a probability per question, two answers now and then in reverse order, and on the side channel of a direct call too. Half a sentence went to 0.5 and the whole sentence to 0 (G); goodbye went to 1 on its last delta (E, H, the direct call); the model saying goodbye went to 1 on its last delta (H) and a model promising work stayed at 0.13 or under (I). How the decisions are charged is not measured.',
       },

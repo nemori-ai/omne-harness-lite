@@ -1946,7 +1946,6 @@ export declare function judgeModelMessage(value: unknown): Outcome<Message, Mode
 ```ts
 import type { ContentBlock } from '@omne-harness/content-block';
 import type { TenantId } from '@omne-harness/legal-identity';
-import type { DecisionAnswers, DecisionAsk } from './decision-call.ts';
 import type { ModelModality } from './profile.ts';
 import type { ControlState, Reply, Termination } from './result.ts';
 import type { Adoption, CallAccess, ModelCallId, ModelOperationId, Mutation } from './root.ts';
@@ -1956,14 +1955,6 @@ export type LiveCommand = Readonly<{
     use: 'directive' | 'context' | 'speak';
     about: string | null;
     content: readonly ContentBlock[];
-}> | Readonly<{
-    type: 'decide';
-    ask: DecisionAsk;
-    tag: string | null;
-    at: Readonly<{
-        startMs: number;
-        endMs: number;
-    }> | null;
 }>;
 export type LiveCommandOutcome = 'accepted' | Readonly<{
     rejected: Readonly<{
@@ -1994,13 +1985,6 @@ export type LiveEvent = Readonly<{
     probability: number;
     startMs: number;
     endMs: number;
-}> | Readonly<{
-    t: 'decided';
-    id: ModelOperationId;
-    tag: string | null;
-    answers: DecisionAnswers;
-    startMs: number | null;
-    endMs: number | null;
 }> | Readonly<{
     t: 'delegation';
     id: string;
@@ -3291,7 +3275,7 @@ export type LiveFact = Readonly<{
 }> | Readonly<{
     kind: 'event';
     event: Extract<LiveEvent, {
-        t: 'transcript' | 'answer' | 'decided' | 'delegation' | 'asleep';
+        t: 'transcript' | 'answer' | 'delegation' | 'asleep';
     }>;
 }> | Readonly<{
     kind: 'command';

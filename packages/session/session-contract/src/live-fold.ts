@@ -23,7 +23,7 @@ export type LiveFrameFact =
     }>
   | Readonly<{
       call: string
-      kind: 'answer' | 'decided' | 'delegation' | 'asleep' | 'awake' | 'command'
+      kind: 'answer' | 'delegation' | 'asleep' | 'awake' | 'command'
       seq: number
     }>
   | Readonly<{

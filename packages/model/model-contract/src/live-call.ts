@@ -1,6 +1,5 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { DecisionAnswers, DecisionAsk } from './decision-call.ts'
 import type { ModelModality } from './profile.ts'
 import type { ControlState, Reply, Termination } from './result.ts'
 import type { Adoption, CallAccess, ModelCallId, ModelOperationId, Mutation } from './root.ts'
@@ -12,20 +11,13 @@ export const LIVE_REPRESENTATION: Adoption = Object.freeze({
   digest: '74b588367ebce75ea386cefbfb9b1b1ddcac4bba15e0841ce1af35c5e8da5974',
 })
 
-/** One thing the consumer says into or asks of an open live call. Its identity is the operation it is sent with. */
-export type LiveCommand =
-  | Readonly<{
-      type: 'say'
-      use: 'directive' | 'context' | 'speak'
-      about: string | null
-      content: readonly ContentBlock[]
-    }>
-  | Readonly<{
-      type: 'decide'
-      ask: DecisionAsk
-      tag: string | null
-      at: Readonly<{ startMs: number; endMs: number }> | null
-    }>
+/** One thing the consumer says into an open live call. Its identity is the operation it is sent with. */
+export type LiveCommand = Readonly<{
+  type: 'say'
+  use: 'directive' | 'context' | 'speak'
+  about: string | null
+  content: readonly ContentBlock[]
+}>
 
 export type LiveCommandOutcome =
   | 'accepted'
@@ -55,14 +47,6 @@ export type LiveEvent =
       probability: number
       startMs: number
       endMs: number
-    }>
-  | Readonly<{
-      t: 'decided'
-      id: ModelOperationId
-      tag: string | null
-      answers: DecisionAnswers
-      startMs: number | null
-      endMs: number | null
     }>
   | Readonly<{ t: 'delegation'; id: string; offsetMs: number }>
   | Readonly<{ t: 'asleep'; on: boolean }>

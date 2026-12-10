@@ -8,7 +8,6 @@ import type {
   HandshakeCall,
   LiveHandshakeDouble,
 } from '../conformance/conformance-types.ts'
-import { judgeDecisionAsk } from '../decision-call.ts'
 import { decodeModelCallId } from '../identity-values.ts'
 import type { LiveCommandOutcome, LivePhaseRefusal, MediaWrite } from '../live-call.ts'
 import type { ModelModality } from '../profile.ts'
@@ -58,7 +57,6 @@ export function createHandshakeDouble(): LiveHandshakeDouble {
 const DIRECT: ModelFailure = { kind: 'invalid', field: 'media', reason: 'direct' }
 const NOT_FOUND: ModelFailure = { kind: 'invalid', field: 'call', reason: 'not-found' }
 const MODALITY: ModelFailure = { kind: 'invalid', field: 'content', reason: 'modality' }
-const INVALID_ASK: ModelFailure = { kind: 'invalid', field: 'ask', reason: 'invalid-ask' }
 const ELSEWHERE: ModelFailure = {
   kind: 'unavailable',
   dependency: 'live-call',
@@ -127,10 +125,7 @@ export function createLiveDouble<P>(
       async command({ tenant, call, operation, command }) {
         const state = stateOf(tenant, call)
         if (state === undefined) return fail(NOT_FOUND)
-        if (command.type === 'decide') {
-          if (judgeDecisionAsk(command.ask) === null) return fail(INVALID_ASK)
-          if (!takes.includes('text')) return fail(MODALITY)
-        } else if (!command.content.every(taken)) return fail(MODALITY)
+        if (!command.content.every(taken)) return fail(MODALITY)
         if (state.phase === 'settled') return fail(phase('settled'))
         if (elsewhere(state)) return fail(ELSEWHERE)
         const seen = state.commands.get(operation)

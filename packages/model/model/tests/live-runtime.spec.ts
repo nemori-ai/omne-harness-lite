@@ -428,31 +428,6 @@ describe('the three entries of a running live call', () => {
     expect(f.upstream.seen.sent).toEqual([])
   })
 
-  it('takes a valid decide command when the profile takes text, and refuses an invalid ask', async () => {
-    const f = liveFixture()
-    const decide = {
-      type: 'decide' as const,
-      ask: {
-        state: 'all done',
-        questions: { closes: { type: 'noul' as const, instructions: 'Did they finish?' } },
-      },
-      tag: 's1',
-      at: { startMs: 0, endMs: 500 },
-    }
-    await f.admitted()
-    expect(
-      await f.command(op('bad-ask'), { ...decide, ask: { state: 'x', questions: {} } as never }),
-    ).toEqual({
-      failure: { kind: 'invalid', field: 'ask', reason: 'invalid-ask' },
-    })
-    const driven = f.drive()
-    await f.open()
-    expect(await f.command(op('decide-open'), decide)).toEqual({ ok: { state: 'taken' } })
-    expect(f.upstream.seen.sent).toEqual([{ id: op('decide-open'), command: decide }])
-    f.upstream.play({ kind: 'closed' })
-    expect(await driven).toEqual({ ok: undefined })
-  })
-
   it('records a cancel when the receiver refuses the events, and the call ends interrupted', async () => {
     const f = liveFixture()
     f.answer(() => 'refused')

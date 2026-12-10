@@ -146,8 +146,7 @@ export function transcriptSegments(
         const { who, startMs, endMs, text } = fact.event
         return said(who, startMs, endMs, text, delta)
       }
-      if (!UNORDERED.has(fact.kind) && !(fact.kind === 'event' && fact.event.t === 'decided'))
-        giveOutAll()
+      if (!UNORDERED.has(fact.kind)) giveOutAll()
       input.emit(fact)
     },
     end() {

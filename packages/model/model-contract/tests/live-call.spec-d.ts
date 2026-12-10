@@ -1,8 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type {
   ControlState,
-  DecisionAnswers,
-  DecisionAsk,
   LiveAsk,
   LiveCommand,
   LiveCommandOutcome,
@@ -24,20 +22,10 @@ import { expectTypeOf, it } from 'vitest'
 type Calls = ModelLiveCalls<string>
 type Answer<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>
 
-it('a command is either words said into the call or a decision asked on it', () => {
-  expectTypeOf<LiveCommand['type']>().toEqualTypeOf<'say' | 'decide'>()
-  type Say = Extract<LiveCommand, { type: 'say' }>
-  type Decide = Extract<LiveCommand, { type: 'decide' }>
-  expectTypeOf<Say['use']>().toEqualTypeOf<'directive' | 'context' | 'speak'>()
-  expectTypeOf<Say['content']>().toEqualTypeOf<readonly ContentBlock[]>()
-  expectTypeOf<Decide>().toEqualTypeOf<
-    Readonly<{
-      type: 'decide'
-      ask: DecisionAsk
-      tag: string | null
-      at: Readonly<{ startMs: number; endMs: number }> | null
-    }>
-  >()
+it('a command is something said into the call, of one of three uses', () => {
+  expectTypeOf<LiveCommand['type']>().toEqualTypeOf<'say'>()
+  expectTypeOf<LiveCommand['use']>().toEqualTypeOf<'directive' | 'context' | 'speak'>()
+  expectTypeOf<LiveCommand['content']>().toEqualTypeOf<readonly ContentBlock[]>()
   expectTypeOf<Parameters<Calls['command']>[0]['command']>().toEqualTypeOf<LiveCommand>()
 })
 
@@ -60,17 +48,7 @@ it('an end answers the control state, as a cancel does', () => {
 
 it('events are numbered frames, and a run of dropped numbers is a gap', () => {
   expectTypeOf<LiveEvent['t']>().toEqualTypeOf<
-    'started' | 'transcript' | 'answer' | 'decided' | 'delegation' | 'asleep' | 'command'
-  >()
-  expectTypeOf<Extract<LiveEvent, { t: 'decided' }>>().toEqualTypeOf<
-    Readonly<{
-      t: 'decided'
-      id: ModelOperationId
-      tag: string | null
-      answers: DecisionAnswers
-      startMs: number | null
-      endMs: number | null
-    }>
+    'started' | 'transcript' | 'answer' | 'delegation' | 'asleep' | 'command'
   >()
   expectTypeOf<Extract<LiveEvent, { t: 'command' }>['id']>().toEqualTypeOf<ModelOperationId>()
   expectTypeOf<Extract<LiveFrame, { seq: number }>['event']>().toEqualTypeOf<LiveEvent>()

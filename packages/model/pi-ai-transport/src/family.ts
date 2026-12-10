@@ -107,7 +107,6 @@ export type PiLiveBinding = Readonly<{
   supplier: Supplier
   adoption: Adoption
   endpoint: LiveEndpoint
-  decisions?: Readonly<{ model: string; endpoint: DecisionsEndpoint }>
   release(): Promise<void>
 }>
 export type GenerationMediaWire = Readonly<{
