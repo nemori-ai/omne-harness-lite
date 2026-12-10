@@ -2,6 +2,7 @@ import { lazy, type ComponentType, type ReactNode } from 'react'
 import { OFFICE_TYPES } from '../../model/office-preview.ts'
 import type { PrintDocument } from '../../model/preview-document.ts'
 import { CsvPreview } from './csv-preview.tsx'
+import { DiagramPreview } from './diagram-preview.tsx'
 import { extensionOf } from './decoded.ts'
 import { FallbackPreview } from './fallback-preview.tsx'
 import { HtmlPreview } from './html-preview.tsx'
@@ -40,6 +41,8 @@ export type Previewer = Readonly<{
 /** A file of no known kind is read to see whether it is text only when it is no larger than this. */
 export const FALLBACK_LIMIT = 1_048_576
 
+const MERMAID = 'text/vnd.mermaid'
+
 const OfficePreview = lazy(async () => ({
   default: (await import('./office-preview.tsx')).OfficePreview,
 }))
@@ -56,6 +59,7 @@ export const PREVIEWERS: readonly Previewer[] = [
     mediaTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'],
     view: ImagePreview,
   },
+  { id: 'diagram', mediaTypes: [MERMAID], view: DiagramPreview },
   { id: 'pdf', mediaTypes: ['application/pdf'], view: PdfPreview },
   {
     id: 'office',
@@ -76,7 +80,12 @@ const NAMED: Readonly<Record<string, string>> = {
   webp: 'image/webp',
   md: 'text/markdown',
   markdown: 'text/markdown',
+  mermaid: MERMAID,
+  mmd: MERMAID,
 }
+
+/** The kinds a file stored as plain text may still be, by its name: those that are text themselves. */
+const WORDS = new Set(['markdown', 'diagram'])
 
 export type Chosen = Readonly<{ previewer: Previewer; mediaType: string }>
 
@@ -84,9 +93,12 @@ export type Chosen = Readonly<{ previewer: Previewer; mediaType: string }>
 export function previewerOf(mediaType: string, bytes: number, name = ''): Chosen | undefined {
   const row = (type: string) => PREVIEWERS.find(previewer => previewer.mediaTypes.includes(type))
   const stored = row(mediaType)
-  if (stored !== undefined) return { previewer: stored, mediaType }
+  if (stored !== undefined && stored.id !== 'text') return { previewer: stored, mediaType }
   const told = NAMED[extensionOf(name)]
   const named = told === undefined ? undefined : row(told)
-  if (named !== undefined && told !== undefined) return { previewer: named, mediaType: told }
+  const fits = stored === undefined || (named !== undefined && WORDS.has(named.id))
+  if (named !== undefined && told !== undefined && fits)
+    return { previewer: named, mediaType: told }
+  if (stored !== undefined) return { previewer: stored, mediaType }
   return bytes <= FALLBACK_LIMIT ? { previewer: FALLBACK, mediaType } : undefined
 }

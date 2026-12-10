@@ -17,6 +17,7 @@ const ICONS = [
   'ConnectionIcon',
   'ContactIcon',
   'ConversationIcon',
+  'CopyButton',
   'CopyIcon',
   'DebugIcon',
   'DeleteIcon',
@@ -48,6 +49,7 @@ const ICONS = [
   'PauseIcon',
   'PermissionIcon',
   'PlayIcon',
+  'PrintIcon',
   'ProcessIcon',
   'ProcessLine',
   'ProgressIcon',
@@ -68,6 +70,7 @@ const ICONS = [
   'VideoIcon',
   'ViewIcon',
   'WarningIcon',
+  'WrapIcon',
 ]
 
 const REST = [
@@ -190,6 +193,7 @@ const REST = [
   'PopoverHeader',
   'PopoverTitle',
   'PopoverTrigger',
+  'Diagram',
   'Prose',
   'pointPicture',
   'RadioGroup',
@@ -202,6 +206,7 @@ const REST = [
   'SayBubble',
   'Section',
   'SettingRow',
+  'SlideStrip',
   'Segmented',
   'Select',
   'SelectContent',

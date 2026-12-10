@@ -1,9 +1,8 @@
 import { PreviewTools } from './preview-tools.tsx'
-import { Button } from '@omne-harness/ui-kit'
 import { useMemo, useRef } from 'react'
 import { csvRows } from '../../model/csv.ts'
 import { decodedText } from './decoded.ts'
-import { usePdfExport } from './pdf-export.tsx'
+import { ExportPdfButton, usePdfExport } from './pdf-export.tsx'
 import type { PreviewerProps } from './previewers.ts'
 
 /** The rows drawn at most: a longer table says how many it has and where the rest is. */
@@ -27,9 +26,8 @@ export function CsvPreview({ bytes, name, print }: PreviewerProps) {
     <>
       {exporting.offered && (
         <PreviewTools>
-          <Button
-            variant="ghost"
-            disabled={exporting.saving}
+          <ExportPdfButton
+            exporting={exporting}
             onClick={() =>
               void exporting.run(() =>
                 article.current === null
@@ -37,9 +35,7 @@ export function CsvPreview({ bytes, name, print }: PreviewerProps) {
                   : { html: article.current.innerHTML, displayName: name },
               )
             }
-          >
-            导出 PDF
-          </Button>
+          />
         </PreviewTools>
       )}
       {exporting.receipt}

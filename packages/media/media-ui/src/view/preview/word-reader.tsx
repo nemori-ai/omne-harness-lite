@@ -1,16 +1,9 @@
 import { PreviewTools } from './preview-tools.tsx'
-import {
-  Button,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@omne-harness/ui-kit'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@omne-harness/ui-kit'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { OfficeView } from '../../model/office-preview.ts'
 import type { PrintDocument } from '../../model/preview-document.ts'
-import { usePdfExport } from './pdf-export.tsx'
+import { ExportPdfButton, usePdfExport } from './pdf-export.tsx'
 
 type Word = Extract<OfficeView, { kind: 'word' }>
 const options = [
@@ -100,13 +93,10 @@ export function WordReader({
           </SelectContent>
         </Select>
         {exporting.offered && (
-          <Button
-            variant="ghost"
-            disabled={exporting.saving}
+          <ExportPdfButton
+            exporting={exporting}
             onClick={() => void exporting.run(() => ({ displayName: name, html: printable(view) }))}
-          >
-            导出 PDF
-          </Button>
+          />
         )}
       </PreviewTools>
       {exporting.receipt}

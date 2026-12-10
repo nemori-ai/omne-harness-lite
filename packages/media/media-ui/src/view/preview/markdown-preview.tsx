@@ -1,9 +1,9 @@
 import { PreviewTools } from './preview-tools.tsx'
-import { Button, Prose } from '@omne-harness/ui-kit'
+import { Prose } from '@omne-harness/ui-kit'
 import { useMemo } from 'react'
 import { isFileLink, readingCopy } from '../../model/preview-document.ts'
 import { decodedText } from './decoded.ts'
-import { usePdfExport } from './pdf-export.tsx'
+import { ExportPdfButton, usePdfExport } from './pdf-export.tsx'
 import type { PreviewerProps } from './previewers.ts'
 
 const WEB = /^https?:\/\//i
@@ -43,15 +43,12 @@ export function MarkdownPreview({ bytes, name, openWeb, print }: PreviewerProps)
     <>
       {exporting.offered && (
         <PreviewTools>
-          <Button
-            variant="ghost"
-            disabled={exporting.saving}
+          <ExportPdfButton
+            exporting={exporting}
             onClick={() =>
               void exporting.run(() => ({ html: printCopy(bytes), displayName: name }))
             }
-          >
-            导出 PDF
-          </Button>
+          />
         </PreviewTools>
       )}
       {exporting.receipt}

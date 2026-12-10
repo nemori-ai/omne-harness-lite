@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FilePreview } from '../src/view/preview/file-preview.tsx'
 import { readingCopy } from '../src/model/preview-document.ts'
@@ -104,7 +104,11 @@ describe('会话文件阅读副本', () => {
     await shown('配置.yaml', 'application/x-yaml', encode('name: omne\nport: 8080'))
     const article = await screen.findByRole('article', { name: '配置.yaml' })
     await waitFor(() => expect(article.textContent).toContain('port: 8080'))
-    expect(article.querySelector('.omne-prose')).not.toBeNull()
+    expect(article.dataset['language']).toBe('yaml')
+    await waitFor(() => expect(article.querySelector('.cm-editor')).not.toBeNull())
+    expect(article.querySelector('.cm-lineNumbers')).not.toBeNull()
+    expect(article.querySelector('.cm-content')?.getAttribute('contenteditable')).toBe('false')
+    expect(article.querySelector('pre.omne-media-plain')).toBeNull()
   })
 
   it('兜底的扩展名带反引号时不当语言，内容照代码画、不当 Markdown', async () => {
@@ -166,24 +170,66 @@ describe('会话文件阅读副本', () => {
     expect(screen.queryByRole('button', { name: '阅读模式' })).toBeNull()
   })
 
-  it('代码画成带语言的代码块，一上来就是整份；探测成纯文本的代码文件也一样，纯文字的照旧是正文', async () => {
-    const long = Array.from({ length: 80 }, (_, index) => `key_${String(index)}: ${String(index)}`)
-    await shown('settings.yaml', 'application/x-yaml', encode(long.join('\n')))
-    const yaml = await screen.findByRole('article', { name: 'settings.yaml' })
-    await waitFor(() => expect(yaml.querySelector('figure')?.dataset['language']).toBe('yaml'))
-    expect(screen.queryByRole('button', { name: '看全部' })).toBeNull()
-    cleanup()
-    await shown('main.py', 'text/plain', encode('print(1)'))
-    const python = await screen.findByRole('article', { name: 'main.py' })
-    await waitFor(() => expect(python.querySelector('figure')?.dataset['language']).toBe('py'))
-    cleanup()
-    await shown('Dockerfile', 'text/plain', encode('FROM node:24'))
-    const docker = await screen.findByRole('article', { name: 'Dockerfile' })
-    await waitFor(() => expect(docker.querySelector('figure')?.dataset['language']).toBe('docker'))
-    cleanup()
+  it('代码进代码阅读器，带着按名字认的语言；探测成纯文本的代码文件与纯文字也进，纯文字不着色、没有导出 PDF；mermaid 画成图', async () => {
+    const languageOfArticle = async (name: string, type: string, text: string) => {
+      await shown(name, type, encode(text))
+      const article = await screen.findByRole('article', { name })
+      const language = article.dataset['language']
+      cleanup()
+      return language
+    }
+    expect(await languageOfArticle('settings.yaml', 'application/x-yaml', 'a: 1')).toBe('yaml')
+    expect(await languageOfArticle('main.py', 'text/plain', 'print(1)')).toBe('py')
+    expect(await languageOfArticle('Dockerfile', 'text/plain', 'FROM node:24')).toBe('docker')
     await shown('notes.txt', 'text/plain', encode('几句话'))
     const words = await screen.findByRole('article', { name: 'notes.txt' })
-    expect(words.querySelector('figure')).toBeNull()
+    expect(words.dataset['language']).toBe('text')
+    await waitFor(() => expect(words.querySelector('.cm-editor')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: '导出 PDF' })).toBeNull()
+    cleanup()
+    await shown('flow.mermaid', 'text/plain', encode('graph TD; A-->B'))
+    await waitFor(() => expect(document.querySelector('.omne-media-diagram')).not.toBeNull())
+    expect(document.querySelector('.omne-media-code')).toBeNull()
+    const bar = document.querySelector('.omne-preview-bar')!
+    expect(within(bar as HTMLElement).getByRole('button', { name: '复制代码' })).not.toBeNull()
+  })
+
+  it('mermaid 文件画成之后它自己的保存代替取回；画不成时头上照旧有调用方给的取回', async () => {
+    await shown('flow.mmd', 'text/plain', encode('graph TD; A-->B'), {
+      actions: <button>取回</button>,
+    })
+    await waitFor(() => expect(screen.queryByRole('button', { name: '取回' })).toBeNull())
+    expect(screen.getByRole('button', { name: '下载图表' })).not.toBeNull()
+    cleanup()
+    await shown('bad.mmd', 'text/plain', new Uint8Array([255, 254, 0]), {
+      actions: <button>取回</button>,
+    })
+    expect(await screen.findByText('文件无法解码。')).not.toBeNull()
+    expect(screen.getByRole('button', { name: '取回' })).not.toBeNull()
+  })
+
+  it('代码阅读器有复制全文的钮；⌘A 选的是整份文字', async () => {
+    const long = Array.from({ length: 3000 }, (_, index) => `line ${String(index)}`).join('\n')
+    await shown('long.log', 'text/plain', encode(long))
+    expect(await screen.findByRole('button', { name: '复制全文' })).not.toBeNull()
+    const content = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.cm-content')
+      expect(found).not.toBeNull()
+      return found!
+    })
+    expect(content.querySelectorAll('.cm-line').length).toBeLessThan(3000)
+    fireEvent.keyDown(content, { key: 'a', code: 'KeyA', metaKey: true, ctrlKey: true })
+  })
+
+  it('自动换行是代码阅读器的一个开关，一上来开着，阅读器没到之前按不了', async () => {
+    await shown('a.ts', 'application/typescript', encode('const a = 1'))
+    const wrap = (await screen.findByRole('button', { name: '自动换行' })) as HTMLButtonElement
+    await waitFor(() => expect(wrap.disabled).toBe(false))
+    expect(wrap.getAttribute('aria-pressed')).toBe('true')
+    expect(document.querySelector('.cm-lineWrapping')).not.toBeNull()
+    fireEvent.click(wrap)
+    expect(wrap.getAttribute('aria-pressed')).toBe('false')
+    expect(document.querySelector('.cm-lineWrapping')).toBeNull()
   })
 
   it('JSON 排成两格缩进；不是 JSON 的照原样', async () => {

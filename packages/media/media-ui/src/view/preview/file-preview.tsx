@@ -1,11 +1,11 @@
 import type { TenantId } from '@omne-harness/public-contract'
 import { LoadingState } from '@omne-harness/ui-kit'
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import type { PrintDocument } from '../../model/preview-document.ts'
 import { readWhole, type MediaClient, type Reference } from '../../model/upload.ts'
 import type { PdfData } from './pdf-pages.tsx'
 import { NO_PREVIEW } from './fallback-preview.tsx'
-import { PreviewBarContext } from './preview-tools.tsx'
+import { PreviewBarContext, PreviewOwnsSaveContext } from './preview-tools.tsx'
 import { previewerOf, type RunDocument } from './previewers.ts'
 
 type Read = Readonly<
@@ -73,40 +73,40 @@ export function FilePreview({
   const chosen = previewerOf(medium.mediaType, Number(medium.bytes), name)
   const previewer = chosen?.previewer
   const read = useOriginal(client, tenant, medium, previewer !== undefined)
-  const [tools, setTools] = useState<HTMLDivElement | null>(null)
-  const [ahead, setAhead] = useState<HTMLDivElement | null>(null)
-  const bar = useMemo(() => ({ tools, actions: ahead }), [tools, ahead])
+  const [bar, setBar] = useState<HTMLDivElement | null>(null)
+  const [ownsSave, setOwnsSave] = useState(false)
   const View = previewer?.view
   return (
     <>
       <div className="omne-preview-bar">
-        <div ref={setTools} className="omne-preview-tools" />
-        <div ref={setAhead} className="omne-preview-actions" />
-        {actions}
+        <div ref={setBar} className="omne-preview-actions" />
+        {ownsSave ? null : actions}
       </div>
-      <PreviewBarContext.Provider value={bar}>
-        {chosen === undefined || previewer === undefined || View === undefined ? (
-          <p role="status">{NO_PREVIEW}</p>
-        ) : read.kind === 'reading' ? (
-          <LoadingState label="正在读文件…" />
-        ) : read.kind === 'failed' ? (
-          <p role="status">{read.reason}</p>
-        ) : (
-          <Suspense fallback={<LoadingState label={previewer.opening ?? '正在读文件…'} />}>
-            <View
-              bytes={read.bytes}
-              mediaType={chosen.mediaType}
-              name={name}
-              openWeb={openWeb}
-              print={print}
-              pdfData={pdfData}
-              identity={JSON.stringify([tenant, medium.storage, medium.key, medium.digest])}
-              delivered={delivered}
-              runDocument={runDocument}
-            />
-          </Suspense>
-        )}
-      </PreviewBarContext.Provider>
+      <PreviewOwnsSaveContext.Provider value={setOwnsSave}>
+        <PreviewBarContext.Provider value={bar}>
+          {chosen === undefined || previewer === undefined || View === undefined ? (
+            <p role="status">{NO_PREVIEW}</p>
+          ) : read.kind === 'reading' ? (
+            <LoadingState label="正在读文件…" />
+          ) : read.kind === 'failed' ? (
+            <p role="status">{read.reason}</p>
+          ) : (
+            <Suspense fallback={<LoadingState label={previewer.opening ?? '正在读文件…'} />}>
+              <View
+                bytes={read.bytes}
+                mediaType={chosen.mediaType}
+                name={name}
+                openWeb={openWeb}
+                print={print}
+                pdfData={pdfData}
+                identity={JSON.stringify([tenant, medium.storage, medium.key, medium.digest])}
+                delivered={delivered}
+                runDocument={runDocument}
+              />
+            </Suspense>
+          )}
+        </PreviewBarContext.Provider>
+      </PreviewOwnsSaveContext.Provider>
     </>
   )
 }

@@ -1,6 +1,5 @@
 import { PreviewTools } from './preview-tools.tsx'
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -13,7 +12,7 @@ import { SlideReader } from './slide-reader.tsx'
 import { WordReader } from './word-reader.tsx'
 import { WorksheetReader } from './worksheet-reader.tsx'
 import type { PrintDocument } from '../../model/preview-document.ts'
-import { usePdfExport } from './pdf-export.tsx'
+import { ExportPdfButton, usePdfExport } from './pdf-export.tsx'
 import type { PreviewerProps } from './previewers.ts'
 
 type State = Readonly<
@@ -85,9 +84,7 @@ function OfficeReader({
         {exporting.offered && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" disabled={exporting.saving}>
-                导出 PDF
-              </Button>
+              <ExportPdfButton exporting={exporting} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => void save(true)}>

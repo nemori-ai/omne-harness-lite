@@ -18,7 +18,7 @@ export function HtmlPreview(props: PreviewerProps) {
   if (runDocument === undefined || html === null) return <ReadingDocument {...props} />
   return (
     <div className="omne-media-html">
-      <PreviewTools end="actions">
+      <PreviewTools>
         <IconButton
           label="阅读模式"
           size="icon-compact"

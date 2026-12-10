@@ -1,5 +1,5 @@
 import { DiagramViewport, useDiagram } from '@ai-markdown/react/components/diagram'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import {
@@ -13,7 +13,7 @@ import { EnlargeIcon, FitIcon, FullscreenIcon, ReduceIcon } from '../icons/kit-o
 import { CopyButton } from '../patterns/ai/copy-button.tsx'
 import { IconButton } from '../patterns/icon-button.tsx'
 import { ProseFullscreen } from './fullscreen.tsx'
-import { drawnWithin, MERMAID_LOADER } from './markdown-diagrams.ts'
+import { drawnWithin, MERMAID_LOADER, useDarkTheme } from './markdown-diagrams.ts'
 import { PaperSurface } from '../paper/paper-surface.tsx'
 import { naturalSize, useDiagramPaper, type DiagramPaper, type Size } from './diagram-paper.ts'
 import { saveBlob, saveFile } from './save-file.ts'
@@ -120,16 +120,18 @@ function DiagramDownloads({
   code,
   view,
   natural,
+  size,
 }: {
   readonly code: string
   readonly view: View
   readonly natural: Size | null
+  readonly size?: 'icon-compact'
 }) {
   const words = useWords()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label={words.downloadDiagram}>
+        <IconButton label={words.downloadDiagram} {...(size === undefined ? {} : { size })}>
           <DownloadIcon aria-hidden="true" />
         </IconButton>
       </DropdownMenuTrigger>
@@ -265,5 +267,116 @@ export function ProseDiagram({ code, streaming, writing, dark, resetKey }: Prose
         </ProseFullscreen>
       )}
     </figure>
+  )
+}
+
+export function Diagram({
+  code,
+  tools,
+}: {
+  readonly code: string
+  readonly tools: (buttons: ReactNode, saves: boolean) => ReactNode
+}): React.JSX.Element {
+  const words = useWords()
+  const dark = useDarkTheme()
+  const [whole, setWhole] = useState(false)
+  const measure = useRef<HTMLDivElement | null>(null)
+  const load = useMemo(() => drawnWithin(MERMAID_LOADER, () => roomToDraw(measure.current)), [])
+  const { state, retry } = useDiagram({
+    code,
+    colorScheme: dark ? 'dark' : 'light',
+    streaming: false,
+    active: true,
+    resetKey: code,
+    load,
+  })
+  const { view } = state
+  const drawn = view.kind === 'diagram' ? view : null
+  const natural = useMemo(() => (drawn === null ? null : naturalSize(drawn.svg)), [drawn])
+  const here = useDiagramPaper(natural, true)
+  const large = useDiagramPaper(natural, true)
+  const copy = (compact: boolean): ReactNode => (
+    <CopyButton
+      value={code}
+      label={words.copyCode}
+      copiedLabel={words.copied}
+      failedLabel={words.copyFailed}
+      {...(compact ? { size: 'icon-compact' as const } : {})}
+    />
+  )
+  const source = (
+    <pre>
+      <code>{code}</code>
+    </pre>
+  )
+  return (
+    <>
+      {tools(
+        <>
+          {drawn === null ? null : (
+            <DiagramDownloads code={code} view={drawn} natural={natural} size="icon-compact" />
+          )}
+          {copy(true)}
+          {drawn === null ? null : (
+            <IconButton label={words.fullscreen} size="icon-compact" onClick={() => setWhole(true)}>
+              <FullscreenIcon aria-hidden="true" />
+            </IconButton>
+          )}
+        </>,
+        drawn !== null,
+      )}
+      <div className="omne-prose omne-diagram-file">
+        <div ref={measure} className="omne-diagram-measure" aria-hidden="true" />
+        {drawn !== null ? (
+          <div className="omne-diagram" data-fill="true">
+            <DiagramStage view={drawn} pan={here} />
+            <div className="omne-diagram-zoom">
+              <ZoomControls pan={here} />
+            </div>
+          </div>
+        ) : state.loadFailed ? (
+          <>
+            <p className="omne-diagram-note">
+              {words.diagramLoadFailed}
+              <Button variant="link" size="compact" onClick={retry}>
+                {words.diagramRetry}
+              </Button>
+            </p>
+            {source}
+          </>
+        ) : view.kind === 'error' ? (
+          <>
+            <p className="omne-diagram-note">
+              {view.reason === 'tooLarge'
+                ? words.diagramTooLarge(view.length, view.limit)
+                : words.errorMermaid}
+            </p>
+            {source}
+          </>
+        ) : (
+          source
+        )}
+      </div>
+      {drawn === null ? null : (
+        <ProseFullscreen
+          open={whole}
+          onOpenChange={setWhole}
+          title={words.mermaidAriaLabel}
+          actions={
+            <>
+              <DiagramDownloads code={code} view={drawn} natural={natural} />
+              {copy(false)}
+            </>
+          }
+        >
+          <div className="omne-diagram" data-fill="true">
+            <DiagramStage view={drawn} pan={large} />
+            <div className="omne-diagram-zoom">
+              <ZoomControls pan={large} />
+            </div>
+          </div>
+        </ProseFullscreen>
+      )}
+    </>
   )
 }

@@ -42,6 +42,18 @@ describe('预览器的表', () => {
     expect(previewerOf(unknown, 5_000_000, 'big.gif')?.mediaType).toBe('image/gif')
     expect(idOf('image/svg+xml')).toBe('image')
     expect(idOf('text/csv', 10, 'a.gif')).toBe('csv')
+    expect(['flow.mermaid', 'flow.mmd'].map(name => idOf('text/plain', 10, name))).toEqual([
+      'diagram',
+      'diagram',
+    ])
+    expect(idOf(unknown, 10, 'flow.mmd')).toBe('diagram')
+    expect(idOf('text/plain', 10, 'notes.txt')).toBe('text')
+    expect(['notes.png', 'a.svg', 'a.gif'].map(name => idOf('text/plain', 10, name))).toEqual([
+      'text',
+      'text',
+      'text',
+    ])
+    expect(idOf('text/plain', 10, 'a.md')).toBe('markdown')
   })
 
   it('表里没有的类型归兜底，只在不超过上限时；超过的没有预览器，也就不去读', () => {

@@ -1,68 +1,73 @@
+import { CopyButton, IconButton, WrapIcon } from '@omne-harness/ui-kit'
+import { useEffect, useRef, useState } from 'react'
+import type { CodeEditor } from './code-editor.ts'
 import { PreviewTools } from './preview-tools.tsx'
-import { Button, Prose } from '@omne-harness/ui-kit'
-import { useMemo } from 'react'
-import type { PrintDocument } from '../../model/preview-document.ts'
-import { usePdfExport } from './pdf-export.tsx'
 
-/** Past this many characters the text is drawn plain: colouring it would hold the page. */
-export const COLOURED_LIMIT = 200_000
-
-const ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }
-const escaped = (text: string): string => text.replace(/[&<>]/g, char => ESCAPES[char] ?? char)
-
-const LANGUAGE = /^[a-z0-9+#_-]+$/
-const plainLanguage = (language: string): string => (LANGUAGE.test(language) ? language : '')
-
-/** A fence longer than any run of backticks in the text, so the text cannot close it. */
-function fenced(text: string, language: string): string {
-  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map(run => run.length))
-  const fence = '`'.repeat(Math.max(3, longest + 1))
-  return `${fence}${plainLanguage(language)}\n${text}\n${fence}`
+/** The text in the code reader, which loads on first use; the plain text stands until it has. */
+function Reader({
+  text,
+  name,
+  language,
+}: Readonly<{ text: string; name: string; language: string }>) {
+  const place = useRef<HTMLDivElement>(null)
+  const [wrapped, setWrapped] = useState(true)
+  const [editor, setEditor] = useState<CodeEditor | null>(null)
+  useEffect(() => {
+    let live = true
+    let opened: CodeEditor | undefined
+    void import('./code-editor.ts').then(
+      ({ openCode }) => {
+        if (!live || place.current === null) return
+        opened = openCode(place.current, { text, name, language, wrapped: true })
+        setEditor(opened)
+      },
+      () => undefined,
+    )
+    return () => {
+      live = false
+      opened?.destroy()
+      setEditor(null)
+      setWrapped(true)
+    }
+  }, [text, name, language])
+  return (
+    <>
+      <PreviewTools>
+        <IconButton
+          label="自动换行"
+          size="icon-compact"
+          aria-pressed={wrapped}
+          disabled={editor === null}
+          onClick={() => {
+            editor?.wrap(!wrapped)
+            setWrapped(!wrapped)
+          }}
+        >
+          <WrapIcon aria-hidden="true" />
+        </IconButton>
+        <CopyButton
+          value={text}
+          label="复制全文"
+          copiedLabel="已复制"
+          failedLabel="没有复制成"
+          size="icon-compact"
+        />
+      </PreviewTools>
+      <div ref={place} className="omne-media-code-reader" />
+      {editor === null ? <pre className="omne-media-plain">{text}</pre> : null}
+    </>
+  )
 }
 
-/** A text as code: coloured by its language and with the tools of a code block; plain when it is very long. */
+/** A text as code: in the code reader, with line numbers, find, folding and the inks of its language. */
 export function CodeView({
   text,
   language,
   name,
-  print,
-}: Readonly<{
-  text: string
-  language: string
-  name: string
-  print?: PrintDocument | undefined
-}>) {
-  const exporting = usePdfExport(print)
-  const source = useMemo(
-    () => (text.length > COLOURED_LIMIT ? null : fenced(text, language)),
-    [text, language],
-  )
+}: Readonly<{ text: string; language: string; name: string }>) {
   return (
-    <>
-      {exporting.offered && (
-        <PreviewTools>
-          <Button
-            variant="ghost"
-            disabled={exporting.saving}
-            onClick={() =>
-              void exporting.run(() => ({
-                html: `<pre>${escaped(text)}</pre>`,
-                displayName: name,
-              }))
-            }
-          >
-            导出 PDF
-          </Button>
-        </PreviewTools>
-      )}
-      {exporting.receipt}
-      <article aria-label={name} className="omne-media-markdown">
-        {source === null ? (
-          <pre className="omne-media-plain">{text}</pre>
-        ) : (
-          <Prose text={source} unlinked codeWhole />
-        )}
-      </article>
-    </>
+    <article aria-label={name} className="omne-media-code" data-language={language || 'text'}>
+      <Reader text={text} name={name} language={language} />
+    </article>
   )
 }

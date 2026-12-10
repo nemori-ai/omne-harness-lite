@@ -1,22 +1,16 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-/** The two ends of the one bar of a preview: the tools of the kind of file, and the actions before the file's own. */
-export type PreviewBar = Readonly<{ tools: HTMLElement | null; actions: HTMLElement | null }>
+/** Where the actions of the open previewer are drawn: the one bar of the preview. Undefined outside a preview. */
+export const PreviewBarContext = createContext<HTMLElement | null | undefined>(undefined)
 
-/** Undefined outside a preview. */
-export const PreviewBarContext = createContext<PreviewBar | undefined>(undefined)
+/** Told true while the open previewer draws a way of its own to save the file: the file's own then stands aside. */
+export const PreviewOwnsSaveContext = createContext<(owns: boolean) => void>(() => undefined)
 
-/** What a previewer puts on the bar of the preview, at the end it names; a row of its own outside a preview. */
-export function PreviewTools({
-  end = 'tools',
-  children,
-}: {
-  readonly end?: keyof PreviewBar
-  readonly children: ReactNode
-}) {
+/** The actions a previewer has for its file, put on the bar of the preview before the file's own; a row of its
+ * own outside a preview. */
+export function PreviewTools({ children }: { readonly children: ReactNode }) {
   const bar = useContext(PreviewBarContext)
   if (bar === undefined) return <div className="omne-office-toolbar">{children}</div>
-  const place = bar[end]
-  return place === null ? null : createPortal(children, place)
+  return bar === null ? null : createPortal(children, bar)
 }

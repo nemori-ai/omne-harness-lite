@@ -1,4 +1,4 @@
-import { SaveReceipt } from '@omne-harness/ui-kit'
+import { IconButton, PrintIcon, SaveReceipt } from '@omne-harness/ui-kit'
 import { useState, type ReactNode } from 'react'
 import type { PrintDocument } from '../../model/preview-document.ts'
 
@@ -45,4 +45,23 @@ export function usePdfExport(print: PrintDocument | undefined): PdfExport {
       </>
     ),
   }
+}
+
+/** The one look of «export to PDF» on the bar of a preview; a previewer with more than one export wraps it in its menu. */
+export function ExportPdfButton({
+  exporting,
+  onClick,
+  ...trigger
+}: Readonly<{ exporting: PdfExport; onClick?: () => void }>) {
+  return (
+    <IconButton
+      {...trigger}
+      label="导出 PDF"
+      size="icon-compact"
+      disabled={exporting.saving}
+      onClick={onClick}
+    >
+      <PrintIcon aria-hidden="true" />
+    </IconButton>
+  )
 }

@@ -427,6 +427,13 @@
     opacity: 1;
   }
 }
+.omne-prose.omne-diagram-file {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  max-width: none;
+  min-height: 0;
+}
 .omne-prose .omne-diagram[data-fill='true'] {
   display: flex;
   flex: 1 1 0;

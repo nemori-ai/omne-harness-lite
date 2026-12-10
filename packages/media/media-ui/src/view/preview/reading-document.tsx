@@ -1,8 +1,7 @@
 import { PreviewTools } from './preview-tools.tsx'
-import { Button } from '@omne-harness/ui-kit'
 import { useEffect, useMemo, useRef } from 'react'
 import { readingCopy } from '../../model/preview-document.ts'
-import { usePdfExport } from './pdf-export.tsx'
+import { ExportPdfButton, usePdfExport } from './pdf-export.tsx'
 import type { PreviewerProps } from './previewers.ts'
 import { mountReadingCopy } from './reading-copy.ts'
 
@@ -26,9 +25,8 @@ export function ReadingDocument({ bytes, mediaType, name, openWeb, print }: Prev
     <>
       {exporting.offered && (
         <PreviewTools>
-          <Button
-            variant="ghost"
-            disabled={exporting.saving}
+          <ExportPdfButton
+            exporting={exporting}
             onClick={() =>
               void exporting.run(() =>
                 article.current === null
@@ -36,9 +34,7 @@ export function ReadingDocument({ bytes, mediaType, name, openWeb, print }: Prev
                   : { html: article.current.innerHTML, displayName: name },
               )
             }
-          >
-            导出 PDF
-          </Button>
+          />
         </PreviewTools>
       )}
       {exporting.receipt}
