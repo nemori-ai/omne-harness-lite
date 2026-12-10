@@ -24,7 +24,7 @@
 
 ## 已完成的轮次与终验记录
 
-全局八轮指标趋势图见 [trend.svg](trend.svg)（由 `node bench/build-trend-svg.mjs` 生成）。
+全局十六轮全历史指标趋势图（含 #2163 前八轮与 #2222 后八轮）见 [trend.svg](trend.svg)（由 `node bench/build-trend-svg.mjs` 生成）。
 
 - **初始锚点（卡 #2163）**：[2163.md](2163.md)（原始结果在 [2163/](2163/)），十语种体系下的锚点基准读数见 [anchor-readings.json](anchor-readings.json)。
 - **首程（第 1 至第 3 轮 + 首份新鲜集终验，PR #2246）**：
