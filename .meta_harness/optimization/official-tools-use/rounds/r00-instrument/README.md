@@ -167,3 +167,26 @@
 全部不超字节上限、不出替换字符。Codex `apply_patch` 那个「按字节切片在「阴」上 panic」的机制也不成立。
 
 **还没覆盖的**：这两项验的是纯函数（json-text 的读写、`text.ts` 的 `bounded`）。工具参数**端到端**走一遍七种语言（经真实请求发出、工具执行、结果回读），要等任务世界的题扩到多语言时一起做。
+
+## 九、前缀交接与金标准回放（2026-12-10，实测）
+
+**前缀能交给真实部署。** 实验装配的服务端（`harness-server-lab serve --model-script`）照脚本答前 k 个模型请求，脚本里的调用由 harness 真实执行；第 k 步之后的请求按脚本的 `provider` 规则原样转给 OpenRouter。脚本的答复要报型号记录钉的供应方，否则 Model 以 `provider-not-pinned` 拒收（DeepSeek 钉的是 DeepInfra）；为此给模型脚本加了 `reports` 字段（提交 `efd68f7e71`）。跑法在 [`bench/run/sample.mjs`](../../bench/run/sample.mjs)。
+
+| 跑法 | 样本 | 型号 | 结果 |
+| --- | --- | --- | --- |
+| replay：7 步手写金标准整条照脚本 | τ² retail/0 | 不调模型 | d 从 5 到 0，没有破坏 |
+| prefix：k = 3，n = 6 | 同上 | DeepSeek V4.1 Flash | 6 次请求都在读，d 没动，ρ = 0 |
+| prefix：k = 3，n = 10 | 同上 | DeepSeek V4.1 Flash | 5 次请求读完，照店规停下来请用户确认，d 没动 |
+
+两件对量具的事：
+
+- **τ² 这类对话任务要有模拟用户。** 店规要求写之前拿到用户明确的「yes」，开场一句话里写了「我确认」，型号仍然停下来问。有人值守的跑法要有人答它；用 τ² 自带的用户模拟器的做法。
+- **读不挣分，ρ 太粗。** 必经点按状态判，读动作不改状态，d 要等到写的那一步才降。打算把金标准里必要的业务读调用也算成必经点，按业务层对齐（业务工具名与关键参数），不依赖官方工具的形状。
+
+## 十、实跑看到的官方工具的问题（第一轮的线索）
+
+原始历史在主检出的 `tmp/official-tools-use/evidence/`（`tools-execute-error-probe.history.txt` sha256 前缀 `2ffa19419dca24b5`）。
+
+1. **`Tools.execute` 的结果先是 12 行状态块。** 每个结果开头是 `OK: result read`、`reading: success`、`sourceTerminal: completed` 与一串很长的 base64 `reference`，然后才是业务系统的答复。业务动作失败时也一样先写 `OK` 与 `success`，失败要往下读到「the endpoint reported that the action failed」才知道。这是回读与出错回执两维上的问题，也是每次调用都付的 token。
+2. **接入点同时给文本与结构化内容时，答复出现两遍。** 正文一遍，`structured content: {"result": "<同一段 JSON 的字符串>"}` 又一遍。
+3. （量具自己的）Python MCP SDK 只把 `ToolError` 的原文交给调用方，别的异常一律换成「Error executing tool」。宿主已改用 `ToolError`。

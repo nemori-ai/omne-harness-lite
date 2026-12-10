@@ -5,9 +5,26 @@
 // 用法（仓库根，先构建）：node run/sample.mjs --samples <样本.jsonl> --id <编号> --model <型号> --mode <...> --out <目录>
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { deploy, reportsOf, scriptFor, stopped } from './deploy.mjs'
+
+/** 历史里 agent 最后一句给人看的话：去掉工具调用、思考与推理状态的标记。 */
+function lastReply(history) {
+  const blocks = history.split(/\n(?=#\d+ )/u).filter(b => /^#\d+ message\.assistant: /u.test(b))
+  for (const block of blocks.reverse()) {
+    const text = block
+      .replace(/^#\d+ message\.assistant: /u, '')
+      .split('\n')
+      .map(line => line.replace(/^ {4}/u, ''))
+      .filter(line => !/^\[(tool call|thinking|reasoning_state)/u.test(line))
+      .join('\n')
+      .trim()
+    if (text !== '') return text
+  }
+  return ''
+}
 
 const { values: opt } = parseArgs({
   options: {
@@ -20,6 +37,9 @@ const { values: opt } = parseArgs({
     out: { type: 'string' },
     minutes: { type: 'string', default: '10' },
     assembly: { type: 'string', default: 'search' },
+    attendance: { type: 'string', default: 'attended' },
+    'user-model': { type: 'string', default: 'openai/gpt-6.1-sol' },
+    'max-turns': { type: 'string', default: '8' },
   },
 })
 const OUT = resolve(opt.out)
@@ -59,6 +79,25 @@ try {
   let snapped = false,
     halted = false,
     ended = null
+  // 有人值守、样本带用户场景时，run 每结束一次，模拟用户接着答；它说完了、预算用完或轮数到顶就收。
+  const simulated =
+    opt.mode !== 'replay' && opt.attendance === 'attended' && sample.user_scenario !== undefined
+  const turns = { ended: 0, conversation: [{ role: 'user', text: sample.request.text }], log: [] }
+  const userSays = conversation => {
+    const file = join(OUT, `dialogue-${turns.log.length}.json`)
+    writeFileSync(file, JSON.stringify(conversation))
+    const key = readFileSync(join(homedir(), '.omne-e2e-key'), 'utf8').trim()
+    const done = spawnSync(
+      world.python,
+      ['-I', join(world.cli, '..', 'user_sim.py'), world.sampleFile, file, opt['user-model']],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, NODE_OPTIONS: '', OPENROUTER_API_KEY: key },
+      },
+    )
+    if (done.status !== 0) throw new Error(`user simulator: ${done.stderr.slice(-400)}`)
+    return JSON.parse(done.stdout)
+  }
   const until = Date.now() + Number(opt.minutes) * 60_000
   while (Date.now() < until) {
     const sent = forwarded()
@@ -72,12 +111,20 @@ try {
     }
     const history = dep.d.history('main')
     const runs = history.match(/^#\d+ run\.terminal:.*$/gmu) ?? []
-    if (runs.length > 0) {
+    if (runs.length > turns.ended) {
+      turns.ended = runs.length
       ended = runs.at(-1)
-      break
+      if (!simulated || halted || turns.ended >= Number(opt['max-turns'])) break
+      turns.conversation.push({ role: 'agent', text: lastReply(history) })
+      const said = userSays(turns.conversation)
+      turns.log.push(said)
+      if (said.stop) break
+      turns.conversation.push({ role: 'user', text: said.text })
+      dep.d.say('main', said.text)
     }
     await new Promise(r => setTimeout(r, 200))
   }
+  writeFileSync(join(OUT, 'dialogue.json'), JSON.stringify(turns, null, 1))
   writeFileSync(join(OUT, 'history.txt'), dep.d.history('main'))
   const checks = dir =>
     JSON.parse(
@@ -105,6 +152,8 @@ try {
     id: sample.id,
     model: opt.model,
     mode: opt.mode,
+    attendance: opt.attendance,
+    userTurns: turns.log.length,
     k,
     n,
     assembly: opt.assembly,
