@@ -441,6 +441,9 @@ export abstract class ModelPreparationResourcesService<P>
   abstract acquire(
     ...args: Parameters<ModelPreparationResources<P>['acquire']>
   ): ReturnType<ModelPreparationResources<P>['acquire']>
+  abstract continued(
+    ...args: Parameters<ModelPreparationResources<P>['continued']>
+  ): ReturnType<ModelPreparationResources<P>['continued']>
 }
 export const modelPreparationResourcesKey = ModelPreparationResourcesService.provide
 

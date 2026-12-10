@@ -74,6 +74,7 @@ describe('bounded measurement lease lifetime', () => {
     const acquisitions: string[] = []
     const pairs: string[][] = []
     const preparation: M.ModelPreparationResources<string> = {
+      continued: async () => ({ ok: null }),
       async acquire(input) {
         const name = input.profile.adoption.name
         acquisitions.push(name)
@@ -118,6 +119,7 @@ describe('bounded measurement lease lifetime', () => {
     let facts = '1'
     const leases: ReturnType<typeof createScriptedPreparationResources<string>>[] = []
     const preparation: M.ModelPreparationResources<string> = {
+      continued: async () => ({ ok: null }),
       async acquire(input) {
         const snapshot = facts
         const resource = createScriptedPreparationResources<string>({
@@ -210,6 +212,7 @@ describe('bounded measurement lease lifetime', () => {
       Promise.withResolvers<Awaited<ReturnType<M.ModelPreparationResources<string>['acquire']>>>()
     let acquisitions = 0
     const preparation: M.ModelPreparationResources<string> = {
+      continued: async () => ({ ok: null }),
       async acquire(input) {
         if (++acquisitions === 1) return acquired.promise
         return f.preparation.acquire(input)

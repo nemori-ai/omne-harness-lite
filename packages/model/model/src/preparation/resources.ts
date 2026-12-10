@@ -14,6 +14,7 @@ import type { MessageId } from '@omne-harness/message'
 import type { CalibratedInputMeter } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import { sameAdoption } from '../adoption.ts'
+import { chainBasisOf } from '../cache/continued.ts'
 import { callFacts, type CallFacts, type CallFactsReader } from './facts.ts'
 import { judgeAnchor, judgeOutputs, stateMessages } from './judge.ts'
 import { parseLineage, type Lineage } from './lineage.ts'
@@ -42,6 +43,8 @@ export type ModelPreparationOptions<P> = Readonly<{
   bindings: PreparationBindingSource
   supplierOf: SupplierPort<P>
   maxCitedCalls: number
+  /** The present moment in milliseconds; absent or not a number: no entry is told alive or expired. */
+  now?: () => number
 }>
 
 type Released = Awaited<ReturnType<ModelPreparationLease['release']>>
@@ -218,6 +221,19 @@ async function bindAll<P>(
   return { ok: undefined }
 }
 
+/** An entry lives from the moment its request was sent for the longest lifetime it was marked with. */
+function aliveAt(
+  now: number | undefined,
+  at: string | null,
+  lifetime: string | null,
+): boolean | null {
+  const sent = at === null ? Number.NaN : Date.parse(at)
+  const seconds = lifetime === null ? Number.NaN : Number(lifetime)
+  if (now === undefined || Number.isNaN(now) || Number.isNaN(sent) || Number.isNaN(seconds))
+    return null
+  return now < sent + seconds * 1000
+}
+
 export function createModelPreparationResources<P>(
   options: ModelPreparationOptions<P>,
 ): ModelPreparationResources<P> {
@@ -245,6 +261,14 @@ export function createModelPreparationResources<P>(
       }
       const facts = callFacts(options.commands, access)
       return { ok: leaseOf(acquired, lineage.ok, facts, controller) }
+    },
+    async continued({ principal, tenant, call }) {
+      const basis = await chainBasisOf(options.commands, { principal, tenant }, call)
+      if (basis.kind !== 'known') return { ok: null }
+      const { total, lifetime, at } = basis.continued
+      return {
+        ok: { alive: aliveAt(options.now?.(), at, lifetime), inputTokens: total, window: null },
+      }
     },
   }
   return Object.freeze(resources)

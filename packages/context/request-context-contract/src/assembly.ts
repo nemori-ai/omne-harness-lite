@@ -9,6 +9,7 @@ import { representLayers } from './assembly-representation.js'
 import { measureLayers } from './assembly-budget.js'
 import { assemblyCoverage } from './assembly-coverage.js'
 import { assemblyOutcome } from './assembly-outcome.js'
+import { CHANGES_WHOLE, type ContinuedEntry } from './compaction-verdict.js'
 import { continuationFacts, messageTexts } from './model-input.js'
 import { triggerOf } from './budget.js'
 export async function assembleInputs<P>(
@@ -55,8 +56,10 @@ export async function assembleInputs<P>(
   })
   if (measured.kind !== 'measured') return measured
   const coverage = assemblyCoverage(input, stable, represented, measured.whole)
+  const entry =
+    input.continuedEntry ?? (await continuedEntryOf(input, context, coverage.prefixBreak))
   return assemblyOutcome(
-    input,
+    entry === undefined ? input : { ...input, continuedEntry: entry },
     {
       preparation: { key: stable.key, rows: stable.rows, view: stable.view },
       candidate: input.identity.candidate,
@@ -90,6 +93,22 @@ export async function assembleInputs<P>(
     ],
     reloadLine(context.policies.compaction.config.reloadPercent),
   )
+}
+
+/** What Model knows of the entry the continued call left, asked only where the beginning changes whole; unreadable is no entry. */
+async function continuedEntryOf<P>(
+  input: AssemblyInput<P>,
+  context: OperationContext<P>,
+  reason: string,
+): Promise<ContinuedEntry | undefined> {
+  if (!CHANGES_WHOLE.includes(reason) || input.adopted === null) return undefined
+  const asked = { ...context.access, call: input.adopted.call.call }
+  const read = await context.sources.preparation.continued(asked).catch(() => null)
+  if (read === null || 'failure' in read || read.ok === null) return undefined
+  // The window is that of the call it continues: this model's own, unless the model is what changed.
+  const own = String(input.selection.profile.definition.context.window.provided)
+  const window = read.ok.window ?? (reason === 'model-changed' ? null : own)
+  return { alive: read.ok.alive, inputTokens: read.ok.inputTokens, window }
 }
 
 const reloadLine = (percent: string | null): number | null =>

@@ -5,6 +5,7 @@ import {
   type CompactionQuestion,
   type PrefixChange,
 } from '../src/compaction-verdict.ts'
+import type * as M from '@omne-harness/model-contract'
 import { adoptedOf, adoption, assemble, fixture, type Snapshot } from './fixtures.ts'
 import { assemblyOutcome } from '../src/assembly-outcome.ts'
 
@@ -241,6 +242,72 @@ describe('an assembly whose system prompt changed since the call it continues', 
     }
     return assemble(after, withLine(percent).ports, f.policies)
   }
+
+  // The same change, with the entry as Model tells it of the call the request continues.
+  async function toldByModel(continued: (call: string) => M.ContinuedEntryFacts | null) {
+    const f = withLine('40')
+    const before = { ...f.input, promptContributions: contributed('1', 'You review code.') }
+    const first = await assemble(before, f.ports, f.policies)
+    if (first.kind !== 'candidate-before-extension') throw new Error(first.kind)
+    const adopted = adoptedOf(first.candidate)
+    const after = {
+      ...before,
+      adopted,
+      promptContributions: contributed('2', 'You review code with care.'),
+    }
+    const asked: string[] = []
+    const ports = {
+      ...withLine('40').ports,
+      continued: (call: string) => {
+        asked.push(call)
+        return continued(call)
+      },
+    }
+    const result = await assemble(after, ports, f.policies)
+    const own = String(f.input.selection.profile.definition.context.window.provided)
+    return { result, asked, call: String(adopted?.call.call), own }
+  }
+
+  it('asks Model for the entry of the call it continues, once, and compacts by what Model tells', async () => {
+    const told = await toldByModel(() => ({ alive: true, inputTokens: '400', window: '1000' }))
+    expect(told.result).toMatchObject({
+      kind: 'needs-compaction',
+      calledFor: 'before-prefix-change',
+    })
+    expect(told.asked).toEqual([told.call])
+    const under = await toldByModel(() => ({ alive: true, inputTokens: '399', window: '1000' }))
+    expect(under.result.kind).toBe('candidate-before-extension')
+    const expired = await toldByModel(() => ({ alive: false, inputTokens: '900', window: '1000' }))
+    expect(expired.result.kind).toBe('candidate-before-extension')
+  })
+
+  it('takes the window of the model the request is for where Model tells none: the call it continues went to the same model', async () => {
+    const probe = await toldByModel(() => null)
+    const whole = await toldByModel(() => ({ alive: true, inputTokens: probe.own, window: null }))
+    expect(whole.result).toMatchObject({
+      kind: 'needs-compaction',
+      calledFor: 'before-prefix-change',
+    })
+    const little = await toldByModel(() => ({ alive: true, inputTokens: '1', window: null }))
+    expect(little.result.kind).toBe('candidate-before-extension')
+  })
+
+  it('does not compact where Model knows nothing of that call or cannot be asked, and does not ask where the beginning stays', async () => {
+    const unknown = await toldByModel(() => null)
+    expect(unknown.result.kind).toBe('candidate-before-extension')
+    const down = await toldByModel(() => {
+      throw new Error('model is down')
+    })
+    expect(down.result.kind).toBe('candidate-before-extension')
+    const f = withLine('40')
+    const first = await assemble(f.input, f.ports, f.policies)
+    if (first.kind !== 'candidate-before-extension') throw new Error(first.kind)
+    const asked: string[] = []
+    const ports = { ...withLine('40').ports, continued: (call: string) => (asked.push(call), null) }
+    const same = { ...f.input, adopted: adoptedOf(first.candidate) }
+    expect((await assemble(same, ports, f.policies)).kind).toBe('candidate-before-extension')
+    expect(asked).toEqual([])
+  })
 
   it('compacts first while the entry lives and the share is at the line', async () => {
     const result = await changed({ alive: true, inputTokens: '400', window: '1000' })

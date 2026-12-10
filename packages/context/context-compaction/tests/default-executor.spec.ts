@@ -84,6 +84,7 @@ function fixture(
     evidence: adoption,
   }
   const resources: ModelPreparationResources<string> = {
+    continued: async () => ({ ok: null }),
     acquire: async () =>
       succeed({
         release: async () => ({}),

@@ -66,10 +66,18 @@ export type PreparationLineage = Readonly<{
   continues?: ModelCallId
   sources?: readonly Readonly<{ message: MessageId; call: ModelCallId }>[]
 }>
+/** What the cache entry a call left can still give: whether it lives now, the input that call reported, and its window. Each is null where it is not known. */
+export type ContinuedEntryFacts = Readonly<{
+  alive: boolean | null
+  inputTokens: string | null
+  window: string | null
+}>
 export interface ModelPreparationResources<P> {
   acquire(
     input: Access<P> & Readonly<{ profile: ModelProfile<'llm'>; lineage?: PreparationLineage }>,
   ): Reply<ModelPreparationLease>
+  /** The entry of a call a request may continue; null where the call left no record that reads. */
+  continued(input: Access<P> & Readonly<{ call: ModelCallId }>): Reply<ContinuedEntryFacts | null>
 }
 export interface ModelContentAuthority<P> {
   check(

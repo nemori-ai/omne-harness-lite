@@ -372,6 +372,7 @@ export type ContinuedEntry = Readonly<{
     inputTokens: string | null;
     window: string | null;
 }>;
+export declare const CHANGES_WHOLE: string[];
 export declare function prefixChangeOf(reason: string, entry: ContinuedEntry | undefined): PrefixChange | null;
 export type CompactionQuestion = Readonly<{
     entered: boolean;
@@ -1619,6 +1620,7 @@ export type PreparationScript = Readonly<{
             kind: 'unavailable';
         }>;
     }>;
+    continued?: (call: M.ModelCallId) => M.ContinuedEntryFacts | null;
 }>;
 export interface ScriptedPreparationResources<P> extends M.ModelPreparationResources<P> {
     readonly durability: 'none';

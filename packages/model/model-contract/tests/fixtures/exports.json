@@ -1158,6 +1158,11 @@
               "pending": false
             },
             {
+              "name": "ContinuedEntryFacts",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "PreparationLineage",
               "kind": "type",
               "pending": false

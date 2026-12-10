@@ -15,7 +15,7 @@ export type ContinuedEntry = Readonly<{
 }>
 
 const WHOLE = /^[1-9][0-9]*$/u
-const CHANGES_WHOLE = ['tool-set-changed', 'system-prompt-changed', 'model-changed']
+export const CHANGES_WHOLE = ['tool-set-changed', 'system-prompt-changed', 'model-changed']
 
 export function prefixChangeOf(
   reason: string,

@@ -108,6 +108,7 @@ export type Ports = {
   meter: M.ModelInputMeter
   plan?: PreparationScript['plan']
   release?: PreparationScript['release']
+  continued?: PreparationScript['continued']
   eligibility?: ContextReadEligibility<string>
   target?: ContextTarget
 }
@@ -265,6 +266,7 @@ export function sourcesFor(input: Snapshot, ports: Ports): MemoryContextSources<
         meter: ports.meter,
         ...(ports.plan === undefined ? {} : { plan: ports.plan }),
         ...(ports.release === undefined ? {} : { release: ports.release }),
+        ...(ports.continued === undefined ? {} : { continued: ports.continued }),
       }),
       adopted,
       ...(ports.eligibility === undefined ? {} : { eligibility: ports.eligibility }),
