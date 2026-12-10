@@ -31,6 +31,14 @@ import {
   type GuestAnswers,
   type GuestAsking,
 } from './guest-asking.ts'
+import {
+  contentOf,
+  modalitiesOf,
+  shownBlocks,
+  type GuestCallAccess,
+  type GuestModality,
+  type GuestProducts,
+} from './guest-content.ts'
 
 const OWNER = '@omne-harness/tool-host-local'
 const COMMAND = 'run'
@@ -78,6 +86,7 @@ export type GuestTool = Readonly<{
   params: Readonly<Record<string, unknown>>
   effect: 'read' | 'write'
   gate?: string
+  modalities: readonly GuestModality[]
   run: (input: unknown, call: Readonly<{ ports: Readonly<Record<string, unknown>> }>) => unknown
   /** Written by a tool that may ask a person: called once with the answer and the state it kept. */
   resume?: (
@@ -103,6 +112,7 @@ export type GuestEntryShape = Readonly<{
   resultContract: Adoption
   asking?: GuestAsking
   gates?: (context: GuestEntryContext) => ReadonlyMap<string, string>
+  products?: () => GuestProducts | undefined
 }>
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -130,7 +140,7 @@ function toolOf(name: string, given: unknown): GuestTool {
   if (!TOOL_NAME.test(name))
     throw new TypeError(`${name}: a tool name is lower case letters, digits and _`)
   if (!isRecord(given)) throw new TypeError(`${name}: a tool is { summary, params, effect, run }`)
-  const { summary, params, effect, run, resume, gate } = given
+  const { summary, params, effect, run, resume, gate, modalities } = given
   if (typeof summary !== 'string' || summary.trim() === '')
     throw new TypeError(`${name}: summary is one sentence`)
   if (!isRecord(params) || params['type'] !== 'object')
@@ -142,6 +152,7 @@ function toolOf(name: string, given: unknown): GuestTool {
     summary,
     params,
     effect,
+    modalities: modalitiesOf(name, modalities),
     run: run as GuestTool['run'],
     ...namedGateOf(name, gate),
     ...resumeOf(name, resume),
@@ -186,6 +197,7 @@ function definitionOf(
       offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
     },
     release: { gate: gate.id },
+    ...(tool.modalities.length > 0 && { modalities: tool.modalities }),
   }
   const definition: ToolDefinition = {
     kind: 'commands',
@@ -198,6 +210,7 @@ function definitionOf(
       effect: tool.effect,
       schema: writeJsonText(schemaOf(name, tool.params)),
       ...(gate.id !== GUEST_TOOL_GATE.id && { gate: gate.id, gateTitle: gate.title }),
+      ...(tool.modalities.length > 0 && { modalities: tool.modalities.join(',') }),
     }),
     name,
     description,
@@ -221,6 +234,15 @@ function definitionOf(
   return definition
 }
 
+const shown = (
+  content: readonly ToolMessageContentBlock[],
+): ToolRenderedResult<ToolMessageContentBlock> => ({
+  content,
+  data: { kind: 'none' },
+  original: { kind: 'none' },
+  attachments: [],
+})
+
 function rendered(text: string): ToolRenderedResult<ToolMessageContentBlock> {
   const judged = judgeContentBlock({
     kind: 'text',
@@ -230,12 +252,7 @@ function rendered(text: string): ToolRenderedResult<ToolMessageContentBlock> {
   })
   if (!('ok' in judged) || judged.ok.kind !== 'text')
     throw new TypeError('the result of the tool is not a text block')
-  return {
-    content: [judged.ok],
-    data: { kind: 'none' },
-    original: { kind: 'none' },
-    attachments: [],
-  }
+  return shown([judged.ok])
 }
 
 const reasonOf = (error: unknown): string =>
@@ -256,6 +273,16 @@ function gateOf(name: string, tool: GuestTool, declared: ReadonlyMap<string, str
 }
 
 type Known = Readonly<{ tool: GuestTool; entry: ToolSourceEntry }>
+type Called = Readonly<{ input: string; round: number; access: GuestCallAccess }>
+const accessOf = ({
+  principal,
+  tenant,
+  invocation,
+}: Readonly<{ principal: unknown; tenant: GuestCallAccess['tenant']; invocation: string }>) => ({
+  principal,
+  tenant,
+  call: invocation,
+})
 
 function knownOf(
   prefix: string,
@@ -299,10 +326,21 @@ export function guestEntrySource<P>(
   type Answer = ToolSourceAnswer<ToolMessageContentBlock>
 
   /** What the function returned becomes the result, or the call parks on the questions it asked. */
-  function answerOf(name: string, { tool }: Known, input: string, value: unknown, round: number) {
+  async function answerOf(
+    name: string,
+    { tool }: Known,
+    at: Called,
+    value: unknown,
+  ): Promise<Answer> {
+    const { input, round, access } = at
     const settled = settledOf(value, tool.resume !== undefined)
     if (settled.kind === 'breach') throw new Error(settled.reason)
     if (settled.kind === 'done') {
+      const blocks = contentOf(settled.value)
+      if (blocks !== undefined) {
+        const products = shape.products?.()
+        return shown(await shownBlocks({ blocks, declared: tool.modalities, access, products }))
+      }
       const text = JSON.stringify(settled.value ?? null)
       if (text === undefined) throw new Error('it returned a value that is not JSON')
       return rendered(`done ${name}\n${text}`)
@@ -335,15 +373,13 @@ export function guestEntrySource<P>(
   async function called(
     name: string,
     found: Known,
-    principal: P,
-    input: string,
-    round: number,
+    at: Called,
     run: (ports: Readonly<Record<string, unknown>>) => unknown,
   ): Promise<Answer> {
-    const bound = context.bind(principal)
+    const bound = context.bind(at.access.principal)
     try {
       const value: unknown = await traced(() => run(bound.ports))
-      return answerOf(name, found, input, value, round)
+      return await answerOf(name, found, at, value)
     } catch (error) {
       if (error instanceof GuestCallEnded) return rendered(endedText(name, error))
       if (found.tool.effect === 'read') return rendered(`${name} failed: ${reasonOf(error)}`)
@@ -368,7 +404,7 @@ export function guestEntrySource<P>(
       if (found === undefined) throw new Error(`${call.name} is not a tool of this plugin`)
       const text = writeJsonText(call.arguments as JsonValue)
       const input: unknown = JSON.parse(text)
-      return called(call.name, found, call.principal, text, 1, ports =>
+      return called(call.name, found, { input: text, round: 1, access: accessOf(call) }, ports =>
         found.tool.run(input, { ports }),
       )
     },
@@ -403,9 +439,8 @@ export function guestEntrySource<P>(
       const input: unknown = JSON.parse(kept.input)
       const answers = answersOf(kept.questions, reply)
       const state: unknown = JSON.parse(kept.state)
-      return called(call.name, found, call.principal, kept.input, kept.round + 1, ports =>
-        resume(input, { ports, answers, state }),
-      )
+      const at = { input: kept.input, round: kept.round + 1, access: accessOf(call) }
+      return called(call.name, found, at, ports => resume(input, { ports, answers, state }))
     },
   }
 }

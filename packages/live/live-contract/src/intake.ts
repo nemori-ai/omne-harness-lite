@@ -11,8 +11,15 @@ export type IntakeContent = Readonly<{
   digest: string
 }>
 
-/** One entry of an input source: the text goes to the call, the whole entry with its original to the session spawned. */
-export type IntakeEntry = Readonly<{ text: string; content?: IntakeContent }>
+export const INTAKE_CONTENTS_MOST = 8
+export const INTAKE_CARRY = 1
+
+/** One entry of an input source: the text goes to the call, the originals with the session's next handing; wake hands them now. */
+export type IntakeEntry = Readonly<{
+  text: string
+  contents?: readonly IntakeContent[]
+  wake?: boolean
+}>
 
 export type IntakeHost = Readonly<{
   tenant: TenantId
@@ -32,6 +39,7 @@ export type IntakeSource = Readonly<{
   name: string
   label: string
   enabled: boolean
+  carry?: number
   start(host: IntakeHost): IntakeStop | Promise<IntakeStop>
 }>
 
@@ -65,10 +73,32 @@ export interface LiveIntake {
 
 export type IntakeDelivery = 'accepted' | 'refused' | 'unknown'
 
+export type IntakeGive = Readonly<{
+  tenant: TenantId
+  session: SessionId
+  source: string
+  member: string
+  entry: unknown
+  request: string
+}>
+
+export type IntakeGiven =
+  | Readonly<{ kind: 'accepted' }>
+  | Readonly<{ kind: 'refused'; why: 'no-call' | 'source-off' | 'invalid'; detail: string }>
+  | Readonly<{ kind: 'too-fast'; waitMs: number }>
+  | Readonly<{ kind: 'unknown' }>
+  | Unavailable
+
 /** Session as the input sources need it: one entry as an input of the session, and a note that a source stopped. */
 export type IntakeSessionPort = Readonly<{
   entry(
-    input: Readonly<{ leg: LegRef; source: string; sequence: number; entry: IntakeEntry }>,
+    input: Readonly<{
+      leg: LegRef
+      source: string
+      sequence: number
+      carry: number
+      entry: IntakeEntry
+    }>,
   ): Promise<IntakeDelivery>
   stopped(input: Readonly<{ leg: LegRef; source: string; reason: string }>): Promise<IntakeDelivery>
 }>
@@ -80,6 +110,8 @@ export const isIntakeSourceName = (name: string): boolean => SOURCE_NAME.test(na
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
+const isCarry = (value: unknown): boolean =>
+  value === undefined || (Number.isSafeInteger(value) && Number(value) >= 1)
 
 export function intakeSourceProblem(item: unknown): string | null {
   if (!isRecord(item)) return 'not an input source: no object'
@@ -87,18 +119,30 @@ export function intakeSourceProblem(item: unknown): string | null {
     return 'not an input source: name is not <domain>.<name>'
   if (!isText(item['label'])) return 'not an input source: label is no text'
   if (typeof item['enabled'] !== 'boolean') return 'not an input source: enabled is no boolean'
+  if (!isCarry(item['carry'])) return 'not an input source: carry is no whole number from 1 up'
   return typeof item['start'] === 'function' ? null : 'not an input source: start is no function'
 }
 
+const isReference = (value: unknown): boolean =>
+  isRecord(value) &&
+  ['storage', 'key', 'mediaType', 'digest'].every(name => isText(value[name])) &&
+  typeof value['bytes'] === 'string' &&
+  /^(0|[1-9][0-9]*)$/u.test(value['bytes'])
+
 export function intakeEntryProblem(entry: unknown): string | null {
   if (!isRecord(entry)) return 'the entry is no object'
-  if (!isText(entry['text'])) return 'the text of the entry is no text'
-  const content = entry['content']
-  if (content === undefined) return null
-  if (!isRecord(content)) return 'the content of the entry is no reference'
-  const texts = ['storage', 'key', 'mediaType', 'digest'].every(name => isText(content[name]))
-  const bytes = content['bytes']
-  return texts && typeof bytes === 'string' && /^(0|[1-9][0-9]*)$/u.test(bytes)
-    ? null
-    : 'the content of the entry is no reference'
+  if (typeof entry['text'] !== 'string') return 'the text of the entry is no text'
+  if ('content' in entry)
+    return 'the entry names content; an entry names contents, a list of references'
+  const contents = entry['contents'] ?? []
+  if (!Array.isArray(contents)) return 'the contents of the entry are no list'
+  if (contents.length > INTAKE_CONTENTS_MOST)
+    return `the entry has ${String(contents.length)} contents; it may have at most ${String(INTAKE_CONTENTS_MOST)}`
+  const wrong = contents.findIndex(content => !isReference(content))
+  if (wrong >= 0) return `content ${String(wrong + 1)} of the entry is no reference`
+  if (entry['wake'] !== undefined && typeof entry['wake'] !== 'boolean')
+    return 'wake of the entry is no boolean'
+  return entry['text'] === '' && contents.length === 0
+    ? 'the entry has neither text nor contents'
+    : null
 }

@@ -66,7 +66,7 @@ export const intakeSourcesContract: Contract = Object.freeze({
   keyFrom: null,
   key: 'the name of the source, <domain>.<name>',
   gives:
-    'when a call opens and the person has the source on: the tenant and session of the call, the account of the member who pressed call, emit, which takes one entry { text, content? }, and fail(reason), which stops the source for that call',
+    'when a call opens and the person has the source on: the tenant and session of the call, the account of the member who pressed call, emit, which takes one entry { text, contents?, wake? } (up to 8 content references; text or contents, not neither), and fail(reason), which stops the source for that call',
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({

@@ -114,7 +114,7 @@ describe("a tenant Plugin's input source of a call", () => {
           expect([
             seen.find(each => each.source.name === 'live.intake')?.said,
             seen.filter(each => each.source.name === SAID).map(each => each.source.entry),
-          ]).toEqual([{ source: SOURCE, text: 'sent: done' }, ['login']])
+          ]).toEqual([{ source: SOURCE, text: 'sent: done', carry: 1 }, ['login']])
           const [call] = upstream.made()
           if (call === undefined) throw new Error('no session was made')
           await upstream.hangUp(call.id)
