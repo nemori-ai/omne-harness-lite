@@ -48,7 +48,7 @@ export type Progressed = Readonly<{
   examinations: number
 }>
 
-export const STALL_LIMIT = 3
+export const STALL_LIMIT = 9
 
 const reached = (metric: Metric, reading: number | undefined, mark: number): boolean =>
   reading !== undefined && (metric.direction === 'lower' ? reading <= mark : reading >= mark)
