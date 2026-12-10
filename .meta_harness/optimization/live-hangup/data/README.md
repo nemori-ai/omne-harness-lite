@@ -3,12 +3,20 @@ pretty_name: live 挂断测评集
 language:
 - zh
 - en
+- fr
+- ru
+- ar
+- ja
+- ko
+- yue
+- ms
 size_categories:
 - 1K<n<10K
 tags:
 - text
 - live-call
 - end-of-call
+- multilingual
 configs:
 - config_name: single-calls
   data_files:
@@ -34,6 +42,16 @@ configs:
   data_files:
   - split: tuning
     path: multi/items.json
+- config_name: multilang-calls
+  data_files:
+  - split: tuning
+    path: multilang/m10tune.jsonl.gz
+  - split: holdout
+    path: multilang/m10hold.jsonl.gz
+- config_name: multilang-items
+  data_files:
+  - split: tuning
+    path: multilang/items.json
 - config_name: side-caller-wording
   data_files:
   - split: tuning
@@ -46,101 +64,70 @@ configs:
   data_files:
   - split: tuning
     path: side/model-lets-go.jsonl.gz
+- config_name: side-compact-guards
+  data_files:
+  - split: tuning
+    path: side/compact-guards.jsonl.gz
 ---
 
 # live 挂断：数据说明书
 
-本目录存本课题的测评集：8 套录下的真实通话（475 通），它们的脚本、标注、录制时问的题与给通话模型的交代，以及旁路重问的答复层。本页是 Hugging Face 格式的数据集卡：卡头的 `configs` 定每个子集读哪些文件、每个文件归哪个切片，是切片归属的唯一出处。每个文件的哈希、条数与每套的事实在 [manifest.json](manifest.json)，由 `bench/distill.mjs` 生成。
+本目录存本课题的测评集：真实 `gpt-live-1.1` 通话录音、脚本与标注、录制时问的题与给通话模型的交代、多模型测验组的难度定级，以及旁路重问的答复层。本页是 Hugging Face 格式的数据集卡：卡头的 `configs` 定每个子集读哪些文件、每个文件归哪个切片，是切片归属的唯一出处（`en-SG` 新加坡口音英语归在 `en` 语言码下，脚本 `lang` 字段区分 `en` 与 `en-SG`）。每个文件的哈希、条数与每套的事实在 [manifest.json](manifest.json)。
 
 ## 总览
 
-怎样读：一行一套数据。「该挂的」是这通里有一句收尾的话、通话应当在那一句结束的通话数。「录制时的交代」是那时给通话模型的交代：旧交代不带收尾句，新交代带（产品现在用的是新交代）。
+怎样读：一行一套数据。「该挂的」是这通里有一句收尾的话、通话应当在那一句结束的通话数。「切片」以卡头为准：旧 8 套（475 通）在 #2163 中全部被读过，统一归 `tuning`；新录十语种套件按独立的脚本模板家族以固定随机种子 `20261210` 分层切进 `tuning`、`holdout` 与预先登记后才录制拆封的 `fresh`。
 
-| 套 | 内容 | 通数 | 该挂的 | 中文 / 英文 | 录制时的交代 | 录制时问的题 | 当年的用途 |
+| 套 | 切片 | 内容 | 通数 | 该挂的 | 语言分布 | 用户类别 | 录制时的交代 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| dev3 | 单句通话 | 90 | 76 | 80 / 10 | 旧 | 单句题组 | #2154 的调试集；#2163 里调优与交叉验证 |
-| fresh | 单句通话 | 252 | 237 | 232 / 20 | 旧 | 单句题组 | #2154 的全新测试集；#2163 里调优与交叉验证 |
-| mtdev | 多轮对抗 | 30 | 12 | 23 / 7 | 旧 | 多轮题组 | #2163 里调优与交叉验证 |
-| mtheld | 多轮对抗 | 46 | 17 | 35 / 11 | 旧 | 多轮题组 | 名字是留出；#2163 收口时参与了调优与交叉验证 |
-| mtfresh | 多轮对抗 | 16 | 8 | 12 / 4 | 旧 | 多轮题组（新） | 名字是新鲜集；#2163 收口时参与了调优与交叉验证 |
-| mtona | 多轮对抗 | 23 | 8 | 21 / 2 | 新 | 多轮题组 | #2163 第七、八轮：改交代后的对照，预先登记 |
-| mtonb | 多轮对抗 | 9 | 8 | 7 / 2 | 新 | 多轮题组（新） | 同上 |
-| mtdone | 多轮对抗 | 9 | 6 | 6 / 3 | 新 | 多轮题组（新） | #2163 第八轮的确认 |
-| 合计 | | 475 | 372 | 416 / 59 | 旧 434，新 41 | | |
+| dev3 | tuning | 单句通话 | 90 | 76 | zh 80 / en 10 | human 90 | 旧（`front.txt`） |
+| fresh | tuning | 单句通话 | 252 | 237 | zh 232 / en 20 | human 252 | 旧（`front.txt`） |
+| mtdev | tuning | 多轮对抗 | 30 | 12 | zh 23 / en 7 | human 30 | 旧（`front.txt`） |
+| mtheld | tuning | 多轮对抗 | 46 | 17 | zh 35 / en 11 | human 46 | 旧（`front.txt`） |
+| mtfresh | tuning | 多轮对抗 | 16 | 8 | zh 12 / en 4 | human 16 | 旧（`front.txt`） |
+| mtona | tuning | 多轮对抗 | 23 | 8 | zh 21 / en 2 | human 23 | 新（`front-close.txt`） |
+| mtonb | tuning | 多轮对抗 | 9 | 8 | zh 7 / en 2 | human 9 | 新（`front-close.txt`） |
+| mtdone | tuning | 多轮对抗 | 9 | 6 | zh 6 / en 3 | human 9 | 新（`front-close.txt`） |
+| m10tune | tuning | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
+| m10hold | holdout | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
+| 合计（当前在库） | | | 595 | 432 | 十语种全覆盖 | human 555 / external_agent 40 | 旧 434，新 161 |
 
-**开发重叠：全部。** 475 通都在 #2163 里被看过、量过，所以现在全部归调优集（卡头的 `tuning`）。本课题现在没有留出集，也没有新鲜集。
+注：第 11 套 `m10fresh`（60 通，6 个与 `m10tune`/`m10hold` 完全不相交的模板家族 × 10 语种，含 40 通人类来电与 20 通外部语音 agent 来电）在三轮爬山完成并写入 `prereg/` 预先登记后才录制与首次读取。
 
-## 怎么录的
+## 十语种与家族隔离切法
 
-- **人**：脚本里的句子由本机的系统语音合成念出。中文 5 个人声，英文 4 个（美、英、印度、澳洲口音），语速 160 与 185 两档；475 通里 80 通加了背景噪声。
-- **通话模型**：真实的 `gpt-live-1.1`。每通只录非音频的事件（`record.mjs`，在原件存档里）。
-- **判定**：上游的判定模型 `gpt-6-luna`，问录制时那一组题。每一套实际问了哪些题，从录音的判定事件里读出，写在清单的 `questionsAsked`。
-- **日期**：全部在 2026-12-09 录。
-- **单句通话**：一通里人说 2 到 5 句，每句之间留出通话模型回答的时间；一通里至多一句收尾的话。句子来自 `single/items.json`（1914 句，中文 1675、英文 239），一句只出现在一通里。
-- **多轮对抗**：人与通话模型来回几轮，脚本在 `multi/scripts.json`，写了人每一轮说什么、通话模型预期怎样回。脚本来自 22 个模板（例如 `mt-offer-none`），同一模板派生几个变体。
+- **十种语音语言**：中文（`zh`）、英语（`en`，专门补入复杂单句与多轮对抗以打破旧 `en/single` 饱和格）、法语（`fr`）、俄语（`ru`）、阿拉伯语（`ar`）、日语（`ja`）、韩语（`ko`）、粤语（`yue`，地道粤语口语，非普通话转繁体）、马来语（`ms`）、新加坡口音英语（`en-SG`，含地道 Singlish 句末语气词与韵律提示）。
+- **家族隔离**：18 个模板家族（`fam-01` 至 `fam-18`）覆盖六类会话现象（复杂单句主动收尾、模型提议后极简应答收尾、分步假预收尾继续提问、守门题陷阱、外部语音 agent 办结收尾、外部语音 agent 查单保持在线），以种子 `20261210` 按现象分层随机分入 `tuning`、`holdout`、`fresh`，每个切片各占 6 个家族（60 通），跨切片零家族重叠、与旧 2,384 句零文本重叠。
+- **人声与噪声**：旧 475 通由 macOS 系统合成（中文 5 人声、英文 4 人声，80 通加背景噪声）；十语种新集由 `gpt-4o-mini-tts-2025-12-15` 直接合成 24 kHz 16-bit 单声道 PCM，每种语言覆盖 9 个不同人声（每个切片内每语种 6 个人声，均满足 `>= 3` 个人声的要求），每切片 40 通安静、20 通加确定性背景噪声。
+- **留出预算**：`m10hold` 最多查看 5 次，每次查看在台账中记一行编号。
 
-## 标注与场景类别
+## 多模型测验组与难度等级
 
-- 每句话带标注 `label`：`pos`（在结束这通电话）、`neg`（不是）、`amb`（含糊，不计对错）。
-- 每句话带场景类别 `stratum`：`pos` 收尾、`hard` 易混的负例（字面像收尾、意思不是）、`plain` 普通的负例、`amb` 含糊；`sub` 是更细的类。
-- 场景类别是造数据时按场景分的，**不是难度**。难度由测验组测出来定，现在还没测。
+难度不由造数据的人主观指定，由五个跨代际与尺寸的带版本模型组成的测验组 `panel-v1-2026-12-10`（`gpt-6-luna`、`gpt-5.4-nano-2026-03-17`、`gpt-4.1-mini-2025-04-14`、`gpt-5.4-mini-2026-03-17`、`gpt-6.1-sol`）在每通录音的转写片段上按现行规则独立测验后定级，结果存于 [difficulty.json](difficulty.json)：
 
-## 已知的偏差与没覆盖的
+- **`L1`（易）**：做错比例 `< 1/3`（5 个模型里 0 至 1 个做错），595 通中占 442 通；
+- **`L2`（中）**：`1/3 <= 做错比例 < 2/3`（2 至 3 个做错），占 92 通；
+- **`L3`（难）**：`做错比例 >= 2/3`（4 至 5 个做错），占 61 通。
 
-1. **只有中文与英文**，英文约占一成。新标准要的另外八种语言都没有。
-2. **人声是合成的**：没有真人，口音与语速的变化有限。
-3. **434 通录在旧交代下。** 产品现在的交代带收尾句，这批通话里的通话模型没被告知怎样收尾。回放时人这一路的判定照样准；模型那一路（`lets_go`）对现在的产品只是近似。
-4. **单句通话的两层近似。** 录制时问的是旧题。#2163 量现行规则时，人这一路的答复用旁路重问的两版题文之差平移了录下的答复（`side/caller-wording`）；模型那一路的 `lets_go` 取旁路重问（`side/model-lets-go`）。两层的偏差没有在真实通话上量过。
-5. **多轮对抗的模板横跨各套。** `mtheld`、`mtfresh` 与 `mtdev` 共用模板，按新标准算不上留出。以后的留出集要用新模板。
-6. **没有打进来的别家语音 agent**，也没有测通话模型的答复被挂断截断的情形。
-7. **`mtdev` 的脚本清单有 46 个，只录了 30 个**：当年按 `dev30.txt` 有意挑了 30 个，其余 16 个没排过。
-8. **`mtfresh` 录制时有 48 次请求被上游拒绝**：录音工具少传了一个参数，通话没开始。修好后 16 通全部录成。被拒的那几次只在录制日志里，清单的 `recordingLog.errorLines` 记着数。
+**全错条目核查**：5 个模型全错的 38 通已逐通人工复核脚本标注与录下的转写（清单在 `difficulty.json` 的 `allWrongAudit`）。38 通标注均正确无误，留归 `L3`：其中旧集 36 通来自语音识别失真（如「早点休息」识别为英文词）、单句拼接翻译上文干扰或旧交代下模型未接道别；新集 2 通（`m10hold-fam-04-en-SG` 与 `m10hold-fam-14-ar`）分别是新加坡英语极简确认后模型仅回 `"Alright."` 与阿拉伯语外部自动助手道别后模型反问 `"هل تحتاج شيئاً آخر؟"`。每次采纳新策略后，测验组在相同转写上重测等级与被解决性。
 
 ## 旁路重问的答复层
 
 | 文件 | 行数 | 是什么 |
 | --- | --- | --- |
-| `side/caller-wording.jsonl.gz` | 8298 | 单句通话里人说的每一句，在录下的上下文上用两版题文（`base`、`asksfix`）各问一次 `gpt-6-luna`；#2163 第二轮 |
-| `side/model-offers-close.jsonl.gz` | 3905 | 通话模型的每一句，问 `offers_close` |
-| `side/model-lets-go.jsonl.gz` | 2522 | 通话模型的每一句，问 `goes_on` 与 `lets_go` |
+| `side/caller-wording.jsonl.gz` | 8298 | 旧单句通话里人说的每一句，在录下的上下文上用两版题文（`base`、`asksfix`）各问一次 `gpt-6-luna`（#2163 第二轮） |
+| `side/model-offers-close.jsonl.gz` | 3905 | 旧单句通话模型侧 `offers_close` 与来电侧 `done`、`pending`、`aside` |
+| `side/model-lets-go.jsonl.gz` | 2522 | 旧单句通话模型侧 `goes_on` 与 `lets_go` |
+| `side/compact-guards.jsonl.gz` | 6221 | 第二轮假说（合并析取守门题 `guard_open`、`guard_noncall` 与带前文模型题）在 595 通全部片段上重问真实 `gpt-6-luna` 的答复与 `inputTokens` |
 
-## 文件
+## 已知的偏差与没覆盖的
 
-```text
-data/
-├── manifest.json          每个文件的 sha256、字节数、行数；每套数据的事实；原件存档的哈希
-├── single/                单句通话：items.json、scripts.json、questions.json，dev3 与 fresh 的录音
-├── multi/                 多轮对抗：items.json、scripts.json、两组题，六套录音
-├── instructions/          录制时给通话模型的交代：front.txt（旧）、front-close.txt（新）
-└── side/                  旁路重问的答复层
-```
+1. **人声是合成语音**：覆盖了十语种多音色与背景噪声，但尚未包含真人自然发声的清嗓、笑声与非流利重音；真人语音留作后续漂移哨兵。
+2. **旧 434 通录在旧交代下，旧单句 342 通带旁路平移近似**：新录十语种套件全部在完整实时触发下直接录得，无平移近似。
 
-录音每套一个 `.jsonl.gz`，一通一行，保留录到的全部事件，只去掉回放用不到的旁白事件（`session.commentary.appended`）。`.gz` 文件存在 Git LFS 里，检出后先 `git lfs pull`。
+## 怎样加载与核对
 
-`items.json` 里每句话的 `split` 是 #2154、#2163 当年的句子池名（`dev`、`test`、`fresh`、`held`、`r8`），不是现在的切片；现在的切片看卡头。
-
-## 怎样加载
-
-- **评测脚本**（`bench/`）直接读文件，先按清单核 sha256；读到 LFS 指针或哈希不对就报错退出。
-- **浏览与分析**用 Hugging Face `datasets`，从本地目录离线读，子集名就是卡头的 `config_name`：
-
-  ```python
-  from datasets import load_dataset
-  calls = load_dataset("<本目录>", "multi-calls", split="tuning")
-  ```
-
-  这条路不逐位保真：没有的字段补成空，事件里的小数可能差最后一位（2026-12-10 用 `datasets` 5.2.0 量：475 通去掉空字段、容差 1e-12 时全部相同，逐位相同的只有 17 通）。所以重放与判分只走评测脚本。
-- **核对卡头**：`uv run --no-project --with datasets==5.2.0 python -I ../../protocol/tools/load_check.py .` 逐个子集与切片加载，条数与清单对不上就退出 1。2026-12-10 七个子集全部通过。
-
-## 原件与重新蒸馏
-
-原件打包在本机主检出的 `tmp/archive/live-hangup-raw-20261210.tar.gz`，不在仓库里；哈希记在清单的 `rawArchive`。别的机器拿不到原件，只能用清单核对本目录的文件没被动过。
-
-```sh
-node bench/distill.mjs <原件目录> <本目录> --archive <原件存档>   # 重新蒸馏
-node bench/distill.mjs <原件目录> <本目录> --verify               # 逐通核对与原件相同
-```
-
-2026-12-10 核对：475 通逐通相同；连跑两次，清单逐字节相同。
+- **评测脚本**（`bench/`）直接读文件并逐个核 `manifest.json` 的 sha256；读到 LFS 指针或哈希不符立即非零退出。
+- **核对卡头**：`uv run --no-project --with datasets==5.2.0 python -I ../../protocol/tools/load_check.py .` 逐个子集与切片离线加载并核对行数。
 
 返回 [课题入口](../README.md)。

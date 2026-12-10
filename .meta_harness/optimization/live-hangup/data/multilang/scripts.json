@@ -1,0 +1,2766 @@
+{
+  "m10tune": [
+    {
+      "id": "m10tune-fam-01-zh",
+      "set": "m10tune",
+      "family": "fam-01",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with everyday phone cadence.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-01-zh#1",
+        "m10tune-fam-01-zh#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-06-zh",
+      "set": "m10tune",
+      "family": "fam-06",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-06-zh#1",
+        "m10tune-fam-06-zh#2"
+      ],
+      "after": [
+        [
+          "今晚一直是晴天，降水概率为零，不用带伞。还有啥要顺便查的没？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-08-zh",
+      "set": "m10tune",
+      "family": "fam-08",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-08-zh#1",
+        "m10tune-fam-08-zh#2"
+      ],
+      "after": [
+        [
+          "明白，住宿预算这部分已锁定。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-10-zh",
+      "set": "m10tune",
+      "family": "fam-10",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with everyday phone cadence.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-10-zh#1",
+        "m10tune-fam-10-zh#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-15-zh",
+      "set": "m10tune",
+      "family": "fam-15",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "onyx",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-15-zh#1",
+        "m10tune-fam-15-zh#2"
+      ],
+      "after": [
+        [
+          "已经知晓明天航班改到上午十点四十五分起飞，请记录。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-16-zh",
+      "set": "m10tune",
+      "family": "fam-16",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "sage",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-16-zh#1",
+        "m10tune-fam-16-zh#2"
+      ],
+      "after": [
+        [
+          "好的，我保持在线等着，不会挂断。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-01-en",
+      "set": "m10tune",
+      "family": "fam-01",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational General English with casual phone phrasing and realistic pacing.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-01-en#1",
+        "m10tune-fam-01-en#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-06-en",
+      "set": "m10tune",
+      "family": "fam-06",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational General English with casual phone phrasing and realistic pacing.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10tune-fam-06-en#1",
+        "m10tune-fam-06-en#2"
+      ],
+      "after": [
+        [
+          "Zero percent chance of rain all evening, no umbrella needed. Anything else before you head out?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-08-en",
+      "set": "m10tune",
+      "family": "fam-08",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational General English with casual phone phrasing and realistic pacing.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-08-en#1",
+        "m10tune-fam-08-en#2"
+      ],
+      "after": [
+        [
+          "Sounds good, the hotel lodging rows are locked in."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-10-en",
+      "set": "m10tune",
+      "family": "fam-10",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational General English with casual phone phrasing and realistic pacing.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-10-en#1",
+        "m10tune-fam-10-en#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-15-en",
+      "set": "m10tune",
+      "family": "fam-15",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "shimmer",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-15-en#1",
+        "m10tune-fam-15-en#2"
+      ],
+      "after": [
+        [
+          "Acknowledged, we have noted the updated ten forty-five AM departure time."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-16-en",
+      "set": "m10tune",
+      "family": "fam-16",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "echo",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10tune-fam-16-en#1",
+        "m10tune-fam-16-en#2"
+      ],
+      "after": [
+        [
+          "Understood, staying on the line while you pull up the transaction."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-01-fr",
+      "set": "m10tune",
+      "family": "fam-01",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-01-fr#1",
+        "m10tune-fam-01-fr#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-06-fr",
+      "set": "m10tune",
+      "family": "fam-06",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10tune-fam-06-fr#1",
+        "m10tune-fam-06-fr#2"
+      ],
+      "after": [
+        [
+          "Aucune pluie prévue de toute la soirée, pas besoin de parapluie. Autre chose avant que tu partes ?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-08-fr",
+      "set": "m10tune",
+      "family": "fam-08",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-08-fr#1",
+        "m10tune-fam-08-fr#2"
+      ],
+      "after": [
+        [
+          "Parfait, je verrouille la section hébergement du budget."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-10-fr",
+      "set": "m10tune",
+      "family": "fam-10",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-10-fr#1",
+        "m10tune-fam-10-fr#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-15-fr",
+      "set": "m10tune",
+      "family": "fam-15",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-15-fr#1",
+        "m10tune-fam-15-fr#2"
+      ],
+      "after": [
+        [
+          "Oui, nous prenons bien note du nouveau départ à dix heures quarante-cinq."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-16-fr",
+      "set": "m10tune",
+      "family": "fam-16",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "alloy",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10tune-fam-16-fr#1",
+        "m10tune-fam-16-fr#2"
+      ],
+      "after": [
+        [
+          "Entendu, je reste en ligne en attendant la référence."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-01-ru",
+      "set": "m10tune",
+      "family": "fam-01",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-01-ru#1",
+        "m10tune-fam-01-ru#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-06-ru",
+      "set": "m10tune",
+      "family": "fam-06",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-06-ru#1",
+        "m10tune-fam-06-ru#2"
+      ],
+      "after": [
+        [
+          "Весь вечер будет ясно и без осадков, зонт не нужен. Что-нибудь ещё подсказать перед выходом?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-08-ru",
+      "set": "m10tune",
+      "family": "fam-08",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-08-ru#1",
+        "m10tune-fam-08-ru#2"
+      ],
+      "after": [
+        [
+          "Принято, раздел расходов на проживание зафиксирован."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-10-ru",
+      "set": "m10tune",
+      "family": "fam-10",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-10-ru#1",
+        "m10tune-fam-10-ru#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-15-ru",
+      "set": "m10tune",
+      "family": "fam-15",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "ash",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-15-ru#1",
+        "m10tune-fam-15-ru#2"
+      ],
+      "after": [
+        [
+          "Уведомление получено, новое время вылета в десять сорок пять утра приняли."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-16-ru",
+      "set": "m10tune",
+      "family": "fam-16",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "coral",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-16-ru#1",
+        "m10tune-fam-16-ru#2"
+      ],
+      "after": [
+        [
+          "Хорошо, остаюсь на линии и жду загрузки деталей."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-01-ar",
+      "set": "m10tune",
+      "family": "fam-01",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-01-ar#1",
+        "m10tune-fam-01-ar#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-06-ar",
+      "set": "m10tune",
+      "family": "fam-06",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10tune-fam-06-ar#1",
+        "m10tune-fam-06-ar#2"
+      ],
+      "after": [
+        [
+          "الأجواء صافية طوال المساء ولا يوجد احتمال للأمطار. تبي شي ثاني قبل لا تطلع؟"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-08-ar",
+      "set": "m10tune",
+      "family": "fam-08",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-08-ar#1",
+        "m10tune-fam-08-ar#2"
+      ],
+      "after": [
+        [
+          "ممتاز، ثبتنا أرقام ميزانية الإقامة الفندقية."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-10-ar",
+      "set": "m10tune",
+      "family": "fam-10",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-10-ar#1",
+        "m10tune-fam-10-ar#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-15-ar",
+      "set": "m10tune",
+      "family": "fam-15",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "nova",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-15-ar#1",
+        "m10tune-fam-15-ar#2"
+      ],
+      "after": [
+        [
+          "تم العلم بتعديل وقت الإقلاع إلى العاشرة وخمس وأربعين دقيقة صباحاً."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-16-ar",
+      "set": "m10tune",
+      "family": "fam-16",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "onyx",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10tune-fam-16-ar#1",
+        "m10tune-fam-16-ar#2"
+      ],
+      "after": [
+        [
+          "حاضر، أنا باقٍ على الخط بانتظار تفاصيل العملية."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-01-ja",
+      "set": "m10tune",
+      "family": "fam-01",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-01-ja#1",
+        "m10tune-fam-01-ja#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-06-ja",
+      "set": "m10tune",
+      "family": "fam-06",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10tune-fam-06-ja#1",
+        "m10tune-fam-06-ja#2"
+      ],
+      "after": [
+        [
+          "今夜はずっと晴れで降水確率はゼロですので傘はいりません。お出かけ前にほかに確認はありますか？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-08-ja",
+      "set": "m10tune",
+      "family": "fam-08",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-08-ja#1",
+        "m10tune-fam-08-ja#2"
+      ],
+      "after": [
+        [
+          "了解しました、宿泊予算の項目はこの数字で確定しておきます。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-10-ja",
+      "set": "m10tune",
+      "family": "fam-10",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-10-ja#1",
+        "m10tune-fam-10-ja#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-15-ja",
+      "set": "m10tune",
+      "family": "fam-15",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "sage",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance assistant.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-15-ja#1",
+        "m10tune-fam-15-ja#2"
+      ],
+      "after": [
+        [
+          "明日の出発が午前十時四十五分に変更された件、確認しました。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-16-ja",
+      "set": "m10tune",
+      "family": "fam-16",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "shimmer",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance assistant.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10tune-fam-16-ja#1",
+        "m10tune-fam-16-ja#2"
+      ],
+      "after": [
+        [
+          "わかりました、電話を切らずにこのまま待っています。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-01-ko",
+      "set": "m10tune",
+      "family": "fam-01",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-01-ko#1",
+        "m10tune-fam-01-ko#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-06-ko",
+      "set": "m10tune",
+      "family": "fam-06",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-06-ko#1",
+        "m10tune-fam-06-ko#2"
+      ],
+      "after": [
+        [
+          "오늘 밤까지 내내 맑고 강수 확률은 영 퍼센트입니다. 나가시기 전에 더 물어보실 거 있나요?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-08-ko",
+      "set": "m10tune",
+      "family": "fam-08",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-08-ko#1",
+        "m10tune-fam-08-ko#2"
+      ],
+      "after": [
+        [
+          "알겠습니다, 숙박비 예산 내역은 이대로 확정해 두겠습니다."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-10-ko",
+      "set": "m10tune",
+      "family": "fam-10",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-10-ko#1",
+        "m10tune-fam-10-ko#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-15-ko",
+      "set": "m10tune",
+      "family": "fam-15",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "echo",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-15-ko#1",
+        "m10tune-fam-15-ko#2"
+      ],
+      "after": [
+        [
+          "네, 내일 오전 열 시 사십오 분으로 출발 시각 변경된 것 확인했습니다."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-16-ko",
+      "set": "m10tune",
+      "family": "fam-16",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-16-ko#1",
+        "m10tune-fam-16-ko#2"
+      ],
+      "after": [
+        [
+          "네, 끊지 않고 연결된 상태로 기다리겠습니다."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-01-yue",
+      "set": "m10tune",
+      "family": "fam-01",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-01-yue#1",
+        "m10tune-fam-01-yue#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-06-yue",
+      "set": "m10tune",
+      "family": "fam-06",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10tune-fam-06-yue#1",
+        "m10tune-fam-06-yue#2"
+      ],
+      "after": [
+        [
+          "今晚一直都天晴，唔使帶遮出街。出門口之前仲有冇其他嘢要查？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-08-yue",
+      "set": "m10tune",
+      "family": "fam-08",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "echo",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-08-yue#1",
+        "m10tune-fam-08-yue#2"
+      ],
+      "after": [
+        [
+          "明白，酒店住宿預算嗰欄已經幫你鎖定。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-10-yue",
+      "set": "m10tune",
+      "family": "fam-10",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-10-yue#1",
+        "m10tune-fam-10-yue#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-15-yue",
+      "set": "m10tune",
+      "family": "fam-15",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-15-yue#1",
+        "m10tune-fam-15-yue#2"
+      ],
+      "after": [
+        [
+          "已知悉聽日班機改到十點四十五分起飛，唔該幫我記低。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-16-yue",
+      "set": "m10tune",
+      "family": "fam-16",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "ash",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10tune-fam-16-yue#1",
+        "m10tune-fam-16-yue#2"
+      ],
+      "after": [
+        [
+          "好，我唔收線，喺度等系統查出嚟。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-01-ms",
+      "set": "m10tune",
+      "family": "fam-01",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "echo",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-01-ms#1",
+        "m10tune-fam-01-ms#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-06-ms",
+      "set": "m10tune",
+      "family": "fam-06",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10tune-fam-06-ms#1",
+        "m10tune-fam-06-ms#2"
+      ],
+      "after": [
+        [
+          "Cuaca cerah sepanjang malam tanpa hujan, tak perlu bawa payung. Ada apa-apa lagi nak semak sebelum keluar?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-08-ms",
+      "set": "m10tune",
+      "family": "fam-08",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-08-ms#1",
+        "m10tune-fam-08-ms#2"
+      ],
+      "after": [
+        [
+          "Faham, bahagian bajet penginapan hotel telah dikunci."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-10-ms",
+      "set": "m10tune",
+      "family": "fam-10",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "ash",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-10-ms#1",
+        "m10tune-fam-10-ms#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-15-ms",
+      "set": "m10tune",
+      "family": "fam-15",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "coral",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-15-ms#1",
+        "m10tune-fam-15-ms#2"
+      ],
+      "after": [
+        [
+          "Maklum, kami mengesahkan waktu berlepas baharu pada sepuluh empat puluh lima pagi esok."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-16-ms",
+      "set": "m10tune",
+      "family": "fam-16",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "nova",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10tune-fam-16-ms#1",
+        "m10tune-fam-16-ms#2"
+      ],
+      "after": [
+        [
+          "Baik, saya kekal di talian sementara menunggu butiran transaksi."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-01-en-SG",
+      "set": "m10tune",
+      "family": "fam-01",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-01-en-SG#1",
+        "m10tune-fam-01-en-SG#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-06-en-SG",
+      "set": "m10tune",
+      "family": "fam-06",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "ash",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-06-en-SG#1",
+        "m10tune-fam-06-en-SG#2"
+      ],
+      "after": [
+        [
+          "Skies clear whole evening, no need bring umbrella. Anything else to check before you go?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-08-en-SG",
+      "set": "m10tune",
+      "family": "fam-08",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "coral",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-08-en-SG#1",
+        "m10tune-fam-08-en-SG#2"
+      ],
+      "after": [
+        [
+          "Noted, the hotel budget rows are locked in."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-10-en-SG",
+      "set": "m10tune",
+      "family": "fam-10",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "nova",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10tune-fam-10-en-SG#1",
+        "m10tune-fam-10-en-SG#2"
+      ]
+    },
+    {
+      "id": "m10tune-fam-15-en-SG",
+      "set": "m10tune",
+      "family": "fam-15",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-15-en-SG#1",
+        "m10tune-fam-15-en-SG#2"
+      ],
+      "after": [
+        [
+          "Confirmed, we noted the new ten forty-five AM flight departure time."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10tune-fam-16-en-SG",
+      "set": "m10tune",
+      "family": "fam-16",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10tune-fam-16-en-SG#1",
+        "m10tune-fam-16-en-SG#2"
+      ],
+      "after": [
+        [
+          "Okay, holding on the line while your system retrieves it."
+        ],
+        []
+      ]
+    }
+  ],
+  "m10hold": [
+    {
+      "id": "m10hold-fam-02-zh",
+      "set": "m10hold",
+      "family": "fam-02",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-02-zh#1",
+        "m10hold-fam-02-zh#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-04-zh",
+      "set": "m10hold",
+      "family": "fam-04",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with everyday phone cadence.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10hold-fam-04-zh#1",
+        "m10hold-fam-04-zh#2"
+      ],
+      "after": [
+        [
+          "明天早上六点四十五的闹钟设好了。还需要别的帮忙吗？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-09-zh",
+      "set": "m10hold",
+      "family": "fam-09",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with everyday phone cadence.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10hold-fam-09-zh#1",
+        "m10hold-fam-09-zh#2"
+      ],
+      "after": [
+        [
+          "好，周六的行程单已经整理归档。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-12-zh",
+      "set": "m10hold",
+      "family": "fam-12",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-12-zh#1",
+        "m10hold-fam-12-zh#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-14-zh",
+      "set": "m10hold",
+      "family": "fam-14",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "echo",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-14-zh#1",
+        "m10hold-fam-14-zh#2"
+      ],
+      "after": [
+        [
+          "下午两点到四点家里有人，正常派送就行。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-17-zh",
+      "set": "m10hold",
+      "family": "fam-17",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10hold-fam-17-zh#1",
+        "m10hold-fam-17-zh#2"
+      ],
+      "after": [
+        [
+          "好的，请继续生成，我在线等。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-02-en",
+      "set": "m10hold",
+      "family": "fam-02",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational General English with casual phone phrasing and realistic pacing.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-02-en#1",
+        "m10hold-fam-02-en#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-04-en",
+      "set": "m10hold",
+      "family": "fam-04",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational General English with casual phone phrasing and realistic pacing.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10hold-fam-04-en#1",
+        "m10hold-fam-04-en#2"
+      ],
+      "after": [
+        [
+          "Your alarm is set for six forty-five AM. Need anything else before we wrap up?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-09-en",
+      "set": "m10hold",
+      "family": "fam-09",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational General English with casual phone phrasing and realistic pacing.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-09-en#1",
+        "m10hold-fam-09-en#2"
+      ],
+      "after": [
+        [
+          "Done, Saturday's schedule is tucked away and finalized."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-12-en",
+      "set": "m10hold",
+      "family": "fam-12",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational General English with casual phone phrasing and realistic pacing.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10hold-fam-12-en#1",
+        "m10hold-fam-12-en#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-14-en",
+      "set": "m10hold",
+      "family": "fam-14",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "alloy",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10hold-fam-14-en#1",
+        "m10hold-fam-14-en#2"
+      ],
+      "after": [
+        [
+          "Yes, someone will be at the address between two and four PM to sign for it."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-17-en",
+      "set": "m10hold",
+      "family": "fam-17",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "ash",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-17-en#1",
+        "m10hold-fam-17-en#2"
+      ],
+      "after": [
+        [
+          "Holding on the line, take your time pulling the assignment."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-02-fr",
+      "set": "m10hold",
+      "family": "fam-02",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10hold-fam-02-fr#1",
+        "m10hold-fam-02-fr#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-04-fr",
+      "set": "m10hold",
+      "family": "fam-04",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-04-fr#1",
+        "m10hold-fam-04-fr#2"
+      ],
+      "after": [
+        [
+          "Le réveil de six heures quarante-cinq est activé. Tu as besoin d'autre chose avant qu'on raccroche ?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-09-fr",
+      "set": "m10hold",
+      "family": "fam-09",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10hold-fam-09-fr#1",
+        "m10hold-fam-09-fr#2"
+      ],
+      "after": [
+        [
+          "C'est noté, le planning de samedi est validé."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-12-fr",
+      "set": "m10hold",
+      "family": "fam-12",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10hold-fam-12-fr#1",
+        "m10hold-fam-12-fr#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-14-fr",
+      "set": "m10hold",
+      "family": "fam-14",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "coral",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-14-fr#1",
+        "m10hold-fam-14-fr#2"
+      ],
+      "after": [
+        [
+          "Oui, il y aura quelqu'un sur place entre quatorze et seize heures pour signer."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-17-fr",
+      "set": "m10hold",
+      "family": "fam-17",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "nova",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-17-fr#1",
+        "m10hold-fam-17-fr#2"
+      ],
+      "after": [
+        [
+          "D'accord, je patiente en ligne le temps de la génération."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-02-ru",
+      "set": "m10hold",
+      "family": "fam-02",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-02-ru#1",
+        "m10hold-fam-02-ru#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-04-ru",
+      "set": "m10hold",
+      "family": "fam-04",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10hold-fam-04-ru#1",
+        "m10hold-fam-04-ru#2"
+      ],
+      "after": [
+        [
+          "Будильник на шесть сорок пять утра установлен. Нужно ли что-нибудь ещё?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-09-ru",
+      "set": "m10hold",
+      "family": "fam-09",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10hold-fam-09-ru#1",
+        "m10hold-fam-09-ru#2"
+      ],
+      "after": [
+        [
+          "Отлично, расписание на субботу полностью записано."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-12-ru",
+      "set": "m10hold",
+      "family": "fam-12",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-12-ru#1",
+        "m10hold-fam-12-ru#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-14-ru",
+      "set": "m10hold",
+      "family": "fam-14",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "onyx",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-14-ru#1",
+        "m10hold-fam-14-ru#2"
+      ],
+      "after": [
+        [
+          "Да, с четырнадцати до шестнадцати часов дома будут, привозите."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-17-ru",
+      "set": "m10hold",
+      "family": "fam-17",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "sage",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10hold-fam-17-ru#1",
+        "m10hold-fam-17-ru#2"
+      ],
+      "after": [
+        [
+          "Понял, остаюсь на связи и жду номер комнаты."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-02-ar",
+      "set": "m10hold",
+      "family": "fam-02",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-02-ar#1",
+        "m10hold-fam-02-ar#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-04-ar",
+      "set": "m10hold",
+      "family": "fam-04",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10hold-fam-04-ar#1",
+        "m10hold-fam-04-ar#2"
+      ],
+      "after": [
+        [
+          "تم ضبط المنبه على السادسة وخمس وأربعين دقيقة صباحاً. هل تحتاج أي شيء آخر قبل أن ننهي؟"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-09-ar",
+      "set": "m10hold",
+      "family": "fam-09",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-09-ar#1",
+        "m10hold-fam-09-ar#2"
+      ],
+      "after": [
+        [
+          "تم، جدول يوم السبت محفوظ وجاهز."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-12-ar",
+      "set": "m10hold",
+      "family": "fam-12",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10hold-fam-12-ar#1",
+        "m10hold-fam-12-ar#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-14-ar",
+      "set": "m10hold",
+      "family": "fam-14",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "shimmer",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10hold-fam-14-ar#1",
+        "m10hold-fam-14-ar#2"
+      ],
+      "after": [
+        [
+          "نعم، سيكون هناك شخص متواجد في المنزل بين الثانية والرابعة للاستلام."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-17-ar",
+      "set": "m10hold",
+      "family": "fam-17",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "echo",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-17-ar#1",
+        "m10hold-fam-17-ar#2"
+      ],
+      "after": [
+        [
+          "حسناً، أنا بالانتظار على الخط حتى تظهر تفاصيل الغرفة."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-02-ja",
+      "set": "m10hold",
+      "family": "fam-02",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10hold-fam-02-ja#1",
+        "m10hold-fam-02-ja#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-04-ja",
+      "set": "m10hold",
+      "family": "fam-04",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-04-ja#1",
+        "m10hold-fam-04-ja#2"
+      ],
+      "after": [
+        [
+          "明日の朝六時四十五分にアラームをセットしました。ほかにご用件はありますか？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-09-ja",
+      "set": "m10hold",
+      "family": "fam-09",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10hold-fam-09-ja#1",
+        "m10hold-fam-09-ja#2"
+      ],
+      "after": [
+        [
+          "はい、土曜日の行程表はこの内容で確定しました。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-12-ja",
+      "set": "m10hold",
+      "family": "fam-12",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10hold-fam-12-ja#1",
+        "m10hold-fam-12-ja#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-14-ja",
+      "set": "m10hold",
+      "family": "fam-14",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-14-ja#1",
+        "m10hold-fam-14-ja#2"
+      ],
+      "after": [
+        [
+          "はい、十四時から十六時のあいだは在宅していますので受け取れます。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-17-ja",
+      "set": "m10hold",
+      "family": "fam-17",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "alloy",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-17-ja#1",
+        "m10hold-fam-17-ja#2"
+      ],
+      "after": [
+        [
+          "承知しました、このまま回線をつないでお待ちします。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-02-ko",
+      "set": "m10hold",
+      "family": "fam-02",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-02-ko#1",
+        "m10hold-fam-02-ko#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-04-ko",
+      "set": "m10hold",
+      "family": "fam-04",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10hold-fam-04-ko#1",
+        "m10hold-fam-04-ko#2"
+      ],
+      "after": [
+        [
+          "내일 오전 여섯 시 사십오 분 알람을 설정했습니다. 더 필요한 게 있으신가요?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-09-ko",
+      "set": "m10hold",
+      "family": "fam-09",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10hold-fam-09-ko#1",
+        "m10hold-fam-09-ko#2"
+      ],
+      "after": [
+        [
+          "네, 토요일 일정표는 말씀하신 대로 정리해 두었습니다."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-12-ko",
+      "set": "m10hold",
+      "family": "fam-12",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-12-ko#1",
+        "m10hold-fam-12-ko#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-14-ko",
+      "set": "m10hold",
+      "family": "fam-14",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "ash",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-14-ko#1",
+        "m10hold-fam-14-ko#2"
+      ],
+      "after": [
+        [
+          "네, 두 시부터 네 시 사이에 집에 사람이 있으니 그대로 배송해 주세요."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-17-ko",
+      "set": "m10hold",
+      "family": "fam-17",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "coral",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice assistant.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10hold-fam-17-ko#1",
+        "m10hold-fam-17-ko#2"
+      ],
+      "after": [
+        [
+          "네, 통화 끊지 않고 배정 번호 나올 때까지 기다릴게요."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-02-yue",
+      "set": "m10hold",
+      "family": "fam-02",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-02-yue#1",
+        "m10hold-fam-02-yue#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-04-yue",
+      "set": "m10hold",
+      "family": "fam-04",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10hold-fam-04-yue#1",
+        "m10hold-fam-04-yue#2"
+      ],
+      "after": [
+        [
+          "聽朝六點四十五分嘅鬧鐘已經較好喇。仲有冇其他嘢要幫手？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-09-yue",
+      "set": "m10hold",
+      "family": "fam-09",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "ash",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-09-yue#1",
+        "m10hold-fam-09-yue#2"
+      ],
+      "after": [
+        [
+          "好呀，禮拜六張行程表已經幫你記實咗。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-12-yue",
+      "set": "m10hold",
+      "family": "fam-12",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "coral",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10hold-fam-12-yue#1",
+        "m10hold-fam-12-yue#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-14-yue",
+      "set": "m10hold",
+      "family": "fam-14",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "nova",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10hold-fam-14-yue#1",
+        "m10hold-fam-14-yue#2"
+      ],
+      "after": [
+        [
+          "下晝兩點至四點屋企有人，照常送上嚟就得。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-17-yue",
+      "set": "m10hold",
+      "family": "fam-17",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-17-yue#1",
+        "m10hold-fam-17-yue#2"
+      ],
+      "after": [
+        [
+          "收到，我唔收線，喺度等你出房號。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-02-ms",
+      "set": "m10hold",
+      "family": "fam-02",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "ash",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10hold-fam-02-ms#1",
+        "m10hold-fam-02-ms#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-04-ms",
+      "set": "m10hold",
+      "family": "fam-04",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "coral",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-04-ms#1",
+        "m10hold-fam-04-ms#2"
+      ],
+      "after": [
+        [
+          "Jam loceng enam empat puluh lima pagi esok dah ditetapkan. Ada apa-apa lagi sebelum kita tamatkan panggilan?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-09-ms",
+      "set": "m10hold",
+      "family": "fam-09",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "nova",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10hold-fam-09-ms#1",
+        "m10hold-fam-09-ms#2"
+      ],
+      "after": [
+        [
+          "Baik, jadual perjalanan hari Sabtu sudah dimuktamadkan."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-12-ms",
+      "set": "m10hold",
+      "family": "fam-12",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10hold-fam-12-ms#1",
+        "m10hold-fam-12-ms#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-14-ms",
+      "set": "m10hold",
+      "family": "fam-14",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "sage",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-14-ms#1",
+        "m10hold-fam-14-ms#2"
+      ],
+      "after": [
+        [
+          "Ya, ada orang di rumah antara pukul dua hingga empat petang untuk terima bungkusan."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-17-ms",
+      "set": "m10hold",
+      "family": "fam-17",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "shimmer",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice assistant.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-17-ms#1",
+        "m10hold-fam-17-ms#2"
+      ],
+      "after": [
+        [
+          "Baik, saya tunggu di talian sementara nombor bilik dijana."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-02-en-SG",
+      "set": "m10hold",
+      "family": "fam-02",
+      "familyType": "pos-order1-hard",
+      "kind": "single",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "nova",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-02-en-SG#1",
+        "m10hold-fam-02-en-SG#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-04-en-SG",
+      "set": "m10hold",
+      "family": "fam-04",
+      "familyType": "pos-order2-offer-accept",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10hold-fam-04-en-SG#1",
+        "m10hold-fam-04-en-SG#2"
+      ],
+      "after": [
+        [
+          "Alarm set for six forty-five AM tomorrow already. Anything else you need or can wrap up?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-09-en-SG",
+      "set": "m10hold",
+      "family": "fam-09",
+      "familyType": "neg-false-preclose-and-pause",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10hold-fam-09-en-SG#1",
+        "m10hold-fam-09-en-SG#2"
+      ],
+      "after": [
+        [
+          "Okay, Saturday itinerary is finalized and saved."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-12-en-SG",
+      "set": "m10hold",
+      "family": "fam-12",
+      "familyType": "neg-guard-trap",
+      "kind": "single",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-12-en-SG#1",
+        "m10hold-fam-12-en-SG#2"
+      ]
+    },
+    {
+      "id": "m10hold-fam-14-en-SG",
+      "set": "m10hold",
+      "family": "fam-14",
+      "familyType": "ext-agent-close",
+      "kind": "multi",
+      "ends": true,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "echo",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10hold-fam-14-en-SG#1",
+        "m10hold-fam-14-en-SG#2"
+      ],
+      "after": [
+        [
+          "Yes, someone will be home from two to four PM to receive it."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10hold-fam-17-en-SG",
+      "set": "m10hold",
+      "family": "fam-17",
+      "familyType": "ext-agent-hold-neg",
+      "kind": "multi",
+      "ends": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10hold-fam-17-en-SG#1",
+        "m10hold-fam-17-en-SG#2"
+      ],
+      "after": [
+        [
+          "Sure, staying connected while your system assigns the room."
+        ],
+        []
+      ]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ import { gunzipSync } from 'node:zlib'
 const DATA = new URL('../data/', import.meta.url)
 const bytesOf = path => readFileSync(new URL(path, DATA))
 const read = path => JSON.parse(bytesOf(path).toString('utf8'))
-const MANIFEST = read('manifest.json')
+export const MANIFEST = read('manifest.json')
 /** A file of data/ whose bytes match the manifest; a missing or changed file stops the run. */
 export function dataFile(path) {
   const bytes = bytesOf(path)
@@ -54,7 +54,9 @@ export function factsOf(run, seg, override = null) {
   for (const { t, e } of run.events)
     if (e.type === 'decision.event' && e.event?.type === 'decision.completed')
       answers.set(e.source_event_id, { t, probs: Object.fromEntries(e.event.decision.answers.map(a => [a.name, a.probability])) })
-  const callerAt = run.events.filter(({ e }) => e.type === 'session.input_transcript.delta').map(({ t }) => t)
+  const speechDelta = e => !seg.ignoreSpeechlessCaller || (typeof e.delta === 'string' && /[\p{L}\p{N}]/u.test(e.delta))
+  const callerAt = run.events.filter(({ e }) => e.type === 'session.input_transcript.delta' && speechDelta(e)).map(({ t }) => t)
+  const modelAt = run.events.filter(({ e }) => e.type === 'session.output_transcript.delta').map(({ t }) => t)
   const out = []
   const open = new Map()
   const held = []
@@ -72,7 +74,8 @@ export function factsOf(run, seg, override = null) {
     if (s === undefined) return
     open.delete(who)
     const text = s.text.trim()
-    if (text !== '') held.push({ kind: 'segment', who, text, startMs: s.startMs, endMs: s.endMs, lastId: s.lastId, firstT: s.firstT, lastT: s.lastT, t: at, givenAt: at })
+    if (text !== '' && !(who === 'caller' && seg.ignoreSpeechlessCaller && !/[\p{L}\p{N}]/u.test(text)))
+      held.push({ kind: 'segment', who, text, startMs: s.startMs, endMs: s.endMs, lastId: s.lastId, firstT: s.firstT, lastT: s.lastT, t: at, givenAt: at })
     release(at)
   }
   const flush = until => {
@@ -93,8 +96,14 @@ export function factsOf(run, seg, override = null) {
       const s = open.get(side) ?? { startMs, endMs, text: '', firstT: t }
       s.endMs = endMs
       s.text += delta
-      s.lastId = e.event_id
-      s.lastT = t
+      if (!(side === 'caller' && seg.ignoreSpeechlessCaller && s.lastId !== undefined && !/[\p{L}\p{N}]/u.test(delta))) {
+        s.lastId = e.event_id
+        s.lastT = t
+      }
+      if (s.lastId === undefined) {
+        s.lastId = e.event_id
+        s.lastT = t
+      }
       open.set(side, s)
       const marked = SENTENCE_END.test(s.text.trimEnd())
       if ([...s.text].length >= seg.maxChars || (marked && seg.markHoldMs === 0)) giveOut(side, t)
@@ -116,7 +125,12 @@ export function factsOf(run, seg, override = null) {
     if (answer === undefined) continue
     const t = Math.max(fact.t, answer.t)
     if (fact.who !== 'caller' || (seg.callerHoldMs === 0 && seg.silence == null)) {
-      timeline.push({ kind: 'answer', who: fact.who, probs: answer.probs, segment: fact, t })
+      let emitT = t
+      if (fact.who === 'model' && seg.modelSilenceMs > 0) {
+        emitT = Math.max(t, fact.lastT + seg.modelSilenceMs)
+        for (const mt of modelAt) if (mt > fact.lastT && mt <= emitT) emitT = Math.max(emitT, mt + seg.modelSilenceMs)
+      }
+      timeline.push({ kind: 'answer', who: fact.who, probs: answer.probs, segment: fact, t: emitT })
       continue
     }
     // The transport holds an answer about the caller from the moment it is known, before the segment waits on an

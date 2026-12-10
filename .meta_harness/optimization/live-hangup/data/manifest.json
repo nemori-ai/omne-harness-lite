@@ -100,6 +100,33 @@
       "sha256": "09ffcba1e00df50d019b3790600ac4a12a7b16e7473be8bd7b813686b4cd9aa7",
       "bytes": 72590,
       "lines": 9
+    },
+    "multilang/items.json": {
+      "sha256": "1b9d7fbfbdab2eeb0f8d6cd9987f75125a43ceca85e08994fe9e0ca413e51008",
+      "bytes": 97164
+    },
+    "multilang/scripts.json": {
+      "sha256": "79a8842ab3d1ab125211ca3c4b7bf9ac7394e218f159339d252e94244752e343",
+      "bytes": 75859
+    },
+    "multilang/m10tune.jsonl.gz": {
+      "sha256": "393cb4707ce8fb210219411c1d151f268b73de43a1d4c0877395d1d8ff8ab7da",
+      "bytes": 465710,
+      "lines": 60
+    },
+    "multilang/m10hold.jsonl.gz": {
+      "sha256": "9e246c6b89b0dffb22a2b62509122607327dd9902afa59a12556ed49e11af16c",
+      "bytes": 422751,
+      "lines": 60
+    },
+    "difficulty.json": {
+      "sha256": "b4a7843a706e4c5151396094174175a01217de7ffcf82d6e08bebf9d2ef2e326",
+      "bytes": 271159
+    },
+    "side/compact-guards.jsonl.gz": {
+      "sha256": "0a0651e188ef311423c787febd5e219d547cf77ef23bd58b064bbc7f6c5c8b5d",
+      "bytes": 137831,
+      "lines": 6221
     }
   },
   "sets": {
@@ -488,6 +515,120 @@
         "gpt-6-luna"
       ],
       "role2163": "第八轮的确认"
+    },
+    "m10tune": {
+      "kind": "multilang",
+      "split": "tuning",
+      "file": "multilang/m10tune.jsonl.gz",
+      "calls": 60,
+      "callsWithError": 0,
+      "languages": {
+        "ar": 6,
+        "en": 6,
+        "en-SG": 6,
+        "fr": 6,
+        "ja": 6,
+        "ko": 6,
+        "ms": 6,
+        "ru": 6,
+        "yue": 6,
+        "zh": 6
+      },
+      "voices": [
+        "alloy",
+        "ash",
+        "ballad",
+        "coral",
+        "echo",
+        "nova",
+        "onyx",
+        "sage",
+        "shimmer"
+      ],
+      "scriptsListed": 60,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-10T09:14:40.685Z",
+        "lastLine": "2026-12-10T09:19:15.668Z",
+        "okLines": 60,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front-close.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "十语种与外部语音 agent 扩充调优集（6 个独立模板家族 × 10 语种）"
+    },
+    "m10hold": {
+      "kind": "multilang",
+      "split": "holdout",
+      "file": "multilang/m10hold.jsonl.gz",
+      "calls": 60,
+      "callsWithError": 0,
+      "languages": {
+        "ar": 6,
+        "en": 6,
+        "en-SG": 6,
+        "fr": 6,
+        "ja": 6,
+        "ko": 6,
+        "ms": 6,
+        "ru": 6,
+        "yue": 6,
+        "zh": 6
+      },
+      "voices": [
+        "alloy",
+        "ash",
+        "ballad",
+        "coral",
+        "echo",
+        "nova",
+        "onyx",
+        "sage",
+        "shimmer"
+      ],
+      "scriptsListed": 60,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-10T09:19:17.659Z",
+        "lastLine": "2026-12-10T09:23:37.439Z",
+        "okLines": 60,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front-close.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "十语种与外部语音 agent 留出集（6 个独立模板家族 × 10 语种，最多看 5 次）"
     }
   }
 }
