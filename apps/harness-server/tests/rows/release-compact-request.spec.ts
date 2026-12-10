@@ -140,6 +140,46 @@ it('typed while no run goes on, /compact compacts at once in a run that sends no
   )
 }, 180_000)
 
+it('typed while no run goes on and followed at once by more words, /compact compacts and the words are answered over the summary', async () => {
+  const requests: string[] = []
+  const compactions: CompactionRequest[] = []
+  await onReleaseTree(
+    {
+      permission: 'bypass-permissions',
+      collaboration: 'co-work',
+      compactionProvider: provider(compactions),
+      script: async ({ body }) => {
+        requests.push(body)
+        return said(body, `answer-${requests.length}`)
+      },
+    },
+    async world => {
+      const session = await world.startSession('Say one word.')
+      await pollUntil(
+        'the first run',
+        () => historyOf(world, session),
+        seen => outcomes(seen).length === 1,
+      )
+      for (const text of ['/compact', 'words-right-after']) {
+        const typed = await world.cli(['send-input', '--session', session, '--text', text])
+        expect(typed.status, typed.stderr).toBe(0)
+      }
+      const history = await pollUntil(
+        'the compaction and the answer to the words after it',
+        () => historyOf(world, session),
+        seen =>
+          outcomes(seen).length === kindsOf(seen, 'run.started').length &&
+          requests.some(body => body.includes('words-right-after')),
+      )
+      expect(new Set(outcomes(history))).toEqual(new Set(['completed']))
+      expect(compactions).toHaveLength(1)
+      expect(requests).toHaveLength(2)
+      expect(requests[1]).toContain(SUMMARY)
+      expect(executionFailures(world.storageRoot)).toEqual([])
+    },
+  )
+}, 90_000)
+
 it('typed while a run goes on, /compact is acted on before the next request of that run, and the words queued keep their order', async () => {
   const requests: string[] = []
   const compactions: CompactionRequest[] = []

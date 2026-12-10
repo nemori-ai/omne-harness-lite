@@ -27,6 +27,7 @@ import {
   parseModelScript,
   providerUrlOf,
   withCompactionTrigger,
+  withReloadShare,
   withRequestBytes,
   withModelRoute,
   type ModelScript,
@@ -49,11 +50,13 @@ const USAGE =
   'usage: harness-server-lab setup [setup options]\n' +
   '       harness-server-lab serve [serve options] [--skip <duration>] [--speed <factor>] [--model-script <file>]\n' +
   '           [--examiner-model <model>] [--compaction-trigger <percent>] [--request-bytes <bytes>]\n' +
+  '           [--compaction-before-reload <percent>]\n' +
   '--model-script: the model is a script read from the file at each request, not a provider;\n' +
   '    the requests its `provider` rules fit go to the provider as they came.\n' +
   '--examiner-model: every examination of a goal runs under this model, whatever the tenant set.\n' +
   '--compaction-trigger: a compaction is due at this share of the window of the model, 1 to 100.\n' +
   '--request-bytes: a model request may be this many bytes at most.\n' +
+  '--compaction-before-reload: before a beginning that must change, compact when the call before used this share of its window, 0 to 100.\n' +
   'Control lines on standard input: read | skip <duration> | set <UTC instant> | speed <factor> | readings | entry-kinds | cache-reasons'
 
 const LAB_OPTIONS = {
@@ -64,6 +67,7 @@ const LAB_OPTIONS = {
   'examiner-model': { type: 'string' },
   'compaction-trigger': { type: 'string' },
   'request-bytes': { type: 'string' },
+  'compaction-before-reload': { type: 'string' },
 } as const
 
 const PROTOCOL = 'simulated-clock'
@@ -165,6 +169,18 @@ function withTrigger(inputs: ServeInputs, percent: string | undefined): ServeInp
   }
 }
 
+function withReload(inputs: ServeInputs, percent: string | undefined): ServeInputs {
+  if (percent === undefined) return inputs
+  const layer = inputs.operator as Parameters<typeof withReloadShare>[0] | undefined
+  if (layer === undefined)
+    throw new UsageError('--compaction-before-reload needs an operator layer')
+  try {
+    return { ...inputs, operator: withReloadShare(layer, percent) }
+  } catch (error) {
+    throw new UsageError(`--compaction-before-reload: ${(error as Error).message}`)
+  }
+}
+
 function withBytes(inputs: ServeInputs, bytes: string | undefined): ServeInputs {
   if (bytes === undefined) return inputs
   const layer = inputs.operator as Parameters<typeof withRequestBytes>[0] | undefined
@@ -218,14 +234,13 @@ async function serve(argv: readonly string[]): Promise<number> {
     'examiner-model': examiner,
     'compaction-trigger': trigger,
     'request-bytes': bytes,
+    'compaction-before-reload': reload,
     ...given
   } = values
   const model = await labModel(script, counted, () => clock.source.now())
   try {
-    const inputs = withBytes(
-      withTrigger(model.route(await serveInputs({ ...given, 'state-root': dir })), trigger),
-      bytes,
-    )
+    const routed = model.route(await serveInputs({ ...given, 'state-root': dir }))
+    const inputs = withBytes(withReload(withTrigger(routed, trigger), reload), bytes)
     const stop = values['stop-on-stdin-close'] === true
     const plugins = {
       [LAB_PROGRAMS_ROW.plugin]: labProgramsRow,

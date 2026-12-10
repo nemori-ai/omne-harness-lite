@@ -35,6 +35,8 @@ export const COVERED: Readonly<Record<string, Covered>> = {
   'message.compaction': declared('compaction'),
   'history.annotated': declared('compaction'),
   'call.backgrounded': declared('background-calls'),
+  'session.command-recorded': seen('cache'),
+  'session.compaction-requested': declared('cache'),
 }
 
 const BETWEEN_ROUNDS =
@@ -57,7 +59,6 @@ export const NOT_COVERED: Readonly<Record<string, string>> = {
   'session.context-registration-changed': BETWEEN_ROUNDS,
   'session.workspace-changed': BETWEEN_ROUNDS,
   'session.resident': BETWEEN_ROUNDS,
-  'session.command-recorded': BETWEEN_ROUNDS,
   'session.recovery-input-adopted': LIFECYCLE,
   'session.idle-evidence': LIFECYCLE,
   'session.frozen': LIFECYCLE,
@@ -69,6 +70,8 @@ export const NOT_COVERED: Readonly<Record<string, string>> = {
     'an input a client tried to take back after a run took it; no workload withdraws one',
   'run.call-recorded':
     'a call a node of a graph loop makes itself, kept for a person to read; every workload runs the official loop, whose calls are those of the model',
+  'session.compaction-ended':
+    'a compaction a person or a change of the beginning called for that was not adopted; every compaction a workload calls for so is adopted',
   'control.requested': LIFECYCLE,
   'control.progress': LIFECYCLE,
   'session.child-recorded': 'a child session; no workload hands work over or delegates',

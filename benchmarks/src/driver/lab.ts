@@ -176,6 +176,8 @@ export async function startLab(
     script: object
     files?: Readonly<Record<string, number>>
     compactionTrigger?: string
+    /** The share of its window the call before must have reached for a compaction to come before a prefix that must change. */
+    reloadShare?: string
     /** The most bytes a model request may be, in place of the limit of the release. */
     requestBytes?: string
     /** The model every examination of a goal runs under, in place of the one the tenant set. */
@@ -228,6 +230,7 @@ export async function startLab(
         ? []
         : ['--compaction-trigger', input.compactionTrigger]),
       ...(input.requestBytes === undefined ? [] : ['--request-bytes', input.requestBytes]),
+      ...(input.reloadShare === undefined ? [] : ['--compaction-before-reload', input.reloadShare]),
       ...(input.examinerModel === undefined ? [] : ['--examiner-model', input.examinerModel]),
     ],
     { cwd: input.directory, env, stdio: ['pipe', 'pipe', 'pipe'] },

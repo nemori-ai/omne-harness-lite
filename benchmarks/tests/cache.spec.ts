@@ -16,6 +16,7 @@ import type { Event } from '../src/suites/cache-model.ts'
 import {
   CACHE,
   labsOf,
+  madeOf,
   measuredOf,
   PLACE_LENGTH,
   placeIn,
@@ -1139,18 +1140,18 @@ describe('the cache suite', () => {
       {
         name: 'reload over a long history',
         definition: 'reviewer',
+        reloadShare: '10',
+        trigger: '60',
         setup: defined('first', ['Files', 'Tools'], null),
         acts: [
-          round([], 100_000),
-          round([], 100_000),
-          round([], 100_000),
+          ...Array.from({ length: 7 }, () => round([], 100_000)),
           ...defined('second', ['Files', 'Tools'], null),
           { kind: 'command', args: ['reload-session'], makes: 'system-changed' },
           round([]),
           round([]),
         ],
-        reaches: ['the system prompt changed'],
-        reasons: ['system-prompt'],
+        reaches: ['the summary of a compaction', 'the system prompt changed'],
+        reasons: ['compaction'],
       },
       {
         name: 'three dispatched at once',
@@ -1171,15 +1172,15 @@ describe('the cache suite', () => {
       },
       {
         name: 'manual compaction',
+        reloadShare: '10',
+        trigger: '60',
         acts: [
-          round([], 100_000),
-          round([], 100_000),
-          round([], 100_000),
-          { kind: 'command', args: ['send-input', '--text', '/compact'], ends: 3, makes: null },
+          ...Array.from({ length: 7 }, () => round([], 100_000)),
+          { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
           round([]),
         ],
-        reaches: [],
-        reasons: [],
+        reaches: ['the summary of a compaction'],
+        reasons: ['compaction'],
       },
       {
         name: 'condition flips',
@@ -1423,11 +1424,45 @@ describe('the labs a run of the cache suite starts', () => {
     expect(labsOf([])).toEqual([])
   })
 
-  it('are two for the short tier: the scenario that leaves an image out runs alone', () => {
+  it('are one more for each share before a reload and each trigger a scenario names: such a scenario does not run beside those of the default', () => {
+    const [a, b, c] = [scenario('a'), scenario('b'), scenario('c')]
+    const shared = { ...b!, reloadShare: '5' }
+    const due = { ...c!, trigger: '60' }
+    expect(labsOf([a!, shared, due])).toEqual([
+      { requestBytes: undefined, scenarios: [a] },
+      { requestBytes: undefined, reloadShare: '5', scenarios: [shared] },
+      { requestBytes: undefined, trigger: '60', scenarios: [due] },
+    ])
+    // The scenarios with a long history ask the same of their lab, and run in one.
+    const full = (CACHE.plan('full').workload as { scenarios: Scenario[] }).scenarios
+    expect(
+      labsOf(full)
+        .filter(lab => lab.reloadShare !== undefined || lab.trigger !== undefined)
+        .map(lab => [lab.reloadShare, lab.trigger, lab.scenarios.map(each => each.name)]),
+    ).toEqual([['10', '60', ['reload over a long history', 'manual compaction']]])
+  })
+
+  it('what a scenario made happen passes over a summary to the request after it, and stays where no summary is', () => {
+    const main = { account: { purpose: 'main' } } as never
+    const summary = { account: { purpose: 'summary' } } as never
+    expect(madeOf({ 1: 'system-changed' }, [main, summary, main, main])).toEqual({
+      2: 'system-changed',
+    })
+    expect(madeOf({ 1: 'system-changed' }, [main, main, main])).toEqual({ 1: 'system-changed' })
+    expect(madeOf({ 0: 'first', 2: 'expired' }, [main, main, summary, summary, main])).toEqual({
+      0: 'first',
+      4: 'expired',
+    })
+    expect(madeOf({ 3: 'spliced' }, [main, main])).toEqual({ 3: 'spliced' })
+  })
+
+  it('are three for the short tier: the scenario that leaves an image out and the one with a long history run alone', () => {
     const short = (CACHE.plan('short').workload as { scenarios: Scenario[] }).scenarios
+    const alone = ['image left out', 'manual compaction']
     expect(labsOf(short).map(lab => lab.scenarios.map(each => each.name))).toEqual([
-      short.map(each => each.name).filter(name => name !== 'image left out'),
+      short.map(each => each.name).filter(name => !alone.includes(name)),
       ['image left out'],
+      ['manual compaction'],
     ])
   })
 })

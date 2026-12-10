@@ -4,6 +4,10 @@ import {
   requestContextKey,
   requestContextTrustKey,
 } from '@omne-harness/request-context-cordis-contract/cordis'
+import {
+  DEFAULT_COMPACTION_POLICY,
+  DEFAULT_REPRESENTATION_CONFIG,
+} from '@omne-harness/request-context'
 import { z } from 'zod'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import type { ScopeRef } from '@omne-harness/request-context-contract'
@@ -14,6 +18,11 @@ import { defineRow } from '../../row.ts'
 
 export const requestContextRowConfig = z.strictObject({
   selection: z.unknown().optional(),
+  /** The share of its window the call before must have reached for a compaction to come before a prefix that must change; absent: the default of the policy. */
+  compactionReloadPercent: z
+    .string()
+    .regex(/^(100|[1-9]?[0-9])$/u)
+    .optional(),
 })
 
 export type RequestContextRowConfig = z.output<typeof requestContextRowConfig>
@@ -27,14 +36,28 @@ function tenantOf(scope: ScopeRef): string | undefined {
   return undefined
 }
 
+/** The selection the row was given, or the default strategies with the operator's reload share. */
+export function selectionOf(config: RequestContextRowConfig): unknown {
+  const percent = config.compactionReloadPercent
+  if (percent === undefined) return config.selection
+  if (config.selection !== undefined)
+    throw new TypeError('request-context: compactionReloadPercent and selection exclude each other')
+  const compaction = { ...DEFAULT_COMPACTION_POLICY, reloadPercent: percent }
+  return {
+    compaction: { implementation: 'default', config: compaction },
+    representation: { implementation: 'default', config: DEFAULT_REPRESENTATION_CONFIG },
+  }
+}
+
 const plugin: Plugin.Object = {
   name: 'request-context',
   inject: [requestContextTrustKey, dynamisKey],
   Config: requestContextRowConfig,
   async apply(ctx: Context, config: RequestContextRowConfig) {
+    const selection = selectionOf(config)
     await ctx.plugin(RequestContextProvider, {
       tenantOf,
-      ...(config.selection === undefined ? {} : { selection: config.selection as never }),
+      ...(selection === undefined ? {} : { selection: selection as never }),
     })
   },
 }
