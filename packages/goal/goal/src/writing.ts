@@ -3,6 +3,7 @@ import {
   openGap,
   renderBody,
   sessionOfKey,
+  STALL_LIMIT,
   type GoalCaller,
   type GoalRecord,
   type GoalRefusal,
@@ -46,6 +47,7 @@ export function createWriting(deps: GoalsDependencies) {
       rendered: renderBody(body),
       open,
       implied,
+      left: STALL_LIMIT - ('stalled' in state ? state.stalled : 0),
     }
     const unknown = () => 'unknown' as const
     const answer = await Promise.resolve()
