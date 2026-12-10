@@ -83,10 +83,16 @@ async function layerAt(page: Page, at: Bounds): Promise<Page> {
   throw new Error('no layer is over the targets')
 }
 
+/** A layer that went between being listed and being asked holds no mark: the host rebuilds its layers when a pick ends. */
+const marksIn = (layer: Page): Promise<number> =>
+  layer
+    .locator('svg[data-observe="mark"]')
+    .count()
+    .catch(() => 0)
+
 const marksOn = async (page: Page): Promise<number> => {
   let seen = 0
-  for (const layer of layers(page))
-    seen = Math.max(seen, await layer.locator('svg[data-observe="mark"]').count())
+  for (const layer of layers(page)) seen = Math.max(seen, await marksIn(layer))
   return seen
 }
 
