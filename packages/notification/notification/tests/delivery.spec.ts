@@ -554,6 +554,20 @@ describe('a pass that finds nothing to do', () => {
     await w.advance()
     expect(w.hints.wakes).toEqual([])
   })
+
+  it('asks to be woken at the next beat only while something would be in it: an empty inbox asks nothing, an unseen notification asks, and seeing it ends the asking', async () => {
+    const w = world()
+    w.clock.set('2026-11-18T06:30:00.000Z')
+    await w.advance()
+    expect(w.hints.wakes).toEqual([])
+    await w.sending.send(w.ctx, request('e1'))
+    await w.advance()
+    expect(w.hints.wakes).toContainEqual({ tenant: w.ctx.tenant, at: '2026-11-18T07:00:00.000Z' })
+    await w.inbox.mark(w.ctx, w.ref('e1'), 'seen')
+    w.hints.wakes.length = 0
+    await w.advance()
+    expect(w.hints.wakes).toEqual([])
+  })
 })
 
 describe('what a pass cannot read', () => {

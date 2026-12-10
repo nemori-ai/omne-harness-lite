@@ -1,6 +1,6 @@
 // @module-tag slow
 // Every case opens a real SQLite storage with its worker threads.
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeChannel } from '@omne-harness/notification/testing'
 import {
   AGENT_POSTS,
@@ -362,6 +362,28 @@ describe('wake-ups', () => {
     )
     expect(after.kind === 'read' && after.value).toEqual([])
     expect(await titles(second)).toEqual(['Build b1 failed'])
+  })
+
+  it('looks again, with no clock asking, when the standing items of a tenant or of every tenant may have changed, when a destination is written, and when the catalog changes', async () => {
+    const app = await open()
+    await app.application.sending.send(owner(), request('b1'))
+    await settled(app)
+    const read = vi.spyOn(app.standing, 'read')
+    const passes = (count: number) => vi.waitFor(() => expect(read).toHaveBeenCalledTimes(count))
+    app.application.standingChanged(T1)
+    await passes(1)
+    app.application.standingChanged()
+    await passes(2)
+    const changed = await app.application.destinations.change(
+      owner(),
+      { recipient: person, id: 'default' },
+      { minLevel: 'strong' },
+    )
+    expect(changed.kind).toBe('done')
+    await passes(3)
+    app.application.catalogChanged()
+    await passes(4)
+    expect(app.reported).toEqual([])
   })
 
   it('scans nothing while the tenants are not known', async () => {

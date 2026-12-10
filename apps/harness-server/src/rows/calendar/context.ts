@@ -3,6 +3,7 @@ import type { CalendarHealthProjection } from '@omne-harness/calendar'
 import {
   calendarEnvironmentBlock,
   calendarSupplyRiskBlock,
+  supplyRisksOf,
   createCalendarEnvironmentReader,
   type CalendarEnvironmentValue,
 } from '@omne-harness/calendar-adapters'
@@ -49,6 +50,30 @@ function healthOfAll(projection: CalendarHealthProjection, calendars: readonly C
       all.push(read.value)
     }
     return all
+  }
+}
+
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    /** The set of open supply risks is not the one read after the supply run before. */
+    'harness-server/calendar-supply-risks'(): void
+  }
+}
+
+/** What the row calls after a supply run: it tells when the open risks changed since the run before. */
+export function supplyRisksTold(
+  ctx: Context,
+  projection: CalendarHealthProjection,
+  calendars: readonly CalendarId[],
+): () => Promise<void> {
+  const read = healthOfAll(projection, calendars)
+  let last: string | undefined
+  return async () => {
+    const health = await read()
+    if (health === null) return
+    const open = JSON.stringify(supplyRisksOf(health).map(risk => [risk.calendarId, risk.kind]))
+    if (last !== undefined && last !== open) ctx.parallel('harness-server/calendar-supply-risks')
+    last = open
   }
 }
 

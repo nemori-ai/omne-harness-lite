@@ -11,6 +11,8 @@ export abstract class PluginReportsService extends Service {
     super(ctx, PluginReportsService.provide)
   }
   abstract readonly reportsOf: (tenant: string) => readonly ReportedClient[]
+  /** Told with the tenant whenever a client of it reported or left; what it returns ends the telling. */
+  abstract readonly watch: (listener: (tenant: string) => void) => () => void
 }
 export const pluginReportsKey = PluginReportsService.provide
 
@@ -20,14 +22,45 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-class PluginReportsImpl extends PluginReportsService {
-  readonly reportsOf: PluginReportsService['reportsOf']
-  constructor(ctx: Context, reports: Pick<PluginReports, 'reportsOf'>) {
-    super(ctx)
-    this.reportsOf = tenant => reports.reportsOf(tenant)
+type Telling = Readonly<{ reports: PluginReports; watch: PluginReportsService['watch'] }>
+
+/** The reports with every change of what a tenant's clients told handed to the watchers. */
+export function tellingReports(reports: PluginReports): Telling {
+  const listeners = new Set<(tenant: string) => void>()
+  const tell = (tenant: string): void => listeners.forEach(listener => listener(tenant))
+  return {
+    reports: {
+      ...reports,
+      record(tenant, client, report) {
+        const answer = reports.record(tenant, client, report)
+        if (answer === 'kept') tell(tenant)
+        return answer
+      },
+      present(tenant, client) {
+        const leave = reports.present(tenant, client)
+        return () => {
+          leave()
+          tell(tenant)
+        }
+      },
+    },
+    watch(listener) {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
   }
 }
 
-export function providePluginReports(ctx: Context, reports: Pick<PluginReports, 'reportsOf'>) {
-  return new PluginReportsImpl(ctx, reports)
+class PluginReportsImpl extends PluginReportsService {
+  readonly reportsOf: PluginReportsService['reportsOf']
+  readonly watch: PluginReportsService['watch']
+  constructor(ctx: Context, { reports, watch }: Telling) {
+    super(ctx)
+    this.reportsOf = tenant => reports.reportsOf(tenant)
+    this.watch = watch
+  }
+}
+
+export function providePluginReports(ctx: Context, telling: Telling) {
+  return new PluginReportsImpl(ctx, telling)
 }

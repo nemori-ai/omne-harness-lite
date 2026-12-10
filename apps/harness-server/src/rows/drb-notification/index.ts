@@ -21,7 +21,6 @@ import {
   notificationSourcesKey,
   notificationSubscriptionsKey,
 } from '@omne-harness/notification-cordis-contract/cordis'
-import { runtimeContextTenantBlocksKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
 import {
   liveCallKey,
@@ -32,6 +31,7 @@ import {
 } from '../tool-bindings/live-calls.ts'
 import { drainOutbox, serialDrains, withFirstPass, type OutboxReads } from './outbox.ts'
 import { drbAdmission, drbSource } from './source.ts'
+import { publishStandingItems } from '../notification/standing.ts'
 import { unsettledContribution } from './standing.ts'
 import { drbSubscriptions } from './subscriptions.ts'
 import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
@@ -83,10 +83,15 @@ export const drbNotificationRow = defineRow({
       drbChangesKey,
       tenantUnitsKey,
     ] as const
-    // 收尾没收完 is bound only while Notification is there to read it.
-    ctx.inject([notificationSourcesKey, runtimeContextTenantBlocksKey], child => {
+    // 收尾没收完 changes when a close starts a settle and when a settle moves on.
+    ctx.inject([drbChangesKey], child => {
       const services = () => child.get(drbKey) as DrbServices | undefined
-      child[runtimeContextTenantBlocksKey].register(unsettledContribution(services))
+      const changes = child.get(drbChangesKey) as DrbChangesService
+      publishStandingItems(child, unsettledContribution(services), changed =>
+        changes.subscribe((tenant, write) => {
+          if (write === undefined || write === 'close' || write === 'pending') changed(tenant)
+        }),
+      )
     })
     ctx.inject([...keys], child => {
       const services = () => child.get(drbKey) as DrbServices | undefined

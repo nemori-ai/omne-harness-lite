@@ -22,10 +22,9 @@ import {
   notificationSourcesKey,
 } from '@omne-harness/notification-cordis-contract/cordis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
-import { runtimeContextTenantBlocksKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import { instantTextOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
-import { standingItemsBinding } from '../notification/standing.ts'
+import { publishStandingItems, standingItemsBinding } from '../notification/standing.ts'
 import { pluginReportsKey, type PluginReportsService } from '../plugin-access/reports-service.ts'
 import { pluginEffectPorts } from '../plugin-host/effect-ports.ts'
 import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
@@ -100,13 +99,15 @@ export const pluginNotificationRow = defineRow({
       server,
       now: () => instantTextOf(ctx, 'plugin-notification'),
     })
-    // Notification's need is bound only while Notification is there to read it.
-    ctx.inject([notificationSourcesKey, runtimeContextTenantBlocksKey], child => {
+    ctx.inject([notificationSourcesKey], child => {
       child[notificationSourcesKey].register(EXTENSIONS_SOURCE)
-      child[runtimeContextTenantBlocksKey].register({
-        blocks: [block],
-        needs: [standingItemsBinding(PLUGIN_LOAD_FAILURES_KEY)],
-      })
+    })
+    // A load failure is what a client reported: the items change when a client reports or leaves.
+    ctx.inject([pluginReportsKey], child => {
+      const failures = { blocks: [block], needs: [standingItemsBinding(PLUGIN_LOAD_FAILURES_KEY)] }
+      publishStandingItems(child, failures, changed =>
+        (child.get(pluginReportsKey) as PluginReportsService).watch(changed),
+      )
     })
     ctx.inject(
       [dynamisKey],

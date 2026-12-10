@@ -96,6 +96,7 @@ export function provideCalendarSupply(
   supply: CalendarSupplyApplication,
   config: CalendarRowConfig,
   owns: () => Promise<boolean>,
+  ran: () => void,
 ) {
   const logger = ctx.logger('calendar')
   ctx.plugin(CalendarLocalSupplyProvider, {
@@ -120,7 +121,10 @@ export function provideCalendarSupply(
         phases: { recover: true, runDue: true, deliverReactions: true },
         observer: {
           name: 'harness-server.calendar.runner',
-          observe: event => logger.debug('calendar runner', event),
+          observe: event => {
+            logger.debug('calendar runner', event)
+            if ('phase' in event && event.phase === 'runDue') ran()
+          },
         },
       },
     },
