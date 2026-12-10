@@ -71,7 +71,7 @@ function notesOf(route: Route): Readonly<Record<Fact, string>> {
     'replay-shape':
       'reasoning_details carry a reasoning.summary item and one reasoning.encrypted item with an rs_ id, both format unknown (default, replay-1, tool-first). The gateway sends the summary nowhere upstream: the encrypted item alone cost the same input as all the details (replay-encrypted, tool-continuation-encrypted)',
     'replay-binding': `the encrypted item is read whatever the prefix: ${details} input tokens with it against ${bare} without (replay-details, replay-bare), ${prefixed} against ${prefixedBare} with a system message put in front (changed-prefix, changed-prefix-bare), and ${continued} against ${continuedBare} after a tool call (tool-continuation, tool-continuation-bare). A changed item answered 200 at the input without it (replay-corrupt): the upstream drops it silently`,
-    cache: `implicit: a ${prefix}-token prefix, only appended, read ${first}, ${second} and ${third} (cachenobp-1 to cachenobp-3); the first read is the endpoint's own preamble; the wire writes no breakpoint`,
+    cache: `implicit: a ${prefix}-token prefix, only appended, read ${first}, ${second} and ${third} (cachenobp-1 to cachenobp-3); the first read is the endpoint's own preamble; the wire writes no breakpoint. Retention, measured 2026-12-10 on grok-4.7 through xai (tests/fixtures/observations/cache-retention.json): a 6k-token prefix last used 20 seconds after it was written was read whole 1, 3 and 5 minutes later and not 10, 20, 40 or 75 minutes later.`,
     'system-placement':
       'a system message before the first turn answered with a tool call (tool-first); a system or a developer message after an assistant turn answered 200 and was followed (reminder-system, reminder-developer); the role of both is system',
     'usage-fields': `usage.prompt_tokens includes prompt_tokens_details.cached_tokens (cachenobp-2); cache_write_tokens, completion_tokens, completion_tokens_details.reasoning_tokens and cost are reported (default); in a stream the usage is in the last frame, one after the frame that carries finish_reason (stream-tool). The endpoint adds about 1150 tokens of its own to every prompt (default: 1222 for a one-line question). Cold input calibration compared the visible o200k representation with each sample prompt: the largest residual was ${route.cold} tokens, on the two-tool input (tools-two). This allowance is omitted after an actual-usage prefix anchor hit`,
@@ -102,14 +102,14 @@ function record(route: Route): XaiRecord {
   }
   return {
     name,
-    revision: '2',
+    revision: '3',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: ['xai'], reports: ['xAI'] },
     wire: {
       roles: { instruction: 'system', reminder: 'system' },
       content: 'compact',
-      cache: { kind: 'none' },
+      cache: { kind: 'automatic', lifetime: '300' },
       image: { mediaTypes: ['image/png'], detail: 'auto' },
       fixed: [],
       usageTail: { maxFrames: 2 },

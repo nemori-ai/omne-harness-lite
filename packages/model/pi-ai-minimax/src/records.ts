@@ -56,7 +56,7 @@ const NOTES: Readonly<Record<Fact, string>> = {
   'replay-binding':
     'chat-completions reports no dropped reasoning. Carrying the details back added 30 input tokens over the same request without them (replay-details 268, replay-bare 238), and again with a system message put in front (changed-prefix 266, changed-prefix-bare 236): the reasoning is read whatever the prefix, so no binding is declared. A detail with its text overwritten also answered 200 (replay-corrupt)',
   cache:
-    'implicit: three requests that only append to a 1577-token prefix read 128, 1576 and 1628 tokens from the cache with no breakpoint (cache-1 to cache-3); the wire writes no breakpoint',
+    'implicit: three requests that only append to a 1577-token prefix read 128, 1576 and 1628 tokens from the cache with no breakpoint (cache-1 to cache-3); the wire writes no breakpoint. Retention, measured 2026-12-10 on minimax-m4 through minimax (tests/fixtures/observations/cache-retention.json): a 5k-token prefix last used 20 seconds after it was written was read whole 1, 3, 5 and 10 minutes later and not 20, 40 or 75 minutes later.',
   'system-placement':
     'a system message before the first turn answered with a tool call (tool-first); a system or a developer message after an assistant turn answered 200 and was followed (reminder-system, reminder-developer); the role of both is system',
   'usage-fields':
@@ -89,14 +89,14 @@ const NAME = 'minimax/minimax-m4'
 export const MINIMAX_RECORDS = [
   {
     name: NAME,
-    revision: '2',
+    revision: '3',
     status: 'current',
     route: { provider: 'openrouter', model: NAME },
     serving: { order: ['minimax'], reports: ['Minimax'] },
     wire: {
       roles: { instruction: 'system', reminder: 'system' },
       content: 'compact',
-      cache: { kind: 'none' },
+      cache: { kind: 'automatic', lifetime: '600' },
       image: { mediaTypes: ['image/png'], detail: 'auto' },
       fixed: [],
       usageTail: { maxFrames: 2 },

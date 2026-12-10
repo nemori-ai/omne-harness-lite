@@ -292,6 +292,58 @@ describe('what a request carries of the call it continues', () => {
     })
   })
 
+  const unmarked = (kept?: string | null): DispatchRecord =>
+    settled({
+      materialization: {
+        receipt: {
+          supplier: supplier.adoption,
+          representation: request.representation,
+          payloadDigest: 'a'.repeat(64),
+          wire: {
+            ...WIRE,
+            prefix: { ...WIRE.prefix, marks: [] },
+            ...(kept === undefined ? {} : { kept }),
+          },
+        },
+      },
+    } as never)
+
+  it('takes the time an upstream that caches by itself keeps what the call left, where no mark tells a lifetime', async () => {
+    const lifetimeOf = async (record: DispatchRecord) => {
+      const basis = await chainBasisOf(reading({ ok: [record] }), access, PREVIOUS)
+      return basis.kind === 'known' ? basis.continued.lifetime : basis.kind
+    }
+    expect(await lifetimeOf(unmarked('600'))).toBe('600')
+    // Not measured, and a record that does not cache so: neither tells a lifetime.
+    expect(await lifetimeOf(unmarked(null))).toBeNull()
+    expect(await lifetimeOf(unmarked())).toBeNull()
+    // A request with marks is kept as long as its marks say.
+    expect(await lifetimeOf(settled())).toBe('300')
+  })
+
+  it('lets a dispatch that read less call it expired past that time, and the upstream within it or where the time was not measured', async () => {
+    const causeAfter = async (kept: string | null, at: string | null) => {
+      const basis = await chainBasisOf(reading({ ok: [unmarked(kept)] }), access, PREVIOUS)
+      if (basis.kind !== 'known') throw new Error('fixture basis')
+      const record = await sent({
+        wire: {
+          ...WIRE,
+          prefix: { ...WIRE.prefix, marks: [] },
+          relation: { kind: 'extends' },
+          kept,
+        },
+        continued: { ...basis.continued, at: at ?? basis.continued.at },
+        facts: [account({ input: '700', 'cache-read': '300' }), ...ended(DONE)],
+      })
+      return record.cache?.kind === 'measured' ? record.cache.lost.map(part => part.cause) : null
+    }
+    // The clock of the fixture stands at the first second of 2026-10-19.
+    const [hourBefore, justBefore] = ['2026-10-18T23:00:00.000Z', CONTINUED.at]
+    expect(await causeAfter('600', hourBefore)).toEqual(['expired'])
+    expect(await causeAfter('600', justBefore)).toEqual(['upstream'])
+    expect(await causeAfter(null, hourBefore)).toEqual(['upstream'])
+  })
+
   it('leaves as null what the call did not report: amounts the upstream did not give, a lifetime no mark had', async () => {
     const silent = settled({
       account: { usage: usage({ output: '7' }).usage },

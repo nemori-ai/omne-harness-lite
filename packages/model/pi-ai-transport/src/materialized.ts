@@ -77,6 +77,7 @@ function wireOf(
     return {
       prefix: withCarried(blocks.summary, continued?.live ?? [], blocks),
       relation: relate(input.continued, blocks),
+      ...(input.send.kept === undefined ? {} : { kept: input.send.kept }),
       ...(own.length === 0 ? {} : { own }),
     }
   } catch {

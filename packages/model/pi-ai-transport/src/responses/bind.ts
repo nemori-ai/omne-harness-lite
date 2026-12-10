@@ -1,3 +1,4 @@
+import { keptOf } from '../cache-mode.ts'
 import { wireLimits } from '../media.ts'
 import type {
   Adoption,
@@ -133,6 +134,7 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
     supplier,
     adoption,
     mediaLimits,
+    ...keptOf(record.wire.cache),
     ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
     ...(input.imageCount === undefined ? {} : { imageCount: input.imageCount }),
     counting: meter.instance.basis,

@@ -63,6 +63,7 @@ export type PiChatBinding = Readonly<{
   mediaLimits(reference: ContentReference): ModelMediaLimits | null
   requestBytes?: number
   imageCount?: number
+  kept?: string | null
   counting: ModelCountingBasis
   rules: ModelRequestRules
   meter: CalibratedInputMeter

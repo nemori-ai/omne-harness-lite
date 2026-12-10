@@ -1,3 +1,4 @@
+import type { CacheMode } from '../cache-mode.ts'
 import type { FileWire } from '../media.ts'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { JsonLimits, JsonValue } from '@omne-harness/json-text'
@@ -53,7 +54,7 @@ export type WireProfile = Readonly<{
     reminder: 'system' | 'developer' | 'user'
   }>
   content: 'compact' | 'parts'
-  cache: Readonly<{ kind: 'none' }> | Readonly<{ kind: 'explicit'; ttl: '5m' | '1h' }>
+  cache: CacheMode
   image: Readonly<{
     mediaTypes: readonly string[]
     detail: 'low' | 'high' | 'auto'

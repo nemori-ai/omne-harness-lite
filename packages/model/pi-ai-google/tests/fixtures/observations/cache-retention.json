@@ -1,0 +1,417 @@
+{
+  "measuredAt": "2026-12-10",
+  "what": "How long an upstream that caches by itself keeps a prefix after its last use. Each chain has a prefix of its own: g<minutes>-write sends it, g<minutes>-confirm sends it again 20 seconds later with one more turn (the last use), g<minutes>-read sends it once more that many minutes after the confirmation. read is the cached input the upstream reported.",
+  "request": "POST /api/v1/chat/completions (openai: /api/v1/responses with a prompt_cache_key), provider.order pinned to the upstream of the record with allow_fallbacks false, a system prompt of about 400 sentences, max_tokens 16",
+  "rows": [
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g1-write",
+      "at": "2026-12-10T18:38:27.304Z",
+      "status": 200,
+      "input": 6401,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g3-write",
+      "at": "2026-12-10T18:38:28.804Z",
+      "status": 200,
+      "input": 6397,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g5-write",
+      "at": "2026-12-10T18:38:30.305Z",
+      "status": 200,
+      "input": 6404,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g10-write",
+      "at": "2026-12-10T18:38:31.805Z",
+      "status": 200,
+      "input": 6407,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g20-write",
+      "at": "2026-12-10T18:38:33.304Z",
+      "status": 200,
+      "input": 6395,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g40-write",
+      "at": "2026-12-10T18:38:34.805Z",
+      "status": 200,
+      "input": 6401,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g75-write",
+      "at": "2026-12-10T18:38:36.304Z",
+      "status": 200,
+      "input": 6405,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g1-confirm",
+      "at": "2026-12-10T18:38:48.951Z",
+      "status": 200,
+      "input": 6418,
+      "read": 4344,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g5-confirm",
+      "at": "2026-12-10T18:38:52.096Z",
+      "status": 200,
+      "input": 6421,
+      "read": 4347,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g3-confirm",
+      "at": "2026-12-10T18:38:50.472Z",
+      "status": 200,
+      "input": 6414,
+      "read": 4340,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g10-confirm",
+      "at": "2026-12-10T18:38:53.336Z",
+      "status": 200,
+      "input": 6424,
+      "read": 4350,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g40-confirm",
+      "at": "2026-12-10T18:38:56.241Z",
+      "status": 200,
+      "input": 6418,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g75-confirm",
+      "at": "2026-12-10T18:38:58.047Z",
+      "status": 200,
+      "input": 6422,
+      "read": 4348,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g20-confirm",
+      "at": "2026-12-10T18:38:55.703Z",
+      "status": 200,
+      "input": 6412,
+      "read": 4338,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g1-read",
+      "at": "2026-12-10T18:39:50.343Z",
+      "status": 200,
+      "input": 6435,
+      "read": 4369,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g3-read",
+      "at": "2026-12-10T18:41:54.718Z",
+      "status": 200,
+      "input": 6431,
+      "read": 4365,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g5-read",
+      "at": "2026-12-10T18:43:54.306Z",
+      "status": 200,
+      "input": 6438,
+      "read": 4372,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g10-read",
+      "at": "2026-12-10T18:48:54.911Z",
+      "status": 200,
+      "input": 6441,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g20-read",
+      "at": "2026-12-10T18:59:02.604Z",
+      "status": 200,
+      "input": 6429,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g40-read",
+      "at": "2026-12-10T19:18:58.905Z",
+      "status": 200,
+      "input": 6435,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-hydrogen",
+      "id": "g75-read",
+      "at": "2026-12-10T19:53:59.283Z",
+      "status": 200,
+      "input": 6439,
+      "read": 0,
+      "written": 0,
+      "served": "Google"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g1-write",
+      "at": "2026-12-10T18:41:20.466Z",
+      "status": 200,
+      "input": 6410,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g3-write",
+      "at": "2026-12-10T18:41:21.966Z",
+      "status": 200,
+      "input": 6412,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g5-write",
+      "at": "2026-12-10T18:41:23.465Z",
+      "status": 200,
+      "input": 6397,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g10-write",
+      "at": "2026-12-10T18:41:24.964Z",
+      "status": 200,
+      "input": 6405,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g20-write",
+      "at": "2026-12-10T18:41:26.466Z",
+      "status": 200,
+      "input": 6400,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g40-write",
+      "at": "2026-12-10T18:41:27.967Z",
+      "status": 200,
+      "input": 6375,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g75-write",
+      "at": "2026-12-10T18:41:29.466Z",
+      "status": 200,
+      "input": 6396,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g1-confirm",
+      "at": "2026-12-10T18:41:43.406Z",
+      "status": 200,
+      "input": 6427,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g3-confirm",
+      "at": "2026-12-10T18:41:45.267Z",
+      "status": 200,
+      "input": 6429,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g5-confirm",
+      "at": "2026-12-10T18:41:46.242Z",
+      "status": 200,
+      "input": 6414,
+      "read": 4348,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g10-confirm",
+      "at": "2026-12-10T18:41:46.978Z",
+      "status": 200,
+      "input": 6422,
+      "read": 4356,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g20-confirm",
+      "at": "2026-12-10T18:41:49.902Z",
+      "status": 200,
+      "input": 6417,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g40-confirm",
+      "at": "2026-12-10T18:41:50.525Z",
+      "status": 200,
+      "input": 6392,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g75-confirm",
+      "at": "2026-12-10T18:41:53.623Z",
+      "status": 200,
+      "input": 6413,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g1-read",
+      "at": "2026-12-10T18:42:46.417Z",
+      "status": 200,
+      "input": 6444,
+      "read": 4378,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g3-read",
+      "at": "2026-12-10T18:44:47.040Z",
+      "status": 200,
+      "input": 6446,
+      "read": 4380,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g5-read",
+      "at": "2026-12-10T18:46:48.929Z",
+      "status": 200,
+      "input": 6431,
+      "read": 4365,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g10-read",
+      "at": "2026-12-10T18:51:49.798Z",
+      "status": 200,
+      "input": 6439,
+      "read": 4373,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g20-read",
+      "at": "2026-12-10T19:01:52.800Z",
+      "status": 200,
+      "input": 6434,
+      "read": 0,
+      "written": 0,
+      "served": "Google AI Studio"
+    },
+    {
+      "model": "google/gemini-4-carbon",
+      "id": "g40-read",
+      "at": "2026-12-10T19:21:54.204Z",
+      "status": 200,
+      "input": 6409,
+      "read": 4343,
+      "written": 0,
+      "served": "Google AI Studio"
+    }
+  ]
+}

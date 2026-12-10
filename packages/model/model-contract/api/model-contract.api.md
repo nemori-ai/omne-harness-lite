@@ -611,6 +611,7 @@ export type WireRecord = Readonly<{
     prefix: WirePrefix;
     relation: WireRelation;
     own?: readonly OwnChange[];
+    kept?: string | null;
 }>;
 export type ContinuedCall = Readonly<{
     call: ModelCallId;
