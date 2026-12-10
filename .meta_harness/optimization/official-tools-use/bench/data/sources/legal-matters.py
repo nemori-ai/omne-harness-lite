@@ -3,6 +3,8 @@
 没有现成的可执行来源能出这些题（S-source-plan 第 3 节：写的一面全空），所以照构造附则造：题型取 G 法律的排序，
 材料是 CUAD v1 的真实合同（CC BY 4.0，钉 Zenodo 文件的 md5），利益冲突一族用虚构实体。
 合同按一个固定的全局顺序分给各家族，一份合同只进一条题；生成失败的按原因计数。
+语言随种子轮转（LANGS[seed % 7]），每个家族七种语言都有；合同正文是真实的英文原件，不译，题面、所内规程、
+客户手册、案件与当事方的名字、人填的字段都按那种语言写。
 """
 
 import importlib.util
@@ -12,6 +14,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 COUNTS = {"filing": 30, "version-compare": 35, "playbook-review": 30, "clause-extraction": 30, "conflict-check": 25}
+
+
+LOCALIZATION = ("Written natively in this language by the generator's author (a model), not translated line by line and "
+                "not reviewed by a native human (deviates from protocol 4.3). The contract text stays the English "
+                "original; CUAD party names, clause category keys, profile field keys, jurisdiction values and other "
+                "system enum values stay as the system defines them.")
 
 
 def _gen():
@@ -38,7 +46,8 @@ def candidates():
                 break
             if contract in used:
                 continue
-            params = {"family": family, "seed": seed, "generator": g.GEN_VERSION}
+            lang = g.LANGS[seed % len(g.LANGS)]
+            params = {"family": family, "seed": seed, "lang": lang, "generator": g.GEN_VERSION}
             if contract:
                 params["contract"] = contract
             try:
@@ -60,12 +69,12 @@ def candidates():
                           "row": f"seed {seed}"}
                 material = "Fictional entities from the generator's word lists; no external material."
             out.append({
-                "id": f"legal-matters/{family}/{seed:03d}",
+                "id": f"legal-matters/{family}/{seed:03d}-{lang}",
                 "group": f"legal-matters/{family}/{seed:03d}",
                 "family": f"legal-matters/{family}",
                 "domain": "legal",
                 "subdomain": fam["subdomain"],
-                "language": "en",
+                "language": lang,
                 "source": source,
                 "world": {"name": "legal-matters", "params": params},
                 "request": {"text": made["request"], "provenance": "constructed"},
@@ -73,7 +82,8 @@ def candidates():
                 "oracle": {"kind": "actions", "steps": made["oracle"]},
                 "construction": {"built": fam["built"], "material": material, "task_type": fam["g"],
                                  "seniority": fam["seniority"], "generator": g.GEN_VERSION, "family": family,
-                                 "seed": seed, "truth": made["truth"],
+                                 "seed": seed, "language": lang, "truth": made["truth"],
+                                 "localization": LOCALIZATION if lang != "en" else None,
                                  "rules": "Business rules live in workspace handbook/ (and clients/*/contract-playbook.md "
                                           "for playbook reviews); the request carries no rules or tool hints."},
             })

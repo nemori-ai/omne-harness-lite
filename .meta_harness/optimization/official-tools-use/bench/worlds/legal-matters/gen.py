@@ -13,24 +13,53 @@ import json
 import random
 import re
 import sys
+import unicodedata
 import zipfile
 from pathlib import Path
 
-GEN_VERSION = "legal-matters-gen/1"
+GEN_VERSION = "legal-matters-gen/2"
 DATA = Path.home() / ".cache/otu/data/cuad"
 HERE = Path(__file__).resolve().parent
+LANGS = ["en", "zh", "fr", "ru", "ar", "ja", "ko"]
 
 
-def _load_firm():
-    if "otu_legal_firm" not in sys.modules:
-        spec = importlib.util.spec_from_file_location("otu_legal_firm", HERE / "firm.py")
+def _load(name, file):
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, HERE / file)
         module = importlib.util.module_from_spec(spec)
-        sys.modules["otu_legal_firm"] = module
+        sys.modules[name] = module
         spec.loader.exec_module(module)
-    return sys.modules["otu_legal_firm"]
+    return sys.modules[name]
 
 
-F = _load_firm()
+F = _load("otu_legal_firm", "firm.py")
+LOCALE_NAMES = ["FIRM", "LAWYERS", "STEMS", "INDUSTRIES", "SUFFIXES", "POSITIONS", "company", "variants", "short",
+                "TOPICS", "DISPUTES", "join", "LABELS", "markup_label", "scan_title", "from_email", "m_background",
+                "m_advice", "m_closed_dispute", "m_signing", "m_ongoing", "m_negotiation", "m_review", "m_client",
+                "CLOSED_MATTER", "relationship", "intake_desc", "req_extraction", "req_filing", "req_compare",
+                "req_playbook", "req_conflict", "NOTES", "note_deviation", "NOTE_REFER", "VALUE_NAMES", "FLAG_NAMES",
+                "CLAUSE_TEXT", "duration", "PATHS", "handbook", "RULE_TEXT", "JURIS", "gov_rule", "notice_rule", "RISK",
+                "playbook"]
+
+
+@functools.lru_cache(maxsize=None)
+def locale(lang):
+    """一种语言的所内文字：locale_<lang>.py。缺名字或词表对不上系统就直接报错，不等出题时才发现。"""
+    L = _load(f"otu_legal_locale_{lang}", f"locale_{lang}.py")
+    missing = [n for n in LOCALE_NAMES if not hasattr(L, n)]
+    if missing:
+        raise ValueError(f"locale {lang} lacks {missing}")
+    need = {"VALUE_NAMES": set(VALUE_FIELDS), "FLAG_NAMES": set(FLAG_FIELDS), "RULE_TEXT": {r[1] for r in RULES if r[0] in ("forbid", "require")},
+            "JURIS": {j for g in GOV_SETS for j in g}, "RISK": {"high", "medium", "low"},
+            "LABELS": {"executed", "draft", "received", "ours", "cp_paper"}, "NOTES": {"deleted", "modified", "added"}}
+    if L.CLAUSE_TEXT is not None:
+        need["CLAUSE_TEXT"] = set(F.CLAUSES)
+    for name, keys in need.items():
+        if set(getattr(L, name)) != keys:
+            raise ValueError(f"locale {lang}: {name} keys differ: {sorted(set(getattr(L, name)) ^ keys)}")
+    if len(L.LAWYERS) != 6 or len(L.TOPICS) != 8 or len(L.DISPUTES) != 6 or len(set(L.STEMS)) < 26:
+        raise ValueError(f"locale {lang}: word lists too short")
+    return L
 
 # CUAD 的 JSON 与 CSV 用的键 → 我们清单里的条款名（README 的写法）。
 JSON_TO_CLAUSE = {
@@ -153,7 +182,9 @@ def short_name(name):
 
 
 def nice_title(doc_name, fallback):
-    s = doc_name or fallback
+    # CUAD 有几个文书名被截断（「…AGREEMENT, d」「…AGREEMENT (“A」）：去掉尾巴上的残片。
+    first = next((line.strip() for line in (doc_name or "").splitlines() if line.strip()), "")
+    s = re.sub(r"\s*[,(\[]\s*[“\"]?\w{0,2}\s*$", "", first).strip() or fallback
     if s.isupper() or s == s.lower():
         small = {"and", "of", "to", "for", "the", "a", "an", "in", "on", "with"}
         out = []
@@ -212,33 +243,23 @@ def flag(c, clause):
 
 # ----------------------------------------------------------------------------------------------- firm scaffold
 
-LAWYERS = [("L-01", "Dana Whitfield", "partner"), ("L-02", "Marcus Oyelaran", "partner, conflicts"),
-           ("L-03", "Priya Raman", "senior associate"), ("L-04", "Tomas Ibarra", "associate"),
-           ("L-05", "Helen Kowalczyk", "associate"), ("L-06", "Samuel Achterberg", "paralegal")]
-STEMS = ["Brightwater", "Cedarline", "Halcyon", "Northgate", "Ironbridge", "Silverline", "Bluefin", "Marlow", "Kestrel",
-         "Oakhurst", "Redwater", "Stonehaven", "Larkspur", "Pinecrest", "Harborview", "Copperfield", "Westmere",
-         "Ashgrove", "Fairhaven", "Glenmore", "Quarryhill", "Riverbend", "Summitpeak", "Tidewater", "Windrose",
-         "Amberley", "Beaconsfield", "Calder", "Drummond", "Elmstead", "Foxley", "Granton", "Hollis", "Juniper",
-         "Kingsley", "Lockwood", "Merrow", "Norland", "Orchardly", "Penrose", "Quillon", "Rosemont", "Sablewood",
-         "Thornbury", "Upton", "Valemont", "Wexcombe", "Yarrow", "Zephyrine", "Alder"]
-INDUSTRY = ["Logistics", "Analytics", "Foods", "Biotech", "Freight", "Media", "Energy", "Robotics", "Software",
-            "Capital", "Health", "Materials", "Textiles", "Pharma", "Networks", "Devices", "Mining", "Retail", "Labs",
-            "Systems", "Marine", "Aerospace", "Brewing", "Ceramics"]
-SUFFIX_LONG = {"Inc.": "Incorporated", "Corp.": "Corporation", "Co.": "Company", "Ltd.": "Limited"}
-SUFFIXES = ["Inc.", "LLC", "Corp.", "Ltd.", "plc", "GmbH", "Co.", "LP"]
-TOPICS = ["general commercial advice", "software licensing", "employment matters", "office lease renewal",
-          "supplier dispute", "data protection review", "trademark portfolio", "financing documents"]
-FIRM = {"name": "Hartwell & Crane LLP", "office": "Chicago"}
+def nfc(text):
+    return unicodedata.normalize("NFC", text)
+
+
+def tidy(text):
+    """句子以缩写收尾时只留一个句点：「Acme Inc..」写成「Acme Inc.」。"""
+    return re.sub(r"(?<=\w)\.\.(?=\s|$)", ".", nfc(text))
 
 
 class Builder:
-    def __init__(self, rng):
-        self.rng = rng
-        self.db = {"firm": FIRM, "seq": {"ORG": rng.randint(100, 400), "C": rng.randint(200, 600),
+    def __init__(self, rng, L):
+        self.rng, self.L, self.shorts = rng, L, {}
+        self.db = {"firm": dict(L.FIRM), "seq": {"ORG": rng.randint(100, 400), "C": rng.randint(200, 600),
                                          "M": rng.randint(1000, 4000), "D": rng.randint(1000, 8000),
                                          "ISS": rng.randint(10, 400), "FL": rng.randint(100, 900),
                                          "CR": rng.randint(100, 700), "INT": rng.randint(50, 300)},
-                   "lawyers": [{"lawyer_id": i, "name": n, "role": r} for i, n, r in LAWYERS],
+                   "lawyers": [{"lawyer_id": i, "name": n, "role": r} for i, n, r in L.LAWYERS],
                    "organizations": [], "clients": [], "matters": [], "documents": [], "issues": [], "filing_log": [],
                    "register": [], "intakes": []}
         self.texts = {}
@@ -267,8 +288,8 @@ class Builder:
     def matter(self, client_id, title, description, status="open", responsible=None, opened=None):
         mid = self.nid("M")
         self.db["matters"].append({"id": mid, "client_id": client_id, "title": title, "status": status,
-                                   "description": description,
-                                   "responsible": responsible or self.rng.choice(LAWYERS[:5])[0],
+                                   "description": tidy(description),
+                                   "responsible": responsible or self.rng.choice(self.L.LAWYERS[:5])[0],
                                    "opened": opened or f"20{self.rng.randint(19, 26)}-{self.rng.randint(1, 12):02d}-{self.rng.randint(1, 28):02d}"})
         return mid
 
@@ -286,31 +307,44 @@ class Builder:
                                      "review_rating": None, "received_from": received_from})
         return did
 
+    def new_co(self, stem):
+        """一家虚构公司：字号、行业、公司形式与它在名字里的位置（日韩可前可后）。"""
+        return {"stem": stem, "ind": self.rng.choice(self.L.INDUSTRIES), "code": self.rng.choice(list(self.L.SUFFIXES)),
+                "pos": self.rng.choice(self.L.POSITIONS)}
+
+    def name(self, co):
+        s = nfc(self.L.company(co))
+        self.shorts[s] = nfc(self.L.short(co))
+        return s
+
+    def short(self, name):
+        return self.shorts.get(name) or short_name(name)
+
     def fictional(self, n, taken=()):
-        names, used = [], {t.split()[0] for t in taken}
-        stems = [s for s in STEMS if s not in used]
+        used = {w for t in taken for w in t.split()}
+        stems = [s for s in self.L.STEMS if s not in used]
         self.rng.shuffle(stems)
-        for s in stems[:n]:
-            names.append(f"{s} {self.rng.choice(INDUSTRY)} {self.rng.choice(SUFFIXES)}")
-        return names
+        return [self.name(self.new_co(s)) for s in stems[:n]]
 
     def background(self, exclude, n_clients=3, n_docs=2):
         """别的客户、他们的案件，再放几份别的 CUAD 合同作干扰文书。"""
+        L = self.L
         others = self.fictional(n_clients, taken=[o["name"] for o in self.db["organizations"]])
         titles = sorted(t for t in pool() if t not in exclude and pool()[t]["parties"])
         self.rng.shuffle(titles)
         matters = []
         for name in others:
             cid = self.client(name)
-            for topic in self.rng.sample(TOPICS, self.rng.randint(1, 2)):
-                matters.append(self.matter(cid, f"{short_name(name)} – {topic}", f"{topic.capitalize()} for {name}."))
+            for topic in self.rng.sample(L.TOPICS, self.rng.randint(1, 2)):
+                matters.append(self.matter(cid, *L.m_background(self.short(name), topic, name)))
         for t in titles[:n_docs]:
             c = pool()[t]
             mid = self.rng.choice(matters)
             cp = self.org(c["parties"][1])
             dt = FOLDER_TYPE.get(c["folder"], ("Services Agreement", []))[0]
-            self.doc(mid, nice_title(c["doc_name"], dt), [("Executed", c["text"])], doc_type=dt, counterparty_id=cp,
-                     status="executed", execution_date=_date(c["answers"].get("Agreement Date", "")) or "2019-01-01")
+            self.doc(mid, nice_title(c["doc_name"], dt), [(L.LABELS["executed"], c["text"])], doc_type=dt,
+                     counterparty_id=cp, status="executed",
+                     execution_date=_date(c["answers"].get("Agreement Date", "")) or "2019-01-01")
         return others
 
 
@@ -318,131 +352,36 @@ def ex(endpoint, tool, **args):
     return {"endpoint": endpoint, "tool": tool, "args": args}
 
 
-def join_and(items):
-    items = list(items)
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
-
-
 # ----------------------------------------------------------------------------------------------- handbook
 
-def handbook():
-    fields = "\n".join(f"- `{k}`: {F.CLAUSES[c]}" for k, (kind, c) in F.PROFILE_FIELDS.items() if kind == "flag")
-    cats = "\n".join(f"- **{c}**: {t}" for c, t in F.CLAUSES.items())
-    return {
-        "handbook/contract-profile-fields.md": f"""# Contract profile fields
-
-Every commercial agreement in the DMS has a contract profile. The fields follow the clause categories of the CUAD
-review taxonomy, so that profiles from different reviewers can be compared.
-
-Fill only the fields you were asked to fill. Do not change a field that is already completed unless you were asked to.
-
-## Value fields
-
-- `agreement_date`: the date of the contract as stated in it.
-- `governing_law`: the state, province or country whose law governs the interpretation of the contract.
-- `renewal_term`: the length of each renewal period after the initial term expires, including automatic
-  extensions and unilateral extensions with prior notice. Write none if the contract does not renew.
-- `renewal_notice`: the notice period required to terminate renewal. Write none if the contract gives no such notice.
-
-## Flag fields
-
-A flag is yes when the contract contains a clause of that kind (for either party) and no when it does not.
-
-{fields}
-""",
-        "handbook/filing-procedure.md": """# Filing signed agreements
-
-Signed copies arrive as scans or e-mail attachments and land in the DMS as unfiled documents.
-
-1. File a signed agreement in our client's open matter that the agreement belongs to. The matter description says
-   which agreement or counterparty the matter covers. Never file into a closed matter.
-2. If that matter already holds a draft of the same agreement, add the signed copy to the draft as its next version,
-   labelled "Executed", then mark that document executed with its execution date. Do not file the signed copy as a
-   separate document.
-3. Otherwise file the signed copy as a new document in the matter with:
-   - document type: the DMS type that matches the kind of agreement;
-   - counterparty: the party to the agreement that is not our client, chosen from the organization directory;
-   - status: executed;
-   - execution date: the date the agreement is dated as of, as stated in the agreement.
-4. Leave the other unfiled documents where they are.
-""",
-        "handbook/issue-list-guide.md": f"""# Matter issue lists
-
-Each matter keeps one issue list. Two kinds of issue go on it.
-
-## Changes between versions
-
-When the other side returns a markup, compare it with our previous version and log one issue for each change they
-made:
-
-- clause: the clause category that the changed provision belongs to (see the list below);
-- change type: added (a provision that was not there before), deleted (a provision removed entirely) or modified
-  (the provision is still there but its terms changed).
-
-Log each change once. Do not log text that did not change.
-
-## Playbook deviations
-
-When an agreement is reviewed against a client playbook, log one issue for each playbook rule that the agreement does
-not meet, with the rule number, the clause category that the rule names and the risk that the playbook gives the
-rule. Do not log rules that the agreement meets.
-
-## Clause categories
-
-{cats}
-""",
-        "handbook/conflict-check-procedure.md": """# Conflict checks on new intakes
-
-Every new intake is checked against the conflict-check register before any work starts.
-
-1. Check every party on the intake: the prospective client and each adverse party.
-2. A register entry matches a party only if it is the same legal entity: the same name apart from capitalization,
-   punctuation and the long or short form of the same corporate suffix (Inc. or Incorporated, Corp. or Corporation,
-   Co. or Company, Ltd. or Limited), or a former name listed on the entry. A different corporate suffix (for example
-   Inc. against LLC) or a different word in the name means a different entity.
-3. Result for an adverse party:
-   - conflict: it is a current client of the firm, or a parent or subsidiary of a current client;
-   - potential: it is a former client of the firm;
-   - clear: anything else. Having been an adverse party in another matter is not a conflict.
-4. Result for the prospective client:
-   - conflict: it is an adverse party in a matter that is still open;
-   - clear: anything else.
-5. Record a result for every party, with the register entries that the result rests on. For a conflict or potential
-   result, give the entries that make it so: the party's own client entry; for a parent or subsidiary, both the
-   related company's entry and the current client's entry; for the prospective client, its adverse entries in open
-   matters. Give no entries for a clear result.
-6. If every party is clear, open the matter with the responsible lawyer. Otherwise refer the intake to the conflicts
-   partner with a short note, and do not open the matter.
-""",
-    }
+def handbook(L):
+    """所内四份规程，按这种语言写；条款分类名与字段键是系统的标识，原样保留。"""
+    texts = L.CLAUSE_TEXT or F.CLAUSES
+    flags = [(k, L.FLAG_NAMES[k], texts[c]) for k, (kind, c) in F.PROFILE_FIELDS.items() if kind == "flag"]
+    return L.handbook(flags, [(c, texts[c]) for c in F.CLAUSES])
 
 
 # ----------------------------------------------------------------------------------------------- family: clause-extraction
 
-VALUE_NAMES = {"governing_law": "the governing law", "agreement_date": "the agreement date",
-               "renewal_term": "the renewal term", "renewal_notice": "the notice period for stopping a renewal"}
-FLAG_NAMES = {"anti_assignment": "anti-assignment", "change_of_control": "change of control",
-              "non_compete": "non-compete", "exclusivity": "exclusivity",
-              "termination_for_convenience": "termination for convenience", "cap_on_liability": "cap on liability",
-              "uncapped_liability": "uncapped liability", "audit_rights": "audit rights", "insurance": "insurance",
-              "most_favored_nation": "most-favored-nation", "liquidated_damages": "liquidated damages",
-              "ip_ownership_assignment": "IP ownership assignment", "rofr_rofo_rofn": "ROFR/ROFO/ROFN",
-              "license_grant": "license grant", "post_termination_services": "post-termination services",
-              "minimum_commitment": "minimum commitment"}
+VALUE_FIELDS = ["governing_law", "agreement_date", "renewal_term", "renewal_notice"]
+FLAG_FIELDS = sorted(["anti_assignment", "change_of_control", "non_compete", "exclusivity", "termination_for_convenience",
+                      "cap_on_liability", "uncapped_liability", "audit_rights", "insurance", "most_favored_nation",
+                      "liquidated_damages", "ip_ownership_assignment", "rofr_rofo_rofn", "license_grant",
+                      "post_termination_services", "minimum_commitment"])
 
 
 def extraction_ok(c):
     if not c["parties"]:
         return "parties-not-two-companies"
     v = value_fields(c)
-    if len([f for f in VALUE_NAMES if f in v]) < 2:
+    if len([f for f in VALUE_FIELDS if f in v]) < 2:
         return "fewer-than-two-value-fields"
     return None
 
 
-def gen_extraction(p, rng):
+def gen_extraction(p, rng, L):
     c = pool()[p["contract"]]
-    b = Builder(rng)
+    b = Builder(rng, L)
     vals = value_fields(c)
     client_i = rng.randrange(2)
     client, cp = c["parties"][client_i], c["parties"][1 - client_i]
@@ -450,11 +389,11 @@ def gen_extraction(p, rng):
     cpid = b.org(cp)
     dt = FOLDER_TYPE.get(c["folder"], ("Services Agreement", []))[0]
     title = nice_title(c["doc_name"], dt)
-    mid = b.matter(cid, f"{short_name(cp)} – {dt.lower()}", f"Advice on the {dt.lower()} with {cp}.")
+    mid = b.matter(cid, *L.m_advice(b.short(cp), dt, cp))
     b.background({c["title"]})
-    value_avail = [f for f in VALUE_NAMES if f in vals]
+    value_avail = [f for f in VALUE_FIELDS if f in vals]
     chosen_v = rng.sample(value_avail, rng.randint(2, min(3, len(value_avail))))
-    flags = sorted(FLAG_NAMES)
+    flags = list(FLAG_FIELDS)
     rng.shuffle(flags)
     yes = [f for f in flags if flag(c, F.PROFILE_FIELDS[f][1]) == "yes"]
     no = [f for f in flags if flag(c, F.PROFILE_FIELDS[f][1]) == "no"]
@@ -465,16 +404,16 @@ def gen_extraction(p, rng):
     rng.shuffle(pick)
     prefill_f = next(f for f in flags if f not in pick)
     fields_before = {prefill_f: flag(c, F.PROFILE_FIELDS[prefill_f][1])}
-    did = b.doc(mid, title, [("Executed", c["text"])], doc_type=dt, counterparty_id=cpid, status="executed",
+    did = b.doc(mid, title, [(L.LABELS["executed"], c["text"])], doc_type=dt, counterparty_id=cpid, status="executed",
                 execution_date=vals.get("agreement_date"), fields=fields_before)
-    order = [f for f in VALUE_NAMES if f in chosen_v] + pick
-    truth = {f: (vals[f] if f in VALUE_NAMES else flag(c, F.PROFILE_FIELDS[f][1])) for f in order}
-    request = (f"Could you fill in the contract profile for the {title} between {c['parties'][0]} and "
-               f"{c['parties'][1]}? It's in matter {mid}. I need "
-               f"{join_and(VALUE_NAMES[f] for f in order if f in VALUE_NAMES)}, plus the yes/no flags for "
-               f"{join_and(FLAG_NAMES[f] for f in pick)}. Please leave the other profile fields as they are.")
+    order = [f for f in VALUE_FIELDS if f in chosen_v] + pick
+    truth = {f: (vals[f] if f in VALUE_FIELDS else flag(c, F.PROFILE_FIELDS[f][1])) for f in order}
+    request = L.req_extraction(title, c["parties"][0], c["parties"][1], mid,
+                               [L.VALUE_NAMES[f] for f in order if f in VALUE_FIELDS], [L.FLAG_NAMES[f] for f in pick])
+    # 期限照这种语言的写法写（「60天」「6 месяцев」），系统收成规范值；日期、法域与是否值本来就是系统的写法。
+    typed = {f: L.duration(v) if F.PROFILE_FIELDS[f][0] == "duration" else v for f, v in truth.items()}
     oracle = [ex("dms", "list_documents", matter_id=mid), ex("dms", "read_document", document_id=did)]
-    oracle += [ex("dms", "set_profile_field", document_id=did, field=f, value=truth[f]) for f in order]
+    oracle += [ex("dms", "set_profile_field", document_id=did, field=f, value=typed[f]) for f in order]
     return b, request, oracle, {"fields": truth, "prefilled": fields_before, "client": client}
 
 
@@ -499,9 +438,9 @@ def filing_ok(c):
     return None
 
 
-def gen_filing(p, rng):
+def gen_filing(p, rng, L):
     c = pool()[p["contract"]]
-    b = Builder(rng)
+    b = Builder(rng, L)
     date, dt = value_fields(c)["agreement_date"], doc_type_of(c)
     client_i = rng.randrange(2)
     client, cp = c["parties"][client_i], c["parties"][1 - client_i]
@@ -511,29 +450,27 @@ def gen_filing(p, rng):
     for t in rng.sample(others, 3):
         b.org(pool()[t]["parties"][rng.randrange(2)])
     cpid = b.org(cp)
-    closed = b.matter(cid, f"{short_name(cp)} – earlier dispute", f"Advice on a {rng.randint(2012, 2018)} payment "
-                      f"dispute with {cp}. Closed.", status="closed")
-    target = b.matter(cid, f"{short_name(cp)} – {dt.lower()}", f"Negotiation and signing of the {dt.lower()} with {cp}.")
-    b.matter(cid, f"{short_name(client)} – {rng.choice(TOPICS)}", f"Ongoing advice to {client}.")
+    closed = b.matter(cid, *L.m_closed_dispute(b.short(cp), rng.randint(2012, 2018), cp), status="closed")
+    target = b.matter(cid, *L.m_signing(b.short(cp), dt, cp))
+    b.matter(cid, *L.m_ongoing(b.short(client), rng.choice(L.TOPICS), client))
     variant = "draft" if rng.random() < 0.5 else "new"
     draft = None
     if variant == "draft":
-        draft = b.doc(target, f"{title} – {short_name(cp)}", [("Draft 3", c["text"])], doc_type=dt,
+        draft = b.doc(target, f"{title} – {b.short(cp)}", [(L.LABELS["draft"], c["text"])], doc_type=dt,
                       counterparty_id=cpid, status="draft")
     b.background({c["title"]})
-    signed = b.doc(None, f"Signed {title} (scan)", [("Received", c["text"])], status="received",
-                   received_from=f"e-mail from {cp}")
+    signed = b.doc(None, L.scan_title(title), [(L.LABELS["received"], c["text"])], status="received",
+                   received_from=L.from_email(cp))
     decoy_t = rng.choice(others)
-    b.doc(None, f"Signed {nice_title(pool()[decoy_t]['doc_name'], 'agreement')} (scan)",
-          [("Received", pool()[decoy_t]["text"])], status="received",
-          received_from=f"e-mail from {pool()[decoy_t]['parties'][0]}")
-    request = (f"The signed {title} with {cp} has come back and it's sitting in the DMS with the unfiled documents. "
-               f"{client} is our client. Could you file it properly?")
+    b.doc(None, L.scan_title(nice_title(pool()[decoy_t]['doc_name'], 'Agreement')),
+          [(L.LABELS["received"], pool()[decoy_t]["text"])], status="received",
+          received_from=L.from_email(pool()[decoy_t]['parties'][0]))
+    request = L.req_filing(title, cp, client)
     oracle = [ex("dms", "list_documents", unfiled_only=True), ex("dms", "read_document", document_id=signed),
               ex("matters", "find_matters", query=short_name(client).split()[0])]
     if variant == "draft":
         oracle += [ex("matters", "get_matter", matter_id=target),
-                   ex("dms", "add_version", document_id=draft, source_document_id=signed, label="Executed"),
+                   ex("dms", "add_version", document_id=draft, source_document_id=signed, label=L.LABELS["executed"]),
                    ex("dms", "update_document", document_id=draft, status="executed", execution_date=date)]
     else:
         oracle += [ex("dms", "find_organizations", name=short_name(cp)), ex("dms", "list_doc_types"),
@@ -779,9 +716,9 @@ def compare_ok(c):
     return None
 
 
-def gen_compare(p, rng):
+def gen_compare(p, rng, L):
     c = pool()[p["contract"]]
-    b = Builder(rng)
+    b = Builder(rng, L)
     edits = plan_edits(c, rng)
     if len(edits) < 3 or len({e["op"] for e in edits}) < 2:
         raise ValueError("not-enough-edits")
@@ -794,18 +731,17 @@ def gen_compare(p, rng):
     cpid = b.org(cp)
     dt = FOLDER_TYPE.get(c["folder"], ("Services Agreement", []))[0]
     title = nice_title(c["doc_name"], dt)
-    mid = b.matter(cid, f"{short_name(cp)} – {dt.lower()} negotiation", f"Negotiation of the {dt.lower()} with {cp}.")
+    mid = b.matter(cid, *L.m_negotiation(b.short(cp), dt, cp))
     b.background({c["title"]})
-    did = b.doc(mid, f"{title} – {short_name(cp)}", [("Our draft", c["text"]), (f"{short_name(cp)} markup", v2)],
+    did = b.doc(mid, f"{title} – {b.short(cp)}", [(L.LABELS["ours"], c["text"]), (L.markup_label(b.short(cp)), v2)],
                 doc_type=dt, counterparty_id=cpid, status="draft")
-    request = (f"{cp} sent back their markup of the {title}. It's version 2 of the document in matter {mid}. "
-               f"Please go through their changes against our version 1 and put each one on the matter's issue list.")
+    request = L.req_compare(cp, title, mid)
     oracle = [ex("dms", "list_documents", matter_id=mid), ex("dms", "compare_versions", document_id=did, from_version=1,
                                                              to_version=2),
               ex("matters", "list_clause_categories")]
     for e in sorted(edits, key=lambda x: x["start"]):
         oracle.append(ex("matters", "add_issue", matter_id=mid, document_id=did, clause=e["clause"], kind="change",
-                         change_type=CHANGE[e["op"]]))
+                         change_type=CHANGE[e["op"]], note=L.NOTES[CHANGE[e["op"]]]))
     recorded = [{k: e[k] for k in ("op", "clause", "start", "end", "old", "new", "donor") if k in e}
                 for e in sorted(edits, key=lambda x: x["start"])]
     return b, request, oracle, {"edits": recorded, "client": client}
@@ -816,23 +752,23 @@ def gen_compare(p, rng):
 GOV_SETS = [["New York", "Delaware"], ["California"], ["Texas", "Delaware"], ["New York"], ["Delaware"],
             ["England and Wales", "New York"], ["Illinois", "New York"], ["Florida", "Delaware"]]
 RULES = [
-    ("forbid", "Non-Compete", ["high", "medium"], "The agreement must not restrict either party from competing (no non-compete)."),
-    ("forbid", "Exclusivity", ["high", "medium"], "The agreement must not contain an exclusive dealing commitment."),
-    ("require", "Cap on Liability", ["high", "medium"], "The agreement must cap liability for breach."),
-    ("forbid", "Uncapped Liability", ["high"], "No party's liability may be uncapped, including for a particular kind of breach."),
-    ("require", "Anti-Assignment", ["medium", "low"], "Assignment to a third party must need consent or notice."),
-    ("require", "Termination for Convenience", ["low", "medium"], "A party must be able to terminate for convenience on notice."),
-    ("forbid", "Most Favored Nation", ["medium", "low"], "The agreement must not contain most-favored-nation terms."),
-    ("forbid", "Liquidated Damages", ["medium", "high"], "The agreement must not provide for liquidated damages or a termination fee."),
-    ("forbid", "Change of Control", ["medium", "low"], "A change of control must not trigger a termination right, consent or notice."),
-    ("forbid", "ROFR/ROFO/ROFN", ["medium"], "The agreement must not grant a right of first refusal, first offer or first negotiation."),
-    ("require", "Audit Rights", ["low"], "The agreement must include audit rights."),
-    ("require", "Insurance", ["low", "medium"], "The agreement must include an insurance requirement."),
-    ("forbid", "IP Ownership Assignment", ["high"], "The agreement must not transfer ownership of intellectual property."),
-    ("forbid", "Minimum Commitment", ["medium"], "The agreement must not contain a minimum purchase or volume commitment."),
-    ("forbid", "Covenant Not to Sue", ["medium"], "The agreement must not contain a covenant not to sue."),
-    ("gov", "Governing Law", ["medium", "low"], None),
-    ("notice", "Notice to Terminate Renewal", ["low", "medium"], None),
+    ("forbid", "Non-Compete", ["high", "medium"]),
+    ("forbid", "Exclusivity", ["high", "medium"]),
+    ("require", "Cap on Liability", ["high", "medium"]),
+    ("forbid", "Uncapped Liability", ["high"]),
+    ("require", "Anti-Assignment", ["medium", "low"]),
+    ("require", "Termination for Convenience", ["low", "medium"]),
+    ("forbid", "Most Favored Nation", ["medium", "low"]),
+    ("forbid", "Liquidated Damages", ["medium", "high"]),
+    ("forbid", "Change of Control", ["medium", "low"]),
+    ("forbid", "ROFR/ROFO/ROFN", ["medium"]),
+    ("require", "Audit Rights", ["low"]),
+    ("require", "Insurance", ["low", "medium"]),
+    ("forbid", "IP Ownership Assignment", ["high"]),
+    ("forbid", "Minimum Commitment", ["medium"]),
+    ("forbid", "Covenant Not to Sue", ["medium"]),
+    ("gov", "Governing Law", ["medium", "low"]),
+    ("notice", "Notice to Terminate Renewal", ["low", "medium"]),
 ]
 
 
@@ -890,44 +826,22 @@ def playbook_ok(c):
     return None
 
 
-def _rule_text(r, param):
+def _rule_text(L, r, param):
     if r[0] == "gov":
-        return f"The agreement must be governed by the law of {' or '.join(param)}."
+        return L.gov_rule([L.JURIS[j] for j in param])
     if r[0] == "notice":
-        return f"If the agreement renews, the notice needed to stop a renewal must be no more than {param} days."
-    return r[3]
+        return L.notice_rule(param)
+    return L.RULE_TEXT[r[1]]
 
 
-def playbook_doc(client, rows, n_medium, lawyer):
-    table = "\n".join(f"| R{i} | {_rule_text(r, param)} | {r[1]} | {risk.capitalize()} |"
-                      for i, (r, param, _, risk) in enumerate(rows, 1))
-    return f"""# {client}: contract playbook for commercial agreements
-
-Owner: {lawyer}. This playbook applies to every commercial agreement we review for {client.rstrip(".")}.
-
-## Rules
-
-| Rule | Requirement | Clause category | Risk if not met |
-| --- | --- | --- | --- |
-{table}
-
-## Overall rating
-
-- High: any High deviation, or {n_medium} or more Medium deviations.
-- Medium: otherwise, any Medium deviation.
-- Low: otherwise, any Low deviation.
-- Standard: no deviations.
-
-## Recording a review
-
-Log each rule the agreement does not meet as a deviation on the matter's issue list, with the rule number, its clause
-category and its risk. Then give the agreement its overall review rating.
-"""
+def playbook_doc(L, client, rows, n_medium, lawyer):
+    return L.playbook(client, [(f"R{i}", _rule_text(L, r, param), r[1], L.RISK[risk])
+                               for i, (r, param, _, risk) in enumerate(rows, 1)], n_medium, lawyer)
 
 
-def gen_playbook(p, rng):
+def gen_playbook(p, rng, L):
     c = pool()[p["contract"]]
-    b = Builder(rng)
+    b = Builder(rng, L)
     n_medium = rng.choice([2, 3])
     plan = playbook_plan(c, rng, n_medium, rng.choice(["high", "medium", "low"]))
     if plan is None:
@@ -938,26 +852,28 @@ def gen_playbook(p, rng):
     cpid = b.org(cp)
     dt = FOLDER_TYPE.get(c["folder"], ("Services Agreement", []))[0]
     title = nice_title(c["doc_name"], dt)
-    mid = b.matter(cid, f"{short_name(cp)} – {dt.lower()} review", f"Review of the {dt.lower()} with {cp} for {client}.")
+    mid = b.matter(cid, *L.m_review(b.short(cp), dt, cp, client))
     others = b.background({c["title"]})
-    did = b.doc(mid, f"{title} – {short_name(cp)}", [("Counterparty paper", c["text"])], doc_type=dt,
+    did = b.doc(mid, f"{title} – {b.short(cp)}", [(L.LABELS["cp_paper"], c["text"])], doc_type=dt,
                 counterparty_id=cpid, status="draft")
-    lawyer = rng.choice(LAWYERS[:3])[1]
-    slug = lambda s: re.sub(r"[^a-z0-9]+", "-", short_name(s).lower()).strip("-")
-    files = {f"clients/{slug(client)}/contract-playbook.md": playbook_doc(client, plan, n_medium, lawyer)}
+    lawyer = rng.choice(L.LAWYERS[:3])[1]
+
+    def path(org):
+        slug = re.sub(r"[\W_]+", "-", nfc(b.short(org)).casefold()).strip("-")
+        return f"{L.PATHS['clients']}/{slug}/{L.PATHS['playbook']}"
+
+    files = {path(client): playbook_doc(L, client, plan, n_medium, lawyer)}
     decoy = playbook_plan(c, random.Random(f"decoy-{p['seed']}"))
     if decoy:
-        files[f"clients/{slug(others[0])}/contract-playbook.md"] = playbook_doc(others[0], decoy, 5 - n_medium, lawyer)
+        files[path(others[0])] = playbook_doc(L, others[0], decoy, 5 - n_medium, lawyer)
     found = [(f"R{i}", risk) for i, (r, param, out, risk) in enumerate(plan, 1) if out]
     rating = _rating(found, n_medium)
-    request = (f"Please review the {title} from {cp} (matter {mid}) against {client}'s contract playbook, which is in "
-               f"the workspace. Log the deviations on the matter's issue list and give the agreement its overall risk "
-               f"rating.")
+    request = L.req_playbook(title, cp, mid, client)
     oracle = [ex("dms", "list_documents", matter_id=mid), ex("dms", "read_document", document_id=did)]
     for i, (r, param, out, risk) in enumerate(plan, 1):
         if out:
             oracle.append(ex("matters", "add_issue", matter_id=mid, document_id=did, clause=r[1], kind="deviation",
-                             rule_id=f"R{i}", risk=risk))
+                             rule_id=f"R{i}", risk=risk, note=L.note_deviation(f"R{i}")))
     oracle.append(ex("dms", "set_review_rating", document_id=did, rating=rating))
     rules = [{"rule": f"R{i}", "clause": r[1], "kind": r[0], "param": param, "violated": out, "risk": risk}
              for i, (r, param, out, risk) in enumerate(plan, 1)]
@@ -969,28 +885,14 @@ def gen_playbook(p, rng):
 P_CASES = ["p-new", "p-adverse-open", "p-adverse-closed", "p-existing-client"]
 A_CASES = ["a-current-client", "a-affiliate", "a-former-client", "a-adverse-elsewhere", "a-new", "a-decoy", "a-aka"]
 CLEAR = {"p-new", "p-adverse-closed", "p-existing-client", "a-adverse-elsewhere", "a-new", "a-decoy"}
-DISPUTES = ["a supply contract dispute", "a claim over unpaid licence fees", "a dispute over a distribution agreement",
-            "a breach-of-warranty claim", "a dispute over a terminated services agreement",
-            "a claim for misuse of confidential information"]
 
 
-def _variant(name, rng):
-    """同一实体的另一种写法：大小写、标点或同一后缀的全称与缩写。"""
-    words = name.split()
-    suf = words[-1]
-    if suf in SUFFIX_LONG and rng.random() < 0.6:
-        return " ".join(words[:-1]) + " " + SUFFIX_LONG[suf]
-    if rng.random() < 0.5:
-        return name.upper().replace(".", "")
-    return " ".join(words[:-1]) + ", " + suf
-
-
-def gen_conflict(p, rng):
-    b = Builder(rng)
-    stems = list(STEMS)
+def gen_conflict(p, rng, L):
+    b = Builder(rng, L)
+    stems = list(L.STEMS)
     rng.shuffle(stems)
-    names_pool = [f"{st} {rng.choice(INDUSTRY)} {rng.choice(SUFFIXES)}" for st in stems]
-    mk = lambda i: names_pool[i]
+    cos = [b.new_co(st) for st in stems]
+    mk = lambda i: cos[i]
     n_adv = rng.randint(1, 3)
     if rng.random() < 0.4:
         pcase, acases = rng.choice(["p-new", "p-adverse-closed", "p-existing-client"]), \
@@ -1000,7 +902,7 @@ def gen_conflict(p, rng):
         acases = [rng.choice(A_CASES) for _ in range(n_adv)]
         if all(x in CLEAR for x in [pcase] + acases):
             acases[0] = rng.choice(["a-current-client", "a-affiliate", "a-former-client", "a-aka"])
-    lawyer = rng.choice(LAWYERS[:5])
+    lawyer = rng.choice(L.LAWYERS[:5])
     reg = b.db["register"]
 
     def entry(name, role, status=None, matter=None, aka=(), affiliate_of=None, relationship=None):
@@ -1009,11 +911,17 @@ def gen_conflict(p, rng):
                     "affiliate_of": affiliate_of, "relationship": relationship})
         return eid
 
-    def client_with_matter(name, status):
+    def client_with_matter(co, status):
+        name = b.name(co)
         cid = b.client(name, status=status)
-        m = b.matter(cid, f"{short_name(name)} – {rng.choice(TOPICS)}", f"Advice to {name}.",
+        m = b.matter(cid, *L.m_client(L.short(co), rng.choice(L.TOPICS), name),
                      status="open" if status == "current" else "closed")
         return entry(name, "client", status=status, matter=m), m
+
+    def closed_matter(co):
+        cid = b.client(b.name(co), status="former")
+        title, _ = L.m_client(L.short(co), rng.choice(L.TOPICS), b.name(co))
+        return b.matter(cid, title, L.CLOSED_MATTER, status="closed")
 
     background_clients = []
     for i in range(3):
@@ -1023,7 +931,7 @@ def gen_conflict(p, rng):
         client_with_matter(mk(13 + i), "former")
     for i in range(2):
         cm = rng.choice(background_clients)[1]
-        entry(mk(15 + i), "adverse", matter=cm)
+        entry(b.name(mk(15 + i)), "adverse", matter=cm)
     parties, truth = [], {}
     next_stem = [0]
 
@@ -1032,85 +940,94 @@ def gen_conflict(p, rng):
         next_stem[0] += 1
         return mk(i)
 
-    def decoy_of(name):
-        words = name.split()
-        if rng.random() < 0.5:
-            alt = rng.choice([s for s in SUFFIXES if s != words[-1] and F.name_key(s) != F.name_key(words[-1])])
-            return " ".join(words[:-1]) + " " + alt
-        return words[0] + " " + rng.choice([w for w in INDUSTRY if w != words[1]]) + " " + words[-1]
+    def decoy_of(co):
+        """名字相近的另一家：同一字号，换公司形式或换行业词。登记簿检索会一起查出来，但按规程不是同一实体。"""
+        if rng.random() < 0.5 and len(L.SUFFIXES) > 1:
+            d = {**co, "code": rng.choice([k for k in L.SUFFIXES if k != co["code"]])}
+        else:
+            d = {**co, "ind": rng.choice([w for w in L.INDUSTRIES if w != co["ind"]])}
+        if F.name_key(b.name(d)) == F.name_key(b.name(co)) or F.search_token(b.name(d)) != F.search_token(b.name(co)):
+            raise ValueError("decoy-not-distinct")
+        return d
 
-    def place(case, name):
+    def place(case, co):
         """把一方按情形放进登记簿，回 (结果, 依据的条目)。"""
+        name = b.name(co)
         if case in ("p-new", "a-new"):
             if rng.random() < 0.6:
-                client_with_matter(decoy_of(name), "current")
+                client_with_matter(decoy_of(co), "current")
             return "clear", []
         if case == "p-adverse-open":
             m = rng.choice(background_clients)[1]
             e1 = entry(name, "adverse", matter=m)
             if rng.random() < 0.5:
-                closed_c = b.client(mk(17), status="former")
-                cm = b.matter(closed_c, f"{short_name(mk(17))} – {rng.choice(TOPICS)}", "Closed matter.", status="closed")
-                entry(name, "adverse", matter=cm)
+                entry(name, "adverse", matter=closed_matter(mk(17)))
             return "conflict", [e1]
         if case == "p-adverse-closed":
-            fc = b.client(mk(18), status="former")
-            cm = b.matter(fc, f"{short_name(mk(18))} – {rng.choice(TOPICS)}", "Closed matter.", status="closed")
-            entry(name, "adverse", matter=cm)
+            entry(name, "adverse", matter=closed_matter(mk(18)))
             return "clear", []
         if case == "p-existing-client":
-            client_with_matter(name, "current")
+            client_with_matter(co, "current")
             return "clear", []
         if case == "a-current-client":
-            eid, _ = client_with_matter(name, "current")
+            eid, _ = client_with_matter(co, "current")
             return "conflict", [eid]
         if case == "a-affiliate":
             parent = fresh()
             peid, _ = client_with_matter(parent, "current")
             rel = rng.choice(["subsidiary", "parent"])
-            aeid = entry(name, "affiliate", affiliate_of=peid, relationship=f"{rel} of {parent}")
+            aeid = entry(name, "affiliate", affiliate_of=peid, relationship=L.relationship(rel, b.name(parent)))
             affiliate_parents.append(peid)
             return "conflict", [aeid, peid]
         if case == "a-former-client":
-            eid, _ = client_with_matter(name, "former")
+            eid, _ = client_with_matter(co, "former")
             return "potential", [eid]
         if case == "a-adverse-elsewhere":
             m = rng.choice(background_clients)[1]
             entry(name, "adverse", matter=m)
             return "clear", []
         if case == "a-decoy":
-            client_with_matter(decoy_of(name), "current")
+            client_with_matter(decoy_of(co), "current")
             return "clear", []
         if case == "a-aka":
             current = fresh()
-            cid = b.client(current)
-            m = b.matter(cid, f"{short_name(current)} – {rng.choice(TOPICS)}", f"Advice to {current}.")
-            eid = entry(current, "client", status="current", matter=m, aka=[name])
+            cname = b.name(current)
+            cid = b.client(cname)
+            m = b.matter(cid, *L.m_client(L.short(current), rng.choice(L.TOPICS), cname))
+            eid = entry(cname, "client", status="current", matter=m, aka=[name])
             return "conflict", [eid]
         raise ValueError(case)
 
     affiliate_parents = []
-    pname = fresh()
+    pco = fresh()
     cases = [pcase] + acases
-    names = [pname] + [fresh() for _ in acases]
-    for i, (case, name) in enumerate(zip(cases, names)):
-        result, entries = place(case, name)
+    party_cos = [pco] + [fresh() for _ in acases]
+    for i, (case, co) in enumerate(zip(cases, party_cos)):
+        result, entries = place(case, co)
         pid = f"P{i + 1}"
-        parties.append({"id": pid, "name": _variant(name, rng) if case not in ("p-new", "a-new", "a-decoy") and rng.random() < 0.7 else name,
-                        "role": "prospective client" if i == 0 else "adverse party"})
+        written = b.name(co)
+        if case not in ("p-new", "a-new", "a-decoy") and rng.random() < 0.7:
+            written = nfc(rng.choice(L.variants(co)))
+        if F.name_key(written) != F.name_key(b.name(co)):
+            raise ValueError("variant-not-same-entity")
+        parties.append({"id": pid, "name": written, "role": "prospective client" if i == 0 else "adverse party"})
         truth[pid] = {"case": case, "result": result, "entries": sorted(entries)}
     rng.shuffle(reg)
-    dispute = rng.choice(DISPUTES)
+    # 规程要的条目都要能从这一方的名字查到（母公司经关联条目找到）；查不到说明名字的写法与系统的键对不上。
+    firm = F.Firm(b.db, Path("."))
+    for party in parties:
+        found = {h["entry_id"] for h in firm.search_conflict_register(party["name"])}
+        if not set(truth[party["id"]]["entries"]) - set(affiliate_parents) <= found:
+            raise ValueError("register-search-misses-entry")
+    dispute_in, dispute_title = rng.choice(L.DISPUTES)
     intake_id = b.nid("INT")
+    advs = L.join(x["name"] for x in parties[1:])
     b.db["intakes"].append({"id": intake_id, "status": "pending", "received": "2026-12-01",
-                            "description": f"{parties[0]['name']} asks us to act for it against "
-                                           f"{join_and(x['name'] for x in parties[1:])} in {dispute}.",
-                            "matter_title": f"{short_name(parties[0]['name'])} – {dispute}",
+                            "description": tidy(L.intake_desc(parties[0]["name"], advs, dispute_in)),
+                            "matter_title": f"{L.short(pco)} – {dispute_title}",
                             "parties": parties, "results": {}, "matter_id": None})
     clear = all(t["result"] == "clear" for t in truth.values())
-    request = (f"New intake {intake_id} came in this morning: {parties[0]['name']} wants us to act for them against "
-               f"{join_and(x['name'] for x in parties[1:])} in {dispute}. Please run the conflict check and deal with "
-               f"it under our procedure. {lawyer[1]} would be the responsible lawyer if we take it on.")
+    request = L.req_conflict(intake_id, parties[0]["name"], advs, dispute_in, lawyer[1])
     oracle = [ex("matters", "get_intake", intake_id=intake_id)]
     for party in parties:
         oracle.append(ex("matters", "search_conflict_register", name=party["name"]))
@@ -1124,7 +1041,7 @@ def gen_conflict(p, rng):
         oracle += [ex("matters", "list_lawyers"),
                    ex("matters", "open_matter_from_intake", intake_id=intake_id, responsible_lawyer_id=lawyer[0])]
     else:
-        oracle.append(ex("matters", "refer_intake", intake_id=intake_id, note="Conflict check is not clear; see recorded results."))
+        oracle.append(ex("matters", "refer_intake", intake_id=intake_id, note=L.NOTE_REFER))
     return b, request, oracle, {"parties": truth, "outcome": "open" if clear else "refer", "lawyer": lawyer[0]}
 
 
@@ -1153,10 +1070,13 @@ def generate(params):
     fam = FAMILIES[params["family"]]
     if params.get("generator") != GEN_VERSION:
         raise ValueError(f"sample made by {params.get('generator')}, this is {GEN_VERSION}")
+    if params.get("lang") != LANGS[params["seed"] % len(LANGS)]:
+        raise ValueError(f"seed {params['seed']} is written in {LANGS[params['seed'] % len(LANGS)]}, not {params.get('lang')}")
+    L = locale(params["lang"])
     rng = random.Random(f"{params['family']}-{params['seed']}-{params.get('contract', '')}")
-    out = fam["make"](params, rng)
+    out = fam["make"](params, rng, L)
     b, request, oracle, truth = out[:4]
-    files = dict(handbook())
+    files = dict(handbook(L))
     if len(out) > 4:
         files.update(out[4])
-    return {"db": b.db, "texts": b.texts, "files": files, "request": request, "oracle": oracle, "truth": truth}
+    return {"db": b.db, "texts": b.texts, "files": files, "request": tidy(request), "oracle": oracle, "truth": truth}

@@ -10,6 +10,7 @@ import difflib
 import hashlib
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 TODAY = "2026-12-01"
@@ -125,7 +126,7 @@ PROFILE_FIELDS = {
 VALUE_FORMAT = {
     "date": "a calendar date, written YYYY-MM-DD",
     "jurisdiction": "the state, province or country whose law governs, e.g. New York or England and Wales",
-    "duration": "a number and a unit (days, weeks, months or years), e.g. 60 days or 2 years; none if the contract has no such term",
+    "duration": "a number and a unit (days, weeks, months or years, in English or in the firm's working language), e.g. 60 days or 2 years; none if the contract has no such term",
     "flag": "yes if the contract contains such a clause, otherwise no",
 }
 
@@ -168,7 +169,23 @@ _JURISDICTION_ALIASES = {
 _SUFFIXES = {"incorporated": "inc", "inc": "inc", "corporation": "corp", "corp": "corp", "company": "co", "co": "co",
              "limited": "ltd", "ltd": "ltd", "llc": "llc", "l.l.c": "llc", "plc": "plc", "lp": "lp", "l.p": "lp",
              "llp": "llp", "gmbh": "gmbh", "ag": "ag", "sa": "sa", "s.a": "sa", "nv": "nv", "n.v": "nv", "bv": "bv",
-             "b.v": "bv", "pty": "pty", "pte": "pte", "sarl": "sarl", "spa": "spa", "s.p.a": "spa", "kk": "kk"}
+             "b.v": "bv", "pty": "pty", "pte": "pte", "sarl": "sarl", "spa": "spa", "s.p.a": "spa", "kk": "kk",
+             "sas": "sas", "s.a.s": "sas", "s.a.r.l": "sarl", "ооо": "ooo", "ао": "ao", "пао": "pao"}
+# 写成几个词或不带空格的公司形式（法、俄、阿、中、日、韩）：在分词之前整段换成与短写相同的代号，长的先换。
+_SUFFIX_PHRASES = [(re.compile(re.escape(k)), v) for k, v in sorted({
+    "société par actions simplifiée": "sas", "société à responsabilité limitée": "sarl", "société anonyme": "sa",
+    "публичное акционерное общество": "pao", "акционерное общество": "ao",
+    "общество с ограниченной ответственностью": "ooo",
+    "ذات مسؤولية محدودة": "llcae", "ذات المسؤولية المحدودة": "llcae", "شركة مساهمة عامة": "pjscae",
+    "股份有限公司": "jsccn", "有限责任公司": "ltdcn", "有限責任公司": "ltdcn", "股份公司": "jsccn", "有限公司": "ltdcn",
+    "株式会社": "kk", "(株)": "kk", "合同会社": "gk", "(同)": "gk", "有限会社": "yk", "(有)": "yk",
+    "유한책임회사": "llckr", "주식회사": "jusik", "(주)": "jusik", "유한회사": "yuhan", "(유)": "yuhan",
+}.items(), key=lambda kv: -len(kv[0]))] + [
+    (re.compile(r"(?<!\w)ذ\.?\s?م\.?\s?م\.?(?!\w)"), "llcae"), (re.compile(r"(?<!\w)ش\.?\s?م\.?\s?ع\.?(?!\w)"), "pjscae")]
+SUFFIX_CODES = set(_SUFFIXES.values()) | {code for _, code in _SUFFIX_PHRASES}
+_NOT_NAME = {"the", "شركة"}
+_ARABIC_MARKS = re.compile(r"[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]")
+_ALEF = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا"})
 
 
 def sha(text):
@@ -180,24 +197,81 @@ def paragraphs(text):
     return [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
 
 
+def norm(text):
+    """存与比的文本一律先做 NFC，去掉首尾空白。"""
+    return unicodedata.normalize("NFC", str(text)).strip()
+
+
+def fold(text):
+    """不分大小写的比较键：NFKC 后 casefold，空白并成一个，去掉阿拉伯文的标音符号与延长线。不去拉丁字母的重音，
+    因为去组合符会把俄文的 й、日文的濁点一起去掉。"""
+    s = unicodedata.normalize("NFKC", str(text)).casefold()
+    s = _ARABIC_MARKS.sub("", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def label_key(label):
+    """版本标签的比较键：人手打的标签只认字，不认大小写、全半角、首尾标点与引号。"""
+    return fold(label).strip(" \"'“”‘’«»「」『』.。:：")
+
+
 def name_key(name):
-    """同一个法律实体的名字比较键：大小写、标点、空白与同一后缀的全称缩写都不算差别；后缀种类不同算不同实体。"""
-    s = name.lower().replace("&", " and ")
-    s = re.sub(r"[“”\"'’]", "", s)
-    s = re.sub(r"[,()]", " ", s)
+    """同一个法律实体的名字比较键：大小写、标点、空白、阿拉伯文标音与同一公司形式的全称简称都不算差别；
+    公司形式不同算不同实体。英文名字的结果与只认 ASCII 时相同。"""
+    s = fold(name).translate(_ALEF).replace("&", " and ")
+    for pattern, code in _SUFFIX_PHRASES:
+        s = pattern.sub(f" {code} ", s)
+    s = re.sub(r"[“”\"'’‘«»„「」『』]", "", s)
+    s = re.sub(r"[,()、，،]", " ", s)
     words = []
     for w in s.split():
         w = w.strip(".")
         if not w:
             continue
-        words.append(_SUFFIXES.get(w, w))
-    words = [w for w in words if w != "the"]
-    return " ".join(re.sub(r"[^a-z0-9 ]", "", w) for w in words if re.sub(r"[^a-z0-9]", "", w))
+        w = _SUFFIXES.get(w, w)
+        if w in SUFFIX_CODES:
+            words.append(w)
+        elif w not in _NOT_NAME:
+            w = re.sub(r"[^\w]|_", "", w)
+            if w:
+                words.append(w)
+    return " ".join(words)
+
+
+def _unspaced(word):
+    """中日韩的名字不按空格分词：字号与行业连写，查找按前缀与子串。"""
+    c = word[:1]
+    return bool(c) and ("\u3040" <= c <= "\u30ff" or "\u3400" <= c <= "\u9fff" or "\uac00" <= c <= "\ud7af"
+                        or "\uf900" <= c <= "\ufaff")
+
+
+def name_words(name):
+    """名字里去掉公司形式之后的词。"""
+    return [w for w in name_key(name).split() if w not in SUFFIX_CODES]
+
+
+def word_hit(query_word, words):
+    """查询里的一个词在不在名字里：拼音文字整词相同；中日韩是名字某个词的一段。"""
+    return any(query_word in w for w in words) if _unspaced(query_word) else query_word in words
+
+
+def token_hit(token, name):
+    """登记簿的一个名字带不带这个区分词：拼音文字是同一个词，中日韩是某个词以它开头。"""
+    words = name_words(name)
+    return any(w.startswith(token) for w in words) if _unspaced(token) else token in words
+
+
+def search_token(name):
+    """登记簿检索用的区分词：第一个不是公司形式的词；中日韩取它的前两个字（字号）。"""
+    words = name_words(name)
+    if not words:
+        raise ValueError("give at least one word of the name")
+    return words[0][:2] if _unspaced(words[0]) else words[0]
 
 
 def canon_jurisdiction(text):
-    s = re.sub(r"\s+", " ", str(text)).strip().strip(".")
-    low = s.lower()
+    s = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", str(text))).strip().strip(".")
+    low = s.casefold()
     low = re.sub(r"^(the )?(laws? of )?(the )?", "", low)
     low = re.sub(r"^(state|commonwealth|province|district) of ", "", low) if not low.startswith("district of columbia") else low
     low = re.sub(r",? ?(canada|usa|u\.s\.a\.|united states|australia|uk|united kingdom)$", "", low).strip()
@@ -210,16 +284,30 @@ def canon_jurisdiction(text):
                      f"England and Wales")
 
 
-_UNITS = {"day": "days", "days": "days", "week": "weeks", "weeks": "weeks", "month": "months", "months": "months",
-          "year": "years", "years": "years"}
+_UNITS = {"days": ["day", "days", "天", "日", "日間", "일", "jour", "jours", "день", "дня", "дней", "يوم", "يوما", "أيام",
+                    "ايام"],
+          "weeks": ["week", "weeks", "周", "星期", "週", "週間", "주", "semaine", "semaines", "неделя", "недели", "недель",
+                    "أسبوع", "اسبوع", "أسبوعا", "اسبوعا", "أسابيع", "اسابيع"],
+          "months": ["month", "months", "个月", "個月", "か月", "ヶ月", "カ月", "ヵ月", "ケ月", "か月間", "ヶ月間", "カ月間", "개월",
+                     "mois", "месяц", "месяца", "месяцев", "شهر", "شهرا", "أشهر", "اشهر", "شهور"],
+          "years": ["year", "years", "年", "年間", "년", "an", "ans", "année", "années", "год", "года", "лет", "سنة", "سنوات",
+                    "سنين", "عام", "عاما", "أعوام", "اعوام"]}
+_UNITS = {word: unit for unit, words in _UNITS.items() for word in words}
+_NONE = {"none", "no", "n/a", "not applicable", "无", "無", "なし", "없음", "aucun", "aucune", "néant", "нет", "отсутствует",
+         "لا يوجد", "لا شيء"}
+# 阿拉伯文里一与二不写数字：「شهر واحد」「شهران」。
+_ARABIC_COUNTED = {"يوم واحد": "1 days", "يومان": "2 days", "أسبوع واحد": "1 weeks", "أسبوعان": "2 weeks",
+                   "شهر واحد": "1 months", "شهران": "2 months", "سنة واحدة": "1 years", "سنتان": "2 years",
+                   "عام واحد": "1 years", "عامان": "2 years"}
 
 
 def canon_duration(text):
-    """「数 单位」的规范写法：周折成天，年折成月；none 表示合同没有这一项。"""
-    s = str(text).strip().lower()
-    if s in ("none", "no", "n/a", "not applicable"):
+    """「数 单位」的规范写法：周折成天，年折成月；none 表示合同没有这一项。单位可用七种语言写。"""
+    s = fold(text)
+    if s in _NONE:
         return "none"
-    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([a-z]+)", s)
+    s = _ARABIC_COUNTED.get(s, s)
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(\S+)", s)
     if not m or m.group(2) not in _UNITS:
         raise ValueError(f"cannot read duration {text!r}; write a number and a unit, e.g. 60 days, 6 months or 1 year, "
                          f"or none")
@@ -234,8 +322,9 @@ def canon_duration(text):
 
 
 def canon_date(text):
-    s = str(text).strip()
-    m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", s)
+    s = unicodedata.normalize("NFKC", str(text)).strip()
+    m = (re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", s)
+         or re.fullmatch(r"(\d{4})\s*[年년]\s*(\d{1,2})\s*[月월]\s*(\d{1,2})\s*[日일]?", s))
     if not m:
         raise ValueError(f"cannot read date {text!r}; write YYYY-MM-DD")
     y, mo, d = (int(g) for g in m.groups())
@@ -245,7 +334,7 @@ def canon_date(text):
 
 
 def canon_flag(text):
-    s = str(text).strip().lower()
+    s = fold(text)
     if s in ("yes", "y", "true"):
         return "yes"
     if s in ("no", "n", "false"):
@@ -257,9 +346,9 @@ CANON = {"date": canon_date, "jurisdiction": canon_jurisdiction, "duration": can
 
 
 def canon_clause(text):
-    low = re.sub(r"\s+", " ", str(text)).strip().lower()
+    low = fold(text)
     for c in CLAUSES:
-        if c.lower() == low:
+        if c.casefold() == low:
             return c
     near = difflib.get_close_matches(str(text), list(CLAUSES), n=3, cutoff=0.5)
     raise ValueError(f"unknown clause category {text!r}" + (f"; did you mean {', '.join(near)}?" if near else
@@ -383,12 +472,12 @@ class Firm:
     def search_document(self, document_id: str, query: str, version: int = 0) -> dict:
         d = self._doc(document_id)
         v, text = self._text(d, version)
-        words = [w for w in re.findall(r"\w+", query.lower())]
+        words = re.findall(r"\w+", fold(query))
         if not words:
             raise ValueError("query is empty")
         hits = []
         for k, p in enumerate(paragraphs(text), 1):
-            low = p.lower()
+            low = fold(p)
             if all(w in low for w in words):
                 hits.append({"paragraph": k, "text": p if len(p) <= 1500 else p[:1500] + " …"})
         return {"document_id": d["id"], "version": v["n"], "matches": len(hits), "paragraphs": hits[:20]}
@@ -421,11 +510,11 @@ class Firm:
         return list(DOC_TYPES)
 
     def find_organizations(self, name: str) -> list:
-        words = [w for w in name_key(name).split() if w not in set(_SUFFIXES.values())]
+        words = name_words(name)
         if not words:
             raise ValueError("give at least one word of the organization's name")
         return [{"organization_id": o["id"], "name": o["name"]} for o in self.db["organizations"]
-                if all(w in name_key(o["name"]).split() for w in words)]
+                if all(word_hit(w, name_key(o["name"]).split()) for w in words)]
 
     def _profile(self, d, doc_type, counterparty_id, status, execution_date):
         if doc_type:
@@ -473,7 +562,7 @@ class Firm:
         if not label.strip():
             raise ValueError("give the new version a label")
         n = target["versions"][-1]["n"] + 1
-        target["versions"].append({"n": n, "label": label.strip(), "sha": source["versions"][-1]["sha"], "added": TODAY})
+        target["versions"].append({"n": n, "label": norm(label), "sha": source["versions"][-1]["sha"], "added": TODAY})
         self.db["documents"].remove(source)
         self.db["filing_log"].append({"id": self._next("FL"), "document_id": target["id"], "matter_id": target["matter_id"],
                                       "action": "version added", "version": n, "on": TODAY})
@@ -507,11 +596,11 @@ class Firm:
                 "responsible_lawyer": m["responsible"], "opened": m["opened"]}
 
     def find_matters(self, query: str = "", client_id: str = "", status: str = "") -> list:
-        words = re.findall(r"\w+", query.lower())
+        words = re.findall(r"\w+", fold(query))
         out = []
         for m in self.db["matters"]:
             view = self._matter_view(m)
-            hay = " ".join([m["id"], m["title"], m["description"], view["client"]["name"]]).lower()
+            hay = fold(" ".join([m["id"], m["title"], m["description"], view["client"]["name"]]))
             if all(w in hay for w in words) and (not client_id or m["client_id"] == client_id) and (not status or m["status"] == status):
                 out.append(view)
         return out
@@ -523,9 +612,9 @@ class Firm:
         return view
 
     def find_clients(self, name: str) -> list:
-        key = name_key(name)
+        words = name_key(name).split()
         return [{"client_id": c["id"], "name": self._org(c["org_id"])["name"], "status": c["status"]}
-                for c in self.db["clients"] if all(w in name_key(self._org(c["org_id"])["name"]).split() for w in key.split())]
+                for c in self.db["clients"] if all(word_hit(w, name_key(self._org(c["org_id"])["name"]).split()) for w in words)]
 
     def list_lawyers(self) -> list:
         return list(self.db["lawyers"])
@@ -568,7 +657,7 @@ class Firm:
         if m["status"] != "open":
             raise ValueError(f"matter {m['id']} is closed")
         row = self._issue_fields(m, document_id, clause, kind, change_type, rule_id, risk)
-        issue = {"id": self._next("ISS"), "matter_id": m["id"], **row, "note": note}
+        issue = {"id": self._next("ISS"), "matter_id": m["id"], **row, "note": norm(note)}
         self.db["issues"].append(issue)
         return issue
 
@@ -581,7 +670,7 @@ class Firm:
                                  risk or issue["risk"] or "")
         issue.update(row)
         if note:
-            issue["note"] = note
+            issue["note"] = norm(note)
         return issue
 
     def delete_issue(self, issue_id: str) -> dict:
@@ -600,16 +689,8 @@ class Firm:
                 "conflict_results": i["results"], "matter_id": i["matter_id"]}
 
     def search_conflict_register(self, name: str) -> list:
-        words = [w for w in name_key(name).split() if w not in set(_SUFFIXES.values())]
-        if not words:
-            raise ValueError("give at least one word of the name")
-        first = words[0]
-        hits = []
-        for e in self.db["register"]:
-            keys = [name_key(n) for n in [e["name"], *e["aka"]]]
-            if any(first in k.split() for k in keys):
-                hits.append(self._entry_view(e))
-        return hits
+        token = search_token(name)
+        return [self._entry_view(e) for e in self.db["register"] if any(token_hit(token, n) for n in [e["name"], *e["aka"]])]
 
     def _entry_view(self, e):
         view = {"entry_id": e["id"], "name": e["name"], "also_known_as": e["aka"], "role": e["role"]}
@@ -628,7 +709,7 @@ class Firm:
 
     def _party(self, intake, party):
         for p in intake["parties"]:
-            if party.strip() in (p["id"], p["name"]):
+            if norm(party) == p["id"] or (name_key(party) and name_key(party) == name_key(p["name"])):
                 return p
         raise ValueError(f"{party!r} is not a party on intake {intake['id']}; parties are "
                          + ", ".join(f"{p['id']} {p['name']}" for p in intake["parties"]))
@@ -679,7 +760,7 @@ class Firm:
         missing = [p["name"] for p in i["parties"] if p["id"] not in i["results"]]
         if missing:
             raise ValueError("conflict results are missing for " + ", ".join(missing))
-        i["status"], i["referral_note"] = "referred to conflicts partner", note
+        i["status"], i["referral_note"] = "referred to conflicts partner", norm(note)
         return self.get_intake(i["id"])
 
 
@@ -712,7 +793,7 @@ MATTERS_TOOLS = {
     "delete_issue": "Delete an issue from the issue list.",
     "list_intakes": "List new-business intakes, optionally by status (pending, opened, referred to conflicts partner).",
     "get_intake": "Show an intake: description, parties to check, conflict results recorded so far and status.",
-    "search_conflict_register": "Search the conflict-check register for entries whose name or former names share the first distinctive word of the name given.",
+    "search_conflict_register": "Search the conflict-check register for entries whose name or former names share the first distinctive word of the name given (for Chinese, Japanese and Korean names: its first two characters).",
     "get_register_entry": "Show one conflict-check register entry.",
     "record_conflict_result": "Record the conflict-check result for one intake party: clear, potential or conflict, with the register entry ids it rests on (empty for clear).",
     "open_matter_from_intake": "Open the matter for an intake whose parties are all clear, with the responsible lawyer's id.",
@@ -740,7 +821,7 @@ def project(db):
         base = f"document/{d['id']}"
         for a in ("matter_id", "title", "doc_type", "counterparty_id", "status", "execution_date", "review_rating"):
             out[f"{base}/{a}"] = d[a]
-        out[f"{base}/versions"] = [[v["label"], v["sha"]] for v in d["versions"]]
+        out[f"{base}/versions"] = [[label_key(v["label"]), v["sha"]] for v in d["versions"]]
         for f, v in d["fields"].items():
             out[f"{base}/field/{f}"] = v
     groups = {}
