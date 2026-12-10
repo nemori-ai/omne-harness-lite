@@ -120,7 +120,7 @@ export async function freezeCompaction<P>(
         barriers: window.open.filter(ref => !visible.has(ref)),
         protected: window.open.filter(ref => visible.has(ref)),
       },
-      frame: representation.frame,
+      frame: frameOf(need) ?? representation.frame,
       ...continuesOf(need.candidate.assembled),
       target: {
         profile: input.selection.resolution,
@@ -131,6 +131,14 @@ export async function freezeCompaction<P>(
       },
     },
   })
+}
+
+/** The frame of the call the request continues, where the assembly hands its two layers on. */
+function frameOf(need: Need) {
+  const kept = need.continued
+  return kept === undefined
+    ? undefined
+    : { system: kept.prompt.blocks, tools: kept.declarations.direct }
 }
 
 function continuesOf(assembled: M.AssembledModelInput) {

@@ -2165,6 +2165,7 @@ export type AssemblyOutcome = Readonly<{
     kind: 'needs-compaction';
     calledFor: import('./compaction-verdict.js').CompactionSource;
     candidate: RequestCandidate;
+    continued?: import('./layers-basis.js').FixedLayers;
     goals: readonly Readonly<{
         metric: M.BudgetCheck['metric'];
         relation: 'at-most';

@@ -1,4 +1,4 @@
-import { compactionVerdictOf, prefixChangeOf } from './compaction-verdict.js'
+import { CHANGES_WHOLE, compactionVerdictOf, prefixChangeOf } from './compaction-verdict.js'
 import type { AssemblyInput, AssemblyResult, RequestCandidate, FitVerdict } from './values.js'
 export function assemblyOutcome(
   input: AssemblyInput<unknown>,
@@ -35,13 +35,17 @@ export function assemblyOutcome(
       verdict,
       diagnostic: 'Request still exceeds a limit after compaction',
     }
-  if (judged.kind === 'compact')
+  if (judged.kind === 'compact') {
+    const kept = input.adopted?.layers
+    const whole = CHANGES_WHOLE.includes(coverage.prefixBreak) && kept?.kind === 'read'
     return {
       kind: 'needs-compaction',
       calledFor: judged.source,
       candidate: { ...candidate, verdict },
       goals,
+      ...(whole ? { continued: kept.layers } : {}),
     }
+  }
   return {
     kind: input.beforeModelCall === null ? 'candidate-before-extension' : 'candidate-fixable',
     candidate: { ...candidate, verdict },

@@ -309,6 +309,45 @@ describe('an assembly whose system prompt changed since the call it continues', 
     expect(asked).toEqual([])
   })
 
+  // The summary request continues the call before: it is given the two layers of that call, where they read.
+  async function compactedWith(layers: 'read' | 'unreadable' | 'none', second = '2') {
+    const f = withLine('40')
+    const before = { ...f.input, promptContributions: contributed('1', 'You review code.') }
+    const first = await assemble(before, f.ports, f.policies)
+    if (first.kind !== 'candidate-before-extension') throw new Error(first.kind)
+    const kept = first.candidate.fixed?.layers
+    if (kept === undefined) throw new Error('the first candidate fixed no layers')
+    const read = { kind: 'read' as const, layers: kept, digest: 'd'.repeat(64) }
+    const told = layers === 'read' ? read : { kind: 'unreadable' as const, diagnostic: 'lost' }
+    const after = {
+      ...before,
+      adopted: adoptedOf(first.candidate, layers === 'none' ? {} : { layers: told }),
+      promptContributions: contributed(
+        second,
+        second === '1' ? 'You review code.' : 'You review code with care.',
+      ),
+      compactionRequested: true as const,
+    }
+    const result = await assemble(after, withLine('40').ports, f.policies)
+    if (result.kind !== 'needs-compaction') throw new Error(result.kind)
+    return { result, kept }
+  }
+
+  it('hands the summary request the two layers of the call it continues, where the beginning changes whole and they read', async () => {
+    const { result, kept } = await compactedWith('read')
+    expect(result.candidate.coverage.prefixBreak).toBe('system-prompt-changed')
+    expect(result.continued).toEqual(kept)
+    expect(result.continued?.prompt).not.toEqual(result.candidate.fixed?.layers.prompt)
+  })
+
+  it('hands it none where those layers do not read, were not kept, or the beginning stays', async () => {
+    expect((await compactedWith('unreadable')).result).not.toHaveProperty('continued')
+    expect((await compactedWith('none')).result).not.toHaveProperty('continued')
+    const same = await compactedWith('read', '1')
+    expect(same.result.candidate.coverage.prefixBreak).toBe('unchanged')
+    expect(same.result).not.toHaveProperty('continued')
+  })
+
   it('compacts first while the entry lives and the share is at the line', async () => {
     const result = await changed({ alive: true, inputTokens: '400', window: '1000' })
     expect(result).toMatchObject({ kind: 'needs-compaction', calledFor: 'before-prefix-change' })
