@@ -45,10 +45,11 @@ export async function nextLoop<P>(
     definition: Adoption
     loop: LoopInvoke<P>['loop']
     execution?: AgentExecutionId | undefined
+    attendance?: LoopAttendance | undefined
   }>,
 ): Reply<ShownLoop> {
   const found = await chosenLoop(ports, at, of.definition, of.loop, of.execution)
   if ('failure' in found) return found
   const { pin, loop } = found.ok
-  return succeed({ pin, graph: loopGraphData(runGraph(loop.graph, 'attended')) })
+  return succeed({ pin, graph: loopGraphData(runGraph(loop.graph, of.attendance ?? 'attended')) })
 }

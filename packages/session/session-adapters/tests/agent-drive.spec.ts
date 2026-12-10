@@ -157,7 +157,12 @@ function receiptFor(operation: unknown, record: string): CommandReceipt {
   }
 }
 
-async function assembled(options: { mount?: readonly string[] } = {}) {
+async function assembled(
+  options: {
+    mount?: readonly string[]
+    loopAttendance?: Parameters<typeof createSessionAgentDrivePlugin>[0]['loopAttendance']
+  } = {},
+) {
   const ctx = new Context()
   const logged: { name: string; type: string }[] = []
   ctx.logger.exporter({
@@ -355,6 +360,7 @@ async function assembled(options: { mount?: readonly string[] } = {}) {
           ? succeed(coordinatorOf(input.tenant, input.session))
           : fail({ kind: 'denied', action: 'forSession' })
       },
+      ...(options.loopAttendance === undefined ? {} : { loopAttendance: options.loopAttendance }),
     }),
   )
   const port = () => ctx.get(sessionAgentDriveKey) as AgentDrivePort | undefined
@@ -466,6 +472,26 @@ describe('invoke: the slot of the active Run, then acquire, resolve and invoke',
     const invoked = f.calls.find(call => call.method.startsWith('invoke@'))
     expect(invoked?.input).toMatchObject({ attendance: 'unattended' })
     expect(f.acquired).toEqual([expect.not.objectContaining({ attendance: expect.anything() })])
+  })
+
+  it('uses loopAttendance when given to run an attended session on an unattended loop while a goal is active', async () => {
+    let activeGoal = true
+    const f = await assembled({
+      loopAttendance: async ({ standing }) => succeed(activeGoal ? 'unattended' : standing),
+    })
+    await f.drive().invoke(invokeInput())
+    const first = f.calls.find(call => call.method.startsWith('invoke@'))
+    expect(first?.input).toMatchObject({ attendance: 'unattended' })
+    activeGoal = false
+    f.calls.length = 0
+    await f.drive().invoke(invokeInput())
+    const second = f.calls.find(call => call.method.startsWith('invoke@'))
+    expect(second?.input).toMatchObject({ attendance: 'attended' })
+
+    const denied = await assembled({
+      loopAttendance: async () => fail({ kind: 'denied', action: 'read' }),
+    })
+    expect(await denied.drive().invoke(invokeInput())).toEqual({ failure: { kind: 'denied' } })
   })
 
   it('the scope of a slot is the same for the same session and differs by tenant and session', () => {

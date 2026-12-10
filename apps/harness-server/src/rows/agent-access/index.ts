@@ -28,6 +28,7 @@ import {
 } from '../agent-adoptions/definition-mappings.ts'
 import { HELD_DEFINITION_OWNER } from '../agent-adoptions/held-definitions.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
+import { goalStandingOf } from '../goal/examines.ts'
 import { jsonOf, standingKept } from './loop-shapes.ts'
 import { createSessionLoops, type LoopsPorts } from './loops.ts'
 
@@ -144,6 +145,11 @@ function sessionLoopsOf(ctx: Context): SessionLoops | undefined {
     loops: { journal, definitions, graphs },
     adoptions,
     instances,
+    async loopAttendance(at, standing) {
+      if (standing === 'unattended') return 'unattended'
+      const goal = await goalStandingOf(ctx, at, at.session)
+      return 'failure' in goal ? 'unavailable' : goal.ok.goalActive ? 'unattended' : standing
+    },
   })
 }
 

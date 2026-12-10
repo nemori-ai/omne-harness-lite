@@ -1,6 +1,7 @@
 import {
   isImpliedKey,
   openGap,
+  progressSummary,
   renderBody,
   sessionOfKey,
   STALL_LIMIT,
@@ -48,6 +49,9 @@ export function createWriting(deps: GoalsDependencies) {
       open,
       implied,
       left: STALL_LIMIT - ('stalled' in state ? state.stalled : 0),
+      ...(!implied && record.wake.kind === 'continue'
+        ? { progress: progressSummary(body, readings, state) }
+        : {}),
     }
     const unknown = () => 'unknown' as const
     const answer = await Promise.resolve()

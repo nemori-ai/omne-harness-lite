@@ -204,11 +204,18 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         expect(commandsOfGoal(seen.worker.at(-1)!).sort()).toEqual(every)
         expect(blockIn(seen.worker.at(-1), 'goal.examining')).toEqual({
           examining: false,
-          closed: ['brief', 'submit'].map(command => ({
-            tool: 'Goal',
-            command,
-            reason: 'this session does not examine for a goal',
-          })),
+          closed: [
+            {
+              tool: 'Ask',
+              command: 'ask',
+              reason: 'an active goal drives without asking the person',
+            },
+            ...['brief', 'submit'].map(command => ({
+              tool: 'Goal',
+              command,
+              reason: 'this session does not examine for a goal',
+            })),
+          ],
         })
         const told = reminders(await historyOf(tree, session))
         expect(told.filter(text => text.includes('You were about to stop'))).toEqual([])

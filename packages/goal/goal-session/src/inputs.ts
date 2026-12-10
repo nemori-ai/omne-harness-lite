@@ -30,9 +30,10 @@ const afterMore = (left: number): string =>
     : `after ${String(left)} more checks that come no closer`
 
 /** The input that sends the agent on: it was about to stop, the goal is not met, and these rows are still open. */
-export function continueText(open: string, left: number): string {
+export function continueText(open: string, left: number, progress?: string): string {
   return [
     'You were about to stop, but the goal of this session is not met yet, so this run goes on.',
+    ...(progress === undefined || progress === '' ? [] : [progress]),
     ...(open === '' ? [] : [`Still open:\n${open}`]),
     'Work on what is open, and keep the progress list true with track. When you are about to stop again, it is checked again.',
     `That check must have something new to read: if nothing changed, the goal stops there. It also stops ${afterMore(left)}. If something blocks you, record it with track.`,
