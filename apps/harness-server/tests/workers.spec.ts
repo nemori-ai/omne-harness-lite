@@ -26,21 +26,21 @@ describe('how many workers a daemon runs', () => {
     })
     const unsaid = settledWorkers({ profile: 'daemon', rows: [] }, machine)
     expect(unsaid).toEqual({
-      workers: 6,
-      distribution: { profile: 'daemon', rows: [], workers: 6 },
+      workers: 4,
+      distribution: { profile: 'daemon', rows: [], workers: 4 },
     })
-    expect(workersOf(unsaid.distribution)).toBe(6)
+    expect(workersOf(unsaid.distribution)).toBe(4)
     expect(settledWorkers({ profile: 'daemon', workers: 0 }, machine)).toEqual({
-      workers: 6,
-      distribution: { profile: 'daemon', workers: 6 },
+      workers: 4,
+      distribution: { profile: 'daemon', workers: 4 },
     })
     expect(settledWorkers({ profile: 'daemon', workers: 500 }, machine).workers).toBe(64)
   })
 
   it.each([
-    [14, 48, 6],
+    [14, 48, 4],
     [8, 16, 1],
-    [16, 64, 8],
+    [16, 64, 6],
     [2, 4, 1],
     [1, 1, 1],
     [64, 512, 41],
@@ -117,11 +117,11 @@ describe('what counts as a worker count the distribution said', () => {
 
   it('reads nothing from what is not a whole number of at least one, or from no object at all', () => {
     for (const workers of ['4', 2.5, 0, -1, Number.NaN, null])
-      expect(settledWorkers({ workers }, machine).workers, String(workers)).toBe(6)
+      expect(settledWorkers({ workers }, machine).workers, String(workers)).toBe(4)
     expect(workersOf(undefined)).toBe(1)
     expect(workersOf('workers')).toBe(1)
-    expect(settledWorkers(undefined, machine)).toEqual({ workers: 6, distribution: { workers: 6 } })
-    expect(settledWorkers('ab', machine)).toEqual({ workers: 6, distribution: { workers: 6 } })
+    expect(settledWorkers(undefined, machine)).toEqual({ workers: 4, distribution: { workers: 4 } })
+    expect(settledWorkers('ab', machine)).toEqual({ workers: 4, distribution: { workers: 4 } })
   })
 })
 

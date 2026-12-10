@@ -30,7 +30,7 @@ export const WORKER_COUNT_RULE = {
   spareCores: 2,
   memoryShare: 1 / 4,
   reservedBytes: 1024 ** 3,
-  bytesPerWorker: 1.1 * 1024 ** 3,
+  bytesPerWorker: 1.45 * 1024 ** 3,
   share: 2 / 3,
   max: 64,
 } as const

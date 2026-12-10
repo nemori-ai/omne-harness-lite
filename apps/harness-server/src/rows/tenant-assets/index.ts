@@ -60,7 +60,7 @@ export const tenantAssetsRowConfig = z.strictObject({
 
 /** Sweeps idle uploads on a timer bound to the row's scope: of the tenants this process holds, where their assets are open. */
 function sweepUploads(ctx: Context, host: TenantAssetsHost, idleMs: number): void {
-  ctx.inject([tenantJobsKey], child => {
+  ctx.inject([tenantJobsKey], function uploadSweep(child) {
     const held = heldTenants(
       child.get(tenantJobsKey) as TenantJobsService,
       'upload-sweep',
