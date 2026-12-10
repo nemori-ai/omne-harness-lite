@@ -278,6 +278,71 @@ describe('encode: roles and content', () => {
     ])
   })
 
+  it('wraps system_reminder text blocks in the declared reminderTag on both the wire and the meter view, leaving user blocks plain', () => {
+    const record = testRecord({
+      wire: {
+        ...testRecord().wire,
+        roles: { instruction: 'system', reminder: 'user' },
+        reminderTag: 'system-reminder',
+      } as ChatCompletionsRecord['wire'],
+    })
+    const probe = engineProbe()
+    const messagesWithImage = [
+      message('r1', 'system_reminder', [textBlock('b2', 'remember'), imageBlock('bi')]),
+      ...history.slice(1),
+    ]
+    const request = fixedRequest(record, {
+      system: [textBlock('s1', 'rules')],
+      messages: messagesWithImage,
+    })
+    const messages = messagesOf(
+      encode(record, { system: [textBlock('s1', 'rules')], messages: messagesWithImage }, probe),
+    )
+    expect(messages).toEqual([
+      { role: 'system', content: 'rules' },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: '<system-reminder>\nremember\n</system-reminder>' },
+          {
+            type: 'image_url',
+            image_url: { url: 'data:image/png;base64,iVBORw0KGgo=', detail: 'auto' },
+          },
+        ],
+      },
+      { role: 'user', content: 'visible' },
+    ])
+    expect(probe.views[0]?.turns).toEqual([
+      {
+        message: request.messages[0]?.id,
+        role: 'user',
+        blocks: [
+          {
+            kind: 'text',
+            id: 'b2',
+            visibility: { toHuman: true, toModel: true },
+            text: '<system-reminder>\nremember\n</system-reminder>',
+          },
+          request.messages[0]?.blocks[1],
+        ],
+        replay: { kind: 'none' },
+      },
+      {
+        message: request.messages[2]?.id,
+        role: 'user',
+        blocks: [
+          {
+            kind: 'text',
+            id: 'b5',
+            visibility: { toHuman: true, toModel: true },
+            text: 'visible',
+          },
+        ],
+        replay: { kind: 'none' },
+      },
+    ])
+  })
+
   it('writes every content as an array of parts when the record says parts', () => {
     const record = testRecord({
       wire: {
