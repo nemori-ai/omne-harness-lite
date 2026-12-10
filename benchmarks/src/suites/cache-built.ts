@@ -1,0 +1,183 @@
+/** A scenario of the cache suite made from one combination of the space: what is set up, what is done, what each act makes of the request after it. */
+import type { Event } from './cache-model.ts'
+import { nameOf, type Combination, type ValueOf } from './cache-space.ts'
+import type { Act, Command, Files, Round, Scenario } from './cache.ts'
+
+type Setup = Command | Files
+
+/** The acts of the suite the combinations are made of; the suite hands them in, so this file names none of its own. */
+export type Vocabulary = Readonly<{
+  reviewer: string
+  rounds: Readonly<{
+    plain: Round
+    long: Round
+    listing: Round
+    parallel: Round
+    chained: Round
+    thinking: Round
+    refused: Round
+    pictured: Round
+    filed: Round
+    voiced: Round
+    toolPicture: Round
+  }>
+  defined(mark: string, tools: readonly string[]): readonly Setup[]
+  tools: readonly string[]
+  reload(makes: Event | null): Command
+  select: Command
+  compact: Command
+  wait(duration: string, makes: Event | null): Act
+  apart: string
+  within: string
+  fork(agent: string | undefined, event: Event): Act
+  together: Act
+  goal: Act
+  guidance: Readonly<{ setup: readonly Setup[]; enter: Command; leave: Command; destroy: Command }>
+  rewriter: Readonly<{ setup: readonly Setup[]; on: Command }>
+  /** How many long rounds make a history a compaction has something to take from, and how many stand near the input limit. */
+  longRounds: number
+  nearRounds: number
+  labs: Readonly<{
+    long: Pick<Scenario, 'trigger'>
+    near: Pick<Scenario, 'trigger'>
+    tight: Pick<Scenario, 'requestBytes'>
+  }>
+}>
+
+const repeated = (act: Act, count: number): Act[] => Array.from({ length: count }, () => act)
+
+/** The rounds of one kind of content: `count` before what happens between, two after it. */
+function contentOf(
+  content: ValueOf<'content'>,
+  v: Vocabulary,
+  count: number,
+): Readonly<{ before: readonly Act[]; after: readonly Act[] }> {
+  const { rounds } = v
+  const same = (round: Round) => ({ before: repeated(round, count), after: repeated(round, 2) })
+  switch (content) {
+    case 'words':
+      return same(rounds.plain)
+    case 'long-words':
+      return same(rounds.long)
+    case 'tool-call':
+      return same(rounds.listing)
+    case 'parallel-tools':
+      return same(rounds.parallel)
+    case 'chained-tools':
+      return same(rounds.chained)
+    case 'reasoning':
+      return same(rounds.thinking)
+    case 'reasoning-refused':
+      // The upstream refuses the reasoning state of the first reply from the rounds after on: the first of them is spliced there.
+      return {
+        before: [rounds.thinking, ...repeated(rounds.plain, Math.max(count - 1, 1))],
+        after: [{ ...rounds.refused, makes: 'spliced' }, rounds.refused],
+      }
+    case 'image-in':
+      return same(rounds.pictured)
+    case 'file-in':
+      return same(rounds.filed)
+    case 'voice-in':
+      return same(rounds.voiced)
+    case 'tool-image':
+      return same(rounds.toolPicture)
+  }
+}
+
+type Between = Readonly<{ setup: readonly Setup[]; acts: readonly Act[] }>
+
+/** What happens between two rounds, with the round after it where the change it makes has a request to show in. */
+function betweenOf(between: ValueOf<'between'>, v: Vocabulary): Between {
+  const { plain } = v.rounds
+  const acts = (...made: readonly Act[]): Between => ({ setup: [], acts: [...made, plain] })
+  switch (between) {
+    case 'nothing':
+      return { setup: [], acts: [] }
+    case 'wait-within':
+      return acts(v.wait(v.within, null))
+    case 'wait-past':
+      return acts(v.wait(v.apart, 'expired'))
+    case 'reload-same':
+      return acts(v.reload(null))
+    case 'reload-rewritten':
+      return acts(...(v.defined('second', v.tools) as readonly Act[]), v.reload('system-changed'))
+    case 'resident-admitted':
+      return acts(...(v.defined('first', [...v.tools, 'Shell']) as readonly Act[]))
+    case 'model-switch':
+      return acts(v.select)
+    case 'manual-compact':
+      return acts(v.compact)
+    case 'guidance-withdrawn':
+      return {
+        setup: v.guidance.setup,
+        acts: [v.guidance.enter, plain, v.guidance.leave, plain, v.guidance.destroy, plain],
+      }
+    case 'extension-rewrites':
+      return { setup: v.rewriter.setup, acts: [v.rewriter.on, plain] }
+    case 'condition-flip':
+      return { setup: [], acts: [v.goal] }
+  }
+}
+
+function topologyOf(topology: ValueOf<'topology'>, v: Vocabulary): readonly Act[] {
+  switch (topology) {
+    case 'single':
+      return []
+    case 'fork':
+      return [v.fork(undefined, 'extends')]
+    case 'fork-other':
+      return [v.fork('assistant', 'tools-changed')]
+    case 'three-at-once':
+      return [v.together]
+  }
+}
+
+const ROUNDS_BEFORE: Readonly<Record<ValueOf<'scale'>, number>> = {
+  few: 2,
+  many: 12,
+  long: 2,
+  'near-limit': 2,
+  'tight-request': 3,
+}
+
+/** Whether the session is opened under the definition the tenant wrote: it is the one the tenant can rewrite, and the one three are sent to. */
+const underReviewer = (c: Combination): boolean => c.layers === 'reviewer'
+const definesReviewer = (c: Combination): boolean =>
+  underReviewer(c) || c.topology === 'three-at-once'
+
+/** The scenario of one combination. Its counts are judged request by request by what each act makes; it names no kind of request it must reach. */
+export function builtOf(c: Combination, v: Vocabulary): Scenario {
+  const content = contentOf(c.content, v, ROUNDS_BEFORE[c.scale])
+  const between = betweenOf(c.between, v)
+  const filler =
+    c.scale === 'long'
+      ? repeated(v.rounds.long, v.longRounds)
+      : c.scale === 'near-limit'
+        ? repeated(v.rounds.long, v.nearRounds)
+        : []
+  const lab =
+    c.scale === 'long'
+      ? v.labs.long
+      : c.scale === 'near-limit'
+        ? v.labs.near
+        : c.scale === 'tight-request'
+          ? v.labs.tight
+          : {}
+  const setup = [...(definesReviewer(c) ? v.defined('first', v.tools) : []), ...between.setup]
+  return {
+    name: `space: ${nameOf(c)}`,
+    ...(underReviewer(c) ? { definition: v.reviewer } : {}),
+    ...lab,
+    ...(setup.length === 0 ? {} : { setup }),
+    acts: [
+      ...filler,
+      ...content.before,
+      ...between.acts,
+      ...content.after,
+      ...topologyOf(c.topology, v),
+      v.rounds.plain,
+    ],
+    reaches: [],
+    reasons: [],
+  }
+}

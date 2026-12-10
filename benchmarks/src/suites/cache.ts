@@ -11,6 +11,7 @@ import {
 import { coverageGate } from '../coverage.ts'
 import { clientOf, goalOf, type Client, type UsageRecord } from '../driver/client.ts'
 import { startLab, type Lab, type StepLine } from '../driver/lab.ts'
+import { noiseWav, onePagePdf } from '../driver/media.ts'
 import { noisePng } from '../driver/png.ts'
 import {
   inputOf,
@@ -24,7 +25,16 @@ import {
   type Script,
 } from '../script.ts'
 import { digestsOf } from '../trajectory.ts'
-import { expectedOf, PRICES, relativeCost, type Event, type Sent } from './cache-model.ts'
+import {
+  expectedOf,
+  PRICES,
+  relativeCost,
+  STANDINGS,
+  type Event,
+  type Sent,
+} from './cache-model.ts'
+import { builtOf, type Vocabulary } from './cache-built.ts'
+import { pairwise } from './cache-space.ts'
 
 const GENERATOR = 2
 const MODEL = 'anthropic/claude-haiku-5.5'
@@ -107,6 +117,9 @@ const LABELS: Readonly<Record<Event, string>> = {
   'tools-changed': 'the tools changed',
   'system-changed': 'the system prompt changed',
   spliced: 'the history was rewritten midway',
+  'expired+tools-changed': 'past the lifetime, and the tools changed',
+  'expired+system-changed': 'past the lifetime, and the system prompt changed',
+  'expired+rewritten': 'past the lifetime, and the first after a compaction',
 }
 
 const isSummary = (request: Request): boolean => request.account.purpose === 'summary'
@@ -114,7 +127,25 @@ const isSummary = (request: Request): boolean => request.account.purpose === 'su
 const atOf = (chain: string, index: number): string =>
   `${chain === MAIN ? '' : `${chain} `}request ${String(index + 1)}`
 
-/** What a scenario made happen is of the main loop: where a summary came first, it names the request after the summary. */
+/** What two things before one request make of it together: the entry ran out, and the request differs where the other says. */
+export function bothOf(before: Event | undefined, made: Event): Event {
+  if (before === undefined || before === made) return made
+  const [ranOut, other] = before === 'expired' ? [before, made] : [made, before]
+  const joined = `${ranOut}+${other}`
+  if (ranOut !== 'expired' || !(joined in STANDINGS))
+    throw new Error(`the cost model has no cell for ${before} and ${made} before one request`)
+  return joined as Event
+}
+
+const ranOut = (event: Event): boolean => event !== 'first' && STANDINGS[event].expired
+const changeOf = (event: Event): Event | null =>
+  event === 'expired' ? null : event.startsWith('expired+') ? (event.slice(8) as Event) : event
+
+/**
+ * What a scenario made happen, by the request it names. A change of what the request holds is of the main loop:
+ * where a summary came first, it names the request after the summary. A lifetime that ran out is of the upstream:
+ * it names the summary too, which reads nothing and writes nothing, and so the request after it as well.
+ */
 export function madeOf(
   events: Readonly<Record<number, Event>>,
   requests: readonly Pick<Accounted, 'account'>[],
@@ -122,8 +153,13 @@ export function madeOf(
   const made: Record<number, Event> = {}
   for (const [at, event] of Object.entries(events)) {
     let index = Number(at)
-    while (requests[index] !== undefined && isSummary(requests[index] as Request)) index += 1
-    made[index] = event
+    while (requests[index] !== undefined && isSummary(requests[index] as Request)) {
+      if (ranOut(event)) made[index] = bothOf(made[index], 'expired')
+      index += 1
+    }
+    const change = changeOf(event)
+    if (ranOut(event)) made[index] = bothOf(made[index], 'expired')
+    if (change !== null) made[index] = bothOf(made[index], change)
   }
   return made
 }
@@ -138,16 +174,26 @@ function placedOf(
   continued: Sent | null,
 ): readonly Placed[] {
   const made = madeOf(chain.events, requests)
+  // A summary past the lifetime carries no mark of its own: what it left is then what the request before it left.
+  const leftBy = (index: number): Sent | null => {
+    const before = requests[index]
+    if (before === undefined) return continued
+    return isSummary(before) && before.sent.marked === 0 ? leftBy(index - 1) : before.sent
+  }
   return requests.map((request, index) => {
     const before = requests[index - 1]
-    const from = before?.sent ?? continued
+    const from = leftBy(index - 1)
     const told: Event =
       from === null
         ? 'first'
         : before !== undefined && isSummary(before) && !isSummary(request)
           ? 'rewritten'
           : 'extends'
-    const event = made[index] ?? told
+    // The first request after a compaction whose entries ran out before it: both hold.
+    const event =
+      made[index] === 'expired' && told === 'rewritten'
+        ? 'expired+rewritten'
+        : (made[index] ?? told)
     return {
       at: atOf(chain.name, index),
       request,
@@ -420,6 +466,10 @@ export type Round = Readonly<{
   children?: readonly Child[]
   /** Images of noise attached to the input, each a file of its own. */
   images?: number
+  /** Other files attached to the input: a document of one page, a sound of noise. */
+  attach?: readonly ('pdf' | 'wav')[]
+  /** A picture put in the workspace of the lab before the round, by its name there, for a tool to open. */
+  opens?: string
   /** The reply that ends the round carries reasoning. */
   thinks?: true
   /** The upstream refuses the reasoning state the request of the round carries, and is sent it again without. */
@@ -915,6 +965,36 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
     reasons: [],
   },
   {
+    name: 'reload past the lifetime',
+    // Two things before one request: the entry the call before left ran out, and the reload changed the system
+    // prompt. Nothing is read; the tools, which did not change, are lost as expired, the rest for the reason given.
+    definition: REVIEWER,
+    setup: defined('first', TOOLS, null),
+    acts: [
+      ...plain(2),
+      { kind: 'wait', duration: APART, makes: 'expired' },
+      ...defined('second', TOOLS, null),
+      RELOAD,
+      ...plain(2),
+    ],
+    reaches: [LABELS['expired+system-changed']],
+    reasons: [],
+  },
+  {
+    name: 'manual compaction past the lifetime',
+    // A person asks for a compaction after the entries ran out: the summary request reads nothing.
+    ...LONG_HISTORY,
+    acts: [
+      ...long(LONG_ROUNDS),
+      { kind: 'wait', duration: APART, makes: 'expired' },
+      { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
+      PLAIN,
+      PLAIN,
+    ],
+    reaches: [SUMMARY_LABEL, LABELS['expired+rewritten']],
+    reasons: [],
+  },
+  {
     name: 'condition flips',
     // The session that examines for a goal may use the commands of an examiner while the goal stands. The goal
     // settles on what it hands in, and from then on it may use those of a working session. Its tool declarations
@@ -996,7 +1076,8 @@ export function scriptedOf(scenarios: readonly Scenario[]): Scripted {
 }
 
 /** The scenarios of a tier and the model its sessions run on; no model is the default one of the release. */
-type Tier = Readonly<{ scenarios: readonly Scenario[]; model?: string }>
+/** `keepsGoing`: a scenario that cannot be walked is told as one that was not, and the ones after it are walked. */
+type Tier = Readonly<{ scenarios: readonly Scenario[]; model?: string; keepsGoing?: true }>
 
 // The default model of the release is on an engine that places no marks: its upstream caches by itself, and
 // the simulation of that was measured against no upstream. Its tier walks the two scenarios that need no more
@@ -1008,7 +1089,79 @@ const FULL_ONLY = [
   'reload over a long history',
   'reload over a long history, under the share',
   'three dispatched at once',
+  'reload past the lifetime',
+  'manual compaction past the lifetime',
 ]
+const OPENED = 'space-picture.png'
+const OPEN: Call = {
+  tool: 'Files',
+  arguments: { command: 'open', intent: 'look at a picture', params: { path: OPENED } },
+}
+// One round takes no more than one argument holds, so a history near the input limit is many long rounds: 24 of them
+// are about two thirds of the window, and near four fifths of what a request may carry in.
+const NEAR_ROUNDS = 24
+const GUIDANCE = scenariosOf(2, 12).find(each => each.name === 'guidance withdrawn')
+const REWRITES = scenariosOf(2, 12).find(each => each.name === 'extension rewrites')
+if (GUIDANCE?.setup === undefined || REWRITES?.setup === undefined)
+  throw new Error('the scenarios the space borrows its setups from are gone')
+const commandsOf = (scenario: Scenario): Command[] =>
+  scenario.acts.filter((act): act is Command => act.kind === 'command')
+
+/** The acts the combinations of the space are made of. */
+const VOCABULARY: Vocabulary = {
+  reviewer: REVIEWER,
+  rounds: {
+    plain: PLAIN,
+    long: { kind: 'round', shape: { steps: [], inputBytes: LONG_INPUT } },
+    listing: { kind: 'round', shape: LISTING },
+    parallel: { kind: 'round', shape: { steps: [[LIST, LIST]] } },
+    chained: { kind: 'round', shape: { steps: [[LIST], [LIST]] } },
+    thinking: { ...PLAIN, thinks: true },
+    refused: { ...PLAIN, refused: true },
+    pictured: { ...PLAIN, images: 1 },
+    filed: { ...PLAIN, attach: ['pdf'] },
+    voiced: { ...PLAIN, attach: ['wav'] },
+    toolPicture: { kind: 'round', shape: { steps: [[OPEN]] }, opens: OPENED },
+  },
+  defined: (mark, tools) => defined(mark, tools, null),
+  tools: TOOLS,
+  reload: makes => ({ ...RELOAD, makes }),
+  select: { kind: 'command', args: ['select-model', '--model', OTHER_MODEL], makes: 'first' },
+  compact: { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
+  wait: (duration, makes) => ({ kind: 'wait', duration, makes }),
+  apart: APART,
+  within: '30m',
+  fork: (agent, event) => round({ steps: [[spawnOf(agent)]] }, { chain: CHILD, event }),
+  together: round({ steps: [TOGETHER.map(delegateOf)] }, ...TOGETHER.map(togetherOf)),
+  goal: { kind: 'goal', examiner: { chain: EXAMINER, event: 'first' } },
+  guidance: {
+    setup: GUIDANCE.setup,
+    enter: commandsOf(GUIDANCE)[0] as Command,
+    leave: commandsOf(GUIDANCE)[1] as Command,
+    destroy: commandsOf(GUIDANCE)[2] as Command,
+  },
+  rewriter: {
+    setup: REWRITES.setup.filter(
+      each =>
+        !defined('first', TOOLS, null).some(own => JSON.stringify(own) === JSON.stringify(each)),
+    ),
+    on: commandsOf(REWRITES)[0] as Command,
+  },
+  longRounds: LONG_ROUNDS,
+  nearRounds: NEAR_ROUNDS,
+  labs: {
+    long: { trigger: LONG_HISTORY.trigger },
+    near: { trigger: '95' },
+    tight: { requestBytes: SMALL_REQUESTS },
+  },
+}
+
+/** The scenarios that together hold every pair of values of the space, for one way the upstream caches. */
+export const spaceScenarios = (engine: 'marks' | 'automatic'): readonly Scenario[] =>
+  pairwise()
+    .filter(each => each.engine === engine)
+    .map(each => builtOf(each, VOCABULARY))
+
 const TIERS: Readonly<Record<string, Tier>> = {
   short: {
     scenarios: scenariosOf(2, 12).filter(scenario => !FULL_ONLY.includes(scenario.name)),
@@ -1017,6 +1170,14 @@ const TIERS: Readonly<Record<string, Tier>> = {
   full: { scenarios: scenariosOf(8, 24), model: MODEL },
   automatic: {
     scenarios: scenariosOf(2, 12).filter(scenario => AUTOMATIC.includes(scenario.name)),
+  },
+  // Every pair of values of what a session context is made of, once at least; `pilot` walks one in eight of them.
+  space: { scenarios: spaceScenarios('marks'), model: MODEL, keepsGoing: true },
+  'space-automatic': { scenarios: spaceScenarios('automatic'), keepsGoing: true },
+  pilot: {
+    scenarios: spaceScenarios('marks').filter((_, at) => at % 8 === 0),
+    model: MODEL,
+    keepsGoing: true,
   },
 }
 
@@ -1230,6 +1391,16 @@ function pictured(walk: Walk, count: number, doing: Doing): readonly string[] {
   })
 }
 
+/** The other files of a round: each a file of its own, none of a scenario with the bytes of another. */
+function filed(walk: Walk, kinds: readonly ('pdf' | 'wav')[], doing: Doing): readonly string[] {
+  return kinds.map(kind => {
+    doing.images += 1
+    const file = join(walk.directory, `attached-${String(doing.images)}.${kind}`)
+    walk.files.write(file, kind === 'pdf' ? onePagePdf(doing.images) : noiseWav(8000, doing.images))
+    return file
+  })
+}
+
 /** The session of each dispatched child: the one whose history holds its word, or else the next in the order they were made. */
 async function sessionsOf(
   walk: Walk,
@@ -1295,7 +1466,12 @@ async function rounded(
   number: number,
   doing: Doing,
 ): Promise<readonly Dispatched[]> {
-  const attached = pictured(walk, act.images ?? 0, doing)
+  const attached = [
+    ...pictured(walk, act.images ?? 0, doing),
+    ...filed(walk, act.attach ?? [], doing),
+  ]
+  if (act.opens !== undefined)
+    walk.files.write(join(walk.directory, '..', 'workspace', act.opens), noisePng(IMAGE_BYTES, 1))
   const input = await walk.client.send(session, inputOf(number, act.shape), attached)
   await walk.client.answered(session, input, ROUND_MS)
   return (act.children ?? []).map(child => ({ child, round: number }))
@@ -1313,7 +1489,10 @@ async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Pro
     if (act.kind === 'command') await commanded(walk, act, doing)
     if (act.kind === 'goal')
       examined.push(await goalSet(walk, session, act, rounds + examined.length + 1))
-    if ('makes' in act && act.makes != null) events[seen.answered(MAIN).length] = act.makes
+    if ('makes' in act && act.makes != null) {
+      const at = seen.answered(MAIN).length
+      events[at] = bothOf(events[at], act.makes)
+    }
     if (act.kind !== 'round') continue
     rounds += 1
     dispatched.push(...(await rounded(walk, session, act, walk.roundsBefore + rounds, doing)))
@@ -1447,6 +1626,26 @@ export function labsOf(scenarios: readonly Scenario[]): readonly LabOf[] {
   return [...labs.values()]
 }
 
+/** A scenario that could not be walked, told as one whose two books do not agree, with why. */
+const unwalked =
+  (scenario: Scenario) =>
+  (failure: unknown): Awaited<ReturnType<typeof runScenario>> => ({
+    run: {
+      name: scenario.name,
+      chains: [
+        {
+          name: MAIN,
+          requests: [],
+          continues: null,
+          events: {},
+          mismatch: `it was not walked: ${String(failure instanceof Error ? failure.message : failure).slice(0, 300)}`,
+        },
+      ],
+      reaches: scenario.reaches,
+    },
+    history: '',
+  })
+
 async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Promise<CacheRun> {
   const { scenarios, model } = tier
   const { script, places, chains } = scriptedOf(scenarios)
@@ -1473,7 +1672,7 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
       const client = clientOf({ root: place.root, directory, server: lab.server })
       for (const scenario of held.scenarios) {
         const at = scenarios.indexOf(scenario)
-        const { run, history } = await runScenario({
+        const walked = runScenario({
           lab,
           client,
           scenario,
@@ -1485,6 +1684,9 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
           accountsMs: ACCOUNTS_MS,
           settleMs: SETTLE_MS,
         })
+        const settled =
+          tier.keepsGoing === true ? await walked.catch(unwalked(scenario)) : await walked
+        const { run, history } = settled
         runs.push(run)
         const read = digestsOf(history)
         digests.push(...read.digests)

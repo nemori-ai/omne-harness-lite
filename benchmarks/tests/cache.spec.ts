@@ -16,6 +16,7 @@ import type { Event } from '../src/suites/cache-model.ts'
 import {
   CACHE,
   labsOf,
+  bothOf,
   madeOf,
   measuredOf,
   PLACE_LENGTH,
@@ -1215,6 +1216,39 @@ describe('the cache suite', () => {
         reasons: [],
       },
       {
+        name: 'reload past the lifetime',
+        definition: 'reviewer',
+        setup: defined('first', ['Files', 'Tools'], null),
+        acts: [
+          round([]),
+          round([]),
+          { kind: 'wait', duration: '2h', makes: 'expired' },
+          ...defined('second', ['Files', 'Tools'], null),
+          { kind: 'command', args: ['reload-session'], makes: 'system-changed' },
+          round([]),
+          round([]),
+        ],
+        reaches: ['past the lifetime, and the system prompt changed'],
+        reasons: [],
+      },
+      {
+        name: 'manual compaction past the lifetime',
+        reloadShare: '10',
+        trigger: '60',
+        acts: [
+          ...Array.from({ length: 7 }, () => round([], 100_000)),
+          { kind: 'wait', duration: '2h', makes: 'expired' },
+          { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
+          round([]),
+          round([]),
+        ],
+        reaches: [
+          'the summary of a compaction',
+          'past the lifetime, and the first after a compaction',
+        ],
+        reasons: [],
+      },
+      {
         name: 'condition flips',
         acts: [round([]), { kind: 'goal', examiner: { chain: 'examiner', event: 'first' } }],
         reaches: [],
@@ -1226,6 +1260,8 @@ describe('the cache suite', () => {
       'reload over a long history',
       'reload over a long history, under the share',
       'three dispatched at once',
+      'reload past the lifetime',
+      'manual compaction past the lifetime',
     ]
     expect(plan.workload).toEqual({
       suite: 'cache',
@@ -1251,7 +1287,7 @@ describe('the cache suite', () => {
     expect(plan.release).toBe(true)
     expect(() => CACHE.plan('huge')).toThrow('cache has no tier huge')
     // The other assembly: the default model of the release, whose upstream caches by itself.
-    expect(CACHE.tiers).toEqual(['short', 'full', 'automatic'])
+    expect(CACHE.tiers).toEqual(['short', 'full', 'automatic', 'space', 'space-automatic', 'pilot'])
     const other = CACHE.plan('automatic')
     expect(other.assembly).toEqual({
       ...(plan.assembly as object),
@@ -1479,10 +1515,27 @@ describe('the labs a run of the cache suite starts', () => {
       [
         '10',
         '60',
-        ['reload over a long history', 'manual compaction', 'model switch over a long history'],
+        [
+          'reload over a long history',
+          'manual compaction',
+          'model switch over a long history',
+          'manual compaction past the lifetime',
+        ],
       ],
       [undefined, '60', ['reload over a long history, under the share']],
     ])
+  })
+
+  it('joins what two acts before one request make of it: past the lifetime with a change, and nothing the cost model has no cell for', () => {
+    expect(bothOf(undefined, 'expired')).toBe('expired')
+    expect(bothOf('expired', 'system-changed')).toBe('expired+system-changed')
+    expect(bothOf('system-changed', 'expired')).toBe('expired+system-changed')
+    expect(bothOf('expired', 'tools-changed')).toBe('expired+tools-changed')
+    expect(bothOf('expired', 'rewritten')).toBe('expired+rewritten')
+    expect(bothOf('expired', 'expired')).toBe('expired')
+    expect(() => bothOf('expired', 'spliced')).toThrow('no cell for expired and spliced')
+    expect(() => bothOf('system-changed', 'tools-changed')).toThrow('no cell for')
+    expect(() => bothOf('expired', 'first')).toThrow('no cell for')
   })
 
   it('what a scenario made happen passes over a summary to the request after it, and stays where no summary is', () => {
@@ -1494,9 +1547,24 @@ describe('the labs a run of the cache suite starts', () => {
     expect(madeOf({ 1: 'system-changed' }, [main, main, main])).toEqual({ 1: 'system-changed' })
     expect(madeOf({ 0: 'first', 2: 'expired' }, [main, main, summary, summary, main])).toEqual({
       0: 'first',
+      2: 'expired',
+      3: 'expired',
       4: 'expired',
     })
     expect(madeOf({ 3: 'spliced' }, [main, main])).toEqual({ 3: 'spliced' })
+    // A lifetime that ran out is of the upstream: the summary after it reads nothing either, and writes nothing.
+    expect(madeOf({ 2: 'expired' }, [main, main, summary, main, main])).toEqual({
+      2: 'expired',
+      3: 'expired',
+    })
+    expect(madeOf({ 1: 'expired', 2: 'system-changed' }, [main, main, main])).toEqual({
+      1: 'expired',
+      2: 'system-changed',
+    })
+    expect(madeOf({ 1: 'expired+system-changed' }, [main, summary, main])).toEqual({
+      1: 'expired',
+      2: 'expired+system-changed',
+    })
   })
 
   it('are three for the short tier: the scenario that leaves an image out and the one with a long history run alone', () => {
