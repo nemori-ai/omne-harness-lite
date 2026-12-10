@@ -1,7 +1,7 @@
 """按路径的读数（问题定义 5.2）：写按状态判，金标准里必要的读与发现按业务层对齐。
 
 d_path(s) = 没做到的必经点个数 + 金标准里还没在轨迹里出现过的读步数。
-读步的对齐键不看官方工具的形状：业务调用看（接入点, 业务工具, 参数），搜索只看做没做过，读文件看读的是哪个文件。
+读步的对齐键不看官方工具的形状：业务调用看（接入点, 业务工具, 参数），搜索只看做没做过；读文件不计。
 
 用法：python -I path_reading.py <世界> <样本.json> <checks_k.json> <checks_n.json> <请求体.jsonl> <k>
 打印 {"dPathK", "dPathN", "reads", "readsMetK", "readsMetN"}。
@@ -13,8 +13,9 @@ import pathlib
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-OFFICIAL_READS = {("Files", "read"), ("Files", "list"), ("Files", "find"), ("Files", "info"), ("Files", "open"),
-                  ("Tools", "search"), ("Tools", "inspect"), ("Tools", "help"), ("Tools", "read_result")}
+# 官方工具这一侧只算发现（搜索）。读文件不算：同一个事实常常不止一处读得到（日期在工作笔记里，也在接入点的说明里），
+# 按读了哪个文件对齐会罚等价的路径（问题定义 4.1 不惩罚等价路径）。
+OFFICIAL_READS = {("Tools", "search")}
 
 
 def load(path, name):
