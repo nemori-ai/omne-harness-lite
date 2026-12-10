@@ -29,7 +29,9 @@ export default {
       let turnOffered = false
       let turnOfferEndMs = -1
       const ok = () =>
-        cur !== null && ((order1 && replyEndMs >= cur.startMs && bestLetsGo >= 0.9) || (order2 && postCallerLetsGo >= 0.71))
+        cur !== null &&
+        ((order1 && replyEndMs >= cur.startMs && bestLetsGo >= 0.9) ||
+          (order2 && postCallerLetsGo >= 0.71))
       for (const fact of timeline) {
         if (fact.kind === 'delegation') {
           order1 = false
@@ -76,7 +78,11 @@ export default {
             bestLetsGo = Math.max(bestLetsGo, lg)
             replyEndMs = Math.max(replyEndMs, fact.segment.endMs)
           }
-          if (cur !== null && fact.segment.startMs >= cur.startMs && fact.segment.endMs > turnOfferEndMs)
+          if (
+            cur !== null &&
+            fact.segment.startMs >= cur.startMs &&
+            fact.segment.endMs > turnOfferEndMs
+          )
             postCallerLetsGo = Math.max(postCallerLetsGo, lg)
           if (cur !== null && (order1 || order2) && ok()) return { t: fact.t, segment: cur }
         }

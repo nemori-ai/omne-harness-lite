@@ -5,7 +5,7 @@ import {
 } from '../session-storage/composite.ts'
 import { storageCatalog } from '../storage/catalog.ts'
 
-export const COMBINATION_VERSION = 'session-composite/44'
+export const COMBINATION_VERSION = 'session-composite/45'
 
 // What a row that commits under the session domain combination is configured with: the version
 // alone. The manifest digest has one source, the storage catalog of the running code.

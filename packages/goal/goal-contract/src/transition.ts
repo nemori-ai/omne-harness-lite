@@ -69,7 +69,17 @@ const settle = (goal: Live, outcome: GoalOutcome): SetGoalState => ({
   rounds: goal.rounds,
   outcome,
 })
-const resumed = ({ pause: _pause, ...goal }: Paused): Active => ({ ...goal, status: 'active' })
+const resumed = ({ pause: _pause, ...goal }: Paused): Active => ({
+  ...goal,
+  status: 'active',
+  stalled: 0,
+})
+const revised = <G extends Live>({ seen: _seen, ...goal }: G) => ({
+  ...goal,
+  revision: goal.revision + 1,
+  stalled: 0,
+  gap: null,
+})
 /** A person's events have nobody to send them where nobody attends. */
 const attended = (goal: Live, then: () => Transition): Transition =>
   goal.attendance === 'attended' ? then() : refused('nobody-attends')
@@ -106,8 +116,8 @@ function ruled(goal: Active, verdict: Verdict): Changed {
   if (verdict.row === 1) return to(settle(goal, { kind: 'achieved' }), 'pass')
   if (verdict.row === 2) return to(goal, 'pass', ...(verdict.hand.length > 0 ? [HAND] : []))
   if (verdict.row === 10) {
-    const { stalled, gap } = verdict
-    return to({ ...goal, rounds: goal.rounds + 1, stalled, gap }, 'veto', 'continue')
+    const { row: _row, ...read } = verdict
+    return to({ ...goal, rounds: goal.rounds + 1, ...read }, 'veto', 'continue')
   }
   const outcome: GoalOutcome =
     'exit' in verdict
@@ -119,7 +129,8 @@ function ruled(goal: Active, verdict: Verdict): Changed {
     row: PAUSE_CAUSE[verdict.row as 6 | 7 | 8 | 9],
     exit: 'exit' in verdict ? verdict.exit : null,
   }
-  return to({ ...goal, status: 'paused', pause }, 'pass', 'tell-person')
+  const stalled = verdict.row === 8 ? verdict.stalled : goal.stalled
+  return to({ ...goal, stalled, status: 'paused', pause }, 'pass', 'tell-person')
 }
 
 function observed(goal: Active, event: Extract<GoalEvent, { kind: 'observe' }>): Transition {
@@ -166,10 +177,10 @@ const TABLE: { readonly [K in GoalEventKind]: Row<K> } = {
   },
   revise: {
     none: () => NO_LIVE,
-    active: goal => attended(goal, () => to({ ...goal, revision: goal.revision + 1 })),
+    active: goal => attended(goal, () => to(revised(goal))),
     paused: (goal, event) =>
       attended(goal, () => {
-        const next = { ...goal, revision: goal.revision + 1 }
+        const next = revised(goal)
         return event.confirmed ? to(resumed(next), 'wake') : to(next)
       }),
     settled: () => NO_LIVE,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   renderBody,
+  STALL_LIMIT,
   type GoalRecord,
   type ObservedCall,
   type Proposal,
@@ -388,6 +389,7 @@ describe('the reminder a change owes its session', () => {
         rendered: renderBody(set.body),
         open: '- [A1] 端到端用例全过：没读过',
         implied: false,
+        left: STALL_LIMIT,
       },
     ])
     expect(store.rows(TENANT)[0]?.wake).toBeNull()

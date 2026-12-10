@@ -62,7 +62,8 @@ export { Ago } from './patterns/ago.tsx'
 export { type DataAttributes } from './patterns/ai/data-attributes.ts'
 export { EntityChip, type EntityKind, EntityKindIcon } from './patterns/ai/entity-chip.tsx'
 export { GlideMenu } from './patterns/ai/glide-menu.tsx'
-export { MediaPile, type MediaPileItem, useInMediaPile } from './patterns/ai/media-pile.tsx'
+export { CopyButton } from './patterns/ai/copy-button.tsx'
+export { MediaPile, type MediaPileItem } from './patterns/ai/media-pile.tsx'
 export { ProcessLine } from './patterns/ai/process-line.tsx'
 export { ReceiptPill, type ReceiptTone } from './patterns/ai/receipt-pill.tsx'
 export { STATE_FACT, STATE_LABELS, type StateLabel } from './patterns/ai/state-labels.ts'
@@ -106,9 +107,17 @@ export {
 } from './patterns/list-reading.tsx'
 export { PageColumn } from './patterns/page-column.tsx'
 export { PageHeader } from './patterns/page-header.tsx'
+export {
+  Picture,
+  PictureGroup,
+  type PictureOriginal,
+  type PictureProps,
+  type PictureSize,
+} from './patterns/picture.tsx'
 export { RailPane, type RailItem } from './patterns/rail-pane.tsx'
 export { SaveReceipt } from './patterns/save-receipt.tsx'
 export { SettingRow } from './patterns/setting-row.tsx'
+export { SlideStrip } from './patterns/slide-strip.tsx'
 export {
   AGE_TICK_MS,
   formatInstant,
@@ -118,10 +127,12 @@ export {
   useAgeClock,
 } from './patterns/time.ts'
 
+export { Diagram } from './prose/diagram.tsx'
 export { Prose, type ProseProps } from './prose/prose.tsx'
 export { PROSE_TRANSLATIONS, type ProseTranslations } from './prose/translations.ts'
 
 export * from './icons/index.ts'
+export { WrapIcon } from './icons/kit-only.ts'
 export { iconNames } from './icons/glyph.ts'
 export {
   PIECES,

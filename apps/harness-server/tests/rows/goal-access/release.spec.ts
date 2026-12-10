@@ -48,7 +48,8 @@ describe('goal-access row', () => {
     async () => {
       const script = answeringDecisions(
         toolCallsByRequest(() => []),
-        (_ask, nth) => ({ criterion: nth < 4 ? 'fails' : 'holds' }),
+        // The agent of this script calls no tool: its second check reads what the first read, so the goal is handed over there.
+        (_ask, nth) => ({ criterion: nth < 1 ? 'fails' : 'holds' }),
       )
       const exitCode = await onReleaseTree(
         { script, permission: 'bypass-permissions' },

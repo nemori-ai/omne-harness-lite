@@ -12,9 +12,9 @@ export type SessionFacts = Readonly<{
 }>
 /** What the person last said in the session in their own words, and where in its history that stands. */
 export type Asked = Readonly<{ at: string; text: string }>
-/** `implied`: the reminder is of the goal the session implies, which no person set and no tool reads. */
+/** `implied`: the reminder is of the goal the session implies, which no person set and no tool reads. `left`: how many more checks may come no closer before the goal stops. */
 export type WakeToSend = Wake &
-  Readonly<{ session: string; rendered: string; open: string; implied: boolean }>
+  Readonly<{ session: string; rendered: string; open: string; implied: boolean; left: number }>
 /** `refused`: the session takes no input any more. `unknown`: sent or not, nobody can tell. */
 export type SendAnswer = 'sent' | 'refused' | 'unknown'
 

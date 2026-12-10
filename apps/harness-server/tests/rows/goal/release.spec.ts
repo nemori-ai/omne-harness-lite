@@ -130,6 +130,7 @@ describe('the goal rows on the release tree', () => {
             rendered: 'THE-GOAL',
             open: '',
             implied: false,
+            left: 9,
           } as const
           expect(await sessions.wake(text.value, wake)).toBe('sent')
           expect(await sessions.wake(text.value, wake)).toBe('sent')

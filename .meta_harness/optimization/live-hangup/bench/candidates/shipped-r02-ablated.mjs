@@ -9,7 +9,8 @@ export default {
     pass: () => true,
     tokenWeights: { callerScale: 7 / 6, modelScale: 1 },
     hang(timeline, extra) {
-      const getP = (fact, key) => ({ ...(extra.get(fact.segment.lastId) ?? {}), ...fact.probs })[key] ?? 0
+      const getP = (fact, key) =>
+        ({ ...(extra.get(fact.segment.lastId) ?? {}), ...fact.probs })[key] ?? 0
       let cur = null
       let vetoed = false
       let order1 = false
@@ -17,7 +18,9 @@ export default {
       let bestLetsGo = 0
       let replyEndMs = -1
       const ok = () =>
-        cur !== null && replyEndMs >= cur.startMs && ((order1 && bestLetsGo >= 0.9) || (order2 && bestLetsGo >= 0.71))
+        cur !== null &&
+        replyEndMs >= cur.startMs &&
+        ((order1 && bestLetsGo >= 0.9) || (order2 && bestLetsGo >= 0.71))
       for (const fact of timeline) {
         if (fact.kind === 'delegation') {
           order1 = false

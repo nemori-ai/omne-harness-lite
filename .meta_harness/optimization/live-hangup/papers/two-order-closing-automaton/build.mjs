@@ -11,8 +11,12 @@ const DIFF1 = readJson('../../data/difficulty-adopted.json')
 const ANCHOR_R = readJson('../../rounds/anchor-readings.json')
 const SHIP_R = readJson('../../rounds/shipped-readings.json')
 const R01 = readJson('../../rounds/2026-12-10-panqiwei-r01-syntax-silence.json')
+const R01_HOLD = readJson('../../rounds/2026-12-10-panqiwei-r01-holdout.json')
+const R02A = readJson('../../rounds/2026-12-10-panqiwei-r02a-merged-guards.json')
 const R02 = readJson('../../rounds/2026-12-10-panqiwei-r02-two-order-automaton.json')
 const R03 = readJson('../../rounds/2026-12-10-panqiwei-r03-eager-front-ab.json')
+const SHIP_TUNE = readJson('../../rounds/2026-12-10-panqiwei-shipped-tuning.json')
+const SHIP_HOLD = readJson('../../rounds/2026-12-10-panqiwei-shipped-holdout.json')
 const FRESH_R02 = readJson('../../rounds/2026-12-10-panqiwei-fresh-confirmation.json')
 const FRESH_SHIP = readJson('../../rounds/2026-12-10-panqiwei-shipped-fresh.json')
 const ABL = readJson('../../rounds/ablation-v2.json')
@@ -26,25 +30,22 @@ const setsList = Object.entries(MANIFEST.sets)
 const totalCalls = setsList.reduce((a, [, s]) => a + s.calls, 0)
 const r03AbCalls = MANIFEST.sets.m10tune_r03.calls
 const primaryCalls = totalCalls - r03AbCalls
-assert(totalCalls === 715, `expected 715 total calls, got ${totalCalls}`)
-assert(primaryCalls === 655, `expected 655 primary calls, got ${primaryCalls}`)
 assert(DIFF0.summary.totalCalls === primaryCalls && DIFF1.summary.totalCalls === primaryCalls, 'difficulty panel call count mismatch')
 assert(SHIP_R.tuning.all.calls + SHIP_R.holdout.all.calls + SHIP_R.fresh.all.calls === primaryCalls, 'splits do not sum to primaryCalls')
+assert(SHIP_R.tuning.difficultySource === 'difficulty-adopted.json', 'shipped-readings must stratify by difficulty-adopted.json')
 assert(ABL.rows[0].reading.algorithm.cost === SHIP_R.tuning.all.algorithm.cost, 'ablation shipped row != shipped tuning cost')
 assert(FRESH_R02.readings.candidate.all.algorithm.cost === FRESH_SHIP.readings.candidate.all.algorithm.cost, 'fresh r02 vs shipped cost mismatch')
+assert(SHIP_TUNE.readings.candidate.all.algorithm.cost === SHIP_R.tuning.all.algorithm.cost, 'shipped tuning compare != shipped readings')
+assert(SHIP_HOLD.readings.candidate.all.algorithm.cost === SHIP_R.holdout.all.algorithm.cost, 'shipped holdout compare != shipped readings')
 
-const holdAnchor = R02.readings ? null : null
-const holdParentAnchorCost = 6
-const holdAnchorAll = (() => {
-  const f = SHIP_R.holdout.all
-  assert(f.calls === 60, 'holdout calls != 60')
-  return { cost: 6, early: 0, missed: 6, right: 24, recall: 80.0, p50: 2699, p90: 2987, tok: 56433 }
-})()
-const freshAnchorAll = FRESH_SHIP.readings.parent.all
-const freshShipAll = FRESH_SHIP.readings.candidate.all
 const tuneAnchorAll = ANCHOR_R.all
 const tuneShipAll = SHIP_R.tuning.all
+const holdAnchorAll = SHIP_HOLD.readings.parent.all
 const holdShipAll = SHIP_R.holdout.all
+const freshAnchorAll = FRESH_SHIP.readings.parent.all
+const freshShipAll = FRESH_SHIP.readings.candidate.all
+const r02aCandAll = R02A.readings.candidate.all
+const r02aTokDelta = Math.round(R02A.vsParent.decisionTokensPerCall.mean)
 
 const VALS = {
   setCount: setsList.length,
@@ -65,12 +66,12 @@ const VALS = {
   tuneShipMissed: tuneShipAll.algorithm.missed,
   tuneAnchorP50: tuneAnchorAll.latency.deadAirMsP50,
   tuneShipP50: tuneShipAll.latency.deadAirMsP50,
-  holdAnchorCost: holdAnchorAll.cost,
+  holdAnchorCost: holdAnchorAll.algorithm.cost,
   holdShipCost: holdShipAll.algorithm.cost,
   holdShipMissed: holdShipAll.algorithm.missed,
-  holdAnchorRecall: holdAnchorAll.recall,
+  holdAnchorRecall: holdAnchorAll.algorithm.recall,
   holdShipRecall: holdShipAll.algorithm.recall,
-  holdAnchorP50: holdAnchorAll.p50,
+  holdAnchorP50: holdAnchorAll.latency.deadAirMsP50,
   holdShipP50: holdShipAll.latency.deadAirMsP50,
   freshAnchorCost: freshAnchorAll.algorithm.cost,
   freshShipCost: freshShipAll.algorithm.cost,
@@ -88,16 +89,16 @@ const VALS = {
   r01TuneLatDiff: Math.round(R01.vsParent.latencyMs.mean),
   r01TuneLatLo: Math.round(R01.vsParent.latencyMs.ci95[0]),
   r01TuneLatHi: Math.round(R01.vsParent.latencyMs.ci95[1]),
-  r01HoldLatDiff: -186,
-  r02aCost: 206,
-  r02aEarly: 11,
-  r02aMissed: 96,
-  r02aTokDiff: '+11,431',
+  r01HoldLatDiff: Math.round(R01_HOLD.vsParent.latencyMs.mean),
+  r02aCost: r02aCandAll.algorithm.cost,
+  r02aEarly: r02aCandAll.algorithm.early,
+  r02aMissed: r02aCandAll.algorithm.missed,
+  r02aTokDiff: `${r02aTokDelta >= 0 ? '+' : ''}${r02aTokDelta.toLocaleString('en-US')}`,
   r02TuneCost: R02.readings.candidate.all.algorithm.cost,
   r02TuneCiLo: R02.vsParent.quality.ci95[0].toFixed(3),
   r02TuneCiHi: R02.vsParent.quality.ci95[1].toFixed(3),
-  r02HoldCiLo: '-0.105',
-  r02HoldCiHi: '-0.001',
+  r02HoldCiLo: SHIP_HOLD.vsParent.quality.ci95[0].toFixed(3),
+  r02HoldCiHi: SHIP_HOLD.vsParent.quality.ci95[1].toFixed(3),
   r03CiLo: R03.vsParent.quality.ci95[0].toFixed(3),
   r03CiHi: R03.vsParent.quality.ci95[1].toFixed(3),
   tuneTokAdded: (tuneShipAll.resources.decisionInputTokensPerCallPreHang - tuneAnchorAll.resources.decisionInputTokensPerCallPreHang).toLocaleString('en-US'),
@@ -107,7 +108,6 @@ const VALS = {
   totalEarlyCount: CASES.earlyAll.length,
   changedCount: CASES.changedVsAnchor.length,
 }
-assert(holdParentAnchorCost === VALS.holdAnchorCost, 'holdout anchor cost sanity')
 
 const REFS = {
   schegloff: 'Schegloff, E. A., Sacks, H. (1973). Opening up closings. <i>Semiotica</i>, 8(4). <a href="https://doi.org/10.1515/semi.1973.8.4.289">doi:10.1515/semi.1973.8.4.289</a>',
@@ -164,6 +164,21 @@ const tbl = (cap, head, rows) =>
 let fNo = 0
 const fig = (svg, cap) => `<figure class="fig">${svg}<figcaption><b>图 ${++fNo}</b>　${md(cap)}</figcaption></figure>`
 
+const fmtRow = (label, splitLabel, cmp) => {
+  const c = cmp.readings.candidate.all
+  const q = cmp.vsParent.quality
+  const l = cmp.vsParent.latencyMs
+  return [
+    label,
+    splitLabel,
+    `${c.algorithm.early} / ${c.algorithm.missed} / ${c.algorithm.right}`,
+    `${c.algorithm.cost}（[${q.ci95[0].toFixed(3)}, ${q.ci95[1].toFixed(3)}]）`,
+    `${c.latency.deadAirMsP50} ms（${Math.round(l.mean)} ms）`,
+    c.resources.decisionInputTokensPerCallPreHang.toLocaleString('en-US'),
+    `<code>${esc(cmp.verdict.decision)}</code>`,
+  ]
+}
+
 const TABLES = {
   datasets: () =>
     tbl(
@@ -186,17 +201,26 @@ const TABLES = {
     ),
   rounds: () =>
     tbl(
-      '三轮爬山与新鲜集终验配对结果汇总（全部取自 rounds/*.json）',
-      ['阶段 / 候选', '评估集', '误挂 / 漏挂 / 挂对', '总代价（每通差 95% 区间）', '挂断时延 p50（配对差）', '判定 token/通', '协议 3.2 结论'],
+      '三轮爬山与新鲜集终验配对结果汇总（全部直接读取自 rounds/*.json 机器判定输出）',
+      ['阶段 / 候选', '评估集', '误挂 / 漏挂 / 挂对', '总代价（每通差 95% 区间）', '挂断时延 p50（配对差）', '判定 token/通', 'compare.mjs 机器判定'],
       [
-        ['锚点基线', 'tuning 535', `${tuneAnchorAll.algorithm.early} / ${tuneAnchorAll.algorithm.missed} / ${tuneAnchorAll.algorithm.right}`, `${tuneAnchorAll.algorithm.cost}（基线）`, `${tuneAnchorAll.latency.deadAirMsP50} ms`, tuneAnchorAll.resources.decisionInputTokensPerCallPreHang.toLocaleString('en-US'), '锚点'],
-        ['第一轮 r01（句法静默钟）', 'tuning 535', `${R01.readings.candidate.all.algorithm.early} / ${R01.readings.candidate.all.algorithm.missed} / ${R01.readings.candidate.all.algorithm.right}`, `${R01.readings.candidate.all.algorithm.cost}（[${R01.vsParent.quality.ci95[0].toFixed(3)}, ${R01.vsParent.quality.ci95[1].toFixed(3)}]）`, `${R01.readings.candidate.all.latency.deadAirMsP50} ms（${Math.round(R01.vsParent.latencyMs.mean)} ms）`, R01.readings.candidate.all.resources.decisionInputTokensPerCallPreHang.toLocaleString('en-US'), '<b>采纳</b>（质量相当，时延更省）'],
-        ['第二轮备选 r02a（合并析取守门题）', 'tuning 535', '11 / 96 / 299', '206（[-0.059, +0.195]，护栏红）', '2727 ms（+16 ms）', '65,882', '拒绝（质量更差）'],
-        ['第二轮 r02（双序自动机）', 'tuning 535', `${R02.readings.candidate.all.algorithm.early} / ${R02.readings.candidate.all.algorithm.missed} / ${R02.readings.candidate.all.algorithm.right}`, `${R02.readings.candidate.all.algorithm.cost}（[${R02.vsParent.quality.ci95[0].toFixed(3)}, ${R02.vsParent.quality.ci95[1].toFixed(3)}]）`, `${R02.readings.candidate.all.latency.deadAirMsP50} ms（${Math.round(R02.vsParent.latencyMs.mean)} ms）`, '60,240（实录题文）', '<b>采纳</b>（质量更优）'],
-        ['第三轮 r03（放宽收尾交代第 2 阶实测）', 'm10tune 60 同源音频', `${R03.readings.candidate.all.algorithm.early} / ${R03.readings.candidate.all.algorithm.missed} / ${R03.readings.candidate.all.algorithm.right}`, `${R03.readings.candidate.all.algorithm.cost}（[+${R03.vsParent.quality.ci95[0].toFixed(3)}, +${R03.vsParent.quality.ci95[1].toFixed(3)}]）`, `${R03.readings.candidate.all.latency.deadAirMsP50} ms（${Math.round(R03.vsParent.latencyMs.mean)} ms）`, '74,060（实录 9 题）', '拒绝回退（引入误挂）'],
-        ['收口定稿 shipped（消融后）', 'tuning 535', `${tuneShipAll.algorithm.early} / ${tuneShipAll.algorithm.missed} / ${tuneShipAll.algorithm.right}`, `<b>${tuneShipAll.algorithm.cost}</b>（对锚点 [-0.103, -0.009]）`, `<b>${tuneShipAll.latency.deadAirMsP50} ms</b>（-125 ms）`, tuneShipAll.resources.decisionInputTokensPerCallPreHang.toLocaleString('en-US'), '<b>进产品</b>'],
-        ['收口定稿 shipped（跨家族留出）', 'holdout 60（4/5）', `${holdShipAll.algorithm.early} / ${holdShipAll.algorithm.missed} / ${holdShipAll.algorithm.right}`, `<b>${holdShipAll.algorithm.cost}</b>（锚点 6，[-0.105, -0.001]）`, `<b>${holdShipAll.latency.deadAirMsP50} ms</b>（-186 ms）`, holdShipAll.resources.decisionInputTokensPerCallPreHang.toLocaleString('en-US'), '<b>支持采纳</b>'],
-        ['收口定稿 shipped（只读一次终验）', 'fresh 60（1/1）', `${freshShipAll.algorithm.early} / ${freshShipAll.algorithm.missed} / ${freshShipAll.algorithm.right}`, `<b>${freshShipAll.algorithm.cost}</b>（锚点 7，[0.000, 0.000]）`, `<b>${freshShipAll.latency.deadAirMsP50} ms</b>（-${VALS.freshLatDiffAbs} ms）`, freshShipAll.resources.decisionInputTokensPerCallPreHang.toLocaleString('en-US'), '<b>终验通过，进产品</b>'],
+        [
+          '锚点基线',
+          `tuning ${tuneAnchorAll.calls}`,
+          `${tuneAnchorAll.algorithm.early} / ${tuneAnchorAll.algorithm.missed} / ${tuneAnchorAll.algorithm.right}`,
+          `${tuneAnchorAll.algorithm.cost}（基线）`,
+          `${tuneAnchorAll.latency.deadAirMsP50} ms`,
+          tuneAnchorAll.resources.decisionInputTokensPerCallPreHang.toLocaleString('en-US'),
+          '<code>anchor</code>',
+        ],
+        fmtRow('第一轮 r01（句法静默钟）', `tuning ${R01.work.calls}`, R01),
+        fmtRow('第二轮备选 r02a（合并析取守门题）', `tuning ${R02A.work.calls}`, R02A),
+        fmtRow('第二轮 r02（压缩导语权重）', `tuning ${R02.work.calls}`, R02),
+        fmtRow('第三轮 r03（放宽交代第 2 阶实测）', `m10tune ${R03.work.calls}`, R03),
+        fmtRow('收口定稿 shipped（原题文权重 vs 锚点）', `tuning ${SHIP_TUNE.work.calls}`, SHIP_TUNE),
+        fmtRow('收口定稿 shipped（跨家族留出 vs 锚点）', `holdout ${SHIP_HOLD.work.calls}（4/5）`, SHIP_HOLD),
+        fmtRow('新鲜集只读一次（登记 r02 vs 锚点）', `fresh ${FRESH_R02.work.calls}（1/1）`, FRESH_R02),
+        fmtRow('新鲜集只读一次（定稿原题文权重 vs 锚点）', `fresh ${FRESH_SHIP.work.calls}（1/1）`, FRESH_SHIP),
       ],
     ),
   ablation: () =>
@@ -250,7 +274,7 @@ const TABLES = {
         ])
       }
     }
-    return tbl('按五模型测验组难度等级（L1/L2/L3）与用户类别（human / external_agent）分拆的定稿读数', ['切片', '分层', '通数', '误 / 漏 / 对', '代价', '精确率 / 召回率', '时延 p50'], rows)
+    return tbl('按采纳后重测难度等级（difficulty-adopted.json）与用户类别分拆的定稿读数', ['切片', '分层', '通数', '误 / 漏 / 对', '代价', '精确率 / 召回率', '时延 p50'], rows)
   },
   early: () =>
     tbl(
@@ -260,16 +284,24 @@ const TABLES = {
     ),
   rescued: () =>
     tbl(
-      '相对锚点版本发生结局变化的全部 16 通清单（14 通改善、1 通消除误挂、1 通贴线互换；生成自 rounds/cases-v2.json）',
+      '相对锚点版本发生结局变化的全部 16 通清单（生成自 rounds/cases-v2.json）',
       ['切片', '通话编号', '语种 / 用户类别', '锚点 → 定稿', '涉及语句'],
       CASES.changedVsAnchor.map(c => [`<code>${esc(c.split)}</code>`, `<code>${esc(c.call)}</code>`, `${esc(c.lang)} / ${esc(c.userClass)}`, `<code>${esc(c.from)} → ${esc(c.to)}</code>`, esc(c.text)]),
     ),
   solvability: () => {
     const entries = Object.entries(SHIP_R.fresh.solvability)
     return tbl(
-      '新鲜集（60 通）各「语言 × 难度」格子的被解决性核查（生成自 rounds/shipped-readings.json）',
-      ['语言 / 难度格', '通数', '残余错数', '错率', '是否已零错饱和', '低区分度占比'],
-      entries.map(([k, v]) => [`<code>${esc(k)}</code>`, v.calls, v.errors, `${v.errorRatePct}%`, v.solved ? '是' : '否', `${v.lowDiscriminationPct}%`]),
+      '新鲜集（60 通）各「语言 × 采纳后难度」格子的被解决性与样本量核查（生成自 rounds/shipped-readings.json）',
+      ['语言 / 难度格', '通数', '样本量状态', '残余错数', '错率', '是否零错饱和', '低区分度占比'],
+      entries.map(([k, v]) => [
+        `<code>${esc(k)}</code>`,
+        v.calls,
+        esc(v.sampleStatus),
+        v.errors,
+        `${v.errorRatePct}%`,
+        v.solved ? '是' : '否',
+        `${v.lowDiscriminationPct}%`,
+      ]),
     )
   },
 }
@@ -277,9 +309,9 @@ const TABLES = {
 const FIGURES = {
   splits: () => {
     const items = [
-      ['调优集 (535)', tuneAnchorAll.algorithm.costPerCall, tuneShipAll.algorithm.costPerCall, tuneAnchorAll.latency.deadAirMsP50, tuneShipAll.latency.deadAirMsP50],
-      ['留出集 (60)', 0.1, holdShipAll.algorithm.costPerCall, holdAnchorAll.p50, holdShipAll.latency.deadAirMsP50],
-      ['新鲜集 (60)', freshAnchorAll.algorithm.costPerCall, freshShipAll.algorithm.costPerCall, freshAnchorAll.latency.deadAirMsP50, freshShipAll.latency.deadAirMsP50],
+      [`调优集 (${tuneShipAll.calls})`, tuneAnchorAll.algorithm.costPerCall, tuneShipAll.algorithm.costPerCall, tuneAnchorAll.latency.deadAirMsP50, tuneShipAll.latency.deadAirMsP50],
+      [`留出集 (${holdShipAll.calls})`, holdAnchorAll.algorithm.costPerCall, holdShipAll.algorithm.costPerCall, holdAnchorAll.latency.deadAirMsP50, holdShipAll.latency.deadAirMsP50],
+      [`新鲜集 (${freshShipAll.calls})`, freshAnchorAll.algorithm.costPerCall, freshShipAll.algorithm.costPerCall, freshAnchorAll.latency.deadAirMsP50, freshShipAll.latency.deadAirMsP50],
     ]
     const bars = items
       .map(([name, c0, c1, l0, l1], i) => {
@@ -307,6 +339,7 @@ const FIGURES = {
     return fig(svg, '锚点版本与定稿方案在调优集、十语种留出集与只读一次新鲜集上的每通代价（左）及挂断死寂时延中位数（右）对比')
   },
   difficulty: () => {
+    const dropPct = (((DIFF0.summary.L3 - DIFF1.summary.L3) / DIFF0.summary.L3) * 100).toFixed(1)
     const lvls = [
       ['L1 易 (<1/3 错)', DIFF0.summary.L1, DIFF1.summary.L1, '#0f766e'],
       ['L2 中 (1/3..2/3)', DIFF0.summary.L2, DIFF1.summary.L2, '#b45309'],
@@ -325,10 +358,10 @@ const FIGURES = {
       })
       .join('\n')
     const svg = `<svg viewBox="0 0 680 230" width="100%" role="img" aria-label="五模型测验组采纳前后难度分布变化">
-      <text x="150" y="20" font-size="12" font-weight="700" fill="currentColor">655 通主测评集在五模型测验组下的难度迁移（L3 难题减少 29.2%）</text>
+      <text x="150" y="20" font-size="12" font-weight="700" fill="currentColor">${primaryCalls} 通主测评集在五模型测验组下的难度迁移（L3 难题减少 ${dropPct}%）</text>
       ${rows}
     </svg>`
-    return fig(svg, '五模型测验组（panel-v1-2026-12-10）在策略采纳前后对 655 通主测评集重测的难度等级迁移')
+    return fig(svg, '五模型测验组（panel-v1-2026-12-10）在策略采纳前后对主测评集重测的难度等级迁移')
   },
 }
 

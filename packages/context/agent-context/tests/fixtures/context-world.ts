@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { digest } from '../../src/records.ts'
 import type {
   CompactionInput,
@@ -49,7 +50,10 @@ import {
 } from '@omne-harness/request-context'
 import {
   decodeCommitOrder,
+  decodeEpochId,
+  decodeFixedRequestRecord,
   decodeHistorySequence,
+  readFixedLayers,
   type Access,
   type AdoptedRequestFact,
   type AssemblyOperations,
@@ -254,7 +258,18 @@ export async function createWorld(options: WorldOptions = {}) {
     compactionContext: input => f.history.compactionContext(input),
   }
   let resolvedTenant: TenantId = tenant
+  // The texts a holder keeps for the tenant, each under the digest of its content.
+  const keptTexts = new Map<string, string>()
+  let keepingFails = false
   const parts: ContextHolderParts<string> = {
+    layers: {
+      keep: async ({ text }) => {
+        if (keepingFails) return { kind: 'unavailable', diagnostic: 'the store is down' }
+        const kept = `sha256:${createHash('sha256').update(text).digest('hex')}`
+        keptTexts.set(kept, text)
+        return { kind: 'value', value: kept }
+      },
+    },
     history: observedHistory,
     adopted: f.sources.adopted,
     eligibility: f.sources.eligibility,
@@ -451,9 +466,58 @@ export async function createWorld(options: WorldOptions = {}) {
     return call
   }
 
+  /** Adopts the request a fixed state records, as the holder hands it back: with the layers its record names. `as`: it was fixed in an epoch before the one the history stands in now, as after a compaction; or it is the request of the session this one was forked from, which this one continues. `texts`: where that session kept its layers. */
+  function adoptState(
+    state: unknown,
+    as?: 'an-epoch-before' | 'inherited',
+    texts: ReadonlyMap<string, string> = keptTexts,
+  ) {
+    const decoded = decodeFixedRequestRecord(state)
+    if (!('ok' in decoded)) throw new Error(`the state is no record: ${JSON.stringify(decoded)}`)
+    const record = decoded.ok
+    const call = must(decodeModelCallId('mcall_fixed'))
+    const caller = { tenant, call }
+    const text = record.layers === undefined ? undefined : texts.get(record.layers)
+    const layers = text === undefined ? null : readFixedLayers(text)
+    const earlier = must(decodeEpochId('epoch:0'))
+    // The epoch of the source of a fork is not one of the fork's own either.
+    const coverage =
+      as === undefined
+        ? record.coverage
+        : { ...record.coverage, history: { ...record.coverage.history, epoch: earlier } }
+    const fact: AdoptedRequestFact = {
+      coverage,
+      target: f.target,
+      call: caller,
+      candidate: record.candidate,
+      order: must(decodeCommitOrder('1')),
+      committed: evidence('committed'),
+      ...(as === 'inherited' ? { inherited: true as const } : {}),
+      continuation:
+        record.continuation === null || as === 'inherited'
+          ? null
+          : { ...record.continuation, call: caller, fixed: evidence('committed') },
+      ...(record.layers === undefined
+        ? {}
+        : {
+            layers:
+              layers === null
+                ? { kind: 'unreadable' as const, diagnostic: 'nothing is kept' }
+                : { kind: 'read' as const, layers, digest: record.layers },
+          }),
+    }
+    adopted.set(fact)
+    return call
+  }
+
   return {
     f,
     observation,
+    adoptState,
+    keptTexts,
+    failKeeping() {
+      keepingFails = true
+    },
     growTo(index: number) {
       upper = index
     },

@@ -89,6 +89,7 @@ function fixture(runtime?: SessionModesPublisherInput<string>['runtime']) {
         source: evidence('mode'),
         translation: adoption('collaboration-translation'),
       },
+      closed: [],
       basis: {
         tenant: encoded.value,
         session,

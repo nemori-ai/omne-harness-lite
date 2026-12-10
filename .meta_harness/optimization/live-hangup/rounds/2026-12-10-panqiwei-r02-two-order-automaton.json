@@ -15,6 +15,53 @@
   "latencyStatus": "neutral",
   "tokenStatus": "saves",
   "holmWorseCells": [],
+  "underpoweredCells": [
+   {
+    "cell": "ar/L2",
+    "n": 1,
+    "status": "不够"
+   },
+   {
+    "cell": "en-SG/L2",
+    "n": 1,
+    "status": "不够"
+   },
+   {
+    "cell": "fr/L2",
+    "n": 1,
+    "status": "不够"
+   },
+   {
+    "cell": "ja/L1",
+    "n": 4,
+    "status": "不够"
+   },
+   {
+    "cell": "ja/L2",
+    "n": 2,
+    "status": "不够"
+   },
+   {
+    "cell": "ko/L2",
+    "n": 1,
+    "status": "不够"
+   },
+   {
+    "cell": "ms/L3",
+    "n": 1,
+    "status": "不够"
+   },
+   {
+    "cell": "ru/L3",
+    "n": 1,
+    "status": "不够"
+   },
+   {
+    "cell": "yue/L2",
+    "n": 1,
+    "status": "不够"
+   }
+  ],
   "anchorDrift": false,
   "decision": "adopt (better quality, no costlier resource)"
  },
@@ -5714,6 +5761,8 @@
    "solvability": {
     "ar/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -5721,6 +5770,8 @@
     },
     "ar/L2": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -5728,6 +5779,8 @@
     },
     "en-SG/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -5735,6 +5788,8 @@
     },
     "en-SG/L2": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -5742,6 +5797,8 @@
     },
     "en/L1": {
      "calls": 53,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 1,
      "errorRatePct": 1.9,
      "solved": false,
@@ -5749,6 +5806,8 @@
     },
     "en/L2": {
      "calls": 6,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 3,
      "errorRatePct": 50,
      "solved": false,
@@ -5756,6 +5815,8 @@
     },
     "en/L3": {
      "calls": 6,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 6,
      "errorRatePct": 100,
      "solved": false,
@@ -5763,6 +5824,8 @@
     },
     "fr/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -5770,6 +5833,8 @@
     },
     "fr/L2": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -5777,6 +5842,8 @@
     },
     "ja/L1": {
      "calls": 4,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -5784,6 +5851,8 @@
     },
     "ja/L2": {
      "calls": 2,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 2,
      "errorRatePct": 100,
      "solved": false,
@@ -5791,6 +5860,8 @@
     },
     "ko/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 1,
      "errorRatePct": 20,
      "solved": false,
@@ -5798,6 +5869,8 @@
     },
     "ko/L2": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -5805,6 +5878,8 @@
     },
     "ms/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -5812,6 +5887,8 @@
     },
     "ms/L3": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 1,
      "errorRatePct": 100,
      "solved": false,
@@ -5819,6 +5896,8 @@
     },
     "ru/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -5826,6 +5905,8 @@
     },
     "ru/L3": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 1,
      "errorRatePct": 100,
      "solved": false,
@@ -5833,6 +5914,8 @@
     },
     "yue/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -5840,6 +5923,8 @@
     },
     "yue/L2": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -5847,6 +5932,8 @@
     },
     "zh/L1": {
      "calls": 301,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 6,
      "errorRatePct": 2,
      "solved": false,
@@ -5854,6 +5941,8 @@
     },
     "zh/L2": {
      "calls": 71,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 19,
      "errorRatePct": 26.8,
      "solved": false,
@@ -5861,6 +5950,8 @@
     },
     "zh/L3": {
      "calls": 50,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 48,
      "errorRatePct": 96,
      "solved": false,
@@ -8318,6 +8409,8 @@
    "solvability": {
     "ar/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8325,6 +8418,8 @@
     },
     "ar/L2": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8332,6 +8427,8 @@
     },
     "en-SG/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8339,6 +8436,8 @@
     },
     "en-SG/L2": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8346,6 +8445,8 @@
     },
     "en/L1": {
      "calls": 53,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 1,
      "errorRatePct": 1.9,
      "solved": false,
@@ -8353,6 +8454,8 @@
     },
     "en/L2": {
      "calls": 6,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 2,
      "errorRatePct": 33.3,
      "solved": false,
@@ -8360,6 +8463,8 @@
     },
     "en/L3": {
      "calls": 6,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 4,
      "errorRatePct": 66.7,
      "solved": false,
@@ -8367,6 +8472,8 @@
     },
     "fr/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8374,6 +8481,8 @@
     },
     "fr/L2": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8381,6 +8490,8 @@
     },
     "ja/L1": {
      "calls": 4,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8388,6 +8499,8 @@
     },
     "ja/L2": {
      "calls": 2,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 1,
      "errorRatePct": 50,
      "solved": false,
@@ -8395,6 +8508,8 @@
     },
     "ko/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 1,
      "errorRatePct": 20,
      "solved": false,
@@ -8402,6 +8517,8 @@
     },
     "ko/L2": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8409,6 +8526,8 @@
     },
     "ms/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8416,6 +8535,8 @@
     },
     "ms/L3": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8423,6 +8544,8 @@
     },
     "ru/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8430,6 +8553,8 @@
     },
     "ru/L3": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8437,6 +8562,8 @@
     },
     "yue/L1": {
      "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8444,6 +8571,8 @@
     },
     "yue/L2": {
      "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
      "errors": 0,
      "errorRatePct": 0,
      "solved": true,
@@ -8451,6 +8580,8 @@
     },
     "zh/L1": {
      "calls": 301,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 6,
      "errorRatePct": 2,
      "solved": false,
@@ -8458,6 +8589,8 @@
     },
     "zh/L2": {
      "calls": 71,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 18,
      "errorRatePct": 25.4,
      "solved": false,
@@ -8465,6 +8598,8 @@
     },
     "zh/L3": {
      "calls": 50,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
      "errors": 44,
      "errorRatePct": 88,
      "solved": false,

@@ -19,7 +19,9 @@ import {
 
 const [candPath, ...flags] = process.argv.slice(2)
 if (!candPath)
-  throw new Error('usage: node bench/compare.mjs <candidate.mjs> [--parent <parent.mjs>] [--split <tuning|holdout|fresh|legacy475>] [--calls-dir <dir>] [--items <items.json>] [--epsilon <e>] [--json <file>]')
+  throw new Error(
+    'usage: node bench/compare.mjs <candidate.mjs> [--parent <parent.mjs>] [--split <tuning|holdout|fresh|legacy475>] [--calls-dir <dir>] [--items <items.json>] [--epsilon <e>] [--json <file>]',
+  )
 const flag = name => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : undefined)
 const epsilon = flag('--epsilon') === undefined ? null : Number(flag('--epsilon'))
 const splitName = flag('--split') ?? 'tuning'
@@ -37,11 +39,17 @@ const candidate = await loadRule(candPath)
 const parent = parentPath ? await loadRule(parentPath) : ANCHOR
 
 function loadDirRows(dir, setLabel) {
-  const itemsFile = resolve(itemsPath ?? new URL('../data/multilang/items.json', import.meta.url).pathname)
+  const itemsFile = resolve(
+    itemsPath ?? new URL('../data/multilang/items.json', import.meta.url).pathname,
+  )
   const itemMap = new Map(JSON.parse(readFileSync(itemsFile, 'utf8')).map(i => [i.id, i]))
-  const runs = readdirSync(resolve(dir)).filter(f => f.endsWith('.json')).sort().map(f => JSON.parse(readFileSync(join(resolve(dir), f), 'utf8')))
+  const runs = readdirSync(resolve(dir))
+    .filter(f => f.endsWith('.json'))
+    .sort()
+    .map(f => JSON.parse(readFileSync(join(resolve(dir), f), 'utf8')))
   return runs.map(run => {
-    if (run.error !== null) throw new Error(`${dir}/${run.call?.id}: recorded error ${String(run.error)}`)
+    if (run.error !== null)
+      throw new Error(`${dir}/${run.call?.id}: recorded error ${String(run.error)}`)
     const call = {
       round: setLabel,
       id: `${setLabel}:${run.call.id}`,
@@ -64,7 +72,16 @@ const outParent = parent === ANCHOR ? outAnchor : outcomesOf(parent, splitName)
 const outCand = outcomesOf(candidate, candTarget)
 
 function clusteredBootstrap(items, seed0 = 2163) {
-  if (items.length === 0) return { mean: null, ci90: [null, null], ci95: [null, null], pGreater0: null, changed: 0, n: 0, clusters: 0 }
+  if (items.length === 0)
+    return {
+      mean: null,
+      ci90: [null, null],
+      ci95: [null, null],
+      pGreater0: null,
+      changed: 0,
+      n: 0,
+      clusters: 0,
+    }
   const byCluster = new Map()
   for (const { cluster, diff } of items) {
     const cur = byCluster.get(cluster) ?? { sum: 0, count: 0 }
@@ -74,7 +91,7 @@ function clusteredBootstrap(items, seed0 = 2163) {
   }
   const groups = [...byCluster.values()]
   let seed = seed0
-  const u = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296)
+  const u = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296
   const draws = []
   for (let i = 0; i < 10000; i += 1) {
     let num = 0
@@ -121,7 +138,9 @@ function comparePair(refOuts, refRule, newOuts, newRule) {
       return { cluster: familyOf(o), diff: cutIndOf(o) - cutIndOf(r) }
     }),
   )
-  const bothRight = newOuts.filter(o => o.kind === 'right' && refByCall.get(o.call).kind === 'right')
+  const bothRight = newOuts.filter(
+    o => o.kind === 'right' && refByCall.get(o.call).kind === 'right',
+  )
   const latencyMs = clusteredBootstrap(
     bothRight.map(o => ({ cluster: familyOf(o), diff: o.latency - refByCall.get(o.call).latency })),
   )
@@ -138,7 +157,8 @@ function comparePair(refOuts, refRule, newOuts, newRule) {
 }
 
 const vsParentAll = comparePair(outParent, parent, outCand, candidate)
-const vsAnchorAll = parent === ANCHOR ? vsParentAll : comparePair(outAnchor, ANCHOR, outCand, candidate)
+const vsAnchorAll =
+  parent === ANCHOR ? vsParentAll : comparePair(outAnchor, ANCHOR, outCand, candidate)
 
 const cellKey = o => `${langOf(o)}/${difficultyOf(o)}`
 const kindCellKey = o => `${langOf(o)}/${kindOf(o)}`
@@ -168,30 +188,55 @@ const byLangKind = Object.fromEntries(
   ]),
 )
 
+const underpoweredCells = Object.entries(byLangDiff)
+  .filter(([, d]) => d.quality.n < 5)
+  .map(([cell, d]) => ({ cell, n: d.quality.n, status: '不够' }))
 const testableCells = Object.entries(byLangDiff)
   .filter(([, d]) => d.quality.n >= 5)
-  .map(([cell, d]) => ({ cell, n: d.quality.n, mean: d.quality.mean, ci95: d.quality.ci95, pNotWorse: d.quality.pNotWorse }))
+  .map(([cell, d]) => ({
+    cell,
+    n: d.quality.n,
+    mean: d.quality.mean,
+    ci95: d.quality.ci95,
+    pNotWorse: d.quality.pNotWorse,
+  }))
   .sort((a, b) => a.pNotWorse - b.pNotWorse)
 const M = testableCells.length
 const holmWorseCells = []
 for (let k = 0; k < M; k += 1) {
   const alphaK = 0.025 / (M - k)
-  if (testableCells[k].mean > 0 && testableCells[k].pNotWorse < alphaK) holmWorseCells.push(testableCells[k].cell)
+  if (testableCells[k].mean > 0 && testableCells[k].pNotWorse < alphaK)
+    holmWorseCells.push(testableCells[k].cell)
   else break
 }
 
 function protocolVerdict(vsP, vsA) {
-  if (epsilon === null) return { qualityStatus: 'epsilon_not_fixed', latencyStatus: 'interval_only', tokenStatus: 'interval_only', decision: 'interval_only' }
+  if (epsilon === null)
+    return {
+      qualityStatus: 'epsilon_not_fixed',
+      latencyStatus: 'interval_only',
+      tokenStatus: 'interval_only',
+      decision: 'interval_only',
+    }
   const q = vsP.quality
   const cut = vsP.replyCutPctPoints
   const anchorDrift = vsA.quality.ci95[0] > epsilon
   let qualityStatus
-  if (q.ci95[0] > 0 || cut.ci95[0] > 2.0 || holmWorseCells.length > 0 || anchorDrift) qualityStatus = 'worse'
-  else if (q.ci90[0] >= -epsilon && q.ci90[1] <= epsilon && vsA.quality.ci90[1] <= epsilon) qualityStatus = 'equivalent'
+  if (q.ci95[0] > 0 || cut.ci95[0] > 2.0 || holmWorseCells.length > 0 || anchorDrift)
+    qualityStatus = 'worse'
+  else if (q.ci90[0] >= -epsilon && q.ci90[1] <= epsilon && vsA.quality.ci90[1] <= epsilon)
+    qualityStatus = 'equivalent'
   else if (q.ci95[1] < 0) qualityStatus = 'better'
   else qualityStatus = 'inconclusive'
 
-  const resStatus = (d, noiseFloor) => (d.n === 0 ? 'neutral' : d.ci95[1] < -noiseFloor ? 'saves' : d.ci95[0] > noiseFloor ? 'costs_more' : 'neutral')
+  const resStatus = (d, noiseFloor) =>
+    d.n === 0
+      ? 'neutral'
+      : d.ci95[1] < -noiseFloor
+        ? 'saves'
+        : d.ci95[0] > noiseFloor
+          ? 'costs_more'
+          : 'neutral'
   const latencyStatus = resStatus(vsP.latencyMs, 15)
   const tokenStatus = resStatus(vsP.decisionTokensPerCall, 250)
 
@@ -199,13 +244,29 @@ function protocolVerdict(vsP, vsA) {
   if (qualityStatus === 'worse') decision = 'reject (worse quality or cell/anchor guardrail failed)'
   else if (qualityStatus === 'inconclusive') decision = 'keep_current (inconclusive quality)'
   else if (qualityStatus === 'better') {
-    decision = latencyStatus !== 'costs_more' && tokenStatus !== 'costs_more' ? 'adopt (better quality, no costlier resource)' : 'tradeoff_owner (better quality, higher resource)'
+    decision =
+      latencyStatus !== 'costs_more' && tokenStatus !== 'costs_more'
+        ? 'adopt (better quality, no costlier resource)'
+        : 'tradeoff_owner (better quality, higher resource)'
   } else {
     const anySaves = latencyStatus === 'saves' || tokenStatus === 'saves'
     const anyCosts = latencyStatus === 'costs_more' || tokenStatus === 'costs_more'
-    decision = anySaves && !anyCosts ? 'adopt (equivalent quality, saves resource)' : anySaves && anyCosts ? 'tradeoff_owner (equivalent quality, conflicting resources)' : 'keep_current (equivalent quality, no net resource saving)'
+    decision =
+      anySaves && !anyCosts
+        ? 'adopt (equivalent quality, saves resource)'
+        : anySaves && anyCosts
+          ? 'tradeoff_owner (equivalent quality, conflicting resources)'
+          : 'keep_current (equivalent quality, no net resource saving)'
   }
-  return { qualityStatus, latencyStatus, tokenStatus, holmWorseCells, anchorDrift, decision }
+  return {
+    qualityStatus,
+    latencyStatus,
+    tokenStatus,
+    holmWorseCells,
+    underpoweredCells,
+    anchorDrift,
+    decision,
+  }
 }
 
 const verdict = protocolVerdict(vsParentAll, vsAnchorAll)
@@ -242,19 +303,32 @@ const jsonOut = flag('--json')
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(out, null, 1) + '\n')
 
 const r3 = x => (x === null ? 'n/a' : x.toFixed(3))
-console.log(`work: calls=${out.work.calls} clusters=${out.work.clusters} errors=${out.work.errors} split=${out.split}`)
+console.log(
+  `work: calls=${out.work.calls} clusters=${out.work.clusters} errors=${out.work.errors} split=${out.split}`,
+)
 console.log(`parent:    ${parent.name}`)
 console.log(`candidate: ${candidate.name}`)
 const q = vsParentAll.quality
 const l = vsParentAll.latencyMs
 const tk = vsParentAll.decisionTokensPerCall
 const ct = vsParentAll.replyCutPctPoints
-console.log(`Δ cost/call: ${r3(q.mean)} [90%: ${r3(q.ci90[0])}, ${r3(q.ci90[1])}] [95%: ${r3(q.ci95[0])}, ${r3(q.ci95[1])}] (${q.changed} calls changed)`)
+console.log(
+  `Δ cost/call: ${r3(q.mean)} [90%: ${r3(q.ci90[0])}, ${r3(q.ci90[1])}] [95%: ${r3(q.ci95[0])}, ${r3(q.ci95[1])}] (${q.changed} calls changed)`,
+)
 console.log(`Δ replyCut:  ${r3(ct.mean)} pp [95%: ${r3(ct.ci95[0])}, ${r3(ct.ci95[1])}]`)
-console.log(`Δ deadAir:   ${l.mean === null ? 'n/a' : `${Math.round(l.mean)} ms [95%: ${Math.round(l.ci95[0])}, ${Math.round(l.ci95[1])}] on ${l.n}`}`)
-console.log(`Δ preTok:    ${Math.round(tk.mean)} tok/call [95%: ${Math.round(tk.ci95[0])}, ${Math.round(tk.ci95[1])}]`)
-console.log(`verdict:     quality=${verdict.qualityStatus} latency=${verdict.latencyStatus} tokens=${verdict.tokenStatus} holmWorse=[${verdict.holmWorseCells.join(',')}] => ${verdict.decision}`)
-for (const [side, f] of [['parent', out.readings.parent.all], ['candidate', out.readings.candidate.all]]) {
+console.log(
+  `Δ deadAir:   ${l.mean === null ? 'n/a' : `${Math.round(l.mean)} ms [95%: ${Math.round(l.ci95[0])}, ${Math.round(l.ci95[1])}] on ${l.n}`}`,
+)
+console.log(
+  `Δ preTok:    ${Math.round(tk.mean)} tok/call [95%: ${Math.round(tk.ci95[0])}, ${Math.round(tk.ci95[1])}]`,
+)
+console.log(
+  `verdict:     quality=${verdict.qualityStatus} latency=${verdict.latencyStatus} tokens=${verdict.tokenStatus} holmWorse=[${verdict.holmWorseCells.join(',')}] underpowered=${verdict.underpoweredCells.length} => ${verdict.decision}`,
+)
+for (const [side, f] of [
+  ['parent', out.readings.parent.all],
+  ['candidate', out.readings.candidate.all],
+]) {
   console.log(
     `${side.padEnd(10)} cost=${f.algorithm.cost} (${f.algorithm.costPerCall}/call, e=${f.algorithm.early} m=${f.algorithm.missed} r=${f.algorithm.right} P=${f.algorithm.precision}% R=${f.algorithm.recall}%) | cut=${f.product.modelReplyCutPer100Hangups}% extErr=${f.product.externalAgentErrorPer100Calls}% | p50=${f.latency.deadAirMsP50}ms p90=${f.latency.deadAirMsP90}ms | tok=${f.resources.decisionInputTokensPerCallPreHang} ($${f.resources.decisionUsdPer100CallsPreHang}/100)`,
   )

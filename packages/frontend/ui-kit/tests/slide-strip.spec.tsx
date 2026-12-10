@@ -1,0 +1,31 @@
+// @vitest-environment happy-dom
+import { cleanup, render, screen } from '@testing-library/react'
+import { createRef } from 'react'
+import { afterEach, expect, it } from 'vitest'
+
+import { SlideStrip } from '../src/index.ts'
+
+afterEach(cleanup)
+
+it('holds each child as one item of a named strip and hands its element to the ref', () => {
+  const ref = createRef<HTMLElement>()
+  render(
+    <SlideStrip ref={ref} role="tablist" label="已打开的预览" className="mine" at={1}>
+      <button key="a" role="tab">
+        甲
+      </button>
+      <button key="b" role="tab">
+        乙
+      </button>
+    </SlideStrip>,
+  )
+  const strip = screen.getByRole('tablist', { name: '已打开的预览' })
+  expect(ref.current).toBe(strip)
+  expect(strip.classList.contains('omne-slide-strip') && strip.classList.contains('mine')).toBe(
+    true,
+  )
+  const items = [...strip.querySelectorAll('.omne-slide-strip-item')]
+  expect(items.map(item => item.textContent)).toEqual(['甲', '乙'])
+  expect(screen.getAllByRole('tab')).toHaveLength(2)
+  expect(strip.dataset['moreBefore']).toBe('false')
+})

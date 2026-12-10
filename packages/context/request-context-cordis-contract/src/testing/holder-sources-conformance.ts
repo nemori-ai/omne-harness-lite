@@ -31,7 +31,8 @@ export type ContextHolderSourcesCase = Readonly<{
   run(): Promise<void>
 }>
 
-type Part = keyof ContextHolderParts<unknown>
+// The reads every holder gives. Keeping layers is a write a holder may leave out: it has cases of its own.
+type Part = Exclude<keyof ContextHolderParts<unknown>, 'layers'>
 const PARTS: readonly Readonly<{ part: Part; name: string }>[] = [
   { part: 'history', name: 'history' },
   { part: 'adopted', name: 'adopted' },

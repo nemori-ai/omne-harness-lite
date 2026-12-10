@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { cn } from '../../lib/utils.ts'
 import { DisclosureTrigger } from '../disclosure.tsx'
@@ -8,10 +8,6 @@ const FLIP_AT = 40
 const FLIP_IDLE_MS = 180
 
 export type MediaPileItem = Readonly<{ key: string; content: React.ReactNode }>
-
-const InMediaPile = createContext(false)
-
-export const useInMediaPile = (): boolean => useContext(InMediaPile)
 
 const positionOf = (at: number, count: number): string =>
   at === 0 ? String(count) : `${String(at + 1)}/${String(count)}`
@@ -54,7 +50,7 @@ function PileCard({
       }
       inert={depth !== undefined && depth !== 0}
     >
-      <InMediaPile.Provider value={true}>{children}</InMediaPile.Provider>
+      {children}
     </div>
   )
 }

@@ -206,7 +206,6 @@
 - `encodeToolOperationRef` · `reference.d.ts`
 - `isReadOnlyCall` · `read-only.d.ts`
 - `judgeToolDelivery` · `result-delivery.d.ts`
-- `offeredDefinition` · `conditions.d.ts`
 - `pinnedFiles` · `call-directory.d.ts`
 - `programToolsOf` · `program.d.ts`
 - `projectResidentReferences` · `resident-key.d.ts`
@@ -1656,7 +1655,6 @@ export {};
 ```ts
 import type { ToolDefinition } from './definitions.ts';
 export declare function unmetConditions(definition: ToolDefinition, command: string | null, held: ReadonlySet<string>): readonly string[];
-export declare function offeredDefinition(definition: ToolDefinition, held: ReadonlySet<string>): ToolDefinition | null;
 ```
 
 ## 声明文件 `contract.d.ts`
@@ -2754,7 +2752,7 @@ export type { ToolsCapability, ToolsExecuteAnswer } from './tools-capability.ts'
 export type { ToolActionResolution, ToolActionTarget, ToolCallAction, ToolForwardIntent, } from './forwarding.ts';
 export type { SearchArguments, SearchPage, InspectArguments, ToolUsageView, ToolFixedReadArguments, ToolsReadArguments, } from './tools-protocol.ts';
 export { declaredReturn } from './return-description.ts';
-export { offeredDefinition, unmetConditions } from './conditions.ts';
+export { unmetConditions } from './conditions.ts';
 ```
 
 ## 声明文件 `json-tree.d.ts`

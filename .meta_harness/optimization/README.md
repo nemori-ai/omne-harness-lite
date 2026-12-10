@@ -11,7 +11,7 @@
 | Agent 定义 | 发行带的官方 [Agent 定义](../design/ubiquitous_language/terms/capabilities-and-composition.md#ul-agent-definition--agent-定义--agent-definition) |
 | 工具 | Tool 组与各官方工具 |
 | Skill | skills 组与官方 Skill |
-| goal 策略 | goal 组的[目标判定](../design/ubiquitous_language/terms/agent-runtime-loop.md#ul-goal-judgment--目标判定--goal-judgment)与[目标查验](../design/ubiquitous_language/terms/agent-runtime-loop.md#ul-goal-examination--目标查验--goal-examination) |
+| goal 策略 | goal 组的[目标判定](../design/ubiquitous_language/terms/agent-runtime-loop.md#ul-goal-judgment--目标判定--goal-judgment)与[目标查验](../design/ubiquitous_language/terms/agent-runtime-loop.md#ul-goal-examination--目标查验--goal-examination)，`Goal` 工具的用法说明，目标下干活用的 Skill |
 | compaction 策略 | Context 组定什么时候压，压缩服务的提供者定怎样压 |
 | live 挂断策略 | agent 组的 `live` 环，model 组传输的分段与静默 |
 
@@ -25,6 +25,7 @@
 | --- | --- | --- |
 | [live 挂断](live-hangup/README.md) | live 挂断策略 | 开着，已完成首轮三轮爬山：十语种测评集、五模型难度定级、评分器 v2、台账、新方法论文与技术报告齐备，双序收尾自动机已通过新鲜集终验进产品 |
 | [compaction](compaction/README.md) | compaction 策略 | 开着，还不能爬：入口、问题定义、来源、技术报告的上层、台账与旧一程的提炼已建；数据与评测脚本还没有，第一轮没开工 |
+| [goal](goal/README.md) | goal 策略：起草说明、驱动 Skill、续轮提醒、判定配置、查验配置、策略参数 | 立起来了，没有开始调优：问题定义、判定与查验的评测台与数据、台账、方法论文与技术报告已就位；联合量具、起草与驱动的数据、留出集还没有 |
 
 别的可调件开不开课题、什么时候开，由负责人定。
 
@@ -55,7 +56,8 @@ optimization/
 │   ├── prereg/          预先登记
 │   ├── papers/          方法论文，一个方法一篇
 │   └── report/          技术报告的这一章；archive/ 归档换下的方法
-└── compaction/          形状同上；现在只有 README、problem、sources、report/ 与 rounds/
+├── compaction/          形状同上；现在只有 README、problem、sources、report/ 与 rounds/
+└── goal/                形状同上；`bench/` 是工作区成员 `@omne-harness/goal-bench`
 ```
 
 课题的目录在有了第一份真实内容时再建，不先建空目录。

@@ -6,8 +6,12 @@ const [tree, ...asked] = process.argv.slice(2)
 if (!tree) throw new Error('usage: node bench/replay.mjs <checkout> [set names…]')
 const names = asked.length > 0 ? asked : Object.keys(ROUNDS)
 const dist = path => import(pathToFileURL(`${tree}/${path}`).href)
-const { transcriptSegments, CALLER_SILENCE_MS, CALLER_MARKED_SILENCE_MS } = await dist('packages/model/pi-ai-transport/dist/live/segments.js')
-const { factsOf: wireFacts, deltaIdOf } = await dist('packages/model/pi-ai-transport/dist/live/wire.js')
+const { transcriptSegments, CALLER_SILENCE_MS, CALLER_MARKED_SILENCE_MS } = await dist(
+  'packages/model/pi-ai-transport/dist/live/segments.js',
+)
+const { factsOf: wireFacts, deltaIdOf } = await dist(
+  'packages/model/pi-ai-transport/dist/live/wire.js',
+)
 const { LIVE_LOOP } = await dist('packages/agent/agent/dist/official-loop/index.js')
 const { evaluateLoopExpression } = await dist('packages/agent/agent-contract/dist/index.js')
 
@@ -66,7 +70,8 @@ function product(run) {
   for (const { t, e } of run.events) {
     advance(t)
     if (e.type === 'session.closed') break
-    if (e.type === 'session.input_transcript.delta' && !firstT.has(e.start_ms)) firstT.set(e.start_ms, t)
+    if (e.type === 'session.input_transcript.delta' && !firstT.has(e.start_ms))
+      firstT.set(e.start_ms, t)
     const sideRow = SIDE.get(run.id)?.get(e.source_event_id)
     const message =
       e.type === 'decision.event' && e.event?.decision?.answers !== undefined
@@ -77,11 +82,16 @@ function product(run) {
               decision: {
                 ...e.event.decision,
                 answers: [
-                  ...e.event.decision.answers.map(a => ({ ...a, name: a.name.replace(/^n_/u, '') })),
-                  ...(e.event.decision.answers.some(a => a.name === 'lets_go') || sideRow?.lets_go === undefined
+                  ...e.event.decision.answers.map(a => ({
+                    ...a,
+                    name: a.name.replace(/^n_/u, ''),
+                  })),
+                  ...(e.event.decision.answers.some(a => a.name === 'lets_go') ||
+                  sideRow?.lets_go === undefined
                     ? []
                     : [{ type: 'predicate', name: 'lets_go', probability: sideRow.lets_go }]),
-                  ...(e.event.decision.answers.some(a => a.name === 'done') || sideRow?.done === undefined
+                  ...(e.event.decision.answers.some(a => a.name === 'done') ||
+                  sideRow?.done === undefined
                     ? []
                     : [{ type: 'predicate', name: 'done', probability: sideRow.done }]),
                 ],
@@ -99,7 +109,8 @@ function product(run) {
     const event = fact.event
     const source = event.t === 'transcript' ? 'session.live-trace' : 'session.live-call'
     const next = decide(vars, { id: 'x', source, live: { call: 'c-1', event } })
-    if (next.to === 'hang') return { t, startMs: vars.lastAt, firstT: firstT.get(vars.lastAt) ?? null }
+    if (next.to === 'hang')
+      return { t, startMs: vars.lastAt, firstT: firstT.get(vars.lastAt) ?? null }
     vars = next.vars
   }
   return null
@@ -117,15 +128,34 @@ let calls = 0
 for (const name of names)
   for (const call of loadRound(name)) {
     calls += 1
-    const rawNoClose = { ...call.run, events: call.run.events.filter(({ e }) => e.type !== 'session.closed') }
+    const rawNoClose = {
+      ...call.run,
+      events: call.run.events.filter(({ e }) => e.type !== 'session.closed'),
+    }
     const sim = shipped.policy.hang(simFacts(rawNoClose, SEG), SIDE.get(call.id) ?? new Map(), call)
     const real = product({ ...call.run, id: call.id })
-    const simOn = sim === null ? null : utteranceAt(call.says, sim.segment.firstT)?.id ?? null
-    const realOn = real === null ? null : real.firstT === null ? '?' : utteranceAt(call.says, real.firstT)?.id ?? null
+    const simOn = sim === null ? null : (utteranceAt(call.says, sim.segment.firstT)?.id ?? null)
+    const realOn =
+      real === null
+        ? null
+        : real.firstT === null
+          ? '?'
+          : (utteranceAt(call.says, real.firstT)?.id ?? null)
     if (simOn === realOn && (sim === null || Math.abs(sim.t - real.t) <= 1)) same += 1
-    else differ.push({ call: call.id, sim: simOn, simT: sim?.t ?? null, product: realOn, productT: real?.t ?? null })
+    else
+      differ.push({
+        call: call.id,
+        sim: simOn,
+        simT: sim?.t ?? null,
+        product: realOn,
+        productT: real?.t ?? null,
+      })
   }
-console.log(`silence ${CALLER_MARKED_SILENCE_MS}/${CALLER_SILENCE_MS} ms from the caller's last word; questions ${asks.map(a => `${a.about}/${a.name}@${a.from}`).join(' ')}`)
-console.log(`product and simulator agree on ${same}/${calls} calls (same sentence, same moment within 1 ms)`)
+console.log(
+  `silence ${CALLER_MARKED_SILENCE_MS}/${CALLER_SILENCE_MS} ms from the caller's last word; questions ${asks.map(a => `${a.about}/${a.name}@${a.from}`).join(' ')}`,
+)
+console.log(
+  `product and simulator agree on ${same}/${calls} calls (same sentence, same moment within 1 ms)`,
+)
 for (const d of differ.slice(0, 12)) console.log('  differs', JSON.stringify(d))
 if (same !== calls) process.exitCode = 1

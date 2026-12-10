@@ -142,7 +142,7 @@ describe('how a goal stands', () => {
     [
       state({ status: 'paused', pause: { by: 'verdict', row: 7, exit: null } }),
       'paused',
-      '连续几次没有进展',
+      '没有新的进展',
     ],
     [
       state({ status: 'paused', pause: { by: 'verdict', row: 8, exit: null } }),

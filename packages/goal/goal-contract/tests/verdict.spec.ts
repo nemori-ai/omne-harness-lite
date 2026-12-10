@@ -356,19 +356,91 @@ describe('rows 8 to 10: no way out yet', () => {
       gap: { open: 3, remaining: { M1: 140 } },
     })
   })
-  it('row 8 at the third observation in a row that did not come closer', () => {
+  it('row 8 at the ninth observation in a row that did not come closer, and not at the eighth', () => {
     const gap = gapOf(body(FULL), OPEN)
-    expect(STALL_LIMIT).toBe(3)
-    expect(rule(body(FULL), { rounds: 5, stalled: 1, gap, examinations: 0 }, OPEN)).toEqual({
+    expect(STALL_LIMIT).toBe(9)
+    expect(rule(body(FULL), { rounds: 11, stalled: 7, gap, examinations: 0 }, OPEN)).toEqual({
       row: 10,
-      stalled: 2,
+      stalled: 8,
       gap,
     })
-    expect(rule(body(FULL), { rounds: 6, stalled: 2, gap, examinations: 0 }, OPEN)).toEqual({
+    expect(rule(body(FULL), { rounds: 12, stalled: 8, gap, examinations: 0 }, OPEN)).toEqual({
       row: 8,
-      stalled: 3,
+      stalled: 9,
       gap,
     })
+  })
+  it('a goal checked again and again with the same gap is handed over at its tenth check', () => {
+    let progress = {
+      rounds: 0,
+      stalled: 0,
+      gap: null as ReturnType<typeof gapOf> | null,
+      examinations: 0,
+    }
+    const rows: number[] = []
+    for (;;) {
+      const verdict = rule(body(FULL), progress, OPEN)
+      rows.push(verdict.row)
+      if (verdict.row !== 10) break
+      progress = {
+        ...progress,
+        rounds: progress.rounds + 1,
+        stalled: verdict.stalled,
+        gap: verdict.gap,
+      }
+    }
+    expect(rows).toEqual([10, 10, 10, 10, 10, 10, 10, 10, 10, 8])
+  })
+  it('measures against the best gap so far, so a gap that swings open and shut still stalls', () => {
+    const best = gapOf(body(FULL), OPEN)
+    const worse = found({ ...OPEN, criteria: { A2: 'fails', A3: 'no-evidence' } })
+    expect(rule(body(FULL), { rounds: 5, stalled: 4, gap: best, examinations: 0 }, worse)).toEqual({
+      row: 10,
+      stalled: 5,
+      gap: best,
+    })
+    expect(rule(body(FULL), { rounds: 6, stalled: 5, gap: best, examinations: 0 }, OPEN)).toEqual({
+      row: 10,
+      stalled: 6,
+      gap: best,
+    })
+  })
+  it('a check that read what the check before it read ends the wait at once, whatever the count', () => {
+    const gap = gapOf(body(FULL), OPEN)
+    const before = { rounds: 5, stalled: 0, gap, examinations: 0, seen: 'sight-1' }
+    expect(rule(body(FULL), before, OPEN, 'sight-1')).toEqual({
+      row: 8,
+      stalled: 0,
+      gap,
+      seen: 'sight-1',
+    })
+    expect(rule(body(FULL), before, OPEN, 'sight-2')).toEqual({
+      row: 10,
+      stalled: 1,
+      gap,
+      seen: 'sight-2',
+    })
+  })
+  it('the first check has nothing before it, and a check that came closer is never the same sight', () => {
+    expect(rule(body(FULL), start, OPEN, 'sight-1')).toMatchObject({
+      row: 10,
+      stalled: 0,
+      seen: 'sight-1',
+    })
+    const before = {
+      rounds: 5,
+      stalled: 3,
+      gap: gapOf(body(FULL), OPEN),
+      examinations: 0,
+      seen: 'sight-1',
+    }
+    const nearer = found({ ...OPEN, metrics: { M1: 900 } })
+    expect(rule(body(FULL), before, nearer, 'sight-1')).toMatchObject({ row: 10, stalled: 0 })
+  })
+  it('a budget that is reached still comes first when nothing changed', () => {
+    const before = { ...spent, gap: gapOf(body(FULL), OPEN), seen: 'sight-1' }
+    expect(rule(body(FULL), before, OPEN, 'sight-1')).toEqual(rule(body(FULL), spent, OPEN))
+    expect(rule(body(FULL), spent, OPEN).row).toBe(3)
   })
   it('coming closer clears the stall count', () => {
     const before = gapOf(body(FULL), OPEN)

@@ -1,5 +1,6 @@
 // @module-tag slow
-// Starts the release tree: a resident MCP endpoint the definition names is registered after the session began; the next run has it.
+// Starts the release tree: a resident MCP endpoint the definition names is registered after the session began; the next run
+// adopts it, tells the model of it, and leaves the tool declarations of the epoch as they were.
 import { afterEach, describe, expect, it } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
 import { savedTenant } from '../r9/support.ts'
@@ -77,9 +78,14 @@ const toolNamesOf = (body: string): string[] =>
     tool => tool.function?.name ?? '',
   )
 
+const NOTICE =
+  /Tools this session adopted after its tool declarations were fixed: [^"\\]*?runs one\./gu
+/** What a request tells the model of tools adopted after its declarations were fixed: each such notice, whole. */
+const toldOf = (body: string): string[] => body.match(NOTICE) ?? []
+
 describe('a resident MCP endpoint registered after the session began, on the release tree', () => {
   it(
-    'is judged at the next run with the definition unchanged: the run after it was registered declares it',
+    'is judged at the next run with the definition unchanged: the run after it was registered is told of it, and declares what the run before declared',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const model = recordingModel()
@@ -114,15 +120,17 @@ describe('a resident MCP endpoint registered after the session began, on the rel
             model.bodies.filter((_, at) => model.systems[at]?.includes('MARK-LIBRARIAN'))
           await cliOk(tree, ['send-input', '--session', session, '--text', plan()])
           await runs(1)
-          expect(toolNamesOf(own().at(-1) ?? '{}').sort()).toEqual(['Tools', 'mcp__docs'])
+          const first = own().at(-1) ?? '{}'
+          expect(toolNamesOf(first).sort()).toEqual(['Tools', 'mcp__docs'])
 
           await endpoint(tree, 'later', later.target)
           await cliOk(tree, ['send-input', '--session', session, '--text', 'and now'])
           await runs(2)
-          expect(toolNamesOf(own().at(-1) ?? '{}').sort()).toEqual([
-            'Tools',
-            'mcp__docs',
-            'mcp__later',
+          expect(toolNamesOf(own().at(-1) ?? '{}').sort()).toEqual(['Tools', 'mcp__docs'])
+          // The model is told in the request of the run that adopts the endpoint, and not before.
+          expect(toldOf(first)).toEqual([])
+          expect(toldOf(own().at(-1) ?? '{}')).toEqual([
+            'Tools this session adopted after its tool declarations were fixed: mcp__later. They are not among your tool declarations until the history is next compacted. Until then call each through Tools: `inspect` shows a tool and its commands, `execute` runs one.',
           ])
         },
         { script: model.script },

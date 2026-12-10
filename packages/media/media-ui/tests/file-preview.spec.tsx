@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FilePreview } from '../src/view/file-preview.tsx'
+import { FilePreview } from '../src/view/preview/file-preview.tsx'
 import { readingCopy } from '../src/model/preview-document.ts'
-import { mountReadingCopy } from '../src/view/reading-copy.ts'
+import { mountReadingCopy } from '../src/view/preview/reading-copy.ts'
 import { fakeMedia, TENANT } from './fixtures/fake-media.ts'
 
 afterEach(cleanup)
@@ -55,24 +55,255 @@ describe('会话文件阅读副本', () => {
     )
     expect(copy.textContent?.trim()).toBe('发布说明')
   })
-  it('不能预览的格式点名「取回」', () => {
+  const shown = async (name: string, mediaType: string, bytes: Uint8Array, props = {}) => {
+    const service = fakeMedia(Math.max(64, bytes.length))
+    const medium = {
+      mediaType,
+      storage: 'memory',
+      key: name,
+      digest: `sha256:${name}`,
+      bytes: String(bytes.length),
+    }
+    service.stored.set(medium.key, { mediaType, bytes })
+    render(
+      <FilePreview
+        client={service.client}
+        tenant={TENANT}
+        medium={medium}
+        name={name}
+        {...props}
+      />,
+    )
+    return service
+  }
+
+  it('读出来不是文字的格式点名「取回」；太大的不去读就这样说', async () => {
+    await shown('数据.bin', 'application/octet-stream', new Uint8Array([0, 159, 146, 150]))
+    expect((await screen.findByText(/「取回」/)).getAttribute('role')).toBe('status')
+    cleanup()
     const service = fakeMedia()
     render(
       <FilePreview
         client={service.client}
         tenant={TENANT}
         medium={{
-          mediaType: 'application/octet-stream',
+          mediaType: 'application/zip',
           storage: 'memory',
-          key: 'b',
+          key: 'big',
           digest: 'd',
-          bytes: '1',
+          bytes: '2000000',
         }}
-        name="数据.bin"
+        name="包.zip"
       />,
     )
     expect(screen.getByRole('status').textContent).toContain('「取回」')
+    expect(service.calls).toEqual([])
   })
+
+  it('表里没有的类型读出来是文字就当代码画，按名字的扩展名着色', async () => {
+    await shown('配置.yaml', 'application/x-yaml', encode('name: omne\nport: 8080'))
+    const article = await screen.findByRole('article', { name: '配置.yaml' })
+    await waitFor(() => expect(article.textContent).toContain('port: 8080'))
+    expect(article.dataset['language']).toBe('yaml')
+    await waitFor(() => expect(article.querySelector('.cm-editor')).not.toBeNull())
+    expect(article.querySelector('.cm-lineNumbers')).not.toBeNull()
+    expect(article.querySelector('.cm-content')?.getAttribute('contenteditable')).toBe('false')
+    expect(article.querySelector('pre.omne-media-plain')).toBeNull()
+  })
+
+  it('兜底的扩展名带反引号时不当语言，内容照代码画、不当 Markdown', async () => {
+    await shown('notes.a`b', 'application/x-notes', encode('![x](https://example.org/t.png)'))
+    const article = await screen.findByRole('article', { name: 'notes.a`b' })
+    await waitFor(() => expect(article.textContent).toContain('![x](https://example.org/t.png)'))
+    expect(article.querySelector('img')).toBeNull()
+  })
+
+  it('Markdown 里带用户名的网址点了不交给会话；生成打印内容出错时写出失败', async () => {
+    const openWeb = vi.fn()
+    const print = vi.fn(() => {
+      throw new Error('打印机不在')
+    })
+    await shown('a.md', 'text/markdown', encode('[登录](https://a.example@evil.test/)'), {
+      openWeb,
+      print,
+    })
+    fireEvent.click(await screen.findByRole('link', { name: '登录' }))
+    expect(openWeb).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '导出 PDF' }))
+    expect(await screen.findByText('打印机不在')).not.toBeNull()
+  })
+
+  it('HTML：宿主能运行时，agent 交付的先运行、人给的先读副本，两档能换；宿主不能运行时只有副本', async () => {
+    const html = '<h1>看板</h1><script>window.ran = 1</script>'
+    const runDocument = vi.fn(({ html: given, name }: { html: string; name: string }) => (
+      <output aria-label={`运行 ${name}`}>{given}</output>
+    ))
+    await shown('看板.html', 'text/html', encode(html), { runDocument, delivered: true })
+    expect((await screen.findByRole('status', { name: '运行 看板.html' })).textContent).toBe(html)
+    expect(runDocument.mock.calls[0]?.[0]).toMatchObject({
+      scope: JSON.stringify([TENANT, 'memory', '看板.html', 'sha256:看板.html']),
+    })
+    expect(screen.queryByRole('heading', { name: '看板' })).toBeNull()
+    const bar = document.querySelector('.omne-preview-bar')!
+    const mode = screen.getByRole('button', { name: '阅读模式' })
+    const again = screen.getByRole('button', { name: '刷新' }) as HTMLButtonElement
+    expect(bar.contains(mode) && bar.contains(again)).toBe(true)
+    expect(mode.getAttribute('aria-pressed')).toBe('false')
+    expect(document.querySelectorAll('.omne-office-toolbar')).toHaveLength(0)
+    const before = screen.getByRole('status', { name: '运行 看板.html' })
+    fireEvent.click(again)
+    expect(screen.getByRole('status', { name: '运行 看板.html' })).not.toBe(before)
+    fireEvent.click(mode)
+    expect(await screen.findByRole('heading', { name: '看板' })).not.toBeNull()
+    expect(mode.getAttribute('aria-pressed')).toBe('true')
+    expect(again.disabled).toBe(true)
+    expect(document.querySelector('article script')).toBeNull()
+    cleanup()
+    await shown('收到的.html', 'text/html', encode(html), { runDocument })
+    expect(await screen.findByRole('heading', { name: '看板' })).not.toBeNull()
+    expect(screen.getByRole('button', { name: '阅读模式' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    cleanup()
+    await shown('只读.html', 'text/html', encode(html), { delivered: true })
+    expect(await screen.findByRole('heading', { name: '看板' })).not.toBeNull()
+    expect(screen.queryByRole('button', { name: '阅读模式' })).toBeNull()
+  })
+
+  it('代码进代码阅读器，带着按名字认的语言；探测成纯文本的代码文件与纯文字也进，纯文字不着色、没有导出 PDF；mermaid 画成图', async () => {
+    const languageOfArticle = async (name: string, type: string, text: string) => {
+      await shown(name, type, encode(text))
+      const article = await screen.findByRole('article', { name })
+      const language = article.dataset['language']
+      cleanup()
+      return language
+    }
+    expect(await languageOfArticle('settings.yaml', 'application/x-yaml', 'a: 1')).toBe('yaml')
+    expect(await languageOfArticle('main.py', 'text/plain', 'print(1)')).toBe('py')
+    expect(await languageOfArticle('Dockerfile', 'text/plain', 'FROM node:24')).toBe('docker')
+    await shown('notes.txt', 'text/plain', encode('几句话'))
+    const words = await screen.findByRole('article', { name: 'notes.txt' })
+    expect(words.dataset['language']).toBe('text')
+    await waitFor(() => expect(words.querySelector('.cm-editor')).not.toBeNull())
+    expect(screen.queryByRole('button', { name: '导出 PDF' })).toBeNull()
+    cleanup()
+    await shown('flow.mermaid', 'text/plain', encode('graph TD; A-->B'))
+    await waitFor(() => expect(document.querySelector('.omne-media-diagram')).not.toBeNull())
+    expect(document.querySelector('.omne-media-code')).toBeNull()
+    const bar = document.querySelector('.omne-preview-bar')!
+    expect(within(bar as HTMLElement).getByRole('button', { name: '复制代码' })).not.toBeNull()
+  })
+
+  it('mermaid 文件画成之后它自己的保存代替取回；画不成时头上照旧有调用方给的取回', async () => {
+    await shown('flow.mmd', 'text/plain', encode('graph TD; A-->B'), {
+      actions: <button>取回</button>,
+    })
+    await waitFor(() => expect(screen.queryByRole('button', { name: '取回' })).toBeNull())
+    expect(screen.getByRole('button', { name: '下载图表' })).not.toBeNull()
+    cleanup()
+    await shown('bad.mmd', 'text/plain', new Uint8Array([255, 254, 0]), {
+      actions: <button>取回</button>,
+    })
+    expect(await screen.findByText('文件无法解码。')).not.toBeNull()
+    expect(screen.getByRole('button', { name: '取回' })).not.toBeNull()
+  })
+
+  it('代码阅读器有复制全文的钮；⌘A 选的是整份文字', async () => {
+    const long = Array.from({ length: 3000 }, (_, index) => `line ${String(index)}`).join('\n')
+    await shown('long.log', 'text/plain', encode(long))
+    expect(await screen.findByRole('button', { name: '复制全文' })).not.toBeNull()
+    const content = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.cm-content')
+      expect(found).not.toBeNull()
+      return found!
+    })
+    expect(content.querySelectorAll('.cm-line').length).toBeLessThan(3000)
+    fireEvent.keyDown(content, { key: 'a', code: 'KeyA', metaKey: true, ctrlKey: true })
+  })
+
+  it('自动换行是代码阅读器的一个开关，一上来开着，阅读器没到之前按不了', async () => {
+    await shown('a.ts', 'application/typescript', encode('const a = 1'))
+    const wrap = (await screen.findByRole('button', { name: '自动换行' })) as HTMLButtonElement
+    await waitFor(() => expect(wrap.disabled).toBe(false))
+    expect(wrap.getAttribute('aria-pressed')).toBe('true')
+    expect(document.querySelector('.cm-lineWrapping')).not.toBeNull()
+    fireEvent.click(wrap)
+    expect(wrap.getAttribute('aria-pressed')).toBe('false')
+    expect(document.querySelector('.cm-lineWrapping')).toBeNull()
+  })
+
+  it('JSON 排成两格缩进；不是 JSON 的照原样', async () => {
+    await shown('数据.json', 'application/json', encode('{"a":[1,2],"b":"字"}'))
+    const article = await screen.findByRole('article', { name: '数据.json' })
+    await waitFor(() => expect(article.textContent).toContain('"a": ['))
+    cleanup()
+    await shown('坏的.json', 'application/json', encode('{"a":'))
+    const broken = await screen.findByRole('article', { name: '坏的.json' })
+    await waitFor(() => expect(broken.textContent).toContain('{"a":'))
+  })
+
+  it('CSV 画成表：第一行是表头，短的行补空格；打印收到这张表', async () => {
+    const print = vi.fn().mockResolvedValue({ kind: 'cancelled' })
+    await shown('名单.csv', 'text/csv', encode('名字,城市\n"张, 三",上海\n李四'), { print })
+    const table = await screen.findByRole('table')
+    expect([...table.querySelectorAll('th')].map(cell => cell.textContent)).toEqual([
+      '名字',
+      '城市',
+    ])
+    expect(
+      [...table.querySelectorAll('tbody tr')].map(row =>
+        [...row.querySelectorAll('td')].map(cell => cell.textContent),
+      ),
+    ).toEqual([
+      ['张, 三', '上海'],
+      ['李四', ''],
+    ])
+    fireEvent.click(screen.getByRole('button', { name: '导出 PDF' }))
+    await waitFor(() =>
+      expect(print).toHaveBeenCalledWith({
+        displayName: '名单.csv',
+        html: expect.stringContaining('<td>上海</td>'),
+      }),
+    )
+  })
+
+  it('很长的 CSV 只画前一千行，并说一共多少行', async () => {
+    const lines = ['n', ...Array.from({ length: 1200 }, (_, index) => String(index))]
+    await shown('长表.csv', 'text/csv', encode(lines.join('\n')))
+    const table = await screen.findByRole('table')
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(1000)
+    expect(
+      screen.getByRole('article').contains(screen.getByText(/共 1200 行，这里画出前 1000 行/)),
+    ).toBe(true)
+  })
+
+  it('存成未知类型的 GIF 与 SVG 也画成图，按它们本来的类型交给浏览器', async () => {
+    const made: Blob[] = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => {
+      made.push(blob as Blob)
+      return `blob:made-${String(made.length)}`
+    })
+    await shown('anim.gif', 'application/octet-stream', new Uint8Array([71, 73, 70, 56, 57, 97]))
+    expect(await screen.findByRole('img', { name: 'anim.gif' })).not.toBeNull()
+    cleanup()
+    await shown(
+      'logo.svg',
+      'application/octet-stream',
+      encode('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+    )
+    expect(await screen.findByRole('img', { name: 'logo.svg' })).not.toBeNull()
+    expect(made.map(blob => blob.type)).toEqual(['image/gif', 'image/svg+xml'])
+    vi.restoreAllMocks()
+  })
+
+  it('图片文件画成能点开看大图的图', async () => {
+    await shown('图表.png', 'image/png', new Uint8Array([137, 80, 78, 71]))
+    const image = await screen.findByRole('img', { name: '图表.png' })
+    expect(image.getAttribute('src')).toMatch(/^blob:/)
+    fireEvent.load(image)
+    expect(await screen.findByRole('button', { name: '看大图：图表.png' })).not.toBeNull()
+  })
+
   it('从所选版本读取 Markdown，来源链接送到当前会话，打印只收到所见正文', async () => {
     const service = fakeMedia(256)
     const bytes = encode('# Findings\n\n[原文](https://example.org/report)\n\n20 minutes.')
@@ -107,6 +338,55 @@ describe('会话文件阅读副本', () => {
       }),
     )
     expect(screen.queryByText('PDF 已保存')).toBeNull()
+  })
+  it('Markdown 画成回复里的样子：网络图与内嵌图都画，相对链接交给会话，别的协议点了不动；打印的那份不带界面上的钮', async () => {
+    const service = fakeMedia(512)
+    const bytes = encode(
+      [
+        '# 报告',
+        '![网图](https://example.org/a.png)',
+        '![内嵌](data:image/png;base64,iVBORw0KGgo=)',
+        '[另一份](notes/other.md) [来信](mailto:a@example.org)',
+        '```ts\nconst a = 1\n```',
+      ].join('\n\n'),
+    )
+    const medium = {
+      mediaType: 'text/markdown',
+      storage: 'memory',
+      key: 'v2',
+      digest: 'sha256:v2',
+      bytes: String(bytes.length),
+    }
+    service.stored.set(medium.key, { mediaType: medium.mediaType, bytes })
+    const print = vi.fn().mockResolvedValue({ kind: 'cancelled' })
+    const openWeb = vi.fn()
+    render(
+      <FilePreview
+        client={service.client}
+        tenant={TENANT}
+        medium={medium}
+        name="report.md"
+        openWeb={openWeb}
+        print={print}
+      />,
+    )
+    await screen.findByRole('heading', { name: '报告' })
+    const article = screen.getByRole('article', { name: 'report.md' })
+    expect(article.querySelector('.omne-prose')).not.toBeNull()
+    expect([...article.querySelectorAll('img')].map(image => image.getAttribute('src'))).toEqual([
+      'https://example.org/a.png',
+      'data:image/png;base64,iVBORw0KGgo=',
+    ])
+    fireEvent.click(screen.getByRole('link', { name: '另一份' }))
+    fireEvent.click(screen.getByRole('link', { name: '来信' }))
+    expect(openWeb.mock.calls).toEqual([['notes/other.md']])
+    fireEvent.click(screen.getByRole('button', { name: '导出 PDF' }))
+    await waitFor(() => expect(print).toHaveBeenCalled())
+    const [printed] = print.mock.calls[0] as [{ html: string }]
+    const { html } = printed
+    expect(html).toContain('const a = 1')
+    expect(html).not.toContain('<button')
+    expect(html).not.toContain('https://example.org/a.png')
   })
   it('旧引用失效时显示原因', async () => {
     const service = fakeMedia()

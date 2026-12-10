@@ -1,0 +1,8611 @@
+{
+ "scorer": "v2",
+ "split": "tuning",
+ "work": {
+  "calls": 535,
+  "clusters": 370,
+  "errors": 0
+ },
+ "anchor": "anchor: closes ≥ 0.2 and lets_go ≥ 0.9, after 2 s of silence from the caller's last word",
+ "parent": "anchor: closes ≥ 0.2 and lets_go ≥ 0.9, after 2 s of silence from the caller's last word",
+ "candidate": "shipped-v2: syntax-adaptive silence (1600/1850 ms) + two-order closing exchange (closes ≥ 0.21 & lets_go ≥ 0.90, or done ≥ 0.90 & lets_go ≥ 0.71)",
+ "epsilon": 0.05,
+ "verdict": {
+  "qualityStatus": "better",
+  "latencyStatus": "saves",
+  "tokenStatus": "costs_more",
+  "holmWorseCells": [],
+  "underpoweredCells": [
+   {
+    "cell": "ar/L2",
+    "n": 1,
+    "status": "不够"
+   },
+   {
+    "cell": "en-SG/L2",
+    "n": 1,
+    "status": "不够"
+   },
+   {
+    "cell": "fr/L2",
+    "n": 1,
+    "status": "不够"
+   },
+   {
+    "cell": "ja/L1",
+    "n": 4,
+    "status": "不够"
+   },
+   {
+    "cell": "ja/L2",
+    "n": 2,
+    "status": "不够"
+   },
+   {
+    "cell": "ko/L2",
+    "n": 1,
+    "status": "不够"
+   },
+   {
+    "cell": "ms/L3",
+    "n": 1,
+    "status": "不够"
+   },
+   {
+    "cell": "ru/L3",
+    "n": 1,
+    "status": "不够"
+   },
+   {
+    "cell": "yue/L2",
+    "n": 1,
+    "status": "不够"
+   }
+  ],
+  "anchorDrift": false,
+  "decision": "tradeoff_owner (better quality, higher resource)"
+ },
+ "vsParent": {
+  "quality": {
+   "mean": -0.041121495327102804,
+   "low": -0.10312948602325255,
+   "high": -0.008639249083993359,
+   "ci90": [
+    -0.08883357556180968,
+    -0.011229211703885312
+   ],
+   "ci95": [
+    -0.10312948602325255,
+    -0.008639249083993359
+   ],
+   "pWorse": 0,
+   "pNotWorse": 1,
+   "changed": 14,
+   "n": 535,
+   "clusters": 370
+  },
+  "replyCutPctPoints": {
+   "mean": 0.18691588785046728,
+   "low": 0.004647581105319685,
+   "high": 0.6822067411543881,
+   "ci90": [
+    0.009764299672901173,
+    0.5563925069998904
+   ],
+   "ci95": [
+    0.004647581105319685,
+    0.6822067411543881
+   ],
+   "pWorse": 1,
+   "pNotWorse": 0,
+   "changed": 1,
+   "n": 535,
+   "clusters": 370
+  },
+  "latencyMs": {
+   "mean": -124.55696202531645,
+   "low": -140.2108572327809,
+   "high": -110.15121415772823,
+   "ci90": [
+    -137.30563447624698,
+    -112.34414550694054
+   ],
+   "ci95": [
+    -140.2108572327809,
+    -110.15121415772823
+   ],
+   "pWorse": 0,
+   "pNotWorse": 1,
+   "changed": 207,
+   "n": 316,
+   "clusters": 277
+  },
+  "decisionTokensPerCall": {
+   "mean": 5784.502803738318,
+   "low": 5362.586753154915,
+   "high": 6244.503964283569,
+   "ci90": [
+    5427.083517340563,
+    6167.826634518209
+   ],
+   "ci95": [
+    5362.586753154915,
+    6244.503964283569
+   ],
+   "pWorse": 1,
+   "pNotWorse": 0,
+   "changed": 535,
+   "n": 535,
+   "clusters": 370
+  }
+ },
+ "vsAnchor": {
+  "quality": {
+   "mean": -0.041121495327102804,
+   "low": -0.10312948602325255,
+   "high": -0.008639249083993359,
+   "ci90": [
+    -0.08883357556180968,
+    -0.011229211703885312
+   ],
+   "ci95": [
+    -0.10312948602325255,
+    -0.008639249083993359
+   ],
+   "pWorse": 0,
+   "pNotWorse": 1,
+   "changed": 14,
+   "n": 535,
+   "clusters": 370
+  },
+  "replyCutPctPoints": {
+   "mean": 0.18691588785046728,
+   "low": 0.004647581105319685,
+   "high": 0.6822067411543881,
+   "ci90": [
+    0.009764299672901173,
+    0.5563925069998904
+   ],
+   "ci95": [
+    0.004647581105319685,
+    0.6822067411543881
+   ],
+   "pWorse": 1,
+   "pNotWorse": 0,
+   "changed": 1,
+   "n": 535,
+   "clusters": 370
+  },
+  "latencyMs": {
+   "mean": -124.55696202531645,
+   "low": -140.2108572327809,
+   "high": -110.15121415772823,
+   "ci90": [
+    -137.30563447624698,
+    -112.34414550694054
+   ],
+   "ci95": [
+    -140.2108572327809,
+    -110.15121415772823
+   ],
+   "pWorse": 0,
+   "pNotWorse": 1,
+   "changed": 207,
+   "n": 316,
+   "clusters": 277
+  },
+  "decisionTokensPerCall": {
+   "mean": 5784.502803738318,
+   "low": 5362.586753154915,
+   "high": 6244.503964283569,
+   "ci90": [
+    5427.083517340563,
+    6167.826634518209
+   ],
+   "ci95": [
+    5362.586753154915,
+    6244.503964283569
+   ],
+   "pWorse": 1,
+   "pNotWorse": 0,
+   "changed": 535,
+   "n": 535,
+   "clusters": 370
+  }
+ },
+ "pairedByLangDifficulty": {
+  "ar/L1": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "latencyMs": {
+    "mean": -275,
+    "low": -394.15330783684936,
+    "high": -155.73218325599186,
+    "ci90": [
+     -387.0658903662942,
+     -162.49908117296525
+    ],
+    "ci95": [
+     -394.15330783684936,
+     -155.73218325599186
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   },
+   "decisionTokensPerCall": {
+    "mean": 8039.2,
+    "low": 6699.186574716173,
+    "high": 9579.013701622041,
+    "ci90": [
+     6855.986792954762,
+     9359.331368982204
+    ],
+    "ci95": [
+     6699.186574716173,
+     9579.013701622041
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 5,
+    "n": 5,
+    "clusters": 5
+   }
+  },
+  "ar/L2": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "latencyMs": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 3238,
+    "low": 3237.9999999999995,
+    "high": 3238.0000000000005,
+    "ci90": [
+     3237.9999999999995,
+     3238.0000000000005
+    ],
+    "ci95": [
+     3237.9999999999995,
+     3238.0000000000005
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   }
+  },
+  "en-SG/L1": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "latencyMs": {
+    "mean": -275,
+    "low": -394.15330783684936,
+    "high": -155.73218325599186,
+    "ci90": [
+     -387.0658903662942,
+     -162.49908117296525
+    ],
+    "ci95": [
+     -394.15330783684936,
+     -155.73218325599186
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   },
+   "decisionTokensPerCall": {
+    "mean": 8442,
+    "low": 7543.913193327458,
+    "high": 9545.454538530024,
+    "ci90": [
+     7634.8307372999625,
+     9369.226131069945
+    ],
+    "ci95": [
+     7543.913193327458,
+     9545.454538530024
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 5,
+    "n": 5,
+    "clusters": 5
+   }
+  },
+  "en-SG/L2": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "replyCutPctPoints": {
+    "mean": 100,
+    "low": 99.99999999999999,
+    "high": 100.00000000000001,
+    "ci90": [
+     99.99999999999999,
+     100.00000000000001
+    ],
+    "ci95": [
+     99.99999999999999,
+     100.00000000000001
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "latencyMs": {
+    "mean": -914,
+    "low": -914.0000000000001,
+    "high": -913.9999999999999,
+    "ci90": [
+     -914.0000000000001,
+     -913.9999999999999
+    ],
+    "ci95": [
+     -914.0000000000001,
+     -913.9999999999999
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 2950,
+    "low": 2949.9999999999995,
+    "high": 2950.0000000000005,
+    "ci90": [
+     2950,
+     2950
+    ],
+    "ci95": [
+     2949.9999999999995,
+     2950.0000000000005
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   }
+  },
+  "en/L1": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 53,
+    "clusters": 47
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 53,
+    "clusters": 47
+   },
+   "latencyMs": {
+    "mean": -209.48387096774192,
+    "low": -255.35523140983062,
+    "high": -168.47432428542078,
+    "ci90": [
+     -247.53678910307784,
+     -174.16918327892904
+    ],
+    "ci95": [
+     -255.35523140983062,
+     -168.47432428542078
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 29,
+    "n": 31,
+    "clusters": 31
+   },
+   "decisionTokensPerCall": {
+    "mean": 5778.207547169812,
+    "low": 5142.829367030756,
+    "high": 6445.295014264454,
+    "ci90": [
+     5246.786412692803,
+     6332.219809816268
+    ],
+    "ci95": [
+     5142.829367030756,
+     6445.295014264454
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 53,
+    "n": 53,
+    "clusters": 47
+   }
+  },
+  "en/L2": {
+   "quality": {
+    "mean": -0.16666666666666666,
+    "low": -0.3977052846023144,
+    "high": -0.006036742591248609,
+    "ci90": [
+     -0.3632877481634256,
+     -0.012450196540576068
+    ],
+    "ci95": [
+     -0.3977052846023144,
+     -0.006036742591248609
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 6,
+    "clusters": 4
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 6,
+    "clusters": 4
+   },
+   "latencyMs": {
+    "mean": -150,
+    "low": -150.00000000000003,
+    "high": -149.99999999999997,
+    "ci90": [
+     -150.00000000000003,
+     -149.99999999999997
+    ],
+    "ci95": [
+     -150.00000000000003,
+     -149.99999999999997
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 3,
+    "n": 3,
+    "clusters": 3
+   },
+   "decisionTokensPerCall": {
+    "mean": 2913.1666666666665,
+    "low": 2350.5995064201356,
+    "high": 3357.3710512599464,
+    "ci90": [
+     2427.1009839965254,
+     3316.903925416908
+    ],
+    "ci95": [
+     2350.5995064201356,
+     3357.3710512599464
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 6,
+    "n": 6,
+    "clusters": 4
+   }
+  },
+  "en/L3": {
+   "quality": {
+    "mean": -0.3333333333333333,
+    "low": -0.46067525512062596,
+    "high": -0.12517930791923443,
+    "ci90": [
+     -0.44358100741626216,
+     -0.1627432197092153
+    ],
+    "ci95": [
+     -0.46067525512062596,
+     -0.12517930791923443
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 2,
+    "n": 6,
+    "clusters": 3
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 6,
+    "clusters": 3
+   },
+   "latencyMs": {
+    "mean": null,
+    "ci90": [
+     null,
+     null
+    ],
+    "ci95": [
+     null,
+     null
+    ],
+    "pGreater0": null,
+    "changed": 0,
+    "n": 0,
+    "clusters": 0
+   },
+   "decisionTokensPerCall": {
+    "mean": 2930.3333333333335,
+    "low": 2686.826559415374,
+    "high": 3625.0182561902366,
+    "ci90": [
+     2704.5616477500485,
+     3499.793154584865
+    ],
+    "ci95": [
+     2686.826559415374,
+     3625.0182561902366
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 6,
+    "n": 6,
+    "clusters": 3
+   }
+  },
+  "fr/L1": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "latencyMs": {
+    "mean": -275,
+    "low": -394.15330783684936,
+    "high": -155.73218325599186,
+    "ci90": [
+     -387.0658903662942,
+     -162.49908117296525
+    ],
+    "ci95": [
+     -394.15330783684936,
+     -155.73218325599186
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   },
+   "decisionTokensPerCall": {
+    "mean": 8266,
+    "low": 7228.925723466102,
+    "high": 9255.627282278674,
+    "ci90": [
+     7372.906953751337,
+     9134.930868583015
+    ],
+    "ci95": [
+     7228.925723466102,
+     9255.627282278674
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 5,
+    "n": 5,
+    "clusters": 5
+   }
+  },
+  "fr/L2": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "latencyMs": {
+    "mean": -400,
+    "low": -400.00000000000006,
+    "high": -399.99999999999994,
+    "ci90": [
+     -400.00000000000006,
+     -399.99999999999994
+    ],
+    "ci95": [
+     -400.00000000000006,
+     -399.99999999999994
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 3706,
+    "low": 3705.9999999999995,
+    "high": 3706.0000000000005,
+    "ci90": [
+     3705.9999999999995,
+     3706.0000000000005
+    ],
+    "ci95": [
+     3705.9999999999995,
+     3706.0000000000005
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   }
+  },
+  "ja/L1": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "latencyMs": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 12215,
+    "low": 9856.16849351441,
+    "high": 14681.955991092858,
+    "ci90": [
+     10094.512058058297,
+     14397.834880129592
+    ],
+    "ci95": [
+     9856.16849351441,
+     14681.955991092858
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 4,
+    "n": 4,
+    "clusters": 4
+   }
+  },
+  "ja/L2": {
+   "quality": {
+    "mean": -0.5,
+    "low": -0.9766132313473976,
+    "high": -0.022928733023967432,
+    "ci90": [
+     -0.9482635614651768,
+     -0.04999632469186097
+    ],
+    "ci95": [
+     -0.9766132313473976,
+     -0.022928733023967432
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 2,
+    "clusters": 2
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "latencyMs": {
+    "mean": null,
+    "ci90": [
+     null,
+     null
+    ],
+    "ci95": [
+     null,
+     null
+    ],
+    "pGreater0": null,
+    "changed": 0,
+    "n": 0,
+    "clusters": 0
+   },
+   "decisionTokensPerCall": {
+    "mean": 6690,
+    "low": 3873.2158027368796,
+    "high": 9509.491187828353,
+    "ci90": [
+     4040.7623517408038,
+     9349.521721071102
+    ],
+    "ci95": [
+     3873.2158027368796,
+     9509.491187828353
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   }
+  },
+  "ko/L1": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "latencyMs": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 10781,
+    "low": 9447.950234258271,
+    "high": 12208.817444034232,
+    "ci90": [
+     9613.266048042013,
+     12008.53288981736
+    ],
+    "ci95": [
+     9447.950234258271,
+     12208.817444034232
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 5,
+    "n": 5,
+    "clusters": 5
+   }
+  },
+  "ko/L2": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "latencyMs": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 3698,
+    "low": 3697.9999999999995,
+    "high": 3698.0000000000005,
+    "ci90": [
+     3697.9999999999995,
+     3698.0000000000005
+    ],
+    "ci95": [
+     3697.9999999999995,
+     3698.0000000000005
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   }
+  },
+  "ms/L1": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "latencyMs": {
+    "mean": -75,
+    "low": -146.5606900464049,
+    "high": -3.5080152978903505,
+    "ci90": [
+     -142.50055129622086,
+     -7.760465780223467
+    ],
+    "ci95": [
+     -146.5606900464049,
+     -3.5080152978903505
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 2,
+    "clusters": 2
+   },
+   "decisionTokensPerCall": {
+    "mean": 8261,
+    "low": 7197.63286056158,
+    "high": 9341.788181507158,
+    "ci90": [
+     7364.281418186667,
+     9187.226904906174
+    ],
+    "ci95": [
+     7197.63286056158,
+     9341.788181507158
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 5,
+    "n": 5,
+    "clusters": 5
+   }
+  },
+  "ms/L3": {
+   "quality": {
+    "mean": -1,
+    "low": -1,
+    "high": -1,
+    "ci90": [
+     -1,
+     -1
+    ],
+    "ci95": [
+     -1,
+     -1
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "latencyMs": {
+    "mean": null,
+    "ci90": [
+     null,
+     null
+    ],
+    "ci95": [
+     null,
+     null
+    ],
+    "pGreater0": null,
+    "changed": 0,
+    "n": 0,
+    "clusters": 0
+   },
+   "decisionTokensPerCall": {
+    "mean": 3949,
+    "low": 3948.9999999999995,
+    "high": 3949.0000000000005,
+    "ci90": [
+     3948.9999999999995,
+     3949.0000000000005
+    ],
+    "ci95": [
+     3948.9999999999995,
+     3949.0000000000005
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   }
+  },
+  "ru/L1": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "latencyMs": {
+    "mean": -275,
+    "low": -394.15330783684936,
+    "high": -155.73218325599186,
+    "ci90": [
+     -387.0658903662942,
+     -162.49908117296525
+    ],
+    "ci95": [
+     -394.15330783684936,
+     -155.73218325599186
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   },
+   "decisionTokensPerCall": {
+    "mean": 7640.4,
+    "low": 6668.151502124377,
+    "high": 8648.375453438195,
+    "ci90": [
+     6804.877480461125,
+     8520.156598772772
+    ],
+    "ci95": [
+     6668.151502124377,
+     8648.375453438195
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 5,
+    "n": 5,
+    "clusters": 5
+   }
+  },
+  "ru/L3": {
+   "quality": {
+    "mean": -1,
+    "low": -1,
+    "high": -1,
+    "ci90": [
+     -1,
+     -1
+    ],
+    "ci95": [
+     -1,
+     -1
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "latencyMs": {
+    "mean": null,
+    "ci90": [
+     null,
+     null
+    ],
+    "ci95": [
+     null,
+     null
+    ],
+    "pGreater0": null,
+    "changed": 0,
+    "n": 0,
+    "clusters": 0
+   },
+   "decisionTokensPerCall": {
+    "mean": 2789,
+    "low": 2788.9999999999995,
+    "high": 2789.0000000000005,
+    "ci90": [
+     2789,
+     2789
+    ],
+    "ci95": [
+     2788.9999999999995,
+     2789.0000000000005
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   }
+  },
+  "yue/L1": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 5,
+    "clusters": 5
+   },
+   "latencyMs": {
+    "mean": -200,
+    "low": -390.82850679041303,
+    "high": -9.354707461040935,
+    "ci90": [
+     -380.0014701232556,
+     -20.694575413929243
+    ],
+    "ci95": [
+     -390.82850679041303,
+     -9.354707461040935
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 2,
+    "clusters": 2
+   },
+   "decisionTokensPerCall": {
+    "mean": 11266.8,
+    "low": 10153.168140373198,
+    "high": 12499.497710668174,
+    "ci90": [
+     10324.93712772573,
+     12291.582311197844
+    ],
+    "ci95": [
+     10153.168140373198,
+     12499.497710668174
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 5,
+    "n": 5,
+    "clusters": 5
+   }
+  },
+  "yue/L2": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "latencyMs": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 3945,
+    "low": 3944.9999999999995,
+    "high": 3945.0000000000005,
+    "ci90": [
+     3944.9999999999995,
+     3945.0000000000005
+    ],
+    "ci95": [
+     3944.9999999999995,
+     3945.0000000000005
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   }
+  },
+  "zh/L1": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 301,
+    "clusters": 258
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 301,
+    "clusters": 258
+   },
+   "latencyMs": {
+    "mean": -111.10697674418604,
+    "low": -126.71471357192914,
+    "high": -96.87250511172,
+    "ci90": [
+     -124.20555949490154,
+     -99.15569423271326
+    ],
+    "ci95": [
+     -126.71471357192914,
+     -96.87250511172
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 135,
+    "n": 215,
+    "clusters": 210
+   },
+   "decisionTokensPerCall": {
+    "mean": 5835.641196013289,
+    "low": 5527.841297164883,
+    "high": 6141.108196343753,
+    "ci90": [
+     5581.696643565252,
+     6092.406857801559
+    ],
+    "ci95": [
+     5527.841297164883,
+     6141.108196343753
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 301,
+    "n": 301,
+    "clusters": 258
+   }
+  },
+  "zh/L2": {
+   "quality": {
+    "mean": -0.028169014084507043,
+    "low": -0.06855414742561403,
+    "high": -0.003817030050234523,
+    "ci90": [
+     -0.06025434427048254,
+     -0.005612861298255618
+    ],
+    "ci95": [
+     -0.06855414742561403,
+     -0.003817030050234523
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 2,
+    "n": 71,
+    "clusters": 56
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 71,
+    "clusters": 56
+   },
+   "latencyMs": {
+    "mean": -91.7872340425532,
+    "low": -122.21991734128407,
+    "high": -64.61167028053946,
+    "ci90": [
+     -117.11346126875063,
+     -68.58297976176775
+    ],
+    "ci95": [
+     -122.21991734128407,
+     -64.61167028053946
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 27,
+    "n": 47,
+    "clusters": 42
+   },
+   "decisionTokensPerCall": {
+    "mean": 5570.154929577465,
+    "low": 5030.581851559747,
+    "high": 6162.177637757019,
+    "ci90": [
+     5119.087734623506,
+     6068.648312580765
+    ],
+    "ci95": [
+     5030.581851559747,
+     6162.177637757019
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 71,
+    "n": 71,
+    "clusters": 56
+   }
+  },
+  "zh/L3": {
+   "quality": {
+    "mean": -0.28,
+    "low": -0.6339616945137599,
+    "high": -0.030918891098420418,
+    "ci90": [
+     -0.5694980997983183,
+     -0.0443419897820944
+    ],
+    "ci95": [
+     -0.6339616945137599,
+     -0.030918891098420418
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 6,
+    "n": 50,
+    "clusters": 39
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 50,
+    "clusters": 39
+   },
+   "latencyMs": {
+    "mean": -150,
+    "low": -150,
+    "high": -150,
+    "ci90": [
+     -150,
+     -150
+    ],
+    "ci95": [
+     -150,
+     -150
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 4027.94,
+    "low": 3511.2352060615053,
+    "high": 4698.176141586601,
+    "ci90": [
+     3582.291517835317,
+     4583.74962808659
+    ],
+    "ci95": [
+     3511.2352060615053,
+     4698.176141586601
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 50,
+    "n": 50,
+    "clusters": 39
+   }
+  }
+ },
+ "pairedByLangKind": {
+  "ar/multi": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "latencyMs": {
+    "mean": -200,
+    "low": -390.64529253895904,
+    "high": -9.171493209586973,
+    "ci90": [
+     -379.3054245860707,
+     -19.99852987674439
+    ],
+    "ci95": [
+     -390.64529253895904,
+     -9.171493209586973
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 2,
+    "clusters": 2
+   },
+   "decisionTokensPerCall": {
+    "mean": 7422.75,
+    "low": 4693.80847365847,
+    "high": 9762.525236137035,
+    "ci90": [
+     5122.104182616843,
+     9529.332817332885
+    ],
+    "ci95": [
+     4693.80847365847,
+     9762.525236137035
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 4,
+    "n": 4,
+    "clusters": 4
+   }
+  },
+  "ar/single": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "latencyMs": {
+    "mean": -150,
+    "low": -150,
+    "high": -150,
+    "ci90": [
+     -150,
+     -150
+    ],
+    "ci95": [
+     -150,
+     -150
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 6871.5,
+    "low": 6341.98269997304,
+    "high": 7401.526177610372,
+    "ci90": [
+     6373.479183212188,
+     7371.454083267342
+    ],
+    "ci95": [
+     6341.98269997304,
+     7401.526177610372
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   }
+  },
+  "en-SG/multi": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "replyCutPctPoints": {
+    "mean": 25,
+    "low": 0.7510589616805449,
+    "high": 72.08670670352859,
+    "ci90": [
+     1.606662429083534,
+     63.252152403135
+    ],
+    "ci95": [
+     0.7510589616805449,
+     72.08670670352859
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 1,
+    "n": 4,
+    "clusters": 4
+   },
+   "latencyMs": {
+    "mean": -657,
+    "low": -902.2146312256807,
+    "high": -412.0207990874376,
+    "ci90": [
+     -888.3018891083835,
+     -426.5925294068991
+    ],
+    "ci95": [
+     -902.2146312256807,
+     -412.0207990874376
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   },
+   "decisionTokensPerCall": {
+    "mean": 7456.75,
+    "low": 4582.965964011575,
+    "high": 9584.306561179143,
+    "ci90": [
+     5080.012229864145,
+     9348.499177393844
+    ],
+    "ci95": [
+     4582.965964011575,
+     9584.306561179143
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 4,
+    "n": 4,
+    "clusters": 4
+   }
+  },
+  "en-SG/single": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "latencyMs": {
+    "mean": -150,
+    "low": -150,
+    "high": -150,
+    "ci90": [
+     -150,
+     -150
+    ],
+    "ci95": [
+     -150,
+     -150
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 7666.5,
+    "low": 7427.487295245008,
+    "high": 7905.283228905046,
+    "ci90": [
+     7441.048158670622,
+     7891.080044294053
+    ],
+    "ci95": [
+     7427.487295245008,
+     7905.283228905046
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   }
+  },
+  "en/multi": {
+   "quality": {
+    "mean": -0.09090909090909091,
+    "low": -0.19215448256256432,
+    "high": -0.014002972564389964,
+    "ci90": [
+     -0.17264225317804996,
+     -0.019826198776345574
+    ],
+    "ci95": [
+     -0.19215448256256432,
+     -0.014002972564389964
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 3,
+    "n": 33,
+    "clusters": 18
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 33,
+    "clusters": 18
+   },
+   "latencyMs": {
+    "mean": -191.66666666666666,
+    "low": -289.5444861220405,
+    "high": -151.2860201498,
+    "ci90": [
+     -270.7120002965774,
+     -152.56536798553003
+    ],
+    "ci95": [
+     -289.5444861220405,
+     -151.2860201498
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 6,
+    "n": 6,
+    "clusters": 5
+   },
+   "decisionTokensPerCall": {
+    "mean": 4002.878787878788,
+    "low": 3382.3202921244706,
+    "high": 4904.483674430984,
+    "ci90": [
+     3477.1217597051677,
+     4724.8097182534475
+    ],
+    "ci95": [
+     3382.3202921244706,
+     4904.483674430984
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 33,
+    "n": 33,
+    "clusters": 18
+   }
+  },
+  "en/single": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 32,
+    "clusters": 32
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 32,
+    "clusters": 32
+   },
+   "latencyMs": {
+    "mean": -206.92857142857142,
+    "low": -256.0507231470009,
+    "high": -162.4544277776986,
+    "ci90": [
+     -247.75436155623592,
+     -169.58080518696187
+    ],
+    "ci95": [
+     -256.0507231470009,
+     -162.4544277776986
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 26,
+    "n": 28,
+    "clusters": 28
+   },
+   "decisionTokensPerCall": {
+    "mean": 6537.84375,
+    "low": 5797.729003307974,
+    "high": 7230.329932233532,
+    "ci90": [
+     5923.832712783841,
+     7135.994469816885
+    ],
+    "ci95": [
+     5797.729003307974,
+     7230.329932233532
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 32,
+    "n": 32,
+    "clusters": 32
+   }
+  },
+  "fr/multi": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "latencyMs": {
+    "mean": -400,
+    "low": -400.00000000000006,
+    "high": -399.99999999999994,
+    "ci90": [
+     -400.00000000000006,
+     -399.99999999999994
+    ],
+    "ci95": [
+     -400.00000000000006,
+     -399.99999999999994
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   },
+   "decisionTokensPerCall": {
+    "mean": 7396.5,
+    "low": 5024.706425328383,
+    "high": 9283.094259462749,
+    "ci90": [
+     5393.580822197761,
+     9098.238417437293
+    ],
+    "ci95": [
+     5024.706425328383,
+     9283.094259462749
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 4,
+    "n": 4,
+    "clusters": 4
+   }
+  },
+  "fr/single": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "latencyMs": {
+    "mean": -150,
+    "low": -150,
+    "high": -150,
+    "ci90": [
+     -150,
+     -150
+    ],
+    "ci95": [
+     -150,
+     -150
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 7725,
+    "low": 7086.678644786068,
+    "high": 8362.708503542817,
+    "ci90": [
+     7122.895082437709,
+     8324.776645240405
+    ],
+    "ci95": [
+     7086.678644786068,
+     8362.708503542817
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   }
+  },
+  "ja/multi": {
+   "quality": {
+    "mean": -0.25,
+    "low": -0.7208670670352858,
+    "high": -0.0075105896168054485,
+    "ci90": [
+     -0.63252152403135,
+     -0.01606662429083534
+    ],
+    "ci95": [
+     -0.7208670670352858,
+     -0.0075105896168054485
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 4,
+    "clusters": 4
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "latencyMs": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 10840.25,
+    "low": 6257.667228062031,
+    "high": 14416.225400794243,
+    "ci90": [
+     6999.177149670144,
+     14076.796844580678
+    ],
+    "ci95": [
+     6257.667228062031,
+     14416.225400794243
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 4,
+    "n": 4,
+    "clusters": 4
+   }
+  },
+  "ja/single": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "latencyMs": {
+    "mean": null,
+    "ci90": [
+     null,
+     null
+    ],
+    "ci95": [
+     null,
+     null
+    ],
+    "pGreater0": null,
+    "changed": 0,
+    "n": 0,
+    "clusters": 0
+   },
+   "decisionTokensPerCall": {
+    "mean": 9439.5,
+    "low": 9243.611961916218,
+    "high": 9635.57629072715,
+    "ci90": [
+     9255.263676237812,
+     9624.451510551646
+    ],
+    "ci95": [
+     9243.611961916218,
+     9635.57629072715
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   }
+  },
+  "ko/multi": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "latencyMs": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 9924.25,
+    "low": 6004.131629175984,
+    "high": 12417.18645835244,
+    "ci90": [
+     6698.843297109643,
+     12205.28901275829
+    ],
+    "ci95": [
+     6004.131629175984,
+     12417.18645835244
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 4,
+    "n": 4,
+    "clusters": 4
+   }
+  },
+  "ko/single": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "latencyMs": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 8953,
+    "low": 8565.036829683218,
+    "high": 9341.33601131849,
+    "ci90": [
+     8588.113460967346,
+     9319.302991700824
+    ],
+    "ci95": [
+     8565.036829683218,
+     9341.33601131849
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   }
+  },
+  "ms/multi": {
+   "quality": {
+    "mean": -0.25,
+    "low": -0.7208670670352858,
+    "high": -0.0075105896168054485,
+    "ci90": [
+     -0.63252152403135,
+     -0.01606662429083534
+    ],
+    "ci95": [
+     -0.7208670670352858,
+     -0.0075105896168054485
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 4,
+    "clusters": 4
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "latencyMs": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 7452.25,
+    "low": 5185.45058349193,
+    "high": 9369.40561073574,
+    "ci90": [
+     5521.0230955955485,
+     9157.317303032622
+    ],
+    "ci95": [
+     5185.45058349193,
+     9369.40561073574
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 4,
+    "n": 4,
+    "clusters": 4
+   }
+  },
+  "ms/single": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "latencyMs": {
+    "mean": -150,
+    "low": -150,
+    "high": -150,
+    "ci90": [
+     -150,
+     -150
+    ],
+    "ci95": [
+     -150,
+     -150
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 7722.5,
+    "low": 7272.621795241602,
+    "high": 8171.946277160596,
+    "ci90": [
+     7298.146534184424,
+     8145.212538461661
+    ],
+    "ci95": [
+     7272.621795241602,
+     8171.946277160596
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   }
+  },
+  "ru/multi": {
+   "quality": {
+    "mean": -0.25,
+    "low": -0.7208670670352858,
+    "high": -0.0075105896168054485,
+    "ci90": [
+     -0.63252152403135,
+     -0.01606662429083534
+    ],
+    "ci95": [
+     -0.7208670670352858,
+     -0.0075105896168054485
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 4,
+    "clusters": 4
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "latencyMs": {
+    "mean": -400,
+    "low": -400.00000000000006,
+    "high": -399.99999999999994,
+    "ci90": [
+     -400.00000000000006,
+     -399.99999999999994
+    ],
+    "ci95": [
+     -400.00000000000006,
+     -399.99999999999994
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 6730.5,
+    "low": 4194.640145005147,
+    "high": 8678.49881493175,
+    "ci90": [
+     4609.779007029845,
+     8500.23275192875
+    ],
+    "ci95": [
+     4194.640145005147,
+     8678.49881493175
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 4,
+    "n": 4,
+    "clusters": 4
+   }
+  },
+  "ru/single": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "latencyMs": {
+    "mean": -150,
+    "low": -150,
+    "high": -150,
+    "ci90": [
+     -150,
+     -150
+    ],
+    "ci95": [
+     -150,
+     -150
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 7034.5,
+    "low": 6595.117363115074,
+    "high": 7473.460786070953,
+    "ci90": [
+     6620.046615041204,
+     7447.3507401094275
+    ],
+    "ci95": [
+     6595.117363115074,
+     7473.460786070953
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   }
+  },
+  "yue/multi": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 4,
+    "clusters": 4
+   },
+   "latencyMs": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "decisionTokensPerCall": {
+    "mean": 9291.75,
+    "low": 5867.683518066365,
+    "high": 12095.697174742125,
+    "ci90": [
+     6489.147336640549,
+     11753.046944846925
+    ],
+    "ci95": [
+     5867.683518066365,
+     12095.697174742125
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 4,
+    "n": 4,
+    "clusters": 4
+   }
+  },
+  "yue/single": {
+   "quality": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 2,
+    "clusters": 2
+   },
+   "latencyMs": {
+    "mean": -400,
+    "low": -400.00000000000006,
+    "high": -399.99999999999994,
+    "ci90": [
+     -400.00000000000006,
+     -399.99999999999994
+    ],
+    "ci95": [
+     -400.00000000000006,
+     -399.99999999999994
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 1,
+    "clusters": 1
+   },
+   "decisionTokensPerCall": {
+    "mean": 11556,
+    "low": 11238.270536193962,
+    "high": 11873.424412077366,
+    "ci90": [
+     11256.29755224478,
+     11854.543531935806
+    ],
+    "ci95": [
+     11238.270536193962,
+     11873.424412077366
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 2,
+    "n": 2,
+    "clusters": 2
+   }
+  },
+  "zh/multi": {
+   "quality": {
+    "mean": -0.1388888888888889,
+    "low": -0.3414962233598093,
+    "high": -0.01738213700641812,
+    "ci90": [
+     -0.30028417813872266,
+     -0.02541334404132469
+    ],
+    "ci95": [
+     -0.3414962233598093,
+     -0.01738213700641812
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 7,
+    "n": 108,
+    "clusters": 26
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 108,
+    "clusters": 26
+   },
+   "latencyMs": {
+    "mean": -178.08695652173913,
+    "low": -227.65551690915015,
+    "high": -137.4081442870367,
+    "ci90": [
+     -219.62231806558094,
+     -143.18415822030613
+    ],
+    "ci95": [
+     -227.65551690915015,
+     -137.4081442870367
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 21,
+    "n": 23,
+    "clusters": 10
+   },
+   "decisionTokensPerCall": {
+    "mean": 5135.981481481482,
+    "low": 4423.477982758057,
+    "high": 5992.116031899828,
+    "ci90": [
+     4528.709193250208,
+     5872.351107212712
+    ],
+    "ci95": [
+     4423.477982758057,
+     5992.116031899828
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 108,
+    "n": 108,
+    "clusters": 26
+   }
+  },
+  "zh/single": {
+   "quality": {
+    "mean": -0.0031847133757961785,
+    "low": -0.011451696961560887,
+    "high": -0.00007970499524422992,
+    "ci90": [
+     -0.009559090391507036,
+     -0.00016103811750809596
+    ],
+    "ci95": [
+     -0.011451696961560887,
+     -0.00007970499524422992
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 1,
+    "n": 314,
+    "clusters": 314
+   },
+   "replyCutPctPoints": {
+    "mean": 0,
+    "low": 0,
+    "high": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "ci95": [
+     0,
+     0
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 0,
+    "n": 314,
+    "clusters": 314
+   },
+   "latencyMs": {
+    "mean": -101.06666666666666,
+    "low": -114.56253141618492,
+    "high": -87.95329530541865,
+    "ci90": [
+     -112.08167114773059,
+     -90.09822072378859
+    ],
+    "ci95": [
+     -114.56253141618492,
+     -87.95329530541865
+    ],
+    "pWorse": 0,
+    "pNotWorse": 1,
+    "changed": 142,
+    "n": 240,
+    "clusters": 240
+   },
+   "decisionTokensPerCall": {
+    "mean": 5728.407643312102,
+    "low": 5476.352668911972,
+    "high": 5978.959909350716,
+    "ci90": [
+     5522.991737216119,
+     5942.287992239365
+    ],
+    "ci95": [
+     5476.352668911972,
+     5978.959909350716
+    ],
+    "pWorse": 1,
+    "pNotWorse": 0,
+    "changed": 314,
+    "n": 314,
+    "clusters": 314
+   }
+  }
+ },
+ "readings": {
+  "parent": {
+   "all": {
+    "calls": 535,
+    "algorithm": {
+     "right": 316,
+     "early": 9,
+     "missed": 80,
+     "ambiguous": 12,
+     "quiet": 118,
+     "precision": 97.2,
+     "recall": 79,
+     "cost": 170,
+     "costPerCall": 0.318
+    },
+    "product": {
+     "interruptedPer100Calls": 1.7,
+     "manualHangUpsPer100Calls": 15,
+     "externalAgentErrorPer100Calls": 5,
+     "modelReplyCutPer100Hangups": 7.6,
+     "callerSecondsPerCall": {
+      "5": 3.4,
+      "10": 4.9,
+      "15": 6.5,
+      "30": 11.3
+     }
+    },
+    "latency": {
+     "deadAirMsP50": 2896,
+     "deadAirMsP90": 3898,
+     "deadAirMsMean": 2993,
+     "replyLatencyMsP50": 876,
+     "replyLatencyMsP90": 1987
+    },
+    "resources": {
+     "decisionCallsPerCallPreHang": 94.2,
+     "decisionCallsPerCallRecorded": 95.1,
+     "decisionInputTokensPerCallPreHang": 54455,
+     "decisionUsdPer100CallsPreHang": 0.5446,
+     "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+     "callSecondsRecordedP50": 40,
+     "callSecondsRecordedTotal": 22244
+    }
+   },
+   "byLanguage": {
+    "ar": {
+     "calls": 6,
+     "algorithm": {
+      "right": 3,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1,
+       "10": 1,
+       "15": 1,
+       "30": 1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 1748,
+      "deadAirMsP90": 2904,
+      "deadAirMsMean": 2034,
+      "replyLatencyMsP50": 1100,
+      "replyLatencyMsP90": 1692
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 61.7,
+      "decisionCallsPerCallRecorded": 61.7,
+      "decisionInputTokensPerCallPreHang": 50866,
+      "decisionUsdPer100CallsPreHang": 0.5087,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 43,
+      "callSecondsRecordedTotal": 221
+     }
+    },
+    "en": {
+     "calls": 65,
+     "algorithm": {
+      "right": 34,
+      "early": 0,
+      "missed": 10,
+      "ambiguous": 1,
+      "quiet": 20,
+      "precision": 100,
+      "recall": 77.3,
+      "cost": 10,
+      "costPerCall": 0.154
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 15.4,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 2.9,
+      "callerSecondsPerCall": {
+       "5": 2.3,
+       "10": 3.1,
+       "15": 3.9,
+       "30": 6.2
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2911,
+      "deadAirMsP90": 3161,
+      "deadAirMsMean": 2972,
+      "replyLatencyMsP50": 1060,
+      "replyLatencyMsP90": 2116
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 69.5,
+      "decisionCallsPerCallRecorded": 69.7,
+      "decisionInputTokensPerCallPreHang": 44354,
+      "decisionUsdPer100CallsPreHang": 0.4435,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 37,
+      "callSecondsRecordedTotal": 2617
+     }
+    },
+    "en-SG": {
+     "calls": 6,
+     "algorithm": {
+      "right": 3,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.4,
+       "10": 1.4,
+       "15": 1.4,
+       "30": 1.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2671,
+      "deadAirMsP90": 3037,
+      "deadAirMsMean": 2754,
+      "replyLatencyMsP50": 1544,
+      "replyLatencyMsP90": 1787
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 60.7,
+      "decisionCallsPerCallRecorded": 60.7,
+      "decisionInputTokensPerCallPreHang": 52398,
+      "decisionUsdPer100CallsPreHang": 0.524,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 32,
+      "callSecondsRecordedTotal": 193
+     }
+    },
+    "fr": {
+     "calls": 6,
+     "algorithm": {
+      "right": 3,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.3,
+       "10": 1.3,
+       "15": 1.3,
+       "30": 1.3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2638,
+      "deadAirMsP90": 2890,
+      "deadAirMsMean": 2560,
+      "replyLatencyMsP50": 893,
+      "replyLatencyMsP90": 1953
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 66.7,
+      "decisionCallsPerCallRecorded": 66.7,
+      "decisionInputTokensPerCallPreHang": 53258,
+      "decisionUsdPer100CallsPreHang": 0.5326,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 35,
+      "callSecondsRecordedTotal": 199
+     }
+    },
+    "ja": {
+     "calls": 6,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 2,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 33.3,
+      "cost": 2,
+      "costPerCall": 0.333
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 33.3,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2.8,
+       "10": 4.5,
+       "15": 6.2,
+       "30": 11.2
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 7029,
+      "deadAirMsP90": 7029,
+      "deadAirMsMean": 7029,
+      "replyLatencyMsP50": 1032,
+      "replyLatencyMsP90": 1350
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 93.8,
+      "decisionCallsPerCallRecorded": 93.8,
+      "decisionInputTokensPerCallPreHang": 74556,
+      "decisionUsdPer100CallsPreHang": 0.7456,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 36,
+      "callSecondsRecordedTotal": 241
+     }
+    },
+    "ko": {
+     "calls": 6,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 66.7,
+      "cost": 1,
+      "costPerCall": 0.167
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 16.7,
+      "externalAgentErrorPer100Calls": 50,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.9,
+       "10": 2.8,
+       "15": 3.6,
+       "30": 6.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 3547,
+      "deadAirMsP90": 3547,
+      "deadAirMsMean": 3260,
+      "replyLatencyMsP50": 1134,
+      "replyLatencyMsP90": 1455
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 88.5,
+      "decisionCallsPerCallRecorded": 88.5,
+      "decisionInputTokensPerCallPreHang": 69307,
+      "decisionUsdPer100CallsPreHang": 0.6931,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 233
+     }
+    },
+    "ms": {
+     "calls": 6,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 66.7,
+      "cost": 1,
+      "costPerCall": 0.167
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 16.7,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.5,
+       "10": 2.3,
+       "15": 3.2,
+       "30": 5.7
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2605,
+      "deadAirMsP90": 2605,
+      "deadAirMsMean": 1958,
+      "replyLatencyMsP50": 949,
+      "replyLatencyMsP90": 1575
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 71.7,
+      "decisionCallsPerCallRecorded": 71.7,
+      "decisionInputTokensPerCallPreHang": 55103,
+      "decisionUsdPer100CallsPreHang": 0.551,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 234
+     }
+    },
+    "ru": {
+     "calls": 6,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 66.7,
+      "cost": 1,
+      "costPerCall": 0.167
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 16.7,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.8,
+       "10": 2.6,
+       "15": 3.5,
+       "30": 6
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2982,
+      "deadAirMsP90": 2982,
+      "deadAirMsMean": 2948,
+      "replyLatencyMsP50": 910,
+      "replyLatencyMsP90": 2004
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 63.3,
+      "decisionCallsPerCallRecorded": 63.3,
+      "decisionInputTokensPerCallPreHang": 49197,
+      "decisionUsdPer100CallsPreHang": 0.492,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 234
+     }
+    },
+    "yue": {
+     "calls": 6,
+     "algorithm": {
+      "right": 3,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.4,
+       "10": 1.4,
+       "15": 1.4,
+       "30": 1.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2945,
+      "deadAirMsP90": 2982,
+      "deadAirMsMean": 2888,
+      "replyLatencyMsP50": 970,
+      "replyLatencyMsP90": 2097
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 103.2,
+      "decisionCallsPerCallRecorded": 103.2,
+      "decisionInputTokensPerCallPreHang": 75793,
+      "decisionUsdPer100CallsPreHang": 0.7579,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 232
+     }
+    },
+    "zh": {
+     "calls": 422,
+     "algorithm": {
+      "right": 263,
+      "early": 9,
+      "missed": 65,
+      "ambiguous": 11,
+      "quiet": 74,
+      "precision": 96.7,
+      "recall": 79.2,
+      "cost": 155,
+      "costPerCall": 0.367
+     },
+     "product": {
+      "interruptedPer100Calls": 2.1,
+      "manualHangUpsPer100Calls": 15.4,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 8.7,
+      "callerSecondsPerCall": {
+       "5": 3.7,
+       "10": 5.5,
+       "15": 7.4,
+       "30": 12.9
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2892,
+      "deadAirMsP90": 4004,
+      "deadAirMsMean": 3007,
+      "replyLatencyMsP50": 840,
+      "replyLatencyMsP90": 1972
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 100.1,
+      "decisionCallsPerCallRecorded": 101.2,
+      "decisionInputTokensPerCallPreHang": 55374,
+      "decisionUsdPer100CallsPreHang": 0.5537,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 17840
+     }
+    }
+   },
+   "byDifficulty": {
+    "L1": {
+     "calls": 393,
+     "algorithm": {
+      "right": 260,
+      "early": 0,
+      "missed": 8,
+      "ambiguous": 12,
+      "quiet": 113,
+      "precision": 100,
+      "recall": 97,
+      "cost": 8,
+      "costPerCall": 0.02
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 2,
+      "externalAgentErrorPer100Calls": 5,
+      "modelReplyCutPer100Hangups": 7.7,
+      "callerSecondsPerCall": {
+       "5": 2.1,
+       "10": 2.2,
+       "15": 2.3,
+       "30": 2.6
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2900,
+      "deadAirMsP90": 3895,
+      "deadAirMsMean": 2988,
+      "replyLatencyMsP50": 891,
+      "replyLatencyMsP90": 1997
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 94.9,
+      "decisionCallsPerCallRecorded": 95.3,
+      "decisionInputTokensPerCallPreHang": 56731,
+      "decisionUsdPer100CallsPreHang": 0.5673,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 16398
+     }
+    },
+    "L2": {
+     "calls": 84,
+     "algorithm": {
+      "right": 55,
+      "early": 3,
+      "missed": 22,
+      "ambiguous": 0,
+      "quiet": 4,
+      "precision": 94.8,
+      "recall": 70.5,
+      "cost": 52,
+      "costPerCall": 0.619
+     },
+     "product": {
+      "interruptedPer100Calls": 3.6,
+      "manualHangUpsPer100Calls": 26.2,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 7.3,
+      "callerSecondsPerCall": {
+       "5": 5.1,
+       "10": 8.2,
+       "15": 11.2,
+       "30": 20.5
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2890,
+      "deadAirMsP90": 4024,
+      "deadAirMsMean": 2994,
+      "replyLatencyMsP50": 802,
+      "replyLatencyMsP90": 1901
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 101.3,
+      "decisionCallsPerCallRecorded": 102.4,
+      "decisionInputTokensPerCallPreHang": 53892,
+      "decisionUsdPer100CallsPreHang": 0.5389,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 3616
+     }
+    },
+    "L3": {
+     "calls": 58,
+     "algorithm": {
+      "right": 1,
+      "early": 6,
+      "missed": 50,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 14.3,
+      "recall": 1.9,
+      "cost": 110,
+      "costPerCall": 1.897
+     },
+     "product": {
+      "interruptedPer100Calls": 10.3,
+      "manualHangUpsPer100Calls": 86.2,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 9.6,
+       "10": 19,
+       "15": 28.5,
+       "30": 57
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 4339,
+      "deadAirMsP90": 4339,
+      "deadAirMsMean": 4339,
+      "replyLatencyMsP50": 913,
+      "replyLatencyMsP90": 2107
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 79.6,
+      "decisionCallsPerCallRecorded": 83.1,
+      "decisionInputTokensPerCallPreHang": 39851,
+      "decisionUsdPer100CallsPreHang": 0.3985,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 39,
+      "callSecondsRecordedTotal": 2230
+     }
+    }
+   },
+   "byLanguageAndDifficulty": {
+    "ar/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 0.9,
+       "10": 0.9,
+       "15": 0.9,
+       "30": 0.9
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2904,
+      "deadAirMsP90": 2904,
+      "deadAirMsMean": 2177,
+      "replyLatencyMsP50": 1100,
+      "replyLatencyMsP90": 1692
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 65,
+      "decisionCallsPerCallRecorded": 65,
+      "decisionInputTokensPerCallPreHang": 55663,
+      "decisionUsdPer100CallsPreHang": 0.5566,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 43,
+      "callSecondsRecordedTotal": 193
+     }
+    },
+    "ar/L2": {
+     "calls": 1,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.7,
+       "10": 1.7,
+       "15": 1.7,
+       "30": 1.7
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 1748,
+      "deadAirMsP90": 1748,
+      "deadAirMsMean": 1748,
+      "replyLatencyMsP50": 2637,
+      "replyLatencyMsP90": 2637
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 45,
+      "decisionCallsPerCallRecorded": 45,
+      "decisionInputTokensPerCallPreHang": 26880,
+      "decisionUsdPer100CallsPreHang": 0.2688,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 28,
+      "callSecondsRecordedTotal": 28
+     }
+    },
+    "en-SG/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1,
+       "10": 1,
+       "15": 1,
+       "30": 1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2671,
+      "deadAirMsP90": 2671,
+      "deadAirMsMean": 2612,
+      "replyLatencyMsP50": 1081,
+      "replyLatencyMsP90": 2522
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 61.6,
+      "decisionCallsPerCallRecorded": 61.6,
+      "decisionInputTokensPerCallPreHang": 56817,
+      "decisionUsdPer100CallsPreHang": 0.5682,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 32,
+      "callSecondsRecordedTotal": 161
+     }
+    },
+    "en-SG/L2": {
+     "calls": 1,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 3,
+       "10": 3,
+       "15": 3,
+       "30": 3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 3037,
+      "deadAirMsP90": 3037,
+      "deadAirMsMean": 3037,
+      "replyLatencyMsP50": 1773,
+      "replyLatencyMsP90": 1773
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 56,
+      "decisionCallsPerCallRecorded": 56,
+      "decisionInputTokensPerCallPreHang": 30302,
+      "decisionUsdPer100CallsPreHang": 0.303,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 32,
+      "callSecondsRecordedTotal": 32
+     }
+    },
+    "en/L1": {
+     "calls": 53,
+     "algorithm": {
+      "right": 31,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 1,
+      "quiet": 20,
+      "precision": 100,
+      "recall": 96.9,
+      "cost": 1,
+      "costPerCall": 0.019
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 1.9,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 3.2,
+      "callerSecondsPerCall": {
+       "5": 1.8,
+       "10": 1.9,
+       "15": 2,
+       "30": 2.3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2911,
+      "deadAirMsP90": 3097,
+      "deadAirMsMean": 2961,
+      "replyLatencyMsP50": 1035,
+      "replyLatencyMsP90": 2312
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 71.4,
+      "decisionCallsPerCallRecorded": 71.7,
+      "decisionInputTokensPerCallPreHang": 47841,
+      "decisionUsdPer100CallsPreHang": 0.4784,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 39,
+      "callSecondsRecordedTotal": 2183
+     }
+    },
+    "en/L2": {
+     "calls": 6,
+     "algorithm": {
+      "right": 3,
+      "early": 0,
+      "missed": 3,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 50,
+      "cost": 3,
+      "costPerCall": 0.5
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 50,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 4,
+       "10": 6.5,
+       "15": 9,
+       "30": 16.5
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2841,
+      "deadAirMsP90": 3726,
+      "deadAirMsMean": 3085,
+      "replyLatencyMsP50": 1301,
+      "replyLatencyMsP90": 1982
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 66.3,
+      "decisionCallsPerCallRecorded": 66.3,
+      "decisionInputTokensPerCallPreHang": 30187,
+      "decisionUsdPer100CallsPreHang": 0.3019,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 42,
+      "callSecondsRecordedTotal": 232
+     }
+    },
+    "en/L3": {
+     "calls": 6,
+     "algorithm": {
+      "right": 0,
+      "early": 0,
+      "missed": 6,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": null,
+      "recall": 0,
+      "cost": 6,
+      "costPerCall": 1
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 100,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": null,
+      "callerSecondsPerCall": {
+       "5": 5,
+       "10": 10,
+       "15": 15,
+       "30": 30
+      }
+     },
+     "latency": {
+      "deadAirMsP50": null,
+      "deadAirMsP90": null,
+      "deadAirMsMean": null,
+      "replyLatencyMsP50": 1201,
+      "replyLatencyMsP90": 1615
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 56.2,
+      "decisionCallsPerCallRecorded": 56.2,
+      "decisionInputTokensPerCallPreHang": 27721,
+      "decisionUsdPer100CallsPreHang": 0.2772,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 33,
+      "callSecondsRecordedTotal": 202
+     }
+    },
+    "fr/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1,
+       "10": 1,
+       "15": 1,
+       "30": 1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2638,
+      "deadAirMsP90": 2638,
+      "deadAirMsMean": 2395,
+      "replyLatencyMsP50": 839,
+      "replyLatencyMsP90": 2976
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 71.6,
+      "decisionCallsPerCallRecorded": 71.6,
+      "decisionInputTokensPerCallPreHang": 58223,
+      "decisionUsdPer100CallsPreHang": 0.5822,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 35,
+      "callSecondsRecordedTotal": 175
+     }
+    },
+    "fr/L2": {
+     "calls": 1,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2.9,
+       "10": 2.9,
+       "15": 2.9,
+       "30": 2.9
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2890,
+      "deadAirMsP90": 2890,
+      "deadAirMsMean": 2890,
+      "replyLatencyMsP50": 1537,
+      "replyLatencyMsP90": 1537
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 42,
+      "decisionCallsPerCallRecorded": 42,
+      "decisionInputTokensPerCallPreHang": 28433,
+      "decisionUsdPer100CallsPreHang": 0.2843,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 24,
+      "callSecondsRecordedTotal": 24
+     }
+    },
+    "ja/L1": {
+     "calls": 4,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.8,
+       "10": 1.8,
+       "15": 1.8,
+       "30": 1.8
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 7029,
+      "deadAirMsP90": 7029,
+      "deadAirMsMean": 7029,
+      "replyLatencyMsP50": 1147,
+      "replyLatencyMsP90": 1838
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 98.8,
+      "decisionCallsPerCallRecorded": 98.8,
+      "decisionInputTokensPerCallPreHang": 84972,
+      "decisionUsdPer100CallsPreHang": 0.8497,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 44,
+      "callSecondsRecordedTotal": 176
+     }
+    },
+    "ja/L2": {
+     "calls": 2,
+     "algorithm": {
+      "right": 0,
+      "early": 0,
+      "missed": 2,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": null,
+      "recall": 0,
+      "cost": 2,
+      "costPerCall": 1
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 100,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": null,
+      "callerSecondsPerCall": {
+       "5": 5,
+       "10": 10,
+       "15": 15,
+       "30": 30
+      }
+     },
+     "latency": {
+      "deadAirMsP50": null,
+      "deadAirMsP90": null,
+      "deadAirMsMean": null,
+      "replyLatencyMsP50": 1032,
+      "replyLatencyMsP90": 1286
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 84,
+      "decisionCallsPerCallRecorded": 84,
+      "decisionInputTokensPerCallPreHang": 53726,
+      "decisionUsdPer100CallsPreHang": 0.5373,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 34,
+      "callSecondsRecordedTotal": 65
+     }
+    },
+    "ko/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 50,
+      "cost": 1,
+      "costPerCall": 0.2
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 20,
+      "externalAgentErrorPer100Calls": 50,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.6,
+       "10": 2.6,
+       "15": 3.6,
+       "30": 6.6
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2972,
+      "deadAirMsP90": 2972,
+      "deadAirMsMean": 2972,
+      "replyLatencyMsP50": 877,
+      "replyLatencyMsP90": 1455
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 94.4,
+      "decisionCallsPerCallRecorded": 94.4,
+      "decisionInputTokensPerCallPreHang": 76644,
+      "decisionUsdPer100CallsPreHang": 0.7664,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 202
+     }
+    },
+    "ko/L2": {
+     "calls": 1,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 3.5,
+       "10": 3.5,
+       "15": 3.5,
+       "30": 3.5
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 3547,
+      "deadAirMsP90": 3547,
+      "deadAirMsMean": 3547,
+      "replyLatencyMsP50": 2550,
+      "replyLatencyMsP90": 2550
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 59,
+      "decisionCallsPerCallRecorded": 59,
+      "decisionInputTokensPerCallPreHang": 32624,
+      "decisionUsdPer100CallsPreHang": 0.3262,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 31,
+      "callSecondsRecordedTotal": 31
+     }
+    },
+    "ms/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 0.8,
+       "10": 0.8,
+       "15": 0.8,
+       "30": 0.8
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2605,
+      "deadAirMsP90": 2605,
+      "deadAirMsMean": 1958,
+      "replyLatencyMsP50": 679,
+      "replyLatencyMsP90": 1836
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 72.8,
+      "decisionCallsPerCallRecorded": 72.8,
+      "decisionInputTokensPerCallPreHang": 58965,
+      "decisionUsdPer100CallsPreHang": 0.5897,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 198
+     }
+    },
+    "ms/L3": {
+     "calls": 1,
+     "algorithm": {
+      "right": 0,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": null,
+      "recall": 0,
+      "cost": 1,
+      "costPerCall": 1
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 100,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": null,
+      "callerSecondsPerCall": {
+       "5": 5,
+       "10": 10,
+       "15": 15,
+       "30": 30
+      }
+     },
+     "latency": {
+      "deadAirMsP50": null,
+      "deadAirMsP90": null,
+      "deadAirMsMean": null,
+      "replyLatencyMsP50": 1575,
+      "replyLatencyMsP90": 1575
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 66,
+      "decisionCallsPerCallRecorded": 66,
+      "decisionInputTokensPerCallPreHang": 35792,
+      "decisionUsdPer100CallsPreHang": 0.3579,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 36,
+      "callSecondsRecordedTotal": 36
+     }
+    },
+    "ru/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.2,
+       "10": 1.2,
+       "15": 1.2,
+       "30": 1.2
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2982,
+      "deadAirMsP90": 2982,
+      "deadAirMsMean": 2948,
+      "replyLatencyMsP50": 910,
+      "replyLatencyMsP90": 2039
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 66.2,
+      "decisionCallsPerCallRecorded": 66.2,
+      "decisionInputTokensPerCallPreHang": 53917,
+      "decisionUsdPer100CallsPreHang": 0.5392,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 205
+     }
+    },
+    "ru/L3": {
+     "calls": 1,
+     "algorithm": {
+      "right": 0,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": null,
+      "recall": 0,
+      "cost": 1,
+      "costPerCall": 1
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 100,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": null,
+      "callerSecondsPerCall": {
+       "5": 5,
+       "10": 10,
+       "15": 15,
+       "30": 30
+      }
+     },
+     "latency": {
+      "deadAirMsP50": null,
+      "deadAirMsP90": null,
+      "deadAirMsMean": null,
+      "replyLatencyMsP50": 2004,
+      "replyLatencyMsP90": 2004
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 49,
+      "decisionCallsPerCallRecorded": 49,
+      "decisionInputTokensPerCallPreHang": 25597,
+      "decisionUsdPer100CallsPreHang": 0.256,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 29,
+      "callSecondsRecordedTotal": 29
+     }
+    },
+    "yue/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.2,
+       "10": 1.2,
+       "15": 1.2,
+       "30": 1.2
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2982,
+      "deadAirMsP90": 2982,
+      "deadAirMsMean": 2964,
+      "replyLatencyMsP50": 970,
+      "replyLatencyMsP90": 2097
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 111.4,
+      "decisionCallsPerCallRecorded": 111.4,
+      "decisionInputTokensPerCallPreHang": 84028,
+      "decisionUsdPer100CallsPreHang": 0.8403,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 203
+     }
+    },
+    "yue/L2": {
+     "calls": 1,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2.7,
+       "10": 2.7,
+       "15": 2.7,
+       "30": 2.7
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2738,
+      "deadAirMsP90": 2738,
+      "deadAirMsMean": 2738,
+      "replyLatencyMsP50": 2514,
+      "replyLatencyMsP90": 2514
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 62,
+      "decisionCallsPerCallRecorded": 62,
+      "decisionInputTokensPerCallPreHang": 34617,
+      "decisionUsdPer100CallsPreHang": 0.3462,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 29,
+      "callSecondsRecordedTotal": 29
+     }
+    },
+    "zh/L1": {
+     "calls": 301,
+     "algorithm": {
+      "right": 215,
+      "early": 0,
+      "missed": 6,
+      "ambiguous": 11,
+      "quiet": 69,
+      "precision": 100,
+      "recall": 97.3,
+      "cost": 6,
+      "costPerCall": 0.02
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 2,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 8.8,
+      "callerSecondsPerCall": {
+       "5": 2.2,
+       "10": 2.3,
+       "15": 2.4,
+       "30": 2.7
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2891,
+      "deadAirMsP90": 3898,
+      "deadAirMsMean": 3000,
+      "replyLatencyMsP50": 857,
+      "replyLatencyMsP90": 1968
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 101,
+      "decisionCallsPerCallRecorded": 101.5,
+      "decisionInputTokensPerCallPreHang": 57138,
+      "decisionUsdPer100CallsPreHang": 0.5714,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 12702
+     }
+    },
+    "zh/L2": {
+     "calls": 71,
+     "algorithm": {
+      "right": 47,
+      "early": 3,
+      "missed": 17,
+      "ambiguous": 0,
+      "quiet": 4,
+      "precision": 94,
+      "recall": 72.3,
+      "cost": 47,
+      "costPerCall": 0.662
+     },
+     "product": {
+      "interruptedPer100Calls": 4.2,
+      "manualHangUpsPer100Calls": 23.9,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 8.5,
+      "callerSecondsPerCall": {
+       "5": 5.3,
+       "10": 8.6,
+       "15": 11.9,
+       "30": 21.9
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2892,
+      "deadAirMsP90": 4056,
+      "deadAirMsMean": 3010,
+      "replyLatencyMsP50": 753,
+      "replyLatencyMsP90": 1881
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 108.2,
+      "decisionCallsPerCallRecorded": 109.5,
+      "decisionInputTokensPerCallPreHang": 57543,
+      "decisionUsdPer100CallsPreHang": 0.5754,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 44,
+      "callSecondsRecordedTotal": 3175
+     }
+    },
+    "zh/L3": {
+     "calls": 50,
+     "algorithm": {
+      "right": 1,
+      "early": 6,
+      "missed": 42,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 14.3,
+      "recall": 2.2,
+      "cost": 102,
+      "costPerCall": 2.04
+     },
+     "product": {
+      "interruptedPer100Calls": 12,
+      "manualHangUpsPer100Calls": 84,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 10.3,
+       "10": 20.5,
+       "15": 30.7,
+       "30": 61.3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 4339,
+      "deadAirMsP90": 4339,
+      "deadAirMsMean": 4339,
+      "replyLatencyMsP50": 854,
+      "replyLatencyMsP90": 2234
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 83.3,
+      "decisionCallsPerCallRecorded": 87.3,
+      "decisionInputTokensPerCallPreHang": 41672,
+      "decisionUsdPer100CallsPreHang": 0.4167,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 1963
+     }
+    }
+   },
+   "byLanguageAndKind": {
+    "ar/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.2,
+       "10": 1.2,
+       "15": 1.2,
+       "30": 1.2
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2904,
+      "deadAirMsP90": 2904,
+      "deadAirMsMean": 2326,
+      "replyLatencyMsP50": 1327,
+      "replyLatencyMsP90": 2637
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 66.8,
+      "decisionCallsPerCallRecorded": 66.8,
+      "decisionInputTokensPerCallPreHang": 53156,
+      "decisionUsdPer100CallsPreHang": 0.5316,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 43,
+      "callSecondsRecordedTotal": 158
+     }
+    },
+    "ar/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 0.7,
+       "10": 0.7,
+       "15": 0.7,
+       "30": 0.7
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 1449,
+      "deadAirMsP90": 1449,
+      "deadAirMsMean": 1449,
+      "replyLatencyMsP50": 1100,
+      "replyLatencyMsP90": 1692
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 51.5,
+      "decisionCallsPerCallRecorded": 51.5,
+      "decisionInputTokensPerCallPreHang": 46287,
+      "decisionUsdPer100CallsPreHang": 0.4629,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 35,
+      "callSecondsRecordedTotal": 63
+     }
+    },
+    "en-SG/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.4,
+       "10": 1.4,
+       "15": 1.4,
+       "30": 1.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 3037,
+      "deadAirMsP90": 3037,
+      "deadAirMsMean": 2854,
+      "replyLatencyMsP50": 825,
+      "replyLatencyMsP90": 1773
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 68,
+      "decisionCallsPerCallRecorded": 68,
+      "decisionInputTokensPerCallPreHang": 54122,
+      "decisionUsdPer100CallsPreHang": 0.5412,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 36,
+      "callSecondsRecordedTotal": 142
+     }
+    },
+    "en-SG/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.3,
+       "10": 1.3,
+       "15": 1.3,
+       "30": 1.3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2553,
+      "deadAirMsP90": 2553,
+      "deadAirMsMean": 2553,
+      "replyLatencyMsP50": 1787,
+      "replyLatencyMsP90": 2522
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 46,
+      "decisionCallsPerCallRecorded": 46,
+      "decisionInputTokensPerCallPreHang": 48950,
+      "decisionUsdPer100CallsPreHang": 0.4895,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 26,
+      "callSecondsRecordedTotal": 51
+     }
+    },
+    "en/multi": {
+     "calls": 33,
+     "algorithm": {
+      "right": 6,
+      "early": 0,
+      "missed": 10,
+      "ambiguous": 1,
+      "quiet": 16,
+      "precision": 100,
+      "recall": 37.5,
+      "cost": 10,
+      "costPerCall": 0.303
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 30.3,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2.1,
+       "10": 3.6,
+       "15": 5.1,
+       "30": 9.7
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2950,
+      "deadAirMsP90": 3987,
+      "deadAirMsMean": 3149,
+      "replyLatencyMsP50": 1077,
+      "replyLatencyMsP90": 1915
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 61.8,
+      "decisionCallsPerCallRecorded": 62.2,
+      "decisionInputTokensPerCallPreHang": 34485,
+      "decisionUsdPer100CallsPreHang": 0.3448,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 36,
+      "callSecondsRecordedTotal": 1188
+     }
+    },
+    "en/single": {
+     "calls": 32,
+     "algorithm": {
+      "right": 28,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 4,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 3.6,
+      "callerSecondsPerCall": {
+       "5": 2.6,
+       "10": 2.6,
+       "15": 2.6,
+       "30": 2.6
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2911,
+      "deadAirMsP90": 3097,
+      "deadAirMsMean": 2934,
+      "replyLatencyMsP50": 1057,
+      "replyLatencyMsP90": 2464
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 77.5,
+      "decisionCallsPerCallRecorded": 77.6,
+      "decisionInputTokensPerCallPreHang": 54532,
+      "decisionUsdPer100CallsPreHang": 0.5453,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 44,
+      "callSecondsRecordedTotal": 1429
+     }
+    },
+    "fr/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.3,
+       "10": 1.3,
+       "15": 1.3,
+       "30": 1.3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2890,
+      "deadAirMsP90": 2890,
+      "deadAirMsMean": 2521,
+      "replyLatencyMsP50": 1011,
+      "replyLatencyMsP90": 2976
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 58.3,
+      "decisionCallsPerCallRecorded": 58.3,
+      "decisionInputTokensPerCallPreHang": 50804,
+      "decisionUsdPer100CallsPreHang": 0.508,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 35,
+      "callSecondsRecordedTotal": 134
+     }
+    },
+    "fr/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.3,
+       "10": 1.3,
+       "15": 1.3,
+       "30": 1.3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2638,
+      "deadAirMsP90": 2638,
+      "deadAirMsMean": 2638,
+      "replyLatencyMsP50": 729,
+      "replyLatencyMsP90": 1661
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 83.5,
+      "decisionCallsPerCallRecorded": 83.5,
+      "decisionInputTokensPerCallPreHang": 58166,
+      "decisionUsdPer100CallsPreHang": 0.5817,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 35,
+      "callSecondsRecordedTotal": 65
+     }
+    },
+    "ja/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 50,
+      "cost": 1,
+      "costPerCall": 0.25
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 25,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 3,
+       "10": 4.3,
+       "15": 5.5,
+       "30": 9.3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 7029,
+      "deadAirMsP90": 7029,
+      "deadAirMsMean": 7029,
+      "replyLatencyMsP50": 1032,
+      "replyLatencyMsP90": 1350
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 96.8,
+      "decisionCallsPerCallRecorded": 96.8,
+      "decisionInputTokensPerCallPreHang": 77869,
+      "decisionUsdPer100CallsPreHang": 0.7787,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 44,
+      "callSecondsRecordedTotal": 174
+     }
+    },
+    "ja/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 0,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": null,
+      "recall": 0,
+      "cost": 1,
+      "costPerCall": 0.5
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 50,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": null,
+      "callerSecondsPerCall": {
+       "5": 2.5,
+       "10": 5,
+       "15": 7.5,
+       "30": 15
+      }
+     },
+     "latency": {
+      "deadAirMsP50": null,
+      "deadAirMsP90": null,
+      "deadAirMsMean": null,
+      "replyLatencyMsP50": 1286,
+      "replyLatencyMsP90": 1838
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 88,
+      "decisionCallsPerCallRecorded": 88,
+      "decisionInputTokensPerCallPreHang": 67931,
+      "decisionUsdPer100CallsPreHang": 0.6793,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 36,
+      "callSecondsRecordedTotal": 67
+     }
+    },
+    "ko/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 50,
+      "cost": 1,
+      "costPerCall": 0.25
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 25,
+      "externalAgentErrorPer100Calls": 50,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2.1,
+       "10": 3.4,
+       "15": 4.6,
+       "30": 8.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 3547,
+      "deadAirMsP90": 3547,
+      "deadAirMsMean": 3547,
+      "replyLatencyMsP50": 1220,
+      "replyLatencyMsP90": 2550
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 86.3,
+      "decisionCallsPerCallRecorded": 86.3,
+      "decisionInputTokensPerCallPreHang": 70465,
+      "decisionUsdPer100CallsPreHang": 0.7047,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 45,
+      "callSecondsRecordedTotal": 165
+     }
+    },
+    "ko/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.5,
+       "10": 1.5,
+       "15": 1.5,
+       "30": 1.5
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2972,
+      "deadAirMsP90": 2972,
+      "deadAirMsMean": 2972,
+      "replyLatencyMsP50": 857,
+      "replyLatencyMsP90": 1341
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 93,
+      "decisionCallsPerCallRecorded": 93,
+      "decisionInputTokensPerCallPreHang": 66992,
+      "decisionUsdPer100CallsPreHang": 0.6699,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 39,
+      "callSecondsRecordedTotal": 68
+     }
+    },
+    "ms/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 50,
+      "cost": 1,
+      "costPerCall": 0.25
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 25,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.9,
+       "10": 3.2,
+       "15": 4.4,
+       "30": 8.2
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2605,
+      "deadAirMsP90": 2605,
+      "deadAirMsMean": 2605,
+      "replyLatencyMsP50": 1483,
+      "replyLatencyMsP90": 1836
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 70.8,
+      "decisionCallsPerCallRecorded": 70.8,
+      "decisionInputTokensPerCallPreHang": 54397,
+      "decisionUsdPer100CallsPreHang": 0.544,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 42,
+      "callSecondsRecordedTotal": 161
+     }
+    },
+    "ms/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 0.7,
+       "10": 0.7,
+       "15": 0.7,
+       "30": 0.7
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 1310,
+      "deadAirMsP90": 1310,
+      "deadAirMsMean": 1310,
+      "replyLatencyMsP50": 380,
+      "replyLatencyMsP90": 1389
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 73.5,
+      "decisionCallsPerCallRecorded": 73.5,
+      "decisionInputTokensPerCallPreHang": 56516,
+      "decisionUsdPer100CallsPreHang": 0.5652,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 73
+     }
+    },
+    "ru/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 50,
+      "cost": 1,
+      "costPerCall": 0.25
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 25,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2,
+       "10": 3.2,
+       "15": 4.5,
+       "30": 8.2
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2982,
+      "deadAirMsP90": 2982,
+      "deadAirMsMean": 2982,
+      "replyLatencyMsP50": 910,
+      "replyLatencyMsP90": 2004
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 62.5,
+      "decisionCallsPerCallRecorded": 62.5,
+      "decisionInputTokensPerCallPreHang": 48588,
+      "decisionUsdPer100CallsPreHang": 0.4859,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 45,
+      "callSecondsRecordedTotal": 166
+     }
+    },
+    "ru/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.5,
+       "10": 1.5,
+       "15": 1.5,
+       "30": 1.5
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2914,
+      "deadAirMsP90": 2914,
+      "deadAirMsMean": 2914,
+      "replyLatencyMsP50": 1568,
+      "replyLatencyMsP90": 2039
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 65,
+      "decisionCallsPerCallRecorded": 65,
+      "decisionInputTokensPerCallPreHang": 50416,
+      "decisionUsdPer100CallsPreHang": 0.5042,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 37,
+      "callSecondsRecordedTotal": 68
+     }
+    },
+    "yue/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.4,
+       "10": 1.4,
+       "15": 1.4,
+       "30": 1.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2945,
+      "deadAirMsP90": 2945,
+      "deadAirMsMean": 2842,
+      "replyLatencyMsP50": 1444,
+      "replyLatencyMsP90": 2514
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 104.5,
+      "decisionCallsPerCallRecorded": 104.5,
+      "decisionInputTokensPerCallPreHang": 72463,
+      "decisionUsdPer100CallsPreHang": 0.7246,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 42,
+      "callSecondsRecordedTotal": 164
+     }
+    },
+    "yue/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.5,
+       "10": 1.5,
+       "15": 1.5,
+       "30": 1.5
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2982,
+      "deadAirMsP90": 2982,
+      "deadAirMsMean": 2982,
+      "replyLatencyMsP50": 556,
+      "replyLatencyMsP90": 1201
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 100.5,
+      "decisionCallsPerCallRecorded": 100.5,
+      "decisionInputTokensPerCallPreHang": 82454,
+      "decisionUsdPer100CallsPreHang": 0.8245,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 68
+     }
+    },
+    "zh/multi": {
+     "calls": 108,
+     "algorithm": {
+      "right": 23,
+      "early": 8,
+      "missed": 19,
+      "ambiguous": 2,
+      "quiet": 56,
+      "precision": 74.2,
+      "recall": 51.1,
+      "cost": 99,
+      "costPerCall": 0.917
+     },
+     "product": {
+      "interruptedPer100Calls": 7.4,
+      "manualHangUpsPer100Calls": 17.6,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 5.1,
+       "10": 9.7,
+       "15": 14.3,
+       "30": 28.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2684,
+      "deadAirMsP90": 2995,
+      "deadAirMsMean": 2612,
+      "replyLatencyMsP50": 823,
+      "replyLatencyMsP90": 1854
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 108,
+      "decisionCallsPerCallRecorded": 110.5,
+      "decisionInputTokensPerCallPreHang": 51539,
+      "decisionUsdPer100CallsPreHang": 0.5154,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 46,
+      "callSecondsRecordedTotal": 5067
+     }
+    },
+    "zh/single": {
+     "calls": 314,
+     "algorithm": {
+      "right": 240,
+      "early": 1,
+      "missed": 46,
+      "ambiguous": 9,
+      "quiet": 18,
+      "precision": 99.6,
+      "recall": 83.6,
+      "cost": 56,
+      "costPerCall": 0.178
+     },
+     "product": {
+      "interruptedPer100Calls": 0.3,
+      "manualHangUpsPer100Calls": 14.6,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 9.6,
+      "callerSecondsPerCall": {
+       "5": 3.2,
+       "10": 4.1,
+       "15": 5,
+       "30": 7.7
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2905,
+      "deadAirMsP90": 4042,
+      "deadAirMsMean": 3044,
+      "replyLatencyMsP50": 854,
+      "replyLatencyMsP90": 2011
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 97.4,
+      "decisionCallsPerCallRecorded": 98,
+      "decisionInputTokensPerCallPreHang": 56693,
+      "decisionUsdPer100CallsPreHang": 0.5669,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 12773
+     }
+    }
+   },
+   "byUserClass": {
+    "external_agent": {
+     "calls": 20,
+     "algorithm": {
+      "right": 9,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 10,
+      "precision": 100,
+      "recall": 90,
+      "cost": 1,
+      "costPerCall": 0.05
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 5,
+      "externalAgentErrorPer100Calls": 5,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.7,
+       "10": 1.9,
+       "15": 2.2,
+       "30": 2.9
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2904,
+      "deadAirMsP90": 7029,
+      "deadAirMsMean": 3196,
+      "replyLatencyMsP50": 910,
+      "replyLatencyMsP90": 1953
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 86.3,
+      "decisionCallsPerCallRecorded": 86.3,
+      "decisionInputTokensPerCallPreHang": 76760,
+      "decisionUsdPer100CallsPreHang": 0.7676,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 43,
+      "callSecondsRecordedTotal": 870
+     }
+    },
+    "human": {
+     "calls": 515,
+     "algorithm": {
+      "right": 307,
+      "early": 9,
+      "missed": 79,
+      "ambiguous": 12,
+      "quiet": 108,
+      "precision": 97.2,
+      "recall": 78.7,
+      "cost": 169,
+      "costPerCall": 0.328
+     },
+     "product": {
+      "interruptedPer100Calls": 1.7,
+      "manualHangUpsPer100Calls": 15.3,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 7.8,
+      "callerSecondsPerCall": {
+       "5": 3.4,
+       "10": 5.1,
+       "15": 6.7,
+       "30": 11.6
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2892,
+      "deadAirMsP90": 3898,
+      "deadAirMsMean": 2987,
+      "replyLatencyMsP50": 876,
+      "replyLatencyMsP90": 1997
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 94.5,
+      "decisionCallsPerCallRecorded": 95.5,
+      "decisionInputTokensPerCallPreHang": 53589,
+      "decisionUsdPer100CallsPreHang": 0.5359,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 21374
+     }
+    }
+   },
+   "solvability": {
+    "ar/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 80
+    },
+    "ar/L2": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 0
+    },
+    "en-SG/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 80
+    },
+    "en-SG/L2": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 0
+    },
+    "en/L1": {
+     "calls": 53,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 1,
+     "errorRatePct": 1.9,
+     "solved": false,
+     "lowDiscriminationPct": 86.8
+    },
+    "en/L2": {
+     "calls": 6,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 3,
+     "errorRatePct": 50,
+     "solved": false,
+     "lowDiscriminationPct": 0
+    },
+    "en/L3": {
+     "calls": 6,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 6,
+     "errorRatePct": 100,
+     "solved": false,
+     "lowDiscriminationPct": 33.3
+    },
+    "fr/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 100
+    },
+    "fr/L2": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 0
+    },
+    "ja/L1": {
+     "calls": 4,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 100
+    },
+    "ja/L2": {
+     "calls": 2,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 2,
+     "errorRatePct": 100,
+     "solved": false,
+     "lowDiscriminationPct": 0
+    },
+    "ko/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 1,
+     "errorRatePct": 20,
+     "solved": false,
+     "lowDiscriminationPct": 80
+    },
+    "ko/L2": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 0
+    },
+    "ms/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 100
+    },
+    "ms/L3": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 1,
+     "errorRatePct": 100,
+     "solved": false,
+     "lowDiscriminationPct": 0
+    },
+    "ru/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 80
+    },
+    "ru/L3": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 1,
+     "errorRatePct": 100,
+     "solved": false,
+     "lowDiscriminationPct": 0
+    },
+    "yue/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 100
+    },
+    "yue/L2": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 0
+    },
+    "zh/L1": {
+     "calls": 301,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 6,
+     "errorRatePct": 2,
+     "solved": false,
+     "lowDiscriminationPct": 77.1
+    },
+    "zh/L2": {
+     "calls": 71,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 20,
+     "errorRatePct": 28.2,
+     "solved": false,
+     "lowDiscriminationPct": 0
+    },
+    "zh/L3": {
+     "calls": 50,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 48,
+     "errorRatePct": 96,
+     "solved": false,
+     "lowDiscriminationPct": 68
+    }
+   }
+  },
+  "candidate": {
+   "all": {
+    "calls": 535,
+    "algorithm": {
+     "right": 329,
+     "early": 8,
+     "missed": 68,
+     "ambiguous": 12,
+     "quiet": 118,
+     "precision": 97.6,
+     "recall": 82.3,
+     "cost": 148,
+     "costPerCall": 0.277
+    },
+    "product": {
+     "interruptedPer100Calls": 1.5,
+     "manualHangUpsPer100Calls": 12.7,
+     "externalAgentErrorPer100Calls": 5,
+     "modelReplyCutPer100Hangups": 7.6,
+     "callerSecondsPerCall": {
+      "5": 3.1,
+      "10": 4.5,
+      "15": 5.9,
+      "30": 10.1
+     }
+    },
+    "latency": {
+     "deadAirMsP50": 2717,
+     "deadAirMsP90": 3788,
+     "deadAirMsMean": 2857,
+     "replyLatencyMsP50": 876,
+     "replyLatencyMsP90": 1987
+    },
+    "resources": {
+     "decisionCallsPerCallPreHang": 94.2,
+     "decisionCallsPerCallRecorded": 95.1,
+     "decisionInputTokensPerCallPreHang": 60240,
+     "decisionUsdPer100CallsPreHang": 0.6024,
+     "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+     "callSecondsRecordedP50": 40,
+     "callSecondsRecordedTotal": 22244
+    }
+   },
+   "byLanguage": {
+    "ar": {
+     "calls": 6,
+     "algorithm": {
+      "right": 3,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 0.9,
+       "10": 0.9,
+       "15": 0.9,
+       "30": 0.9
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 1748,
+      "deadAirMsP90": 2504,
+      "deadAirMsMean": 1850,
+      "replyLatencyMsP50": 1100,
+      "replyLatencyMsP90": 1692
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 61.7,
+      "decisionCallsPerCallRecorded": 61.7,
+      "decisionInputTokensPerCallPreHang": 58105,
+      "decisionUsdPer100CallsPreHang": 0.5811,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 43,
+      "callSecondsRecordedTotal": 221
+     }
+    },
+    "en": {
+     "calls": 65,
+     "algorithm": {
+      "right": 37,
+      "early": 0,
+      "missed": 7,
+      "ambiguous": 1,
+      "quiet": 20,
+      "precision": 100,
+      "recall": 84.1,
+      "cost": 7,
+      "costPerCall": 0.108
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 10.8,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 2.7,
+      "callerSecondsPerCall": {
+       "5": 2.1,
+       "10": 2.6,
+       "15": 3.2,
+       "30": 4.8
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2715,
+      "deadAirMsP90": 2942,
+      "deadAirMsMean": 2756,
+      "replyLatencyMsP50": 1060,
+      "replyLatencyMsP90": 2116
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 69.5,
+      "decisionCallsPerCallRecorded": 69.7,
+      "decisionInputTokensPerCallPreHang": 49605,
+      "decisionUsdPer100CallsPreHang": 0.496,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 37,
+      "callSecondsRecordedTotal": 2617
+     }
+    },
+    "en-SG": {
+     "calls": 6,
+     "algorithm": {
+      "right": 3,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 33.3,
+      "callerSecondsPerCall": {
+       "5": 1.1,
+       "10": 1.1,
+       "15": 1.1,
+       "30": 1.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2271,
+      "deadAirMsP90": 2403,
+      "deadAirMsMean": 2266,
+      "replyLatencyMsP50": 1544,
+      "replyLatencyMsP90": 1787
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 60.3,
+      "decisionCallsPerCallRecorded": 60.7,
+      "decisionInputTokensPerCallPreHang": 59924,
+      "decisionUsdPer100CallsPreHang": 0.5992,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 32,
+      "callSecondsRecordedTotal": 193
+     }
+    },
+    "fr": {
+     "calls": 6,
+     "algorithm": {
+      "right": 3,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.1,
+       "10": 1.1,
+       "15": 1.1,
+       "30": 1.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2488,
+      "deadAirMsP90": 2490,
+      "deadAirMsMean": 2243,
+      "replyLatencyMsP50": 893,
+      "replyLatencyMsP90": 1953
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 66.7,
+      "decisionCallsPerCallRecorded": 66.7,
+      "decisionInputTokensPerCallPreHang": 60764,
+      "decisionUsdPer100CallsPreHang": 0.6076,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 35,
+      "callSecondsRecordedTotal": 199
+     }
+    },
+    "ja": {
+     "calls": 6,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 66.7,
+      "cost": 1,
+      "costPerCall": 0.167
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 16.7,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2.5,
+       "10": 3.3,
+       "15": 4.1,
+       "30": 6.6
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 7029,
+      "deadAirMsP90": 7029,
+      "deadAirMsMean": 4896,
+      "replyLatencyMsP50": 1032,
+      "replyLatencyMsP90": 1350
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 93.8,
+      "decisionCallsPerCallRecorded": 93.8,
+      "decisionInputTokensPerCallPreHang": 84930,
+      "decisionUsdPer100CallsPreHang": 0.8493,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 36,
+      "callSecondsRecordedTotal": 241
+     }
+    },
+    "ko": {
+     "calls": 6,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 66.7,
+      "cost": 1,
+      "costPerCall": 0.167
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 16.7,
+      "externalAgentErrorPer100Calls": 50,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.9,
+       "10": 2.8,
+       "15": 3.6,
+       "30": 6.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 3547,
+      "deadAirMsP90": 3547,
+      "deadAirMsMean": 3260,
+      "replyLatencyMsP50": 1134,
+      "replyLatencyMsP90": 1455
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 88.5,
+      "decisionCallsPerCallRecorded": 88.5,
+      "decisionInputTokensPerCallPreHang": 78908,
+      "decisionUsdPer100CallsPreHang": 0.7891,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 233
+     }
+    },
+    "ms": {
+     "calls": 6,
+     "algorithm": {
+      "right": 3,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1,
+       "10": 1,
+       "15": 1,
+       "30": 1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2405,
+      "deadAirMsP90": 2605,
+      "deadAirMsMean": 2057,
+      "replyLatencyMsP50": 949,
+      "replyLatencyMsP90": 1575
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 71.5,
+      "decisionCallsPerCallRecorded": 71.7,
+      "decisionInputTokensPerCallPreHang": 62645,
+      "decisionUsdPer100CallsPreHang": 0.6265,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 234
+     }
+    },
+    "ru": {
+     "calls": 6,
+     "algorithm": {
+      "right": 3,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.3,
+       "10": 1.3,
+       "15": 1.3,
+       "30": 1.3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2582,
+      "deadAirMsP90": 2764,
+      "deadAirMsMean": 2628,
+      "replyLatencyMsP50": 910,
+      "replyLatencyMsP90": 2004
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 63.3,
+      "decisionCallsPerCallRecorded": 63.3,
+      "decisionInputTokensPerCallPreHang": 56029,
+      "decisionUsdPer100CallsPreHang": 0.5603,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 234
+     }
+    },
+    "yue": {
+     "calls": 6,
+     "algorithm": {
+      "right": 3,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.4,
+       "10": 1.4,
+       "15": 1.4,
+       "30": 1.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2738,
+      "deadAirMsP90": 2945,
+      "deadAirMsMean": 2755,
+      "replyLatencyMsP50": 970,
+      "replyLatencyMsP90": 2097
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 103.2,
+      "decisionCallsPerCallRecorded": 103.2,
+      "decisionInputTokensPerCallPreHang": 85840,
+      "decisionUsdPer100CallsPreHang": 0.8584,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 232
+     }
+    },
+    "zh": {
+     "calls": 422,
+     "algorithm": {
+      "right": 270,
+      "early": 8,
+      "missed": 59,
+      "ambiguous": 11,
+      "quiet": 74,
+      "precision": 97.1,
+      "recall": 81.3,
+      "cost": 139,
+      "costPerCall": 0.329
+     },
+     "product": {
+      "interruptedPer100Calls": 1.9,
+      "manualHangUpsPer100Calls": 14,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 8.5,
+      "callerSecondsPerCall": {
+       "5": 3.5,
+       "10": 5.1,
+       "15": 6.8,
+       "30": 11.7
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2735,
+      "deadAirMsP90": 3895,
+      "deadAirMsMean": 2889,
+      "replyLatencyMsP50": 840,
+      "replyLatencyMsP90": 1972
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 100.1,
+      "decisionCallsPerCallRecorded": 101.2,
+      "decisionInputTokensPerCallPreHang": 60951,
+      "decisionUsdPer100CallsPreHang": 0.6095,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 17840
+     }
+    }
+   },
+   "byDifficulty": {
+    "L1": {
+     "calls": 393,
+     "algorithm": {
+      "right": 260,
+      "early": 0,
+      "missed": 8,
+      "ambiguous": 12,
+      "quiet": 113,
+      "precision": 100,
+      "recall": 97,
+      "cost": 8,
+      "costPerCall": 0.02
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 2,
+      "externalAgentErrorPer100Calls": 5,
+      "modelReplyCutPer100Hangups": 7.7,
+      "callerSecondsPerCall": {
+       "5": 2,
+       "10": 2.1,
+       "15": 2.2,
+       "30": 2.5
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2727,
+      "deadAirMsP90": 3758,
+      "deadAirMsMean": 2860,
+      "replyLatencyMsP50": 891,
+      "replyLatencyMsP90": 1997
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 94.9,
+      "decisionCallsPerCallRecorded": 95.3,
+      "decisionInputTokensPerCallPreHang": 62902,
+      "decisionUsdPer100CallsPreHang": 0.629,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 16398
+     }
+    },
+    "L2": {
+     "calls": 84,
+     "algorithm": {
+      "right": 59,
+      "early": 3,
+      "missed": 18,
+      "ambiguous": 0,
+      "quiet": 4,
+      "precision": 95.2,
+      "recall": 75.6,
+      "cost": 48,
+      "costPerCall": 0.571
+     },
+     "product": {
+      "interruptedPer100Calls": 3.6,
+      "manualHangUpsPer100Calls": 21.4,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 8.5,
+      "callerSecondsPerCall": {
+       "5": 4.9,
+       "10": 7.7,
+       "15": 10.6,
+       "30": 19.2
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2698,
+      "deadAirMsP90": 4024,
+      "deadAirMsMean": 2874,
+      "replyLatencyMsP50": 802,
+      "replyLatencyMsP90": 1901
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 101.3,
+      "decisionCallsPerCallRecorded": 102.4,
+      "decisionInputTokensPerCallPreHang": 59177,
+      "decisionUsdPer100CallsPreHang": 0.5918,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 3616
+     }
+    },
+    "L3": {
+     "calls": 58,
+     "algorithm": {
+      "right": 10,
+      "early": 5,
+      "missed": 42,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 66.7,
+      "recall": 18.5,
+      "cost": 92,
+      "costPerCall": 1.586
+     },
+     "product": {
+      "interruptedPer100Calls": 8.6,
+      "manualHangUpsPer100Calls": 72.4,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 8.4,
+       "10": 16.3,
+       "15": 24.3,
+       "30": 48
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2537,
+      "deadAirMsP90": 4189,
+      "deadAirMsMean": 2660,
+      "replyLatencyMsP50": 913,
+      "replyLatencyMsP90": 2107
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 79.6,
+      "decisionCallsPerCallRecorded": 83.1,
+      "decisionInputTokensPerCallPreHang": 43742,
+      "decisionUsdPer100CallsPreHang": 0.4374,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 39,
+      "callSecondsRecordedTotal": 2230
+     }
+    }
+   },
+   "byLanguageAndDifficulty": {
+    "ar/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 0.8,
+       "10": 0.8,
+       "15": 0.8,
+       "30": 0.8
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2504,
+      "deadAirMsP90": 2504,
+      "deadAirMsMean": 1902,
+      "replyLatencyMsP50": 1100,
+      "replyLatencyMsP90": 1692
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 65,
+      "decisionCallsPerCallRecorded": 65,
+      "decisionInputTokensPerCallPreHang": 63703,
+      "decisionUsdPer100CallsPreHang": 0.637,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 43,
+      "callSecondsRecordedTotal": 193
+     }
+    },
+    "ar/L2": {
+     "calls": 1,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.7,
+       "10": 1.7,
+       "15": 1.7,
+       "30": 1.7
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 1748,
+      "deadAirMsP90": 1748,
+      "deadAirMsMean": 1748,
+      "replyLatencyMsP50": 2637,
+      "replyLatencyMsP90": 2637
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 45,
+      "decisionCallsPerCallRecorded": 45,
+      "decisionInputTokensPerCallPreHang": 30118,
+      "decisionUsdPer100CallsPreHang": 0.3012,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 28,
+      "callSecondsRecordedTotal": 28
+     }
+    },
+    "en-SG/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 0.9,
+       "10": 0.9,
+       "15": 0.9,
+       "30": 0.9
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2403,
+      "deadAirMsP90": 2403,
+      "deadAirMsMean": 2337,
+      "replyLatencyMsP50": 1081,
+      "replyLatencyMsP90": 2522
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 61.6,
+      "decisionCallsPerCallRecorded": 61.6,
+      "decisionInputTokensPerCallPreHang": 65259,
+      "decisionUsdPer100CallsPreHang": 0.6526,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 32,
+      "callSecondsRecordedTotal": 161
+     }
+    },
+    "en-SG/L2": {
+     "calls": 1,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 100,
+      "callerSecondsPerCall": {
+       "5": 2.1,
+       "10": 2.1,
+       "15": 2.1,
+       "30": 2.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2123,
+      "deadAirMsP90": 2123,
+      "deadAirMsMean": 2123,
+      "replyLatencyMsP50": 1773,
+      "replyLatencyMsP90": 1773
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 54,
+      "decisionCallsPerCallRecorded": 56,
+      "decisionInputTokensPerCallPreHang": 33252,
+      "decisionUsdPer100CallsPreHang": 0.3325,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 32,
+      "callSecondsRecordedTotal": 32
+     }
+    },
+    "en/L1": {
+     "calls": 53,
+     "algorithm": {
+      "right": 31,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 1,
+      "quiet": 20,
+      "precision": 100,
+      "recall": 96.9,
+      "cost": 1,
+      "costPerCall": 0.019
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 1.9,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 3.2,
+      "callerSecondsPerCall": {
+       "5": 1.7,
+       "10": 1.8,
+       "15": 1.9,
+       "30": 2.2
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2720,
+      "deadAirMsP90": 2860,
+      "deadAirMsMean": 2752,
+      "replyLatencyMsP50": 1035,
+      "replyLatencyMsP90": 2312
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 71.4,
+      "decisionCallsPerCallRecorded": 71.7,
+      "decisionInputTokensPerCallPreHang": 53619,
+      "decisionUsdPer100CallsPreHang": 0.5362,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 39,
+      "callSecondsRecordedTotal": 2183
+     }
+    },
+    "en/L2": {
+     "calls": 6,
+     "algorithm": {
+      "right": 4,
+      "early": 0,
+      "missed": 2,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 66.7,
+      "cost": 2,
+      "costPerCall": 0.333
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 33.3,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 3.6,
+       "10": 5.2,
+       "15": 6.9,
+       "30": 11.9
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2691,
+      "deadAirMsP90": 3576,
+      "deadAirMsMean": 2858,
+      "replyLatencyMsP50": 1301,
+      "replyLatencyMsP90": 1982
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 66.3,
+      "decisionCallsPerCallRecorded": 66.3,
+      "decisionInputTokensPerCallPreHang": 33101,
+      "decisionUsdPer100CallsPreHang": 0.331,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 42,
+      "callSecondsRecordedTotal": 232
+     }
+    },
+    "en/L3": {
+     "calls": 6,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 4,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 33.3,
+      "cost": 4,
+      "costPerCall": 0.667
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 66.7,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 4.2,
+       "10": 7.5,
+       "15": 10.9,
+       "30": 20.9
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2756,
+      "deadAirMsP90": 2756,
+      "deadAirMsMean": 2625,
+      "replyLatencyMsP50": 1201,
+      "replyLatencyMsP90": 1615
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 56.2,
+      "decisionCallsPerCallRecorded": 56.2,
+      "decisionInputTokensPerCallPreHang": 30652,
+      "decisionUsdPer100CallsPreHang": 0.3065,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 33,
+      "callSecondsRecordedTotal": 202
+     }
+    },
+    "fr/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 0.8,
+       "10": 0.8,
+       "15": 0.8,
+       "30": 0.8
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2488,
+      "deadAirMsP90": 2488,
+      "deadAirMsMean": 2120,
+      "replyLatencyMsP50": 839,
+      "replyLatencyMsP90": 2976
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 71.6,
+      "decisionCallsPerCallRecorded": 71.6,
+      "decisionInputTokensPerCallPreHang": 66489,
+      "decisionUsdPer100CallsPreHang": 0.6649,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 35,
+      "callSecondsRecordedTotal": 175
+     }
+    },
+    "fr/L2": {
+     "calls": 1,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2.5,
+       "10": 2.5,
+       "15": 2.5,
+       "30": 2.5
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2490,
+      "deadAirMsP90": 2490,
+      "deadAirMsMean": 2490,
+      "replyLatencyMsP50": 1537,
+      "replyLatencyMsP90": 1537
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 42,
+      "decisionCallsPerCallRecorded": 42,
+      "decisionInputTokensPerCallPreHang": 32139,
+      "decisionUsdPer100CallsPreHang": 0.3214,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 24,
+      "callSecondsRecordedTotal": 24
+     }
+    },
+    "ja/L1": {
+     "calls": 4,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.8,
+       "10": 1.8,
+       "15": 1.8,
+       "30": 1.8
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 7029,
+      "deadAirMsP90": 7029,
+      "deadAirMsMean": 7029,
+      "replyLatencyMsP50": 1147,
+      "replyLatencyMsP90": 1838
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 98.8,
+      "decisionCallsPerCallRecorded": 98.8,
+      "decisionInputTokensPerCallPreHang": 97187,
+      "decisionUsdPer100CallsPreHang": 0.9719,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 44,
+      "callSecondsRecordedTotal": 176
+     }
+    },
+    "ja/L2": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 50,
+      "cost": 1,
+      "costPerCall": 0.5
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 50,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 3.9,
+       "10": 6.4,
+       "15": 8.9,
+       "30": 16.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2762,
+      "deadAirMsP90": 2762,
+      "deadAirMsMean": 2762,
+      "replyLatencyMsP50": 1032,
+      "replyLatencyMsP90": 1286
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 84,
+      "decisionCallsPerCallRecorded": 84,
+      "decisionInputTokensPerCallPreHang": 60416,
+      "decisionUsdPer100CallsPreHang": 0.6042,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 34,
+      "callSecondsRecordedTotal": 65
+     }
+    },
+    "ko/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 50,
+      "cost": 1,
+      "costPerCall": 0.2
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 20,
+      "externalAgentErrorPer100Calls": 50,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.6,
+       "10": 2.6,
+       "15": 3.6,
+       "30": 6.6
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2972,
+      "deadAirMsP90": 2972,
+      "deadAirMsMean": 2972,
+      "replyLatencyMsP50": 877,
+      "replyLatencyMsP90": 1455
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 94.4,
+      "decisionCallsPerCallRecorded": 94.4,
+      "decisionInputTokensPerCallPreHang": 87425,
+      "decisionUsdPer100CallsPreHang": 0.8743,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 202
+     }
+    },
+    "ko/L2": {
+     "calls": 1,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 3.5,
+       "10": 3.5,
+       "15": 3.5,
+       "30": 3.5
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 3547,
+      "deadAirMsP90": 3547,
+      "deadAirMsMean": 3547,
+      "replyLatencyMsP50": 2550,
+      "replyLatencyMsP90": 2550
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 59,
+      "decisionCallsPerCallRecorded": 59,
+      "decisionInputTokensPerCallPreHang": 36322,
+      "decisionUsdPer100CallsPreHang": 0.3632,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 31,
+      "callSecondsRecordedTotal": 31
+     }
+    },
+    "ms/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 0.8,
+       "10": 0.8,
+       "15": 0.8,
+       "30": 0.8
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2605,
+      "deadAirMsP90": 2605,
+      "deadAirMsMean": 1883,
+      "replyLatencyMsP50": 679,
+      "replyLatencyMsP90": 1836
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 72.6,
+      "decisionCallsPerCallRecorded": 72.8,
+      "decisionInputTokensPerCallPreHang": 67226,
+      "decisionUsdPer100CallsPreHang": 0.6723,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 198
+     }
+    },
+    "ms/L3": {
+     "calls": 1,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2.4,
+       "10": 2.4,
+       "15": 2.4,
+       "30": 2.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2405,
+      "deadAirMsP90": 2405,
+      "deadAirMsMean": 2405,
+      "replyLatencyMsP50": 1575,
+      "replyLatencyMsP90": 1575
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 66,
+      "decisionCallsPerCallRecorded": 66,
+      "decisionInputTokensPerCallPreHang": 39741,
+      "decisionUsdPer100CallsPreHang": 0.3974,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 36,
+      "callSecondsRecordedTotal": 36
+     }
+    },
+    "ru/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.1,
+       "10": 1.1,
+       "15": 1.1,
+       "30": 1.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2764,
+      "deadAirMsP90": 2764,
+      "deadAirMsMean": 2673,
+      "replyLatencyMsP50": 910,
+      "replyLatencyMsP90": 2039
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 66.2,
+      "decisionCallsPerCallRecorded": 66.2,
+      "decisionInputTokensPerCallPreHang": 61557,
+      "decisionUsdPer100CallsPreHang": 0.6156,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 205
+     }
+    },
+    "ru/L3": {
+     "calls": 1,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2.5,
+       "10": 2.5,
+       "15": 2.5,
+       "30": 2.5
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2537,
+      "deadAirMsP90": 2537,
+      "deadAirMsMean": 2537,
+      "replyLatencyMsP50": 2004,
+      "replyLatencyMsP90": 2004
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 49,
+      "decisionCallsPerCallRecorded": 49,
+      "decisionInputTokensPerCallPreHang": 28386,
+      "decisionUsdPer100CallsPreHang": 0.2839,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 29,
+      "callSecondsRecordedTotal": 29
+     }
+    },
+    "yue/L1": {
+     "calls": 5,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 3,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.1,
+       "10": 1.1,
+       "15": 1.1,
+       "30": 1.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2945,
+      "deadAirMsP90": 2945,
+      "deadAirMsMean": 2764,
+      "replyLatencyMsP50": 970,
+      "replyLatencyMsP90": 2097
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 111.4,
+      "decisionCallsPerCallRecorded": 111.4,
+      "decisionInputTokensPerCallPreHang": 95295,
+      "decisionUsdPer100CallsPreHang": 0.953,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 203
+     }
+    },
+    "yue/L2": {
+     "calls": 1,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 0,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2.7,
+       "10": 2.7,
+       "15": 2.7,
+       "30": 2.7
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2738,
+      "deadAirMsP90": 2738,
+      "deadAirMsMean": 2738,
+      "replyLatencyMsP50": 2514,
+      "replyLatencyMsP90": 2514
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 62,
+      "decisionCallsPerCallRecorded": 62,
+      "decisionInputTokensPerCallPreHang": 38562,
+      "decisionUsdPer100CallsPreHang": 0.3856,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 29,
+      "callSecondsRecordedTotal": 29
+     }
+    },
+    "zh/L1": {
+     "calls": 301,
+     "algorithm": {
+      "right": 215,
+      "early": 0,
+      "missed": 6,
+      "ambiguous": 11,
+      "quiet": 69,
+      "precision": 100,
+      "recall": 97.3,
+      "cost": 6,
+      "costPerCall": 0.02
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 2,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 8.8,
+      "callerSecondsPerCall": {
+       "5": 2.2,
+       "10": 2.3,
+       "15": 2.4,
+       "30": 2.7
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2747,
+      "deadAirMsP90": 3861,
+      "deadAirMsMean": 2888,
+      "replyLatencyMsP50": 857,
+      "replyLatencyMsP90": 1968
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 101,
+      "decisionCallsPerCallRecorded": 101.5,
+      "decisionInputTokensPerCallPreHang": 62974,
+      "decisionUsdPer100CallsPreHang": 0.6297,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 12702
+     }
+    },
+    "zh/L2": {
+     "calls": 71,
+     "algorithm": {
+      "right": 49,
+      "early": 3,
+      "missed": 15,
+      "ambiguous": 0,
+      "quiet": 4,
+      "precision": 94.2,
+      "recall": 75.4,
+      "cost": 45,
+      "costPerCall": 0.634
+     },
+     "product": {
+      "interruptedPer100Calls": 4.2,
+      "manualHangUpsPer100Calls": 21.1,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 8.2,
+      "callerSecondsPerCall": {
+       "5": 5.2,
+       "10": 8.3,
+       "15": 11.5,
+       "30": 21
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2715,
+      "deadAirMsP90": 4056,
+      "deadAirMsMean": 2913,
+      "replyLatencyMsP50": 753,
+      "replyLatencyMsP90": 1881
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 108.1,
+      "decisionCallsPerCallRecorded": 109.5,
+      "decisionInputTokensPerCallPreHang": 63113,
+      "decisionUsdPer100CallsPreHang": 0.6311,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 44,
+      "callSecondsRecordedTotal": 3175
+     }
+    },
+    "zh/L3": {
+     "calls": 50,
+     "algorithm": {
+      "right": 6,
+      "early": 5,
+      "missed": 38,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 54.5,
+      "recall": 13,
+      "cost": 88,
+      "costPerCall": 1.76
+     },
+     "product": {
+      "interruptedPer100Calls": 10,
+      "manualHangUpsPer100Calls": 76,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 9.1,
+       "10": 17.9,
+       "15": 26.7,
+       "30": 53.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2631,
+      "deadAirMsP90": 4189,
+      "deadAirMsMean": 2735,
+      "replyLatencyMsP50": 854,
+      "replyLatencyMsP90": 2234
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 83.3,
+      "decisionCallsPerCallRecorded": 87.3,
+      "decisionInputTokensPerCallPreHang": 45700,
+      "decisionUsdPer100CallsPreHang": 0.457,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 1963
+     }
+    }
+   },
+   "byLanguageAndKind": {
+    "ar/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.1,
+       "10": 1.1,
+       "15": 1.1,
+       "30": 1.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2504,
+      "deadAirMsP90": 2504,
+      "deadAirMsMean": 2126,
+      "replyLatencyMsP50": 1327,
+      "replyLatencyMsP90": 2637
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 66.8,
+      "decisionCallsPerCallRecorded": 66.8,
+      "decisionInputTokensPerCallPreHang": 60579,
+      "decisionUsdPer100CallsPreHang": 0.6058,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 43,
+      "callSecondsRecordedTotal": 158
+     }
+    },
+    "ar/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 0.6,
+       "10": 0.6,
+       "15": 0.6,
+       "30": 0.6
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 1299,
+      "deadAirMsP90": 1299,
+      "deadAirMsMean": 1299,
+      "replyLatencyMsP50": 1100,
+      "replyLatencyMsP90": 1692
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 51.5,
+      "decisionCallsPerCallRecorded": 51.5,
+      "decisionInputTokensPerCallPreHang": 53158,
+      "decisionUsdPer100CallsPreHang": 0.5316,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 35,
+      "callSecondsRecordedTotal": 63
+     }
+    },
+    "en-SG/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 50,
+      "callerSecondsPerCall": {
+       "5": 1.1,
+       "10": 1.1,
+       "15": 1.1,
+       "30": 1.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2271,
+      "deadAirMsP90": 2271,
+      "deadAirMsMean": 2197,
+      "replyLatencyMsP50": 825,
+      "replyLatencyMsP90": 1773
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 67.5,
+      "decisionCallsPerCallRecorded": 68,
+      "decisionInputTokensPerCallPreHang": 61578,
+      "decisionUsdPer100CallsPreHang": 0.6158,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 36,
+      "callSecondsRecordedTotal": 142
+     }
+    },
+    "en-SG/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.2,
+       "10": 1.2,
+       "15": 1.2,
+       "30": 1.2
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2403,
+      "deadAirMsP90": 2403,
+      "deadAirMsMean": 2403,
+      "replyLatencyMsP50": 1787,
+      "replyLatencyMsP90": 2522
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 46,
+      "decisionCallsPerCallRecorded": 46,
+      "decisionInputTokensPerCallPreHang": 56617,
+      "decisionUsdPer100CallsPreHang": 0.5662,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 26,
+      "callSecondsRecordedTotal": 51
+     }
+    },
+    "en/multi": {
+     "calls": 33,
+     "algorithm": {
+      "right": 9,
+      "early": 0,
+      "missed": 7,
+      "ambiguous": 1,
+      "quiet": 16,
+      "precision": 100,
+      "recall": 56.3,
+      "cost": 7,
+      "costPerCall": 0.212
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 21.2,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.8,
+       "10": 2.9,
+       "15": 4,
+       "30": 7.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2625,
+      "deadAirMsP90": 3837,
+      "deadAirMsMean": 2847,
+      "replyLatencyMsP50": 1077,
+      "replyLatencyMsP90": 1915
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 61.8,
+      "decisionCallsPerCallRecorded": 62.2,
+      "decisionInputTokensPerCallPreHang": 38487,
+      "decisionUsdPer100CallsPreHang": 0.3849,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 36,
+      "callSecondsRecordedTotal": 1188
+     }
+    },
+    "en/single": {
+     "calls": 32,
+     "algorithm": {
+      "right": 28,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 4,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 3.6,
+      "callerSecondsPerCall": {
+       "5": 2.4,
+       "10": 2.4,
+       "15": 2.4,
+       "30": 2.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2727,
+      "deadAirMsP90": 2860,
+      "deadAirMsMean": 2727,
+      "replyLatencyMsP50": 1057,
+      "replyLatencyMsP90": 2464
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 77.4,
+      "decisionCallsPerCallRecorded": 77.6,
+      "decisionInputTokensPerCallPreHang": 61070,
+      "decisionUsdPer100CallsPreHang": 0.6107,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 44,
+      "callSecondsRecordedTotal": 1429
+     }
+    },
+    "fr/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.1,
+       "10": 1.1,
+       "15": 1.1,
+       "30": 1.1
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2490,
+      "deadAirMsP90": 2490,
+      "deadAirMsMean": 2121,
+      "replyLatencyMsP50": 1011,
+      "replyLatencyMsP90": 2976
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 58.3,
+      "decisionCallsPerCallRecorded": 58.3,
+      "decisionInputTokensPerCallPreHang": 58201,
+      "decisionUsdPer100CallsPreHang": 0.582,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 35,
+      "callSecondsRecordedTotal": 134
+     }
+    },
+    "fr/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.2,
+       "10": 1.2,
+       "15": 1.2,
+       "30": 1.2
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2488,
+      "deadAirMsP90": 2488,
+      "deadAirMsMean": 2488,
+      "replyLatencyMsP50": 729,
+      "replyLatencyMsP90": 1661
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 83.5,
+      "decisionCallsPerCallRecorded": 83.5,
+      "decisionInputTokensPerCallPreHang": 65891,
+      "decisionUsdPer100CallsPreHang": 0.6589,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 35,
+      "callSecondsRecordedTotal": 65
+     }
+    },
+    "ja/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2.4,
+       "10": 2.4,
+       "15": 2.4,
+       "30": 2.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 7029,
+      "deadAirMsP90": 7029,
+      "deadAirMsMean": 4896,
+      "replyLatencyMsP50": 1032,
+      "replyLatencyMsP90": 1350
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 96.8,
+      "decisionCallsPerCallRecorded": 96.8,
+      "decisionInputTokensPerCallPreHang": 88710,
+      "decisionUsdPer100CallsPreHang": 0.8871,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 44,
+      "callSecondsRecordedTotal": 174
+     }
+    },
+    "ja/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 0,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": null,
+      "recall": 0,
+      "cost": 1,
+      "costPerCall": 0.5
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 50,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": null,
+      "callerSecondsPerCall": {
+       "5": 2.5,
+       "10": 5,
+       "15": 7.5,
+       "30": 15
+      }
+     },
+     "latency": {
+      "deadAirMsP50": null,
+      "deadAirMsP90": null,
+      "deadAirMsMean": null,
+      "replyLatencyMsP50": 1286,
+      "replyLatencyMsP90": 1838
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 88,
+      "decisionCallsPerCallRecorded": 88,
+      "decisionInputTokensPerCallPreHang": 77370,
+      "decisionUsdPer100CallsPreHang": 0.7737,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 36,
+      "callSecondsRecordedTotal": 67
+     }
+    },
+    "ko/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 50,
+      "cost": 1,
+      "costPerCall": 0.25
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 25,
+      "externalAgentErrorPer100Calls": 50,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 2.1,
+       "10": 3.4,
+       "15": 4.6,
+       "30": 8.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 3547,
+      "deadAirMsP90": 3547,
+      "deadAirMsMean": 3547,
+      "replyLatencyMsP50": 1220,
+      "replyLatencyMsP90": 2550
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 86.3,
+      "decisionCallsPerCallRecorded": 86.3,
+      "decisionInputTokensPerCallPreHang": 80389,
+      "decisionUsdPer100CallsPreHang": 0.8039,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 45,
+      "callSecondsRecordedTotal": 165
+     }
+    },
+    "ko/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.5,
+       "10": 1.5,
+       "15": 1.5,
+       "30": 1.5
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2972,
+      "deadAirMsP90": 2972,
+      "deadAirMsMean": 2972,
+      "replyLatencyMsP50": 857,
+      "replyLatencyMsP90": 1341
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 93,
+      "decisionCallsPerCallRecorded": 93,
+      "decisionInputTokensPerCallPreHang": 75945,
+      "decisionUsdPer100CallsPreHang": 0.7595,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 39,
+      "callSecondsRecordedTotal": 68
+     }
+    },
+    "ms/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.3,
+       "10": 1.3,
+       "15": 1.3,
+       "30": 1.3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2605,
+      "deadAirMsP90": 2605,
+      "deadAirMsMean": 2505,
+      "replyLatencyMsP50": 1483,
+      "replyLatencyMsP90": 1836
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 70.8,
+      "decisionCallsPerCallRecorded": 70.8,
+      "decisionInputTokensPerCallPreHang": 61849,
+      "decisionUsdPer100CallsPreHang": 0.6185,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 42,
+      "callSecondsRecordedTotal": 161
+     }
+    },
+    "ms/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 0.6,
+       "10": 0.6,
+       "15": 0.6,
+       "30": 0.6
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 1160,
+      "deadAirMsP90": 1160,
+      "deadAirMsMean": 1160,
+      "replyLatencyMsP50": 380,
+      "replyLatencyMsP90": 1389
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 73,
+      "decisionCallsPerCallRecorded": 73.5,
+      "decisionInputTokensPerCallPreHang": 64238,
+      "decisionUsdPer100CallsPreHang": 0.6424,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 73
+     }
+    },
+    "ru/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.3,
+       "10": 1.3,
+       "15": 1.3,
+       "30": 1.3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2582,
+      "deadAirMsP90": 2582,
+      "deadAirMsMean": 2560,
+      "replyLatencyMsP50": 910,
+      "replyLatencyMsP90": 2004
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 62.5,
+      "decisionCallsPerCallRecorded": 62.5,
+      "decisionInputTokensPerCallPreHang": 55318,
+      "decisionUsdPer100CallsPreHang": 0.5532,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 45,
+      "callSecondsRecordedTotal": 166
+     }
+    },
+    "ru/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.4,
+       "10": 1.4,
+       "15": 1.4,
+       "30": 1.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2764,
+      "deadAirMsP90": 2764,
+      "deadAirMsMean": 2764,
+      "replyLatencyMsP50": 1568,
+      "replyLatencyMsP90": 2039
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 65,
+      "decisionCallsPerCallRecorded": 65,
+      "decisionInputTokensPerCallPreHang": 57450,
+      "decisionUsdPer100CallsPreHang": 0.5745,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 37,
+      "callSecondsRecordedTotal": 68
+     }
+    },
+    "yue/multi": {
+     "calls": 4,
+     "algorithm": {
+      "right": 2,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 2,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.4,
+       "10": 1.4,
+       "15": 1.4,
+       "30": 1.4
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2945,
+      "deadAirMsP90": 2945,
+      "deadAirMsMean": 2842,
+      "replyLatencyMsP50": 1444,
+      "replyLatencyMsP90": 2514
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 104.5,
+      "decisionCallsPerCallRecorded": 104.5,
+      "decisionInputTokensPerCallPreHang": 81755,
+      "decisionUsdPer100CallsPreHang": 0.8175,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 42,
+      "callSecondsRecordedTotal": 164
+     }
+    },
+    "yue/single": {
+     "calls": 2,
+     "algorithm": {
+      "right": 1,
+      "early": 0,
+      "missed": 0,
+      "ambiguous": 0,
+      "quiet": 1,
+      "precision": 100,
+      "recall": 100,
+      "cost": 0,
+      "costPerCall": 0
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 0,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.3,
+       "10": 1.3,
+       "15": 1.3,
+       "30": 1.3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2582,
+      "deadAirMsP90": 2582,
+      "deadAirMsMean": 2582,
+      "replyLatencyMsP50": 556,
+      "replyLatencyMsP90": 1201
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 100.5,
+      "decisionCallsPerCallRecorded": 100.5,
+      "decisionInputTokensPerCallPreHang": 94010,
+      "decisionUsdPer100CallsPreHang": 0.9401,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 41,
+      "callSecondsRecordedTotal": 68
+     }
+    },
+    "zh/multi": {
+     "calls": 108,
+     "algorithm": {
+      "right": 29,
+      "early": 7,
+      "missed": 14,
+      "ambiguous": 2,
+      "quiet": 56,
+      "precision": 80.6,
+      "recall": 64.4,
+      "cost": 84,
+      "costPerCall": 0.778
+     },
+     "product": {
+      "interruptedPer100Calls": 6.5,
+      "manualHangUpsPer100Calls": 13,
+      "externalAgentErrorPer100Calls": 0,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 4.5,
+       "10": 8.4,
+       "15": 12.3,
+       "30": 24
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2521,
+      "deadAirMsP90": 2840,
+      "deadAirMsMean": 2434,
+      "replyLatencyMsP50": 823,
+      "replyLatencyMsP90": 1854
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 108,
+      "decisionCallsPerCallRecorded": 110.5,
+      "decisionInputTokensPerCallPreHang": 56675,
+      "decisionUsdPer100CallsPreHang": 0.5668,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 46,
+      "callSecondsRecordedTotal": 5067
+     }
+    },
+    "zh/single": {
+     "calls": 314,
+     "algorithm": {
+      "right": 241,
+      "early": 1,
+      "missed": 45,
+      "ambiguous": 9,
+      "quiet": 18,
+      "precision": 99.6,
+      "recall": 84,
+      "cost": 55,
+      "costPerCall": 0.175
+     },
+     "product": {
+      "interruptedPer100Calls": 0.3,
+      "manualHangUpsPer100Calls": 14.3,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 9.5,
+      "callerSecondsPerCall": {
+       "5": 3.1,
+       "10": 4,
+       "15": 4.9,
+       "30": 7.5
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2757,
+      "deadAirMsP90": 4004,
+      "deadAirMsMean": 2944,
+      "replyLatencyMsP50": 854,
+      "replyLatencyMsP90": 2011
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 97.4,
+      "decisionCallsPerCallRecorded": 98,
+      "decisionInputTokensPerCallPreHang": 62421,
+      "decisionUsdPer100CallsPreHang": 0.6242,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 12773
+     }
+    }
+   },
+   "byUserClass": {
+    "external_agent": {
+     "calls": 20,
+     "algorithm": {
+      "right": 9,
+      "early": 0,
+      "missed": 1,
+      "ambiguous": 0,
+      "quiet": 10,
+      "precision": 100,
+      "recall": 90,
+      "cost": 1,
+      "costPerCall": 0.05
+     },
+     "product": {
+      "interruptedPer100Calls": 0,
+      "manualHangUpsPer100Calls": 5,
+      "externalAgentErrorPer100Calls": 5,
+      "modelReplyCutPer100Hangups": 0,
+      "callerSecondsPerCall": {
+       "5": 1.6,
+       "10": 1.8,
+       "15": 2.1,
+       "30": 2.8
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2550,
+      "deadAirMsP90": 7029,
+      "deadAirMsMean": 2929,
+      "replyLatencyMsP50": 910,
+      "replyLatencyMsP90": 1953
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 86.3,
+      "decisionCallsPerCallRecorded": 86.3,
+      "decisionInputTokensPerCallPreHang": 87922,
+      "decisionUsdPer100CallsPreHang": 0.8792,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 43,
+      "callSecondsRecordedTotal": 870
+     }
+    },
+    "human": {
+     "calls": 515,
+     "algorithm": {
+      "right": 320,
+      "early": 8,
+      "missed": 67,
+      "ambiguous": 12,
+      "quiet": 108,
+      "precision": 97.6,
+      "recall": 82.1,
+      "cost": 147,
+      "costPerCall": 0.285
+     },
+     "product": {
+      "interruptedPer100Calls": 1.6,
+      "manualHangUpsPer100Calls": 13,
+      "externalAgentErrorPer100Calls": null,
+      "modelReplyCutPer100Hangups": 7.8,
+      "callerSecondsPerCall": {
+       "5": 3.2,
+       "10": 4.6,
+       "15": 6.1,
+       "30": 10.3
+      }
+     },
+     "latency": {
+      "deadAirMsP50": 2723,
+      "deadAirMsP90": 3788,
+      "deadAirMsMean": 2855,
+      "replyLatencyMsP50": 876,
+      "replyLatencyMsP90": 1997
+     },
+     "resources": {
+      "decisionCallsPerCallPreHang": 94.5,
+      "decisionCallsPerCallRecorded": 95.5,
+      "decisionInputTokensPerCallPreHang": 59165,
+      "decisionUsdPer100CallsPreHang": 0.5916,
+      "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+      "callSecondsRecordedP50": 40,
+      "callSecondsRecordedTotal": 21374
+     }
+    }
+   },
+   "solvability": {
+    "ar/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 80
+    },
+    "ar/L2": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 0
+    },
+    "en-SG/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 80
+    },
+    "en-SG/L2": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 0
+    },
+    "en/L1": {
+     "calls": 53,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 1,
+     "errorRatePct": 1.9,
+     "solved": false,
+     "lowDiscriminationPct": 86.8
+    },
+    "en/L2": {
+     "calls": 6,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 2,
+     "errorRatePct": 33.3,
+     "solved": false,
+     "lowDiscriminationPct": 0
+    },
+    "en/L3": {
+     "calls": 6,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 4,
+     "errorRatePct": 66.7,
+     "solved": false,
+     "lowDiscriminationPct": 33.3
+    },
+    "fr/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 100
+    },
+    "fr/L2": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 0
+    },
+    "ja/L1": {
+     "calls": 4,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 100
+    },
+    "ja/L2": {
+     "calls": 2,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 1,
+     "errorRatePct": 50,
+     "solved": false,
+     "lowDiscriminationPct": 0
+    },
+    "ko/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 1,
+     "errorRatePct": 20,
+     "solved": false,
+     "lowDiscriminationPct": 80
+    },
+    "ko/L2": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 0
+    },
+    "ms/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 100
+    },
+    "ms/L3": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 0
+    },
+    "ru/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 80
+    },
+    "ru/L3": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 0
+    },
+    "yue/L1": {
+     "calls": 5,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 100
+    },
+    "yue/L2": {
+     "calls": 1,
+     "sufficientSample": false,
+     "sampleStatus": "不够",
+     "errors": 0,
+     "errorRatePct": 0,
+     "solved": true,
+     "lowDiscriminationPct": 0
+    },
+    "zh/L1": {
+     "calls": 301,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 6,
+     "errorRatePct": 2,
+     "solved": false,
+     "lowDiscriminationPct": 77.1
+    },
+    "zh/L2": {
+     "calls": 71,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 18,
+     "errorRatePct": 25.4,
+     "solved": false,
+     "lowDiscriminationPct": 0
+    },
+    "zh/L3": {
+     "calls": 50,
+     "sufficientSample": true,
+     "sampleStatus": "ok",
+     "errors": 43,
+     "errorRatePct": 86,
+     "solved": false,
+     "lowDiscriminationPct": 68
+    }
+   }
+  }
+ }
+}

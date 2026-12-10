@@ -45,3 +45,18 @@ export interface SessionAdoptedRequests<P> {
     input: Readonly<{ access: Access<P>; session: SessionId; reference: string }>,
   ): Promise<SessionRequestChoicesRead>
 }
+
+export type SessionContentRead<T> =
+  | Readonly<{ kind: 'value'; value: T }>
+  | Readonly<{ kind: 'denied' }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+/** Texts the records of a tenant share, each kept once under the digest of its content: `read` gives null when none is kept. */
+export interface SessionRequestContents<P> {
+  keep(
+    input: Readonly<{ access: Access<P>; session: SessionId; text: string }>,
+  ): Promise<SessionContentRead<string>>
+  read(
+    input: Readonly<{ access: Access<P>; session: SessionId; digest: string }>,
+  ): Promise<SessionContentRead<string | null>>
+}

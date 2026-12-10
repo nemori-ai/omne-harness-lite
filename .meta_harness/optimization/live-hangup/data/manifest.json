@@ -759,5 +759,11 @@
       ],
       "role2163": "十语种与外部语音 agent 预先登记只读一次新鲜集（6 个独立模板家族 × 10 语种）"
     }
+  },
+  "multilangRawArchive": {
+    "where": "本机主检出的 tmp/archive/，不在仓库里",
+    "name": "live-hangup-multilang-raw-20261210.tar.gz",
+    "sha256": "d6ee44c06f0a7da56d2c87100e89e0514e3f16da61897c0746a8276dd1e29d70",
+    "bytes": 2054889
   }
 }

@@ -191,9 +191,23 @@ describe('what a goal says when a round does not simply end', () => {
     )
     if (step.kind !== 'next') throw new Error(step.kind)
     const note = pausedNote(step.record)
-    expect(note).toContain(`连续 ${String(STALL_LIMIT)} 次核对，差距都没有变近。`)
+    expect(note).toContain(
+      `连续 ${String(STALL_LIMIT)} 次核对，agent 都做了事，差距却没有比最好的一次更近。`,
+    )
     expect(note).toContain('[A3]')
     expect(note).toContain('你可以恢复、修订或取消这个目标。')
+    const still = { stalled: 2, gap: { open: 1, remaining: {} }, seen: 'sight-1' }
+    const same = observe(recordOf(active('attended', still as never)), {
+      call: CALL,
+      at: AT,
+      written: 'call-9',
+      decided: {},
+      findings: found({ criteria: { A2: 'holds', A3: 'fails' } }),
+      sight: 'sight-1',
+    })
+    if (same.kind !== 'next') throw new Error(same.kind)
+    expect(pausedNote(same.record)).toContain('这一次核对读到的与上一次完全一样')
+    expect(pausedNote(same.record)).not.toContain('连续')
     const byExit = seen(recordOf(active('attended')), found({ metrics: {}, exits: ['X3'] }))
     if (byExit.kind !== 'next') throw new Error(byExit.kind)
     const asked = pausedNote(byExit.record)

@@ -11,6 +11,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useContext,
   useState,
   type ComponentProps,
   type ReactNode,
@@ -27,7 +28,7 @@ import { SHIKI_ADAPTER } from './highlight.ts'
 import { useDarkTheme } from './markdown-diagrams.ts'
 import { dropMarks, keepMarks, takeMarks, type BlockMarks } from './opened.ts'
 import { codeFileName, saveFile } from './save-file.ts'
-import { stillWriting, useStream } from './stream.ts'
+import { CodeWholeContext, stillWriting, useStream } from './stream.ts'
 import { useWords } from './words.ts'
 import { WritingMark } from './writing-mark.tsx'
 
@@ -104,7 +105,10 @@ function useBackInViewOnFold(node: React.RefObject<HTMLPreElement | null>, whole
 const UNMARKED: BlockMarks = { whole: false, wrapped: false }
 
 function useMarks(language: string, code: string, streaming: boolean, drawn: boolean) {
-  const state = useState(() => (drawn ? takeMarks(language, code) : null) ?? UNMARKED)
+  const whole = useContext(CodeWholeContext)
+  const state = useState(
+    () => (drawn ? takeMarks(language, code) : null) ?? (whole ? { ...UNMARKED, whole } : UNMARKED),
+  )
   const [marks] = state
   const kept = useRef<string | null>(null)
   useEffect(() => {

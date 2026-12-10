@@ -10,6 +10,7 @@ packages:
   - tools/pqw-adapter
   - tools/perf-harness
   - benchmarks
+  - .meta_harness/optimization/*/bench
 
 # 普通版本号只从 registry 解析，不链接到同名的工作区成员；工作区成员之间要链接就写 workspace:。
 # 检查器的钉子依赖这一条：钉住的 repo-toolchain、repo-config 必须装 npm 上的包。
@@ -108,6 +109,15 @@ catalog:
   '@ai-markdown/core': 3.8.0
   '@ai-markdown/react': 3.8.0
   shiki: 3.23.0
+  # media-ui：文件预览里只读的代码查看器。行号、查找、折叠与着色；语言由 language-data 按文件名认、按需加载。
+  '@codemirror/state': 6.7.6
+  '@codemirror/view': 6.44.2
+  '@codemirror/language': 6.13.1
+  '@codemirror/search': 6.7.3
+  '@codemirror/language-data': 6.5.2
+  '@lezer/highlight': 1.2.5
+  # ui-kit：可拖动的横条（`SlideStrip`）的横向拖动。
+  swiper: 14.5.0
   mermaid: 11.17.2
   '@testing-library/react': 16.3.3
   '@testing-library/dom': 10.4.2
@@ -153,10 +163,6 @@ patchedDependencies:
 minimumReleaseAgeExclude:
   - '@omne-harness/repo-toolchain'
   - '@omne-harness/repo-config'
-  # 暂时的：ai-markdown 3.8.0 发布于 2026-12-08T14:21Z，进轨道时还不满一天。2026-12-09T14:22Z 之后删掉这三行（#2186）。
-  - '@ai-markdown/core'
-  - '@ai-markdown/engine'
-  - '@ai-markdown/react'
 
 # 根与成员脚本经 pnpm 内置的 shell 模拟器运行，Windows 上不需要机器级 script-shell。
 shellEmulator: true

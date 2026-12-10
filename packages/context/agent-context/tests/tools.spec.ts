@@ -6,121 +6,17 @@ import {
   type ToolAvailabilityRead,
   type ToolLookup,
 } from '@omne-harness/agent-context'
-import type { JsonValue } from '@omne-harness/json-text'
 import type { SourceRead } from '@omne-harness/request-context-contract'
 import { createWorld, evidence, owner, tenantOf, type World } from './fixtures/context-world.ts'
-
-type Definition = ToolAvailabilityRead['definition']
-
-const adoption = (name: string): Adoption => ({
-  owner: '@omne-harness/harness-server',
-  name,
-  revision: '0.0.0',
-  digest: `sha256:${name}`,
-})
-const binding = (name: string): Adoption => ({
-  owner: 'session',
-  name,
-  revision: '0.0.0',
-  digest: `sha256:admitted-${name}`,
-})
-const schemaOf = (field: string): JsonValue => ({
-  kind: 'object',
-  entries: [
-    { key: 'type', value: { kind: 'string', value: 'object' } },
-    {
-      key: 'properties',
-      value: {
-        kind: 'object',
-        entries: [
-          {
-            key: field,
-            value: {
-              kind: 'object',
-              entries: [{ key: 'type', value: { kind: 'string', value: 'string' } }],
-            },
-          },
-        ],
-      },
-    },
-  ],
-})
-
-function commandTool(
-  name: string,
-  description: string,
-  commands: readonly Readonly<{ name: string; summary: string; field: string }>[],
-): Definition {
-  return {
-    adoption: adoption(name),
-    name,
-    description,
-    requiredCapabilities: [],
-    backgroundAllowed: false,
-    declarations: {
-      adoption: adoption(`${name}-declarations`),
-      environment: null,
-      attachments: [],
-      inputModalities: ['text'],
-      outputModalities: ['text'],
-      settings: null,
-    },
-    kind: 'commands',
-    encoding: 'wrapped',
-    commands: commands.map(command => ({
-      name: command.name,
-      summary: command.summary,
-      parameters: {
-        kind: 'declared',
-        value: {
-          schema: schemaOf(command.field),
-          vocabulary: adoption('json-schema'),
-          descriptions: [],
-        },
-      },
-      returns: {
-        kind: 'ordinary',
-        value: {
-          kind: 'encoded-value',
-          codec: adoption('codec'),
-          value: {
-            identity: { id: 'fixture-value', revision: '1', digest: 'sha256:fixture-value' },
-            definition: {
-              schema: { kind: 'object', entries: [] },
-              vocabulary: adoption('json-schema'),
-              descriptions: [],
-            },
-          },
-        },
-        program: { kind: 'none' },
-        body: { kind: 'text', codec: adoption('utf8') },
-        offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
-      },
-    })),
-  }
-}
-
-const FILES = commandTool('Files', 'Read and change files of the workspace.', [
-  { name: 'read', summary: 'Read one text file.', field: 'path' },
-  { name: 'write', summary: 'Write one text file.', field: 'content' },
-])
-const SHELL = commandTool('Shell', 'Run commands in the workspace.', [
-  { name: 'execute', summary: 'Run one command.', field: 'command' },
-])
-const available = (definition: Definition): ToolAvailabilityRead => ({
-  kind: 'available',
-  definition,
-  executor: adoption(`${definition.name}-executor`),
-  layer: { kind: 'official' },
-})
+import { FILES, SHELL, available, binding } from './fixtures/tools.ts'
 
 function lookupOf(
-  table: Readonly<Record<string, SourceRead<ToolAvailabilityRead | null>>>,
+  table: Readonly<Record<string, SourceRead<ToolAvailabilityRead>>>,
 ): ToolLookup<string> & { calls: (readonly Adoption[])[] } {
   const calls: (readonly Adoption[])[] = []
   const lookup: ToolLookup<string> = async ({ bindings }) => {
     calls.push(bindings)
-    const values: (ToolAvailabilityRead | null)[] = []
+    const values: ToolAvailabilityRead[] = []
     for (const asked of bindings) {
       const read = table[asked.name] ?? {
         kind: 'unavailable' as const,
@@ -166,19 +62,19 @@ describe('toolsSourceOf: the sixth group from the bindings of the conditions', (
   })
 
   it('makes one lookup for the whole table, whatever the number of bindings', async () => {
-    const lookup = lookupOf({ ...KNOWN, Ask: { kind: 'value', value: null } })
-    const bindings = [binding('Files'), binding('Ask'), binding('Shell')]
+    const lookup = lookupOf(KNOWN)
+    const bindings = [binding('Shell'), binding('Files')]
     const read = await toolsSourceOf(lookup)({ access, conditions: conditionsWith(bindings) })
-    expect(read.kind === 'value' && read.value.map(tool => tool.binding)).toEqual([
-      bindings[0],
-      bindings[2],
-    ])
+    expect(read.kind === 'value' && read.value.map(tool => tool.binding)).toEqual(bindings)
     expect(lookup.calls).toEqual([bindings])
   })
 
   it('closes when the lookup answers another number of positions than there are bindings', async () => {
     const bindings = [binding('Files'), binding('Shell')]
-    for (const value of [[available(FILES)], [available(FILES), available(SHELL), null]]) {
+    for (const value of [
+      [available(FILES)],
+      [available(FILES), available(SHELL), available(FILES)],
+    ]) {
       const lookup: ToolLookup<string> = async () => ({ kind: 'value', value })
       expect(await toolsSourceOf(lookup)({ access, conditions: conditionsWith(bindings) })).toEqual(
         { kind: 'unavailable', diagnostic: 'tool-lookup-mismatch' },
@@ -193,15 +89,6 @@ describe('toolsSourceOf: the sixth group from the bindings of the conditions', (
       value: [],
     })
     expect(lookup.calls).toEqual([])
-  })
-
-  it('leaves out a bound tool that the lookup answers is not offered, and keeps the rest', async () => {
-    const lookup = lookupOf({ ...KNOWN, Shell: { kind: 'value', value: null } })
-    const bindings = [binding('Files'), binding('Shell')]
-    expect(await toolsSourceOf(lookup)({ access, conditions: conditionsWith(bindings) })).toEqual({
-      kind: 'value',
-      value: [{ resident: true, availability: available(FILES), binding: bindings[0] }],
-    })
   })
 
   it('closes the whole group for a binding that the lookup does not know', async () => {

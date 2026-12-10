@@ -1,40 +1,74 @@
 import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import {
   decodeScopeRef,
+  type ContextBlockKey,
   type ProducerHandle,
+  type ProducerRef,
   type ProducerRegistration,
   type RegisterProducerResult,
   type ScopeRef,
+  type SuppliedBlockDescriptor,
   type SupplyAnswer,
   type SupplyInput,
 } from '@omne-harness/runtime-context-contract'
-import type { SessionId } from '@omne-harness/session-contract'
+import type { ContextScopeBinding, SessionAccess, SessionId } from '@omne-harness/session-contract'
 import type { SessionScopeLookup } from '@omne-harness/session-cordis-contract'
 import type { SessionModesPublication } from '../mode-publication-schema.ts'
 import type { SessionContextHolderInput } from './context-holder.ts'
 import { sessionModesDescriptor, sessionModesProducer } from './mode-block.ts'
-import type { SessionModesObservation, SessionModesSource } from './mode-source.ts'
+import type { SessionModesSource } from './mode-source.ts'
 
-type Handle = ProducerHandle<'session.modes'>
-type Registration = RegisterProducerResult<'session.modes'>
 type Refresh = Readonly<{ kind: 'refreshed' | 'unavailable' | 'refused' | 'closed' }>
 
-export type SessionModesPublisherInput<P> = Readonly<{
+/** What a session scope is supplied with for one block: its value now, with the scopes of the session. */
+export type SessionBlockObservation<V> =
+  | Readonly<{ kind: 'ready'; value: V; scopes: readonly ContextScopeBinding[] }>
+  | Readonly<{ kind: 'refused' | 'unavailable' }>
+
+export type SessionBlockPublisherInput<K extends ContextBlockKey, V, P> = Readonly<{
+  block: Readonly<{
+    key: K
+    producer: ProducerRef
+    declaration: SuppliedBlockDescriptor<K, V>
+  }>
   tenant: TenantId
   principal: P
   runtime: {
     registerProducer(
       principal: P,
-      input: ProducerRegistration<'session.modes', P>,
-    ): Promise<Registration>
+      input: ProducerRegistration<K, P>,
+    ): Promise<RegisterProducerResult<K>>
   }
-  source: SessionModesSource<P>
+  source: Readonly<{
+    read(input: SessionAccess<P>): Promise<SessionBlockObservation<V>>
+  }>
   scopes: SessionScopeLookup
   coordinator: SessionContextHolderInput<P>['coordinator']
+  /** A value equal to the one given last for the same scopes is not published again. */
+  distinct?: true
 }>
 
+export type SessionModesPublisherInput<P> = Omit<
+  SessionBlockPublisherInput<'session.modes', SessionModesPublication, P>,
+  'block' | 'source'
+> &
+  Readonly<{ source: SessionModesSource<P> }>
+
+const MODES = Object.freeze({
+  key: 'session.modes',
+  producer: sessionModesProducer,
+  declaration: sessionModesDescriptor,
+} as const)
+
+export function createSessionModesPublisher<P>(input: SessionModesPublisherInput<P>) {
+  return createSessionBlockPublisher<'session.modes', SessionModesPublication, P>({
+    ...input,
+    block: MODES,
+  })
+}
+
 function openScopes(
-  observation: Extract<SessionModesObservation, { kind: 'ready' }>,
+  observation: Readonly<{ scopes: readonly ContextScopeBinding[] }>,
 ): ScopeRef[] | undefined {
   const scopes: ScopeRef[] = []
   for (const binding of observation.scopes) {
@@ -46,26 +80,52 @@ function openScopes(
   return scopes
 }
 
-export function createSessionModesPublisher<P>(input: SessionModesPublisherInput<P>) {
+const notRead = (failure: Readonly<{ kind: string }>) =>
+  ({ kind: failure.kind === 'denied' ? 'refused' : 'unavailable' }) as const
+
+/** What each session was given last. `same` takes down a value with its scopes and says whether it is the one given last, where values are kept distinct. */
+function givenLast(distinct: boolean) {
+  const given = new Map<string, string>()
+  return {
+    same(session: string, value: unknown, scopes: readonly ScopeRef[]): boolean {
+      const now = JSON.stringify([value, scopes.map(scope => scope.ref)])
+      if (distinct && given.get(session) === now) return true
+      given.set(session, now)
+      return false
+    },
+    forget: (session: string) => void given.delete(session),
+    clear: () => given.clear(),
+  }
+}
+
+/** Runs the task after whatever was queued under the key before it, whether that settled or threw. */
+function inTurn<T>(chains: Map<string, Promise<void>>, key: string, task: () => Promise<T>) {
+  const next = (chains.get(key) ?? Promise.resolve()).then(task)
+  const settled = next.then(
+    () => undefined,
+    () => undefined,
+  )
+  chains.set(key, settled)
+  void settled.then(() => {
+    if (chains.get(key) === settled) chains.delete(key)
+  })
+  return next
+}
+
+/** Publishes one supplied block of the session scopes of a tenant: read again when asked, withdrawn when it cannot be read. */
+export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
+  input: SessionBlockPublisherInput<K, V, P>,
+) {
+  type Handle = ProducerHandle<K>
+  type Registration = RegisterProducerResult<K>
   let closed = false
   let handle: Handle | undefined
   let starting: Promise<Registration> | undefined
   let closing: Promise<void> | undefined
   const chains = new Map<SessionId, Promise<void>>()
   const known = new Map<SessionId, readonly ScopeRef[]>()
-
-  function serial<T>(session: SessionId, task: () => Promise<T>): Promise<T> {
-    const next = (chains.get(session) ?? Promise.resolve()).then(task)
-    const settled = next.then(
-      () => undefined,
-      () => undefined,
-    )
-    chains.set(session, settled)
-    void settled.then(() => {
-      if (chains.get(session) === settled) chains.delete(session)
-    })
-    return next
-  }
+  const given = givenLast(input.distinct === true)
+  const serial = <T>(session: SessionId, task: () => Promise<T>) => inTurn(chains, session, task)
 
   async function invalidate(scopes: readonly ScopeRef[]): Promise<void> {
     if (closed || handle === undefined) return
@@ -75,7 +135,7 @@ export function createSessionModesPublisher<P>(input: SessionModesPublisherInput
     }
   }
 
-  async function supply(request: SupplyInput<P>): Promise<SupplyAnswer<SessionModesPublication>> {
+  async function supply(request: SupplyInput<P>): Promise<SupplyAnswer<V>> {
     if (closed) return { kind: 'unavailable' }
     if (!tenantEquals(request.tenant, input.tenant)) return { kind: 'refused' }
     const bound = await input.scopes.lookup(request.scope)
@@ -94,19 +154,20 @@ export function createSessionModesPublisher<P>(input: SessionModesPublisherInput
       if (scopes === undefined) return { kind: 'unavailable' }
       if (!scopes.some(scope => scope.ref === request.scope.ref)) return { kind: 'none' }
       known.set(bound.session, scopes)
+      given.same(bound.session, observed.value, scopes)
       return { kind: 'value', value: observed.value }
     })
   }
 
   async function register(): Promise<Registration> {
     const result = await input.runtime.registerProducer(input.principal, {
-      key: 'session.modes',
+      key: input.block.key,
       tenant: input.tenant,
-      producer: sessionModesProducer,
-      declaration: sessionModesDescriptor,
+      producer: input.block.producer,
+      declaration: input.block.declaration,
       scoped: true,
       supply,
-    })
+    } as ProducerRegistration<K, P>)
     if (result.kind !== 'registered') return result
     if (closed) {
       await result.handle.dispose()
@@ -126,26 +187,32 @@ export function createSessionModesPublisher<P>(input: SessionModesPublisherInput
     return starting
   }
 
-  async function publish(session: SessionId, observed: SessionModesObservation): Promise<Refresh> {
+  async function withdraw(session: SessionId, why: Refresh): Promise<Refresh> {
+    given.forget(session)
+    await invalidate(known.get(session) ?? [])
+    return why
+  }
+
+  async function publish(
+    session: SessionId,
+    observed: SessionBlockObservation<V>,
+  ): Promise<Refresh> {
     if (closed) return { kind: 'closed' }
-    if (observed.kind !== 'ready') {
-      await invalidate(known.get(session) ?? [])
-      return observed
-    }
-    const scopes = openScopes(observed)
-    if (scopes === undefined || handle === undefined) {
-      await invalidate(known.get(session) ?? [])
-      return { kind: 'unavailable' }
-    }
+    const scopes = observed.kind === 'ready' ? openScopes(observed) : undefined
+    if (observed.kind !== 'ready' || scopes === undefined || handle === undefined)
+      return withdraw(session, observed.kind === 'ready' ? { kind: 'unavailable' } : observed)
+    if (given.same(session, observed.value, scopes)) return { kind: 'refreshed' }
     await invalidate(
       (known.get(session) ?? []).filter(old => !scopes.some(scope => scope.ref === old.ref)),
     )
     if (scopes.length === 0) known.delete(session)
     else known.set(session, scopes)
+    if (scopes.length === 0) given.forget(session)
     for (const scope of scopes) {
       if (closed) return { kind: 'closed' }
       const result = await handle.publish({ scope, tenant: input.tenant, value: observed.value })
       if (result.kind !== 'published') {
+        given.forget(session)
         await invalidate(scopes)
         return { kind: 'unavailable' }
       }
@@ -163,12 +230,7 @@ export function createSessionModesPublisher<P>(input: SessionModesPublisherInput
         const principal = await input.coordinator({ tenant: input.tenant, session })
         const observed =
           'failure' in principal
-            ? {
-                kind:
-                  principal.failure.kind === 'denied'
-                    ? ('refused' as const)
-                    : ('unavailable' as const),
-              }
+            ? notRead(principal.failure)
             : await input.source.read({ principal: principal.ok, tenant: input.tenant, session })
         return await publish(session, observed)
       } catch {
@@ -186,8 +248,17 @@ export function createSessionModesPublisher<P>(input: SessionModesPublisherInput
       await starting
       await Promise.all(chains.values())
       known.clear()
+      given.clear()
     })()
     return closing
   }
-  return Object.freeze({ start, refresh, close })
+  /** Publishes what was observed of a session just now, in turn with its other publications. */
+  function put(session: SessionId, observed: SessionBlockObservation<V>): Promise<Refresh> {
+    if (closed) return Promise.resolve({ kind: 'closed' })
+    return serial(session, async () => {
+      if ((await start()).kind !== 'registered') return { kind: 'unavailable' as const }
+      return publish(session, observed)
+    }).catch(() => ({ kind: closed ? ('closed' as const) : ('unavailable' as const) }))
+  }
+  return Object.freeze({ start, refresh, put, close })
 }

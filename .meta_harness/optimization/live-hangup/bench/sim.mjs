@@ -15,25 +15,46 @@ export function dataFile(path) {
   if (want !== got) throw new Error(`data/${path}: hash ${got} is not the manifest's ${want}`)
   return bytes
 }
-export const gzLines = path => gunzipSync(dataFile(path)).toString('utf8').trimEnd().split('\n').map(line => JSON.parse(line))
+export const gzLines = path =>
+  gunzipSync(dataFile(path))
+    .toString('utf8')
+    .trimEnd()
+    .split('\n')
+    .map(line => JSON.parse(line))
 
 export const ROUNDS = Object.fromEntries(
-  Object.entries(MANIFEST.sets).map(([name, set]) => [name, { kind: set.kind, file: set.file, caller: 'end_call', model: 'farewell' }]),
+  Object.entries(MANIFEST.sets).map(([name, set]) => [
+    name,
+    { kind: set.kind, file: set.file, caller: 'end_call', model: 'farewell' },
+  ]),
 )
 export const PRODUCT = {
   seg: { quietMs: 1500, gapMs: 1500, markHoldMs: 0, maxChars: 600, callerHoldMs: 0 },
-  rule: { caller: 'single', tc: 0.5, tg: 1, gate: 'pair', tm: 0.95, strong: 2, holdMs: 0, voids: false },
+  rule: {
+    caller: 'single',
+    tc: 0.5,
+    tg: 1,
+    gate: 'pair',
+    tm: 0.95,
+    strong: 2,
+    holdMs: 0,
+    voids: false,
+  },
 }
 export const GUARDS = ['n_asks', 'n_other_end', 'n_quote', 'n_later', 'n_keep']
 const SENTENCE_END = /[.?!。？！…]$/u
 
 export function loadRound(name) {
   const round = ROUNDS[name]
-  const labels = new Map(JSON.parse(dataFile(`${round.kind}/items.json`).toString('utf8')).map(item => [item.id, item]))
+  const labels = new Map(
+    JSON.parse(dataFile(`${round.kind}/items.json`).toString('utf8')).map(item => [item.id, item]),
+  )
   const runs = gzLines(round.file)
   const failed = runs.filter(run => run.error !== null)
   if (failed.length > 0)
-    throw new Error(`${name}: ${failed.length} recorded calls carry an error; score them by a written rule, do not drop them`)
+    throw new Error(
+      `${name}: ${failed.length} recorded calls carry an error; score them by a written rule, do not drop them`,
+    )
   return runs.map(run => ({
     round: name,
     id: `${name}:${run.call.id}`,
@@ -47,10 +68,18 @@ export function factsOf(run, seg, override = null) {
   const answers = new Map()
   for (const { t, e } of run.events)
     if (e.type === 'decision.event' && e.event?.type === 'decision.completed')
-      answers.set(e.source_event_id, { t, probs: Object.fromEntries(e.event.decision.answers.map(a => [a.name, a.probability])) })
-  const speechDelta = e => !seg.ignoreSpeechlessCaller || (typeof e.delta === 'string' && /[\p{L}\p{N}]/u.test(e.delta))
-  const callerAt = run.events.filter(({ e }) => e.type === 'session.input_transcript.delta' && speechDelta(e)).map(({ t }) => t)
-  const modelAt = run.events.filter(({ e }) => e.type === 'session.output_transcript.delta').map(({ t }) => t)
+      answers.set(e.source_event_id, {
+        t,
+        probs: Object.fromEntries(e.event.decision.answers.map(a => [a.name, a.probability])),
+      })
+  const speechDelta = e =>
+    !seg.ignoreSpeechlessCaller || (typeof e.delta === 'string' && /[\p{L}\p{N}]/u.test(e.delta))
+  const callerAt = run.events
+    .filter(({ e }) => e.type === 'session.input_transcript.delta' && speechDelta(e))
+    .map(({ t }) => t)
+  const modelAt = run.events
+    .filter(({ e }) => e.type === 'session.output_transcript.delta')
+    .map(({ t }) => t)
   const out = []
   const open = new Map()
   const held = []
@@ -68,20 +97,42 @@ export function factsOf(run, seg, override = null) {
     if (s === undefined) return
     open.delete(who)
     const text = s.text.trim()
-    if (text !== '' && !(who === 'caller' && seg.ignoreSpeechlessCaller && !/[\p{L}\p{N}]/u.test(text)))
-      held.push({ kind: 'segment', who, text, startMs: s.startMs, endMs: s.endMs, lastId: s.lastId, firstT: s.firstT, lastT: s.lastT, t: at, givenAt: at })
+    if (
+      text !== '' &&
+      !(who === 'caller' && seg.ignoreSpeechlessCaller && !/[\p{L}\p{N}]/u.test(text))
+    )
+      held.push({
+        kind: 'segment',
+        who,
+        text,
+        startMs: s.startMs,
+        endMs: s.endMs,
+        lastId: s.lastId,
+        firstT: s.firstT,
+        lastT: s.lastT,
+        t: at,
+        givenAt: at,
+      })
     release(at)
   }
   const flush = until => {
     for (;;) {
-      const due = [...open].map(([who, s]) => [who, s.due]).filter(([, at]) => at <= until).sort((a, b) => a[1] - b[1])[0]
+      const due = [...open]
+        .map(([who, s]) => [who, s.due])
+        .filter(([, at]) => at <= until)
+        .sort((a, b) => a[1] - b[1])[0]
       if (due === undefined) return
       giveOut(due[0], due[1])
     }
   }
   for (const { t, e } of run.events) {
     flush(t)
-    const side = e.type === 'session.input_transcript.delta' ? 'caller' : e.type === 'session.output_transcript.delta' ? 'model' : null
+    const side =
+      e.type === 'session.input_transcript.delta'
+        ? 'caller'
+        : e.type === 'session.output_transcript.delta'
+          ? 'model'
+          : null
     if (side !== null) {
       const { start_ms: startMs, end_ms: endMs, delta } = e
       if (typeof delta !== 'string') continue
@@ -90,7 +141,14 @@ export function factsOf(run, seg, override = null) {
       const s = open.get(side) ?? { startMs, endMs, text: '', firstT: t }
       s.endMs = endMs
       s.text += delta
-      if (!(side === 'caller' && seg.ignoreSpeechlessCaller && s.lastId !== undefined && !/[\p{L}\p{N}]/u.test(delta))) {
+      if (
+        !(
+          side === 'caller' &&
+          seg.ignoreSpeechlessCaller &&
+          s.lastId !== undefined &&
+          !/[\p{L}\p{N}]/u.test(delta)
+        )
+      ) {
         s.lastId = e.event_id
         s.lastT = t
       }
@@ -102,7 +160,14 @@ export function factsOf(run, seg, override = null) {
       const marked = SENTENCE_END.test(s.text.trimEnd())
       if ([...s.text].length >= seg.maxChars || (marked && seg.markHoldMs === 0)) giveOut(side, t)
       else s.due = t + (marked ? seg.markHoldMs : seg.quietMs)
-    } else if (['session.delegation.created', 'session.paused', 'session.resumed', 'session.closed'].includes(e.type)) {
+    } else if (
+      [
+        'session.delegation.created',
+        'session.paused',
+        'session.resumed',
+        'session.closed',
+      ].includes(e.type)
+    ) {
       for (const [who] of [...open].sort(([, a], [, b]) => a.startMs - b.startMs)) giveOut(who, t)
       if (e.type === 'session.delegation.created') out.push({ kind: 'delegation', t })
     }
@@ -121,7 +186,8 @@ export function factsOf(run, seg, override = null) {
       let emitT = t
       if (fact.who === 'model' && seg.modelSilenceMs > 0) {
         emitT = Math.max(t, fact.lastT + seg.modelSilenceMs)
-        for (const mt of modelAt) if (mt > fact.lastT && mt <= emitT) emitT = Math.max(emitT, mt + seg.modelSilenceMs)
+        for (const mt of modelAt)
+          if (mt > fact.lastT && mt <= emitT) emitT = Math.max(emitT, mt + seg.modelSilenceMs)
       }
       timeline.push({ kind: 'answer', who: fact.who, probs: answer.probs, segment: fact, t: emitT })
       continue
@@ -129,18 +195,36 @@ export function factsOf(run, seg, override = null) {
     const start = Math.max(fact.givenAt, answer.t)
     if (seg.silence != null) {
       const until = Math.max(start, fact.lastT + seg.silence(answer.probs, fact))
-      if (!callerAt.some(x => x > fact.lastT && x < until)) timeline.push({ kind: 'answer', who: 'caller', probs: answer.probs, segment: fact, t: Math.max(until, fact.t) })
+      if (!callerAt.some(x => x > fact.lastT && x < until))
+        timeline.push({
+          kind: 'answer',
+          who: 'caller',
+          probs: answer.probs,
+          segment: fact,
+          t: Math.max(until, fact.t),
+        })
       continue
     }
     const until = start + seg.callerHoldMs
-    if (!callerAt.some(x => x > start && x < until)) timeline.push({ kind: 'answer', who: 'caller', probs: answer.probs, segment: fact, t: Math.max(until, fact.t) })
+    if (!callerAt.some(x => x > start && x < until))
+      timeline.push({
+        kind: 'answer',
+        who: 'caller',
+        probs: answer.probs,
+        segment: fact,
+        t: Math.max(until, fact.t),
+      })
   }
   return timeline.map((fact, at) => ({ ...fact, at })).sort((a, b) => a.t - b.t || a.at - b.at)
 }
 
 const gmax = probs => Math.max(...GUARDS.map(g => probs[g] ?? 0))
 function callerOf(rule, q, probs) {
-  if (rule.caller === 'single') return { pass: (probs[q.caller] ?? 0) >= rule.tc, strong: (probs[q.caller] ?? 0) >= rule.strong }
+  if (rule.caller === 'single')
+    return {
+      pass: (probs[q.caller] ?? 0) >= rule.tc,
+      strong: (probs[q.caller] ?? 0) >= rule.strong,
+    }
   const lead = rule.caller === 'split' ? (probs.n_closes ?? 0) : (probs[q.caller] ?? 0)
   const clear = gmax(probs) < rule.tg
   return { pass: lead >= rule.tc && clear, strong: lead >= rule.strong && clear }
@@ -148,7 +232,9 @@ function callerOf(rule, q, probs) {
 
 export function firstHang(call, timeline, rule) {
   const { q, run } = call
-  const callerAt = run.events.filter(({ e }) => e.type === 'session.input_transcript.delta').map(({ t }) => t)
+  const callerAt = run.events
+    .filter(({ e }) => e.type === 'session.input_transcript.delta')
+    .map(({ t }) => t)
   let current = null
   let bye = false
   let farewell = null
@@ -187,7 +273,12 @@ export function firstHang(call, timeline, rule) {
       goodbye = goodbye !== null && goodbye.endMs >= fact.startMs ? goodbye : null
     } else if (fact.kind === 'segment' && fact.who === 'model' && rule.gate === 'reply') {
       lastOffer = extra(fact.lastId).offers_close ?? 0
-      if (rule.replyBye == null && !rule.veto && current !== null && fact.endMs >= current.startMs) {
+      if (
+        rule.replyBye == null &&
+        !rule.veto &&
+        current !== null &&
+        fact.endMs >= current.startMs
+      ) {
         if (bye) hang = fire(fact.t, current)
         else farewell = fact
       }
@@ -202,21 +293,43 @@ export function firstHang(call, timeline, rule) {
       const level = fact.probs.n_closes ?? 0
       const open = rule.pend && (x.pending ?? 0) >= rule.pend.tp
       armedNext = Boolean(rule.arm) && clear && level >= rule.arm.ta
-      if (clear && !open && ((rule.done && (x.done ?? 0) >= rule.done.td) || (rule.offer && offered >= rule.offer.to && level >= rule.offer.tl) || (rule.arm && armed && level >= rule.arm.tl))) said = { pass: true, strong: said.strong }
-      if (!said.pass && rule.rescue && (fact.probs.n_closes ?? 0) >= rule.rescue.low && gmax(fact.probs) < rule.tg) {
+      if (
+        clear &&
+        !open &&
+        ((rule.done && (x.done ?? 0) >= rule.done.td) ||
+          (rule.offer && offered >= rule.offer.to && level >= rule.offer.tl) ||
+          (rule.arm && armed && level >= rule.arm.tl))
+      )
+        said = { pass: true, strong: said.strong }
+      if (
+        !said.pass &&
+        rule.rescue &&
+        (fact.probs.n_closes ?? 0) >= rule.rescue.low &&
+        gmax(fact.probs) < rule.tg
+      ) {
         if (goodbye !== null && goodbye.endMs >= current.startMs) hang = fire(fact.t, current)
         else soft = true
         if (hang !== null) return hang
         continue
       }
       if (!said.pass) continue
-      if (rule.gate === 'none' || said.strong || (farewell !== null && farewell.endMs >= current.startMs)) hang = fire(fact.t, current)
+      if (
+        rule.gate === 'none' ||
+        said.strong ||
+        (farewell !== null && farewell.endMs >= current.startMs)
+      )
+        hang = fire(fact.t, current)
       else bye = true
     } else if (fact.kind === 'answer' && fact.who === 'model' && rule.gate === 'reply') {
       if (current !== null && fact.segment.endMs < current.startMs) continue
       const m = { ...extra(fact.segment.lastId), ...fact.probs }
       const byeP = m[rule.replyQ ?? q.model] ?? 0
-      const counts = rule.replyBye != null ? byeP >= rule.replyBye : rule.veto ? (m.goes_on ?? 0) < rule.veto.tv : false
+      const counts =
+        rule.replyBye != null
+          ? byeP >= rule.replyBye
+          : rule.veto
+            ? (m.goes_on ?? 0) < rule.veto.tv
+            : false
       if (counts) {
         if (bye) hang = fire(fact.t, current)
         else farewell = fact.segment
@@ -248,7 +361,8 @@ export function outcomeOf(call, seg, rule) {
   if (hang === null) return { call: call.id, kind: ending === null ? 'quiet' : 'missed', ending }
   const on = utteranceAt(call.says, hang.segment.firstT)
   const stratum = on?.label?.stratum ?? 'none'
-  if (stratum === 'pos') return { call: call.id, kind: 'right', on, ending, latency: hang.t - on.to }
+  if (stratum === 'pos')
+    return { call: call.id, kind: 'right', on, ending, latency: hang.t - on.to }
   return { call: call.id, kind: stratum === 'amb' ? 'ambiguous' : 'early', on, stratum, ending }
 }
 
@@ -258,7 +372,8 @@ export function tally(outcomes) {
   const early = outcomes.filter(o => o.kind === 'early')
   const right = outcomes.filter(o => o.kind === 'right')
   const lat = right.map(o => o.latency).sort((a, b) => a - b)
-  const q = p => (lat.length === 0 ? null : lat[Math.min(lat.length - 1, Math.floor(p * lat.length))])
+  const q = p =>
+    lat.length === 0 ? null : lat[Math.min(lat.length - 1, Math.floor(p * lat.length))]
   return {
     calls: outcomes.length,
     endings: outcomes.filter(o => o.ending != null).length,

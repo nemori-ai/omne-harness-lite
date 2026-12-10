@@ -779,6 +779,51 @@
               "pending": false
             },
             {
+              "name": "FixedLayers",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FixedLayersKeeper",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LayersBasis",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LayersQuestion",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LayersRead",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LayersWhy",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "fixedLayersText",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "layersBasisOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "readFixedLayers",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "measureCandidate",
               "kind": "value",
               "pending": false
