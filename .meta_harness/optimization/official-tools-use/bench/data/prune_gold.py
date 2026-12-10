@@ -1,0 +1,112 @@
+"""机械金标准路径里去掉两类明摆着多余的读（问题定义 4.1：最短路径；5.2：按路径的读数）。在世界自己的 venv 里跑。
+
+来源的解法常带固定的翻页循环（AppWorld 翻满 10 页，空页之后照翻），也会把同一个调用读两遍。这里把来源动作逐个
+直接作用到世界上（不经模型、不经 harness），记下每一步的输出与状态有没有变，然后只去掉：
+- 输出为空的读（空列表、空对象、空串）；
+- 与前面某一步一字不差的读（同一个接入点、同一个工具、同样的参数），且两次之间状态没变。
+状态变了的一步一律保留；读的结果拿去做了计算的也保留（不做「结果有没有被用到」的推断，那会误删求和、计数用到的读）。
+
+用法：python -I prune_gold.py <世界> <样本.jsonl> <输出.jsonl>
+"""
+
+import hashlib
+import importlib.util
+import json
+import pathlib
+import shutil
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+EMPTY = ("[]", "{}", "", "null", "None", '""')
+
+
+def load_world(name):
+    spec = importlib.util.spec_from_file_location(f"world_{name}", HERE.parent / "worlds" / name / "world.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def state_hash(state):
+    digest = hashlib.sha256()
+    for path in sorted(p for p in pathlib.Path(state).rglob("*") if p.is_file() and p.name != "calls.jsonl"):
+        digest.update(str(path.relative_to(state)).encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def text_of(result):
+    if isinstance(result, str):
+        return result.strip()
+    if hasattr(result, "model_dump"):
+        result = result.model_dump(mode="json")
+    try:
+        return json.dumps(result, ensure_ascii=False, default=str, sort_keys=True)
+    except Exception:
+        return str(result)
+
+
+def prune(world, sample):
+    root = pathlib.Path(tempfile.mkdtemp(prefix="otu-prune-"))
+    try:
+        state, workspace = root / "state", root / "workspace"
+        world.build(sample, state, workspace)
+        live = world.open_live(sample, state)
+        endpoints = live.endpoints()
+        owners = {}
+        for endpoint, spec in endpoints.items():
+            for tool in spec["tools"]:
+                owners.setdefault(tool, []).append(endpoint)
+        keep, seen, before = [], {}, state_hash(state)
+        for index, action in enumerate(sample["oracle"]["steps"]):
+            endpoint = action.get("endpoint") or owners[action["tool"]][0]
+            fn = endpoints[endpoint]["tools"][action["tool"]][0]
+            try:
+                output, failed = text_of(fn(**(action.get("args") or {}))), False
+            except Exception as exc:  # 被业务系统拒绝的一步：不改状态，留着让标注与回放看到
+                output, failed = f"ERROR {exc}", True
+            live.save()
+            after = state_hash(state)
+            changed = after != before
+            key = (endpoint, action["tool"], json.dumps(action.get("args") or {}, sort_keys=True))
+            empty = not changed and not failed and output in EMPTY
+            repeat = not changed and key in seen and seen[key] == before
+            if changed or not (empty or repeat):
+                keep.append(index)
+            seen[key] = after
+            before = after
+        return keep
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def main():
+    world_name, samples_path, out_path = sys.argv[1], pathlib.Path(sys.argv[2]), sys.argv[3]
+    world = load_world(world_name)
+    report = {"samples": 0, "steps_before": 0, "steps_after": 0}
+    with open(out_path, "w", encoding="utf-8") as out:
+        for line in samples_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            sample = json.loads(line)
+            gold = (sample.get("gold") or {}).get("paths", [{}])[0]
+            if sample["world"]["name"] == world_name and gold.get("by") == "mechanical":
+                keep = set(prune(world, sample))
+                actions = [a for i, a in enumerate(sample["oracle"]["steps"]) if i in keep]
+                pruned = {**sample, "oracle": {**sample["oracle"], "steps": actions}}
+                import mech_gold  # 同一套生成规则：每个接入点第一次用之前搜一次
+                owners = mech_gold.endpoint_index(world, sample)
+                steps = mech_gold.path_of(pruned, owners)
+                report["samples"] += 1
+                report["steps_before"] += len(gold["steps"])
+                report["steps_after"] += len(steps)
+                sample["gold"] = {"paths": [{"by": "mechanical-pruned", "steps": steps,
+                                             "pruned_source_steps": sorted(set(range(len(sample["oracle"]["steps"]))) - keep)}]}
+            out.write(json.dumps(sample, ensure_ascii=False) + "\n")
+    print(json.dumps(report))
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(HERE))
+    main()
