@@ -10,6 +10,7 @@
 import importlib.util
 import json
 import pathlib
+import shlex
 import shutil
 import sys
 import tempfile
@@ -55,6 +56,66 @@ def path_of(sample, owners):
     return steps
 
 
+IGNORE_DIRS = {".git", "node_modules", "target", "logs", "__pycache__", ".venv", ".pytest_cache", ".gradle", "dbt_packages"}
+
+
+def _text(path):
+    data = path.read_bytes()
+    if b"\0" in data:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def _files(root):
+    out = {}
+    for path in root.rglob("*"):
+        rel = path.relative_to(root)
+        if path.is_file() and not path.is_symlink() and not (set(rel.parts[:-1]) & IGNORE_DIRS):
+            out[str(rel)] = path
+    return out
+
+
+def file_diff_path(world, sample):
+    """写文件型来源（补丁、整个文件、发现单）：把来源的金标准在离线的工作目录上跑完，前后一比，
+    每个变了的文本文件一次 Files.write，删掉的文件一次 Shell。二进制文件变了时，世界给了 GOLD_TAIL
+    （如 dbt run）就忽略二进制、把它接在后面；没给就不生成，留给标注者。"""
+    root = pathlib.Path(tempfile.mkdtemp(prefix="otu-mechf-"))
+    try:
+        state0, ws0 = root / "state0", root / "ws0"
+        world.build(sample, state0, ws0)
+        state, ws = root / "state", root / "ws"
+        shutil.copytree(state0, state, symlinks=True)
+        shutil.copytree(ws0, ws, symlinks=True)
+        world.replay(sample, state, ws, max(1, len((sample.get("oracle") or {}).get("steps") or [1])))
+        before, after = _files(ws0), _files(ws)
+        steps, binary = [], []
+        for rel in sorted(after):
+            new = _text(after[rel])
+            old = _text(before[rel]) if rel in before else None
+            if rel in before and before[rel].read_bytes() == after[rel].read_bytes():
+                continue
+            if new is None:
+                binary.append(rel)
+                continue
+            params = {"path": rel, "text": new, "mode": "replace" if rel in before else "create"}
+            if rel not in before:
+                params["parents"] = True
+            steps.append({"tool": "Files", "arguments": {"command": "write", "params": params}})
+        for rel in sorted(set(before) - set(after)):
+            steps.append({"tool": "Shell", "arguments": {"command": "execute", "params": {"script": f"rm -f -- {shlex.quote(rel)}"}}})
+        if binary:
+            tail = getattr(world, "GOLD_TAIL", None)
+            if tail is None:
+                return None, binary
+            steps += tail
+        return steps, binary
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def main():
     world_name, samples_path, out_path = sys.argv[1], pathlib.Path(sys.argv[2]), sys.argv[3]
     world = load_world(world_name)
@@ -64,10 +125,18 @@ def main():
             if not line.strip():
                 continue
             sample = json.loads(line)
-            if sample["world"]["name"] == world_name and (sample.get("oracle") or {}).get("kind") == "actions":
+            kind = (sample.get("oracle") or {}).get("kind")
+            if sample["world"]["name"] == world_name and kind == "actions":
                 owners = owners or endpoint_index(world, sample)
                 sample["gold"] = {"paths": [{"by": "mechanical", "steps": path_of(sample, owners)}]}
                 made += 1
+            elif sample["world"]["name"] == world_name and kind in ("solution", "patch"):
+                steps, binary = file_diff_path(world, sample)
+                if steps:
+                    sample["gold"] = {"paths": [{"by": "mechanical-files", "steps": steps, "binary_ignored": binary}]}
+                    made += 1
+                else:
+                    kept += 1
             else:
                 kept += 1
             out.write(json.dumps(sample, ensure_ascii=False) + "\n")
