@@ -161,11 +161,11 @@ describe('a quiet instance leaves its storage alone', () => {
       await new Promise(done => setTimeout(done, realMs(WINDOW_MINUTES)))
       const after = await readings()
 
-      const moved = [...after]
-        .filter(([name, count]) => count !== (settled.get(name) ?? 0))
-        .map(([name]) => name)
-        .sort()
-      expect(moved).toEqual(Object.values(STILL_MOVING).flat().sort())
+      const counts = [...after]
+        .map(([name, count]) => [name, count - (settled.get(name) ?? 0)] as const)
+        .filter(([, count]) => count !== 0)
+      const moved = counts.map(([name]) => name).sort()
+      expect(moved, JSON.stringify(counts)).toEqual(Object.values(STILL_MOVING).flat().sort())
 
       serving.child.stdin?.end()
       expect(await serving.ended, serving.err()).toBe(0)

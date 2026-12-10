@@ -3,7 +3,7 @@ import { createPluginReports } from '@omne-harness/plugin-access'
 import { tellingReports } from '../../../src/rows/plugin-access/reports-service.ts'
 
 describe('the reports of the clients, with their changes told', () => {
-  it('tells the tenant when a present client reports and when it leaves, not when a report is not kept, and nobody once the watch ended', () => {
+  it('tells the tenant when a present client reports and when what it reported leaves with it, not when a report is not kept or a client that reported nothing leaves, and nobody once the watch ended', () => {
     const { reports, watch } = tellingReports(createPluginReports({ perTenant: 4 }))
     const told: string[] = []
     const end = watch(tenant => void told.push(tenant))
@@ -16,6 +16,8 @@ describe('the reports of the clients, with their changes told', () => {
     leave()
     expect(told).toEqual(['t1', 't1'])
     expect(reports.reportsOf('t1')).toEqual([])
+    reports.present('t1', 'silent')()
+    expect(told).toEqual(['t1', 't1'])
     end()
     reports.present('t2', 'c2')
     reports.record('t2', 'c2', {} as never)

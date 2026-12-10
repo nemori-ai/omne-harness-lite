@@ -39,8 +39,9 @@ export function tellingReports(reports: PluginReports): Telling {
       present(tenant, client) {
         const leave = reports.present(tenant, client)
         return () => {
+          const before = reports.reportsOf(tenant).length
           leave()
-          tell(tenant)
+          if (reports.reportsOf(tenant).length !== before) tell(tenant)
         }
       },
     },
