@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   assignSystemFeatures,
   createScheduleManagementIdentity,
+  retireSystemFeatures,
   staggerOffsetMs,
 } from '@omne-harness/schedule'
 import {
@@ -11,6 +12,8 @@ import {
   type ScheduleCallContext,
   type ScheduleFeature,
   type ScheduleManagementResult,
+  type ScheduleQueries,
+  type ScheduleView,
 } from '@omne-harness/schedule-contract'
 import { commandDigest, digest } from '../../src/storage/encoding.ts'
 import { scheduleManagementRequirementFacts } from '../../src/storage/guards.ts'
@@ -408,5 +411,84 @@ describe('laying out the features no one can control, in the system application'
     catalog = 'unreadable'
     const w = await open()
     expect([await assign(w), schedules(w)]).toEqual(['unreadable', 0])
+  }, 15000)
+
+  const controls = (w: World) =>
+    w.sql('SELECT control FROM sc_schedules ORDER BY control').map(row => row['control'])
+  /** The schedules a list of the system reads: the views the commands last answered, one page each. */
+  function listed(views: Map<string, ScheduleView>) {
+    const keep = (result: ScheduleManagementResult) => {
+      if (result.kind === 'committed' || result.kind === 'noChange')
+        views.set(result.value.scheduleId, result.value)
+      return result
+    }
+    const list: ScheduleQueries['list'] = async (_context, input) => {
+      const all = [...views.values()]
+      const from = input.cursor === null ? 0 : Number(input.cursor)
+      const nextCursor = from + 1 < all.length ? String(from + 1) : null
+      return {
+        kind: 'ok',
+        value: {
+          items: all.slice(from, from + 1),
+          nextCursor,
+          total: { kind: 'exact', value: all.length },
+        },
+      } as Awaited<ReturnType<ScheduleQueries['list']>>
+    }
+    return { keep, list }
+  }
+  async function laidOut(w: World) {
+    const views = new Map<string, ScheduleView>()
+    const { keep, list } = listed(views)
+    const first = await assign(w)
+    if (first !== 'unreadable') for (const each of first) keep(each.result)
+    const retire = async (names: readonly string[]) => {
+      const retired = await retireSystemFeatures(
+        { list, execute: async (c, i) => keep(await w.commands.execute(c, i)) },
+        system,
+        names,
+      )
+      return retired === 'unreadable' ? retired : retired.map(each => [each.feature, each.outcome])
+    }
+    return { retire }
+  }
+
+  it('retiring a named feature stops the schedule it was laid out as, once; one not named goes on though it left the catalog', async () => {
+    catalog = [made({ controllable: false }), made({ name: 'tea.nightly', controllable: false })]
+    const w = await open()
+    const { retire } = await laidOut(w)
+    catalog = []
+    expect(await retire(['tea.daily'])).toEqual([['tea.daily', 'stopped']])
+    expect(controls(w)).toEqual(['active', 'stopped'])
+    expect(await retire(['tea.daily'])).toEqual([])
+    expect(controls(w)).toEqual(['active', 'stopped'])
+  }, 15000)
+
+  it('retiring no name reads nothing and stops nothing', async () => {
+    catalog = [made({ controllable: false })]
+    const w = await open()
+    await assign(w)
+    const list = async (): Promise<never> => {
+      throw new Error('the list was read')
+    }
+    const retired = await retireSystemFeatures(
+      { list, execute: (c, i) => w.commands.execute(c, i) },
+      system,
+      [],
+    )
+    expect([retired, controls(w)]).toEqual([[], ['active']])
+  }, 15000)
+
+  it('a list that cannot be read answers unreadable and stops nothing', async () => {
+    catalog = [made({ controllable: false })]
+    const w = await open()
+    await assign(w)
+    const list = (async () => ({ kind: 'error' })) as unknown as ScheduleQueries['list']
+    const retired = await retireSystemFeatures(
+      { list, execute: (c, i) => w.commands.execute(c, i) },
+      system,
+      ['tea.daily'],
+    )
+    expect([retired, controls(w)]).toEqual(['unreadable', ['active']])
   }, 15000)
 })

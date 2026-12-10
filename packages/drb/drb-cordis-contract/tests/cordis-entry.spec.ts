@@ -6,6 +6,7 @@ it('the cordis entry exports the four services, their keys, the point and its he
     unknown
   >
   expect(Object.keys(cordis).sort()).toEqual([
+    'DRB_WRITES',
     'DrbChangesService',
     'DrbPortsService',
     'DrbResourcesService',

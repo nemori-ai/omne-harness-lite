@@ -127,11 +127,11 @@ export interface Custody {
     Readonly<{ state: 'staged' | 'held'; facts: MediaFacts; name?: string }>,
     InvalidReference
   >
-  /** Maintenance, for one tenant: expired media first, then what a crash left. */
+  /** Maintenance, for one tenant: expired media first, then what a crash left. `more`: something to delete is left now. `next`: when the first of what can still expire does, null when nothing can. */
   sweep(input: {
     tenant: TenantId
     limit: number
-  }): MediaReply<Readonly<{ removed: number; more: boolean }>>
+  }): MediaReply<Readonly<{ removed: number; more: boolean; next: Instant | null }>>
 }
 
 export interface Variants {

@@ -204,9 +204,22 @@ export abstract class DrbPortsService extends Service {
 }
 export const drbPortsKey = DrbPortsService.provide
 
-export type DrbChangeListener = (tenant: TenantId) => void
+/** The writes of the DRB store that are told: each names what kind of commit may have landed. */
+export const DRB_WRITES = [
+  'create',
+  'adjust',
+  'sleep',
+  'operation',
+  'note',
+  'close',
+  'pending',
+  'dropOutbox',
+] as const
+export type DrbWrite = (typeof DRB_WRITES)[number]
 
-/** Tells that the DRBs of a tenant may have changed. It carries no content: who hears it reads again. */
+export type DrbChangeListener = (tenant: TenantId, write?: DrbWrite) => void
+
+/** Tells that the DRBs of a tenant may have changed, and by which kind of write. It carries no content: who hears it reads again. */
 export abstract class DrbChangesService extends Service {
   static readonly provide = 'drbChanges'
 
@@ -217,3 +230,17 @@ export abstract class DrbChangesService extends Service {
   abstract subscribe(listener: DrbChangeListener): () => void
 }
 export const drbChangesKey = DrbChangesService.provide
+
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    /**
+     * Who uses the DRBs of a tenant may have changed (`moved`: a consumer selected another DRB,
+     * or none), or a consumer of the tenant turned busy (`busy`). The adapter of the consumers
+     * dispatches it after the commit that made it so. It is a wake-up only, not a source of fact:
+     * the idle pass reads the consumers port.
+     *
+     * @mode parallel
+     */
+    'drb-cordis-contract/users-changed'(tenant: TenantId, how: 'moved' | 'busy'): void
+  }
+}

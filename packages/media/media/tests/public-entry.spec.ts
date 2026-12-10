@@ -16,6 +16,7 @@ it('answers unavailable while the store new objects go to is not there', async (
     image: fakeImage().codec,
     clock: { now: () => '2026-10-19T00:00:00.000Z' },
     timer: { after: () => () => undefined },
+    maintenance: () => undefined,
     definitions: () => null,
     engines: () => null,
     newKey: () => '0'.repeat(32),

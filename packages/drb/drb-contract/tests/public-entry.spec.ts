@@ -27,6 +27,7 @@ it('the public entry exports the values, the resource protocol and the pure deci
     'drbSchema',
     'feedKey',
     'holdersOf',
+    'idleDue',
     'innerAvailability',
     'instantSchema',
     'intentKey',

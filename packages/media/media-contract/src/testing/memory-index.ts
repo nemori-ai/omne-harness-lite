@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { MediaIndex, MediaRow } from '../ports.ts'
 import { REPRESENTATION_OWNER, type Representation } from '../representation.ts'
-import type { Holder, Provenance } from '../values.ts'
+import type { Holder, Instant, Provenance } from '../values.ts'
 
 type Row = { -readonly [K in keyof MediaRow]: MediaRow[K] }
 
@@ -10,6 +10,8 @@ const live = (row: Row | undefined): row is Row =>
   row !== undefined && (row.state === 'staged' || row.state === 'held')
 const over = (row: Row, now: string): boolean =>
   row.expiresAt !== null && Date.parse(row.expiresAt) <= Date.parse(now)
+const earlier = (one: Instant | null, other: Instant): Instant =>
+  one === null || Date.parse(other) < Date.parse(one) ? other : one
 const copy = (row: Row): MediaRow => structuredClone(row)
 const same = (one: Provenance, other: Provenance): boolean =>
   one.name === other.name && one.revision === other.revision
@@ -176,6 +178,13 @@ export function createMemoryMediaIndex(): MediaIndex {
           .slice(0, limit)
           .map(copy),
       )
+    },
+    async earliestExpiry(tenant) {
+      const expiring = rows
+        .of(tenant)
+        .filter(row => row.state === 'uploading' || row.state === 'staged')
+        .flatMap(row => (row.expiresAt === null ? [] : [row.expiresAt]))
+      return succeed(expiring.reduce<Instant | null>(earlier, null))
     },
     async dropRow(tenant, key) {
       if (rows.get(tenant, key)?.state !== 'deleting') return succeed(null)
