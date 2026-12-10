@@ -22,7 +22,7 @@ const allows = (cell: PolicyCell) => cell.verdict === 'member' || cell.verdict =
 
 describe('row coverage', () => {
   it('has the 55 Session rows and the 30 Agent rows of the baseline enumerations', () => {
-    expect(Object.keys(SESSION_POLICY)).toHaveLength(56)
+    expect(Object.keys(SESSION_POLICY)).toHaveLength(58)
     expect(Object.keys(AGENT_POLICY)).toHaveLength(30)
   })
 
@@ -36,7 +36,7 @@ describe('row coverage', () => {
   it('passes the audit with no findings', () => {
     const audit = auditPolicy()
     expect(audit.findings).toEqual([])
-    expect(audit.session.rows).toBe(56)
+    expect(audit.session.rows).toBe(58)
     expect(audit.agent.rows).toBe(30)
   })
 })
@@ -54,7 +54,7 @@ describe('sources', () => {
   })
 
   it('counts 78 allowing cells in the Session table and 21 in the Agent table', () => {
-    expect(auditPolicy().session.allowedCells).toBe(79)
+    expect(auditPolicy().session.allowedCells).toBe(82)
     expect(auditPolicy().agent.allowedCells).toBe(21)
   })
 

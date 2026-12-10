@@ -202,6 +202,21 @@ function directoryOf<P>(reads: Reads<P>, caller: SessionCallerClass): SessionDir
   }
 }
 
+function reconciliationOf<P>(
+  reads: Reads<P>,
+  caller: SessionCallerClass,
+  receive: SessionReconciliation<P>['receive'],
+): SessionReconciliation<P> {
+  return {
+    receive,
+    pending: value => reads.directory(caller, 'pending', value.tenant, port => port.pending(value)),
+    references: value =>
+      reads.directory(caller, 'references', 'system', port => port.references(value)),
+    releasedScopes: value =>
+      reads.directory(caller, 'releasedScopes', 'system', port => port.releasedScopes(value)),
+  }
+}
+
 /** Only a person reloads a session: the session wires the faces of its intake to the reload it runs. */
 const notReloading = () =>
   Promise.resolve(fail(unavailable(OWNERS.session, 'only a person reloads')))
@@ -247,6 +262,7 @@ export function createFaces<P>(
     recordMessage: mutation('recordMessage'),
     preserveResult: mutation('preserveResult'),
     completeConsumption: mutation('completeConsumption'),
+    endCompaction: mutation('endCompaction'),
     completeExternalConsumption: mutation('completeExternalConsumption'),
     bindExternalCall: mutation('bindExternalCall'),
     commitDerived: mutation('commitDerived'),
@@ -289,20 +305,14 @@ export function createFaces<P>(
     change: mutation('change'),
     setResident: mutation('setResident'),
     recordCommand: mutation('recordCommand'),
+    requestCompaction: mutation('requestCompaction'),
     configureAutoArchive: mutation('configureAutoArchive'),
     considerAutoArchive: mutation('considerAutoArchive'),
     interrupt: mutation('interrupt'),
     freeze: mutation('freeze'),
   }
 
-  const reconciliation: SessionReconciliation<P> = {
-    receive: mutation('receive'),
-    pending: value => reads.directory(caller, 'pending', value.tenant, port => port.pending(value)),
-    references: value =>
-      reads.directory(caller, 'references', 'system', port => port.references(value)),
-    releasedScopes: value =>
-      reads.directory(caller, 'releasedScopes', 'system', port => port.releasedScopes(value)),
-  }
+  const reconciliation = reconciliationOf(reads, caller, mutation('receive'))
 
   const pages = createHistoryPages()
   const history: SessionFaces<P>['history'] = {

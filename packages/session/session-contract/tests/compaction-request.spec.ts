@@ -4,6 +4,12 @@ import {
   judgeCompactionRequest,
   type CompactionRequestQuestion,
 } from '../src/compaction-request.ts'
+import { decodeEntry } from '../src/entries.ts'
+import type { CompactionEnded } from '../src/values.ts'
+import { evidence, operationId, succeeded } from '@omne-harness/session-contract/testing'
+import { open, participation } from './scene.ts'
+
+type Scene = Awaited<ReturnType<typeof open>>
 
 const asked = (over: Partial<CompactionRequestQuestion> = {}): CompactionRequestQuestion => ({
   eligible: true,
@@ -102,5 +108,125 @@ describe('a compaction request, where the session takes it in', () => {
     expect(everything.filter(answer => JSON.stringify(answer).includes('no-such-command'))).toEqual(
       [],
     )
+  })
+})
+
+describe('the compaction request a session holds', () => {
+  const request = (s: Scene, operation: string) =>
+    s.commit({
+      kind: 'requestCompaction',
+      input: { ...s.base, operation: operationId(operation) },
+    })
+  const ended = (ending: CompactionEnded['ending'], calledFor: CompactionEnded['calledFor']) => ({
+    ending,
+    calledFor,
+    reason: 'the summarizer broke',
+  })
+  const end = async (s: Scene, operation: string, how: CompactionEnded) => {
+    const { run } = await s.active()
+    return s.commit({
+      kind: 'endCompaction',
+      input: {
+        ...s.base,
+        operation: operationId(operation),
+        participation: participation(run.execution.execution, 'processed'),
+        ended: how,
+        completion: evidence(`${operation}/completion`),
+      },
+    })
+  }
+  const kinds = (s: Scene) =>
+    s.port.controls.entriesOf(s.access.tenant, s.access.session).map(row => row.kind)
+
+  it('is one entry and one fact of the snapshot, by the operation that asked', async () => {
+    const s = await open()
+    expect((await s.read()).compactionRequest).toBeUndefined()
+    succeeded(await request(s, 'ask-1'), 'ask-1')
+    expect(kinds(s).at(-1)).toBe('session.compaction-requested')
+    expect((await s.read()).compactionRequest).toBe(operationId('ask-1'))
+  })
+
+  it('is refused in an archived session and in a frozen one, and nothing is kept', async () => {
+    const archived = await open()
+    const archive = {
+      ...archived.base,
+      operation: operationId('archive'),
+      intent: { kind: 'archive' as const },
+    }
+    succeeded(await archived.commit({ kind: 'control', input: archive }), 'archive')
+    expect(await request(archived, 'ask-1')).toMatchObject({ failure: { kind: 'archived' } })
+    expect((await archived.read()).compactionRequest).toBeUndefined()
+    const frozen = await open()
+    const verdict = {
+      cause: 'tool-shape-lost' as const,
+      capability: 'probe',
+      evidence: evidence('lost'),
+    }
+    const freeze = { ...frozen.base, operation: operationId('freeze'), verdict }
+    succeeded(await frozen.commit({ kind: 'freeze', input: freeze }), 'freeze')
+    expect(await request(frozen, 'ask-1')).toMatchObject({ failure: { kind: 'frozen', verdict } })
+    expect((await frozen.read()).compactionRequest).toBeUndefined()
+  })
+
+  it('is refused as changed while one is held: no second is kept', async () => {
+    const s = await open()
+    succeeded(await request(s, 'ask-1'), 'ask-1')
+    const before = kinds(s).length
+    expect(await request(s, 'ask-2')).toMatchObject({ failure: { kind: 'changed' } })
+    expect(kinds(s)).toHaveLength(before)
+    expect((await s.read()).compactionRequest).toBe(operationId('ask-1'))
+  })
+
+  it('is consumed by a compaction that ends without being adopted, whatever it was called for', async () => {
+    for (const calledFor of ['budget', 'requested', 'before-prefix-change'] as const) {
+      const s = await open()
+      succeeded(await request(s, 'ask-1'), 'ask-1')
+      succeeded(await end(s, 'end-1', ended('failed', calledFor)), 'end-1')
+      expect(kinds(s).at(-1)).toBe('session.compaction-ended')
+      expect((await s.read()).compactionRequest).toBeUndefined()
+      succeeded(await request(s, 'ask-2'), 'ask-2')
+      expect((await s.read()).compactionRequest).toBe(operationId('ask-2'))
+    }
+  })
+
+  it('keeps how a compaction ended for the person, also when no request was held', async () => {
+    const s = await open()
+    succeeded(await end(s, 'end-1', ended('nothing-to-compact', 'budget')), 'end-1')
+    const row = s.port.controls.entriesOf(s.access.tenant, s.access.session).at(-1)
+    if (row === undefined) throw new Error('no entry was written')
+    expect(decodeEntry(row)).toEqual({
+      ok: { kind: 'session.compaction-ended', ended: ended('nothing-to-compact', 'budget') },
+    })
+  })
+
+  it('refuses an ending that is not of the execution advancing the run, or names an ending or a source it does not know', async () => {
+    const s = await open()
+    const { run } = await s.active()
+    const base = {
+      ...s.base,
+      operation: operationId('end-x'),
+      ended: ended('failed', 'requested'),
+      completion: evidence('end-x/completion'),
+    }
+    const other = participation('another-execution', 'processed')
+    expect(
+      await s.commit({ kind: 'endCompaction', input: { ...base, participation: other } }),
+    ).toHaveProperty('failure')
+    const wrong = participation(run.execution.execution, 'message')
+    expect(
+      await s.commit({ kind: 'endCompaction', input: { ...base, participation: wrong } }),
+    ).toMatchObject({ failure: { kind: 'invalid', field: 'participation' } })
+    const mine = participation(run.execution.execution, 'processed')
+    for (const bad of [
+      { ...base.ended, ending: 'whim' },
+      { ...base.ended, calledFor: 'whim' },
+    ])
+      expect(
+        await s.commit({
+          kind: 'endCompaction',
+          input: { ...base, participation: mine, ended: bad as never },
+        }),
+      ).toMatchObject({ failure: { kind: 'invalid', field: 'ended' } })
+    expect(kinds(s)).not.toContain('session.compaction-ended')
   })
 })

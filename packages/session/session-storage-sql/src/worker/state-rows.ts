@@ -1,8 +1,9 @@
 // Equal head text must mean equal chunk rows: a write of chunk rows outside this module must write a new head.
-import type {
-  CompactionCommitState,
-  RunExecution,
-  WorkSnapshot,
+import {
+  COMPACTION_COMMIT_CLEARS,
+  type CompactionCommitState,
+  type RunExecution,
+  type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import { decodeValue, encodeValue, sha256 } from '../codec.ts'
@@ -201,6 +202,16 @@ export function writeCompactionState(
       )
     head[name] = isRow ? { [MEMBER_ROW]: true } : value
     changed.push([name, value])
+  }
+  for (const name of COMPACTION_COMMIT_CLEARS) {
+    if (!(name in head)) continue
+    if ((head[name] as Record<string, JsonValue> | null)?.[MEMBER_ROW] === true)
+      port.execute(
+        'DELETE FROM sl_state_item WHERE tenant = ? AND session = ? AND path = ? AND seq = 0',
+        [tenant, session, `=${name}`],
+      )
+    delete head[name]
+    changed.push([name, null])
   }
   const executions = [...previous.execution.values.slice(0, -1), next.execution]
   const parts = pack(textsOf(executions), 0, executions.length)

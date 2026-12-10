@@ -139,6 +139,7 @@ function applyMessage(
   if (entry.kind === 'message.compaction') {
     const judged = judgeMessage(entry.message)
     if (!('ok' in judged) || judged.ok.role !== 'compaction') return 'malformed compaction message'
+    delete draft.compactionRequest
   }
   trackCalls(draft, entry.message)
   if (entry.kind === 'message.assistant' && draft.run.kind === 'active') delete draft.unanswered

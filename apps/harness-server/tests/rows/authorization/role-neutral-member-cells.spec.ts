@@ -142,6 +142,8 @@ const MUTATING = new Set([
   'change',
   'setResident',
   'recordCommand',
+  'requestCompaction',
+  'endCompaction',
   'configureAutoArchive',
   'considerAutoArchive',
   'recordIdle',

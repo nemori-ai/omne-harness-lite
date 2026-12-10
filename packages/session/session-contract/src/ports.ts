@@ -205,6 +205,8 @@ export type MutationName =
   | 'change'
   | 'setResident'
   | 'recordCommand'
+  | 'requestCompaction'
+  | 'endCompaction'
   | 'configureAutoArchive'
   | 'considerAutoArchive'
   | 'recordIdle'

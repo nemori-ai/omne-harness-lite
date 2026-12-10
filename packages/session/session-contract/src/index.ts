@@ -286,6 +286,7 @@ export { foldLive, type LiveFold, type LiveFrameFact } from './live-fold.ts'
 export {
   decideCompactionCommit,
   projectCompactionCommit,
+  COMPACTION_COMMIT_CLEARS,
   type CompactionCommitState,
 } from './compaction-commit.ts'
 export { expandHistoryEntries, SESSION_ENTRY_KINDS } from './entries.ts'

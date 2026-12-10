@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { judgeMessage } from '@omne-harness/message'
 import { sqlScene, takeInputs } from './fixtures/sql-scene.ts'
 import { retainedCompaction, compactionFixtureGeneration } from './fixtures/compaction.ts'
-import { ok, operation } from './fixtures/common-journal.ts'
+import { ok, operation, operationId } from './fixtures/common-journal.ts'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { createSessionLogJournal } from '../src/cordis/agent-journal.ts'
 import { resultKey } from '../src/journal/index.ts'
@@ -24,6 +24,20 @@ it.each([
     try {
       ok(await s.view.loopJournal.openLoop(s.openInput))
       await takeInputs(s, s.view, 'compaction-take')
+      // A person asked for a compaction: the adoption below is the compaction that consumes it.
+      const asked = name === 'compaction-adoption-sql' || name === 'compaction-adoption-narrow'
+      if (asked) {
+        const ask = operationId(`ask-${name}`)
+        const input = { tenant: s.access.tenant, session: s.access.session, operation: ask }
+        ok(
+          await s.port.commit({
+            access: s.access,
+            command: { kind: 'requestCompaction', input },
+            guards: [],
+          }),
+        )
+        expect(ok(await s.port.readWork(s.access)).compactionRequest).toBe(ask)
+      }
       const page = ok(
         await s.port.history.readModelView({
           ...s.access,
@@ -130,6 +144,7 @@ it.each([
       // The adopted result is processed and released: nothing of it stays open.
       if (storage === 'double') expect(resultOpen()).toEqual([0])
       const sessionState = ok(await s.port.readWork(s.access))
+      expect(sessionState.compactionRequest).toBeUndefined()
       expect(sessionState.run).toMatchObject({
         kind: 'active',
         execution: {

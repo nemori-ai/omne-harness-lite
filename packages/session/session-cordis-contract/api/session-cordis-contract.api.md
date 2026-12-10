@@ -39,6 +39,7 @@
 - `BeforeIntakeRegistry` · 包 `@omne-harness/session-contract`
 - `BoundedClose` · 包 `@omne-harness/session-contract`
 - `BudgetTerms` · 包 `@omne-harness/session-contract`
+- `COMPACTION_COMMIT_CLEARS` · 包 `@omne-harness/session-contract`
 - `CONTEXT_SCOPE_KINDS` · 包 `@omne-harness/session-contract`
 - `CallBinding` · 包 `@omne-harness/session-contract`
 - `CallRegistrationView` · 包 `@omne-harness/session-contract`

@@ -1,6 +1,6 @@
 import type { BackgroundCallResolution, BackgroundCallView } from './background-calls.ts'
 import type { ArchiveCollapse } from './call-control.ts'
-import type { ContextScopeBinding } from './values.ts'
+import type { CompactionEnded, ContextScopeBinding } from './values.ts'
 import type { RelationToReference } from './directory-relation.ts'
 import type { SessionCallBinding } from './call-settlement.ts'
 import type { TodoMutationReceipt, TodoPage, TodoPageCursor } from './todos.ts'
@@ -228,6 +228,14 @@ export interface SessionWork<P> {
   completeConsumption(
     input: Mutation<P> & Readonly<{ participation: Participation; completion: Completion }>,
   ): Reply<DurableEvidence>
+  endCompaction(
+    input: Mutation<P> &
+      Readonly<{
+        participation: Participation
+        ended: CompactionEnded
+        completion: DurableEvidence
+      }>,
+  ): Reply<CommitReceipt>
   completeExternalConsumption(
     input: Mutation<P> &
       Readonly<{
@@ -306,6 +314,7 @@ export interface SessionManagement<P> {
   recordCommand(
     input: Mutation<P> & Readonly<{ name: string; args: string; acceptId: string }>,
   ): Reply<CommitReceipt>
+  requestCompaction(input: Mutation<P>): Reply<CommitReceipt>
   configureAutoArchive(
     input: Mutation<P> & Readonly<{ policy: AutoArchivePolicy }>,
   ): Reply<CommitReceipt>

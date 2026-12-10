@@ -1,3 +1,9 @@
+import { completeEvidence, entries, invalid, originOf, rejected } from './decision-support.ts'
+import { encodeEntry } from './entries.ts'
+import { judgeAdvance, type Decision } from './judgments.ts'
+import type { SessionCommand } from './ports.ts'
+import type { WorkSnapshot } from './values.ts'
+
 /** What a compaction request meets when it arrives at a session. */
 export type CompactionRequestQuestion = Readonly<{
   /** Whether the one who asks may continue this session; an agent in a run asks as the session it works for. */
@@ -36,9 +42,27 @@ const STARTS = {
   ending: 'after-this-run',
 } as const
 
-/** What a run that reached its terminal owes a request it left unconsumed. */
 export function compactionAfterTerminal(
   held: Readonly<{ pending: boolean; standing: CompactionRequestQuestion['standing'] }>,
 ): 'compact-only-run' | 'nothing' {
   return held.pending && held.standing === 'open' ? 'compact-only-run' : 'nothing'
+}
+
+const ENDINGS = ['nothing-to-compact', 'failed', 'cancelled', 'adoption-refused', 'cannot-fit']
+const SOURCES = ['budget', 'requested', 'before-prefix-change']
+
+/** A compaction of the execution that advances the run ended without being adopted: the session keeps how, for the person. */
+export function decideCompactionEnd(
+  snapshot: WorkSnapshot,
+  command: Extract<SessionCommand, { kind: 'endCompaction' }>,
+): Decision {
+  const { participation, ended, completion } = command.input
+  if (participation.joint !== 'processed')
+    return invalid('participation', 'not a processed handover')
+  if (!ENDINGS.includes(ended.ending) || !SOURCES.includes(ended.calledFor))
+    return invalid('ended', 'not an ending or a source this session knows')
+  const judgment = judgeAdvance(snapshot, { kind: 'participation', ...participation })
+  if (judgment.kind !== 'ok') return rejected(judgment)
+  if (!completeEvidence(completion)) return invalid('completion', 'incomplete evidence')
+  return entries([encodeEntry({ kind: 'session.compaction-ended', ended }, originOf(completion))])
 }

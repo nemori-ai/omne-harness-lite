@@ -203,6 +203,8 @@ const MUTATIONS = {
   change: true,
   setResident: true,
   recordCommand: true,
+  requestCompaction: true,
+  endCompaction: true,
   configureAutoArchive: true,
   considerAutoArchive: true,
   recordIdle: true,
