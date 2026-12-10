@@ -786,6 +786,11 @@
               "name": "ModelRuntime",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "ModelWarmth",
+              "kind": "type",
+              "pending": false
             }
           ]
         },

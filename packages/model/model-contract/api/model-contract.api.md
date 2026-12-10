@@ -178,6 +178,7 @@
 - `ModelStreamReferences` · `model-stream.d.ts`
 - `ModelStreamSelection` · `model-stream.d.ts`
 - `ModelStreamSnapshot` · `model-stream-values.d.ts`
+- `ModelWarmth` · `call-surface.d.ts`
 - `Mutation` · `root.d.ts`
 - `NamedCallEnd` · `named-call.d.ts`
 - `NamedCallOrigin` · `named-call.d.ts`
@@ -804,10 +805,17 @@ export interface ModelConsumption<P> {
 export interface ModelDirectory<P> {
     connect(input: ModelReferenceAccess<P>): Reply<LiveRoute<P>>;
 }
+export interface ModelWarmth<P> {
+    keep(input: CallAccess<P> & Readonly<{
+        until: string;
+    }>): Reply<void>;
+    release(input: CallAccess<P>): Reply<void>;
+}
 export interface ModelRuntime<P> {
     readonly calls: ModelCalls<P>;
     readonly consumption: ModelConsumption<P>;
     readonly instances: ModelDirectory<P>;
+    readonly warmth?: ModelWarmth<P>;
 }
 ```
 

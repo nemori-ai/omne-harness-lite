@@ -20,6 +20,7 @@ import type {
   ModelDirectory,
   ModelHandle,
   ModelRuntime,
+  ModelWarmth,
   Mutation,
   Observation,
   ReadId,
@@ -345,6 +346,7 @@ it('the ordinary runtime has no driver, no publication and no replaceable parts'
       calls: ModelCalls<string>
       consumption: ModelConsumption<string>
       instances: ModelDirectory<string>
+      warmth?: ModelWarmth<string>
     }>
   >()
 })
@@ -359,4 +361,14 @@ it('requires invocation references at ordinary boundaries and keeps read operati
   void directory.connect({ principal: 'p', tenant, call })
   // @ts-expect-error A read requires its independent operation.
   void consumption.beginRead({ principal: 'p', tenant, reference, result })
+})
+
+it('lets a caller say until when the entry of a call is wanted warm, and take that back; a runtime may offer neither', () => {
+  type Warmth = ModelWarmth<'principal'>
+  expectTypeOf<Parameters<Warmth['keep']>[0]>().toEqualTypeOf<
+    CallAccess<'principal'> & Readonly<{ until: string }>
+  >()
+  expectTypeOf<Parameters<Warmth['release']>[0]>().toEqualTypeOf<CallAccess<'principal'>>()
+  expectTypeOf<ReturnType<Warmth['keep']>>().toEqualTypeOf<Reply<void>>()
+  expectTypeOf<ModelRuntime<'principal'>['warmth']>().toEqualTypeOf<Warmth | undefined>()
 })
