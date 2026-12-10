@@ -65,6 +65,17 @@ anchor: 轨道 27ebebaa3e（2026-12-10）发行带的 26 个官方工具与三�
 
 `papers/`、`bench/`、`prereg/`、`data-pin.json` 与 `report/archive/` 还没有，有了第一份真实内容再建。
 
+## 第一轮开工前的状态
+
+量具与三个领域的任务世界都已跑通并落盘，第一轮的[预先登记](prereg/r01.md)已写定。**第一轮还没开跑。**
+
+| 已有 | 在哪 |
+| --- | --- |
+| ρ 与 `d(s)` 的实现、裸 agent 定义的生成器 | [bench/](bench/README.md) |
+| 三个领域的任务世界（个人生活、财务会计审计、编程） | [bench/worlds/](bench/worlds)、[bench/rho/](bench/rho) |
+| ρ 的区分度、信息匹配对照、七家单价与时延、常驻税逐项 | [台账 r00](rounds/r00-instrument/README.md) |
+| 第一轮的 ε、n、重复轮数、测验组、花费上限、动哪几维与预测 | [prereg/r01.md](prereg/r01.md) |
+
 ## 还没做的
 
 按 ROI 排（收益＝能改变多少后续决定，成本＝钱与时间）。前三组是开第一轮之前必须做完的；预算与密钥由负责人定。
