@@ -91,7 +91,7 @@ shasum -a 256 ~/.cache/otu/data/ehr/store-ehr-census-v1-ehr-a1c-history-v1.json 
 - MedCalc-Bench 只收 Template 与 Synthetic 两类病历，每个计算器按种子取 2 条（Child-Pugh 只有 1 条）。`family` 是 `ehr/medcalc-calc-<计算器编号>`，`group` 是来源的行号。
   - `real-case-report-note`（677）：从 PMC-Patients 摘出的真实病例。
   - `date-answer`（60）、`dose-conversion`（20）：预产期、受孕日、孕周与激素换算，答案不是病人的观察值。
-  - `source-answer-disputed`（3）：标注核出来源答案站不住。280（HEART）：病历只撑得起约 3 分、至多 5 分，来源写 6。1052（MME）：交代没给换算表，氢吗啡酮按 5 或 4 换算得 230 或 190。901（GCS）：运动反应有两种读法。这三条在抽签之后去掉，别的题逐字不变。
+  - `source-answer-disputed`（6）：标注核出来源答案站不住。280（HEART）：病历只撑得起约 3 分、至多 5 分，来源写 6。1052（MME）：交代没给换算表，氢吗啡酮按 5 或 4 换算得 230 或 190。901（GCS）：运动反应有两种读法。补抽之后又核出三条：279（HEART）有冠心病放支架史应得 9，来源写 8；1045（MME）病历写 20 mg 芬太尼颊片、答案按 20 µg 算，换算系数也对不上 CDC 2016 表；916（GCS）言语反应读成 3 分也站得住。这六条在抽签之后去掉，别的题逐字不变。
   - 来源有 8 条 GCS 病历末尾残留「Attribute: … / Possible Options: …」两行表单字，点名了要算的项与选项。转换时一律删掉。
 
 ## 量过的数

@@ -19,8 +19,9 @@ PER = 2
 NOT_OBSERVATION = {"Estimated Due Date": "date-answer", "Estimated of Conception": "date-answer",
                    "Estimated Gestational Age": "date-answer", "Steroid Conversion Calculator": "dose-conversion"}
 # 标注核出来源答案有争议的行（2026-12-10）：HEART 280 病历只撑得起约 3 分、至多 5 分而不是 6；MME 1052 交代没给换算表，
-# 氢吗啡酮按 5 或 4 换算得 230 或 190；GCS 901 运动反应有两种读法。
-DISPUTED = {"280", "1052", "901"}
+# 氢吗啡酮按 5 或 4 换算得 230 或 190；GCS 901 运动反应有两种读法。补抽的三条同样核出（同日）：HEART 279 有冠心病放支架史应得 9 而
+# 不是 8；MME 1045 病历写 20 mg 芬太尼颊片、答案按 20 µg 算，换算系数也对不上 CDC 2016 表；GCS 916 言语反应读成 3 分也站得住。
+DISPUTED = {"280", "1052", "901", "279", "1045", "916"}
 LEFTOVER = re.compile(r"^\s*(Attribute|Possible Options)\s*:")  # 来源病历末尾残留的表单行，会点名要算的项与选项
 MALE = {"man", "male", "gentleman", "boy", "he"}
 FEMALE = {"woman", "female", "lady", "girl", "she"}
