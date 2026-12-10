@@ -234,6 +234,7 @@ describe('the ports the contributing rows mount', () => {
       rendered: '',
       open: '',
       implied: false,
+      left: 9,
     } as const
     expect(await lateSessions(empty).wake('t', wake)).toBe('unknown')
     expect(await lateCalls(empty).cited('t', 's', ['call-1'], '0')).toEqual({ kind: 'unavailable' })
@@ -304,6 +305,7 @@ describe('the ports the contributing rows mount', () => {
       rendered: '',
       open: '',
       implied: false,
+      left: 9,
     } as const
     expect(await sessions.wake('t', wake)).toBe('sent')
     const calls = lateCalls(mounted)

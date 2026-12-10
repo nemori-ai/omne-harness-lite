@@ -160,20 +160,26 @@ export function observe(
     written: string
     decided: Packed['decided']
     findings: Findings
+    sight?: string
+    kept?: boolean
   }>,
 ): ObservationStep {
   const { state, body } = record
   if (state.status !== 'active') return { kind: 'pass' }
   const now: BatchKey = { revision: state.revision, written: input.written }
   const findings = withAwaited(body, record.examination, now, input.findings)
-  const verdict = rule(body, { ...state, examinations: record.examination.used }, findings)
+  const progress = { ...state, examinations: record.examination.used }
+  const verdict = rule(body, progress, findings, input.sight)
   const event = { kind: 'observe', at: input.at, written: input.written, verdict } as const
   const step = transition(state, event)
   if (step.kind !== 'changed') return { kind: 'reobserve' }
   const answer = answerOf(step)
   const hand = verdict.row === 2 ? verdict.hand : []
   const batches = moved(record.examination, now, hand, step.next.status === 'settled')
-  const read = observedReadings(record.readings, input.decided, findings)
+  const read =
+    input.kept === true
+      ? record.readings
+      : observedReadings(record.readings, input.decided, findings)
   return {
     kind: 'next',
     answer,

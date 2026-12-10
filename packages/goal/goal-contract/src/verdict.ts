@@ -40,12 +40,13 @@ export type Verdict =
   | Readonly<{ row: 2; hand: readonly CriterionId[] }>
   | Readonly<{ row: 3 | 4 | 5 | 6; exit: ExitId; counts: 'success' | 'failure' }>
   | Readonly<{ row: 7 | 9 }>
-  | Readonly<{ row: 8 | 10; stalled: number; gap: Gap }>
+  | Readonly<{ row: 8 | 10; stalled: number; gap: Gap; seen?: string }>
 export type Progressed = Readonly<{
   rounds: number
   stalled: number
   gap: Gap | null
   examinations: number
+  seen?: string | undefined
 }>
 
 export const STALL_LIMIT = 9
@@ -175,13 +176,24 @@ function waitsOrSpent(body: GoalBody, progress: Progressed, findings: Findings) 
 }
 
 /** The verdict table: what a current observation of an active goal comes to. Attendance is applied by the transition. */
-export function rule(body: GoalBody, progress: Progressed, findings: Findings): Verdict {
+export function rule(
+  body: GoalBody,
+  progress: Progressed,
+  findings: Findings,
+  sight?: string,
+): Verdict {
   if (achieved(body, findings)) return { row: 1 }
   const out = waitsOrSpent(body, progress, findings) ?? seen(body, findings)
   if (out !== undefined) return out
   // An observation the judge did not answer saw no gap: it neither counts toward a stall nor clears one.
   if (findings.judge === 'unavailable') return { row: 9 }
   const gap = gapOf(body, findings)
-  const stalled = closer(progress.gap, gap) ? 0 : progress.stalled + 1
-  return { row: stalled >= STALL_LIMIT ? 8 : 10, stalled, gap }
+  const read = sight === undefined ? {} : { seen: sight }
+  if (progress.gap === null || closer(progress.gap, gap))
+    return { row: 10, stalled: 0, gap, ...read }
+  const best = progress.gap
+  if (sight !== undefined && sight === progress.seen)
+    return { row: 8, stalled: progress.stalled, gap: best, ...read }
+  const stalled = progress.stalled + 1
+  return { row: stalled >= STALL_LIMIT ? 8 : 10, stalled, gap: best, ...read }
 }
