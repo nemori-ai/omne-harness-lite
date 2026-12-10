@@ -173,6 +173,7 @@ export abstract class MediaIndexService extends Service implements MediaIndex {
   abstract readonly markDeleting: MediaIndex['markDeleting']
   abstract readonly markDeletingIfExpired: MediaIndex['markDeletingIfExpired']
   abstract readonly listDeleting: MediaIndex['listDeleting']
+  abstract readonly earliestExpiry: MediaIndex['earliestExpiry']
   abstract readonly dropRow: MediaIndex['dropRow']
   abstract readonly recordRepresentation: MediaIndex['recordRepresentation']
   abstract readonly readRepresentation: MediaIndex['readRepresentation']
@@ -282,6 +283,17 @@ declare module '@deepseek-ai/cordis' {
     mediaStores: MediaStoresService
     mediaIndex: MediaIndexService
     mediaImage: MediaImageService
+  }
+  interface Events {
+    /**
+     * A tenant may have something new for the maintainer of media to come back for: a row that
+     * expires was written, or an object was left deleting. It is a wake-up only, not a source of
+     * fact: the sweep reads what is due from the index.
+     *
+     * @mode parallel
+     * @param tenant - the tenant, as the index names it.
+     */
+    'media-cordis-contract/maintenance'(tenant: string): void
   }
 }
 

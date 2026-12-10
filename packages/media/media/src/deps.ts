@@ -38,6 +38,8 @@ export type MediaDependencies = Readonly<{
   image: ImageCodec
   clock: MediaClock
   timer: MediaTimer
+  /** Tells the maintainer that this tenant may have something new to come back for: a row that expires, or an object left deleting. Only a wake. */
+  maintenance(tenant: string): void
   definitions(): ConverterDefinitions | null
   engines(): Engines | null
   newKey(): string

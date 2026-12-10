@@ -24,6 +24,7 @@ class SqlMediaIndex extends MediaIndexService {
   declare readonly markDeleting: MediaIndex['markDeleting']
   declare readonly markDeletingIfExpired: MediaIndex['markDeletingIfExpired']
   declare readonly listDeleting: MediaIndex['listDeleting']
+  declare readonly earliestExpiry: MediaIndex['earliestExpiry']
   declare readonly dropRow: MediaIndex['dropRow']
   declare readonly recordRepresentation: MediaIndex['recordRepresentation']
   declare readonly readRepresentation: MediaIndex['readRepresentation']

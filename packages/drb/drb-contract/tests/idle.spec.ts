@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   decideIdle,
   holdersOf,
+  idleDue,
   outersOf,
   sleepPolicySchema,
   touchedAt,
@@ -98,5 +99,43 @@ describe('when a DRB was last touched', () => {
       entry(4, 'woke', minutesAgo(5)),
     ]
     expect(touchedAt(records)).toEqual(minutesAgo(10))
+  })
+})
+
+describe('idleDue: the earliest instant time alone can ask an awake DRB to sleep', () => {
+  const at = (minute: number): Instant =>
+    `2026-11-30T10:${String(minute).padStart(2, '0')}:00.000Z` as Instant
+  const facts = (over: Partial<IdleFacts>): IdleFacts => ({
+    policy: { kind: 'idle', afterMinutes: 5 },
+    sleeping: false,
+    users: [],
+    touched: at(0),
+    now: at(2),
+    ...over,
+  })
+  it('is its minutes after the last touch when nobody uses it', () => {
+    expect(idleDue(facts({}))).toBe(at(5))
+  })
+  it('is its minutes after the last of its users fell idle', () => {
+    expect(idleDue(facts({ users: [at(1), at(3)] }))).toBe(at(8))
+  })
+  it('is its minutes after now while a user is busy: it cannot be asked to sleep sooner', () => {
+    expect(idleDue(facts({ users: [at(1), null] }))).toBe(at(7))
+  })
+  it('is none for one that sleeps, and for one whose policy never sleeps', () => {
+    expect(idleDue(facts({ sleeping: true }))).toBeNull()
+    expect(idleDue(facts({ policy: { kind: 'never', reason: '' } }))).toBeNull()
+  })
+  it('never comes before the instant the idle table first answers sleep', () => {
+    const cases: readonly (readonly (Instant | null)[])[] = [[], [at(1)], [at(4), at(9)], [null]]
+    for (const users of cases) {
+      const base = facts({ users })
+      const due = idleDue(base)
+      const before = new Date(Date.parse(due ?? '') - 1).toISOString() as Instant
+      if (!users.includes(null)) {
+        expect(decideIdle({ ...base, now: before })).toBe('stay')
+        expect(decideIdle({ ...base, now: due as Instant })).toBe('sleep')
+      } else expect(Date.parse(due ?? '')).toBe(Date.parse(base.now) + 5 * 60_000)
+    }
   })
 })

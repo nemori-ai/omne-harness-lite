@@ -186,6 +186,7 @@ export function world(config: Partial<MediaConfig> = {}) {
     definitions: null as ConverterDefinitions | null,
   }
   let keys = 0
+  const woken: string[] = []
   const stores: ByteStore[] = [crash.wrap(store)]
   const open = (): Media =>
     createMedia({
@@ -195,6 +196,7 @@ export function world(config: Partial<MediaConfig> = {}) {
       image: image.codec,
       clock,
       timer,
+      maintenance: tenant => void woken.push(tenant),
       definitions: () => conversion.definitions,
       engines: () => conversion.engines,
       newKey: () => (keys++).toString(16).padStart(32, '0'),
@@ -209,6 +211,8 @@ export function world(config: Partial<MediaConfig> = {}) {
     index: plainIndex,
     store: plainStore,
     media: open(),
+    /** The tenants the maintainer was told of, one per wake, in order. */
+    woken,
     /** The store leaves the deployment, as when its provider is unloaded; `returnStore` brings it back. */
     withdrawStore(): void {
       stores.length = 0

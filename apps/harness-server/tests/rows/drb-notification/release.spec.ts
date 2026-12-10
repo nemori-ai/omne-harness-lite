@@ -11,10 +11,6 @@ import {
   type ResourceKind,
 } from '@omne-harness/drb-contract'
 import { drbKey, putResourceKind } from '@omne-harness/drb-cordis-contract/cordis'
-import {
-  scheduleProgramsKey,
-  type ScheduleProgramsService,
-} from '@omne-harness/schedule-cordis-contract/cordis'
 import { simulatedTime } from '@omne-harness/time-source/simulated'
 import {
   historyOf,
@@ -565,14 +561,12 @@ async function madeBy(tree: ReleaseTree) {
   }
 }
 
-/** Runs the program of the idle check once, as the schedule would for the deployment. */
+/** One idle pass over the tenant now, as the maintenance of DRB makes it when one is due. */
 async function idleCheck(tree: ReleaseTree) {
-  const programs = tree.scope.get(scheduleProgramsKey) as ScheduleProgramsService
-  const program = programs.get('drb.idle-check', null)
-  if (program === undefined) throw new Error('no program drb.idle-check for the deployment')
-  const signal = new AbortController().signal
-  const context = { signal, jobId: 'job-idle', principal: { kind: 'system' } } as const
-  expect(await program.run({}, context as never)).toEqual({ result: true })
+  const services = tree.scope.get(drbKey) as DrbServices
+  const by = { kind: 'system', component: 'drb.idle-check' } as const
+  const passed = await services.close.idle({ ...askerOf(tree), principal: null }, by)
+  expect(passed.kind === 'done' ? passed.value.unread : passed.kind).toEqual([])
 }
 
 /** What show answers: the code of a refusal, or the kind of answer. */

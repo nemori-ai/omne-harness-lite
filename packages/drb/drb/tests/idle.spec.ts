@@ -53,11 +53,15 @@ describe('the idle check over one tenant', () => {
       slept: [idle],
       woke: [],
       unread: [],
+      due: null,
+      asleep: 1,
     })
     expect(valueOf(await w.services.close.idle(ASKER, SYSTEM))).toEqual({
       slept: [],
       woke: [],
       unread: [],
+      due: null,
+      asleep: 1,
     })
     expect(await kindsOf(w, idle)).toEqual([
       ['created', 'agent'],
@@ -76,6 +80,8 @@ describe('the idle check over one tenant', () => {
       slept: [],
       woke: [busy],
       unread: [],
+      due: expect.stringMatching(/^2026-11-30T10:0\d:00\.000Z$/),
+      asleep: 0,
     })
     w.ports.idle.set('session-1', '2026-11-30T09:00:00.000Z' as Instant)
     const port = w.ports.ports().consumers as unknown as Record<string, unknown>
@@ -84,6 +90,8 @@ describe('the idle check over one tenant', () => {
       slept: [],
       woke: [],
       unread: [{ drb: busy, reason: 'sessions are down' }],
+      due: null,
+      asleep: 0,
     })
     expect(valueOf(await w.services.manage.show(ASKER, busy)).standing).toEqual('awake')
   })
@@ -103,6 +111,8 @@ describe('the idle check over one tenant', () => {
       slept: [],
       woke: [],
       unread: [{ drb: idle, reason: 'nothing adapts the port "consumers" of DRB now' }],
+      due: null,
+      asleep: 0,
     })
   })
 
@@ -113,6 +123,8 @@ describe('the idle check over one tenant', () => {
       slept: [],
       woke: [],
       unread: [{ drb: idle, reason: UNREAD }],
+      due: null,
+      asleep: 0,
     })
   })
 
@@ -142,6 +154,8 @@ describe('the idle check over one tenant', () => {
         { drb: idle, reason: UNREAD },
         { drb: asleep, reason: UNREAD },
       ],
+      due: null,
+      asleep: 0,
     })
     expect(asked).toEqual([idle, asleep])
   })
@@ -156,6 +170,8 @@ describe('the idle check over one tenant', () => {
       slept: [],
       woke: [],
       unread: [],
+      due: expect.stringMatching(/^2026-11-30T10:0\d:00\.000Z$/),
+      asleep: 0,
     })
   })
 
@@ -188,6 +204,8 @@ describe('the idle check over one tenant', () => {
       slept: [],
       woke: [],
       unread: [{ drb: id, reason: `the ${step} answered ${answered}` }],
+      due: null,
+      asleep: 0,
     })
   })
 })
