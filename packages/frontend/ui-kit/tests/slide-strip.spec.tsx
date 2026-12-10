@@ -27,5 +27,7 @@ it('holds each child as one item of a named strip and hands its element to the r
   const items = [...strip.querySelectorAll('.omne-slide-strip-item')]
   expect(items.map(item => item.textContent)).toEqual(['甲', '乙'])
   expect(screen.getAllByRole('tab')).toHaveLength(2)
-  expect(strip.dataset['moreBefore']).toBe('false')
+  const wrapper = strip.querySelector<HTMLElement>('.swiper-wrapper')
+  expect(wrapper?.dataset['moreBefore']).toBe('false')
+  expect(strip.hasAttribute('data-more-before')).toBe(false)
 })
