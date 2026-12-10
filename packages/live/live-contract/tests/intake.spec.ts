@@ -69,6 +69,20 @@ describe('the declaration of an input source', () => {
       )
   })
 
+  it('says which part of a declaration is wrong, the first that is', () => {
+    const wrong: readonly (readonly [unknown, string])[] = [
+      [null, 'no object'],
+      [[declared], 'no object'],
+      [{ ...declared, name: 'ticker' }, 'name is not <domain>.<name>'],
+      [{ ...declared, name: 7 }, 'name is not <domain>.<name>'],
+      [{ ...declared, label: '' }, 'label is no text'],
+      [{ ...declared, enabled: 'yes' }, 'enabled is no boolean'],
+      [{ ...declared, start: undefined }, 'start is no function'],
+    ]
+    for (const [item, why] of wrong)
+      expect(intakeSourceProblem(item), why).toBe(`not an input source: ${why}`)
+  })
+
   it('refuses a carry that is no whole number from one up', () => {
     for (const carry of [0, -1, 1.5, '2', null])
       expect(intakeSourceProblem({ ...declared, carry })).toBe(
