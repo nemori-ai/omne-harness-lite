@@ -31,20 +31,12 @@ type Declared = Readonly<{
   every: number
 }>
 
-/** The declaration the code of a plugin gives, checked; it throws saying what is wrong. */
-function declarationOf(made: unknown, key: string, intervalMs: number): Declared {
-  if (!isRecord(made))
-    throw new TypeError(
-      'the code gives the declaration of a source: { name, label, enabled, carry?, pull, pullEveryMs? }',
-    )
-  const { name, label, enabled, carry, pull, pullEveryMs } = made
-  if (name !== key || !isIntakeSourceName(key))
-    throw new TypeError(`the name of the source is not its key ${JSON.stringify(key)}`)
-  if (typeof label !== 'string' || label === '') throw new TypeError('label is no text')
-  if (typeof enabled !== 'boolean') throw new TypeError('enabled is no boolean')
-  if (carry !== undefined && !(Number.isSafeInteger(carry) && Number(carry) >= 1))
-    throw new TypeError('carry is no whole number from 1 up')
-  if (typeof pull !== 'function')
+const isCarry = (value: unknown): value is number | undefined =>
+  value === undefined || (Number.isSafeInteger(value) && Number(value) >= 1)
+
+/** The one function a source of a plugin gives; it throws when pull is none, or when another member is a function. */
+function pullOf(made: Readonly<Record<string, unknown>>): Pull {
+  if (typeof made['pull'] !== 'function')
     throw new TypeError(
       'pull is no function: the code of a plugin runs only while it is called, so a source of a plugin gives pull, not start',
     )
@@ -53,12 +45,27 @@ function declarationOf(made: unknown, key: string, intervalMs: number): Declared
   )
   if (other !== undefined)
     throw new TypeError(`${other} is a function: a source takes no function but pull`)
+  return made['pull'] as Pull
+}
+
+/** The declaration the code of a plugin gives, checked; it throws saying what is wrong. */
+function declarationOf(made: unknown, key: string, intervalMs: number): Declared {
+  if (!isRecord(made))
+    throw new TypeError(
+      'the code gives the declaration of a source: { name, label, enabled, carry?, pull, pullEveryMs? }',
+    )
+  const { name, label, enabled, carry, pullEveryMs } = made
+  if (name !== key || !isIntakeSourceName(key))
+    throw new TypeError(`the name of the source is not its key ${JSON.stringify(key)}`)
+  if (typeof label !== 'string' || label === '') throw new TypeError('label is no text')
+  if (typeof enabled !== 'boolean') throw new TypeError('enabled is no boolean')
+  if (!isCarry(carry)) throw new TypeError('carry is no whole number from 1 up')
   return {
     name: key,
     label,
     enabled,
-    ...(carry === undefined ? {} : { carry: Number(carry) }),
-    pull: pull as Pull,
+    ...(carry === undefined ? {} : { carry }),
+    pull: pullOf(made),
     every: everyOf(pullEveryMs, intervalMs),
   }
 }

@@ -110,6 +110,8 @@ export const isIntakeSourceName = (name: string): boolean => SOURCE_NAME.test(na
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
+const isCarry = (value: unknown): boolean =>
+  value === undefined || (Number.isSafeInteger(value) && Number(value) >= 1)
 
 export function intakeSourceProblem(item: unknown): string | null {
   if (!isRecord(item)) return 'not an input source: no object'
@@ -117,9 +119,7 @@ export function intakeSourceProblem(item: unknown): string | null {
     return 'not an input source: name is not <domain>.<name>'
   if (!isText(item['label'])) return 'not an input source: label is no text'
   if (typeof item['enabled'] !== 'boolean') return 'not an input source: enabled is no boolean'
-  const carry = item['carry']
-  if (carry !== undefined && !(Number.isSafeInteger(carry) && Number(carry) >= 1))
-    return 'not an input source: carry is no whole number from 1 up'
+  if (!isCarry(item['carry'])) return 'not an input source: carry is no whole number from 1 up'
   return typeof item['start'] === 'function' ? null : 'not an input source: start is no function'
 }
 
