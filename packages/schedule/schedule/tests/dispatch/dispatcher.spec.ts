@@ -234,14 +234,17 @@ describe('a scope with nothing to watch and nothing owed', () => {
   })
 
   /** A dispatcher whose timers the test holds, over a store that answers what `pending` says now. */
-  function world(job: unknown = null) {
+  function world(job: unknown = null, gapMs = 1000) {
     const timers = new Set<() => void>()
+    const waits: number[] = []
+    const reached: number[] = []
     const hints = new Set<() => void>()
     const commits: { kind: string }[] = []
     const state = {
       pending: EMPTY as unknown,
       commit: 'committed',
       rounds: 0,
+      now: 0,
       unavailable: false,
       read: undefined as (() => unknown) | undefined,
       owned: true,
@@ -265,19 +268,21 @@ describe('a scope with nothing to watch and nothing owed', () => {
       },
       executor: () => undefined,
       time: {
-        now: () => 0,
-        after: (_ms: number, run: () => void) => {
+        now: () => state.now,
+        after: (ms: number, run: () => void) => {
           timers.add(run)
+          waits.push(ms)
           return () => void timers.delete(run)
         },
-        at: (_at: number, run: () => void) => {
+        at: (at: number, run: () => void) => {
           hints.add(run)
+          reached.push(at)
           return () => void hints.delete(run)
         },
       },
       policy: {
         intervalMs: 1000,
-        gapMs: 1000,
+        gapMs,
         roundLimit: 5,
         classifyPages: 1,
         busyWaitMs: 1_800_000,
@@ -286,7 +291,7 @@ describe('a scope with nothing to watch and nothing owed', () => {
     const quiesce = async () => {
       for (let turn = 0; turn < 8; turn += 1) await settle()
     }
-    return { dispatcher, timers, hints, commits, state, quiesce }
+    return { dispatcher, timers, waits, reached, hints, commits, state, quiesce }
   }
 
   it('arms no periodic round after a round that found it at rest: nothing reads or commits until it is woken', async () => {
@@ -328,11 +333,12 @@ describe('a scope with nothing to watch and nothing owed', () => {
     },
   )
 
-  it('a look reads nothing while the periodic round is armed, and nothing once closed: the next round sees what was committed', async () => {
+  it('a look reads nothing while a round of owed work is armed, and nothing once closed: the next round sees what was committed', async () => {
     const w = world()
-    w.state.pending = { ...EMPTY, active: true }
+    w.state.unavailable = true
     w.dispatcher.start()
     await w.quiesce()
+    expect(w.timers.size).toBe(1)
     await w.dispatcher.look()
     expect(w.state.rounds).toBe(1)
     const rested = world()
@@ -395,12 +401,129 @@ describe('a scope with nothing to watch and nothing owed', () => {
     expect(w.timers.size).toBe(1)
   })
 
+  it('with schedules to watch and nothing owed, the next round comes after half the longest gap of the watch, not after the round interval', async () => {
+    const w = world(null, 8000)
+    w.state.pending = { ...EMPTY, active: true, earliest: '2026-01-01T00:00:00.000Z' }
+    w.dispatcher.start()
+    await w.quiesce()
+    expect(w.waits).toEqual([4000])
+    expect(w.reached).toEqual([Date.parse('2026-01-01T00:00:00.000Z'), 4000])
+    const [fire] = [...w.timers]
+    w.timers.clear()
+    fire?.()
+    await w.quiesce()
+    expect(w.commits.map(command => command.kind)).toEqual(['beat', 'beat'])
+    expect(w.waits).toEqual([4000, 4000])
+  })
+
+  it('while it only watches, the next heartbeat is also due on the wall clock, half the gap after the last one: a wall moved forward brings the round at once, and the wait on the other clock is dropped', async () => {
+    const w = world(null, 8000)
+    w.state.pending = { ...EMPTY, active: true }
+    w.state.now = 500
+    w.state.read = () => {
+      w.state.now += 100
+    }
+    w.dispatcher.start()
+    await w.quiesce()
+    expect([w.waits, w.reached]).toEqual([[4000], [4500]])
+    w.state.now = 3_600_000
+    const [onWall] = [...w.hints]
+    onWall?.()
+    expect([w.timers.size, w.hints.size]).toEqual([0, 0])
+    await w.quiesce()
+    expect(w.commits).toMatchObject([
+      { kind: 'beat', at: new Date(500).toISOString() },
+      { kind: 'beat', at: new Date(3_600_000).toISOString() },
+    ])
+    expect([w.waits, w.reached]).toEqual([
+      [4000, 4000],
+      [4500, 3_604_000],
+    ])
+    expect([w.timers.size, w.hints.size]).toEqual([1, 1])
+  })
+
+  it('a watched scope whose work went to another process is no longer watched here: it is asked about again after the round interval, not at the time of a heartbeat it does not owe', async () => {
+    const w = world(null, 8000)
+    w.state.pending = { ...EMPTY, active: true }
+    w.dispatcher.start()
+    await w.quiesce()
+    w.state.owned = false
+    w.state.now = 3_600_000
+    const [onWall] = [...w.hints]
+    onWall?.()
+    await w.quiesce()
+    expect(w.commits.map(command => command.kind)).toEqual(['beat'])
+    expect([w.waits, w.reached]).toEqual([[4000, 1000], [4000]])
+    expect([w.timers.size, w.hints.size]).toEqual([1, 0])
+  })
+
+  it('never waits longer between rounds for watching than half the gap, and never shorter than the round interval', async () => {
+    const narrow = world(null, 1500)
+    narrow.state.pending = { ...EMPTY, active: true }
+    narrow.dispatcher.start()
+    await narrow.quiesce()
+    expect(narrow.waits).toEqual([1000])
+  })
+
+  it('with a due slot it cannot dispose of yet, the next round comes after the round interval: work is owed', async () => {
+    const w = world(null, 8000)
+    w.state.pending = { ...EMPTY, active: true, due: [{ record: {}, state: null }] }
+    w.dispatcher.start()
+    await w.quiesce()
+    expect(w.waits).toEqual([1000])
+  })
+
+  it('a round that could not read comes again after the round interval, whatever it watched before', async () => {
+    const w = world(null, 8000)
+    w.state.pending = { ...EMPTY, active: true }
+    w.dispatcher.start()
+    await w.quiesce()
+    w.state.unavailable = true
+    const [fire] = [...w.timers]
+    w.timers.clear()
+    fire?.()
+    await w.quiesce()
+    expect(w.waits).toEqual([4000, 1000])
+  })
+
+  it('while it only watches, a look after a commit made elsewhere reads once: with nothing changed it starts no round and keeps its wait', async () => {
+    const w = world(null, 8000)
+    w.state.pending = { ...EMPTY, active: true }
+    w.dispatcher.start()
+    await w.quiesce()
+    const armed = [...w.timers]
+    await w.dispatcher.look()
+    await w.quiesce()
+    expect(w.state.rounds).toBe(2)
+    expect(w.commits.map(command => command.kind)).toEqual(['beat'])
+    expect([...w.timers]).toEqual(armed)
+  })
+
+  it.each([
+    ['a store that cannot say', null, 1],
+    ['no schedule left to watch', EMPTY, 0],
+  ] as const)(
+    'while it only watches, a look that finds %s starts a round at once',
+    async (_, found, timers) => {
+      const w = world(null, 8000)
+      w.state.pending = { ...EMPTY, active: true }
+      w.dispatcher.start()
+      await w.quiesce()
+      if (found === null) w.state.unavailable = true
+      else w.state.pending = found
+      await w.dispatcher.look()
+      await w.quiesce()
+      expect(w.commits.filter(command => command.kind === 'beat').length).toBe(2)
+      expect(w.timers.size).toBe(timers)
+    },
+  )
+
   it('goes to rest when the last active schedule is gone, and a wake brings the periodic round back', async () => {
     const w = world()
     w.state.pending = { ...EMPTY, active: true, earliest: '2026-01-01T00:00:00.000Z' }
     w.dispatcher.start()
     await w.quiesce()
-    expect([w.timers.size, w.hints.size]).toEqual([1, 1])
+    expect([w.timers.size, w.hints.size]).toEqual([1, 2])
     w.state.pending = EMPTY
     w.dispatcher.wake()
     await w.quiesce()

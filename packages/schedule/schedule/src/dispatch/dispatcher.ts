@@ -4,7 +4,7 @@ import { admitCommand, iso, refreshCommand, type DispatcherPorts } from './prepa
 import { handNotice } from './notices.ts'
 import { handDelivery } from './deliveries.ts'
 import { createJobCommands } from './job-commands.ts'
-import { atRest } from './rest.ts'
+import { atRest, onlyWatching } from './rest.ts'
 import type { DispatchCommand } from './types.ts'
 
 export type { CancelAnswer, DirectAnswer } from './job-commands.ts'
@@ -48,7 +48,9 @@ export function createDispatcher(ports: DispatcherPorts) {
   const store = telling(ports)
   let stopping = false
   let inflight: Promise<RoundReport> | undefined
-  let resting = false
+  let idle: 'resting' | 'watching' | null = null
+  const watchMs = Math.max(policy.intervalMs, Math.floor(policy.gapMs / 2))
+  let beatAt = 0
   let cancelWait = (): void => {}
   let cancelHint = (): void => {}
 
@@ -57,14 +59,15 @@ export function createDispatcher(ports: DispatcherPorts) {
 
   /** One round: the heartbeat first, then what management changed, then every due slot, each in its own commit. */
   async function once(): Promise<RoundReport> {
-    resting = false
+    idle = null
     let refreshed = 0
     let disposed = 0
     let earliest: ScheduleInstant | null = null
+    beatAt = time.now()
     await store.commit({
       kind: 'beat',
       owner: ports.owner,
-      at: iso(time.now()),
+      at: iso(beatAt),
       gapMs: policy.gapMs,
     })
     for (let step = 0; step < policy.roundLimit && !stopping; step += 1) {
@@ -94,18 +97,23 @@ export function createDispatcher(ports: DispatcherPorts) {
       const delivering = { owner: ports.owner, carrier: ports.carrier, commit: committed }
       for (const item of pending.value.deliveries) moved += await handDelivery(delivering, item, at)
       if (moved === 0) {
-        resting = atRest(pending.value)
+        if (atRest(pending.value)) idle = 'resting'
+        else if (onlyWatching(pending.value)) idle = 'watching'
         break
       }
     }
     if (earliest !== null) hint(earliest)
-    else if (resting) cancelHint()
+    else if (idle === 'resting') cancelHint()
     return { kind: 'done', refreshed, disposed }
   }
 
   function round(): Promise<RoundReport> {
     if (stopping) return Promise.resolve(IDLE)
-    const owned = async () => ((await elsewhere(ports)) ? IDLE : once())
+    const owned = async () => {
+      if (!(await elsewhere(ports))) return once()
+      if (idle === 'watching') idle = null
+      return IDLE
+    }
     inflight ??= owned().finally(() => {
       inflight = undefined
     })
@@ -119,10 +127,22 @@ export function createDispatcher(ports: DispatcherPorts) {
     cancelHint = time.at(Date.parse(at), cycle)
   }
 
+  /** The next heartbeat is due on both clocks: a wall moved forward under the wait, as after a sleep of the host, brings it at once. */
+  function untilNextBeat(): () => void {
+    const waits: (() => void)[] = []
+    const cancel = (): void => waits.forEach(stop => stop())
+    const fire = (): void => {
+      cancel()
+      cycle()
+    }
+    waits.push(time.after(watchMs, fire), time.at(beatAt + watchMs, fire))
+    return cancel
+  }
+
   function arm(): void {
     cancelWait()
-    if (stopping || resting) return
-    cancelWait = time.after(policy.intervalMs, cycle)
+    if (stopping || idle === 'resting') return
+    cancelWait = idle === 'watching' ? untilNextBeat() : time.after(policy.intervalMs, cycle)
   }
 
   function cycle(): void {
@@ -141,12 +161,14 @@ export function createDispatcher(ports: DispatcherPorts) {
       .finally(arm)
   }
 
-  /** After a commit to the scope made elsewhere: at rest a read decides, so the heartbeat of a round starts no round. */
+  /** After a commit to the scope made elsewhere: at rest or only watching, a read decides, so the heartbeat of a round starts no round. */
   async function look(): Promise<void> {
     await inflight?.catch(() => undefined)
-    if (stopping || !resting || (await elsewhere(ports))) return
+    if (stopping || idle === null || (await elsewhere(ports))) return
     const pending = await store.pending(iso(time.now()), policy.roundLimit)
-    if (resting && (pending.kind === 'unavailable' || !atRest(pending.value))) wake()
+    if (idle === null) return
+    const unchanged = idle === 'resting' ? atRest : onlyWatching
+    if (pending.kind === 'unavailable' || !unchanged(pending.value)) wake()
   }
 
   const { cancel, startDirect } = createJobCommands({ ...ports, store, wake })

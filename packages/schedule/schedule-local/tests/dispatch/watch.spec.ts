@@ -263,6 +263,87 @@ describe(
       }
     })
 
+    it('a schedule that is only watched is looked at every half of the longest gap, not every round interval; its slot is still taken at its own time, in the same watch', async () => {
+      const w = await dispatchWorld({ gapMs: 20 * MINUTE })
+      try {
+        const id = await w.create(hourly({ kind: 'none' }), 'watch-beat')
+        let beats = 0
+        const dispatcher = w.dispatcher(undefined, undefined, store => ({
+          ...store,
+          commit: command => {
+            if (command.kind === 'beat') beats += 1
+            return store.commit(command)
+          },
+        }))
+        const until = async (holds: () => boolean) => {
+          for (let tries = 0; tries < 500 && !holds(); tries += 1)
+            await new Promise(resolve => setTimeout(resolve, 10))
+          return holds()
+        }
+        const quiet = () => new Promise(resolve => setTimeout(resolve, 150))
+        dispatcher.start()
+        expect(await until(() => beats === 1 && w.time.pending() === 3)).toBe(true)
+        const watch = w.rows('SELECT watch_from FROM sc_watch')
+        for (let round = 1; round <= 5; round += 1) {
+          w.time.advance(10 * MINUTE - 1)
+          await quiet()
+          expect(beats).toBe(round)
+          w.time.advance(1)
+          expect(await until(() => beats === round + 1 && w.time.pending() === 3)).toBe(true)
+        }
+        expect(w.receipts(id)).toEqual([])
+        w.time.advance(10 * MINUTE)
+        expect(await until(() => w.receipts(id).length === 1)).toBe(true)
+        expect(w.receipts(id)[0]?.['at']).toBe(iso(START + HOUR))
+        expect(
+          w
+            .rows(`SELECT job FROM sc_jobs WHERE schedule_id = '${id}'`)
+            .map(row => JSON.parse(String(row['job'])).run.origin),
+        ).toEqual(['due'])
+        expect(w.rows('SELECT watch_from FROM sc_watch')).toEqual(watch)
+        await dispatcher.close()
+      } finally {
+        await w.close()
+      }
+    })
+
+    it('a wall clock moved forward under a schedule that is only watched brings the heartbeat at once: the slot due half a minute later is taken, in the watch that starts at the move', async () => {
+      const w = await dispatchWorld({ gapMs: 20 * MINUTE })
+      try {
+        const id = await w.create(hourly({ kind: 'none' }), 'watch-moved')
+        let beats = 0
+        const dispatcher = w.dispatcher(undefined, undefined, store => ({
+          ...store,
+          commit: command => {
+            if (command.kind === 'beat') beats += 1
+            return store.commit(command)
+          },
+        }))
+        const until = async (holds: () => boolean) => {
+          for (let tries = 0; tries < 500 && !holds(); tries += 1)
+            await new Promise(resolve => setTimeout(resolve, 10))
+          return holds()
+        }
+        dispatcher.start()
+        expect(await until(() => beats === 1 && w.time.pending() === 3)).toBe(true)
+        const woke = START + HOUR - 30_000
+        w.time.setWall(woke)
+        expect(await until(() => beats === 2 && w.time.pending() === 3)).toBe(true)
+        expect(w.rows('SELECT watch_from FROM sc_watch')).toEqual([{ watch_from: iso(woke) }])
+        w.time.advance(30_001)
+        expect(await until(() => w.receipts(id).length === 1)).toBe(true)
+        expect(w.receipts(id)[0]?.['at']).toBe(iso(START + HOUR))
+        expect(
+          w
+            .rows(`SELECT job FROM sc_jobs WHERE schedule_id = '${id}'`)
+            .map(row => JSON.parse(String(row['job'])).run.origin),
+        ).toEqual(['due'])
+        await dispatcher.close()
+      } finally {
+        await w.close()
+      }
+    })
+
     it('the application wakes its dispatcher after a committed command: a resume shows the next time without waiting a round', async () => {
       const w = await dispatchWorld({ gapMs: 2 * HOUR, watching: true })
       try {
