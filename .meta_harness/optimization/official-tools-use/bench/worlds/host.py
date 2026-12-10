@@ -57,7 +57,7 @@ def recorded(endpoint, name, fn, state, lock, after_call):
             after_call()
             with (state / "calls.jsonl").open("a", encoding="utf-8") as log:
                 log.write(json.dumps({"endpoint": endpoint, "tool": name, "args": kwargs, "error": error,
-                                      "at": time.time()}, ensure_ascii=False, default=str) + "\n")
+                                      "at": time.time()}, ensure_ascii=False, default=_plain) + "\n")
         if error is not None:
             raise ToolError(error)  # SDK 只把 ToolError 的原文交给调用方，别的异常一律换成「Error executing tool」
         return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, default=_plain)
