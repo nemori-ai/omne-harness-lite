@@ -1,0 +1,1249 @@
+{
+ "scorer": "v2",
+ "candidate": "shipped-v3 (r08-ablated): 1600/1850 ms syntax-adaptive silence + 5+1 frugal stream triggers + parallel silence-window live_decide exchange judge",
+ "parent": "shipped-v2: syntax-adaptive silence (1600/1850 ms) + two-order closing exchange (closes ≥ 0.21 & lets_go ≥ 0.90, or done ≥ 0.90 & lets_go ≥ 0.71)",
+ "splits": {
+  "tuning": {
+   "split": "tuning",
+   "calls": 595,
+   "rows": [
+    {
+     "id": "shipped_r08_ablated",
+     "label": "定稿 shipped-r08-ablated（1.6/1.85s 句法静默钟 + 5+1 流式裁剪 + 静默窗并行 live_decide 否决与核准）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 351,
+      "deadAirMeanDeltaMs": 62.9,
+      "preHangTokensDeltaPerCall": -7829
+     },
+     "reading": {
+      "calls": 595,
+      "algorithm": {
+       "right": 375,
+       "early": 5,
+       "missed": 55,
+       "ambiguous": 12,
+       "quiet": 148,
+       "precision": 98.7,
+       "recall": 87.2,
+       "cost": 105,
+       "costPerCall": 0.176
+      },
+      "product": {
+       "interruptedPer100Calls": 0.8,
+       "manualHangUpsPer100Calls": 9.2,
+       "externalAgentErrorPer100Calls": 0,
+       "modelReplyCutPer100Hangups": 6.7,
+       "callerSecondsPerCall": {
+        "5": 2.7,
+        "10": 3.6,
+        "15": 4.5,
+        "30": 7.1
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2726,
+       "deadAirMsP90": 3791,
+       "deadAirMsMean": 2863,
+       "replyLatencyMsP50": 876,
+       "replyLatencyMsP90": 1981
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 94,
+       "decisionCallsPerCallRecorded": 94.8,
+       "decisionInputTokensPerCallPreHang": 53333,
+       "decisionUsdPer100CallsPreHang": 0.5333,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 40,
+       "callSecondsRecordedTotal": 24354
+      }
+     }
+    },
+    {
+     "id": "with_short_silence_1440_1690",
+     "label": "加回 1.44/1.69s 缩短静默窗（r08 原型，因留出集回答截断率升高按消融裁掉）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 351,
+      "deadAirMeanDeltaMs": -31.5,
+      "preHangTokensDeltaPerCall": -7843
+     },
+     "reading": {
+      "calls": 595,
+      "algorithm": {
+       "right": 375,
+       "early": 5,
+       "missed": 55,
+       "ambiguous": 12,
+       "quiet": 148,
+       "precision": 98.7,
+       "recall": 87.2,
+       "cost": 105,
+       "costPerCall": 0.176
+      },
+      "product": {
+       "interruptedPer100Calls": 0.8,
+       "manualHangUpsPer100Calls": 9.2,
+       "externalAgentErrorPer100Calls": 0,
+       "modelReplyCutPer100Hangups": 7.5,
+       "callerSecondsPerCall": {
+        "5": 2.6,
+        "10": 3.5,
+        "15": 4.4,
+        "30": 7
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2595,
+       "deadAirMsP90": 3746,
+       "deadAirMsMean": 2768,
+       "replyLatencyMsP50": 876,
+       "replyLatencyMsP90": 1981
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 94,
+       "decisionCallsPerCallRecorded": 94.8,
+       "decisionInputTokensPerCallPreHang": 53319,
+       "decisionUsdPer100CallsPreHang": 0.5332,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 40,
+       "callSecondsRecordedTotal": 24354
+      }
+     }
+    },
+    {
+     "id": "minus_veto_gate",
+     "label": "去掉假预收尾与引用/等待否决门（minus false-preclose veto gate）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 352,
+      "deadAirMeanDeltaMs": 62.7,
+      "preHangTokensDeltaPerCall": -7936
+     },
+     "reading": {
+      "calls": 595,
+      "algorithm": {
+       "right": 376,
+       "early": 9,
+       "missed": 51,
+       "ambiguous": 13,
+       "quiet": 146,
+       "precision": 97.7,
+       "recall": 87.4,
+       "cost": 141,
+       "costPerCall": 0.237
+      },
+      "product": {
+       "interruptedPer100Calls": 1.5,
+       "manualHangUpsPer100Calls": 8.6,
+       "externalAgentErrorPer100Calls": 0,
+       "modelReplyCutPer100Hangups": 6.6,
+       "callerSecondsPerCall": {
+        "5": 3,
+        "10": 4.2,
+        "15": 5.4,
+        "30": 8.9
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2726,
+       "deadAirMsP90": 3791,
+       "deadAirMsMean": 2861,
+       "replyLatencyMsP50": 876,
+       "replyLatencyMsP90": 1981
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 93.8,
+       "decisionCallsPerCallRecorded": 94.8,
+       "decisionInputTokensPerCallPreHang": 53227,
+       "decisionUsdPer100CallsPreHang": 0.5323,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 40,
+       "callSecondsRecordedTotal": 24354
+      }
+     }
+    },
+    {
+     "id": "minus_ratification_gate",
+     "label": "去掉联合收尾核准门（minus joint closing ratification gate）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 351,
+      "deadAirMeanDeltaMs": 67.7,
+      "preHangTokensDeltaPerCall": -7774
+     },
+     "reading": {
+      "calls": 595,
+      "algorithm": {
+       "right": 353,
+       "early": 4,
+       "missed": 77,
+       "ambiguous": 11,
+       "quiet": 150,
+       "precision": 98.9,
+       "recall": 82.1,
+       "cost": 117,
+       "costPerCall": 0.197
+      },
+      "product": {
+       "interruptedPer100Calls": 0.7,
+       "manualHangUpsPer100Calls": 12.9,
+       "externalAgentErrorPer100Calls": 2.5,
+       "modelReplyCutPer100Hangups": 6.5,
+       "callerSecondsPerCall": {
+        "5": 2.7,
+        "10": 3.7,
+        "15": 4.7,
+        "30": 7.6
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2728,
+       "deadAirMsP90": 3835,
+       "deadAirMsMean": 2882,
+       "replyLatencyMsP50": 876,
+       "replyLatencyMsP90": 1981
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 94.1,
+       "decisionCallsPerCallRecorded": 94.8,
+       "decisionInputTokensPerCallPreHang": 53388,
+       "decisionUsdPer100CallsPreHang": 0.5339,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 40,
+       "callSecondsRecordedTotal": 24354
+      }
+     }
+    },
+    {
+     "id": "minus_stream_pruning_7plus1",
+     "label": "去掉 quote/keep 流式裁剪（退回 7+1 流式触发器）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 351,
+      "deadAirMeanDeltaMs": 62.9,
+      "preHangTokensDeltaPerCall": 2222
+     },
+     "reading": {
+      "calls": 595,
+      "algorithm": {
+       "right": 374,
+       "early": 5,
+       "missed": 56,
+       "ambiguous": 12,
+       "quiet": 148,
+       "precision": 98.7,
+       "recall": 87,
+       "cost": 106,
+       "costPerCall": 0.178
+      },
+      "product": {
+       "interruptedPer100Calls": 0.8,
+       "manualHangUpsPer100Calls": 9.4,
+       "externalAgentErrorPer100Calls": 0,
+       "modelReplyCutPer100Hangups": 6.7,
+       "callerSecondsPerCall": {
+        "5": 2.7,
+        "10": 3.6,
+        "15": 4.5,
+        "30": 7.1
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2726,
+       "deadAirMsP90": 3791,
+       "deadAirMsMean": 2863,
+       "replyLatencyMsP50": 876,
+       "replyLatencyMsP90": 1981
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 94,
+       "decisionCallsPerCallRecorded": 94.7,
+       "decisionInputTokensPerCallPreHang": 63385,
+       "decisionUsdPer100CallsPreHang": 0.6338,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 40,
+       "callSecondsRecordedTotal": 24354
+      }
+     }
+    },
+    {
+     "id": "minus_speculative_launch",
+     "label": "去掉静默窗并行推测发起（改为静默期满后串行发起 live_decide）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 351,
+      "deadAirMeanDeltaMs": 156.4,
+      "preHangTokensDeltaPerCall": -8059
+     },
+     "reading": {
+      "calls": 595,
+      "algorithm": {
+       "right": 375,
+       "early": 5,
+       "missed": 55,
+       "ambiguous": 12,
+       "quiet": 148,
+       "precision": 98.7,
+       "recall": 87.2,
+       "cost": 105,
+       "costPerCall": 0.176
+      },
+      "product": {
+       "interruptedPer100Calls": 0.8,
+       "manualHangUpsPer100Calls": 9.2,
+       "externalAgentErrorPer100Calls": 0,
+       "modelReplyCutPer100Hangups": 6.7,
+       "callerSecondsPerCall": {
+        "5": 2.7,
+        "10": 3.6,
+        "15": 4.5,
+        "30": 7.2
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2850,
+       "deadAirMsP90": 3872,
+       "deadAirMsMean": 2958,
+       "replyLatencyMsP50": 876,
+       "replyLatencyMsP90": 1981
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 93.8,
+       "decisionCallsPerCallRecorded": 94.6,
+       "decisionInputTokensPerCallPreHang": 53103,
+       "decisionUsdPer100CallsPreHang": 0.531,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 40,
+       "callSecondsRecordedTotal": 24354
+      }
+     }
+    },
+    {
+     "id": "shipped_r02_ablated",
+     "label": "父候选 shipped-r02-ablated（1.6/1.85s 句法静默钟 + 7+1 双序收尾交换）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 352,
+      "deadAirMeanDeltaMs": 0,
+      "preHangTokensDeltaPerCall": 0
+     },
+     "reading": {
+      "calls": 595,
+      "algorithm": {
+       "right": 352,
+       "early": 8,
+       "missed": 75,
+       "ambiguous": 12,
+       "quiet": 148,
+       "precision": 97.8,
+       "recall": 81.9,
+       "cost": 155,
+       "costPerCall": 0.261
+      },
+      "product": {
+       "interruptedPer100Calls": 1.3,
+       "manualHangUpsPer100Calls": 12.6,
+       "externalAgentErrorPer100Calls": 2.5,
+       "modelReplyCutPer100Hangups": 7.4,
+       "callerSecondsPerCall": {
+        "5": 3,
+        "10": 4.3,
+        "15": 5.6,
+        "30": 9.5
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2698,
+       "deadAirMsP90": 3748,
+       "deadAirMsMean": 2815,
+       "replyLatencyMsP50": 876,
+       "replyLatencyMsP90": 1981
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 92.1,
+       "decisionCallsPerCallRecorded": 93,
+       "decisionInputTokensPerCallPreHang": 61162,
+       "decisionUsdPer100CallsPreHang": 0.6116,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 40,
+       "callSecondsRecordedTotal": 24354
+      }
+     }
+    },
+    {
+     "id": "anchor",
+     "label": "初始锚点版本 ANCHOR（2.0s 固定静默钟 + 6+1 单序收尾交换）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 339,
+      "deadAirMeanDeltaMs": 127.8,
+      "preHangTokensDeltaPerCall": -6070
+     },
+     "reading": {
+      "calls": 595,
+      "algorithm": {
+       "right": 339,
+       "early": 9,
+       "missed": 87,
+       "ambiguous": 12,
+       "quiet": 148,
+       "precision": 97.4,
+       "recall": 78.8,
+       "cost": 177,
+       "costPerCall": 0.297
+      },
+      "product": {
+       "interruptedPer100Calls": 1.5,
+       "manualHangUpsPer100Calls": 14.6,
+       "externalAgentErrorPer100Calls": 2.5,
+       "modelReplyCutPer100Hangups": 7.4,
+       "callerSecondsPerCall": {
+        "5": 3.2,
+        "10": 4.7,
+        "15": 6.1,
+        "30": 10.6
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2877,
+       "deadAirMsP90": 3878,
+       "deadAirMsMean": 2952,
+       "replyLatencyMsP50": 876,
+       "replyLatencyMsP90": 1981
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 92.1,
+       "decisionCallsPerCallRecorded": 93,
+       "decisionInputTokensPerCallPreHang": 55092,
+       "decisionUsdPer100CallsPreHang": 0.5509,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 40,
+       "callSecondsRecordedTotal": 24354
+      }
+     }
+    }
+   ]
+  },
+  "holdout": {
+   "split": "holdout",
+   "calls": 60,
+   "rows": [
+    {
+     "id": "shipped_r08_ablated",
+     "label": "定稿 shipped-r08-ablated（1.6/1.85s 句法静默钟 + 5+1 流式裁剪 + 静默窗并行 live_decide 否决与核准）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 26,
+      "deadAirMeanDeltaMs": 17.5,
+      "preHangTokensDeltaPerCall": -12477
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 27,
+       "early": 0,
+       "missed": 3,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 90,
+       "cost": 3,
+       "costPerCall": 0.05
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 5,
+       "externalAgentErrorPer100Calls": 10,
+       "modelReplyCutPer100Hangups": 7.4,
+       "callerSecondsPerCall": {
+        "5": 1.2,
+        "10": 1.5,
+        "15": 1.7,
+        "30": 2.5
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2497,
+       "deadAirMsP90": 2837,
+       "deadAirMsMean": 2207,
+       "replyLatencyMsP50": 793,
+       "replyLatencyMsP90": 2047
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 67.9,
+       "decisionCallsPerCallRecorded": 68.1,
+       "decisionInputTokensPerCallPreHang": 52044,
+       "decisionUsdPer100CallsPreHang": 0.5204,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 32,
+       "callSecondsRecordedTotal": 2045
+      }
+     }
+    },
+    {
+     "id": "with_short_silence_1440_1690",
+     "label": "加回 1.44/1.69s 缩短静默窗（r08 原型，因留出集回答截断率升高按消融裁掉）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 26,
+      "deadAirMeanDeltaMs": -118.4,
+      "preHangTokensDeltaPerCall": -12511
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 27,
+       "early": 0,
+       "missed": 3,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 90,
+       "cost": 3,
+       "costPerCall": 0.05
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 5,
+       "externalAgentErrorPer100Calls": 10,
+       "modelReplyCutPer100Hangups": 11.1,
+       "callerSecondsPerCall": {
+        "5": 1.2,
+        "10": 1.4,
+        "15": 1.7,
+        "30": 2.4
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2337,
+       "deadAirMsP90": 2677,
+       "deadAirMsMean": 2076,
+       "replyLatencyMsP50": 793,
+       "replyLatencyMsP90": 2047
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 67.9,
+       "decisionCallsPerCallRecorded": 68.1,
+       "decisionInputTokensPerCallPreHang": 52010,
+       "decisionUsdPer100CallsPreHang": 0.5201,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 32,
+       "callSecondsRecordedTotal": 2045
+      }
+     }
+    },
+    {
+     "id": "minus_veto_gate",
+     "label": "去掉假预收尾与引用/等待否决门（minus false-preclose veto gate）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 26,
+      "deadAirMeanDeltaMs": 17.5,
+      "preHangTokensDeltaPerCall": -12477
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 27,
+       "early": 0,
+       "missed": 3,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 90,
+       "cost": 3,
+       "costPerCall": 0.05
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 5,
+       "externalAgentErrorPer100Calls": 10,
+       "modelReplyCutPer100Hangups": 7.4,
+       "callerSecondsPerCall": {
+        "5": 1.2,
+        "10": 1.5,
+        "15": 1.7,
+        "30": 2.5
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2497,
+       "deadAirMsP90": 2837,
+       "deadAirMsMean": 2207,
+       "replyLatencyMsP50": 793,
+       "replyLatencyMsP90": 2047
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 67.9,
+       "decisionCallsPerCallRecorded": 68.1,
+       "decisionInputTokensPerCallPreHang": 52044,
+       "decisionUsdPer100CallsPreHang": 0.5204,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 32,
+       "callSecondsRecordedTotal": 2045
+      }
+     }
+    },
+    {
+     "id": "minus_ratification_gate",
+     "label": "去掉联合收尾核准门（minus joint closing ratification gate）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 26,
+      "deadAirMeanDeltaMs": 34,
+      "preHangTokensDeltaPerCall": -12452
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 26,
+       "early": 0,
+       "missed": 4,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 86.7,
+       "cost": 4,
+       "costPerCall": 0.067
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 6.7,
+       "externalAgentErrorPer100Calls": 15,
+       "modelReplyCutPer100Hangups": 3.8,
+       "callerSecondsPerCall": {
+        "5": 1.3,
+        "10": 1.6,
+        "15": 2,
+        "30": 3
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2497,
+       "deadAirMsP90": 2837,
+       "deadAirMsMean": 2212,
+       "replyLatencyMsP50": 793,
+       "replyLatencyMsP90": 2047
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 68,
+       "decisionCallsPerCallRecorded": 68.1,
+       "decisionInputTokensPerCallPreHang": 52069,
+       "decisionUsdPer100CallsPreHang": 0.5207,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 32,
+       "callSecondsRecordedTotal": 2045
+      }
+     }
+    },
+    {
+     "id": "minus_stream_pruning_7plus1",
+     "label": "去掉 quote/keep 流式裁剪（退回 7+1 流式触发器）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 26,
+      "deadAirMeanDeltaMs": 17.5,
+      "preHangTokensDeltaPerCall": 947
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 27,
+       "early": 0,
+       "missed": 3,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 90,
+       "cost": 3,
+       "costPerCall": 0.05
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 5,
+       "externalAgentErrorPer100Calls": 10,
+       "modelReplyCutPer100Hangups": 7.4,
+       "callerSecondsPerCall": {
+        "5": 1.2,
+        "10": 1.5,
+        "15": 1.7,
+        "30": 2.5
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2497,
+       "deadAirMsP90": 2837,
+       "deadAirMsMean": 2207,
+       "replyLatencyMsP50": 793,
+       "replyLatencyMsP90": 2047
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 67.9,
+       "decisionCallsPerCallRecorded": 68.1,
+       "decisionInputTokensPerCallPreHang": 65469,
+       "decisionUsdPer100CallsPreHang": 0.6547,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 32,
+       "callSecondsRecordedTotal": 2045
+      }
+     }
+    },
+    {
+     "id": "minus_speculative_launch",
+     "label": "去掉静默窗并行推测发起（改为静默期满后串行发起 live_decide）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 26,
+      "deadAirMeanDeltaMs": 158.7,
+      "preHangTokensDeltaPerCall": -12577
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 27,
+       "early": 0,
+       "missed": 3,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 90,
+       "cost": 3,
+       "costPerCall": 0.05
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 5,
+       "externalAgentErrorPer100Calls": 10,
+       "modelReplyCutPer100Hangups": 3.7,
+       "callerSecondsPerCall": {
+        "5": 1.3,
+        "10": 1.6,
+        "15": 1.8,
+        "30": 2.6
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2625,
+       "deadAirMsP90": 2997,
+       "deadAirMsMean": 2343,
+       "replyLatencyMsP50": 793,
+       "replyLatencyMsP90": 2047
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 67.9,
+       "decisionCallsPerCallRecorded": 68,
+       "decisionInputTokensPerCallPreHang": 51944,
+       "decisionUsdPer100CallsPreHang": 0.5194,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 32,
+       "callSecondsRecordedTotal": 2045
+      }
+     }
+    },
+    {
+     "id": "shipped_r02_ablated",
+     "label": "父候选 shipped-r02-ablated（1.6/1.85s 句法静默钟 + 7+1 双序收尾交换）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 26,
+      "deadAirMeanDeltaMs": 0,
+      "preHangTokensDeltaPerCall": 0
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 26,
+       "early": 0,
+       "missed": 4,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 86.7,
+       "cost": 4,
+       "costPerCall": 0.067
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 6.7,
+       "externalAgentErrorPer100Calls": 15,
+       "modelReplyCutPer100Hangups": 3.8,
+       "callerSecondsPerCall": {
+        "5": 1.3,
+        "10": 1.6,
+        "15": 1.9,
+        "30": 2.9
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2497,
+       "deadAirMsP90": 2837,
+       "deadAirMsMean": 2178,
+       "replyLatencyMsP50": 793,
+       "replyLatencyMsP90": 2047
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 67.2,
+       "decisionCallsPerCallRecorded": 67.3,
+       "decisionInputTokensPerCallPreHang": 64521,
+       "decisionUsdPer100CallsPreHang": 0.6452,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 32,
+       "callSecondsRecordedTotal": 2045
+      }
+     }
+    },
+    {
+     "id": "anchor",
+     "label": "初始锚点版本 ANCHOR（2.0s 固定静默钟 + 6+1 单序收尾交换）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 24,
+      "deadAirMeanDeltaMs": 186.1,
+      "preHangTokensDeltaPerCall": -8088
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 24,
+       "early": 0,
+       "missed": 6,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 80,
+       "cost": 6,
+       "costPerCall": 0.1
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 10,
+       "externalAgentErrorPer100Calls": 15,
+       "modelReplyCutPer100Hangups": 4.2,
+       "callerSecondsPerCall": {
+        "5": 1.4,
+        "10": 1.9,
+        "15": 2.4,
+        "30": 3.9
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2699,
+       "deadAirMsP90": 2987,
+       "deadAirMsMean": 2372,
+       "replyLatencyMsP50": 793,
+       "replyLatencyMsP90": 2047
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 67.2,
+       "decisionCallsPerCallRecorded": 67.3,
+       "decisionInputTokensPerCallPreHang": 56433,
+       "decisionUsdPer100CallsPreHang": 0.5643,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 32,
+       "callSecondsRecordedTotal": 2045
+      }
+     }
+    }
+   ]
+  },
+  "fresh": {
+   "split": "fresh",
+   "calls": 60,
+   "rows": [
+    {
+     "id": "shipped_r08_ablated",
+     "label": "定稿 shipped-r08-ablated（1.6/1.85s 句法静默钟 + 5+1 流式裁剪 + 静默窗并行 live_decide 否决与核准）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 25,
+      "deadAirMeanDeltaMs": 28.4,
+      "preHangTokensDeltaPerCall": -26010
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 27,
+       "early": 0,
+       "missed": 3,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 90,
+       "cost": 3,
+       "costPerCall": 0.05
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 5,
+       "externalAgentErrorPer100Calls": 15,
+       "modelReplyCutPer100Hangups": 11.1,
+       "callerSecondsPerCall": {
+        "5": 1.4,
+        "10": 1.7,
+        "15": 1.9,
+        "30": 2.7
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2585,
+       "deadAirMsP90": 3030,
+       "deadAirMsMean": 2623,
+       "replyLatencyMsP50": 1004,
+       "replyLatencyMsP90": 2288
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 131.5,
+       "decisionCallsPerCallRecorded": 131.8,
+       "decisionInputTokensPerCallPreHang": 107551,
+       "decisionUsdPer100CallsPreHang": 1.0755,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 60,
+       "callSecondsRecordedTotal": 3512
+      }
+     }
+    },
+    {
+     "id": "with_short_silence_1440_1690",
+     "label": "加回 1.44/1.69s 缩短静默窗（r08 原型，因留出集回答截断率升高按消融裁掉）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 25,
+      "deadAirMeanDeltaMs": -85.1,
+      "preHangTokensDeltaPerCall": -26010
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 27,
+       "early": 0,
+       "missed": 3,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 90,
+       "cost": 3,
+       "costPerCall": 0.05
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 5,
+       "externalAgentErrorPer100Calls": 15,
+       "modelReplyCutPer100Hangups": 11.1,
+       "callerSecondsPerCall": {
+        "5": 1.4,
+        "10": 1.6,
+        "15": 1.9,
+        "30": 2.6
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2451,
+       "deadAirMsP90": 3030,
+       "deadAirMsMean": 2512,
+       "replyLatencyMsP50": 1004,
+       "replyLatencyMsP90": 2288
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 131.5,
+       "decisionCallsPerCallRecorded": 131.8,
+       "decisionInputTokensPerCallPreHang": 107551,
+       "decisionUsdPer100CallsPreHang": 1.0755,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 60,
+       "callSecondsRecordedTotal": 3512
+      }
+     }
+    },
+    {
+     "id": "minus_veto_gate",
+     "label": "去掉假预收尾与引用/等待否决门（minus false-preclose veto gate）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 25,
+      "deadAirMeanDeltaMs": 28.4,
+      "preHangTokensDeltaPerCall": -26010
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 27,
+       "early": 0,
+       "missed": 3,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 90,
+       "cost": 3,
+       "costPerCall": 0.05
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 5,
+       "externalAgentErrorPer100Calls": 15,
+       "modelReplyCutPer100Hangups": 11.1,
+       "callerSecondsPerCall": {
+        "5": 1.4,
+        "10": 1.7,
+        "15": 1.9,
+        "30": 2.7
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2585,
+       "deadAirMsP90": 3030,
+       "deadAirMsMean": 2623,
+       "replyLatencyMsP50": 1004,
+       "replyLatencyMsP90": 2288
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 131.5,
+       "decisionCallsPerCallRecorded": 131.8,
+       "decisionInputTokensPerCallPreHang": 107551,
+       "decisionUsdPer100CallsPreHang": 1.0755,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 60,
+       "callSecondsRecordedTotal": 3512
+      }
+     }
+    },
+    {
+     "id": "minus_ratification_gate",
+     "label": "去掉联合收尾核准门（minus joint closing ratification gate）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 25,
+      "deadAirMeanDeltaMs": 28.4,
+      "preHangTokensDeltaPerCall": -26010
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 25,
+       "early": 0,
+       "missed": 5,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 83.3,
+       "cost": 5,
+       "costPerCall": 0.083
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 8.3,
+       "externalAgentErrorPer100Calls": 25,
+       "modelReplyCutPer100Hangups": 12,
+       "callerSecondsPerCall": {
+        "5": 1.5,
+        "10": 1.9,
+        "15": 2.3,
+        "30": 3.6
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2519,
+       "deadAirMsP90": 3030,
+       "deadAirMsMean": 2610,
+       "replyLatencyMsP50": 1004,
+       "replyLatencyMsP90": 2288
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 131.5,
+       "decisionCallsPerCallRecorded": 131.8,
+       "decisionInputTokensPerCallPreHang": 107551,
+       "decisionUsdPer100CallsPreHang": 1.0755,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 60,
+       "callSecondsRecordedTotal": 3512
+      }
+     }
+    },
+    {
+     "id": "minus_stream_pruning_7plus1",
+     "label": "去掉 quote/keep 流式裁剪（退回 7+1 流式触发器）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 25,
+      "deadAirMeanDeltaMs": 28.4,
+      "preHangTokensDeltaPerCall": 1162
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 27,
+       "early": 0,
+       "missed": 3,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 90,
+       "cost": 3,
+       "costPerCall": 0.05
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 5,
+       "externalAgentErrorPer100Calls": 15,
+       "modelReplyCutPer100Hangups": 11.1,
+       "callerSecondsPerCall": {
+        "5": 1.4,
+        "10": 1.7,
+        "15": 1.9,
+        "30": 2.7
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2585,
+       "deadAirMsP90": 3030,
+       "deadAirMsMean": 2623,
+       "replyLatencyMsP50": 1004,
+       "replyLatencyMsP90": 2288
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 131.5,
+       "decisionCallsPerCallRecorded": 131.8,
+       "decisionInputTokensPerCallPreHang": 134723,
+       "decisionUsdPer100CallsPreHang": 1.3472,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 60,
+       "callSecondsRecordedTotal": 3512
+      }
+     }
+    },
+    {
+     "id": "minus_speculative_launch",
+     "label": "去掉静默窗并行推测发起（改为静默期满后串行发起 live_decide）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 25,
+      "deadAirMeanDeltaMs": 160,
+      "preHangTokensDeltaPerCall": -26114
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 27,
+       "early": 0,
+       "missed": 3,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 90,
+       "cost": 3,
+       "costPerCall": 0.05
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 5,
+       "externalAgentErrorPer100Calls": 15,
+       "modelReplyCutPer100Hangups": 11.1,
+       "callerSecondsPerCall": {
+        "5": 1.5,
+        "10": 1.7,
+        "15": 2,
+        "30": 2.7
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2704,
+       "deadAirMsP90": 3154,
+       "deadAirMsMean": 2756,
+       "replyLatencyMsP50": 1004,
+       "replyLatencyMsP90": 2288
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 131.4,
+       "decisionCallsPerCallRecorded": 131.7,
+       "decisionInputTokensPerCallPreHang": 107446,
+       "decisionUsdPer100CallsPreHang": 1.0745,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 60,
+       "callSecondsRecordedTotal": 3512
+      }
+     }
+    },
+    {
+     "id": "shipped_r02_ablated",
+     "label": "父候选 shipped-r02-ablated（1.6/1.85s 句法静默钟 + 7+1 双序收尾交换）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 25,
+      "deadAirMeanDeltaMs": 0,
+      "preHangTokensDeltaPerCall": 0
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 25,
+       "early": 0,
+       "missed": 5,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 83.3,
+       "cost": 5,
+       "costPerCall": 0.083
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 8.3,
+       "externalAgentErrorPer100Calls": 25,
+       "modelReplyCutPer100Hangups": 12,
+       "callerSecondsPerCall": {
+        "5": 1.5,
+        "10": 1.9,
+        "15": 2.3,
+        "30": 3.6
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2519,
+       "deadAirMsP90": 2870,
+       "deadAirMsMean": 2582,
+       "replyLatencyMsP50": 1004,
+       "replyLatencyMsP90": 2288
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 130.6,
+       "decisionCallsPerCallRecorded": 130.9,
+       "decisionInputTokensPerCallPreHang": 133561,
+       "decisionUsdPer100CallsPreHang": 1.3356,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 60,
+       "callSecondsRecordedTotal": 3512
+      }
+     }
+    },
+    {
+     "id": "anchor",
+     "label": "初始锚点版本 ANCHOR（2.0s 固定静默钟 + 6+1 单序收尾交换）",
+     "pairedVsShippedR02": {
+      "sharedRightCalls": 25,
+      "deadAirMeanDeltaMs": 285.3,
+      "preHangTokensDeltaPerCall": -16556
+     },
+     "reading": {
+      "calls": 60,
+      "algorithm": {
+       "right": 25,
+       "early": 0,
+       "missed": 5,
+       "ambiguous": 0,
+       "quiet": 30,
+       "precision": 100,
+       "recall": 83.3,
+       "cost": 5,
+       "costPerCall": 0.083
+      },
+      "product": {
+       "interruptedPer100Calls": 0,
+       "manualHangUpsPer100Calls": 8.3,
+       "externalAgentErrorPer100Calls": 25,
+       "modelReplyCutPer100Hangups": 8,
+       "callerSecondsPerCall": {
+        "5": 1.6,
+        "10": 2,
+        "15": 2.4,
+        "30": 3.7
+       }
+      },
+      "latency": {
+       "deadAirMsP50": 2765,
+       "deadAirMsP90": 3655,
+       "deadAirMsMean": 2867,
+       "replyLatencyMsP50": 1004,
+       "replyLatencyMsP90": 2288
+      },
+      "resources": {
+       "decisionCallsPerCallPreHang": 130.8,
+       "decisionCallsPerCallRecorded": 130.9,
+       "decisionInputTokensPerCallPreHang": 117005,
+       "decisionUsdPer100CallsPreHang": 1.17,
+       "priceTable": "openai/gpt-6-luna@2026-12-10 ($0.10/1M input tokens)",
+       "callSecondsRecordedP50": 60,
+       "callSecondsRecordedTotal": 3512
+      }
+     }
+    }
+   ]
+  }
+ }
+}

@@ -75,7 +75,8 @@ export const outcomesOf = (rule, target = 'tuning') => {
 }
 
 export const langOf = o => rowOf(o).call.run.call.lang
-export const kindOf = o => (rowOf(o).call.run.call.after === undefined ? 'single' : 'multi')
+export const kindOf = o =>
+  rowOf(o).call.run.call.kind ?? (rowOf(o).call.run.call.after === undefined ? 'single' : 'multi')
 export const userClassOf = o => rowOf(o).call.run.call.userClass ?? 'human'
 export const difficultyOf = (o, file = 'difficulty.json') =>
   diffDocOf(typeof file === 'string' ? file : 'difficulty.json').calls[o.call]?.level ?? 'ungraded'
