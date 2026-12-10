@@ -1,12 +1,27 @@
 import { forkOf } from './fork.ts'
 import { handler, rowsOf, scopeOf, text } from './support.ts'
 
+type Place = Readonly<{ source: string; epoch: string; upper: bigint }>
+
+/** `at`: the place of a fork taken from the session asked for. The rows are those this store holds, so a fork with a store of its own asks its source. */
+function placeGiven(raw: unknown, session: string): Place | undefined {
+  const at = (raw as { at?: unknown }).at
+  if (at === undefined) return undefined
+  const { epoch, upper } = (typeof at === 'object' && at !== null ? at : {}) as Record<
+    string,
+    unknown
+  >
+  if (typeof epoch !== 'string' || typeof upper !== 'string' || !/^(0|[1-9][0-9]*)$/u.test(upper))
+    throw new Error('invalid input')
+  return { source: session, epoch, upper: BigInt(upper) }
+}
+
 // The reply right after the fork point (the asking message of a spawn), else the last one before it, and the reply
 // before that: the call that wrote it had its input boundary between the two. A replay mark names that call.
 export default handler('session.fork-call', (raw, port) => {
   const scope = scopeOf(raw)
   if (scope === null) throw new Error('invalid input')
-  const fork = forkOf(port, scope)
+  const fork: Place | undefined = placeGiven(raw, scope.session) ?? forkOf(port, scope)
   if (fork === undefined) return { kind: 'none' }
   const [reply, previous] = rowsOf(
     port,
@@ -21,6 +36,7 @@ export default handler('session.fork-call', (raw, port) => {
     kind: 'point',
     source: fork.source,
     epoch: fork.epoch,
+    upper: String(fork.upper),
     reply: String(reply['seq']),
     previous: previous === undefined ? null : String(previous['seq']),
     call: call === null ? null : text(call),

@@ -53,9 +53,7 @@ export function adoptedRequestsOf<P>(
           ? await input.journals.readAdopted({
               tenant: access.tenant,
               session: asked.source as SessionId,
-              ...(asked.call === null
-                ? { point: { epoch: asked.epoch, reply: asked.reply, previous: asked.previous } }
-                : { call: asked.call }),
+              fork: { epoch: asked.epoch, upper: asked.upper },
             })
           : asked
       if (read.kind === 'forked')

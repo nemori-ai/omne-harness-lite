@@ -279,12 +279,19 @@ describe('the adopted request of a session outlives the settle of its execution'
     const one = await m.latest()
     await adopt(s, m.ports(), target, '2', { upper: '5' })
     const two = await m.latest()
-    const point = { source: s.access.session, epoch: 'epoch:1', reply: '4', previous: '2' }
+    const place = { source: s.access.session, epoch: 'epoch:1', upper: '3' }
+    const point = { ...place, reply: '4', previous: '2' }
+    // The store of the fork holds the rows up to its point: what it tells of the reply there is of a row before it.
+    const held = { ...place, reply: '2', previous: null, call: 'mcall_1' }
+    const inputs: unknown[] = []
     const forkAt = (call: string | null) => {
-      s.rewriteReads.current = (request, answer) =>
-        request.handler === SESSION_FORK_CALL_HANDLER
-          ? ({ ...answer, output: { kind: 'point', ...point, call } } as never)
-          : answer
+      s.rewriteReads.current = (request, answer) => {
+        if (request.handler !== SESSION_FORK_CALL_HANDLER) return answer
+        inputs.push(request.input)
+        const at = (request.input as { at?: unknown }).at
+        const output = at === undefined ? held : { ...point, call }
+        return { ...answer, output: { kind: 'point', ...output } } as never
+      }
     }
     const inherited = () =>
       (
@@ -297,9 +304,12 @@ describe('the adopted request of a session outlives the settle of its execution'
         session: s.access.session,
         inherited: true,
       }),
-    ).toEqual({ kind: 'forked', ...point, call: null })
-    // No call marked at the point: the boundary picks the request; a marked call names it.
+    ).toEqual({ kind: 'forked', ...held })
+    // The source is asked for the reply at that place. No call marked there: the boundary picks the request; a marked call names it.
+    inputs.length = 0
     expect(await inherited()).toEqual(one)
+    const scope = { tenant: s.domain.scope.tenant, session: s.access.session }
+    expect(inputs).toEqual([scope, { ...scope, at: { epoch: 'epoch:1', upper: '3' } }])
     forkAt('mcall_2')
     expect(await inherited()).toEqual(two)
     s.rewriteReads.current = null

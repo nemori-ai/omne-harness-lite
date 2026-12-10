@@ -342,10 +342,12 @@ describe('where an assembly places the texts of a session', () => {
     // The session of the scene is no fork.
     expect(await places.sourceOf(tenant, session, s.domain)).toBeNull()
     const reads: unknown[] = []
-    const point = { kind: 'point', source: 'ses_source', epoch: 'e', reply: 'r', previous: null }
+    const point = { kind: 'point', source: 'ses_source', epoch: 'e', upper: '3', reply: 'r' }
     s.rewriteReads.current = (request, answer) => {
       reads.push([request.handler, request.protocol, request.domain, request.input])
-      return answer.kind === 'read' ? { ...answer, output: { ...point, call: null } } : answer
+      return answer.kind === 'read'
+        ? { ...answer, output: { ...point, previous: null, call: null } }
+        : answer
     }
     expect(await places.sourceOf(tenant, session, own)).toBe('ses_source')
     expect(reads).toEqual([['session.fork-call', '1', own, { tenant, session }]])
