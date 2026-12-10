@@ -26,10 +26,13 @@ def main():
             if sample is None:
                 missing.append(label["id"])
                 continue
+            # 标注者没给路径（业务动作型来源的路径是机械生成的）就保留样本已有的金标准。
+            gold = {"paths": [{"by": labeler, "steps": label["gold_steps"]}]} if label.get("gold_steps") else sample["gold"]
+            request = label.get("request") or sample.get("request")
             merged = {**sample,
-                      "request": {**label["request"], "provenance": f"labeler {labeler}"},
-                      "gold": {"paths": [{"by": labeler, "steps": label["gold_steps"]}]},
-                      "labels": {**label["labels"], "notes": label.get("notes", "")}}
+                      "request": {**request, "provenance": request.get("provenance") or f"labeler {labeler}"},
+                      "gold": gold,
+                      "labels": {**label["labels"], "notes": label.get("notes", ""), "labeler": labeler}}
             out.write(json.dumps(merged, ensure_ascii=False) + "\n")
             written += 1
     print(json.dumps({"written": written, "missing": missing}))
