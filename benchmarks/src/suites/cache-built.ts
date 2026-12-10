@@ -1,6 +1,6 @@
 /** A scenario of the cache suite made from one combination of the space: what is set up, what is done, what each act makes of the request after it. */
 import type { Event } from './cache-model.ts'
-import { nameOf, type Combination, type ValueOf } from './cache-space.ts'
+import { nameOf, type Combination, type Sampled, type ValueOf } from './cache-space.ts'
 import type { Act, Command, Files, Round, Scenario } from './cache.ts'
 
 type Setup = Command | Files
@@ -85,11 +85,23 @@ function contentOf(
 }
 
 type Between = Readonly<{ setup: readonly Setup[]; acts: readonly Act[] }>
+/** What the definition of the session says as the scenario goes: each rewrite gives it another mark, each admission another resident. */
+type Written = { mark: number; tools: readonly string[] }
+const MARKS = ['first', 'second', 'third', 'fourth', 'fifth']
 
-/** What happens between two rounds, with the round after it where the change it makes has a request to show in. */
-function betweenOf(between: ValueOf<'between'>, v: Vocabulary): Between {
+/** What happens between two rounds, with the round after it where the change it makes has a request to show in; `alone: false` leaves that round out. */
+function betweenOf(
+  between: ValueOf<'between'>,
+  v: Vocabulary,
+  written: Written = { mark: 0, tools: v.tools },
+  alone = true,
+): Between {
   const { plain } = v.rounds
-  const acts = (...made: readonly Act[]): Between => ({ setup: [], acts: [...made, plain] })
+  const acts = (...made: readonly Act[]): Between => ({
+    setup: [],
+    acts: alone ? [...made, plain] : made,
+  })
+  const markOf = (): string => MARKS[written.mark] ?? `mark-${String(written.mark)}`
   switch (between) {
     case 'nothing':
       return { setup: [], acts: [] }
@@ -100,9 +112,14 @@ function betweenOf(between: ValueOf<'between'>, v: Vocabulary): Between {
     case 'reload-same':
       return acts(v.reload(null))
     case 'reload-rewritten':
-      return acts(...(v.defined('second', v.tools) as readonly Act[]), v.reload('system-changed'))
+      written.mark += 1
+      return acts(
+        ...(v.defined(markOf(), written.tools) as readonly Act[]),
+        v.reload('system-changed'),
+      )
     case 'resident-admitted':
-      return acts(...(v.defined('first', [...v.tools, 'Shell']) as readonly Act[]))
+      written.tools = [...written.tools, 'Shell']
+      return acts(...(v.defined(markOf(), written.tools) as readonly Act[]))
     case 'model-switch':
       return acts(v.select)
     case 'manual-compact':
@@ -145,6 +162,63 @@ const underReviewer = (c: Combination): boolean => c.layers === 'reviewer'
 const definesReviewer = (c: Combination): boolean =>
   underReviewer(c) || c.topology === 'three-at-once'
 
+const labOf = (c: Combination, v: Vocabulary) =>
+  c.scale === 'long'
+    ? v.labs.long
+    : c.scale === 'near-limit'
+      ? v.labs.near
+      : c.scale === 'tight-request'
+        ? v.labs.tight
+        : {}
+
+const unique = (setup: readonly Setup[]): Setup[] => {
+  const seen = new Set<string>()
+  return setup.filter(each => {
+    const text = JSON.stringify(each)
+    return seen.has(text) ? false : (seen.add(text), true)
+  })
+}
+
+/** The scenario of a session drawn by a seed: the things that happen in it come one after another, a round of its content between them unless two are joined. */
+export function sampledOf(seed: number, s: Sampled, v: Vocabulary): Scenario {
+  const c = s.first
+  const content = contentOf(c.content, v, ROUNDS_BEFORE[c.scale])
+  const written: Written = { mark: 0, tools: v.tools }
+  const happens = [c.between, ...s.later]
+  const made = happens.map((each, at) => betweenOf(each, v, written, !s.joined.includes(at)))
+  const between = made.flatMap((each, at) =>
+    at === made.length - 1 || s.joined.includes(at) ? each.acts : [...each.acts, v.rounds.plain],
+  )
+  const filler =
+    c.scale === 'long'
+      ? repeated(v.rounds.long, v.longRounds)
+      : c.scale === 'near-limit'
+        ? repeated(v.rounds.long, v.nearRounds)
+        : []
+  const setup = unique([
+    ...(definesReviewer(c) ? v.defined('first', v.tools) : []),
+    ...made.flatMap(each => each.setup),
+  ])
+  const joined = s.joined.length === 0 ? '' : `, joined at ${s.joined.join(' and ')}`
+  const later = s.later.length === 0 ? '' : `; then ${s.later.join(', ')}${joined}`
+  return {
+    name: `sample ${String(seed)}: ${nameOf(c)}${later}`,
+    ...(underReviewer(c) ? { definition: v.reviewer } : {}),
+    ...labOf(c, v),
+    ...(setup.length === 0 ? {} : { setup }),
+    acts: [
+      ...filler,
+      ...content.before,
+      ...between,
+      ...content.after,
+      ...topologyOf(c.topology, v),
+      v.rounds.plain,
+    ],
+    reaches: [],
+    reasons: [],
+  }
+}
+
 /** The scenario of one combination. Its counts are judged request by request by what each act makes; it names no kind of request it must reach. */
 export function builtOf(c: Combination, v: Vocabulary): Scenario {
   const content = contentOf(c.content, v, ROUNDS_BEFORE[c.scale])
@@ -155,14 +229,7 @@ export function builtOf(c: Combination, v: Vocabulary): Scenario {
       : c.scale === 'near-limit'
         ? repeated(v.rounds.long, v.nearRounds)
         : []
-  const lab =
-    c.scale === 'long'
-      ? v.labs.long
-      : c.scale === 'near-limit'
-        ? v.labs.near
-        : c.scale === 'tight-request'
-          ? v.labs.tight
-          : {}
+  const lab = labOf(c, v)
   const setup = [...(definesReviewer(c) ? v.defined('first', v.tools) : []), ...between.setup]
   return {
     name: `space: ${nameOf(c)}`,

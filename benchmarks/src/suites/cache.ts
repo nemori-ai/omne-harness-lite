@@ -33,8 +33,8 @@ import {
   type Event,
   type Sent,
 } from './cache-model.ts'
-import { builtOf, type Vocabulary } from './cache-built.ts'
-import { pairwise } from './cache-space.ts'
+import { builtOf, sampledOf, type Vocabulary } from './cache-built.ts'
+import { pairwise, sampled } from './cache-space.ts'
 
 const GENERATOR = 2
 const MODEL = 'anthropic/claude-haiku-5.5'
@@ -130,6 +130,8 @@ const atOf = (chain: string, index: number): string =>
 /** What two things before one request make of it together: the entry ran out, and the request differs where the other says. */
 export function bothOf(before: Event | undefined, made: Event): Event {
   if (before === undefined || before === made) return made
+  // The first request to another model continues none: whether an entry ran out is nothing to it.
+  if ([before, made].includes('first') && [before, made].includes('expired')) return 'first'
   const [ranOut, other] = before === 'expired' ? [before, made] : [made, before]
   const joined = `${ranOut}+${other}`
   if (ranOut !== 'expired' || !(joined in STANDINGS))
@@ -1162,6 +1164,12 @@ export const spaceScenarios = (engine: 'marks' | 'automatic'): readonly Scenario
     .filter(each => each.engine === engine)
     .map(each => builtOf(each, VOCABULARY))
 
+/** How many sessions the sample tier draws: seeds 1 to this. */
+export const SAMPLE_SESSIONS = 40
+/** The scenarios of sessions drawn by the seeds 1 to `count`, on an upstream that caches by marks. */
+export const sampleScenarios = (count: number): readonly Scenario[] =>
+  Array.from({ length: count }, (_, at) => sampledOf(at + 1, sampled(at + 1), VOCABULARY))
+
 const TIERS: Readonly<Record<string, Tier>> = {
   short: {
     scenarios: scenariosOf(2, 12).filter(scenario => !FULL_ONLY.includes(scenario.name)),
@@ -1179,6 +1187,8 @@ const TIERS: Readonly<Record<string, Tier>> = {
     model: MODEL,
     keepsGoing: true,
   },
+  // Sessions drawn by a seed, where more than one thing happens: the sample the statistics of the suite are taken over.
+  sample: { scenarios: sampleScenarios(SAMPLE_SESSIONS), model: MODEL, keepsGoing: true },
 }
 
 function tierOf(name: string): Tier {

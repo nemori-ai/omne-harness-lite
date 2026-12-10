@@ -254,6 +254,42 @@ export function seeded(seed: number): () => number {
   }
 }
 
+/** What may follow a lifetime that ran out with no round in between: the cost model has a cell for the two together. */
+export const JOINS_EXPIRY: readonly ValueOf<'between'>[] = [
+  'reload-rewritten',
+  'model-switch',
+  'manual-compact',
+]
+
+/** A session drawn by a seed: a combination, what else happens later in it, and which of those follow the one before with no round between. */
+export type Sampled = Readonly<{
+  first: Combination
+  later: readonly ValueOf<'between'>[]
+  joined: readonly number[]
+}>
+
+/** Whether something may happen in a session of this combination, beside what happens in it already. */
+const happensIn = (between: ValueOf<'between'>, first: Combination): boolean =>
+  between !== 'nothing' && between !== first.between && allowed({ ...first, between })
+
+export function sampled(seed: number): Sampled {
+  const next = seeded(seed ^ 0x9e3779b9)
+  let first = drawn(seed)
+  for (let tries = 1; first.engine !== 'marks'; tries += 1) first = drawn(seed + tries * 7919)
+  const later: ValueOf<'between'>[] = []
+  const wanted = next() % 3
+  const open = AXES.between.filter(each => happensIn(each, first))
+  while (later.length < wanted && open.length > 0)
+    later.push(...open.splice(next() % open.length, 1))
+  const happens = [first.between, ...later]
+  const joined = happens.flatMap((each, at) => {
+    const after = happens[at + 1]
+    const joins = each === 'wait-past' && after !== undefined && JOINS_EXPIRY.includes(after)
+    return joins && next() % 2 === 0 ? [at] : []
+  })
+  return { first, later, joined }
+}
+
 /** A combination drawn by a seed from those a session may hold. */
 export function drawn(seed: number): Combination {
   const next = seeded(seed)

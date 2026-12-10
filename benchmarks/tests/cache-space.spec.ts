@@ -6,9 +6,11 @@ import {
   allowed,
   drawn,
   excludedWhy,
+  JOINS_EXPIRY,
   nameOf,
   pairsToCover,
   pairwise,
+  sampled,
   uncovered,
   type Axis,
 } from '../src/suites/cache-space.ts'
@@ -109,5 +111,58 @@ describe('the scenarios made of the combinations', () => {
           scenario.acts.slice(at + 1).some(act => act.kind === 'round'),
         ]).toEqual([scenario.name, true])
     }
+  })
+})
+
+describe('a session drawn by a seed, in which more than one thing may happen', () => {
+  const seeds = Array.from({ length: 300 }, (_, at) => at + 1)
+  const drawnOnce = seeds.map(seed => sampled(seed))
+
+  it('is the same for the same seed, on an upstream that caches by marks, and holds nothing that is excluded', () => {
+    expect(seeds.map(seed => sampled(seed))).toEqual(drawnOnce)
+    for (const each of drawnOnce) {
+      expect(each.first.engine).toBe('marks')
+      expect(allowed(each.first)).toBe(true)
+      for (const later of each.later) {
+        expect(later).not.toBe('nothing')
+        expect(later).not.toBe(each.first.between)
+        expect(allowed({ ...each.first, between: later })).toBe(true)
+      }
+      expect(new Set(each.later).size).toBe(each.later.length)
+    }
+  })
+
+  it('joins two things with no round between only where the first is a lifetime that ran out and the cost model has the cell', () => {
+    const joined = drawnOnce.flatMap(each => {
+      const happens = [each.first.between, ...each.later]
+      return each.joined.map(at => [happens[at], happens[at + 1]] as const)
+    })
+    for (const [before, after] of joined) {
+      expect(before).toBe('wait-past')
+      expect(JOINS_EXPIRY).toContain(after)
+    }
+    const text = (each: (typeof drawnOnce)[number]) => JSON.stringify(each)
+    const distinct = new Set(drawnOnce.map(text)).size
+    const several = drawnOnce.filter(each => each.later.length > 0).length
+    console.log(
+      `sampled: ${String(distinct)} distinct sessions of 300 seeds, ${String(several)} with more than one thing, ${String(joined.length)} joined pairs`,
+    )
+    expect(distinct).toBeGreaterThan(280)
+    expect(several).toBeGreaterThan(120)
+    expect(joined.length).toBeGreaterThan(3)
+  })
+
+  it('becomes a scenario under a name of its own, the things that happen in the order drawn', async () => {
+    const { sampleScenarios } = await import('../src/suites/cache.ts')
+    const scenarios = sampleScenarios(300)
+    expect(new Set(scenarios.map(each => each.name)).size).toBe(300)
+    const two = drawnOnce.findIndex(
+      each => each.first.between === 'wait-past' && each.joined.includes(0),
+    )
+    expect(two).toBeGreaterThanOrEqual(0)
+    // Joined: the wait is followed at once by what happens next, no round between the two.
+    const acts = scenarios[two]?.acts ?? []
+    const wait = acts.findIndex(act => act.kind === 'wait' && act.makes === 'expired')
+    expect(acts[wait + 1]?.kind).not.toBe('round')
   })
 })

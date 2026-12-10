@@ -1287,7 +1287,15 @@ describe('the cache suite', () => {
     expect(plan.release).toBe(true)
     expect(() => CACHE.plan('huge')).toThrow('cache has no tier huge')
     // The other assembly: the default model of the release, whose upstream caches by itself.
-    expect(CACHE.tiers).toEqual(['short', 'full', 'automatic', 'space', 'space-automatic', 'pilot'])
+    expect(CACHE.tiers).toEqual([
+      'short',
+      'full',
+      'automatic',
+      'space',
+      'space-automatic',
+      'pilot',
+      'sample',
+    ])
     const other = CACHE.plan('automatic')
     expect(other.assembly).toEqual({
       ...(plan.assembly as object),
@@ -1535,7 +1543,10 @@ describe('the labs a run of the cache suite starts', () => {
     expect(bothOf('expired', 'expired')).toBe('expired')
     expect(() => bothOf('expired', 'spliced')).toThrow('no cell for expired and spliced')
     expect(() => bothOf('system-changed', 'tools-changed')).toThrow('no cell for')
-    expect(() => bothOf('expired', 'first')).toThrow('no cell for')
+    // The first request to another model continues none, whether or not an entry ran out before it.
+    expect(bothOf('expired', 'first')).toBe('first')
+    expect(bothOf('first', 'expired')).toBe('first')
+    expect(() => bothOf('first', 'system-changed')).toThrow('no cell for')
   })
 
   it('what a scenario made happen passes over a summary to the request after it, and stays where no summary is', () => {
