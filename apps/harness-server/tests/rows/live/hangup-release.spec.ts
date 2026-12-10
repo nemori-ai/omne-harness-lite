@@ -1,7 +1,4 @@
 // @module-tag slow
-// The person says goodbye on a call of the release tree (C503): the call is made with the questions of the loop live,
-// the double answers the deltas of both sides, the loop asks the call to end, the double closes and the loop selects
-// back. Nobody presses hang up.
 import type { LegView } from '@omne-harness/live-contract'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
@@ -57,7 +54,7 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
             [
               'decisions',
               INPUT,
-              ['asks', 'other_end', 'quote', 'later', 'keep', 'closes'].map(name => [
+              ['asks', 'other_end', 'quote', 'later', 'keep', 'closes', 'done'].map(name => [
                 'predicate',
                 name,
               ]),

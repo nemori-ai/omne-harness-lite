@@ -1,6 +1,4 @@
 // @module-tag slow
-// The official loop live on held calls: the front opens the call, spawns one session that does the work and only
-// passes things on. Each case drives one property of the model live-switch (docs/architecture/verification).
 import { afterEach, describe, expect, it } from 'vitest'
 import type { LiveFrame } from '@omne-harness/model-contract'
 import {
@@ -29,7 +27,6 @@ afterEach(async () => {
 })
 
 const back = (front: Front) => front.staff.sessions[0] ?? 'no session'
-/** What Live says of an entry it took in: the source's name, the words, and how many entries the source keeps. */
 const said = (text: string, more: Readonly<Record<string, boolean>> = {}) => ({
   source: 'screen',
   text,
@@ -38,7 +35,6 @@ const said = (text: string, more: Readonly<Record<string, boolean>> = {}) => ({
 })
 const ended = (front: Front) => front.w.until(() => front.w.endedRuns().length === 1, 30_000)
 const outcomes = (front: Front) => front.w.endedRuns().map(run => run.outcome)
-// The outcomes of background calls the front's takes were fed, by how each call ended.
 const outcomesTaken = (front: Front) =>
   front.landed.flatMap(entry =>
     entry.kind === 'fed' && entry.answer.kind === 'inline'
@@ -138,8 +134,6 @@ describe('the official loop live, the front of a call (C205)', () => {
     ])
   })
 
-  // The w2 world keeps a live call in the memory of one process, so the drive is not taken up by another here; that
-  // the spawn happens once per call whatever the drive is follows from the graph (agent tests/live-graph.spec.ts).
   it('OneBack: three errands in one call go to the one session it spawned', async () => {
     const front = await openFront(worlds, 'one-back')
     const { double, staff } = front
@@ -240,8 +234,6 @@ describe('the official loop live, the front of a call (C205)', () => {
     expect(outcomes(front)).toEqual(['completed'])
   })
 
-  // Session takes no media block no processor measured, so the entries here are words only; the graph's own tests
-  // (agent tests/live-intake.spec.ts) hold what happens to the references they carry.
   it('AG-67: the words of an entry go to the call and no message to the session; the next delegation carries them', async () => {
     const front = await openFront(worlds, 'intake-kept')
     await pickedUp(front)
@@ -404,8 +396,6 @@ describe('the official loop live: what the session spawned says, and the rounds 
   })
 })
 
-// The person closes: the call ends itself when closes passes for the person's latest sentence, no guard passes for it,
-// and the model lets the person go over or after it, in either order; another sentence or a delegation voids it (C503).
 const BYE = [transcript(1, 'okay, bye.'), answer(2, 'closes', 'caller')]
 const LET_GO = [modelSaid(3, 'Bye, take care.'), answer(4, 'lets_go', 'model')]
 const errand = async (front: Front, seq: number, id: string, count: number) => {
@@ -483,9 +473,19 @@ describe('the official loop live: the person says goodbye (C503)', () => {
       [
         modelSaid(1, '没别的事的话我先挂了?', 0, 900),
         transcript(2, '好', 1000, 1200),
-        answer(3, 'closes', 'caller', 0.2, [1000, 1200]),
+        answer(3, 'closes', 'caller', 0.21, [1000, 1200]),
         modelSaid(4, '好的,再见。', 1300, 1800),
         answer(5, 'lets_go', 'model', 0.9, [1300, 1800]),
+      ],
+    ],
+    [
+      'Order 2: the person answered done to an offer and the model ratified at 0.72',
+      [
+        modelSaid(1, '还有别的事吗?', 0, 900),
+        transcript(2, '没了', 1000, 1200),
+        answer(3, 'done', 'caller', 0.95, [1000, 1200]),
+        modelSaid(4, '好,那就这样。', 1300, 1800),
+        answer(5, 'lets_go', 'model', 0.72, [1300, 1800]),
       ],
     ],
   ])('asks the call to end once when %s', async (name, frames) => {
