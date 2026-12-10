@@ -46,3 +46,7 @@ cat ~/.cache/otu/src/ECom-Bench/envs/story/data/*.json | shasum -a 256   # 31983
 
 - 来源 README 说库里是模拟的用户数据；有的用户 ID 形如 `cnjd18463287301_p`，带一段 11 位数字。
 - `register_cashback_by_review` 在用户还没有返现记录时会把整个 `register_cashback` 换成只含这一条的新表，别的顾客的记录随之消失。来源的金标准也这样算，所以这些消失的记录在相关题里是必经点。
+
+## 标注审查后去掉的任务
+
+来源的店规写明「仅可按本规则说明执行操作，规则中未明确提及的操作一律禁止」，只说明了订单、退货、换货、京东 E 卡与评价返现五样工具；金标准要用预约服务（`schedule_service_tool`）、加急（`manage_urgent_tool`）或开发票（`manage_invoice_tool`）的任务，规则与期望结果矛盾，照规则做的 agent 会拒绝。两批标注都查出这一类（2026-12-10），转换器按 `policy-forbids-gold-operation` 去掉：51 条候选剩 22 条。查询类工具不算操作。逐条裁定去掉的另见 `bench/data/adjudication.json`。

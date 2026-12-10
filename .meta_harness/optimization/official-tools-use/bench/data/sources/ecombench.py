@@ -2,6 +2,10 @@
 
 来源的交代是写给模拟用户的画像与意图（第二人称），照 τ² 的做法：request 留空待构造，原文放进
 user_scenario 给模拟用户续答；来源要求客服说出的字句（outputs）放进 communicate。
+
+来源的店规写明「仅可按本规则说明执行操作，规则中未明确提及的操作一律禁止」，而只说明了订单、退货、换货、京东 E 卡与
+评价返现五样工具。金标准要用预约服务、加急或开发票这三样写工具的任务，规则与期望结果矛盾（标注审查两批都查出，
+2026-12-10），按 policy-forbids-gold-operation 去掉。查询类工具不算操作。
 """
 
 import importlib.util
@@ -13,11 +17,17 @@ world = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(world)
 
 
+UNDESCRIBED_WRITES = {"schedule_service_tool", "manage_urgent_tool", "manage_invoice_tool"}
+
+
 def candidates():
-    out, dropped = [], {"no-write-action": 0}
+    out, dropped = [], {"no-write-action": 0, "policy-forbids-gold-operation": 0}
     for index, task in enumerate(world.tasks()):
         if not task.metadata.actions:
             dropped["no-write-action"] += 1
+            continue
+        if {step["tool"] for step in world.oracle_steps(task)} & UNDESCRIBED_WRITES:
+            dropped["policy-forbids-gold-operation"] += 1
             continue
         out.append({
             "id": f"ecombench/{index}",
