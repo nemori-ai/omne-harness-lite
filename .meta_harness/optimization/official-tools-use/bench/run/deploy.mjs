@@ -269,7 +269,18 @@ export async function deploy(
           ['mcp', 'refresh', name],
         ]
         for (const args of steps) {
-          const done = await omneAsync(args)
+          // 负载高时 refresh 会答「依据不可用」（basis-unavailable，系统明确说提供者此刻不在）：等一会儿再试，至多五次。
+          let done = await omneAsync(args)
+          for (
+            let attempt = 1;
+            attempt < 5 &&
+            args[0] === 'mcp' &&
+            /basis-unavailable/u.test(done.stdout + done.stderr);
+            attempt += 1
+          ) {
+            await new Promise(r => setTimeout(r, 2000 * attempt))
+            done = await omneAsync(args)
+          }
           appendFileSync(
             join(out, 'mount.log'),
             `${JSON.stringify({ args: args.slice(0, 3), status: done.status, stdout: done.stdout.slice(0, 600), stderr: done.stderr.slice(0, 600) })}\n`,
