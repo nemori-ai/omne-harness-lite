@@ -91,8 +91,6 @@ export class ModelSteps<P, B extends ContentBlock> {
     const selected = await this.host.deps.selection.select({ ...asking, scope: this.host.scope })
     if ('failure' in selected) return this.host.unless(selected.failure)
     const entered = followsCompaction(this.host.folded(read), call)
-    const only = onlyCompacts(read)
-    if (only && entered) return this.notAsked(read, asked)
     const prepare = (
       selection: typeof selected.ok,
       previous: Preparation | null,
@@ -132,7 +130,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       )
     const unprepared = await this.unready(read, asked, assembled.ok, resumed !== null)
     if (unprepared !== null) return unprepared
-    if (only) return this.notAsked(read, asked)
+    if (onlyCompacts(read)) return this.notAsked(read, asked)
     this.assembled.set(call, assembled)
     if (assembled.ok.kind === 'ready') return this.send(read, asked, open, assembled.ok)
     if (assembled.ok.kind !== 'assembled')
@@ -662,7 +660,7 @@ function onlyCompacts(read: LoopRecordRead): boolean {
     if (entry.kind !== 'taken') continue
     const answer = fed.get(entry.call)
     const inputs = answer !== undefined && isRecord(answer) ? answer['inputs'] : undefined
-    if (!Array.isArray(inputs)) return false
+    if (!Array.isArray(inputs)) continue
     if (inputs.some(input => !isRecord(input) || input['asks'] !== 'compaction')) return false
     taken += inputs.length
   }

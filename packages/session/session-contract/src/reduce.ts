@@ -298,7 +298,7 @@ function applyRunTerminal(
   draft.run = { kind: 'terminal', terminal: entry.terminal }
   const asked = draft.compactionRequest
   const own = asked === undefined ? null : compactionInputId(draft.session, asked)
-  const only = carried.length > 0 && carried.every(input => input === own)
+  const only = carried.every(input => input === own)
   if (only || entry.terminal.outcome === 'cancelled') delete draft.compactionRequest
   if (draft.deferredInputs !== undefined) {
     const { run, outcome } = entry.terminal

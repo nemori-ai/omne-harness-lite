@@ -315,6 +315,23 @@ describe('the compaction request a session holds', () => {
       failure: { kind: 'unavailable' },
     })
     expect([none, running, bare].map(written)).toEqual([0, inputs, 0])
+    const archived = await idle()
+    succeeded(await request(archived, 'ask-1'), 'ask-1')
+    await archived.control('archive')
+    expect(await start(archived, 'start-1', 'ask-1')).toMatchObject({
+      failure: { kind: 'archived' },
+    })
+    const frozen = await idle()
+    succeeded(await request(frozen, 'ask-1'), 'ask-1')
+    const verdict = {
+      cause: 'tool-shape-lost' as const,
+      capability: 'probe',
+      evidence: evidence('lost'),
+    }
+    const freeze = { ...frozen.base, operation: operationId('freeze'), verdict }
+    succeeded(await frozen.commit({ kind: 'freeze', input: freeze }), 'freeze')
+    expect(await start(frozen, 'start-1', 'ask-1')).toMatchObject({ failure: { kind: 'frozen' } })
+    expect([archived, frozen].map(written)).toEqual([0, 0])
   })
 
   it('refuses an ending that is not of the execution advancing the run, or names an ending or a source it does not know', async () => {
