@@ -23,7 +23,7 @@ export const adoptionShape = z.strictObject({
 const DECLARATION_LIMITS: JsonLimits = {
   maxBytes: 100_000,
   maxDepth: 20,
-  maxItems: 200,
+  maxItems: 250,
   maxMembers: 80,
   maxStringLength: 10_000,
   maxNumberLength: 100,
