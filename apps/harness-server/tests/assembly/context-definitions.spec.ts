@@ -1,10 +1,12 @@
 import {
   SESSION_MODES_PUBLICATION,
+  SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
   SESSION_WORKING_DIRECTORY,
   SESSION_WORKING_DIRECTORY_BEFORE_DRB,
 } from '@omne-harness/session-adapters'
 import {
   sessionInquiryBinding,
+  sessionModesModelBinding,
   workingDirectoryDescriptor,
   workingDirectoryModelBinding,
 } from '@omne-harness/session-adapters/cordis'
@@ -254,4 +256,21 @@ it('a session that registered the working directory before a DRB could be select
       key: workingDirectoryDescriptor.key,
     }),
   ).toBeUndefined()
+})
+
+it('a session that registered the session modes before they listed the closed commands keeps its bindings', () => {
+  const before = {
+    owner: '@omne-harness/session-adapters',
+    name: 'session.modes-publication',
+    revision: '3',
+    digest: 'sha256:055b9d5c0c9a94dc65477960f3bd03410396a3d499158b88bf3eaa463f95cdfe',
+  }
+  expect(SESSION_MODES_PUBLICATION_BEFORE_CLOSED).toEqual(before)
+  expect(SESSION_MODES_PUBLICATION.revision).toBe('4')
+  expect(SESSION_MODES_PUBLICATION.digest).not.toBe(before.digest)
+  for (const definition of [before, SESSION_MODES_PUBLICATION])
+    for (const bound of [sessionInquiryBinding, sessionModesModelBinding]) {
+      const ref = { definition, key: bound.key, need: bound.need.name }
+      expect(adoptedContextDefinitions.binding(ref)).toBe(bound)
+    }
 })

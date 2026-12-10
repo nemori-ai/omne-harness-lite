@@ -3,6 +3,7 @@ import type { LiveAsk, LiveEvent } from '@omne-harness/model-contract'
 import type { LiveFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import {
+  CALLER_MARKED_SILENCE_MS,
   CALLER_SILENCE_MS,
   SEGMENT_QUIET_MS,
   transcriptSegments,
@@ -180,7 +181,6 @@ function clock() {
   return { timer, advance, pending: () => due.size }
 }
 
-/** The segments of a call that asks `asks`, heard as a session hears its messages: each with the identity of its delta. */
 function hearing(asks: readonly LiveAsk[] = ASKS, callerSilenceMs: number | 'default' = 0) {
   const time = clock()
   const out: LiveFact[] = []
@@ -341,19 +341,68 @@ describe('the answer of the last delta of a segment, given out after that segmen
 })
 
 describe('an answer about the caller, given out once the caller has said nothing for a while (C503)', () => {
-  it('waits CALLER_SILENCE_MS from the last delta of the caller by default, and comes after its segment', () => {
-    expect(CALLER_SILENCE_MS).toBe(2000)
-    const s = hearing(ASKS, 'default')
-    s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
-    s.hear(caller('d1', 0.95))
-    expect(s.events()).toEqual([said('caller', 0, 200, 'Bye.')])
-    s.advance(CALLER_SILENCE_MS - 1)
-    expect(s.events()).toEqual([said('caller', 0, 200, 'Bye.')])
-    s.advance(CALLER_SILENCE_MS)
-    expect(s.events()).toEqual([
+  it('waits CALLER_MARKED_SILENCE_MS after a marked caller sentence and CALLER_SILENCE_MS after an unmarked or single-char one by default', () => {
+    expect(CALLER_MARKED_SILENCE_MS).toBe(1600)
+    expect(CALLER_SILENCE_MS).toBe(1850)
+    const marked = hearing(ASKS, 'default')
+    marked.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
+    marked.hear(caller('d1', 0.95))
+    expect(marked.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+    marked.advance(CALLER_MARKED_SILENCE_MS - 1)
+    expect(marked.events()).toEqual([said('caller', 0, 200, 'Bye.')])
+    marked.advance(CALLER_MARKED_SILENCE_MS)
+    expect(marked.events()).toEqual([
       said('caller', 0, 200, 'Bye.'),
       answer('end_call', 'caller', 0.95, 0, 200),
     ])
+
+    const unmarked = hearing(ASKS, 'default')
+    unmarked.hear(delta('caller', 'd2', 0, 200, 'Bye'))
+    unmarked.hear(caller('d2', 0.95))
+    unmarked.advance(CALLER_SILENCE_MS - 1)
+    expect(unmarked.events()).toEqual([said('caller', 0, 200, 'Bye')])
+    unmarked.advance(CALLER_SILENCE_MS)
+    expect(unmarked.events()).toEqual([
+      said('caller', 0, 200, 'Bye'),
+      answer('end_call', 'caller', 0.95, 0, 200),
+    ])
+
+    const singlePunct = hearing(ASKS, 'default')
+    singlePunct.hear(delta('caller', 'd3', 0, 200, '.'))
+    singlePunct.hear(caller('d3', 0.95))
+    singlePunct.advance(CALLER_SILENCE_MS - 1)
+    expect(singlePunct.events()).toEqual([said('caller', 0, 200, '.')])
+    singlePunct.advance(CALLER_SILENCE_MS)
+    expect(singlePunct.events()).toEqual([
+      said('caller', 0, 200, '.'),
+      answer('end_call', 'caller', 0.95, 0, 200),
+    ])
+
+    const twoCharTrailingSpace = hearing(ASKS, 'default')
+    twoCharTrailingSpace.hear(delta('caller', 'd4', 0, 200, ' 好'))
+    twoCharTrailingSpace.advance(100)
+    twoCharTrailingSpace.hear(delta('caller', 'd5', 1700, 1800, '。 '))
+    twoCharTrailingSpace.hear(caller('d5', 0.95))
+    twoCharTrailingSpace.advance(100 + CALLER_MARKED_SILENCE_MS - 1)
+    expect(twoCharTrailingSpace.events()).toEqual([said('caller', 0, 1800, '好。')])
+    twoCharTrailingSpace.advance(100 + CALLER_MARKED_SILENCE_MS)
+    expect(twoCharTrailingSpace.events()).toEqual([
+      said('caller', 0, 1800, '好。'),
+      answer('end_call', 'caller', 0.95, 0, 1800),
+    ])
+
+    const splitPastGap = hearing(ASKS, 'default')
+    splitPastGap.hear(delta('caller', 'd6', 0, 200, '好'))
+    splitPastGap.advance(100)
+    splitPastGap.hear(delta('caller', 'd7', 1701, 1800, '。'))
+    splitPastGap.hear(caller('d7', 0.95))
+    splitPastGap.advance(100 + CALLER_SILENCE_MS - 1)
+    expect(splitPastGap.events()).toEqual([
+      said('caller', 0, 200, '好'),
+      said('caller', 1701, 1800, '。'),
+    ])
+    splitPastGap.advance(100 + CALLER_SILENCE_MS)
+    expect(splitPastGap.events().at(-1)).toEqual(answer('end_call', 'caller', 0.95, 1701, 1800))
   })
 
   it('counts the silence from the last delta, not from when the segment was given out or the answer came', () => {
@@ -424,7 +473,7 @@ describe('an answer about the caller, given out once the caller has said nothing
     s.hear(delta('caller', 'd1', 0, 200, 'Bye.'))
     s.hear(caller('d1', 0.95))
     expect(s.events()).toEqual([said('caller', 0, 200, 'Bye.')])
-    s.advance(CALLER_SILENCE_MS)
+    s.advance(CALLER_MARKED_SILENCE_MS)
     expect(s.events().at(-1)).toEqual(answer('end_call', 'caller', 0.95, 0, 200))
   })
 
@@ -462,7 +511,6 @@ describe('an answer about the caller, given out once the caller has said nothing
   })
 })
 
-/** The events of a recorded call (probe 503), heard as its session heard them, with both questions asked. */
 function recorded(name: string): readonly LiveEvent[] {
   const url = new URL(`fixtures/live/probe-503-${name}.jsonl`, import.meta.url)
   const lines = readFileSync(url, 'utf8')

@@ -1,6 +1,7 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
 import { partInput, sessionNamed, systemPart } from '../../support/system-part.ts'
+import { blockIn } from '../../support/reminder-blocks.ts'
 import { setGate } from '../authorization/release-flow-support.ts'
 import {
   historyOf,
@@ -46,6 +47,8 @@ function declared(body: string): readonly Declared[] {
   })
 }
 
+const closedIn = (body: string | undefined): unknown => blockIn(body, 'session.modes')['closed']
+
 const menuOf = (tools: readonly Declared[], name: string) =>
   tools.find(tool => tool.name === name)?.description
 
@@ -67,9 +70,9 @@ const ended = (tree: ReleaseTree, session: string) =>
     seen => seen.some(entry => entry.kind === 'run.terminal'),
   )
 
-describe('the commands a session is given follow the conditions they declare (TL-62)', () => {
+describe('the commands a session is given do not follow the conditions they declare; a call does (TL-62)', () => {
   it(
-    'an attended auto-drive session is not given Ask, and keeps the send of Notifications',
+    'an attended auto-drive session is given Ask though nobody answers there, and the send of Notifications',
     { timeout: 240_000 },
     async () => {
       const bodies: string[] = []
@@ -84,7 +87,7 @@ describe('the commands a session is given follow the conditions they declare (TL
             seen => seen.length > 0,
           )
           const tools = declared(first ?? '{}')
-          expect(tools.map(tool => tool.name)).not.toContain('Ask')
+          expect(tools.map(tool => tool.name)).toContain('Ask')
           expect(menuOf(tools, 'Notifications')).toMatch(/^send \{/mu)
           expect(tools.map(tool => tool.name)).toContain('Shell')
         },
@@ -93,7 +96,7 @@ describe('the commands a session is given follow the conditions they declare (TL
   )
 
   it(
-    'an unattended session is given neither Ask nor the send of Notifications, and reads why when it calls them',
+    'an unattended session is given Ask and the send of Notifications too, and reads why not when it calls them',
     { timeout: 240_000 },
     async () => {
       const bodies: string[] = []
@@ -108,15 +111,89 @@ describe('the commands a session is given follow the conditions they declare (TL
         const session = await startUnattended(tree, 'unattended')
         const history = await ended(tree, session)
         const tools = declared(bodies[0] ?? '{}')
-        expect(tools.map(tool => tool.name)).not.toContain('Ask')
+        expect(tools.map(tool => tool.name)).toContain('Ask')
         const menu = menuOf(tools, 'Notifications')
         expect(menu).toMatch(/^inbox \{/mu)
-        expect(menu).not.toMatch(/^send \{/mu)
+        expect(menu).toMatch(/^send \{/mu)
         expect(toolResults(history)).toEqual([
           'Ask: the command "ask" is not available here: no person can be asked for an answer in this session now. Continue without it, or stop and report what you need.',
           'Notifications: the command "send" is not available here: no person attends this session. Continue without it, or stop and report what you need.',
         ])
         expect(await tree.cards({ states: ['pending', 'decided', 'invalidated'] })).toEqual([])
+      })
+    },
+  )
+
+  it(
+    'an attended session and an unattended one are given the same tools, byte for byte',
+    { timeout: 240_000 },
+    async () => {
+      const bodies: string[] = []
+      const script = toolCallsThenText(body => (bodies.push(body), []))
+      const toolsOf = (body: string | undefined): string =>
+        JSON.stringify((JSON.parse(body ?? '{}') as { tools?: unknown }).tools)
+      await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
+        await tree.startSession('start')
+        const [attended] = await pollUntil(
+          'the first model request',
+          async () => bodies,
+          seen => seen.length > 0,
+        )
+        const before = bodies.length
+        await ended(tree, await startUnattended(tree, 'alike'))
+        const unattended = bodies[before]
+        expect(declared(unattended ?? '{}').length).toBeGreaterThan(5)
+        expect(toolsOf(unattended)).toBe(toolsOf(attended))
+      })
+    },
+  )
+
+  it(
+    'the first reminder of a session tells the model the commands it cannot use there, and why: each session its own',
+    { timeout: 240_000 },
+    async () => {
+      const bodies: string[] = []
+      const script = toolCallsThenText(body => (bodies.push(body), []))
+      await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
+        await tree.startSession('start')
+        const [attended] = await pollUntil(
+          'the first model request',
+          async () => bodies,
+          seen => seen.length > 0,
+        )
+        const before = bodies.length
+        await ended(tree, await startUnattended(tree, 'told'))
+        expect(closedIn(attended)).toEqual([
+          {
+            tool: 'Agents',
+            command: 'report',
+            reason: 'this session was not dispatched by another agent',
+          },
+        ])
+        expect(closedIn(bodies[before])).toEqual([
+          {
+            tool: 'Ask',
+            command: 'ask',
+            reason: 'no person can be asked for an answer in this session now',
+          },
+          { tool: 'Notifications', command: 'send', reason: 'no person attends this session' },
+          {
+            tool: 'Agents',
+            command: 'report',
+            reason: 'this session was not dispatched by another agent',
+          },
+          { tool: 'Goal', command: 'propose', reason: 'no person attends this session' },
+        ])
+        // What the goal domain answers comes in the block of its own: neither session examines for a goal.
+        const notExamining = 'this session does not examine for a goal'
+        for (const body of [attended, bodies[before]])
+          expect(blockIn(body, 'goal.examining')).toEqual({
+            examining: false,
+            closed: [
+              { tool: 'Goal', command: 'brief', reason: notExamining },
+              { tool: 'Goal', command: 'submit', reason: notExamining },
+            ],
+          })
       })
     },
   )

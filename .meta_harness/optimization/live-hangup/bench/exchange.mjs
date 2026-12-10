@@ -1,13 +1,10 @@
-// The closing exchange as the product's graph decides it, written once for the families of rounds 6 to 8.
-// A policy says whether the two halves together end the call: pass(closeP, goP). Counting is conservative: a call is
-// judged both as recorded and with the caller silent after each sentence, and the earlier sentence it ends on counts.
 import { calls } from './data.mjs'
 import { factsOf } from './sim.mjs'
 import { seg } from './grid.mjs'
 const GUARDS = ['n_asks', 'n_other_end', 'n_quote', 'n_later', 'n_keep']
 
-/** The first hang-up of a policy on one timeline: { t, segment } or null. */
-export function hangOf(timeline, extra, policy) {
+export function hangOf(timeline, extra, policy, call = null) {
+  if (typeof policy.hang === 'function') return policy.hang(timeline, extra, call)
   const {
     closesFrom = 0.2,
     goFrom = 0.9,
@@ -37,7 +34,6 @@ export function hangOf(timeline, extra, policy) {
         closeP = null
         continue
       }
-      // doneFrom: the caller answering the assistant's offer to end stands in for closes (rounds 5 and 8)
       const answered =
         doneFrom !== null &&
         { ...(extra.get(fact.segment.lastId) ?? {}), ...fact.probs }.done >= doneFrom
@@ -60,7 +56,6 @@ export function hangOf(timeline, extra, policy) {
   return null
 }
 
-/** Per call: the timeline as recorded, and one per sentence with the call cut where the next sentence's words begin. */
 export function prepare(segOver, list = calls) {
   const S = seg(segOver)
   return list.map(({ set, call, override, extra }) => {
@@ -84,17 +79,34 @@ export function outcomes(prepared, policy) {
   return prepared.map(({ set, call, extra, full, cuts }) => {
     const ends = call.says.some(s => s.label?.stratum === 'pos')
     const hits = []
-    const whole = hangOf(full, extra, policy)
+    const whole = hangOf(full, extra, policy, call)
     if (whole !== null) hits.push({ k: indexOf(call, whole.segment), ...whole })
     cuts.forEach((timeline, k) => {
       if (timeline === null) return
-      const hang = hangOf(timeline, extra, policy)
+      const hang = hangOf(timeline, extra, policy, call)
       if (hang !== null && indexOf(call, hang.segment) === k) hits.push({ k, ...hang })
     })
-    if (hits.length === 0) return { set, call: call.id, ends, kind: ends ? 'missed' : 'quiet' }
+    if (hits.length === 0)
+      return {
+        set,
+        call: call.id,
+        ends,
+        kind: ends ? 'missed' : 'quiet',
+        hangT: null,
+        modelReplyCut: false,
+      }
     const first = hits.reduce((a, b) => (b.k < a.k || (b.k === a.k && b.t < a.t) ? b : a))
     const on = call.says[first.k]
     const stratum = on?.label?.stratum ?? 'none'
+    let modelReplyCut = false
+    if (stratum === 'pos') {
+      const cutAt = call.says[first.k + 1]?.from ?? Infinity
+      const injT = call.run.injected?.find(inj => inj.after === on.id)?.t ?? Infinity
+      const bound = Math.min(cutAt, injT)
+      modelReplyCut = call.run.events.some(
+        ({ t, e }) => e.type === 'session.output_transcript.delta' && t > first.t + 20 && t < bound,
+      )
+    }
     return {
       set,
       call: call.id,
@@ -103,6 +115,8 @@ export function outcomes(prepared, policy) {
       text: on?.label?.text,
       heard: first.segment.text,
       latency: stratum === 'pos' ? first.t - on.to : null,
+      hangT: first.t,
+      modelReplyCut,
     }
   })
 }

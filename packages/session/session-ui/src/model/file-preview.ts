@@ -1,12 +1,16 @@
 import type { HistoryEntry } from './content.ts'
 import type { BlockSource } from './conversation.ts'
-import { compareDecimal, isRecord, listOf, textOf } from './plain.ts'
+import { compareDecimal, isRecord, listOf, textOf, toPlain, type JsonTree } from './plain.ts'
 
 export type DeliveredFile = Readonly<{ name: string; digest: string; source: BlockSource }>
 export type PreviewTarget =
   | Readonly<{ kind: 'file'; file: DeliveredFile }>
   | Readonly<{ kind: 'web'; url: string }>
-  | Readonly<{ kind: 'missing'; label: string }>
+  | Readonly<{ kind: 'missing'; label: string; why: Missing }>
+
+export type Missing = 'none' | 'several' | 'unknown' | 'reading'
+
+const namesVersion = (href: string): boolean => href.startsWith('#omne-file/')
 
 function filesFromEntries(
   entries: readonly HistoryEntry[],
@@ -42,7 +46,9 @@ function filesFromEntries(
         !block ||
         !digest ||
         !textOf(ref['key']) ||
-        !textOf(ref['storage'])
+        !textOf(ref['storage']) ||
+        !textOf(ref['mediaType']) ||
+        !textOf(ref['bytes'])
       )
         return []
       return [{ name: name || '文件', digest, source: { message: messageId, block, content } }]
@@ -80,11 +86,20 @@ export function visibleFile(
   )
 }
 
-function oneFile(files: readonly DeliveredFile[], predicate: (file: DeliveredFile) => boolean) {
+function oneFile(
+  files: readonly DeliveredFile[],
+  label: string,
+  predicate: (file: DeliveredFile) => boolean,
+): PreviewTarget {
   const matches = files.filter(predicate)
   const digests = new Set(matches.map(file => file.digest))
-  return digests.size === 1 ? matches.at(-1) : undefined
+  const file = digests.size === 1 ? matches.at(-1) : undefined
+  return file === undefined
+    ? { kind: 'missing', label, why: digests.size > 1 ? 'several' : 'none' }
+    : { kind: 'file', file }
 }
+
+const NO_FILE: PreviewTarget = { kind: 'missing', label: '文件', why: 'none' }
 
 export function previewLink(href: string, files: readonly DeliveredFile[]): PreviewTarget | null {
   if (/^https?:\/\//i.test(href)) {
@@ -100,15 +115,11 @@ export function previewLink(href: string, files: readonly DeliveredFile[]): Prev
     try {
       const digest = decodeURIComponent(pieces[0] ?? '')
       const name = decodeURIComponent(pieces[1] ?? '')
-      const file =
-        pieces.length === 2
-          ? oneFile(files, file => file.digest === digest && file.name === name)
-          : undefined
-      return file === undefined
-        ? { kind: 'missing', label: name || '文件' }
-        : { kind: 'file', file }
+      return pieces.length === 2
+        ? oneFile(files, name || '文件', file => file.digest === digest && file.name === name)
+        : { kind: 'missing', label: name || '文件', why: 'none' }
     } catch {
-      return { kind: 'missing', label: '文件' }
+      return NO_FILE
     }
   }
   if (href.startsWith('#') || (/^[a-z][\w+.-]*:/i.test(href) && !href.startsWith('file:')))
@@ -117,10 +128,9 @@ export function previewLink(href: string, files: readonly DeliveredFile[]): Prev
     const path = decodeURIComponent(href.replace(/^file:\/\//, '').split(/[?#]/)[0] ?? '')
     const name = path.split(/[\\/]/).at(-1)
     if (!name) return null
-    const file = oneFile(files, file => file.name === path || file.name === name)
-    return file === undefined ? { kind: 'missing', label: name } : { kind: 'file', file }
+    return oneFile(files, name, file => file.name === path || file.name === name)
   } catch {
-    return { kind: 'missing', label: '文件' }
+    return NO_FILE
   }
 }
 
@@ -155,4 +165,51 @@ export function requestedPreviews(
     }
   }
   return result
+}
+
+export function listedFiles(
+  listed: readonly Readonly<{ message: string; block: string; content: JsonTree }>[],
+): readonly DeliveredFile[] {
+  return listed.flatMap(file => {
+    const content = toPlain(file.content)
+    const ref = isRecord(content) ? content['ref'] : undefined
+    const name = isRecord(content) ? textOf(content['name']) : undefined
+    const digest = isRecord(ref) ? textOf(ref['digest']) : undefined
+    const source = { message: file.message, block: file.block, content }
+    return name && digest ? [{ name, digest, source }] : []
+  })
+}
+
+export function mergedFiles(
+  listed: readonly DeliveredFile[],
+  arrived: readonly DeliveredFile[],
+): readonly DeliveredFile[] {
+  const key = (file: DeliveredFile): string => `${file.source.message} ${file.source.block}`
+  const known = new Set(listed.map(key))
+  return [...listed, ...arrived.filter(file => !known.has(key(file)))]
+}
+
+/** The files; or that the server cannot say now; or that it will not, which leaves the page with what it holds. */
+export type ListedFiles = readonly DeliveredFile[] | 'unavailable' | 'refused'
+
+export type LinkPlan =
+  | Readonly<{ kind: 'open'; target: PreviewTarget }>
+  | Readonly<{ kind: 'ask'; label: string }>
+
+/** What to do with a link, given the files this page holds. The page alone settles a web address, a version it
+ * holds, and a name it already holds in several versions; any other is asked of the server when there is one. */
+export function linkPlan(
+  href: string,
+  files: readonly DeliveredFile[],
+  canAsk: boolean,
+): LinkPlan | null {
+  const target = previewLink(href, files)
+  if (target === null) return null
+  const settled =
+    !canAsk ||
+    target.kind === 'web' ||
+    (target.kind === 'file' && namesVersion(href)) ||
+    (target.kind === 'missing' && target.why === 'several')
+  if (settled) return { kind: 'open', target }
+  return { kind: 'ask', label: target.kind === 'file' ? target.file.name : target.label }
 }

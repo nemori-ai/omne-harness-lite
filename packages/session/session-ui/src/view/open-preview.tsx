@@ -5,6 +5,7 @@ import {
   IconButton,
   Input,
   InlineNotice,
+  LoadingState,
   OpenIcon,
   Popover,
   PopoverContent,
@@ -14,6 +15,12 @@ import { useContext, useState } from 'react'
 import { PreviewContext } from './preview.tsx'
 import { previewKey } from '../model/preview-tabs.ts'
 import { fileNote } from '../model/file-preview.ts'
+
+const EMPTY = {
+  local: '此会话尚无可打开的文件。',
+  listed: '此会话尚无可打开的文件。',
+  unknown: '这一页上没有可打开的文件。',
+} as const
 
 export function OpenPreview() {
   const preview = useContext(PreviewContext)
@@ -25,7 +32,13 @@ export function OpenPreview() {
     ...new Map(preview.files.map(file => [previewKey({ kind: 'file', file }), file])).values(),
   ]
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={next => {
+        if (next) preview.refresh()
+        setOpen(next)
+      }}
+    >
       <PopoverTrigger asChild>
         <IconButton ref={preview.opener} label="打开文件或网页">
           <FileIcon aria-hidden="true" />
@@ -56,9 +69,15 @@ export function OpenPreview() {
         </form>
         {error && <InlineNotice tone="caution">{error}</InlineNotice>}
         <p className="omne-preview-open-group">会话已交付的文件版本</p>
-        {files.length === 0 ? (
-          <p>此会话尚无可打开的文件。</p>
+        {preview.listing === 'unknown' ? (
+          <p role="status">现在读不到这个会话交付了哪些文件；下面是这一页上有的。</p>
+        ) : null}
+        {files.length > 0 ? null : preview.listing === 'reading' ? (
+          <LoadingState label="正在读这个会话交付的文件…" />
         ) : (
+          <p>{EMPTY[preview.listing]}</p>
+        )}
+        {files.length === 0 ? null : (
           <ChoiceList
             label="已交付文件版本"
             value={undefined}

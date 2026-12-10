@@ -11,7 +11,7 @@ import type {
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 import { createSessionModesPublication, type SessionModeDefaults } from '../mode-publication.ts'
-import type { SessionModesPublication } from '../mode-publication-schema.ts'
+import type { ClosedCommand, SessionModesPublication } from '../mode-publication-schema.ts'
 import type { SessionConditionsInput } from './conditions.ts'
 
 export type SessionModesSourcePorts<P> = Readonly<{
@@ -21,6 +21,14 @@ export type SessionModesSourcePorts<P> = Readonly<{
   /** Where one session's facts live, when the assembly keeps them apart from the tenant's. */
   sessionDomains?: SessionDomainLookup
   defaultModes: SessionConditionsInput['defaultModes']
+  /** The commands of the tools the session keeps that its standing closes now; undefined: they cannot be read. Absent: none is listed. */
+  closed?(
+    input: Readonly<{
+      access: SessionAccess<P>
+      residents: WorkSnapshot['residents']
+      interaction: SessionModesPublication['interaction']
+    }>,
+  ): Promise<readonly ClosedCommand[] | undefined>
 }>
 
 export type SessionModesObservation =
@@ -79,14 +87,27 @@ export function createSessionModesSource<P>(ports: SessionModesSourcePorts<P>) {
     if (result.kind !== 'read') return { kind: 'unavailable' }
     const permission = decodeSessionPermissionMode(result.output)
     if (permission === 'malformed' || permission.kind !== 'current') return { kind: 'unavailable' }
-    const publication = createSessionModesPublication({
-      work,
-      permission,
-      defaults: await defaults(work),
-    })
-    return publication.kind === 'ready'
-      ? { ...publication, scopes: work.contextScopes ?? [] }
-      : { kind: 'unavailable' }
+    return told(access, work, { work, permission, defaults: await defaults(work) })
+  }
+
+  type Material = Parameters<typeof createSessionModesPublication>[0]
+  /** The publication of what stands, with the commands the session cannot use where a port tells them. */
+  async function told(
+    access: SessionAccess<P>,
+    work: Pick<WorkSnapshot, 'contextScopes' | 'residents'>,
+    material: Material,
+  ): Promise<SessionModesObservation> {
+    const standing = createSessionModesPublication(material)
+    if (standing.kind !== 'ready') return { kind: 'unavailable' }
+    const scopes = work.contextScopes ?? []
+    if (ports.closed === undefined) return { ...standing, scopes }
+    const { interaction } = standing.value
+    const closed = await ports
+      .closed({ access, residents: work.residents, interaction })
+      .catch(() => undefined)
+    if (closed === undefined) return { kind: 'unavailable' }
+    const publication = createSessionModesPublication({ ...material, closed })
+    return publication.kind === 'ready' ? { ...publication, scopes } : { kind: 'unavailable' }
   }
   return Object.freeze({ read })
 }

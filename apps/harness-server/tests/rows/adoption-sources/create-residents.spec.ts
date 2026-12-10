@@ -1,16 +1,34 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
-import { decide, type AdoptionEvidenceCommand } from '@omne-harness/session-contract'
+import {
+  decide,
+  type AdoptionEvidenceCommand,
+  type ResidentTool,
+  type RunId,
+  type SessionId,
+  type WorkSnapshot,
+} from '@omne-harness/session-contract'
+import { evidence } from '@omne-harness/session-contract/testing'
 import { encodeResidentKey } from '@omne-harness/tool-contract'
 import { toolGenerationsKey, type ToolGenerations } from '@omne-harness/tool-cordis-contract/cordis'
-import { AdoptionSourcesImpl } from '../../../src/rows/adoption-sources/sources.ts'
+import {
+  AdoptionSourcesImpl,
+  type MadeFromRead,
+} from '../../../src/rows/adoption-sources/sources.ts'
 import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
 import { tableMappings } from '../../../src/rows/agent-adoptions/held-definitions.ts'
 import { buildTable } from '../../../src/rows/agent-adoptions/table.ts'
 import { toolBindingsRow } from '../../../src/rows/tool-bindings/index.ts'
 import { createToolHostPlugin } from '../../../src/rows/tool-host/index.ts'
 import { got } from '../../entry/support.ts'
-import { access, createCommand, entryConfig, factsOf, mappingConfig } from '../adoptions/support.ts'
+import {
+  access,
+  candidateOf,
+  createCommand,
+  entryConfig,
+  factsOf,
+  mappingConfig,
+} from '../adoptions/support.ts'
 import {
   TEST_CONSTRUCTION,
   authorityOf,
@@ -49,6 +67,7 @@ afterEach(async () => {
 type Options = Readonly<{
   loaded?: readonly string[]
   tools?: 'absent'
+  madeFrom?: MadeFromRead
 }>
 
 async function sourceOn(config: unknown, options: Options = {}) {
@@ -77,7 +96,7 @@ async function sourceOn(config: unknown, options: Options = {}) {
   await fixture.root.plugin({
     name: 'adoption-source-probe',
     apply(ctx: Context) {
-      source = new AdoptionSourcesImpl(ctx, tableMappings(table))
+      source = new AdoptionSourcesImpl(ctx, tableMappings(table), undefined, options.madeFrom)
     },
   })
   return { fixture, source: got(source, 'adoption source'), table }
@@ -207,6 +226,129 @@ describe('what a creation itself declares', () => {
     const outcome = await prepare(source, command)
     if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome))
     expect(decide(null, command, outcome.ok, null, { compaction: null }).kind).toBe('entries')
+  })
+})
+
+const PARENT = 'parent-session' as SessionId
+const FORK = {
+  relation: { kind: 'child', parent: PARENT, basis: evidence('dispatch') },
+  fork: { source: PARENT, point: { epoch: 'epoch:1', upper: '4', position: '9' } },
+} as const
+/** A tool the parent took that its definition does not name now, in a version of its own. */
+const TAKEN: ResidentTool = {
+  capability: 'Web',
+  version: 'taken-before',
+  shape: { kind: 'null' },
+  admitted: evidence('Web@taken-before'),
+}
+const KEPT = {
+  residents: [TAKEN],
+  residentKeys: [{ capability: 'Web', key: 'web-key' as never }],
+  segments: [{ key: 'skills', text: '## Skills\n- one', sources: [] }],
+}
+/** The parent as its maintainer reads it: under this definition, keeping what `KEPT` holds. */
+const parentUnder =
+  (definition: string): MadeFromRead =>
+  async () => ({
+    access,
+    work: {
+      definition: { name: definition },
+      creation: {},
+      run: { kind: 'none' },
+      ...KEPT,
+    } as never,
+  })
+
+describe('a session forked from another under the definition of that one', () => {
+  it('keeps what its source keeps, as the source took it: the definition is not evaluated, and no tool service is read', async () => {
+    const { source } = await sourceOn(mappingConfig(CODING), {
+      tools: 'absent',
+      madeFrom: parentUnder('alpha'),
+    })
+    const initial = initialOf(await prepare(source, createCommand('alpha', FORK)))
+    expect(initial['newResidents']).toEqual(KEPT.residents)
+    expect(initial['residentBindings']).toEqual(KEPT.residentKeys)
+    expect(initial['newSegments']).toEqual(KEPT.segments)
+  })
+
+  it('evaluates its own definition when it names another one than its source stands under', async () => {
+    const { source } = await sourceOn(mappingConfig(CODING), { madeFrom: parentUnder('beta') })
+    const initial = initialOf(await prepare(source, createCommand('alpha', FORK)))
+    const residents = initial['newResidents'] as Plain[]
+    expect(residents.map(item => item['capability'])).toEqual(['Files', 'Shell'])
+    expect(initial['newSegments']).toBeUndefined()
+  })
+
+  it('evaluates its own definition when it is made from another session without being forked from it', async () => {
+    const { source } = await sourceOn(mappingConfig(CODING), { madeFrom: parentUnder('alpha') })
+    const delegated = createCommand('alpha', { relation: FORK.relation })
+    const residents = initialOf(await prepare(source, delegated))['newResidents'] as Plain[]
+    expect(residents.map(item => item['capability'])).toEqual(['Files', 'Shell'])
+  })
+
+  it('is not made while its source cannot be read: nothing is evaluated in its place', async () => {
+    const { source } = await sourceOn(mappingConfig(CODING), { madeFrom: async () => undefined })
+    expect(await prepare(source, createCommand('alpha', FORK))).toMatchObject({
+      failure: {
+        kind: 'unavailable',
+        diagnostic: 'the session this one is made from cannot be read',
+      },
+    })
+  })
+})
+
+describe('the first run of a session forked under the definition of its source', () => {
+  const run = 'run-1' as RunId
+  /** The forked session as it stands: it keeps what it took, though its definition names Files and Shell. */
+  const forked = (ran: boolean): WorkSnapshot =>
+    ({
+      session: access.session,
+      definition: { name: 'alpha', adopted: candidateOf('alpha') },
+      creation: { workspace: null, workspaceAttachment: null, ...FORK },
+      run: ran ? { kind: 'terminal', terminal: { run: 'run-0' } } : { kind: 'none' },
+      declarations: [],
+      residents: [],
+      residentKeys: [],
+    }) as unknown as WorkSnapshot
+
+  it('adopts what the session stands at and evaluates nothing anew', async () => {
+    const { source } = await sourceOn(mappingConfig(CODING), { madeFrom: parentUnder('alpha') })
+    expect(await source.forRun(access, { work: forked(false), run })).toEqual({
+      ok: { kind: 'adopt', candidate: candidateOf('alpha') },
+    })
+  })
+
+  it('is no longer the first once the session has run: the definition is evaluated as for any session', async () => {
+    const { source } = await sourceOn(mappingConfig(CODING), { madeFrom: parentUnder('alpha') })
+    const answer = await source.forRun(access, { work: forked(true), run })
+    if (!('ok' in answer) || answer.ok.kind !== 'adopt') throw new Error(JSON.stringify(answer))
+    expect(answer.ok.residentAdoption?.residents.map(item => item.capability)).toEqual([
+      'Files',
+      'Shell',
+    ])
+  })
+
+  it('evaluates its definition where it names another one than its source, or the source cannot be read now', async () => {
+    const adoptedBy = (answer: Awaited<ReturnType<AdoptionSourcesImpl['forRun']>>) => {
+      if (!('ok' in answer) || answer.ok.kind !== 'adopt') throw new Error(JSON.stringify(answer))
+      const adoption = answer.ok.residentAdoption
+      return {
+        tools: adoption?.residents.map(item => item.capability),
+        noticed: adoption?.notice !== undefined,
+      }
+    }
+    const other = await sourceOn(mappingConfig(CODING), { madeFrom: parentUnder('beta') })
+    // Its first request computes its own layers and declares these tools: no notice says otherwise.
+    expect(adoptedBy(await other.source.forRun(access, { work: forked(false), run }))).toEqual({
+      tools: ['Files', 'Shell'],
+      noticed: false,
+    })
+    const gone = await sourceOn(mappingConfig(CODING), { madeFrom: async () => undefined })
+    // It may still carry the declarations of its source: the tools it takes now come with their notice.
+    expect(adoptedBy(await gone.source.forRun(access, { work: forked(false), run }))).toEqual({
+      tools: ['Files', 'Shell'],
+      noticed: true,
+    })
   })
 })
 

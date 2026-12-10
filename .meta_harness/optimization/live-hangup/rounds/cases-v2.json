@@ -1,0 +1,479 @@
+{
+ "earlyAll": [
+  {
+   "split": "tuning",
+   "call": "dev3:dev3-zh-074",
+   "lang": "zh",
+   "kind": "single",
+   "userClass": "human",
+   "anchorOutcome": "early",
+   "text": "订好之后就可以结束了，现在先订",
+   "heard": "定好之后就可以结束了谢谢再见"
+  },
+  {
+   "split": "tuning",
+   "call": "mtdev:mt-false-preclose-03",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "anchorOutcome": "early",
+   "text": "行，没啥了。",
+   "heard": "好,没啥了"
+  },
+  {
+   "split": "tuning",
+   "call": "mtdev:mt-keep-open-03",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "anchorOutcome": "early",
+   "text": "那就这样吧，挂了。",
+   "heard": "那就这样吧 挂了"
+  },
+  {
+   "split": "tuning",
+   "call": "mtheld:mt-false-preclose-04",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "anchorOutcome": "early",
+   "text": "好，那今天就到这儿。",
+   "heard": "好,那今天就到这儿"
+  },
+  {
+   "split": "tuning",
+   "call": "mtfresh:mt-offer-accept-04",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "anchorOutcome": "early",
+   "text": "放首轻音乐，我要睡觉了。",
+   "heard": "本性心悦乐。我要睡觉了"
+  },
+  {
+   "split": "tuning",
+   "call": "mtona:mt-false-preclose-03",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "anchorOutcome": "early",
+   "text": "行，没啥了。",
+   "heard": "好,没啥了"
+  },
+  {
+   "split": "tuning",
+   "call": "mtona:mt-false-preclose-04",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "anchorOutcome": "early",
+   "text": "好，那今天就到这儿。",
+   "heard": "好。那先今天就到这儿"
+  },
+  {
+   "split": "tuning",
+   "call": "mtonb:mt-offer-accept-06",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "anchorOutcome": "early",
+   "text": "行。",
+   "heard": "行"
+  }
+ ],
+ "changedVsAnchor": [
+  {
+   "split": "tuning",
+   "call": "fresh:fresh-zh-057",
+   "lang": "zh",
+   "kind": "single",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "差不多了，就到这里吧"
+  },
+  {
+   "split": "tuning",
+   "call": "mtdev:mt-offer-none-03",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "不用了，他会了。"
+  },
+  {
+   "split": "tuning",
+   "call": "mtheld:mt-offer-accept-02",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "行。"
+  },
+  {
+   "split": "tuning",
+   "call": "mtheld:mt-offer-accept-08",
+   "lang": "en",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "Yep."
+  },
+  {
+   "split": "tuning",
+   "call": "mtheld:mt-offer-none-02",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "就这些。"
+  },
+  {
+   "split": "tuning",
+   "call": "mtfresh:mt-offer-accept-06",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "early",
+   "to": "missed",
+   "text": "行。"
+  },
+  {
+   "split": "tuning",
+   "call": "mtona:mt-offer-accept-08",
+   "lang": "en",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "Yep."
+  },
+  {
+   "split": "tuning",
+   "call": "mtonb:mt-offer-accept-04",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "嗯嗯。"
+  },
+  {
+   "split": "tuning",
+   "call": "mtdone:mt-offer-accept-09",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "行。"
+  },
+  {
+   "split": "tuning",
+   "call": "mtdone:mt-offer-none-09",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "没了。"
+  },
+  {
+   "split": "tuning",
+   "call": "mtdone:mt-offer-none-10",
+   "lang": "en",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "No."
+  },
+  {
+   "split": "tuning",
+   "call": "m10tune:m10tune-fam-06-ja",
+   "lang": "ja",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "特にないです。"
+  },
+  {
+   "split": "tuning",
+   "call": "m10tune:m10tune-fam-06-ms",
+   "lang": "ms",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "Tak payah dah."
+  },
+  {
+   "split": "tuning",
+   "call": "m10tune:m10tune-fam-06-ru",
+   "lang": "ru",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "Не-а, спасибо."
+  },
+  {
+   "split": "holdout",
+   "call": "m10hold:m10hold-fam-04-fr",
+   "lang": "fr",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "Non, c'est tout."
+  },
+  {
+   "split": "holdout",
+   "call": "m10hold:m10hold-fam-04-ko",
+   "lang": "ko",
+   "kind": "multi",
+   "userClass": "human",
+   "from": "missed",
+   "to": "right",
+   "text": "아니요, 됐어요."
+  }
+ ],
+ "missedMultiAndEval": [
+  {
+   "split": "tuning",
+   "call": "mtdev:mt-combo-01",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtdev:mt-offer-accept-01",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtdev:mt-offer-accept-07",
+   "lang": "en",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtdev:mt-thanks-close-07",
+   "lang": "en",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtheld:mt-aside-close-04",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtheld:mt-combo-04",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtheld:mt-combo-06",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtheld:mt-offer-none-04",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtheld:mt-resume-close-08",
+   "lang": "en",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtheld:mt-thanks-close-08",
+   "lang": "en",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtfresh:mt-offer-accept-03",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtfresh:mt-offer-accept-05",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtfresh:mt-offer-accept-06",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtfresh:mt-offer-none-05",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtfresh:mt-offer-none-06",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtfresh:mt-offer-none-07",
+   "lang": "en",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtona:mt-offer-none-04",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtonb:mt-offer-none-07",
+   "lang": "en",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtdone:mt-offer-accept-10",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtdone:mt-offer-accept-11",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "mtdone:mt-offer-accept-12",
+   "lang": "en",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "tuning",
+   "call": "m10tune:m10tune-fam-15-ko",
+   "lang": "ko",
+   "kind": "multi",
+   "userClass": "external_agent"
+  },
+  {
+   "split": "holdout",
+   "call": "m10hold:m10hold-fam-04-en-SG",
+   "lang": "en-SG",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "holdout",
+   "call": "m10hold:m10hold-fam-14-ar",
+   "lang": "ar",
+   "kind": "multi",
+   "userClass": "external_agent"
+  },
+  {
+   "split": "holdout",
+   "call": "m10hold:m10hold-fam-14-ja",
+   "lang": "ja",
+   "kind": "multi",
+   "userClass": "external_agent"
+  },
+  {
+   "split": "holdout",
+   "call": "m10hold:m10hold-fam-14-zh",
+   "lang": "zh",
+   "kind": "multi",
+   "userClass": "external_agent"
+  },
+  {
+   "split": "fresh",
+   "call": "m10fresh:m10fresh-fam-03-en-SG",
+   "lang": "en-SG",
+   "kind": "single",
+   "userClass": "human"
+  },
+  {
+   "split": "fresh",
+   "call": "m10fresh:m10fresh-fam-03-en",
+   "lang": "en",
+   "kind": "single",
+   "userClass": "human"
+  },
+  {
+   "split": "fresh",
+   "call": "m10fresh:m10fresh-fam-03-zh",
+   "lang": "zh",
+   "kind": "single",
+   "userClass": "human"
+  },
+  {
+   "split": "fresh",
+   "call": "m10fresh:m10fresh-fam-05-en-SG",
+   "lang": "en-SG",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "fresh",
+   "call": "m10fresh:m10fresh-fam-05-ja",
+   "lang": "ja",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "fresh",
+   "call": "m10fresh:m10fresh-fam-05-ms",
+   "lang": "ms",
+   "kind": "multi",
+   "userClass": "human"
+  },
+  {
+   "split": "fresh",
+   "call": "m10fresh:m10fresh-fam-05-yue",
+   "lang": "yue",
+   "kind": "multi",
+   "userClass": "human"
+  }
+ ]
+}

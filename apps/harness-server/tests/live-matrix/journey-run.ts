@@ -16,8 +16,10 @@ import {
   journeyOptions,
   journeyReport,
   readingsOf,
+  refusedIn,
   walk,
   type JourneyRequest,
+  type Refused,
   type Walker,
 } from './journey.ts'
 import { answered, capturedOf, reconcileCaptured, reconcileChecks } from './reconcile.ts'
@@ -138,6 +140,20 @@ async function main(): Promise<number> {
         ).catch(mapped)
         seen = requests.length
         return requests
+      },
+      refused: async () => {
+        const listed = await driver.listSessions()
+        if (listed.outcome !== 'succeeded')
+          throw new Error(`list-sessions answered ${listed.outcome}`)
+        const read = await Promise.all(
+          listed.sessions.map(async (id): Promise<readonly Refused[]> => {
+            const history = await driver.readHistory(id)
+            if (history.outcome !== 'succeeded')
+              throw new Error(`read-history of ${id} answered ${history.outcome}`)
+            return refusedIn(history.entries, id, id === session ? 'main' : 'child')
+          }),
+        )
+        return read.flat()
       },
     }
     const walked = await walk(walker, options)

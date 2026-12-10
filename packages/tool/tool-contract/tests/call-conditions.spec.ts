@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  commandMenu,
-  offeredDefinition,
-  unmetConditions,
-  type ToolDefinition,
-} from '@omne-harness/tool-contract'
+import { commandMenu, unmetConditions, type ToolDefinition } from '@omne-harness/tool-contract'
 import { defineCommandTool, judgeToolDefinition } from '@omne-harness/tool-contract/provider'
 import { commandsDefinition, declaration, functionDefinition } from './tool-values.ts'
 import { ordinaryOperation } from './call-conditions-values.ts'
@@ -28,9 +23,6 @@ function conditioned(): Commands {
 }
 
 const held = (...names: string[]): ReadonlySet<string> => new Set(names)
-const names = (definition: ToolDefinition | null) =>
-  definition?.kind === 'commands' ? definition.commands.map(command => command.name) : null
-
 describe('the conditions a command declares (TL-62)', () => {
   it('are part of the definition: a judged definition keeps them', () => {
     const judged = judgeToolDefinition(conditioned())
@@ -75,57 +67,29 @@ describe('the conditions a command declares (TL-62)', () => {
   })
 })
 
-describe('offering and accepting use the one declaration', () => {
-  // Rows: what holds. Columns: which commands are offered, and what each call lacks.
+describe('accepting a call reads the conditions its command declares', () => {
+  // Rows: what holds. Columns: what each call lacks.
   it.each([
-    [
-      held(),
-      ['read'],
-      { read: [], ask: ['person-answers'], tell: ['person-present', 'channel-open'] },
-    ],
-    [
-      held('person-answers'),
-      ['read', 'ask'],
-      { read: [], ask: [], tell: ['person-present', 'channel-open'] },
-    ],
-    [
-      held('person-present'),
-      ['read'],
-      { read: [], ask: ['person-answers'], tell: ['channel-open'] },
-    ],
-    [
-      held('person-present', 'person-answers', 'channel-open'),
-      ['read', 'ask', 'tell'],
-      { read: [], ask: [], tell: [] },
-    ],
+    [held(), { read: [], ask: ['person-answers'], tell: ['person-present', 'channel-open'] }],
+    [held('person-answers'), { read: [], ask: [], tell: ['person-present', 'channel-open'] }],
+    [held('person-present'), { read: [], ask: ['person-answers'], tell: ['channel-open'] }],
+    [held('person-present', 'person-answers', 'channel-open'), { read: [], ask: [], tell: [] }],
     [
       held('something-unknown'),
-      ['read'],
       { read: [], ask: ['person-answers'], tell: ['person-present', 'channel-open'] },
     ],
-  ] as const)('when %o holds', (holding, offered, lacks) => {
+  ] as const)('when %o holds', (holding, lacks) => {
     const definition = conditioned()
-    expect(names(offeredDefinition(definition, holding))).toEqual(offered)
     for (const [command, missing] of Object.entries(lacks))
       expect(unmetConditions(definition, command, holding), command).toEqual(missing)
   })
 
-  it('offers the very definition when every command stands, and the menu drops the others', () => {
-    const definition = conditioned()
-    expect(
-      offeredDefinition(definition, held('person-answers', 'person-present', 'channel-open')),
-    ).toBe(definition)
-    const offered = offeredDefinition(definition, held())
-    if (offered?.kind !== 'commands') throw new Error('commands')
-    const menu = commandMenu(offered)
+  it('leaves what the model is given alone: the menu holds every command, whatever holds', () => {
+    const menu = commandMenu(conditioned())
     expect(menu).toContain('read ')
-    expect(menu).not.toMatch(/\bask\b|\btell\b/u)
-  })
-
-  it('offers nothing of a tool whose commands all lack a condition', () => {
-    const definition = conditioned()
-    const only = { ...definition, commands: definition.commands.slice(1) }
-    expect(offeredDefinition(only, held())).toBeNull()
+    expect(menu).toMatch(/\bask\b/u)
+    expect(menu).toMatch(/\btell\b/u)
+    expect(JSON.stringify(conditioned())).not.toContain('"held"')
   })
 
   it('lacks nothing for a command the tool does not have: the call is refused elsewhere', () => {
@@ -135,11 +99,10 @@ describe('offering and accepting use the one declaration', () => {
 
   it('reads the conditions of a function tool from the tool', () => {
     const plain = functionDefinition()
-    expect(offeredDefinition(plain, held())).toBe(plain)
+    expect(unmetConditions(plain, null, held())).toEqual([])
     const gated = { ...plain, conditions: ['person-present'] } as ToolDefinition
     expect(judgeToolDefinition(gated)).toEqual({ ok: gated })
-    expect(offeredDefinition(gated, held())).toBeNull()
-    expect(offeredDefinition(gated, held('person-present'))).toBe(gated)
     expect(unmetConditions(gated, null, held())).toEqual(['person-present'])
+    expect(unmetConditions(gated, null, held('person-present'))).toEqual([])
   })
 })

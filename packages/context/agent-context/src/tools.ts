@@ -4,10 +4,10 @@ import type { ToolsSource } from './translate.ts'
 
 export type ToolAvailabilityRead = ToolAdoption['availability']
 
-/** A null value: the tool is not offered where this request is made. */
+/** The bound tools, one for each binding in their order: whole, whatever holds where the request is made. */
 export type ToolLookup<P> = (
   input: Readonly<{ access: Access<P>; bindings: readonly Adoption[] }>,
-) => Promise<SourceRead<readonly (ToolAvailabilityRead | null)[]>>
+) => Promise<SourceRead<readonly ToolAvailabilityRead[]>>
 
 export const absentToolLookup: ToolLookup<unknown> = async () => ({
   kind: 'unavailable',
@@ -25,7 +25,7 @@ export function toolsSourceOf<P>(lookup: ToolLookup<P>): ToolsSource<P> {
       seen.add(binding.name)
     }
     if (bindings.length === 0) return { kind: 'value', value: [] }
-    let read: SourceRead<readonly (ToolAvailabilityRead | null)[]>
+    let read: SourceRead<readonly ToolAvailabilityRead[]>
     try {
       read = await lookup({ access, bindings })
     } catch {
@@ -36,7 +36,6 @@ export function toolsSourceOf<P>(lookup: ToolLookup<P>): ToolsSource<P> {
       return { kind: 'unavailable', diagnostic: 'tool-lookup-mismatch' }
     const tools: ToolAdoption[] = []
     for (const [index, availability] of read.value.entries()) {
-      if (availability === null) continue
       const binding = bindings[index]!
       if (availability.definition.name !== binding.name)
         return { kind: 'unavailable', diagnostic: `tool-binding-mismatch: ${binding.name}` }

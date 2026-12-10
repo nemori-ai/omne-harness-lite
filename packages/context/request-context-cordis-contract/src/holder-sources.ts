@@ -1,6 +1,7 @@
 import type {
   AdoptedRequestSource,
   ContextReadEligibility,
+  FixedLayersKeeper,
   HistoryEvidenceResolver,
   HistorySource,
   SourceSettlement,
@@ -11,6 +12,8 @@ export type ContextHolderParts<P> = Readonly<{
   adopted: AdoptedRequestSource<P>
   eligibility: ContextReadEligibility<P>
   resolveHistory: HistoryEvidenceResolver<P>
+  /** Absent where nothing keeps layers: a request then names none, and the next one computes its own. */
+  layers?: FixedLayersKeeper<P>
 }>
 
 export type LeaseSettlement = () => Promise<SourceSettlement>

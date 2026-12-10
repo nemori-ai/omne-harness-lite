@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { tenantCodec, workspaceCodec } from '@omne-harness/legal-identity'
+import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import {
@@ -36,6 +36,7 @@ import {
   type SessionCreation,
   type SessionFailure,
   type WorkSnapshot,
+  type SessionId,
 } from '@omne-harness/session-contract'
 import {
   contextInitialization,
@@ -43,8 +44,16 @@ import {
 } from '../../assembly/session-context-initialization.ts'
 import { prepareInitialContext, type PreparedBlock } from './initial-context.ts'
 import { jsonOf } from './json.ts'
+import { continues, inheritedResidents, type ForkedStart } from './forked.ts'
+import { noticed } from './notice.ts'
 import { recallInitialContext } from './recall-context.ts'
-import { lastTurnOf, madeFrom, type Turn } from '../tenant-assets/turn.ts'
+import {
+  lastTurnIn,
+  madeFrom,
+  readAsMaintainer,
+  type ReadSession,
+  type Turn,
+} from '../tenant-assets/turn.ts'
 import { plannedResidents, type PlannedResidents, type ResidentReport } from './residents.ts'
 import { TOOL_CATEGORY } from '../agent-adoptions/table.ts'
 import { adoptForStartedRun, adoptWorkspace, type RunSourcesPorts } from './run-sources.ts'
@@ -297,12 +306,27 @@ function initializationMaterial(facts: InitializationGuardFacts): Prepared {
   ])
 }
 
-type AdoptionPorts = RunSourcesPorts & Readonly<{ leftOut: ResidentReport }>
+export type MadeFromRead = (
+  tenant: TenantId,
+  session: SessionId,
+) => Promise<ReadSession | undefined>
+type AdoptionPorts = RunSourcesPorts &
+  Readonly<{ leftOut: ResidentReport; madeFrom: MadeFromRead; unreadFork(session: string): void }>
 
-function runSourcesOf(ctx: Context, leftOut: ResidentReport | undefined): AdoptionPorts {
+function runSourcesOf(
+  ctx: Context,
+  leftOut: ResidentReport | undefined,
+  madeFrom: MadeFromRead | undefined,
+): AdoptionPorts {
   const coordinator = ctx.intercept(sessionKey, { caller: 'coordinator' })
   const logger = ctx.logger('adoption-sources')
   return {
+    madeFrom: madeFrom ?? ((tenant, session) => readAsMaintainer(ctx, tenant, session)),
+    unreadFork: session =>
+      logger.warn(
+        'the session %s was forked from cannot be read: its first run evaluates its definition',
+        session,
+      ),
     readWork: access => coordinator.get(sessionKey)?.work.readWork(access),
     sources: () => ctx.get(workspaceSourcesKey),
     categories: () => ctx.get(assetCategoriesKey)?.view,
@@ -423,6 +447,21 @@ async function namedEntry<P>(
   return { entry: read.entry, turn }
 }
 
+async function forkedStart(
+  runSources: AdoptionPorts,
+  tenant: TenantId,
+  work: WorkSnapshot,
+): Promise<ForkedStart> {
+  const { fork } = work.creation
+  if (fork === undefined || work.run.kind !== 'none') return 'no'
+  const source = await runSources.madeFrom(tenant, fork.source)
+  if (source === undefined) {
+    runSources.unreadFork(work.session)
+    return 'unread'
+  }
+  return continues(source.work, work.definition.name) ? 'continues' : 'other'
+}
+
 /** What a run that starts now adopts: the version in force under the name of its definition. */
 async function runAdoption<P>(
   ctx: Context,
@@ -431,6 +470,8 @@ async function runAdoption<P>(
   access: SessionAccess<P>,
   { work, run, point }: RunAdoptionInput,
 ): Promise<Outcome<RunAdoption, SessionFailure>> {
+  const start = await forkedStart(runSources, access.tenant, work)
+  if (start === 'continues') return succeed({ kind: 'adopt', candidate: work.definition.adopted })
   const found = await namedEntry(runSources, mappings, access, work, point ?? run)
   if (!('entry' in found)) return found
   const { entry, turn } = found
@@ -448,8 +489,34 @@ async function runAdoption<P>(
   return succeed({
     kind: 'adopt',
     candidate: unchanged ? pinned : entry.candidate,
-    ...(residents.ok === undefined ? {} : { residentAdoption: residents.ok }),
+    ...(residents.ok === undefined
+      ? {}
+      : {
+          residentAdoption:
+            start === 'other' ? residents.ok : noticed([work.session, point ?? run], residents.ok),
+        }),
   })
+}
+
+async function createdResidents<P>(
+  ctx: Context,
+  runSources: AdoptionPorts,
+  made: Readonly<{
+    creation: SessionCreation
+    source: ReadSession | null
+    entry: DefinitionMappingEntry
+    turn: Turn | null
+  }>,
+  access: SessionAccess<P> | undefined,
+) {
+  const { creation, source, entry, turn } = made
+  if (
+    creation.fork !== undefined &&
+    source !== null &&
+    continues(source.work, creation.definition.name)
+  )
+    return succeed(inheritedResidents(source.work))
+  return plannedResidents(ctx, entry.residentReferences ?? [], access, runSources.leftOut, turn)
 }
 
 async function prepareFrom<P>(
@@ -467,8 +534,10 @@ async function prepareFrom<P>(
       const { creation, tenant } = command.input
       // A session made from another is made as that one's turn saw things: its workspace is read too.
       const from = madeFrom(creation.relation)
-      const turn = from === null ? null : await lastTurnOf(ctx, tenant, from)
-      if (turn === undefined) return unreadable('the session this one is made from cannot be read')
+      const source = from === null ? null : await runSources.madeFrom(tenant, from)
+      if (source === undefined)
+        return unreadable('the session this one is made from cannot be read')
+      const turn = source === null ? null : lastTurnIn(source)
       const asker = askerOf(tenant, turn)
       const read = await mappings.named(asker, creation.definition.name)
       if (read.kind === 'unavailable') return unreadable(read.diagnostic)
@@ -480,12 +549,11 @@ async function prepareFrom<P>(
         return invalid(mismatch, 'the creation does not match the mapping entry of its definition')
       const undeclared = undeclaredByMapping(entry, command)
       if (undeclared !== undefined) return undeclared
-      const residents = await plannedResidents(
+      const residents = await createdResidents(
         ctx,
-        entry.residentReferences ?? [],
+        runSources,
+        { creation, source, entry, turn },
         access,
-        runSources.leftOut,
-        turn,
       )
       if ('failure' in residents) return residents
       const preparation = await prepareInitialContext(ctx, command, access)
@@ -524,10 +592,10 @@ export class AdoptionSourcesImpl extends SessionAdoptionSourceService {
   readonly prepare: SessionAdoptionSource['prepare']
   readonly forRun: NonNullable<SessionAdoptionSource['forRun']>
 
-  constructor(ctx: Context, mappings: Mappings, leftOut?: ResidentReport) {
+  constructor(ctx: Context, mappings: Mappings, leftOut?: ResidentReport, madeFrom?: MadeFromRead) {
     super(ctx)
     this.mappings = mappings
-    const runSources = runSourcesOf(ctx, leftOut)
+    const runSources = runSourcesOf(ctx, leftOut, madeFrom)
     this.prepare = (command, access) => prepareFrom(ctx, runSources, mappings, command, access)
     this.forRun = (access, input) => runAdoption(ctx, runSources, mappings, access, input)
   }

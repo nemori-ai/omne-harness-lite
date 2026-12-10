@@ -230,3 +230,49 @@ describe('what the view must say of the target of a program call', () => {
       })
     }))
 })
+
+describe('whether a tool the session keeps may be called through Tools', () => {
+  const declaring = (world: World, names: readonly string[] | undefined) => ({
+    read: world.view.read,
+    declared: async () => (names === undefined ? undefined : new Set(names)),
+  })
+
+  it('is no while the request the call came from declares it: it is called directly', () =>
+    onWorld(async world => {
+      const access = { principal: world.principal, tenant: world.tenant }
+      const files = world.request('Files').availability
+      const view = declaring(world, ['Files'])
+      expect(await targetResidency(view, access, files, 'nonresident')).toEqual({
+        failure: { kind: 'denied', action: 'resident-tools-require-direct-call' },
+      })
+      expect(await targetResidency(view, access, files, 'resident')).toEqual({ ok: undefined })
+    }))
+
+  it('is yes while that request does not declare it: it was adopted after the declarations were fixed', () =>
+    onWorld(async world => {
+      const access = { principal: world.principal, tenant: world.tenant }
+      const files = world.request('Files').availability
+      const view = declaring(world, ['Shell'])
+      expect(await targetResidency(view, access, files, 'nonresident')).toEqual({ ok: undefined })
+      expect(await targetResidency(view, access, files, 'resident')).toEqual({ ok: undefined })
+    }))
+
+  it('is yes where what that request declares cannot be read', () =>
+    onWorld(async world => {
+      const access = { principal: world.principal, tenant: world.tenant }
+      const files = world.request('Files').availability
+      const view = declaring(world, undefined)
+      expect(await targetResidency(view, access, files, 'nonresident')).toEqual({ ok: undefined })
+    }))
+
+  it('is as before for a tool the session does not keep: forwarded, never called directly', () =>
+    onWorld(async world => {
+      const access = { principal: world.principal, tenant: world.tenant }
+      const toy = world.request('ToyEcho').availability
+      const view = declaring(world, ['Files'])
+      expect(await targetResidency(view, access, toy, 'nonresident')).toEqual({ ok: undefined })
+      expect(await targetResidency(view, access, toy, 'resident')).toEqual({
+        failure: { kind: 'denied', action: 'nonresident-tools-require-forwarding' },
+      })
+    }))
+})

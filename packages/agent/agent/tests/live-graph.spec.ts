@@ -17,6 +17,9 @@ import {
   BACK_INSTRUCTIONS,
   CLOSES,
   CLOSES_FROM,
+  DONE,
+  DONE_FROM,
+  DONE_LETS_GO_FROM,
   FRONT_INSTRUCTIONS,
   GUARD_FROM,
   GUARDS,
@@ -228,7 +231,7 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
 })
 
 describe('the official live loop: the person says goodbye (C503)', () => {
-  it('asks the person five guards and closes, and asks the model whether it lets the person go', () => {
+  it('asks the person five guards, closes and done, and asks the model whether it lets the person go', () => {
     const guards = ['asks', 'other_end', 'quote', 'later', 'keep']
     const asked = [
       ...guards.map(name => ({
@@ -238,19 +241,25 @@ describe('the official live loop: the person says goodbye (C503)', () => {
         from: GUARD_FROM,
       })),
       { name: 'closes', about: 'caller', instructions: CLOSES, from: CLOSES_FROM },
-      { name: 'lets_go', about: 'model', instructions: LETS_GO, from: LETS_GO_FROM },
+      { name: 'done', about: 'caller', instructions: DONE, from: DONE_FROM },
+      { name: 'lets_go', about: 'model', instructions: LETS_GO, from: DONE_LETS_GO_FROM },
     ]
     for (const node of ['open', 'open_media'])
       expect(evaluateLoopExpression(String(NODES[node]?.['asks']), {})).toEqual({ ok: asked })
-    expect([CLOSES_FROM, GUARD_FROM, LETS_GO_FROM]).toEqual([0.2, 0.9, 0.9])
+    expect([CLOSES_FROM, DONE_FROM, GUARD_FROM, LETS_GO_FROM, DONE_LETS_GO_FROM]).toEqual([
+      0.21, 0.9, 0.9, 0.9, 0.71,
+    ])
     expect(LETS_GO).toBe(
       `Judge only the assistant's latest words.\n\nTrue when: with these words the assistant accepts that the call is ending: it says goodbye, or tells the caller to go ahead, take care or talk another time ("好的你先忙", "下次再聊", "talk soon").\nFalse when: it asks something, offers or starts work, or the call goes on.`,
     )
     const latest = `Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.`
-    for (const text of [CLOSES, ...Object.values(GUARDS)])
+    for (const text of [CLOSES, DONE, ...Object.values(GUARDS)])
       expect(text.split('\n\n')[0]).toBe(latest)
     expect(CLOSES.split('\n\n')[1]).toBe(
       `True when: with these words the caller closes this phone call: a goodbye ("bye", "talk later", "good night"), asking to hang up or end the call, leaving ("I have to go", "the teacher is here, talk later"), or a closing phrase such as 就这样, 先这样, 就到这儿, "that's all" or "let's leave it here" when the caller asks for nothing new.`,
+    )
+    expect(DONE.split('\n\n')[1]).toBe(
+      `True when: just before these words the assistant asked whether the caller needs anything else from it, or offered to end the call, and with these words the caller says nothing more is needed or agrees to end the call ("no, that's all", "没了", "不用了", "好", "行").\nFalse when: the assistant's question was about one item, one step or a list inside a task; or the caller asks for anything.`,
     )
     expect(GUARDS.asks.split('\n\n')[1]).toBe(
       `True when: these words contain a request or a question for the assistant anywhere in them, even after a goodbye or a closing phrase, as in "OK bye. Oh, and what about the hotel?" or "that's it for this, now check the flights". Asking the assistant to hang up or end this call is not such a request.`,
@@ -288,7 +297,6 @@ const valueOf = (source: string, data: Vars) => {
   if (!('ok' in value)) throw new Error(`${source}: ${JSON.stringify(value)}`)
   return value.ok
 }
-// One input through the route of the shipped graph: the first row whose condition holds, its values set.
 function decide(vars: Vars, input: Vars): Readonly<{ to: string | undefined; vars: Vars }> {
   const data = { ...vars, batch: [input], i: 0 }
   const row = ROUTES.find(each => each.when === undefined || valueOf(each.when, data) === true)
@@ -302,7 +310,6 @@ const START: Vars = {
   back: 's-1',
   known: true,
 }
-// The inputs in order through the route: where each went, and the values at the end.
 function walk(inputs: readonly Vars[], from: Vars = START) {
   let vars = from
   const went: (string | undefined)[] = []
@@ -322,6 +329,8 @@ const answer = (name: string, who: string, startMs: number, endMs: number, proba
   live('session.live-call', { t: 'answer', name, who, probability, startMs, endMs })
 const closes = (startMs: number, endMs: number, probability = 1) =>
   answer('closes', 'caller', startMs, endMs, probability)
+const done = (startMs: number, endMs: number, probability = 1) =>
+  answer('done', 'caller', startMs, endMs, probability)
 const letsGo = (startMs: number, endMs: number, probability = 1) =>
   answer('lets_go', 'model', startMs, endMs, probability)
 const errand = (id: string) => live('session.live-call', { t: 'delegation', id, offsetMs: 0 })
@@ -364,9 +373,29 @@ describe('the official live loop: the person closes and the model lets the perso
       [
         model('没别的事的话我先挂了?', 0, 900),
         person('好', 1000, 1200),
-        closes(1000, 1200, 0.2),
+        closes(1000, 1200, 0.21),
         model('好的,再见。', 1300, 1800),
         letsGo(1300, 1800, 0.9),
+      ],
+    ],
+    [
+      'Order 2: the person confirmed done after an offer and the model ratified at the 0.71 line',
+      [
+        model('还有别的需要帮忙吗?', 0, 900),
+        person('没了', 1000, 1200),
+        done(1000, 1200, 0.9),
+        model('好,那就这样。', 1300, 1800),
+        letsGo(1300, 1800, 0.71),
+      ],
+    ],
+    [
+      'Order 2: the model ratified at 0.75 overlapping the person before done arrived',
+      [
+        model('Anything else?', 0, 800),
+        person('No', 1000, 1200),
+        model('Alright.', 1100, 1400),
+        letsGo(1100, 1400, 0.75),
+        done(1000, 1200, 0.95),
       ],
     ],
     [
@@ -492,6 +521,15 @@ describe('the official live loop: the person closes and the model lets the perso
       ],
     ),
     [
+      'Order 1 closes passed without done, and lets_go stayed below 0.9',
+      [
+        person('那就这样吧', 0, 300),
+        closes(0, 300, 0.85),
+        model('好嘞。', 300, 600),
+        letsGo(300, 600, 0.88),
+      ],
+    ],
+    [
       'a guard passed for the sentence after closes had passed for it',
       [
         person('bye.', 0, 300),
@@ -532,7 +570,23 @@ describe('the official live loop: the person closes and the model lets the perso
       null,
     ])
     expect(voided['vetoAt']).toBe(900)
-    expect(walk([closes(900, 1200), letsGo(1200, 1500)], voided).ends).toBe(0)
+    const bothMarked = walk(
+      [person('没了', 900, 1200), closes(900, 1200), done(900, 1200)],
+      read,
+    ).vars
+    expect([
+      bothMarked['bye'],
+      bothMarked['doneBye'],
+      bothMarked['kept'],
+      bothMarked['fresh'],
+    ]).toEqual([true, true, '没了', 'read it'])
+    const bothVoided = walk([errand('d2')], bothMarked).vars
+    expect([
+      bothVoided['bye'],
+      bothVoided['doneBye'],
+      bothVoided['kept'],
+      bothVoided['fresh'],
+    ]).toEqual([false, false, '', 'read it\n没了'])
   })
 
   it('is woken by the answers of the call, never by the transcript', () => {
@@ -555,7 +609,6 @@ type Replayed = Readonly<{
   hangsUp: Readonly<{ t: number; startMs: number }> | null
 }>
 const TRACED = new Set(['started', 'transcript', 'command', 'asleep'])
-// Real multi-turn calls: closings that only the dialogue explains, and sentences that only read like one.
 const REPLAYED = [
   'mt-cond-pending-07',
   'mt-confirm-option-01',

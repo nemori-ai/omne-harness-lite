@@ -5,7 +5,6 @@ import { transcriptSegments, type LiveTimer } from '../src/live/segments.ts'
 import { deltaIdOf, factsOf } from '../src/live/wire.ts'
 
 const ACCOUNTING = { place: 'live.test.invalid', costUnit: 'USD' } as const
-// The questions of the official live loop (packages/agent) by name, side and line; their words do not matter here.
 const ASKS: readonly LiveAsk[] = [
   ...['asks', 'other_end', 'quote', 'later', 'keep'].map((name): LiveAsk => ({
     name,
@@ -13,8 +12,9 @@ const ASKS: readonly LiveAsk[] = [
     instructions: name,
     from: 0.9,
   })),
-  { name: 'closes', about: 'caller', instructions: 'closes', from: 0.2 },
-  { name: 'lets_go', about: 'model', instructions: 'lets_go', from: 0.9 },
+  { name: 'closes', about: 'caller', instructions: 'closes', from: 0.21 },
+  { name: 'done', about: 'caller', instructions: 'done', from: 0.9 },
+  { name: 'lets_go', about: 'model', instructions: 'lets_go', from: 0.71 },
 ]
 const CALLS = [
   'mt-cond-pending-07',
@@ -29,7 +29,6 @@ const CALLS = [
 const read = (file: string) =>
   readFileSync(new URL(`fixtures/live/${file}`, import.meta.url), 'utf8')
 
-/** The events the transport gives out for a recorded call, each with the moment it went out; the call is held open to the end. */
 function replay(name: string) {
   let now = 0
   let made = 0

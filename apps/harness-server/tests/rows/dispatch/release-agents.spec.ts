@@ -13,6 +13,7 @@ import {
   toolLedgerText,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { blockIn } from '../../support/reminder-blocks.ts'
 import {
   DISPATCHED,
   answered,
@@ -228,6 +229,15 @@ describe('the Agents tool on the release tree', () => {
         // Its first runtime context reminder is the whole snapshot: it is told in a scope of its own.
         const context = told.filter(text => text.includes('Runtime context: '))
         expect(context[0]).toContain('Runtime context: the current values')
+        // That snapshot tells it the commands it cannot use there: nobody attends a dispatched session, and it may report.
+        const closed = blockIn(seen.child, 'session.modes')['closed'] as {
+          tool: string
+          command: string
+        }[]
+        const noPerson = 'no person can be asked for an answer in this session now'
+        expect(closed).toContainEqual({ tool: 'Ask', command: 'ask', reason: noPerson })
+        expect(closed.map(each => `${each.tool} ${each.command}`)).not.toContain('Agents report')
+        expect(blockIn(seen.child, 'goal.examining')).toMatchObject({ examining: false })
 
         // A person reads the conversation it started with through the command line, under its source.
         const read = [
@@ -486,8 +496,15 @@ describe('the Agents tool on the release tree', () => {
 
         expect(declared.parent).toContain('"name":"Agents"')
         expect(declared.parent).toContain('dispatch {mode=')
-        expect(declared.parent).not.toContain('report {text}')
+        // Both are given the whole tool; the one that was not dispatched is told that it cannot report.
+        expect(declared.parent).toContain('report {text}')
         expect(declared.child).toContain('report {text}')
+        const closedOf = (body: string) =>
+          (blockIn(body, 'session.modes')['closed'] as { tool: string; command: string }[]).map(
+            each => `${each.tool} ${each.command}`,
+          )
+        expect(closedOf(declared.parent)).toContain('Agents report')
+        expect(closedOf(declared.child)).not.toContain('Agents report')
 
         const sent = await tree.cli(['send-input', '--session', parent, '--text', 'agents: look'])
         expect(sent.status, sent.stderr).toBe(0)

@@ -10,11 +10,12 @@
     "8": "sha256:c8a7c6d366e5b9adc74766eab26133b8335a426295babae21606f03492dc1ad9",
     "9": "sha256:22df3b6ef3847daf74aa806ca4bfcc1b2195d91bad9683d51cc26900fadf237b",
     "10": "sha256:6d84725d573af2b915896b960b1d50c4113229b0caa4c39673568a5c2c4a08c2",
-    "11": "sha256:fdac8588165c682209675849430b06c952516bfb0d0e4510b32270fba82476b9"
+    "11": "sha256:fdac8588165c682209675849430b06c952516bfb0d0e4510b32270fba82476b9",
+    "12": "sha256:bc099f8419c63d7135b3596df109e3c3b7812a07da6f052c93bef6a7834fc640"
   },
   "major": 1,
   "name": "session",
-  "revision": 11,
+  "revision": 12,
   "rules": {
     "observations": {
       "observe-session": {
@@ -1630,6 +1631,77 @@
             "kind": "object"
           }
         }
+      },
+      "list-delivered-files": {
+        "body": {
+          "fields": {
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "files": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "block": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "content": {
+                        "rule": {
+                          "kind": "json"
+                        }
+                      },
+                      "message": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "revision": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              },
+              "upper": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 12
       },
       "list-sessions": {
         "body": {

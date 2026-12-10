@@ -1,3 +1,4 @@
+import { textsOf } from './texts.ts'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -1277,13 +1278,7 @@ export async function pollUntil<T>(
   return value
 }
 
-export function textsOf(value: unknown): string[] {
-  if (Array.isArray(value)) return value.flatMap(textsOf)
-  if (typeof value !== 'object' || value === null) return []
-  const record = value as Record<string, unknown>
-  if (record['kind'] === 'text' && typeof record['text'] === 'string') return [record['text']]
-  return Object.values(record).flatMap(textsOf)
-}
+export { textsOf }
 
 export const toolResults = (entries: readonly Entry[]): string[] =>
   entries

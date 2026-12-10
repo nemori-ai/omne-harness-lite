@@ -247,6 +247,7 @@
 - `SessionCheckedAccess` · 包 `@omne-harness/session-contract`
 - `SessionClock` · 包 `@omne-harness/session-contract`
 - `SessionCommand` · 包 `@omne-harness/session-contract`
+- `SessionContentRead` · `adopted-request.d.ts`
 - `SessionContextInput` · 包 `@omne-harness/session-contract`
 - `SessionContextScope` · 包 `@omne-harness/session-contract`
 - `SessionControlAnswer` · 包 `@omne-harness/session-contract`
@@ -328,6 +329,7 @@
 - `SessionReplayFacts` · `context-facts.d.ts`
 - `SessionRequestChoice` · `adopted-request.d.ts`
 - `SessionRequestChoicesRead` · `adopted-request.d.ts`
+- `SessionRequestContents` · `adopted-request.d.ts`
 - `SessionRevision` · 包 `@omne-harness/session-contract`
 - `SessionRunLookup` · 包 `@omne-harness/session-contract`
 - `SessionScopeLookup` · `context-facts.d.ts`
@@ -560,6 +562,7 @@
 - `SessionPrincipalBindingsService` · `cordis.d.ts`
 - `SessionProductionSourceService` · `cordis.d.ts`
 - `SessionReplayFactsService` · `cordis.d.ts`
+- `SessionRequestContentsService` · `cordis.d.ts`
 - `SessionScopeLookupService` · `cordis.d.ts`
 - `SessionScopeOwnersService` · `cordis.d.ts`
 - `SessionSearchCursorsService` · `history-search.d.ts`
@@ -598,6 +601,7 @@
 - `sessionPrincipalsKey` · `cordis.d.ts`
 - `sessionProductionSourceKey` · `cordis.d.ts`
 - `sessionReplayFactsKey` · `cordis.d.ts`
+- `sessionRequestContentsKey` · `cordis.d.ts`
 - `sessionScopeLookupKey` · `cordis.d.ts`
 - `sessionScopeOwnersKey` · `cordis.d.ts`
 - `sessionScopeReleaseKey` · `cordis.d.ts`
@@ -676,6 +680,27 @@ export interface SessionAdoptedRequests<P> {
         reference: string;
     }>): Promise<SessionRequestChoicesRead>;
 }
+export type SessionContentRead<T> = Readonly<{
+    kind: 'value';
+    value: T;
+}> | Readonly<{
+    kind: 'denied';
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
+export interface SessionRequestContents<P> {
+    keep(input: Readonly<{
+        access: Access<P>;
+        session: SessionId;
+        text: string;
+    }>): Promise<SessionContentRead<string>>;
+    read(input: Readonly<{
+        access: Access<P>;
+        session: SessionId;
+        digest: string;
+    }>): Promise<SessionContentRead<string | null>>;
+}
 ```
 
 ## 声明文件 `context-facts.d.ts`
@@ -717,7 +742,7 @@ import { type Context, Service } from '@deepseek-ai/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { DerivedAdmission, DerivedInputKind, SessionDerivedInputs } from '@omne-harness/session-contract';
 import type { AgentDrivePort, SessionAdoptionSource, SessionCustodySource, SessionProductionSource, SessionDelegatedTransactions, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionWorkPrincipals, DurableEvidence, ScopeReleasePort, SessionAccessCheck, SessionCallControl, SessionCallStates, SessionCallerClass, SessionClock, SessionContextInput, SessionDirectory, SessionEvidenceBridge, SessionFaces, SessionId, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionRevision, SessionTransactionPort } from '@omne-harness/session-contract';
-import type { SessionAdoptedRequests } from './adopted-request.ts';
+import type { SessionAdoptedRequests, SessionRequestContents } from './adopted-request.ts';
 import type { SessionExecutionLog } from './execution-log.ts';
 import type { SessionCursorSigning } from './cursor-signing.ts';
 import type { SessionReplayFacts, SessionScopeLookup } from './context-facts.ts';
@@ -926,6 +951,13 @@ export declare abstract class SessionAdoptedRequestsService<P = unknown> extends
     abstract readonly readRequestChoices: SessionAdoptedRequests<P>['readRequestChoices'];
 }
 export declare const sessionAdoptedRequestsKey = "sessionAdoptedRequests";
+export declare abstract class SessionRequestContentsService<P = unknown> extends Service implements SessionRequestContents<P> {
+    static readonly provide = "sessionRequestContents";
+    constructor(ctx: Context);
+    abstract readonly keep: SessionRequestContents<P>['keep'];
+    abstract readonly read: SessionRequestContents<P>['read'];
+}
+export declare const sessionRequestContentsKey = "sessionRequestContents";
 export declare abstract class SessionExecutionLogService extends Service implements SessionExecutionLog {
     static readonly provide = "sessionExecutionLog";
     constructor(ctx: Context);
@@ -972,6 +1004,7 @@ declare module '@deepseek-ai/cordis' {
         sessionReplayFacts: SessionReplayFactsService;
         sessionScopeLookup: SessionScopeLookupService;
         sessionAdoptedRequests: SessionAdoptedRequestsService<unknown>;
+        sessionRequestContents: SessionRequestContentsService<unknown>;
         sessionExecutionLog: SessionExecutionLogService;
     }
     interface Events {
