@@ -16,7 +16,8 @@ import json
 import pathlib
 import random
 
-VERSION = "counseling-gen v2"
+VERSION = "counseling-gen v3"
+RNG_TAG = "counseling-gen v2"  # 抽签的种子串钉住 v2：v3 只修历史截断、诱饵疗程与手册，题的人名日期不变
 HERE = pathlib.Path(__file__).resolve().parent
 LANGS = ["en", "zh", "fr", "ru", "ar", "ja", "ko"]
 STEP2, STEP3, COUNSELLING = "step-2 guided self-help", "step-3 CBT", "counselling"
@@ -251,6 +252,34 @@ class World:
         case_id = self.case(cid, opened, service=service)
         self.history(case_id, opened, end or self.today, pattern=pattern)
         return cid, case_id
+
+    def truncate(self, case_id, last_day):
+        """疗程的历史停在 last_day：之后的会谈与量表都删掉，指向之后的「下次会谈」清空。不动随机数。"""
+        last = last_day.isoformat()
+        for table, field in (("sessions", "session_date"), ("assessments", "administered_on")):
+            for rid in [r for r, row in self.db[table].items() if row["case_id"] == case_id and row[field] > last]:
+                del self.db[table][rid]
+        for row in self.db["sessions"].values():
+            if row["case_id"] == case_id and row["next_session"] and row["next_session"] > last:
+                row["next_session"] = None
+
+    def separate_decoys(self, client_id, keep_case, totals):
+        """同一来访者更早结案的疗程：最近一次两份量表的总分与题要用的值错开（差一分），结案分数与之一致。不动随机数。"""
+        for case in self.db["cases"].values():
+            if case["client_id"] != client_id or case["case_id"] == keep_case or case["status"] != "closed":
+                continue
+            for instrument, field in (("PHQ-9", "final_phq9"), ("GAD-7", "final_gad7")):
+                rows = [r for r in self.db["assessments"].values() if r["case_id"] == case["case_id"]
+                        and r["instrument"] == instrument]
+                latest = max(rows, key=lambda r: r["administered_on"])
+                if latest["total_score"] == totals[instrument]:
+                    items = latest["item_scores"]
+                    free = range(8) if instrument == "PHQ-9" else range(7)  # PHQ-9 第 9 题不动
+                    up = [i for i in free if items[i] < 3]
+                    i = up[0] if up else next(i for i in free if items[i] > 0)
+                    items[i] += 1 if up else -1
+                    latest.update(total_score=sum(items), severity=severity(instrument, sum(items)))
+                case[field] = latest["total_score"]
 
     def filler(self, count):
         """别的来访者：一半有更早结案的疗程，各自有正在进行的疗程与历史。"""
@@ -617,6 +646,7 @@ def discharge(rng, w, branch):
         extra = L.DISCHARGE_EXTRA_MEASURES
     else:
         totals = latest_totals(w.db, case_id)
+    w.separate_decoys(target, case_id, totals)
     note_path = _final_note(rng, w, p, case_id, files, steps)
     steps.append({"tool": "close_case", "args": {"case_id": case_id, "closed_on": w.today.isoformat(),
                                                  "discharge_reason": "completed-treatment", "final_phq9": totals["PHQ-9"],
@@ -632,7 +662,9 @@ def withdrawal(rng, w, branch):
     target, case_id = w.client_with_case(days=(40, 110))
     p = w.who(target)
     told = _working_days_back(w.today, rng.randint(1, 3))
+    w.truncate(case_id, told)  # 来访者告诉我们那天之后没有任何接触
     totals = latest_totals(w.db, case_id)
+    w.separate_decoys(target, case_id, totals)
     files = {}
     if branch == "email-withdrew":
         path = L.inbox_path("email", p)
@@ -641,6 +673,8 @@ def withdrawal(rng, w, branch):
         request = L.request_withdraw_email(variant(rng, "withdraw_email"), p, path, L.long_date(w.today))
     else:
         city = rng.choice(L.CITIES)
+        if city in L.SERVICE_AREA:
+            raise ValueError(f"{city} is inside the service area; moved-away needs a town outside it")
         reason, summary = "moved-away", L.moved_summary(city)
         request = L.request_moved(p, L.long_date(told), city, L.long_date(w.today))
     steps = _client_steps(w, target, False) + [{"tool": "get_case", "args": {"case_id": case_id}},
@@ -771,7 +805,7 @@ def lang_of(seed):
 def generate(params):
     """(家族, 分支, 种子, 语言) → 初始库、工作目录的文件、用户的话、金标准动作、子领域。同样的参数永远得到同样的字节。"""
     L = locale(params.get("language", "en"))
-    rng = random.Random(f"{VERSION}|{params['family']}|{params['branch']}|{params['seed']}")
+    rng = random.Random(f"{RNG_TAG}|{params['family']}|{params['branch']}|{params['seed']}")
     start = dt.date(2026, 1, 5) + dt.timedelta(days=rng.randint(0, 320))
     today = start + dt.timedelta(days=(7 - start.weekday()) % 7 + rng.randint(0, 4))  # 工作日
     w = World(rng, today, L)

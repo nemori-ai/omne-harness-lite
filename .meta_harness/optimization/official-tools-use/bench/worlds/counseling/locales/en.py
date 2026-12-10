@@ -58,6 +58,10 @@ ROLES = ["clinical lead", "psychological wellbeing practitioner", "psychological
          "CBT therapist", "CBT therapist", "counsellor"]
 CITIES = ["Leeds", "Glasgow", "Bristol", "Norwich", "Cardiff", "Belfast", "Aberdeen", "Exeter"]
 
+# 服务区域：封闭的名单，搬家的去处（CITIES）全在名单之外
+SERVICE_AREA = ['Truro', 'Falmouth', 'Penzance', 'St Austell', 'Newquay', 'Bodmin', 'Camborne', 'Redruth']
+SERVICE_AREA_TEXT = 'Our service area is these towns and no others: {towns}. A client who now lives anywhere else has moved out of our area.'.format(towns=', '.join(SERVICE_AREA))
+
 # ---------------------------------------------------------------- dates
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -485,7 +489,17 @@ If no finding applies, do not raise an alert or make a referral.
 """
     notes = f"""# Session record standard
 
-Every contact or missed appointment gets a session record on the client's current case.
+Session records go on the client's current case. File one in these cases, and only these:
+
+1. A booked session that took place: file it from the clinician's notes, with attendance `attended`.
+2. A booked session that was missed or cancelled: attendance `dna`, `cancelled-by-client` or `cancelled-by-service`. A call or message that cancels a session is logged as that session's cancellation, not as a separate record.
+3. A clinical phone call that is not a booked session, for example following up a risk alert: attendance `attended`, modality `phone`.
+
+Do not file a session record for:
+
+- a questionnaire completed outside a session (online, on a form before an appointment, or given by phone): record the questionnaire only;
+- a message or call in which the client stops treatment or says they have moved: closing the case records it;
+- other administrative messages.
 
 ## Attendance
 
@@ -555,6 +569,8 @@ Closed cases are history and are not changed.
    | `dna-policy` | The clinician closed the case after the DNA policy (clinicians only). |
    | `referred-on` | The client moved to another service. |
    | `moved-away` | The client moved out of our area. |
+
+   {SERVICE_AREA_TEXT}
 
 3. Final scores: `final_phq9` and `final_gad7` are the most recent PHQ-9 and GAD-7 totals recorded on the case
    (by administration date). If the client completes questionnaires at the last session, record them first.

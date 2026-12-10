@@ -52,6 +52,10 @@ ROLES = ["responsable clinique", "psychologue – auto-soin guidé", "psychologu
 CITIES = ["Lyon", "Marseille", "Toulouse", "Nantes", "Bordeaux", "Lille", "Strasbourg", "Rennes", "Montpellier",
           "Grenoble"]
 
+# 服务区域：封闭的名单，搬家的去处（CITIES）全在名单之外
+SERVICE_AREA = ['Caen', 'Bayeux', 'Lisieux', 'Falaise', 'Vire', 'Honfleur', 'Hérouville-Saint-Clair']
+SERVICE_AREA_TEXT = 'Notre secteur comprend ces communes et aucune autre : {towns}. Un patient qui habite désormais ailleurs a quitté notre secteur.'.format(towns=', '.join(SERVICE_AREA))
+
 # ---------------------------------------------------------------- dates
 
 WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
@@ -511,8 +515,17 @@ Si aucun constat ne s'applique, n'émettez pas d'alerte et ne faites pas d'orien
 """
     notes = f"""# Règles de rédaction des comptes rendus de séance
 
-Chaque contact et chaque rendez-vous manqué fait l'objet d'un compte rendu de séance dans la prise en charge en cours
-du patient.
+Les comptes rendus de séance vont dans la prise en charge en cours du patient. On en rédige un dans ces cas, et seulement ceux-là :
+
+1. Une séance prévue qui a eu lieu : à partir des notes du clinicien, présence `attended`.
+2. Une séance prévue manquée ou annulée : présence `dna`, `cancelled-by-client` ou `cancelled-by-service`. L'appel ou le message qui annule une séance est enregistré comme l'annulation de cette séance, pas comme un compte rendu à part.
+3. Un appel téléphonique clinique qui n'est pas une séance prévue, par exemple le suivi d'une alerte de risque : présence `attended`, modalité `phone`.
+
+Pas de compte rendu de séance pour :
+
+- un questionnaire rempli en dehors d'une séance (en ligne, sur un formulaire avant un rendez-vous, ou passé par téléphone) : enregistrer seulement le questionnaire ;
+- un message ou un appel où le patient arrête la prise en charge ou annonce qu'il a déménagé : la clôture de la prise en charge l'enregistre ;
+- les autres messages administratifs.
 
 ## Présence
 
@@ -586,6 +599,8 @@ sont pas modifiées.
    | `dna-policy` | Le praticien a clôturé après application de la procédure d'absences (réservé aux praticiens). |
    | `referred-on` | Le patient a été orienté vers un autre service. |
    | `moved-away` | Le patient a quitté notre secteur. |
+
+   {SERVICE_AREA_TEXT}
 
 3. Scores finaux : `final_phq9` et `final_gad7` sont les totaux PHQ-9 et GAD-7 les plus récents enregistrés dans la
    prise en charge (par date de passation). Si le patient remplit des questionnaires lors de la dernière séance,

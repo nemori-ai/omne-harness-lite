@@ -5,7 +5,7 @@
 | 文件 | 内容 |
 | --- | --- |
 | `world.py` | 个案系统 `Casebook`（12 个工具），以及世界的 `build`、`open_live`、`checks`、`replay`、`step_kind` |
-| `generator.py` | 题目生成器 `counseling-gen v2`：合成人群、10 个模板家族、规程的代码版；只有逻辑与机器值 |
+| `generator.py` | 题目生成器 `counseling-gen v3`：合成人群、10 个模板家族、规程的代码版；只有逻辑与机器值 |
 | `locales/<语言>.py` | 七种语言（`en`、`zh`、`fr`、`ru`、`ar`、`ja`、`ko`）看得见的全部文字：人名、手册、问卷、草记、邮件、用户的话、金标准写进自由文本字段的话。七个模块定义同样的名字与签名，`en.py` 是样板 |
 | `../../data/sources/counseling.py` | 照生成器的 `PLAN` 排种子、按种子轮换语言、包成候选 |
 
@@ -33,7 +33,9 @@ for f, b, n in g.PLAN:
 print(sum(idx.values()), h.hexdigest())"
 ```
 
-期望输出：`150 2b18bdae15af8af843d4f0d8508eea0f845ba4f9fd6425b4e816aae8598335bd`（量过两次，相同）。改了生成器或任一语言模块就要重量并改这里。
+期望输出：`150 21f7efd722c5e8ebb30aab0a7db47ca1f71d8e2427d67515e6b50996526e06a6`（v3，量过两次，相同）。改了生成器或任一语言模块就要重量并改这里。
+
+v3 只修三件事，抽签的种子串仍是 `counseling-gen v2`（`RNG_TAG`），所以 150 道题的编号、人名、日期与用户的话都没变，只有 3 道 withdrawal 的金标准分数变了：withdrawal 的历史停在来访者告诉我们那天（之后的会谈与量表删掉，指向之后的「下次会谈」清空）；discharge 与 withdrawal 的目标来访者若有更早结案的疗程，它最近一次两份量表的总分与结案分数都和题要用的值错开；手册补了服务区域与「哪些接触建会谈记录」。
 
 把逻辑搬出文字时核过没有改动逻辑：v2 的生成器在版本串仍为 `counseling-gen v1`、语言 `en`、旧排法下重算出 v1 的哈希 `ff42ecb0…534a`，逐字节相同（2026-12-10）。之后英文手册只改了一处：§4 用反引号写出三个 service 值，与别的语言一致。
 
@@ -59,8 +61,8 @@ print(sum(idx.values()), h.hexdigest())"
 
 - `measures.md`：PHQ-9 与 GAD-7 的条目、四个回答的分值、总分与分档。英文条目是原文：PHQ Screeners 站点的条款页写明站内内容「expressly exempted from Pfizer's general copyright restrictions」「free for download and use」（2026-12-10 读过）；v1 另引了 Pfizer 的 No permission required to reproduce, translate, display or distribute（这句本次没有重读）。别的语言的条目、安全问题与回答选项是为本世界写的中性转述，不是官方译本（官方译本逐份的许可没有核实，不抄）；手册写明这一点，并写明计分只看题号与所选回答。分档照 Kroenke 2001 与 Spitzer 2006。
 - `risk-protocol.md`：什么情况升级、警报级别与原因代码、危机转介、升级到 step-3 CBT。为本世界写的，对应生成器里的 `escalation()`。
-- `session-records.md`：出勤值、出席会谈的必填项、10 个干预代码与它们的常见写法、风险分级。
-- `case-management.md`：DNA 政策（跳过取消，连续两次 DNA 转 review，对应 `dna_review()`）、记在哪个疗程、结案程序（最终分数取最近一次，对应 `latest_totals()`）。
+- `session-records.md`：哪些接触建会谈记录（只有三种：进行了的预约会谈、未到或取消的预约会谈、跟进警报这类不在预约里的临床电话；会谈之外完成的问卷、来访者说要停或搬家的消息与来电、其他事务消息都不建），出勤值、出席会谈的必填项、10 个干预代码与它们的常见写法、风险分级。金标准照这条：phone、intake、progress、withdrawal 都不建会谈记录，alert-followup 建一条电话记录。
+- `case-management.md`：DNA 政策（跳过取消，连续两次 DNA 转 review，对应 `dna_review()`）、记在哪个疗程、结案程序（最终分数取最近一次，对应 `latest_totals()`）、服务区域（每种语言一份封闭的城镇名单 `SERVICE_AREA`；`moved-away` 的去处 `CITIES` 全在名单之外，生成时核过）。
 
 每道题另有 `inbox/`（各语言用自己的目录名，如 `待处理/`、`الوارد/`）下的材料：问卷导出（Markdown 勾选、表单工具的 CSV、JSON 三种随机）、咨询师的草记、来访者的邮件或电话记录。
 
@@ -100,6 +102,6 @@ print(sum(idx.values()), h.hexdigest())"
 
 ## 量过的数
 
-- 150 条候选全部过 `validate.py`，没有去掉的（2026-12-10，v2）。语言：ko 30，en、zh、fr、ru、ar、ja 各 20；每个家族 ko 3、其余各 2。子领域：screening 37、risk-escalation 38、case-records 75。
-- 自检输出：`150 2b18bdae15af8af843d4f0d8508eea0f845ba4f9fd6425b4e816aae8598335bd`。
+- 150 条候选全部过 `validate.py`，没有去掉的（2026-12-10，v3）。语言：ko 30，en、zh、fr、ru、ar、ja 各 20；每个家族 ko 3、其余各 2。子领域：screening 37、risk-escalation 38、case-records 75。
+- 自检输出：`150 21f7efd722c5e8ebb30aab0a7db47ca1f71d8e2427d67515e6b50996526e06a6`。
 - 冒烟：`counseling/intake/1005-ar`（阿拉伯语收案问卷，第 9 题 1 分）经真实 harness 回放，`dN: 0`，没有 `broke`；`find_clients("مبارك المري")` 经 MCP 恰好找到一位，阿拉伯语路径的文件读取都成功（金标准路径在 tmp 冒烟目录的 `counseling-l10n.jsonl`）。

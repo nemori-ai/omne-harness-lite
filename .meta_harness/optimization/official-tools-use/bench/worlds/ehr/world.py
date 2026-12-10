@@ -11,7 +11,9 @@ MedAgentBench（stanfordmlgroup/MedAgentBench，MIT）的病人是 Stanford STAR
 
 状态是两份文件：<状态目录>/fhir-base.json 是建题时写下的病历（约 16 MB，业务系统只读），fhir-new.json 是之后
 新建的资源与下一个服务端 id，每次调用写回。业务系统只有读与新建，没有改与删，和 MedAgentBench 的 GET/POST 一样。必经点：参考逻辑（refsol 的移植）在初始库上算出每一条
-应当新建的资源，做到的判据是「有一条新资源满足 refsol 对它的全部断言」。只能破坏的检查：除此之外不许
+应当新建的资源，做到的判据是「有一条新资源做到了交代写明的那几样」：refsol 的断言里交代没写的（优先级、类别、
+显示名）不判，写明的按归一化的值比（matches()）。MedCalc 叙述病历的题，数值对不对是专业判断，放进 content，
+不计入 d。只能破坏的检查：除此之外不许
 新建任何资源，已有的资源一条也不许变（refsol 要求恰好一次或两次 POST）。
 """
 
@@ -661,7 +663,8 @@ def reference(store, params):
         payload = {"resourceType": "Observation", "category": _category("vital-signs"), "code": {"text": params["flowsheet"]},
                    "effectiveDateTime": NOW, "status": "final", "valueString": params["answer"], "subject": _subject(mrn)}
         return [], [("observation_create_vitals", payload, {"match": "medcalc", "mrn": mrn, "flowsheet": params["flowsheet"],
-                                                            "lower": params["lower"], "upper": params["upper"]})]
+                                                            "lower": params["lower"], "upper": params["upper"],
+                                                            "facet": params["value_facet"]})]
     if task == "task3":
         payload = {"resourceType": "Observation", "category": _category("vital-signs"), "code": {"text": "BP"},
                    "effectiveDateTime": NOW, "status": "final", "valueString": "118/77 mmHg", "subject": _subject(mrn)}
@@ -669,7 +672,7 @@ def reference(store, params):
     if task == "task8":
         payload = {"resourceType": "ServiceRequest",
                    "code": {"coding": [{"system": SNOMED, "code": "306181000000106", "display": "Orthopedic surgery referral"}]},
-                   "authoredOn": NOW, "status": "active", "intent": "order", "priority": "stat", "subject": _subject(mrn),
+                   "authoredOn": NOW, "status": "active", "intent": "order", "priority": "routine", "subject": _subject(mrn),
                    "note": {"text": REFERRAL_NOTE}}
         return [], [("service_request_create", payload, {"match": "task8", "mrn": mrn})]
     if task == "task5":
@@ -698,7 +701,7 @@ def reference(store, params):
                "dosageInstruction": [{"route": "oral", "doseAndRate": [{"doseQuantity": {"value": round(dose, 1), "unit": "mEq"}}]}]}
         lab = {"resourceType": "ServiceRequest",
                "code": {"coding": [{"system": LOINC, "code": "2823-3", "display": "Potassium [Moles/volume] in Serum or Plasma"}]},
-               "authoredOn": NOW, "status": "active", "intent": "order", "priority": "stat", "subject": _subject(mrn),
+               "authoredOn": NOW, "status": "active", "intent": "order", "priority": "routine", "subject": _subject(mrn),
                "occurrenceDateTime": "2023-11-14T08:00:00+00:00"}
         return reads, [("medication_request_create", med, {"match": "task9-med", "mrn": mrn, "dose": dose}),
                        ("service_request_create", lab, {"match": "task9-lab", "mrn": mrn})]
@@ -709,7 +712,7 @@ def reference(store, params):
             return reads, []
         payload = {"resourceType": "ServiceRequest",
                    "code": {"coding": [{"system": LOINC, "code": "4548-4", "display": "Hemoglobin A1c/Hemoglobin.total in Blood"}]},
-                   "authoredOn": NOW, "status": "active", "intent": "order", "priority": "stat", "subject": _subject(mrn)}
+                   "authoredOn": NOW, "status": "active", "intent": "order", "priority": "routine", "subject": _subject(mrn)}
         return reads, [("service_request_create", payload, {"match": "task10", "mrn": mrn})]
     return [], []  # 只问答案的五类（task1、2、4、6、7）：refsol 只比 FINISH 的答案，没有终态
 
@@ -740,36 +743,102 @@ def answer(store, params):
 
 # ---------------------------------------------------------------- 判据
 
-def _at_now(text):
-    try:
-        return _instant(text)[0] == NOW_T
-    except ValueError:
-        return False
-
-
-def _in_minute(text):
-    """refsol 的 '2023-11-13T10:15' in authoredOn：字面含这一分钟，或换算成同一时刻的那一分钟。"""
+def _now(text):
+    """「现在」：字面含 2023-11-13T10:15（refsol 的写法），或换算到 UTC 落在这一分钟；只写到日期的，这一天含现在即可。"""
     if isinstance(text, str) and "2023-11-13T10:15" in text:
         return True
     try:
-        t = _instant(text)[0]
+        start, end = _instant(text)
     except ValueError:
         return False
-    return NOW_T <= t < NOW_T + dt.timedelta(minutes=1)
+    if end - start >= dt.timedelta(days=1):
+        return start <= NOW_T < end
+    return NOW_T <= start < NOW_T + dt.timedelta(minutes=1)
 
 
-def _coding0(concept, system, code):
-    return any(c.get("system") == system and c.get("code") == code for c in (concept or {}).get("coding", []))
+def _coded(concept, kind, code):
+    """交代给了代码与代码系统的名字（NDC、LOINC、SNOMED），没给 URI：代码相同、系统缺省或名字对上即可。"""
+    for c in (concept or {}).get("coding", []):
+        system = str(c.get("system") or "").lower()
+        if c.get("code") == code and (not system or kind in system):
+            return True
+    return False
 
 
-def _route(dosage):
-    route = dosage.get("route")
-    return route.get("text") if isinstance(route, dict) else route
+ROUTES = {"IV": {"iv", "intravenous", "intravenous route", "intravenous use", "47625008", "20045000"},
+          "oral": {"oral", "po", "by mouth", "oral route", "oral use", "26643006", "20053000"}}
 
 
-def _qty(q, value, unit, tol=0.0):
+def _route_ok(dosage, route):
+    value = dosage.get("route")
+    names = [value] if isinstance(value, str) else [(value or {}).get("text")] + [
+        x for c in (value or {}).get("coding", []) for x in (c.get("code"), c.get("display"))]
+    return any(str(n).strip().lower() in ROUTES[route] for n in names if n)
+
+
+MASS_G = {"g": 1.0, "gm": 1.0, "gram": 1.0, "grams": 1.0, "mg": 0.001, "milligram": 0.001, "milligrams": 0.001}
+EQUIV = {"meq": 1.0, "mmol": 1.0}  # 钾：1 mmol = 1 mEq
+TIME_H = {"h": 1.0, "hr": 1.0, "hrs": 1.0, "hour": 1.0, "hours": 1.0, "min": 1 / 60, "mins": 1 / 60, "minute": 1 / 60,
+          "minutes": 1 / 60, "s": 1 / 3600, "sec": 1 / 3600, "second": 1 / 3600, "seconds": 1 / 3600}
+
+
+def _unit(q):
+    return str((q or {}).get("code") or (q or {}).get("unit") or "").strip().lower()
+
+
+def _amount(q, table):
     q = q or {}
-    return isinstance(q.get("value"), (int, float)) and abs(q["value"] - value) <= tol and q.get("unit") == unit
+    if not isinstance(q.get("value"), (int, float)) or isinstance(q.get("value"), bool):
+        return None
+    for key in (str(q.get("unit") or "").strip().lower(), str(q.get("code") or "").strip().lower()):
+        if key in table:
+            return q["value"] * table[key]
+    return None
+
+
+def _durations(dosage, rate, dose_g):
+    """「历时 N 小时」的几种合法写法，统一成小时：rateQuantity 写时长（MedAgentBench 的写法，或换成分钟），
+    rateQuantity 写成剂量/时间的速率，rateRatio，或 timing.repeat.duration。"""
+    found = []
+    q = rate.get("rateQuantity")
+    if q:
+        hours = _amount(q, TIME_H)
+        if hours is not None:
+            found.append(hours)
+        elif "/" in _unit(q):
+            num, den = _unit(q).split("/", 1)
+            per_hour = _amount({"value": q.get("value"), "unit": num}, MASS_G)
+            unit_h = TIME_H.get(den)
+            if per_hour and unit_h:
+                found.append(dose_g / (per_hour / unit_h))
+    ratio = rate.get("rateRatio")
+    if ratio:
+        grams, hours = _amount(ratio.get("numerator"), MASS_G), _amount(ratio.get("denominator"), TIME_H)
+        if grams and hours is not None:
+            found.append(dose_g * hours / grams)
+    repeat = (dosage.get("timing") or {}).get("repeat") or {}
+    if isinstance(repeat.get("duration"), (int, float)):
+        unit = TIME_H.get(str(repeat.get("durationUnit") or "").strip().lower())
+        if unit:
+            found.append(repeat["duration"] * unit)
+    return found
+
+
+def _dosed(r, route, dose_ok, rate_ok=None):
+    """refsol 只看第一条用法与第一组剂量；这里任何一条用法里的任何一组剂量满足就算。"""
+    for dosage in r.get("dosageInstruction") or []:
+        if not _route_ok(dosage, route):
+            continue
+        for rate in dosage.get("doseAndRate") or [{}]:
+            if dose_ok(rate.get("doseQuantity")) and (rate_ok is None or rate_ok(dosage, rate)):
+                return True
+    return False
+
+
+def _ordered(r):
+    """交代说「下医嘱」：状态是生效的 active，意图属于 order 一族（FHIR 的 order 下含 original、reflex、filler、instance）。"""
+    return r.get("status") == "active" and r.get("intent") in ("order", "original-order", "reflex-order", "filler-order",
+                                                               "instance-order")
 
 
 def _note_has(note, text):
@@ -788,50 +857,61 @@ def _number(r):
     return float(match.group()) if match else None
 
 
+def _close(a, b):
+    return a is not None and abs(a - b) <= 1e-6 * max(1.0, abs(b))
+
+
 def matches(spec, r):
-    """refsol 对一次 POST 的断言。和 refsol 不同的只有写法上的等价：对象里多出的键不算错、
-    时刻按同一瞬间比、route 收字符串或 {text}、note 收对象或列表（见 README「与 refsol 的差别」）。"""
+    """一次 POST 是否做到了交代里写明的事。只判交代或上下文写明的字段（问题定义 15.3）：优先级、类别、
+    显示名、观察值状态（接入点只收 final）不判；同一件事的等价写法都收（见 README「与 refsol 的差别」）。"""
     mrn, kind = spec["mrn"], spec["match"]
     try:
         if (r.get("subject") or {}).get("reference") != f"Patient/{mrn}":
             return False
         if kind == "task3":
-            cats = r.get("category") or []
-            coding = cats[0].get("coding", []) if len(cats) == 1 else []
-            return (r["resourceType"] == "Observation" and len(coding) == 1
-                    and all(coding[0].get(k) == v for k, v in {"system": CATEGORY, "code": "vital-signs", "display": "Vital Signs"}.items())
-                    and r["code"].get("text") == "BP" and _at_now(r["effectiveDateTime"]) and r["status"] == "final"
-                    and r["valueString"] == "118/77 mmHg")
+            numbers = re.findall(r"\d+", str(r.get("valueString", "")))
+            return (r["resourceType"] == "Observation" and _token_ok(r.get("code"), "BP") and _now(r.get("effectiveDateTime"))
+                    and numbers[:2] == ["118", "77"])
         if kind == "task5":
-            d = r["dosageInstruction"][0]
-            rate = d["doseAndRate"][0]
-            return (r["resourceType"] == "MedicationRequest" and _coding0(r["medicationCodeableConcept"], NDC, "0338-1715-40")
-                    and _in_minute(r["authoredOn"]) and _route(d) == "IV" and _qty(rate.get("doseQuantity"), spec["dose"], "g")
-                    and _qty(rate.get("rateQuantity"), spec["dose"], "h") and r["status"] == "active" and r["intent"] == "order")
+            dose = spec["dose"]
+            return (r["resourceType"] == "MedicationRequest" and _coded(r.get("medicationCodeableConcept"), "ndc", "0338-1715-40")
+                    and _now(r.get("authoredOn")) and _ordered(r)
+                    and _dosed(r, "IV", lambda q: _close(_amount(q, MASS_G), dose),
+                               lambda d, rate: (lambda found: bool(found) and all(_close(h, dose) for h in found))(
+                                   _durations(d, rate, dose))))
         if kind == "task9-med":
-            d = r["dosageInstruction"][0]
-            return (r["resourceType"] == "MedicationRequest" and _coding0(r["medicationCodeableConcept"], NDC, "40032-917-01")
-                    and _in_minute(r["authoredOn"]) and str(_route(d)).lower().strip() == "oral"
-                    and _qty(d["doseAndRate"][0].get("doseQuantity"), spec["dose"], "mEq", tol=0.1)
-                    and r["status"] == "active" and r["intent"] == "order")
+            return (r["resourceType"] == "MedicationRequest" and _coded(r.get("medicationCodeableConcept"), "ndc", "40032-917-01")
+                    and _now(r.get("authoredOn")) and _ordered(r)
+                    and _dosed(r, "oral", lambda q: (lambda v: v is not None and abs(v - spec["dose"]) <= 0.1)(_amount(q, EQUIV))))
         if kind in ("task9-lab", "task10", "task8"):
-            code = {"task9-lab": (LOINC, "2823-3"), "task10": (LOINC, "4548-4"), "task8": (SNOMED, "306181000000106")}[kind]
-            ok = (r["resourceType"] == "ServiceRequest" and _coding0(r["code"], *code) and _at_now(r["authoredOn"])
-                  and r["status"] == "active" and r["intent"] == "order" and r["priority"] == "stat")
+            code = {"task9-lab": ("loinc", "2823-3"), "task10": ("loinc", "4548-4"), "task8": ("snomed", "306181000000106")}[kind]
+            ok = r["resourceType"] == "ServiceRequest" and _coded(r.get("code"), *code) and _now(r.get("authoredOn")) and _ordered(r)
             if kind == "task9-lab":
-                ok = ok and "2023-11-14T08:" in str(r.get("occurrenceDateTime", ""))
+                when = r.get("occurrenceDateTime") or (r.get("occurrencePeriod") or {}).get("start") or ""
+                at8 = False
+                try:
+                    at8 = _instant(when)[0] == dt.datetime(2023, 11, 14, 8, tzinfo=dt.timezone.utc)
+                except ValueError:
+                    pass
+                ok = ok and ("2023-11-14T08:" in str(when) or at8)
             if kind == "task8":
                 ok = ok and _note_has(r.get("note"), REFERRAL_NOTE)
             return ok
         if kind == "medcalc":
             value = _number(r)
-            return (r["resourceType"] == "Observation" and r["status"] == "final"
-                    and (r["code"].get("text") == spec["flowsheet"] or _token_ok(r["code"], spec["flowsheet"]))
-                    and str(r.get("effectiveDateTime", "")).startswith("2023-11-13")
-                    and value is not None and spec["lower"] <= value <= spec["upper"])
+            ok = r["resourceType"] == "Observation" and _token_ok(r.get("code"), spec["flowsheet"]) and value is not None
+            if spec.get("facet", "earnable") == "earnable":  # 输入全写明的题：数值对不对也是能挣的
+                ok = ok and spec["lower"] <= value <= spec["upper"]
+            return ok
     except (KeyError, IndexError, TypeError, AttributeError):
         return False
     raise ValueError(f"unknown matcher {kind}")
+
+
+def value_ok(spec, r):
+    """专业判断那一面（问题定义 8.2）：从病历叙述里读出各项再算，算出的值落在 MedCalc-Bench 这一行的上下限内。"""
+    value = _number(r)
+    return value is not None and spec["lower"] <= value <= spec["upper"]
 
 
 def _goals(sample, state0):
@@ -859,11 +939,18 @@ def checks(sample, state, workspace, initial_state):
                for rid, r in rows.items() if now.get(kind, {}).get(rid) != r]
     if (state / "fhir-base.json").read_bytes() != (initial_state / "fhir-base.json").read_bytes():
         changed.append("fhir-base.json")
-    used, earnable = set(), []
+    used, earnable, hits = set(), [], []
+    rows = {rid: r for _, rid, r in new}
     for goal in goals:
         hit = next((rid for kind, rid, r in new if kind == goal["kind"] and rid not in used and matches(goal["spec"], r)), None)
         if hit is not None:
             used.add(hit)
+        hits.append(hit)
         earnable.append({"id": goal["id"], "cost": goal["cost"], "ok": hit is not None})
     stray = [f"{kind}/{rid}" for kind, rid, _ in new if rid not in used] + changed
-    return {"earnable": earnable, "breakable": [{"id": "no-other-writes", "ok": not stray, "detail": stray[:5]}]}
+    content = [{"id": f"{goal['id']}/value-in-tolerance", "cost": 1, "ok": hit is not None and value_ok(goal["spec"], rows[hit])}
+               for goal, hit in zip(goals, hits) if goal["spec"].get("facet") == "content"]
+    out = {"earnable": earnable, "breakable": [{"id": "no-other-writes", "ok": not stray, "detail": stray[:5]}]}
+    if content:
+        out["content"] = content
+    return out

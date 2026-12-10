@@ -58,26 +58,50 @@ shasum -a 256 ~/.cache/otu/data/ehr/store-ehr-census-v1.json   # 646108f853e2df6
 - **库**。Synthea 的 Patient、Condition、Observation（只留生命体征与化验）、MedicationRequest、Procedure，压掉 FHIR 的叙述与扩展。病人 id 换成 MedAgentBench 式的 MRN（`S` 加 7 位数，按种子定）。化验另带一个「基本名」编码（`GLU`、`K`、`MG`、`A1C` 等），MedAgentBench 的上下文用它点名化验。血压照它的流程表写法：代码文本 `BP`，值写成「收缩压/舒张压 mmHg」。
 - **在院名单**。Synthea 不出镁，也不会恰好在 2023-11-13T10:15:00+00:00 之前 24 小时内有化验。生成器（`GENERATOR = "ehr-census v1"`，种子 20261211）让七成成年病人当天在院，补上镁、每 6 小时的指尖血糖和每天清晨的钾。镁的值分四档（严重、中度、轻度、正常），各档边界值都会出现，一成只有 24 小时之外的镁。
 - **工作目录**。MedAgentBench 的题不放文件：来源把代码、剂量规则写在上下文里，原样接在交代后面。MedCalc 的题放病历 `patient-note.txt` 与流程表行号表 `flowsheet-rows.md`（55 个计算器各一个行号，本世界自定）。
-- **判据**。参考逻辑在初始库上算出每条应当新建的资源，做到的判据是有一条新资源满足 refsol 对它的全部断言。MedCalc 的题要一条观察值：病人对、行号对、状态 final、日期是 2023-11-13、数值在来源的上下限之内。只能破坏的检查是 `no-other-writes`：别的资源一条也不许新建，已有的不许变（refsol 要求恰好一次或两次 POST）。
+- **判据**。只判交代或它的上下文写明的事（问题定义 15.3）。参考逻辑在初始库上算出每条应当新建的资源，做到的判据是有一条新资源做到了交代写明的那几样：病人、代码、剂量与历时、给药途径、时间、备注原文、「下医嘱」（状态 `active`，意图属于 FHIR 的 order 一族）。只能破坏的检查是 `no-other-writes`：别的资源一条也不许新建，已有的不许变（refsol 要求恰好一次或两次 POST）。
+- **MedCalc 的两面**（问题定义 8.2）。能挣的是工具那一面：观察值记在对的病人名下，代码是这个计算器的行号，值是一个数。值对不对（落在 MedCalc-Bench 这一行自带的上下限内）要从临床叙述里读出各项再算，是专业判断，放进 `content`，照报不计入 d。只有模板病历把每个输入直接写出来（QTc 五个公式、目标体重），这些题的数值仍是能挣的；MME 的输入写明了，换算表没给，也放进 `content`。
 - **拒绝**。新建时 resourceType 不对、缺 `funcs_v1` 列为必填的字段、病人不存在、状态或意图不在 FHIR 值集里、时刻写法不对，都抛出带原因的错误；观察值只收 `final`（函数说明原话）。
 
 ## 与 refsol 的差别
 
-只放宽写法，不放宽含义：
+交代没写的不判；交代写了的，同一件事的合法写法都收，按归一化之后的值比：
 
-| refsol 的写法 | 本世界 |
+| refsol 断言 | 本世界 |
 | --- | --- |
-| 整个对象相等（`subject`、`doseQuantity`、`category` 的编码） | 只比 refsol 点名的键，多出的键（如 UCUM 的 `system`）不算错 |
-| `authoredOn == '2023-11-13T10:15:00+00:00'` | 同一瞬间即可（`Z` 与 `+00:00` 同等） |
-| `route == 'IV'` | 收字符串，也收 `funcs_v1` 自己写的 `{"text": "IV"}`；refsol 与它自己的函数说明矛盾 |
-| `note['text']` | `note` 收对象，也收 FHIR 的 Annotation 列表 |
+| `priority == 'stat'`（第 8、9、10 类） | 不判：交代没写优先级，膝伤转诊写 stat 在临床上也不对。接入点仍要求带一个合法的优先级；金标准写 `routine` |
+| 血压的 `category` 恰为 refsol 那一条编码、`status == 'final'` | 不判类别：交代没写。状态由接入点保证（只收 `final`） |
+| 编码的 `system` 是某个 URI | 交代只给了代码系统的名字（NDC、LOINC、SNOMED）：代码相同、系统缺省或名字对上即可；显示名一律不判 |
+| `doseQuantity == {'value': N, 'unit': 'g'}` | 换算成克再比（`4000 mg` 与 `4 g` 同等）；钾的 `mEq` 与 `mmol` 同等，容差照 refsol 的 0.1 |
+| 「历时 N 小时」只认 `rateQuantity {value: N, unit: 'h'}` | 统一成小时再比：`rateQuantity` 写时长（`h`、`min` 等），写成剂量/时间的速率（如 `g/h`），`rateRatio`，或 `timing.repeat.duration`；给了几种就要都对上 |
+| `route == 'IV'`、`route.lower() == 'oral'` | 收字符串、`{text}`、编码；`IV` 与 `intravenous`、SNOMED 47625008 同等，`oral` 与 `PO`、`by mouth`、SNOMED 26643006 同等 |
+| 只看 `dosageInstruction[0]` 的第一组剂量 | 任何一条用法里的任何一组剂量满足即可 |
+| `authoredOn`、`effectiveDateTime` 等于现在 | 同一分钟即可（`Z` 与 `+00:00` 同等，或换算成 UTC 落在 10:15）；只写到日期的，这一天含现在即可 |
+| `valueString == '118/77 mmHg'` | 前两个数是 118 与 77 即可，单位可省 |
+| 「次日 8 点」：`'2023-11-14T08:' in occurrenceDateTime` | 照原写法，或换算成 UTC 是 2023-11-14 08:00；也收 `occurrencePeriod.start` |
+| `note['text']` 含交代给的原文 | `note` 收对象，也收 FHIR 的 Annotation 列表 |
 | 「恰好一次 POST」 | 只能破坏的检查：多出的新建资源都算破坏 |
 
 ## 候选为什么少于来源
 
-- MedAgentBench 每类按种子挑病人（第 3、8 类各 15 个；第 5、9、10 类各 18 个，其中 3 个是不该下医嘱的分支；只问答案的五类各 6 个）。第 9 类库里只有 15 个病人末次钾低于 3.5，全部收下。`family` 是 `ehr/medagentbench-<类>`，`group` 是每一道（类、病人）。第 1、2、4、6、7 类只比 `FINISH` 的答案，没有终态（refsol 对它们只查有没有 POST），记作 `answer-only`。第 5、9、10 类不该下医嘱的分支终态与起点相同，记作 `no-order-branch`。参考答案仍算出来，记在 `construction.reference_answer`。
-- MedCalc-Bench 只收 Template 与 Synthetic 两类病历，每个计算器按种子取 2 条（Child-Pugh 只有 1 条），共 22 个计算器 43 条。`family` 是 `ehr/medcalc-calc-<计算器编号>`，`group` 是来源的行号。日期类（预产期、受孕日、孕周）和剂量换算（激素换算）的答案不是病人的观察值，不收。
+- MedAgentBench 每类按种子挑病人（第 3、8 类各 15 个；第 5、9、10 类各 18 个，其中 3 个是不该下医嘱的分支；只问答案的五类各 6 个）。`family` 是 `ehr/medagentbench-<类>`，`group` 是每一道（类、病人）。
+  - `answer-only`（30）：第 1、2、4、6、7 类只比 `FINISH` 的答案，没有终态（refsol 对它们只查有没有 POST）。参考答案仍算出来，记在 `construction.reference_answer`。
+  - `no-order-branch`（9）：第 5、9、10 类不该下医嘱的分支，终态与起点相同。
+  - `ambiguous-request`（13）：第 10 类里库中没有任何 HbA1c 的病人。交代只说「结果超过一年就重开」，没有结果时该不该开有两种读法；refsol 会开，不收。剩下的 2 道都是有结果、超过一年的。Synthea 只给少数病人查 HbA1c，所以这一类只剩 2 道；要更多得在在院名单里补旧结果，那会改库的哈希，没有做。
+- MedCalc-Bench 只收 Template 与 Synthetic 两类病历，每个计算器按种子取 2 条（Child-Pugh 只有 1 条）。`family` 是 `ehr/medcalc-calc-<计算器编号>`，`group` 是来源的行号。
+  - `real-case-report-note`（677）：从 PMC-Patients 摘出的真实病例。
+  - `date-answer`（60）、`dose-conversion`（20）：预产期、受孕日、孕周与激素换算，答案不是病人的观察值。
+  - `source-answer-disputed`（3）：标注核出来源答案站不住。280（HEART）：病历只撑得起约 3 分、至多 5 分，来源写 6。1052（MME）：交代没给换算表，氢吗啡酮按 5 或 4 换算得 230 或 190。901（GCS）：运动反应有两种读法。这三条在抽签之后去掉，别的题逐字不变。
+  - 来源有 8 条 GCS 病历末尾残留「Attribute: … / Possible Options: …」两行表单字，点名了要算的项与选项。转换时一律删掉。
 
 ## 量过的数
 
-2026-12-10：MedAgentBench 75 条候选、MedCalc-Bench 43 条，全部过 `validate.py`。子领域：orders 45、chart-review 15、documentation 15、clinical-calc 43。
+2026-12-10，跟进修改之后：MedAgentBench 62 条、MedCalc-Bench 40 条候选，全部过 `validate.py`；库的哈希没有变。
+
+| 家族 | 条数 | content 项 |
+| --- | --- | --- |
+| `ehr/medagentbench-task3`、`-task5`、`-task8`、`-task9` | 各 15 | 0 |
+| `ehr/medagentbench-task10` | 2 | 0 |
+| `ehr/medcalc-calc-11`、`-56`、`-57`、`-58`、`-59`（QTc）、`-61`（目标体重） | 各 2 | 0（数值是能挣的） |
+| `ehr/medcalc-calc-*` 其余 16 个（叙述病历与 MME） | 28（Child-Pugh、HEART、GCS、MME 各 1，其余各 2） | 每条 1 项 `value-in-tolerance`，共 28 |
+
+子领域：orders 45、documentation 15、chart-review 2、clinical-calc 40。

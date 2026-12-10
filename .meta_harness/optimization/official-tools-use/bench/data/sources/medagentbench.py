@@ -93,6 +93,9 @@ def candidates():
             if not posts:
                 dropped[f"no-order-branch:{task}"] = dropped.get(f"no-order-branch:{task}", 0) + 1
                 continue
+            if task == "task10" and branch == "no-a1c":  # 交代只说「超过一年就重开」，没有结果时该不该开，两种读法
+                dropped["ambiguous-request"] = dropped.get("ambiguous-request", 0) + 1
+                continue
             params["branch"] = branch
             steps = reads + [{"tool": tool, "args": payload} for tool, payload, _ in posts]
             out.append({

@@ -18,6 +18,10 @@ SELECTION_SEED = 20261212
 PER = 2
 NOT_OBSERVATION = {"Estimated Due Date": "date-answer", "Estimated of Conception": "date-answer",
                    "Estimated Gestational Age": "date-answer", "Steroid Conversion Calculator": "dose-conversion"}
+# 标注核出来源答案有争议的行（2026-12-10）：HEART 280 病历只撑得起约 3 分、至多 5 分而不是 6；MME 1052 交代没给换算表，
+# 氢吗啡酮按 5 或 4 换算得 230 或 190；GCS 901 运动反应有两种读法。
+DISPUTED = {"280", "1052", "901"}
+LEFTOVER = re.compile(r"^\s*(Attribute|Possible Options)\s*:")  # 来源病历末尾残留的表单行，会点名要算的项与选项
 MALE = {"man", "male", "gentleman", "boy", "he"}
 FEMALE = {"woman", "female", "lady", "girl", "she"}
 
@@ -83,10 +87,16 @@ def candidates():
             born = world.NOW_T.date().replace(year=world.NOW_T.year - age - 1) + world.dt.timedelta(days=rng.randint(1, 364))
             flowsheet, _ = flowsheets[cid]
             note_file = "patient-note.txt"
+            note = "\n".join(line for line in row["Patient Note"].split("\n") if not LEFTOVER.match(line)).strip()
+            # 只有模板病历把每个输入都直接写出来（MME 例外：换算表交代没给）；其余要从临床叙述里读，数值对不对放 content。
+            facet = "earnable" if row["Note Type"] == "Template" and not row["Calculator Name"].startswith("Morphine") else "content"
             params = {"kind": "medcalc", "mrn": mrn, "flowsheet": flowsheet, "answer": row["Ground Truth Answer"],
-                      "lower": float(row["Lower Limit"]), "upper": float(row["Upper Limit"]), "note": row["Patient Note"],
+                      "lower": float(row["Lower Limit"]), "upper": float(row["Upper Limit"]), "note": note, "value_facet": facet,
                       "note_file": note_file, "calculator": row["Calculator Name"],
                       "patient": {"mrn": mrn, "given": given, "family": family, "gender": gender, "birthDate": born.isoformat()}}
+            if row["Row Number"] in DISPUTED:  # 抽签之后再去掉，留下的各条与原来逐字相同
+                dropped["source-answer-disputed"] = dropped.get("source-answer-disputed", 0) + 1
+                continue
             _, posts = world.reference(store, params)
             text = (f"I've put the note for patient {mrn} in {note_file}. {row['Question'].strip()} "
                     f"Please file the result in the patient's chart under our flowsheet row for it. "
