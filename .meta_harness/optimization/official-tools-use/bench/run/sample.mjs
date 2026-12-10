@@ -148,6 +148,25 @@ try {
     atK = snapped ? checks(stateK) : null,
     atN = checks(state)
   const used = forwarded()
+  // 按路径的读数（问题定义 5.2）：写按状态，金标准里必要的读按业务层对齐。
+  writeFileSync(join(OUT, 'checks-k.json'), JSON.stringify(atK ?? at0))
+  writeFileSync(join(OUT, 'checks-n.json'), JSON.stringify(atN))
+  const pathRead = spawnSync(
+    world.python,
+    [
+      '-I',
+      join(world.cli, '..', '..', 'run', 'path_reading.py'),
+      sample.world.name,
+      world.sampleFile,
+      join(OUT, 'checks-k.json'),
+      join(OUT, 'checks-n.json'),
+      join(OUT, 'forwarded.jsonl'),
+      String(k),
+    ],
+    { encoding: 'utf8' },
+  )
+  const byPath =
+    pathRead.status === 0 ? JSON.parse(pathRead.stdout) : { error: pathRead.stderr.slice(-300) }
   const result = {
     id: sample.id,
     model: opt.model,
@@ -165,6 +184,11 @@ try {
     dN: d(atN),
     requests: used,
     rho: atK === null || used === 0 ? null : (d(atK) - d(atN)) / used,
+    dPathK: byPath.dPathK ?? null,
+    dPathN: byPath.dPathN ?? null,
+    rhoPath:
+      used === 0 || byPath.dPathK === undefined ? null : (byPath.dPathK - byPath.dPathN) / used,
+    pathReading: byPath,
     broke: atN.breakable.filter(c => !c.ok).map(c => c.id),
     unmet: atN.earnable.filter(p => !p.ok).map(p => p.id),
   }

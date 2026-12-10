@@ -144,3 +144,11 @@ def replay(sample, state, workspace, k):
     for step in sample["oracle"]["steps"][:k]:
         _apply(env, step)
     (state / "db.json").write_text(env.tools.db.model_dump_json(), encoding="utf-8")
+
+
+def step_kind(sample, command):
+    """业务工具是读还是写：取 tau2 自己给工具标的类型。"""
+    env = _env(_domain(sample))
+    tool = next((t for t in env.get_tools() if t.name == command), None)
+    kind = str(getattr(getattr(env.tools, command, None), "__tool_type__", "")).lower() if tool else ""
+    return "write" if "write" in kind else "read"
