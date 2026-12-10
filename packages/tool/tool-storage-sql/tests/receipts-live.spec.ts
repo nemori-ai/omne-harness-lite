@@ -11,7 +11,7 @@ import { openStorage } from './windows-composition/storage.ts'
 
 function receipts(root: string, transactionDomain: string): number {
   const file = join(root, 'domains', `${Buffer.from(transactionDomain).toString('hex')}.sqlite`)
-  const db = new DatabaseSync(file, { readOnly: true })
+  const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
   try {
     return (db.prepare('select count(*) as n from _sql_receipt').get() as { n: number }).n
   } finally {

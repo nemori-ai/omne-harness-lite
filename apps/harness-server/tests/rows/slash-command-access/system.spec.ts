@@ -57,9 +57,9 @@ describe('a system command, on the release tree', () => {
           .entries
         expect(entries.filter(entry => entry['kind'] === 'system')).toEqual([
           expect.objectContaining({
-            full: 'omne-official:archive',
+            full: 'omne-official:model',
             whileRunning: 'now',
-            takesEffect: 'now',
+            takesEffect: 'next-request',
           }),
           expect.objectContaining({
             full: 'omne-official:effort',
@@ -69,6 +69,11 @@ describe('a system command, on the release tree', () => {
             takesEffect: 'next-request',
           }),
           expect.objectContaining({
+            full: 'omne-official:permission',
+            whileRunning: 'now',
+            takesEffect: 'now',
+          }),
+          expect.objectContaining({
             full: 'omne-official:loop',
             hint: '<名字 | default>',
             params: [{ name: '名字', candidates: true }],
@@ -76,19 +81,14 @@ describe('a system command, on the release tree', () => {
             takesEffect: 'next-run',
           }),
           expect.objectContaining({
-            full: 'omne-official:model',
-            whileRunning: 'now',
-            takesEffect: 'next-request',
-          }),
-          expect.objectContaining({
-            full: 'omne-official:permission',
-            whileRunning: 'now',
-            takesEffect: 'now',
-          }),
-          expect.objectContaining({
             full: 'omne-official:reload',
             whileRunning: 'now',
             takesEffect: 'next-request',
+          }),
+          expect.objectContaining({
+            full: 'omne-official:archive',
+            whileRunning: 'now',
+            takesEffect: 'now',
           }),
         ])
 

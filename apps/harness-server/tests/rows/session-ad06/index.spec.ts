@@ -7,6 +7,7 @@ import {
   agentMaterialsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { succeed } from '@omne-harness/operation-result'
+import { sessionExecutionStatusKey } from '@omne-harness/session-adapters/cordis'
 import type {
   SessionFaces,
   SessionWorkPrincipals,
@@ -83,6 +84,13 @@ class Materials extends Service {
   }
   readonly read = () => Promise.reject(new Error('not read in this test'))
 }
+
+class ExecutionStatus extends Service {
+  constructor(ctx: Context) {
+    super(ctx, sessionExecutionStatusKey)
+  }
+  readonly read = () => Promise.reject(new Error('not read in this test'))
+}
 class Transactions extends Service {
   constructor(ctx: Context) {
     super(ctx, sessionTransactionsKey)
@@ -129,6 +137,7 @@ async function start(options: {
             standIn('journal-standin', agentJournalKey, Journal),
             standIn('entries-standin', agentJournalEntriesKey, Entries),
             standIn('materials-standin', agentMaterialsKey, Materials),
+            standIn('status-standin', sessionExecutionStatusKey, ExecutionStatus),
           ]
         : []),
       declared(options.consumptionRow ?? sessionAd06Row),
@@ -144,12 +153,14 @@ describe('the session-ad06 row: declaration', () => {
     expect(rowDeclarationOf(sessionAd06Row)).toEqual({
       row: 'session-ad06',
       implementation: 'real',
+      swap: 'implementation',
       manifest: {
         provides: [],
         injects: [
           'sessionWorkPrincipals',
           'session',
           'agentJournal',
+          'sessionExecutionStatus',
           'agentJournalEntries',
           'agentMaterials',
           'sessionTransactions',
@@ -243,7 +254,7 @@ describe('the session-ad06 row: on real Cordis 4.1.0', () => {
     },
   )
   it(
-    'is ACTIVE with its six dependencies, and reads `session` as the coordinator',
+    'is ACTIVE with its seven dependencies, and reads `session` as the coordinator',
     { timeout: 60_000 },
     async () => {
       const callers: unknown[] = []
@@ -266,13 +277,18 @@ describe('the session-ad06 row: on real Cordis 4.1.0', () => {
   )
 
   it(
-    'without the Journal views stays PENDING and names the three keys',
+    'without the Journal views stays PENDING and names the four keys',
     { timeout: 60_000 },
     async () => {
       const tree = await start({ journalViews: false })
       expect(tree.state('session-ad06')).toMatchObject({
         state: 'PENDING',
-        missing: ['agentJournal', 'agentJournalEntries', 'agentMaterials'],
+        missing: [
+          'agentJournal',
+          'sessionExecutionStatus',
+          'agentJournalEntries',
+          'agentMaterials',
+        ],
       })
       expect(
         await consumeSessionToolLog(tree.root, {

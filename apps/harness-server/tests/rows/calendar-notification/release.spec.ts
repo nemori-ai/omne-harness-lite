@@ -140,7 +140,7 @@ describe('the calendar-notification row', () => {
             name => name.startsWith(prefix) && name.endsWith('.sqlite'),
           )
           if (file === undefined) return []
-          const db = new DatabaseSync(join(domains, file), { readOnly: true })
+          const db = new DatabaseSync(join(domains, file), { readOnly: true, timeout: 5000 })
           try {
             return db
               .prepare(

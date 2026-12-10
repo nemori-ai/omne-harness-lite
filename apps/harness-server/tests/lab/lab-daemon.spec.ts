@@ -89,7 +89,10 @@ function owedPileEvents(under: string): Readonly<{ tables: number; owed: number 
   let tables = 0
   for (const entry of readdirSync(under, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.sqlite')) continue
-    const db = new DatabaseSync(join(entry.parentPath, entry.name), { readOnly: true })
+    const db = new DatabaseSync(join(entry.parentPath, entry.name), {
+      readOnly: true,
+      timeout: 5000,
+    })
     try {
       const has = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'canvas_pile_events'").get()
       const rows = has && db.prepare('SELECT count(*) AS n FROM canvas_pile_events').get()

@@ -210,7 +210,7 @@ async function governedTenant(unit?: TenantUnitGate) {
 }
 
 function storedBytes(file: string) {
-  const db = new DatabaseSync(file, { readOnly: true })
+  const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
   try {
     let bytes = 0
     const tables = db

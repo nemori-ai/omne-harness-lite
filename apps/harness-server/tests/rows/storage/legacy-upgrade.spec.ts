@@ -72,7 +72,7 @@ afterEach(async () => {
 
 /** Every row of every table of one database file, as text a comparison can hold. */
 function rowsOf(file: string, where = ''): Map<string, string[]> {
-  const db = new DatabaseSync(file, { readOnly: true })
+  const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
   try {
     const tables = db
       .prepare(
@@ -460,7 +460,7 @@ describe('every table the layout before kept in the tenant database', () => {
   test('every migration the build before recorded is still in the catalogue under the same checksum', () => {
     const ws = workspace()
     const catalog = storageCatalog()
-    const db = new DatabaseSync(tenantFile(ws, textOf(TENANT_A)), { readOnly: true })
+    const db = new DatabaseSync(tenantFile(ws, textOf(TENANT_A)), { readOnly: true, timeout: 5000 })
     const recorded = db.prepare('SELECT owner, id, checksum FROM _sql_migration').all()
     db.close()
     expect(recorded).toHaveLength(38)

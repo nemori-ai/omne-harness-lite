@@ -24,7 +24,7 @@ const PERSON = { kind: 'person' } as const
 function owing(storageRoot: string): unknown[] {
   const domains = join(storageRoot, 'domains')
   for (const file of readdirSync(domains).filter(name => name.endsWith('.sqlite'))) {
-    const db = new DatabaseSync(join(domains, file), { readOnly: true })
+    const db = new DatabaseSync(join(domains, file), { readOnly: true, timeout: 5000 })
     try {
       const has = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'gl_goals'").get()
       if (has !== undefined)

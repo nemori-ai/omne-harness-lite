@@ -106,7 +106,7 @@ describe('query of an identity that is never recalled', () => {
       },
     })
     await control.close({ initiator: 'disposal' })
-    const db = new DatabaseSync(domainFile(), { readOnly: true })
+    const db = new DatabaseSync(domainFile(), { readOnly: true, timeout: 5000 })
     try {
       expect(db.prepare('select count(*) as n from _sql_receipt').all()).toEqual([{ n: 0 }])
     } finally {

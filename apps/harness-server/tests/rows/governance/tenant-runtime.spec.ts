@@ -2158,9 +2158,10 @@ it('lists the settings of a holding whose category exists only in this test, bes
         : `independent/${item.item}`,
     )
   }
-  const tools = w.release.manifest.entries
-    .flatMap(entry => entry.gates.map(gate => `tool/${entry.asset.name}/${gate.id}`))
-    .sort()
+  const gates = w.release.manifest.entries.flatMap(entry =>
+    entry.gates.map(gate => `tool/${entry.asset.name}/${gate.id}`),
+  )
+  const tools = [...gates, 'tool/Web/searchConfiguration'].sort()
   const first = await listed()
   expect(first).toEqual(['gadget/one/enabled', ...tools])
 

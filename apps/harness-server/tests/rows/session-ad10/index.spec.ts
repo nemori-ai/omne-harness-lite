@@ -125,6 +125,7 @@ describe('the session-ad10 row: declaration', () => {
     expect(rowDeclarationOf(sessionAd10Row)).toEqual({
       row: 'session-ad10',
       implementation: 'real',
+      swap: 'rerun',
       manifest: {
         provides: ['sessionEvidence'],
         injects: ['sessionAdoptionSource', 'sessionProductionSource', 'sessionCustodySource'],

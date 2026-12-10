@@ -87,7 +87,7 @@ function cellText(cell: unknown): string {
 }
 
 function cellsHolding(root: string, probe: string): string[] {
-  const db = new DatabaseSync(file(root), { readOnly: true })
+  const db = new DatabaseSync(file(root), { readOnly: true, timeout: 5000 })
   try {
     const tables = db
       .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")

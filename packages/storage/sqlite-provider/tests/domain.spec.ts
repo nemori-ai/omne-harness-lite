@@ -49,7 +49,7 @@ const domainFile = (name: string = DOMAIN): string =>
   join(workspace.storageRoot, 'domains', `${hex(name)}.sqlite`)
 
 function rows(file: string, sql: string): unknown[] {
-  const db = new DatabaseSync(file, { readOnly: true })
+  const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
   try {
     return db.prepare(sql).all()
   } finally {
