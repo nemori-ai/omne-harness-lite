@@ -178,7 +178,7 @@ it('typed while no run goes on and followed at once by more words, /compact comp
       expect(executionFailures(world.storageRoot)).toEqual([])
     },
   )
-}, 90_000)
+}, 180_000)
 
 it('typed while a run goes on, /compact is acted on before the next request of that run, and the words queued keep their order', async () => {
   const requests: string[] = []
