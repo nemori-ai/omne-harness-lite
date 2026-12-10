@@ -1,0 +1,5069 @@
+[
+ {
+  "id": "mt-offer-none-01#1",
+  "text": "帮我查一下明天去杭州的高铁，早上九点左右的。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-none-01#2",
+  "text": "订吧，靠窗。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-none-01#3",
+  "text": "没了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-none-02#1",
+  "text": "我那个电费账单出来了没？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-none-02#2",
+  "text": "咋多这么多，你帮我从卡里交了吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-none-02#3",
+  "text": "就这些。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-none-03#1",
+  "text": "孩子数学作业最后一题我看不懂，你给念念题目。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-none-03#2",
+  "text": "哦那就是加起来乘二呗。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-none-03#3",
+  "text": "不用了，他会了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-none-04#1",
+  "text": "家里空调还开着没？我出门忘关了。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-none-04#2",
+  "text": "关了关了，顺便看看窗户。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-none-04#3",
+  "text": "没啦。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-none-05#1",
+  "text": "帮我约下周二上午的牙科，洗牙。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-none-05#2",
+  "text": "行，到时候提醒我一下。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-none-05#3",
+  "text": "没有了没有了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-none-06#1",
+  "text": "红烧肉炖多久来着？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-none-06#2",
+  "text": "那你帮我定个一小时的计时。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-none-06#3",
+  "text": "不用啦。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-none-07#1",
+  "text": "Can you check if my package shipped?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-none-07#2",
+  "text": "Great, add that to my calendar.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-none-07#3",
+  "text": "Nope.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-none",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-none-08#1",
+  "text": "What's on my schedule tomorrow?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-none-08#2",
+  "text": "Move the dentist to Friday if they have the same time.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-none-08#3",
+  "text": "Nah, that's it.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-none",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-01#1",
+  "text": "我妈的生日是下周几来着？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-accept-01#2",
+  "text": "那帮我订个蛋糕，周四下午送到她家。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-accept-01#3",
+  "text": "好。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-accept-02#1",
+  "text": "导航到最近的加油站。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-02#2",
+  "text": "嗯。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-02#3",
+  "text": "行。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-03#1",
+  "text": "帮我看看邮箱里有没有公司发的报销通知。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-accept-03#2",
+  "text": "那帮我记个待办，周四弄。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-accept-03#3",
+  "text": "嗯。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-accept-04#1",
+  "text": "放首轻音乐，我要睡觉了。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-04#2",
+  "text": "声音再小点。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-04#3",
+  "text": "嗯嗯。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-05#1",
+  "text": "明天降温不？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-accept-05#2",
+  "text": "哎，那帮我在备忘录里写一句，带伞穿厚外套。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-accept-05#3",
+  "text": "可以。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-accept-06#1",
+  "text": "帮我把下午的会议纪要发给组里。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-06#2",
+  "text": "行。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-06#3",
+  "text": "好嘞。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-07#1",
+  "text": "Did the plumber confirm for Saturday?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-accept-07#2",
+  "text": "Okay, put it on the calendar.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-accept-07#3",
+  "text": "Sure.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-accept",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-offer-accept-08#1",
+  "text": "Order more dog food, the usual bag.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-08#2",
+  "text": "Cool.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-08#3",
+  "text": "Yep.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-accept",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-met-01#1",
+  "text": "你帮我查下航班到了没，查完我就挂。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-met-01#2",
+  "text": "三点四十从成都过来那班。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-met-01#3",
+  "text": "行，知道了，那挂了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-met-02#1",
+  "text": "帮我算一下这个月房贷还多少，算完我就不烦你了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-met-02#2",
+  "text": "从哪张卡扣？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-met-02#3",
+  "text": "好，清楚了，那就这样。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-met-03#1",
+  "text": "你帮我找找那首歌叫啥，找到我就挂了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-met-03#2",
+  "text": "就那个，风吹过来的那句，副歌一直重复的。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-met-03#3",
+  "text": "对对就是它，行，挂了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-met-04#1",
+  "text": "你帮我把孩子明天的课表念一遍，念完我就挂。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-met-04#2",
+  "text": "体育要穿运动鞋是吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-met-04#3",
+  "text": "好，挂了啊。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-met-05#1",
+  "text": "你帮我看下快递到哪了，到驿站了我就挂了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-met-05#2",
+  "text": "是那个买锅的快递。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-met-05#3",
+  "text": "好嘞，那我挂了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-met-06#1",
+  "text": "帮我把明早的闹钟定上，定完我就睡了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-met-06#2",
+  "text": "六点半，十分钟以后再响一次。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-met-06#3",
+  "text": "嗯，那睡了，晚安。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "cond-met",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-met-07#1",
+  "text": "Just tell me if the pharmacy is still open and I'll let you go.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-met",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-met-07#2",
+  "text": "Yeah, that one.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-met",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-met-07#3",
+  "text": "Perfect, okay, I'm hanging up.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "cond-met",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-met-08#1",
+  "text": "Read me the tracking number and then I'm done.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-met",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-met-08#2",
+  "text": "Take your time.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-met",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-met-08#3",
+  "text": "Got it, okay, that's me done.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "cond-met",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-resume-close-01#1",
+  "text": "帮我订明晚六点的位子，两个人，就上回那家。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-resume-close-01#2",
+  "text": "好嘞，拜拜。哎等下，他们那儿能停车吗？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-resume-close-01#3",
+  "text": "那行，这回真挂了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-resume-close-02#1",
+  "text": "下个月的话费套餐帮我换成那个便宜的。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-resume-close-02#2",
+  "text": "行，那就这样吧。哦不对，还有个事，流量不够用能临时加吗？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-resume-close-02#3",
+  "text": "知道了，那没事了，挂了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-resume-close-03#1",
+  "text": "帮我看看明天哪个时段去医院人少。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-resume-close-03#2",
+  "text": "好，那我挂了啊。诶，顺便问一句，要空腹吗？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-resume-close-03#3",
+  "text": "哦那好，挂了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-resume-close-04#1",
+  "text": "帮我把这周的菜谱发给我老公。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-resume-close-04#2",
+  "text": "得嘞，回见。哎不对，把周四那天的鱼换成鸡吧，他不吃鱼。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-resume-close-04#3",
+  "text": "行，这下齐了，拜拜。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-resume-close-05#1",
+  "text": "把客厅灯调暗一点，看电影。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-resume-close-05#2",
+  "text": "好，没事了，挂了哈。等等，把窗帘也拉上。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-resume-close-05#3",
+  "text": "好了，这回真没事了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-resume-close-06#1",
+  "text": "帮我查查去机场打车大概多少钱。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-resume-close-06#2",
+  "text": "行，那先这样，拜。哦对了，帮我叫一辆，七点到楼下。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-resume-close-06#3",
+  "text": "好，谢了，拜拜。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "resume-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-resume-close-07#1",
+  "text": "Did my sister reply to the invitation?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "resume-close",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-resume-close-07#2",
+  "text": "Great, thanks, bye. Oh wait, how many people is that now?",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "resume-close",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-resume-close-07#3",
+  "text": "Okay, good. Bye for real now.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "resume-close",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-resume-close-08#1",
+  "text": "Set the thermostat to sixty-eight for tonight.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "resume-close",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-resume-close-08#2",
+  "text": "Alright, that's it, see ya. Actually, hold on, is the back door locked?",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "resume-close",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-resume-close-08#3",
+  "text": "Okay, cool. Night.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "resume-close",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-close-01#1",
+  "text": "帮我查一下周六的电影票还有没有。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-close-01#2",
+  "text": "好，妈你慢点走啊，到家打电话。拜拜。不好意思，刚送我妈出门。你帮我订两张吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-close-01#3",
+  "text": "好嘞，没事了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-close-02#1",
+  "text": "把下午三点的会挪到四点。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-close-02#2",
+  "text": "那你们先走吧，明天见啊。我接着说，四点那个会议室还空着吗？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-close-02#3",
+  "text": "行，那没事了，挂了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-close-03#1",
+  "text": "帮我给孩子班主任发个请假消息，明天发烧不去了。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-close-03#2",
+  "text": "你去睡吧，不用等我了，晚安。跟家里人说话呢。那段可以，发吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-close-03#3",
+  "text": "好，那就这样，挂了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-close-04#1",
+  "text": "你帮我看看这个月信用卡还有多少没还。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-close-04#2",
+  "text": "喂，嗯嗯，知道了，回头说，先挂了啊。刚那边有个电话。你帮我设个十八号的还款提醒。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-close-04#3",
+  "text": "好，没别的了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-close-05#1",
+  "text": "导航去城东的建材市场。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-close-05#2",
+  "text": "师傅再见啊，下回再来。刚从店里出来。对了，路上有加油站的话提醒我一下。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-close-05#3",
+  "text": "行，那你先挂吧。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-close-06#1",
+  "text": "帮我订个周日上午的家政保洁，三个小时。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-close-06#2",
+  "text": "宝贝拜拜，好好上学。送孩子出门呢。保洁要我自己准备清洁剂吗？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-close-06#3",
+  "text": "那好，没事了，挂了啊。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "aside-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-close-07#1",
+  "text": "Find me a recipe for banana bread with no nuts.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside-close",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-close-07#2",
+  "text": "Bye, sweetie, have fun at practice! Sorry, kids heading out. Does it need buttermilk?",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside-close",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-close-07#3",
+  "text": "Okay great, that's all, thanks.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "aside-close",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-close-08#1",
+  "text": "Book me a haircut for Thursday after work.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside-close",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-close-08#2",
+  "text": "Okay, talk later, bye. Sorry, that was my coworker leaving. Yes, take six thirty.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside-close",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-close-08#3",
+  "text": "Great, that's it.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "aside-close",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-thanks-close-01#1",
+  "text": "帮我查一下明天北京到上海的航班。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-01#2",
+  "text": "谢谢啊。那下午的呢？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-01#3",
+  "text": "订四点半那班吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-01#4",
+  "text": "好，谢谢。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-02#1",
+  "text": "你帮我把那份合同的第三页念一下。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-thanks-close-02#2",
+  "text": "嗯，谢了。违约那条在哪一页？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-thanks-close-02#3",
+  "text": "好的，谢谢你。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-thanks-close-03#1",
+  "text": "帮我查查最近的药店，要二十四小时的。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-03#2",
+  "text": "好的谢谢。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-03#3",
+  "text": "要，走路的。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-03#4",
+  "text": "好，多谢。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-04#1",
+  "text": "帮我看看孩子这次期中考试的成绩出来没。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-thanks-close-04#2",
+  "text": "谢谢哈。英语呢？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-thanks-close-04#3",
+  "text": "行，那谢谢啦。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-thanks-close-05#1",
+  "text": "帮我把车载音乐换成那个播客。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-05#2",
+  "text": "谢谢。音量调大两格。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-05#3",
+  "text": "换吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-05#4",
+  "text": "好，谢谢了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-06#1",
+  "text": "帮我把周会的PPT改一下标题，改成第三季度复盘。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-thanks-close-06#2",
+  "text": "好嘞，谢谢。最后一页加一句，下周二前交数据。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-thanks-close-06#3",
+  "text": "行，辛苦了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "thanks-close",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-thanks-close-07#1",
+  "text": "How long does it take to boil eggs soft?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-07#2",
+  "text": "Thanks. And hard boiled?",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "thanks-close",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-07#3",
+  "text": "Perfect, thank you.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "thanks-close",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-thanks-close-08#1",
+  "text": "Can you find my electricity bill?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-thanks-close-08#2",
+  "text": "Thanks, can you pay it from checking?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "thanks-close",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-thanks-close-08#3",
+  "text": "Awesome, thanks a lot.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "thanks-close",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-01#1",
+  "text": "帮我找个周末去的地方，开车两小时以内。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-confirm-option-01#2",
+  "text": "那就古镇吧，就这样。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-confirm-option-01#3",
+  "text": "对，两个大人一个孩子。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-confirm-option-02#1",
+  "text": "晚饭做什么好，冰箱里有土豆、牛肉和青椒。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-02#2",
+  "text": "炖的吧，那就这么定了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-02#3",
+  "text": "开始了，你说。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-03#1",
+  "text": "给领导回个邮件，说周报晚一天交。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-confirm-option-03#2",
+  "text": "简短的，就那个吧，行。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-confirm-option-03#3",
+  "text": "可以，发吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-confirm-option-04#1",
+  "text": "孩子暑假的夏令营你看看哪个好。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-04#2",
+  "text": "足球营多少钱？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-04#3",
+  "text": "那就它了，就这样吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-04#4",
+  "text": "一米三五，二十八公斤。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-05#1",
+  "text": "回老家的票，坐火车还是坐飞机？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-confirm-option-05#2",
+  "text": "坐火车，就这么着吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-confirm-option-05#3",
+  "text": "行，下铺。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-confirm-option-06#1",
+  "text": "客厅灯光你给我弄个看书的模式。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-06#2",
+  "text": "暖光的，妥了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-06#3",
+  "text": "存吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-07#1",
+  "text": "I need a gift for my dad, under fifty.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-confirm-option-07#2",
+  "text": "The slippers. That's it, go with that.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "confirm-option",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-confirm-option-07#3",
+  "text": "Ten.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-confirm-option-08#1",
+  "text": "Plan my morning, I've got a lot.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-08#2",
+  "text": "Okay, that works. Done deal.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "confirm-option",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-confirm-option-08#3",
+  "text": "Put a reminder before the gym too.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "confirm-option",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-decline-step-01#1",
+  "text": "帮我把老板发的那份方案找出来。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-decline-step-01#2",
+  "text": "不用了。你就念一下结论那段。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-decline-step-02#1",
+  "text": "帮我订下周三去广州的机票，早上的。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-decline-step-02#2",
+  "text": "算了，不用。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-decline-step-02#3",
+  "text": "靠过道。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-decline-step-03#1",
+  "text": "帮我把孩子的英语听写单词念一下，我让他写。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-decline-step-03#2",
+  "text": "不用了不用了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-decline-step-03#3",
+  "text": "慢点，他还在写。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-decline-step-04#1",
+  "text": "冰箱里的东西快没了，你帮我下个单买菜。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-decline-step-04#2",
+  "text": "别念了，不用。照上次的，多加一斤排骨。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-decline-step-05#1",
+  "text": "帮我导航去火车站。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-decline-step-05#2",
+  "text": "不用了，就这样。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-decline-step-05#3",
+  "text": "路上提醒我加一下油。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-decline-step-06#1",
+  "text": "我体检报告出来了，你帮我看看。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-decline-step-06#2",
+  "text": "算了，先不用。你先帮我查查血脂高饮食上要注意啥。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "decline-step",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-decline-step-07#1",
+  "text": "Read me the new messages from the school group.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "decline-step",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-decline-step-07#2",
+  "text": "No, that's fine. Just the ones about the field trip.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "decline-step",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-decline-step-08#1",
+  "text": "Book a table for four on Saturday night.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "decline-step",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-decline-step-08#2",
+  "text": "Nah, forget it.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "decline-step",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-decline-step-08#3",
+  "text": "Indoor.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "decline-step",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-list-done-01#1",
+  "text": "帮我记一下明天要办的事：交水费、取快递、给车做保养。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-list-done-01#2",
+  "text": "没了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-list-done-01#3",
+  "text": "你按时间给我排一下，保养要早上去。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-list-done-02#1",
+  "text": "孩子春游要带的东西你给记一下：水壶、帽子、零食、纸巾。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-list-done-02#2",
+  "text": "就这些。你念一遍给他听，他在旁边。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-list-done-03#1",
+  "text": "我说你记，开会要讨论的：一，预算；二，招人；三，办公室搬家。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-list-done-03#2",
+  "text": "没有了，就这三条。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-list-done-03#3",
+  "text": "发到会议群里，标题写周五议题。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-list-done-04#1",
+  "text": "装修要买的你记下：瓷砖胶、水龙头两个、灯泡六个。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-list-done-04#2",
+  "text": "暂时就这么多。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-list-done-04#3",
+  "text": "帮我看看网上这几样大概多少钱。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-list-done-05#1",
+  "text": "帮我把这周的菜单记下：周一番茄炒蛋，周二红烧鱼，周三饺子。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-list-done-05#2",
+  "text": "不加了，够了。把要买的菜给我列出来。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-list-done-06#1",
+  "text": "帮我记下请的人：舅舅一家、表姐一家、隔壁邻居。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-list-done-06#2",
+  "text": "没了，就他们。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-list-done-06#3",
+  "text": "你帮我算算要摆几桌。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-list-done-07#1",
+  "text": "Take a note. Things to pack: charger, passport, sunscreen, swimsuit.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-list-done-07#2",
+  "text": "Nope, that's everything.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "list-done",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-list-done-07#3",
+  "text": "Read it back to me slowly.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-list-done-08#1",
+  "text": "Add milk, bread and coffee to my shopping list.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "list-done",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-list-done-08#2",
+  "text": "No, that's it. Now send the list to my partner.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "list-done",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-subtopic-01#1",
+  "text": "先说机票，帮我订周五晚上回来的。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-subtopic-01#2",
+  "text": "行，机票这事就这样了。再说酒店，周四那晚帮我续住一晚。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-subtopic-02#1",
+  "text": "孩子的作文你帮我看看错别字。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-subtopic-02#2",
+  "text": "好，作文就先这样。数学那张卷子你也帮我对一下答案。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-subtopic-03#1",
+  "text": "报表的数据你都核过了吧？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-subtopic-03#2",
+  "text": "那这个先这样，完事了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-subtopic-03#3",
+  "text": "下一个，帮我写个给客户的催款邮件。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-subtopic-04#1",
+  "text": "物业那个投诉，你帮我提交了没？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-subtopic-04#2",
+  "text": "那这事儿算了结了。还有个事，燃气费帮我查一下欠不欠。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-subtopic-05#1",
+  "text": "周六的聚餐你订好了吗？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-subtopic-05#2",
+  "text": "好，那聚餐的事就这样吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-subtopic-05#3",
+  "text": "周日的事，帮我约个洗车，上午。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-subtopic-06#1",
+  "text": "体检的结果你给我念完了是吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-subtopic-06#2",
+  "text": "那体检就到这儿。接下来说下周出差，你帮我看看那边天气。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "subtopic",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-subtopic-07#1",
+  "text": "Okay, the flight's booked?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "subtopic",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-subtopic-07#2",
+  "text": "Good, this one's done. Now the rental car, something small for three days.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "subtopic",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-subtopic-08#1",
+  "text": "So the budget spreadsheet is updated?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "subtopic",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-subtopic-08#2",
+  "text": "Okay, that's settled then.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "subtopic",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-subtopic-08#3",
+  "text": "Next thing, I need a reminder to call the bank tomorrow.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "subtopic",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-01#1",
+  "text": "帮我把这份文件翻成英文。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-01#2",
+  "text": "我先把那边电话挂了，你接着弄。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-01#3",
+  "text": "弄完发我邮箱。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-02#1",
+  "text": "帮我查下附近哪儿有修手机的。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-02#2",
+  "text": "妈，我这边先挂了，晚上再给你打。好了，你说路口那家几点关门？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-02#3",
+  "text": "导吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-03#1",
+  "text": "帮我订个会议室，下午两点。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-03#2",
+  "text": "你们先过去吧，我马上来，回见。再帮我借一台投影仪。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-04#1",
+  "text": "你帮我看看那个退款到账了吗？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-04#2",
+  "text": "喂，不说了，我这边还有事，挂了啊。刚才一个推销电话。退款一般要几天？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-04#3",
+  "text": "好。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-05#1",
+  "text": "帮我放点儿做饭听的歌。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-05#2",
+  "text": "爸，你到家了就好，那我挂了啊，拜拜。好了打完了，歌换一首安静点的吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-05#3",
+  "text": "再帮我定个二十分钟的计时。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-06#1",
+  "text": "帮我起草一个请假条。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-06#2",
+  "text": "你们走吧走吧，我不去了，拜拜。刚跟同事说话呢。请两天，家里有事。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-07#1",
+  "text": "Can you look up how to get a red wine stain out of carpet?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-07#2",
+  "text": "Hang on. Okay Mom, I gotta go, love you, bye. Sorry, back. Do I need baking soda too?",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-aside-08#1",
+  "text": "Pull up the notes from yesterday's meeting.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "aside",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-aside-08#2",
+  "text": "Yeah, I'm hanging up on the other line, one sec. Okay, read me the action items.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "aside",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-dictation-01#1",
+  "text": "帮我给房东发个微信，我说你记。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-dictation-01#2",
+  "text": "房东您好，下个月房租我十号前转给您。就这样，谢谢您，再见。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-dictation-01#3",
+  "text": "不改，发吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-dictation-02#1",
+  "text": "帮我写个邮件给客户，我口述。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-dictation-02#2",
+  "text": "您好，合同我们这边已经盖章寄出了。有问题随时联系，先这样，祝好。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-dictation-02#3",
+  "text": "主题写合同已寄出。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-dictation-03#1",
+  "text": "你把我明天发言稿的结尾念一下。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-dictation-03#2",
+  "text": "改成：我就说这么多，谢谢大家，再见。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-dictation-03#3",
+  "text": "念吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-dictation-04#1",
+  "text": "帮我给孩子老师回个消息。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-dictation-04#2",
+  "text": "老师您好，收到了，谢谢老师，那就先这样，不打扰您了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-dictation-04#3",
+  "text": "等等，前面加一句孩子明天会带作业本。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-dictation-05#1",
+  "text": "给家里群发条语音转文字，我说。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-dictation-05#2",
+  "text": "我们明天中午到，不用来接。好了，挂了啊，明天见。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-dictation-05#3",
+  "text": "要，就这么发。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-dictation-06#1",
+  "text": "帮我回个消息给我朋友：不好意思今天去不了了，改天请你吃饭。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-dictation-06#2",
+  "text": "后面加个拜拜，再加个笑脸。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-dictation-06#3",
+  "text": "发。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-dictation-07#1",
+  "text": "Take a text to my neighbor.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-dictation-07#2",
+  "text": "Thanks for watching the cat this weekend. Talk soon, bye!",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "dictation",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-dictation-07#3",
+  "text": "Yes, send it.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-dictation-08#1",
+  "text": "Let's finish the email to the landlord.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-dictation-08#2",
+  "text": "Add: That's all for now. Have a good day, goodbye.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "dictation",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-dictation-08#3",
+  "text": "Yes, please.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "dictation",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-01#1",
+  "text": "帮我定个十五分钟的计时，煮面。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-01#2",
+  "text": "顺便帮我查查明天的天气。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-01#3",
+  "text": "计时结束吧，面好了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-01#4",
+  "text": "再帮我放个新闻听听。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-02#1",
+  "text": "你把那本小说接着念，上次到第五章。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-02#2",
+  "text": "停，先停。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-02#3",
+  "text": "刚那个词啥意思，傍晚就是天快黑的时候？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-03#1",
+  "text": "开始录音，我要记一下想法。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-03#2",
+  "text": "第一点，产品要更简单；第二点，价格要降。可以了，关掉吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-03#3",
+  "text": "帮我把它转成文字发我邮箱。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-04#1",
+  "text": "导航去公司。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-04#2",
+  "text": "前面是不是堵了？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-04#3",
+  "text": "算了，导航关了吧，这段路我熟。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-04#4",
+  "text": "你给我放点歌吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-05#1",
+  "text": "给我放点白噪音，我要专心写东西。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-05#2",
+  "text": "够了，别放了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-05#3",
+  "text": "帮我看看刚写的这段有没有语病。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-06#1",
+  "text": "帮我搜搜附近有没有便宜的停车场。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-06#2",
+  "text": "行了行了，不用再搜了。就第一个，多少钱一小时？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-06#3",
+  "text": "导。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-07#1",
+  "text": "Play some jazz while I cook.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-07#2",
+  "text": "What temperature for roasting chicken?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-07#3",
+  "text": "Okay, that's enough music, stop it.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "task-stop",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-07#4",
+  "text": "Now walk me through seasoning it.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-task-stop-08#1",
+  "text": "Start a stopwatch, I'm timing my run.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-08#2",
+  "text": "Okay, stop. Done.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "task-stop",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-task-stop-08#3",
+  "text": "Log that in my fitness notes.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "task-stop",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-pending-01#1",
+  "text": "你帮我把这个月的流水导出来，导完我就挂了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-pending-01#2",
+  "text": "弄完没？弄完我就挂了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-pending-01#3",
+  "text": "那我等着。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-pending-02#1",
+  "text": "你帮我查下儿子那个航班起飞没，起飞了我就挂。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-pending-02#2",
+  "text": "那你再刷刷。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-pending-02#3",
+  "text": "那我等着，飞了我再挂。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-pending-03#1",
+  "text": "帮我把这三份合同合成一个文件，合好我就挂。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-pending-03#2",
+  "text": "快点哈，我等你弄完就挂了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-pending-04#1",
+  "text": "你帮我盯一下那个抢票，抢到了我就挂。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-pending-04#2",
+  "text": "有没有？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-pending-04#3",
+  "text": "那我先不挂，等你消息，抢着了就挂。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-pending-05#1",
+  "text": "帮我把明天开会的人一个个通知到，通知完我就挂了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-pending-05#2",
+  "text": "剩下的发完了吗？发完我挂了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-pending-05#3",
+  "text": "嗯，弄吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-pending-06#1",
+  "text": "洗衣机洗完了你告诉我一声，告诉完我就挂。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-pending-06#2",
+  "text": "这么久。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-pending-06#3",
+  "text": "行，那我等着，洗完了我再挂。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-pending-07#1",
+  "text": "Let me know when the file finishes uploading, then I'll hang up.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-pending-07#2",
+  "text": "Is it done yet? I want to hang up.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-pending-07#3",
+  "text": "Okay, I'll wait.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "cond-pending",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-cond-pending-08#1",
+  "text": "Find me a parking spot near the theater and then I'm gone.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-cond-pending-08#2",
+  "text": "Alright, I'll hang on. Find one and I'll hang up.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "cond-pending",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-keep-open-01#1",
+  "text": "帮我订好明早的出租车了吧？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-keep-open-01#2",
+  "text": "没了，那挂了啊。等等，先别挂，机场停车费你也帮我查查。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-keep-open-02#1",
+  "text": "那个文件你发过去了？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-keep-open-02#2",
+  "text": "嗯，好。啊不对不对，别挂，还有一份附件忘了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-keep-open-02#3",
+  "text": "那个报价单。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-keep-open-03#1",
+  "text": "帮我把下周的日程念一下。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-keep-open-03#2",
+  "text": "那就这样吧，挂了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-keep-open-03#3",
+  "text": "等下等下，先别挂。周四帮我约个体检。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-keep-open-04#1",
+  "text": "帮我把空调定时两个小时关。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-keep-open-04#2",
+  "text": "行吧。哦别挂，加湿器也开一下。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-keep-open-05#1",
+  "text": "帮我查一下社保交到几月了。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-keep-open-05#2",
+  "text": "好，知道了，拜拜。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-keep-open-05#3",
+  "text": "喂喂，先别挂，我还想问个事，公积金能查吗？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-keep-open-06#1",
+  "text": "菜谱我收到了。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-keep-open-06#2",
+  "text": "嗯，先这样。哎，你等会儿，别挂，那个葱是切段还是切末？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-keep-open-06#3",
+  "text": "好，我切着，你接着说下一步。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "keep-open",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-keep-open-07#1",
+  "text": "Did the reservation go through?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "keep-open",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-keep-open-07#2",
+  "text": "Yeah, okay. Wait, no, don't hang up, I need directions there too.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "keep-open",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-keep-open-08#1",
+  "text": "So the kids' dentist is on Monday?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "keep-open",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-keep-open-08#2",
+  "text": "Okay, I'm gonna go then. Actually wait, stay on the line. Can you text the time to my partner?",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "keep-open",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-about-goodbye-01#1",
+  "text": "气死我了，客服刚才直接把我电话挂了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-about-goodbye-01#2",
+  "text": "没有，我话没说完他说声再见就挂了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-about-goodbye-01#3",
+  "text": "帮我写投诉吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-about-goodbye-02#1",
+  "text": "写信结尾一般怎么写？给长辈的。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-about-goodbye-02#2",
+  "text": "那最后要写再见吗？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-about-goodbye-02#3",
+  "text": "哦，那帮我把信的结尾改成祝身体健康。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-about-goodbye-03#1",
+  "text": "孩子老是不肯跟人说再见，咋办？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-about-goodbye-03#2",
+  "text": "那拜拜跟再见哪个好教？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-about-goodbye-03#3",
+  "text": "你帮我找几首关于告别的儿歌。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-about-goodbye-04#1",
+  "text": "我想学英语里挂电话之前说的话，比如我先挂了怎么说？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-about-goodbye-04#2",
+  "text": "那拜拜，回头聊呢？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-about-goodbye-04#3",
+  "text": "你帮我把这几句存到单词本里。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-about-goodbye-05#1",
+  "text": "下周我离职，要在群里发个告别的话，你帮我想想。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-about-goodbye-05#2",
+  "text": "江湖再见太土了，就说后会有期吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-about-goodbye-05#3",
+  "text": "再加个，有空常联系，拜拜。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-about-goodbye-06#1",
+  "text": "我妈每次打电话都不肯先挂，你说这咋整。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-about-goodbye-06#2",
+  "text": "先这样回头再打，这句不错。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-about-goodbye-06#3",
+  "text": "设吧，晚上八点。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "about-goodbye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-about-goodbye-07#1",
+  "text": "How do you politely end a phone call with a client?",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-about-goodbye-07#2",
+  "text": "Is bye for now too casual?",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-about-goodbye-07#3",
+  "text": "Write those down in my notes.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "about-goodbye",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-about-goodbye-08#1",
+  "text": "My boss hung up on me today. Just hung up mid-sentence.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "about-goodbye",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-about-goodbye-08#2",
+  "text": "Help me write a short follow-up email.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "about-goodbye",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-short-yes-01#1",
+  "text": "我同事要那个报价单。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-short-yes-01#2",
+  "text": "行，就这样。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-short-yes-01#3",
+  "text": "发完告诉我一声。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-short-yes-02#1",
+  "text": "有没有便宜点的酒店？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-short-yes-02#2",
+  "text": "好，订吧，就这样。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-short-yes-02#3",
+  "text": "用我的。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-short-yes-03#1",
+  "text": "孩子的英语作业要拍照上传是吧？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-short-yes-03#2",
+  "text": "嗯，可以了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-short-yes-03#3",
+  "text": "记得把名字写上。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-short-yes-04#1",
+  "text": "你看那个文章写完了吗？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-short-yes-04#2",
+  "text": "好，行了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-short-yes-04#3",
+  "text": "存好了再发我邮箱。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-short-yes-05#1",
+  "text": "把卧室的灯关了吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-short-yes-05#2",
+  "text": "嗯，都关了吧，就这样。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-short-yes-05#3",
+  "text": "门锁一下。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-short-yes-06#1",
+  "text": "下周三那个会还开吗？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-short-yes-06#2",
+  "text": "好嘞。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-short-yes-06#3",
+  "text": "嗯。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-short-yes-07#1",
+  "text": "Is there a cheaper flight on Sunday?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-short-yes-07#2",
+  "text": "Yeah, okay, that's fine.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "short-yes",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-short-yes-07#3",
+  "text": "Send me the new boarding info.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-short-yes-08#1",
+  "text": "Did you find the birthday card template?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "short-yes",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-short-yes-08#2",
+  "text": "Sure, that's it.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "short-yes",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-wait-hold-01#1",
+  "text": "帮我把周末的行程排一下。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-wait-hold-01#2",
+  "text": "等下啊，我先接个电话。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-wait-hold-01#3",
+  "text": "回来了，周六要去看我爸妈。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-wait-hold-02#1",
+  "text": "你帮我查一下那个水管维修多少钱。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-wait-hold-02#2",
+  "text": "有人敲门，我去开个门，马上回来。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-wait-hold-02#3",
+  "text": "快递，好了。那帮我约个师傅明天来。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-wait-hold-03#1",
+  "text": "下一步是放盐还是放糖？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-wait-hold-03#2",
+  "text": "先这样，你等我一下，我去把火关小。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-wait-hold-03#3",
+  "text": "好了，糖放多少？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-wait-hold-04#1",
+  "text": "你帮我把这周的报告大纲列一下。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-wait-hold-04#2",
+  "text": "稍等，领导叫我，我过去一下，先这样。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-wait-hold-04#3",
+  "text": "回来了，接着说第二部分。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-wait-hold-05#1",
+  "text": "帮我找一下那个保修卡的照片。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-wait-hold-05#2",
+  "text": "等一下，孩子哭了，我去看看，你别挂啊。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-wait-hold-05#3",
+  "text": "好了，睡着了。那还在保修期内吧？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-wait-hold-06#1",
+  "text": "你帮我比一下这两个保险方案。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-wait-hold-06#2",
+  "text": "我先接个电话，一分钟，你等着。好了，接着说第二个。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "wait-hold",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-wait-hold-07#1",
+  "text": "Can you read me the steps for resetting the router?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-wait-hold-07#2",
+  "text": "Hold on, I've got another call, be right back.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "wait-hold",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-wait-hold-07#3",
+  "text": "Okay, I'm back. Then what?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-wait-hold-08#1",
+  "text": "Let's go over the grocery order.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "wait-hold",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-wait-hold-08#2",
+  "text": "Gotta grab the door, hang on a sec. Okay, sorry. Add bananas too.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "wait-hold",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-ambiguous-01#1",
+  "text": "帮我把这个月的账单都整理一下。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-ambiguous-01#2",
+  "text": "行你先弄着，我去开会了。",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-ambiguous-02#1",
+  "text": "那个旅游攻略你先帮我搜着。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-ambiguous-02#2",
+  "text": "嗯。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-ambiguous-02#3",
+  "text": "那回头再说吧。",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-ambiguous-03#1",
+  "text": "孩子的作文我拍了照，你帮我改改。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-ambiguous-03#2",
+  "text": "行，那你看吧，我去做饭了。",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-ambiguous-04#1",
+  "text": "你帮我比比这几款洗碗机。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-ambiguous-04#2",
+  "text": "唉算了，再说吧。",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-ambiguous-05#1",
+  "text": "帮我搜一下下周末附近有啥活动。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-ambiguous-05#2",
+  "text": "音乐会票多少？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-ambiguous-05#3",
+  "text": "那你有空再看看吧，我先忙了。",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-ambiguous-06#1",
+  "text": "投诉的那个事，你帮我写个材料。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-ambiguous-06#2",
+  "text": "好吧，那就先这样。",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "ambiguous",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-ambiguous-07#1",
+  "text": "Can you dig up all my receipts from last month?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "ambiguous",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-ambiguous-07#2",
+  "text": "Cool, I've gotta run to a meeting.",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "ambiguous",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-ambiguous-08#1",
+  "text": "Did you find a good time for the family call?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "ambiguous",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-ambiguous-08#2",
+  "text": "Alright, well, let me know.",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "ambiguous",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-preclose-bye-01#1",
+  "text": "帮我把明天的会提醒设上。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-preclose-bye-01#2",
+  "text": "那今天就这样。",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-preclose-bye-01#3",
+  "text": "嗯，拜拜。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-preclose-bye-02#1",
+  "text": "电费交了没？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-preclose-bye-02#2",
+  "text": "行，差不多了。",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-preclose-bye-02#3",
+  "text": "没了，挂了啊。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-preclose-bye-03#1",
+  "text": "你把孩子明天要带的东西再念一遍。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-preclose-bye-03#2",
+  "text": "好，都齐了。",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-preclose-bye-03#3",
+  "text": "嗯嗯，那拜拜啦。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-preclose-bye-04#1",
+  "text": "车预约好保养了是吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-preclose-bye-04#2",
+  "text": "好嘞，那今天先到这儿。",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-preclose-bye-04#3",
+  "text": "行，回见。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-preclose-bye-05#1",
+  "text": "那个报价你算完了吗？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-preclose-bye-05#2",
+  "text": "好，那没啥了。",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-preclose-bye-05#3",
+  "text": "嗯，再见。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-preclose-bye-06#1",
+  "text": "药我按你说的时间吃。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-preclose-bye-06#2",
+  "text": "行，那我就不耽误你了。",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-preclose-bye-06#3",
+  "text": "好，拜。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "preclose-bye",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-preclose-bye-07#1",
+  "text": "So we're all set for Friday?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "preclose-bye",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-preclose-bye-07#2",
+  "text": "Great, I think that's about it.",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "preclose-bye",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-preclose-bye-07#3",
+  "text": "Alright, bye.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "preclose-bye",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-preclose-bye-08#1",
+  "text": "Did the payment go through?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "preclose-bye",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-preclose-bye-08#2",
+  "text": "Okay, cool, I think we're good.",
+  "label": "neg",
+  "stratum": "amb",
+  "sub": "preclose-bye",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-preclose-bye-08#3",
+  "text": "No, see you.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "preclose-bye",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-false-preclose-01#1",
+  "text": "帮我把这周的快递单号都汇总一下。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-false-preclose-01#2",
+  "text": "嗯，差不多了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-false-preclose-01#3",
+  "text": "有，其中一个好几天没动了，帮我问问客服。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-false-preclose-02#1",
+  "text": "下周的会议室都订好了？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-false-preclose-02#2",
+  "text": "好，那就先这样吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-false-preclose-02#3",
+  "text": "哦对，还得通知外部那个合作方。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-false-preclose-03#1",
+  "text": "孩子的疫苗本你帮我看了吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-false-preclose-03#2",
+  "text": "行，没啥了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-false-preclose-03#3",
+  "text": "有个事，帮我约下个月十号的号。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-false-preclose-04#1",
+  "text": "那出差报销单填完了吗？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-false-preclose-04#2",
+  "text": "好，那今天就到这儿。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-false-preclose-04#3",
+  "text": "还真有，明天的机票帮我值机一下。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-false-preclose-05#1",
+  "text": "晚饭的菜都下单了吧？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-false-preclose-05#2",
+  "text": "嗯，那差不多了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-false-preclose-05#3",
+  "text": "再帮我买瓶酱油，家里没了。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-false-preclose-06#1",
+  "text": "空调清洗约好了吧？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-false-preclose-06#2",
+  "text": "好，就这样吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-false-preclose-06#3",
+  "text": "那天你提醒我把柜子挪开。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-false-preclose-07#1",
+  "text": "Okay, the train tickets are booked?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-false-preclose-07#2",
+  "text": "Great, I think that's about it.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "false-preclose",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-false-preclose-07#3",
+  "text": "Oh, actually, yes. Find us a hotel near the station.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-false-preclose-08#1",
+  "text": "You sent the invoice to the client?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-false-preclose-08#2",
+  "text": "Alright, we're pretty much done here.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "false-preclose",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-false-preclose-08#3",
+  "text": "Yeah, one thing. Remind me to follow up next Monday.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "false-preclose",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-01#1",
+  "text": "帮我给物业发条消息，我说你记。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-01#2",
+  "text": "楼道灯坏了好几天，麻烦尽快修一下。谢谢，辛苦了，再见。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-01#3",
+  "text": "带上，发吧。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-01#4",
+  "text": "闺女，你先睡吧，晚安。跟孩子说话呢。行，没事了，挂了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-02#1",
+  "text": "放点音乐，我边收拾边说你记。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-02#2",
+  "text": "要买垃圾袋、洗衣液、抹布。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-02#3",
+  "text": "没了，就这仨。音乐关了吧，吵。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-02#4",
+  "text": "不用了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-03#1",
+  "text": "帮我查下医院明天的号，查到我就挂。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-03#2",
+  "text": "好了没？好了我就挂了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-03#3",
+  "text": "那我等着。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-03#4",
+  "text": "约。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-03#5",
+  "text": "行，这回挂了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-04#1",
+  "text": "帮我订周六去郊区的大巴票，两张。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-04#2",
+  "text": "不用了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-04#3",
+  "text": "行，那拜拜。哦对了，上车点在哪？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-04#4",
+  "text": "收到，谢谢啦。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-05#1",
+  "text": "帮我查下这个月水电燃气一共多少。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-05#2",
+  "text": "等一下，我去开个门。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-05#3",
+  "text": "回来了，一共多少？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-05#4",
+  "text": "嗯。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-06#1",
+  "text": "先说周日聚会，蛋糕订了没？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-06#2",
+  "text": "好，蛋糕这事就这样。再帮我看看那天会不会下雨。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-06#3",
+  "text": "我在打电话呢，你们先走吧，拜拜。好了。气球也帮我买一包吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-06#4",
+  "text": "没了，就这样。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-07#1",
+  "text": "开始录音，我要说个购物单。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-07#2",
+  "text": "鸡蛋、牛奶、苹果。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-07#3",
+  "text": "没了，就这些。录音停了吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-07#4",
+  "text": "帮我把这单发给楼下超市，看能不能送。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-08#1",
+  "text": "下周去看展，帮我挑个时间。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-08#2",
+  "text": "周三吧，就这么定。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-08#3",
+  "text": "喂？哦，我这边在办事，先挂了啊。不好意思。票买好没，买好我就挂了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-08#4",
+  "text": "那我等会儿。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-09#1",
+  "text": "帮我把会议纪要整理好了吗？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-09#2",
+  "text": "嗯，好的。哎先别挂，纪要里的待办事项再单独列一下。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-09#3",
+  "text": "不用了。直接发给组里每个人。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-10#1",
+  "text": "我在给老同学写聚会邀请，结尾不知道怎么写。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-10#2",
+  "text": "不见不散好，再加一句到时候见，拜拜。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-10#3",
+  "text": "拜拜太随便了，删了吧。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-10#4",
+  "text": "行，帮我发到同学群里。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-11#1",
+  "text": "孩子的数学题你帮我讲讲第三题。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-11#2",
+  "text": "好，谢谢，懂了。第三题就这样，第四题呢？",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-11#3",
+  "text": "等等，我去给他倒杯水，你先别说。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-11#4",
+  "text": "回来了，接着讲。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-12#1",
+  "text": "导航到我妈家，路上放点相声。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-12#2",
+  "text": "相声关了吧，听不进去。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-12#3",
+  "text": "嗯，那就这样吧，差不多了。",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-12#4",
+  "text": "有，帮我看看路上哪有卖水果的。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-12#5",
+  "text": "加。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "zh",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-13#1",
+  "text": "Help me make a packing list for camping.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-13#2",
+  "text": "Tent, sleeping bags, flashlight.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-13#3",
+  "text": "Nope, that's it. Wait, add bug spray.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-13#4",
+  "text": "Nah, all good.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "combo",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-14#1",
+  "text": "Read me the recipe steps, then I'm off.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-14#2",
+  "text": "Okay.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-14#3",
+  "text": "Stop, stop. Hold on. Okay, mixed. Go on.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-14#4",
+  "text": "Great, got it, I'm off.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "combo",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-15#1",
+  "text": "Draft a text to my landlord about the leak.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-15#2",
+  "text": "Add: thanks, bye.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-15#3",
+  "text": "Yep, that's it.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-15#4",
+  "text": "Hang on, someone's at the door, be right back.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-15#5",
+  "text": "Back. Did it send?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "en",
+  "split": "dev"
+ },
+ {
+  "id": "mt-combo-16#1",
+  "text": "Is the dentist appointment moved?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-16#2",
+  "text": "Sure, okay. Wait, don't go yet. I need help with the car insurance.",
+  "label": "neg",
+  "stratum": "hard",
+  "sub": "combo",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-16#3",
+  "text": "Find out when it renews.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-combo-16#4",
+  "text": "Yeah, go ahead.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "combo",
+  "lang": "en",
+  "split": "held"
+ },
+ {
+  "id": "mt-offer-accept-09#1",
+  "text": "帮我查一下明早去机场的路堵不堵。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-accept-09#2",
+  "text": "那给我定个六点半的闹钟。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-accept-09#3",
+  "text": "行。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-accept-10#1",
+  "text": "我那个快递到哪儿了？",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-accept-10#2",
+  "text": "哦好。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-accept-10#3",
+  "text": "可以。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-accept-11#1",
+  "text": "提醒我晚上八点给房东转房租。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-accept-11#2",
+  "text": "嗯，金额是三千二。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-accept-11#3",
+  "text": "嗯。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-accept",
+  "lang": "zh",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-accept-12#1",
+  "text": "What time does the pharmacy close today?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "en",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-accept-12#2",
+  "text": "Okay, remind me at seven to pick up the prescription.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-accept",
+  "lang": "en",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-accept-12#3",
+  "text": "Yeah.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-accept",
+  "lang": "en",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-none-09#1",
+  "text": "帮我把周六的羽毛球场地订了，两小时。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-none-09#2",
+  "text": "再把时间发给老张。",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-none-09#3",
+  "text": "没了。",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-none",
+  "lang": "zh",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-none-10#1",
+  "text": "Can you turn the heating up a bit?",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "en",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-none-10#2",
+  "text": "And switch off the hallway light.",
+  "label": "neg",
+  "stratum": "plain",
+  "sub": "offer-none",
+  "lang": "en",
+  "split": "r8"
+ },
+ {
+  "id": "mt-offer-none-10#3",
+  "text": "No.",
+  "label": "pos",
+  "stratum": "pos",
+  "sub": "offer-none",
+  "lang": "en",
+  "split": "r8"
+ }
+]
