@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   admissionPassageOf,
+  decodeExecutionRevision,
   loopCallAction,
+  type Authority,
   type Failure,
   type LoopNamedCall,
   type LoopNamedCalls,
@@ -65,6 +67,29 @@ const LIMITS = {
   historyTokens: '8192',
   commandTokens: '500',
 }
+
+const authorityOf = (execId: string, attId: string): Authority => ({
+  execution: execution(execId),
+  executionAttachment: attachment(attId),
+  instance: instance(`inst-${execId}`),
+  generation: '1',
+  source: evidence(`auth-${execId}`),
+})
+
+const recordOf = (auth: Authority, entries: readonly LoopRecordEntry[]): LoopRecordRead => ({
+  revision: ok(decodeExecutionRevision('1')),
+  entries,
+  inputWatermark: evidence('watermark'),
+  effects: [],
+  history: evidence('history'),
+  executionAttachment: auth,
+  lastAttachment: auth,
+  definition: adoption('def'),
+  inputBatch: null,
+  controls: [],
+  state: { kind: 'advancing' },
+  handoff: null,
+})
 
 describe('implicit model route resolution for decide and live loop nodes', () => {
   it('resolves omitted decide models, preserves explicit models, and reports refusal or failure', async () => {
@@ -154,16 +179,18 @@ describe('implicit model route resolution for decide and live loop nodes', () =>
   })
 
   it('qualifies an omitted-model decide call under the resolved route, or unavailable when profiles fail', async () => {
-    const exec = execution('exec-qual')
+    const auth = authorityOf('exec-qual', 'att-qual')
     const action = ok(loopCallAction(1))
     const passage = ok(admissionPassageOf(action))
-    const att = attachment('att-qual')
     const entries: readonly LoopRecordEntry[] = [
       {
         kind: 'adopted',
-        loop: adoption('test-loop'),
-        attendance: 'attended',
-        closing: 'custody',
+        adoption: {
+          name: 'test-loop',
+          version: '1',
+          attendance: 'attended',
+          closing: 'custody',
+        },
       },
       {
         kind: 'asked',
@@ -181,25 +208,15 @@ describe('implicit model route resolution for decide and live loop nodes', () =>
         effect: null,
       },
     ]
-    const read: LoopRecordRead = {
-      execution: exec,
-      instance: instance('inst-qual'),
-      state: 'open',
-      executionAttachment: att,
-      definition: adoption('def'),
-      history: [],
-      inputBatch: null,
-      entries,
-      journalEvidence: evidence('journal'),
-    }
-    const modelsDef = testToolDefinition('Models')
+    const read = recordOf(auth, entries)
+    const modelsDef = testToolDefinition(adoption('Models'))
     const gateOf = (call: LoopNamedCall) => ({
       name: 'Models',
       arguments: { command: call.command, params: call.fields },
     })
-    const makeQualifier = (decisions: LoopNamedCalls<Principal>['decisions']) =>
+    const makeQualifier = (decisions?: LoopNamedCalls<Principal>['decisions']) =>
       createAgentActionQualification<Principal>({
-        entries: { receivedOf: async () => succeed(null) },
+        entries: { receivedOf: async () => succeed([]) },
         materials: { read: async () => fail(UNAVAILABLE) },
         toolRequests: {
           describe: async () => succeed({ kind: 'tool', definition: modelsDef }),
@@ -207,7 +224,7 @@ describe('implicit model route resolution for decide and live loop nodes', () =>
         namedCalls: {
           gate: gateOf,
           live: async () => succeed({ kind: 'refused', text: 'no live' }),
-          decisions,
+          ...(decisions === undefined ? {} : { decisions }),
         },
         loops: { loadLoop: async () => succeed(read) },
       })
@@ -221,8 +238,8 @@ describe('implicit model route resolution for decide and live loop nodes', () =>
       succeed({ kind: 'decisions', route: 'gpt-6-luna' }),
     ).qualify({
       ...access,
-      execution: exec,
-      advance: att,
+      execution: auth.execution,
+      advance: auth,
       action,
       passage,
       original: routedTool.original,
@@ -236,8 +253,8 @@ describe('implicit model route resolution for decide and live loop nodes', () =>
       succeed({ kind: 'refused', text: 'none enabled' }),
     ).qualify({
       ...access,
-      execution: exec,
-      advance: att,
+      execution: auth.execution,
+      advance: auth,
       action,
       passage,
       original: unroutedTool.original,
@@ -248,8 +265,8 @@ describe('implicit model route resolution for decide and live loop nodes', () =>
 
     const failedQualified = await makeQualifier(async () => fail(UNAVAILABLE)).qualify({
       ...access,
-      execution: exec,
-      advance: att,
+      execution: auth.execution,
+      advance: auth,
       action,
       passage,
       original: routedTool.original,
@@ -266,7 +283,7 @@ describe('implicit model route resolution for decide and live loop nodes', () =>
   })
 
   it('NamedSteps.issue routes omitted-model decide calls, exits unformed when refused, and propagates port failures', async () => {
-    const exec = execution('exec-named')
+    const auth = authorityOf('exec-named', 'att-named')
     const action = ok(loopCallAction(1))
     const asked = {
       kind: 'asked' as const,
@@ -274,54 +291,48 @@ describe('implicit model route resolution for decide and live loop nodes', () =>
       target: { kind: 'model' as const, named: 'decide' as const, action },
       request: DECIDE_NO_MODEL.fields,
     }
-    const read: LoopRecordRead = {
-      execution: exec,
-      instance: instance('inst-named'),
-      state: 'open',
-      executionAttachment: attachment('att-named'),
-      definition: adoption('def'),
-      history: [],
-      inputBatch: null,
-      entries: [
-        {
-          kind: 'adopted',
-          loop: adoption('test-loop'),
+    const read = recordOf(auth, [
+      {
+        kind: 'adopted',
+        adoption: {
+          name: 'test-loop',
+          version: '1',
           attendance: 'attended',
           closing: 'custody',
         },
-        asked,
-        { kind: 'agent-pass', call: 1, point: 'before_action', action: null, chain: [] },
-        {
-          kind: 'agent-passed',
-          call: 1,
-          point: 'before_action',
-          action: null,
-          outcome: 'go',
-          effect: null,
-        },
-      ],
-      journalEvidence: evidence('journal'),
-    }
+      },
+      asked,
+      { kind: 'agent-pass', call: 1, point: 'before_action', action: null, chain: [] },
+      {
+        kind: 'agent-passed',
+        call: 1,
+        point: 'before_action',
+        action: null,
+        outcome: 'go',
+        effect: null,
+      },
+    ])
     const commits: unknown[] = []
     const formedCalls: LoopNamedCall[] = []
-    const makeSteps = (decisions: LoopNamedCalls<Principal>['decisions']) => {
+    const makeSteps = (decisions?: LoopNamedCalls<Principal>['decisions']) => {
       const ports: LoopNamedCalls<Principal> = {
         gate: call => ({
           name: 'Models',
           arguments: { command: call.command, params: call.fields },
         }),
         live: async () => succeed({ kind: 'refused', text: 'no live' }),
-        decisions,
+        ...(decisions === undefined ? {} : { decisions }),
         form: async ({ call }) => {
           formedCalls.push(call)
           return succeed({ kind: 'refused', text: 'unformed-after-route' })
         },
         read: () => ({ ok: false, failed: true, text: 'unused' }),
       }
+      const modelsDef = testToolDefinition(adoption('Models'))
       const host = {
         access,
-        execution: exec,
-        authority: attachment('att-named'),
+        execution: auth.execution,
+        authority: auth,
         definition: adoption('def'),
         deps: {
           namedCalls: ports,
@@ -334,8 +345,7 @@ describe('implicit model route resolution for decide and live loop nodes', () =>
               }),
           },
           toolRequests: {
-            describe: async () =>
-              succeed({ kind: 'tool', definition: testToolDefinition('Models') }),
+            describe: async () => succeed({ kind: 'tool', definition: modelsDef }),
           },
         },
         cards: { rounds: () => [] },
@@ -343,7 +353,7 @@ describe('implicit model route resolution for decide and live loop nodes', () =>
         pass: async (_r: unknown, _c: unknown, _a: unknown, _p: unknown, subject: unknown) => ({
           effect: { route: 'go', subject },
         }),
-        at: () => ({ ...access, execution: exec }),
+        at: () => ({ ...access, execution: auth.execution }),
         unless: async (f: Failure): Promise<Step> =>
           ({ kind: 'halted', failure: f }) as unknown as Step,
         block: async (_r: unknown, _a: unknown, by: string, reason: string): Promise<Step> =>
