@@ -9,6 +9,7 @@ import { decodeParameters } from './policy-input.ts'
 export const DEFAULT_COMPACTION_POLICY: CompactionPolicy = Object.freeze({
   triggerPercent: null,
   headroomTokens: null,
+  reloadPercent: '40',
 })
 export type DefaultCompactionOptions = Readonly<{ config?: Partial<CompactionPolicy> }>
 

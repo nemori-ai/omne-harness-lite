@@ -109,7 +109,8 @@ describe('J1: three rounds of one conversation', () => {
     expect(two?.ad04ProjectedRows).toBe(three?.ad04ProjectedRows)
     for (const count of [two, three])
       expect(count?.ad04ProjectedRows).toBe(AD04_ROWS_FOR(NEW_ROWS_PER_ROUND))
-    expect(two?.probeReadCalls).toBe(w.counters.rounds[0]?.probeReadCalls)
+    // The first round keeps the two fixed layers of the session, once: one admitted call more than a round after it.
+    expect(w.counters.rounds[0]?.probeReadCalls).toBe((two?.probeReadCalls ?? 0) + 1)
     expect(three?.probeReadCalls).toBe(two?.probeReadCalls)
   })
 })

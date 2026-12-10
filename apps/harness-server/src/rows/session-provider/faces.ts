@@ -82,9 +82,11 @@ const UNIMPLEMENTED_WORK = {
   claim: unimplemented,
   reload: unimplemented,
   reloadSession: unimplemented,
+  compactSession: unimplemented,
   recordMessage: unimplemented,
   preserveResult: unimplemented,
   completeConsumption: unimplemented,
+  endCompaction: unimplemented,
   completeExternalConsumption: unimplemented,
   bindExternalCall: unimplemented,
   commitDerived: unimplemented,
@@ -96,6 +98,21 @@ const UNIMPLEMENTED_WORK = {
   queryControlOperation: unimplemented,
   retryRun: unimplemented,
 } satisfies Partial<SessionFaces<unknown>['work']>
+
+const UNIMPLEMENTED_MANAGEMENT = {
+  inspectIdle: unimplemented,
+  recordIdle: unimplemented,
+  completeInitialization: unimplemented,
+  change: unimplemented,
+  setResident: unimplemented,
+  recordCommand: unimplemented,
+  requestCompaction: unimplemented,
+  startCompaction: unimplemented,
+  configureAutoArchive: unimplemented,
+  considerAutoArchive: unimplemented,
+  interrupt: unimplemented,
+  freeze: unimplemented,
+} satisfies Partial<SessionFaces<unknown>['management']>
 
 const INTERPRETER = {
   owner: OWNER,
@@ -431,16 +448,7 @@ export function createSessionProviderFaces(
         return succeed({ receipt, state: snapshotOf(input.tenant, input.session, record) })
       })
     },
-    inspectIdle: unimplemented,
-    recordIdle: unimplemented,
-    completeInitialization: unimplemented,
-    change: unimplemented,
-    setResident: unimplemented,
-    recordCommand: unimplemented,
-    configureAutoArchive: unimplemented,
-    considerAutoArchive: unimplemented,
-    interrupt: unimplemented,
-    freeze: unimplemented,
+    ...UNIMPLEMENTED_MANAGEMENT,
   }
 
   const history: SessionFaces<unknown>['history'] = {

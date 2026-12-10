@@ -32,7 +32,7 @@ function source(
 }
 
 describe('the commands the session brings', () => {
-  it('are six in the reserved space, the most used first and archive last, each saying its arguments in words, what it does while a run goes on and when it takes effect', async () => {
+  it('are seven in the reserved space, the most used first and archive last, each saying its arguments in words, what it does while a run goes on and when it takes effect', async () => {
     const { commands } = source()
     expect(commands.space).toBe('omne-official')
     expect(commands.name).toBe('session-commands')
@@ -52,6 +52,7 @@ describe('the commands the session brings', () => {
       ['permission', 'system', [{ name: '模式', candidates: true }], 'now', 'now'],
       ['loop', 'system', [{ name: '名字', candidates: true }], 'now', 'next-run'],
       ['reload', 'system', undefined, 'now', 'next-request'],
+      ['compact', 'system', undefined, 'now', 'next-request'],
       ['archive', 'system', undefined, 'now', 'now'],
     ])
     expect('ok' in listed && listed.ok.find(entry => entry.name === 'permission')?.hint).toBe(
@@ -137,7 +138,11 @@ describe('the commands the session brings', () => {
     expect(await take('reload', 'now')).toEqual({
       ok: { kind: 'invalid', reason: 'it takes no arguments' },
     })
-    for (const name of ['compact', 'toString', '__proto__'])
+    expect(await take('compact', 'now')).toEqual({
+      ok: { kind: 'invalid', reason: 'it takes no arguments' },
+    })
+    expect(asked).toEqual([])
+    for (const name of ['tidy', 'toString', '__proto__'])
       expect(await take(name)).toEqual({ failure: 'not-listed' })
   })
 

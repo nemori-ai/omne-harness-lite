@@ -15,6 +15,7 @@ import {
 } from '@omne-harness/model-contract/provider'
 import { chainBasisOf, chainedOf, dispatchFactOf } from '@omne-harness/model/commands'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
+import { createModelPreparationResources } from '../src/preparation/resources.ts'
 import { withCache } from '../src/cache/record.ts'
 import { callId, fixture, instance, op, proof, request, unbox } from './memory-fixture.ts'
 
@@ -405,6 +406,56 @@ describe('what a request carries of the call it continues', () => {
   it('tells a dispatch the continued call was unreadable when the request says so', () => {
     expect(chainedOf(fixedWith({ ...CHAIN, basis: { kind: 'unreadable' } }), supplier)).toEqual({
       prefix: { kind: 'unreadable' },
+    })
+  })
+
+  describe('what the entry it left can still give', () => {
+    const unused = () => {
+      throw new Error('not asked in these tests')
+    }
+    const resources = (answer: unknown, now?: () => number) =>
+      createModelPreparationResources({
+        commands: reading(answer),
+        bindings: { acquire: unused } as never,
+        supplierOf: unused as never,
+        maxCitedCalls: 8,
+        ...(now === undefined ? {} : { now }),
+      })
+    const asked = { ...access, call: PREVIOUS }
+    const SENT = Date.parse('2026-10-19T00:00:01.000Z')
+
+    it('lives for the longest lifetime of its marks from the moment its request was sent, and tells the input that call reported', async () => {
+      const at = (after: number) =>
+        resources({ ok: [settled()] }, () => SENT + after).continued(asked)
+      expect(await at(0)).toEqual({ ok: { alive: true, inputTokens: '1000', window: null } })
+      expect(await at(299_999)).toEqual({ ok: { alive: true, inputTokens: '1000', window: null } })
+      expect(await at(300_000)).toEqual({ ok: { alive: false, inputTokens: '1000', window: null } })
+    })
+
+    it('cannot tell whether it lives without a clock, a lifetime or the moment it was sent', async () => {
+      const unknown = { ok: { alive: null, inputTokens: '1000', window: null } }
+      expect(await resources({ ok: [settled()] }).continued(asked)).toEqual(unknown)
+      expect(await resources({ ok: [settled()] }, () => Number.NaN).continued(asked)).toEqual(
+        unknown,
+      )
+      const unsent = settled({ instants: { sent: null } } as never)
+      expect(await resources({ ok: [unsent] }, () => SENT).continued(asked)).toEqual(unknown)
+      const unmarked = {
+        ...WIRE,
+        prefix: { ...WIRE.prefix, marks: [{ at: 9, digest: 'b'.repeat(64), lifetime: null }] },
+      }
+      const receipt = { supplier: supplier.adoption, wire: unmarked }
+      const implicit = settled({ materialization: { receipt } } as never)
+      expect(await resources({ ok: [implicit] }, () => SENT).continued(asked)).toEqual(unknown)
+    })
+
+    it('answers nothing for a call that left no record that reads', async () => {
+      for (const answer of [
+        { ok: [] },
+        { failure: { kind: 'denied', action: 'read' } },
+        new Error('down'),
+      ])
+        expect(await resources(answer, () => SENT).continued(asked)).toEqual({ ok: null })
     })
   })
 })

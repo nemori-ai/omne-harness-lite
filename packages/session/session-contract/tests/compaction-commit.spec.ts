@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { judgeMessage } from '@omne-harness/message'
 import {
+  COMPACTION_COMMIT_CLEARS,
   decide,
   projectCompactionCommit,
   reduce,
@@ -8,13 +9,17 @@ import {
   type CommittedBatch,
   type SessionCommand,
 } from '@omne-harness/session-contract'
-import { evidence, operationId } from '@omne-harness/session-contract/testing'
+import { evidence, operationId, succeeded } from '@omne-harness/session-contract/testing'
 import { compactionReads } from '../src/model-view.ts'
 import { fromJsonValue, toJsonValue } from '../src/entries.ts'
 import { open, participation } from './scene.ts'
 
-async function candidate() {
+async function candidate(asked = false) {
   const s = await open()
+  if (asked) {
+    const input = { ...s.base, operation: operationId('ask') }
+    succeeded(await s.commit({ kind: 'requestCompaction', input }), 'ask')
+  }
   const { snapshot, run } = await s.active()
   const rows = s.port.controls.entriesOf(s.base.tenant, s.base.session)
   const context = compactionReads(rows, snapshot, rows.at(-1)!.id)
@@ -75,6 +80,22 @@ async function candidate() {
   const execution = snapshot.executions!.at(-1)!
   return { snapshot, state, execution, joint, batch }
 }
+
+it('consumes the compaction request the session held: the projection clears what replay clears', async () => {
+  const { snapshot, state, execution, batch } = await candidate(true)
+  expect(snapshot.compactionRequest).toBe(operationId('ask'))
+  const full = reduce(snapshot, batch)
+  if (full.kind !== 'reduced') throw new Error(JSON.stringify(full))
+  const next = projectCompactionCommit(state, execution, batch)
+  if (typeof next === 'string') throw new Error(next)
+  expect(COMPACTION_COMMIT_CLEARS).toEqual(['compactionRequest'])
+  const { compactionRequest: _consumed, ...kept } = snapshot
+  expect(full.snapshot).toEqual({
+    ...kept,
+    ...next.state,
+    executions: [...snapshot.executions!.slice(0, -1), next.execution],
+  })
+})
 
 it('the current-state projection equals full replay without changing other Session facts', async () => {
   const { snapshot, state, execution, joint, batch } = await candidate()

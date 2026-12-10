@@ -326,6 +326,7 @@ function compactionPolicyCases(
       assert.equal(subject.policy.configDigest(), subject.policy.configDigest())
       assert.deepEqual(Object.keys(subject.policy.config).sort(), [
         'headroomTokens',
+        'reloadPercent',
         'triggerPercent',
       ])
     }),

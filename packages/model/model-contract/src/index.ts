@@ -169,6 +169,7 @@ export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts'
 export type {
   ModelPreparationLease,
   ModelPreparationResources,
+  ContinuedEntryFacts,
   ModelRequestRules,
   PreparationLineage,
 } from './profile-source.ts'

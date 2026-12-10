@@ -52,6 +52,8 @@ type RetainedCompaction = Readonly<{
   outcome: CompactionOutcome
 }>
 export type ReceivedCompaction = RetainedCompaction & Readonly<{ release: DurableEvidence }>
+/** The compaction service could not be reached; a result not known or a task not settled is not that. */
+type Away = Readonly<{ kind: 'away'; failure: Failure }>
 
 const hash = (text: string) => `sha256:${createHash('sha256').update(text).digest('hex')}`
 const invalid = (field: string, reason: string): Failure => ({ kind: 'invalid', field, reason })
@@ -127,13 +129,18 @@ export async function beginCompaction<P>(
 type Input<P> = Access<P> &
   Readonly<{ execution: AgentExecutionId; state: CompactionState; preparation: ActionId }>
 
+const unreached = (failure: CompactionFailure): Outcome<Away, Failure> =>
+  failure.kind === 'unavailable'
+    ? succeed({ kind: 'away', failure: failureOf(failure) })
+    : fail(failureOf(failure))
+
 async function taskState<P>(
   ports: CompactionConsumerPorts<P>,
   input: Input<P>,
-): Reply<CompactionTaskState> {
+): Reply<CompactionTaskState | Away> {
   const ref = { ...input.state.task, tenant: input.tenant }
   const inspected = await ports.compaction.inspect({ ...input, ref })
-  if ('failure' in inspected) return fail(failureOf(inspected.failure))
+  if ('failure' in inspected) return unreached(inspected.failure)
   if (inspected.ok.kind === 'found') return succeed(inspected.ok.state)
   const frozen = await ports.compactionInputs.read({ ...input, reference: input.state.input })
   if ('failure' in frozen) return frozen
@@ -149,7 +156,7 @@ async function taskState<P>(
   if (hash(compactionRequestText(request)) !== ref.requestDigest)
     return fail(invalid('request', 'original compaction request changed'))
   const admitted = await ports.compaction.admit({ ...input, request })
-  return 'failure' in admitted ? fail(failureOf(admitted.failure)) : admitted
+  return 'failure' in admitted ? unreached(admitted.failure) : admitted
 }
 
 async function retained<P>(
@@ -184,7 +191,7 @@ async function retained<P>(
 async function receive<P>(
   ports: CompactionConsumerPorts<P>,
   input: Input<P>,
-): Reply<RetainedCompaction | Readonly<{ kind: 'pending' }>> {
+): Reply<RetainedCompaction | Readonly<{ kind: 'pending' }> | Away> {
   const mutation = { ...input, operation: operation(input.state, 'received') }
   const existing = await ports.received.query(mutation)
   if ('failure' in existing) return existing
@@ -193,6 +200,7 @@ async function receive<P>(
     return fail(invalid('received', 'compaction custody was excluded'))
   const state = await taskState(ports, input)
   if ('failure' in state) return state
+  if ('kind' in state.ok) return succeed(state.ok)
   if (canonical(state.ok.ref) !== canonical({ ...input.state.task, tenant: input.tenant }))
     return fail(invalid('task', 'provider returned a different task'))
   if (state.ok.phase === 'pending') return succeed({ kind: 'pending' })
@@ -259,10 +267,10 @@ async function record<P>(
 export async function receiveCompaction<P>(
   ports: CompactionConsumerPorts<P>,
   input: Input<P>,
-): Reply<ReceivedCompaction | Readonly<{ kind: 'pending' }>> {
+): Reply<ReceivedCompaction | Readonly<{ kind: 'pending' }> | Away> {
   const received = await receive(ports, input)
   if ('failure' in received) return received
-  if (received.ok.kind === 'pending') return succeed(received.ok)
+  if (received.ok.kind !== 'received') return succeed(received.ok)
   const value = received.ok
   const result: ProducedResult = {
     producer: { kind: 'compaction', task: input.state.task },
@@ -303,18 +311,30 @@ export async function receiveCompaction<P>(
   return 'failure' in released ? released : succeed({ ...value, release: acknowledged.ok.receipt })
 }
 
-export async function cancelCompaction<P>(
+/** Asks the service to cancel the task; its result, cancelled, is received as any other. */
+export async function withdrawCompaction<P>(
   ports: CompactionConsumerPorts<P>,
-  input: Input<P> & Readonly<{ completion: DurableEvidence }>,
+  input: Input<P>,
 ): Reply<void> {
   const cancelled = await ports.compaction.cancel({
     ...input,
     ref: { ...input.state.task, tenant: input.tenant },
     operation: identity(decodeCompactionOperationId(operation(input.state, 'cancel'))),
   })
-  if ('failure' in cancelled) return fail(failureOf(cancelled.failure))
-  const received = await receiveCompaction(ports, input)
+  return 'failure' in cancelled ? fail(failureOf(cancelled.failure)) : succeed(undefined)
+}
+
+export async function cancelCompaction<P>(
+  ports: CompactionConsumerPorts<P>,
+  input: Input<P> & Readonly<{ completion: DurableEvidence }>,
+): Reply<void> {
+  const { completion: _completion, ...plain } = input
+  const withdrawn = await withdrawCompaction(ports, plain)
+  if ('failure' in withdrawn) return withdrawn
+  // The result is received as it is on any other path: the same record, whoever asks for it first.
+  const received = await receiveCompaction(ports, plain)
   if ('failure' in received) return received
+  if (received.ok.kind === 'away') return fail(received.ok.failure)
   if (received.ok.kind === 'pending')
     return fail(invalid('cancel', 'logical cancellation did not settle the task'))
   const result: ProducedResult = {

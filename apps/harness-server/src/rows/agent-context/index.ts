@@ -7,7 +7,10 @@ import {
   createAgentContextPlugin,
   MODEL_PREPARATION_RESOURCES,
 } from '@omne-harness/agent-context/cordis'
-import { modelRequestPreparationKey } from '@omne-harness/model-cordis-contract/cordis'
+import {
+  modelProfilesKey,
+  modelRequestPreparationKey,
+} from '@omne-harness/model-cordis-contract/cordis'
 import {
   contextHolderSourcesKey,
   requestContextKey,
@@ -57,6 +60,7 @@ export const agentContextRow = defineRow({
       contextHolderSourcesKey,
       modelRequestPreparationKey,
       MODEL_PREPARATION_RESOURCES,
+      modelProfilesKey,
       agentAdoptionsKey,
       agentCompactionInputsKey,
     ],

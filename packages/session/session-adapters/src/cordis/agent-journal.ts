@@ -414,9 +414,8 @@ function kindsOf(scratch: Scratch): ParticipationKind[] {
         kinds.push('custody')
         break
       case 'completeConsumption':
+      case 'endCompaction':
         kinds.push('processed')
-        break
-      default:
         break
     }
   return kinds

@@ -35,6 +35,7 @@
 - `ContextLimits` · `profile.d.ts`
 - `ContextWindow` · `root.d.ts`
 - `ContinuedCall` · `cache-account.d.ts`
+- `ContinuedEntryFacts` · `profile-source.d.ts`
 - `ControlState` · `result.d.ts`
 - `CostLookupState` · `cost-lookup.d.ts`
 - `CredentialLayer` · `root.d.ts`
@@ -1842,7 +1843,7 @@ export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPo
 export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { assembledContent, GENERATION_OUTPUTS, GENERATION_PARAMETERS, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
-export type { ModelPreparationLease, ModelPreparationResources, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
+export type { ModelPreparationLease, ModelPreparationResources, ContinuedEntryFacts, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
 export type * from './diagnostics.ts';
 export { decodeProviderName } from './provider-name.ts';
 export { MODEL_IDENTITY_MAX_LENGTH, MODEL_IDENTITY_PREFIXES, compareOutputCursors, decodeDispatchId, decodeModelCallId, decodeModelDiagnosticCursor, decodeModelDiagnosticId, decodeModelInstanceId, decodeModelOperationId, decodeOutputCursor, decodeResultVersion, decodeRevision, } from './identity-values.ts';
@@ -2441,6 +2442,7 @@ export interface ModelRequestRules {
         profile: ModelProfile<'llm'>;
         supplier: Supplier;
         assembled: AssembledContent;
+        unfinished?: true;
     }>): Outcome<Readonly<{
         parameters: readonly ParameterAdoption[];
         representation: MeterRepresentation;
@@ -2477,11 +2479,19 @@ export type PreparationLineage = Readonly<{
         call: ModelCallId;
     }>[];
 }>;
+export type ContinuedEntryFacts = Readonly<{
+    alive: boolean | null;
+    inputTokens: string | null;
+    window: string | null;
+}>;
 export interface ModelPreparationResources<P> {
     acquire(input: Access<P> & Readonly<{
         profile: ModelProfile<'llm'>;
         lineage?: PreparationLineage;
     }>): Reply<ModelPreparationLease>;
+    continued(input: Access<P> & Readonly<{
+        call: ModelCallId;
+    }>): Reply<ContinuedEntryFacts | null>;
 }
 export interface ModelContentAuthority<P> {
     check(input: Access<P> & Readonly<{

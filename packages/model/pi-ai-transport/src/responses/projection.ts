@@ -60,6 +60,7 @@ export type ResponsesProjectionInput = Readonly<{
   replayOff: boolean
   resent: ReadonlySet<ChatMessageId>
   media: MediaView
+  unfinished?: boolean
 }>
 
 type Images = {
@@ -216,7 +217,8 @@ function conversation(
   flushImages(built)
   const orphan = built.pending.values().next()
   if (orphan.done !== true) return invalid(orphan.value, 'orphan-tool-call')
-  if (built.last === 'assistant' && !input.record.accepts.endsWithAssistant)
+  const judged = input.unfinished !== true && !input.record.accepts.endsWithAssistant
+  if (built.last === 'assistant' && judged)
     return unsupported(`/messages/${input.messages.length - 1}`, input.adapter)
   return { ok: built }
 }

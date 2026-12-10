@@ -104,6 +104,14 @@ const ENTRIES: readonly CommandEntry[] = Object.freeze([
   },
   {
     space: RESERVED_SPACE,
+    name: 'compact',
+    kind: 'system',
+    title: '压缩这段会话此前的对话',
+    whileRunning: 'now',
+    takesEffect: 'next-request',
+  },
+  {
+    space: RESERVED_SPACE,
     name: 'archive',
     kind: 'system',
     title: '归档这段会话；在跑的一轮随之取消',
@@ -178,6 +186,10 @@ function takers<P>(ports: SessionCommandPorts<P>): Readonly<Record<string, Take<
     async reload({ asker, naming }) {
       if (naming.args.trim() !== '') return invalid('it takes no arguments')
       return operation(asker, 'reload-session', { controlId: controlOf(naming) })
+    },
+    async compact({ asker, naming }) {
+      if (naming.args.trim() !== '') return invalid('it takes no arguments')
+      return operation(asker, 'compact-session', { controlId: controlOf(naming) })
     },
     async loop({ asker, naming }) {
       const name = naming.args.trim()

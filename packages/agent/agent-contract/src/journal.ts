@@ -1,4 +1,5 @@
 import type { PreparedCompactionCommit } from './compaction.ts'
+import type { CompactionSource } from './compaction-ending.ts'
 import type { ToolOperationRef } from '@omne-harness/tool-contract'
 import type { Message } from '@omne-harness/message'
 import type { InputBatch, PendingCall, ProducedResult, Reply } from './evaluation.ts'
@@ -57,7 +58,13 @@ export type CallerCommit =
       result: ProducedResult
       consumption: ConsumptionId
       completion: DurableEvidence
+      compaction?: UnadoptedCompaction
     }>
+export type UnadoptedCompaction = Readonly<{
+  ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit'
+  calledFor: CompactionSource
+  reason: string
+}>
 export type EffectIntent = Readonly<{
   action: ActionId
   pending: PendingCall
@@ -137,6 +144,7 @@ export type InputProvenance = Readonly<{
   background?: Readonly<{ call: string; ended: string }>
   live?: LoopData
   said?: LoopData
+  asks?: 'compaction'
 }>
 export type SourceReachAnswer = 'unreachable' | 'waiting'
 export interface AgentJournalReading<P> {

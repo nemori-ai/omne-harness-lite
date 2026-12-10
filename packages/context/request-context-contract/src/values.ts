@@ -127,12 +127,16 @@ export type AssemblyInput<P> = Readonly<{
   inputs: NewInputBatch
   adopted: AdoptedRequestFact | null
   transition: TransitionEvidence | null
+  compactionRequested?: true
+  continuedEntry?: import('./compaction-verdict.js').ContinuedEntry
   promptContributions: PromptContributionSet | null
   assembleContext: AssemblyContext
   selection: SelectedModel
   tools: readonly ToolAdoption[]
   conditions: ConditionsEvidence
   previous: PreviousPreparation | null
+  compactionEntered?: true
+  asksNothing?: true
   alterations: readonly AlterationEvidence[]
   beforeModelCall: readonly PassageRef[] | null
 }>
@@ -144,6 +148,8 @@ export type InputGroups<P> = Readonly<{
     inputs: NewInputBatch
     adopted: AdoptedRequestFact | null
     transition: TransitionEvidence | null
+    compactionRequested?: true
+    continuedEntry?: import('./compaction-verdict.js').ContinuedEntry
   }>
   prompt: Readonly<{
     promptContributions: PromptContributionSet | null
@@ -154,6 +160,9 @@ export type InputGroups<P> = Readonly<{
   control: Readonly<{
     conditions: ConditionsEvidence
     previous: PreviousPreparation | null
+    /** A compaction was run for this request already, adopted or not. */
+    compactionEntered?: true
+    asksNothing?: true
     alterations: readonly AlterationEvidence[]
     beforeModelCall: readonly PassageRef[] | null
   }>
@@ -230,6 +239,7 @@ export type Coverage = Readonly<{
     recipient: string
     parametersDigest: string
     replay: 'on' | 'off'
+    sent?: Readonly<{ route: string; parameters: readonly M.Parameter[]; window: string }>
   }>
   tools: Readonly<{ direct: readonly string[]; programmatic: readonly string[]; digest: string }>
   conditions: ConditionsEvidence
@@ -350,7 +360,10 @@ export type AssemblyOutcome =
   | Readonly<{ kind: 'candidate-fixable'; candidate: RequestCandidate }>
   | Readonly<{
       kind: 'needs-compaction'
+      calledFor: import('./compaction-verdict.js').CompactionSource
       candidate: RequestCandidate
+      continued?: import('./layers-basis.js').FixedLayers
+      previousModel?: import('./previous-model.js').PreviousModel
       goals: readonly Readonly<{
         metric: M.BudgetCheck['metric']
         relation: 'at-most'

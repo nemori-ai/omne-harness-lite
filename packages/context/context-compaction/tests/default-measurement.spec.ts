@@ -26,6 +26,7 @@ function fixture(options: { measure?: ModelInputMeter['measure']; releaseFailure
   const measurements: Parameters<ModelInputMeter['measure']>[0][] = []
   let releases = 0
   const resources: ModelPreparationResources<string> = {
+    continued: async () => ({ ok: null }),
     acquire: async input => {
       acquisitions.push(input)
       return succeed({

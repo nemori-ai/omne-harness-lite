@@ -38,6 +38,15 @@ const PROFILES_AWAY = Object.freeze({
   }),
 } as const)
 
+/** The moment of the clock of Model in milliseconds; not a number while the clock is away or cannot be read. */
+function millisOf(clock: Readonly<{ now(): string }> | undefined): number {
+  try {
+    return clock === undefined ? Number.NaN : Date.parse(clock.now())
+  } catch {
+    return Number.NaN
+  }
+}
+
 const plugin: Plugin.Object = {
   name: 'model-request-preparation',
   inject: [modelCommandsKey, modelTokenizersKey],
@@ -74,6 +83,7 @@ const plugin: Plugin.Object = {
       bindings: chatBindingsOf(bindings),
       supplierOf,
       readFacts: commands => qualifyingReads(commands, access => reader.qualifyRead(access)),
+      now: () => millisOf(ctx.get(modelClockKey, false)),
     })
     await ctx.plugin(preparation.plugin, { maxCitedCalls: config.maxCitedCalls })
   },

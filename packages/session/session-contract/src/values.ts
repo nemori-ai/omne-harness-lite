@@ -45,6 +45,11 @@ export type ResidentSegment = Readonly<{
 }>
 export type ResidentSegmentSource = Readonly<{ category: string; name: string; digest: string }>
 export type AdoptionNote = Readonly<{ kind: 'kept' | 'waiting'; reason: string }>
+export type CompactionEnded = Readonly<{
+  ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit'
+  calledFor: 'budget' | 'requested' | 'before-prefix-change'
+  reason: string
+}>
 export type SessionFrozen = Readonly<{
   cause: 'tool-shape-lost'
   capability: string
@@ -510,6 +515,7 @@ export type WorkSnapshot = Readonly<{
   taken?: readonly InputId[]
   unanswered?: readonly InputId[]
   awaitingPerson?: true
+  compactionRequest?: SessionOperationId
   backgroundPlaceholders?: readonly ConsumptionId[]
   /** The calls in the background, with their short numbers; the last number given so far. */
   backgroundCalls?: readonly BackgroundCallRecord[]

@@ -56,6 +56,7 @@ export type MessagesProjectionInput = Readonly<{
   replayOff: boolean
   resent: ReadonlySet<ChatMessageId>
   media: MediaView
+  unfinished?: boolean
 }>
 
 type Built = {
@@ -151,7 +152,8 @@ export function projectMessages(
   const orphan = built.pending.values().next()
   if (orphan.done !== true) return invalid(orphan.value, 'orphan-tool-call')
   const last = built.turns.at(-1)
-  if (last?.role === 'assistant' && !input.record.accepts.endsWithAssistant)
+  const judged = input.unfinished !== true && !input.record.accepts.endsWithAssistant
+  if (last?.role === 'assistant' && judged)
     return unsupported(`/messages/${input.messages.length - 1}`, input.adapter)
   const tools = toolsJson(input, named.ok)
   if (!('ok' in tools)) return tools

@@ -156,7 +156,24 @@ describe('prepare', () => {
       const needs = okOf(await prepared(compact))
       expect(needs.kind).toBe('needs-compaction')
       expect(needs.state.kind).toBe('string')
+      // Over the trigger line: the preparation says it compacts for the budget.
+      expect(needs).toMatchObject({ calledFor: 'budget' })
     })
+  })
+
+  it('compacts for the person when the conditions say a request is held, however small the input', async () => {
+    const w = await createWorld()
+    const base = w.prepareInput()
+    const asked = {
+      ...base,
+      conditions: { ...base.conditions, compactionRequested: true as const },
+    }
+    expect(okOf(await w.requests.prepare(base)).kind).toBe('assembled')
+    const needs = okOf(await w.requests.prepare(asked))
+    expect(needs).toMatchObject({ kind: 'needs-compaction', calledFor: 'requested' })
+    // The preparation after a compaction has had its one: the request counts as consumed.
+    const after = okOf(await w.requests.prepare({ ...asked, afterCompaction: true }))
+    expect(after.kind).toBe('assembled')
   })
 
   it('declares continues in the second round when the first request is the fixed adoption', async () => {
@@ -358,6 +375,19 @@ describe('the groups that Request Context reads', () => {
       ).toEqual([])
       const broken = { ...memento.conditions, segments: 'kept' }
       expect(readMemento(saveMemento({ ...memento, conditions: broken as never }))).toBeNull()
+      // A compaction request the conditions said is part of the request saved: it reads back, or the resume finds another request.
+      const asked = { ...memento.conditions, compactionRequested: true as const }
+      const back = readMemento(saveMemento({ ...memento, conditions: asked }))
+      expect(back?.conditions).toEqual(asked)
+      expect(readMemento(saveMemento(memento))?.conditions).not.toHaveProperty(
+        'compactionRequested',
+      )
+      const wrong = { ...memento.conditions, compactionRequested: 'yes' }
+      expect(readMemento(saveMemento({ ...memento, conditions: wrong as never }))).toBeNull()
+      // That the request asks nothing is part of it too: the preparation resumed after the compaction is measured the same way.
+      expect(readMemento(saveMemento({ ...memento, asksNothing: true }))?.asksNothing).toBe(true)
+      expect(readMemento(saveMemento(memento))).not.toHaveProperty('asksNothing')
+      expect(readMemento(saveMemento({ ...memento, asksNothing: 'yes' as never }))).toBeNull()
     })
 
     it('a definition without sections still gets the resident segments', async () => {
@@ -700,9 +730,9 @@ describe('failures', () => {
 })
 
 describe('compaction assessment and resume', () => {
-  async function planned(options: WorldOptions = {}) {
+  async function planned(options: WorldOptions = {}, asked: { asksNothing?: true } = {}) {
     const w = await createWorld({ meter: meterBy(500), ...options })
-    const original = okOf(await prepared(w))
+    const original = okOf(await prepared(w, asked))
     if (original.kind !== 'needs-compaction') throw new Error('expected compaction')
     const frozen = okOf(await w.compactionInputs.read({ ...w.access, reference: original.input }))
     const task = {
@@ -907,6 +937,36 @@ describe('compaction assessment and resume', () => {
     expect(result.purpose).toBe(original.purpose)
     expect(result.input.messages).toEqual([assessment.message])
     expect(w.frozen).toHaveLength(1)
+  })
+
+  it('plans the candidate of a preparation that asks nothing as unfinished, at first and when it is resumed', async () => {
+    const plain = await createWorld()
+    okOf(await prepared(plain))
+    expect(plain.f.preparation.calls().flatMap(call => call.unfinished)).not.toContain(true)
+    const { w, original } = await planned({}, { asksNothing: true })
+    const whole = (calls: ReturnType<typeof w.f.preparation.calls>) =>
+      calls.filter(call => call.assembled.some(each => each.messages.length > 0))
+    expect(whole(w.f.preparation.calls()).map(call => call.unfinished)).toEqual([[true]])
+    const before = w.f.preparation.calls().length
+    await w.requests.resume({
+      ...w.access,
+      advance: authority(),
+      original,
+      transition: evidence('committed'),
+      history: HEAD,
+      selection: w.selection,
+    })
+    const resumed = whole(w.f.preparation.calls().slice(before))
+    expect(resumed.length).toBeGreaterThan(0)
+    expect(resumed.flatMap(call => call.unfinished)).not.toContain(false)
+  })
+
+  it('plans what a compaction leaves as unfinished, whatever the request asked', async () => {
+    const { w, assessment } = await planned()
+    const before = w.f.preparation.calls().length
+    await w.requests.assessCompaction(assessment)
+    const assessed = w.f.preparation.calls().slice(before)
+    expect(assessed.map(call => call.unfinished)).toEqual([[true]])
   })
 
   it('rejects a substituted original request memento before resume', async () => {

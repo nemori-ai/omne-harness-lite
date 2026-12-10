@@ -14,6 +14,7 @@ import {
   createSessionCallControlPlugin,
   LIVE_CALL_SOURCE,
   LIVE_TRACE_SOURCE,
+  COMPACTION_REQUEST_SOURCE,
 } from '@omne-harness/session-adapters/cordis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
@@ -128,6 +129,7 @@ describe('the call control plugin registers the sources and provides their admis
       BACKGROUND_STOP_SOURCE,
       LIVE_CALL_SOURCE,
       LIVE_TRACE_SOURCE,
+      COMPACTION_REQUEST_SOURCE,
     ]
     for (const declared of derived)
       expect(sources.official(declared.name)).toEqual({ kind: 'registered', declaration: declared })
@@ -143,7 +145,14 @@ describe('the call control plugin registers the sources and provides their admis
       declaration: BACKGROUND_STOP_SOURCE,
       subject: SESSION,
     })
+    // The input that opens a run that only compacts is the session's own, and it always wakes.
+    expect(COMPACTION_REQUEST_SOURCE).toMatchObject({ name: 'session.compaction', wake: 'always' })
+    expect(root.get(sessionDerivedInputsKey)?.admission('compaction-request')).toEqual({
+      declaration: COMPACTION_REQUEST_SOURCE,
+      subject: SESSION,
+    })
     await fiber.dispose()
+    expect(sources.official(COMPACTION_REQUEST_SOURCE.name)).toEqual({ kind: 'absent' })
     expect(sources.official(BACKGROUND_OUTCOME_SOURCE.name)).toEqual({ kind: 'absent' })
     expect(sources.official(BACKGROUND_STOP_SOURCE.name)).toEqual({ kind: 'absent' })
     expect(sources.official(LIVE_CALL_SOURCE.name)).toEqual({ kind: 'absent' })

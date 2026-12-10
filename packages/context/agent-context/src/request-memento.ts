@@ -17,6 +17,7 @@ export type RequestMemento = Readonly<{
   inputs: InputBatch
   conditions: RuntimeConditions
   definition: Adoption | null
+  asksNothing?: true
 }>
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -47,10 +48,15 @@ function segments(value: unknown): NonNullable<RuntimeConditions['segments']> | 
   return out
 }
 
+/** A flag that is there as `true` or not at all: whether it is set, or null where it is anything else. */
+const flag = (value: unknown): boolean | null =>
+  value === undefined ? false : value === true ? true : null
+
 function conditions(value: unknown): RuntimeConditions | null {
   if (!record(value) || !record(value.progression) || !Array.isArray(value.bindings)) return null
   const kept = segments(value.segments)
-  if (kept === null) return null
+  const asked = flag(value.compactionRequested)
+  if (kept === null || asked === null) return null
   const source = judgeEvidence(value.source)
   const configuration = judgeAdoption(value.configuration)
   const model = judgeAdoption(value.model)
@@ -76,6 +82,7 @@ function conditions(value: unknown): RuntimeConditions | null {
     progression: { kind, basis: basis.ok },
     bindings: bindings.flatMap(v => ('ok' in v ? [v.ok] : [])),
     segments: kept,
+    ...(asked ? { compactionRequested: true as const } : {}),
   }
 }
 
@@ -101,12 +108,15 @@ export function readMemento(state: Preparation['state']): RequestMemento | null 
   const inputs = batch(value.inputs)
   const control = conditions(value.conditions)
   const definition = value.definition === null ? { ok: null } : judgeAdoption(value.definition)
-  if (inputs === null || control === null || 'failure' in definition) return null
+  const nothing = flag(value.asksNothing)
+  if (inputs === null || control === null || 'failure' in definition || nothing === null)
+    return null
   return {
     schema: value.schema,
     scope: value.scope,
     inputs,
     conditions: control,
     definition: definition.ok,
+    ...(nothing ? { asksNothing: true as const } : {}),
   }
 }

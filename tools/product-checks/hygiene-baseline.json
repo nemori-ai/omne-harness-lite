@@ -74,7 +74,7 @@
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1020,
-      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1483,
+      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1482,
       "packages/session/session-adapters/src/cordis/context-holder.ts": 1146,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
       "packages/session/session-adapters/src/testing/factory.ts": 1107,
@@ -102,7 +102,7 @@
       },
       "apps/harness-server/src/rows/session-provider/faces.ts": {
         "count": 1,
-        "longest": 304
+        "longest": 295
       },
       "apps/harness-server/src/rows/tool-hitl/bridge.ts": {
         "count": 1,
@@ -170,7 +170,7 @@
       },
       "packages/context/agent-context/src/requests.ts": {
         "count": 1,
-        "longest": 405
+        "longest": 387
       },
       "packages/context/request-context-contract/src/testing/history-source.ts": {
         "count": 1,
@@ -182,7 +182,7 @@
       },
       "packages/context/request-context/src/registry.ts": {
         "count": 1,
-        "longest": 216
+        "longest": 181
       },
       "packages/context/runtime-context-contract/src/testing/memory-holder.ts": {
         "count": 1,
@@ -514,7 +514,7 @@
       },
       "packages/session/session/src/advance.ts": {
         "count": 1,
-        "longest": 473
+        "longest": 456
       },
       "packages/session/session/src/command.ts": {
         "count": 1,

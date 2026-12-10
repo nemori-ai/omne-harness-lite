@@ -154,6 +154,8 @@ export type ModelPreparationPluginOptions = Readonly<{
   supplierOf: SupplierPort<unknown>
   /** How the assembly reads the facts of earlier calls, for one that qualifies every reader. */
   readFacts?: (commands: ModelCommands<unknown>) => Pick<ModelCommands<unknown>, 'dispatches'>
+  /** The present moment in milliseconds, read at each ask; absent or not a number: no entry is told alive or expired. */
+  now?: () => number
 }>
 
 export type ModelRequestPreparationPluginClass = {
@@ -165,6 +167,7 @@ export type ModelRequestPreparationPluginClass = {
 type Reads = Pick<ModelCommands<unknown>, 'dispatches'>
 type Live = { current: ModelPreparationResources<unknown> | null; reads?: Reads | null }
 type Acquire = ModelPreparationResources<unknown>['acquire']
+type Continued = ModelPreparationResources<unknown>['continued']
 
 class ModelPreparationResourcesLocal extends ModelPreparationResourcesService<unknown> {
   private readonly leases: ModelPreparationResources<unknown>
@@ -176,6 +179,10 @@ class ModelPreparationResourcesLocal extends ModelPreparationResourcesService<un
 
   acquire(...args: Parameters<Acquire>): ReturnType<Acquire> {
     return this.leases.acquire(...args)
+  }
+
+  continued(...args: Parameters<Continued>): ReturnType<Continued> {
+    return this.leases.continued(...args)
   }
 }
 
@@ -225,6 +232,7 @@ function createPluginClass(
         bindings: options.bindings,
         supplierOf: options.supplierOf,
         maxCitedCalls: settings.maxCitedCalls,
+        ...(options.now === undefined ? {} : { now: options.now }),
       })
       this.prepare = prepareOver
       live.current = resources
@@ -244,6 +252,10 @@ function gate(live: Live): ModelPreparationResources<unknown> {
     async acquire(input) {
       const resources = live.current
       return resources === null ? { failure: PLUGIN_GONE } : resources.acquire(input)
+    },
+    async continued(input) {
+      const resources = live.current
+      return resources === null ? { failure: PLUGIN_GONE } : resources.continued(input)
     },
   }
 }

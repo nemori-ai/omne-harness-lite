@@ -4,6 +4,7 @@ import * as testing from '@omne-harness/session-contract/testing'
 
 it('exports exactly the declared root runtime surface', () => {
   expect(Object.keys(session).sort()).toEqual([
+    'COMPACTION_COMMIT_CLEARS',
     'CONTEXT_SCOPE_KINDS',
     'DEFAULT_SESSION_INTAKE_LIMITS',
     'EMPTY_AUTHORIZATIONS',
@@ -51,6 +52,7 @@ it('exports exactly the declared root runtime surface', () => {
     'commandInput',
     'commitWithinBudget',
     'committedBindings',
+    'compactionAfterTerminal',
     'compactionCallChangeOf',
     'compactionContextForView',
     'consumptionIdOf',
@@ -96,6 +98,7 @@ it('exports exactly the declared root runtime surface', () => {
     'isDeferredFact',
     'judgeAdvance',
     'judgeBackgroundOutcome',
+    'judgeCompactionRequest',
     'judgeCompletion',
     'judgeForkPoint',
     'judgeIdle',

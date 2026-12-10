@@ -39,6 +39,7 @@
 - `BeforeIntakeRegistry` · `before-intake.d.ts`
 - `BoundedClose` · `values.d.ts`
 - `BudgetTerms` · `input-sources.d.ts`
+- `COMPACTION_COMMIT_CLEARS` · `compaction-commit.d.ts`
 - `CONTEXT_SCOPE_KINDS` · `context-scopes.d.ts`
 - `CallBinding` · `values.d.ts`
 - `CallRegistrationView` · `call-registration.d.ts`
@@ -50,6 +51,9 @@
 - `CommittedBinding` · `committed-bindings.d.ts`
 - `CompactionCommitState` · `compaction-commit.d.ts`
 - `CompactionContextRead` · `faces.d.ts`
+- `CompactionRequestAnswer` · `compaction-request.d.ts`
+- `CompactionRequestOutcome` · `faces.d.ts`
+- `CompactionRequestQuestion` · `compaction-request.d.ts`
 - `Completion` · `faces.d.ts`
 - `CompletionJudgment` · `judgments.d.ts`
 - `ConsumerRef` · 包 `@omne-harness/exchange-refs`
@@ -386,6 +390,7 @@
 - `commandInput` · `input-sources.d.ts`
 - `commitWithinBudget` · `input-sources.d.ts`
 - `committedBindings` · `committed-bindings.d.ts`
+- `compactionAfterTerminal` · `compaction-request.d.ts`
 - `compactionCallChangeOf` · `work-entry-state.d.ts`
 - `compactionContextForView` · `model-view.d.ts`
 - `consumptionIdOf` · `decide-results.d.ts`
@@ -431,6 +436,7 @@
 - `isDeferredFact` · `history-values.d.ts`
 - `judgeAdvance` · `judgments.d.ts`
 - `judgeBackgroundOutcome` · `background-outcome.d.ts`
+- `judgeCompactionRequest` · `compaction-request.d.ts`
 - `judgeCompletion` · `judgments.d.ts`
 - `judgeForkPoint` · `fork.d.ts`
 - `judgeIdle` · `judgments.d.ts`
@@ -1177,6 +1183,9 @@ import { type CommittedBatch, type DecideReads, type Decision } from './judgment
 import type { SessionCommand } from './ports.ts';
 import type { RunExecution, WorkSnapshot } from './values.ts';
 export type CompactionCommitState = Pick<WorkSnapshot, 'tenant' | 'session' | 'lifecycle' | 'run' | 'revision' | 'source' | 'interpreter'>;
+export declare const COMPACTION_COMMIT_CLEARS: readonly [
+    "compactionRequest"
+];
 export declare function decideCompactionCommit(state: CompactionCommitState, command: Extract<SessionCommand, {
     kind: 'commitDerived';
 }>, reads: Pick<DecideReads, 'compaction' | 'compactionEpoch'>, protectedEntries: readonly string[]): Decision;
@@ -1184,6 +1193,63 @@ export declare function projectCompactionCommit(state: CompactionCommitState, ex
     state: CompactionCommitState;
     execution: RunExecution;
 }> | string;
+```
+
+## 声明文件 `compaction-input.d.ts`
+
+```ts
+import type { InputId, SessionId, SessionOperationId } from './identity.ts';
+export declare const compactionRequestOf: (session: SessionId, request: SessionOperationId) => {
+    kind: string;
+    session: SessionId;
+    request: SessionOperationId;
+};
+export declare const compactionInputId: (session: SessionId, request: SessionOperationId) => InputId;
+```
+
+## 声明文件 `compaction-request.d.ts`
+
+```ts
+import type { SessionId, SessionOperationId } from './identity.ts';
+import { type InputSourceName, type IntakeTerms } from './input-sources.ts';
+import type { RoutedInput } from './values.ts';
+import { type Decision } from './judgments.ts';
+import type { SessionCommand } from './ports.ts';
+import type { WorkSnapshot } from './values.ts';
+export type CompactionRequestQuestion = Readonly<{
+    eligible: boolean;
+    replayed: boolean;
+    standing: 'open' | 'archived' | 'frozen';
+    pending: boolean;
+    run: 'none' | 'running' | 'ending';
+}>;
+export type CompactionRequestAnswer = Readonly<{
+    kind: 'accepted';
+    starts: 'compact-only-run' | 'before-next-request' | 'after-this-run';
+}> | Readonly<{
+    kind: 'already';
+}> | Readonly<{
+    kind: 'recalled';
+}> | Readonly<{
+    kind: 'refused';
+    as: 'absent' | 'reload-in-this-standing';
+}>;
+export declare function judgeCompactionRequest(question: CompactionRequestQuestion): CompactionRequestAnswer;
+export declare function compactionAfterTerminal(held: Readonly<{
+    pending: boolean;
+    standing: CompactionRequestQuestion['standing'];
+}>): 'compact-only-run' | 'nothing';
+export declare function decideCompactionEnd(snapshot: WorkSnapshot, command: Extract<SessionCommand, {
+    kind: 'endCompaction';
+}>): Decision;
+type Ordinary = Extract<RoutedInput, {
+    kind: 'ordinary';
+}>;
+export declare function compactionRequestInput(session: SessionId, request: SessionOperationId, source: InputSourceName): Ordinary;
+export declare function decideCompactionStart(snapshot: WorkSnapshot, command: Extract<SessionCommand, {
+    kind: 'startCompaction';
+}>, terms: IntakeTerms | undefined): Decision;
+export {};
 ```
 
 ## 声明文件 `context-scopes.d.ts`
@@ -1680,7 +1746,7 @@ import type { JsonValue } from '@omne-harness/json-text';
 import { type TenantId, type WorkspaceId } from '@omne-harness/legal-identity';
 import type { Message } from '@omne-harness/message';
 import type { Adoption, AgentInstanceRef, AttemptId, ConsumptionId, DurableEvidence, InitialBatch, InputId, RunId, SessionId, SessionOperationId, TodoItemId } from './identity.ts';
-import type { BoundedClose, ModelProvenance, InitializationResult, Participation, RecoveryTask, RunCallRecord, RunEnd, RunStanding, RunTerminal, SessionCreation, ResidentAdoption, ResidentSegment, ResidentTool, DeclarationChange, SessionTree, AutoArchivePolicy, IdleObservation, ControlProgress, ContextScopeBinding, CallBinding, ProducedResult, ProducerRef, InputBatch, Waiting, ExecutionRef, BackgroundDisposition, AdoptionNote } from './values.ts';
+import type { BoundedClose, ModelProvenance, InitializationResult, Participation, RecoveryTask, RunCallRecord, RunEnd, RunStanding, RunTerminal, SessionCreation, ResidentAdoption, ResidentSegment, ResidentTool, DeclarationChange, SessionTree, AutoArchivePolicy, IdleObservation, ControlProgress, ContextScopeBinding, CallBinding, ProducedResult, ProducerRef, InputBatch, Waiting, ExecutionRef, BackgroundDisposition, AdoptionNote, CompactionEnded } from './values.ts';
 import type { EntryClass, HistoryEntry } from './faces.ts';
 import type { AdmittedSource } from './input-sources.ts';
 import type { EncodedEntry } from './judgments.ts';
@@ -1867,6 +1933,12 @@ export type SessionEntry = Readonly<{
     kind: 'session.adoption-noted';
     note: AdoptionNote;
 }> | Readonly<{
+    kind: 'session.compaction-requested';
+    request: SessionOperationId;
+}> | Readonly<{
+    kind: 'session.compaction-ended';
+    ended: CompactionEnded;
+}> | Readonly<{
     kind: 'session.child-recorded';
     child: SessionId;
     basis: DurableEvidence;
@@ -2039,7 +2111,7 @@ export declare function expandHistoryEntries(rows: readonly HistoryEntry[], crea
 ```ts
 import type { BackgroundCallResolution, BackgroundCallView } from './background-calls.ts';
 import type { ArchiveCollapse } from './call-control.ts';
-import type { ContextScopeBinding } from './values.ts';
+import type { CompactionEnded, ContextScopeBinding } from './values.ts';
 import type { RelationToReference } from './directory-relation.ts';
 import type { SessionCallBinding } from './call-settlement.ts';
 import type { TodoMutationReceipt, TodoPage, TodoPageCursor } from './todos.ts';
@@ -2137,6 +2209,17 @@ export type ReloadOutcome = Readonly<{
 }> | Readonly<{
     kind: 'handed-over';
     receipt: CommitReceipt;
+}>;
+export type CompactionRequestOutcome = Readonly<{
+    kind: 'accepted';
+    starts: 'compact-only-run' | 'before-next-request' | 'after-this-run';
+    receipt: CommitReceipt;
+}> | Readonly<{
+    kind: 'recalled';
+    receipt: CommitReceipt;
+}> | Readonly<{
+    kind: 'already';
+    request: SessionOperationId;
 }>;
 export type StartedRun = Readonly<{
     receipt: CommitReceipt;
@@ -2251,6 +2334,7 @@ export interface SessionWork<P> {
         advance: AdvanceRef | null;
     }>>;
     reloadSession(input: Mutation<P>): Reply<ReloadOutcome>;
+    compactSession(input: Mutation<P>): Reply<CompactionRequestOutcome>;
     recordMessage(input: Mutation<P> & Readonly<{
         participation: Participation;
         value: AdmittedMessage | DeliveredInputs;
@@ -2265,6 +2349,11 @@ export interface SessionWork<P> {
         participation: Participation;
         completion: Completion;
     }>): Reply<DurableEvidence>;
+    endCompaction(input: Mutation<P> & Readonly<{
+        participation: Participation;
+        ended: CompactionEnded;
+        completion: DurableEvidence;
+    }>): Reply<CommitReceipt>;
     completeExternalConsumption(input: Mutation<P> & Readonly<{
         expected: SessionRevision;
         qualification: DurableEvidence;
@@ -2358,6 +2447,10 @@ export interface SessionManagement<P> {
         name: string;
         args: string;
         acceptId: string;
+    }>): Reply<CommitReceipt>;
+    requestCompaction(input: Mutation<P>): Reply<CommitReceipt>;
+    startCompaction(input: Mutation<P> & Readonly<{
+        request: SessionOperationId;
     }>): Reply<CommitReceipt>;
     configureAutoArchive(input: Mutation<P> & Readonly<{
         policy: AutoArchivePolicy;
@@ -2908,7 +3001,8 @@ export type { Adoption, AdvanceRef, AgentInstanceRef, AttemptId, BatchId, Consum
 export { advanceAnswerOf, startAnswerOf } from './start-answer.ts';
 export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.ts';
 export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, SelectedDrb, WorkspaceAttachment, } from './values.ts';
-export type { AdmittedMessage, DeliveredInputs, CommitReceipt, InputWithdrawal, CompactionContextRead, Completion, EntryClass, ExternalCompletion, HistoryEntry, HistoryPage, ModelViewBasis, ForkPointRead, ModelViewRead, ModelViewRow, OperationResolution, PendingReason, ProducerFact, ReleasedScope, Reply, ResidentReference, SessionDirectory, SessionFaces, SessionFailure, SessionHistory, ArchivedBy, SessionListFilter, SessionListItem, SessionListPage, SessionListRelation, UnarchivedLifecycle, SessionManagement, SessionReconciliation, SessionWork, StartAdoption, NotedStart, ReloadOutcome, StartedRun, } from './faces.ts';
+export type { AdmittedMessage, DeliveredInputs, CommitReceipt, InputWithdrawal, CompactionContextRead, Completion, EntryClass, ExternalCompletion, HistoryEntry, HistoryPage, ModelViewBasis, ForkPointRead, ModelViewRead, ModelViewRow, OperationResolution, PendingReason, ProducerFact, ReleasedScope, Reply, ResidentReference, SessionDirectory, SessionFaces, SessionFailure, SessionHistory, ArchivedBy, SessionListFilter, SessionListItem, SessionListPage, SessionListRelation, UnarchivedLifecycle, SessionManagement, SessionReconciliation, SessionWork, StartAdoption, NotedStart, ReloadOutcome, CompactionRequestOutcome, StartedRun, } from './faces.ts';
+export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequestAnswer, type CompactionRequestQuestion, } from './compaction-request.ts';
 export { INGRESS_FAMILIES, deriveDriveOperation, deriveIngressOperation, deriveSessionOperation, ingressOperations, withdrawalOf, type DriveOperationElements, type IngressFamily, type IngressOperations, type SessionOperationElements, } from './operations.ts';
 export type { ControlOperationResolution, SavedModelSelection, SessionCallLookup, SessionCallTerminal, SessionControlAnswer, SessionControlReceipt, SessionModelSelection, SessionRunLookup, } from './control-values.ts';
 export type { SessionEntriesBoundary, SessionEntriesChannel, SessionEntriesInterpretation, SessionEntriesItem, SessionEntriesObservation, SessionEntriesProgress, SessionEntriesReceipt, SessionEntriesStart, SessionLogCommitObservation, SessionLogReceipt, } from './interpretation-values.ts';
@@ -2928,7 +3022,7 @@ export { batchCallKeys, reduce } from './reduce.ts';
 export { consumptionIdOf } from './decide-results.ts';
 export { judgeSourceReach, type SourceReach, type SourceReachQuestion } from './source-reach.ts';
 export { foldLive, type LiveFold, type LiveFrameFact } from './live-fold.ts';
-export { decideCompactionCommit, projectCompactionCommit, type CompactionCommitState, } from './compaction-commit.ts';
+export { decideCompactionCommit, projectCompactionCommit, COMPACTION_COMMIT_CLEARS, type CompactionCommitState, } from './compaction-commit.ts';
 export { expandHistoryEntries, SESSION_ENTRY_KINDS } from './entries.ts';
 export { CONTEXT_SCOPE_KINDS, contextScopeOf, contextScopesOf, type SessionContextScope, } from './context-scopes.ts';
 export { projectSessionLog, type SessionLogObservation, type SessionLogConsequence, } from './projection.ts';
@@ -3193,7 +3287,7 @@ export type InputSourceRegistry = InputSources & Readonly<{
 }>;
 export declare function checkedDeclaration(declaration: InputSourceDeclaration): InputSourceDeclaration;
 export declare function createInputSourceRegistry(): InputSourceRegistry;
-export type DerivedInputKind = 'background-outcome' | 'background-stop' | 'live-call' | 'live-trace';
+export type DerivedInputKind = 'background-outcome' | 'background-stop' | 'live-call' | 'live-trace' | 'compaction-request';
 export type DerivedAdmission = Readonly<{
     declaration: InputSourceDeclaration;
     subject: IntakeSubject;
@@ -3916,6 +4010,10 @@ export type SessionOperationElements = Readonly<{
     first: InputId;
     predecessor: RunId | null;
 }> | Readonly<{
+    kind: 'compaction-start';
+    session: SessionId;
+    request: SessionOperationId;
+}> | Readonly<{
     kind: 'adoption-note';
     session: SessionId;
     first: InputId;
@@ -4287,7 +4385,7 @@ export type SessionBlockDeclaration = Readonly<{
     consumers: readonly ('model' | 'coordinator')[];
     schema: Adoption;
 }>;
-export type MutationName = 'addTodo' | 'removeTodo' | 'markTodoComplete' | 'accept' | 'withdrawInput' | 'startRun' | 'claim' | 'reload' | 'recordMessage' | 'preserveResult' | 'completeConsumption' | 'completeExternalConsumption' | 'bindExternalCall' | 'commitDerived' | 'release' | 'control' | 'finishRun' | 'create' | 'completeInitialization' | 'change' | 'setResident' | 'recordCommand' | 'configureAutoArchive' | 'considerAutoArchive' | 'recordIdle' | 'interrupt' | 'cancelRun' | 'stopCall' | 'retryRun' | 'freeze' | 'receive';
+export type MutationName = 'addTodo' | 'removeTodo' | 'markTodoComplete' | 'accept' | 'withdrawInput' | 'startRun' | 'claim' | 'reload' | 'recordMessage' | 'preserveResult' | 'completeConsumption' | 'completeExternalConsumption' | 'bindExternalCall' | 'commitDerived' | 'release' | 'control' | 'finishRun' | 'create' | 'completeInitialization' | 'change' | 'setResident' | 'recordCommand' | 'requestCompaction' | 'startCompaction' | 'endCompaction' | 'configureAutoArchive' | 'considerAutoArchive' | 'recordIdle' | 'interrupt' | 'cancelRun' | 'stopCall' | 'retryRun' | 'freeze' | 'receive';
 export type Mutations = Pick<SessionWork<never> & SessionManagement<never> & SessionReconciliation<never>, MutationName>;
 export type SessionCommand = {
     readonly [K in MutationName]: Readonly<{
@@ -4654,8 +4752,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1086cd00c056c2819268d2c9110ce173ea211d51d95a9f9eac11bd4e9e57e2d0";
-export declare const SESSION_RELEASE_DIGEST = "sha256:1086cd00c056c2819268d2c9110ce173ea211d51d95a9f9eac11bd4e9e57e2d0";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:b1689bb91bc97be99652e13fc6177f82e4f26ec05f023cd506f223b908a78fc1";
+export declare const SESSION_RELEASE_DIGEST = "sha256:b1689bb91bc97be99652e13fc6177f82e4f26ec05f023cd506f223b908a78fc1";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5322,6 +5420,7 @@ export declare const TESTING_SOURCES: Readonly<{
     quiet: InputSourceName;
     outcome: InputSourceName;
     stop: InputSourceName;
+    compaction: InputSourceName;
     live: InputSourceName;
     trace: InputSourceName;
 }>;
@@ -5590,6 +5689,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         taken?: readonly InputId[];
         unanswered?: readonly InputId[];
         awaitingPerson?: true;
+        compactionRequest?: SessionOperationId;
         backgroundPlaceholders?: readonly import("./identity.ts").ConsumptionId[];
         backgroundCalls?: readonly import("./background-calls.ts").BackgroundCallRecord[];
         backgroundOrdinal?: number;
@@ -5837,6 +5937,11 @@ export type ResidentSegmentSource = Readonly<{
 }>;
 export type AdoptionNote = Readonly<{
     kind: 'kept' | 'waiting';
+    reason: string;
+}>;
+export type CompactionEnded = Readonly<{
+    ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
+    calledFor: 'budget' | 'requested' | 'before-prefix-change';
     reason: string;
 }>;
 export type SessionFrozen = Readonly<{
@@ -6397,6 +6502,7 @@ export type WorkSnapshot = Readonly<{
     taken?: readonly InputId[];
     unanswered?: readonly InputId[];
     awaitingPerson?: true;
+    compactionRequest?: SessionOperationId;
     backgroundPlaceholders?: readonly ConsumptionId[];
     backgroundCalls?: readonly BackgroundCallRecord[];
     backgroundOrdinal?: number;

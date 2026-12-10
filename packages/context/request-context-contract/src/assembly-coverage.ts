@@ -51,6 +51,11 @@ export function assemblyCoverage(
       recipient: `${input.selection.recipient.route}/${input.selection.recipient.model}`,
       parametersDigest: digest(input.selection.parameters),
       replay: input.selection.replay,
+      sent: {
+        route: input.selection.recipient.route,
+        parameters: input.selection.parameters.map(parameter => parameter.applied),
+        window: String(input.selection.profile.definition.context.window.provided),
+      },
     },
     tools: {
       direct: prepared.declarations.direct.map(t => t.name),

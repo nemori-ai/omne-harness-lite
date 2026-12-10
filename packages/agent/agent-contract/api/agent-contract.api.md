@@ -99,6 +99,8 @@
 - `CommandReceipt` · `execution.d.ts`
 - `CompactionAssessment` · `request.d.ts`
 - `CompactionContinues` · `compaction.d.ts`
+- `CompactionDisposition` · `compaction-ending.d.ts`
+- `CompactionEnding` · `compaction-ending.d.ts`
 - `CompactionFailure` · `compaction.d.ts`
 - `CompactionFrame` · `compaction.d.ts`
 - `CompactionHandoff` · `compaction.d.ts`
@@ -114,6 +116,7 @@
 - `CompactionReply` · `compaction.d.ts`
 - `CompactionRequest` · `compaction.d.ts`
 - `CompactionResultIdentity` · `compaction.d.ts`
+- `CompactionSource` · `compaction-ending.d.ts`
 - `CompactionState` · `request.d.ts`
 - `CompactionTarget` · `compaction.d.ts`
 - `CompactionTaskId` · `identity.d.ts`
@@ -397,6 +400,7 @@
 - `ToolAcceptance` · `evaluation.d.ts`
 - `ToolReceptionTarget` · `receiving.d.ts`
 - `ToolReceptionTargets` · `receiving.d.ts`
+- `UnadoptedCompaction` · `journal.d.ts`
 - `UnavailabilityPolicy` · `extensions.d.ts`
 - `UtcInstantText` · `identity.d.ts`
 - `VisibleHistoryEntry` · `compaction.d.ts`
@@ -420,6 +424,7 @@
 - `cardRequestOf` · `judge-output.d.ts`
 - `checkLoopExpression` · `loop-expression.d.ts`
 - `checkLoopGraph` · `loop-definition.d.ts`
+- `compactionDisposition` · `compaction-ending.d.ts`
 - `compactionGeneration` · `compaction.d.ts`
 - `compactionInputText` · `compaction.d.ts`
 - `compactionRequestText` · `compaction.d.ts`
@@ -647,6 +652,18 @@ export declare function decodeCompactionTaskRef(text: string): Outcome<Compactio
 export declare function decodeCompactionHandoff(text: string): Outcome<CompactionHandoff, StructureFailure>;
 export declare function decodeCompactionOutcome(text: string): Outcome<CompactionOutcome, StructureFailure>;
 export declare function judgeNeededCompaction(value: unknown): Outcome<NeededCompaction, StructureFailure>;
+```
+
+## 声明文件 `compaction-ending.d.ts`
+
+```ts
+export type CompactionSource = 'budget' | 'requested' | 'before-prefix-change';
+export type CompactionEnding = 'adopted' | 'nothing-to-compact' | 'failed' | 'cancelled' | 'unavailable' | 'unknown' | 'adoption-refused';
+export type CompactionDisposition = Readonly<{
+    next: 'prepare-again' | 'go-on' | 'end-cannot-fit' | 'end-compaction-failed' | 'as-controlled' | 'retry' | 'cancel-then-go-on' | 'recall' | 'record-refusal' | 'record-refusal-then-go-on';
+    note: 'compacted' | 'nothing-to-compact' | 'failed' | null;
+}>;
+export declare function compactionDisposition(source: CompactionSource, ending: CompactionEnding): CompactionDisposition;
 ```
 
 ## 声明文件 `compaction.d.ts`
@@ -1305,6 +1322,7 @@ export type RuntimeConditions = Readonly<{
     context: DurableEvidence;
     bindings: readonly Adoption[];
     segments?: readonly ResidentSegmentText[];
+    compactionRequested?: true;
 }>;
 export type ResidentSegmentText = Readonly<{
     key: string;
@@ -2228,6 +2246,8 @@ export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference
 export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, isLoopDetachAction, loopCallAction, loopDetachAction, loopLiveAction, loopReadAction, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
 export type * from './evaluation.ts';
 export type * from './compaction.ts';
+export type * from './compaction-ending.ts';
+export { compactionDisposition } from './compaction-ending.ts';
 export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, } from './compaction.ts';
 export { acceptanceIn } from './snapshot.ts';
 export { encodeCompactionRequest, decodeCompactionRequest, encodeCompactionInput, decodeCompactionInput, encodeCompactionTaskState, decodeCompactionTaskState, encodeCompactionTaskRef, decodeCompactionTaskRef, decodeCompactionHandoff, decodeCompactionOutcome, } from './compaction-codec.ts';
@@ -2262,6 +2282,7 @@ export { definitionImpact, definitionPlaces, type DefinitionFacts, type Resident
 
 ```ts
 import type { PreparedCompactionCommit } from './compaction.ts';
+import type { CompactionSource } from './compaction-ending.ts';
 import type { ToolOperationRef } from '@omne-harness/tool-contract';
 import type { Message } from '@omne-harness/message';
 import type { InputBatch, PendingCall, ProducedResult, Reply } from './evaluation.ts';
@@ -2290,6 +2311,12 @@ export type CallerCommit = Readonly<{
     result: ProducedResult;
     consumption: ConsumptionId;
     completion: DurableEvidence;
+    compaction?: UnadoptedCompaction;
+}>;
+export type UnadoptedCompaction = Readonly<{
+    ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
+    calledFor: CompactionSource;
+    reason: string;
 }>;
 export type EffectIntent = Readonly<{
     action: ActionId;
@@ -2390,6 +2417,7 @@ export type InputProvenance = Readonly<{
     }>;
     live?: LoopData;
     said?: LoopData;
+    asks?: 'compaction';
 }>;
 export type SourceReachAnswer = 'unreachable' | 'waiting';
 export interface AgentJournalReading<P> {
@@ -4946,6 +4974,7 @@ import type { CompactionInputRef, CompactionResultIdentity, CompactionTaskIdenti
 import type { CompactionMessage } from '@omne-harness/message';
 import type { JsonValue } from '@omne-harness/json-text';
 import type * as M from '@omne-harness/model-contract';
+import type { CompactionSource } from './compaction-ending.ts';
 import type { ModelPurpose, InputBatch, RuntimeConditions, Reply } from './evaluation.ts';
 import type { Access, Adoption, ActionId, Authority, ConsumerRef, DurableEvidence, PassageId, ConsumptionId } from './identity.ts';
 export type ModelRecipient = Readonly<{
@@ -4996,6 +5025,7 @@ export type Preparation = Readonly<{
     coverage: DurableEvidence;
 }> | Readonly<{
     kind: 'needs-compaction';
+    calledFor: CompactionSource;
     original: Readonly<{
         input: DurableEvidence;
         alterations: readonly DurableEvidence[];
@@ -5083,6 +5113,8 @@ export interface RequestPreparation<P> {
         conditions: RuntimeConditions;
         selection: SelectedModel;
         previous: Preparation | null;
+        afterCompaction?: true;
+        asksNothing?: true;
         alterations: readonly DurableEvidence[];
         beforeModelCall: readonly PassageId[] | null;
         definition?: Adoption;

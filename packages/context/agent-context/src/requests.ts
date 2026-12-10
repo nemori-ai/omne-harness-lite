@@ -12,6 +12,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import {
   decodeBatchRef,
   decodeCandidateRef,
+  type CandidateRef,
   decodePassageRef,
   decodePositionRef,
   encodeFixedRequestRecord,
@@ -36,8 +37,9 @@ import type { ModelRequestPreparation } from './translate.ts'
 import { placeOf, type ContextMaterials, type Place } from './materials.ts'
 import { canonical, digest, tenantText } from './records.ts'
 import { createStaging, type StagedGroups, type Staging } from './staging.ts'
-import { createCompactionAssessment, freezeCompaction } from './compaction.ts'
+import { createCompactionAssessment, freezeNeeded } from './compaction.ts'
 import { createOpeningPreparation, OPENING_ENDS } from './opening.ts'
+import type { ModelLookup } from './previous-model.ts'
 import { readMemento, saveMemento, type RequestMemento } from './request-memento.ts'
 import {
   absentDefinitions,
@@ -64,6 +66,8 @@ export type AgentRequestsOptions<P> = Readonly<{
   compactionInputs: CompactionInputStore<P>
   definitions?: DefinitionSource<P>
   measure?: ContextMeasure
+  /** Resolves the route of the model a call before went to; without it no summary request goes back to that model. */
+  models?: ModelLookup<P>
 }>
 
 export type AgentRequests<P> = RequestPreparation<P> &
@@ -83,6 +87,32 @@ const settledAll = (settlements: readonly SourceSettlement[]): SourceSettlement 
     item.kind === 'unavailable' ? item.outstanding : [],
   )
   return outstanding.length === 0 ? { kind: 'settled' } : { kind: 'unavailable', outstanding }
+}
+
+const askedOf = (conditions: RuntimeConditions) =>
+  conditions.compactionRequested === true ? { compactionRequested: true as const } : {}
+type Asked = Readonly<{ alterations: unknown; beforeModelCall: unknown }>
+const originalOf = <I extends Asked, R>(asked: I, input: R) => ({
+  input,
+  alterations: asked.alterations as I['alterations'],
+  beforeModelCall: asked.beforeModelCall as I['beforeModelCall'],
+})
+const nothingOf = (from: Readonly<{ asksNothing?: true }>) =>
+  from.asksNothing === true ? { asksNothing: true as const } : {}
+
+function mementoOf(
+  scope: string,
+  input: Pick<RequestMemento, 'inputs' | 'conditions' | 'asksNothing'> &
+    Readonly<{ definition?: Adoption }>,
+): RequestMemento {
+  return {
+    schema: 'agent-context/original-request/1',
+    scope,
+    inputs: input.inputs,
+    conditions: input.conditions,
+    definition: input.definition ?? null,
+    ...nothingOf(input),
+  }
 }
 
 async function promptGroupOf<P>(
@@ -112,6 +142,18 @@ async function promptGroupOf<P>(
 }
 
 type Keeper<P> = ContextHolderParts<P>['layers']
+type Need = Extract<AssemblyResult, { kind: 'needs-compaction' }>
+type Previous = Readonly<{ candidate: CandidateRef; enteredCompaction: boolean }>
+function previousOf(
+  previous: Preparation | null,
+): Previous | Readonly<{ failure: Failure }> | null {
+  if (previous === null) return null
+  const candidate = decodeCandidateRef(previous.id)
+  if ('failure' in candidate) return { failure: invalid('previous.id', 'candidate') }
+  return { candidate: candidate.ok, enteredCompaction: previous.kind === 'needs-compaction' }
+}
+const needed = <I>(need: Need, input: I) =>
+  ({ kind: 'needs-compaction', calledFor: need.calledFor, input }) as const
 type At<P> = Readonly<{ access: Access<P>; target: ContextTarget }>
 
 /** The record of a fixed request. It names the digest its two layers are kept under, when they could be kept. */
@@ -334,6 +376,8 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
       | 'inputs'
       | 'beforeModelCall'
       | 'previous'
+      | 'afterCompaction'
+      | 'asksNothing'
       | 'definition'
       | 'conditions'
       | 'alterations'
@@ -361,24 +405,15 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
         passages.push(passage.ok)
       }
     }
-    let previous = null
-    if (input.previous !== null) {
-      const candidate = decodeCandidateRef(input.previous.id)
-      if ('failure' in candidate) return { failure: invalid('previous.id', 'candidate') }
-      previous = {
-        candidate: candidate.ok,
-        enteredCompaction: input.previous.kind === 'needs-compaction',
-      }
-    }
+    const before = previousOf(input.previous)
+    if (before !== null && 'failure' in before) return { failure: before.failure }
+    const previous = before
+    const taken = { batch: batch.ok, entries, saved: input.inputs.watermark }
     return {
       ok: {
         history: {
           kind: 'value',
-          value: {
-            evidence: history,
-            inputs: { batch: batch.ok, entries, saved: input.inputs.watermark },
-            transition,
-          },
+          value: { evidence: history, inputs: taken, transition, ...askedOf(input.conditions) },
         },
         prompt: await promptGroupOf(
           definitions,
@@ -398,6 +433,8 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
           value: {
             conditions: { evidence: input.conditions.source, revision: digest(input.conditions) },
             previous,
+            ...(input.afterCompaction === true ? { compactionEntered: true as const } : {}),
+            ...nothingOf(input),
             alterations: input.alterations.map(evidence => ({
               evidence,
               touches: 'existing-layers' as const,
@@ -438,34 +475,20 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
       place: placeOf(tenant, target, input.advance),
       target,
     }
-    const memento: RequestMemento = {
-      schema: 'agent-context/original-request/1',
-      scope: target.scope.ref,
-      inputs: input.inputs,
-      conditions: input.conditions,
-      definition: input.definition ?? null,
-    }
+    const memento = mementoOf(target.scope.ref, input)
     const answer = await staged(tenant, access, target, call, groups.ok, async operations =>
       preparationOf(outcome, await operations.assemble(call), async need => {
-        const frozen = await freezeCompaction(
-          input,
-          resolved.value,
-          need,
-          parts.history,
-          options.compactionInputs,
-        )
+        const { models, compactionInputs: store } = options
+        const frozen = await freezeNeeded(models, input, resolved.value, need, parts.history, store)
+        if (frozen === null)
+          return candidateOf(outcome, need.candidate, input.beforeModelCall !== null)
         if ('failure' in frozen) return { failure: frozen.failure }
         return {
           ok: {
             ...common(input, input.purpose, outcome.place, frozen.ok),
-            kind: 'needs-compaction',
-            input: frozen.ok,
+            ...needed(need, frozen.ok),
             state: saveMemento(memento),
-            original: {
-              input: materials.mint('original', outcome.place, memento),
-              alterations: input.alterations,
-              beforeModelCall: input.beforeModelCall,
-            },
+            original: originalOf(input, materials.mint('original', outcome.place, memento)),
           },
         }
       }),
@@ -517,6 +540,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
         alterations: input.original.original.alterations,
         beforeModelCall: input.original.original.beforeModelCall,
         ...(memento.definition === null ? {} : { definition: memento.definition }),
+        ...nothingOf(memento),
       },
       resolved.value,
       { candidate: candidate.ok, committed: input.transition, epoch: resolved.value.epoch },

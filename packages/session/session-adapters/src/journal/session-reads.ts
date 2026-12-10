@@ -44,6 +44,7 @@ export function provenanceOf(
   admitted: ReadonlyMap<string, Admitted>,
   calls: WorkSnapshot['backgroundCalls'],
   live: readonly string[],
+  compaction?: string,
 ): Outcome<readonly InputProvenance[], Failure> {
   const provenance: InputProvenance[] = []
   for (const { id } of inputs) {
@@ -56,7 +57,8 @@ export function provenanceOf(
         ? {}
         : { background: { call: call.producer.call, ended: call.ended } }
     if (said === undefined) {
-      provenance.push({ source, ...background })
+      const asks = source === compaction ? { asks: 'compaction' as const } : {}
+      provenance.push({ source, ...background, ...asks })
       continue
     }
     const of = live.includes(source) ? 'live' : 'said'

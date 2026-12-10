@@ -315,6 +315,11 @@ function withCompaction(layer: unknown, options: ReleaseTreeOptions): unknown {
           ...op,
           config: { ...op.config, compactionProvider: options.compactionProvider.binding },
         }
+      if (op.id === 'request-context' && options.compactionReloadPercent !== undefined)
+        return {
+          ...op,
+          config: { ...op.config, compactionReloadPercent: options.compactionReloadPercent },
+        }
       if (options.compactionTriggerPercent === undefined) return op
       if (op.id === 'model-profiles')
         return {
@@ -840,6 +845,8 @@ export type ReleaseTreeOptions = Readonly<{
   observationLocatePages?: number
   compactionProvider?: ContextCompactionRowInput
   compactionTriggerPercent?: string
+  /** The share of its window the call before must have used for a compaction to come before a beginning that must change. */
+  compactionReloadPercent?: string
   /** History kinds read through session/v1 besides the five every tree reads. */
   extraHistoryKinds?: readonly string[]
   /** Runs while no service is up, before the service of each run starts on the same state. */

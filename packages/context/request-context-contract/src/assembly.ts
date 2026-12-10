@@ -9,6 +9,8 @@ import { representLayers } from './assembly-representation.js'
 import { measureLayers } from './assembly-budget.js'
 import { assemblyCoverage } from './assembly-coverage.js'
 import { assemblyOutcome } from './assembly-outcome.js'
+import { previousModelOf } from './previous-model.js'
+import { CHANGES_WHOLE, type ContinuedEntry } from './compaction-verdict.js'
 import { continuationFacts, messageTexts } from './model-input.js'
 import { triggerOf } from './budget.js'
 export async function assembleInputs<P>(
@@ -56,7 +58,7 @@ export async function assembleInputs<P>(
   if (measured.kind !== 'measured') return measured
   const coverage = assemblyCoverage(input, stable, represented, measured.whole)
   return assemblyOutcome(
-    input,
+    await withEntry(input, context, coverage.prefixBreak),
     {
       preparation: { key: stable.key, rows: stable.rows, view: stable.view },
       candidate: input.identity.candidate,
@@ -88,5 +90,35 @@ export async function assembleInputs<P>(
         ),
       },
     ],
+    reloadLine(context.policies.compaction.config.reloadPercent),
   )
 }
+
+async function withEntry<P>(
+  input: AssemblyInput<P>,
+  context: OperationContext<P>,
+  reason: string,
+): Promise<AssemblyInput<P>> {
+  const entry = input.continuedEntry ?? (await continuedEntryOf(input, context, reason))
+  return entry === undefined ? input : { ...input, continuedEntry: entry }
+}
+
+/** What Model knows of the entry the continued call left, asked only where the beginning changes whole; unreadable is no entry. */
+async function continuedEntryOf<P>(
+  input: AssemblyInput<P>,
+  context: OperationContext<P>,
+  reason: string,
+): Promise<ContinuedEntry | undefined> {
+  if (!CHANGES_WHOLE.includes(reason) || input.adopted === null) return undefined
+  const asked = { ...context.access, call: input.adopted.call.call }
+  const read = await context.sources.preparation.continued(asked).catch(() => null)
+  if (read === null || 'failure' in read || read.ok === null) return undefined
+  // The window is that of the call it continues: this model's own, or the one its record tells where the model changed.
+  const own = String(input.selection.profile.definition.context.window.provided)
+  const before = reason === 'model-changed' ? (previousModelOf(input)?.window ?? null) : own
+  const window = read.ok.window ?? before
+  return { alive: read.ok.alive, inputTokens: read.ok.inputTokens, window }
+}
+
+const reloadLine = (percent: string | null): number | null =>
+  percent === null ? null : Number(percent)

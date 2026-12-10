@@ -710,6 +710,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'contextHolderSources',
       'modelRequestPreparation',
       'modelPreparationResources',
+      'modelProfiles',
       'agentAdoptions',
       'agentCompactionInputs',
     ],

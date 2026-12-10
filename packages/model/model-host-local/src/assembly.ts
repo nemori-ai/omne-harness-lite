@@ -171,6 +171,7 @@ export function assembleOver<P, N extends ClosableNetwork>(
     bindings: chatBindingsOf(config.families),
     supplierOf: options.supplierOf,
     maxCitedCalls: options.maxCitedCalls,
+    now: millisOf(config.clock),
   })
   const network = factories.createNetwork(config.network)
   let resources: PiSendResources<P> | undefined
@@ -188,6 +189,9 @@ export function assembleOver<P, N extends ClosableNetwork>(
     async acquire(acquireInput) {
       if (closing !== undefined) return { failure: ASSEMBLY_CLOSED }
       return leases.acquire(acquireInput)
+    },
+    async continued(asked) {
+      return closing === undefined ? leases.continued(asked) : { failure: ASSEMBLY_CLOSED }
     },
   }
   async function closeAll(): Promise<void> {

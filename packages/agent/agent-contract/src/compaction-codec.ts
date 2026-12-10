@@ -198,6 +198,8 @@ const handoff = z.discriminatedUnion('kind', [
 
 const neededCompaction = z.strictObject({
   kind: z.literal('needs-compaction'),
+  // A preparation saved before compactions had a source was called for by the budget.
+  calledFor: z.enum(['budget', 'requested', 'before-prefix-change']).default('budget'),
   id: checked(decodeActionId),
   purpose: z.enum(['main', 'extension']),
   position: consumer,

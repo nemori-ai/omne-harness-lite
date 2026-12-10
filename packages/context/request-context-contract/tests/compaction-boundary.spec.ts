@@ -10,7 +10,7 @@ it('offers request assembly, resume and the opening of a live call without expos
 })
 
 it('refuses algorithm controls in the request compaction trigger configuration', () => {
-  const trigger = { triggerPercent: '80', headroomTokens: null }
+  const trigger = { triggerPercent: '80', headroomTokens: null, reloadPercent: '40' }
   expect(contract.compactionPolicySchema['~standard'].validate(trigger)).toHaveProperty(
     'value',
     trigger,

@@ -216,6 +216,7 @@ function createConditions<P>(given: SessionConditionsInput, ports: Ports<P>): Cu
       context: scopeEvidence(tenantText, work.ok, scope),
       bindings: work.ok.residents.map(bindingOf),
       segments: (work.ok.segments ?? []).map(({ key, text }) => ({ key, text })),
+      ...(work.ok.compactionRequest === undefined ? {} : { compactionRequested: true as const }),
     }
     const source: DurableEvidence = {
       owner: OWNER,

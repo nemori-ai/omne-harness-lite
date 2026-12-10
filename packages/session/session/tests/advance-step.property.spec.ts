@@ -1,6 +1,11 @@
 import fc from 'fast-check'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { InputId, RunId, WorkSnapshot } from '@omne-harness/session-contract'
+import type {
+  InputId,
+  RunId,
+  SessionOperationId,
+  WorkSnapshot,
+} from '@omne-harness/session-contract'
 import { succeeded } from '@omne-harness/session-contract/testing'
 import { advanceStep, type AdvanceStep } from '../src/advance.ts'
 import { createKnownHandovers } from '../src/known-handovers.ts'
@@ -15,6 +20,7 @@ afterEach(async () => {
 const NAMES = ['a', 'b', 'c', 'd', 'e'] as const
 const ids = (names: readonly string[]): InputId[] => names.map(name => name as InputId)
 const NOTHING: ReadonlySet<InputId> = new Set()
+const REQUEST = 'sop_compact' as SessionOperationId
 
 async function activeSnapshot(): Promise<WorkSnapshot> {
   const h = await harness({ backend: memoryBackend, advance: true })
@@ -33,6 +39,8 @@ function coveredBy(before: AdvanceStep, after: AdvanceStep, noted: ReadonlySet<I
       return after.kind === 'open' && after.opener === before.opener
     case 'replay':
       return after.kind === 'replay'
+    case 'compact':
+      return after.kind === 'compact' && after.request === before.request
     case 'hand-in':
       if (after.kind === 'replay') return true
       return (
@@ -60,7 +68,8 @@ describe('the next step of the advance coordinator is a function of the log', ()
         fc.subarray([...NAMES]),
         fc.subarray([...NAMES]),
         fc.constantFrom('active', 'released', 'ended', 'waiting'),
-        (pending, initial, handedOf, heldOf, notedOf, state) => {
+        fc.boolean(),
+        (pending, initial, handedOf, heldOf, notedOf, state, asked) => {
           const [first, ...rest] = ids(initial)
           if (first === undefined) throw new Error('an initial batch is never empty')
           const snapshot: WorkSnapshot = {
@@ -80,8 +89,11 @@ describe('the next step of the advance coordinator is a function of the log', ()
                   }
                 : { kind: 'none' },
             ...(state === 'waiting' ? { awaitingPerson: true } : {}),
+            ...(asked ? { compactionRequest: REQUEST } : {}),
           }
           const noted = new Set(ids(notedOf))
+          if (snapshot.run.kind === 'active')
+            expect(advanceStep(snapshot, noted).kind).not.toBe('compact')
           expect(
             coveredBy(advanceStep(snapshot, noted), advanceStep(snapshot, NOTHING), noted),
           ).toBe(true)
@@ -129,6 +141,39 @@ describe('the next step of the advance coordinator is a function of the log', ()
       run: { ...base.run, advance: null },
     }
     expect(advanceStep(snapshot, NOTHING)).toEqual({ kind: 'none' })
+  })
+})
+
+describe('a compaction request that no run consumed', () => {
+  const idle = async (): Promise<WorkSnapshot> => ({
+    ...(await activeSnapshot()),
+    pending: [],
+    handed: [],
+    run: { kind: 'none' },
+    compactionRequest: REQUEST,
+  })
+
+  it('opens the run that only compacts when no run goes on and no ordinary run can start', async () => {
+    expect(advanceStep(await idle(), NOTHING)).toEqual({ kind: 'compact', request: REQUEST })
+  })
+
+  it('waits behind an input that can open an ordinary run: that run compacts before its first request', async () => {
+    const snapshot = { ...(await idle()), pending: ids(['a']) }
+    expect(advanceStep(snapshot, NOTHING)).toMatchObject({ kind: 'open' })
+  })
+
+  it('opens nothing in an archived session, nor in a frozen one, nor without a request', async () => {
+    const base = await idle()
+    const verdict = {
+      cause: 'tool-shape-lost' as const,
+      capability: 'probe',
+      evidence: base.source,
+      commit: base.source,
+    }
+    expect(advanceStep({ ...base, lifecycle: 'archived' }, NOTHING)).toEqual({ kind: 'none' })
+    expect(advanceStep({ ...base, frozen: verdict }, NOTHING)).toEqual({ kind: 'none' })
+    const { compactionRequest: _none, ...without } = base
+    expect(advanceStep(without, NOTHING)).toEqual({ kind: 'none' })
   })
 })
 

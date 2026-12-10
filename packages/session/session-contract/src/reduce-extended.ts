@@ -396,6 +396,12 @@ export function applyExtended(
     case 'intake.acceptance-confirmed':
     case 'session.adoption-noted':
       return null
+    case 'session.compaction-requested':
+      draft.compactionRequest ??= entry.request
+      return null
+    case 'session.compaction-ended':
+      delete draft.compactionRequest
+      return null
     case 'session.child-recorded':
       return applyChildRecorded(draft, entry)
     case 'session.idle-evidence':

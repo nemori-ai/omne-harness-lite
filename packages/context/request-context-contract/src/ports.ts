@@ -54,6 +54,8 @@ export interface HistorySource<P> {
 export type CompactionPolicy = Readonly<{
   triggerPercent: string | null
   headroomTokens: string | null
+  /** The share of its window the call before must have reached for a compaction to come before a prefix that must change; null: none is configured. */
+  reloadPercent: string | null
 }>
 export interface CompactionPolicyPort {
   readonly identity: Adoption

@@ -190,6 +190,7 @@ export function fixturePolicies(): AssemblyPolicies {
       config: {
         triggerPercent: null,
         headroomTokens: null,
+        reloadPercent: null,
       },
       configDigest: () => 'config:1',
     },

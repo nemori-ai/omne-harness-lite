@@ -133,6 +133,24 @@ describe('the conditions of a current Authority', () => {
     expect(second).toEqual(first)
   })
 
+  it('says a compaction request the session holds, and nothing of it while none is held', async () => {
+    const f = await provided('conditions-compaction')
+    const before = ok(await f.read())
+    expect(before).not.toHaveProperty('compactionRequested')
+    const { tenant, session } = f.s.access
+    const input = { tenant, session, operation: operationId('ask-compaction') }
+    ok(
+      await f.s.port.commit({
+        access: f.s.sessionAccess,
+        command: { kind: 'requestCompaction', input },
+        guards: [],
+      }),
+    )
+    const held = ok(await f.read())
+    expect(held.source.digest).not.toBe(before.source.digest)
+    expect({ ...held, source: before.source }).toEqual({ ...before, compactionRequested: true })
+  })
+
   it('an auto-drive tenant default asks for the completion to be evaluated too: whether the round goes on is checked where it would end', async () => {
     const f = await provided('conditions-auto-default', { defaults: 'auto-drive' })
     expect(ok(await f.read()).progression).toEqual({
