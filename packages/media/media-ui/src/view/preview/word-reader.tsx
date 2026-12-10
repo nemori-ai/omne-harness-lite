@@ -1,6 +1,5 @@
 import {
   Button,
-  SaveReceipt,
   Select,
   SelectContent,
   SelectItem,
@@ -8,8 +7,9 @@ import {
   SelectValue,
 } from '@omne-harness/ui-kit'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { OfficeView } from '../model/office-preview.ts'
-import type { PrintDocument } from '../model/preview-document.ts'
+import type { OfficeView } from '../../model/office-preview.ts'
+import type { PrintDocument } from '../../model/preview-document.ts'
+import { usePdfExport } from './pdf-export.tsx'
 
 type Word = Extract<OfficeView, { kind: 'word' }>
 const options = [
@@ -37,9 +37,7 @@ export function WordReader({
   const frame = useRef<HTMLIFrameElement>(null)
   const [doc, setDoc] = useState<Document | null>(null)
   const [zoom, setZoom] = useState('fit')
-  const [error, setError] = useState('')
-  const [saved, setSaved] = useState<number>()
-  const [saving, setSaving] = useState(false)
+  const exporting = usePdfExport(print)
   const source = useMemo(
     () =>
       `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>:root{color-scheme:light dark}html,body{margin:0}.docx-wrapper{min-height:100vh;box-sizing:border-box}section.docx{max-width:none}</style>${printable(view)}<style>@media screen{html,body,.docx-wrapper{background:transparent}.docx-wrapper{padding:1em}.docx-wrapper>section.docx{width:210mm;min-height:297mm;color-scheme:light;background:Canvas;color:CanvasText;outline:1px solid GrayText;box-shadow:none}}</style>`,
@@ -85,21 +83,6 @@ export function WordReader({
       doc.removeEventListener('click', follow)
     }
   }, [doc, zoom, openWeb])
-  const save = async () => {
-    if (!print || saving) return
-    setSaving(true)
-    setError('')
-    setSaved(undefined)
-    try {
-      const result = await print({ displayName: name, html: printable(view) })
-      if (result.kind === 'failed') setError(result.reason)
-      if (result.kind === 'saved') setSaved(Date.now())
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'PDF 导出失败')
-    } finally {
-      setSaving(false)
-    }
-  }
   return (
     <div className="omne-word-reader">
       <div className="omne-office-toolbar">
@@ -116,14 +99,17 @@ export function WordReader({
             ))}
           </SelectContent>
         </Select>
-        {print && (
-          <Button variant="ghost" disabled={saving} onClick={() => void save()}>
+        {exporting.offered && (
+          <Button
+            variant="ghost"
+            disabled={exporting.saving}
+            onClick={() => void exporting.run(() => ({ displayName: name, html: printable(view) }))}
+          >
             导出 PDF
           </Button>
         )}
       </div>
-      {error && <p role="status">{error}</p>}
-      <SaveReceipt at={saved} />
+      {exporting.receipt}
       <iframe
         ref={frame}
         title={name}

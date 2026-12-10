@@ -1,5 +1,5 @@
 import { createMarkdownImage, type ImageLabels } from '@ai-markdown/react/components/image'
-import { type ComponentProps } from 'react'
+import { createContext, useContext, type ComponentProps } from 'react'
 
 import { DownloadIcon, FailedIcon, ImageIcon } from '../icons/index.ts'
 import { IconButton } from '../patterns/icon-button.tsx'
@@ -8,6 +8,10 @@ import { saveBlob } from './save-file.ts'
 import { useWords } from './words.ts'
 
 const WEB = new Set(['https:', 'http:'])
+
+export const EMBEDDED_IMAGE = /^data:image\/(?:png|jpeg|webp|gif);base64,[a-z\d+/=\s]+$/i
+
+export const EmbeddedImagesContext = createContext(false)
 
 export function onTheWeb(address: string): boolean {
   try {
@@ -45,6 +49,7 @@ const GeneratingImage = createMarkdownImage({
 })
 
 export function imageFileName(address: string): string {
+  if (!onTheWeb(address)) return 'image'
   try {
     const last = new URL(address).pathname.split('/').filter(Boolean).at(-1)
     return last === undefined || last === '' ? 'image' : decodeURIComponent(last)
@@ -72,13 +77,14 @@ export function ProseImage({
   'data-status': status,
 }: ComponentProps<'img'> & { readonly node?: unknown; readonly 'data-status'?: unknown }) {
   const words = useWords()
+  const embedded = useContext(EmbeddedImagesContext)
   if (status === GENERATING)
     return (
       <span className="omne-image">
         <GeneratingImage alt={alt ?? ''} data-status={GENERATING} />
       </span>
     )
-  if (typeof src !== 'string' || !onTheWeb(src))
+  if (typeof src !== 'string' || !(onTheWeb(src) || (embedded && EMBEDDED_IMAGE.test(src))))
     return alt ? <span className="omne-prose-image-words">{alt}</span> : null
   return (
     <Picture src={src} alt={alt ?? ''} loading="lazy" referrerPolicy="no-referrer">

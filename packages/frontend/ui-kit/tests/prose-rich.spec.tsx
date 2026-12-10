@@ -163,3 +163,18 @@ it('leaves the conversation where it was when the preview hands focus back to th
   expect(document.activeElement?.classList.contains('aimd-image-trigger')).toBe(true)
   expect(scroller.scrollTop).toBe(2534)
 })
+
+it('draws a picture written into the text itself only where that is asked for, and never one that is a drawing', async () => {
+  const text =
+    '![内嵌](data:image/png;base64,iVBORw0KGgo=)\n\n![矢量](data:image/svg+xml;base64,PHN2Zy8+)'
+  const plain = render(<Prose text={text} />)
+  await settle()
+  expect(plain.container.querySelector('img')).toBeNull()
+  const asked = render(<Prose text={text} embeddedImages />)
+  await settle()
+  const images = [...asked.container.querySelectorAll('img')]
+  expect(images.map(image => image.getAttribute('alt'))).toEqual(['内嵌'])
+  expect(images[0]?.getAttribute('src')).toBe('data:image/png;base64,iVBORw0KGgo=')
+  expect(asked.container.textContent).toContain('矢量')
+  expect(imageFileName('data:image/png;base64,iVBORw0KGgo=')).toBe('image')
+})

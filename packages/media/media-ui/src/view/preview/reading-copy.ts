@@ -1,4 +1,4 @@
-import { isFileLink } from '../model/preview-document.ts'
+import { isFileLink } from '../../model/preview-document.ts'
 
 export function mountReadingCopy(
   article: HTMLElement,

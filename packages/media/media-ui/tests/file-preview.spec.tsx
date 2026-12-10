@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FilePreview } from '../src/view/file-preview.tsx'
+import { FilePreview } from '../src/view/preview/file-preview.tsx'
 import { readingCopy } from '../src/model/preview-document.ts'
-import { mountReadingCopy } from '../src/view/reading-copy.ts'
+import { mountReadingCopy } from '../src/view/preview/reading-copy.ts'
 import { fakeMedia, TENANT } from './fixtures/fake-media.ts'
 
 afterEach(cleanup)
@@ -107,6 +107,55 @@ describe('会话文件阅读副本', () => {
       }),
     )
     expect(screen.queryByText('PDF 已保存')).toBeNull()
+  })
+  it('Markdown 画成回复里的样子：网络图与内嵌图都画，相对链接交给会话，别的协议点了不动；打印的那份不带界面上的钮', async () => {
+    const service = fakeMedia(512)
+    const bytes = encode(
+      [
+        '# 报告',
+        '![网图](https://example.org/a.png)',
+        '![内嵌](data:image/png;base64,iVBORw0KGgo=)',
+        '[另一份](notes/other.md) [来信](mailto:a@example.org)',
+        '```ts\nconst a = 1\n```',
+      ].join('\n\n'),
+    )
+    const medium = {
+      mediaType: 'text/markdown',
+      storage: 'memory',
+      key: 'v2',
+      digest: 'sha256:v2',
+      bytes: String(bytes.length),
+    }
+    service.stored.set(medium.key, { mediaType: medium.mediaType, bytes })
+    const print = vi.fn().mockResolvedValue({ kind: 'cancelled' })
+    const openWeb = vi.fn()
+    render(
+      <FilePreview
+        client={service.client}
+        tenant={TENANT}
+        medium={medium}
+        name="report.md"
+        openWeb={openWeb}
+        print={print}
+      />,
+    )
+    await screen.findByRole('heading', { name: '报告' })
+    const article = screen.getByRole('article', { name: 'report.md' })
+    expect(article.querySelector('.omne-prose')).not.toBeNull()
+    expect([...article.querySelectorAll('img')].map(image => image.getAttribute('src'))).toEqual([
+      'https://example.org/a.png',
+      'data:image/png;base64,iVBORw0KGgo=',
+    ])
+    fireEvent.click(screen.getByRole('link', { name: '另一份' }))
+    fireEvent.click(screen.getByRole('link', { name: '来信' }))
+    expect(openWeb.mock.calls).toEqual([['notes/other.md']])
+    fireEvent.click(screen.getByRole('button', { name: '导出 PDF' }))
+    await waitFor(() => expect(print).toHaveBeenCalled())
+    const [printed] = print.mock.calls[0] as [{ html: string }]
+    const { html } = printed
+    expect(html).toContain('const a = 1')
+    expect(html).not.toContain('<button')
+    expect(html).not.toContain('https://example.org/a.png')
   })
   it('旧引用失效时显示原因', async () => {
     const service = fakeMedia()

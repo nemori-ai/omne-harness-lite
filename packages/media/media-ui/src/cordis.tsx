@@ -12,7 +12,7 @@ import {
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { useMemo, type ReactNode } from 'react'
 import type { PrintDocument } from './model/preview-document.ts'
-import type { PdfData } from './view/pdf-pages.tsx'
+import type { PdfData } from './view/preview/pdf-pages.tsx'
 import type { Drafts } from './model/attachment-tray.ts'
 import { MEDIA_OBJECT, type PlacedReference, type Placing } from './model/files-intake.ts'
 import { createPictureIntake, type PictureIntake } from './model/picture-intake.ts'

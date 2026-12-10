@@ -1,7 +1,7 @@
 import { BackIcon, IconButton, LoadingState } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy, PDFDocumentLoadingTask } from 'unpdf/pdfjs'
-import { PAGING_KEYS, pageStep } from '../model/page-step.ts'
+import { PAGING_KEYS, pageStep } from '../../model/page-step.ts'
 
 /** Where the host serves pdf.js's character maps and standard fonts, for PDFs that do not embed their fonts. */
 export type PdfData = Readonly<{ cMapUrl: string; standardFontDataUrl: string }>

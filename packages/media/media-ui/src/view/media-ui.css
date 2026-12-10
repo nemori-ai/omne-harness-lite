@@ -157,6 +157,10 @@
 }
 
 @layer omne-builtin {
+  .omne-media-markdown {
+    overflow-wrap: anywhere;
+    padding-block: var(--omne-space-block);
+  }
   .omne-media-document {
     overflow-wrap: anywhere;
     padding-block: var(--omne-space-block);

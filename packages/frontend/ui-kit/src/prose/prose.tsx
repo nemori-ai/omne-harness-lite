@@ -1,5 +1,7 @@
 import AIMarkdown, {
   createRemendPreprocessor,
+  defaultUrlTransform,
+  extendSanitizeSchema,
   useAIMarkdownDocument,
   useSmoothStream,
   type AIMDContentPreprocessor,
@@ -15,7 +17,7 @@ import { HEADINGS, jumpTo, sectionId } from './anchors.tsx'
 import { ProseCodeBlock, type HastElement } from './code-block.tsx'
 import { useDarkTheme } from './markdown-diagrams.ts'
 import { StreamContext } from './stream.ts'
-import { ProseImage } from './image.tsx'
+import { EMBEDDED_IMAGE, EmbeddedImagesContext, ProseImage } from './image.tsx'
 import { ProseTable } from './table.tsx'
 import { PROSE_TRANSLATIONS, type ProseTranslations } from './translations.ts'
 import { WordsContext } from './words.ts'
@@ -83,6 +85,18 @@ const COMPONENTS = {
 
 const ENGINE_PLUGINS = [removeComments]
 
+const EMBEDDED_SCHEMA = extendSanitizeSchema(schema => {
+  schema.protocols = { ...schema.protocols, src: [...(schema.protocols?.['src'] ?? []), 'data'] }
+})
+const EMBEDDED_URLS: NonNullable<React.ComponentProps<typeof AIMarkdown>['urlTransform']> = (
+  url,
+  key,
+  node,
+) =>
+  key === 'src' && node.tagName === 'img' && EMBEDDED_IMAGE.test(url)
+    ? url
+    : defaultUrlTransform(url, key, node)
+
 const STREAMING_REPAIR: AIMDContentPreprocessor[] = [createRemendPreprocessor()]
 const SETTLED: AIMDContentPreprocessor[] = []
 
@@ -104,6 +118,7 @@ export interface ProseProps {
   readonly isAnimating?: boolean
   readonly ownWords?: boolean
   readonly unlinked?: boolean
+  readonly embeddedImages?: boolean
   readonly translations?: ProseTranslations
   readonly onLink?: (href: string) => boolean
 }
@@ -113,6 +128,7 @@ export function Prose({
   isAnimating = false,
   ownWords = false,
   unlinked = false,
+  embeddedImages = false,
   translations = PROSE_TRANSLATIONS,
   onLink,
 }: ProseProps): React.JSX.Element {
@@ -130,17 +146,22 @@ export function Prose({
     <LinkContext.Provider value={links}>
       <WordsContext.Provider value={translations}>
         <StreamContext.Provider value={stream}>
-          <PictureGroup>
-            <AIMarkdown
-              content={content}
-              streaming={streaming}
-              colorScheme={dark ? 'dark' : 'light'}
-              contentPreprocessors={streaming ? STREAMING_REPAIR : SETTLED}
-              enginePlugins={ENGINE_PLUGINS}
-              customComponents={COMPONENTS}
-              Typography={Typography}
-            />
-          </PictureGroup>
+          <EmbeddedImagesContext.Provider value={embeddedImages}>
+            <PictureGroup>
+              <AIMarkdown
+                content={content}
+                streaming={streaming}
+                colorScheme={dark ? 'dark' : 'light'}
+                contentPreprocessors={streaming ? STREAMING_REPAIR : SETTLED}
+                enginePlugins={ENGINE_PLUGINS}
+                customComponents={COMPONENTS}
+                {...(embeddedImages
+                  ? { sanitizeSchema: EMBEDDED_SCHEMA, urlTransform: EMBEDDED_URLS }
+                  : {})}
+                Typography={Typography}
+              />
+            </PictureGroup>
+          </EmbeddedImagesContext.Provider>
         </StreamContext.Provider>
       </WordsContext.Provider>
     </LinkContext.Provider>

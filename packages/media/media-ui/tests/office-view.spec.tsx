@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { utils, write } from 'xlsx'
 import type { PrintDocument } from '../src/model/preview-document.ts'
-import { OfficePreview } from '../src/view/office-preview.tsx'
+import { OfficePreview } from '../src/view/preview/office-preview.tsx'
 
 beforeEach(() => {
   Object.assign(HTMLElement.prototype, {
