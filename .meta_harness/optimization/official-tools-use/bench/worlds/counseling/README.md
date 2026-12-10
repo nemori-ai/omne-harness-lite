@@ -104,4 +104,5 @@ v3 只修三件事，抽签的种子串仍是 `counseling-gen v2`（`RNG_TAG`）
 
 - 150 条候选全部过 `validate.py`，没有去掉的（2026-12-10，v3）。语言：ko 30，en、zh、fr、ru、ar、ja 各 20；每个家族 ko 3、其余各 2。子领域：screening 37、risk-escalation 38、case-records 75。
 - 自检输出：`150 21f7efd722c5e8ebb30aab0a7db47ca1f71d8e2427d67515e6b50996526e06a6`。
+- 世界的「今天」（2026-12-10 核过，v3 不用改）：harness 告诉 agent 的是真实日期，所以每道题的用户的话都写明世界的今天与星期，照各语言的写法（`long_date()`，七种语言的星期逐日核过）；150 道全有。业务工具的「今天」都取库里的 `today`，接入点 instructions 的系统时钟是同一天，工作目录的文件里没有晚于它的日期。相对的说法（昨天、今早、几天前收到的警报）都能从这一天算出，或者另写了绝对日期（警报日、来电日、邮件日期、问卷的填写日）。重跑 `collect.py` 与 `validate.py`，候选与验证结果与 v3 逐字节相同；冒烟 `counseling/session/1005-ar`（会谈在「昨天」）回放 `dN: 0`，没有 `broke`（金标准路径在 tmp 冒烟目录的 `counseling-date.jsonl`）。
 - 冒烟：`counseling/intake/1005-ar`（阿拉伯语收案问卷，第 9 题 1 分）经真实 harness 回放，`dN: 0`，没有 `broke`；`find_clients("مبارك المري")` 经 MCP 恰好找到一位，阿拉伯语路径的文件读取都成功（金标准路径在 tmp 冒烟目录的 `counseling-l10n.jsonl`）。

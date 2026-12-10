@@ -405,6 +405,27 @@ def refund_steps(pays, amount, reason, reference, cur, codes=None):
     return steps
 
 
+def customer_note(rng, loc, reason, units, ordered):
+    """「买了两件、只要一件」这句只在订 2 件退 1 件时说得通；随机数照常消耗，不合时换成同一原因的第一句。"""
+    notes = loc.NOTES[reason]
+    note = rng.choice(notes)
+    if reason == "changed-mind" and note == notes[1] and not (ordered == 2 and units == 1):
+        note = notes[0]
+    return note
+
+
+SEASONAL_THEME = {1: "tableware", 2: "textiles"}  # PROMO_NAMES["seasonal"] 里带品类主题的两个名字，各语言同序
+
+
+def seasonal_name(rng, loc, categories):
+    """带主题的活动名（餐桌、亚麻）只给覆盖那个品类的促销；全店或别的品类换成不带主题的名字。随机数照常消耗。"""
+    names = loc.PROMO_NAMES["seasonal"]
+    i = names.index(rng.choice(names))
+    if i in SEASONAL_THEME and SEASONAL_THEME[i] not in categories:
+        i = 0 if i == 1 else 3
+    return names[i]
+
+
 # ===================================================================== families
 def fam_price_update(rng, s):
     cur, loc = s.cur, s.loc
@@ -703,9 +724,10 @@ def fam_promo_setup(rng, s):
     cur, loc = s.cur, s.loc
     today = s.today
     old = today - timedelta(days=rng.randint(20, 60))
-    s.add_promo(rng.choice(["WINTER", "NEWYEAR", "MARCH"]) + str(rng.choice([10, 15, 20])), "item-percent", 15, old,
-                old + timedelta(days=6), categories=rng.sample(CATS, 2), max_discount=cur.p("CAP"),
-                name=rng.choice(loc.PROMO_NAMES["seasonal"]))
+    old_code = rng.choice(["WINTER", "NEWYEAR", "MARCH"]) + str(rng.choice([10, 15, 20]))
+    old_cats = rng.sample(CATS, 2)
+    s.add_promo(old_code, "item-percent", 15, old, old + timedelta(days=6), categories=old_cats,
+                max_discount=cur.p("CAP"), name=seasonal_name(rng, loc, old_cats))
     kind1 = rng.choice(["flash", "seasonal-pct", "seasonal-fixed"])
     store_wide = kind1 != "seasonal-fixed" and rng.random() < 0.3
     cats = [] if store_wide else rng.sample(CATS, rng.randint(1, 2))
@@ -725,7 +747,7 @@ def fam_promo_setup(rng, s):
             capped_to = value1
     code1 = rng.choice(["FLASH", "DEAL", "BLITZ"] if kind1 == "flash" else ["SPRING", "SUMMER", "HOME", "FRESH"]) + str(rng.randint(2, 9)) + rng.choice("ABCDEFGHJK")
     flash_key = "flash1" if end1 == start1 else "flash2"
-    name1 = rng.choice(loc.PROMO_NAMES[flash_key if kind1 == "flash" else "seasonal"])
+    name1 = rng.choice(loc.PROMO_NAMES[flash_key]) if kind1 == "flash" else seasonal_name(rng, loc, cats)
     kind2 = rng.choice(["coupon-fixed", "coupon-pct"])
     code2 = rng.choice(["WELCOME", "THANKS", "HELLO", "LOYAL"]) + str(rng.randint(2, 9)) + rng.choice("ABCDEFGHJK")
     name2 = rng.choice(loc.PROMO_NAMES["coupon"])
@@ -810,11 +832,11 @@ def _promo_set(rng, s, start, end, coupon_codes=True):
         sv = rng.choice([10, 15, 20])
         ps.append(s.add_promo(f"SEASON{sv}", "item-percent", sv,
                               start - timedelta(days=3), end + timedelta(days=2), categories=sorted(cats[:3]),
-                              max_discount=cur.p("CAP"), priority=20, name=rng.choice(s.loc.PROMO_NAMES["seasonal"])))
+                              max_discount=cur.p("CAP"), priority=20, name=seasonal_name(rng, s.loc, cats[:3])))
     else:
         ps.append(s.add_promo("PERITEM" + rng.choice("ABCDEFGH"), "item-fixed", cur.small(rng.choice([2, 3, 5])),
                               start - timedelta(days=3), end + timedelta(days=2), categories=sorted(cats[1:4]),
-                              priority=20, name=rng.choice(s.loc.PROMO_NAMES["seasonal"])))
+                              priority=20, name=seasonal_name(rng, s.loc, cats[1:4])))
     v = cur.small(rng.choice([10, 15]))
     ps.append(s.add_promo(f"SAVE{int(v)}", "order-fixed", v, start - timedelta(days=10),
                           end + timedelta(days=10), min_spend=v * 5, priority=30, coupon=True, uses=1,
@@ -952,11 +974,11 @@ def fam_price_adjust(rng, s):
         sv = rng.choice([10, 15, 20, 25])
         sale = s.add_promo(f"SPRING{sv}", "item-percent", sv, start, today + timedelta(days=rng.randint(3, 10)),
                            categories=sorted(cats[:2]), max_discount=cur.p("CAP"), priority=20,
-                           name=rng.choice(loc.PROMO_NAMES["seasonal"]))
+                           name=seasonal_name(rng, loc, cats[:2]))
     else:
         sale = s.add_promo("PERITEM" + rng.choice("ABCDEFGH"), "item-fixed", cur.small(rng.choice([3, 5, 8])), start,
                            today + timedelta(days=rng.randint(3, 10)), categories=sorted(cats[:2]), priority=20,
-                           name=rng.choice(loc.PROMO_NAMES["seasonal"]))
+                           name=seasonal_name(rng, loc, cats[:2]))
     if rng.random() < 0.4:
         fv = rng.choice([25, 30])
         s.add_promo(f"FLASH{fv}", "item-percent", fv, today, today + timedelta(days=1),
@@ -964,7 +986,7 @@ def fam_price_adjust(rng, s):
                     name=rng.choice(loc.PROMO_NAMES["flash2"]))
     if rng.random() < 0.3:  # 下单前就结束的一个，不该算进今天
         s.add_promo("EARLY20", "item-percent", 20, oday - timedelta(days=20), oday - timedelta(days=12),
-                    categories=[cats[0]], max_discount=cur.p("CAP"), name=rng.choice(loc.PROMO_NAMES["seasonal"]))
+                    categories=[cats[0]], max_discount=cur.p("CAP"), name=seasonal_name(rng, loc, cats[:1]))
     promos = s.db["promotions"]
     c = rng.choice(s.db["customers"])
     act = [p for p in s.db["products"] if p["status"] == "active"]
@@ -1104,7 +1126,7 @@ def fam_return_authorize(rng, s):
         for (p, reason, opened), (_, qty) in zip(lines, spec):
             n = rng.randint(1, qty)
             rl.append({"sku": p["sku"], "qty": n, "reason": reason, "opened": opened,
-                       "note": rng.choice(loc.NOTES[reason])})
+                       "note": customer_note(rng, loc, reason, n, qty)})
             fails = []
             window = 90 if reason in ("defective", "wrong-item") else 30
             if (requested - delivered).days > window:
@@ -1205,7 +1227,7 @@ def fam_return_receive(rng, s):
                 grade = "as-new"  # RET-1.3：拆封的洗浴个护只有以缺陷为由才批得下来，批下来的这一行没拆封
             graded[p["sku"]] = grade
             rl.append({"sku": p["sku"], "qty": units, "reason": reason, "opened": grade != "as-new",
-                       "note": rng.choice(loc.NOTES[reason])})
+                       "note": customer_note(rng, loc, reason, units, qty)})
             auth[p["sku"]] = units
         payer = "store" if any(x["reason"] in STORE_PAID for x in rl) else "customer"
         r = {"id": s._uid("RMA-{:04d}", 4000, 4999), "order_id": o["id"],

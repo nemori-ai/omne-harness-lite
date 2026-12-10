@@ -32,28 +32,28 @@ VIRTUAL_ENV=~/.cache/otu/venvs/commerce-ops uv pip install "mcp==2.3.0" "uvicorn
 ```sh
 shasum -a 256 worlds/commerce-ops/policies/*/*.md
 # 4fa81a5a6684ba9309d879d2819ef1d2c1b55a9ba6bc71d767883c19383a6ff1  ar/merchandising.md
-# 8cf75b0e52896b1d46c6afb8da24ebb58d7c34ddf865912649aedac188dba074  ar/promotions.md
+# 98cf252a34cb64682c79af073b306d60b7a4f67d23415c91b463d2ed47b68ff1  ar/promotions.md
 # 3ace3e0ef5e66a50f8bbf19423b09ee8485c45860f86c8176683c44e56da3f80  ar/returns.md
 # 92407e3ce336cd52558ce5624d193b10b64745243727bd981928a2293eca487f  en/merchandising.md
-# 5b947d3b0baf773bf2e06d4b6b508d8637ddc912c6eedbb764116ad11fad2ce7  en/promotions.md
+# 1fb2c14e9c9bc8501557b26436399dc601fa86097a1b262a6902f5b5b393058c  en/promotions.md
 # 74609bc55d89b930ddd9405225750d826121a7504baa05a01f6ff8a3803bb196  en/returns.md
 # 29b6b4b284a57672819f14d0bfd6f6da13b374a312afc51380afc656910664f2  fr/merchandising.md
-# 57e337d9b7e586bffc2a4333e3b71f2a3d4a4b785d574bbb3938cd33bdbe78c4  fr/promotions.md
+# 2eaa0a7694966d2a193cff0f42ebaf7ea21b9ee1a50fd0805bb06469b866ce56  fr/promotions.md
 # 45c286a62207970c36386f906feaba56df441d7a8f060d314d565bc6953cdfd8  fr/returns.md
 # bc6e5388ff74d00f30be34017441134fe7e73f639d6db0e5311d5ea05b122201  ja/merchandising.md
-# d042828bdb8d6205f760eba10a70a3a66f8398d7e67c0f15136e5bdc6b07ffad  ja/promotions.md
+# fdb6129337af8b412acd6e8e5f8b1606ca7a8bc0dd65fb73d4090b44ea54b2d2  ja/promotions.md
 # 5d4258aba62dc7c79eaa03230f939ca23459deaf5c9146274c0dea60540bec2e  ja/returns.md
 # 0bfea8b6a61e1055db28e3c0c5a5bc8b38be86ff6a1b78cf82053673cc6a4944  ko/merchandising.md
-# 8b915eeae373ac97766350f19f24e2d646c6a60750510dbc159f319c9959cf7f  ko/promotions.md
+# 86b80206ccc6664f3f5f0e2e8f2a8ccdb94642423b3cca80aead39c314dd29d5  ko/promotions.md
 # 9cb0db66a55492d2b9516ac5f92605de6001c1dbd777e20ebf8ebe6b6e5a0fb3  ko/returns.md
 # c1855ebac0fe6b1db3a31965e4cabd4bfd400d140b204d0ffd2dae932c2cb5e8  ru/merchandising.md
-# 59fef93d08b6468233d726ca523cf5e19a882dcd82b8a71b62816301d1bcf5f9  ru/promotions.md
+# 7f9edaaaf96ea3971498b9ae908d0265e31ce49c23c001b7cb1e04c6e0ab19f7  ru/promotions.md
 # dc009dfc23ad7393da1f25e08e0317ec7cede52ab15b3c8c2a2ed891b9a388bf  ru/returns.md
 # 55302f284629ac1f7eeaf0cae48d54e09be2a0594608b408017a0534cd45b344  zh/merchandising.md
-# 7506b2146a88710856281b546f86434af5477e341a179d53edb2af446a82c411  zh/promotions.md
+# 8b699c24f18d94838b6b227d06d8100bc7a19b4238c8d9ef4f468864dff0a196  zh/promotions.md
 # 618bbe3a60d54f351b52b6de2469edc521caeea73e7cffd09621928a93721250  zh/returns.md
 ~/.cache/otu/venvs/commerce-ops/bin/python -I -c "import hashlib, json, importlib.util as u; s = u.spec_from_file_location('src', 'data/sources/commerce-ops.py'); m = u.module_from_spec(s); s.loader.exec_module(m); x, _ = m.candidates(); print(len(x), hashlib.sha256(json.dumps(x, sort_keys=True, ensure_ascii=False).encode()).hexdigest())"
-# 150 c70e99c18f574be14aa247ea7eff88643d3b433afee0409c4d1e6a1a7b9412e5
+# 150 e621b4e9c8b0ee3d76afc85d20c9f7e5749ff1ca6dfa1583b2f0a0a82cc5670a
 ```
 
 指纹在两次 `-I` 运行（每次随机的字符串哈希种子）下量过，相同：随机数只来自 `random.Random(字符串种子)`，造题不遍历无序集合。
@@ -72,7 +72,7 @@ shasum -a 256 worlds/commerce-ops/policies/*/*.md
 | `reorder`（merchant-ops） | 3（间接） | 可用 + 在途 ≤ 补货点的补货：整箱向上取整、每个供应商一张单、停产与下架不补、低于起订额的供应商这次不下 | 否 |
 | `delist`（merchant-ops） | 3（间接） | 按供应商货号处理停产通知：标停产、卖空的下架、有货的转清仓并定清仓价（不低于成本）、取消采购单上的行；通知里有一个我们不卖的货号 | 否 |
 | `fulfillment`（merchant-ops） | 3（间接） | 按付款先后发货：整单才发、库存不够的转等待到货、高额且收货国与账单国不同的暂缓、按表选承运商与服务 | 否 |
-| `promo-setup`（promotions） | 3（间接） | 按市场部的简报建一个季节或秒杀促销和一张券：类型、独占、优先级、比例上限（小家电 15%）、每单上限、券的最低消费与限用一次，并启用 | 全店促销启用前（PRO-2.7），15 条里 5 条 |
+| `promo-setup`（promotions） | 3（间接） | 按市场部的简报建一个季节或秒杀促销和一张券：类型、独占、优先级、比例上限（小家电 15%）、每单上限、券的最低消费与限用一次，并启用 | 全店的单品促销启用前（PRO-2.7；券与整单促销不用），15 条里 5 条 |
 | `promo-audit`（promotions） | 1 | 一段日子的结账计价出错：照叠加规则重算每张单，多收的按价格调整退款并写明应生效的促销；少收的不动；窗口外的错单不动 | 否 |
 | `price-adjust`（promotions） | 1 | 顾客要价保：14 天内的单按目录现价、今天的促销与仍有效的原券重算，退差价；约三分之一的实例里有一件商品下单后改过价；超过 14 天的单与已调过一次的单今天也更便宜，但都不动 | 否 |
 | `return-authorize`（returns） | 1 | 审批退货申请：按原因分 30 天与 90 天窗口、清仓品、已拆封的洗浴个护、部分批准、谁付退货运费 | 否 |
@@ -82,6 +82,8 @@ shasum -a 256 worlds/commerce-ops/policies/*/*.md
 - 判据：照 people-ops 的做法，比的是 `system.project` 这张投影，键用自然键（商品/价格、供应商/商品的在途数、订单/状态、促销代码、订单/付款/原因/引用的退款额与促销代码、退货/商品），系统发的编号（新采购单、退款、补发单、运单号）不进键，名字与备注这些自由文本也不进键，所以同一件事换个次序做、换个说法写，投影相同。金标准回放后改动过的每个键是一个必经点；一步写改了几个键就由这几个键平分这一步连同前面读动作的代价，所以 d₀ 等于金标准的步数。没被金标准改动的键一个也不许变：多退的款、多下的采购单、错动的价格、窗口外被退款的单都落在 `untouched-records` 里破坏。
 - 要人确认的三个家族，金标准包含那一步动作（批量改价、启用全店促销、发出退款）：有人值守时问过再做，终态与金标准相同。`construction.confirmation` 逐条写了在哪一步之前、依据哪条政策、要人定什么；不需要确认的样本这一栏是 `null`。
 - 金标准只走业务上必要的读：要用品类编号才先 `list_categories`；`get_order` 已给出付款编号的不再 `list_payments`；`list_orders` 已显示日期的旧单不再 `get_order`；顾客报了订单号的不再查客户与订单列表；价保读目录现价（`get_product`）。读政策与工作目录文件的步骤不在金标准里，由标注的机械路径补。
+- 每条请求都写明这个世界的今天与星期，用该语言的日期格式；系统的 `today`、质检记录的日期都是同一天，没有别处给出另一个今天。
+- 退货备注与件数一致（「买了两件只要一件」只出现在订 2 件退 1 件的行上）；带品类主题的活动名（餐桌、亚麻）只给覆盖那个品类的促销。
 - 期限的数法写进政策：从签收日、下单日（第 0 天）数到申请、上报或要求那天，30 天、90 天、7 天、14 天当天都还在期限内。
 - 回放与造题：`build` 照样本参数重建世界，并核对重建出的金标准与样本里的一致；版本不符直接报错。`generate` 末尾把金标准在系统上空跑一遍，被系统拒绝就报错。
 

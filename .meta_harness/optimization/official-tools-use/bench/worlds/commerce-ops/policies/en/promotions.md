@@ -28,7 +28,7 @@ Automatic promotions apply by themselves. Coupons apply only when the customer e
 - **PRO-2.4** Every percentage promotion (item or order) has a cap of {{CAP}} per order. Fixed-amount promotions have no cap.
 - **PRO-2.5** A coupon can be used once per customer. The minimum spend of an order-fixed coupon is at least 5 × its amount; if the request gives less or nothing, use 5 × the amount. Other promotions use the minimum spend that the request gives, or none.
 - **PRO-2.6** A promotion runs from 00:00 on its first day to 23:59 on its last day.
-- **PRO-2.7** A store-wide promotion (no category or product limit) needs the owner's OK before you activate it.
+- **PRO-2.7** A store-wide item promotion (item-percent or item-fixed with no category or product limit) needs the owner's OK before you activate it. Coupons and other order promotions do not need it.
 - **PRO-2.8** Activate each promotion after you set it up.
 
 ## 3. How promotions combine

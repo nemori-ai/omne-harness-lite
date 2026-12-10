@@ -28,7 +28,7 @@ Les promotions automatiques s'appliquent d'elles-mêmes. Les codes promo ne s'ap
 - **PRO-2.4** Toute promotion en pourcentage (article ou commande) est plafonnée à {{CAP}} par commande. Les remises en montant fixe n'ont pas de plafond.
 - **PRO-2.5** Un code promo est limité à une utilisation par client. Le minimum d'achat d'un code order-fixed vaut au moins 5 fois son montant ; si la demande indique moins ou rien, prenez 5 fois le montant. Les autres promotions prennent le minimum d'achat indiqué dans la demande, ou aucun.
 - **PRO-2.6** Une promotion court de 00 h 00 le premier jour à 23 h 59 le dernier jour.
-- **PRO-2.7** Une promotion sur tout le catalogue (sans limite de rayon ni de produit) doit être validée par la direction avant son activation.
+- **PRO-2.7** Une promotion article sur tout le catalogue (item-percent ou item-fixed sans limite de rayon ni de produit) doit être validée par la direction avant son activation. Les codes promo et les autres promotions commande n'en ont pas besoin.
 - **PRO-2.8** Activez chaque promotion une fois paramétrée.
 
 ## 3. Cumul des promotions
