@@ -51,6 +51,10 @@
 - `CommittedBinding` · 包 `@omne-harness/session-contract`
 - `CompactionCommitState` · 包 `@omne-harness/session-contract`
 - `CompactionContextRead` · 包 `@omne-harness/session-contract`
+- `CompactionRequestAnswer` · 包 `@omne-harness/session-contract`
+- `CompactionRequestOutcome` · 包 `@omne-harness/session-contract`
+- `CompactionRequestQuestion` · 包 `@omne-harness/session-contract`
+- `CompactionRunStart` · 包 `@omne-harness/session-contract`
 - `Completion` · 包 `@omne-harness/session-contract`
 - `CompletionJudgment` · 包 `@omne-harness/session-contract`
 - `ConsumerRef` · 包 `@omne-harness/exchange-refs`
@@ -405,6 +409,7 @@
 - `commandInput` · 包 `@omne-harness/session-contract`
 - `commitWithinBudget` · 包 `@omne-harness/session-contract`
 - `committedBindings` · 包 `@omne-harness/session-contract`
+- `compactionAfterTerminal` · 包 `@omne-harness/session-contract`
 - `compactionCallChangeOf` · 包 `@omne-harness/session-contract`
 - `compactionContextForView` · 包 `@omne-harness/session-contract`
 - `consumptionIdOf` · 包 `@omne-harness/session-contract`
@@ -450,6 +455,7 @@
 - `isDeferredFact` · 包 `@omne-harness/session-contract`
 - `judgeAdvance` · 包 `@omne-harness/session-contract`
 - `judgeBackgroundOutcome` · 包 `@omne-harness/session-contract`
+- `judgeCompactionRequest` · 包 `@omne-harness/session-contract`
 - `judgeCompletion` · 包 `@omne-harness/session-contract`
 - `judgeForkPoint` · 包 `@omne-harness/session-contract`
 - `judgeIdle` · 包 `@omne-harness/session-contract`

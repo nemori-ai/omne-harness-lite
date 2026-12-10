@@ -259,6 +259,7 @@ export function createFaces<P>(
     claim: mutation('claim'),
     reload: mutation('reload'),
     reloadSession: notReloading,
+    compactSession: notReloading,
     recordMessage: mutation('recordMessage'),
     preserveResult: mutation('preserveResult'),
     completeConsumption: mutation('completeConsumption'),

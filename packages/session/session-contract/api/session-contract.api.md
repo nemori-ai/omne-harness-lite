@@ -51,6 +51,10 @@
 - `CommittedBinding` · `committed-bindings.d.ts`
 - `CompactionCommitState` · `compaction-commit.d.ts`
 - `CompactionContextRead` · `faces.d.ts`
+- `CompactionRequestAnswer` · `compaction-request.d.ts`
+- `CompactionRequestOutcome` · `faces.d.ts`
+- `CompactionRequestQuestion` · `compaction-request.d.ts`
+- `CompactionRunStart` · `ports.d.ts`
 - `Completion` · `faces.d.ts`
 - `CompletionJudgment` · `judgments.d.ts`
 - `ConsumerRef` · 包 `@omne-harness/exchange-refs`
@@ -387,6 +391,7 @@
 - `commandInput` · `input-sources.d.ts`
 - `commitWithinBudget` · `input-sources.d.ts`
 - `committedBindings` · `committed-bindings.d.ts`
+- `compactionAfterTerminal` · `compaction-request.d.ts`
 - `compactionCallChangeOf` · `work-entry-state.d.ts`
 - `compactionContextForView` · `model-view.d.ts`
 - `consumptionIdOf` · `decide-results.d.ts`
@@ -432,6 +437,7 @@
 - `isDeferredFact` · `history-values.d.ts`
 - `judgeAdvance` · `judgments.d.ts`
 - `judgeBackgroundOutcome` · `background-outcome.d.ts`
+- `judgeCompactionRequest` · `compaction-request.d.ts`
 - `judgeCompletion` · `judgments.d.ts`
 - `judgeForkPoint` · `fork.d.ts`
 - `judgeIdle` · `judgments.d.ts`
@@ -2181,6 +2187,17 @@ export type ReloadOutcome = Readonly<{
     kind: 'handed-over';
     receipt: CommitReceipt;
 }>;
+export type CompactionRequestOutcome = Readonly<{
+    kind: 'accepted';
+    starts: 'compact-only-run' | 'before-next-request' | 'after-this-run';
+    receipt: CommitReceipt;
+}> | Readonly<{
+    kind: 'recalled';
+    receipt: CommitReceipt;
+}> | Readonly<{
+    kind: 'already';
+    request: SessionOperationId;
+}>;
 export type StartedRun = Readonly<{
     receipt: CommitReceipt;
     advance: AdvanceRef;
@@ -2294,6 +2311,7 @@ export interface SessionWork<P> {
         advance: AdvanceRef | null;
     }>>;
     reloadSession(input: Mutation<P>): Reply<ReloadOutcome>;
+    compactSession(input: Mutation<P>): Reply<CompactionRequestOutcome>;
     recordMessage(input: Mutation<P> & Readonly<{
         participation: Participation;
         value: AdmittedMessage | DeliveredInputs;
@@ -2957,11 +2975,12 @@ export type { Adoption, AdvanceRef, AgentInstanceRef, AttemptId, BatchId, Consum
 export { advanceAnswerOf, startAnswerOf } from './start-answer.ts';
 export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.ts';
 export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, SelectedDrb, WorkspaceAttachment, } from './values.ts';
-export type { AdmittedMessage, DeliveredInputs, CommitReceipt, InputWithdrawal, CompactionContextRead, Completion, EntryClass, ExternalCompletion, HistoryEntry, HistoryPage, ModelViewBasis, ForkPointRead, ModelViewRead, ModelViewRow, OperationResolution, PendingReason, ProducerFact, ReleasedScope, Reply, ResidentReference, SessionDirectory, SessionFaces, SessionFailure, SessionHistory, ArchivedBy, SessionListFilter, SessionListItem, SessionListPage, SessionListRelation, UnarchivedLifecycle, SessionManagement, SessionReconciliation, SessionWork, StartAdoption, NotedStart, ReloadOutcome, StartedRun, } from './faces.ts';
+export type { AdmittedMessage, DeliveredInputs, CommitReceipt, InputWithdrawal, CompactionContextRead, Completion, EntryClass, ExternalCompletion, HistoryEntry, HistoryPage, ModelViewBasis, ForkPointRead, ModelViewRead, ModelViewRow, OperationResolution, PendingReason, ProducerFact, ReleasedScope, Reply, ResidentReference, SessionDirectory, SessionFaces, SessionFailure, SessionHistory, ArchivedBy, SessionListFilter, SessionListItem, SessionListPage, SessionListRelation, UnarchivedLifecycle, SessionManagement, SessionReconciliation, SessionWork, StartAdoption, NotedStart, ReloadOutcome, CompactionRequestOutcome, StartedRun, } from './faces.ts';
+export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequestAnswer, type CompactionRequestQuestion, } from './compaction-request.ts';
 export { INGRESS_FAMILIES, deriveDriveOperation, deriveIngressOperation, deriveSessionOperation, ingressOperations, withdrawalOf, type DriveOperationElements, type IngressFamily, type IngressOperations, type SessionOperationElements, } from './operations.ts';
 export type { ControlOperationResolution, SavedModelSelection, SessionCallLookup, SessionCallTerminal, SessionControlAnswer, SessionControlReceipt, SessionModelSelection, SessionRunLookup, } from './control-values.ts';
 export type { SessionEntriesBoundary, SessionEntriesChannel, SessionEntriesInterpretation, SessionEntriesItem, SessionEntriesObservation, SessionEntriesProgress, SessionEntriesReceipt, SessionEntriesStart, SessionLogCommitObservation, SessionLogReceipt, } from './interpretation-values.ts';
-export type { AdoptionEvidenceCommand, AgentDrivePort, CustodyEvidenceCommand, ProductionEvidenceCommand, RunAdoption, RunAdoptionInput, SessionAdoptionPlanAnswer, SessionAdoptionPlanInput, SessionAdoptionRecorded, SessionAdoptionSource, SessionCustodySource, SessionProductionSource, DriveFailure, DriveReceipt, DriveReply, DriveTarget, ExecutionStatus, GuardCommand, MutationName, ScopeReleasePort, ScopeReleaseReadback, SessionCallControl, SessionCallStates, SessionBlockDeclaration, SessionClock, SessionCommand, SessionContextInput, SessionEvidenceBridge, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionTransactionPort, SessionWorkPrincipals, } from './ports.ts';
+export type { AdoptionEvidenceCommand, AgentDrivePort, CustodyEvidenceCommand, ProductionEvidenceCommand, RunAdoption, RunAdoptionInput, SessionAdoptionPlanAnswer, SessionAdoptionPlanInput, SessionAdoptionRecorded, SessionAdoptionSource, SessionCustodySource, SessionProductionSource, DriveFailure, DriveReceipt, DriveReply, DriveTarget, ExecutionStatus, GuardCommand, MutationName, ScopeReleasePort, CompactionRunStart, ScopeReleaseReadback, SessionCallControl, SessionCallStates, SessionBlockDeclaration, SessionClock, SessionCommand, SessionContextInput, SessionEvidenceBridge, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionTransactionPort, SessionWorkPrincipals, } from './ports.ts';
 export { sessionModesBlock } from './block.ts';
 export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judgeCompletion, judgeIdle, judgeRunStart, judgeWaiting, openWork, runStartBar, resolveCascade, resolveControlScope, resolveOperation, routeInput, type AdvanceClaim, type AdvanceJudgment, type CommittedBatch, type CompletionJudgment, type ControlScope, type DecideReads, type IngressFacts, type Decision, type EncodedEntry, type IdleJudgment, type OpenWork, type OperationJudgment, type OperationRecord, type ReduceResult, type RouteJudgment, type RunStartJudgment, } from './judgments.ts';
 export { decide, commandDigest, runIdOf } from './decide.ts';
@@ -4320,6 +4339,13 @@ export interface SessionCallStates {
         }>;
     }>): Reply<BackgroundCallState>;
 }
+export interface CompactionRunStart {
+    start(input: Readonly<{
+        tenant: TenantId;
+        session: SessionId;
+        request: SessionOperationId;
+    }>): Promise<Outcome<null, SessionFailure>>;
+}
 export interface ScopeReleasePort {
     release(input: Readonly<{
         tenant: TenantId;
@@ -4703,8 +4729,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:8e3915ffa2104a944243db3d3988bb3bef37f8811c7954e614ef15d7d9b95ff4";
-export declare const SESSION_RELEASE_DIGEST = "sha256:8e3915ffa2104a944243db3d3988bb3bef37f8811c7954e614ef15d7d9b95ff4";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:ad0dec9f9e832c3e4b6da105d5d532ff737a2040b385d2ede2b821383cc966b9";
+export declare const SESSION_RELEASE_DIGEST = "sha256:ad0dec9f9e832c3e4b6da105d5d532ff737a2040b385d2ede2b821383cc966b9";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

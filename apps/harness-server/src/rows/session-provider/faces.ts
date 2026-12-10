@@ -82,6 +82,7 @@ const UNIMPLEMENTED_WORK = {
   claim: unimplemented,
   reload: unimplemented,
   reloadSession: unimplemented,
+  compactSession: unimplemented,
   recordMessage: unimplemented,
   preserveResult: unimplemented,
   completeConsumption: unimplemented,

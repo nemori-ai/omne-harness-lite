@@ -109,6 +109,14 @@ export type ReloadOutcome =
   | Readonly<{ kind: 'adopted'; receipt: CommitReceipt }>
   | Readonly<{ kind: 'no-change' }>
   | Readonly<{ kind: 'handed-over'; receipt: CommitReceipt }>
+export type CompactionRequestOutcome =
+  | Readonly<{
+      kind: 'accepted'
+      starts: 'compact-only-run' | 'before-next-request' | 'after-this-run'
+      receipt: CommitReceipt
+    }>
+  | Readonly<{ kind: 'recalled'; receipt: CommitReceipt }>
+  | Readonly<{ kind: 'already'; request: SessionOperationId }>
 export type StartedRun = Readonly<{
   receipt: CommitReceipt
   advance: AdvanceRef
@@ -212,6 +220,7 @@ export interface SessionWork<P> {
       }>,
   ): Reply<Readonly<{ receipt: CommitReceipt; advance: AdvanceRef | null }>>
   reloadSession(input: Mutation<P>): Reply<ReloadOutcome>
+  compactSession(input: Mutation<P>): Reply<CompactionRequestOutcome>
   recordMessage(
     input: Mutation<P> &
       Readonly<{ participation: Participation; value: AdmittedMessage | DeliveredInputs }>,

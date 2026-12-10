@@ -1,5 +1,6 @@
 import type {
   AgentDrivePort,
+  CompactionRunStart,
   InputSources,
   IntakeProcessor,
   UtteranceResolver,
@@ -41,6 +42,7 @@ export type SessionDependencies<P> = Readonly<{
   /** The processors before intake, read at every intake; null: no list and none declared. */
   admission: CurrentFor<readonly IntakeProcessor<P>[]>
   sources: Current<InputSources>
+  compaction?: Current<CompactionRunStart>
   /** The resolver of a member's words; absent here or declared 'none': no resolving. */
   resolver?: CurrentFor<UtteranceResolver<P> | 'none'>
 }>

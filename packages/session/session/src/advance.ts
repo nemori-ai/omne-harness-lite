@@ -1,5 +1,6 @@
 import { fail, type Outcome } from '@omne-harness/operation-result'
 import {
+  compactionAfterTerminal,
   heldBack,
   deriveDriveOperation,
   deriveSessionOperation,
@@ -21,6 +22,7 @@ import {
   type RunId,
   type SessionFaces,
   type SessionFailure,
+  type SessionOperationId,
   type StartAdoption,
   type StartedRun,
   type WorkSnapshot,
@@ -85,7 +87,16 @@ export type AdvanceStep =
   | Readonly<{ kind: 'replay'; run: ActiveRun }>
   | Readonly<{ kind: 'hand-in'; run: ActiveRun; inputs: readonly InputId[] }>
   | Readonly<{ kind: 'open'; opener: InputId }>
+  | Readonly<{ kind: 'compact'; request: SessionOperationId }>
   | Readonly<{ kind: 'none' }>
+
+function owedCompaction(snapshot: WorkSnapshot): SessionOperationId | null {
+  const request = snapshot.compactionRequest
+  if (request === undefined || snapshot.run.kind === 'active') return null
+  const closed = snapshot.lifecycle === 'archived' ? 'archived' : 'frozen'
+  const standing = snapshot.lifecycle !== 'archived' && snapshot.frozen === null ? 'open' : closed
+  return compactionAfterTerminal({ pending: true, standing }) === 'nothing' ? null : request
+}
 
 export function advanceStep(snapshot: WorkSnapshot, known: ReadonlySet<InputId>): AdvanceStep {
   const granted = grantedNotInvoked(snapshot, known)
@@ -93,9 +104,51 @@ export function advanceStep(snapshot: WorkSnapshot, known: ReadonlySet<InputId>)
   const waiting = waitingInputs(snapshot, known)
   if (waiting !== null) return { kind: 'hand-in', ...waiting }
   const judgment = judgeRunStart(snapshot, 'interactive')
-  return judgment.kind === 'eligible'
-    ? { kind: 'open', opener: judgment.initial[0] }
-    : { kind: 'none' }
+  if (judgment.kind === 'eligible') return { kind: 'open', opener: judgment.initial[0] }
+  const request = owedCompaction(snapshot)
+  return request === null ? { kind: 'none' } : { kind: 'compact', request }
+}
+
+type Report = (
+  ref: SessionRef,
+  owner: SessionDiagnostic['owner'],
+  step: SessionDiagnostic['step'],
+  run: RunId | null,
+  reason: string,
+  detail: unknown,
+) => void
+
+const reporterOf =
+  (lifecycle: Lifecycle): Report =>
+  (ref, owner, step, run, reason, detail) => {
+    if (lifecycle.closed) return
+    lifecycle.diagnose({
+      owner,
+      step,
+      tenant: ref.tenant,
+      session: ref.session,
+      run,
+      reason,
+      detail: typeof detail === 'string' ? detail : JSON.stringify(detail),
+    })
+  }
+
+async function startCompaction<P>(
+  dependencies: SessionDependencies<P>,
+  ref: SessionRef,
+  request: SessionOperationId,
+  report: Report,
+): Promise<void> {
+  const port = dependencies.compaction?.current() ?? null
+  if (port === null) return
+  let failure: unknown = null
+  try {
+    const started = await port.start({ ...ref, request })
+    if ('failure' in started) failure = started.failure
+  } catch (error) {
+    failure = messageOf(error)
+  }
+  if (failure !== null) report(ref, 'C2', 'startRun', null, 'compaction-not-started', failure)
 }
 
 const acceptedHandovers = (
@@ -296,25 +349,7 @@ export function createAdvance<P>(
   const coordinator = faces.coordinator.work
   const waiting = new Map<string, AbortController>()
 
-  const report = (
-    ref: SessionRef,
-    owner: SessionDiagnostic['owner'],
-    step: SessionDiagnostic['step'],
-    run: RunId | null,
-    reason: string,
-    detail: unknown,
-  ): void => {
-    if (lifecycle.closed) return
-    lifecycle.diagnose({
-      owner,
-      step,
-      tenant: ref.tenant,
-      session: ref.session,
-      run,
-      reason,
-      detail: typeof detail === 'string' ? detail : JSON.stringify(detail),
-    })
-  }
+  const report = reporterOf(lifecycle)
 
   const reportFailure = (
     ref: SessionRef,
@@ -719,6 +754,7 @@ export function createAdvance<P>(
     if (step.kind === 'hand-in') return scheduling.serial(sessionKey(ref), () => handIn(ref))
     if (step.kind === 'open')
       return scheduling.serial(sessionKey(ref), () => openRun(ref, opened, step.opener))
+    if (step.kind === 'compact') return startCompaction(dependencies, ref, step.request, report)
   }
 
   const triggers = new Map<string, { again: boolean }>()

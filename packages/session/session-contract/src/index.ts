@@ -110,8 +110,15 @@ export type {
   StartAdoption,
   NotedStart,
   ReloadOutcome,
+  CompactionRequestOutcome,
   StartedRun,
 } from './faces.ts'
+export {
+  compactionAfterTerminal,
+  judgeCompactionRequest,
+  type CompactionRequestAnswer,
+  type CompactionRequestQuestion,
+} from './compaction-request.ts'
 export {
   INGRESS_FAMILIES,
   deriveDriveOperation,
@@ -167,6 +174,7 @@ export type {
   GuardCommand,
   MutationName,
   ScopeReleasePort,
+  CompactionRunStart,
   ScopeReleaseReadback,
   SessionCallControl,
   SessionCallStates,

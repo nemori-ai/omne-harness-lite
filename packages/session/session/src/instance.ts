@@ -20,6 +20,7 @@ import { createSessionMeasurer, type SessionMeasure } from './measure.ts'
 import { checkSessionConfiguration, type SessionConfiguration } from './policy.ts'
 import { createReads } from './reads.ts'
 import { createReload } from './reload.ts'
+import { createCompacting } from './compacting.ts'
 import { OWNERS, unavailable } from './failures.ts'
 import { fail } from '@omne-harness/operation-result'
 import { createResolution } from './resolution.ts'
@@ -63,6 +64,7 @@ const WAKES_ADVANCE: ReadonlySet<MutationName> = new Set([
   'control',
   'cancelRun',
   'retryRun',
+  'requestCompaction',
   'interrupt',
   'completeInitialization',
 ])
@@ -107,9 +109,10 @@ export function createSessionInstance<P>(
     reloading === undefined
       ? Promise.resolve(fail(unavailable(OWNERS.session, 'the session is not wired yet')))
       : reloading(value)
+  const compactSession = createCompacting({ reads, handle })
   const withReload = (faces: SessionFacesWithDirectory<P>, caller: SessionCallerClass) =>
     caller === 'intake'
-      ? { ...faces, work: Object.freeze({ ...faces.work, reloadSession: reload }) }
+      ? { ...faces, work: Object.freeze({ ...faces.work, reloadSession: reload, compactSession }) }
       : faces
   const made = (caller: SessionCallerClass): SessionFacesWithDirectory<P> =>
     withReload(createFaces({ caller, handle, reads, dependencies }), caller)
