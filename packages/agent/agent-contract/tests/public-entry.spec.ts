@@ -436,12 +436,12 @@ it('applies the JSON value count and UTF-8 byte budget to a whole extension batc
   ).toEqual({ kind: 'refused', reason: 'malformed', index: 0 })
 })
 
-it('accepts a definition of 200 JSON values and refuses 49 capabilities', async () => {
+it('accepts a definition of 250 JSON values and refuses 61 capabilities', async () => {
   const references = [
-    ...Array.from({ length: 47 }, (_, index) => ({
+    ...Array.from({ length: 57 }, (_, index) => ({
       capability: { category: 'Tool', name: `t${index}` },
     })),
-    ...Array.from({ length: 1 }, (_, index) => ({
+    ...Array.from({ length: 3 }, (_, index) => ({
       capability: { category: 'Tool', name: `r${index}` },
       resident: true,
     })),
@@ -456,10 +456,10 @@ it('accepts a definition of 200 JSON values and refuses 49 capabilities', async 
   })
   expect(accepted.kind).toBe('accepted')
   if (accepted.kind === 'accepted') {
-    expect(accepted.value.references).toHaveLength(48)
+    expect(accepted.value.references).toHaveLength(60)
     expect(accepted.value.references[0]).toEqual({ capability: { category: 'Tool', name: 't0' } })
-    expect(accepted.value.references[47]).toEqual({
-      capability: { category: 'Tool', name: 'r0' },
+    expect(accepted.value.references[59]).toEqual({
+      capability: { category: 'Tool', name: 'r2' },
       resident: true,
     })
   }
@@ -469,7 +469,7 @@ it('accepts a definition of 200 JSON values and refuses 49 capabilities', async 
       type: 'master',
       summary: 'Works on what the person asks for.',
       name: 'coding',
-      references: Array.from({ length: 49 }, (_, index) => ({
+      references: Array.from({ length: 61 }, (_, index) => ({
         capability: { category: 'Tool', name: `t${index}` },
       })),
       attributes: [],

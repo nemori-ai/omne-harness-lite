@@ -37,6 +37,19 @@ export function buildStageDistribution(
     if (row.id !== 'agent-adoptions' || row.config?.mappings === undefined) continue
     for (const mapping of row.config.mappings) {
       if (mapping.name === 'coding') {
+        if (
+          version.drivingSkill !== null &&
+          !mapping.definition.references.some(
+            ref =>
+              ref.capability.category === 'Skill' &&
+              ref.capability.name === version.drivingSkill?.name,
+          )
+        ) {
+          mapping.definition.references.push({
+            capability: { category: 'Skill', name: version.drivingSkill.name },
+            resident: true,
+          })
+        }
         if (mapping.initialModelSelection !== undefined) {
           mapping.initialModelSelection = {
             ...mapping.initialModelSelection,

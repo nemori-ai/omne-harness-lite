@@ -1,6 +1,6 @@
 import { PermissionUpperBoundsSchema, definePermissionUpperBounds } from '@omne-harness/permissions'
 import { z } from 'zod'
-import { checkJson, copyPlain } from './check.ts'
+import { DEFINITION_LIMITS, checkJson, copyPlain } from './check.ts'
 import {
   AGENT_TYPES,
   ATTRIBUTE_ITEMS,
@@ -172,9 +172,15 @@ function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
 }
 
 export async function judgeAgentDefinition(value: unknown): Promise<Judgment<AgentDefinition>> {
-  const copied = copyPlain(value)
+  const copied = copyPlain(value, DEFINITION_LIMITS)
   if (!copied.ok) return refused(copied.reason)
-  const checked = await checkJson<Parsed>('agent.definition', definition, copied.value)
+  const checked = await checkJson<Parsed>(
+    'agent.definition',
+    definition,
+    copied.value,
+    undefined,
+    DEFINITION_LIMITS,
+  )
   switch (checked.kind) {
     case 'local-refusal':
       return refused(checked.reason)

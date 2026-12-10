@@ -12,8 +12,32 @@ import { loadParents } from '../src/data.ts'
 import { binomialLowerTail, selectLineLtt, type LttObservation } from '../src/ltt.ts'
 import { casesOf } from '../src/mutate.ts'
 import { buildAnchorVersion, loadVersion } from '../src/version.ts'
+import { buildStageDistribution } from '../src/world/version-build.ts'
 
 describe('version v0 and statistical threshold calibration', () => {
+  it('mounts drivingSkill as a resident Skill on coding when present in a candidate version', () => {
+    const v2 = loadVersion(join(import.meta.dirname, '..', 'configs', 'versions', 'v2.json'))
+    const dist = buildStageDistribution(v2, 'openai/gpt-6.2-sol') as {
+      rows: {
+        id: string
+        config?: {
+          mappings?: {
+            name: string
+            definition: {
+              references: { capability: { category: string; name: string }; resident?: boolean }[]
+            }
+          }[]
+        }
+      }[]
+    }
+    const coding = dist.rows
+      .find(row => row.id === 'agent-adoptions')
+      ?.config?.mappings?.find(mapping => mapping.name === 'coding')
+    expect(coding?.definition.references).toContainEqual({
+      capability: { category: 'Skill', name: 'goal-driving' },
+      resident: true,
+    })
+  })
   it('matches the shipped release defaults across all six tunable pieces', () => {
     const v0 = loadVersion(join(import.meta.dirname, '..', 'configs', 'versions', 'v0.json'))
     expect(v0).toEqual(buildAnchorVersion())

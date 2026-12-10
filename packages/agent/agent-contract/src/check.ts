@@ -29,6 +29,11 @@ const DECLARATION_LIMITS: JsonLimits = {
   maxNumberLength: 100,
 }
 
+export const DEFINITION_LIMITS: JsonLimits = {
+  ...DECLARATION_LIMITS,
+  maxItems: 250,
+}
+
 /** The bounds of data a run hands on: an object a loop hands a point, an output a member gives back. */
 export const RUNTIME_DATA_LIMITS: JsonLimits = {
   maxDepth: 64,
@@ -210,8 +215,9 @@ async function validatePlain<T>(
   id: string,
   schema: z.ZodType<T>,
   plain: unknown,
+  limits: JsonLimits = DECLARATION_LIMITS,
 ): Promise<Checked<T>> {
-  const read = readPlainDocument(plain, DECLARATION_LIMITS)
+  const read = readPlainDocument(plain, limits)
   if (read === undefined || read.kind !== 'ok')
     return { kind: 'local-refusal', reason: 'malformed' }
   const ref = defineSchema({
@@ -247,13 +253,14 @@ export async function checkJson<T>(
   schema: z.ZodType<T>,
   value: unknown,
   domain?: SchemaProvider,
+  limits: JsonLimits = DECLARATION_LIMITS,
 ): Promise<Checked<T>> {
-  const plain = copyPlain(value)
+  const plain = copyPlain(value, limits)
   if (!plain.ok) return { kind: 'local-refusal', reason: plain.reason }
-  if (domain !== undefined) return validatePlain(domain, id, schema, plain.value)
+  if (domain !== undefined) return validatePlain(domain, id, schema, plain.value, limits)
   const owned = openCheckDomain()
   try {
-    return await validatePlain(owned, id, schema, plain.value)
+    return await validatePlain(owned, id, schema, plain.value, limits)
   } finally {
     closeCheckDomain(owned)
   }

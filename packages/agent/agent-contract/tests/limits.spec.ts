@@ -59,11 +59,11 @@ describe('the declaration limits of a definition', () => {
     expect(await judgeAgentDefinition(definition({ extra: nested(20, probe) }))).toEqual(malformed)
   })
 
-  it('stops at the 201st JSON value and goes past the 200th', async () => {
+  it('stops at the 251st JSON value and goes past the 250th', async () => {
     const nodeAt = (position: number) =>
       definition({ extra: [...Array<number>(position - 9).fill(0), probe] })
-    expect(await judgeAgentDefinition(nodeAt(200))).toEqual(executable)
-    expect(await judgeAgentDefinition(nodeAt(201))).toEqual(malformed)
+    expect(await judgeAgentDefinition(nodeAt(250))).toEqual(executable)
+    expect(await judgeAgentDefinition(nodeAt(251))).toEqual(malformed)
   })
 
   it('stops at an object of 81 members and goes past one of 80', async () => {
