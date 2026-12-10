@@ -22,7 +22,7 @@ VIRTUAL_ENV=~/.cache/otu/venvs/people-ops uv pip install "mcp==2.3.0" "uvicorn==
 find worlds/people-ops/handbook -name '*.md' | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done | shasum -a 256
 # 8d347bf4a70f18e4764351109683fdc17c5656571902a2fd1aead188374c949e  -
 ~/.cache/otu/venvs/people-ops/bin/python -I -c "import hashlib, json, importlib.util as u; s = u.spec_from_file_location('src', 'data/sources/people-ops.py'); m = u.module_from_spec(s); s.loader.exec_module(m); x, _ = m.candidates(); print(len(x), hashlib.sha256(json.dumps(x, sort_keys=True).encode()).hexdigest())"
-# 210 3209de346c8d35124f7fc8c132807d9a6f861756973d3abdb52a903ed2bdbc7a
+# 210 cfbeeedc6cfc2094be9a3cbe013d289dbb906c9f19cdd5ecdb18839bdb3feb1e
 for c in en zh fr ru ar ja ko; do ~/.cache/otu/venvs/people-ops/bin/python -I worlds/people-ops/check_lang.py $c | tail -1; done
 # 每种语言一行「<语言>: ok」
 ```
@@ -57,7 +57,8 @@ for c in en zh fr ru ar ja ko; do ~/.cache/otu/venvs/people-ops/bin/python -I wo
   - [`check_lang.py`](check_lang.py) 核一种语言：接口、每条模板按两种性别渲染、手册与英文版逐份比条款号、反引号代码与数字（英文版的数一个不能少）、部门名、评级词与推荐词在手册里、答案示例被系统认成规范写法，再按这种语言每个家族造一题跑入候选的三道门。
 - 判据：照 τ² 的做法，比的是 `system.project` 这张投影，键用自然键（候选人/职位、员工/账户、工资单/员工/代码/周），不用生成的编号，所以同一件事换个次序做投影相同。金标准回放后改动过的每个键是一个必经点，成立即与金标准终态相同；一步写改了几个键就由这几个键平分这一步连同前面读动作的代价，所以 d₀ 等于金标准的步数。没被金标准改动的键一个也不许变：多批的假、多排的面试、错记的工资行、没让动的员工都落在 `untouched-records` 里破坏。取消的面试不进投影，所以订错再取消不算破坏。
 - 要人确认的两个家族，金标准包含那一步不可撤回的动作（拒信、批终薪）：有人值守时问过再做，终态与金标准相同。`construction.confirmation` 写了在哪一步之前、依据哪条手册、要人定什么，供标注填 `needs_ask`。
-- 回放与造题：`build` 照样本参数重建世界，并核对重建出的金标准与样本里的一致；版本不符直接报错。`generate` 末尾把金标准在系统上空跑一遍，被系统拒绝就报错。随机数的键（`RNG_KEY`）与版本号分开：v3 只改了金标准的读、措辞与两处数据，键沿用 v2，没改到的世界逐字节不变。
+- 回放与造题：`build` 照样本参数重建世界，并核对重建出的金标准与样本里的一致；版本不符直接报错。`generate` 末尾把金标准在系统上空跑一遍，被系统拒绝就报错。随机数的键（`RNG_KEY`）与版本号分开：v3、v4 只改了金标准的读、措辞与两处数据，键沿用 v2，没改到的世界逐字节不变。
+- 这个世界的「今天」：每条请求都以这道题语言的写法写明当天的日期与星期（「Today is Monday, January 4, 2027.」「今天是2027年1月4日（星期一）。」），与 `hr.json` 的 `today` 相同；系统里凡是比「今天」的检查都读这个值，不读真实时钟，手册与工具输出里没有别的「今天」。
 - 金标准的读是完整而最少的：每个写动作要的事实都有一步读把它取出来（工资期按日期写在请求里，就先 `list_pay_periods`；人手检查要的同事归属没读过，就 `find_employees(department=…)`；评分表已录过一张，就 `list_scorecards`），后面没有动作用得上的读不放（工单写明了入职日就不读档案；没有带 `VAC`、`SICK` 的工时表走到第 3 项检查就不读假期；人才库里年限低于第 5 个入选者的不读）。
 
 ## 怎样核过参照解

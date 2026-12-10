@@ -270,9 +270,9 @@ REQUEST = {
                   f"'{x.folder}' 폴더에 있습니다. 오늘은 {x.today}입니다.",
     ],
     "leave-requests": [
-        lambda x: f"{x.dept}의 승인 대기 중인 휴가 신청을 검토해서 건별로 승인하거나 반려해 주시겠어요? 오늘은 {x.today}입니다.",
-        lambda x: f"{x.dept}에 쌓여 있는 승인 대기 휴가 신청을 처리해 주세요. 오늘은 {x.today}입니다.",
-        lambda x: f"{x.dept}의 미처리 휴가 신청을 오늘 중으로 결정해야 합니다. 하나씩 처리해 주실 수 있을까요? 오늘은 {x.today}입니다.",
+        lambda x: f"{x.dept}의 승인 대기 중인 휴가·병가 신청을 검토해서 건별로 승인하거나 반려해 주시겠어요? 오늘은 {x.today}입니다.",
+        lambda x: f"{x.dept}에 쌓여 있는 승인 대기 휴가·병가 신청을 처리해 주세요. 오늘은 {x.today}입니다.",
+        lambda x: f"{x.dept}의 미처리 휴가·병가 신청을 오늘 중으로 결정해야 합니다. 하나씩 처리해 주실 수 있을까요? 오늘은 {x.today}입니다.",
     ],
     "policy-question": [
         lambda x: f"인사 문의 대기열에 아직 답변하지 않은 질문이 몇 건 있습니다. 답변해 주시겠어요? 오늘은 {x.today}입니다.",

@@ -21,8 +21,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
-GEN_VERSION = "people-ops-gen v3"
-RNG_KEY = "people-ops-gen v2"  # v3 只改了金标准的读、措辞与少数数据；随机数键沿用 v2，没改到的世界逐字节不变
+GEN_VERSION = "people-ops-gen v4"
+RNG_KEY = "people-ops-gen v2"  # v3、v4 只改了金标准的读、措辞与少数数据；随机数键沿用 v2，没改到的世界逐字节不变
 
 
 def _system():

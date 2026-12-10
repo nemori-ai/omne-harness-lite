@@ -254,7 +254,7 @@ REQUEST = {
     ],
     "leave-requests": [
         lambda x: f"能帮忙处理一下{x.dept}待审批的请假申请吗？每一条都批准或驳回。今天是{x.today}。",
-        lambda x: f"请把{x.dept}待审批的休假申请清一下。今天是{x.today}。",
+        lambda x: f"请把{x.dept}待审批的请假申请清一下，年假、病假都算在内。今天是{x.today}。",
         lambda x: f"{x.dept}还没处理的请假申请今天需要定下来，能帮忙逐条处理吗？今天是{x.today}。",
     ],
     "policy-question": [
