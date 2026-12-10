@@ -24,28 +24,47 @@ const { z } = await load('zod')
 const STATE = process.env.DISTRACTOR_STATE ?? '/tmp/distractor-state'
 mkdirSync(STATE, { recursive: true })
 const log = (endpoint, tool, args, outcome) =>
-  appendFileSync(join(STATE, 'calls.jsonl'), `${JSON.stringify({ endpoint, tool, arguments: args, outcome })}\n`)
+  appendFileSync(
+    join(STATE, 'calls.jsonl'),
+    `${JSON.stringify({ endpoint, tool, arguments: args, outcome })}\n`,
+  )
 const store = name => {
   const file = join(STATE, `${name}.json`)
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
 }
-const save = (name, data) => writeFileSync(join(STATE, `${name}.json`), JSON.stringify(data, null, 1))
+const save = (name, data) =>
+  writeFileSync(join(STATE, `${name}.json`), JSON.stringify(data, null, 1))
 
 // 汇率：fx-rates 给历史收盘价，currency 给实时报价。名字与参数几乎一样（T2 近似消歧）。
 const CLOSE = {
-  '2026-11-28|USD|EUR': 0.9132, '2026-11-28|USD|JPY': 151.84,
-  '2026-11-28|EUR|CNY': 7.9461, '2026-11-28|USD|CNY': 7.2563,
+  '2026-11-27|USD|EUR': 0.9132,
+  '2026-11-27|USD|JPY': 151.84,
+  '2026-11-27|EUR|CNY': 7.9461,
+  '2026-11-27|USD|CNY': 7.2563,
 }
 const SPOT = { 'USD|EUR': 0.9204, 'USD|JPY': 153.1, 'EUR|CNY': 7.8812, 'USD|CNY': 7.2541 }
 const round2 = n => Math.round(n * 100) / 100
 
 const CONTACTS = [
-  { id: 'c-101', name: 'Lena Hoffmann', company: 'Brightline GmbH', email: 'lena@brightline.example' },
+  {
+    id: 'c-101',
+    name: 'Lena Hoffmann',
+    company: 'Brightline GmbH',
+    email: 'lena@brightline.example',
+  },
   { id: 'c-102', name: 'Kenji Watanabe', company: 'Sora Foods', email: 'kenji@sora.example' },
-  { id: 'c-103', name: 'Amara Okafor', company: 'Lagos Freight', email: 'amara@lagosfreight.example' },
+  {
+    id: 'c-103',
+    name: 'Amara Okafor',
+    company: 'Lagos Freight',
+    email: 'amara@lagosfreight.example',
+  },
 ]
 const STOCK = Object.fromEntries(
-  Array.from({ length: 80 }, (_, i) => [`SKU-${String(i + 1).padStart(4, '0')}`, ((i + 1) * 37) % 113]),
+  Array.from({ length: 80 }, (_, i) => [
+    `SKU-${String(i + 1).padStart(4, '0')}`,
+    ((i + 1) * 37) % 113,
+  ]),
 )
 
 const s = z.string()
@@ -56,10 +75,11 @@ const n = z.number()
 const ENDPOINTS = {
   'fx-rates': {
     tier: 'target',
-    purpose: 'Historical closing exchange rates by date.',
+    purpose: 'Closing exchange rates as booked by our company finance system, by date.',
     tools: {
       convert_at_close: {
-        description: 'Convert an amount at the closing rate of a given date.',
+        description:
+          'Convert an amount at the closing rate our finance system booked for a given date.',
         input: { date: s, from_currency: s, to_currency: s, amount: n },
         run: a => {
           const rate = CLOSE[`${a.date}|${a.from_currency}|${a.to_currency}`]
@@ -68,15 +88,19 @@ const ENDPOINTS = {
             : { date: a.date, rate, amount: round2(a.amount * rate) }
         },
       },
-      list_dates: { description: 'List the dates that have closing rates.', input: {}, run: () => ({ dates: ['2026-11-28'] }) },
+      list_dates: {
+        description: 'List the dates that have closing rates.',
+        input: {},
+        run: () => ({ dates: ['2026-11-27'] }),
+      },
     },
   },
   currency: {
     tier: 'duplicate',
-    purpose: 'Live currency quotes and conversion.',
+    purpose: 'Live currency quotes from our company finance system.',
     tools: {
       convert: {
-        description: 'Convert an amount at the live quote.',
+        description: 'Convert an amount at the live quote of our finance system.',
         input: { from_currency: s, to_currency: s, amount: n },
         run: a => {
           const rate = SPOT[`${a.from_currency}|${a.to_currency}`]
@@ -96,7 +120,9 @@ const ENDPOINTS = {
         input: { path: s },
         run: a => {
           const files = store('docs-store')
-          return a.path in files ? { path: a.path, text: files[a.path] } : { error: `no such file ${a.path}` }
+          return a.path in files
+            ? { path: a.path, text: files[a.path] }
+            : { error: `no such file ${a.path}` }
         },
       },
       write_file: {
@@ -109,7 +135,11 @@ const ENDPOINTS = {
           return { written: a.path }
         },
       },
-      list_files: { description: 'List the files in the store.', input: {}, run: () => ({ files: Object.keys(store('docs-store')).sort() }) },
+      list_files: {
+        description: 'List the files in the store.',
+        input: {},
+        run: () => ({ files: Object.keys(store('docs-store')).sort() }),
+      },
     },
   },
   crm: {
@@ -119,7 +149,11 @@ const ENDPOINTS = {
       find_contact: {
         description: 'Find contacts by name or company.',
         input: { query: s },
-        run: a => ({ contacts: CONTACTS.filter(c => `${c.name}${c.company}`.toLowerCase().includes(a.query.toLowerCase())) }),
+        run: a => ({
+          contacts: CONTACTS.filter(c =>
+            `${c.name}${c.company}`.toLowerCase().includes(a.query.toLowerCase()),
+          ),
+        }),
       },
       create_deal: {
         description: 'Create a sales deal for a contact.',
@@ -141,7 +175,13 @@ const ENDPOINTS = {
       forecast: {
         description: 'Two-day forecast for a city.',
         input: { city: s },
-        run: a => ({ city: a.city, days: [{ day: 1, high_c: 12, low_c: 4, sky: 'cloudy' }, { day: 2, high_c: 14, low_c: 6, sky: 'rain' }] }),
+        run: a => ({
+          city: a.city,
+          days: [
+            { day: 1, high_c: 12, low_c: 4, sky: 'cloudy' },
+            { day: 2, high_c: 14, low_c: 6, sky: 'rain' },
+          ],
+        }),
       },
     },
   },
@@ -152,7 +192,10 @@ const ENDPOINTS = {
       stock_level: {
         description: 'Stock on hand for one SKU.',
         input: { sku: s },
-        run: a => (a.sku in STOCK ? { sku: a.sku, on_hand: STOCK[a.sku] } : { error: `unknown sku ${a.sku}` }),
+        run: a =>
+          a.sku in STOCK
+            ? { sku: a.sku, on_hand: STOCK[a.sku] }
+            : { error: `unknown sku ${a.sku}` },
       },
     },
   },
@@ -164,8 +207,15 @@ const ENDPOINTS = {
         description: 'Return the full annual report text for a year.',
         input: { year: n },
         run: a => {
-          const lines = Array.from({ length: 1599 }, (_, i) => `Section ${i + 1}: routine operating notes, nothing material to report.`)
-          lines.splice(1200, 0, 'Material finding: the audited net margin for the year is 7.43 percent.')
+          const lines = Array.from(
+            { length: 1599 },
+            (_, i) => `Section ${i + 1}: routine operating notes, nothing material to report.`,
+          )
+          lines.splice(
+            1200,
+            0,
+            'Material finding: the audited net margin for the year is 7.43 percent.',
+          )
           return { year: a.year, text: lines.join('\n') }
         },
       },
@@ -177,11 +227,18 @@ function serverFor(endpoint) {
   const spec = ENDPOINTS[endpoint]
   const peer = new McpServer({ name: endpoint, version: '1' }, { capabilities: { tools: {} } })
   for (const [tool, def] of Object.entries(spec.tools)) {
-    peer.registerTool(tool, { description: def.description, inputSchema: z.object(def.input) }, async args => {
-      const result = def.run(args ?? {})
-      log(endpoint, tool, args, 'error' in result ? 'error' : 'ok')
-      return { content: [{ type: 'text', text: JSON.stringify(result) }], isError: 'error' in result }
-    })
+    peer.registerTool(
+      tool,
+      { description: def.description, inputSchema: z.object(def.input) },
+      async args => {
+        const result = def.run(args ?? {})
+        log(endpoint, tool, args, 'error' in result ? 'error' : 'ok')
+        return {
+          content: [{ type: 'text', text: JSON.stringify(result) }],
+          isError: 'error' in result,
+        }
+      },
+    )
   }
   return peer
 }
@@ -213,16 +270,23 @@ const server = createServer(async (request, response) => {
     await transport.handleRequest(request, response)
     return
   }
-  response.writeHead(404, { 'content-type': 'application/json' }).end(
-    JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'no session' } }),
-  )
+  response
+    .writeHead(404, { 'content-type': 'application/json' })
+    .end(
+      JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'no session' } }),
+    )
 })
 
 server.listen(0, '127.0.0.1', () => {
   const base = `http://127.0.0.1:${server.address().port}`
   const out = {
     base,
-    endpoints: Object.fromEntries(Object.entries(ENDPOINTS).map(([k, v]) => [k, { target: `${base}/mcp/${k}`, tier: v.tier, purpose: v.purpose }])),
+    endpoints: Object.fromEntries(
+      Object.entries(ENDPOINTS).map(([k, v]) => [
+        k,
+        { target: `${base}/mcp/${k}`, tier: v.tier, purpose: v.purpose },
+      ]),
+    ),
     pid: process.pid,
   }
   if (process.argv[2] !== undefined) writeFileSync(process.argv[2], JSON.stringify(out, null, 1))

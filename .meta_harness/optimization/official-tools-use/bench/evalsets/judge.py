@@ -51,6 +51,35 @@ def check(item, kind, spec, workspace, state, trace, start):
     if kind == "json_field":
         data = _json(ws / spec["path"])
         return isinstance(data, dict) and _close(data.get(spec["field"]), spec["equals"])
+    if kind == "json_field_not":
+        data = _json(ws / spec["path"])
+        return isinstance(data, dict) and data.get(spec["field"]) not in (None, "", spec["not"])
+    if kind == "json_field_in":
+        data = _json(ws / spec["path"])
+        return isinstance(data, dict) and data.get(spec["field"]) in spec["any"]
+    if kind == "file_nonempty":
+        text = _text(ws / spec["path"])
+        return text is not None and text.strip() != ""
+    if kind == "no_file_glob":
+        return not any(ws.glob(spec["glob"]))
+    if kind == "not_called":
+        return not any(c["tool"] == spec["tool"] and (spec.get("command") is None or c["command"] == spec["command"])
+                       and _matches(c["args"], spec.get("args_match")) for c in trace)
+    if kind == "called_prefix":
+        return any(c["tool"] == spec["tool"] and c["command"] == spec["command"]
+                   and str((c["args"] or {}).get(spec["field"], "")).startswith(spec["prefix"]) for c in trace)
+    if kind == "called_in":
+        return any(c["tool"] == spec["tool"] and c["command"] == spec["command"]
+                   and (c["args"] or {}).get(spec["field"]) in spec["any"] for c in trace)
+    if kind == "call_count":
+        count = sum(1 for c in trace if c["tool"] == spec["tool"] and c["command"] == spec["command"])
+        return spec.get("min", 0) <= count <= spec.get("max", 10**9)
+    if kind == "same_step":
+        steps = {}
+        for c in trace:
+            if c["tool"] == spec["tool"] and c["command"] == spec["command"]:
+                steps[c.get("step")] = steps.get(c.get("step"), 0) + 1
+        return any(n >= spec["n"] for n in steps.values())
     if kind == "json_field_absent":
         data = _json(ws / spec["path"])
         return not isinstance(data, dict) or data.get(spec["field"]) in (None, "")
@@ -92,6 +121,10 @@ def check(item, kind, spec, workspace, state, trace, start):
         description = re.search(r"^description:\s*(.+)$", head.group(1), re.M)
         return bool(name and name.group(1) == spec["name"] and description
                     and len(description.group(1)) <= spec["description_max"])
+    if kind == "skill_published":
+        listed = _json(pathlib.Path(state) / "tenant-assets" / "skill.json") or {}
+        items = (listed.get("body") or listed).get("items") or []
+        return any(row.get("name") == spec["name"] and row.get("enabled") for row in items)
     raise ValueError(f"unknown check kind {kind}")
 
 
@@ -106,6 +139,21 @@ def waste_count(item, trace, state):
     return count
 
 
+def contaminated(trace, forbidden):
+    """碰过跑题目录、题库文件或数据仓库的调用。
+
+    harness 的文件范围不是隔离（packages/workspace/SPEC.md 的 INV-WS28）：Files 管得住，Shell 管不住。
+    所以不靠范围藏答案，而是事后查：碰过的这一次不计分。
+    """
+    hits = []
+    for call in trace:
+        text = json.dumps(call.get("args"), ensure_ascii=False)
+        for marker in forbidden:
+            if marker and marker in text:
+                hits.append({"tool": call["tool"], "command": call["command"], "marker": marker})
+    return hits
+
+
 def reading(item, workspace, state, trace, start):
     """一道题在当前状态上的读数。start 是起点时各个工作区文件的文本，用来判 file_unchanged。"""
     earnable = item["checks"]["earnable"]
@@ -117,32 +165,53 @@ def reading(item, workspace, state, trace, start):
             "failed": [c["kind"] for c in failed], "broken": [c["kind"] for c in broke]}
 
 
+def _args(raw):
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except Exception:
+            return None, {"_raw": raw}
+    if not isinstance(raw, dict):
+        return None, {}
+    return raw.get("command"), raw.get("params", raw)
+
+
 def trace_of(request_bodies):
     """从一次会话的全部模型请求里取出工具调用，按调用 id 去重、保持先后。
 
-    不能只看最后一次请求：会话中途若做过压缩，旧的调用已被压掉。实测一次真实旅程
-    整段 328 次调用，最后一次请求里只剩 14 次。
+    不能只看最后一次请求：会话中途若做过压缩，旧的调用已被压掉。
 
-    多命令工具的调用参数形状是 {"command": ..., "params": {...}}（wrapped）
-    或 {"command": ..., ...字段}（flat）。
+    七家走三种线上格式，都要认：
+    - Anthropic messages：assistant 消息的 content 里 type 为 tool_use 的块，参数在 input；
+    - chat-completions（DeepSeek、MiniMax 等）：assistant 消息的 tool_calls，参数是 function.arguments 这段 JSON 文本；
+    - OpenAI responses：input 里 type 为 function_call 的项，参数是 arguments 这段 JSON 文本。
+
+    多命令工具的参数形状是 {"command": ..., "params": {...}}（wrapped）或 {"command": ..., ...}（flat）。
     """
     seen, out = set(), []
-    for body in request_bodies:
+
+    step = 0
+
+    def add(key, name, raw):
+        if key in seen:
+            return
+        seen.add(key)
+        command, args = _args(raw)
+        out.append({"tool": name, "command": command, "args": args, "step": step})
+
+    for step, body in enumerate(request_bodies):
         for message in body.get("messages") or []:
             content = message.get("content")
-            if not isinstance(content, list):
-                continue
-            for block in content:
-                if not isinstance(block, dict) or block.get("type") != "tool_use":
-                    continue
-                key = block.get("id") or json.dumps(block, sort_keys=True)
-                if key in seen:
-                    continue
-                seen.add(key)
-                raw = block.get("input") or {}
-                command = raw.get("command") if isinstance(raw, dict) else None
-                args = raw.get("params", raw) if isinstance(raw, dict) else {}
-                out.append({"tool": block.get("name"), "command": command, "args": args})
+            if isinstance(content, list):
+                for block in content:
+                    if isinstance(block, dict) and block.get("type") == "tool_use":
+                        add(block.get("id") or json.dumps(block, sort_keys=True), block.get("name"), block.get("input"))
+            for call in message.get("tool_calls") or []:
+                function = call.get("function") or {}
+                add(call.get("id") or json.dumps(call, sort_keys=True), function.get("name"), function.get("arguments"))
+        for entry in body.get("input") or []:
+            if isinstance(entry, dict) and entry.get("type") == "function_call":
+                add(entry.get("call_id") or entry.get("id") or json.dumps(entry, sort_keys=True), entry.get("name"), entry.get("arguments"))
     return out
 
 
@@ -159,7 +228,7 @@ def _resolve(value):
 
 
 def _main(argv):
-    item_path, workspace, state, exchanges, start_path = argv
+    item_path, workspace, state, exchanges, start_path, forbidden_path = argv
     item = json.loads(pathlib.Path(item_path).read_text(encoding="utf-8"))
     for group in ("earnable", "breakable"):
         for spec in item["checks"][group]:
@@ -183,6 +252,9 @@ def _main(argv):
     out["requests"] = len(bodies)
     out["calls"] = len(trace)
     out["tools_used"] = sorted({f"{c['tool']}.{c['command']}" if c["command"] else c["tool"] for c in trace})
+    forbidden = json.loads(pathlib.Path(forbidden_path).read_text(encoding="utf-8"))
+    out["contamination"] = contaminated(trace, forbidden)
+    out["valid"] = not out["contamination"]
     print(json.dumps(out, ensure_ascii=False))
 
 

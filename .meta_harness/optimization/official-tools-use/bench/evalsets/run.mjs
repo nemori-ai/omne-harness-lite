@@ -8,8 +8,16 @@
 // 每次模型请求经捕获器原样记进 <out>/exchanges.jsonl（apps/harness-server/tests/live-matrix/capture.mjs）。
 import { createHash } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, openSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
@@ -48,8 +56,14 @@ process.env.L_TREE = TREE
 process.env.NODE_OPTIONS = `--import ${join(TREE, 'apps/harness-server/tests/live-matrix/capture.mjs')}`
 process.env.LIVE_MATRIX_EXCHANGES = join(OUT, 'exchanges.jsonl')
 
-const { deployment, freePort } = await import(join(TREE, 'apps/harness-server/tests/journeys/lib.mjs'))
-const d = deployment(join(OUT, 'deploy'))
+const { deployment, freePort } = await import(
+  join(TREE, 'apps/harness-server/tests/journeys/lib.mjs')
+)
+// agent 的部署（含它的工作目录）放在一个与跑题目录无关的临时目录里，不做父子目录：
+// 第一次实跑时 agent 从工作目录往上翻，读到了跑题目录里的捕获文件（见台账 r00）。
+const DEPLOY = mkdtempSync(join(tmpdir(), 'otu-'))
+writeFileSync(join(OUT, 'deploy-dir.txt'), `${DEPLOY}\n`)
+const d = deployment(DEPLOY)
 const KEY = join(homedir(), '.omne-e2e-key')
 const json = text => {
   try {
@@ -63,14 +77,22 @@ const json = text => {
 function mappingFor(coding, definition, name, residentMcp) {
   const refs = [
     ...definition.references,
-    ...residentMcp.map(endpoint => ({ capability: { category: 'mcp', name: endpoint }, resident: true })),
+    ...residentMcp.map(endpoint => ({
+      capability: { category: 'mcp', name: endpoint },
+      resident: true,
+    })),
   ]
   const body = { ...definition, name, references: refs }
   const digest = createHash('sha256').update(JSON.stringify(body)).digest('hex')
   return {
     ...coding,
     name,
-    candidate: { owner: 'official-tools-use-bench', name, revision: '1', digest: `sha256:${digest}` },
+    candidate: {
+      owner: 'official-tools-use-bench',
+      name,
+      revision: '1',
+      digest: `sha256:${digest}`,
+    },
     initialModelSelection: { ...coding.initialModelSelection, name: opt.model },
     definition: body,
   }
@@ -81,14 +103,25 @@ async function up(residentMcp) {
   if (d.read('port') === '') writeFileSync(d.file('port'), String(await freePort()))
   const setup = spawnSync(
     process.execPath,
-    [d.serverBin(), 'setup', '--port', d.read('port').trim(), '--workspace', join(d.dir, 'workspace')],
+    [
+      d.serverBin(),
+      'setup',
+      '--port',
+      d.read('port').trim(),
+      '--workspace',
+      join(d.dir, 'workspace'),
+    ],
     { env: d.env(), cwd: d.dir, stdio: [openSync(KEY, 'r'), 'pipe', 'pipe'], encoding: 'utf8' },
   )
   writeFileSync(d.file('setup.log'), `${setup.stdout}${setup.stderr}`)
   if (setup.status !== 0) throw new Error('setup failed: see setup.log')
 
-  const distribution = JSON.parse(readFileSync(join(TREE, 'apps/harness-server/config/serve.distribution.json'), 'utf8'))
-  const { localServeInputs } = await import(join(TREE, 'apps/harness-server/dist/local/serve-local.js'))
+  const distribution = JSON.parse(
+    readFileSync(join(TREE, 'apps/harness-server/config/serve.distribution.json'), 'utf8'),
+  )
+  const { localServeInputs } = await import(
+    join(TREE, 'apps/harness-server/dist/local/serve-local.js')
+  )
   const local = localServeInputs({
     platform: process.platform,
     env: d.env(),
@@ -98,10 +131,13 @@ async function up(residentMcp) {
     distribution,
     shutdownDeadlineMs: 10_000,
   })
-  if (local.kind !== 'ready' || local.operator === undefined) throw new Error(`local operator layer: ${local.kind}`)
+  if (local.kind !== 'ready' || local.operator === undefined)
+    throw new Error(`local operator layer: ${local.kind}`)
   const adoptions = distribution.rows.find(row => row.id === 'agent-adoptions')
   const coding = adoptions.config.mappings.find(each => each.name === 'coding')
-  const general = JSON.parse(readFileSync(join(TOPIC, 'bench/agent/general.json'), 'utf8')).definition
+  const general = JSON.parse(
+    readFileSync(join(TOPIC, 'bench/agent/general.json'), 'utf8'),
+  ).definition
   const config = {
     ...adoptions.config,
     mappings: [
@@ -110,31 +146,49 @@ async function up(residentMcp) {
       mappingFor(coding, general, 'general-crowded', residentMcp),
     ],
   }
-  if (local.operator.ops.some(op => op.id === 'agent-adoptions')) throw new Error('local layer already replaces agent-adoptions')
+  if (local.operator.ops.some(op => op.id === 'agent-adoptions'))
+    throw new Error('local layer already replaces agent-adoptions')
   const layer = { ops: [...local.operator.ops, { kind: 'replace', id: 'agent-adoptions', config }] }
   writeFileSync(d.file('operator.json'), `${JSON.stringify(layer, null, 2)}\n`)
 
   const started = await d.serve({ args: ['--operator', d.file('operator.json')] })
-  if (!started.accepting) throw new Error(`serve did not accept: ${JSON.stringify(started)}; see ${d.file('serve.err')}`)
-  writeFileSync(d.file('person.credential'), `${Math.random().toString(36).slice(2)}${Date.now()}\n`, { mode: 0o600 })
+  if (!started.accepting)
+    throw new Error(`serve did not accept: ${JSON.stringify(started)}; see ${d.file('serve.err')}`)
+  writeFileSync(
+    d.file('person.credential'),
+    `${Math.random().toString(36).slice(2)}${Date.now()}\n`,
+    { mode: 0o600 },
+  )
   for (const verb of ['register', 'login']) {
-    const done = d.run(d.cliBin(), [verb, '--login-identifier', 'bench'], d.file('person.credential'))
+    const done = d.run(
+      d.cliBin(),
+      [verb, '--login-identifier', 'bench'],
+      d.file('person.credential'),
+    )
     if (done.status !== 0) throw new Error(`${verb} failed: ${done.stderr}`)
   }
 }
 
 // 第三方工具：一个进程按路径服务全部接入点，逐个登记成租户的 MCP 资产。
 async function mountMcp() {
-  const state = join(OUT, 'state')
+  const state = join(DEPLOY, '..', `${DEPLOY.split('/').pop()}-state`)
+  writeFileSync(join(OUT, 'state-dir.txt'), `${state}\n`)
   spawn(process.execPath, [join(TOPIC, 'bench/distractors/mcp-peer.mjs'), join(OUT, 'peer.json')], {
     env: { ...process.env, NODE_OPTIONS: '', DISTRACTOR_STATE: state },
     detached: true,
     stdio: ['ignore', openSync(join(OUT, 'peer.out'), 'a'), openSync(join(OUT, 'peer.err'), 'a')],
   }).unref()
-  for (let i = 0; i < 30 && !existsSync(join(OUT, 'peer.json')); i += 1) await new Promise(r => setTimeout(r, 500))
+  for (let i = 0; i < 30 && !existsSync(join(OUT, 'peer.json')); i += 1)
+    await new Promise(r => setTimeout(r, 500))
   const peer = JSON.parse(readFileSync(join(OUT, 'peer.json'), 'utf8'))
   for (const [name, spec] of Object.entries(peer.endpoints)) {
-    d.omne(['asset', 'create', `mcp:${name}`, '--data', JSON.stringify({ name, transport: 'streamable-http', auth: 'none' })])
+    d.omne([
+      'asset',
+      'create',
+      `mcp:${name}`,
+      '--data',
+      JSON.stringify({ name, transport: 'streamable-http', auth: 'none' }),
+    ])
     d.omne(['setting', 'set', `mcp:${name}`, 'target', '--value', JSON.stringify(spec.target)])
     d.omne(['setting', 'set', `mcp:${name}`, 'program-calls', '--value', 'true'])
     d.omne(['mcp', 'refresh', name])
@@ -174,7 +228,20 @@ const session = json(made.stdout)?.body?.session
 if (typeof session !== 'string') throw new Error(`no session: ${made.stdout}${made.stderr}`)
 writeFileSync(d.file('main.id'), session)
 d.say('main', item.instruction)
-const waited = await d.wait('main', 1, Number(opt.minutes))
+let waited = await d.wait('main', 1, Number(opt.minutes))
+// 追问：上一轮结束了才发下一句；上一轮停在等人的卡上或超时，就不再追问，照实记下。
+for (const [index, text] of (item.followups ?? []).entries()) {
+  if (waited.timeout || waited.pending > 0) break
+  d.say('main', text)
+  waited = await d.wait('main', index + 2, Number(opt.minutes))
+}
+// 租户资产在服务停下之前取一份快照，判「真的发布了」用；和第三方状态放在一起，都是工作目录之外的世界。
+const stateDir = readFileSync(join(OUT, 'state-dir.txt'), 'utf8').trim()
+mkdirSync(join(stateDir, 'tenant-assets'), { recursive: true })
+writeFileSync(
+  join(stateDir, 'tenant-assets', 'skill.json'),
+  d.omne(['asset', 'list', 'skill', '--json']).stdout,
+)
 await d.down()
 try {
   process.kill(peer.pid, 'SIGTERM')
@@ -183,8 +250,39 @@ try {
 // 判分交给 judge.py：只读工作目录、第三方状态目录与捕获下的全部请求。
 writeFileSync(join(OUT, 'start.json'), JSON.stringify(start))
 writeFileSync(join(OUT, 'item.json'), JSON.stringify(item))
-const judged = spawnSync('python3', ['-I', join(here, 'judge.py'), join(OUT, 'item.json'), join(d.dir, 'workspace'), join(OUT, 'state'), join(OUT, 'exchanges.jsonl'), join(OUT, 'start.json')], { encoding: 'utf8' })
+// 题与答案在这一轮结束之后才写出来；判分时再查轨迹有没有碰过跑题目录、题库与数据仓库。
+const forbidden = [
+  OUT,
+  resolve(opt.items),
+  'omne-harness-benchmarks',
+  '.items.jsonl',
+  'exchanges.jsonl',
+  stateDir,
+]
+writeFileSync(join(OUT, 'forbidden.json'), JSON.stringify(forbidden))
+const judged = spawnSync(
+  'python3',
+  [
+    '-I',
+    join(here, 'judge.py'),
+    join(OUT, 'item.json'),
+    join(d.dir, 'workspace'),
+    stateDir,
+    join(OUT, 'exchanges.jsonl'),
+    join(OUT, 'start.json'),
+    join(OUT, 'forbidden.json'),
+  ],
+  { encoding: 'utf8' },
+)
 const reading = json(judged.stdout)
-const result = { id: item.id, model: opt.model, assembly, waited, seconds: Math.round((Date.now() - started) / 1000), reading, judgeError: judged.stderr.slice(-400) || undefined }
+const result = {
+  id: item.id,
+  model: opt.model,
+  assembly,
+  waited,
+  seconds: Math.round((Date.now() - started) / 1000),
+  reading,
+  judgeError: judged.stderr.slice(-400) || undefined,
+}
 writeFileSync(join(OUT, 'result.json'), `${JSON.stringify(result, null, 1)}\n`)
 console.log(JSON.stringify(result))
