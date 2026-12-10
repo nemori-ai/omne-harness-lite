@@ -342,3 +342,7 @@ def playbook(client, rows, n_medium, lawyer):
 
 {client}의 플레이북으로 이 계약의 플레이북 검토를 시작합니다. 표의 규칙마다 평가를 하나씩 기록하고 규칙 번호, 조항 범주, met(충족) 또는 deviation(위반)을 적습니다. 위반이면 표가 그 규칙에 정한 위험도를 적습니다. 그런 다음 위 기준에 따라 계약의 종합 검토 등급을 매깁니다.
 """
+
+
+def dated(d, text):
+    return f"오늘은 {d.year}년 {d.month}월 {d.day}일({'월화수목금토일'[d.weekday()]})입니다. {text}"

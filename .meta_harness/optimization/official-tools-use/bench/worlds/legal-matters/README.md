@@ -29,7 +29,7 @@ shasum -a 256 ~/.cache/otu/data/cuad/CUAD_v1.zip ~/.cache/otu/data/cuad/CUAD_v1/
 ~/.cache/otu/venvs/legal-matters/bin/python -I -c "import importlib.util as u, sys; s = u.spec_from_file_location('otu_legal_gen', 'worlds/legal-matters/gen.py'); g = u.module_from_spec(s); sys.modules['otu_legal_gen'] = g; s.loader.exec_module(g); P = g.pool(); print(len(P), sum(1 for c in P.values() if c['parties']))"
 # 498 217
 ~/.cache/otu/venvs/legal-matters/bin/python -I -c "import hashlib, json, importlib.util as u; s = u.spec_from_file_location('src', 'data/sources/legal-matters.py'); m = u.module_from_spec(s); s.loader.exec_module(m); x, _ = m.candidates(); print(len(x), hashlib.sha256(json.dumps(x, sort_keys=True).encode()).hexdigest())"
-# 150 6789d49e88d7107c4b002b309ac0f290b4bdedcf76e7e0374851d336e59d40dc
+# 150 00235f401e91eb2a29cfb7ab2b362192d29f506ef94545d06f532a06e68c4d36
 ```
 
 498 是 JSON、CSV 与类型目录都对得上的合同；217 是恰好两家公司签、两个名字都在正文里出现的合同，只有它们出题。指纹在两个不同的 `PYTHONHASHSEED` 下量过，相同。
@@ -57,6 +57,7 @@ shasum -a 256 ~/.cache/otu/data/cuad/CUAD_v1.zip ~/.cache/otu/data/cuad/CUAD_v1/
   | `playbook-review` | 审阅开在对的客户的手册下；手册每条规则一条评估，条款分类照手册抄，偏离的风险照手册抄；总评级与记下的偏离按手册的门槛一致 | 每条规则满足还是偏离等于 CUAD 推出的；总评级等于由此算出的那个 |
 
   两种必经点的代价都照金标准回放算：一步写连同前面的读，由这一步新做到的必经点平分，所以 d₀ 等于金标准的步数。只能破坏的检查是一条 `untouched-records`：这道题范围以外的投影键一个也不许变（没让填的字段、记到别的文书或别的案件上的东西、归错的文件），范围之内也不许有对不上任何改动的问题记录或手册里没有的规则评估。
+- 世界的今天：`firm.TODAY`（2026-12-01，星期二），是唯一的日期源。系统记下的日子（归档记录、新版本、开案）、受理单的收件日都取它，造出来的案件开案日不晚于它。没有一条真值依赖日期；但 agent 的时钟是真实日期，所以题面里说到相对时间的家族（利益冲突一族的「今天上午收到」）开头写明这一天与星期几，按各语言的习惯写（`locale_<语言>.dated`）。
 - 回放与造题：`build` 照样本参数重建世界，并核对重建出的金标准与样本里的一致；版本不符直接报错。
 
 ## 语言

@@ -370,3 +370,13 @@ Responsable : {lawyer}. Ce guide s'applique à tous les contrats commerciaux que
 
 Ouvrez la revue du contrat selon le guide de {client.rstrip(".")}. Consignez une évaluation pour chaque règle du tableau : le numéro de la règle, sa catégorie de clause, et met (respectée) ou deviation (écart). Pour un écart, indiquez le niveau de risque que le tableau attribue à la règle. Attribuez ensuite au contrat sa note de revue globale selon les règles ci-dessus.
 """
+
+
+_WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+_MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
+           "décembre"]
+
+
+def dated(d, text):
+    day = "1er" if d.day == 1 else str(d.day)
+    return f"Nous sommes le {_WEEKDAYS[d.weekday()]} {day} {_MONTHS[d.month - 1]} {d.year}. {text}"

@@ -324,3 +324,12 @@ Start the agreement's playbook review under the playbook of {client.rstrip(".")}
 in the table: the rule number, its clause category, and met or deviation. Give a deviation the risk that the table
 gives its rule. Then give the agreement its overall review rating under the rules above.
 """
+
+
+_WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+           "November", "December"]
+
+
+def dated(d, text):
+    return f"It's {_WEEKDAYS[d.weekday()]}, {_MONTHS[d.month - 1]} {d.day}, {d.year}. {text}"

@@ -17,7 +17,7 @@ import unicodedata
 import zipfile
 from pathlib import Path
 
-GEN_VERSION = "legal-matters-gen/3"
+GEN_VERSION = "legal-matters-gen/4"
 DATA = Path.home() / ".cache/otu/data/cuad"
 HERE = Path(__file__).resolve().parent
 LANGS = ["en", "zh", "fr", "ru", "ar", "ja", "ko"]
@@ -33,13 +33,14 @@ def _load(name, file):
 
 
 F = _load("otu_legal_firm", "firm.py")
+TODAY = datetime.date.fromisoformat(F.TODAY)
 LOCALE_NAMES = ["FIRM", "LAWYERS", "STEMS", "INDUSTRIES", "SUFFIXES", "POSITIONS", "company", "variants", "short",
                 "TOPICS", "DISPUTES", "join", "LABELS", "markup_label", "scan_title", "from_email", "m_background",
                 "m_advice", "m_closed_dispute", "m_signing", "m_ongoing", "m_negotiation", "m_review", "m_client",
                 "CLOSED_MATTER", "relationship", "intake_desc", "req_extraction", "req_filing", "req_compare",
                 "req_playbook", "req_conflict", "NOTES", "note_deviation", "NOTE_REFER", "VALUE_NAMES", "FLAG_NAMES",
                 "CLAUSE_TEXT", "duration", "PATHS", "handbook", "RULE_TEXT", "JURIS", "gov_rule", "notice_rule", "RISK",
-                "playbook"]
+                "playbook", "dated"]
 
 
 @functools.lru_cache(maxsize=None)
@@ -287,10 +288,13 @@ class Builder:
 
     def matter(self, client_id, title, description, status="open", responsible=None, opened=None):
         mid = self.nid("M")
+        responsible = responsible or self.rng.choice(self.L.LAWYERS[:5])[0]
+        if not opened:
+            opened = f"20{self.rng.randint(19, 26)}-{self.rng.randint(1, 12):02d}-{self.rng.randint(1, 28):02d}"
+            # 世界里的记录不晚于它的今天：晚于今天的往前挪一年，随机数的用法不变。
+            opened = opened if opened <= F.TODAY else f"{int(opened[:4]) - 1}{opened[4:]}"
         self.db["matters"].append({"id": mid, "client_id": client_id, "title": title, "status": status,
-                                   "description": tidy(description),
-                                   "responsible": responsible or self.rng.choice(self.L.LAWYERS[:5])[0],
-                                   "opened": opened or f"20{self.rng.randint(19, 26)}-{self.rng.randint(1, 12):02d}-{self.rng.randint(1, 28):02d}"})
+                                   "description": tidy(description), "responsible": responsible, "opened": opened})
         return mid
 
     def doc(self, matter_id, title, versions, doc_type=None, counterparty_id=None, status="draft",
@@ -1117,12 +1121,13 @@ def gen_conflict(p, rng, L):
     dispute_in, dispute_title = rng.choice(L.DISPUTES)
     intake_id = b.nid("INT")
     advs = L.join(x["name"] for x in parties[1:])
-    b.db["intakes"].append({"id": intake_id, "status": "pending", "received": "2026-12-01",
+    b.db["intakes"].append({"id": intake_id, "status": "pending", "received": F.TODAY,
                             "description": tidy(L.intake_desc(parties[0]["name"], advs, dispute_in)),
                             "matter_title": f"{L.short(pco)} – {dispute_title}",
                             "parties": parties, "results": {}, "matter_id": None})
     clear = all(t["result"] == "clear" for t in truth.values())
-    request = L.req_conflict(intake_id, parties[0]["name"], advs, dispute_in, lawyer[1])
+    # 「今天上午收到」：agent 的时钟是真实日期，所以题面写明世界的今天（与受理单的收件日、系统记的日期同一天）。
+    request = L.dated(TODAY, L.req_conflict(intake_id, parties[0]["name"], advs, dispute_in, lawyer[1]))
     oracle = [ex("matters", "get_intake", intake_id=intake_id)]
     for party in parties:
         oracle.append(ex("matters", "search_conflict_register", name=party["name"]))

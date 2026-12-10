@@ -341,3 +341,7 @@ def playbook(client, rows, n_medium, lawyer):
 
 按{_spaced(client)}的手册为这份合同开一次手册审阅。表中每条规则都记一条评估：规则编号、条款分类，以及 met（满足）或 deviation（偏离）；偏离的，写上表中为该规则定的风险。然后按上文的规则给合同定总体审阅评级。
 """
+
+
+def dated(d, text):
+    return f"今天是 {d.year} 年 {d.month} 月 {d.day} 日（周{'一二三四五六日'[d.weekday()]}）。{text}"

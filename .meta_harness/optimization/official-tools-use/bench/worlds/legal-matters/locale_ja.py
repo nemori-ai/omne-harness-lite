@@ -341,3 +341,7 @@ def playbook(client, rows, n_medium, lawyer):
 
 {client}のプレイブックで、この契約のプレイブックレビューを開始します。表の規則ごとに評価を一つ記録し、規則番号、条項区分、met（満たす）か deviation（乖離）かを入れます。乖離には、表がその規則に定めるリスクを入れます。そのうえで、上の規則に従って契約の総合評価を付けます。
 """
+
+
+def dated(d, text):
+    return f"今日は{d.year}年{d.month}月{d.day}日（{'月火水木金土日'[d.weekday()]}）です。{text}"
