@@ -222,11 +222,19 @@ function timers(hub: Hub): void {
   } else hub.tracking ??= hub.deps.every(TRACK_EVERY_MS, () => void track(hub))
 }
 
+/** A page waiting for a frame is not left waiting through a pause: the shot under way will not be given. */
+function tellPaused(lend: Lend): void {
+  lend.waiting?.(json(200, { kind: 'paused' }))
+  lend.waiting = undefined
+  lend.ready = undefined
+}
+
 function settle(hub: Hub): void {
   for (const lend of hub.lends.values()) {
     tellSettled(hub, lend)
     const state = hub.registry.get(lend.id)
     if (state?.kind === 'ended') drop(hub, lend, state.why)
+    else if (state?.kind === 'paused') tellPaused(lend)
   }
   timers(hub)
   for (const lend of hub.lends.values()) {
@@ -273,7 +281,13 @@ async function track(hub: Hub): Promise<void> {
   }
 }
 
+/** A shot of an older generation is dropped when it is back; the page still waiting then gets one of its own. */
 async function shoot(hub: Hub, id: string, generation: number): Promise<void> {
+  await shot(hub, id, generation)
+  if (hub.lends.get(id)?.waiting !== undefined) take(hub, { kind: 'page-wants-frame', lend: id })
+}
+
+async function shot(hub: Hub, id: string, generation: number): Promise<void> {
   const lend = hub.lends.get(id)
   if (lend === undefined) return
   if (hub.deps.permission() !== 'granted') {
@@ -291,22 +305,22 @@ async function shoot(hub: Hub, id: string, generation: number): Promise<void> {
     return
   }
   placed(lend, now.window, now.covering)
-  let shot
+  let taken
   try {
-    shot = await windows.capture(now.window.id)
+    taken = await windows.capture(now.window.id)
   } catch {
     take(hub, { kind: 'shot-failed', lend: id, generation, why: 'the-shot-failed' })
     return
   }
-  if (shot === 'not-found') {
+  if (taken === 'not-found') {
     take(hub, { kind: 'target-gone', lend: id })
     return
   }
-  if (shot === 'not-authorized') {
+  if (taken === 'not-authorized') {
     take(hub, { kind: 'permission-gone' })
     return
   }
-  lend.ready = { ...shot, takenAt: hub.deps.now(), covering: now.covering }
+  lend.ready = { ...taken, takenAt: hub.deps.now(), covering: now.covering }
   take(hub, { kind: 'shot-back', lend: id, generation })
 }
 
@@ -399,7 +413,14 @@ function settled(hub: Hub, id: string): Promise<Response> {
 /** The waiting answer is in place before the event is taken: an effect may answer within that same step. */
 function frame(hub: Hub, id: string): Promise<Response> {
   const lend = hub.lends.get(id)
-  if (lend?.waiting !== undefined) return Promise.resolve(json(200, { kind: 'already-asking' }))
+  const first = lend?.waiting
+  if (lend !== undefined && first !== undefined)
+    return new Promise<Response>(settled => {
+      lend.waiting = answer => {
+        first(answer.clone())
+        settled(answer)
+      }
+    })
   return new Promise<Response>(settled => {
     let answered = false
     const answer = (response: Response) => {

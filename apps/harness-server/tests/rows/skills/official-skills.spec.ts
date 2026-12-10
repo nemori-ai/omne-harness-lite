@@ -53,6 +53,25 @@ describe('the skills the release brings', () => {
     expect(text).toContain('`modalities`')
   })
 
+  it('the handbook says how a page borrows what this device can do, and how a package carries WebAssembly (C13)', async () => {
+    const skills = await officialSkills(OFFICIAL_SKILLS)
+    const handbook = skills.find(skill => skill.name === 'extending-the-app')
+    if (handbook === undefined) throw new Error('the release brings no handbook')
+    const text = await readFile(join(handbook.directory, 'SKILL.md'), 'utf8')
+    for (const words of [
+      '`needs` of the `client` part',
+      '`ports.observe`',
+      '`watch(why)`',
+      '`settled(lend)`',
+      '`frame(lend)`',
+      'the port `call`',
+      '`.wasm`',
+      "new Worker(new URL('./worker.js', import.meta.url))",
+      "WebAssembly.instantiateStreaming(fetch('./kernel.wasm'))",
+    ])
+      expect(text, words).toContain(words)
+  })
+
   it('the meta skill of the Skill member is read the same way and is held where no tenant may replace it', async () => {
     const [skill] = await officialSkills(SKILL_SKILLS)
     expect(skill?.name).toBe('skill-authoring')

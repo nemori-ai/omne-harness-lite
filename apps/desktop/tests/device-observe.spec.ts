@@ -45,6 +45,7 @@ function world(over: Partial<ObserveDeps> = {}) {
   }
   let permission: 'granted' | 'denied' = 'granted'
   let shots = 0
+  let held: Promise<void> | undefined
   let at = { x: 300, y: 200 }
   let clock = 1000
   const windows: WindowBackend = {
@@ -53,6 +54,7 @@ function world(over: Partial<ObserveDeps> = {}) {
     list: async () => listed,
     capture: async () => {
       shots += 1
+      await held
       if (shot === 'throw') throw new Error('capture blew up')
       return shot
     },
@@ -121,6 +123,15 @@ function world(over: Partial<ObserveDeps> = {}) {
       takeBack: () => device.person(lend, 'take-back'),
     }),
     shots: () => shots,
+    /** Shots from now on stay out until the function this gives is called. */
+    holdShots: () => {
+      let release = () => {}
+      held = new Promise<void>(done => (release = done))
+      return () => {
+        held = undefined
+        release()
+      }
+    },
     see: (windows: readonly ScreenWindow[]) => void (listed = windows),
     shoots: (answer: typeof shot) => void (shot = answer),
     permits: (answer: 'granted' | 'denied') => void (permission = answer),
@@ -334,6 +345,48 @@ describe('the person and the page each pause', () => {
     expect(t.marks[0]?.down).toBe(true)
   })
 
+  it('a frame being taken when the person pauses is answered as paused, and the next ask after they go on is served', async () => {
+    const t = world()
+    const lend = await watching(t)
+    const release = t.holdShots()
+    const asked = t.read(`/device/observe/frame?lend=${lend}`)
+    await flush()
+    t.acts().pause()
+    expect((await asked).body).toEqual({ kind: 'paused' })
+    release()
+    await flush()
+    t.acts().resume()
+    const next = await t.call(`/device/observe/frame?lend=${lend}`)
+    expect(next.headers.get('content-type')).toBe('image/png')
+    expect(t.shots()).toBe(2)
+  })
+
+  it('an ask made after the person went on, while the shot from before the pause is still out, gets a frame of its own', async () => {
+    const t = world()
+    const lend = await watching(t)
+    const release = t.holdShots()
+    void t.read(`/device/observe/frame?lend=${lend}`)
+    await flush()
+    t.acts().pause()
+    t.acts().resume()
+    const asked = t.call(`/device/observe/frame?lend=${lend}`)
+    await flush()
+    release()
+    expect((await asked).headers.get('content-type')).toBe('image/png')
+    expect(t.shots()).toBe(2)
+  })
+
+  it('a frame being taken when the page itself pauses is answered as paused too', async () => {
+    const t = world()
+    const lend = await watching(t)
+    const release = t.holdShots()
+    const asked = t.read(`/device/observe/frame?lend=${lend}`)
+    await flush()
+    await t.read(`/device/observe/pause?lend=${lend}`, { method: 'POST' })
+    expect((await asked).body).toEqual({ kind: 'paused' })
+    release()
+  })
+
   it('no pointer is sampled while a lend is paused', async () => {
     const t = world()
     const lend = await watching(t)
@@ -523,13 +576,24 @@ describe('the clock and the pointer', () => {
 })
 
 describe('one shot at a time', () => {
-  it('a second ask while one is out is refused, and no second shot is taken', async () => {
+  it('a second ask while one is out is answered by that same shot: no second shot is taken', async () => {
     const t = world()
     const lend = await watching(t)
+    const release = t.holdShots()
     const first = t.call(`/device/observe/frame?lend=${lend}`)
-    const second = await t.read(`/device/observe/frame?lend=${lend}`)
-    expect(second.body).toEqual({ kind: 'already-asking' })
-    expect((await first).status).toBe(200)
+    const second = t.call(`/device/observe/frame?lend=${lend}`)
+    await flush()
+    release()
+    const answers = await Promise.all([first, second])
+    expect(answers.map(each => each.headers.get('content-type'))).toEqual([
+      'image/png',
+      'image/png',
+    ])
+    expect(answers.map(each => each.headers.get('x-omne-taken-at'))).toEqual(
+      Array(2).fill(answers[0]!.headers.get('x-omne-taken-at')),
+    )
+    expect((await answers[1]!.arrayBuffer()).byteLength).toBe(PNG.length)
+    expect(t.shots()).toBe(1)
   })
 
   it('the port answers nothing it does not serve', async () => {
