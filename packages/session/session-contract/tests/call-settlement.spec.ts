@@ -6,7 +6,7 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { evidence, operationId, succeeded } from '@omne-harness/session-contract/testing'
-import type { SessionCall } from '../src/call-settlement.ts'
+import { unansweredCalls, type SessionCall } from '../src/call-settlement.ts'
 import { decodeEntry } from '../src/entries.ts'
 import { callScene, callsScene, intentScene } from './call-scene.ts'
 
@@ -439,4 +439,25 @@ describe('several calls of one session', () => {
       expect(left).toEqual(processed)
     },
   )
+})
+
+describe('the calls an abandoned end voids', () => {
+  it('are those of the execution that are still out with no result; one of another execution, one in the background, one voided and one with a result are left', async () => {
+    const s = await callScene()
+    const snapshot = await s.read()
+    const record = (snapshot.callRegistrations ?? []).find(
+      item => item.consumption === s.consumption,
+    )
+    if (record?.registration.kind !== 'associated') throw new Error('an associated call expected')
+    const execution = record.registration.binding.consumer.work
+    expect(unansweredCalls(snapshot, execution)).toEqual([s.consumption])
+    expect(unansweredCalls(snapshot, `${execution}-other`)).toEqual([])
+    expect(
+      unansweredCalls({ ...snapshot, backgroundPlaceholders: [record.consumption] }, execution),
+    ).toEqual([])
+    const voided = { ...record, voided: evidence('voided') }
+    expect(unansweredCalls({ ...snapshot, callRegistrations: [voided] }, execution)).toEqual([])
+    succeeded(await s.preserve('preserve'), 'preserve')
+    expect(unansweredCalls(await s.read(), execution)).toEqual([])
+  })
 })

@@ -30,7 +30,7 @@ import type {
 } from '@omne-harness/session-contract'
 import type { SessionExecutionLog } from '@omne-harness/session-cordis-contract'
 import { sessionExecutionLogKey } from '@omne-harness/session-cordis-contract/cordis'
-import { evidence } from '@omne-harness/session-contract/testing'
+import { evidence, operationId } from '@omne-harness/session-contract/testing'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
@@ -1226,5 +1226,62 @@ describe('a material kept after its execution ended', () => {
     expect(await s.fresh().materials.read({ ...s.access, source: kept[0]! })).toEqual(
       succeed(material),
     )
+  })
+})
+
+// The coordinator closes the Run because the Agent refused to resume it; the execution record stays as it is.
+async function boundRun(s: SqlScene): Promise<void> {
+  const work = ok(await s.port.readWork(s.sessionAccess))
+  if (work.run.kind !== 'active') throw new Error('an active Run expected')
+  ok(
+    await s.port.commit({
+      access: s.sessionAccess,
+      command: {
+        kind: 'finishRun',
+        input: {
+          ...s.sessionAccess,
+          operation: operationId('bound'),
+          run: work.run.run,
+          expected: work.run.revision,
+          bounded: {
+            kind: 'drive-refused',
+            failure: 'invalid',
+            field: 'execution',
+            reason: 'halted 3 times at call-1 on invalid',
+            inputs: [],
+          },
+        },
+      },
+      guards: [],
+    }),
+  )
+}
+
+describe('an abandoned execution and the calls still out under its name (Agent SPEC「放弃」)', () => {
+  it('voids a call no result came for: the Session holds none of the execution, acknowledges its end, and the record settles though the callee never answers', async () => {
+    const s = await scene('abandon-call-out')
+    const f = await interpreting(s)
+    const { wait, ports } = await opening(s, f.c)
+    const tool = toolCall(s.access.tenant, 'lost')
+    const consumer = { ...tool.entry.consumer, work: s.execution }
+    await wait('wait', { ...tool.pending, position: consumer })
+    await f.interpret()
+    expect(ok(await s.port.readWork(s.sessionAccess)).callRegistrations).toHaveLength(1)
+    await boundRun(s)
+
+    ok(
+      await ports.journal.abandon({
+        ...s.access,
+        execution: s.execution,
+        operation: operation('abandon'),
+        cause: evidence('abandon-cause'),
+      }),
+    )
+    await f.interpret()
+
+    const head = await settled(s)
+    expect(head.acknowledged).toBe(head.emitted)
+    expect(kindsOf(s).filter(kind => kind === 'call.voided')).toHaveLength(1)
+    expect(ok(await s.port.readWork(s.sessionAccess)).callRegistrations).toEqual([])
   })
 })

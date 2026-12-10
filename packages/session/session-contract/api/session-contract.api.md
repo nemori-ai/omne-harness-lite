@@ -1067,6 +1067,7 @@ export type SessionCallKeys = Readonly<{
 export type SettledCallLookup = (keys: SessionCallKeys) => readonly SessionCall[];
 export declare function callKeysIn(value: unknown): SessionCallKeys;
 export declare function callOf(snapshot: WorkSnapshot, consumption: ConsumptionId): SessionCall | null;
+export declare function unansweredCalls(snapshot: WorkSnapshot, execution: string): ConsumptionId[];
 export declare const settledInBackground: (snapshot: WorkSnapshot, consumption: ConsumptionId) => boolean;
 export declare function callOpen(snapshot: WorkSnapshot, call: SessionCall): boolean;
 export declare function recordsOf(snapshot: WorkSnapshot, producer: ProducerRef): readonly SessionCallRecord[];
@@ -4653,8 +4654,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:315a82c76d8cc90e8ebb1b0c50eac875f9d3cca8475c4341fba7a3f7ee45e2f4";
-export declare const SESSION_RELEASE_DIGEST = "sha256:315a82c76d8cc90e8ebb1b0c50eac875f9d3cca8475c4341fba7a3f7ee45e2f4";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:dd95c97531612679af1198c9f953ef00059bfffafbc8f201a83326fcb58c4743";
+export declare const SESSION_RELEASE_DIGEST = "sha256:dd95c97531612679af1198c9f953ef00059bfffafbc8f201a83326fcb58c4743";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5936,6 +5937,7 @@ export type RunEnd = Readonly<{
     conclusion: 'complete' | 'fail' | 'cancelled';
     failure: RunFailure | null;
     standing?: RunStanding;
+    abandoned?: true;
 }>;
 export type RunTerminal = Readonly<{
     run: RunId;
