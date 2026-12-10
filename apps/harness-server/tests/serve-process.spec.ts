@@ -20,6 +20,12 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { COMBINATION_VERSION } from '../src/rows/agent-journal/config.ts'
 import { rowIds } from '../src/s0/rows.ts'
 import { freePort, operatorLayer, writeOperator } from './r9/support.ts'
+import {
+  LAYOUT_1_STAMP,
+  layout1TenantFile,
+  writeLayout1,
+} from './rows/storage/fixtures/layout-1.ts'
+import { TENANT_A, TENANT_B, textOf } from './rows/storage/fixtures/tree.ts'
 
 const memberDir = fileURLToPath(new URL('..', import.meta.url))
 const bin = join(memberDir, 'dist', 'bin.js')
@@ -120,7 +126,7 @@ describe('serve process', () => {
       scope: 'serving',
       accepting: true,
       outcome: 'ready',
-      implementations: { real: 148, 'contract-double': 0, 's0-double': 2 },
+      implementations: { real: 149, 'contract-double': 0, 's0-double': 2 },
     })
     expect(of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
     expect(out.stderr).toContain('serve: stop requested: stdin closed')
@@ -194,7 +200,8 @@ describe('serve process', () => {
         )
       db.close()
     }
-    expect(changed).toBe(1)
+    // The tenant's own domain and the domain of its slot each register their part of it.
+    expect(changed).toBe(2)
 
     const began = performance.now()
     const out = await runBin(args)
@@ -251,6 +258,85 @@ describe('serve process', () => {
     expect(records.at(-1)?.kind).toBe('shutdown-result')
   })
 
+  it('a state directory of the layout before is moved at the start, before any row opens it', async () => {
+    const release = await releaseRun()
+    const storageRoot = join(release.stateRoot, 'storage')
+    writeLayout1(storageRoot)
+    const stampPath = join(release.stateRoot, 'state-stamp.json')
+    writeFileSync(stampPath, JSON.stringify(LAYOUT_1_STAMP))
+    const tenant = layout1TenantFile(storageRoot, textOf(TENANT_A))
+    const journals = (file: string): number => {
+      const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
+      try {
+        return Number(db.prepare('SELECT count(*) AS n FROM sl_journal').get()?.['n'])
+      } finally {
+        db.close()
+      }
+    }
+    expect(journals(tenant)).toBe(3)
+
+    const out = await serveUntilStartup([
+      'serve',
+      ...common(release.stateRoot),
+      ...release.args,
+      '--stop-on-stdin-close',
+    ])
+    expect(out.code, out.stderr).toBe(0)
+    expect(out.records.find(r => r.kind === 'startup-result')).toMatchObject({ accepting: true })
+    expect(out.stderr).toContain(
+      'state-layout-migrated: 4 sessions of 2 tenants, 48 rows, 0 shared bodies no session names',
+    )
+    // The tenant's database gave its sessions away; the old storage and the old stamp are kept aside.
+    expect(journals(tenant)).toBe(0)
+    const backup = join(release.stateRoot, 'backups', 'state-directory-1')
+    expect(journals(layout1TenantFile(join(backup, 'storage'), textOf(TENANT_A)))).toBe(3)
+    expect(JSON.parse(readFileSync(join(backup, 'state-stamp.json'), 'utf8'))).toEqual(
+      LAYOUT_1_STAMP,
+    )
+    expect(JSON.parse(readFileSync(join(storageRoot, 'layout.json'), 'utf8'))).toEqual({
+      format: 2,
+      phase: 'done',
+    })
+    expect(
+      (JSON.parse(readFileSync(stampPath, 'utf8')) as typeof LAYOUT_1_STAMP).formats[
+        'state-directory'
+      ],
+    ).toBe(2)
+
+    // The next start has nothing to move.
+    const again = await serveUntilStartup([
+      'serve',
+      ...common(release.stateRoot),
+      ...release.args,
+      '--stop-on-stdin-close',
+    ])
+    expect(again.code, again.stderr).toBe(0)
+    expect(again.stderr).not.toContain('state-layout-migrated')
+  })
+
+  it('a move that cannot finish ends the start with 2: nothing opens, the stamp stays', async () => {
+    const release = await releaseRun()
+    const storageRoot = join(release.stateRoot, 'storage')
+    writeLayout1(storageRoot)
+    const stampPath = join(release.stateRoot, 'state-stamp.json')
+    writeFileSync(stampPath, JSON.stringify(LAYOUT_1_STAMP))
+    // The second tenant's database is not a database: its rows cannot be read, so none are moved.
+    const broken = layout1TenantFile(storageRoot, textOf(TENANT_B))
+    writeFileSync(broken, 'not a database')
+
+    const refused = await runBin(['serve', ...common(release.stateRoot), ...release.args])
+    expect(refused.code).toBe(2)
+    expect(refused.stderr).toContain('state-layout-not-migrated: ')
+    expect(refused.records.filter(r => r.kind === 'startup-result')).toEqual([])
+    expect(JSON.parse(readFileSync(stampPath, 'utf8'))).toEqual(LAYOUT_1_STAMP)
+    expect(readFileSync(broken, 'utf8')).toBe('not a database')
+    const db = new DatabaseSync(layout1TenantFile(storageRoot, textOf(TENANT_A)), {
+      readOnly: true,
+    })
+    expect(Number(db.prepare('SELECT count(*) AS n FROM sl_journal').get()?.['n'])).toBe(3)
+    db.close()
+  })
+
   it('the stamp of the state directory: written at the first ready start, refused with 2 when it names a newer format', async () => {
     const release = await releaseRun()
     const args = ['serve', ...common(release.stateRoot), ...release.args]
@@ -263,7 +349,7 @@ describe('serve process', () => {
     }
     expect(written.writtenBy).toMatch(/^harness-server@\d+\.\d+\.\d+/)
     const composite = Number(COMBINATION_VERSION.split('/')[1])
-    expect(written.formats).toEqual({ 'state-directory': 1, 'session-composite': composite })
+    expect(written.formats).toEqual({ 'state-directory': 2, 'session-composite': composite })
 
     // A later build left this directory: one format this build does not know, one at a newer number.
     writeFileSync(

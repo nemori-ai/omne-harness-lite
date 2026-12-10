@@ -8,7 +8,9 @@ import {
   relatedSessionOf,
   type CommitReceipt,
   type DurableEvidence,
+  type ForkFacts,
   type ProducerRef,
+  type RelatedSession,
   type RunId,
   type SessionCallLookup,
   type SessionCommand,
@@ -21,7 +23,7 @@ import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ParticipantPort, ParticipantReply } from '@omne-harness/sql-contract/worker'
 import { canonicalText, decodeValue, sha256 } from '../codec.ts'
 import type { CoveringSnapshot } from './log.ts'
-import { forkFacts } from './fork.ts'
+import { forkFacts, type ForkStart } from './fork.ts'
 import { big, definite, oneRow, packed, rowsOf, text } from './support.ts'
 
 const OWNER = '@omne-harness/session-storage-sql'
@@ -139,11 +141,19 @@ function controlLookups(
   return {}
 }
 
+/** The other end of a create's relation, read where that end is kept and carried into the commit. */
+export type CarriedRelated = Readonly<{
+  related: RelatedSession | null
+  fork?: ForkFacts
+  start?: ForkStart
+}>
+
 export function commandReads(
   port: ParticipantPort,
   command: SessionCommand,
   start: Started,
   covering: CoveringSnapshot,
+  carried?: CarriedRelated,
 ): Reads | ParticipantReply {
   const { tenant, session, previous } = start
   const frozen =
@@ -160,7 +170,10 @@ export function commandReads(
     command.kind === 'completeInitialization' ? initializationReceipts(port, tenant, session) : []
   if (receipts === null)
     return definite('read-bound', 'the operation receipts of the session exceed the read bound')
-  const related = relatedReads(port, command, tenant, covering)
+  const related =
+    carried === undefined
+      ? relatedReads(port, command, tenant, covering)
+      : { related: carried.related, ...(carried.fork === undefined ? {} : { fork: carried.fork }) }
   if ('kind' in related) return related
   let projection: Pick<Reads, 'compaction' | 'compactionEpoch'> = { compaction: null }
   if (command.kind === 'commitDerived' && command.input.value.kind === 'model-projection') {

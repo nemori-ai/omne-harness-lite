@@ -12,29 +12,19 @@ import {
   drbKey,
   drbPortsKey,
   drbResourcesKey,
+  type DrbChangesService,
 } from '@omne-harness/drb-cordis-contract/cordis'
 import { drbPersistenceParticipant } from '@omne-harness/drb-local'
 import { createDrbLocalPlugin } from '@omne-harness/drb-local/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import {
-  placeScheduleFeature,
-  scheduleProgramsKey,
-  type ScheduleProgramsService,
-} from '@omne-harness/schedule-cordis-contract/cordis'
-import {
   combinationManifest,
   manifestDigest,
   type SqlStorage,
   type TenantDomainLookup,
-  type TenantDomains,
 } from '@omne-harness/sql-contract'
-import {
-  storageKey,
-  tenantDomainLookupKey,
-  tenantDomainsKey,
-} from '@omne-harness/sql-contract/cordis'
-import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
-import { instantTextOf } from '../../entry/time.ts'
+import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import {
   tenantDomainRegistrationKey,
@@ -42,14 +32,18 @@ import {
 } from '../governance/tenant-domain-registration-service.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createDomainBindings, type Combination } from '../storage/tenant-bindings.ts'
-import { DRB_IDLE_FEATURE, idleCheckProgram } from './idle-check.ts'
-import { DRB_SETTLE_FEATURE, settleRetryProgram } from './settle-retry.ts'
-import type { SweepReads } from './sweep.ts'
+import { heldTenants, markOf } from '../work-unit/held-tenants.ts'
+import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
+import { createDrbMaintenance } from './maintenance.ts'
 
 export const drbConfig = z.strictObject({
   /** How long one question to a resource kind may take before its member answers that the basis is unavailable. */
   kindTimeoutMs: z.number().int().min(1).max(600_000),
+  /** How long till a tenant whose idle pass or settle retry left something is passed again; a pass that did not answer waits this long first, then twice as long each time, up to eight times. */
+  retryMs: z.number().int().min(1000).max(2_147_483_647).default(300_000),
 })
+const RETRY_CAP_ROUNDS = 8
 const PARTICIPANTS = [drbPersistenceParticipant]
 
 /** The storage combination of the DRB participant, from the catalogue of the running code. */
@@ -71,13 +65,13 @@ export const drbRow = defineRow({
   swap: 'rerun',
   manifest: {
     provides: [drbKey, drbResourcesKey, drbPortsKey, drbChangesKey],
-    injects: [storageKey, dynamisKey, tenantDomainLookupKey, TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY],
+    injects: [storageKey, dynamisKey, tenantDomainLookupKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'body', phase: 'composition' },
   Config: drbConfig,
   async body(ctx, raw) {
-    const { kindTimeoutMs } = drbConfig.parse(raw)
+    const { kindTimeoutMs, retryMs } = drbConfig.parse(raw)
     const logger = ctx.logger('drb')
     const bindings = createDomainBindings<TenantId>(
       {
@@ -101,21 +95,42 @@ export const drbRow = defineRow({
       scopeOf: (tenant: TenantId) => scopeOfLayer('tenant', tenant),
     })
     await provider.await()
-    ctx.inject([scheduleProgramsKey, drbKey], child => {
-      const reads: SweepReads = {
-        services: () => child.get(drbKey) as DrbServices | undefined,
-        async listing() {
-          const directory = child.get(tenantDomainsKey) as TenantDomains<unknown> | undefined
-          if (directory === undefined)
-            return { kind: 'unavailable', diagnostic: 'no tenant listing' }
-          return directory.enumerate({ principal: child.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY) })
-        },
-      }
-      const programs = child.get(scheduleProgramsKey) as ScheduleProgramsService
-      programs.register(idleCheckProgram(reads))
-      programs.register(settleRetryProgram(reads))
-      placeScheduleFeature(child, DRB_IDLE_FEATURE)
-      placeScheduleFeature(child, DRB_SETTLE_FEATURE)
+    ctx.inject([drbKey, drbChangesKey, tenantJobsKey, tenantUnitsKey], child => {
+      child.effect(() => {
+        const maintenance = createDrbMaintenance(runTimeOf(child), {
+          services: () => child.get(drbKey) as DrbServices | undefined,
+          holds: tenant => held.tenants().includes(markOf(tenant) ?? ''),
+          retryMs,
+          retryCapMs: retryMs * RETRY_CAP_ROUNDS,
+          warn: message => logger.warn(message),
+        })
+        const idOf = (tenant: string) => tenantIdSchema.safeParse(tenant).data
+        const opened = (tenant: string): void => {
+          const id = idOf(tenant)
+          if (id !== undefined) maintenance.open(id)
+        }
+        const written = (tenant: string): void => {
+          const id = idOf(tenant)
+          if (id !== undefined) maintenance.written(id)
+        }
+        const jobs = child.get(tenantJobsKey) as TenantJobsService
+        const held = heldTenants(jobs, 'drb-maintenance', tenant => opened(textOf(tenant)))
+        const unnoticed = (child.get(tenantUnitsKey) as TenantUnits).noticed(written, () =>
+          held.tenants().forEach(written),
+        )
+        const changes = child.get(drbChangesKey) as DrbChangesService
+        const unsubscribe = changes.subscribe((tenant, write) => maintenance.written(tenant, write))
+        const unlisten = child.on('drb-cordis-contract/users-changed', (tenant, how) =>
+          maintenance.users(tenant, how),
+        )
+        return () => {
+          unlisten()
+          unsubscribe()
+          unnoticed()
+          held.withdraw()
+          maintenance.stop()
+        }
+      }, 'drb.maintenance')
     })
     return {
       async stop() {

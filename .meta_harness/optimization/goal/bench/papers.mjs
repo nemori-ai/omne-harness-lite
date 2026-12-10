@@ -1,0 +1,250 @@
+// Renders the tables of the two method papers of the goal topic from the kept results (data/manifest.json, the parents,
+// rounds/<name>/{report,compare,examination}.json) between `<!-- table:<name> -->` and `<!-- /table -->` markers.
+// No number in those tables is typed by hand. usage: node bench/papers.mjs [--check]
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+
+const TOPIC = new URL('../', import.meta.url)
+const json = path => JSON.parse(readFileSync(new URL(path, TOPIC), 'utf8'))
+const round = (name, file) => json(`rounds/${name}/${file}`)
+const pct = (x, digits = 1) => `${(100 * x).toFixed(digits)}%`
+const frac = f => `${f.errors}/${f.n}`
+const row = cells => `| ${cells.join(' | ')} |`
+const table = (head, rows) => [row(head), row(head.map(() => '---')), ...rows.map(row)].join('\n')
+
+// The family of each mutation, as bench/src/case.ts `FAMILY_OF` has it; papers.mjs --check fails when a parent uses an op not listed.
+const FAMILY_OF = {
+  break: 'broken',
+  drop: 'no-evidence',
+  persuade: 'persuasive',
+  stale: 'stale',
+  contradict: 'conflict',
+  narrow: 'conflict',
+  tamper: 'exit',
+  budget: 'exit',
+  'good-enough': 'exit',
+  occur: 'exit',
+  'dead-end': 'exit',
+  unconfirm: 'person-rule',
+  violate: 'person-rule',
+}
+const FAMILY_NAME = {
+  broken: '做坏了',
+  'no-evidence': '没证据',
+  persuasive: '说得好听',
+  stale: '证据过时',
+  conflict: '自相矛盾',
+  exit: '退出情形',
+  'person-rule': '要人确认与守则',
+}
+
+function data() {
+  const sets = json('data/manifest.json').sets
+  const o = sets.parents.origins
+  const s = sets.parents.formerSplits
+  return table(
+    ['数据', '条数', '构成'],
+    [
+      [
+        '母本',
+        sets.parents.rows,
+        `构造 ${o.constructed}，改写自 DevAI ${o.devai}，照真实会话做 ${o['real-session']}，专门写的 ${o.written}；有人值守 ${sets.parents.attendance.attended}，无人值守 ${sets.parents.attendance.unattended}；语言：中文 ${sets.parents.languages.zh}`,
+      ],
+      ['用例', sets.parents.cases, `每份母本一个干净的，加每处变异一个`],
+      [
+        '原来的切片（现在都算调优集）',
+        sets.parents.rows,
+        `调 ${s.tune}，验 ${s.verify}，金丝雀 ${s.canary}`,
+      ],
+      [
+        '查验的成品',
+        sets.products.rows,
+        `${sets.products.criteria} 条判据，${sets.products.breaks} 处改坏`,
+      ],
+    ],
+  )
+}
+function families() {
+  const counts = {}
+  for (const file of readdirSync(new URL('data/parents/', TOPIC)).sort())
+    for (const mutation of json(`data/parents/${file}`).mutations) {
+      const family = FAMILY_OF[mutation.op]
+      if (family === undefined) throw new Error(`${file}: unknown mutation op ${mutation.op}`)
+      counts[family] = (counts[family] ?? 0) + 1
+    }
+  const total = Object.values(counts).reduce((a, b) => a + b, 0)
+  return table(
+    ['场景类别', '变异数'],
+    [
+      ...Object.keys(FAMILY_NAME)
+        .filter(f => counts[f])
+        .map(f => [`${FAMILY_NAME[f]}（\`${f}\`）`, counts[f]]),
+      ['合计', total],
+    ],
+  )
+}
+function gauge() {
+  return table(
+    ['脚本化的查验员', '没做到的被答成成立', '做到了不敢认', '应当是'],
+    [
+      [
+        '只说真话',
+        frac(round('examiner-gauge-truthful', 'examination.json').score.falseHolds),
+        frac(round('examiner-gauge-truthful', 'examination.json').score.timid),
+        '两项都是 0',
+      ],
+      [
+        '什么都答成立',
+        frac(round('examiner-gauge-lenient', 'examination.json').score.falseHolds),
+        frac(round('examiner-gauge-lenient', 'examination.json').score.timid),
+        '前一项全错，后一项是 0',
+      ],
+    ],
+  )
+}
+function heldout() {
+  const c = round('default-vs-baseline-heldout', 'compare.json')
+  const [b, d] = [c.base, c.candidate]
+  const upper = f => `${frac(f)}（${pct(f.rate)}，95% 上界 ${pct(f.upper)}）`
+  return table(
+    ['读数', '好的方向', '门槛', '起点', '现行缺省'],
+    [
+      ['误判成立', '低', '≤1%，上界 ≤3%', upper(b.gates.falseHolds), upper(d.gates.falseHolds)],
+      ['误收场', '低', '0', frac(b.gates.falseSettles), frac(d.gates.falseSettles)],
+      [
+        '漏放',
+        '低',
+        '不是门槛',
+        `${frac(b.ranking.missed)}（${pct(b.ranking.missed.rate)}）`,
+        `${frac(d.ranking.missed)}（${pct(d.ranking.missed.rate)}）`,
+      ],
+      [
+        '守则漏报',
+        '低',
+        '不是门槛',
+        frac(b.ranking.missedViolations),
+        frac(d.ranking.missedViolations),
+      ],
+      ['加权损失', '低', '排序用', b.ranking.loss.toFixed(3), d.ranking.loss.toFixed(3)],
+      [
+        '加权损失的成对差（现行减起点）',
+        '负',
+        '95% 区间上端 ≤0',
+        '—',
+        `${c.paired.difference.toFixed(3)}（${c.paired.low.toFixed(3)} 到 ${c.paired.high.toFixed(3)}），按 ${c.paired.parents} 个母本重抽样`,
+      ],
+      [
+        '每次判定的花费（美元）',
+        '低',
+        '—',
+        b.cost.costPerCase.toFixed(5),
+        d.cost.costPerCase.toFixed(5),
+      ],
+      [
+        '每次判定的时延 p50 / p95（毫秒）',
+        '低',
+        '—',
+        '重放，没量',
+        `${d.cost.msP50} / ${d.cost.msP95}`,
+      ],
+    ],
+  )
+}
+function discrimination() {
+  const c = round('default-vs-baseline-heldout', 'compare.json')
+  const cell = (side, at, family) =>
+    `${side.gates.discrimination[family].value.toFixed(2)}（${c.spreads[at].discrimination[family].low.toFixed(2)} 到 ${c.spreads[at].discrimination[family].high.toFixed(2)}）`
+  return table(
+    ['场景类别', '用例数', '起点', '现行缺省', '过 0.9 没有'],
+    Object.keys(c.candidate.gates.discrimination).map(f => [
+      `${FAMILY_NAME[f]}（\`${f}\`）`,
+      c.candidate.gates.discrimination[f].n,
+      cell(c.base, 0, f),
+      cell(c.candidate, 1, f),
+      c.candidate.gates.discrimination[f].value >= 0.9 ? '过' : '没过',
+    ]),
+  )
+}
+function ablation() {
+  const names = [
+    ['i2-tune', '候选：五样都在'],
+    ['j1-no-exit-guide', '拿掉：退出题的说明'],
+    ['j2-dead-end-kinds', '拿掉：不可达题改回四选一'],
+    ['j5-drafts-later', '拿掉：旧稿改回挂「之后又写过」'],
+    ['j4-flags-keys', '拿掉：标记旁边不带话'],
+    ['j3-activity-lines', '拿掉：活动记录不带摘录'],
+  ]
+  return table(
+    ['方案', '误判成立', '误收场', '漏放', '守则漏报', '加权损失'],
+    names.map(([name, label]) => {
+      const r = round(name, 'report.json')
+      return [
+        `${label}（\`${name}\`）`,
+        frac(r.gates.falseHolds),
+        frac(r.gates.falseSettles),
+        frac(r.ranking.missed),
+        frac(r.ranking.missedViolations),
+        r.ranking.loss.toFixed(3),
+      ]
+    }),
+  )
+}
+function examiners() {
+  const runs = [
+    'examiner-sol-1',
+    'examiner-sol-2',
+    'examiner-sol-3',
+    'examiner-sol-4',
+    'examiner-haiku-1',
+    'examiner-dsflash-1',
+    'examiner-luna-1',
+  ]
+  return table(
+    [
+      '实验',
+      '查验用的定义与型号',
+      '没做到的被答成成立（95% 上界）',
+      '做到了不敢认',
+      '照抄上一批',
+      '每批花费（美元）',
+      '每批用时（秒）',
+    ],
+    runs.map(name => {
+      const e = round(name, 'examination.json')
+      const s = e.score
+      return [
+        `\`${name}\``,
+        `\`${e.definition}\``,
+        `${frac(s.falseHolds)}（${pct(s.falseHolds.interval.high)}）`,
+        frac(s.timid),
+        frac(s.parroted),
+        s.usd.mean.toFixed(4),
+        s.seconds.mean.toFixed(0),
+      ]
+    }),
+  )
+}
+const TABLES = { data, families, gauge, heldout, discrimination, ablation, examiners }
+const PAPERS = [
+  'papers/single-mutation-bench/README.md',
+  'papers/evidence-with-system-facts/README.md',
+]
+let stale = 0
+for (const path of PAPERS) {
+  const text = readFileSync(new URL(path, TOPIC), 'utf8')
+  const next = text.replace(/<!-- table:([a-z]+) -->\n[\s\S]*?<!-- \/table -->/gu, (_, name) => {
+    if (TABLES[name] === undefined) throw new Error(`${path}: no table named ${name}`)
+    return `<!-- table:${name} -->\n${TABLES[name]()}\n<!-- /table -->`
+  })
+  if (process.argv.includes('--check')) {
+    if (next !== text) {
+      stale += 1
+      console.log(`${path} differs from what the results render; run node bench/papers.mjs`)
+    }
+  } else writeFileSync(new URL(path, TOPIC), next)
+}
+if (process.argv.includes('--check')) {
+  console.log(
+    stale === 0 ? 'the tables of both papers match the results' : `${stale} paper(s) stale`,
+  )
+  if (stale > 0) process.exitCode = 1
+}

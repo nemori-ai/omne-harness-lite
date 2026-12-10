@@ -37,6 +37,7 @@ import {
   failure,
   qualify,
   readHandler,
+  sessionDomainOf,
   unavailable,
   type Context,
   type HandlerOutput,
@@ -55,7 +56,7 @@ async function sessionRead<P>(
 ): Promise<Outcome<{ out: HandlerOutput; tenant: string }, SessionFailure>> {
   const decided = await qualify(context, readAccessRequest(access, action))
   if ('failure' in decided) return decided
-  const domain = await domainOf(context, access.tenant)
+  const domain = await sessionDomainOf(context, access.tenant, access.session)
   if ('failure' in domain) return domain
   const out = await readHandler(context, domain.ok.domain, handler, {
     ...extra,
@@ -75,7 +76,7 @@ export async function readWork<P>(
 ): Reply<WorkSnapshot> {
   const decided = await qualify(context, readAccessRequest(access, 'readWork'))
   if ('failure' in decided) return decided
-  const domain = await domainOf(context, access.tenant)
+  const domain = await sessionDomainOf(context, access.tenant, access.session)
   if ('failure' in domain) return domain
   const read = await readCachedWork({
     storage: context.options.storage,
@@ -294,7 +295,7 @@ function modelViewReader<P>(context: Context<P>): SessionHistory<P>['readModelVi
   return async input => {
     const decided = await qualify(context, readAccessRequest(input, 'history.readModelView'))
     if ('failure' in decided) return decided
-    const domain = await domainOf(context, input.tenant)
+    const domain = await sessionDomainOf(context, input.tenant, input.session)
     if ('failure' in domain) return domain
     const binding = { kind: 'model-view', tenant: domain.ok.text, session: input.session }
     const prefix = modelViewPrefix(domain.ok.text, input.session)
@@ -350,7 +351,7 @@ function modelViewReader<P>(context: Context<P>): SessionHistory<P>['readModelVi
 export function historyFace<P>(context: Context<P>): SessionHistory<P> {
   return {
     readCompactionContext: async input => {
-      const domain = await domainOf(context, input.tenant)
+      const domain = await sessionDomainOf(context, input.tenant, input.session)
       if ('failure' in domain) return domain
       const prefix = modelViewPrefix(domain.ok.text, input.session)
       if (!input.basis.epoch.startsWith(prefix))
@@ -399,7 +400,7 @@ export function historyFace<P>(context: Context<P>): SessionHistory<P> {
     next: async input => {
       const decided = await qualify(context, readAccessRequest(input, 'history.next'))
       if ('failure' in decided) return decided
-      const domain = await domainOf(context, input.tenant)
+      const domain = await sessionDomainOf(context, input.tenant, input.session)
       if ('failure' in domain) return domain
       const state = await open<HistoryState>(
         context.cursor,

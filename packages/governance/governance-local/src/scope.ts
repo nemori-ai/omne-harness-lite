@@ -1,4 +1,9 @@
-import { GovernanceScopeSchema, type GovernanceScope } from '@omne-harness/governance-contract'
+import {
+  GovernanceIdSchema,
+  GovernanceScopeSchema,
+  type GovernanceScope,
+} from '@omne-harness/governance-contract'
+import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
 import type {
   ParticipantPort,
   ReadPort,
@@ -136,3 +141,38 @@ export default {
     return { kind: 'read', output: json({ scope, current: readScope(port, scope) }) }
   },
 } satisfies ReadHandlerModule
+
+const observedScopeSchema = z.object({
+  scope: GovernanceScopeSchema,
+  current: z
+    .object({
+      epoch: GovernanceIdSchema,
+      state: z.enum(['isolated', 'open', 'closed']),
+    })
+    .nullable(),
+})
+
+export type ObservedGovernanceScope =
+  | Readonly<{ kind: 'open'; epoch: string }>
+  | Readonly<{ kind: 'closed' }>
+  | Readonly<{ kind: 'absent' }>
+  | Readonly<{ kind: 'unavailable' }>
+
+/** The scope as another process left it: the epoch it is open under, read without opening anything. */
+export async function observeGovernanceScope(
+  input: Readonly<{ storage: SqlStorage; domain: DomainRef; scope: GovernanceScope }>,
+): Promise<ObservedGovernanceScope> {
+  const scope = GovernanceScopeSchema.parse(input.scope)
+  const read = await input.storage.read({
+    domain: input.domain,
+    ...SCOPE_HANDLER,
+    requestKey: digest({ scope, observe: 'epoch' }),
+    input: json(scope),
+  })
+  if (read.kind !== 'read') return { kind: 'unavailable' }
+  const parsed = observedScopeSchema.safeParse(read.output)
+  if (!parsed.success || !equal(parsed.data.scope, scope)) return { kind: 'unavailable' }
+  const { current } = parsed.data
+  if (current === null) return { kind: 'absent' }
+  return current.state === 'open' ? { kind: 'open', epoch: current.epoch } : { kind: 'closed' }
+}

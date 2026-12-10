@@ -1530,6 +1530,23 @@ it.each(['unknown', 'saved'] as const)(
 )
 
 it.each(['retry', 'recover'] as const)(
+  '%s of an execution whose record is settled has nothing pending: nothing is owed to it any more (AG-59)',
+  async method => {
+    const s = await setup()
+    const settled = async () => ({ failure: { kind: 'terminal' } }) as const
+    const receiver = createAgentModelReceiver(
+      { ...s.dependencies, targets: { ...s.dependencies.targets, forExecution: settled } },
+      createModelReceiverState<string>(),
+    )
+    const answer = await receiver[method]({
+      access: alice,
+      execution: execution(),
+      signal: signal(),
+    })
+    expect(answer).toMatchObject({ ok: { pending: 0 } })
+  },
+)
+it.each(['retry', 'recover'] as const)(
   '%s of an execution whose calls all have their results has nothing pending',
   async method => {
     const s = await setup()

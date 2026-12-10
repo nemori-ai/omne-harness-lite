@@ -1,3 +1,4 @@
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -122,6 +123,7 @@ export async function runListJourney(options: ListJourneyOptions): Promise<ListJ
   })
   const book = createHeldBook(tenantRef)
   const assets = createAssetsLocal({
+    packageDurability: localDurableFiles,
     storage: opened.storage,
     domain: opened.domain,
     combinationVersion: opened.combination.combinationVersion,

@@ -19,7 +19,10 @@ import {
   IMAGE_HEAD_BYTES,
   IMAGE_SUFFIXES,
   MANIFEST_FILE,
+  MODULE_HEAD_BYTES,
+  MODULE_SUFFIXES,
   imageFault,
+  moduleFault,
   judgePackage,
   membersOf,
   readManifest,
@@ -159,15 +162,19 @@ const invalid = (reason: string) => fail({ kind: 'invalid-package', reason } as 
 
 type Rejected = ReturnType<typeof invalid> | Outcome<never, PackageRejection>
 
-async function falseImage(
+const HEAD_BYTES = Math.max(IMAGE_HEAD_BYTES, MODULE_HEAD_BYTES)
+const NAMED: readonly string[] = [...IMAGE_SUFFIXES, ...MODULE_SUFFIXES]
+
+async function misnamedFile(
   pkg: PackageReader,
   entries: readonly Readonly<{ path: string; digest: string }>[],
 ): Promise<Rejected | null> {
   for (const { path, digest } of entries) {
-    if (!IMAGE_SUFFIXES.some(suffix => path.endsWith(suffix))) continue
+    if (!NAMED.some(suffix => path.endsWith(suffix))) continue
     const opened = await pkg.open(path, digest)
     if (!('ok' in opened)) return fail({ kind: 'source-failed', failure: opened.failure })
-    const fault = imageFault(path, opened.ok.subarray(0, IMAGE_HEAD_BYTES))
+    const head = opened.ok.subarray(0, HEAD_BYTES)
+    const fault = imageFault(path, head) ?? moduleFault(path, head)
     if (fault !== null) return invalid(fault)
   }
   return null
@@ -200,7 +207,7 @@ async function readPackage(
   if (read.kind === 'refused') return invalid(notJson(text) ?? read.reason)
   const held = judgePackage(read.manifest, listed.ok.entries)
   if (!held.ok) return invalid(held.reason)
-  const untrue = await falseImage(pkg, listed.ok.entries)
+  const untrue = await misnamedFile(pkg, listed.ok.entries)
   if (untrue !== null) return untrue
   const unfit = fault(read.manifest)
   if (unfit !== null) return invalid(unfit)

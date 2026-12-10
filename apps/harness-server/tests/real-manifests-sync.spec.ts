@@ -38,10 +38,11 @@ function checkDeclared(exportName: string, plugin: unknown, withGap: boolean): R
   const declaration = rowDeclarationOf(plugin)
   expect(declaration, `export "${exportName}" carries no declaration`).toBeDefined()
   if (declaration === undefined) throw new Error('unreachable')
+  const expected = expectedFor(declaration.row, withGap)
   expect(
     comparable(declaration.manifest),
     `row "${declaration.row}" (export ${exportName})`,
-  ).toEqual(expectedFor(declaration.row, withGap))
+  ).toEqual(expected)
   return declaration
 }
 

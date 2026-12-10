@@ -1,5 +1,5 @@
 import type { BrowserWindow, Session, WebContents } from 'electron'
-import { webUrl, type PreviewBounds } from '../shared/preview-bridge.ts'
+import { DOCUMENT_URL, webUrl, type PreviewBounds } from '../shared/preview-bridge.ts'
 
 /** What a web page asked for, in the person's words; a permission not here is one permission. */
 const ASKED: Readonly<Record<string, string>> = {
@@ -35,7 +35,8 @@ export function restrictPreviewSession(
     const protocol = new URL(details.url).protocol
     callback({
       cancel: !(network
-        ? ['https:', 'http:', 'ws:', 'wss:', 'data:', 'blob:'].includes(protocol)
+        ? ['https:', 'http:', 'ws:', 'wss:', 'data:', 'blob:'].includes(protocol) ||
+          details.url.startsWith(DOCUMENT_URL)
         : ['data:', 'blob:'].includes(protocol)),
     })
   })
@@ -67,11 +68,12 @@ export function restrictPreviewContents(
     restrictPreviewContents(child.webContents, popups)
   })
   contents.on('will-attach-webview', event => event.preventDefault())
+  const goes = (url: string): boolean => webUrl(url) !== undefined || url.startsWith(DOCUMENT_URL)
   contents.on('will-navigate', (event, url) => {
-    if (!webUrl(url)) event.preventDefault()
+    if (!goes(url)) event.preventDefault()
   })
   contents.on('will-redirect', (event, url) => {
-    if (!webUrl(url)) event.preventDefault()
+    if (!goes(url)) event.preventDefault()
   })
 }
 

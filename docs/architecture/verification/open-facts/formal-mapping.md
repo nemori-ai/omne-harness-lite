@@ -80,3 +80,56 @@ TLA2TOOLS_JAR=<tla2tools.jar 的路径> docs/architecture/verification/open-fact
 | `SettledMeansTerminal` | 这一轮还在跑时放弃被拒，记录的修订不变（`execution-abandon.spec.ts` 第一条） | 存储线程对「放弃」的会话检查（`session-storage-sql` 的 `check.ts`） |
 | `StuckOnlyUnclosable` | 宿主的账本把收口时的停下与往前推时的停下分开计；只有收口停到上限，宿主才在收口时交给引擎（`halt-ledger.spec.ts`、`loop-routing.spec.ts`「hands the engine, with a close」）；引擎没被告知停到上限时照常起收口的驱动（`engine-runtime-surface.spec.ts`「drives an end whose observation is open」） | 账本不分处境；或引擎不看宿主交来的这句话 |
 | `EventuallySettled`（接收） | 维护答一次拒绝之后，同一个 execution 的接收仍在待办里，下一次维护把它收进来（`reception.spec.ts`「goes on driving an execution whose maintenance is denied」） | 维护遇到拒绝就结束这个 execution 的驱动（`agent-host-local` 的接收驱动） |
+
+## 对方已经不在了：结束之后各方怎样放手
+
+[GoneCounterparty.tla](GoneCounterparty.tla) 接着上面的模型往后说。上面的模型说一条执行记录怎样结束；这一份说它结束之后，别人为它留着的三样东西怎样各自放手：会话名下登记着的一次调用，被调用方欠着的一份交付，Agent 为它排着的接收维护。上面的模型假设欠着的结果终究会收进来（`Receive` 带强公平）；这一份去掉这个假设：被调用方手里可以根本没有这次调用。
+
+### 性质
+
+| 性质 | 说的是什么 | 违背的后果 |
+| --- | --- | --- |
+| `Settles` | 结束了的执行终究结清，被调用方永远不答也一样 | 记录永远开着，恢复扫描每一轮都来问一遍；会话永远判不成空闲 |
+| `SettledHoldsNothing` | 结清的执行，会话名下不留它的调用 | 会话确认了一次它还在等结果的执行 |
+| `ClosedKeepsLive` | 环自己收的口，不作废被调用方手里还有的调用 | 转后台的调用、晚到的结果被丢掉 |
+| `DeliveryReleased` | 欠给它的交付终究放手 | 被调用方对一个已结清的执行永远重试 |
+| `MaintenanceEnds` | 为它排着的接收维护终究摘掉 | 维护对一个早已结清的执行永远重排 |
+
+### 模型与设计
+
+| 模型 | 设计里的含义 |
+| --- | --- |
+| `has` | 被调用方手里有没有这次调用。有：它终究做完并交付。没有：没受理、失联或宿主重启丢了，它永远不答 |
+| `call` | 会话名下这次调用的登记：`out` 还在外，`resulted` 结果收下了，`voided` 作废了 |
+| `EngineVoids` | 活着的环问到被调用方权威地没有这次调用，把它作废 |
+| `LoopCloses` | 环自己收口。被调用方手里有的调用可以还在外：它的结果晚到照样收 |
+| `Abandon` | 放弃。不问被调用方；名下还在外的调用作废，依据是等它的环已经没了 |
+| `Settle` | 会话名下不再留着这次执行的调用，才确认到结束；确认到了，记录结清并留下墓碑 |
+| `deliv`、`Deliver`、`tomb` | 被调用方做完后欠着的交付。记录没结清就收下；结清了，认到结清而放手 |
+| `Sweep` | 下一代写入者清掉墓碑。它什么时候来不由这次执行定，可以赶在交付与维护之前 |
+| `Known` | 认得出已结清：墓碑在；墓碑清掉之后，记录里没有这次执行的行、而会话日志里它的那一轮已经结束 |
+| `maint`、`Maintain` | 接收维护读到已结清就摘掉 |
+
+### 配置
+
+| 配置 | 改坏了什么 | 预期 |
+| --- | --- | --- |
+| `gone-positive.cfg` | 无 | 通过 |
+| `gone-bad-call-kept.cfg` | 放弃不作废名下的调用 | 违反 `Settles` |
+| `gone-bad-void-on-any-end.cfg` | 环自己收口时也把没结果的调用作废 | 违反 `ClosedKeepsLive` |
+| `gone-bad-maint-keeps.cfg` | 维护读到已结清仍然排着 | 违反 `MaintenanceEnds` |
+| `gone-bad-sweep-forgets.cfg` | 墓碑清掉之后结清就认不出来 | 违反 `DeliveryReleased` 与 `MaintenanceEnds` |
+| `gone-bad-ended-as-swept.cfg` | 只看日志里那一轮结束了就当已结清，不看记录的行还在不在 | 违反 `Settles`：交付被放手而没有收下，调用永远在外 |
+| `gone-witness-*.cfg` | 无 | 各打破一条「永远不会」：有调用被作废、环收口之后结果晚到、作废之后交付认到墓碑、墓碑清掉时交付还欠着而维护还排着 |
+
+模型里一次执行只有一次调用、一份交付。它不含转后台的调用：那种调用由会话另外引用着，放弃不作废它。它也不含还没开环的执行：那时记录里同样没有它的行，但日志里它的那一轮还没有结束。
+
+### 模型与实现
+
+| 规则 | 实现 | 用例 |
+| --- | --- | --- |
+| 放弃作废名下还在外的调用 | `session-adapters` 的 `runEndOf` 在环没有收完时给结束带上 `abandoned`；`session-contract` 的 `endedEntries` 据此为 `unansweredCalls` 各写一条作废 | `session-adapters/tests/execution-settlement.spec.ts`「an abandoned execution and the calls still out under its name」；`session-contract/tests/call-settlement.spec.ts`「the calls an abandoned end voids」 |
+| 环自己收的口不作废 | 同一处：没有 `abandoned` 就不写 | 把判据改成「任何结束都作废」，`session-adapters` 的两条结清用例变红 |
+| 维护读到已结清就摘掉 | `agent` 的两个接收方：`targets.forExecution` 答 `terminal` 时维护答没有待办 | `agent/tests/tool-receiver.spec.ts`、`model-receiver.spec.ts`「whose record is settled has nothing pending」 |
+| 墓碑清掉之后照样认得出已结清 | `session-storage-sql` 的读 `session.execution-run-end` 从会话日志答这次执行的那一轮结束没有，凭据是结束它的那条条目；`session-adapters` 的 `settledAt` 在记录里没有这一行时问它，`resolve` 答结清，`forExecution` 答 `terminal` | `session-adapters/tests/execution-settlement.spec.ts`「after the next writer generation swept the tombstone」；`session-storage-sql/tests/execution-index.spec.ts`「the end of the Run that started an execution」 |
+| 记录的行还在时不这样读 | `settledAt` 只在事件读答没有这一行时才问日志 | 同一份用例「a record that still stands is not read as swept」；去掉这个条件，它变红 |

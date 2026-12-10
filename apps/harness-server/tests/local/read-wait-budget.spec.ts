@@ -10,6 +10,7 @@ import { SqliteStoragePlugin } from '@omne-harness/sqlite-provider/cordis'
 import { combinationManifest, manifestDigest } from '@omne-harness/sql-contract'
 import { testingTenant } from '@omne-harness/session-contract/testing'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { SESSION_DOMAIN_PARTICIPANTS } from '../../src/rows/session-storage/composite.ts'
 import { storageCatalog } from '../../src/rows/storage/catalog.ts'
 import { resolveLocations } from '../../src/local/locations.ts'
 import { localOperatorLayer } from '../../src/local/operator-defaults.ts'
@@ -101,7 +102,7 @@ describe('local SQL read wait budget', () => {
         scope: { kind: 'tenant' as const, tenant: tenant.value },
         transactionDomain: 'read-wait',
       }
-      const participants = ['execution-record']
+      const participants = SESSION_DOMAIN_PARTICIPANTS
       const manifest = combinationManifest({ catalog, participants })
       if (manifest.kind !== 'manifest') throw new Error(`read wait manifest: ${manifest.kind}`)
       expect(

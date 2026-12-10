@@ -331,6 +331,30 @@ describe('an observation of an active goal', () => {
     })
   })
 
+  it('row 10 keeps what the check read, so the next check can tell whether anything changed', () => {
+    const next = transition(active(), observe({ row: 10, stalled: 1, gap: GAP, seen: 'sight-2' }))
+    expect(next).toMatchObject({ next: { stalled: 1, gap: GAP, seen: 'sight-2' } })
+  })
+
+  it('a goal handed over as stalled keeps the count it stopped on; resuming starts the count again', () => {
+    const handed = transition(
+      active({ stalled: 8, gap: GAP }),
+      observe({ row: 8, stalled: 9, gap: GAP }),
+    )
+    expect(handed).toMatchObject({ next: { status: 'paused', stalled: 9 } })
+    if (handed.kind !== 'changed') throw new Error(handed.kind)
+    expect(transition(handed.next, { kind: 'resume' })).toMatchObject({
+      next: { status: 'active', stalled: 0, gap: GAP },
+    })
+  })
+
+  it('a revision starts the measure of progress again: no best gap, no count, nothing read', () => {
+    const working = active({ stalled: 4, gap: GAP, seen: 'sight-2' })
+    const revised = transition(working, { kind: 'revise', confirmed: false })
+    if (revised.kind !== 'changed') throw new Error(revised.kind)
+    expect(revised.next).toEqual(active({ revision: 2, stalled: 0, gap: null }))
+  })
+
   it('where there is no active goal the round is let through and nothing is judged', () => {
     for (const state of [NO_GOAL, paused(), settled])
       expect(answerOf(state, observe({ row: 1 }))).toEqual(['pass'])

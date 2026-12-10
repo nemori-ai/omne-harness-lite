@@ -144,6 +144,7 @@
 - `drbSchema` · `values.d.ts`
 - `feedKey` · `subscriptions.d.ts`
 - `holdersOf` · `adjust.d.ts`
+- `idleDue` · `idle.d.ts`
 - `innerAvailability` · `aggregate.d.ts`
 - `instantSchema` · `values.d.ts`
 - `intentKey` · `subscriptions.d.ts`
@@ -300,6 +301,7 @@ export type IdleFacts = Readonly<{
     now: Instant;
 }>;
 export declare function decideIdle(facts: IdleFacts): IdleStep;
+export declare function idleDue(facts: IdleFacts): Instant | null;
 export declare function touchedAt(records: readonly RecordEntry[]): Instant | null;
 ```
 
@@ -926,6 +928,8 @@ export type IdleSweep = Readonly<{
         drb: DrbId;
         reason: string;
     }>[];
+    due?: Instant | null;
+    asleep?: number;
 }>;
 export type SettleKey = Readonly<{
     drb: DrbId;

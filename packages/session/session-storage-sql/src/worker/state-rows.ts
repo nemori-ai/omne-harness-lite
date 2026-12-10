@@ -180,7 +180,7 @@ export function writeCompactionState(
   key: Readonly<{ tenant: string; session: string; covered: bigint }>,
   previous: CompactionStoredState,
   next: Readonly<{ state: CompactionCommitState; execution: RunExecution }>,
-): void {
+): number {
   const { tenant, session, covered } = key
   if (previous.execution === null) throw new Error('compaction has no current execution')
   const head = JSON.parse(previous.head) as Record<string, JsonValue>
@@ -233,12 +233,14 @@ export function writeCompactionState(
   head[TOKEN] = sha256(
     JSON.stringify([head[TOKEN], changed, previous.execution.seq.toString(), parts]),
   )
+  const text = JSON.stringify(head)
   port.execute('UPDATE sl_state SET snapshot = ?, covered = ? WHERE tenant = ? AND session = ?', [
-    JSON.stringify(head),
+    text,
     covered,
     tenant,
     session,
   ])
+  return Buffer.byteLength(text)
 }
 
 export function assemble(

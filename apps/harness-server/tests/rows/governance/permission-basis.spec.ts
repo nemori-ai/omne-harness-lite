@@ -5,10 +5,7 @@ import {
   type PermissionBasisRequest,
   type PermissionConstraint,
 } from '@omne-harness/permissions'
-import {
-  SESSION_PERMISSION_CURRENT_FACT,
-  type SessionPermissionCurrent,
-} from '@omne-harness/session-storage-sql/participants'
+import type { SessionPermissionCurrent } from '@omne-harness/session-storage-sql/participants'
 import type { FactKey, JsonValue } from '@omne-harness/sql-contract'
 import {
   PERMISSION_BASIS,
@@ -81,7 +78,6 @@ function world() {
   }
   const facts = new Map<string, JsonValue>([
     [targetSnapshotFact.key, snapshot as unknown as JsonValue],
-    [SESSION_PERMISSION_CURRENT_FACT.key, session as unknown as JsonValue],
   ])
   const port = {
     execute: () => {
@@ -121,7 +117,6 @@ it('applies a Session prohibition and the constraints of the origin of the actio
     rule: { pick: 'deny', allowedSet: null },
     source: w.source,
   }
-  w.facts.set(SESSION_PERMISSION_CURRENT_FACT.key, w.session as unknown as JsonValue)
   const constraint = { id: 'agent-definition', kind: 'unavailable' as const, sourceRef: 'agent' }
   const reply = w.run({ constraints: [constraint], requiredConstraintIds: ['agent-definition'] })
   if (reply.kind !== 'participated') throw new Error(JSON.stringify(reply))
@@ -133,25 +128,41 @@ it('applies a Session prohibition and the constraints of the origin of the actio
   })
 })
 
-it('does not participate for another snapshot binding or another Session observation', () => {
+it('does not participate for another snapshot binding', () => {
   const w = world()
   expect(w.run({ snapshot: { ...w.snapshot.binding, captureId: 'other-read' } })).toEqual({
     kind: 'unsupported',
     basis: { reason: 'permission-basis-binding' },
   })
-  expect(w.run({ session: { ...w.session, revision: '2' } })).toEqual({
-    kind: 'unsupported',
-    basis: { reason: 'permission-basis-session' },
-  })
   expect(w.facts.has(permissionBasisFact.key)).toBe(false)
 })
 
-it('ends both command lists with the Session guard and the basis command', () => {
+it('takes the Session permission from the observation of the request, and asks its domain for no fact of the session', () => {
+  const w = world()
+  const asked: string[] = []
+  const port = {
+    ...w.port,
+    requireFact: (fact: FactKey) => {
+      asked.push(fact.key)
+      return w.port.requireFact(fact)
+    },
+  }
+  const observed = { ...w.session, revision: '2' }
+  const reply = basisParticipant.execute(
+    { request: { ...w.request, session: observed } as unknown as JsonValue },
+    port,
+  )
+  expect(reply.kind).toBe('participated')
+  expect(asked).toEqual([targetSnapshotFact.key])
+})
+
+it('ends both command lists with the basis command, and names no participant of the session domain', () => {
   const w = world()
   for (const configuration of ['mapped', 'unmapped'] as const) {
     const names = permissionBasisCommands(w.request, configuration).map(
       command => command.participant,
     )
-    expect(names.slice(-2)).toEqual(['session-permission-guard', PERMISSION_BASIS.participant])
+    expect(names.at(-1)).toBe(PERMISSION_BASIS.participant)
+    expect(names).not.toContain('session-permission-guard')
   }
 })

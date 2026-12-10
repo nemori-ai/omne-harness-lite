@@ -84,6 +84,34 @@ describe('the registry is in the storage of the tenant, and reconciliation goes 
     await second.application.close()
   })
 
+  it('takes up what was left only in the process that owns the tenant', async () => {
+    const sql = await world()
+    const ports = fakePorts()
+    const first = await openApplication(sql, ports)
+    ports.sessions.createNext('unknown')
+    const accepted = done(await first.application.dispatching.dispatch(ctx(), ASK))
+    expect((await stored(sql, accepted.id)).state).toBe('accepted')
+    await first.application.close()
+
+    const theirs = fakePorts()
+    const elsewhere = await openApplication(sql, theirs, {
+      ports: { ...theirs, owns: () => Promise.resolve(false) },
+    })
+    await elsewhere.application.scan()
+    await elsewhere.application.reconciling.reconcile(T1)
+    expect((await stored(sql, accepted.id)).state).toBe('accepted')
+    expect(theirs.sessions.created).toEqual([])
+
+    const mine = fakePorts()
+    const here = await openApplication(sql, mine, {
+      ports: { ...mine, owns: () => Promise.resolve(true) },
+    })
+    expect((await stored(sql, accepted.id)).state).toBe('started')
+    expect(mine.sessions.created.map(item => item.creation.session)).toEqual([accepted.session])
+    await elsewhere.application.close()
+    await here.application.close()
+  })
+
   it('scans nothing while the tenants are not known, and scans on its interval afterwards', async () => {
     const sql = await world()
     const ports = fakePorts()

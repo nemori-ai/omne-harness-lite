@@ -109,6 +109,15 @@ describe('the developer handbook the release brings (extending-the-app)', () => 
             /^\s+工具的条目来源「reader__」\s+plugin:page-reader#\d+ this tenant\s+\[in effect\]$/mu,
           )
 
+          // What the handbook sends an agent to read is there: the form of a tool that gives blocks back, the
+          // entry of a source of a call, and the port that hands one in at once.
+          expect(sources).toContain('{ content: [blocks] }')
+          expect(sources).toContain('modalities: ["image"]')
+          expect(await ask('show live.intake-sources')).toContain('contents is a list of up to 8')
+          const ports = await ask('show plugin.ports')
+          expect(ports).toContain('intake')
+          expect(ports).toContain('too-fast: wait <n> ms')
+
           // The tool example in a session: the first call asks the person, then the page comes back through web.
           const outside = createServer((_request, response) => {
             response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })

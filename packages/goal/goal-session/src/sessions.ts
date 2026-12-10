@@ -17,7 +17,7 @@ const read = <T>(value: T): PortRead<T> => ({ kind: 'read', value })
 const GONE = new Set<SessionFailure['kind']>(['archived', 'frozen', 'denied', 'not-found'])
 const textOf = (wake: Parameters<GoalSessions['wake']>[1]): string => {
   if (wake.kind === 'continue')
-    return wake.implied ? impliedText(wake.open) : continueText(wake.open)
+    return wake.implied ? impliedText(wake.open, wake.left) : continueText(wake.open, wake.left)
   return wake.kind === 'start' ? startText(wake.rendered) : resumeText(wake.rendered)
 }
 

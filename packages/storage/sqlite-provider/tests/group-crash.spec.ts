@@ -123,12 +123,14 @@ describe('C13: replies of an older Worker generation', () => {
       groupMaxInputBytes: 4194304,
       groupMaxResponseReservationBytes: 8388608,
       groupMaxExecutionSliceMs: 5,
+      writeSetLingerMs: 0,
       generation: 5,
       checkpointIntervalMs: 1000,
       checkpointWalBytes: 16777216,
       walReadPauseBytes: 67108864,
       walWriteStopBytes: 134217728,
       statementReadings: false,
+      exclusive: false,
     }
     const client = new WriterClient(env, () => undefined)
     const pending = client.request<{ kind: string }>({

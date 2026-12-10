@@ -796,9 +796,12 @@ describe('the Agents tool on the release tree', () => {
         const refused = await pollUntil(
           'the fourth dispatch call to end',
           () => toolLedger(tree.storageRoot).filter(row => row.tool === 'Agents'),
-          rows => rows.filter(row => row.phase === 'settled').length === 1,
+          // The ledger file holds what the slot has put on disk: the three waits land a moment apart.
+          rows =>
+            rows.filter(row => row.phase === 'settled').length === 1 &&
+            rows.filter(row => row.phase === 'suspended').length === 3,
         )
-        expect(refused.filter(row => row.phase === 'suspended')).toHaveLength(3)
+        expect(refused).toHaveLength(4)
         expect(toolLedgerText(tree.storageRoot)).toContain(
           'too-many-open: this session has as many',
         )

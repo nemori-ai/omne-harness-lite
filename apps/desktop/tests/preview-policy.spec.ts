@@ -37,6 +37,17 @@ describe('untrusted web preview inputs', () => {
       previewCommand({ ...command, bounds: { ...command.bounds, width: NaN } }),
     ).toBeUndefined()
     expect(previewCommand({ ...command, scope: '' })).toBeUndefined()
+    const run = {
+      action: 'run',
+      id: 'doc',
+      scope: 'file',
+      html: '<p>a</p>',
+      bounds: command.bounds,
+    }
+    expect(previewCommand(run)).toEqual(run)
+    expect(previewCommand({ ...run, html: 1 })).toBeUndefined()
+    expect(previewCommand({ ...run, scope: '' })).toBeUndefined()
+    expect(previewCommand({ ...run, html: '字'.repeat(3_000_000) })).toBeUndefined()
     expect(clippedBounds({ x: -10, y: 30, width: 500, height: 500 }, [400, 300])).toEqual({
       x: 0,
       y: 30,

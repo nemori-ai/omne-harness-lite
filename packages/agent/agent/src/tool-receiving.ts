@@ -80,6 +80,12 @@ const binding = <P>(access: Access<P>, target: ToolReceptionTarget) =>
 const maintenanceFailure = (diagnostic: string): Maintained =>
   fail({ kind: 'unavailable', owner: 'agent-tool-receiver', diagnostic })
 const receiveDenied = (): Maintained => fail({ kind: 'denied', action: 'receive-result' })
+const unfound = (kind: string, nothingOwed: () => Maintained): Maintained =>
+  kind === 'terminal'
+    ? nothingOwed()
+    : kind === 'denied'
+      ? receiveDenied()
+      : maintenanceFailure('association')
 
 function attachments(value: unknown, found = new Set<string>()): number {
   if (typeof value === 'object' && value !== null) {
@@ -470,8 +476,7 @@ export function createAgentToolReceiver<P>(
   async function maintenance(input: Maintenance<P>, recover: boolean): Promise<Maintained> {
     if (input.signal.aborted) return maintenanceFailure('maintenance-cancelled')
     const found = await dependencies.targets.forExecution(input)
-    if ('failure' in found)
-      return found.failure.kind === 'denied' ? receiveDenied() : maintenanceFailure('association')
+    if ('failure' in found) return unfound(found.failure.kind, () => succeed(report(new Set())))
     const targets = structuredClone(found.ok)
     if (targets.some(target => target.execution !== input.execution)) return receiveDenied()
     const scope = new Set(targets.map(target => binding(input.access, target)))

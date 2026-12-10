@@ -62,7 +62,7 @@ const TAGS = [
   'details',
   'summary',
 ]
-const EMBEDDED_IMAGE = /^data:image\/(?:png|jpeg|webp);base64,[a-z\d+/=\s]+$/i
+const EMBEDDED_IMAGE = /^data:image\/(?:png|jpeg|webp|gif);base64,[a-z\d+/=\s]+$/i
 
 /** A link to another file by its path: no scheme, not to a host. The host resolves it among the files it delivered. */
 export const isFileLink = (href: string): boolean =>

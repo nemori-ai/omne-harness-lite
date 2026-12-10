@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -50,7 +50,10 @@ export type Readings = Readonly<{
   queries: readonly Readonly<{ domain: string; answered: number; unknown: number }>[]
   syncs?: readonly Readonly<{ domain: string; synced: number; failed: number }>[]
   statements?: readonly StatementCount[]
+  writers?: readonly Readonly<{ domain: string } & WriterStarts>[]
 }>
+
+export type WriterStarts = Readonly<{ opened: number; yielded: number; idled: number }>
 
 export type StepLine = Readonly<{
   request: number
@@ -124,6 +127,82 @@ async function portOf(directory: string, setUp: (port: number) => Promise<void>)
 
 const TICK_MS = 10
 
+export type LabAssembly = Readonly<{
+  profile: 'daemon'
+  workers?: number
+  workerSlots?: Readonly<{ total: number }>
+}>
+
+function countOf(env: NodeJS.ProcessEnv, name: string): number | undefined {
+  const given = env[name]
+  if (given === undefined) return undefined
+  const count = Number(given)
+  if (!Number.isSafeInteger(count) || count < 1) throw new Error(`${name} is a count`)
+  return count
+}
+
+/** The assembly a run asks for through its environment; absent, the one process of the release. */
+export function labAssembly(env: NodeJS.ProcessEnv = process.env): LabAssembly | undefined {
+  const profile = env['OMNE_LAB_PROFILE']
+  if (profile === undefined || profile === 'single') return undefined
+  if (profile !== 'daemon') throw new Error('OMNE_LAB_PROFILE is single or daemon')
+  const workers = countOf(env, 'OMNE_LAB_WORKERS')
+  const total = countOf(env, 'OMNE_LAB_WORKER_SLOTS')
+  return {
+    profile,
+    ...(workers === undefined ? {} : { workers }),
+    ...(total === undefined ? {} : { workerSlots: { total } }),
+  }
+}
+
+/** A process and everything under it, each once: what a reading of the server adds up. */
+export function processTree(
+  root: number,
+  childrenOf: (pid: number) => readonly number[],
+): number[] {
+  const seen = new Set<number>()
+  const walk = (pid: number): void => {
+    if (seen.has(pid)) return
+    seen.add(pid)
+    for (const child of childrenOf(pid)) walk(child)
+  }
+  walk(root)
+  return [...seen]
+}
+
+function childrenOnLinux(pid: number): number[] {
+  try {
+    const text = readFileSync(`/proc/${String(pid)}/task/${String(pid)}/children`, 'utf8')
+    return text.split(' ').filter(Boolean).map(Number)
+  } catch {
+    return []
+  }
+}
+
+/** What `ps` and `pgrep` print for a process; nothing when it is gone or the command is not there. */
+function printed(command: string, args: readonly string[]): string {
+  try {
+    return execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  } catch {
+    return ''
+  }
+}
+
+const childrenByPgrep = (pid: number): number[] =>
+  printed('pgrep', ['-P', String(pid)])
+    .split('\n')
+    .filter(Boolean)
+    .map(Number)
+
+const ON_LINUX = process.platform === 'linux'
+
+/** The sum over the server and its children; null when the server itself gives no reading. */
+function summed(pid: number | undefined, one: (pid: number) => number | null): number | null {
+  if (pid === undefined || one(pid) === null) return null
+  const children = ON_LINUX ? childrenOnLinux : childrenByPgrep
+  return processTree(pid, children).reduce((sum, each) => sum + (one(each) ?? 0), 0)
+}
+
 function residentBytesOf(pid: number | undefined): number | null {
   try {
     const found = /^VmRSS:\s+(\d+) kB$/mu.exec(readFileSync(`/proc/${String(pid)}/status`, 'utf8'))
@@ -145,7 +224,16 @@ function bytesUnder(directory: string): number {
   return total
 }
 
+/** The time `ps -o cputime=` prints, `[days-][hours:]minutes:seconds`, in milliseconds. */
+export function processorTimeMs(text: string): number | null {
+  const found = /^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$/u.exec(text.trim())
+  if (found === null) return null
+  const [days, hours, minutes, seconds] = found.slice(1).map(part => Number(part ?? 0))
+  return Math.round((((days! * 24 + hours!) * 60 + minutes!) * 60 + seconds!) * 1000)
+}
+
 function processorMsOf(pid: number | undefined): number | null {
+  if (!ON_LINUX) return processorTimeMs(printed('ps', ['-o', 'cputime=', '-p', String(pid)]))
   try {
     const stat = readFileSync(`/proc/${String(pid)}/stat`, 'utf8')
     const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
@@ -169,6 +257,36 @@ function sessionBus(): NodeJS.ProcessEnv {
 const labBin = (root: string): string =>
   join(root, 'apps', 'harness-server', 'dist', 'lab', 'bin.js')
 
+function fillWorkspace(workspace: string, files: Readonly<Record<string, number>>): void {
+  mkdirSync(workspace, { recursive: true })
+  if (!existsSync(join(workspace, 'notes.md')))
+    writeFileSync(join(workspace, 'notes.md'), '- one note\n')
+  for (const [name, bytes] of Object.entries(files)) {
+    const file = join(workspace, name)
+    if (existsSync(file)) continue
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, filled(bytes))
+  }
+}
+
+const optionsOf = (
+  input: Readonly<{
+    stepReadings?: boolean
+    compactionTrigger?: string
+    requestBytes?: string
+    reloadShare?: string
+    examinerModel?: string
+  }>,
+): string[] => [
+  ...(input.stepReadings === false ? ['--no-step-readings'] : []),
+  ...(input.compactionTrigger === undefined
+    ? []
+    : ['--compaction-trigger', input.compactionTrigger]),
+  ...(input.requestBytes === undefined ? [] : ['--request-bytes', input.requestBytes]),
+  ...(input.reloadShare === undefined ? [] : ['--compaction-before-reload', input.reloadShare]),
+  ...(input.examinerModel === undefined ? [] : ['--examiner-model', input.examinerModel]),
+]
+
 export async function startLab(
   input: Readonly<{
     root: string
@@ -183,20 +301,14 @@ export async function startLab(
     /** The model every examination of a goal runs under, in place of the one the tenant set. */
     examinerModel?: string
     profileTo?: string
+    assembly?: LabAssembly
+    stepReadings?: boolean
   }>,
 ): Promise<Lab> {
   const home = join(input.directory, 'server')
   const workspace = join(input.directory, 'workspace')
   const scriptFile = join(input.directory, 'script.json')
-  mkdirSync(workspace, { recursive: true })
-  if (!existsSync(join(workspace, 'notes.md')))
-    writeFileSync(join(workspace, 'notes.md'), '- one note\n')
-  for (const [name, bytes] of Object.entries(input.files ?? {})) {
-    const file = join(workspace, name)
-    if (existsSync(file)) continue
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, filled(bytes))
-  }
+  fillWorkspace(workspace, input.files ?? {})
   writeFileSync(scriptFile, JSON.stringify(input.script))
   const env: NodeJS.ProcessEnv = {
     PATH: process.env['PATH'] ?? '',
@@ -215,6 +327,13 @@ export async function startLab(
     )
     if (setup.status !== 0) throw new Error(`the lab did not set up: ${setup.stderr.trim()}`)
   })
+  const assembly = input.assembly ?? labAssembly()
+  const distributionFile = join(input.directory, 'distribution.json')
+  if (assembly !== undefined) {
+    const bundled = join(input.root, 'apps', 'harness-server', 'config', 'serve.distribution.json')
+    const release = JSON.parse(readFileSync(bundled, 'utf8')) as object
+    writeFileSync(distributionFile, JSON.stringify({ ...release, ...assembly }))
+  }
   const profiling = profilingOf(input.profileTo)
   const startedMs = Date.now()
   const child = spawn(
@@ -223,15 +342,11 @@ export async function startLab(
       ...profiling.flags,
       labBin(input.root),
       'serve',
+      ...(assembly === undefined ? [] : ['--distribution', distributionFile]),
       '--stop-on-stdin-close',
       '--model-script',
       scriptFile,
-      ...(input.compactionTrigger === undefined
-        ? []
-        : ['--compaction-trigger', input.compactionTrigger]),
-      ...(input.requestBytes === undefined ? [] : ['--request-bytes', input.requestBytes]),
-      ...(input.reloadShare === undefined ? [] : ['--compaction-before-reload', input.reloadShare]),
-      ...(input.examinerModel === undefined ? [] : ['--examiner-model', input.examinerModel]),
+      ...optionsOf(input),
     ],
     { cwd: input.directory, env, stdio: ['pipe', 'pipe', 'pipe'] },
   )
@@ -299,8 +414,8 @@ export async function startLab(
       const line = await until(() => alive(of('lab-time')[before]), 'the lab to skip', STOP_MS)
       if (line['ok'] !== true) throw new Error(`the lab did not skip: ${String(line['error'])}`)
     },
-    processorMs: () => processorMsOf(child.pid),
-    residentBytes: () => residentBytesOf(child.pid),
+    processorMs: () => summed(child.pid, processorMsOf),
+    residentBytes: () => summed(child.pid, residentBytesOf),
     stateBytes: () => bytesUnder(home),
     startedMs,
     stop: async () => {

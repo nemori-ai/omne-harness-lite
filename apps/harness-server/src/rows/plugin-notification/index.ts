@@ -10,6 +10,7 @@ import {
   NOTHING,
   arrivalRequest,
   arrivals,
+  tellArrivals,
   tenantPointsOf,
   type Arrival,
   type ExtensionShape,
@@ -27,6 +28,7 @@ import { defineRow } from '../../row.ts'
 import { standingItemsBinding } from '../notification/standing.ts'
 import { pluginReportsKey, type PluginReportsService } from '../plugin-access/reports-service.ts'
 import { pluginEffectPorts } from '../plugin-host/effect-ports.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { notificationsPortEntry } from './port.ts'
 import { EXTENSIONS_SOURCE, PLUGIN_LOAD_FAILURES_KEY, loadFailuresBlock } from './standing.ts'
 
@@ -43,7 +45,7 @@ function shapeOf(ctx: Context): ExtensionShape | undefined {
   }
 }
 
-/** Tells one tenant what arrived, as the source itself; Notification judges it as any send. */
+/** Tells one tenant what arrived, as the source itself and from the process that holds the tenant; Notification judges it as any send. */
 async function tellTenant(
   ctx: Context,
   tenant: string,
@@ -55,14 +57,15 @@ async function tellTenant(
   const id = tenantIdSchema.safeParse(tenant)
   if (sending === undefined || !id.success) return
   const context = { tenant: id.data, subject: null, actor: { kind: 'system', source } } as const
-  for (const arrival of news) {
-    const answer = await sending.send(
-      context,
-      arrivalRequest(source, tenant, arrival, instantTextOf(ctx, 'plugin-notification')),
-    )
-    if (answer.kind !== 'done')
-      warn(`tenant ${tenant}: ${arrival.type} ${arrival.name} not told: ${answer.kind}`)
+  const at = () => instantTextOf(ctx, 'plugin-notification')
+  const telling = {
+    owns: async (asked: string) =>
+      (ctx.get(tenantUnitsKey, false) as TenantUnits | undefined)?.owns(asked) ?? true,
+    send: async (arrival: Arrival) =>
+      (await sending.send(context, arrivalRequest(source, tenant, arrival, at()))).kind,
+    warn,
   }
+  await tellArrivals(telling, tenant, news)
 }
 
 async function announce(ctx: Context, news: readonly Arrival[], warn: (line: string) => void) {

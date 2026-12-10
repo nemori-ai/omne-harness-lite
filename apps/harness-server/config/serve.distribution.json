@@ -15,7 +15,10 @@
       "plugin": "storageRow",
       "config": {
         "maxJsonDepth": 128
-      }
+      },
+      "roles": [
+        "storage"
+      ]
     },
     {
       "id": "identity",
@@ -261,7 +264,9 @@
                 "default": "ask"
               }
             ],
-            "declared": { "default": "ask" }
+            "declared": {
+              "default": "ask"
+            }
           }
         ]
       }
@@ -331,6 +336,11 @@
     {
       "id": "media-storage-local",
       "plugin": "mediaStorageLocalRow",
+      "config": {}
+    },
+    {
+      "id": "work-unit",
+      "plugin": "workUnitRow",
       "config": {}
     },
     {
@@ -462,7 +472,7 @@
       "id": "session-handoff",
       "plugin": "sessionHandoffRow",
       "config": {
-        "combinationVersion": "session-composite/42"
+        "combinationVersion": "session-composite/46"
       }
     },
     {
@@ -474,7 +484,7 @@
       "id": "agent-journal",
       "plugin": "agentJournalRow",
       "config": {
-        "combinationVersion": "session-composite/42"
+        "combinationVersion": "session-composite/46"
       }
     },
     {

@@ -774,7 +774,7 @@ describe('Tool segment B: the release rows in one process composition', () => {
       const counts = readdirSync(domains)
         .filter(name => name.endsWith('.sqlite'))
         .flatMap(name => {
-          const db = new DatabaseSync(join(domains, name), { readOnly: true })
+          const db = new DatabaseSync(join(domains, name), { readOnly: true, timeout: 5000 })
           try {
             if (!db.prepare("SELECT name FROM sqlite_schema WHERE name='tl_body_chunk'").get())
               return []

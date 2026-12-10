@@ -70,16 +70,7 @@
     "packages/media/media-ui/src/view/attachment-tray.tsx | 打开系统设置": {
       "primary": 1
     },
-    "packages/media/media-ui/src/view/file-preview.tsx | 导出 PDF": {
-      "primary": 1
-    },
-    "packages/media/media-ui/src/view/office-preview.tsx | 导出 PDF": {
-      "primary": 1
-    },
-    "packages/media/media-ui/src/view/word-reader.tsx | 导出 PDF": {
-      "primary": 1
-    },
-    "packages/media/media-ui/src/view/worksheet-reader.tsx | {item.name}": {
+    "packages/media/media-ui/src/view/preview/worksheet-reader.tsx | {item.name}": {
       "name": 1
     },
     "packages/model/model-ui/src/view/run-failure-remedy.tsx | 去填/换模型": {

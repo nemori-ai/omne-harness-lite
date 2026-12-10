@@ -18,7 +18,12 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
   'access/server-entry/src/http.ts':
     'gated: answers leave through writeAnswer and frames through SseStream; both pass beforeOutbound first',
   'access/sdk/src/core/http.ts': 'not the server: the client side of the protocols',
-  'goal/goal-bench/src/': 'not the server: the bench drives a server from outside',
+  'harness-server/src/daemon-children.ts':
+    'gated: starts the processes of this assembly from the same tree, on the files the daemon wrote for them; no state leaves the assembly',
+  'harness-server/src/daemon.ts':
+    'gated: the front door hands a request to the worker socket of this assembly, so no state leaves the assembly',
+  'harness-server/src/daemon-front.ts':
+    'gated: the front door hands a request to the worker socket of this assembly, so no state leaves the assembly',
   'harness-server/src/local/supervise-command.ts':
     'not the server: the supervisor process that starts it',
   'model/pi-ai-transport/src/http.ts':
@@ -38,6 +43,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
     'gated: the screen facility is used by a tool call after its start authority answered started',
   'mcp/mcp-host-local/src/':
     'gated for tool calls by the start authority; discovery and token traffic carry what the vault holds, and the vault is written before the facts',
+  'storage/sqlite-provider/src/service.ts':
+    "not gated: the socket carries the storage calls of the assembly's own processes over its own state directory, not an effect of a model or tool call",
   'media/media-engine-transcribe/src/index.ts':
     'not gated: it sends bytes of the byte store, which are written before the facts that name them',
   'calendar/calendar-local/src/sources/http.ts':
@@ -47,7 +54,7 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
   'harness-server/src/rows/goal-session/rerun.ts': 'gated: the runner is wrapped by afterGate',
   'harness-server/src/rows/plugin-outbound/client.ts':
     'gated: the outbound port of plugins passes the gate before each send (rows/plugin-outbound/port.ts)',
-  'harness-server/src/control-port.ts':
+  'harness-server/src/control-channel.ts':
     'not gated: it tells the operator the outcome of a row swap, nothing of a tenant',
 }
 

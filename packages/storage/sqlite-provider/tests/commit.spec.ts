@@ -52,7 +52,7 @@ const domainFile = (): string =>
   join(workspace.storageRoot, 'domains', `${Buffer.from(DOMAIN).toString('hex')}.sqlite`)
 
 function rows(sql: string): unknown[] {
-  const db = new DatabaseSync(domainFile(), { readOnly: true })
+  const db = new DatabaseSync(domainFile(), { readOnly: true, timeout: 5000 })
   try {
     return db.prepare(sql).all()
   } finally {

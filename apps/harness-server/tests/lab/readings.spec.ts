@@ -4,7 +4,9 @@ import type { StorageReadings } from '@omne-harness/sql-contract'
 import {
   cacheReasonsLine,
   entryKindsLine,
+  everyStorage,
   stepLine,
+  stepReadings,
   storageLine,
   withStatementReadings,
   type ReadingsSource,
@@ -72,6 +74,73 @@ describe('the line a model request leaves in the lab', () => {
       error: 'the storage is not up',
     })
     expect(storageLine(up)).toEqual({ kind: 'lab-storage', ok: true, storage: COUNTED })
+  })
+
+  it('reads the storage for a step line only in a run that reads those counts', async () => {
+    let asked = 0
+    const read = (): Promise<StorageReadings> => {
+      asked += 1
+      return Promise.resolve(COUNTED)
+    }
+    expect(await stepReadings(true, read)()).toEqual(COUNTED)
+    expect(asked).toBe(1)
+    expect(await stepReadings(false, read)()).toBeNull()
+    expect(asked).toBe(1)
+  })
+
+  it('adds up what every process of a daemon counted, and says which one did not answer', () => {
+    const worker: StorageReadings = {
+      reads: [],
+      commits: [
+        {
+          domain: 'session/t/s',
+          committed: 3,
+          operations: 5,
+          recalled: 0,
+          rolledBack: 0,
+          unknown: 0,
+          conflicted: 0,
+          rejected: 0,
+          bytes: 10,
+        },
+      ],
+      participants: [],
+      queries: [],
+      syncs: [{ domain: 'session/t/s', synced: 2, failed: 0 }],
+      statements: [],
+      writers: [{ domain: 'session/t/s', opened: 2, yielded: 1, idled: 0 }],
+    }
+    expect(
+      everyStorage([storageLine(up), { kind: 'lab-storage', ok: true, storage: worker }]),
+    ).toEqual({
+      kind: 'lab-storage',
+      ok: true,
+      storage: {
+        reads: COUNTED.reads,
+        commits: worker.commits,
+        participants: [],
+        queries: [],
+        syncs: worker.syncs,
+        statements: [],
+        writers: worker.writers,
+      },
+    })
+    expect(everyStorage([storageLine(up), undefined])).toEqual({
+      kind: 'lab-storage',
+      ok: false,
+      error: 'process 2 of the daemon did not answer',
+    })
+    expect(everyStorage([storageLine(up), storageLine(down)])).toEqual(storageLine(down))
+  })
+
+  it('reports statements only when some process counted them', () => {
+    const plain = COUNTED
+    const line = { kind: 'lab-storage', ok: true, storage: plain } as const
+    const summed = everyStorage([line, line])
+    expect(summed).toMatchObject({ kind: 'lab-storage', ok: true })
+    expect('statements' in (summed as { storage: object }).storage).toBe(false)
+    const mixed = everyStorage([line, { ...line, storage: { ...plain, statements: [] } }])
+    expect('statements' in (mixed as { storage: object }).storage).toBe(true)
   })
 })
 

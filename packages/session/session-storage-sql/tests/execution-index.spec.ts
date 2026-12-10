@@ -3,7 +3,12 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { WorkSnapshot } from '@omne-harness/session-contract'
 import { creation, operationId, sessionId } from '@omne-harness/session-contract/testing'
 import type { JsonValue } from '@omne-harness/sql-contract'
-import { SESSION_EXECUTION_HANDLER, decodeSessionExecution } from '../src/participants.ts'
+import {
+  SESSION_EXECUTION_HANDLER,
+  SESSION_EXECUTION_RUN_END_HANDLER,
+  decodeSessionExecution,
+  decodeSessionExecutionRunEnd,
+} from '../src/participants.ts'
 import { sessionStorageMaterials } from '../src/materials.ts'
 import { FIXTURE_READ_OUTPUT_LIMIT_BYTES } from './fixtures/read-limit.ts'
 import { app, TENANT_A, TENANT_B, textOf, type App } from './fixtures/app.ts'
@@ -229,5 +234,88 @@ describe('the read handler session.execution', () => {
     })
     expect(decodeSessionExecution({ session: 's', run: 'r' })).toBe('malformed')
     expect(decodeSessionExecution('s')).toBe('malformed')
+  })
+})
+
+async function runEnd(a: App, session: string, execution: string) {
+  const result = await a.provider.storage.read({
+    domain: { scope: { kind: 'tenant', tenant: textOf(TENANT_A) }, transactionDomain: 'dom_0' },
+    handler: SESSION_EXECUTION_RUN_END_HANDLER,
+    protocol: '1',
+    requestKey: 'r',
+    input: { tenant: textOf(TENANT_A), session, execution },
+  })
+  if (result.kind !== 'read') throw new Error(`read: ${JSON.stringify(result)}`)
+  return decodeSessionExecutionRunEnd(result.output)
+}
+
+describe('the end of the Run that started an execution, read from the session log', () => {
+  it('is open while the Run goes on, ended with the evidence of the run.terminal entry once the Run ended, and unknown to another session', async () => {
+    const a = await app()
+    const { execution, run } = await started(a, 'session-1')
+    await started(a, 'session-2')
+    expect(await runEnd(a, 'session-1', execution)).toEqual({ kind: 'open' })
+    ok(
+      await a.port.commit({
+        access: a.access(TENANT_A, 'session-1'),
+        command: {
+          kind: 'control',
+          input: {
+            tenant: TENANT_A,
+            session: sessionId('session-1'),
+            operation: operationId('cancel-1'),
+            intent: { kind: 'cancel-run', run, urgency: 'force' },
+          },
+        },
+        guards: [],
+      }),
+    )
+    const [terminal] = rows(
+      a,
+      "SELECT position, revision FROM sl_entry WHERE tenant = ? AND session = ? AND kind = 'run.terminal'",
+      [textOf(TENANT_A), 'session-1'],
+    )
+    expect(await runEnd(a, 'session-1', execution)).toEqual({
+      kind: 'ended',
+      evidence: {
+        owner: '@omne-harness/session-storage-sql',
+        record: `${textOf(TENANT_A)}/session-1/entry/${String(terminal?.[0])}`,
+        revision: String(terminal?.[1]),
+        digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
+      },
+    })
+    expect(await runEnd(a, 'session-2', execution)).toEqual({ kind: 'unknown' })
+    expect(await runEnd(a, 'session-1', 'never-started')).toEqual({ kind: 'unknown' })
+
+    ok(await a.accept(TENANT_A, 'session-1', 'session-1-input-2'))
+    ok(
+      await a.port.commit({
+        access: a.access(TENANT_A, 'session-1'),
+        command: {
+          kind: 'startRun',
+          input: {
+            tenant: TENANT_A,
+            session: sessionId('session-1'),
+            operation: operationId('start-again'),
+            entry: 'interactive',
+            candidate: creation().definition.candidate,
+            instance: { owner: 'agent', id: 'instance-1' },
+          },
+        },
+        guards: [],
+      }),
+    )
+    const work = ok<WorkSnapshot>(await a.port.readWork(a.access(TENANT_A, 'session-1')))
+    if (work.run.kind !== 'active') throw new Error('no second Run')
+    expect(work.run.execution.execution).not.toBe(execution)
+    expect(await runEnd(a, 'session-1', work.run.execution.execution)).toEqual({ kind: 'open' })
+    expect(await runEnd(a, 'session-1', execution)).toMatchObject({ kind: 'ended' })
+  })
+
+  it('refuses an answer that is none of the three', () => {
+    expect(decodeSessionExecutionRunEnd({ kind: 'ended' })).toBeNull()
+    expect(decodeSessionExecutionRunEnd({ kind: 'ended', evidence: { owner: 'o' } })).toBeNull()
+    expect(decodeSessionExecutionRunEnd({ kind: 'settled' })).toBeNull()
+    expect(decodeSessionExecutionRunEnd(null)).toBeNull()
   })
 })

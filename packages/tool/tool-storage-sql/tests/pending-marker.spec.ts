@@ -157,6 +157,24 @@ describe('the pending marker of a call domain', () => {
     expect(markers(second)).toEqual([{ call: 'old' }])
   })
 
+  it("scans the tenant's ledger domain from the lookup, not the domain its directory entry names", async () => {
+    const a = await app()
+    await a.store.commit(commitOf(domainOf('c1'), '0', true))
+    const store = createSqlToolLedgerStore({
+      ...a.options,
+      tenants: async () => ({
+        kind: 'ready',
+        revision: '1',
+        entries: [{ tenant: textOf(TENANT_A), domain: domainRef(textOf(TENANT_A), 'elsewhere') }],
+      }),
+    })
+    expect(await store.scanPending({ tenant: null, after: null, limit: 10 })).toEqual({
+      kind: 'page',
+      calls: [{ tenant: expect.objectContaining({ name: 'TenantId' }), call: 'c1' }],
+      more: false,
+    })
+  })
+
   it('pages through the primary key range of one tenant, without a scan of the table', async () => {
     const a = await app()
     for (const text of ['c1', 'c2', 'c3']) await a.store.commit(commitOf(domainOf(text), '0', true))

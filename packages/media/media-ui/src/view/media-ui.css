@@ -30,10 +30,16 @@
     box-shadow: 0 0 0 1px var(--omne-line-subtle);
     font-size: var(--omne-text-caption);
   }
-  .omne-media-chip img {
+  .omne-media-chip .omne-image .aimd-image {
+    min-width: 0;
+    min-height: 0;
+    border-radius: var(--omne-radius-chip);
+    box-shadow: none;
+    background: none;
+  }
+  .omne-media-chip .omne-image .aimd-image img {
     width: calc(var(--spacing) * 8);
     height: calc(var(--spacing) * 8);
-    border-radius: var(--omne-radius-chip);
     object-fit: cover;
   }
   .omne-media-chip-name {
@@ -102,38 +108,36 @@
   }
   .omne-media-picture {
     display: block;
-    height: auto;
     margin: var(--spacing) 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: zoom-in;
   }
-  .omne-media-picture[data-whole='true'] {
-    cursor: zoom-out;
-  }
-  .omne-media-picture img {
-    display: block;
+  .omne-media-picture .omne-image .aimd-image img {
     max-width: min(100%, calc(var(--spacing) * 120));
     max-height: calc(var(--spacing) * 90);
-    border-radius: var(--omne-radius-control);
-  }
-  .omne-media-picture[data-whole='true'] img {
-    max-width: 100%;
-    max-height: none;
   }
   .omne-media-object {
     min-width: 0;
   }
-  .omne-media-pile-card .omne-media-picture,
-  .omne-media-pile-card .omne-media-picture img {
+  :is(.omne-media-pile-card, .omne-media-object:is([data-frame='sheet'], [data-frame='pile']))
+    .omne-media-picture,
+  :is(.omne-media-pile-card, .omne-media-object:is([data-frame='sheet'], [data-frame='pile']))
+    .omne-media-picture
+    :is(.omne-image, .aimd-image, .aimd-image-trigger, img) {
+    display: block;
     width: 100%;
     height: 100%;
+    min-width: 0;
+    min-height: 0;
     max-width: none;
     max-height: none;
     margin: 0;
     border-radius: 0;
+    box-shadow: none;
+  }
+  .omne-media-pile-card .omne-media-picture img {
     object-fit: cover;
+  }
+  .omne-media-object:is([data-frame='sheet'], [data-frame='pile']) .omne-media-picture img {
+    object-fit: contain;
   }
   .omne-media-pile-card .omne-media-block {
     height: 100%;
@@ -144,43 +148,6 @@
   .omne-media-object:is([data-frame='sheet'], [data-frame='pile']) {
     height: 100%;
   }
-  .omne-media-object:is([data-frame='sheet'], [data-frame='pile']) .omne-media-picture {
-    width: 100%;
-    height: 100%;
-    margin: 0;
-  }
-  .omne-media-object:is([data-frame='sheet'], [data-frame='pile']) .omne-media-picture img {
-    width: 100%;
-    height: 100%;
-    max-width: none;
-    max-height: none;
-    border-radius: 0;
-    object-fit: contain;
-  }
-  .omne-media-original {
-    inset: var(--omne-space-section);
-    height: auto;
-    padding: var(--omne-space-block);
-    border: 0;
-    border-radius: var(--omne-radius-window);
-  }
-  .omne-media-original-title {
-    font-size: var(--omne-text-caption);
-    font-weight: normal;
-    color: var(--omne-ink-muted);
-  }
-  .omne-media-original-frame {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    justify-content: center;
-    min-height: 0;
-  }
-  .omne-media-original-frame img {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-  }
   form[data-media-drop] {
     box-shadow: 0 0 0 1px var(--omne-line);
   }
@@ -190,6 +157,49 @@
 }
 
 @layer omne-builtin {
+  .omne-media-markdown {
+    overflow-wrap: anywhere;
+    padding-block: var(--omne-space-block);
+    padding-inline: var(--omne-ring-room);
+  }
+  .omne-media-code-reader {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .omne-media-code-reader:empty {
+    display: none;
+  }
+  .omne-media-code > .omne-prose {
+    padding-inline: var(--omne-ring-room);
+  }
+  .omne-preview-pager {
+    margin-inline: auto;
+  }
+  .omne-preview-bar [data-slot='select-trigger'] {
+    height: var(--omne-control-height-compact);
+    padding-block: 0;
+    font-size: var(--omne-text-caption);
+  }
+  .omne-media-plain {
+    margin: 0;
+    white-space: pre-wrap;
+    font-family: var(--omne-font-mono);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-media-document.omne-media-csv {
+    overflow-x: auto;
+    overflow-wrap: normal;
+  }
+  .omne-media-csv :is(td, th) {
+    white-space: pre-wrap;
+    vertical-align: top;
+  }
+  .omne-media-csv th {
+    font-weight: var(--omne-weight-strong);
+  }
+  .omne-media-image-preview {
+    padding-block: var(--omne-space-block);
+  }
   .omne-media-document {
     overflow-wrap: anywhere;
     padding-block: var(--omne-space-block);
@@ -240,6 +250,9 @@
   /* A reader fills the column its host gives it: the tool rows stay, and only its stage scrolls. */
   .omne-media-pages,
   .omne-word-reader,
+  .omne-media-html,
+  .omne-media-diagram,
+  .omne-media-code,
   .omne-office-reader {
     display: flex;
     flex: 1 1 0;
@@ -253,7 +266,8 @@
     min-height: 0;
     overflow: auto;
   }
-  .omne-media-pages nav {
+  .omne-media-pages nav,
+  .omne-preview-pager {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -267,15 +281,21 @@
 }
 
 @layer omne-builtin {
-  .omne-media-filename {
+  .omne-preview-bar {
+    display: flex;
+    justify-content: flex-end;
+    flex: none;
+    gap: var(--omne-space-inline);
+    align-items: center;
+    min-height: var(--omne-control-height);
+  }
+  .omne-preview-actions {
+    display: flex;
     flex: 1;
+    justify-content: flex-end;
     min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: var(--omne-text-lead);
-    color: var(--omne-ink-primary);
+    gap: var(--spacing);
+    align-items: center;
   }
   .omne-office-toolbar {
     display: flex;

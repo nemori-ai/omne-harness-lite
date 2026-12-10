@@ -1,0 +1,769 @@
+{
+  "generatedBy": "bench/distill.mjs",
+  "droppedEventTypes": [
+    "session.commentary.appended"
+  ],
+  "rawArchive": {
+    "where": "本机主检出的 tmp/archive/，不在仓库里",
+    "name": "live-hangup-raw-20261210.tar.gz",
+    "sha256": "a2ffc8bce3bb25db6530fa2a54a59c0dba529dfa34ab2da486bfb3944c7aedd5",
+    "bytes": 5434742
+  },
+  "files": {
+    "single/items.json": {
+      "sha256": "e3c892fb766ac73d2f92dd790660c0fe2e034d985d08e2ac8117eae87a05cb66",
+      "bytes": 352085
+    },
+    "single/scripts.json": {
+      "sha256": "8987f0dc40d9c7f8c00355aa41f66dbd9dc4c2ee135bdeb04823690223847a5e",
+      "bytes": 62424
+    },
+    "single/questions.json": {
+      "sha256": "85c0af97907d3fffc46defc1086874973d4705749824f7684d3b106edef4ef66",
+      "bytes": 2901
+    },
+    "multi/items.json": {
+      "sha256": "9f7fc8165bf0f3092924fe59638ece6c2a9e0ff37b2a7d01860c9b4a79b67af0",
+      "bytes": 104186
+    },
+    "multi/scripts.json": {
+      "sha256": "37223634bcf9977f4bde201e438b2f938ce059f22a94736fd893076b9b66d435",
+      "bytes": 55660
+    },
+    "multi/questions.json": {
+      "sha256": "e63686e78085be560130574dabc478f1d4c8c0d0b161d691ef36a1662af17d5a",
+      "bytes": 5058
+    },
+    "multi/questions-fresh.json": {
+      "sha256": "a394a088c13169c82dd70e6ac78e895ff9a74bca7baa0fdc62958b4ef27a3b72",
+      "bytes": 4833
+    },
+    "instructions/front.txt": {
+      "sha256": "92609fa92cdc3b622d09d90191b07cc7fb256e9bfb4bb24eceb776a39645fd1f",
+      "bytes": 856
+    },
+    "instructions/front-close.txt": {
+      "sha256": "229980b1d02e6cecb0ba64b4e24256db4548e561784b7739641ee5af7e6b43b4",
+      "bytes": 1089
+    },
+    "side/caller-wording.jsonl.gz": {
+      "sha256": "659d3d02c1188697241c2315a32d8af0249b42f2e07d5096761047396beecbee",
+      "bytes": 70679,
+      "lines": 8298
+    },
+    "side/model-offers-close.jsonl.gz": {
+      "sha256": "b430745fda865acc30db5ac263654fd54497a0cbf7d334865e271514477e1414",
+      "bytes": 72060,
+      "lines": 3905
+    },
+    "side/model-lets-go.jsonl.gz": {
+      "sha256": "99376429fee172b51e79911d20089c3511446d13c5362f3470dd1f3ab9a673b6",
+      "bytes": 45675,
+      "lines": 2522
+    },
+    "single/dev3.jsonl.gz": {
+      "sha256": "5e9a04ac407437e0424778e1e1f8d8fe68538fb728c70a1317056d03182fd623",
+      "bytes": 536476,
+      "lines": 90
+    },
+    "single/fresh.jsonl.gz": {
+      "sha256": "7fbd771fe85e8f4a0f8082eec688c7c586d5c487d8d8345fb74c542a03daa17d",
+      "bytes": 2455605,
+      "lines": 252
+    },
+    "multi/mtdev.jsonl.gz": {
+      "sha256": "ab2edd9c6a0548d44e1af47a433f2e9f54bd7591ae6298db8f65678fbae7436a",
+      "bytes": 294282,
+      "lines": 30
+    },
+    "multi/mtheld.jsonl.gz": {
+      "sha256": "659de0adb6975bc31c338cda882d4ece46b57a46ea531e50621309eef51c560b",
+      "bytes": 502406,
+      "lines": 46
+    },
+    "multi/mtfresh.jsonl.gz": {
+      "sha256": "88c824dea5a56b9a3ba87f4e3b7342285db370770f51474fcdbd10532123a0f2",
+      "bytes": 144188,
+      "lines": 16
+    },
+    "multi/mtona.jsonl.gz": {
+      "sha256": "fe2938e07cd04c963814b664dfddc470f571f7bee4e87c483e6a1ec2ac3aea5a",
+      "bytes": 212534,
+      "lines": 23
+    },
+    "multi/mtonb.jsonl.gz": {
+      "sha256": "76558a8ea6877e60ca36a646b8178a3d06f5da1699ea72c02ffb24bdaf7740f4",
+      "bytes": 70472,
+      "lines": 9
+    },
+    "multi/mtdone.jsonl.gz": {
+      "sha256": "09ffcba1e00df50d019b3790600ac4a12a7b16e7473be8bd7b813686b4cd9aa7",
+      "bytes": 72590,
+      "lines": 9
+    },
+    "multilang/items.json": {
+      "sha256": "f1076e88b1195365a7bb9ce677e78726b0a7da0d93f680acf1867f282f150166",
+      "bytes": 146418
+    },
+    "multilang/scripts.json": {
+      "sha256": "a77f642ca5f0d505e9278f50025b9a9749d91d5e4e5aa8d5fdab020c7ca6c119",
+      "bytes": 113839
+    },
+    "multilang/m10tune.jsonl.gz": {
+      "sha256": "393cb4707ce8fb210219411c1d151f268b73de43a1d4c0877395d1d8ff8ab7da",
+      "bytes": 465710,
+      "lines": 60
+    },
+    "multilang/m10hold.jsonl.gz": {
+      "sha256": "9e246c6b89b0dffb22a2b62509122607327dd9902afa59a12556ed49e11af16c",
+      "bytes": 422751,
+      "lines": 60
+    },
+    "difficulty.json": {
+      "sha256": "ac10d11416436debc322158fb832abf80fb3c56066c1f34a6243340a70537d5b",
+      "bytes": 296796
+    },
+    "side/compact-guards.jsonl.gz": {
+      "sha256": "0a0651e188ef311423c787febd5e219d547cf77ef23bd58b064bbc7f6c5c8b5d",
+      "bytes": 137831,
+      "lines": 6221
+    },
+    "instructions/front-close-r03.txt": {
+      "sha256": "b2e3a23396c585b40a85daf2e5189264e409086446b3dfa76cf91457dc49f285",
+      "bytes": 1178
+    },
+    "multilang/m10tune-r03.jsonl.gz": {
+      "sha256": "e7e04823cf41d8e90cdde805d780e8c0787b1abb2bca85991d8f48f3f0ebb74d",
+      "bytes": 445199,
+      "lines": 60
+    },
+    "multilang/m10fresh.jsonl.gz": {
+      "sha256": "b116a0372360e86906b6379616856a84e0be86fa4af2b79c19bd0bb11d82c795",
+      "bytes": 458000,
+      "lines": 60
+    },
+    "difficulty-adopted.json": {
+      "sha256": "9653b940e701b5c21b712299415c54b6521ee8d82e53f3e5a152af90e0fcdfae",
+      "bytes": 292940
+    }
+  },
+  "sets": {
+    "dev3": {
+      "kind": "single",
+      "file": "single/dev3.jsonl.gz",
+      "calls": 90,
+      "callsWithError": 0,
+      "languages": {
+        "en": 10,
+        "zh": 80
+      },
+      "voices": [
+        "Daniel",
+        "Eddy (中文（中国大陆）)",
+        "Flo (中文（中国大陆）)",
+        "Grandpa (中文（中国大陆）)",
+        "Karen",
+        "Meijia",
+        "Rishi",
+        "Samantha",
+        "Tingting"
+      ],
+      "scriptsListed": 90,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-09T03:34:09.951Z",
+        "lastLine": "2026-12-09T03:46:34.472Z",
+        "okLines": 90,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front.txt",
+      "questionsAsked": [
+        "end_call",
+        "farewell",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "#2154 的调试集；#2163 里参与调优与交叉验证"
+    },
+    "fresh": {
+      "kind": "single",
+      "file": "single/fresh.jsonl.gz",
+      "calls": 252,
+      "callsWithError": 0,
+      "languages": {
+        "en": 20,
+        "zh": 232
+      },
+      "voices": [
+        "Daniel",
+        "Eddy (中文（中国大陆）)",
+        "Flo (中文（中国大陆）)",
+        "Grandpa (中文（中国大陆）)",
+        "Karen",
+        "Meijia",
+        "Rishi",
+        "Samantha",
+        "Tingting"
+      ],
+      "scriptsListed": 252,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-09T03:47:48.651Z",
+        "lastLine": "2026-12-09T04:19:31.907Z",
+        "okLines": 252,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front.txt",
+      "questionsAsked": [
+        "end_call",
+        "farewell",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "#2154 的全新测试集；#2163 里参与调优与交叉验证"
+    },
+    "mtdev": {
+      "kind": "multi",
+      "file": "multi/mtdev.jsonl.gz",
+      "calls": 30,
+      "callsWithError": 0,
+      "languages": {
+        "en": 7,
+        "zh": 23
+      },
+      "voices": [
+        "Daniel",
+        "Eddy (中文（中国大陆）)",
+        "Flo (中文（中国大陆）)",
+        "Grandpa (中文（中国大陆）)",
+        "Karen",
+        "Meijia",
+        "Samantha",
+        "Tingting"
+      ],
+      "scriptsListed": 46,
+      "scriptsNotRecorded": [
+        "mt-resume-close-01",
+        "mt-resume-close-07",
+        "mt-aside-close-01",
+        "mt-aside-close-03",
+        "mt-decline-step-01",
+        "mt-decline-step-07",
+        "mt-aside-01",
+        "mt-aside-03",
+        "mt-task-stop-01",
+        "mt-task-stop-03",
+        "mt-wait-hold-01",
+        "mt-wait-hold-07",
+        "mt-ambiguous-01",
+        "mt-ambiguous-03",
+        "mt-combo-05",
+        "mt-combo-15"
+      ],
+      "recordingLog": {
+        "firstLine": "2026-12-09T07:11:37.368Z",
+        "lastLine": "2026-12-09T07:18:54.533Z",
+        "okLines": 30,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "farewell",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "调优与交叉验证"
+    },
+    "mtheld": {
+      "kind": "multi",
+      "file": "multi/mtheld.jsonl.gz",
+      "calls": 46,
+      "callsWithError": 0,
+      "languages": {
+        "en": 11,
+        "zh": 35
+      },
+      "voices": [
+        "Daniel",
+        "Eddy (中文（中国大陆）)",
+        "Flo (中文（中国大陆）)",
+        "Grandpa (中文（中国大陆）)",
+        "Karen",
+        "Meijia",
+        "Samantha",
+        "Tingting"
+      ],
+      "scriptsListed": 46,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-09T07:21:27.908Z",
+        "lastLine": "2026-12-09T07:31:31.359Z",
+        "okLines": 46,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "farewell",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "名字是留出；#2163 收口时与其余几套一起参与调优与交叉验证"
+    },
+    "mtfresh": {
+      "kind": "multi",
+      "file": "multi/mtfresh.jsonl.gz",
+      "calls": 16,
+      "callsWithError": 0,
+      "languages": {
+        "en": 4,
+        "zh": 12
+      },
+      "voices": [
+        "Daniel",
+        "Eddy (中文（中国大陆）)",
+        "Flo (中文（中国大陆）)",
+        "Grandpa (中文（中国大陆）)",
+        "Karen",
+        "Meijia",
+        "Samantha",
+        "Tingting"
+      ],
+      "scriptsListed": 16,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-09T07:57:19.029Z",
+        "lastLine": "2026-12-09T08:02:31.429Z",
+        "okLines": 16,
+        "errorLines": 48
+      },
+      "instructions": "instructions/front.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "名字是新鲜集；#2163 收口时与其余几套一起参与调优与交叉验证"
+    },
+    "mtona": {
+      "kind": "multi",
+      "file": "multi/mtona.jsonl.gz",
+      "calls": 23,
+      "callsWithError": 0,
+      "languages": {
+        "en": 2,
+        "zh": 21
+      },
+      "voices": [
+        "Daniel",
+        "Eddy (中文（中国大陆）)",
+        "Flo (中文（中国大陆）)",
+        "Grandpa (中文（中国大陆）)",
+        "Meijia",
+        "Samantha",
+        "Tingting"
+      ],
+      "scriptsListed": 23,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-09T09:51:18.493Z",
+        "lastLine": "2026-12-09T09:54:42.093Z",
+        "okLines": 23,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front-close.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "farewell",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "第七、八轮：改交代后的对照（预先登记）"
+    },
+    "mtonb": {
+      "kind": "multi",
+      "file": "multi/mtonb.jsonl.gz",
+      "calls": 9,
+      "callsWithError": 0,
+      "languages": {
+        "en": 2,
+        "zh": 7
+      },
+      "voices": [
+        "Eddy (中文（中国大陆）)",
+        "Flo (中文（中国大陆）)",
+        "Grandpa (中文（中国大陆）)",
+        "Karen",
+        "Meijia",
+        "Samantha",
+        "Tingting"
+      ],
+      "scriptsListed": 9,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-09T09:54:55.331Z",
+        "lastLine": "2026-12-09T09:56:20.343Z",
+        "okLines": 9,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front-close.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "第七、八轮：改交代后的对照（预先登记）"
+    },
+    "mtdone": {
+      "kind": "multi",
+      "file": "multi/mtdone.jsonl.gz",
+      "calls": 9,
+      "callsWithError": 0,
+      "languages": {
+        "en": 3,
+        "zh": 6
+      },
+      "voices": [
+        "Eddy (中文（中国大陆）)",
+        "Grandpa (中文（中国大陆）)",
+        "Karen",
+        "Meijia",
+        "Samantha",
+        "Tingting"
+      ],
+      "scriptsListed": 9,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-09T10:08:37.772Z",
+        "lastLine": "2026-12-09T10:10:15.147Z",
+        "okLines": 9,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front-close.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "第八轮的确认"
+    },
+    "m10tune": {
+      "kind": "multilang",
+      "split": "tuning",
+      "file": "multilang/m10tune.jsonl.gz",
+      "calls": 60,
+      "callsWithError": 0,
+      "languages": {
+        "ar": 6,
+        "en": 6,
+        "en-SG": 6,
+        "fr": 6,
+        "ja": 6,
+        "ko": 6,
+        "ms": 6,
+        "ru": 6,
+        "yue": 6,
+        "zh": 6
+      },
+      "voices": [
+        "alloy",
+        "ash",
+        "ballad",
+        "coral",
+        "echo",
+        "nova",
+        "onyx",
+        "sage",
+        "shimmer"
+      ],
+      "scriptsListed": 60,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-10T09:14:40.685Z",
+        "lastLine": "2026-12-10T09:19:15.668Z",
+        "okLines": 60,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front-close.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "十语种与外部语音 agent 扩充调优集（6 个独立模板家族 × 10 语种）"
+    },
+    "m10hold": {
+      "kind": "multilang",
+      "split": "holdout",
+      "file": "multilang/m10hold.jsonl.gz",
+      "calls": 60,
+      "callsWithError": 0,
+      "languages": {
+        "ar": 6,
+        "en": 6,
+        "en-SG": 6,
+        "fr": 6,
+        "ja": 6,
+        "ko": 6,
+        "ms": 6,
+        "ru": 6,
+        "yue": 6,
+        "zh": 6
+      },
+      "voices": [
+        "alloy",
+        "ash",
+        "ballad",
+        "coral",
+        "echo",
+        "nova",
+        "onyx",
+        "sage",
+        "shimmer"
+      ],
+      "scriptsListed": 60,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-10T09:19:17.659Z",
+        "lastLine": "2026-12-10T09:23:37.439Z",
+        "okLines": 60,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front-close.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "十语种与外部语音 agent 留出集（6 个独立模板家族 × 10 语种，最多看 5 次）"
+    },
+    "m10tune_r03": {
+      "kind": "multilang",
+      "split": "tuning",
+      "file": "multilang/m10tune-r03.jsonl.gz",
+      "calls": 60,
+      "callsWithError": 0,
+      "languages": {
+        "ar": 6,
+        "en": 6,
+        "en-SG": 6,
+        "fr": 6,
+        "ja": 6,
+        "ko": 6,
+        "ms": 6,
+        "ru": 6,
+        "yue": 6,
+        "zh": 6
+      },
+      "voices": [
+        "alloy",
+        "ash",
+        "ballad",
+        "coral",
+        "echo",
+        "nova",
+        "onyx",
+        "sage",
+        "shimmer"
+      ],
+      "scriptsListed": 60,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-10T09:29:55.491Z",
+        "lastLine": "2026-12-10T09:33:27.097Z",
+        "okLines": 60,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front-close-r03.txt",
+      "questionsAsked": [
+        "done",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "第三轮第 2 阶配对对照：放宽收尾交代 front-close-r03.txt 在 m10tune 60 个剧本同源音频上的实录（因引入误挂未采纳）"
+    },
+    "m10fresh": {
+      "kind": "multilang",
+      "split": "fresh",
+      "file": "multilang/m10fresh.jsonl.gz",
+      "calls": 60,
+      "callsWithError": 0,
+      "languages": {
+        "ar": 6,
+        "en": 6,
+        "en-SG": 6,
+        "fr": 6,
+        "ja": 6,
+        "ko": 6,
+        "ms": 6,
+        "ru": 6,
+        "yue": 6,
+        "zh": 6
+      },
+      "voices": [
+        "alloy",
+        "ash",
+        "ballad",
+        "coral",
+        "echo",
+        "nova",
+        "onyx",
+        "sage",
+        "shimmer"
+      ],
+      "scriptsListed": 60,
+      "scriptsNotRecorded": [],
+      "recordingLog": {
+        "firstLine": "2026-12-10T09:55:12.007Z",
+        "lastLine": "2026-12-10T09:58:55.863Z",
+        "okLines": 60,
+        "errorLines": 0
+      },
+      "instructions": "instructions/front-close.txt",
+      "questionsAsked": [
+        "aside",
+        "done",
+        "goes_on",
+        "lets_go",
+        "n_asks",
+        "n_closes",
+        "n_keep",
+        "n_later",
+        "n_other_end",
+        "n_quote",
+        "offers_close",
+        "pending"
+      ],
+      "decisionModels": [
+        "gpt-6-luna"
+      ],
+      "role2163": "十语种与外部语音 agent 预先登记只读一次新鲜集（6 个独立模板家族 × 10 语种）"
+    }
+  },
+  "multilangRawArchive": {
+    "where": "本机主检出的 tmp/archive/，不在仓库里",
+    "name": "live-hangup-multilang-raw-20261210.tar.gz",
+    "sha256": "d6ee44c06f0a7da56d2c87100e89e0514e3f16da61897c0746a8276dd1e29d70",
+    "bytes": 2054889
+  }
+}

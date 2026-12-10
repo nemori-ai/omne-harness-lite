@@ -26,7 +26,11 @@ import {
   manifestDigest,
   type SqlMaterialCatalog,
 } from '@omne-harness/sql-contract'
-import { createSqliteStorage, type SqliteStorageConfig } from '@omne-harness/sqlite-provider'
+import {
+  createSqliteStorage,
+  type SqliteStorageConfig,
+  localDurableFiles,
+} from '@omne-harness/sqlite-provider'
 import { createSkillAccess } from '@omne-harness/skill'
 import {
   isControlFile,
@@ -147,6 +151,7 @@ export async function runPublishJourney(options: PublishJourneyOptions): Promise
   })
   const book = createHeldBook(tenantRef)
   const assets: AssetsLocal = createAssetsLocal({
+    packageDurability: localDurableFiles,
     storage: opened.storage,
     domain: opened.domain,
     combinationVersion: opened.combination.combinationVersion,

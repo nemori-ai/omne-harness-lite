@@ -1,1 +1,12 @@
 * text=auto eol=lf
+
+# Data sets of the optimization area grow over time and are binary: they live in Git LFS.
+.meta_harness/optimization/**/*.gz filter=lfs diff=lfs merge=lfs -text
+.meta_harness/optimization/**/*.zst filter=lfs diff=lfs merge=lfs -text
+.meta_harness/optimization/**/*.parquet filter=lfs diff=lfs merge=lfs -text
+.meta_harness/optimization/**/*.wav filter=lfs diff=lfs merge=lfs -text
+.meta_harness/optimization/**/*.flac filter=lfs diff=lfs merge=lfs -text
+.meta_harness/optimization/**/*.mp3 filter=lfs diff=lfs merge=lfs -text
+.meta_harness/optimization/**/*.ogg filter=lfs diff=lfs merge=lfs -text
+.meta_harness/optimization/**/*.opus filter=lfs diff=lfs merge=lfs -text
+.meta_harness/optimization/**/*.m4a filter=lfs diff=lfs merge=lfs -text

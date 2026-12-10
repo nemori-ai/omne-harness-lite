@@ -124,6 +124,8 @@ const intentShape = z.discriminatedUnion('intent', [
   z.looseObject({ intent: z.literal('check'), check: object }),
   z.looseObject({ intent: z.literal('entries'), observation: object }),
   z.looseObject({ intent: z.literal('log'), observation: object }),
+  z.looseObject({ intent: z.literal('child-record'), command: object }),
+  z.looseObject({ intent: z.literal('prefix-import'), tenant: text, rows: z.array(z.json()) }),
 ])
 
 export function ordinarySessionFacts(facts: FactCommandV2['facts']): boolean {

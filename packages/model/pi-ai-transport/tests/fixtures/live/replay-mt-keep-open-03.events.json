@@ -20,7 +20,7 @@
   }
  },
  {
-  "t": 7944,
+  "t": 7794,
   "event": {
    "t": "answer",
    "name": "asks",
@@ -91,6 +91,17 @@
  {
   "t": 25742,
   "event": {
+   "t": "answer",
+   "name": "lets_go",
+   "who": "model",
+   "probability": 0.72,
+   "startMs": 25400,
+   "endMs": 25800
+  }
+ },
+ {
+  "t": 25742,
+  "event": {
    "t": "transcript",
    "who": "model",
    "startMs": 26400,
@@ -110,7 +121,7 @@
   }
  },
  {
-  "t": 26242,
+  "t": 26092,
   "event": {
    "t": "answer",
    "name": "closes",
@@ -149,7 +160,7 @@
   }
  },
  {
-  "t": 41751,
+  "t": 41601,
   "event": {
    "t": "answer",
    "name": "asks",
@@ -160,7 +171,7 @@
   }
  },
  {
-  "t": 41751,
+  "t": 41601,
   "event": {
    "t": "answer",
    "name": "later",
@@ -171,7 +182,7 @@
   }
  },
  {
-  "t": 41751,
+  "t": 41601,
   "event": {
    "t": "answer",
    "name": "keep",

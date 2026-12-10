@@ -1,6 +1,6 @@
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
-  "script-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline' https:",
   "img-src 'self' https: data: blob:",
   "media-src 'self' https: blob:",

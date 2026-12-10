@@ -10,11 +10,16 @@ export type LayerSource = 'distribution' | 'operator'
 export type Implementation = 'real' | 'contract-double' | 's0-double'
 export type DeclaredImplementation = Exclude<Implementation, 's0-double'>
 
+/** The part of the assembly a process runs: the front door, the storage service, or the work. */
+export type Role = 'daemon' | 'storage' | 'worker'
+
 export type PluginRow = Readonly<{
   id: RowId
   plugin: string
   config: unknown
   source: LayerSource
+  /** Absent: the worker, which is where a row runs unless it says otherwise. */
+  roles?: readonly Role[]
 }>
 
 /** A row the operator inserted from a version directory: an external row. */
@@ -23,6 +28,8 @@ export type DirectoryRow = Readonly<{
   directory: string
   config: unknown
   source: 'operator'
+  /** Absent: the worker, which is where a row runs unless it says otherwise. */
+  roles?: readonly Role[]
 }>
 
 export type TreeRow = PluginRow | DirectoryRow

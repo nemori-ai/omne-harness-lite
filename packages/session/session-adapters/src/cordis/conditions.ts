@@ -23,8 +23,16 @@ import type {
   WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
-import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import type {
+  SessionDomainLookup,
+  SqlStorage,
+  TenantDomainLookup,
+} from '@omne-harness/sql-contract'
+import {
+  sessionDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
 import { canonical } from '../testing/canonical.ts'
 import { readExecutionRecords } from './execution-records.ts'
 import { attemptOfAuthority } from './attempt-grant.ts'
@@ -53,6 +61,8 @@ export type SessionConditionsInput = Readonly<{
 type Ports<P> = Readonly<{
   storage: SqlStorage
   tenantDomainLookup: TenantDomainLookup
+  /** Given, the execution index is the tenant's projection: owner domains keep the record with the session. */
+  sessionDomainLookup?: SessionDomainLookup
   readWork(
     access: Readonly<{ principal: P; tenant: TenantId; session: SessionId }>,
   ): Promise<Outcome<WorkSnapshot, SessionFailure>>
@@ -260,9 +270,12 @@ export function createSessionConditionsPlugin<P>(input: SessionConditionsInput) 
       const session = ctx[sessionKey]
       const logger = ctx.logger(LOGGER)
       const link: SelectionLink = { read: undefined }
+      // Present when the assembly keeps owner domains apart; its row waits for the lookup.
+      const sessionDomainLookup = ctx.get(sessionDomainLookupKey, false)
       const conditions = createConditions<P>(input, {
         storage: ctx[storageKey],
         tenantDomainLookup: ctx[tenantDomainLookupKey],
+        ...(sessionDomainLookup === undefined ? {} : { sessionDomainLookup }),
         readWork: access => session.work.readWork(access),
         readModelSelection: access =>
           link.read?.(access) ??

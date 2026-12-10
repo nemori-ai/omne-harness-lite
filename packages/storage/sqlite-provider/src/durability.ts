@@ -41,6 +41,8 @@ export type DurabilityDeps = Readonly<{
   syncLog: SyncLog
   answerWaitMs: number
   quarantine(domain: string, diagnostic: string): void
+  /** Commits the write set of the domain; answers the diagnostic when the set was lost. */
+  settle(domain: string): Promise<string | null>
 }>
 
 const SYNC_FAILED = 'sync_failed'
@@ -95,6 +97,20 @@ export class Durability {
     return this.#ledgers.get(domain)?.broken ?? null
   }
 
+  /** The first domain whose answered writes are gone: a system commit may rest on none of them. */
+  anyBroken(): string | null {
+    for (const ledger of this.#ledgers.values()) if (ledger.broken !== null) return ledger.broken
+    return null
+  }
+
+  /** Writes of the domain that were answered are gone: it never answers synced again. */
+  broke(domain: string, diagnostic: string): void {
+    const ledger = this.#ledgerOf(domain)
+    if (ledger.broken !== null) return
+    ledger.broken = diagnostic
+    ledger.failures += 1
+  }
+
   /** A request that may write went to the writer of the domain; it counts from now, whatever its answer. */
   sent(domain: string, answered: Promise<unknown>): void {
     const ledger = this.#ledgerOf(domain)
@@ -104,9 +120,13 @@ export class Durability {
     ledger.unanswered.set(order, answered.then(forget, forget))
   }
 
-  async sync(tenant?: string): Promise<StorageSyncResult> {
+  async sync(tenant?: string, domain?: string): Promise<StorageSyncResult> {
     const outcomes = await Promise.all(
-      [...this.#ledgers.values()].map(ledger => this.#cover(ledger, tenant)),
+      [...this.#ledgers.values()].map(ledger =>
+        domain === undefined || ledger.domain === domain
+          ? this.#cover(ledger, tenant)
+          : Promise.resolve(null),
+      ),
     )
     const diagnostic = outcomes.find(outcome => outcome !== null)
     return diagnostic === undefined ? { kind: 'synced' } : { kind: 'unknown', diagnostic }
@@ -137,6 +157,11 @@ export class Durability {
     const firstUnanswered = ledger.unanswered.keys().next()
     const covers = firstUnanswered.done === true ? ledger.sent : firstUnanswered.value - 1
     try {
+      const lost = await this.#deps.settle(ledger.domain)
+      if (lost !== null || ledger.broken !== null) {
+        this.broke(ledger.domain, lost ?? SYNC_FAILED)
+        return
+      }
       await this.#deps.syncLog(this.#deps.fileOf(ledger.domain))
       ledger.synced = Math.max(ledger.synced, covers)
       ledger.flights += 1

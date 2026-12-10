@@ -4,6 +4,8 @@ it('the public entry exports the values, the decisions and the book of legs', as
   const root = (await import('@omne-harness/live-contract')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'EMPTY_BOOK',
+    'INTAKE_CARRY',
+    'INTAKE_CONTENTS_MOST',
     'LIVE_INTAKE_SOURCES_POINT',
     'NO_LIVE_MODEL',
     'decide',

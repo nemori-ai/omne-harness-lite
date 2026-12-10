@@ -1,6 +1,6 @@
 import { fail, succeed } from '@omne-harness/operation-result'
 import { KNOWN_MEDIA_TYPES, modalityOf, type Custody } from '@omne-harness/media-contract'
-import { tenantText, writeFailure, type MediaDependencies } from './deps.ts'
+import { tenantText, unavailable, writeFailure, type MediaDependencies } from './deps.ts'
 import type { Objects } from './objects.ts'
 
 const invalidReference = fail({ kind: 'invalid-reference' } as const)
@@ -67,13 +67,23 @@ export function createCustody(deps: MediaDependencies, objects: Objects): Custod
     async sweep(input) {
       const tenant = tenantText(input.tenant)
       const { limit } = input
-      const expired = await index.markDeletingIfExpired({ tenant, now: deps.clock.now(), limit })
-      if ('failure' in expired) return writeFailure('index', expired.failure)
+      let earliest = await index.earliestExpiry(tenant)
+      if ('failure' in earliest) return unavailable('index')
+      const now = deps.clock.now()
+      let overLimit = false
+      if (earliest.ok !== null && Date.parse(earliest.ok) <= Date.parse(now)) {
+        const expired = await index.markDeletingIfExpired({ tenant, now, limit })
+        if ('failure' in expired) return writeFailure('index', expired.failure)
+        overLimit = expired.ok.length >= limit
+        earliest = await index.earliestExpiry(tenant)
+        if ('failure' in earliest) return unavailable('index')
+      }
       const deleting = await index.listDeleting(tenant, limit)
-      if ('failure' in deleting) return writeFailure('index', deleting.failure)
+      if ('failure' in deleting) return unavailable('index')
       let removed = 0
       for (const row of deleting.ok) if (await objects.erase(row)) removed += 1
-      return succeed({ removed, more: deleting.ok.length >= limit })
+      const more = overLimit || deleting.ok.length >= limit || removed < deleting.ok.length
+      return succeed({ removed, more, next: earliest.ok })
     },
   }
 }

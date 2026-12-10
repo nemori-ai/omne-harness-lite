@@ -1,6 +1,4 @@
 // @module-tag slow
-// The official loop live on held calls: the front opens the call, spawns one session that does the work and only
-// passes things on. Each case drives one property of the model live-switch (docs/architecture/verification).
 import { afterEach, describe, expect, it } from 'vitest'
 import type { LiveFrame } from '@omne-harness/model-contract'
 import {
@@ -29,9 +27,14 @@ afterEach(async () => {
 })
 
 const back = (front: Front) => front.staff.sessions[0] ?? 'no session'
+const said = (text: string, more: Readonly<Record<string, boolean>> = {}) => ({
+  source: 'screen',
+  text,
+  carry: 1,
+  ...more,
+})
 const ended = (front: Front) => front.w.until(() => front.w.endedRuns().length === 1, 30_000)
 const outcomes = (front: Front) => front.w.endedRuns().map(run => run.outcome)
-// The outcomes of background calls the front's takes were fed, by how each call ended.
 const outcomesTaken = (front: Front) =>
   front.landed.flatMap(entry =>
     entry.kind === 'fed' && entry.answer.kind === 'inline'
@@ -131,8 +134,6 @@ describe('the official loop live, the front of a call (C205)', () => {
     ])
   })
 
-  // The w2 world keeps a live call in the memory of one process, so the drive is not taken up by another here; that
-  // the spawn happens once per call whatever the drive is follows from the graph (agent tests/live-graph.spec.ts).
   it('OneBack: three errands in one call go to the one session it spawned', async () => {
     const front = await openFront(worlds, 'one-back')
     const { double, staff } = front
@@ -191,7 +192,7 @@ describe('the official loop live, the front of a call (C205)', () => {
     await front.w.until(() => staff.of('message').length === 1, 30_000)
     await double.frames(0, [transcript(3, 'in the morning')])
     await settle()
-    await give(front.w, 'nudge-1', 'live.intake', '')
+    await give(front.w, 'nudge-1', 'live.intake', '', said(''))
     await front.w.until(() => staff.of('message').length === 2, 30_000)
     expect(staff.params('message')).toEqual([
       { to: back(front), text: 'd1\nfind a train to Bergen', id: 'live-d1' },
@@ -233,18 +234,36 @@ describe('the official loop live, the front of a call (C205)', () => {
     expect(outcomes(front)).toEqual(['completed'])
   })
 
-  // Session takes no media block no processor measured, so the entry here is words only; the graph's own test
-  // (agent tests/live-graph.spec.ts) holds that its references go to the session with it.
-  it('IntakeBothSides: the text of an entry goes to the call, the whole entry to the session', async () => {
-    const front = await openFront(worlds, 'intake-both')
+  it('AG-67: the words of an entry go to the call and no message to the session; the next delegation carries them', async () => {
+    const front = await openFront(worlds, 'intake-kept')
     await pickedUp(front)
-    await give(front.w, 'intake-1', 'live.intake', 'The screen shows a map.')
+    const text = 'The screen shows a map.'
+    await give(front.w, 'intake-1', 'live.intake', text, said(text))
+    await front.w.until(() => spoken(front).length === 1, 30_000)
+    await front.double.frames(0, [delegation(1, 'd1')])
     await front.w.until(() => front.staff.of('message').length === 1, 30_000)
-    expect(spoken(front)).toEqual([
-      { use: 'context', about: null, text: 'The screen shows a map.' },
-    ])
+    expect(spoken(front)).toEqual([{ use: 'context', about: null, text }])
     expect(front.staff.params('message')).toEqual([
-      { to: back(front), text: 'The screen shows a map.' },
+      { to: back(front), text: `d1\n${text}`, id: 'live-d1' },
+    ])
+  })
+
+  it('AG-67: an entry that wakes goes to the session at once, with the entry kept before it', async () => {
+    const front = await openFront(worlds, 'intake-wake')
+    await pickedUp(front)
+    await give(front.w, 'intake-1', 'live.intake', 'A map.', said('A map.'))
+    await front.w.until(() => spoken(front).length === 1, 30_000)
+    await give(
+      front.w,
+      'intake-2',
+      'live.intake',
+      'It is done.',
+      said('It is done.', { wake: true }),
+    )
+    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
+    expect(spoken(front).map(one => one.text)).toEqual(['A map.', 'It is done.'])
+    expect(front.staff.params('message')).toEqual([
+      { to: back(front), text: 'It is done.\nA map.' },
     ])
   })
 })
@@ -377,8 +396,6 @@ describe('the official loop live: what the session spawned says, and the rounds 
   })
 })
 
-// The person closes: the call ends itself when closes passes for the person's latest sentence, no guard passes for it,
-// and the model lets the person go over or after it, in either order; another sentence or a delegation voids it (C503).
 const BYE = [transcript(1, 'okay, bye.'), answer(2, 'closes', 'caller')]
 const LET_GO = [modelSaid(3, 'Bye, take care.'), answer(4, 'lets_go', 'model')]
 const errand = async (front: Front, seq: number, id: string, count: number) => {
@@ -456,9 +473,19 @@ describe('the official loop live: the person says goodbye (C503)', () => {
       [
         modelSaid(1, '没别的事的话我先挂了?', 0, 900),
         transcript(2, '好', 1000, 1200),
-        answer(3, 'closes', 'caller', 0.2, [1000, 1200]),
+        answer(3, 'closes', 'caller', 0.21, [1000, 1200]),
         modelSaid(4, '好的,再见。', 1300, 1800),
         answer(5, 'lets_go', 'model', 0.9, [1300, 1800]),
+      ],
+    ],
+    [
+      'Order 2: the person answered done to an offer and the model ratified at 0.72',
+      [
+        modelSaid(1, '还有别的事吗?', 0, 900),
+        transcript(2, '没了', 1000, 1200),
+        answer(3, 'done', 'caller', 0.95, [1000, 1200]),
+        modelSaid(4, '好,那就这样。', 1300, 1800),
+        answer(5, 'lets_go', 'model', 0.72, [1300, 1800]),
       ],
     ],
   ])('asks the call to end once when %s', async (name, frames) => {

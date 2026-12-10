@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import {
+  AccessRegistryService,
   accessCallsKey,
   accessRegistryKey,
   protocolCallsKey,
@@ -8,20 +9,30 @@ import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
 import { createCallerTokens } from '@omne-harness/identity-access'
 import { createServerEntry } from '@omne-harness/server-entry'
+import type { RegistryForPipeline } from '@omne-harness/server-entry'
 import { AccessCallsProvider, ProtocolCallsProvider } from '@omne-harness/server-entry/cordis'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
 import { OUTBOUND_GATE_KEY, outboundGateOf } from '../../outbound-gate.ts'
+import { announceToParent, answerParent, UNIT_TOPIC } from '../../parent-channel.ts'
 import { defineRow, type RowHandle } from '../../row.ts'
 import { serverEntryConfig } from './config.ts'
+import { NOTHING, reportRoutes, type Declarations } from './daemon-routes.ts'
+import { noteCommits } from './unit-notes.ts'
+import { adoptWhenAsked, holdForRequest } from './unit-requests.ts'
 import { accessIdentityOfCall } from './identity.ts'
 import { entryAccess } from './access.ts'
+import { unitActivity } from '../../unit-activity.ts'
+import { unitGateOf } from '../../unit-gate.ts'
 import { callerTokenKey } from './caller-token-key.ts'
 
 const LOOPBACK = '127.0.0.1'
 
 async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
-  const { callerTokenKeyFile, ...config } = serverEntryConfig.parse(raw)
+  const { listenPath, callerTokenKeyFile, ...config } = serverEntryConfig.parse(raw)
   const pass = outboundGateOf(ctx)
+  const owner = (raw as Record<string, unknown> | null)?.['unitOwner']
+  let declarations: Declarations = NOTHING
+  const activity = process.send === undefined ? undefined : unitActivity
   const identity = accessIdentityOfCall(ctx)
   const callerTokens = createCallerTokens({
     verifier: { verify: value => ctx.principalVerifier.verify(value) },
@@ -29,15 +40,38 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
     resume: identity.resumeLogin,
   })
   const entry = createServerEntry({
-    config: { listenAddress: LOOPBACK, ...config },
+    config: {
+      listenAddress: LOOPBACK,
+      ...config,
+      ...(listenPath === undefined ? {} : { listenPath }),
+    },
     access: {
       ...entryAccess(ctx, ctx.telemetry, identity, callerTokens),
       beforeOutbound: () => pass(),
+      // The storage this process holds units through is the worker's, assembled after this row: ask it then.
+      unitHold: holdForRequest(
+        () => unitGateOf(ctx),
+        () => declarations,
+        activity,
+      ),
     },
   })
   new AccessCallsProvider(ctx, input => entry.call(input))
   new ProtocolCallsProvider(ctx, entry)
+  declarations = tellDaemonRoutes(
+    ctx,
+    Object.values(config.maxBodyBytes),
+    typeof owner === 'string' ? owner : undefined,
+  )
   ctx.effect(() => () => entry.stop(), 'server-entry.listener')
+  if (process.send !== undefined) {
+    const adopting = answerParent(
+      UNIT_TOPIC,
+      adoptWhenAsked(() => unitGateOf(ctx), activity),
+    )
+    noteCommits(ctx, unitActivity)
+    ctx.effect(() => () => void adopting.close(), 'server-entry.unit-adoption')
+  }
   return {
     async start() {
       await entry.start()
@@ -47,6 +81,23 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
       return { kind: 'settled' }
     },
   }
+}
+
+/** In a worker of a daemon: says which mounted operations are routed by a session, for the front door. */
+function tellDaemonRoutes(
+  ctx: Context,
+  caps: readonly number[],
+  owner: string | undefined,
+): Declarations {
+  if (process.send === undefined) return NOTHING
+  const registry = ctx.get(accessRegistryKey, false) as
+    | (AccessRegistryService & { subscribe?: RegistryForPipeline['subscribe'] })
+    | undefined
+  const subscribe = registry?.subscribe?.bind(registry)
+  if (subscribe === undefined) return NOTHING
+  const told = reportRoutes(subscribe, announceToParent, { caps, owner })
+  ctx.effect(() => () => told.close(), 'server-entry.route-report')
+  return told
 }
 
 const INJECT = [

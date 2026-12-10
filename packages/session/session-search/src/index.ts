@@ -40,6 +40,7 @@ export type {
   CoverStamp,
   DocId,
   HistoryIndex,
+  IndexWriter,
   IndexFailure,
   IndexState,
   IndexedEntry,

@@ -29,9 +29,11 @@ import {
   intakeSourcesOn,
   liveLegsKey,
 } from '@omne-harness/live-cordis-contract/cordis'
+import { ask } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { LIVE_INTAKE_SOURCES_POINT } from '@omne-harness/live-contract'
 import { GUEST_FORMS_POINT } from '@omne-harness/plugin-host-local'
+import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { modelLiveHandshakeKey } from '@omne-harness/model-cordis-contract/cordis'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import { z } from 'zod'
@@ -41,6 +43,7 @@ import { defineRow } from '../../row.ts'
 import { LIVE_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { INTAKE_GIVES, INTAKE_GUEST_EXAMPLE, intakeGuestForm } from './guest-source.ts'
+import { intakePortEntry } from './intake-port.ts'
 import { accessIdentityOfCall } from '../server-entry/identity.ts'
 import { principalFacts } from '../session-access/index.ts'
 import { loopSelections, loopTargets } from '../session-access/loops.ts'
@@ -89,6 +92,18 @@ function legSessionPorts(ctx: Context): LegSessionPorts<Principal> {
       return work && (request => work.accept(request))
     },
   }
+}
+
+function pluginThatPutSource(
+  dynamis: DynamisService,
+  tenant: string,
+  source: string,
+): string | undefined {
+  const legal = tenantCodec.parse(tenant)
+  if (!legal.ok) return undefined
+  const scope = tenantScope(legal.value)
+  const answer = ask(dynamis.registry(), LIVE_INTAKE_SOURCES_POINT, source, scope)
+  return answer.kind === 'one' ? pluginOfFiber(answer.entry.instance.fiber) : undefined
 }
 
 /** The legs of this process: the device side, Model's handshake port, the sources `live.leg` and `live.intake`, and the
@@ -144,6 +159,18 @@ export const liveRow = defineRow({
       },
       policy: { startMs: intakeStartMs, intervalMs: intakeIntervalMs },
     })
+    ctx.effect(
+      () =>
+        dynamis.put([
+          intakePortEntry({
+            give: input => intake.give(input),
+            declaredBy: (tenant, source, plugin) =>
+              pluginThatPutSource(dynamis, tenant, source) === plugin,
+            accountOf: principal => principalFacts.describe(principal as Principal)?.account,
+          }),
+        ]),
+      'live.intake-port',
+    )
     const legs = new LegRegistry({
       sessionInput: createLegSessionInput(ports),
       inputFate: createLegInputFate({ caller: ports.caller, fate: inputFateRead(ctx) }),

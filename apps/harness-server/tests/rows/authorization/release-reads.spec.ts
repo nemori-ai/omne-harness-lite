@@ -36,7 +36,7 @@ function storageOf(tree: ReleaseTree): Promise<Storage> {
 }
 
 it(
-  'a batch that admission refuses reads the permission rows of the session and of the gate once, for 1, 3 and 8 actions',
+  'a batch that admission refuses reads the permission rows of the session and of the gate once a pass, for 1, 3 and 8 actions',
   { timeout: 300_000 },
   async () => {
     const reads: Record<string, Record<string, number>> = {}
@@ -61,8 +61,10 @@ it(
     expect(exit).toBe(0)
     console.log('READS', JSON.stringify(reads))
     // The session's permission rows, the gate's layers and the organization's source: once per pass.
+    // The session keeps its rows in a domain of its own, so the pass reads them a second time after
+    // the layers, to see that they did not move in between: two reads a pass, whatever its size.
     for (const size of ['1', '3', '8'])
-      expect(reads[size]?.['session.permission-current'], size).toBe(1)
+      expect(reads[size]?.['session.permission-current'], size).toBe(2)
     for (const handler of ['harness.governance-projection-read', 'settings.source-snapshot-read'])
       expect(reads['8']?.[handler], handler).toBe(reads['3']?.[handler])
   },

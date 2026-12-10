@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { PdfPages } from '../src/view/pdf-pages.tsx'
+import { PdfPages } from '../src/view/preview/pdf-pages.tsx'
 
 const opened = vi.hoisted(() => [] as unknown[])
 vi.mock('unpdf/pdfjs', () => ({

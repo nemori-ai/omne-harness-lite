@@ -10,6 +10,8 @@ import {
   type SqlStorage,
 } from '@omne-harness/sql-contract'
 import { type Core, identityKey, sameScope } from './core.ts'
+import type { ReadyDomain } from './domains.ts'
+import type { Notices } from './notices.ts'
 import { decodeIdentity, decodeReleases, decodeShare, isDigest, isName } from './fields.ts'
 import { canonicalJson, isStrictJson, jsonShape, utf8Length, writeJson } from './json.ts'
 import type { CommitReply } from './worker/protocol.ts'
@@ -67,7 +69,6 @@ function commandText(command: CommitRequestV2['commands'][number]): string {
 // The text of a command with no member beside participant and facts is the one its input digest takes.
 const onlyParticipantAndFacts = (command: object): boolean => Object.keys(command).length === 2
 
-// The bytes of the canonical text of the whole request, from those of its commands.
 function wholeBytes(input: CommitRequestV2, commands: readonly number[]): number {
   const around = utf8Length(canonicalJson({ ...input, commands: [] }))
   return commands.reduce((sum, each) => sum + each, around) + Math.max(0, commands.length - 1)
@@ -148,7 +149,12 @@ function judge(
 
 const tally =
   (core: Core, input: CommitRequestV2, identity: SqlIdentity | null) =>
-  (result: CommitResultV2, bytes: number, commandBytes: readonly number[] = []): CommitResultV2 => {
+  (
+    result: CommitResultV2,
+    bytes: number,
+    commandBytes: readonly number[] = [],
+    staged: boolean = false,
+  ): CommitResultV2 => {
     const commands = (input as Partial<CommitRequestV2> | null)?.commands
     core.readings.commit(
       identity?.transactionDomain ?? '',
@@ -160,11 +166,48 @@ const tally =
         : [],
       bytes,
       result,
+      staged,
     )
     return result
   }
 
-export function createCommit(core: Core): SqlStorage['commit'] {
+type Answering = Readonly<{
+  identity: SqlIdentity
+  mark: { staged: boolean }
+  reject(reason: CommitRejectReason): CommitResultV2
+  unknown(text: string): CommitResultV2
+}>
+
+// What the writer said of the operation, and what the kept reads of the domain have to forget for it.
+function answered(
+  core: Core,
+  ready: ReadyDomain,
+  reply: CommitReply,
+  by: Answering,
+): CommitResultV2 {
+  switch (reply.kind) {
+    case 'receipt':
+      by.mark.staged = reply.staged === true
+      core.memo.wrote(ready, reply.wrote ?? [])
+      return { ...reply.receipt, recalled: reply.recalled }
+    case 'conflict':
+      return { kind: 'identity_conflict', identity: by.identity, existing: reply.existing }
+    case 'rejected':
+      return by.reject(reply.reason)
+    case 'unknown':
+      core.memo.doubt(ready)
+      return by.unknown(reply.diagnostic)
+    case 'quarantine':
+      core.domains.quarantine(ready, reply.diagnostic)
+      return by.reject('domain_unavailable')
+    case 'withdrawn':
+      return by.unknown('withdrawn_before_start')
+    default:
+      return by.unknown('provider_error')
+  }
+}
+
+export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'] {
   return (input: CommitRequestV2, options?: CommitOptions): Promise<CommitResultV2> => {
     const signal = options?.signal
     const decoded = decodeIdentity((input as Partial<CommitRequestV2> | null)?.identity)
@@ -188,20 +231,28 @@ export function createCommit(core: Core): SqlStorage['commit'] {
     const { identity, requestBytes, commandBytes, inputDigest } = judged
     const key = identityKey(identity)
     core.pending.add(key)
+    const mark = { staged: false }
     const answer = (acquired: Acquired): Promise<CommitResultV2> => {
       if (acquired.kind === 'granted')
-        return admitted(acquired, { input, identity, inputDigest, key, signal, rejection })
+        return admitted(acquired, { input, identity, inputDigest, key, signal, rejection, mark })
       core.pending.remove(key)
       return Promise.resolve(rejection(WAIT_REFUSAL[acquired.kind], identity))
     }
     const flow = { domain: identity.transactionDomain, share: judged.share }
     const acquired = core.admission.reserveWrite(flow, requestBytes, signal)
     const settled = acquired instanceof Promise ? acquired.then(answer) : answer(acquired)
-    return settled.then(result => counted(result, requestBytes, commandBytes))
+    return settled.then(result => {
+      if (result.kind === 'committed')
+        notices?.publish({
+          scope: identity.scope,
+          transactionDomain: identity.transactionDomain,
+        })
+      return counted(result, requestBytes, commandBytes, mark.staged)
+    })
   }
 
   function admitted(grant: Granted, sent: Sent): Promise<CommitResultV2> {
-    const { input, identity, inputDigest, key, signal, rejection } = sent
+    const { input, identity, inputDigest, key, signal, rejection, mark } = sent
     const unknown = (text: string): CommitResultV2 => ({
       kind: 'unknown',
       identity,
@@ -248,7 +299,8 @@ export function createCommit(core: Core): SqlStorage['commit'] {
         }
         if (!sameScope(ready.scope, identity.scope)) return reject('combination_unregistered')
         if (ready.wal.state === 'write-stopped') return reject('domain_unavailable')
-        if (ready.scope.kind === 'system' && (await core.durability.sync()).kind !== 'synced')
+        // A system commit rests on facts other owners answered; none of them may have been lost.
+        if (ready.scope.kind === 'system' && core.durability.anyBroken() !== null)
           return reject('domain_unavailable')
         let reply: CommitReply
         const admission = await core.barrier.enterWrite(identity.transactionDomain, {
@@ -268,27 +320,12 @@ export function createCommit(core: Core): SqlStorage['commit'] {
             () => settle(unknown('reply_wait_expired')),
           )
         } catch (error) {
+          core.memo.doubt(ready)
           return unknown(error instanceof WorkerExited ? 'worker_exited' : 'provider_error')
         } finally {
           admission.release()
         }
-        switch (reply.kind) {
-          case 'receipt':
-            return { ...reply.receipt, recalled: reply.recalled }
-          case 'conflict':
-            return { kind: 'identity_conflict', identity, existing: reply.existing }
-          case 'rejected':
-            return reject(reply.reason)
-          case 'unknown':
-            return unknown(reply.diagnostic)
-          case 'quarantine':
-            core.domains.quarantine(ready, reply.diagnostic)
-            return reject('domain_unavailable')
-          case 'withdrawn':
-            return unknown('withdrawn_before_start')
-          default:
-            return unknown('provider_error')
-        }
+        return answered(core, ready, reply, { identity, mark, reject, unknown })
       }
 
       const finish = (): void => {
@@ -318,6 +355,8 @@ type Sent = Readonly<{
   key: string
   signal: AbortSignal | undefined
   rejection: (reason: CommitRejectReason, identity: SqlIdentity | null) => CommitResultV2
+  /** Set when the writer answered that the operation joined its write set. */
+  mark: { staged: boolean }
 }>
 
 const WAIT_REFUSAL = {

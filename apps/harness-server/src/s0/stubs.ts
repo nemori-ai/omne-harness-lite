@@ -92,6 +92,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantDomains',
       'tenantDomainScannerPrincipal',
       'dispatchPrincipal',
+      'tenantJobs',
     ],
     phase: 'composition',
   },
@@ -123,7 +124,13 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   goal: {
     provides: ['goals', 'goalChecking', 'goalReconciling'],
-    injects: ['storage', 'tenantDomainLookup', 'tenantDomains', 'tenantDomainScannerPrincipal'],
+    injects: [
+      'storage',
+      'tenantDomainLookup',
+      'tenantDomains',
+      'tenantDomainScannerPrincipal',
+      'tenantJobs',
+    ],
     phase: 'composition',
   },
   'goal-session': {
@@ -171,15 +178,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'media-canvas': { provides: [], injects: ['dynamis', 'canvas'] },
   drb: {
     provides: ['drb', 'drbResources', 'drbPorts', 'drbChanges'],
-    injects: ['storage', 'dynamis', 'tenantDomainLookup', 'tenantDomainScannerPrincipal'],
+    injects: ['storage', 'dynamis', 'tenantDomainLookup'],
     phase: 'composition',
   },
   'drb-session': { provides: [], injects: ['drbPrincipal'], phase: 'composition' },
-  'drb-notification': {
-    provides: [],
-    injects: ['tenantDomainScannerPrincipal'],
-    phase: 'composition',
-  },
+  'drb-notification': { provides: [], injects: [], phase: 'composition' },
   live: {
     provides: ['liveLegs', 'modelLiveHandshake'],
     injects: ['principalIssuer', 'livePrincipal', 'dynamis'],
@@ -251,6 +254,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'independentSettings',
       'tenantIndependentSettings',
       'loopExtensionSources',
+      'governanceUnits',
     ],
     injects: [
       'storage',
@@ -288,12 +292,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: [
       'storage',
       'tenantDomainLookup',
-      'tenantDomains',
-      'tenantDomainScannerPrincipal',
       'tenantStanding',
       'calendarQuery',
       'tenantIndependentSettings',
       'dynamis',
+      'tenantJobs',
     ],
     phase: 'composition',
   },
@@ -317,6 +320,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantDomains',
       'tenantDomainScannerPrincipal',
       'notificationPrincipal',
+      'tenantJobs',
     ],
     phase: 'composition',
   },
@@ -335,6 +339,8 @@ const TABLE: Readonly<Record<string, Entry>> = {
     provides: [
       'sessionTransactions',
       'sessionDelegatedTransactions',
+      'sessionDomainLookup',
+      'slotDomainLookup',
       'tenantDomains',
       'tenantDomainLookup',
       'tenantDomainRegistration',
@@ -367,6 +373,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'sessionTransactions',
       'storage',
       'tenantDomainLookup',
+      'sessionDomainLookup',
       'agentJournal',
       'agentJournalEntries',
       'sessionExecutionStatus',
@@ -449,11 +456,18 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentAccessCheck',
       'storage',
       'tenantDomainLookup',
+      'sessionDomainLookup',
     ],
   },
   'session-conditions': {
     provides: ['agentConditions', 'agentRunCancels'],
-    injects: ['definitionMappings', 'session', 'storage', 'tenantDomainLookup'],
+    injects: [
+      'definitionMappings',
+      'session',
+      'storage',
+      'tenantDomainLookup',
+      'sessionDomainLookup',
+    ],
   },
   'agent-journal': {
     provides: [
@@ -476,6 +490,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
     injects: [
       'sessionAccessCheck',
+      'sessionDomainLookup',
       'storage',
       'tenantDomainLookup',
       'tenantDomains',
@@ -575,7 +590,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     provides: ['modelCommands', 'modelSendBoundary', 'modelDiagnostics', 'modelDispatchFacts'],
     injects: [
       'storage',
-      'tenantDomainLookup',
+      'slotDomainLookup',
       'modelClock',
       'principalVerifier',
       'tenantStanding',
@@ -586,6 +601,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'tool-records': {
     provides: ['toolAccounts', 'toolCommands', 'toolReads', 'toolStartAuthority', 'toolStartFence'],
     injects: [
+      'slotDomainLookup',
       'storage',
       'tenantDomainLookup',
       'tenantDomains',
@@ -661,7 +677,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     provides: [],
     injects: [
       'storage',
-      'tenantDomainLookup',
+      'slotDomainLookup',
       'tenantDomains',
       'tenantDomainScannerPrincipal',
       'telemetry',
@@ -750,7 +766,17 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['mediaIndex', 'mediaImage', 'dynamis'],
   },
   'media-storage-local': { injects: ['mediaStores', 'storageSync'] },
-  'media-sweep': { injects: ['media', 'tenantDomains', 'tenantDomainScannerPrincipal'] },
+  'work-unit': {
+    provides: ['tenantJobs', 'tenantUnits'],
+    injects: [
+      'tenantDomains',
+      'tenantDomainScannerPrincipal',
+      'dynamis',
+      'governanceUnits',
+      'storage',
+    ],
+  },
+  'media-sweep': { injects: ['media', 'tenantJobs'] },
   'media-intake': { injects: ['media', 'sessionBeforeIntake'] },
   'media-model-source': { provides: ['modelMediaSource'], injects: ['media'] },
   'media-model-store': { provides: ['modelProductStore'], injects: ['media'] },

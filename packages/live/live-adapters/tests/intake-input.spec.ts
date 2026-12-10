@@ -25,6 +25,7 @@ const CONTENT = {
   bytes: '68',
   digest: 'sha256:aa',
 }
+const SECOND = { ...CONTENT, key: 'k2', mediaType: 'application/pdf', digest: 'sha256:bb' }
 const RECEIPT = { revision: '1', recovered: false } as never
 const SYSTEM = { kind: 'system', component: 'live' }
 
@@ -40,10 +41,10 @@ function port(failure?: SessionFailure) {
 const hash = (text: string) => createHash('sha256').update(text).digest('hex')
 
 describe('an entry of an input source as an input of the session', () => {
-  it('is a system reminder of the system principal of Live, from live.intake, with the text and a block of the original; said names the source', async () => {
+  it('is a system reminder of the system principal of Live, from live.intake, with the text and a block per original; said names the source, its originals, wake and carry', async () => {
     const { made, accepted } = port()
-    const entry = { text: 'tick 1', content: CONTENT }
-    const given = { leg: LEG, source: 'test.ticker', sequence: 1, entry }
+    const entry = { text: 'tick 1', contents: [CONTENT, SECOND], wake: true }
+    const given = { leg: LEG, source: 'test.ticker', sequence: 1, carry: 3, entry }
     expect(await made.entry(given)).toBe('accepted')
     expect(await made.entry(given)).toBe('accepted')
     const ids = sourceRequestIdentities({
@@ -74,6 +75,13 @@ describe('an entry of an input source as an input of the session', () => {
               ref: CONTENT,
               transcript: null,
             },
+            {
+              kind: 'file',
+              id: `blk_${hash(`${id}/medium/1`).slice(0, 32)}`,
+              visibility: both,
+              ref: SECOND,
+              transcript: null,
+            },
           ],
         },
         origin: {
@@ -83,19 +91,31 @@ describe('an entry of an input source as an input of the session', () => {
           digest: `sha256:${id}`,
         },
         source: LIVE_INTAKE,
-        said: { source: 'test.ticker', text: 'tick 1', content: CONTENT },
+        said: {
+          source: 'test.ticker',
+          text: 'tick 1',
+          contents: [CONTENT, SECOND],
+          wake: true,
+          carry: 3,
+        },
       },
     }
     expect(accepted).toEqual([one, one])
   })
 
-  it('without an original is the text alone', async () => {
+  it('without an original is the text alone, and carries what its source declared', async () => {
     const { made, accepted } = port()
-    await made.entry({ leg: LEG, source: 'test.ticker', sequence: 2, entry: { text: 'tick 2' } })
+    await made.entry({
+      leg: LEG,
+      source: 'test.ticker',
+      sequence: 2,
+      carry: 1,
+      entry: { text: 'tick 2' },
+    })
     const value = accepted[0]?.value as unknown as { message: { blocks: unknown[] }; said: unknown }
     expect([value.message.blocks.length, value.said]).toEqual([
       1,
-      { source: 'test.ticker', text: 'tick 2' },
+      { source: 'test.ticker', text: 'tick 2', carry: 1 },
     ])
   })
 
@@ -124,7 +144,7 @@ describe('an entry of an input source as an input of the session', () => {
   it('answers refused or unknown as Session answered; without Session, unknown', async () => {
     const refusal = { kind: 'archived' } as SessionFailure
     const unknown = { kind: 'commit-unknown' } as SessionFailure
-    const given = { leg: LEG, source: 'test.ticker', sequence: 1, entry: { text: 't' } }
+    const given = { leg: LEG, source: 'test.ticker', sequence: 1, carry: 1, entry: { text: 't' } }
     expect(await port(refusal).made.entry(given)).toBe('refused')
     expect(await port(unknown).made.entry(given)).toBe('unknown')
     const unavailable = { kind: 'unavailable' } as SessionFailure

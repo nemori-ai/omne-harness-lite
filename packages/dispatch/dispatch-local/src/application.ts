@@ -31,6 +31,7 @@ export type DispatchLocalOptions = Readonly<{
     definitions: AgentDefinitions
     models: ModelChoices
     reports?: DispatchReports
+    owns?: (tenant: TenantId) => Promise<boolean>
   }>
   clock: Clock
   timers: Timers
@@ -108,18 +109,20 @@ export async function createDispatchLocalApplication(
     woken.add(tenant)
     timers.after(0, () => {
       woken.delete(tenant)
-      if (!lifetime.stopping) lifetime.track(registry.reconcile(tenant)).catch(report)
+      if (!lifetime.stopping) lifetime.track(reconcile(tenant)).catch(report)
     })
   }
 
+  const { owns = () => Promise.resolve(true), ...ports } = options.ports
   const registry = createDispatching({
-    ...options.ports,
+    ...ports,
     store,
     clock: options.clock,
     limits: { maxOpen: policy.maxOpen },
     hints: { wake },
   })
-  const { advance, reconcile, dispatcherArchived, callClosed, ...dispatching } = registry
+  const { advance, reconcile: settle, dispatcherArchived, callClosed, ...dispatching } = registry
+  const reconcile: typeof settle = async tenant => ((await owns(tenant)) ? settle(tenant) : 'done')
 
   const quiet = new Set<string>()
   let still = lifetime.changes

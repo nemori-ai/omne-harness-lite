@@ -58,7 +58,7 @@ function dispatchFacts(
   walk(storageRoot)
   const facts = new Map<string, Record<string, unknown>[]>()
   for (const file of files) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const table =
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'md_dispatch_fact'"

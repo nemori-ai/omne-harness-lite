@@ -108,7 +108,7 @@ describe('what the release brings is on the points of the categories', () => {
           named('converter', ['voice', 'application-pdf']),
         )
         expect(official('model-provider')).toEqual(
-          named('model-provider', ['openai', 'openrouter']),
+          named('model-provider', ['fal', 'openai', 'openrouter']),
         )
         expect(official('AgentDefinition').sort()).toEqual(
           named('AgentDefinition', ['assistant', 'coding', 'examiner']),

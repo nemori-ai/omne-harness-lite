@@ -43,7 +43,7 @@ const standing = {
   revision: z.int().positive(),
   rounds: count,
 }
-const progress = { stalled: count, gap: GapSchema.nullable() }
+const progress = { stalled: count, gap: GapSchema.nullable(), seen: z.string().optional() }
 
 export const SetGoalStateSchema = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('active'), ...standing, ...progress }),

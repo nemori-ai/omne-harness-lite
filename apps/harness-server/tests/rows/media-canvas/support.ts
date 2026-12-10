@@ -21,7 +21,7 @@ export type Uploaded = Readonly<{ ref: Reference; text: string }>
 export function holdsOf(storageRoot: string, key: string): Held[] {
   const held: Held[] = []
   for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
       const table = db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'md_holds'")

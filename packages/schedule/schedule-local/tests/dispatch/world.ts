@@ -102,12 +102,17 @@ export async function dispatchWorld(options: DispatchWorldOptions = {}) {
       facts: { dispatch: requirement as never },
     }),
   }
-  const portsOf = (generation?: string, clock: TimeSource = time.source) => {
+  const portsOf = (
+    generation?: string,
+    clock: TimeSource = time.source,
+    owns?: () => Promise<boolean>,
+  ) => {
     const run = createProgramExecutor(name => options.programs?.[name], generation)
     const programs: ScheduleJobExecutor =
       options.accepts === undefined ? run : { ...run, accepts: options.accepts }
     return {
       executor: (work: { kind: string }) => (work.kind === 'program' ? programs : options.agent),
+      ...(owns === undefined ? {} : { owns }),
       owner: context.owner,
       guards,
       time: clock,
@@ -134,8 +139,9 @@ export async function dispatchWorld(options: DispatchWorldOptions = {}) {
     generation?: string,
     clock: TimeSource = time.source,
     wrap?: (store: DispatchStore) => DispatchStore,
+    owns?: () => Promise<boolean>,
   ) => {
-    const ports = portsOf(generation, clock)
+    const ports = portsOf(generation, clock, owns)
     if (wrap === undefined) return createScheduleDispatcher(sql, prediction, ports)
     const { guards: held, ...rest } = ports
     return createDispatcher({

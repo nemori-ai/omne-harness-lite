@@ -634,7 +634,7 @@
         {
           "layer": "product",
           "verdict": "has",
-          "evidence": "`packages/goal/SPEC.md:21` `goal-bench` 评测台（用例、重放、打分），并有技能 `goal-judge-bench`",
+          "evidence": "`packages/goal/SPEC.md:214` 判定的评测；评测台在优化区的 goal 课题（`.meta_harness/optimization/goal/bench`：用例、重放、打分），并有技能 `goal-judge-bench`",
           "gap": "",
           "level": "spec"
         }
@@ -1879,7 +1879,7 @@
         {
           "layer": "product",
           "verdict": "na",
-          "evidence": "开发方法论；已有 `goal-bench` 评测台与录制回放，但不是发行要提供的能力",
+          "evidence": "开发方法论；已有 goal 课题的评测台与录制回放，但不是发行要提供的能力",
           "gap": ""
         }
       ]
@@ -2034,7 +2034,7 @@
         {
           "layer": "product",
           "verdict": "has",
-          "evidence": "`goal:64` 判据可写复跑与查验，由独立查验会话交回读数；`goal-bench` 校准判定器",
+          "evidence": "`goal:64` 判据可写复跑与查验，由独立查验会话交回读数；goal 课题的评测台校准判定器",
           "gap": "",
           "level": "spec"
         }

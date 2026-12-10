@@ -1,0 +1,159 @@
+import type { Context } from '@deepseek-ai/cordis'
+import { defineEntry } from '@omne-harness/assembly-cordis/cordis'
+import type { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import type { SqlStorage, TenantDomains } from '@omne-harness/sql-contract'
+import { storageKey, tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
+import { noticesOf } from '@omne-harness/sqlite-provider'
+import { every } from '@omne-harness/time-source'
+import { z } from 'zod'
+import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
+import { runTimeOf } from '../../entry/time.ts'
+import { defineRow, type RowEntry } from '../../row.ts'
+import { monotonicClock } from '../../shutdown.ts'
+import { ownsTenantOf } from '../../unit-gate.ts'
+import { governanceUnitsKey } from '../governance/index.ts'
+import {
+  beatTenantJobs,
+  TenantJobsService,
+  tenantJobsKey,
+  tenantJobsOf,
+  type TenantJobPorts,
+} from './tenant-jobs.ts'
+import {
+  TenantUnitsService,
+  tenantUnitsKey,
+  tenantUnitsUnavailable,
+  type TenantUnits,
+} from './units.ts'
+
+export { tenantJobsKey, TenantJobsService, tenantJobsOf, textOf } from './tenant-jobs.ts'
+
+export const workUnitConfig = z.strictObject({
+  tickMs: z.number().int().min(1000).max(2_147_483_647).default(15_000),
+  othersCommit: z.boolean().default(false),
+})
+
+/** The commits a holder is told of: the storage's when other processes commit in its tenants; alone, none, for every commit is its own. */
+export const noticesToHolder = (storage: SqlStorage, othersCommit: boolean) =>
+  othersCommit ? noticesOf(storage) : undefined
+
+const INJECTS = [
+  tenantDomainsKey,
+  TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
+  dynamisKey,
+  governanceUnitsKey,
+  storageKey,
+]
+
+/** The tenants the directory lists now; none when it cannot say. */
+export async function tenantsOf(directory: TenantDomains<unknown>, scanner: unknown) {
+  const listing = await directory.enumerate({ principal: scanner }).catch(() => null)
+  if (listing?.kind !== 'ready') return []
+  return listing.entries.flatMap(({ tenant, domain }): TenantId[] => {
+    const parsed = tenantCodec.parse(tenant)
+    return domain.scope.kind === 'tenant' && parsed.ok ? [parsed.value] : []
+  })
+}
+
+type GovernanceUnits = Readonly<{ provider(tenantRef: string): Promise<boolean> }>
+
+/** The tenant unit is held by the process that opened the tenant's governance as its provider; every other
+ *  process reads only. A tenant whose governance is not open here yet is asked again. */
+export function tenantHold(units: GovernanceUnits): TenantJobPorts['hold'] {
+  return async tenant => {
+    const encoded = tenantCodec.encode(tenant)
+    if (!encoded.ok) return 'unavailable'
+    try {
+      return (await units.provider(encoded.value)) ? 'held' : 'elsewhere'
+    } catch {
+      return 'unavailable'
+    }
+  }
+}
+
+/** The entries of the row: with no generation serving, a contribution joins nothing and no tenant is this process's. */
+function workUnitEntries(): RowEntry[] {
+  const drain = {
+    drainTimeoutMs: 10_000,
+    clock: { delay: (ms: number) => monotonicClock.after(ms).promise },
+  }
+  return [
+    defineEntry<Pick<TenantJobsService, 'contribute'>>({
+      key: tenantJobsKey,
+      unavailable: { contribute: () => () => undefined },
+      ...drain,
+    }),
+    defineEntry<TenantUnits>({
+      key: tenantUnitsKey,
+      unavailable: tenantUnitsUnavailable,
+      ...drain,
+    }),
+  ]
+}
+
+/** Which process runs the tenant-wide work: the one that holds the tenant unit, and only it. */
+export const workUnitRow = defineRow({
+  row: 'work-unit',
+  implementation: 'real',
+  swap: 'implementation',
+  manifest: {
+    provides: [tenantJobsKey, tenantUnitsKey],
+    injects: INJECTS,
+    sameProviderGroup: null,
+  },
+  contracts: {
+    [tenantJobsKey]: `${tenantJobsKey}/1`,
+    [tenantUnitsKey]: `${tenantUnitsKey}/1`,
+  },
+  entries: workUnitEntries(),
+  lifecycle: { kind: 'none' },
+  plugin: {
+    name: 'work-unit',
+    inject: INJECTS,
+    Config: workUnitConfig,
+    apply(ctx: Context, raw: unknown) {
+      const { tickMs, othersCommit } = workUnitConfig.parse(raw)
+      const jobs = new TenantJobsService(ctx)
+      const storage = ctx.get(storageKey) as SqlStorage
+      new TenantUnitsService(ctx, {
+        jobs,
+        unit: ownsTenantOf(storage),
+        notices: noticesToHolder(storage, othersCommit),
+        after: (ms, run) => runTimeOf(ctx).after(ms, run, { background: true }),
+      })
+      const logger = ctx.logger('work-unit')
+      const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
+      const scanner: unknown = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
+      const units = ctx.get(governanceUnitsKey) as GovernanceUnits
+      const tree = ctx.get(dynamisKey) as DynamisService
+      const running: TenantJobPorts['running'] = new Map()
+      let beating = false
+      const beat = () => {
+        if (beating) return
+        beating = true
+        const ports: TenantJobPorts = {
+          jobs: () => tenantJobsOf(tree),
+          tenants: () => tenantsOf(directory, scanner),
+          hold: tenantHold(units),
+          running,
+          log: line => logger.info(line),
+          warn: line => logger.warn(line),
+        }
+        void beatTenantJobs(ports).finally(() => {
+          beating = false
+        })
+      }
+      ctx.effect(() => {
+        const time = runTimeOf(ctx)
+        const first = time.after(0, beat, { background: true })
+        const periodic = every(time, tickMs, beat, { background: true })
+        return () => {
+          first()
+          periodic()
+        }
+      }, 'work-unit.beat')
+    },
+  },
+})

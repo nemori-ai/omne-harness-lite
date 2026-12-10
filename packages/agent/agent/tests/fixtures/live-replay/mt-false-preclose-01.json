@@ -21,7 +21,7 @@
    }
   },
   {
-   "t": 9490,
+   "t": 9090,
    "event": {
     "t": "answer",
     "name": "asks",
@@ -102,7 +102,18 @@
    }
   },
   {
-   "t": 30906,
+   "t": 29025,
+   "event": {
+    "t": "answer",
+    "name": "lets_go",
+    "who": "model",
+    "probability": 0.84,
+    "startMs": 30800,
+    "endMs": 31200
+   }
+  },
+  {
+   "t": 30506,
    "event": {
     "t": "answer",
     "name": "closes",
@@ -141,7 +152,7 @@
    }
   },
   {
-   "t": 41600,
+   "t": 41450,
    "event": {
     "t": "answer",
     "name": "asks",

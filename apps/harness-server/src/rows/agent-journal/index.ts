@@ -32,6 +32,7 @@ import {
 } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import type { TenantDomains } from '@omne-harness/sql-contract'
 import {
+  sessionDomainLookupKey,
   storageKey,
   tenantDomainLookupKey,
   tenantDomainsKey,
@@ -49,6 +50,7 @@ const INJECTS = [
   sessionAccessCheckKey,
   storageKey,
   tenantDomainLookupKey,
+  sessionDomainLookupKey,
   tenantDomainsKey,
   TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
 ]

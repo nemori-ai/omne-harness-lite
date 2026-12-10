@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { access, constants, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { nodePtyFork } from './pty.ts'
 import {
   forceStopScope,
   launchScope,
@@ -199,19 +199,6 @@ export async function probeTerminalPrerequisites(): Promise<readonly HostTermina
       missing.push(name)
     }
   }
-  try {
-    const require = createRequire(import.meta.url)
-    const pty: unknown = require('node-pty')
-    const native: unknown =
-      typeof pty === 'object' && pty !== null ? Reflect.get(pty, 'native') : undefined
-    if (
-      typeof native !== 'object' ||
-      native === null ||
-      typeof Reflect.get(native, 'fork') !== 'function'
-    )
-      missing.push('node-pty')
-  } catch {
-    missing.push('node-pty')
-  }
+  if (nodePtyFork() === undefined) missing.push('node-pty')
   return missing
 }

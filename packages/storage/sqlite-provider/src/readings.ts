@@ -9,10 +9,10 @@ import type {
 } from '@omne-harness/sql-contract'
 import type { StatementDelta } from './worker/statements.ts'
 
-type ReadTally = { read: number; unavailable: number; cancelled: number }
-type CommitTally = { -readonly [K in Exclude<keyof StorageCommitCount, 'domain'>]: number }
+type ReadTally = { read: number; unavailable: number; cancelled: number; kept: number }
+type CommitTally = { -readonly [K in Exclude<keyof StorageCommitCount, 'domain'>]-?: number }
 type QueryTally = { answered: number; unknown: number }
-type ParticipantTally = { committed: number; bytes: number }
+type ParticipantTally = { committed: number; operations: number; bytes: number }
 type StatementTally = {
   -readonly [K in keyof StorageStatementCount]-?: Exclude<StorageStatementCount[K], undefined>
 }
@@ -54,23 +54,21 @@ export class Readings {
   readonly #queries = new Map<string, QueryTally>()
   readonly #statements = new Map<string, StatementTally>()
 
-  read(domain: string, handler: string, kind: ReadResult['kind']): void {
+  /** `kept`: answered from what an earlier read of the domain answered, with no read of the store. */
+  read(domain: string, handler: string, kind: ReadResult['kind'] | 'kept'): void {
     const tally = slotOf(this.#reads, `${domain}${SEPARATOR}${handler}`, () => ({
       read: 0,
       unavailable: 0,
       cancelled: 0,
+      kept: 0,
     }))
     tally[kind] += 1
   }
 
-  commit(
-    domain: string,
-    commands: readonly CommandBytes[],
-    bytes: number,
-    result: CommitResultV2,
-  ): void {
-    const tally = slotOf(this.#commits, domain, () => ({
+  #commitsOf(domain: string): CommitTally {
+    return slotOf(this.#commits, domain, () => ({
       committed: 0,
+      operations: 0,
       recalled: 0,
       rolledBack: 0,
       unknown: 0,
@@ -78,22 +76,46 @@ export class Readings {
       rejected: 0,
       bytes: 0,
     }))
+  }
+
+  #participantOf(domain: string, participant: string): ParticipantTally {
+    return slotOf(this.#participants, `${domain}${SEPARATOR}${participant}`, () => ({
+      committed: 0,
+      operations: 0,
+      bytes: 0,
+    }))
+  }
+
+  /** One operation was answered. `staged` says it joined a write set: the commit is counted when the set settles. */
+  commit(
+    domain: string,
+    commands: readonly CommandBytes[],
+    bytes: number,
+    result: CommitResultV2,
+    staged: boolean = false,
+  ): void {
+    const tally = this.#commitsOf(domain)
     const slot = commitSlot(result)
-    tally[slot] += 1
-    if (slot !== 'committed') return
-    tally.bytes += bytes
-    for (const command of commands) {
-      const each = slotOf(
-        this.#participants,
-        `${domain}${SEPARATOR}${command.participant}`,
-        () => ({
-          committed: 0,
-          bytes: 0,
-        }),
-      )
-      each.committed += 1
-      each.bytes += command.bytes
+    if (slot !== 'committed') {
+      tally[slot] += 1
+      return
     }
+    tally.operations += 1
+    tally.bytes += bytes
+    if (!staged) tally.committed += 1
+    for (const command of commands) {
+      const each = this.#participantOf(domain, command.participant)
+      each.operations += 1
+      each.bytes += command.bytes
+      if (!staged) each.committed += 1
+    }
+  }
+
+  /** A write set was committed: one commit of the domain and of each participant that ran in it. */
+  settled(domain: string, participants: readonly string[], operations: number): void {
+    if (operations === 0) return
+    this.#commitsOf(domain).committed += 1
+    for (const participant of participants) this.#participantOf(domain, participant).committed += 1
   }
 
   statements(domain: string, deltas: readonly StatementDelta[]): void {
@@ -139,7 +161,8 @@ export class Readings {
     return {
       reads: [...this.#reads].sort(byKey).map(([key, tally]): StorageReadCount => {
         const [domain, handler] = pair(key)
-        return { domain, handler, ...tally }
+        const { kept, ...counted } = tally
+        return { domain, handler, ...counted, ...(kept === 0 ? {} : { kept }) }
       }),
       commits: [...this.#commits].sort(byKey).map(([domain, tally]) => ({ domain, ...tally })),
       participants: [...this.#participants].sort(byKey).map(([key, tally]) => {

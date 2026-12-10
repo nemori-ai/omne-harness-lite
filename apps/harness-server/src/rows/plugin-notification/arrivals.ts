@@ -94,6 +94,26 @@ export function arrivals(before: ExtensionShape, now: ExtensionShape): readonly 
   ]
 }
 
+export type ArrivalTelling = Readonly<{
+  owns(tenant: string): Promise<boolean>
+  send(arrival: Arrival): Promise<string>
+  warn(line: string): void
+}>
+
+/** Tells one tenant what arrived, from the process that does the tenant's work; every other process leaves it. */
+export async function tellArrivals(
+  ports: ArrivalTelling,
+  tenant: string,
+  news: readonly Arrival[],
+) {
+  if (!(await ports.owns(tenant))) return
+  for (const arrival of news) {
+    const answer = await ports.send(arrival)
+    if (answer !== 'done')
+      ports.warn(`tenant ${tenant}: ${arrival.type} ${arrival.name} not told: ${answer}`)
+  }
+}
+
 /** One arrival told to one tenant. Its identity is the arrival itself: told again, it is recalled, not told twice. */
 export function arrivalRequest(
   source: SourceName,

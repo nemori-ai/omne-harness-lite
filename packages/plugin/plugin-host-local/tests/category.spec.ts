@@ -174,6 +174,25 @@ describe('inspecting a package', () => {
     expect(answer).toEqual(rejected('the file art/sea.png is not the image its name says'))
   })
 
+  it('accepts a module that begins with the mark, and rejects one that only bears the name, naming the file', async () => {
+    // The mark every WebAssembly module begins with, as text: a NUL and "asm".
+    const marked = { ...GOOD, 'kernel.wasm': '\u0000asm\u0001\u0000\u0000\u0000' }
+    expect('ok' in (await inspect(marked)).answer).toBe(true)
+    const { answer } = await inspect({ ...GOOD, 'kernel.wasm': '(module (func))' })
+    expect(answer).toEqual(rejected('the file kernel.wasm is not the module its name says'))
+  })
+
+  it('a module that cannot be read now is the source failing, not a package refused', async () => {
+    const made = world()
+    const pkg = packageOf({ ...GOOD, 'kernel.wasm': '\u0000asm\u0001\u0000\u0000\u0000' })
+    const answer = await made.contract.layout!.inspect({
+      manifest: pkg.manifest,
+      open: async (path, digest) =>
+        path === 'kernel.wasm' ? fail('unavailable') : pkg.open(path, digest),
+    })
+    expect(answer).toEqual(fail({ kind: 'source-failed', failure: 'unavailable' }))
+  })
+
   it('an image that cannot be read now is the source failing, not a package refused', async () => {
     const made = world()
     const pkg = packageOf({ ...GOOD, 'art/mark.svg': '<svg/>' })

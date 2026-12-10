@@ -37,6 +37,7 @@ import {
   toolReleaseRegistrant,
   type ToolReleaseRegistrant,
 } from '../../../src/entry/tool-release.ts'
+import { storageSync } from '../../../src/entry/storage-host.ts'
 import { toolResidencyPrincipal } from '../../../src/entry/tool-residency-principal.ts'
 import { localOperatorLayer } from '../../../src/local/operator-defaults.ts'
 import { sessionClock } from '../../../src/entry/session-clock.ts'
@@ -237,7 +238,7 @@ async function start(
       sessionProductionSource,
       sessionCustodySource,
       ...(release
-        ? [toolResidencyPrincipal, toolReleaseRegistrant, toolContributionAuthority]
+        ? [storageSync, toolResidencyPrincipal, toolReleaseRegistrant, toolContributionAuthority]
         : []),
     ],
   })

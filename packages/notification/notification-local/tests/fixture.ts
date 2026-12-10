@@ -125,6 +125,8 @@ export async function openApplication(
     channel?: ChannelName | null
     /** The waits to run on; absent: manual waits that fire only when the test says so. */
     timers?: Timers
+    /** Whether this process does the background work of a tenant; absent: the port is not given. */
+    owns?: (tenant: TenantId) => Promise<boolean>
   } = {},
 ) {
   const world = options.world ?? (await openSqlWorld())
@@ -162,7 +164,12 @@ export async function openApplication(
   const local: NotificationLocalOptions = {
     policy: options.policy ?? policy({ recipients }),
     sql: sqlStore,
-    ports: { authority, creators, standing },
+    ports: {
+      authority,
+      creators,
+      standing,
+      ...(options.owns === undefined ? {} : { owns: options.owns }),
+    },
     clock,
     timers: options.timers ?? manual.timers,
     report: error => void reported.push(error),
