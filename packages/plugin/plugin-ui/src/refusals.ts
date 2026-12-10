@@ -1,5 +1,5 @@
 import { memberName, type PluginRefusal } from '@omne-harness/plugin-protocol'
-import type { Rejection } from '@omne-harness/public-contract'
+import { readTenantText, type Rejection } from '@omne-harness/public-contract'
 import type { Trouble } from '@omne-harness/shell-contract'
 
 const KEPT = 20
@@ -42,6 +42,14 @@ const isRequestError = (
   typeof Reflect.get(error, 'target') === 'string' &&
   typeof Reflect.get(error, 'rejection') === 'object'
 
+/** The code of a plugin reads the tenant as text and cannot make a tenant of it: a body refused for naming one in text is sent with the tenant. */
+function tenanted(body: unknown): unknown {
+  if (typeof body !== 'object' || body === null) return body
+  const text = Reflect.get(body, 'tenant') as unknown
+  const tenant = typeof text === 'string' ? readTenantText(text) : undefined
+  return tenant === undefined ? body : { ...body, tenant }
+}
+
 /** The same client, which tells each call it could not send and each answer that the request was refused. */
 export function recording(
   client: unknown,
@@ -53,19 +61,27 @@ export function recording(
     get(target, name) {
       const call = Reflect.get(target, name) as unknown
       if (name === 'observe' || typeof name !== 'string' || typeof call !== 'function') return call
+      const sent = async (args: unknown[]): Promise<unknown> => call(...args)
       return (...args: unknown[]) =>
-        Promise.resolve(call(...args)).then(
-          answer => {
-            const told = answer as { outcome?: unknown; rejection?: Rejection } | undefined
-            if (told?.outcome === 'protocol-rejected')
-              note(`${need}/${name}`, told.rejection ?? UNSAID)
-            return answer
-          },
-          (error: unknown) => {
-            if (isRequestError(error)) note(error.target, error.rejection)
+        sent(args)
+          .catch((error: unknown) => {
+            const again = args.map(tenanted)
+            const named = isRequestError(error) && error.rejection.at[0] === 'tenant'
+            if (named && again.some((each, index) => each !== args[index])) return sent(again)
             throw error
-          },
-        )
+          })
+          .then(
+            answer => {
+              const told = answer as { outcome?: unknown; rejection?: Rejection } | undefined
+              if (told?.outcome === 'protocol-rejected')
+                note(`${need}/${name}`, told.rejection ?? UNSAID)
+              return answer
+            },
+            (error: unknown) => {
+              if (isRequestError(error)) note(error.target, error.rejection)
+              throw error
+            },
+          )
     },
   })
 }
