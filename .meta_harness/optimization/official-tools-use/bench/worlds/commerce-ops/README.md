@@ -1,0 +1,102 @@
+# Commerce Ops 世界：搭建指南
+
+一家虚构家居网店的商家后台，由我们写（[`system.py`](system.py)），题由 [`gen.py`](gen.py) 按种子现造，规则写在 [`policies/`](policies/) 的三份政策里：商品运营手册、促销政策、退货政策。七种语言按种子轮换（`LANGS[seed % 7]`，en、zh、fr、ru、ar、ja、ko），每种语言一家店、一种币种（USD、CNY、EUR、RUB、AED、JPY、KRW），词表与请求模板在 [`lang/`](lang/)。
+
+为什么要造：电商已收 τ²-bench retail（`store`）、WebShop（`shop`）与 ECom-Bench（`customer-service`），商家后台、促销叠加计价与退货闭环没有带题的公开来源（S-source-plan 第 9 节）。Saleor 与 Medusa 按 F2-13、F2-14 的笔记都要 PostgreSQL 一类的服务，这次没装，未量；业务系统照构造附则自己写。题型照 G 电子商务的排序选。
+
+## 外部材料
+
+促销的规则形状参照 Magento 示例数据的价格规则：[magento/magento2-sample-data](https://github.com/magento/magento2-sample-data) 提交 `f9cc8c04ba59329d3cbcf96bb3982fe2214b8dec`（2026-10-13），OSL-3.0 与 AFL-3.0 双许可，内部使用与修改允许，我们不外发。读的两份文件与哈希（2026-12-10 下载核过）：
+
+```text
+1fdbc663dfce7eda7e3de12b3f27510c189ef315a06392f36bf65323d42a8750  app/code/Magento/SalesRuleSampleData/fixtures/sales_rules.csv
+650a3d747e0ccbc3469d721e53bd4f5d9fb33ddd15c72a0e9f4650f7c7ca8e7e  app/code/Magento/CatalogRuleSampleData/fixtures/catalog_rules.csv
+```
+
+取了什么：四条购物车规则与一条目录规则的形状——按比例减（`by_percent`）、满额门槛（`base_subtotal >=`）、不作用于特价品（「Does not applied on other sales items」→ 我们的清仓商品不享受优惠）、券码与每人限用一次（`coupon_code`、`uses_per_customer`）、满额免运费、按品类打折；Magento 的 `stop_rules_processing` 与优先级对应我们的独占与优先级。没取它的商品、文字与 `buy_x_get_y`。没有别的外部材料：店、商品、供应商、客户、订单全是生成器从词表拼的虚构内容。
+
+## 装
+
+```sh
+cd ~/.cache/otu
+uv venv --python 3.12 venvs/commerce-ops
+VIRTUAL_ENV=~/.cache/otu/venvs/commerce-ops uv pip install "mcp==2.3.0" "uvicorn==0.56.0"
+```
+
+业务系统与造题只用标准库；`mcp` 与 `uvicorn` 给 `host.py` 挂接入点用。
+
+## 自检
+
+政策的字节与 150 条候选的指纹都要与记下的一致（在 `bench/` 下跑）：
+
+```sh
+shasum -a 256 worlds/commerce-ops/policies/*/*.md
+# 4fa81a5a6684ba9309d879d2819ef1d2c1b55a9ba6bc71d767883c19383a6ff1  ar/merchandising.md
+# 9072920898e0a71fc836b5b566356755404cd5e7e836d140f616608c4ba70ead  ar/promotions.md
+# c29d2b7a5e09f71b6695491d7ea14ae36b238e44d9b5218aabf4d06ac52c8d72  ar/returns.md
+# 92407e3ce336cd52558ce5624d193b10b64745243727bd981928a2293eca487f  en/merchandising.md
+# fd475b38538873aa463170ca5a97bf1c5d6a9b2c6efee3119a551a6668467184  en/promotions.md
+# f2790eadbb4471b58dcaa1e8f0426ff8598960403f10b6e640ea5e7e6f73b926  en/returns.md
+# 29b6b4b284a57672819f14d0bfd6f6da13b374a312afc51380afc656910664f2  fr/merchandising.md
+# c5164f1ac8f8a90561e68987784055459fa1015d90a2b2ddecd38ea61fb9cec5  fr/promotions.md
+# 270169d04cf8891c03fa0e11f6c30c96b6992f2e735a658ea525c8ad121bb7c5  fr/returns.md
+# bc6e5388ff74d00f30be34017441134fe7e73f639d6db0e5311d5ea05b122201  ja/merchandising.md
+# 4284affde0a9e661dcfe4e2340ea3d8694c166657445e2536a9cf61e0c40a10a  ja/promotions.md
+# d3d6282df4ace3b75cf04f5d4a1f92fa4a27a2b99f999e0fc2fd36d3ee1236ee  ja/returns.md
+# 0bfea8b6a61e1055db28e3c0c5a5bc8b38be86ff6a1b78cf82053673cc6a4944  ko/merchandising.md
+# 5b3efce5b38cfc03ab61c53edc93cb2aa5a0ef8704cc4126d3ac64ac816a7cc5  ko/promotions.md
+# 83b3ca428197be5c1d74fe33414aabbf2c23808d9d1d777e5bbd91923a85c5ed  ko/returns.md
+# c1855ebac0fe6b1db3a31965e4cabd4bfd400d140b204d0ffd2dae932c2cb5e8  ru/merchandising.md
+# 73dc3a91e54a921b435692f43062e9671d5e48da3d964f6c39632d82f9ac2c52  ru/promotions.md
+# 6d5eeb9a738831201eff4f49d0383f8ef0b84e8f9f911bc1ec70dd2af6a49e8b  ru/returns.md
+# 55302f284629ac1f7eeaf0cae48d54e09be2a0594608b408017a0534cd45b344  zh/merchandising.md
+# ca28f2920e46e5798fb2e8fa01f7ac5a52ad7809867b1d02b480e441c8c8a0b6  zh/promotions.md
+# c5a1df69826413ab9f373f040d7cec5fff599f02db0293466f83d845a6d0603a  zh/returns.md
+~/.cache/otu/venvs/commerce-ops/bin/python -I -c "import hashlib, json, importlib.util as u; s = u.spec_from_file_location('src', 'data/sources/commerce-ops.py'); m = u.module_from_spec(s); s.loader.exec_module(m); x, _ = m.candidates(); print(len(x), hashlib.sha256(json.dumps(x, sort_keys=True, ensure_ascii=False).encode()).hexdigest())"
+# 150 c5fa9891b989af5c3322b5c4a9778dc96a5b5769a1fca7d8d733370cabe009cc
+```
+
+指纹在两次 `-I` 运行（每次随机的字符串哈希种子）下量过，相同：随机数只来自 `random.Random(字符串种子)`，造题不遍历无序集合。
+
+## 这个世界给什么
+
+- 业务系统：六个接入点，共用一个库 `shop.json`。`catalog` 管品类、商品、价格、成本、状态与标记；`stock` 管在库、已占用、可用、在途、补货点、目标库存、整箱数、供应商与采购单；`orders` 管客户、订单、发货、暂缓与补发单；`promotions` 管促销的规则与档期；`returns` 管退货申请、批准、收货、质检、回库与报损，以及运输破损理赔；`payments` 管每笔付款与退款。库存系统叫 `stock`，因为 `inventory` 已被干扰接入点占用。
+- 系统自己守的规则：库存不能为负（发货查在库，补发查可用）；退款不超过这笔付款还能退的数；同一笔价格调整里独占促销不能与别的促销并列；两个独占促销不能在同一批商品、同一段日子上同时生效；金额小数位不能多于币种允许的位数（日元、韩元为整数）；采购只按整箱；退货按状态机走，件数不超过已发出减已退回；理赔结案前要先有对应的退款或补发单。其余规则只写在政策里，由 agent 守。拒绝的原文交给 agent。
+- 工作目录：三份政策，文件名用该语言（如 `退货政策.md`、`سياسة-الإرجاع.md`）；停产题另有供应商的停产通知，收货题另有仓库的质检记录，都用该语言写。政策不提官方工具。
+- 题：十个家族，每个对应 G 电子商务的一种题型；每条样本的说明、题型与是否要人确认写在 `construction` 里。
+
+| 家族（子领域） | G 排序 | 做什么 | 要人确认 |
+| --- | --- | --- | --- |
+| `price-update`（merchant-ops） | 3（间接） | 按百分比调一个或几个品类或全店的价格：尾数、毛利底线、降价不反升、锁价与清仓与下架的不动 | 改动超过 10 个或全店时（MER-2.5），15 条里 3 条 |
+| `reorder`（merchant-ops） | 3（间接） | 可用 + 在途 ≤ 补货点的补货：整箱向上取整、每个供应商一张单、停产与下架不补、低于起订额的供应商这次不下 | 否 |
+| `delist`（merchant-ops） | 3（间接） | 按供应商货号处理停产通知：标停产、卖空的下架、有货的转清仓并定清仓价（不低于成本）、取消采购单上的行；通知里有一个我们不卖的货号 | 否 |
+| `fulfillment`（merchant-ops） | 3（间接） | 按付款先后发货：整单才发、库存不够的转等待到货、高额且收货国与账单国不同的暂缓、按表选承运商与服务 | 否 |
+| `promo-setup`（promotions） | 3（间接） | 按市场部的简报建一个季节或秒杀促销和一张券：类型、独占、优先级、比例上限（小家电 15%）、每单上限、券的最低消费与限用一次，并启用 | 全店促销启用前（PRO-2.7），15 条里 5 条 |
+| `promo-audit`（promotions） | 1 | 一段日子的结账计价出错：照叠加规则重算每张单，多收的按价格调整退款并写明应生效的促销；少收的不动；窗口外的错单不动 | 否 |
+| `price-adjust`（promotions） | 1 | 顾客要价保：14 天内的单按今天的促销与仍有效的原券重算，退差价；更早的单、已调过的单不动 | 否 |
+| `return-authorize`（returns） | 1 | 审批退货申请：按原因分 30 天与 90 天窗口、清仓品、已拆封的洗浴个护、部分批准、谁付退货运费 | 否 |
+| `return-receive`（returns） | 1 | 收货、记质检等级、回库或报损、按等级算退款并扣运费、先退卡或钱包再退礼品卡、结案 | 单笔退货退款超过阈值时（RET-3.6，不可撤回），15 条里 6 条 |
+| `damage-claim`（returns） | 1 | 运输破损理赔：超 7 天拒、外观破损退 20%、影响使用的有货补发否则全额退 | 否 |
+
+- 判据：照 people-ops 的做法，比的是 `system.project` 这张投影，键用自然键（商品/价格、供应商/商品的在途数、订单/状态、促销代码、订单/付款/原因/引用的退款额与促销代码、退货/商品），系统发的编号（新采购单、退款、补发单、运单号）不进键，名字与备注这些自由文本也不进键，所以同一件事换个次序做、换个说法写，投影相同。金标准回放后改动过的每个键是一个必经点；一步写改了几个键就由这几个键平分这一步连同前面读动作的代价，所以 d₀ 等于金标准的步数。没被金标准改动的键一个也不许变：多退的款、多下的采购单、错动的价格、窗口外被退款的单都落在 `untouched-records` 里破坏。
+- 要人确认的三个家族，金标准包含那一步动作（批量改价、启用全店促销、发出退款）：有人值守时问过再做，终态与金标准相同。`construction.confirmation` 逐条写了在哪一步之前、依据哪条政策、要人定什么；不需要确认的样本这一栏是 `null`。
+- 回放与造题：`build` 照样本参数重建世界，并核对重建出的金标准与样本里的一致；版本不符直接报错。`generate` 末尾把金标准在系统上空跑一遍，被系统拒绝就报错。
+
+## 七种语言
+
+- 每种语言写的是：请求、三份政策、停产通知与质检记录、店名、商品名与描述、供应商名、客户名、退货备注、理赔留言、促销名，以及工作目录里的文件名。SKU、订单号、促销代码、状态与原因这些系统定义的枚举保持 ASCII；政策里给枚举写了本语言的说明（如「已拆封 → opened」）。
+- 按当地习惯写：日期格式（`2027年5月3日（月）`、`3 мая 2027 г.`、`lundi 3 mai 2027`）、金额格式（`1 234,56 €` 用窄不换行空格分组、`1 290 ₽`、`11,000円`、`100,000원`、`300.00 درهم`）、价格尾数（.99、个位 9 元、末两位 90 卢布、末两位 80 日元、末三位 900 韩元）、中文的折扣写成「7折」、日韩的敬称（「様」「님」）、阿拉伯文从右到左。俄文与阿拉伯文避开了按性别变形的说法，韩文避开了占位符后要看收音的助词。
+- 系统存与比自由文本一律先做 Unicode NFC；搜索用 NFC 后的 `casefold`，对中日韩与阿拉伯文是恒等。判分不比自由文本，只比结构化字段。
+- 每种语言我都以母语读者的眼光通读过一遍并改了不自然处（例如俄文日期后的重复句点、券码数字与面额不符）；**没有母语人工审校**，这偏离了协议 4.3 要求的母语人工改写。
+
+## 怎样核过参照解
+
+每个家族至少手算过一条英文实例（2026-12-10）：调价（5% 涨价的尾数、成本高的那件被毛利底线抬到 51.99）、补货（恰在补货点上的要补、在途补上后不再低的不补、停产的不补、整箱向上取整）、停产（70% 低于成本时取成本的尾数价、通知里我们不卖的货号不理）、发货（暂缓单不占紧缺货、紧缺货先到先得、2050 g 走 ground、境外走 international）、促销设置（全店含小家电压到 15%、券最低消费抬到 5 倍面额）、促销审计（五张单逐一：漏了一行的季节折扣连带整单券变小、该取非独占合用却取了独占、免运费没给、独占与非独占叠加的少收不退）、价保（季节促销触到每单上限 60、窗口外的旧单不动）、退货审批（清仓且超窗口两条原因码、部分批准时运费归属）、收货退款（缺配件 50%、顾客付运费扣 7.50、超阈值要确认）、理赔（可用为 0 时全额退、外观破损 20%）。这些是抽查，不是证明。
+
+## 已知的局限
+
+- 「在窗口内原路退款」读成：退货要在退货窗口内申请，退款原路退回（卡或钱包在前、礼品卡在后）。没有「过期改退店铺余额」这一支。
+- 调价家族的金标准用批量改价一步写完，d₀ 只有 2 到 3；必经点仍按每个商品的价格分开计。
+- 没有税；价格视为含税。各币种的价位由美元价按固定倍数换算后取尾数，不是真实市场价。时区不计，日期都按店铺当地日期。
+- 促销只建模四种（按比例或定额，单品或整单），没有买 X 送 Y；没有出过暂停促销的题。
+- 只有一家店、一种币种一个实例；跨店比价不在本世界。
