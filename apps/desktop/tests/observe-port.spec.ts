@@ -74,4 +74,70 @@ describe('the observation port in the page', () => {
     endObservePort(undefined)
     expect(t.released().map(each => each.path)).toEqual(['/device/observe/release?lend=lend-2'])
   })
+
+  it('a frame comes back as the picture and what its headers say of it', async () => {
+    const pointer = [
+      { at: 41, x: 3, y: 4 },
+      { at: 42, outside: true },
+    ]
+    const covering = [{ x: 1, y: 2, width: 3, height: 4 }]
+    const fetcher = async () =>
+      new Response(new Uint8Array([137, 80, 78, 71]), {
+        headers: {
+          'content-type': 'image/png',
+          'x-omne-pixels': '1680,1050',
+          'x-omne-scale': '2',
+          'x-omne-bounds': '10,20,840,525',
+          'x-omne-taken-at': '4242.5',
+          'x-omne-covering': JSON.stringify(covering),
+          'x-omne-pointer': JSON.stringify(pointer),
+        },
+      })
+    const frame = await observePort(fetcher).frame('lend-1')
+    const { picture, ...rest } = frame as Extract<typeof frame, { kind: 'frame' }>
+    expect(rest).toEqual({
+      kind: 'frame',
+      pixels: { width: 1680, height: 1050 },
+      scale: 2,
+      bounds: { x: 10, y: 20, width: 840, height: 525 },
+      takenAt: 4242.5,
+      covering,
+      pointer,
+    })
+    expect([...new Uint8Array(await picture.arrayBuffer())]).toEqual([137, 80, 78, 71])
+  })
+
+  it('a frame whose headers are missing or unreadable says so in plain values, not by throwing', async () => {
+    const fetcher = async () =>
+      new Response(new Uint8Array([1]), {
+        headers: { 'content-type': 'image/png', 'x-omne-pointer': '{not json' },
+      })
+    const { picture: _, ...rest } = (await observePort(fetcher).frame('lend-1')) as {
+      picture: Blob
+    }
+    expect(rest).toEqual({
+      kind: 'frame',
+      pixels: { width: 0, height: 0 },
+      scale: 1,
+      bounds: { x: 0, y: 0, width: 0, height: 0 },
+      takenAt: 0,
+      covering: [],
+      pointer: [],
+    })
+  })
+
+  it('frame reads; pause, resume and release post; now reads the clock', async () => {
+    const t = device({ frame: { kind: 'paused' }, pause: { kind: 'paused' }, now: { now: 77 } })
+    const port = observePort(t.fetcher)
+    expect(await port.frame('a b')).toEqual({ kind: 'paused' })
+    expect(await port.pause('a b')).toEqual({ kind: 'paused' })
+    expect(await port.resume('a b')).toEqual({ kind: 'ended', why: 'page-let-go' })
+    expect(await port.now()).toBe(77)
+    expect(t.calls).toEqual([
+      { path: '/device/observe/frame?lend=a%20b', method: 'GET', body: undefined },
+      { path: '/device/observe/pause?lend=a%20b', method: 'POST', body: undefined },
+      { path: '/device/observe/resume?lend=a%20b', method: 'POST', body: undefined },
+      { path: '/device/observe/now', method: 'GET', body: undefined },
+    ])
+  })
 })
