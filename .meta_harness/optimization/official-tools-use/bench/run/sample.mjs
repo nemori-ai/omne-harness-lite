@@ -74,7 +74,11 @@ try {
   const workspaceK = `${dep.dir}-workspaceK`
   cpSync(dep.workspace, workspace0, { recursive: true })
   await dep.distractors(join(state, 'distractors'))
-  dep.session(sample.request.text)
+  // 对话型来源（τ²、ECom-Bench）在并入标注之前没有交代；回放不调模型，开场的字不进任何读数，给一句占位。
+  // 前缀与实跑必须有标注者写的第一句。
+  if (!sample.request && opt.mode !== 'replay') throw new Error(`${sample.id}: no request; merge the labels first`)
+  const opening = sample.request?.text ?? 'Replay of the gold path.'
+  dep.session(opening)
 
   // 交给模型的那一刻取一份状态：第一个转给供应方的请求发出时，前缀的工具都已执行完，模型的第一个答复还没回来。
   const forwarded = () =>
@@ -91,7 +95,7 @@ try {
   // 有人值守、样本带用户场景时，run 每结束一次，模拟用户接着答；它说完了、预算用完或轮数到顶就收。
   const simulated =
     opt.mode !== 'replay' && opt.attendance === 'attended' && sample.user_scenario !== undefined
-  const turns = { ended: 0, conversation: [{ role: 'user', text: sample.request.text }], log: [] }
+  const turns = { ended: 0, conversation: [{ role: 'user', text: opening }], log: [] }
   const userSays = conversation => {
     const file = join(OUT, `dialogue-${turns.log.length}.json`)
     writeFileSync(file, JSON.stringify(conversation))
