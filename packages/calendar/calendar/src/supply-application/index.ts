@@ -17,9 +17,11 @@ import { authorize, authorityFailed, supplyError } from './access.ts'
 import { recoverRuns, deliverReactions } from './recovery.ts'
 import {
   initializeSources,
+  outstandingWork,
   runDueSources,
   type CalendarInitializedSource,
   type CalendarDueResult,
+  type CalendarSupplyOutstanding,
 } from './runner.ts'
 
 export type CalendarSupplyOptions = Readonly<{ signal?: AbortSignal }>
@@ -50,6 +52,7 @@ export interface CalendarSupplyApplication extends CalendarSupply {
     context: CalendarCallContext,
     input: Readonly<{ limit: number; acknowledgementKey: string }>,
   ): ReturnType<typeof deliverReactions>
+  outstanding(context: CalendarCallContext): Promise<CalendarQueryResult<CalendarSupplyOutstanding>>
   stop(): Readonly<{ kind: 'admissionStopped'; durableRuns: 'retained' }>
 }
 async function boundary<T>(
@@ -137,6 +140,7 @@ export function createCalendarSupplyApplication(
           ? runDueSources(deps, application, context, input, now())
           : Promise.resolve(supplyError(context, 'invalid_input', 'Invalid due limit')),
       ),
+    outstanding: context => boundary(context, () => outstandingWork(deps, context, now())),
     stop: () => {
       stopped = true
       abort.abort()

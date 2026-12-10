@@ -110,6 +110,8 @@ export type CalendarJournalHealth = Readonly<{
   lastSuccess: Instant | null
   pendingRuns: readonly CalendarPreparedRun[]
 }>
+/** What the journal holds that is still to do: a prepared run not completed, and the earliest time a source is due. */
+export type CalendarJournalOutstanding = Readonly<{ pendingRuns: boolean; nextDue: Instant | null }>
 export interface CalendarSupplyJournal {
   readAcknowledgement(
     input: Readonly<{ id: string; acknowledgementKey: string }>,
@@ -146,6 +148,9 @@ export interface CalendarSupplyJournal {
   pending(
     input: Readonly<{ systemScopeRef: string; limit: number }>,
   ): Promise<CalendarJournalResult<readonly CalendarPreparedRun[]>>
+  outstanding(
+    input: Readonly<{ systemScopeRef: string }>,
+  ): Promise<CalendarJournalResult<CalendarJournalOutstanding>>
 }
 export interface CalendarReactionSink {
   /** The same reaction id must return the original durable handoffRef on retries. */

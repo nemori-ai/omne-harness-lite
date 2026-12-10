@@ -23,6 +23,13 @@ export type CalendarDueResult = Readonly<{
   refresh: CalendarSupplyResult
   probe: Awaited<ReturnType<CalendarSupply['probe']>> | null
 }>
+/** The work the supply still holds: `due` is a source due now, `reactions` only counts where there is somewhere to hand them. */
+export type CalendarSupplyOutstanding = Readonly<{
+  runs: boolean
+  due: boolean
+  reactions: boolean
+  nextDue: Instant | null
+}>
 const initializeInput = calendarRefreshInputSchema.unwrap().pick({ operationKey: true })
 export async function initializeSources(
   deps: CalendarSupplyDependencies,
@@ -84,4 +91,34 @@ export async function runDueSources(
     results.push({ input: source, refresh, probe })
   }
   return { kind: 'ok', value: results }
+}
+export async function outstandingWork(
+  deps: CalendarSupplyDependencies,
+  context: CalendarCallContext,
+  at: Instant,
+): Promise<CalendarQueryResult<CalendarSupplyOutstanding>> {
+  const guards = await authorize(deps, context, 'probe', null)
+  if (authorityFailed(guards)) return { kind: 'error', error: guards }
+  if (context.owner.kind !== 'system')
+    return supplyError(context, 'forbidden', 'Supply requires system owner')
+  const { systemScopeRef } = context.owner
+  const journal = await deps.journal.outstanding({ systemScopeRef })
+  if (journal.kind !== 'ok')
+    return supplyError(context, 'provider_failure', `Outstanding journal ${journal.kind}`)
+  let reactions = false
+  if (deps.reactionSink) {
+    const page = await deps.repository.listPendingReactions({
+      systemScopeRef,
+      after: null,
+      limit: 1,
+    })
+    if (page.kind !== 'ok')
+      return supplyError(context, 'provider_failure', 'Pending reactions unavailable')
+    reactions = page.value.items.length > 0
+  }
+  const { pendingRuns, nextDue } = journal.value
+  return {
+    kind: 'ok',
+    value: { runs: pendingRuns, due: nextDue !== null && nextDue <= at, reactions, nextDue },
+  }
 }

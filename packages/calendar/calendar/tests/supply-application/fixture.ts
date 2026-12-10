@@ -273,6 +273,19 @@ export function world() {
       async due() {
         return { kind: 'ok', value: [] }
       },
+      async outstanding({ systemScopeRef }) {
+        const dues = [...sourceStates.values()].map(source => source.nextDue).sort()
+        return {
+          kind: 'ok',
+          value: {
+            pendingRuns: [...runs.entries()].some(
+              ([id, run]) =>
+                !completed.has(id) && run.command.address.systemScopeRef === systemScopeRef,
+            ),
+            nextDue: dues[0] ?? null,
+          },
+        }
+      },
       async pending({ systemScopeRef }) {
         return {
           kind: 'ok',

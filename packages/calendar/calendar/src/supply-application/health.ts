@@ -1,6 +1,7 @@
 import { Temporal } from '@js-temporal/polyfill'
 import {
   calendarHealthInputSchema,
+  instantSchema,
   type CalendarCallContext,
   type CalendarHealthInput,
   type CalendarHealth,
@@ -13,7 +14,31 @@ import type { CalendarJournalHealth, CalendarSupplyDependencies } from './ports.
 import type { CalendarReadResult } from '../persistence.ts'
 import type { CalendarSupplyPolicy } from '../supply/types.ts'
 import { authorize, authorityFailed, supplyError } from './access.ts'
-import { fixedPolicy } from './probes.ts'
+import { CALENDAR_SUPPLY_POLICY_VERSION, fixedPolicy } from './probes.ts'
+
+/** When the coverage horizon one health reports next changes class as days pass; null: it does not, or it cannot be told. */
+export function calendarHorizonChangeAt(
+  health: Pick<CalendarHealth, 'calendarId' | 'observedAt' | 'remainingCoverageDays'>,
+): Instant | null {
+  const policy = fixedPolicy(health.calendarId, CALENDAR_SUPPLY_POLICY_VERSION)
+  const remaining = health.remainingCoverageDays
+  if (!policy || remaining === null) return null
+  const classOf = (remainingCoverageDays: number) =>
+    classifyCalendarSupplyHorizon({ policy, remainingCoverageDays })
+  const today = classOf(remaining)
+  for (let days = 1; days <= remaining - policy.horizon.criticalFloorDays + 1; days++)
+    if (classOf(remaining - days) !== today)
+      return instantSchema.parse(
+        Temporal.Instant.from(health.observedAt)
+          .toZonedDateTimeISO(policy.timezone)
+          .toPlainDate()
+          .add({ days })
+          .toZonedDateTime(policy.timezone)
+          .toInstant()
+          .toString({ fractionalSecondDigits: 3 }),
+      )
+  return null
+}
 
 function supplyStanding(
   state: CalendarJournalHealth | null,
