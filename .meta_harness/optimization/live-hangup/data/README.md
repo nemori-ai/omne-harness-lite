@@ -48,10 +48,9 @@ configs:
     path:
     - multilang/m10tune.jsonl.gz
     - multilang/m10tune-r03.jsonl.gz
+    - multilang/m10fresh.jsonl.gz
   - split: holdout
     path: multilang/m10hold.jsonl.gz
-  - split: fresh
-    path: multilang/m10fresh.jsonl.gz
 - config_name: multilang-items
   data_files:
   - split: tuning
@@ -95,10 +94,10 @@ configs:
 | m10tune | tuning | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
 | m10tune_r03 | tuning | 第三轮交代放宽同源音频对照 | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 放宽版（`front-close-r03.txt`，否证归档） |
 | m10hold | holdout | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
-| m10fresh | fresh | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
+| m10fresh | tuning（首程只读 1/1 后降级） | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
 | 合计（主测评集 / 含对照） | | | 655 / 715 | 462 / 492 | 十语种全覆盖 | human 595 / external_agent 60（主集） | 旧 434，新 221，对照 60 |
 
-开发重叠：535 通主调优集（加 60 通第三轮配对对照）100% 参与调优；60 通留出集 `m10hold` 独立家族累计查看 4/5 次；60 通新鲜集 `m10fresh` 独立家族在提交 `6ee50dacf3` 与卡 [#2222 评论 7582098998](https://github.com/nemori-ai/omne-harness-lite/issues/2222#issuecomment-7582098998) 预先登记之后才录制，只读 1 次（开发重叠 0%）。
+开发重叠：原 535 通主调优集加首程终验已读过 1 次并按协议降入调优池的 60 通 `m10fresh`，共 595 通主调优池（加 60 通第三轮配对对照）参与第 4 至第 8 轮调优；60 通留出集 `m10hold` 独立家族累计查看 4/5 次（余 1/5 次留给第 4 至第 8 轮胜出候选）；第 4 至第 8 轮收口采纳前另以全新互不相交模板家族预先登记并录制第二批只读 1 次新鲜集 `m10fresh2`。
 
 ## 十语种与家族隔离切法
 

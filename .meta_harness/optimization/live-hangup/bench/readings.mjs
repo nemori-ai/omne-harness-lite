@@ -15,18 +15,22 @@ const asRows = names =>
     .map(call => ({ set: call.round, call, override: null, extra: decisionsOf(call) }))
 export const LEGACY475 = [...calls, ...asRows(['mtona', 'mtonb', 'mtdone'])]
 export const M10TUNE = asRows(['m10tune'])
+export const M10FRESH_R1 = asRows(['m10fresh'])
 export const M10TUNE_R03 = asRows(['m10tune_r03']).map(r => ({
   ...r,
   set: 'm10tune',
   call: { ...r.call, id: r.call.id.replace(/^m10tune_r03:/u, 'm10tune:') },
 }))
-export const TUNING = [...LEGACY475, ...M10TUNE]
+export const TUNING535 = [...LEGACY475, ...M10TUNE]
+export const TUNING = [...LEGACY475, ...M10TUNE, ...M10FRESH_R1]
 export const HOLDOUT = asRows(['m10hold'])
-export const FRESH = asRows(['m10fresh'])
+export const FRESH = MANIFEST.sets.m10fresh2 ? asRows(['m10fresh2']) : []
 export const SPLITS = {
   tuning: TUNING,
+  tuning535: TUNING535,
   holdout: HOLDOUT,
   fresh: FRESH,
+  m10fresh_r1: M10FRESH_R1,
   legacy475: LEGACY475,
   m10tune: M10TUNE,
   m10tune_r03: M10TUNE_R03,

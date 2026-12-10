@@ -704,7 +704,8 @@
     },
     "m10fresh": {
       "kind": "multilang",
-      "split": "fresh",
+      "split": "tuning",
+      "demotedFromFreshAfterCommit": "8d3e2159496395b8a8c9a76b34786f38aa70f31a",
       "file": "multilang/m10fresh.jsonl.gz",
       "calls": 60,
       "callsWithError": 0,
