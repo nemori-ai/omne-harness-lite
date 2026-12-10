@@ -34,6 +34,10 @@ export function application() {
     deliverReactions: vi
       .fn<CalendarSupplyApplication['deliverReactions']>()
       .mockResolvedValue({ kind: 'ok', value: [] }),
+    outstanding: vi.fn<CalendarSupplyApplication['outstanding']>().mockResolvedValue({
+      kind: 'ok',
+      value: { runs: true, due: false, reactions: false, nextDue: null },
+    }),
     stop: vi
       .fn<CalendarSupplyApplication['stop']>()
       .mockReturnValue({ kind: 'admissionStopped', durableRuns: 'retained' }),
@@ -44,6 +48,10 @@ export function application() {
 export const hostTimers = {
   after(delayMs: number, fire: () => void): () => void {
     const timer = setTimeout(fire, delayMs)
+    return () => clearTimeout(timer)
+  },
+  at(epochMs: number, fire: () => void): () => void {
+    const timer = setTimeout(fire, Math.max(0, epochMs - Date.now()))
     return () => clearTimeout(timer)
   },
 }

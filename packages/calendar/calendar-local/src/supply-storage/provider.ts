@@ -18,6 +18,7 @@ import {
   settledRunSchema,
   journalRunSchema,
   healthSchema,
+  outstandingSchema,
   acknowledgementQuerySchema,
 } from './schema.ts'
 
@@ -106,6 +107,7 @@ export function createCalendarSqlSupplyStorage(
       },
       health: input => read(options, { kind: 'health', ...input }, healthSchema),
       pending: input => read(options, { kind: 'pending', ...input }, z.array(runSchema)),
+      outstanding: input => read(options, { kind: 'outstanding', ...input }, outstandingSchema),
       due: input => read(options, { kind: 'due', ...input }, z.array(calendarProbeInputSchema)),
       async readRun(input) {
         const parsed = operationQuerySchema.safeParse(input)

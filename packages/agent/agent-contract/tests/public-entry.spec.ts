@@ -410,12 +410,12 @@ it('applies the JSON value count and UTF-8 byte budget to a whole extension batc
     power: 'observe',
     implementation: { kind: 'builtin', builtinName: 'f' },
   }
-  const accepted = await judgeLoopExtensions(Array.from({ length: 28 }, () => ({ ...shortest })))
+  const accepted = await judgeLoopExtensions(Array.from({ length: 35 }, () => ({ ...shortest })))
   expect(accepted).toEqual({
     kind: 'accepted',
-    value: Array.from({ length: 28 }, () => ({ ...shortest })),
+    value: Array.from({ length: 35 }, () => ({ ...shortest })),
   })
-  expect(await judgeLoopExtensions(Array.from({ length: 29 }, () => ({ ...shortest })))).toEqual({
+  expect(await judgeLoopExtensions(Array.from({ length: 36 }, () => ({ ...shortest })))).toEqual({
     kind: 'refused',
     reason: 'malformed',
     index: 0,
@@ -436,12 +436,12 @@ it('applies the JSON value count and UTF-8 byte budget to a whole extension batc
   ).toEqual({ kind: 'refused', reason: 'malformed', index: 0 })
 })
 
-it('accepts a definition of 200 JSON values and refuses 49 capabilities', async () => {
+it('accepts a definition of 250 JSON values and refuses 61 capabilities', async () => {
   const references = [
-    ...Array.from({ length: 47 }, (_, index) => ({
+    ...Array.from({ length: 57 }, (_, index) => ({
       capability: { category: 'Tool', name: `t${index}` },
     })),
-    ...Array.from({ length: 1 }, (_, index) => ({
+    ...Array.from({ length: 3 }, (_, index) => ({
       capability: { category: 'Tool', name: `r${index}` },
       resident: true,
     })),
@@ -456,9 +456,9 @@ it('accepts a definition of 200 JSON values and refuses 49 capabilities', async 
   })
   expect(accepted.kind).toBe('accepted')
   if (accepted.kind === 'accepted') {
-    expect(accepted.value.references).toHaveLength(48)
+    expect(accepted.value.references).toHaveLength(60)
     expect(accepted.value.references[0]).toEqual({ capability: { category: 'Tool', name: 't0' } })
-    expect(accepted.value.references[47]).toEqual({
+    expect(accepted.value.references[57]).toEqual({
       capability: { category: 'Tool', name: 'r0' },
       resident: true,
     })
@@ -469,7 +469,7 @@ it('accepts a definition of 200 JSON values and refuses 49 capabilities', async 
       type: 'master',
       summary: 'Works on what the person asks for.',
       name: 'coding',
-      references: Array.from({ length: 49 }, (_, index) => ({
+      references: Array.from({ length: 61 }, (_, index) => ({
         capability: { category: 'Tool', name: `t${index}` },
       })),
       attributes: [],

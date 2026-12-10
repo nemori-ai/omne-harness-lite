@@ -81,6 +81,23 @@ function read(input: Read, port: ReadPort): JsonValue {
         [input.systemScopeRef, input.limit],
         runSchema,
       )
+    case 'outstanding':
+      return {
+        pendingRuns:
+          port.execute(
+            'SELECT 1 FROM ca_supply_runs WHERE scope = ? AND completion IS NULL LIMIT 1',
+            [input.systemScopeRef],
+          ).rows.length > 0,
+        nextDue: z
+          .string()
+          .nullable()
+          .parse(
+            port.execute(
+              'SELECT next_due FROM ca_supply_sources WHERE scope = ? ORDER BY next_due LIMIT 1',
+              [input.systemScopeRef],
+            ).rows[0]?.[0] ?? null,
+          ),
+      }
     case 'due':
       return records(
         port,

@@ -92,6 +92,10 @@ export const healthSchema = z.strictObject({
   lastSuccess: instantSchema.nullable(),
   pendingRuns: z.array(runSchema),
 })
+export const outstandingSchema = z.strictObject({
+  pendingRuns: z.boolean(),
+  nextDue: instantSchema.nullable(),
+})
 export const writeSchema = z
   .discriminatedUnion('action', [
     z.strictObject({ action: z.literal('run.prepare'), systemScopeRef: text, payload: runSchema }),
@@ -133,6 +137,7 @@ export const readSchema = z.discriminatedUnion('kind', [
     systemScopeRef: text,
     limit: z.int().min(1).max(PAGE_LIMIT),
   }),
+  z.strictObject({ kind: z.literal('outstanding'), systemScopeRef: text }),
   z.strictObject({
     kind: z.literal('due'),
     systemScopeRef: text,

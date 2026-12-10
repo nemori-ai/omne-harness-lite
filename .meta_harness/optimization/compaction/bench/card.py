@@ -70,7 +70,8 @@ def header(sources: dict) -> str:
             lines += [f"  - split: {split}", "    path:"] + [f"    - {p}" for p in files]
     lines.append("dataset_info:")
     for subset, fields in FEATURES.items():
-        lines += [f"- config_name: {subset}", "  features:"] + feature_lines(fields, "  ")
+        if any(s["subset"] == subset for s in sources.values()):
+            lines += [f"- config_name: {subset}", "  features:"] + feature_lines(fields, "  ")
     return "\n".join(lines + ["---"]) + "\n"
 
 
@@ -84,27 +85,35 @@ def count(sources: dict, scenario: str | None = None, lang: str | None = None, *
 
 
 def table_scenarios(sources: dict) -> str:
-    head = "| 场景 | 现成长前缀 | 只有任务 | " + " | ".join(TERMS.values()) + " | 含真人对话 | 来源 |"
-    rows = [head, "| --- | ---: | ---: | " + "---: | " * len(TERMS) + "---: | --- |"]
+    head = "| 场景 | 条数 | " + " | ".join(TERMS.values()) + " | 含真人对话 | 来源 |"
+    rows = [head, "| --- | ---: | " + "---: | " * len(TERMS) + "---: | --- |"]
     for scenario in ORDER:
         if not any(scenario in s["by_scenario"] for s in sources.values()):
             if scenario == "unlabeled":
                 continue
-            rows.append(f"| {NAMES[scenario]} | 0 | 0 | " + "0 | " * len(TERMS) + "0 | — |")
+            rows.append(f"| {NAMES[scenario]} | 0 | " + "0 | " * len(TERMS) + "0 | — |")
             continue
-        cells = [count(sources, scenario, subset="sessions"), count(sources, scenario, subset="tasks")]
+        cells = [count(sources, scenario)]
         cells += [count(sources, scenario, terms=t) for t in TERMS] + [count(sources, scenario, real_people=True)]
         names = sorted(n for n, s in sources.items() if scenario in s["by_scenario"])
         rows.append(f"| {NAMES[scenario]} | " + " | ".join(map(str, cells)) + f" | {'、'.join(names)} |")
-    totals = [count(sources, subset="sessions"), count(sources, subset="tasks")] + [count(sources, terms=t) for t in TERMS] + [count(sources, real_people=True)]
+    totals = [count(sources)] + [count(sources, terms=t) for t in TERMS] + [count(sources, real_people=True)]
     rows.append("| 合计 | " + " | ".join(map(str, totals)) + " | |")
     return "\n".join(rows)
 
 
 def table_languages(sources: dict) -> str:
-    rows = ["| 语言 | 现成长前缀 | 只有任务 |", "| --- | ---: | ---: |"]
+    rows = ["| 语言 | 条数 |", "| --- | ---: |"]
     for lang in ordered_langs(sources):
-        rows.append(f"| {lang} | {count(sources, lang=lang, subset='sessions')} | {count(sources, lang=lang, subset='tasks')} |")
+        rows.append(f"| {lang} | {count(sources, lang=lang)} |")
+    return "\n".join(rows)
+
+
+def table_areas(selection: dict) -> str:
+    rows = ["| 场景 | 子领域 | 选中 | 候选 |", "| --- | --- | ---: | ---: |"]
+    for scenario in ORDER:
+        for area, n in (selection["by_scenario_and_area"].get(scenario) or {}).items():
+            rows.append(f"| {NAMES[scenario]} | {area} | {n['chosen']} | {n['candidates']} |")
     return "\n".join(rows)
 
 
@@ -148,6 +157,7 @@ def main(data: Path) -> int:
     body = text.split("---\n", 2)[2] if text.startswith("---\n") else text
     body = splice(body, "scenarios", table_scenarios(sources))
     body = splice(body, "languages", table_languages(sources))
+    body = splice(body, "areas", table_areas(record["selection"]))
     body = splice(body, "sources", table_sources(sources))
     body = splice(body, "pointers", table_pointers(record["pointers"]))
     readme.write_text(header(sources) + body, encoding="utf-8")
