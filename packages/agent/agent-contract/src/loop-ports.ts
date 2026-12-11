@@ -54,6 +54,10 @@ export type LoopLiveModel =
   | (Readonly<{ kind: 'live' }> & OpeningRecipient)
   | Readonly<{ kind: 'refused'; text: string }>
 
+export type LoopDecisionsModel =
+  | Readonly<{ kind: 'decisions'; route: string }>
+  | Readonly<{ kind: 'refused'; text: string }>
+
 export type LoopNamedFormed =
   | Readonly<{ kind: 'formed'; request: FixedModelRequest; fixed: DurableEvidence }>
   | Readonly<{ kind: 'refused'; text: string }>
@@ -73,6 +77,7 @@ export interface LoopNamedCalls<P> {
     }>,
   ): LoopData
   live(input: Access<P> & Readonly<{ model: string | null }>): Reply<LoopLiveModel>
+  decisions?(input: Access<P>): Reply<LoopDecisionsModel>
 }
 
 export interface LoopCallDestinations<P> {

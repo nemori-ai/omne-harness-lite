@@ -422,7 +422,7 @@ export const NOTIFICATION_POLICY = {
   retry: { maxAttempts: 3, backoffMs: [100, 1000] },
   deliverTimeoutMs: 5000,
   beat: { defaultMinutes: 60, minMinutes: 5, maxMinutes: 1440 },
-  scanIntervalMs: 60_000,
+  retryIntervalMs: 60_000,
   recipients: {
     person: { channel: 'in-app', minLevel: 'weak' },
     agent: { channel: 'session-input', minLevel: 'weak' },

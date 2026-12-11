@@ -38,6 +38,7 @@ export type PreparationCall = Readonly<{
   principal: unknown
   lineage: M.PreparationLineage | undefined
   assembled: readonly M.AssembledContent[]
+  unfinished: readonly boolean[]
 }>
 export type PreparationScript = Readonly<{
   meter: M.ModelInputMeter
@@ -46,6 +47,10 @@ export type PreparationScript = Readonly<{
   ) => ReturnType<M.ModelRequestRules['plan']>
   acquire?: () => M.ModelFailure | null
   release?: () => Readonly<{ failure?: Extract<M.ModelFailure, { kind: 'unavailable' }> }>
+  /** What is known of the entry a call left; absent: nothing of any call reads. */
+  continued?: (
+    call: M.ModelCallId,
+  ) => M.ContinuedEntryFacts | null | Readonly<{ failure: M.ModelFailure }>
 }>
 export interface ScriptedPreparationResources<P> extends M.ModelPreparationResources<P> {
   readonly durability: 'none'
@@ -61,11 +66,21 @@ export function createScriptedPreparationResources<P>(
     durability: 'none',
     calls: () => calls,
     outstanding: () => open,
+    continued: async input => {
+      const told = script.continued?.(input.call) ?? null
+      return told !== null && 'failure' in told ? told : { ok: told }
+    },
     async acquire(input) {
       const refused = script.acquire?.() ?? null
       if (refused !== null) return { failure: refused }
       const seen: M.AssembledContent[] = []
-      calls.push({ principal: input.principal, lineage: input.lineage, assembled: seen })
+      const unfinished: boolean[] = []
+      calls.push({
+        principal: input.principal,
+        lineage: input.lineage,
+        assembled: seen,
+        unfinished,
+      })
       open++
       const plan =
         script.plan ??
@@ -86,6 +101,7 @@ export function createScriptedPreparationResources<P>(
         rules: {
           plan(value: Parameters<M.ModelRequestRules['plan']>[0]) {
             seen.push(value.assembled)
+            unfinished.push(value.unfinished === true)
             return plan(value)
           },
         },
@@ -111,6 +127,7 @@ export function createScriptedPreparationResources<P>(
 export const FIXTURE_COMPACTION_POLICY: CompactionPolicy = Object.freeze({
   triggerPercent: null,
   headroomTokens: null,
+  reloadPercent: null,
 } as const)
 export const FIXTURE_REPRESENTATION_CONFIG: RepresentationPolicyConfig = Object.freeze({
   preferences: {

@@ -76,21 +76,13 @@ function counted(readings: Readings | undefined): ReadonlyMap<string, number> {
 }
 
 const SPEED = 60
-const SETTLE_MINUTES = 15
-const WINDOW_MINUTES = 30
+/** Both pass the hour, so a source that comes hourly falls in the window. The settle also outlasts the one piece of work the round leaves for later: its tool call record is removed a minute of the host clock after the result was delivered. */
+const SETTLE_MINUTES = 75
+const WINDOW_MINUTES = 75
 const realMs = (minutes: number): number => (minutes * 60_000) / SPEED
 
-/** What still moves on a quiet instance, under the driver that moves it. A source that stops must leave its list; every list is empty when #2179 closes. */
-const STILL_MOVING: Readonly<Record<string, readonly string[]>> = {
-  'the due scan of notification, which asks every standing-item block each minute (#2179)': [
-    'read system.calendar calendar.repository',
-    'read system.calendar calendar.supply-read',
-    'read tenant assets.list',
-    'read tenant drb.repository',
-    'read tenant notification.repository',
-    'read tenant schedule.management.repository',
-  ],
-}
+/** What still moves on a quiet instance, under the driver that moves it. Nothing does: a source found moving is fixed, not listed. */
+const STILL_MOVING: Readonly<Record<string, readonly string[]>> = {}
 
 const WORDS = '把待办整理一下'
 const SCRIPT = {
@@ -111,7 +103,7 @@ const SCRIPT = {
 
 describe('a quiet instance leaves its storage alone', () => {
   it(
-    'reads and commits nothing over half an hour, but for the sources still listed, once a round with a tool call ended a quarter of an hour ago and nothing was asked since',
+    'reads and commits nothing over an hour and a quarter, once a round with a tool call ended as long ago and nothing was asked since',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const home = join(root, 'home')
@@ -170,11 +162,11 @@ describe('a quiet instance leaves its storage alone', () => {
       await new Promise(done => setTimeout(done, realMs(WINDOW_MINUTES)))
       const after = await readings()
 
-      const moved = [...after]
-        .filter(([name, count]) => count !== (settled.get(name) ?? 0))
-        .map(([name]) => name)
-        .sort()
-      expect(moved).toEqual(Object.values(STILL_MOVING).flat().sort())
+      const counts = [...after]
+        .map(([name, count]) => [name, count - (settled.get(name) ?? 0)] as const)
+        .filter(([, count]) => count !== 0)
+      const moved = counts.map(([name]) => name).sort()
+      expect(moved, JSON.stringify(counts)).toEqual(Object.values(STILL_MOVING).flat().sort())
 
       serving.child.stdin?.end()
       expect(await serving.ended, serving.err()).toBe(0)

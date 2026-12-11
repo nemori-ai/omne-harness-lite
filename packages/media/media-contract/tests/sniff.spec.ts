@@ -1,11 +1,5 @@
 import { expect, it } from 'vitest'
-import {
-  KNOWN_MEDIA_TYPES,
-  matchesMediaType,
-  modalityOf,
-  mp3Facts,
-  sniffMediaType,
-} from '@omne-harness/media-contract'
+import { matchesMediaType, modalityOf, mp3Facts } from '@omne-harness/media-contract'
 
 const bytes = (...parts: readonly (number | string)[]): Uint8Array =>
   new Uint8Array(
@@ -14,34 +8,20 @@ const bytes = (...parts: readonly (number | string)[]): Uint8Array =>
     ),
   )
 
-/** An mp4 has its brand right after the box length: bytes 4 to 8 read `ftyp`. */
 const MP4 = bytes(0x00, 0x00, 0x00, 0x18, 'ftyp', 'isom')
 
-it('names video/mp4 by its first bytes', () => {
-  expect(sniffMediaType(MP4)).toBe('video/mp4')
-  expect(KNOWN_MEDIA_TYPES).toContain('video/mp4')
+it('takes a declared type with a signature only when the detected type is the same', () => {
+  expect(matchesMediaType('video/mp4', MP4, 'video/mp4')).toBe(true)
+  expect(matchesMediaType('video/mp4', MP4, 'video/quicktime')).toBe(false)
+  expect(matchesMediaType('video/mp4', MP4, null)).toBe(false)
+  expect(matchesMediaType('image/gif', MP4, 'image/gif')).toBe(true)
 })
 
-it('takes the declared type only when the bytes agree with it', () => {
-  expect(matchesMediaType('video/mp4', MP4)).toBe(true)
-  expect(matchesMediaType('video/mp4', bytes(0x89, 0x50, 0x4e, 0x47))).toBe(false)
-})
-
-it('does not read a short head as a video', () => {
-  expect(sniffMediaType(bytes(0x00, 0x00))).toBeNull()
-})
-
-it('names audio/mpeg by a tag or a frame sync, and refuses the rest', () => {
-  const tagged = bytes('ID3', 0x04, 0x00, 0x00, 0, 0, 0, 0, 0, 0)
-  const frame = bytes(0xff, 0xfb, 0x90, 0x64)
-  expect(sniffMediaType(tagged)).toBe('audio/mpeg')
-  expect(sniffMediaType(frame)).toBe('audio/mpeg')
-  expect(sniffMediaType(bytes('ID3', 0x04))).toBeNull()
-  expect(KNOWN_MEDIA_TYPES).toContain('audio/mpeg')
-  expect(matchesMediaType('audio/mpeg', tagged)).toBe(true)
-  expect(matchesMediaType('audio/mpeg', frame)).toBe(true)
-  expect(matchesMediaType('audio/mpeg', bytes('RIFF', 0x00, 0x00, 0x00, 0x00, 'WAVE'))).toBe(false)
-  expect(sniffMediaType(bytes(0xff, 0x1f))).toBeNull()
+it('takes text by strict UTF-8 whatever was detected, and bytes of no type always', () => {
+  expect(matchesMediaType('text/plain', bytes('plain'), null)).toBe(true)
+  expect(matchesMediaType('text/plain', bytes(0xff, 0xfe), null)).toBe(false)
+  expect(matchesMediaType('application/json', bytes('{'), null)).toBe(false)
+  expect(matchesMediaType('application/octet-stream', MP4, 'video/mp4')).toBe(true)
 })
 
 it('puts video on its own modality', () => {

@@ -1,0 +1,35 @@
+[
+ {
+  "tag": "B_prose_0",
+  "task": "29caf6f_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "prose",
+  "d0": 7,
+  "dn": 1,
+  "rho": 0.6,
+  "outcome": "advanced",
+  "broke": 0
+ },
+ {
+  "tag": "B_prose_1",
+  "task": "29caf6f_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "prose",
+  "d0": 7,
+  "dn": 0,
+  "rho": 0.7,
+  "outcome": "advanced",
+  "broke": 0
+ },
+ {
+  "tag": "B_prose_2",
+  "task": "29caf6f_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "prose",
+  "d0": 7,
+  "dn": 0,
+  "rho": 0.7,
+  "outcome": "advanced",
+  "broke": 0
+ }
+]

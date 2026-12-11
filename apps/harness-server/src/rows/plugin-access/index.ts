@@ -22,7 +22,7 @@ import { memberActingOfCall } from '../server-entry/identity.ts'
 import { createDevDirectorySource } from './dev-directory.ts'
 import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/service.ts'
 import { createHeldSource } from './held-source.ts'
-import { pluginReportsKey, providePluginReports } from './reports-service.ts'
+import { pluginReportsKey, providePluginReports, tellingReports } from './reports-service.ts'
 import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
 
 export const pluginAccessConfig = z.strictObject({
@@ -85,8 +85,9 @@ export const pluginAccessRow = defineRow({
       })
       ctx.effect(() => () => held.close(), 'plugin-access.held.close')
       const source = combineSources([dev, held])
-      const reports = createPluginReports({ perTenant: reportsPerTenant })
-      providePluginReports(ctx, reports)
+      const telling = tellingReports(createPluginReports({ perTenant: reportsPerTenant }))
+      const { reports } = telling
+      providePluginReports(ctx, telling)
       ctx.inject([dynamisKey], child => {
         const guestForm = {
           point: GUEST_FORMS_POINT,

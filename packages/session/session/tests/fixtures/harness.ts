@@ -115,6 +115,7 @@ export async function harness(options: HarnessOptions) {
 
   const calls: ViewCall[] = []
   let commitHook: CommitHook | null = null
+  let queryFailure: unknown = null
   const delegated: SessionDependencies<string>['transactions'] = {
     bind: checked => {
       const view = backend.delegated.bind(checked)
@@ -139,7 +140,9 @@ export async function harness(options: HarnessOptions) {
         },
         queryOperation: input => {
           log('queryOperation')
-          return view.queryOperation(input)
+          return queryFailure === null
+            ? view.queryOperation(input)
+            : (Promise.resolve({ failure: queryFailure }) as never)
         },
         queryControlOperation: input => {
           log('queryControlOperation')
@@ -327,6 +330,10 @@ export async function harness(options: HarnessOptions) {
       },
       onCommit: (hook: CommitHook | null) => {
         commitHook = hook
+      },
+      /** While set, asking whether an operation was committed answers this failure. */
+      failQueries: (failure: unknown) => {
+        queryFailure = failure
       },
     },
     relay: (operation: string, guards: readonly GuardCommand[]) => {

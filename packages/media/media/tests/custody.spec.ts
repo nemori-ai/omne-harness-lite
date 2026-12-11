@@ -115,6 +115,56 @@ describe('a product a referrer puts', () => {
     })
   })
 
+  const untyped = (w: ReturnType<typeof world>, bytes: Uint8Array) =>
+    w.media.custody.put({
+      tenant: T1,
+      mediaType: 'application/octet-stream',
+      bytes: chunks(bytes),
+      holder: holder('call-u'),
+    })
+  const text = (value: string) => new TextEncoder().encode(value)
+
+  it('keeps bytes that came as of no type as the type their signature shows, with its facts', async () => {
+    const w = world()
+    const video = ok(await untyped(w, MP4))
+    expect(video.ref.mediaType).toBe('video/mp4')
+    expect(video.facts).toEqual({ kind: 'file' })
+    const image = ok(await untyped(w, IMAGE))
+    expect(image.ref.mediaType).toBe('image/png')
+    expect(image.facts).toEqual({ kind: 'image', widthPixels: 4, heightPixels: 3 })
+  })
+
+  it.each([
+    ['show no type', text('plain words')],
+    ['show a type this group does not take in', new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1])],
+    ['show a picture that is over what is decoded', png(201, 1)],
+    ['show a picture that cannot be read', png(4, 255)],
+  ])('keeps bytes of no type as they came when they %s', async (_, bytes) => {
+    const w = world()
+    const kept = ok(await untyped(w, bytes))
+    expect(kept.ref.mediaType).toBe('application/octet-stream')
+    expect(kept.facts).toEqual({ kind: 'file' })
+  })
+
+  it('keeps bytes of no type as they came when they are over the limit of the type they show', async () => {
+    const w = world({ maxBytes: { image: 8, voice: 64, video: 64, file: 64 } })
+    expect(ok(await untyped(w, IMAGE)).ref.mediaType).toBe('application/octet-stream')
+  })
+
+  it('takes a picture of a type it does not measure, and keeps it without a width and a height', async () => {
+    const w = world()
+    const gif = ok(
+      await w.media.custody.put({
+        tenant: T1,
+        mediaType: 'image/gif',
+        bytes: chunks(text('GIF89a moving')),
+        holder: holder('call-g'),
+      }),
+    )
+    expect(gif.ref.mediaType).toBe('image/gif')
+    expect(gif.facts).toEqual({ kind: 'file' })
+  })
+
   it('over the limit, of an unknown type or of another type than declared is refused and leaves nothing', async () => {
     const w = world()
     const put = (mediaType: string, bytes: Uint8Array) =>

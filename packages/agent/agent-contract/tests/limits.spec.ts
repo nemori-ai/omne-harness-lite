@@ -119,7 +119,7 @@ describe('the declaration limits of an extension batch', () => {
       index: 2,
     })
     expect(
-      await judgeLoopExtensions([ok, ok, item({ extra: [...Array<number>(190).fill(0), probe] })]),
+      await judgeLoopExtensions([ok, ok, item({ extra: [...Array<number>(240).fill(0), probe] })]),
     ).toEqual({ ...malformed, index: 0 })
   })
 

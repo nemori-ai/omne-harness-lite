@@ -108,3 +108,81 @@ describe('explicit supply runner', () => {
     expect(w.calls.commit).toBe(1)
   })
 })
+
+describe('what the supply still owes', () => {
+  it('owes nothing once sources are planned, and names the earliest time a source is due', async () => {
+    const w = world()
+    w.flags.adapterFails = true
+    const app = w.app()
+    const planned = await app.initialize(context, { operationKey: 'bootstrap-1' })
+    if (planned.kind !== 'ok') throw new Error('Initialization failed')
+    const dues = planned.value.flatMap(item =>
+      item.result.kind === 'ok' ? [item.result.value.nextDue] : [],
+    )
+    const earliest = [...dues].sort()[0]!
+    expect(new Set(dues).size).toBeGreaterThan(1)
+    expect(await app.outstanding(context)).toEqual({
+      kind: 'ok',
+      value: { runs: false, due: false, reactions: false, nextDue: earliest },
+    })
+    w.setTime(earliest)
+    expect(await app.outstanding(context)).toMatchObject({
+      kind: 'ok',
+      value: { due: true, nextDue: earliest },
+    })
+  })
+  it('owes nothing and waits for nothing before any source is planned', async () => {
+    expect(await world().app().outstanding(context)).toEqual({
+      kind: 'ok',
+      value: { runs: false, due: false, reactions: false, nextDue: null },
+    })
+  })
+  it('owes a run that was prepared and not completed, until recovery completes it', async () => {
+    const w = world()
+    const app = w.app()
+    w.flags.loseCommitReply = true
+    await app.refresh(context, intent)
+    expect(await app.outstanding(context)).toMatchObject({ kind: 'ok', value: { runs: true } })
+    w.flags.loseCommitReply = false
+    await app.recover(context, { limit: 10 })
+    expect(await app.outstanding(context)).toMatchObject({ kind: 'ok', value: { runs: false } })
+  })
+  it('owes a reaction only while there is somewhere to hand it', async () => {
+    const w = world()
+    await w.app().refresh(context, intent)
+    expect(w.pending.size).toBe(1)
+    expect(await w.app().outstanding(context)).toMatchObject({
+      kind: 'ok',
+      value: { runs: false, reactions: true },
+    })
+    const { reactionSink: _none, ...sinkless } = w.deps
+    expect(await createCalendarSupplyApplication(sinkless).outstanding(context)).toMatchObject({
+      kind: 'ok',
+      value: { reactions: false },
+    })
+    w.flags.handoffFails = false
+    await w.app().deliverReactions(context, { limit: 10, acknowledgementKey: 'ack-1' })
+    expect(await w.app().outstanding(context)).toMatchObject({
+      kind: 'ok',
+      value: { reactions: false },
+    })
+  })
+  it('answers that it cannot tell when the journal cannot be read or the caller is refused', async () => {
+    const w = world()
+    const app = createCalendarSupplyApplication({
+      ...w.deps,
+      journal: {
+        ...w.deps.journal,
+        async outstanding() {
+          return { kind: 'unavailable', reason: 'offline' }
+        },
+      },
+    })
+    expect(await app.outstanding(context)).toMatchObject({
+      kind: 'error',
+      error: { code: 'provider_failure' },
+    })
+    w.flags.deny = true
+    expect(await w.app().outstanding(context)).toMatchObject({ kind: 'error' })
+  })
+})

@@ -1,3 +1,4 @@
+import { compactionInputId } from './compaction-input.ts'
 import { applyTodo } from './reduce-todos.ts'
 import { judgeMessage } from '@omne-harness/message'
 import { projectWorkEntries, requiredWorkEntries, unsettled } from './work-entry-state.ts'
@@ -139,6 +140,7 @@ function applyMessage(
   if (entry.kind === 'message.compaction') {
     const judged = judgeMessage(entry.message)
     if (!('ok' in judged) || judged.ok.role !== 'compaction') return 'malformed compaction message'
+    delete draft.compactionRequest
   }
   trackCalls(draft, entry.message)
   if (entry.kind === 'message.assistant' && draft.run.kind === 'active') delete draft.unanswered
@@ -279,6 +281,12 @@ function closedBy(
     : { terminal: entry.terminal }
 }
 
+function consumesRequest(draft: Draft, carried: readonly string[], outcome: string): boolean {
+  const asked = draft.compactionRequest
+  const own = asked === undefined ? null : compactionInputId(draft.session, asked)
+  return outcome === 'cancelled' || carried.every(input => input === own)
+}
+
 function applyRunTerminal(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'run.terminal' }>,
@@ -294,6 +302,7 @@ function applyRunTerminal(
   )
   const carried = [...draft.run.initial, ...draft.handed]
   draft.run = { kind: 'terminal', terminal: entry.terminal }
+  if (consumesRequest(draft, carried, entry.terminal.outcome)) delete draft.compactionRequest
   if (draft.deferredInputs !== undefined) {
     const { run, outcome } = entry.terminal
     const waits = outcome === 'failed' && draft.attendance !== 'unattended'

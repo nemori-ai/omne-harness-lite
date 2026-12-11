@@ -183,6 +183,7 @@ type PlanInput = Readonly<{
   profile: ModelProfile<'llm'>
   supplier: Supplier
   assembled: AssembledContent
+  unfinished?: true
 }>
 
 export function messagesParameters(
@@ -235,6 +236,7 @@ export function planMessages(
     replayOff: assembled.replay === 'off',
     resent: new Set(),
     media,
+    unfinished: input.unfinished === true,
   })
   if (!('ok' in projection)) return projection
   const request = shown(context, {

@@ -4,6 +4,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import { deriveSessionOperation, type ProducedResult } from '@omne-harness/session-contract'
 import { assistantMessage, evidence, memoryAccess } from '@omne-harness/session-contract/testing'
 import { jointCommandOf, joinsSession, type JointState } from '../src/joint-command.ts'
+import { sessionCaller } from '../src/testing/factory-values.ts'
 
 const access = memoryAccess('tester')
 const scope = { tenant: access.tenant, session: access.session }
@@ -66,6 +67,45 @@ describe('the Session command of a joint write', () => {
     expect(command(['b', 'a'], none, shown)).toMatchObject({
       ok: { input: { value: { inputs: ['b'] } } },
     })
+  })
+
+  it('the processing of a compaction that ended unadopted hands the session how it ended', () => {
+    const result = {
+      producer: { kind: 'compaction', task: 'task-1' },
+      version: '1',
+      delivery: null,
+      source: evidence('result'),
+    } as never
+    const ended = {
+      ending: 'failed',
+      calledFor: 'requested',
+      reason: 'the summarizer broke',
+    } as const
+    const processed = {
+      kind: 'processed',
+      result,
+      consumption: 'consumption-1' as never,
+      completion: evidence('completion'),
+    } as const
+    const told: CallerCommit = { ...processed, compaction: ended }
+    const written = (caller: CallerCommit) =>
+      Object.assign({}, write(null) as object, { caller }) as never
+    expect(sessionCaller(written(told), 'appendLoop')).toEqual(told)
+    expect(command(null, told)).toMatchObject({
+      ok: {
+        kind: 'endCompaction',
+        input: {
+          ...scope,
+          participation: { execution: 'execution-1', joint: 'processed', written: '3' },
+          ended,
+          completion: evidence('completion'),
+        },
+      },
+    })
+    // Without it the processing of a compaction result is not a matter of the session.
+    expect(sessionCaller(written(processed), 'appendLoop')).toEqual(none)
+    const kept = { ...processed, kind: 'custody', retained: evidence('kept') } as never
+    expect(sessionCaller(written(kept), 'appendLoop')).toEqual(none)
   })
 
   it('a write with nothing to deliver carries no command and does not join', () => {

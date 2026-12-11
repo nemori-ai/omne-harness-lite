@@ -156,7 +156,7 @@ const ASKING = new Map<string, Asking>(
       isCall(call) ? { kind: 'live', live: { act: 'end', call } } : NOT_A_CALL,
     chat: fields =>
       typeof fields['prompt'] === 'string' ? named('chat', fields) : 'prompt is not text',
-    decide: fields => named('decide', fields),
+    decide: decideRequest,
     generate: fields =>
       isRecord(fields['parameters'] ?? null)
         ? named('generate', fields)
@@ -173,6 +173,35 @@ const ASKING = new Map<string, Asking>(
         : 'reason is not text, or cause is not cannot-fit',
   }),
 )
+
+const QUESTION_NAME = /^[a-z][a-z0-9_]{0,63}$/u
+
+const isCheckEntry = ([key, text]: readonly [string, LoopData]): boolean =>
+  QUESTION_NAME.test(key) && typeof text === 'string' && text !== ''
+
+function checksProblem(checks: LoopData | undefined, question: string): string | null {
+  if (checks === undefined) return null
+  if (!isRecord(checks)) return 'checks is not a mapping of question names to instructions'
+  const entries = Object.entries(checks)
+  if (entries.length === 0 || !entries.every(isCheckEntry))
+    return 'checks is not a mapping of question names to instructions'
+  return Object.hasOwn(checks, question)
+    ? `checks cannot also use the question name "${question}"`
+    : null
+}
+
+function decideRequest(fields: LoopFields): LoopRequest | string {
+  const { model, name, instructions, checks } = fields
+  if (instructions !== undefined && typeof instructions !== 'string')
+    return 'instructions is not text'
+  if (name !== undefined && (typeof name !== 'string' || !QUESTION_NAME.test(name)))
+    return 'name is not a question name'
+  const problem = checksProblem(checks, typeof name === 'string' ? name : 'choice')
+  if (problem !== null) return problem
+  return model === undefined || model === null
+    ? { kind: 'named', command: 'decide', fields }
+    : named('decide', fields)
+}
 
 const named = (command: NamedCommand, fields: LoopFields): LoopRequest | string =>
   typeof fields['model'] === 'string' && fields['model'] !== ''

@@ -1,0 +1,134 @@
+[
+ {
+  "tag": "A_29caf6f_1_full_0",
+  "task": "29caf6f_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "full",
+  "d0": 7,
+  "dn": 1,
+  "rho": 0.6,
+  "outcome": "advanced",
+  "broke": 0
+ },
+ {
+  "tag": "A_29caf6f_1_full_1",
+  "task": "29caf6f_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "full",
+  "d0": 7,
+  "dn": 1,
+  "rho": 0.6,
+  "outcome": "advanced",
+  "broke": 0
+ },
+ {
+  "tag": "A_29caf6f_1_full_2",
+  "task": "29caf6f_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "full",
+  "d0": 7,
+  "dn": 1,
+  "rho": 0.6,
+  "outcome": "advanced",
+  "broke": 0
+ },
+ {
+  "tag": "A_29caf6f_1_names_0",
+  "task": "29caf6f_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "names",
+  "d0": 7,
+  "dn": 7,
+  "rho": 0.0,
+  "outcome": "stalled",
+  "broke": 0
+ },
+ {
+  "tag": "A_29caf6f_1_names_1",
+  "task": "29caf6f_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "names",
+  "d0": 7,
+  "dn": 2,
+  "rho": 0.5,
+  "outcome": "advanced",
+  "broke": 0
+ },
+ {
+  "tag": "A_29caf6f_1_names_2",
+  "task": "29caf6f_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "names",
+  "d0": 7,
+  "dn": 7,
+  "rho": 0.0,
+  "outcome": "stalled",
+  "broke": 0
+ },
+ {
+  "tag": "A_2a163ab_1_full_0",
+  "task": "2a163ab_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "full",
+  "d0": 5,
+  "dn": 5,
+  "rho": 0.0,
+  "outcome": "stalled",
+  "broke": 0
+ },
+ {
+  "tag": "A_2a163ab_1_full_1",
+  "task": "2a163ab_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "full",
+  "d0": 5,
+  "dn": 1,
+  "rho": 0.4,
+  "outcome": "advanced",
+  "broke": 0
+ },
+ {
+  "tag": "A_2a163ab_1_full_2",
+  "task": "2a163ab_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "full",
+  "d0": 5,
+  "dn": 4,
+  "rho": 0.1,
+  "outcome": "advanced",
+  "broke": 0
+ },
+ {
+  "tag": "A_2a163ab_1_names_0",
+  "task": "2a163ab_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "names",
+  "d0": 5,
+  "dn": 5,
+  "rho": 0.0,
+  "outcome": "stalled",
+  "broke": 0
+ },
+ {
+  "tag": "A_2a163ab_1_names_1",
+  "task": "2a163ab_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "names",
+  "d0": 5,
+  "dn": 5,
+  "rho": 0.0,
+  "outcome": "stalled",
+  "broke": 0
+ },
+ {
+  "tag": "A_2a163ab_1_names_2",
+  "task": "2a163ab_1",
+  "model": "anthropic/claude-haiku-5.5",
+  "arm": "names",
+  "d0": 5,
+  "dn": 5,
+  "rho": 0.0,
+  "outcome": "stalled",
+  "broke": 0
+ }
+]

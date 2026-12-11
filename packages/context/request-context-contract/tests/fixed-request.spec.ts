@@ -63,6 +63,45 @@ describe('FixedRequestRecord format', () => {
     ).toEqual(refused('target'))
   })
 
+  it('tells the route, the parameters and the window its request went out with, and reads a record written before it told them', async () => {
+    const value = await recordOf()
+    expect(value.coverage.model.sent).toEqual({ route: 'route', parameters: [], window: '1000' })
+    const { sent: _sent, ...older } = value.coverage.model
+    const before = { ...value, coverage: { ...value.coverage, model: older } }
+    expect(decodeFixedRequestRecord(stored(before))).toEqual({ ok: before })
+    const withSent = (sent: unknown) => ({
+      ...stored(value),
+      coverage: { ...value.coverage, model: { ...value.coverage.model, sent } },
+    })
+    const effort = { kind: 'reasoning-effort', value: 'low' }
+    expect(
+      decodeFixedRequestRecord(withSent({ route: 'r', parameters: [effort], window: '9' })),
+    ).toMatchObject({ ok: { coverage: { model: { sent: { parameters: [effort] } } } } })
+    for (const wrong of [
+      null,
+      { route: '', parameters: [], window: '1000' },
+      { route: ['r'], parameters: [], window: '1000' },
+      { route: 'r', parameters: [], window: '0' },
+      { route: 'r', parameters: [], window: 'x12' },
+      { route: 'r', parameters: [], window: '12x' },
+      { route: 'r', parameters: [], window: 1000 },
+      { route: 'r', parameters: [{ kind: 'no-such-parameter' }], window: '1000' },
+      { route: 'r', window: '1000' },
+    ])
+      expect(decodeFixedRequestRecord(withSent(wrong))).toEqual(refused('coverage'))
+  })
+
+  it('tells the parameters as they were applied, not how they came to be chosen', async () => {
+    const f = fixture()
+    const supplier = f.input.selection.profile.definition.suppliers[0].adoption
+    const applied = { kind: 'temperature', value: 0.5 } as const
+    const parameters = [{ supplier, applied, origin: { kind: 'default', source: supplier } }]
+    const selection = { ...f.input.selection, parameters }
+    const result = await assemble({ ...f.input, selection } as never, f.ports, f.policies)
+    if (result.kind !== 'candidate-before-extension') throw new Error(result.kind)
+    expect(result.candidate.coverage.model.sent?.parameters).toEqual([applied])
+  })
+
   it('keeps the digest of the last history row exactly when the history has an upper row', async () => {
     const value = stored(await recordOf())
     const coverage = value['coverage'] as Record<string, unknown>

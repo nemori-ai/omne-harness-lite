@@ -47,7 +47,7 @@
 
 1. **已在本程落进正式规格与源码的五项系统根治**：
    - `pi-ai-transport` 新增纯数据项 `WireProfile.reminderTag`，`minimax/minimax-m4` 升到修订 3（用 `<system-reminder>` 包裹并以 `user` 角色发送），根治无真人发言开场的定时作业 HTTP 400；
-   - `agent-contract` 把 `AgentDefinition` 节点上限 `DEFINITION_LIMITS.maxItems` 放宽到 `250`（保留扩展批的 `200` 上限不变）；
+   - `agent-contract` 把声明节点上限 `DECLARATION_LIMITS.maxItems` 放宽到 `250`（已由 [#2269](https://github.com/nemori-ai/omne-harness-lite/pull/2269) 合入轨道）；
    - `harness-server` 用 `createSessionBlockPlugin`（Runtime Context / DI）供给 `session.recent-tool-calls` 块，零反向耦合提供最近 12 条已结算工具调用编号，并同步更新官方 `examiner` 提示词直接读该块；
    - 有人值守目标处于 `active` 时自动切到 `unattendedLoopGraph` 并关掉 `person-answers`（`Ask`），保留人的消息输入与面板操作，续轮与压缩提醒补上 `progressSummary`；
    - `schedule-session` 在保存前核验新会话定义、工作区引用与已有会话可用性，并在周期作业新一期启动时经 `Wake.priorContext` 随 `goal.start` 幂等带上上一期未合上的差距与阻碍。

@@ -9,6 +9,7 @@ import {
   mediaIndexKey,
   mediaStoresKey,
 } from '@omne-harness/media-cordis-contract/cordis'
+import { detectMediaType } from './detect.ts'
 import { createMedia, type MediaConfig } from './index.ts'
 
 export type MediaPluginClass = {
@@ -18,7 +19,14 @@ export type MediaPluginClass = {
 
 /** The custody over the ports of the tree. The stores are read at each call; an operation cut short is one a crash leaves. */
 export function createMediaPlugin(
-  input: Readonly<{ config: MediaConfig; writeTo: string; timer: MediaTimer; clock: MediaClock }>,
+  input: Readonly<{
+    config: MediaConfig
+    writeTo: string
+    timer: MediaTimer
+    clock: MediaClock
+    /** Stands in for the detector over `file-type`; a test hands one that knows its short bytes. */
+    detect?: (bytes: Uint8Array) => Promise<string | null>
+  }>,
 ): MediaPluginClass {
   return class MediaProvider extends MediaService {
     static readonly inject = [mediaStoresKey, mediaIndexKey, mediaImageKey]
@@ -38,6 +46,7 @@ export function createMediaPlugin(
         writeTo: input.writeTo,
         index: ctx.mediaIndex,
         image: ctx.mediaImage,
+        detect: input.detect ?? detectMediaType,
         clock: input.clock,
         timer: input.timer,
         maintenance: tenant =>

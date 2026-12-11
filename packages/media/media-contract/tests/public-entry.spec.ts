@@ -1,22 +1,22 @@
 import { expect, it } from 'vitest'
 import {
-  KNOWN_MEDIA_TYPES,
+  ACCEPTED_MEDIA_TYPES,
+  acceptsMediaType,
   digestText,
   isMediaKey,
   modalityOf,
-  sniffMediaType,
   wavFacts,
 } from '@omne-harness/media-contract'
 
-const head = (...bytes: number[]): Uint8Array =>
-  new Uint8Array([...bytes, ...Array.from({ length: 16 }, () => 0)])
 const ascii = (text: string): number[] => Array.from(text, character => character.charCodeAt(0))
 
 it('exports the pure functions of the contract', async () => {
   const root = (await import('@omne-harness/media-contract')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
-    'KNOWN_MEDIA_TYPES',
+    'ACCEPTED_MEDIA_TYPES',
+    'MEASURED_IMAGE_TYPES',
     'REPRESENTATION_OWNER',
+    'acceptsMediaType',
     'declarationProblem',
     'definitionNamesOf',
     'digestText',
@@ -30,31 +30,42 @@ it('exports the pure functions of the contract', async () => {
     'modalityOf',
     'mp3Facts',
     'representationHolder',
-    'sniffMediaType',
     'wavFacts',
   ])
 })
 
 it.each([
-  ['image/png', head(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)],
-  ['image/jpeg', head(0xff, 0xd8, 0xff, 0xe0)],
-  ['image/webp', head(...ascii('RIFF'), 1, 2, 3, 4, ...ascii('WEBP'))],
-  ['audio/wav', head(...ascii('RIFF'), 1, 2, 3, 4, ...ascii('WAVE'))],
-  ['application/pdf', head(...ascii('%PDF-1.7'))],
-])('sniffs %s from its first bytes', (mediaType, bytes) => {
-  expect(sniffMediaType(bytes)).toBe(mediaType)
-  expect(KNOWN_MEDIA_TYPES).toContain(mediaType)
+  'image/png',
+  'image/gif',
+  'image/heic',
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'audio/wav',
+  'audio/mpeg',
+  'application/pdf',
+  'text/markdown',
+  'application/octet-stream',
+])('takes in %s', mediaType => {
+  expect(acceptsMediaType(mediaType)).toBe(true)
 })
 
-it('sniffs nothing from bytes of no known type, a RIFF of another form, or too few bytes', () => {
-  expect(sniffMediaType(head(...ascii('plain text')))).toBeNull()
-  expect(sniffMediaType(head(...ascii('GIF89a')))).toBeNull()
-  expect(sniffMediaType(head(...ascii('ID3'), 4))).toBe('audio/mpeg')
-  expect(sniffMediaType(head(...ascii('RIFF'), 1, 2, 3, 4, ...ascii('AVI ')))).toBeNull()
-  expect(sniffMediaType(head(...ascii('RIFX'), 1, 2, 3, 4, ...ascii('WAVE')))).toBeNull()
-  expect(sniffMediaType(head(...ascii('RIFX'), 1, 2, 3, 4, ...ascii('WEBP')))).toBeNull()
-  expect(sniffMediaType(new Uint8Array([0x89, 0x50]))).toBeNull()
-  expect(sniffMediaType(new Uint8Array())).toBeNull()
+it.each([
+  'audio/x-m4a',
+  'application/zip',
+  'image/',
+  'image/*',
+  'video/../x',
+  'Image/PNG',
+  'image',
+])('does not take in %s', mediaType => {
+  expect(acceptsMediaType(mediaType)).toBe(false)
+})
+
+it('names whole families of pictures and videos, and each audio by name', () => {
+  expect(ACCEPTED_MEDIA_TYPES).toContain('image/*')
+  expect(ACCEPTED_MEDIA_TYPES).toContain('video/*')
+  expect(ACCEPTED_MEDIA_TYPES).not.toContain('audio/*')
 })
 
 it('puts a media type in its modality', () => {

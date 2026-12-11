@@ -125,6 +125,60 @@ describe('the two layers of a request that continues another', () => {
     expect(w.keptTexts.size).toBe(2)
   })
 
+  it('are the frame of a summary request made before they change: it continues the request before, not the one to come', async () => {
+    const rewritten = { ...RULES, text: '# Rules, said otherwise' }
+    const { w } = await liveWorld({ '1': [ROLE, RULES], '2': [ROLE, rewritten] })
+    const first = await sent(w, ['Files'], { definition: coding('1') })
+    w.adoptState(first.state)
+    // A person asked to compact, and the definition reads otherwise since the request before.
+    const asked = {
+      ...w.conditions,
+      bindings: [binding('Files')],
+      compactionRequested: true as const,
+    }
+    const needs = await w.requests.prepare(
+      w.prepareInput({ conditions: asked, definition: coding('2') }),
+    )
+    if (!('ok' in needs) || needs.ok.kind !== 'needs-compaction')
+      throw new Error(`no compaction: ${JSON.stringify(needs).slice(0, 300)}`)
+    const frame = w.frozen.at(-1)?.frame
+    expect(frame).toEqual({ system: first.system, tools: first.tools })
+    expect(JSON.stringify(frame)).not.toContain('said otherwise')
+    expect(JSON.stringify(w.candidates.at(-1)?.assembled.system)).toContain('said otherwise')
+  })
+
+  it('are the frame of a summary request made before a tool they hold is bound otherwise: the tools declared are still the ones before', async () => {
+    const { w, live } = await liveWorld()
+    const first = await sent(w, ['Files'])
+    w.adoptState(first.state)
+    live.set('Files', tool('Files', 'Reads a file, said otherwise.'))
+    const rebound = { ...binding('Files'), revision: '9.9.9' }
+    const asked = { ...w.conditions, bindings: [rebound], compactionRequested: true as const }
+    const needs = await w.requests.prepare(w.prepareInput({ conditions: asked }))
+    if (!('ok' in needs) || needs.ok.kind !== 'needs-compaction')
+      throw new Error(`no compaction: ${JSON.stringify(needs).slice(0, 300)}`)
+    const frame = w.frozen.at(-1)?.frame
+    expect(frame).toEqual({ system: first.system, tools: first.tools })
+    expect(w.candidates.at(-1)?.assembled.tools).not.toEqual(first.tools)
+  })
+
+  it('leave the frame of a summary request to the candidate where the beginning stays as it was', async () => {
+    const { w } = await liveWorld({ '1': [ROLE, RULES] })
+    const first = await sent(w, ['Files'], { definition: coding('1') })
+    w.adoptState(first.state)
+    const asked = {
+      ...w.conditions,
+      bindings: [binding('Files')],
+      compactionRequested: true as const,
+    }
+    const needs = await w.requests.prepare(
+      w.prepareInput({ conditions: asked, definition: coding('1') }),
+    )
+    if (!('ok' in needs) || needs.ok.kind !== 'needs-compaction') throw new Error('no compaction')
+    const candidate = w.candidates.at(-1)?.assembled
+    expect(w.frozen.at(-1)?.frame).toEqual({ system: candidate?.system, tools: candidate?.tools })
+  })
+
   it('are computed anew once a tool they hold is bound otherwise, and kept under another digest', async () => {
     const { w, live } = await liveWorld()
     const first = await sent(w, ['Files'])

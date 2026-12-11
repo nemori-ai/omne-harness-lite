@@ -175,6 +175,7 @@ test('the operations are exactly the thirty-two of session/v1', () => {
     | 'archive-session'
     | 'unarchive-session'
     | 'reload-session'
+    | 'compact-session'
     | 'cancel-run'
     | 'stop-call'
     | 'retry-run'

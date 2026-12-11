@@ -24,6 +24,10 @@ export type CompactionCommitState = Pick<
   'tenant' | 'session' | 'lifecycle' | 'run' | 'revision' | 'source' | 'interpreter'
 >
 
+export const COMPACTION_COMMIT_CLEARS = [
+  'compactionRequest',
+] as const satisfies readonly (keyof WorkSnapshot)[]
+
 export function decideCompactionCommit(
   state: CompactionCommitState,
   command: Extract<SessionCommand, { kind: 'commitDerived' }>,

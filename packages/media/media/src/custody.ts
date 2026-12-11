@@ -1,7 +1,7 @@
 import { fail, succeed } from '@omne-harness/operation-result'
-import { KNOWN_MEDIA_TYPES, modalityOf, type Custody } from '@omne-harness/media-contract'
+import { acceptsMediaType, modalityOf, type Custody } from '@omne-harness/media-contract'
 import { tenantText, unavailable, writeFailure, type MediaDependencies } from './deps.ts'
-import type { Objects } from './objects.ts'
+import { UNTYPED, type Objects } from './objects.ts'
 
 const invalidReference = fail({ kind: 'invalid-reference' } as const)
 
@@ -23,10 +23,17 @@ export function createCustody(deps: MediaDependencies, objects: Objects): Custod
   return {
     async put(input) {
       const tenant = tenantText(input.tenant)
-      if (!KNOWN_MEDIA_TYPES.includes(input.mediaType)) return fail({ kind: 'unsupported-type' })
+      if (!acceptsMediaType(input.mediaType)) return fail({ kind: 'unsupported-type' })
       const limit = config.maxBytes[modalityOf(input.mediaType)]
       const bytes = await within(input.bytes, limit)
       if (bytes === null) return fail({ kind: 'too-large', limit })
+      if (input.mediaType === UNTYPED)
+        return objects.keep({
+          tenant,
+          bytes,
+          holder: input.holder,
+          ...(await objects.recognized(bytes)),
+        })
       const measured = await objects.measure(input.mediaType, bytes)
       if ('failure' in measured) return measured
       return objects.keep({

@@ -35,7 +35,7 @@ import { combinationManifest, manifestDigest, type SqlStorage } from '@omne-harn
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { ownsSystemOf } from '../../unit-gate.ts'
 import { epochMillisOf } from '../../entry/session-clock.ts'
-import { instantTextOf } from '../../entry/time.ts'
+import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import {
   tenantIndependentSettingsKey,
@@ -43,7 +43,7 @@ import {
 } from '../governance/independent-settings-service.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { CALENDAR_DOMAIN, CALENDAR_PARTICIPANTS, calendarAuthority } from './authority.ts'
-import { calendarContext } from './context.ts'
+import { calendarContext, supplyRiskWatch } from './context.ts'
 import { calendarEntries } from './entries.ts'
 import {
   CALENDAR_OWNER,
@@ -175,7 +175,6 @@ export const calendarRow = defineRow({
       ctx
         .logger('calendar')
         .warn(`calendar seed import answered ${imported.error.code}: ${imported.error.message}`)
-    const supplyKey = provideCalendarSupply(ctx, supply, rowConfig, ownsSystemOf(storage))
     const projection = healthProjection(supply)
     const catalog = shippedCalendarSupplyPolicies.map(
       ({ calendarId, timezone, semanticBoundary }) => ({
@@ -183,6 +182,22 @@ export const calendarRow = defineRow({
         timezone: timezoneSchema.parse(timezone),
         semanticBoundary,
       }),
+    )
+    const risks = supplyRiskWatch(
+      ctx,
+      runTimeOf(ctx),
+      projection,
+      catalog.map(entry => entry.calendarId),
+      rowConfig.supplyRetryMs,
+    )
+    ctx.effect(() => risks.stop, 'calendar.supply-risk-watch')
+    risks.wake()
+    const supplyKey = provideCalendarSupply(
+      ctx,
+      supply,
+      rowConfig,
+      ownsSystemOf(storage),
+      risks.wake,
     )
     const queries = createCalendarQueries({
       repository: stores.repository,

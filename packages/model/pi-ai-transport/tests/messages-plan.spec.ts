@@ -109,6 +109,36 @@ describe('rules.plan', () => {
   })
 })
 
+describe('rules.plan: what ends with the reply of the model', () => {
+  const record = messagesRecord()
+  const ended = fixedRequest(record, {
+    messages: [
+      message('u1', 'user', [textBlock('b1', 'go')]),
+      message('a1', 'assistant', [textBlock('b2', 'done')]),
+    ],
+  })
+  const planned = (unfinished: boolean) =>
+    bind(record).rules.plan({
+      profile: profileOf(record),
+      supplier: ended.suppliers[0],
+      assembled: assembledOf(ended),
+      ...(unfinished ? { unfinished: true as const } : {}),
+    })
+
+  it('is refused as a request, where the model does not accept one that ends so', () => {
+    expect(planned(false)).toEqual({
+      failure: { kind: 'unsupported', field: '/messages/1', adapter: supplierOf(record).adoption },
+    })
+  })
+
+  it('is measured when it is declared unfinished: more follows before a request is made of it', () => {
+    const outcome = planned(true)
+    if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome.failure))
+    expect(outcome.ok.representation).toMatchObject({ kind: 'materialized', media: [] })
+    expect(Number(Reflect.get(outcome.ok.representation, 'requestBytes'))).toBeGreaterThan(0)
+  })
+})
+
 describe('tools.convertToModelPayload', () => {
   it('writes a tool as its name, description and object schema', () => {
     const record = messagesRecord()

@@ -114,6 +114,20 @@ const isSummary = (request: Request): boolean => request.account.purpose === 'su
 const atOf = (chain: string, index: number): string =>
   `${chain === MAIN ? '' : `${chain} `}request ${String(index + 1)}`
 
+/** What a scenario made happen is of the main loop: where a summary came first, it names the request after the summary. */
+export function madeOf(
+  events: Readonly<Record<number, Event>>,
+  requests: readonly Pick<Accounted, 'account'>[],
+): Readonly<Record<number, Event>> {
+  const made: Record<number, Event> = {}
+  for (const [at, event] of Object.entries(events)) {
+    let index = Number(at)
+    while (requests[index] !== undefined && isSummary(requests[index] as Request)) index += 1
+    made[index] = event
+  }
+  return made
+}
+
 /**
  * How each request of a chain stands to the one before it: what the scenario made happen, or else what the
  * requests themselves tell. A summary writes nothing: what it left is what the request before it left.
@@ -123,6 +137,7 @@ function placedOf(
   requests: readonly Accounted[],
   continued: Sent | null,
 ): readonly Placed[] {
+  const made = madeOf(chain.events, requests)
   return requests.map((request, index) => {
     const before = requests[index - 1]
     const from = before?.sent ?? continued
@@ -132,7 +147,7 @@ function placedOf(
         : before !== undefined && isSummary(before) && !isSummary(request)
           ? 'rewritten'
           : 'extends'
-    const event = chain.events[index] ?? told
+    const event = made[index] ?? told
     return {
       at: atOf(chain.name, index),
       request,
@@ -440,6 +455,10 @@ export type Scenario = Readonly<{
   definition?: string
   /** The most bytes a model request may be in the lab it runs in, where that is not the limit of the release. */
   requestBytes?: string
+  /** The share of its window the call before must have reached for a compaction to come before a prefix that must change, where that is not the default of the release. */
+  reloadShare?: string
+  /** The share of the window of the model at which a compaction is due in the lab it runs in, where that is not the one of the suite. */
+  trigger?: string
   /** What is done as the tenant before the session is opened. */
   setup?: readonly (Command | Files)[]
   /** A file, by its path from its directory, that is there once it was walked, where no count would tell that it was not. */
@@ -553,6 +572,11 @@ const RELOAD: Command = { kind: 'command', args: ['reload-session'], makes: 'sys
 const PLAIN: Round = { kind: 'round', shape: { steps: [] } }
 const plain = (count: number): Round[] => Array.from({ length: count }, () => PLAIN)
 const SMALL_REQUESTS = '262144'
+// The default compaction keeps 16 of 100 of the window: a history has something to summarize past that. Seven long
+// rounds hold about 20 of 100, which is where a compaction is due in the lab of the suite, so the scenarios with such
+// a history run in a lab of their own, where it is due at 60 and comes before a reload from 10.
+const LONG_ROUNDS = 7
+const LONG_HISTORY = { reloadShare: '10', trigger: '60' } as const
 const IMAGE_BYTES = 30_000
 
 const REVIEWER = 'reviewer'
@@ -679,8 +703,7 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   {
     name: 'model switch',
     // Another model is another receiver: its first request continues nothing, and what the model before left
-    // is neither read nor lost. Once a change of the beginning compacts first (C19 of #2160) and the session is
-    // long enough, a summary request to the model before comes in between.
+    // is neither read nor lost. These rounds are under the share that calls for a compaction first.
     acts: [
       round(LISTING),
       { kind: 'command', args: ['select-model', '--model', OTHER_MODEL], makes: 'first' },
@@ -830,12 +853,24 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   },
   {
     name: 'reload over a long history',
-    // Today the whole history is written again after the reload. Once a change of the beginning compacts first
-    // (C18 and C20 of #2160) and the share that calls for it is set under what these rounds hold, a summary
-    // request comes in between and reads everything; the request after it writes only what the compaction left.
+    // A change of the beginning compacts first where the call before used the share of its window that calls for
+    // it (C18 and C20 of #2160). A summary request comes in between, under the instructions as they were, and reads
+    // everything; the request after it writes only what the compaction left.
     definition: REVIEWER,
+    ...LONG_HISTORY,
     setup: defined('first', TOOLS, null),
-    acts: [...long(3), ...defined('second', TOOLS, null), RELOAD, ...plain(2)],
+    acts: [...long(LONG_ROUNDS), ...defined('second', TOOLS, null), RELOAD, ...plain(2)],
+    reaches: [SUMMARY_LABEL, LABELS['system-changed']],
+    reasons: ['compaction'],
+  },
+  {
+    name: 'reload over a long history, under the share',
+    // The same walk where the share before a reload is the default of the release, 40 of 100: these rounds are
+    // under it, nothing is compacted first, and the request after the reload writes the whole history again.
+    definition: REVIEWER,
+    trigger: LONG_HISTORY.trigger,
+    setup: defined('first', TOOLS, null),
+    acts: [...long(LONG_ROUNDS), ...defined('second', TOOLS, null), RELOAD, ...plain(2)],
     reaches: [LABELS['system-changed']],
     reasons: ['system-prompt'],
   },
@@ -852,16 +887,31 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   },
   {
     name: 'manual compaction',
-    // Today a person cannot ask for a compaction: `/compact` is no command, the input is refused where it is
-    // taken in, and the request after it extends the one before. Once `/compact` is a command (C16 of #2160)
-    // the input is taken, a summary request reads everything, and the request after it is the first after a
-    // compaction: this scenario then stops at the status of its command, and takes its acts from that slice.
+    // A person asks for a compaction while no run goes on (C16 of #2160): a run that only compacts is opened,
+    // its summary request reads everything, and the request of the round after is the first after a compaction.
+    // The model of the tier takes no request that ends with its own reply, as the history of that run does.
+    ...LONG_HISTORY,
     acts: [
-      ...long(3),
-      { kind: 'command', args: ['send-input', '--text', '/compact'], ends: 3, makes: null },
+      ...long(LONG_ROUNDS),
+      { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
       PLAIN,
     ],
-    reaches: [],
+    reaches: [SUMMARY_LABEL],
+    reasons: ['compaction'],
+  },
+  {
+    name: 'model switch over a long history',
+    // A change of the model compacts first as a reload does (C19 of #2160). The summary request goes to the model
+    // before and reads everything that model holds; a summary sent to the model after would read nothing, as each
+    // model has a cache of its own. The first request to the model after writes only what the compaction left.
+    ...LONG_HISTORY,
+    acts: [
+      ...long(LONG_ROUNDS),
+      { kind: 'command', args: ['select-model', '--model', OTHER_MODEL], makes: 'first' },
+      PLAIN,
+      PLAIN,
+    ],
+    reaches: [SUMMARY_LABEL],
     reasons: [],
   },
   {
@@ -952,9 +1002,13 @@ type Tier = Readonly<{ scenarios: readonly Scenario[]; model?: string }>
 // the simulation of that was measured against no upstream. Its tier walks the two scenarios that need no more
 // of the simulation than the longest beginning two requests share.
 const AUTOMATIC = ['extension', 'compaction']
-// With every scenario the short tier ran past four minutes. These two walk to no reason another scenario of
+// With every scenario the short tier ran past four minutes. These walk to no reason another scenario of
 // the short tier does not walk to, and are the slowest of those that do not: the full tier keeps them.
-const FULL_ONLY = ['reload over a long history', 'three dispatched at once']
+const FULL_ONLY = [
+  'reload over a long history',
+  'reload over a long history, under the share',
+  'three dispatched at once',
+]
 const TIERS: Readonly<Record<string, Tier>> = {
   short: {
     scenarios: scenariosOf(2, 12).filter(scenario => !FULL_ONLY.includes(scenario.name)),
@@ -1367,14 +1421,30 @@ const FILES: Walk['files'] = {
   exists: existsSync,
 }
 
+type LabOf = Readonly<{
+  requestBytes: string | undefined
+  reloadShare?: string
+  trigger?: string
+  scenarios: readonly Scenario[]
+}>
+
 /** The scenarios that run in one lab: those that ask the same of it, in the order of the tier. */
-export function labsOf(
-  scenarios: readonly Scenario[],
-): readonly Readonly<{ requestBytes: string | undefined; scenarios: readonly Scenario[] }>[] {
-  const labs = new Map<string | undefined, Scenario[]>()
-  for (const scenario of scenarios)
-    labs.set(scenario.requestBytes, [...(labs.get(scenario.requestBytes) ?? []), scenario])
-  return [...labs].map(([requestBytes, held]) => ({ requestBytes, scenarios: held }))
+export function labsOf(scenarios: readonly Scenario[]): readonly LabOf[] {
+  const labs = new Map<string, { -readonly [K in keyof LabOf]: LabOf[K] }>()
+  for (const scenario of scenarios) {
+    const { requestBytes, reloadShare, trigger } = scenario
+    const key = JSON.stringify([requestBytes ?? null, reloadShare ?? null, trigger ?? null])
+    const held = labs.get(key)
+    if (held === undefined)
+      labs.set(key, {
+        requestBytes,
+        ...(reloadShare === undefined ? {} : { reloadShare }),
+        ...(trigger === undefined ? {} : { trigger }),
+        scenarios: [scenario],
+      })
+    else held.scenarios = [...held.scenarios, scenario]
+  }
+  return [...labs.values()]
 }
 
 async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Promise<CacheRun> {
@@ -1394,9 +1464,10 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
       root: place.root,
       directory,
       script: { ...script, cache: true },
-      compactionTrigger: TRIGGER,
+      compactionTrigger: held.trigger ?? TRIGGER,
       ...(model === undefined ? {} : { examinerModel: model }),
       ...(held.requestBytes === undefined ? {} : { requestBytes: held.requestBytes }),
+      ...(held.reloadShare === undefined ? {} : { reloadShare: held.reloadShare }),
     })
     try {
       const client = clientOf({ root: place.root, directory, server: lab.server })
@@ -1473,7 +1544,7 @@ export const CACHE: Suite = {
     `The model of the tiers short and full is ${MODEL} on the Messages engine, whose requests carry cache marks. The tier automatic runs on the default model of the release, whose upstream caches by itself: what such an upstream reads was measured against none, so that tier gates only what was lost for no reason given and whether each request began with the one it continues.`,
     `A token is four bytes of a block of the request. The product tells the model where it runs, so the lab of this suite runs in a directory whose path is ${String(PLACE_LENGTH)} bytes wherever the checkout lies, and the counts do not move with it. They were not compared between kinds of machine.`,
     `The relative cost is the tokens of every request priced over an input token that is not cached (read ${String(PRICES.read)}, written ${String(PRICES.written)}; ${PRICES.from}). It gates nothing.`,
-    'A compaction is due at a fifth of the window of the model, and each scenario begins two hours after the one before, past the lifetime of every entry.',
+    'A compaction is due at a fifth of the window of the model, and each scenario begins two hours after the one before, past the lifetime of every entry. The scenarios with a long history run in labs of their own, where a compaction is due at three fifths of the window: the default compaction keeps 16 of 100 of the window, and a shorter history leaves it nothing to summarize. In one of those labs a compaction comes before a reload from a tenth of the window; in the other from the default of the release, two fifths, which the history does not reach.',
     `The scenario that leaves an image out runs in a lab of its own, where a model request may be ${SMALL_REQUESTS} bytes at most: under the limit of the release no short run reaches it.`,
   ],
   plan: name => ({
@@ -1486,6 +1557,8 @@ export const CACHE: Suite = {
           name: scenario.name,
           ...(scenario.definition === undefined ? {} : { definition: scenario.definition }),
           ...(scenario.requestBytes === undefined ? {} : { requestBytes: scenario.requestBytes }),
+          ...(scenario.reloadShare === undefined ? {} : { reloadShare: scenario.reloadShare }),
+          ...(scenario.trigger === undefined ? {} : { trigger: scenario.trigger }),
           ...(scenario.setup === undefined ? {} : { setup: scenario.setup.map(described) }),
           ...(scenario.leaves === undefined ? {} : { leaves: scenario.leaves }),
           acts: scenario.acts.map(described),

@@ -21,6 +21,7 @@ import {
   createAgentRequests,
   createContextMaterials,
   absentToolLookup,
+  type AgentRequestsOptions,
   type ContextMeasure,
   type DefinitionSource,
   toolsSourceOf,
@@ -76,6 +77,7 @@ import {
   type AssemblyFixture,
   type MemoryAdoptedSource,
   type MeterScript,
+  type PreparationScript,
 } from '@omne-harness/request-context-contract/testing'
 import type { ContextHolderParts } from '@omne-harness/request-context-cordis-contract'
 import type {} from '@omne-harness/runtime-context-contract'
@@ -161,6 +163,10 @@ export type WorldOptions = Readonly<{
   capacity?: number
   measure?: ContextMeasure
   operations?: (real: AssemblyOperations<string>) => AssemblyOperations<string>
+  /** How the route of a model before resolves; without it no route does. */
+  models?: NonNullable<AgentRequestsOptions<string>['models']>
+  /** What Model tells of the entry a call left; without it nothing of any call reads. */
+  continued?: PreparationScript['continued']
 }>
 
 export type World = Awaited<ReturnType<typeof createWorld>>
@@ -228,9 +234,12 @@ export async function createWorld(options: WorldOptions = {}) {
       compaction: createDefaultCompactionPolicy(),
       representation: createDefaultRepresentationPolicy(),
     },
-    ...(options.meter === undefined
-      ? {}
-      : { preparation: { meter: createScriptedInputMeter(countingBasis, options.meter) } }),
+    preparation: {
+      ...(options.meter === undefined
+        ? {}
+        : { meter: createScriptedInputMeter(countingBasis, options.meter) }),
+      ...(options.continued === undefined ? {} : { continued: options.continued }),
+    },
   })
   const access: Access<string> = { principal: 'ada', tenant }
   const counts = {
@@ -396,6 +405,7 @@ export async function createWorld(options: WorldOptions = {}) {
     compactionInputs,
     ...(options.definitions === undefined ? {} : { definitions: options.definitions }),
     ...(options.measure === undefined ? {} : { measure: options.measure }),
+    ...(options.models === undefined ? {} : { models: options.models }),
   })
 
   const selection: SelectedModel = {

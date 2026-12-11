@@ -137,6 +137,8 @@ export {
 } from './identity.ts'
 export type * from './evaluation.ts'
 export type * from './compaction.ts'
+export type * from './compaction-ending.ts'
+export { compactionDisposition } from './compaction-ending.ts'
 export {
   COMPACTION_FAILURES,
   compactionGeneration,

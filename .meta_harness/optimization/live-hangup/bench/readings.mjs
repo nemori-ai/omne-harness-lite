@@ -15,25 +15,37 @@ const asRows = names =>
     .map(call => ({ set: call.round, call, override: null, extra: decisionsOf(call) }))
 export const LEGACY475 = [...calls, ...asRows(['mtona', 'mtonb', 'mtdone'])]
 export const M10TUNE = asRows(['m10tune'])
+export const M10FRESH_R1 = asRows(['m10fresh'])
 export const M10TUNE_R03 = asRows(['m10tune_r03']).map(r => ({
   ...r,
   set: 'm10tune',
   call: { ...r.call, id: r.call.id.replace(/^m10tune_r03:/u, 'm10tune:') },
 }))
-export const TUNING = [...LEGACY475, ...M10TUNE]
+export const M10TUNE_R05 = asRows(['m10tune_r05']).map(r => ({
+  ...r,
+  set: 'm10tune',
+  call: { ...r.call, id: r.call.id.replace(/^m10tune_r05:/u, 'm10tune:') },
+}))
+export const TUNING535 = [...LEGACY475, ...M10TUNE]
+export const TUNING = [...LEGACY475, ...M10TUNE, ...M10FRESH_R1]
 export const HOLDOUT = asRows(['m10hold'])
-export const FRESH = asRows(['m10fresh'])
+export const FRESH = MANIFEST.sets.m10fresh2 ? asRows(['m10fresh2']) : []
 export const SPLITS = {
   tuning: TUNING,
+  tuning535: TUNING535,
   holdout: HOLDOUT,
   fresh: FRESH,
+  m10fresh_r1: M10FRESH_R1,
   legacy475: LEGACY475,
   m10tune: M10TUNE,
   m10tune_r03: M10TUNE_R03,
+  m10tune_r05: M10TUNE_R05,
 }
 export const ALL = TUNING
 
 const byId = new Map([...TUNING, ...HOLDOUT, ...FRESH].map(c => [c.call.id, c]))
+const ROW_OF = new WeakMap()
+const rowOf = o => ROW_OF.get(o) ?? byId.get(o.call)
 const DIFF_CACHE = new Map()
 const diffDocOf = (file = 'difficulty.json') => {
   if (!DIFF_CACHE.has(file)) DIFF_CACHE.set(file, JSON.parse(dataFile(file).toString('utf8')))
@@ -54,12 +66,18 @@ export const registerRows = rows => {
 export const outcomesOf = (rule, target = 'tuning') => {
   const list = Array.isArray(target) ? registerRows(target) : SPLITS[target]
   if (!list) throw new Error(`unknown split ${String(target)}`)
-  return outcomes(prepare(rule.seg, list), rule.policy)
+  const rowsById = new Map(list.map(r => [r.call.id, r]))
+  return outcomes(prepare(rule.seg, list), rule.policy).map(o => {
+    const row = rowsById.get(o.call)
+    if (row !== undefined) ROW_OF.set(o, row)
+    return o
+  })
 }
 
-export const langOf = o => byId.get(o.call).call.run.call.lang
-export const kindOf = o => (byId.get(o.call).call.run.call.after === undefined ? 'single' : 'multi')
-export const userClassOf = o => byId.get(o.call).call.run.call.userClass ?? 'human'
+export const langOf = o => rowOf(o).call.run.call.lang
+export const kindOf = o =>
+  rowOf(o).call.run.call.kind ?? (rowOf(o).call.run.call.after === undefined ? 'single' : 'multi')
+export const userClassOf = o => rowOf(o).call.run.call.userClass ?? 'human'
 export const difficultyOf = (o, file = 'difficulty.json') =>
   diffDocOf(typeof file === 'string' ? file : 'difficulty.json').calls[o.call]?.level ?? 'ungraded'
 export const lowDiscOf = (o, file = 'difficulty.json') =>
@@ -67,7 +85,7 @@ export const lowDiscOf = (o, file = 'difficulty.json') =>
     diffDocOf(typeof file === 'string' ? file : 'difficulty.json').calls[o.call]?.lowDiscrimination,
   )
 export const familyOf = o => {
-  const row = byId.get(o.call)
+  const row = rowOf(o)
   if (row.call.run.call.family) return row.call.run.call.family
   if (kindOf(o) === 'multi')
     return `mt:${o.call.split(':')[1].replace(/^mt-/u, '').replace(/-\d+$/u, '')}`
@@ -78,7 +96,7 @@ const OLD = new Set(['recorded', 'mtdev', 'mtheld', 'mtfresh'])
 export const instructionsOf = o => (OLD.has(o.set) ? 'old' : 'new')
 
 export function callResourceOf(o, rule = ANCHOR) {
-  const row = byId.get(o.call)
+  const row = rowOf(o)
   const run = row.call.run
   const cutoff = o.hangT ?? Infinity
   if (typeof rule?.policy?.callTokens === 'function') return rule.policy.callTokens(row, o)
@@ -129,7 +147,7 @@ function replyLatenciesOf(rows) {
 
 export function family(outs, rule = ANCHOR) {
   const s = score(outs)
-  const rows = outs.map(o => byId.get(o.call))
+  const rows = outs.map(rowOf)
   const seconds = rows.map(r => r.call.run.closed?.seconds ?? 0)
   const res = outs.map(o => callResourceOf(o, rule))
   const repLats = replyLatenciesOf(rows)

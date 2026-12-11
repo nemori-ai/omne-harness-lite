@@ -52,10 +52,12 @@ function dataOf(text: string): JsonValue {
 /** A world the adapter looks at: what MCP and Notification answer is set by the test, what the adapter did is kept. */
 function world() {
   const did: string[] = []
+  const troubled: string[] = []
   const sent: unknown[] = []
   const timers: { moment: string; run: () => void }[] = []
   const w = {
     did,
+    troubled,
     sent,
     timers,
     clock: Date.parse('2026-12-01T00:00:00.000Z'),
@@ -153,6 +155,7 @@ function world() {
       return w.answer
     },
     tenantText: () => T,
+    troubled: tenant => void troubled.push(tenant),
     now: () => new Date(w.clock).toISOString(),
     at(moment, run) {
       timers.push({ moment, run })
@@ -279,10 +282,13 @@ describe('the endpoints of a tenant as sources', () => {
       since: '2026-12-01T00:00:00.000Z',
     }
     expect(adapter.troubles(T)).toEqual([item])
+    const told = () => w.troubled.filter(each => each === T).length
+    expect(told()).toBe(1)
     w.verdict = 'receiving'
     w.clock += 1000
     await adapter.look(T, 'quiet')
     expect(adapter.troubles(T)).toEqual([])
+    expect(told()).toBe(2)
     const row = w.rows.get('incident.created')!
     Object.assign(row, { state: 'terminated', reason: 'refused' })
     await adapter.look(T, 'quiet')

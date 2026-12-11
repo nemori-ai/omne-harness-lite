@@ -26,7 +26,7 @@ import { askedIndex, askedReply, proposedAction, type ActCall } from './engine/m
 import type { ModelResult } from './model-result.ts'
 import { originalOf } from './engine/nested-steps.ts'
 import { conclusionsOf, effectOf, rewrittenArguments } from './engine/passes.ts'
-import { askLiveRoute, routedTo } from './engine/live-route.ts'
+import { resolveImplicitRoute } from './engine/live-route.ts'
 import {
   gatedToolCall,
   loopAction,
@@ -42,7 +42,9 @@ export type AgentActionQualificationSources<P> = Readonly<{
   materials: Pick<Dependencies<P>['materials'], 'read'>
   toolRequests?: Pick<NonNullable<Dependencies<P>['toolRequests']>, 'describe'> | undefined
   /** Names the tool action a call of a model by its name is judged as; without it no such call qualifies. */
-  namedCalls?: Pick<NonNullable<Dependencies<P>['namedCalls']>, 'gate' | 'live'> | undefined
+  namedCalls?:
+    | Pick<NonNullable<Dependencies<P>['namedCalls']>, 'gate' | 'live' | 'decisions'>
+    | undefined
   loops: Pick<AgentLoopJournal<P>, 'loadLoop'>
 }>
 const unavailable = (): Outcome<never, Failure> =>
@@ -156,9 +158,9 @@ async function ownCall<P>(
   const named = loopNamedCallOf(asked.target, asked.request)
   if (named === null || gates === undefined)
     return succeed(loopToolCall(asked.call, asked.target, asked.request))
-  const route = await askLiveRoute(gates.live.bind(gates), access, named)
-  if (route !== null && 'failure' in route) return route
-  const judged = route?.ok.kind === 'live' ? routedTo(named, route.ok.route) : named
+  const route = await resolveImplicitRoute(gates, access, named)
+  if ('failure' in route) return route
+  const judged = route.ok.kind === 'routed' ? route.ok.named : named
   return succeed(gatedToolCall(asked.call, gates.gate(judged)))
 }
 

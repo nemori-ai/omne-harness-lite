@@ -9,12 +9,13 @@ export { isInconvertibleReason } from '@omne-harness/content-block'
 export { definitionNamesOf, isDefinitionName } from './definition-names.ts'
 export { REPRESENTATION_OWNER, representationHolder } from './representation.ts'
 export {
-  KNOWN_MEDIA_TYPES,
+  ACCEPTED_MEDIA_TYPES,
+  MEASURED_IMAGE_TYPES,
+  acceptsMediaType,
   digestText,
   isMediaKey,
   modalityOf,
   matchesMediaType,
   mp3Facts,
-  sniffMediaType,
   wavFacts,
 } from './sniff.ts'

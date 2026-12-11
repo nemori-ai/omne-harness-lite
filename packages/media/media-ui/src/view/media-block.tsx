@@ -21,7 +21,7 @@ import type { RunDocument } from './preview/previewers.ts'
 import { IMAGE_TYPES } from '../model/attachment-tray.ts'
 import { mediaFile, mediaPicture, mediaRead } from '../parts.ts'
 import { UNREADABLE, unreadableOf, type Unreadable } from '../model/prepare.ts'
-import { kindName } from '../model/document-types.ts'
+import { kindName, videoTypeOf } from '../model/document-types.ts'
 import { saveName } from '../model/save-name.ts'
 import { readWhole, type DisplayTarget, type MediaClient, type Reference } from '../model/upload.ts'
 
@@ -91,7 +91,13 @@ type Shown =
 const READING: Shown = { kind: 'reading' }
 
 /** The address of the bytes of a medium, read anew each time `asks` grows; zero reads nothing. */
-function useAddress(props: MediaBlockProps, ref: Reference, whole: boolean, asks = 1): Shown {
+function useAddress(
+  props: MediaBlockProps,
+  ref: Reference,
+  whole: boolean,
+  asks = 1,
+  playsAs?: string,
+): Shown {
   const { client, tenant } = props
   const of = `${ref.storage} ${ref.key} ${ref.digest}`
   const [read, setRead] = useState<{ of: string; shown: Shown }>({ of, shown: READING })
@@ -103,14 +109,14 @@ function useAddress(props: MediaBlockProps, ref: Reference, whole: boolean, asks
       if (!live) return
       if (answer.kind === 'unreadable') return setRead({ of, shown: answer })
       const url = URL.createObjectURL(
-        new Blob([new Uint8Array(answer.bytes)], { type: answer.mediaType }),
+        new Blob([new Uint8Array(answer.bytes)], { type: playsAs ?? answer.mediaType }),
       )
       setRead({ of, shown: { kind: 'shown', url } })
     })
     return () => {
       live = false
     }
-  }, [client, tenant, of, whole, asks])
+  }, [client, tenant, of, whole, asks, playsAs])
   const url = read.shown.kind === 'shown' ? read.shown.url : null
   useEffect(
     () => () => {
@@ -337,7 +343,7 @@ function FileLine(
       <p className="omne-media-line" title={ref.mediaType} {...mediaFile.props}>
         <KindGlyph kind={props.read.kind} />
         {name === undefined ? '' : `${name} · `}
-        {kindName(ref.mediaType)} · {sizeText(ref.bytes)}
+        {kindName(videoTypeOf(ref.mediaType, name) ?? ref.mediaType)} · {sizeText(ref.bytes)}
       </p>
       {props.openPreview && (
         <IconButton label="预览文件" size="icon-compact" onClick={props.openPreview}>
@@ -361,7 +367,11 @@ function FileBlock(props: MediaBlockProps) {
   const read = readBlock(props.content)
   const described = useDescription(props, typeof read === 'string' ? null : read.ref, true)
   const note = described === null ? null : unreadableOf(described.preprocess)
-  const video = typeof read === 'string' || !read.ref.mediaType.startsWith('video/') ? null : read
+  const playsAs =
+    typeof read === 'string'
+      ? null
+      : videoTypeOf(read.ref.mediaType, nameOf(props.content, described))
+  const video = typeof read === 'string' || playsAs === null ? null : read
   return (
     <WithRead kind="file" modelRead={props.modelRead} note={note}>
       {typeof read === 'string' ? (
@@ -374,7 +384,9 @@ function FileBlock(props: MediaBlockProps) {
             read={read}
             described={described}
           />
-          {video === null ? null : <Video {...props} medium={video.ref} />}
+          {video === null || playsAs === null ? null : (
+            <Video {...props} medium={video.ref} playsAs={playsAs} />
+          )}
         </>
       )}
     </WithRead>
@@ -398,8 +410,8 @@ function Player(props: MediaBlockProps & { readonly medium: Reference }) {
   return <audio className="omne-media-player" controls autoPlay src={shown.url} />
 }
 
-function Video(props: MediaBlockProps & { readonly medium: Reference }) {
-  const shown = useAddress(props, props.medium, true)
+function Video(props: MediaBlockProps & { readonly medium: Reference; readonly playsAs: string }) {
+  const shown = useAddress(props, props.medium, true, 1, props.playsAs)
   if (shown.kind === 'reading') return <LoadingState label="正在读视频…" />
   if (shown.kind === 'unreadable')
     return <p className="omne-media-line">视频读不出来：{shown.reason}</p>

@@ -23,7 +23,7 @@ export const notificationPolicySchema = z
       minMinutes: z.number().int().min(1),
       maxMinutes: z.number().int().min(1),
     }),
-    scanIntervalMs: z.number().int().min(1000),
+    retryIntervalMs: z.number().int().min(1000),
     recipients: z.strictObject({
       person: destinationDefault,
       agent: destinationDefault.nullable(),

@@ -324,6 +324,27 @@ describe('the adopted request of a session outlives the settle of its execution'
       return { ...answer, output: asked ? { kind: 'none' } : { kind: 'point', ...held } } as never
     }
     expect(await inherited()).toEqual({ kind: 'value', value: null })
+    // The source cannot be read, or what it tells does not decode: the fork is unavailable, not a session that continues nothing.
+    const fromSource = (output: unknown) => {
+      s.rewriteReads.current = (request, answer) => {
+        if (request.handler !== SESSION_FORK_CALL_HANDLER) return answer
+        const asked = (request.input as { at?: unknown }).at !== undefined
+        if (!asked) return { ...answer, output: { kind: 'point', ...held } } as never
+        return (
+          output === null ? { kind: 'unavailable', reason: 'injected' } : { ...answer, output }
+        ) as never
+      }
+    }
+    fromSource(null)
+    expect(await inherited()).toEqual({
+      kind: 'unavailable',
+      diagnostic: expect.stringContaining('injected'),
+    })
+    fromSource({ kind: 'point', epoch: 'epoch:1' })
+    expect(await inherited()).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the fork does not decode',
+    })
     s.rewriteReads.current = null
   })
 

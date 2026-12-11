@@ -3,13 +3,13 @@ import {
   notificationSendingKey,
   notificationSourcesKey,
 } from '@omne-harness/notification-cordis-contract/cordis'
-import { runtimeContextTenantBlocksKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import type { ScheduleQueries } from '@omne-harness/schedule-contract'
 import {
   scheduleCarriersKey,
   scheduleQueriesKey,
 } from '@omne-harness/schedule-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
+import { publishStandingItems } from '../notification/standing.ts'
 import { archiveAwaitingContribution } from './archive-standing.ts'
 import { createReturnCarrier } from './returns.ts'
 import { createScheduleNoticeSink } from './sink.ts'
@@ -34,11 +34,11 @@ export const scheduleNotificationRow = defineRow({
         createReturnCarrier(() => child[notificationSendingKey]),
       )
     })
-    // 归档等确认 is bound only while Notification is there to read it.
-    ctx.inject([notificationSourcesKey, runtimeContextTenantBlocksKey], child => {
-      const queries = () => child.get(scheduleQueriesKey, false) as ScheduleQueries | undefined
-      child[runtimeContextTenantBlocksKey].register(archiveAwaitingContribution(queries))
-    })
+    // 归档等确认 opens when a schedule is made and closes when its owner answers: both are management commands.
+    const queries = () => ctx.get(scheduleQueriesKey, false) as ScheduleQueries | undefined
+    publishStandingItems(ctx, archiveAwaitingContribution(queries), changed =>
+      ctx.on('schedule-cordis-contract/managed', tenant => changed(tenant)),
+    )
     return { stop: async () => ({ kind: 'settled' as const }) }
   },
 })

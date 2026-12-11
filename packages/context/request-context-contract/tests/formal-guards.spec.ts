@@ -224,6 +224,7 @@ describe('CF: capacity outcomes are closed and visible', () => {
         policy: {
           triggerPercent: null,
           headroomTokens: headroom === null ? null : String(headroom),
+          reloadPercent: null,
         },
       })
       // Only the ratio and an explicit headroom set the trigger; the output limit plays no part.
@@ -254,7 +255,7 @@ describe('CF: capacity outcomes are closed and visible', () => {
           compactionTriggerPercent: '95',
         },
         limits: [],
-        policy: { triggerPercent: null, headroomTokens: null },
+        policy: { triggerPercent: null, headroomTokens: null, reloadPercent: null },
       }).kind
     expect(verdict('476000')).toBe('fits')
     expect(verdict('950000')).toBe('fits')

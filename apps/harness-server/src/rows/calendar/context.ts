@@ -1,8 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { CalendarHealthProjection } from '@omne-harness/calendar'
+import { calendarHorizonChangeAt, type CalendarHealthProjection } from '@omne-harness/calendar'
 import {
   calendarEnvironmentBlock,
   calendarSupplyRiskBlock,
+  supplyRisksOf,
   createCalendarEnvironmentReader,
   type CalendarEnvironmentValue,
 } from '@omne-harness/calendar-adapters'
@@ -12,6 +13,7 @@ import {
   runtimeContextTenantBlocksKey,
   runtimeContextTenantScopeKey,
 } from '@omne-harness/runtime-context-cordis-contract/cordis'
+import { rested, type Next, type TimeSource } from '@omne-harness/time-source'
 import { tenantScopePrincipalsKey } from '../../entry/tenant-scope-principals.ts'
 import type { TenantIndependentSettingsService } from '../governance/independent-settings-service.ts'
 import { environmentOf } from './settings-environment.ts'
@@ -50,6 +52,44 @@ function healthOfAll(projection: CalendarHealthProjection, calendars: readonly C
     }
     return all
   }
+}
+
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    /** The set of open supply risks is not the one of the reading before. */
+    'harness-server/calendar-supply-risks'(): void
+  }
+}
+
+export type SupplyRiskWatch = Readonly<{ wake(): void; stop(): void }>
+
+/** Keeps the tell of the open supply risks: a round reads the health of every calendar and tells when the open risks are not those of the round before. A round is done when woken (after a supply run) and at the instant a coverage horizon next changes class by days passing; with no such instant it rests. A round that could not read is done again after the retry wait. */
+export function supplyRiskWatch(
+  ctx: Context,
+  time: TimeSource,
+  projection: CalendarHealthProjection,
+  calendars: readonly CalendarId[],
+  retryMs: number,
+): SupplyRiskWatch {
+  const read = healthOfAll(projection, calendars)
+  let last: string | undefined
+  const loop = rested<'risks'>(
+    time,
+    async (): Promise<Next> => {
+      const health = await read()
+      if (health === null) throw new Error('the health of the calendars cannot be read now')
+      const open = JSON.stringify(supplyRisksOf(health).map(risk => [risk.calendarId, risk.kind]))
+      if (last !== undefined && last !== open) ctx.parallel('harness-server/calendar-supply-risks')
+      last = open
+      const changes = health.flatMap(item => {
+        const at = calendarHorizonChangeAt(item)
+        return at === null ? [] : [Date.parse(at)]
+      })
+      return changes.length === 0 ? 'rest' : { at: Math.min(...changes) }
+    },
+    { retryMs, retryCapMs: retryMs, background: true },
+  )
+  return { wake: () => loop.wake('risks'), stop: () => loop.stop() }
 }
 
 /** Registers the two tenant-level blocks of the calendar and answers the reader the queries use. */

@@ -1,3 +1,4 @@
+export { detectBySignature } from './detect.ts'
 export { ProcessCrashed, createCrashSwitch, type CrashPoint } from './crash.ts'
 export { createMemoryMediaIndex } from './memory-index.ts'
 export { createMemoryByteStore, createMemoryMedium, type MemoryMedium } from './memory-store.ts'

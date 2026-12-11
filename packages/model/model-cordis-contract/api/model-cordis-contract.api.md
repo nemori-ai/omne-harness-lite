@@ -282,6 +282,7 @@ export declare abstract class ModelPreparationResourcesService<P> extends Servic
     static readonly provide = "modelPreparationResources";
     constructor(ctx: CordisContext);
     abstract acquire(...args: Parameters<ModelPreparationResources<P>['acquire']>): ReturnType<ModelPreparationResources<P>['acquire']>;
+    abstract continued(...args: Parameters<ModelPreparationResources<P>['continued']>): ReturnType<ModelPreparationResources<P>['continued']>;
 }
 export declare const modelPreparationResourcesKey = "modelPreparationResources";
 export declare abstract class ModelHostAuthorityService<P> extends Service implements ModelHostAuthority<P> {
@@ -461,7 +462,7 @@ export type { ModelPreparationResourcesCase, ModelPreparationResourcesFixture, M
 
 ```ts
 import type { Context } from '@deepseek-ai/cordis';
-import type { ModelFailure, ModelInputMeter, ModelPreparationLease, ModelPreparationResources, ModelRequestRules } from '@omne-harness/model-contract';
+import type { ModelFailure, ModelInputMeter, ModelPreparationLease, ModelPreparationResources, ModelRequestRules, ContinuedEntryFacts, ModelCallId } from '@omne-harness/model-contract';
 type Acquire<P> = ModelPreparationResources<P>['acquire'];
 type Released = Awaited<ReturnType<ModelPreparationLease['release']>>;
 type PlanInput = Parameters<ModelRequestRules['plan']>[0];
@@ -470,6 +471,7 @@ export type ScriptedModelPreparationResourcesScript = Readonly<{
     plan?: (input: PlanInput) => ReturnType<ModelRequestRules['plan']>;
     acquire?: () => ModelFailure | null;
     release?: () => Released;
+    continued?: (call: ModelCallId) => ContinuedEntryFacts | null;
 }>;
 export interface ScriptedModelPreparationResources<P> extends ModelPreparationResources<P> {
     readonly durability: 'none';

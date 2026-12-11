@@ -33,7 +33,7 @@ const ACTIONS = new Set([
 /** Operator configuration of the calendar row; the code holds only initial values. */
 export const calendarRowConfig = z
   .object({
-    supplyIntervalMs: z.number().int().positive().max(2_147_483_647).default(3_600_000),
+    supplyRetryMs: z.number().int().positive().max(2_147_483_647).default(3_600_000),
     supplyDrainTimeoutMs: z.number().int().positive().max(2_147_483_647).default(10_000),
     // Only loopback http origins are accepted by the source adapters; tests point sources here.
     sourceTestOrigins: z.record(z.string(), z.string()).optional(),
@@ -96,6 +96,7 @@ export function provideCalendarSupply(
   supply: CalendarSupplyApplication,
   config: CalendarRowConfig,
   owns: () => Promise<boolean>,
+  ran: () => void,
 ) {
   const logger = ctx.logger('calendar')
   ctx.plugin(CalendarLocalSupplyProvider, {
@@ -113,14 +114,17 @@ export function provideCalendarSupply(
         seed: null,
         initializationOperationKey: `${CALENDAR_OWNER}.initialize`,
         acknowledgementKey: `${CALENDAR_OWNER}.acknowledge`,
-        intervalMs: config.supplyIntervalMs,
+        retryMs: config.supplyRetryMs,
         timers: runTimeOf(ctx),
         drainTimeoutMs: config.supplyDrainTimeoutMs,
         limit: 10,
         phases: { recover: true, runDue: true, deliverReactions: true },
         observer: {
           name: 'harness-server.calendar.runner',
-          observe: event => logger.debug('calendar runner', event),
+          observe: event => {
+            logger.debug('calendar runner', event)
+            if ('phase' in event && event.phase === 'runDue') ran()
+          },
         },
       },
     },

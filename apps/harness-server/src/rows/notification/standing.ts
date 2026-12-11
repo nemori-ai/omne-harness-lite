@@ -1,4 +1,7 @@
+import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal-identity'
+import { notificationStandingKey } from '@omne-harness/notification-cordis-contract/cordis'
+import { runtimeContextTenantBlocksKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import {
   STANDING_ITEMS_NEED,
   standingReadOf,
@@ -120,5 +123,24 @@ export function createStandingItemsReader<P>(deps: StandingReaderDeps<P>): Stand
       const bound = !read.ok.missing.needs.includes(STANDING_ITEMS_NEED)
       return standingReadOf({ kind: 'read', bound, blocks })
     },
+  })
+}
+
+export type StandingWatch = (changed: (tenant?: string) => void) => () => void
+
+export function publishStandingItems(
+  ctx: Context,
+  contribution: StaticContribution,
+  watch: StandingWatch,
+): void {
+  ctx.inject([runtimeContextTenantBlocksKey, notificationStandingKey], child => {
+    child[runtimeContextTenantBlocksKey].register(contribution)
+    const { changed } = child[notificationStandingKey]
+    const told = (tenant?: string): void => {
+      if (tenant === undefined) return changed()
+      const parsed = tenantIdSchema.safeParse(tenant)
+      if (parsed.success) changed(parsed.data)
+    }
+    child.effect(() => watch(told), 'notification.standing-watch')
   })
 }

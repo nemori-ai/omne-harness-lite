@@ -463,12 +463,14 @@ const SESSION_CONTROLS = [
   ['archive-session', 'Archive a session: its run ends and its background calls are withdrawn.'],
   ['unarchive-session', 'Take a session back from the archive.'],
   ['reload-session', 'Take the definition of a session as it is now: idle, the next run uses it.'],
+  [
+    'compact-session',
+    'Compact what a session said so far: idle, a run that only compacts is opened.',
+  ],
 ] as const
 
 // Archive, unarchive and reload are controls of the session: a control id makes a retry the same one.
-const sessionControl = (
-  name: 'archive-session' | 'unarchive-session' | 'reload-session',
-): ExistingCommand<Targeted> => ({
+const sessionControl = (name: (typeof SESSION_CONTROLS)[number][0]): ExistingCommand<Targeted> => ({
   kind: 'existing',
   name,
   accepted: ['--session', '--tenant', '--control-id', serverOption],

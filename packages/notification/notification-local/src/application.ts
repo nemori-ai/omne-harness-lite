@@ -41,6 +41,7 @@ import {
 } from '@omne-harness/notification'
 import { createChanges, inAppChannel, observed } from './changes.ts'
 import { createWakeUps, type Timers, type WakeUps } from './hints.ts'
+import { createPasses, wakingOnDestination } from './passes.ts'
 import { parsePolicy } from './policy.ts'
 import { AGENT_POSTS, blockedItems, NOTIFICATION_SYSTEM, unavailableItems } from './sources.ts'
 import { createSqlNotificationStore, type NotificationSqlOptions } from './storage/store.ts'
@@ -97,7 +98,8 @@ export type NotificationLocalApplication = NotificationFaces &
     blocked(tenant: TenantId): Promise<StandingRead>
     pullTroubles(tenant: TenantId): Promise<StandingRead>
     look(tenant: TenantId): void
-    /** Does what is due for every tenant. Runs at start and on an interval, so a lost wake-up is made up. */
+    standingChanged(tenant?: TenantId): void
+    /** Does what is due for every tenant. Runs at start, so what was due before a restart is done. */
     scan(): Promise<void>
     /** Stops admitting, lets what is in flight end, then withdraws its registrations and timers. Facts stay. */
     close(): Promise<void>
@@ -256,20 +258,21 @@ export async function createNotificationLocalApplication(
   const lifetime = createLifetime()
 
   const owns = options.ports.owns ?? (() => Promise.resolve(true))
-  const deliver = async (tenant: TenantId): Promise<void> => {
-    if (await owns(tenant)) await delivery.advance(tenant)
-  }
+  const again = () => ({ pull: look, deliver: advance })
+  const passes = createPasses(options.timers, policy.retryIntervalMs, owns, again)
+  const deliver = (tenant: TenantId) =>
+    passes.run('deliver', tenant, () => delivery.advance(tenant))
   const { hints, look, advance, wake } = createTurns(options.timers, lifetime, report, {
-    pull: async tenant => ((await owns(tenant)) ? pulls.look(tenant) : null),
+    pull: tenant => passes.run('pull', tenant, () => pulls.look(tenant)),
     deliver,
   })
   const delivery = createDelivery({
     principal: options.ports.principal ?? null,
-    store,
+    store: passes.deliveryStore(store),
     channels,
     sources,
     authority,
-    standing,
+    standing: passes.deliveryStanding(standing),
     clock,
     hints,
     defaults,
@@ -291,15 +294,9 @@ export async function createNotificationLocalApplication(
     for (const tenant of tenants) look(tenant)
     await Promise.all(tenants.map(tenant => lifetime.track(deliver(tenant))))
   }
-  let cancelPeriodic = (): void => {}
-  const schedule = () => {
-    cancelPeriodic = options.timers.after(policy.scanIntervalMs, () => {
-      if (lifetime.stopping) return
-      lifetime.track(scan()).catch(report)
-      schedule()
-    })
-  }
-
+  const destinationStore = wakingOnDestination(store, wake)
+  const everyTenant = (run: (tenant: TenantId) => void) =>
+    void options.sql.tenants().then(tenants => tenants?.forEach(run), report)
   const limits = { bodyLength: policy.bodyLength, causalDepth: policy.causalDepth }
   const beatRange = { min: policy.beat.minMinutes, max: policy.beat.maxMinutes }
   const faces: NotificationFaces = {
@@ -333,15 +330,16 @@ export async function createNotificationLocalApplication(
       changed: wake,
       ...(strategies === undefined ? {} : { strategies }),
     }),
-    destinations: createDestinations({ authority, store, channels, defaults }),
+    destinations: createDestinations({ authority, store: destinationStore, channels, defaults }),
     catalog: createCatalog({ authority, sources, channels }),
   }
 
   const demand = createDemand({ store, clock, sources })
-  const pulls = pullHostOf({ demand, store, clock, report, sources }, faces.sending, options.ports)
+  const pulling = { store: passes.pullStore(store), clock, sources }
+  const pullParts = { ...pulling, demand: createDemand(pulling), report }
+  const pulls = pullHostOf(pullParts, faces.sending, options.ports)
   let closing: Promise<void> | undefined
   await scan()
-  schedule()
   return {
     sending: guarded(faces.sending, lifetime),
     inbox: guarded(faces.inbox, lifetime),
@@ -352,9 +350,10 @@ export async function createNotificationLocalApplication(
     channels,
     catalogChanged() {
       catalogChanged()
-      options.sql.tenants().then(tenants => tenants?.forEach(look), report)
+      everyTenant(wake)
     },
     look: advance,
+    standingChanged: tenant => (tenant === undefined ? everyTenant(advance) : advance(tenant)),
     changes: { subscribe: changes.subscribe },
     demand: {
       wanted: (tenant, source, types) =>
@@ -371,7 +370,7 @@ export async function createNotificationLocalApplication(
     close() {
       closing ??= (async () => {
         await lifetime.drain()
-        cancelPeriodic()
+        passes.stop()
         hints.stop()
         for (const undo of [...withdraw].reverse()) undo()
         changes.close()

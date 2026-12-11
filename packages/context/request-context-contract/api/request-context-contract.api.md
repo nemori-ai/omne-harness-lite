@@ -285,7 +285,7 @@ export declare function layersOf(prepared: Pick<StablePreparation, 'prompt' | 'd
 import type { AssemblyInput, AssemblyResult, RequestCandidate, FitVerdict } from './values.js';
 export declare function assemblyOutcome(input: AssemblyInput<unknown>, candidate: Omit<RequestCandidate, 'verdict'>, verdict: FitVerdict, goals: Extract<AssemblyResult, {
     kind: 'needs-compaction';
-}>['goals']): AssemblyResult;
+}>['goals'], reloadPercent: number | null): AssemblyResult;
 ```
 
 ## 声明文件 `assembly-representation.d.ts`
@@ -357,6 +357,39 @@ import type { AssemblyInput, PrefixBreakReason } from './values.js';
 type Chain = Pick<M.AssembledModelInput, 'followUp' | 'change' | 'continues'>;
 export declare function chainFor<P>(input: AssemblyInput<P>, reason: PrefixBreakReason): Chain;
 export {};
+```
+
+## 声明文件 `compaction-verdict.d.ts`
+
+```ts
+export type CompactionSource = 'budget' | 'requested' | 'before-prefix-change';
+export type PrefixChange = Readonly<{
+    alive: boolean | null;
+    sharePercent: number | null;
+}>;
+export type ContinuedEntry = Readonly<{
+    alive: boolean | null;
+    inputTokens: string | null;
+    window: string | null;
+}>;
+export declare const CHANGES_WHOLE: string[];
+export declare function prefixChangeOf(reason: string, entry: ContinuedEntry | undefined): PrefixChange | null;
+export type CompactionQuestion = Readonly<{
+    entered: boolean;
+    overBudget: boolean;
+    requested: boolean;
+    prefixChange: PrefixChange | null;
+    reloadPercent: number | null;
+}>;
+export type CompactionVerdict = Readonly<{
+    kind: 'compact';
+    source: CompactionSource;
+}> | Readonly<{
+    kind: 'cannot-fit';
+}> | Readonly<{
+    kind: 'none';
+}>;
+export declare function compactionVerdictOf(question: CompactionQuestion): CompactionVerdict;
 ```
 
 ## 声明文件 `coverage-validation.d.ts`
@@ -666,8 +699,9 @@ export type MeasureContext<P> = Readonly<{
 export type MeasurementFailure = AssemblyFailure | AssemblyUnknown;
 type Failure = MeasurementFailure;
 export declare function leaseFailure(failure: M.ModelFailure): Failure;
-export declare function measureCandidate<P>(context: MeasureContext<P>, selection: SelectedModel, lineage: M.PreparationLineage, assembled: M.AssembledModelInput): Promise<M.RequestBudget | Failure>;
-export declare function measureWithLease(lease: M.ModelPreparationLease, profile: M.ModelProfile<'llm'>, assembled: M.AssembledModelInput): Promise<M.RequestBudget | Failure>;
+export type MeasuredAs = 'request' | 'unfinished';
+export declare function measureCandidate<P>(context: MeasureContext<P>, selection: SelectedModel, lineage: M.PreparationLineage, assembled: M.AssembledModelInput, how?: MeasuredAs): Promise<M.RequestBudget | Failure>;
+export declare function measureWithLease(lease: M.ModelPreparationLease, profile: M.ModelProfile<'llm'>, assembled: M.AssembledModelInput, how?: MeasuredAs): Promise<M.RequestBudget | Failure>;
 export {};
 ```
 
@@ -890,6 +924,7 @@ export interface HistorySource<P> {
 export type CompactionPolicy = Readonly<{
     triggerPercent: string | null;
     headroomTokens: string | null;
+    reloadPercent: string | null;
 }>;
 export interface CompactionPolicyPort {
     readonly identity: Adoption;
@@ -953,6 +988,22 @@ export type StablePreparation = Readonly<{
 export declare function reusableCandidate<P>(input: AssemblyInput<P>, key: PreparedInputKey): RequestCandidate | null;
 export declare function contradictoryPreparation<P>(input: AssemblyInput<P>, reusable: RequestCandidate | null): boolean;
 export declare function prepareStable<P>(input: AssemblyInput<P>, key: PreparedInputKey, rows: readonly HistoryRow[], basis?: ReuseBasis): StablePreparation | AssemblyFailure;
+```
+
+## 声明文件 `previous-model.d.ts`
+
+```ts
+import type * as M from '@omne-harness/model-contract';
+import type { Adoption } from './refs.js';
+import type { AssemblyInput } from './values.js';
+export type PreviousModel = Readonly<{
+    call: M.ModelCallId;
+    profile: Adoption;
+    route: string;
+    parameters: readonly M.Parameter[];
+    window: string;
+}>;
+export declare function previousModelOf(input: AssemblyInput<unknown>): PreviousModel | null;
 ```
 
 ## 声明文件 `projection.d.ts`
@@ -1268,6 +1319,7 @@ export { standardSchema, record, decimal } from './schema-primitives.js';
 export declare const compactionPolicySchema: import("@standard-schema/spec").StandardSchemaV1<unknown, Readonly<{
     triggerPercent: string | null;
     headroomTokens: string | null;
+    reloadPercent: string | null;
 }>>;
 export declare const representationPolicyConfigSchema: import("@standard-schema/spec").StandardSchemaV1<unknown, Readonly<{
     preferences: Readonly<Record<import("@omne-harness/model-contract").ModelModality, readonly ('original' | 'derived' | 'transcript')[]>>;
@@ -1302,6 +1354,11 @@ export declare const coverageSchema: import("@standard-schema/spec").StandardSch
         recipient: string;
         parametersDigest: string;
         replay: 'on' | 'off';
+        sent?: Readonly<{
+            route: string;
+            parameters: readonly import("@omne-harness/model-contract").Parameter[];
+            window: string;
+        }>;
     }>;
     tools: Readonly<{
         direct: readonly string[];
@@ -1575,6 +1632,7 @@ export type PreparationCall = Readonly<{
     principal: unknown;
     lineage: M.PreparationLineage | undefined;
     assembled: readonly M.AssembledContent[];
+    unfinished: readonly boolean[];
 }>;
 export type PreparationScript = Readonly<{
     meter: M.ModelInputMeter;
@@ -1584,6 +1642,9 @@ export type PreparationScript = Readonly<{
         failure?: Extract<M.ModelFailure, {
             kind: 'unavailable';
         }>;
+    }>;
+    continued?: (call: M.ModelCallId) => M.ContinuedEntryFacts | null | Readonly<{
+        failure: M.ModelFailure;
     }>;
 }>;
 export interface ScriptedPreparationResources<P> extends M.ModelPreparationResources<P> {
@@ -1902,12 +1963,16 @@ export type AssemblyInput<P> = Readonly<{
     inputs: NewInputBatch;
     adopted: AdoptedRequestFact | null;
     transition: TransitionEvidence | null;
+    compactionRequested?: true;
+    continuedEntry?: import('./compaction-verdict.js').ContinuedEntry;
     promptContributions: PromptContributionSet | null;
     assembleContext: AssemblyContext;
     selection: SelectedModel;
     tools: readonly ToolAdoption[];
     conditions: ConditionsEvidence;
     previous: PreviousPreparation | null;
+    compactionEntered?: true;
+    asksNothing?: true;
     alterations: readonly AlterationEvidence[];
     beforeModelCall: readonly PassageRef[] | null;
 }>;
@@ -1918,6 +1983,8 @@ export type InputGroups<P> = Readonly<{
         inputs: NewInputBatch;
         adopted: AdoptedRequestFact | null;
         transition: TransitionEvidence | null;
+        compactionRequested?: true;
+        continuedEntry?: import('./compaction-verdict.js').ContinuedEntry;
     }>;
     prompt: Readonly<{
         promptContributions: PromptContributionSet | null;
@@ -1928,6 +1995,8 @@ export type InputGroups<P> = Readonly<{
     control: Readonly<{
         conditions: ConditionsEvidence;
         previous: PreviousPreparation | null;
+        compactionEntered?: true;
+        asksNothing?: true;
         alterations: readonly AlterationEvidence[];
         beforeModelCall: readonly PassageRef[] | null;
     }>;
@@ -2008,6 +2077,11 @@ export type Coverage = Readonly<{
         recipient: string;
         parametersDigest: string;
         replay: 'on' | 'off';
+        sent?: Readonly<{
+            route: string;
+            parameters: readonly M.Parameter[];
+            window: string;
+        }>;
     }>;
     tools: Readonly<{
         direct: readonly string[];
@@ -2121,7 +2195,10 @@ export type AssemblyOutcome = Readonly<{
     candidate: RequestCandidate;
 }> | Readonly<{
     kind: 'needs-compaction';
+    calledFor: import('./compaction-verdict.js').CompactionSource;
     candidate: RequestCandidate;
+    continued?: import('./layers-basis.js').FixedLayers;
+    previousModel?: import('./previous-model.js').PreviousModel;
     goals: readonly Readonly<{
         metric: M.BudgetCheck['metric'];
         relation: 'at-most';

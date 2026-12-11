@@ -1358,6 +1358,7 @@ describe('compaction on a loop execution record', () => {
   const ADOPTION = { owner: 'test', name: 'preparation', revision: '1', digest: 'd' }
   const PREPARED: NeededCompaction = {
     kind: 'needs-compaction',
+    calledFor: 'budget',
     id: action('model-1'),
     purpose: 'main',
     position: { owner: 'agent', work: 'exec-1', position: 'model-1', purpose: 'main' },

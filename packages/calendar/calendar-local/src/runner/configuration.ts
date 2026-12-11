@@ -19,13 +19,20 @@ export const calendarRunnerConfigurationSchema = z.strictObject({
   seed: calendarImportSeedInputSchema.nullable(),
   initializationOperationKey: operationKeySchema,
   acknowledgementKey: operationKeySchema,
-  intervalMs: timerDelaySchema,
-  /** The wait of the time the assembly runs on, for the next cycle; it returns its cancel. */
-  timers: z.custom<Readonly<{ after(delayMs: number, fire: () => void): () => void }>>(
+  /** The wait before a cycle that did not finish its work, or found the supply held elsewhere, is done again. */
+  retryMs: timerDelaySchema,
+  /** The waits of the time the assembly runs on: after a delay, and at an instant of its wall clock; each returns its cancel. */
+  timers: z.custom<
+    Readonly<{
+      after(delayMs: number, fire: () => void): () => void
+      at(epochMs: number, fire: () => void): () => void
+    }>
+  >(
     value =>
       typeof value === 'object' &&
       value !== null &&
-      typeof (value as { after?: unknown }).after === 'function',
+      typeof (value as { after?: unknown }).after === 'function' &&
+      typeof (value as { at?: unknown }).at === 'function',
   ),
   drainTimeoutMs: timerDelaySchema,
   limit: z.number().int().min(1).max(100),

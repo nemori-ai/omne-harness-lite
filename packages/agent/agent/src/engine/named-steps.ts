@@ -15,7 +15,7 @@ import {
 import { estimateLiveTokens } from '@omne-harness/model-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { releaseLoopCall } from './admission-steps.ts'
-import { askLiveRoute, routedTo } from './live-route.ts'
+import { askLiveRoute, resolveImplicitRoute } from './live-route.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { modelPosition } from './model-call.ts'
 import { gatedToolCall, loopAction } from './requests.ts'
@@ -81,11 +81,11 @@ export class NamedSteps<P, B extends ContentBlock> {
     ports: LoopNamedCalls<P>,
     written: LoopNamedCall,
   ): Promise<Readonly<{ named: LoopNamedCall }> | Readonly<{ step: Step }>> {
-    const live = await this.liveModel(ports, written)
-    if (live === null) return { named: written }
-    if ('failure' in live) return { step: await this.host.unless(live.failure) }
-    if (live.ok.kind === 'refused') return { step: await this.unformed(read, asked, live.ok.text) }
-    return { named: routedTo(written, live.ok.route) }
+    const route = await resolveImplicitRoute(ports, this.host.access, written)
+    if ('failure' in route) return { step: await this.host.unless(route.failure) }
+    if (route.ok.kind === 'refused')
+      return { step: await this.unformed(read, asked, route.ok.text) }
+    return { named: route.ok.named }
   }
 
   private async held(

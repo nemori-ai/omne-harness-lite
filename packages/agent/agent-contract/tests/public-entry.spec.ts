@@ -410,12 +410,12 @@ it('applies the JSON value count and UTF-8 byte budget to a whole extension batc
     power: 'observe',
     implementation: { kind: 'builtin', builtinName: 'f' },
   }
-  const accepted = await judgeLoopExtensions(Array.from({ length: 28 }, () => ({ ...shortest })))
+  const accepted = await judgeLoopExtensions(Array.from({ length: 35 }, () => ({ ...shortest })))
   expect(accepted).toEqual({
     kind: 'accepted',
-    value: Array.from({ length: 28 }, () => ({ ...shortest })),
+    value: Array.from({ length: 35 }, () => ({ ...shortest })),
   })
-  expect(await judgeLoopExtensions(Array.from({ length: 29 }, () => ({ ...shortest })))).toEqual({
+  expect(await judgeLoopExtensions(Array.from({ length: 36 }, () => ({ ...shortest })))).toEqual({
     kind: 'refused',
     reason: 'malformed',
     index: 0,
@@ -458,8 +458,8 @@ it('accepts a definition of 250 JSON values and refuses 61 capabilities', async 
   if (accepted.kind === 'accepted') {
     expect(accepted.value.references).toHaveLength(60)
     expect(accepted.value.references[0]).toEqual({ capability: { category: 'Tool', name: 't0' } })
-    expect(accepted.value.references[59]).toEqual({
-      capability: { category: 'Tool', name: 'r2' },
+    expect(accepted.value.references[57]).toEqual({
+      capability: { category: 'Tool', name: 'r0' },
       resident: true,
     })
   }

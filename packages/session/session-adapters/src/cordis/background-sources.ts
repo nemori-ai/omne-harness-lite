@@ -57,11 +57,19 @@ export const LIVE_TRACE_SOURCE: InputSourceDeclaration = Object.freeze({
   wake: 'never',
 })
 
+export const COMPACTION_REQUEST_SOURCE: InputSourceDeclaration = Object.freeze({
+  name: inputSourceName('session.compaction'),
+  label: 'Compaction requested',
+  accepts: FROM_SESSION,
+  wake: 'always',
+})
+
 const DECLARED: Readonly<Record<DerivedInputKind, InputSourceDeclaration>> = Object.freeze({
   'background-outcome': BACKGROUND_OUTCOME_SOURCE,
   'background-stop': BACKGROUND_STOP_SOURCE,
   'live-call': LIVE_CALL_SOURCE,
   'live-trace': LIVE_TRACE_SOURCE,
+  'compaction-request': COMPACTION_REQUEST_SOURCE,
 })
 
 /** The admission of a derived input is the declaration registered now, or null while it is not. */
@@ -103,6 +111,7 @@ export function provideBackgroundSources(ctx: Context): void {
       scope.sessionInputSources.register(BACKGROUND_STOP_SOURCE)
       scope.sessionInputSources.register(LIVE_CALL_SOURCE)
       scope.sessionInputSources.register(LIVE_TRACE_SOURCE)
+      scope.sessionInputSources.register(COMPACTION_REQUEST_SOURCE)
     },
   })
 }

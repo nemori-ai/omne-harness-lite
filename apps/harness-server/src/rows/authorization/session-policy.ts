@@ -137,6 +137,29 @@ export const SESSION_POLICY = Object.freeze({
     deny(NO_SOURCE),
     deny(OUTSIDE_MATRIX),
   ),
+  requestCompaction: row(
+    member(
+      'packages/session/SPEC.md「压缩采用与有效历史」的压缩要求：登录的人对自己有继续资格的会话提出；会话协议的 `compact-session` 与会话带来的 `/compact`',
+    ),
+    member(
+      'packages/session/SPEC.md「压缩采用与有效历史」的压缩要求：agent 在一轮里调同一条命令时身份是它代表的会话',
+    ),
+    deny(OUTSIDE_MATRIX),
+  ),
+  startCompaction: row(
+    deny(NO_SOURCE),
+    member(
+      'packages/session/SPEC.md「压缩采用与有效历史」：没有在跑的一轮而要求还在时，以系统主体开一个只做压缩的 Run。协调者提交，会话在同一次提交里派生那条系统来源的输入',
+    ),
+    deny(OUTSIDE_MATRIX),
+  ),
+  endCompaction: row(
+    deny(NO_SOURCE),
+    member(
+      '与 `completeConsumption` 相同：SS:559，SAC「已接入的执行边界」，DA4 §4.1。没采用的压缩结束时与 Agent 的记录同一次提交',
+    ),
+    deny(OUTSIDE_MATRIX),
+  ),
   setResident: row(
     member(
       'R2-D204（P-1，qiwei.pan 裁定）：租户是（组织，账号），只有该账号的登录能取得代该租户行事的主体，「只有本人」由主体的签发保证，不需要具名资格。SW:187、SS:610 至 611',

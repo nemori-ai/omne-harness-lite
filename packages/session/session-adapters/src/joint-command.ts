@@ -143,6 +143,13 @@ function callerCommand<P>(
       })
     case 'custody':
     case 'processed': {
+      if (caller.kind === 'processed' && caller.compaction !== undefined) {
+        const { compaction: ended, completion } = caller
+        return succeed({
+          kind: 'endCompaction',
+          input: { ...common, participation, ended, completion },
+        })
+      }
       const found = resultOf(caller)
       if ('failure' in found) return found
       const result = found.ok

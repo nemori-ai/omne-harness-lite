@@ -362,6 +362,65 @@ describe('a node that calls a model by its name (C207)', () => {
     expect(admitted).toEqual([REQUEST])
     expect(history).toContain('dropped')
   })
+
+  it('a decision that omits model resolves the selectable decisions model, qualifies under that route, and exposes companion check probabilities', async () => {
+    const autoDeciding = graphOf({
+      kind: 'decide',
+      name: 'exchange',
+      state: "{'n': 3}",
+      instructions: "'Closed?'",
+      options: { ongoing: 'open', complete: 'closed' },
+      checks: { hang_now: 'True when safe to hang up.' },
+      exits: {
+        ongoing: leave('"ongoing"'),
+        complete: leave('"complete:" + string(answer.checks.hang_now)'),
+        refused: leave('"refused"'),
+        failed: leave('"failed"'),
+        blocked: leave('"blocked"'),
+      },
+    })
+    const { calls, seen } = port({
+      decisions: async () => ({ ok: { kind: 'decisions', route: 'd-auto' } }),
+      read: () => ({
+        ok: true,
+        choice: 'complete',
+        probabilities: { ongoing: 0.03, complete: 0.97 },
+        checks: { hang_now: 0.95 },
+      }),
+    })
+    const qualified: unknown[] = []
+    const { w, admitted, ofCall, history } = await ran(
+      autoDeciding,
+      { namedCalls: calls },
+      'decide-auto',
+      world => {
+        const knowing = createAgentActionQualification<unknown>({
+          ...sourcesOf(world),
+          namedCalls: calls,
+        })
+        world.admission.always(async input => {
+          qualified.push(await knowing.qualify(input))
+          return succeed({ kind: 'allow', evidence: testEvidence('admission/allow') })
+        })
+      },
+    )
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(ofCall[0]).toMatchObject({
+      kind: 'asked',
+      target: { kind: 'model', named: 'decide' },
+      request: {
+        name: 'exchange',
+        state: { n: 3 },
+        instructions: 'Closed?',
+        options: { ongoing: 'open', complete: 'closed' },
+        checks: { hang_now: 'True when safe to hang up.' },
+      },
+    })
+    expect(seen.gate.at(-1)?.fields['model']).toBe('d-auto')
+    expect(qualified[0]).toMatchObject({ ok: { request: { action: 'loop-call-2' } } })
+    expect(admitted).toEqual([REQUEST])
+    expect(history).toContain('complete:0.95')
+  })
 })
 
 const ENDS = ['interrupted', 'no_reply', 'not_taken', 'rejected', 'needs_compaction', 'lost']

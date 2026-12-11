@@ -99,6 +99,8 @@
 - `CommandReceipt` · `execution.d.ts`
 - `CompactionAssessment` · `request.d.ts`
 - `CompactionContinues` · `compaction.d.ts`
+- `CompactionDisposition` · `compaction-ending.d.ts`
+- `CompactionEnding` · `compaction-ending.d.ts`
 - `CompactionFailure` · `compaction.d.ts`
 - `CompactionFrame` · `compaction.d.ts`
 - `CompactionHandoff` · `compaction.d.ts`
@@ -114,6 +116,7 @@
 - `CompactionReply` · `compaction.d.ts`
 - `CompactionRequest` · `compaction.d.ts`
 - `CompactionResultIdentity` · `compaction.d.ts`
+- `CompactionSource` · `compaction-ending.d.ts`
 - `CompactionState` · `request.d.ts`
 - `CompactionTarget` · `compaction.d.ts`
 - `CompactionTaskId` · `identity.d.ts`
@@ -227,6 +230,7 @@
 - `LoopContextRead` · `loop-ports.d.ts`
 - `LoopContextReads` · `loop-ports.d.ts`
 - `LoopData` · `loop-record-shape.d.ts`
+- `LoopDecisionsModel` · `loop-ports.d.ts`
 - `LoopDefinition` · `loop-definition.d.ts`
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
@@ -397,6 +401,7 @@
 - `ToolAcceptance` · `evaluation.d.ts`
 - `ToolReceptionTarget` · `receiving.d.ts`
 - `ToolReceptionTargets` · `receiving.d.ts`
+- `UnadoptedCompaction` · `journal.d.ts`
 - `UnavailabilityPolicy` · `extensions.d.ts`
 - `UtcInstantText` · `identity.d.ts`
 - `VisibleHistoryEntry` · `compaction.d.ts`
@@ -420,6 +425,7 @@
 - `cardRequestOf` · `judge-output.d.ts`
 - `checkLoopExpression` · `loop-expression.d.ts`
 - `checkLoopGraph` · `loop-definition.d.ts`
+- `compactionDisposition` · `compaction-ending.d.ts`
 - `compactionGeneration` · `compaction.d.ts`
 - `compactionInputText` · `compaction.d.ts`
 - `compactionRequestText` · `compaction.d.ts`
@@ -597,7 +603,6 @@ export declare const adoptionShape: z.ZodObject<{
     revision: z.ZodString;
     digest: z.ZodString;
 }, z.core.$strict>;
-export declare const DEFINITION_LIMITS: JsonLimits;
 export declare const RUNTIME_DATA_LIMITS: JsonLimits;
 export type Checked<T> = {
     readonly kind: 'valid';
@@ -625,7 +630,7 @@ export declare function isRecord(value: unknown): value is Record<string, unknow
 export declare function openCheckDomain(): SchemaProvider;
 export declare function closeCheckDomain(provider: SchemaProvider): void;
 export declare function copyPlain(value: unknown, limits?: JsonLimits): Plain;
-export declare function checkJson<T>(id: string, schema: z.ZodType<T>, value: unknown, domain?: SchemaProvider, limits?: JsonLimits): Promise<Checked<T>>;
+export declare function checkJson<T>(id: string, schema: z.ZodType<T>, value: unknown, domain?: SchemaProvider): Promise<Checked<T>>;
 export declare function checkJsonSchema(id: string, document: Readonly<Record<string, unknown>>, value: unknown, limits?: JsonLimits): Promise<Checked<unknown>>;
 export {};
 ```
@@ -648,6 +653,18 @@ export declare function decodeCompactionTaskRef(text: string): Outcome<Compactio
 export declare function decodeCompactionHandoff(text: string): Outcome<CompactionHandoff, StructureFailure>;
 export declare function decodeCompactionOutcome(text: string): Outcome<CompactionOutcome, StructureFailure>;
 export declare function judgeNeededCompaction(value: unknown): Outcome<NeededCompaction, StructureFailure>;
+```
+
+## 声明文件 `compaction-ending.d.ts`
+
+```ts
+export type CompactionSource = 'budget' | 'requested' | 'before-prefix-change';
+export type CompactionEnding = 'adopted' | 'nothing-to-compact' | 'failed' | 'cancelled' | 'unavailable' | 'unknown' | 'adoption-refused';
+export type CompactionDisposition = Readonly<{
+    next: 'prepare-again' | 'go-on' | 'end-cannot-fit' | 'end-compaction-failed' | 'as-controlled' | 'retry' | 'cancel-then-go-on' | 'recall' | 'record-refusal' | 'record-refusal-then-go-on';
+    note: 'compacted' | 'nothing-to-compact' | 'failed' | null;
+}>;
+export declare function compactionDisposition(source: CompactionSource, ending: CompactionEnding): CompactionDisposition;
 ```
 
 ## 声明文件 `compaction.d.ts`
@@ -1306,6 +1323,7 @@ export type RuntimeConditions = Readonly<{
     context: DurableEvidence;
     bindings: readonly Adoption[];
     segments?: readonly ResidentSegmentText[];
+    compactionRequested?: true;
 }>;
 export type ResidentSegmentText = Readonly<{
     key: string;
@@ -2229,6 +2247,8 @@ export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference
 export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, isLoopDetachAction, loopCallAction, loopDetachAction, loopLiveAction, loopReadAction, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
 export type * from './evaluation.ts';
 export type * from './compaction.ts';
+export type * from './compaction-ending.ts';
+export { compactionDisposition } from './compaction-ending.ts';
 export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, } from './compaction.ts';
 export { acceptanceIn } from './snapshot.ts';
 export { encodeCompactionRequest, decodeCompactionRequest, encodeCompactionInput, decodeCompactionInput, encodeCompactionTaskState, decodeCompactionTaskState, encodeCompactionTaskRef, decodeCompactionTaskRef, decodeCompactionHandoff, decodeCompactionOutcome, } from './compaction-codec.ts';
@@ -2263,6 +2283,7 @@ export { definitionImpact, definitionPlaces, type DefinitionFacts, type Resident
 
 ```ts
 import type { PreparedCompactionCommit } from './compaction.ts';
+import type { CompactionSource } from './compaction-ending.ts';
 import type { ToolOperationRef } from '@omne-harness/tool-contract';
 import type { Message } from '@omne-harness/message';
 import type { InputBatch, PendingCall, ProducedResult, Reply } from './evaluation.ts';
@@ -2291,6 +2312,12 @@ export type CallerCommit = Readonly<{
     result: ProducedResult;
     consumption: ConsumptionId;
     completion: DurableEvidence;
+    compaction?: UnadoptedCompaction;
+}>;
+export type UnadoptedCompaction = Readonly<{
+    ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
+    calledFor: CompactionSource;
+    reason: string;
 }>;
 export type EffectIntent = Readonly<{
     action: ActionId;
@@ -2391,6 +2418,7 @@ export type InputProvenance = Readonly<{
     }>;
     live?: LoopData;
     said?: LoopData;
+    asks?: 'compaction';
 }>;
 export type SourceReachAnswer = 'unreachable' | 'waiting';
 export interface AgentJournalReading<P> {
@@ -2592,7 +2620,7 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly runtime_context: 'Reads the named blocks of the runtime context. answer.values maps each block to its value. answer.missing lists the blocks that were not there.';
     readonly media: 'Reads the media in ref as its original or as text. answer.data holds what it read.';
     readonly chat: 'Asks the model in model one question: prompt, with system and media when given. answer has text, and limit is true when the reply stopped at its output limit. With output, a JSON Schema, answer.value is the reply read by that schema. The schema is of a subset: the top is an object, and every object gives properties, lists each of them once in required and sets additionalProperties to false. An array gives items. Any other value gives one type (string, number, integer, boolean or null) and may give enum. Any schema may give description.';
-    readonly decide: 'Asks the decisions model in model one question about state: instructions say what to judge, and the model chooses one of options. The node leaves by the name of the chosen option, and answer.choice is that name.';
+    readonly decide: 'Asks the decisions model in model about state: instructions say what to judge, and the model chooses one of options. Without model, it takes the decisions model the person can choose now, the first by name when there are several. name sets the question key (choice by default). checks maps companion predicate question names to instructions asked in the same call, and answer.checks maps each check name to its probability. The node leaves by the name of the chosen option, and answer.choice is that name.';
     readonly generate: 'Asks the generation model in model to make media from parameters. answer.products lists each product with kind and ref.';
     readonly live_open: 'Opens a live call with the live model in model and gives it instructions. Without model, it takes the live model the person can choose now, the first by name when there are several. With conversation true, the call opens on the conversation of the session so far: the instructions of the Agent definition come before instructions, and the words said so far are the history of the call. Give history or conversation, not both. media is a handshake reference: with it, the voice goes straight between a device and the model. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call. asks lists questions about what one side just said, each with name, about (caller or model), instructions and from, the line between 0 and 1: when the answer to the last part of a sentence of that side is at least from, an event of kind answer comes with the name and the probability.';
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
@@ -2641,6 +2669,7 @@ export type LoopNodeUse = Readonly<{
 }> | Readonly<{
     of: 'model';
     kind: ModelKind;
+    field?: string;
 }>;
 export type LoopNodeEntry = Readonly<{
     fields: Readonly<Record<string, LoopFieldRule>>;
@@ -2871,9 +2900,11 @@ export declare const LOOP_DEFINITION_CATALOG: {
         readonly where: 'anywhere';
         readonly fields: {
             readonly model: LoopFieldRule;
+            readonly name: LoopFieldRule;
             readonly state: LoopFieldRule;
             readonly instructions: LoopFieldRule;
             readonly options: LoopFieldRule;
+            readonly checks: LoopFieldRule;
         };
         readonly outcomes: string[];
         readonly named: 'options';
@@ -2881,6 +2912,7 @@ export declare const LOOP_DEFINITION_CATALOG: {
             {
                 readonly of: 'model';
                 readonly kind: 'decisions';
+                readonly field: 'model';
             }
         ];
         readonly variants: readonly [
@@ -3571,6 +3603,13 @@ export type LoopLiveModel = (Readonly<{
     kind: 'refused';
     text: string;
 }>;
+export type LoopDecisionsModel = Readonly<{
+    kind: 'decisions';
+    route: string;
+}> | Readonly<{
+    kind: 'refused';
+    text: string;
+}>;
 export type LoopNamedFormed = Readonly<{
     kind: 'formed';
     request: FixedModelRequest;
@@ -3597,6 +3636,7 @@ export interface LoopNamedCalls<P> {
     live(input: Access<P> & Readonly<{
         model: string | null;
     }>): Reply<LoopLiveModel>;
+    decisions?(input: Access<P>): Reply<LoopDecisionsModel>;
 }
 export interface LoopCallDestinations<P> {
     of(input: Access<P> & Readonly<{
@@ -4947,6 +4987,7 @@ import type { CompactionInputRef, CompactionResultIdentity, CompactionTaskIdenti
 import type { CompactionMessage } from '@omne-harness/message';
 import type { JsonValue } from '@omne-harness/json-text';
 import type * as M from '@omne-harness/model-contract';
+import type { CompactionSource } from './compaction-ending.ts';
 import type { ModelPurpose, InputBatch, RuntimeConditions, Reply } from './evaluation.ts';
 import type { Access, Adoption, ActionId, Authority, ConsumerRef, DurableEvidence, PassageId, ConsumptionId } from './identity.ts';
 export type ModelRecipient = Readonly<{
@@ -4997,6 +5038,7 @@ export type Preparation = Readonly<{
     coverage: DurableEvidence;
 }> | Readonly<{
     kind: 'needs-compaction';
+    calledFor: CompactionSource;
     original: Readonly<{
         input: DurableEvidence;
         alterations: readonly DurableEvidence[];
@@ -5084,6 +5126,8 @@ export interface RequestPreparation<P> {
         conditions: RuntimeConditions;
         selection: SelectedModel;
         previous: Preparation | null;
+        afterCompaction?: true;
+        asksNothing?: true;
         alterations: readonly DurableEvidence[];
         beforeModelCall: readonly PassageId[] | null;
         definition?: Adoption;
