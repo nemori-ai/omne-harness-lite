@@ -1867,19 +1867,26 @@ describe('the sessions a printed list holds', () => {
 })
 
 describe('a goal as the goal protocol answers it', () => {
-  it('is settled only where its state says so, and names the session that examines for it', () => {
+  it('gives the standing its state says, settled only where it says settled, and the session that examines for it', () => {
     expect(goalOf({ goal: { state: { status: 'settled' }, examiner: 'ses_x' } })).toEqual({
       settled: true,
+      status: 'settled',
       examiner: 'ses_x',
+    })
+    expect(goalOf({ goal: { state: { status: 'paused' }, examiner: 'ses_y' } })).toEqual({
+      settled: false,
+      status: 'paused',
+      examiner: 'ses_y',
     })
     expect(goalOf({ goal: { state: { status: 'active' }, examiner: 7 } })).toEqual({
       settled: false,
+      status: 'active',
       examiner: undefined,
     })
   })
 
-  it('is not settled, and names no session, where there is no goal, no state of one, or no answer', () => {
-    const none = { settled: false, examiner: undefined }
+  it('says there is no goal, and names no session, where there is none, no state of one, or no answer', () => {
+    const none = { settled: false, status: 'no goal', examiner: undefined }
     expect([goalOf(null), goalOf({ goal: null }), goalOf({ goal: {} })]).toEqual([none, none, none])
   })
 })
@@ -2193,7 +2200,7 @@ describe('walking one scenario of the cache suite', () => {
       accountsMs: 0,
     })
     expect(partial.chains[2]?.mismatch).toBe(
-      'two: 1 requests, and no session to read their accounts from: the wait of 1 s for it ran out',
+      'two: 1 requests, and no session to read their accounts from: the wait of 1 s for it ran out, with no reason given',
     )
   })
 
@@ -2204,7 +2211,7 @@ describe('walking one scenario of the cache suite', () => {
     expect(stage.log[0]).toBe('reset /lab/workspace notes.md')
   })
 
-  it('sets a goal on the session, waits until it settled and the session that examined it ended its run, and gives that session a chain of its own', async () => {
+  it('sets a goal on the session, waits until the session that examines for it ended its run, and gives that session a chain of its own', async () => {
     const flipping: Scenario = {
       name: 'flip',
       acts: [
@@ -2230,8 +2237,9 @@ describe('walking one scenario of the cache suite', () => {
       s1: [900, 1000, 1100].map(account),
       x1: [300, 320, 330].map(account),
     }
-    const active = { goal: { state: { status: 'active' }, examiner: 'x1' } }
-    const settled = { goal: { state: { status: 'settled' }, examiner: 'x1' } }
+    const active = { goal: { state: { status: 'active' }, examiner: null } }
+    // The goal goes on by itself once the examiner hands in: a walk that waited for it to settle would wait in vain.
+    const settled = { goal: { state: { status: 'paused' }, examiner: 'x1' } }
     const stage = staged(answers, session => accounts[session] ?? [], {
       histories: { s1: TERMINAL.repeat(2), x1: TERMINAL },
       answers: { 'goal/v1/read-goal': [{ goal: null }, active, settled] },
@@ -2291,7 +2299,7 @@ describe('walking one scenario of the cache suite', () => {
     ])
   })
 
-  it('says so when the goal never settled, and goes on when the wait runs out', async () => {
+  it('says what the goal was doing when no examiner of it ended a run, and goes on when the wait runs out', async () => {
     const flipping: Scenario = {
       name: 'flip',
       acts: [{ kind: 'goal', examiner: { chain: 'examiner', event: 'first' } }],
@@ -2321,7 +2329,7 @@ describe('walking one scenario of the cache suite', () => {
       continues: null,
       events: { 0: 'first' },
       mismatch:
-        'examiner: 1 requests, and no session to read their accounts from: the wait of 0 s for it ran out',
+        'examiner: 1 requests, and no session to read their accounts from: the wait of 0 s for it ran out, the goal is no goal with no examiner, and the session ended 0 of 1',
     })
   })
 
@@ -2378,7 +2386,7 @@ describe('walking one scenario of the cache suite', () => {
       continues: 1,
       events: { 0: 'tools-changed' },
       mismatch:
-        'child: 1 requests, and no session to read their accounts from: the wait of 0 s for it ran out',
+        'child: 1 requests, and no session to read their accounts from: the wait of 0 s for it ran out, with no reason given',
     })
   })
 

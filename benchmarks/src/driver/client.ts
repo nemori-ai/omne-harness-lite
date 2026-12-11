@@ -123,15 +123,21 @@ export function loggedIn(home: string): string {
 // The revision of the wire contract a request names: the one the entry of the release takes.
 const CONTRACT_REVISION = '3'
 
-/** A goal as the goal protocol answers it: whether it settled, and the session that examines for it. */
-export type GoalRead = Readonly<{ settled: boolean; examiner: string | undefined }>
+/** A goal as the goal protocol answers it: the standing it is in, and the session that examines for it. */
+export type GoalRead = Readonly<{
+  settled: boolean
+  status: string
+  examiner: string | undefined
+}>
 
 export function goalOf(body: unknown): GoalRead {
   const goal = (
     body as { goal?: { state?: { status?: unknown }; examiner?: unknown } | null } | null
   )?.goal
+  const status = typeof goal?.state?.status === 'string' ? goal.state.status : 'no goal'
   return {
-    settled: goal?.state?.status === 'settled',
+    settled: status === 'settled',
+    status,
     examiner: typeof goal?.examiner === 'string' ? goal.examiner : undefined,
   }
 }

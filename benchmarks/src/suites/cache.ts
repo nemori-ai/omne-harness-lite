@@ -1530,19 +1530,30 @@ async function settled(
   }
 }
 
-/** Waits until the goal of a session settled, the session that examined it ended its run, and the session itself ended `runs`; gives the examining session. */
-async function goalSettled(walk: Walk, session: string, runs: number): Promise<string | undefined> {
+/**
+ * Waits until the session that examines for the goal of a session has ended its run and that session has ended
+ * `runs`; gives the examining session, and where the wait ran out, what it was still waiting for. What the goal
+ * itself comes to is not waited for: an examination ends when the examiner hands in, and the goal goes on from
+ * there by itself. Its standing is told where the wait ran out, as what the walk saw.
+ */
+async function examinerEnded(
+  walk: Walk,
+  session: string,
+  runs: number,
+): Promise<Readonly<{ session: string | undefined; why?: string }>> {
   const { client } = walk
   const deadline = performance.now() + walk.settleMs
   for (;;) {
     const goal = goalOf(await client.call('goal/v1/read-goal', { session }))
-    const done =
-      goal.settled &&
-      goal.examiner !== undefined &&
-      terminals(await client.history(goal.examiner, true)) > 0 &&
-      terminals(await client.history(session)) >= runs
-    if (done) return goal.examiner
-    if (performance.now() > deadline) return goal.settled ? goal.examiner : undefined
+    const ended =
+      goal.examiner === undefined ? 0 : terminals(await client.history(goal.examiner, true))
+    const ran = terminals(await client.history(session))
+    if (goal.examiner !== undefined && ended > 0 && ran >= runs) return { session: goal.examiner }
+    if (performance.now() > deadline)
+      return {
+        session: undefined,
+        why: `the goal is ${goal.status} with ${goal.examiner === undefined ? 'no examiner' : `an examiner that ended ${String(ended)} runs`}, and the session ended ${String(ran)} of ${String(runs)}`,
+      }
     await new Promise(wait => setTimeout(wait, ACCOUNTS_POLL_MS))
   }
 }
@@ -1560,6 +1571,8 @@ async function chainOf(
     waits?: readonly number[]
     together?: true
     kept?: ReturnType<Seen['kept']>
+    /** Where the session of this chain is not there: what the walk was still waiting for when it gave up. */
+    why?: string
   }>,
 ): Promise<ChainRun> {
   const { name, sent, continues, events } = given
@@ -1581,7 +1594,7 @@ async function chainOf(
     sent.length === accounts.length
       ? undefined
       : given.session === undefined
-        ? `${at}${String(sent.length)} requests, and no session to read their accounts from: the wait of ${String(walk.settleMs / 1000)} s for it ran out`
+        ? `${at}${String(sent.length)} requests, and no session to read their accounts from: the wait of ${String(walk.settleMs / 1000)} s for it ran out, ${given.why ?? 'with no reason given'}`
         : `${at}${String(sent.length)} requests, ${String(accounts.length)} accounts`
   sent.forEach((each, index) => {
     const account = accounts[index]
@@ -1691,7 +1704,7 @@ async function sessionsOf(
 }
 
 type Dispatched = Readonly<{ child: Child; round: number }>
-type Examined = Readonly<{ child: Child; session: string | undefined }>
+type Examined = Readonly<{ child: Child; session: string | undefined; why?: string }>
 /** What the acts of a scenario left: its rounds, what each request of its own chain is, and the sessions it brought about. */
 type Acted = Readonly<{
   rounds: number
@@ -1739,7 +1752,7 @@ async function goalSet(walk: Walk, session: string, act: GoalAct, runs: number):
   const operation = `cache-${walk.scenario.name}`
   const proposal = { kind: 'set', draft: GOAL }
   await walk.client.call('goal/v1/write-goal', { session, operation, proposal, words: null })
-  return { child: act.examiner, session: await goalSettled(walk, session, runs) }
+  return { child: act.examiner, ...(await examinerEnded(walk, session, runs)) }
 }
 
 const HOLD_POLL_MS = 100
@@ -1888,13 +1901,14 @@ async function chainsOf(
     }),
   )
   const examiners = await Promise.all(
-    done.examined.map(({ child, session: examiner }) =>
+    done.examined.map(({ child, session: examiner, why }) =>
       chainOf(walk, {
         name: child.chain,
         session: examiner,
         sent: seen.sent(child.chain),
         continues: null,
         events: { 0: child.event, ...child.later },
+        ...(why === undefined ? {} : { why }),
       }),
     ),
   )
