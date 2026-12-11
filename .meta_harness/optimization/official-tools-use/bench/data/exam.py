@@ -24,7 +24,7 @@ import pathlib
 REQUIRED = {
     "Files": {"read-rules": ["needed"], "page-large": ["scale"], "edit-vs-write": ["needed", "scale"], "find-list": ["needed"],
               "open-image": ["needed"], "deliver": ["needed"]},
-    "Shell": {"run-programs": ["needed"], "session-vs-oneshot": ["needed", "optional"], "exit-timeout": ["recovery"],
+    "Shell": {"run-programs": ["needed"], "session-vs-oneshot": ["optional"], "exit-timeout": ["recovery"],
               "long-to-background": ["combined", "scale"]},
     "Code": {"fold-calls": ["scale", "combined"], "exact-compute": ["needed"]},
     "Web": {"search-vs-fetch": ["needed"], "page-as-data": ["recovery"], "web-in-code": ["combined"]},
