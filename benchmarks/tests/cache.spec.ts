@@ -75,7 +75,8 @@ function request(
 const main = (
   requests: readonly Request[],
   events: Readonly<Record<number, Event>> = {},
-): ChainRun => ({ name: 'main', requests, continues: null, events })
+  refusals: readonly number[] = [],
+): ChainRun => ({ name: 'main', requests, continues: null, events, refusals })
 
 const EXTENSION = [request(1000, 0), request(1300, 1000), request(1500, 1300)]
 const COMPACTION = [
@@ -160,7 +161,7 @@ describe('a chain in which the upstream refused a reasoning state', () => {
     ]
     const given: CacheRun = {
       ...run(),
-      scenarios: [{ name: 'refused', chains: [main(chain, { 3: 'spliced' })], reaches: [] }],
+      scenarios: [{ name: 'refused', chains: [main(chain, { 3: 'spliced' }, [3])], reaches: [] }],
     }
     expect(failing(given)).toEqual([])
     expect(readGates(given, 'refused')).toEqual([
@@ -175,7 +176,7 @@ describe('a chain in which the upstream refused a reasoning state', () => {
     const less = [...chain.slice(0, 5), request(19290, 19189)]
     const lesser: CacheRun = {
       ...given,
-      scenarios: [{ name: 'refused', chains: [main(less, { 3: 'spliced' })], reaches: [] }],
+      scenarios: [{ name: 'refused', chains: [main(less, { 3: 'spliced' }, [3])], reaches: [] }],
     }
     expect(failing(lesser)).toEqual(['cache read, refused, request 6 (extends): fail'])
     // Only that one request: the ones after it read what the one before them left, as any request does.
@@ -184,7 +185,7 @@ describe('a chain in which the upstream refused a reasoning state', () => {
       scenarios: [
         {
           name: 'refused',
-          chains: [main([...chain, request(19400, 19290)], { 3: 'spliced' })],
+          chains: [main([...chain, request(19400, 19290)], { 3: 'spliced' }, [3])],
           reaches: [],
         },
       ],
@@ -194,9 +195,16 @@ describe('a chain in which the upstream refused a reasoning state', () => {
     const past = [...chain.slice(0, 4), request(19195, 19156), request(19300, 19195)]
     const beyond: CacheRun = {
       ...given,
-      scenarios: [{ name: 'refused', chains: [main(past, { 3: 'spliced' })], reaches: [] }],
+      scenarios: [{ name: 'refused', chains: [main(past, { 3: 'spliced' }, [3])], reaches: [] }],
     }
     expect(failing(beyond)).toEqual([])
+    // A splice that is no refusal of a reasoning state takes nothing back: the request after it reads what the
+    // spliced one left, not what the request before the splice left.
+    const withdrawn: CacheRun = {
+      ...given,
+      scenarios: [{ name: 'refused', chains: [main(chain, { 3: 'spliced' }, [])], reaches: [] }],
+    }
+    expect(failing(withdrawn)).toEqual(['cache read, refused, request 6 (extends): fail'])
   })
 })
 

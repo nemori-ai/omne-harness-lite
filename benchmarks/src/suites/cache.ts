@@ -79,6 +79,8 @@ export type ChainRun = Readonly<{
   waits?: readonly number[]
   /** It was dispatched in one step with others that share its tools and its system. */
   together?: true
+  /** The requests, counted from 0, the upstream refused a reasoning state: the state comes back after the resend. */
+  refusals?: readonly number[]
   /** Why the accounts could not be laid beside the requests, when they could not. */
   mismatch?: string
 }>
@@ -224,7 +226,7 @@ function placedOf(
   // The upstream refused a reasoning state: the resend is the same round without one block, and the request after
   // it carries the state again. That one begins once more with what the request before the refusal left, which
   // the upstream still holds and which is the longer of the two.
-  const refused = requests.findIndex((_, index) => made[index] === 'spliced')
+  const refused = chain.refusals?.[0] ?? -1
   const beforeRefusal = refused > 0 ? (requests[refused - 1]?.sent ?? null) : null
   const carriedAgain = (index: number, from: Sent | null): Sent | null =>
     beforeRefusal !== null && index === refused + 2 && (from?.marked ?? 0) < beforeRefusal.marked
@@ -1448,6 +1450,7 @@ async function chainOf(
     sent: readonly (Sent | null)[]
     continues: number | null
     events: Readonly<Record<number, Event>>
+    refusals?: readonly number[]
     waits?: readonly number[]
     together?: true
   }>,
@@ -1481,6 +1484,9 @@ async function chainOf(
     requests,
     continues,
     events: warmed ? { ...events, 0: 'warm' } : events,
+    ...(given.refusals === undefined || given.refusals.length === 0
+      ? {}
+      : { refusals: given.refusals }),
     ...(given.together === true ? { together: true } : {}),
     ...waits,
     ...(fault === undefined ? {} : { mismatch: fault }),
@@ -1570,6 +1576,7 @@ type Examined = Readonly<{ child: Child; session: string | undefined }>
 type Acted = Readonly<{
   rounds: number
   events: Readonly<Record<number, Event>>
+  refusals: readonly number[]
   waits: readonly number[]
   dispatched: readonly Dispatched[]
   examined: readonly Examined[]
@@ -1623,6 +1630,7 @@ async function rounded(
 /** Does the acts of a scenario in its session, in their order. */
 async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Promise<Acted> {
   const events: Record<number, Event> = {}
+  const refusals: number[] = []
   const waits: number[] = []
   const dispatched: Dispatched[] = []
   const examined: Examined[] = []
@@ -1638,11 +1646,12 @@ async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Pro
       events[at] = bothOf(events[at], act.makes)
     }
     if (act.kind === 'command' && act.waits === true) waits.push(seen.answered(MAIN).length)
+    if (act.kind === 'round' && act.refused === true) refusals.push(seen.answered(MAIN).length)
     if (act.kind !== 'round') continue
     rounds += 1
     dispatched.push(...(await rounded(walk, session, act, walk.roundsBefore + rounds, doing)))
   }
-  return { rounds, events, waits, dispatched, examined }
+  return { rounds, events, refusals, waits, dispatched, examined }
 }
 
 /** Refuses a walk in which what the scenario is there for did not happen, or a request found no step of the script. */
@@ -1674,6 +1683,7 @@ async function chainsOf(
     sent: seen.sent(MAIN),
     continues: null,
     events: done.events,
+    refusals: done.refusals,
     waits: done.waits,
   })
   const sessions = await sessionsOf(
