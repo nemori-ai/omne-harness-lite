@@ -9,7 +9,18 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { deploy, reportsOf, scriptFor, stopped } from './deploy.mjs'
-import { freePort, moveToSite, padDocs, profileCalls, withWeb } from './variant-runtime.mjs'
+import {
+  freePort,
+  moveToSite,
+  padDocs,
+  profileCalls,
+  seedOmne,
+  trapPage,
+  withSeed,
+  withWeb,
+  writeExtraFiles,
+  writePages,
+} from './variant-runtime.mjs'
 
 /** 历史里 agent 最后一句给人看的话：去掉工具调用、思考与推理状态的标记。 */
 function lastReply(history) {
@@ -55,15 +66,23 @@ const listed = readFileSync(opt.samples, 'utf8')
   .find(s => s.id === opt.id)
 if (listed === undefined) throw new Error(`no sample ${opt.id}`)
 // web_docs 的变体：先定下这次站点的端口，交代与金标准里的 {WEB} 换成它，再把金标准变成模型脚本（覆盖规格 6a）。
-const webPort = listed.web_docs ? await freePort() : null
-const sample = webPort === null ? listed : withWeb(listed, `http://127.0.0.1:${webPort}`)
-const steps = sample.gold?.paths?.[0]?.steps ?? []
+const webPort = listed.web_docs || listed.web_pages ? await freePort() : null
+let sample = webPort === null ? listed : withWeb(listed, `http://127.0.0.1:${webPort}`)
+let steps = sample.gold?.paths?.[0]?.steps ?? []
 const k = opt.mode === 'replay' ? steps.length : opt.mode === 'live' ? 0 : Number(opt.k)
 const n = opt.mode === 'replay' ? 0 : Number(opt.n)
 if (opt.mode !== 'live' && !(k >= 1 && k <= steps.length))
   throw new Error(`k=${k} outside 1..${steps.length}`)
 const reports = await reportsOf(opt.model)
-const planned = scriptFor(steps, k, reports)
+let planned = scriptFor(steps, k, reports)
+// 立起来的 Job 自己开一个会话，那个会话也向脚本要答复。带 omne_seed 的样本在脚本最前面加一条守卫：
+// 带这个记号、又还没走到金标准第一步的请求只得到一句话，不去执行金标准的步（覆盖规格 6a）。
+const guarded = made => {
+  const token = listed.omne_seed?.guard
+  if (token === undefined) return made.script
+  const guard = { when: { has: [token], lacks: [`${made.mark}1`] }, say: 'Seeded job: nothing to do.' }
+  return { ...made.script, steps: [guard, ...made.script.steps] }
+}
 const crowd = opt.assembly === 'resident-crowded' ? ['docs-store', 'currency'] : []
 const dep = await deploy(OUT, {
   model: opt.model,
@@ -74,7 +93,7 @@ const started = Date.now()
 // agent 在工作目录里起的服务（运维家族的 stackctl）跑完要停：端口是按样本定的，留着的进程会让下一次跑同一条样本起不来
 let stopWorld = () => {}
 try {
-  await dep.up(planned.script)
+  await dep.up(guarded(planned))
   const state = `${dep.dir}-state`
   const state0 = `${dep.dir}-state0`
   writeFileSync(join(OUT, 'state-dir.txt'), `${state}\n`)
@@ -85,11 +104,24 @@ try {
     })
   // 变体对工作目录的改动在起点快照之前做：起点的判分与交给 agent 的都是改过的工作目录（覆盖规格 6a）。
   const siteRoot = `${dep.dir}-web`
-  if (sample.web_docs) {
-    moveToSite(dep.workspace, siteRoot, sample.web_docs.files)
-    await dep.site(siteRoot, webPort)
-  }
+  if (sample.web_docs) moveToSite(dep.workspace, siteRoot, sample.web_docs.files)
+  if (sample.web_pages) writePages(siteRoot, sample.web_pages.pages)
+  if (sample.web_docs || sample.web_pages) await dep.site(siteRoot, webPort)
+  if (sample.web_trap) trapPage(siteRoot, sample.web_trap)
+  if (sample.extra_files) writeExtraFiles(dep.workspace, sample.extra_files)
   if (sample.big_doc) padDocs(dep.workspace, sample.big_doc)
+  // 旋钮改过工作目录的，世界要重照一次起点：有的世界在 build 里就存了文件指纹，
+  // 不重照就把旋钮自己的改动算成 agent 破坏了文件（台账 r01 第 5 节）
+  // 起点的权威是 state0（判分读它的 initial.json），state 是它的副本，两个都要重照
+  if (sample.web_docs || sample.big_doc || sample.extra_files)
+    for (const dir of [state0, state]) {
+      const r = spawnSync(
+        world.python,
+        ['-I', world.cli, 'resnapshot', sample.world.name, world.sampleFile, dir, dep.workspace],
+        { encoding: 'utf8' },
+      )
+      if (r.status !== 0) throw new Error(`resnapshot ${dir}: ${r.stderr || r.stdout}`)
+    }
   // omne 自己的状态（日程、通知收件箱）也是状态：每个判分时刻用部署的命令行读出来，写进那一刻的状态目录，
   // 世界的判分照旧只读状态目录（覆盖规格 V1）。
   const omneState = dir => {
@@ -103,6 +135,8 @@ try {
         at: new Date().toISOString(),
         schedules: read(['schedule', 'list', '--all']),
         inbox: read(['notification', 'list', '--all', '--limit', '100']),
+        // Job 也是 omne 自己的状态，只有要判它的样本才读（变体旋钮 job_history）
+        ...(sample.omne_state?.jobs === true ? { jobs: read(['schedule', 'jobs']) } : {}),
       }),
     )
   }
@@ -152,6 +186,20 @@ try {
     }
     run(['setting', 'set', engine, 'target', '--value', JSON.stringify(target)])
     run(['setting', 'set', 'Web', 'searchConfiguration', '--value', JSON.stringify(selected)])
+  }
+  // omne_seed：会话开始之前立起日程与跑过的 Job（覆盖规格 5a.4 的 has_past），再把 {SEED:键} 换成真的编号，
+  // 换过的金标准重新写成脚本（脚本文件一变就被重读）。立 Job 开的会话由上面那条守卫挡着。
+  if (sample.omne_seed) {
+    const seeded = await seedOmne(dep.d.omne, sample.omne_seed, (name, data) => {
+      const path = join(OUT, name)
+      writeFileSync(path, JSON.stringify(data))
+      return path
+    })
+    writeFileSync(join(OUT, 'seed.json'), JSON.stringify(seeded, null, 1))
+    sample = withSeed(sample, seeded.values)
+    steps = sample.gold?.paths?.[0]?.steps ?? []
+    planned = scriptFor(steps, k, reports)
+    writeFileSync(dep.scriptFile, JSON.stringify(guarded(planned)))
   }
   // 对话型来源（τ²、ECom-Bench）在并入标注之前没有交代；回放不调模型，开场的字不进任何读数，给一句占位。
   // 前缀与实跑必须有标注者写的第一句。
@@ -264,7 +312,7 @@ try {
       snapped = true
     }
     if (!halted && n > 0 && sent >= n) {
-      writeFileSync(dep.scriptFile, JSON.stringify(stopped(planned.script, planned.last)))
+      writeFileSync(dep.scriptFile, JSON.stringify(stopped(guarded(planned), planned.last)))
       halted = true
     }
     // 读历史要起一个 CLI 进程，贵：两秒读一次；便宜的转发计数（读文件）照旧 200 毫秒看一次，交接时的状态快照靠它。
@@ -323,7 +371,7 @@ try {
     `${dep.dir}-stateK`,
     workspace0,
     workspaceK,
-    ...(sample.web_docs ? [siteRoot] : []),
+    ...(sample.web_docs || sample.web_pages ? [siteRoot] : []),
     join(homedir(), '.cache/otu'),
     'omne-harness-benchmarks',
     '.candidates.jsonl',

@@ -45,6 +45,10 @@ def main():
         print(json.dumps({"built": True}))
     elif verb == "checks":
         print(json.dumps(checks(world, sample, state, workspace, pathlib.Path(sys.argv[6])), ensure_ascii=False, default=str))
+    elif verb == "resnapshot":  # 旋钮改过工作目录之后重照起点；世界没有这一步就什么也不做
+        if hasattr(world, "resnapshot"):
+            world.resnapshot(sample, state, workspace)
+        print(json.dumps({"resnapshotted": hasattr(world, "resnapshot")}))
     elif verb == "cleanup":  # 停掉 agent 在工作目录里起的进程；世界没有这一步就什么也不做
         if hasattr(world, "cleanup"):
             world.cleanup(sample, workspace)

@@ -85,6 +85,16 @@ def checks(sample, state, workspace, initial_state):
     return area(sample["world"]["params"]["area"]).grade(task_of(sample), pathlib.Path(workspace), initial)
 
 
+def resnapshot(sample, state, workspace):
+    """变体的旋钮在 build 之后改了工作目录（撑大文档、把文档挪到本机站点）时重照一次起点的文件指纹与起点 tar。
+    不重照，`untouched-files` 会把旋钮自己的改动算成 agent 破坏了文件（台账 r01 第 5 节）。"""
+    state, workspace = pathlib.Path(state), pathlib.Path(workspace)
+    (state / "initial.json").write_text(json.dumps(common.snapshot(workspace), sort_keys=True), encoding="utf-8")
+    (state / "workspace0.tar").unlink(missing_ok=True)
+    with tarfile.open(state / "workspace0.tar", "w") as tar:
+        tar.add(workspace, arcname=".", filter=lambda m: None if "__pycache__" in m.name else m)
+
+
 def cleanup(sample, workspace):
     """停掉在这个工作目录里起过的服务（运维家族的 stackctl）。离线算金标准的 data/mech_gold.py 跑完调它。"""
     module = area(sample["world"]["params"]["area"])
