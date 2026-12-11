@@ -54,7 +54,7 @@ anchor: 轨道 27ebebaa3e（2026-12-10）发行带的 26 个官方工具与三�
 
 ## 数据
 
-数据在私有仓库 [nemori-ai/omne-harness-benchmarks](https://github.com/nemori-ai/omne-harness-benchmarks) 的 `official-tools-use/`，本目录的 [data-pin.json](data-pin.json) 钉住用的那一版。第二版（2026-12-11）共 1,895 条：按场景收来的 1,179 条载体，带需要程度与覆盖格；旋钮生成、在真实部署里回放到 d = 0 且不破坏检查的 227 条变体；`Code` 与 `Ask` 专属集 489 条（记录台世界的 21 个域包）。调优 1,536 条、留出 359 条。怎样铺见[覆盖规格](coverage.md)，样本不均衡怎样处理见它的 8a 节，数据怎样生成见数据仓库里的数据集卡。
+数据在私有仓库 [nemori-ai/omne-harness-benchmarks](https://github.com/nemori-ai/omne-harness-benchmarks) 的 `official-tools-use/`，本目录的 [data-pin.json](data-pin.json) 钉住用的那一版。第三版（2026-12-11）共 2,351 条：按场景收来的 1,179 条载体，带需要程度与覆盖格；旋钮生成、在真实部署里回放到 d = 0 且不破坏检查的 621 条变体；`Code`、`Ask`、`Tools`、`DynamicWorkflow` 专属集 551 条（记录台世界）。调优 1,896 条、留出 455 条。正样本格 32 格里 29 格够 12 条，没够的 3 格原因见覆盖规格 11a。怎样铺见[覆盖规格](coverage.md)，样本不均衡怎样处理见它的 8a 节，数据怎样生成见数据仓库里的数据集卡。
 
 ## 目录
 
