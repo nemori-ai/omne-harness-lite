@@ -6,6 +6,7 @@ import {
   routeKeyOf,
   routesOf,
   startsOf,
+  tenantCallOf,
   unitNamed,
   unitOf,
   type RouteDeclaration,
@@ -232,6 +233,29 @@ describe('what names nothing to route by', () => {
       tenant: tenantA,
       session: 's-1',
     })
+  })
+
+  it('takes a call for a call of its tenant when it belongs to no session and starts none: the tenant its body names, else the acting one', () => {
+    const plain = { unit: undefined, starts: false }
+    const acting = { 'omne-acting-tenant': tenantB }
+    const named = { tenant: JSON.parse(tenantA) as object }
+    expect(tenantCallOf(plain, acting, named)).toBe(tenantA)
+    expect(tenantCallOf(plain, acting, Buffer.from(JSON.stringify(named)))).toBe(tenantA)
+    expect(tenantCallOf(plain, {}, { tenant: tenantA })).toBe(tenantA)
+    expect(tenantCallOf(plain, acting, {})).toBe(tenantB)
+    expect(tenantCallOf(plain, acting, { tenant: 7 })).toBe(tenantB)
+    expect(tenantCallOf(plain, acting, Buffer.from('not json'))).toBe(tenantB)
+    expect(tenantCallOf(plain, acting, null)).toBe(tenantB)
+  })
+
+  it('takes no call for a call of a tenant when it belongs to a session, starts one, or names no tenant it can read', () => {
+    const acting = { 'omne-acting-tenant': tenantA }
+    expect(tenantCallOf({ unit: `${tenantA}/s-1`, starts: false }, acting, {})).toBeUndefined()
+    expect(tenantCallOf({ unit: undefined, starts: true }, acting, {})).toBeUndefined()
+    expect(tenantCallOf({ unit: undefined, starts: false }, {}, {})).toBeUndefined()
+    expect(
+      tenantCallOf({ unit: undefined, starts: false }, { 'omne-acting-tenant': 'nobody' }, {}),
+    ).toBeUndefined()
   })
 
   const text = (kind: string) => ({ rule: { kind } })

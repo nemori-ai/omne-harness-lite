@@ -56,16 +56,24 @@ function tenantJsonText(value: unknown): string | undefined {
   return read === undefined ? undefined : encodeTenantText(read)
 }
 
-export function tenantOf(
-  headers: Readonly<Record<string, string | string[] | undefined>>,
-  body: Buffer,
-): string | undefined {
-  let parsed: unknown
+type Headers = Readonly<Record<string, string | string[] | undefined>>
+
+function parsedOf(body: unknown): unknown {
+  if (!Buffer.isBuffer(body)) return body
   try {
-    parsed = JSON.parse(body.toString('utf8'))
+    return JSON.parse(body.toString('utf8'))
   } catch {
-    parsed = undefined
+    return undefined
   }
+}
+
+export function tenantCallOf(
+  route: Readonly<{ unit: unknown; starts: boolean }>,
+  headers: Headers,
+  body: unknown,
+): string | undefined {
+  if (route.unit !== undefined || route.starts) return undefined
+  const parsed = parsedOf(body)
   const named: unknown =
     typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'tenant') : undefined
   return tenantJsonText(named) ?? tenantJsonText(headers['omne-acting-tenant'])
