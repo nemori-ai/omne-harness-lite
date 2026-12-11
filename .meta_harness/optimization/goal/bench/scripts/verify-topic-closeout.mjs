@@ -32,7 +32,11 @@ console.log('OK every round directory has ledger entry')
 mustRun('manifest --check', process.execPath, ['manifest.mjs', '--check'])
 mustRun('papers.mjs', process.execPath, ['papers.mjs'])
 mustRun('papers --check', process.execPath, ['papers.mjs', '--check'])
-mustRun('bench validate', process.execPath, ['--experimental-strip-types', 'src/cli.ts', 'validate'])
+mustRun('bench validate', process.execPath, [
+  '--experimental-strip-types',
+  'src/cli.ts',
+  'validate',
+])
 mustRun('bench examine validate', process.execPath, [
   '--experimental-strip-types',
   'src/cli.ts',

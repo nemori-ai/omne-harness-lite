@@ -89,7 +89,8 @@ async function chatQuizOutcomes(chatModel, cacheFile) {
     }
   }
   await Promise.all(Array.from({ length: 12 }, () => lane()))
-  const lines = [...cached.entries()].map(([id, ok]) => JSON.stringify({ id, ok })).join('\n') + '\n'
+  const lines =
+    [...cached.entries()].map(([id, ok]) => JSON.stringify({ id, ok })).join('\n') + '\n'
   writeFileSync(cacheFile, lines)
   return cached
 }

@@ -13,7 +13,8 @@ const list = dir =>
         .sort()
     : []
 
-const sliceOfSplit = split => (split === 'heldout' ? 'heldout' : split === 'fresh' ? 'fresh' : 'tuning')
+const sliceOfSplit = split =>
+  split === 'heldout' ? 'heldout' : split === 'fresh' ? 'fresh' : 'tuning'
 const originOf = source =>
   source.startsWith('devai:')
     ? 'devai'
@@ -74,7 +75,8 @@ const worlds = list('worlds/').map(file => {
   }
 })
 
-const lines = rows => (rows.length === 0 ? '' : `${rows.map(row => JSON.stringify(row)).join('\n')}\n`)
+const lines = rows =>
+  rows.length === 0 ? '' : `${rows.map(row => JSON.stringify(row)).join('\n')}\n`
 const SLICES = ['tuning', 'heldout', 'fresh']
 const written = {
   'index/parents.jsonl': lines(parents),
@@ -145,7 +147,9 @@ written['manifest.json'] = `${JSON.stringify(manifest, null, 2)}\n`
 
 if (process.argv.includes('--check')) {
   const stale = Object.entries(written)
-    .filter(([path, text]) => !existsSync(new URL(path, DATA)) || read(path).toString('utf8') !== text)
+    .filter(
+      ([path, text]) => !existsSync(new URL(path, DATA)) || read(path).toString('utf8') !== text,
+    )
     .map(([path]) => path)
   console.log(
     stale.length === 0
