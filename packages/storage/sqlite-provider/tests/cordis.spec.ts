@@ -2,8 +2,10 @@ import { Context } from '@deepseek-ai/cordis'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CloseLeasePort, StorageControl } from '@omne-harness/sql-contract'
 import { StorageHostService, StorageService } from '@omne-harness/sql-contract/cordis'
+import { join } from 'node:path'
 import { SqliteStoragePlugin } from '../src/cordis.ts'
 import { noticesOf } from '../src/notices.ts'
+import { connectStorage, serveStorage } from '../src/service.ts'
 import { advance, deadlines, gate, openGates, stillPending, tick, until } from './gate.ts'
 import {
   buildMaterials,
@@ -72,6 +74,22 @@ describe('SqliteStoragePlugin', () => {
     expect(kindOf(await storage.commit(commitRequest(built)))).toBe('committed')
     expect(told).toHaveLength(1)
     stop?.()
+  })
+
+  it('says where a scope is committed when the storage of the tree is what a process serves to the others', async () => {
+    const ctx = await hostContext()
+    await ctx.plugin(SqliteStoragePlugin, defaultConfig(workspace.storageRoot))
+    const storage = ctx.get('storage') as StorageService
+    const socket = join(workspace.root, 'tree.sock')
+    const served = await serveStorage({ socket, storage })
+    const worker = await connectStorage(socket, { holder: { owner: 'w1', claims: () => false } })
+    const unit = { scope: identity().scope, transactionDomain: 'unit/tenant' }
+    expect(await worker.stand(unit)).toMatchObject({ kind: 'opened', committed: { seq: 0 } })
+    await storage.registerCombination(registration(built))
+    expect(kindOf(await storage.commit(commitRequest(built)))).toBe('committed')
+    expect(await worker.stand(unit)).toMatchObject({ committed: { seq: 1 }, lastByOthers: 1 })
+    worker.close()
+    await served.close()
   })
 
   it('provides storage as a StorageService, and a commit works through it', async () => {

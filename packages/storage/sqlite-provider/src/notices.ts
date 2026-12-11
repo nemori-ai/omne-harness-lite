@@ -114,13 +114,13 @@ export const CARRIED_NOTICES = Symbol.for('omne-harness.sqlite-provider.notices'
 
 export type ScopePositions = Pick<Notices, 'positionOf' | 'lastByOthers'>
 
-export function positionsOf(storage: SqlStorage): ScopePositions | undefined {
-  const notices = attached.get(storage)
-  return notices instanceof Notices ? notices : undefined
-}
-
 /** The notices that belong to this storage, whichever transport it is: in-process or service client. */
 export function noticesOf(storage: SqlStorage): StorageNotices | undefined {
   const carried = (storage as { [CARRIED_NOTICES]?: StorageNotices })[CARRIED_NOTICES]
   return attached.get(storage) ?? carried
+}
+
+export function positionsOf(storage: SqlStorage): ScopePositions | undefined {
+  const notices = noticesOf(storage)
+  return notices instanceof Notices ? notices : undefined
 }
