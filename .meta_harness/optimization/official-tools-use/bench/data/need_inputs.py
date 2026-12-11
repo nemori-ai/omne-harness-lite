@@ -16,9 +16,11 @@ import argparse
 import collections
 import json
 import pathlib
+import re
 
 DOC_BYTES = 6000
 LIST_MAX = 30  # 工作目录的文件清单最多逐个列这么多；再多就按一级目录归并，照「索引而非倾倒」
+ID_LIKE = re.compile(r"\d|^[A-Z][A-Z0-9_.-]*$")  # 像编号的段：含数字，或整段大写
 VENDORED = ("dbt_packages", "node_modules", ".venv", "venv", "site-packages", "vendor", "target",
             ".git", "dist", "build", "__pycache__", ".mypy_cache", ".pytest_cache")
 UNIQUE_DOC_BYTES = 1200  # 只有一条样本有的文档：开头够看出它定了哪些规则；共用的写全文
@@ -102,21 +104,30 @@ def shared_docs(rows):
     return {key: f"doc-{number}" for number, key in enumerate(sorted(k for k, n in seen.items() if n > 1), 1)}
 
 
+def milestone_parts(mid):
+    """必经点的编号按 `/` 分段。段里像编号的（含数字或全大写，例如 `BT-6388`、`INV-27012`、`T-659`）当这一样东西的身份，
+    前面的段是它的种类，后面的段是它上面的哪一处。整条都不像编号时，整条就是一样东西。"""
+    parts = [x for x in str(mid).split("/") if x]
+    at = next((i for i, x in enumerate(parts) if ID_LIKE.search(x)), None)
+    if at is None:
+        return "/".join(parts) or "?", "/".join(parts) or "?", ""
+    return "/".join(parts[:at]) or "item", "/".join(parts[:at + 1]), "/".join(parts[at + 1:])
+
+
 def scale_lines(row):
-    """必经点按形状归并（`product/BT-6388/price` 算 `product/*/price`），报两个数：动到几个对象、改了几条记录。
-    数量门槛说的是要处理多少个对象，不是业务调用几次：一次调用可以改一个对象的几条记录。"""
+    """报两个数：动到几个对象、改了几条记录。数量门槛说的是要处理多少个对象，不是业务调用几次：
+    一次调用可以改一个对象的几条记录。"""
     shapes, objects = collections.Counter(), collections.defaultdict(set)
     for milestone in row["task"].get("milestones") or []:
-        parts = str(milestone.get("id", "")).split("/")
-        shapes["/".join([parts[0], "*", parts[-1]] if len(parts) > 2 else parts)] += 1
-        if len(parts) > 2:
-            objects[parts[0]].add(parts[1])
+        kind, identity, field = milestone_parts(milestone.get("id", ""))
+        shapes[f"{kind}/*/{field}" if field else (f"{kind}/*" if identity != kind else kind)] += 1
+        objects[kind].add(identity)
     if not shapes:
         return []
     counted = "、".join(f"`{kind}` {len(ids)} 个" for kind, ids in sorted(objects.items(), key=lambda item: -len(item[1])))
     return ["**这件事的规模**（只给条数，不给是哪一条、改成什么）", "",
-            f"- 要动的对象：{counted or '（算不出来）'}　←　`Code`、`TodoItems` 的数量门槛按这个数判",
-            f"- 要改的记录：合计 {sum(shapes.values())} 条，" + "、".join(f"`{shape}` {count}" for shape, count in shapes.most_common()),
+            f"- 要动的对象：合计 {sum(len(ids) for ids in objects.values())} 个（{counted}）　←　`Code`、`TodoItems` 的数量门槛按这个数判",
+            f"- 要改的记录：合计 {sum(shapes.values())} 条，" + "、".join(f"`{shape}` {count}" for shape, count in shapes.most_common(6)),
             "", "一个对象可以有几条记录一起变（发一张订单会同时动它的状态、运单与库存），所以记录数比对象数多。", ""]
 
 
