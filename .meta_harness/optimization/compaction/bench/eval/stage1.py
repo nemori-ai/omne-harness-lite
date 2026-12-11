@@ -63,8 +63,14 @@ ASK = ("Pause the current work for a moment. Answer the questions below about th
        "from the session itself. If you do not know an answer, write \"unknown\"; do not guess. Keep each answer short. "
        "Return only a JSON object that maps each question id to its answer.\n\n")
 
-JUDGE_DEFAULT = "openai/gpt-6.1-terra"
-JUDGE_FOR_OPENAI = "anthropic/claude-sonnet-5.5"
+# Judges, one per family, in order of preference (owner 2026-12-11: judge by a diverse ensemble; chosen against the
+# reference grades in bench/eval/judgecal.py). A judge never grades its own family's model (problem.md, 模型评审), so a
+# model's panel is this list without its family. The first SEATS grade every probe, and a probe scores 1 when two say 1.
+# A judge may give no verdict (a refusal, a truncated reply); when the others then split, the next judges grade that
+# probe until two agree, and a probe no two judges agree on scores 0.
+JUDGES = ["openai/gpt-6.1-terra", "anthropic/claude-sonnet-5.5", "mistralai/mistral-large-4-0", "z-ai/glm-5.3", "xiaomi/mimo-v2.6-pro"]
+SEATS = 3
+JUDGE_MAX_TOKENS = 8000  # Mistral spends up to ~2,000 tokens reasoning even at low effort; the others stop far below
 JUDGE = """You grade answers to questions about a recorded session against reference answers.
 For each item, output 1 if the candidate answer states the essential facts of the reference (wording, order,
 language and extra correct detail do not matter; a missing secondary detail is acceptable), and 0 if it is
@@ -188,14 +194,35 @@ def judge(runs: Path, task: dict, answers: dict, model: str) -> dict:
         else:
             pending.append(p)
     if pending:
-        items = "\n\n".join(f"id: {p['id']}\nquestion: {p['question']}\nreference: {p['answer'][:3000]}\ncandidate: {answers.get(p['id'], '')[:3000]}" for p in pending)
-        grader = JUDGE_FOR_OPENAI if family(model) == "openai" else JUDGE_DEFAULT
-        reply = orclient.call(runs, "judge", {"model": grader, "messages": [{"role": "user", "content": JUDGE + items}],
-                                              "max_tokens": 2000, "temperature": 0, "reasoning": {"effort": "low"}})
-        verdict = parse_answers(reply["text"])
-        for p in pending:
-            scores[p["id"]] = 1 if str(verdict.get(p["id"], "0")).strip() in ("1", "1.0", "true") else 0
+        items = [{"id": p["id"], "question": p["question"], "reference": p["answer"], "candidate": answers.get(p["id"], "")} for p in pending]
+        scores |= panel(judges_for(model), items, lambda grader, ask: grade(runs, grader, ask))
     return scores
+
+
+def judges_for(model: str) -> list[str]:
+    return [j for j in JUDGES if family(j) != family(model)]
+
+
+def panel(judges: list[str], items: list[dict], ask) -> dict:
+    """The panel's score (1 or 0) per item; ask(judge, items) returns that judge's verdicts {id: 1, 0 or None}."""
+    votes = {i["id"]: [] for i in items}
+    for n, grader in enumerate(judges):
+        todo = items if n < SEATS else [i for i in items if max(votes[i["id"]].count(1), votes[i["id"]].count(0)) < 2]
+        if not todo:
+            break
+        for key, verdict in ask(grader, todo).items():
+            if verdict is not None:
+                votes[key].append(verdict)
+    return {key: 1 if v.count(1) >= 2 else 0 for key, v in votes.items()}
+
+
+def grade(runs: Path, grader: str, items: list[dict], purpose: str = "judge") -> dict:
+    """One judge's verdicts on items {id, question, reference, candidate}: 1, 0, or None where its reply gives none."""
+    text = "\n\n".join(f"id: {i['id']}\nquestion: {i['question']}\nreference: {i['reference'][:3000]}\ncandidate: {i['candidate'][:3000]}" for i in items)
+    reply = orclient.call(runs, purpose, {"model": grader, "messages": [{"role": "user", "content": JUDGE + text}],
+                                          "max_tokens": JUDGE_MAX_TOKENS, "temperature": 0, "reasoning": {"effort": "low"}})
+    verdict = parse_answers(reply["text"])
+    return {i["id"]: None if i["id"] not in verdict else 1 if verdict[i["id"]].strip() in ("1", "1.0", "true") else 0 for i in items}
 
 
 def plan(tasks_tokens: list[dict]) -> dict:
