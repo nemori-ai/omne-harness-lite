@@ -146,6 +146,60 @@ const readGates = (given: CacheRun, scenario: string): string[] =>
     .map(item => item.gate.name)
     .filter(name => name.startsWith(`cache read, ${scenario}`))
 
+describe('a chain in which the upstream refused a reasoning state', () => {
+  it('takes the request after the resend as reading what the request before the refusal left: it carries the state again', () => {
+    // The sizes are those the lab measures: the resend is the same round without one reasoning block, and the
+    // request after it carries the state again, so it begins once more with what the request before the refusal left.
+    const chain = [
+      request(19055, 0),
+      request(19156, 19055),
+      request(19190, 19156),
+      request(19156, 19055, { lost: { declared: 101 } }),
+      request(19189, 19156),
+      request(19290, 19190),
+    ]
+    const given: CacheRun = {
+      ...run(),
+      scenarios: [{ name: 'refused', chains: [main(chain, { 3: 'spliced' })], reaches: [] }],
+    }
+    expect(failing(given)).toEqual([])
+    expect(readGates(given, 'refused')).toEqual([
+      'cache read, refused, request 1 (the first of a chain)',
+      'cache read, refused, request 2 (extends)',
+      'cache read, refused, request 3 (extends)',
+      'cache read, refused, request 4 (the history was rewritten midway)',
+      'cache read, refused, request 5 (extends)',
+      'cache read, refused, request 6 (extends)',
+    ])
+    // Reading only what the resend left is a loss nobody gave a reason for: the gate says so.
+    const less = [...chain.slice(0, 5), request(19290, 19189)]
+    const lesser: CacheRun = {
+      ...given,
+      scenarios: [{ name: 'refused', chains: [main(less, { 3: 'spliced' })], reaches: [] }],
+    }
+    expect(failing(lesser)).toEqual(['cache read, refused, request 6 (extends): fail'])
+    // Only that one request: the ones after it read what the one before them left, as any request does.
+    const longer: CacheRun = {
+      ...given,
+      scenarios: [
+        {
+          name: 'refused',
+          chains: [main([...chain, request(19400, 19290)], { 3: 'spliced' })],
+          reaches: [],
+        },
+      ],
+    }
+    expect(failing(longer)).toEqual([])
+    // Where the resend and what followed already left more than the request before the refusal, that is what is read.
+    const past = [...chain.slice(0, 4), request(19195, 19156), request(19300, 19195)]
+    const beyond: CacheRun = {
+      ...given,
+      scenarios: [{ name: 'refused', chains: [main(past, { 3: 'spliced' })], reaches: [] }],
+    }
+    expect(failing(beyond)).toEqual([])
+  })
+})
+
 describe('the gates of the cache suite', () => {
   it('are four for every request of every scenario, and pass when each account is what the cost model expects', () => {
     const gates = gatesOf(run())

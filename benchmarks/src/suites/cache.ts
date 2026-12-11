@@ -221,9 +221,18 @@ function placedOf(
     if (before === undefined) return continued
     return isSummary(before) && before.sent.marked === 0 ? leftBy(index - 1) : before.sent
   }
+  // The upstream refused a reasoning state: the resend is the same round without one block, and the request after
+  // it carries the state again. That one begins once more with what the request before the refusal left, which
+  // the upstream still holds and which is the longer of the two.
+  const refused = requests.findIndex((_, index) => made[index] === 'spliced')
+  const beforeRefusal = refused > 0 ? (requests[refused - 1]?.sent ?? null) : null
+  const carriedAgain = (index: number, from: Sent | null): Sent | null =>
+    beforeRefusal !== null && index === refused + 2 && (from?.marked ?? 0) < beforeRefusal.marked
+      ? beforeRefusal
+      : from
   return requests.map((request, index) => {
     const before = requests[index - 1]
-    const from = leftBy(index - 1)
+    const from = carriedAgain(index, leftBy(index - 1))
     const told: Event =
       from === null
         ? 'first'
