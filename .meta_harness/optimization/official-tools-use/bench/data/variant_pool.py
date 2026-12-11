@@ -1,6 +1,6 @@
 """给变体生成器挑载体（覆盖规格 6a）：按语言分层，每种语言轮着取世界，随机种子固定。
 
-用法：python3 -I variant_pool.py <蒸馏目录>/official-tools-use <输出.jsonl> [--per-language 4] [--seed 20261211]
+用法：python3 -I variant_pool.py <蒸馏目录>/official-tools-use <输出.jsonl> [--per-language 4] [--seed 20261211] [--languages zh,en]
 
 只取金标准回放通过的样本（`replay.verdict == "pass"`），旋钮要延长的是一条走得通的路径。
 **载体要现从蒸馏集里取，不要重用上一轮写下的载体文件**：世界的判分或生成器改过之后，旧文件里的样本与现在的世界对不上，
@@ -24,12 +24,16 @@ def main():
     ap.add_argument("out", type=pathlib.Path)
     ap.add_argument("--per-language", type=int, default=4)
     ap.add_argument("--seed", type=int, default=20261211)
+    ap.add_argument("--languages", default="", help="只取这几种语言的载体，逗号分隔；补数据只补中英时给 zh,en")
     args = ap.parse_args()
     rows = []
     for path in sorted(glob.glob(str(args.distilled / "*/*.jsonl.gz"))):
         with gzip.open(path, "rt", encoding="utf-8") as handle:
             rows += [json.loads(line) for line in handle if line.strip()]
     good = [r for r in rows if (r.get("replay") or {}).get("verdict") == "pass" and not r.get("variant")]
+    if args.languages:
+        wanted = set(args.languages.split(","))
+        good = [r for r in good if r["language"] in wanted]
     rng = random.Random(args.seed)
     picked = []
     by_lang = collections.defaultdict(lambda: collections.defaultdict(list))
