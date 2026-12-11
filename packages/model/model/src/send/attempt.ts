@@ -120,8 +120,11 @@ function handed(
     session: { facts: ownedFacts(facts, lifetime, finished), input },
   }
 }
-const dispatchOf = (resent: readonly MessageId[], device: LiveDevice | undefined) =>
-  device === undefined ? { resent } : { resent, device }
+const dispatchOf = (
+  resent: readonly MessageId[],
+  device: LiveDevice | undefined,
+  keepAlive: true | undefined,
+) => ({ resent, ...(device === undefined ? {} : { device }), ...(keepAlive ? { keepAlive } : {}) })
 function credentialFault(diagnostic: string): ModelFault {
   return { cause: 'credential', diagnostic, upstreamStatus: null }
 }
@@ -213,7 +216,7 @@ async function acquireResources<P>(
   const acquired = await options.resources.acquire(input)
   if ('failure' in acquired) return acquired
   attempt.lifetime.resource = acquired.ok
-  const sent = dispatchOf(resentOf(input.request, dispatch), device.ok)
+  const sent = dispatchOf(resentOf(input.request, dispatch), device.ok, input.keepAlive)
   const prepared = await prepareContinuing(acquired.ok, attempt.lifetime, input, sent)
   if ('failure' in prepared) return transportRefusal(prepared.failure)
   attempt.lifetime.prepared = prepared.ok

@@ -79,6 +79,7 @@ export type PiChatBinding = Readonly<{
       resent: TransportDispatch['resent']
       omitted?: ReadonlySet<ContentBlock>
       continued?: ContinuedMarks
+      keepAlive?: true
     }>,
   ): Outcome<
     Readonly<{

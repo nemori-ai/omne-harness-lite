@@ -197,6 +197,7 @@ const MODEL_HOST = {
     observerCheckIntervalMs: 25,
     readIdleMs: 1000,
     resultPageTargetBytes: 4096,
+    keepAlive: { marginMs: 120_000, spareMs: 15_000, most: 19 },
   },
   retry: {
     adoption: PROFILES.retryPolicy,
@@ -278,7 +279,6 @@ function modelRecords(combinationVersion: string) {
     sendStage: {
       maxRetainedAttempts: 16,
       warmFirst: { waitMs: 5000 },
-      keepAlive: { marginMs: 120_000, spareMs: 15_000, most: 19 },
       materialization: { maxRecords: LOCAL_CONCURRENT_MODEL_CALLS },
       profiles: {
         retryPolicy: PROFILES.retryPolicy,

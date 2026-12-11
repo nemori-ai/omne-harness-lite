@@ -10,6 +10,7 @@ import { requestRepresentation } from '@omne-harness/model-contract/provider'
 import { createScriptedTransport } from '@omne-harness/model-contract/testing'
 import {
   type LlmModelRequest,
+  type MaterializationReceipt,
   type ModelCallId,
   type ModelInstanceId,
 } from '@omne-harness/model-contract'
@@ -102,6 +103,7 @@ export function runtimeFixture(
     iterable: AsyncIterable<TransportFact>
   }
   let disposing = false
+  let wire: MaterializationReceipt['wire']
   const channels = new Map<ModelCallId, Channel>()
   function channel(call: ModelCallId): Channel {
     let value = channels.get(call)
@@ -208,6 +210,7 @@ export function runtimeFixture(
           supplier: demand.supplier.adoption,
           representation: requestRepresentation(demand.request),
           payloadDigest: 'a'.repeat(64),
+          ...(wire === undefined ? {} : { wire }),
         },
         facts: [],
         ending: { kind: 'terminated', termination: { kind: 'completed', reason: 'stop' } },
@@ -324,6 +327,10 @@ export function runtimeFixture(
     /** What the send boundary answers when the driver asks an upstream to stop. */
     setCancelAnswer(answer: JobCancelAnswer) {
       cancelAnswer = answer
+    },
+    /** What the fixture's transport reports it wrote upstream; absent by default. */
+    setWire(value: MaterializationReceipt['wire']) {
+      wire = value
     },
     preserveInputs,
     openInputs,

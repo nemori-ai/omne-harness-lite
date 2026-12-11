@@ -237,6 +237,7 @@ export type TransportDispatch = Readonly<{
   resent: readonly MessageId[]
   continued?: ContinuedPrefix
   device?: LiveDevice
+  keepAlive?: true
 }>
 export type JobAnswer<F = TransportFact> =
   | Readonly<{ kind: 'running' }>
@@ -272,6 +273,7 @@ export type DispatchPlan = Readonly<{
   dispatch: DispatchId
   supplier: Supplier
   policyDecision: DurableEvidence | null
+  keepAlive?: true
 }>
 export type RetryDecision =
   | Readonly<{ kind: 'stop'; fault: ModelFault }>
@@ -423,6 +425,7 @@ export type SendDemand<P> = CallAccess<P> &
     supplier: Supplier
     consumer: ConsumerRef
     initiator: ActorRef
+    keepAlive?: true
   }>
 export type SendResult =
   | Readonly<{ kind: 'started'; window: string; facts: AsyncIterable<TransportFact> }>

@@ -24,6 +24,7 @@ import type {
   ModelProvider,
   ModelDriver,
 } from '@omne-harness/model-contract/provider'
+import type { KeepAlivePolicy } from './cache/keep-alive.ts'
 
 export type ModelConfiguration = Readonly<{
   outputBatchBytes: number
@@ -32,6 +33,8 @@ export type ModelConfiguration = Readonly<{
   observerCheckIntervalMs: number
   /** How long a submitted job is left alone before the next look at it; absent: one second. */
   jobFollowIntervalMs?: number
+  /** How a chain is kept warm; absent: this assembly keeps none. */
+  keepAlive?: KeepAlivePolicy
   readIdleMs: number
   resultPageTargetBytes: number
 }>

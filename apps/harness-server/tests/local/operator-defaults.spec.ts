@@ -328,7 +328,6 @@ describe('localOperatorLayer over the bundled distribution', () => {
         send: z.object({ maxClaims: z.number() }),
         sendStage: z.object({
           warmFirst: z.object({ waitMs: z.number() }),
-          keepAlive: z.object({ marginMs: z.number(), spareMs: z.number(), most: z.number() }),
           materialization: z.object({ maxRecords: z.number() }),
           network: z.object({ maxConnections: z.number() }),
         }),
@@ -339,10 +338,10 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(records.sendStage.materialization.maxRecords).toBe(calls)
     // A first request waits five seconds at most for another that writes the same beginning.
     expect(records.sendStage.warmFirst).toEqual({ waitMs: 5000 })
-    // Nineteen keep-alives still cost less than writing the prefix again: a read is a twentieth of a write.
-    expect(records.sendStage.keepAlive).toEqual({ marginMs: 120_000, spareMs: 15_000, most: 19 })
     expect(records.sendStage.network.maxConnections).toBe(calls)
+    // Nineteen keep-alives still cost less than writing the prefix again: a read is a twentieth of a write.
     expect(configOf(layer, 'model-host')).toMatchObject({
+      runtime: { keepAlive: { marginMs: 120_000, spareMs: 15_000, most: 19 } },
       host: { concurrencyLimit: calls },
       results: {
         maxConcurrentCalls: calls,

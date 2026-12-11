@@ -1,0 +1,189 @@
+import { judgePart } from '@omne-harness/message'
+import { expect, it } from 'vitest'
+import {
+  decodeDispatchId,
+  type CallState,
+  type MaterializationReceipt,
+  type ModelCallId,
+} from '@omne-harness/model-contract'
+import type { TransportFact } from '@omne-harness/model-contract/provider'
+import { eventually, runtimeFixture } from './runtime-fixture.ts'
+import { instance, op, proof, unbox } from './memory-fixture.ts'
+
+const MINUTE = 60_000
+const POLICY = { marginMs: 2 * MINUTE, spareMs: 15_000, most: 19 }
+const sealed = (id: string): TransportFact => {
+  const part = judgePart({
+    kind: 'text',
+    id,
+    text: 'said',
+    visibility: { toHuman: true, toModel: true },
+  })
+  if ('rejected' in part || part.ok.kind !== 'text') throw new Error('invalid text block')
+  return { kind: 'block-seal', index: '0', block: part.ok }
+}
+const answer = (id: string): TransportFact[] => [
+  { kind: 'block-open', index: '0', content: 'text', mode: 'append' },
+  { kind: 'block-delta', index: '0', delta: 'said' },
+  sealed(id),
+  { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
+]
+
+/** An hour-long entry: `wireFor` is what the fixture's transport reports it wrote. */
+export const wireFor = (lifetime: string): MaterializationReceipt['wire'] => ({
+  prefix: {
+    blocks: 4,
+    whole: 'b'.repeat(64),
+    tools: { blocks: 2, digest: 'a'.repeat(64) },
+    system: { blocks: 2, digest: 'a'.repeat(64) },
+    marks: [{ at: 4, digest: 'b'.repeat(64), lifetime }],
+    bytes: '4000',
+  },
+  relation: { kind: 'first', why: 'declared' },
+})
+
+type Fixture = ReturnType<typeof runtimeFixture>
+
+async function settled(f: Fixture, wire: MaterializationReceipt['wire']) {
+  f.setWire(wire)
+  unbox(await f.provider.runtime.calls.admit(f.admit))
+  await f.start(f.admit.call)
+  f.channel(f.admit.call).push(answer('first'))
+  await eventually(() => f.results.has(f.admit.call))
+}
+
+const dispatches = async (f: Fixture, call: ModelCallId = f.admit.call) =>
+  unbox(await f.provider.runtime.calls.dispatches({ ...f.admit, call }))
+
+/** What the consumer of the call sees of its outcome: a keep-alive leaves every byte of it alone. */
+const settlementOf = (state: CallState) => (state.phase === 'settled' ? state.settlement : null)
+
+const warmthScheduled = (f: Fixture) =>
+  f.scheduled.filter(each => each.notBefore !== undefined).map(each => each.notBefore)
+
+it('waits for the instant a kept chain is due at, and sends nothing before it', async () => {
+  const f = runtimeFixture({ keepAlive: POLICY })
+  try {
+    await settled(f, wireFor('3600'))
+    unbox(
+      await f.dependencies.commands.keepWarm({
+        ...f.admit,
+        operation: op('warm'),
+        until: '2026-10-19T02:00:00Z',
+      }),
+    )
+    f.scheduled.length = 0
+    unbox(await f.drive())
+    expect(warmthScheduled(f)).toEqual(['2026-10-19T00:58:00.000Z'])
+    expect((await dispatches(f)).length).toBe(1)
+  } finally {
+    await f.provider.quiesce()
+  }
+})
+
+it('sends one keep-alive of its own once the instant passed, and leaves the settled result alone', async () => {
+  const f = runtimeFixture({ keepAlive: POLICY })
+  try {
+    await settled(f, wireFor('3600'))
+    unbox(
+      await f.dependencies.commands.keepWarm({
+        ...f.admit,
+        operation: op('warm'),
+        until: '2026-10-19T02:00:00Z',
+      }),
+    )
+    const before = settlementOf(unbox(await f.dependencies.commands.loadControl(f.admit)).state)
+    f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
+    f.channel(f.admit.call).push(answer('kept'))
+    unbox(await f.drive())
+    const made = await dispatches(f)
+    expect(made.map(record => record.keepAlive ?? false)).toEqual([false, true])
+    const after = unbox(await f.dependencies.commands.loadControl(f.admit)).state
+    expect(settlementOf(after)).toEqual(before)
+  } finally {
+    await f.provider.quiesce()
+  }
+})
+
+const claimOf = async (f: Fixture) =>
+  unbox(
+    await f.dependencies.commands.claim({
+      ...f.admit,
+      operation: op(`claim-${f.admit.call}`),
+      instance: instance(f.admit.call),
+      continuity: proof(f.admit.call),
+    }),
+  )
+
+async function warmDispatch(f: Fixture, operation: string) {
+  return f.dependencies.commands.prepareDispatch({
+    ...(await claimOf(f)),
+    expected: unbox(await f.dependencies.commands.loadRecovery(f.admit)).state.revision,
+    operation: op(operation),
+    dispatch: unbox(decodeDispatchId('mdisp_warm')),
+    supplier: f.admit.request.suppliers[0],
+    policyDecision: null,
+    keepAlive: true,
+  })
+}
+
+it('refuses a keep-alive of a call still running, and of one nobody asked to keep', async () => {
+  const f = runtimeFixture({ keepAlive: POLICY })
+  try {
+    f.setWire(wireFor('3600'))
+    unbox(await f.provider.runtime.calls.admit(f.admit))
+    await f.start(f.admit.call)
+    expect(await warmDispatch(f, 'warm-running')).toEqual({
+      failure: { kind: 'invalid', field: 'call', reason: 'running-or-controlled' },
+    })
+    f.channel(f.admit.call).push(answer('first'))
+    await eventually(() => f.results.has(f.admit.call))
+    expect(await warmDispatch(f, 'warm-unasked')).toEqual({
+      failure: { kind: 'invalid', field: 'call', reason: 'warmth-not-wanted' },
+    })
+  } finally {
+    await f.provider.quiesce()
+  }
+})
+
+it('keeps no chain warm where the assembly declares no policy', async () => {
+  const f = runtimeFixture()
+  try {
+    await settled(f, wireFor('180'))
+    unbox(
+      await f.dependencies.commands.keepWarm({
+        ...f.admit,
+        operation: op('warm'),
+        until: '2026-10-19T02:00:00Z',
+      }),
+    )
+    f.scheduled.length = 0
+    unbox(await f.drive())
+    expect(warmthScheduled(f)).toEqual([])
+    expect((await dispatches(f)).length).toBe(1)
+  } finally {
+    await f.provider.quiesce()
+  }
+})
+
+it('sends none once the wish is withdrawn, and none for a call that was never asked for', async () => {
+  const f = runtimeFixture({ keepAlive: POLICY })
+  try {
+    await settled(f, wireFor('180'))
+    f.scheduled.length = 0
+    unbox(await f.drive())
+    expect([warmthScheduled(f).length, (await dispatches(f)).length]).toEqual([0, 1])
+    unbox(
+      await f.dependencies.commands.keepWarm({
+        ...f.admit,
+        operation: op('warm'),
+        until: '2026-10-19T02:00:00Z',
+      }),
+    )
+    unbox(await f.dependencies.commands.releaseWarmth({ ...f.admit, operation: op('let-go') }))
+    unbox(await f.drive())
+    expect((await dispatches(f)).length).toBe(1)
+  } finally {
+    await f.provider.quiesce()
+  }
+})

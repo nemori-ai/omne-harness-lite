@@ -50,7 +50,7 @@ import {
   pendingCalls,
   positionedRetryRequest,
   prepareSupplierFailure,
-  ready,
+  dispatchable,
   receiptBinds,
   retryable,
   retryChoiceFailure,
@@ -589,7 +589,7 @@ export function dispatchCommands<P>(
           policyDecision: input.policyDecision,
         },
         call => {
-          const failure = ready(call)
+          const failure = dispatchable(call, input.keepAlive)
           if (failure) return failure
           if (
             'failure' in decodeDispatchId(input.dispatch) ||
@@ -599,7 +599,7 @@ export function dispatchCommands<P>(
           if (call.request === null) return invalid('supplier', 'outside-request')
           const supplier = prepareSupplierFailure(call, call.request, input)
           if (supplier) return supplier
-          beginDispatch(call, input, readInstant(core.options.clock))
+          beginDispatch(call, input, readInstant(core.options.clock), input.keepAlive)
           return null
         },
       ),

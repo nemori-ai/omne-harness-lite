@@ -17,6 +17,8 @@ export const modelHostConfig = z.strictObject({
     observerCheckIntervalMs: count(1),
     readIdleMs: count(1),
     resultPageTargetBytes: count(1),
+    /** How a chain is kept warm. Absent: this deployment keeps none. */
+    keepAlive: z.strictObject({ marginMs: count(1), spareMs: count(0), most: count(0) }).optional(),
   }),
   retry: z.strictObject({
     adoption: z.strictObject({ owner: text, name: text, revision: text, digest: text }),

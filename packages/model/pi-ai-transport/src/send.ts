@@ -77,6 +77,7 @@ export type PiRequestSend = Readonly<{
     resent: TransportDispatch['resent'],
     omitted?: OmittedBlocks,
     continued?: ContinuedMarks,
+    keepAlive?: true,
   ): Outcome<
     Readonly<{
       body: JsonValue
@@ -157,7 +158,7 @@ function chatSend(
       images: imagePlaces(request, binding.mediaLimits),
       media: (read, signal) => gatherMedia({ request, binding, read, signal }),
       readImage: (read, image, signal) => readOne(read, image.reference, image.limits, signal),
-      encode: (media, resent, omitted, continued) =>
+      encode: (media, resent, omitted, continued, keepAlive) =>
         binding.encode({
           request,
           media,
@@ -165,6 +166,7 @@ function chatSend(
           resent,
           ...(omitted === undefined ? {} : { omitted }),
           ...(continued === undefined ? {} : { continued }),
+          ...(keepAlive === undefined ? {} : { keepAlive }),
         }),
       createDecoder: accounting => binding.createDecoder({ request, accounting }),
       release: binding.release,

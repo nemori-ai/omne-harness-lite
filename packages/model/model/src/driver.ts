@@ -28,6 +28,8 @@ import { executionFailure, verdictOf } from './commands/execution-write.ts'
 import { createReceiver, newOperation, type TerminalCompetition } from './receive.ts'
 import { deadlinePassed } from './job-deadline.ts'
 import { createRetryStage } from './retry-stage.ts'
+import { refreshing, type Refreshes } from './driver-refresh.ts'
+import { createWarmth, type KeepAlivePolicy } from './cache/warmth.ts'
 import { endLive } from './live/ending.ts'
 import { createStopAsk } from './stop-request.ts'
 import type { DriverLive } from './live/hosting.ts'
@@ -459,6 +461,7 @@ export function createModelDriver<P>(
     outputBatchBytes: number
     outputBatchDelayMs: number
     jobFollowIntervalMs: number
+    keepAlive?: KeepAlivePolicy
   },
   send: ModelSendBoundary<P>,
   retry: ModelRetryPolicy<P>,
@@ -467,8 +470,10 @@ export function createModelDriver<P>(
   const activities = new Map<string, Activity<P>>()
   const running = new Set<string>()
   const open = new Set<string>()
-  const refreshes = new Map<string, { requested: boolean; completion: Promise<void> }>()
+  const refreshes: Refreshes = new Map()
   const retryStep = createRetryStage({ commands, retry, clock, instances })
+  const warm = { policy: configuration.keepAlive ?? null, ...batching(configuration) }
+  const warmthStep = createWarmth({ commands, send, clock, instances, ...warm })
   function admitted(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
     const key = keyOf(input)
     if (key) open.add(key)
@@ -493,33 +498,7 @@ export function createModelDriver<P>(
   function refreshProjection(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
     requestRefresh(input, 'receive')
   }
-  function requestRefresh(
-    input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>,
-    source: 'control' | 'receive' = 'control',
-  ) {
-    const callKey = keyOf(input)
-    if (!callKey) return
-    const key = JSON.stringify([callKey, source])
-    const pending = refreshes.get(key)
-    if (pending) {
-      pending.requested = true
-      return
-    }
-    const work = { requested: true, completion: Promise.resolve() }
-    refreshes.set(key, work)
-    work.completion = (async () => {
-      try {
-        while (work.requested) {
-          work.requested = false
-          try {
-            await refresh(input)
-          } catch {}
-        }
-      } finally {
-        refreshes.delete(key)
-      }
-    })()
-  }
+  const requestRefresh = refreshing<P>(refreshes, refresh)
   const askStop = createStopAsk({ send, commands, refresh: requestRefresh })
   const { settle } = createSettlement({ commands, refreshProjection, ended })
   async function finish(
@@ -984,7 +963,8 @@ export function createModelDriver<P>(
         running.add(key)
         try {
           const competition: TerminalCompetition = { replaced: false }
-          return await resume(input, initial.ok, key, signal, competition)
+          const ran = await resume(input, initial.ok, key, signal, competition)
+          return 'failure' in ran ? ran : await warmthStep(input, initial.ok.state.warmth, signal)
         } finally {
           running.delete(key)
         }
