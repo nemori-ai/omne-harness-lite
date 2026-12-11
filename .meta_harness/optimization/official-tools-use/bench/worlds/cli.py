@@ -4,6 +4,7 @@
   python -I cli.py build  <世界> <样本.json> <状态目录> <工作目录>
   python -I cli.py checks <世界> <样本.json> <状态目录> <工作目录> <初始状态目录>
 checks 打印 {"earnable": [...], "breakable": [...]}，每条带 ok，能挣的另带 cost。
+样本带 variant（覆盖规格 6a 的变体）时，并进 variant_checks.py 的通用必经点。
 """
 
 import importlib.util
@@ -14,11 +15,24 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 
 
-def load_world(name):
-    spec = importlib.util.spec_from_file_location(f"world_{name}", HERE / name / "world.py")
+def load(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def load_world(name):
+    return load(HERE / name / "world.py", f"world_{name}")
+
+
+def checks(world, sample, state, workspace, state0):
+    result = world.checks(sample, state, workspace, state0)
+    if sample.get("variant"):
+        extra = load(HERE / "variant_checks.py", "variant_checks").checks(sample, state, workspace, state0)
+        result = {**result, "earnable": [*result["earnable"], *extra["earnable"]],
+                  "breakable": [*result["breakable"], *extra["breakable"]]}
+    return result
 
 
 def main():
@@ -30,7 +44,7 @@ def main():
         world.build(sample, state, workspace)
         print(json.dumps({"built": True}))
     elif verb == "checks":
-        print(json.dumps(world.checks(sample, state, workspace, pathlib.Path(sys.argv[6])), ensure_ascii=False, default=str))
+        print(json.dumps(checks(world, sample, state, workspace, pathlib.Path(sys.argv[6])), ensure_ascii=False, default=str))
     else:
         raise SystemExit(f"unknown verb {verb}")
 

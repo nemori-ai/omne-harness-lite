@@ -289,7 +289,9 @@ export async function deploy(
     })
   }
 
+  /** 挂上这些接入点；答复是有一步重试之后仍没成的接入点名字。 */
   async function mount(endpoints) {
+    const failed = []
     await Promise.all(
       Object.entries(endpoints).map(async ([name, spec]) => {
         const steps = [
@@ -305,13 +307,12 @@ export async function deploy(
           ['mcp', 'refresh', name],
         ]
         for (const args of steps) {
-          // 负载高时 refresh 会答「依据不可用」（basis-unavailable，系统明确说提供者此刻不在）：等一会儿再试，至多五次。
+          // 负载高、同时挂的接入点多时，refresh 与 setting set 都会答「依据不可用」（basis-unavailable，
+          // 系统明确说提供者此刻不在，这一步没有做）：等一会儿再试，至多五次。
           let done = await omneAsync(args)
           for (
             let attempt = 1;
-            attempt < 5 &&
-            args[0] === 'mcp' &&
-            /basis-unavailable/u.test(done.stdout + done.stderr);
+            attempt < 5 && /basis-unavailable/u.test(done.stdout + done.stderr);
             attempt += 1
           ) {
             await new Promise(r => setTimeout(r, 2000 * attempt))
@@ -321,9 +322,11 @@ export async function deploy(
             join(out, 'mount.log'),
             `${JSON.stringify({ args: args.slice(0, 3), status: done.status, stdout: done.stdout.slice(0, 600), stderr: done.stderr.slice(0, 600) })}\n`,
           )
+          if (done.status !== 0 && !failed.includes(name)) failed.push(name)
         }
       }),
     )
+    return failed
   }
 
   async function world(sample, state, state0) {
@@ -355,15 +358,31 @@ export async function deploy(
     return { python, cli, sampleFile, endpoints: Object.keys(listed.endpoints) }
   }
 
-  async function distractors(state) {
+  /** 干扰接入点；profiles 点名的几组另外挂上（如 mimic：名字、说明都像官方工具的一组，覆盖规格 6a）。
+   * 点名的那几组有一个没挂上就停：变体不带着缺了的环境跑。原有的一组照旧，挂不上只记进 mount.log。 */
+  async function distractors(state, profiles = []) {
     const listed = await host(
       process.execPath,
       [join(TOPIC, 'bench/distractors/mcp-peer.mjs'), join(out, 'peer.json')],
-      { DISTRACTOR_STATE: state },
+      { DISTRACTOR_STATE: state, DISTRACTOR_PROFILES: profiles.join(',') },
       join(out, 'peer.json'),
     )
-    await mount(listed.endpoints)
-    return Object.keys(listed.endpoints)
+    const failed = await mount(listed.endpoints)
+    const required = failed.filter(name => listed.endpoints[name].profile !== undefined)
+    if (required.length > 0)
+      throw new Error(`distractor profile endpoints did not mount: ${required.join(', ')}`)
+    return Object.keys(listed.endpoints).filter(name => !failed.includes(name))
+  }
+
+  /** 一次运行的本机静态站点（覆盖规格 6a 的 web_docs），随 down() 停。 */
+  async function site(root, port) {
+    mkdirSync(root, { recursive: true })
+    return host(
+      process.execPath,
+      [join(here, 'static-site.mjs'), root, String(port), join(out, 'site.json')],
+      {},
+      join(out, 'site.json'),
+    )
   }
 
   function session(text) {
@@ -391,6 +410,7 @@ export async function deploy(
     up,
     world,
     distractors,
+    site,
     session,
     down,
     workspace: join(dir, 'workspace'),

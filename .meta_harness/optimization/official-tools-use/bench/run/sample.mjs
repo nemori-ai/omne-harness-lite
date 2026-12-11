@@ -9,6 +9,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { deploy, reportsOf, scriptFor, stopped } from './deploy.mjs'
+import { freePort, moveToSite, padDocs, profileCalls, withWeb } from './variant-runtime.mjs'
 
 /** 历史里 agent 最后一句给人看的话：去掉工具调用、思考与推理状态的标记。 */
 function lastReply(history) {
@@ -45,12 +46,15 @@ const { values: opt } = parseArgs({
   },
 })
 const OUT = resolve(opt.out)
-const sample = readFileSync(opt.samples, 'utf8')
+const listed = readFileSync(opt.samples, 'utf8')
   .split('\n')
   .filter(Boolean)
   .map(l => JSON.parse(l))
   .find(s => s.id === opt.id)
-if (sample === undefined) throw new Error(`no sample ${opt.id}`)
+if (listed === undefined) throw new Error(`no sample ${opt.id}`)
+// web_docs 的变体：先定下这次站点的端口，交代与金标准里的 {WEB} 换成它，再把金标准变成模型脚本（覆盖规格 6a）。
+const webPort = listed.web_docs ? await freePort() : null
+const sample = webPort === null ? listed : withWeb(listed, `http://127.0.0.1:${webPort}`)
 const steps = sample.gold?.paths?.[0]?.steps ?? []
 const k = opt.mode === 'replay' ? steps.length : opt.mode === 'live' ? 0 : Number(opt.k)
 const n = opt.mode === 'replay' ? 0 : Number(opt.n)
@@ -71,6 +75,13 @@ try {
   const state0 = `${dep.dir}-state0`
   writeFileSync(join(OUT, 'state-dir.txt'), `${state}\n`)
   const world = await dep.world(sample, state, state0)
+  // 变体对工作目录的改动在起点快照之前做：起点的判分与交给 agent 的都是改过的工作目录（覆盖规格 6a）。
+  const siteRoot = `${dep.dir}-web`
+  if (sample.web_docs) {
+    moveToSite(dep.workspace, siteRoot, sample.web_docs.files)
+    await dep.site(siteRoot, webPort)
+  }
+  if (sample.big_doc) padDocs(dep.workspace, sample.big_doc)
   // omne 自己的状态（日程、通知收件箱）也是状态：每个判分时刻用部署的命令行读出来，写进那一刻的状态目录，
   // 世界的判分照旧只读状态目录（覆盖规格 V1）。
   const omneState = dir => {
@@ -81,6 +92,7 @@ try {
     writeFileSync(
       join(dir, 'omne-state.json'),
       JSON.stringify({
+        at: new Date().toISOString(),
         schedules: read(['schedule', 'list', '--all']),
         inbox: read(['notification', 'list', '--all', '--limit', '100']),
       }),
@@ -91,7 +103,7 @@ try {
   const workspace0 = `${dep.dir}-workspace0`
   const workspaceK = `${dep.dir}-workspaceK`
   cpSync(dep.workspace, workspace0, { recursive: true })
-  await dep.distractors(join(state, 'distractors'))
+  await dep.distractors(join(state, 'distractors'), sample.distractor_profiles ?? [])
   if (opt.effort !== undefined) {
     const value = JSON.stringify({ [opt.model]: opt.effort })
     const r = dep.d.omne([
@@ -232,6 +244,7 @@ try {
     `${dep.dir}-stateK`,
     workspace0,
     workspaceK,
+    ...(sample.web_docs ? [siteRoot] : []),
     join(homedir(), '.cache/otu'),
     'omne-harness-benchmarks',
     '.candidates.jsonl',
@@ -302,6 +315,10 @@ try {
     content: (atN.content ?? []).map(c => ({ id: c.id, ok: c.ok })),
     broke: atN.breakable.filter(c => !c.ok).map(c => c.id),
     unmet: atN.earnable.filter(p => !p.ok).map(p => p.id),
+    ...(sample.variant ? { variant: sample.variant } : {}),
+    ...((sample.distractor_profiles ?? []).includes('mimic')
+      ? { mimicCalls: profileCalls(join(state, 'distractors'), 'mimic') }
+      : {}),
   }
   writeFileSync(join(OUT, 'result.json'), `${JSON.stringify(result, null, 1)}\n`)
   console.log(JSON.stringify(result))

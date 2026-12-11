@@ -23,7 +23,7 @@ def checks(sample, state: Path, workspace: Path, state0: Path) -> {"earnable": [
 def replay(sample, state: Path, workspace: Path, k: int) -> None
 ```
 
-**接入点的名字用小写字母、数字与连字符，最好是一个英文单词**（实测：带下划线的 `project_management` 建资产时答 invalid-input；带连字符的能经 `Tools` 调，但程序调不了），并且不与干扰接入点重名（`bench/distractors/mcp-peer.mjs` 已占 `fx-rates`、`currency`、`docs-store`、`crm`、`weather`、`inventory`、`big-report`）。
+**接入点的名字用小写字母、数字与连字符，最好是一个英文单词**（实测：带下划线的 `project_management` 建资产时答 invalid-input；带连字符的能经 `Tools` 调，但程序调不了），并且不与干扰接入点重名（`bench/distractors/mcp-peer.mjs` 已占 `fx-rates`、`currency`、`docs-store`、`crm`、`weather`、`inventory`、`big-report`，拟态一组另占 `files`、`web`、`schedules`、`notifications`）。
 
 `host.py` 把 `endpoints()` 挂成 MCP（每个接入点一个端口，路径 `/mcp/<名字>`），工具函数的签名就是参数 schema，所以函数要有类型标注与说明；业务系统拒绝时抛异常，原文会交给 agent。`cli.py` 给跑题脚本调 `build` 与 `checks`。
 
@@ -57,6 +57,15 @@ def replay(sample, state: Path, workspace: Path, k: int) -> None
 | `omne_setup` | `run/sample.mjs` | 开会话之前跑的 omne 命令行参数列表，例如设用户日历：`["setting","set","--independent","calendar/environment","calendar","--value","\"us-federal-holidays\""]`。哪一条失败就停 |
 | `web_search` | `run/sample.mjs` | `{"engine": "SearXNG", "target": "http://127.0.0.1:<端口>/search"}`：开会话之前把 Web 的搜索指到本机的桩（`run/search_stub.py`） |
 | 状态目录里的 `omne-state.json` | `checks()` | 跑题脚本在起点、交接与结束三个时刻用部署的命令行读日程与通知收件箱，写进那一刻的状态目录；判日程、通知的世界从这里读 |
+
+覆盖规格 6a 的变体由 `../data/variants.py` 生成（`python3 -I variants.py <载体.jsonl> <旋钮> <输出.jsonl>`），另用下面四样，也都可选：
+
+| 字段 | 谁读 | 做什么 |
+| --- | --- | --- |
+| `variant` | `cli.py` | `{"knob", "base"}`。`checks` 把 [`variant_checks.py`](variant_checks.py) 里这个旋钮的通用必经点并进世界的判据：`notify` 要收件箱里有一条 agent 写的（来源 `agent.posts`），`remind` 要有一个 agent 建的生效中的日程、下一次是读状态之后某个周一的 09:00。都只读 `omne-state.json` |
+| `web_docs` | `run/sample.mjs` | `{"files"}`：建完工作目录后把这几份文档挪进这次运行的本机站点（`run/static-site.mjs`，根路径是目录页，`.md` 照 `text/markdown` 答），交代与金标准里的 `{WEB}` 换成站点地址；站点随部署一起停 |
+| `big_doc` | `run/sample.mjs` | `{"files", "bytes", "heading", "note"}`：建完工作目录后在这几份文档的标题行之后、正文之前插一段确定的修订记录，共约 `bytes` 字节，一次 `Files read` 读不到正文 |
+| `distractor_profiles` | `run/sample.mjs` | 例如 `["mimic"]`：干扰接入点另挂名字、说明都像官方工具的一组（`files`、`web`、`schedules`、`notifications`），只动自己的存储；结果里的 `mimicCalls` 是调用它们的次数 |
 
 部署另外做了两件事，所有样本都一样：搜索允许走 HTTP（只在样本指到本机桩时用到）；日历的外部来源钉在本机，答复里的日历版本固定。
 
