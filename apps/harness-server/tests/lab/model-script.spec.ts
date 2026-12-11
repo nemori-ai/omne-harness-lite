@@ -11,6 +11,7 @@ import {
   parseModelScript,
   scriptedAnswer,
   withCompactionTrigger,
+  withKeepAlive,
   withReloadShare,
   withRequestBytes,
   withWarmFirstWait,
@@ -619,6 +620,33 @@ describe('the operator layer with the model route of the lab gateway', () => {
       requestContextRowConfig.safeParse({ compactionReloadPercent: value }).success
     expect(['0', '40', '100'].map(parsed)).toEqual([true, true, true])
     expect(['101', '4.5', '', '040'].map(parsed)).toEqual([false, false, false, false])
+  })
+
+  it('replaces the margin a chain is kept warm by, and nothing else of the layer', () => {
+    const hostOf = (layer: typeof local) =>
+      (layer.ops.find(op => op.id === 'model-host')?.config ?? {}) as Record<string, unknown>
+    const runtimeOf = (layer: typeof local) => hostOf(layer)['runtime'] as Record<string, unknown>
+    const near = withKeepAlive(local, { marginMs: 3_570_000, most: 1 })
+    expect(runtimeOf(local)['keepAlive']).toEqual({
+      marginMs: 120_000,
+      spareMs: 15_000,
+      most: 19,
+    })
+    expect(runtimeOf(near)['keepAlive']).toEqual({ marginMs: 3_570_000, spareMs: 15_000, most: 1 })
+    expect({ ...runtimeOf(near), keepAlive: null }).toEqual({
+      ...runtimeOf(local),
+      keepAlive: null,
+    })
+    expect(near.ops.filter(op => op.id !== 'model-host')).toEqual(
+      local.ops.filter(op => op.id !== 'model-host'),
+    )
+    // Only the runtime of that row changes: everything else it is configured with stays.
+    expect({ ...hostOf(near), runtime: null }).toEqual({ ...hostOf(local), runtime: null })
+    for (const margin of [-1, 1.5, Number.NaN])
+      expect(() => withKeepAlive(local, { marginMs: margin })).toThrow('keep-alive: marginMs')
+    expect(() => withKeepAlive({ ops: [] }, { most: 1 })).toThrow(
+      'keep-alive: the operator layer has no runtime in model-host',
+    )
   })
 
   it('replaces the share of the window at which a compaction is due in the two rows that hold it, and nothing else of the layer', () => {

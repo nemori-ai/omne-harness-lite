@@ -11,12 +11,14 @@ export type JourneyOptions = Readonly<{
   model: string
   /** The share of the window a compaction is due at: the release's own would take a journey many times as dear. */
   triggerPercent: string
+  /** How a chain is kept warm; absent: the release's own. */
+  keepAlive?: Readonly<{ marginMs?: number; most?: number }>
   /** How many files the session may read before the journey gives up on a compaction. */
   files: number
 }>
 
 export const JOURNEY_USAGE =
-  'usage: OPENROUTER_API_KEY=<key> pnpm run live-journey --budget-usd <dollars> --out <directory> [--model <route>] [--trigger-percent <1-100>] [--files <count>]'
+  'usage: OPENROUTER_API_KEY=<key> pnpm run live-journey --budget-usd <dollars> --out <directory> [--model <route>] [--trigger-percent <1-100>] [--files <count>] [--keep-alive-margin-ms <ms>] [--keep-alive-most <count>]'
 
 /** The options of a run; a run without a budget or a place for what it captures is refused. */
 export function journeyOptions(args: readonly string[], model: string): JourneyOptions {
@@ -24,6 +26,7 @@ export function journeyOptions(args: readonly string[], model: string): JourneyO
   let out: string | undefined
   let route = model
   let triggerPercent = '30'
+  let keepAlive: { marginMs?: number; most?: number } | undefined
   let files = 24
   for (let index = 0; index < args.length; index += 1) {
     const flag = args[index]
@@ -36,6 +39,9 @@ export function journeyOptions(args: readonly string[], model: string): JourneyO
     else if (flag === '--out') out = value()
     else if (flag === '--model') route = value()
     else if (flag === '--trigger-percent') triggerPercent = value()
+    else if (flag === '--keep-alive-margin-ms')
+      keepAlive = { ...keepAlive, marginMs: Number(value()) }
+    else if (flag === '--keep-alive-most') keepAlive = { ...keepAlive, most: Number(value()) }
     else if (flag === '--files') files = Number(value())
     else throw new Error(`unknown argument ${String(flag)}`)
   }
@@ -43,7 +49,14 @@ export function journeyOptions(args: readonly string[], model: string): JourneyO
     throw new Error('--budget-usd <dollars> is required and must be positive')
   if (out === undefined) throw new Error('--out <directory> is required')
   if (!Number.isInteger(files) || files < 1) throw new Error('--files must be a whole number')
-  return { budgetUsd, out, model: route, triggerPercent, files }
+  return {
+    budgetUsd,
+    out,
+    model: route,
+    triggerPercent,
+    files,
+    ...(keepAlive === undefined ? {} : { keepAlive }),
+  }
 }
 
 /** One model request of the journey, as the usage records of the product give it. */

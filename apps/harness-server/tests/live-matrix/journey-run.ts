@@ -74,7 +74,10 @@ async function main(): Promise<number> {
     appendFileSync(spend, `${new Date().toISOString()}\t${event}\t${String(await keyUsage(key))}\n`)
   await usage('before')
   const from = instant(Date.now() - 1_000)
-  const server = await startServer(key, out, { compactionTriggerPercent: options.triggerPercent })
+  const server = await startServer(key, out, {
+    compactionTriggerPercent: options.triggerPercent,
+    ...(options.keepAlive === undefined ? {} : { keepAlive: options.keepAlive }),
+  })
   try {
     for (const [name, text] of Object.entries(journeyFiles(options.files)))
       writeFileSync(join(server.workspace, name), text)
