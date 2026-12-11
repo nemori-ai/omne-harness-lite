@@ -81,6 +81,8 @@ const METHODS = {
     'abandon',
     'confirmAccount',
     'advanceCleanup',
+    'keepWarm',
+    'releaseWarmth',
     'query',
     'dispatches',
   ],

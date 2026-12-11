@@ -6,6 +6,7 @@ import type {
   AbandonInput,
   AccountClosure,
   AbandonReceipt,
+  CallState,
   CustodyState,
   Revision,
 } from '@omne-harness/model-contract'
@@ -14,6 +15,17 @@ import type { BoundCommandAccess } from './initial.ts'
 import { authFailure, missingReceipt, unresolved } from './judge.ts'
 import { bump, expireReads, originOf, releaseMaterial, type ModelCommandCore } from './state.ts'
 import { digest, invalid } from './value.ts'
+import { compareInstants, parseInstant } from '@omne-harness/utc-instant'
+
+/** Whether the caller still wants the entry this call left kept warm at this moment. */
+export function wantsWarmth(state: CallState, now: string): boolean {
+  const until = state.warmth?.until
+  if (until === undefined) return false
+  const ends = parseInstant(until)
+  const at = parseInstant(now)
+  // A clock that cannot be read is no reason to let the wish go: the caller still wants it.
+  return !ends.ok || !at.ok || compareInstants(at.value, ends.value) <= 0
+}
 
 const REFUSALS: readonly string[] = ['denied', 'invalid', 'conflict']
 type AbandonedCustody = Extract<CustodyState, { kind: 'abandoned' }>
@@ -42,11 +54,45 @@ function abandonment(input: AbandonInput<unknown>, revision: Revision): Abandone
   }
 }
 
+function warmthWish<P>(
+  core: ModelCommandCore<P>,
+  input: Parameters<ModelCommands<P>['releaseWarmth']>[0],
+  method: 'keepWarm' | 'releaseWarmth',
+  fields: Readonly<Record<string, unknown>>,
+  warmth: CallState['warmth'],
+): ReturnType<ModelCommands<P>['releaseWarmth']> {
+  return core.runWrite(input, () =>
+    core.write<void>({
+      input,
+      method,
+      fields,
+      check: call => authFailure(core.authorize(input, 'handoff', call, input.call)),
+      apply: draft => {
+        const call = draft.call
+        if (!call) return { failure: invalid('call', 'not-found') }
+        const { warmth: _taken, ...rest } = call.state
+        call.state = warmth === undefined ? rest : { ...rest, warmth }
+        bump(call)
+        return { ok: { value: undefined, receipt: { kind: 'warmth' } } }
+      },
+      replay: () => ({ ok: undefined }),
+    }),
+  )
+}
+
 export function custodyCommands<P>(
   core: ModelCommandCore<P>,
   bound?: BoundCommandAccess<P>,
-): Pick<ModelCommands<P>, 'abandon' | 'advanceCleanup' | 'confirmAccount' | 'loadOrigin'> {
+): Pick<
+  ModelCommands<P>,
+  'abandon' | 'advanceCleanup' | 'confirmAccount' | 'loadOrigin' | 'keepWarm' | 'releaseWarmth'
+> {
   return {
+    keepWarm: input =>
+      parseInstant(input.until).ok
+        ? warmthWish(core, input, 'keepWarm', { until: input.until }, { until: input.until })
+        : Promise.resolve({ failure: invalid('until', 'instant') }),
+    releaseWarmth: input => warmthWish(core, input, 'releaseWarmth', {}, undefined),
     loadOrigin: input =>
       core.runRead(input, () => core.read(input, 'recovery', call => ({ ok: originOf(call) }))),
     confirmAccount: input =>
@@ -148,9 +194,17 @@ export function custodyCommands<P>(
               call.dispatches.some(
                 d => d.record.send === 'unknown' || [...d.windows.values()].includes('open'),
               )
+            // A caller that wants the entry warm has not finished with this call: its request is sent again.
+            const wished = wantsWarmth(call.state, core.options.clock.now())
             const diagnostic =
               call.cleanupFailure ??
-              (active ? 'active-read' : pending ? 'unresolved-write-or-receive' : null)
+              (active
+                ? 'active-read'
+                : pending
+                  ? 'unresolved-write-or-receive'
+                  : wished
+                    ? 'warmth-wanted'
+                    : null)
             const cleanup = diagnostic === null ? 'released' : 'blocked'
             call.state = { ...call.state, custody: { ...call.state.custody, cleanup, diagnostic } }
             if (cleanup === 'released') releaseMaterial(call)

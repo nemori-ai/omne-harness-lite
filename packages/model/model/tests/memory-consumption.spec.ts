@@ -7,7 +7,7 @@ import {
 import { type TransportFact } from '@omne-harness/model-contract/provider'
 import { judgePart } from '@omne-harness/message'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
-import { fixture, instance, op, proof, unbox } from './memory-fixture.ts'
+import { callId, fixture, instance, op, proof, unbox } from './memory-fixture.ts'
 
 function blocks(): readonly ModelBlock[] {
   const text = judgePart({
@@ -150,6 +150,76 @@ it('keeps whole 4KiB blocks, stable pages and old reads after ACK while denying 
     [],
   )
 })
+it('keeps the material of a call whose caller wants its cache entry warm, and lets it go once the wish ends', async () => {
+  const f = await completed()
+  unbox(await f.commands.handoff(f.handoff()))
+  const cleanup = async (name: string) =>
+    unbox(await f.commands.advanceCleanup({ ...f.execution, operation: op(name) }))
+  const wish = { ...f.admit, operation: op('keep'), until: '2026-10-19T01:00:00.000Z' }
+  expect(await f.commands.keepWarm(wish)).toEqual({ ok: undefined })
+  expect(await cleanup('cleanup-wished')).toMatchObject({
+    cleanup: 'blocked',
+    diagnostic: 'warmth-wanted',
+  })
+  // The material is still there: a keep-alive sends the request of the call again.
+  expect(unbox(await f.commands.loadRecovery(f.admit)).state.call).toBe(f.admit.call)
+  // The wish stands up to its instant and ends after it.
+  f.advance('2026-10-19T01:00:00.000Z')
+  expect(await cleanup('cleanup-at')).toMatchObject({
+    cleanup: 'blocked',
+    diagnostic: 'warmth-wanted',
+  })
+  f.advance('2026-10-19T01:00:00.001Z')
+  expect(await cleanup('cleanup-past')).toMatchObject({ cleanup: 'released' })
+  expect(await f.commands.loadRecovery(f.admit)).toEqual({
+    failure: { kind: 'invalid', field: 'call', reason: 'recovery-material-released' },
+  })
+})
+
+it('lets the material go as soon as the caller takes its wish back', async () => {
+  const f = await completed()
+  unbox(await f.commands.handoff(f.handoff()))
+  unbox(
+    await f.commands.keepWarm({
+      ...f.admit,
+      operation: op('keep'),
+      until: '2026-10-19T01:00:00.000Z',
+    }),
+  )
+  expect(
+    unbox(await f.commands.advanceCleanup({ ...f.execution, operation: op('one') })),
+  ).toMatchObject({ cleanup: 'blocked', diagnostic: 'warmth-wanted' })
+  expect(await f.commands.releaseWarmth({ ...f.admit, operation: op('cool') })).toEqual({
+    ok: undefined,
+  })
+  // What was taken back is gone from the call, not merely passed over.
+  const found = unbox(await f.commands.recall({ ...f.admit, admission: f.admit.operation }))
+  expect(found.kind === 'found' && 'warmth' in found.state).toBe(false)
+  expect(
+    unbox(await f.commands.advanceCleanup({ ...f.execution, operation: op('two') })),
+  ).toMatchObject({ cleanup: 'released' })
+})
+
+it('refuses a wish for a call that is not there, and takes a wish back that was never made', async () => {
+  const f = await completed()
+  const other = { ...f.admit, call: callId('other') }
+  expect(
+    await f.commands.keepWarm({
+      ...other,
+      operation: op('keep'),
+      until: '2026-10-19T01:00:00.000Z',
+    }),
+  ).toEqual({
+    failure: { kind: 'invalid', field: 'call', reason: 'not-found' },
+  })
+  expect(await f.commands.keepWarm({ ...f.admit, operation: op('bad'), until: 'soon' })).toEqual({
+    failure: { kind: 'invalid', field: 'until', reason: 'instant' },
+  })
+  expect(await f.commands.releaseWarmth({ ...f.admit, operation: op('none') })).toEqual({
+    ok: undefined,
+  })
+})
+
 it('rejects reuse of the original cleanup operation with a new execution generation', async () => {
   const f = await completed()
   const started = unbox(await f.commands.acquireRead(f.readInput))

@@ -408,6 +408,8 @@ export interface ModelCommands<P> {
   advanceCleanup(
     input: ExecutionRef & Readonly<{ operation: ModelOperationId }>,
   ): Reply<CustodyState>
+  keepWarm(input: Mutation<P> & Readonly<{ until: string }>): Reply<void>
+  releaseWarmth(input: Mutation<P>): Reply<void>
   query(
     input: CallAccess<P> & Readonly<{ operation: ModelOperationId }>,
   ): Reply<CommitQuery<Readonly<{ revision: Revision }>>>

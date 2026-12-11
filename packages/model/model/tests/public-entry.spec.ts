@@ -14,6 +14,7 @@ it('the public entry exports standalone execution and runtime construction', asy
       'createModelRuntime',
       'createModelSendBoundary',
       'createNoResendRetryPolicy',
+      'createWarmFirstGate',
       'executeModel',
       'routeRetryPolicies',
       'storingProducts',
