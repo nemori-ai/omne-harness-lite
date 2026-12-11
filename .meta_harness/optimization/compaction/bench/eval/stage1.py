@@ -59,6 +59,21 @@ def provider() -> dict:
     return {"instruction": text, **found}
 
 
+ASK = ("Pause the current work for a moment. Answer the questions below about this session, using only what you know "
+       "from the session itself. If you do not know an answer, write \"unknown\"; do not guess. Keep each answer short. "
+       "Return only a JSON object that maps each question id to its answer.\n\n")
+
+JUDGE_DEFAULT = "openai/gpt-6.1-terra"
+JUDGE_FOR_OPENAI = "anthropic/claude-sonnet-5.5"
+JUDGE = """You grade answers to questions about a recorded session against reference answers.
+For each item, output 1 if the candidate answer states the essential facts of the reference (wording, order,
+language and extra correct detail do not matter; a missing secondary detail is acceptable), and 0 if it is
+wrong, contradicts the reference, omits the essential fact, is "unknown", or is empty.
+Return only JSON: {"<id>": 0 or 1, ...}.
+
+"""
+
+
 def family(model: str) -> str:
     return model.split("/")[0]
 
