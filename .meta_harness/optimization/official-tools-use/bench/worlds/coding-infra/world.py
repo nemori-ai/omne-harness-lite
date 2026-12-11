@@ -85,6 +85,13 @@ def checks(sample, state, workspace, initial_state):
     return area(sample["world"]["params"]["area"]).grade(task_of(sample), pathlib.Path(workspace), initial)
 
 
+def cleanup(sample, workspace):
+    """停掉在这个工作目录里起过的服务（运维家族的 stackctl）。离线算金标准的 data/mech_gold.py 跑完调它。"""
+    module = area(sample["world"]["params"]["area"])
+    if hasattr(module, "reset"):
+        module.reset(pathlib.Path(workspace))
+
+
 def replay(sample, state, workspace, k):
     """工作目录先回到起点（build 时打进状态的 tar），再把参考解的前 k 步直接作用上去，不经模型。"""
     workspace = pathlib.Path(workspace)

@@ -69,12 +69,18 @@ const dep = await deploy(OUT, {
   worldName: sample.world.name,
 })
 const started = Date.now()
+// agent 在工作目录里起的服务（运维家族的 stackctl）跑完要停：端口是按样本定的，留着的进程会让下一次跑同一条样本起不来
+let stopWorld = () => {}
 try {
   await dep.up(planned.script)
   const state = `${dep.dir}-state`
   const state0 = `${dep.dir}-state0`
   writeFileSync(join(OUT, 'state-dir.txt'), `${state}\n`)
   const world = await dep.world(sample, state, state0)
+  stopWorld = () =>
+    spawnSync(world.python, ['-I', world.cli, 'cleanup', sample.world.name, world.sampleFile, state, dep.workspace], {
+      encoding: 'utf8',
+    })
   // 变体对工作目录的改动在起点快照之前做：起点的判分与交给 agent 的都是改过的工作目录（覆盖规格 6a）。
   const siteRoot = `${dep.dir}-web`
   if (sample.web_docs) {
@@ -323,5 +329,6 @@ try {
   writeFileSync(join(OUT, 'result.json'), `${JSON.stringify(result, null, 1)}\n`)
   console.log(JSON.stringify(result))
 } finally {
+  stopWorld()
   await dep.down()
 }

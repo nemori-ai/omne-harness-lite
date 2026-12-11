@@ -1,13 +1,13 @@
 """把本课题的工作数据蒸馏成数据仓库里的课题目录（方法论文 4.1、4.4、4.6；问题定义 8.6、15.4 第 8 步）。
 
-用法：python3 -I distill.py --work <工作目录，如 tmp/official-tools-use> --out <输出>/official-tools-use [--frozen <上次的 splits.json>] [--seen <看过的家族清单>] [--variants <变体.jsonl> ...]
+用法：python3 -I distill.py --work <工作目录，如 tmp/official-tools-use> --out <输出>/official-tools-use [--frozen <上次的 splits.json>] [--seen <看过的家族清单>] [--variants <变体.jsonl> ...] [--dedicated [子集名=]<名>.candidates.jsonl ...]
 
 读工作目录里的挑选结果、标注、金标准、回放与本目录的 adjudication.json，写出：
   <out>/README.md                       数据集卡：卡头的 configs 定子集与切片，正文是说明书
   <out>/manifest.json                   每个数据文件的 sha256、字节数与行数
   <out>/sources.json                    每个来源的数据集、固定版本、许可类别、含不含真人
   <out>/splits.json                     每个家族进了哪个切片；下次用 --frozen 传回来
-  <out>/<领域>/<领域>.<切片>.jsonl.gz    一个领域一个子集；给了 --variants 时另有 variants/ 子集
+  <out>/<领域>/<领域>.<切片>.jsonl.gz    一个领域一个子集；给了 --variants 时另有 variants/ 子集，给了 --dedicated 时另有专属子集
   <out>/../data-pin.json                课题目录要放的钉，提交号留空待填
 同样的输入写出同样的字节：行按编号排，gzip 头不带时刻。输入里「最新的一份」按文件修改时刻取（同 assemble.py），
 日期取文件修改时刻的 UTC 日期，所以复制工作目录时要保留修改时刻。<out> 只在为空或是本脚本上次写的时才整个重写。
@@ -30,7 +30,7 @@ import shutil
 HERE = pathlib.Path(__file__).resolve().parent
 TOPIC = "official-tools-use"
 REPO = "nemori-ai/omne-harness-benchmarks"
-SELECTION = "selected/all-r13.jsonl"
+SELECTION = "selected/all-r14.jsonl"
 SEED = "official-tools-use-split-2026-12-11"
 HOLDOUT_SHARE = 0.4
 FRESH_WORLDS = ("game-balance",)  # a11y-site 在定切片之前被找问题的运行跑过（2026-12-11），不能再当新鲜集
@@ -108,7 +108,7 @@ def load_inputs(work):
         sample_path = result_path.parent / "sample.json"
         if not sample_path.exists():
             continue
-        sample = json.loads(sample_path.read_text(encoding="utf-8"))
+        sample = as_candidate(json.loads(sample_path.read_text(encoding="utf-8")))  # 从蒸馏后的记录回放的，字段名换回来
         if sample["id"] in ids:
             result = json.loads(result_path.read_text(encoding="utf-8"))
             runs[sample["id"]].append((result_path.stat().st_mtime, str(result_path.parent.relative_to(work)), sample, result, result_path))
@@ -406,6 +406,109 @@ def attach_variants(paths, records, inputs, selected_on, withheld_ids):
     return out, held
 
 
+# ---------- 专属集（覆盖规格 3a、3e） ----------
+
+def dedicated_inputs(specs):
+    """--dedicated 的值是 [子集名=]候选.jsonl，子集名缺省 dedicated-code。回放结论在同目录的 <名>.validate.jsonl
+    （validate.py 的输出）；候选比它新就说明回放的不是这一版，不收。"""
+    out = []
+    for spec in specs:
+        config, _, path = spec.rpartition("=")
+        path = pathlib.Path(path)
+        if not path.name.endswith(".candidates.jsonl"):
+            raise SystemExit(f"--dedicated {spec}: expected <name>.candidates.jsonl")
+        verdicts = path.with_name(path.name.replace(".candidates.jsonl", ".validate.jsonl"))
+        if not verdicts.exists():
+            raise SystemExit(f"--dedicated {spec}: no world-level replay verdicts at {verdicts}")
+        out.append((config or "dedicated-code", path, verdicts))
+    return out
+
+
+def dedicated_record(sample, verdict, candidates, verdicts):
+    """专属集的一条：没有人工标注，需要程度由生成器机械定；回放是世界层的（validate.py 在世界里回放业务层金标准），
+    不是部署回放，run 一栏照实写。字段与领域子集的记录相同，好让卡头的同一份 features 读得进来。"""
+    world, params = sample["world"], sample["world"].get("params") or {}
+    curve = verdict.get("curve") or []
+    current = verdicts.stat().st_mtime >= candidates.stat().st_mtime
+    return {
+        "id": sample["id"], "family": sample["family"], "group": sample["group"], "language": sample["language"],
+        "split": None, "difficulty": None, "difficulty_test_group": None,
+        "structural_difficulty": float(verdict["d0"]), "user_category": "human-user",
+        "scenario_category": {"domain": sample["domain"], "subdomain": sample["subdomain"]},
+        "world": {"name": world["name"], "params": params},
+        "request": sample.get("request"), "user_scenario": sample.get("user_scenario"), "communicate": None,
+        "oracle": sample.get("oracle"),
+        "dag": [{"id": str(m["id"]), "cost": float(m["cost"])} for m in verdict.get("dag") or []],
+        "variant": None, "labels": None, "labels_status": "not-applicable", "qa_labels": None,
+        "need": sample.get("need"), "need_qa": None, "need_cells": None,
+        "gold": sample.get("gold"), "gold_status": "generated",
+        "provenance": {
+            "origin": "constructed", "source": sample["source"],
+            "request_provenance": (sample.get("request") or {}).get("provenance"),
+            "construction": sample.get("construction"),
+            "built_by": f"本课题的生成器 {params.get('generator')}（bench/worlds/{world['name']}/），按域包与参数生成；"
+                        f"域包经 OpenRouter 合成（bench/data/synth_packs.py）",
+            "labeled_by": None, "labeler_model": None, "labeled_on": None,
+            "selected_in": candidates.name.replace(".candidates.jsonl", ""), "selected_on": utc_date(candidates),
+            "need_labeled_by": "生成器（覆盖规格 3e：按家族与 N 机械定）", "cells_labeled_by": None,
+        },
+        "replay": {"verdict": "pass" if verdict.get("ok") else "fail", "current": current,
+                   "version": str(params.get("generator")),
+                   "run": f"world-level: {verdicts.name}（validate.py 在世界里回放业务层金标准，不是部署回放）",
+                   "replayed_on": utc_date(verdicts), "d0": float(verdict["d0"]),
+                   "d_end": float(curve[-1]) if curve else None, "steps": len((sample.get("oracle") or {}).get("steps") or []),
+                   "seconds": None, "broke": [], "unmet": [], "model_requests": None},
+    }
+
+
+def attach_dedicated(specs, frozen):
+    """专属集的行：世界层回放没过或不是这一版的不收；家族照 --frozen 放，新家族按同一条带种子的留出规则切
+    （近似重复的单位并起来整个走）。返回 {子集: [记录]}、没收的编号与每个子集的候选条数。"""
+    by_config, unverified, counts = collections.defaultdict(list), [], collections.Counter()
+    for config, candidates, verdicts in dedicated_inputs(specs):
+        verdict_of = {row["id"]: row for row in read_jsonl(verdicts)}
+        for sample in read_jsonl(candidates):
+            counts[sample["source"]["name"]] += 1
+            record = dedicated_record(sample, verdict_of.get(sample["id"]) or {"d0": 0}, candidates, verdicts)
+            if record["replay"]["verdict"] != "pass" or not record["replay"]["current"]:
+                unverified.append(sample["id"])
+                continue
+            by_config[config].append(record)
+    for config, rows in by_config.items():
+        pairs = near_duplicates(rows)
+        assign_with_frozen(rows, pairs, frozen)
+        for key in ("family", "group"):
+            spread = collections.defaultdict(set)
+            for r in rows:
+                spread[r[key]].add(r["split"])
+            crossing = sorted(k for k, v in spread.items() if len(v) > 1)
+            if crossing:
+                raise SystemExit(f"{config}: {key} spans splits: {crossing[:5]}")
+    if unverified:
+        print(json.dumps({"dedicated_not_verified": len(unverified), "examples": unverified[:5]}, ensure_ascii=False))
+    return by_config, unverified, counts
+
+
+def dedicated_section(by_config):
+    """卡的一节：每个专属子集按切片与语言的条数，以及它的行与领域子集的行有什么不同。"""
+    if not by_config:
+        return ""
+    parts = ["\n## 专属集\n\n指代轴的工具各有自己的专属子集（覆盖规格 3a、3e），题由参数化的世界按代价参数造，域包经 OpenRouter "
+             "合成。与领域子集的行相比：没有人工标注（`labels` 为空，`labels_status` 是 `not-applicable`）；需要程度 `need` "
+             "由生成器按家族与 N 机械定；金标准是生成器给的 agent 层路径（`gold_status` 是 `generated`）；回放结论是世界层的"
+             "（`replay.run` 以 `world-level` 开头：`validate.py` 在世界里把业务层金标准回放到 d = 0，不是部署回放）。"
+             "一个域包是一个家族，整个落在同一个切片。\n"]
+    for config, rows in sorted(by_config.items()):
+        count = collections.Counter((r["split"], r["language"]) for r in rows)
+        families = collections.Counter(r["split"] for r in {r["family"]: r for r in rows}.values())
+        body = [[split] + [count.get((split, lang), 0) for lang in LANGUAGES] +
+                [sum(count.get((split, lang), 0) for lang in LANGUAGES), families.get(split, 0)]
+                for split in SPLITS if any(count.get((split, lang)) for lang in LANGUAGES)]
+        parts.append(f"\n`{config}`：\n\n" + table(["切片"] + list(LANGUAGES) + ["条数", "家族"], body,
+                                                    right=tuple(range(1, len(LANGUAGES) + 3))) + "\n")
+    return "".join(parts)
+
+
 # ---------- 写文件 ----------
 
 FEATURES = """  features:
@@ -492,6 +595,10 @@ FEATURES = """  features:
     - name: selected_in
       dtype: string
     - name: selected_on
+      dtype: string
+    - name: need_labeled_by
+      dtype: string
+    - name: cells_labeled_by
       dtype: string
   - name: replay
     struct:
@@ -937,6 +1044,8 @@ def main():
     ap.add_argument("--frozen", type=pathlib.Path)
     ap.add_argument("--seen", type=pathlib.Path)
     ap.add_argument("--need", type=pathlib.Path, help="需要程度标注目录（labels/、cells/）")
+    ap.add_argument("--dedicated", action="append", default=[],
+                    help="专属集：[子集名=]<名>.candidates.jsonl，世界层回放结论在同目录的 <名>.validate.jsonl；子集名缺省 dedicated-code")
     args = ap.parse_args()
     work, out = args.work.resolve(), args.out.resolve()
     inputs = load_inputs(work)
@@ -983,15 +1092,23 @@ def main():
     for r in variants:
         configs["variants"][r["split"]].append(r)
     need_missing = attach_need(kept + variants, args.need) if args.need else None
+    dedicated, dedicated_unverified, dedicated_counts = attach_dedicated(args.dedicated, frozen)
+    for config, rows in dedicated.items():
+        if config in configs:
+            raise SystemExit(f"--dedicated subset {config} collides with an existing subset")
+        for r in rows:
+            configs[config][r["split"]].append(r)
+    inputs["candidates"].update(dedicated_counts)
+    dedicated_rows = [r for rows in dedicated.values() for r in rows]
     prepare_out(out)
     files = write_data(out, configs)
     manifest = {"generated_by": "bench/data/distill.py", "seed": SEED, "holdout_share": HOLDOUT_SHARE, "near_duplicate_jaccard": NEAR_DUP,
                 "fresh_worlds": list(FRESH_WORLDS), "selection": SELECTION, "files": dict(sorted(files.items()))}
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    sources = sources_doc(kept, withheld, inputs)
+    sources = sources_doc(kept + dedicated_rows, withheld, inputs)
     (out / "sources.json").write_text(json.dumps(sources, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     frozen_out = {"seed": SEED, "fresh_worlds": list(FRESH_WORLDS), "seen_before_split": seen,
-                  "families": dict(sorted({r["family"]: r["split"] for r in kept}.items()))}
+                  "families": dict(sorted({r["family"]: r["split"] for r in kept + dedicated_rows}.items()))}
     (out / "splits.json").write_text(json.dumps(frozen_out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     s = stats(kept, withheld, dropped, merged)
     rounds = fresh_ranking(records, len(FRESH_WORLDS))
@@ -999,12 +1116,15 @@ def main():
     if seen:
         card_text += ("\n## 定切片之前已被看过的家族\n\n下面这些家族在切片定下之前已被找问题的运行跑过，一律进调优集，"
                       "不进留出集；它们所在的世界不当新鲜集。\n\n" + "\n".join(f"- `{f}`" for f in seen) + "\n")
+    card_text += dedicated_section(dedicated)
     (out / "README.md").write_text(yaml_header(configs, files) + card_text, encoding="utf-8")
     pin = {"repo": REPO, "path": TOPIC, "commit": "<数据仓库推送本目录之后的完整提交号>"}
     (out.parent / "data-pin.json").write_text(json.dumps(pin, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({"rows": len(kept), "withheld": len(withheld), "dropped": len(dropped), "variants": len(variants),
                       "variants_withheld": variants_held, "near_duplicate_pairs": len(pairs), "merged_units": merged,
-                      "files": len(files), "need_missing": need_missing}, ensure_ascii=False))
+                      "files": len(files), "need_missing": need_missing,
+                      "dedicated": {c: dict(collections.Counter(r["split"] for r in rows)) for c, rows in dedicated.items()},
+                      "dedicated_not_verified": len(dedicated_unverified)}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -45,6 +45,10 @@ def main():
         print(json.dumps({"built": True}))
     elif verb == "checks":
         print(json.dumps(checks(world, sample, state, workspace, pathlib.Path(sys.argv[6])), ensure_ascii=False, default=str))
+    elif verb == "cleanup":  # 停掉 agent 在工作目录里起的进程；世界没有这一步就什么也不做
+        if hasattr(world, "cleanup"):
+            world.cleanup(sample, workspace)
+        print(json.dumps({"cleaned": hasattr(world, "cleanup")}))
     else:
         raise SystemExit(f"unknown verb {verb}")
 

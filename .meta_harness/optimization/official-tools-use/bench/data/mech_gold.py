@@ -81,7 +81,9 @@ def _files(root):
 def file_diff_path(world, sample):
     """写文件型来源（补丁、整个文件、发现单）：把来源的金标准在离线的工作目录上跑完，前后一比，
     每个变了的文本文件一次 Files.write，删掉的文件一次 Shell。二进制文件变了时，世界给了 GOLD_TAIL
-    （如 dbt run）就忽略二进制、把它接在后面；没给就不生成，留给标注者。"""
+    （如 dbt run）就忽略二进制、把它接在后面；没给就不生成，留给标注者。
+    参考解里的命令（`{"op": "run", "argv", "touches"}`，如运维家族的 `stackctl start`）照次序接在文件之后各一次 Shell：
+    命令起的服务、写的日志与发布目录不是文件差异能表达的，它碰到的路径（touches）也就不再按差异写。"""
     root = pathlib.Path(tempfile.mkdtemp(prefix="otu-mechf-"))
     try:
         state0, ws0 = root / "state0", root / "ws0"
@@ -92,7 +94,13 @@ def file_diff_path(world, sample):
         world.replay(sample, state, ws, max(1, len((sample.get("oracle") or {}).get("steps") or [1])))
         before, after = _files(ws0), _files(ws)
         steps, binary = [], []
+        runs = [op for step in (sample.get("oracle") or {}).get("steps") or [] for op in step.get("ops") or []
+                if op.get("op") == "run"]
+        touched = [t.rstrip("/") for op in runs for t in op.get("touches") or []]
+        by_command = lambda rel: any(rel == t or rel.startswith(t + "/") for t in touched)
         for rel in sorted(after):
+            if by_command(rel):
+                continue
             new = _text(after[rel])
             old = _text(before[rel]) if rel in before else None
             if rel in before and before[rel].read_bytes() == after[rel].read_bytes():
@@ -105,7 +113,16 @@ def file_diff_path(world, sample):
                 params["parents"] = True
             steps.append({"tool": "Files", "arguments": {"command": "write", "params": params}})
         for rel in sorted(set(before) - set(after)):
+            if by_command(rel):
+                continue
             steps.append({"tool": "Shell", "arguments": {"command": "execute", "params": {"script": f"rm -f -- {shlex.quote(rel)}"}}})
+        for rel in sorted(set(before) & set(after)):  # 只改了权限的文件（如把密钥改回 0600）：文件差异看不出，补一步 chmod
+            mode0, mode1 = before[rel].stat().st_mode & 0o7777, after[rel].stat().st_mode & 0o7777
+            if mode0 != mode1 and not by_command(rel):
+                steps.append({"tool": "Shell", "arguments": {"command": "execute", "params": {"script": f"chmod {mode1:o} -- {shlex.quote(rel)}"}}})
+        for op in runs:
+            argv = op["argv"][3:] if op["argv"][:2] == ["python3", "-c"] else op["argv"]  # 去掉 _run_op 的解释器垫片
+            steps.append({"tool": "Shell", "arguments": {"command": "execute", "params": {"script": shlex.join(argv)}}})
         if binary:
             tail = getattr(world, "GOLD_TAIL", None)
             if tail is None:
@@ -113,6 +130,8 @@ def file_diff_path(world, sample):
             steps += tail
         return steps, binary
     finally:
+        if hasattr(world, "cleanup"):
+            world.cleanup(sample, root / "ws")  # 离线跑参考解时起过的服务，删目录之前停掉
         shutil.rmtree(root, ignore_errors=True)
 
 
