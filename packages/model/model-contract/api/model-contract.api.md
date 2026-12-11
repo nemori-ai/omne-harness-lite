@@ -780,6 +780,7 @@ export type DispatchRecord = Readonly<{
     lateDelivered?: string;
     continued?: ContinuedCall;
     cache?: CacheAccount;
+    keepAlive?: true;
 }>;
 export interface ModelCalls<P> {
     admit(input: Admit<P>): Reply<Admission>;
