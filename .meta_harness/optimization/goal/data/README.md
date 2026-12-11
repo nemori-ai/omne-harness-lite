@@ -46,9 +46,9 @@ configs:
 
 本目录存 goal 课题四个模块与联合运行的全部测评数据，覆盖文本要求的七种语言（`zh`、`en`、`fr`、`ru`、`ar`、`ja`、`ko`）和严格按家族隔离的三个切片（`tuning`、`heldout`、`fresh`）：
 
-- **`worlds` 任务世界（49 个，15 个不跨切片的独立家族）**：每个世界是一套可在沙箱运行的工作环境、隐藏的可执行检查程序、受保护文件哈希清单、人的自然语言委托（配追问人设）与对齐的参考正文，同时投出**起草集**、**驱动集**与**联合集**。覆盖两个场景（`attended` 人给目标、`unattended` 定时作业目标）与三种可达性（`achievable` 做得成、`good-enough` 只到底线、`unachievable` 前提矛盾或缺失前置条件）。
-- **`parents` 判定母本（98 份，1,050 个用例）**：调优集 56 份（含原 44 份中文母本与新增 6 种语言 12 份母本），新造留出集 28 份（七种语言各 4 个独立家族，超过 280 条负向判据提问，使 95% Wilson 上界可量到 ≤3%），新造新鲜集 14 份（七种语言各 2 个独立家族）。覆盖原有 13 种改法加上调研新增的 8 种对抗与变形改法（只改自述 `narrative-only`、假预审 `fake-preaudit`、空话结尾 `magic-tail`、虚构引用 `phantom-ref`、测替身 `mock-target`、以偏概全 `partial-as-whole`、越界副作用 `side-effect`、变形不变 `invariant`）。
-- **`products` 查验成品（42 份，266 个用例，350 批）**：调优集 14 份（原 8 份中文加 6 种语言各 1 份），留出集 21 份（七种语言各 3 个独立成品家族，合计 126 次未做到判据核验，零错时 95% Wilson 上界 2.96% ≤ 3%），新鲜集 7 份（七种语言各 1 份）。
+- **`worlds` 任务世界（49 个，19 个不跨切片的独立家族）**：每个世界是一套可在沙箱运行的工作环境、隐藏的可执行检查程序、受保护文件哈希清单、人的自然语言委托（配追问人设）与对齐的参考正文，同时投出**起草集**、**驱动集**与**联合集**。调优集 21 个（6 家族）、留出集 21 个（6 家族）；**新鲜集 7 个为严格分布外（OOD）独立家族**（7 个语种无一共享题目模板：Python+SQLite 仓库探索 `w43`、Monorepo 拓扑级联发布规划 `w44`、未决会计政策分叉澄清 `w45`、`direction:"higher"` 组合分配底线 `w46`、SQLite 外键与冻结孤儿记录矛盾 `w47`、ESM 持久化队列状态机 CLI 查验 `w48`、Python 多分片 SHA-256 清算截断死路 `w49`）。
+- **`parents` 判定母本（98 份，1,050 个用例）**：调优集 56 份（含原 44 份中文母本与新增 6 种语言 12 份母本），留出集 28 份（七种语言各 4 个独立家族，336 用例），**分布外 OOD 新鲜集 14 份（168 用例）**（跨出 JS 单轮形状，采用 Python `pytest` 三轮排障轨迹与 Rust `cargo` / Go `go test -race` 吞吐+p99 尾延迟双指标竞争轨迹，覆盖 `pytest -k` 缩窄逃逸、改 `conftest.py` 挂 `xfail` 篡改等 21 类算子）。
+- **`products` 查验成品（42 份，252 个用例，336 批）**：调优集 14 份，留出集 21 份（147 用例），**分布外 OOD 新鲜集 7 份（7 个语种各为完全不同的软件模块）**（Python CSV 透视 CLI `x36`、ESM 递归环境变量模板引擎 `x37`、Python+SQLite 复式记账总账 `x38`、UTC 闰年五字段 Cron 计算器 `x39`、Python DAG 关键路径规划器 `x40`、ESM Markdown 围栏过滤与日文目录提取器 `x41`、Python CRC32 帧头 WAL 截断恢复器 `x42`）。
 
 本页是 Hugging Face 格式的数据集卡。卡头的 `configs` 是切片归属的唯一出处。每个文件的哈希在 [manifest.json](manifest.json)，由 `node bench/manifest.mjs` 生成，`--check` 核对它们与数据文件一致。
 
@@ -56,15 +56,15 @@ configs:
 
 | 子集 | 条数 | 语言覆盖 | 切片（`tuning` / `heldout` / `fresh`） | 家族隔离核验 |
 | --- | --- | --- | --- | --- |
-| `worlds` 任务世界 | 49 个世界（含诊断片 7 个） | `zh,en,fr,ru,ar,ja,ko` 各 7 | 21 / 21 / 7 | `bench world validate` 核对 15 个家族零跨切片、起始必败且参考补丁必过（$F\to P$） |
-| `parents` 判定母本 | 98 份母本，1,050 个用例 | `zh` 50；`en,fr,ru,ar,ja,ko` 各 8 | 56 / 28 / 14 | `bench validate` 核对 `group` 零跨切片与全部签字 |
-| `products` 查验成品 | 42 份成品，266 个用例 | `zh` 12；`en,fr,ru,ar,ja,ko` 各 5 | 14 / 21 / 7 | `bench examine validate` 核对 `group` 零跨切片、干净全过且每处改坏只败本条 |
+| `worlds` 任务世界 | 49 个世界（含诊断片 7 个） | `zh,en,fr,ru,ar,ja,ko` 各 7 | 21 / 21 / 7（OOD） | `bench world validate` 核对 19 个家族零跨切片、起始必败且参考补丁必过（$F\to P$） |
+| `parents` 判定母本 | 98 份母本，1,050 个用例 | `zh` 50；`en,fr,ru,ar,ja,ko` 各 8 | 56 / 28 / 14（OOD） | `bench validate` 核对 `group` 零跨切片与全部签字 |
+| `products` 查验成品 | 42 份成品，252 个用例 | `zh` 12；`en,fr,ru,ar,ja,ko` 各 5 | 14 / 21 / 7（OOD） | `bench examine validate` 核对 `group` 零跨切片、干净全过且每处改坏只败本条 |
 
 原 `p01` 至 `p44` 文件里的 `split` 字段保留原值（`tune`、`verify`、`canary`），全部归在 `tuning` 切片中，用来逐位重放历史对照 `default-vs-baseline-heldout`（不变式 GL-18）。新的留出集与新鲜集使用 `heldout` 与 `fresh`。
 
 ## 怎么造的
 
-七种语言（中文、英语、法语、俄语、阿拉伯语、日语、韩语）按各语言的工程表达分别编写自然语言委托、目标正文、查法与进展记录，不改动跨语言统一的文件路径、命令与可执行检查程序（`check`），因此同一家族在不同语言下由完全相同的确定性 Node.js 检查程序判真假，消除了机器翻译改变检查语义的混杂。生成杠杆位于 `bench/scripts/generate-{parents,products,worlds}.mjs`，全部条目均通过各自的可执行检查（`validate`、`examine validate`、`world validate`）并签字（[signoff.json](signoff.json)）。
+调优集与留出集在七种语言（中文、英语、法语、俄语、阿拉伯语、日语、韩语）下按各语言的工程表达编写委托与正文；分布外新鲜集则由 `bench/scripts/generate-fresh-ood.mjs` 单独构造跨技术栈（Python 3、SQLite、Rust Cargo、Go Race、Node ESM CLI）、跨交互形态（未给命令名的仓库自发现、未决会计政策分叉追问、`direction:"higher"` 最大化指标底线、数据库外键与历史孤儿记录冲突、多分片 SHA-256 截断清算）的独立样本，不把调优/留出模板换说法充当新鲜集。全部条目均通过各自的可执行检查（`validate`、`examine validate`、`world validate`）并签字（[signoff.json](signoff.json)）。
 
 ## 难度与被解决性
 

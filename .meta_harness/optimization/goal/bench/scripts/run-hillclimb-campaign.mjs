@@ -694,7 +694,43 @@ if (wantPhase('r3') || wantPhase('r3a')) {
   log(`DONE ROUND 3 HELDOUT (vs v0): ${c3V0.summary}`)
 }
 
-if (wantPhase('r3') || wantPhase('r3b')) {
+if (wantPhase('fresh-ood')) {
+  runStep('v0-joint-fresh', [
+    'world',
+    'run',
+    '--name',
+    'v0-joint-fresh',
+    '--version',
+    join(VERSIONS, 'v0.json'),
+    '--mode',
+    'joint',
+    '--split',
+    'fresh',
+    '--models',
+    'all',
+    '--key-file',
+    KEY,
+    '--credential-file',
+    CRED,
+    '--parallel',
+    '5',
+    '--port',
+    '47860',
+    '--max-cost',
+    '12',
+    '--timeout-ms',
+    '340000',
+  ])
+  writeEntry(
+    'v0-joint-fresh',
+    'joint',
+    'Anchor v0 joint across 7 OOD fresh worlds (7 distinct non-template domains & languages) x 4 panel models (28 runs)',
+    jointBrief('v0-joint-fresh'),
+  )
+  log(`DONE v0-joint-fresh: ${jointBrief('v0-joint-fresh')}`)
+}
+
+if (wantPhase('r3') || wantPhase('r3b') || wantPhase('fresh-ood')) {
   runStep('r3-v3-joint-fresh', [
     'world',
     'run',
@@ -781,7 +817,7 @@ if (wantPhase('r3') || wantPhase('r3b')) {
   )
 }
 
-if (PHASE === 'all' || PHASE === 'r3' || PHASE === 'r3b') {
+if (PHASE === 'all' || PHASE === 'r3' || PHASE === 'r3b' || PHASE === 'fresh-ood') {
   spawnSync(process.execPath, ['papers.mjs'], { cwd: BENCH, stdio: 'inherit' })
   log('ALL_CAMPAIGN_STEPS_COMPLETE')
 } else {

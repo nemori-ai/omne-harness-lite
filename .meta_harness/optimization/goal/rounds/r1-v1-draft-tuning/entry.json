@@ -1,0 +1,6 @@
+{
+  "name": "r1-v1-draft-tuning",
+  "axis": "draft",
+  "changed": "Round 1 v1 schema-explicit & selective-clarification GOAL_USAGE drafting benchmark across 5 attended worlds x 4 models",
+  "conclusion": "validRate 80.0%, alignment 85.0%, guardrails 90.0%"
+}

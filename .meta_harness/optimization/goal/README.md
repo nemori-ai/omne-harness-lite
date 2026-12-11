@@ -1,8 +1,8 @@
 ---
 topic: goal
 piece: goal 策略
-status: 四模块与联合量具、七语种三切片数据、五模型难度测验均已补齐；已完成 v0 基线与三轮预先登记爬山（v1 -> v2 -> v3）
-anchor: v0：2026-12-10 轨道初始锚点（bench/configs/versions/v0.json）；当前胜出候选 v3（bench/configs/versions/v3.json）
+status: 四模块与联合量具、七语种三切片（含分布外 OOD 新鲜集）、五项产品与架构根治及三轮预先登记爬山（v1 -> v2 -> v3）均已完成
+anchor: v0：2026-12-10 轨道锚点（在五项系统根治之上保持 v0 可调件缺省；三轮提示词候选 v1–v3 经六门与 OOD 新鲜集严格守门不越门覆盖）
 ---
 
 # 课题：goal
@@ -36,14 +36,14 @@ anchor: v0：2026-12-10 轨道初始锚点（bench/configs/versions/v0.json）�
 
 | 模块 / 基础设施 | 数据（七语种：`zh,en,fr,ru,ar,ja,ko`） | 量具命令 | 状态 |
 | --- | --- | --- | --- |
-| 联合端到端与驱动 | `data/worlds/`：49 个 $F\to P$ 校验任务世界（调优 21 含诊断 7、留出 21、新鲜 7；15 个不跨切片家族） | `bench world validate`、`world gauge`、`world run`、`world compare` | 已量 `v0`、两条下界参照线及 `v1`、`v2`、`v3` 三轮 |
+| 联合端到端与驱动 | `data/worlds/`：49 个 $F\to P$ 校验任务世界（调优 21 含诊断 7、留出 21、分布外 OOD 新鲜 7；19 个不跨切片独立家族） | `bench world validate`、`world gauge`、`world run`、`world compare` | 已完成五项架构根治前后 `v0`、两条下界参照线及 `v1`、`v2`、`v3` 三轮与 OOD 新鲜终验 |
 | 起草 | 同上 49 个世界的自然语言委托与追问人设投影 | `bench world draft` | 已量 `v0` 与第 1 轮 `v1` |
-| 判定 | `data/parents/`：98 份母本、1,050 个用例（调优 56、留出 28、新鲜 14；21 种变异算子） | `bench validate`、`run`、`compare`、`show` | 已做五模型难度测验、LTT 选线分析及 `v3` 留出/新鲜检验 |
-| 查验 | `data/products/`：42 份成品、266 个用例（调优 14、留出 21［126 负例］、新鲜 7） | `bench examine validate`、`examine run` | 已量 `v0`、第 3 轮消融撤回及留出/新鲜守门检验 |
+| 判定 | `data/parents/`：98 份母本、1,050 个用例（调优 56、留出 28、分布外 OOD 新鲜 14；21 种变异算子） | `bench validate`、`run`、`compare`、`show` | 已做五模型难度测验、LTT 选线分析及 `v3` 留出/OOD 新鲜检验 |
+| 查验 | `data/products/`：42 份成品、252 个用例（调优 14、留出 21、分布外 OOD 新鲜 7） | `bench examine validate`、`examine run` | 已量 `v0`、第 3 轮消融撤回及留出/OOD 新鲜守门检验 |
 | 版本快照 | `bench/configs/versions/v0.json` 至 `v3.json` | `VersionSchema` | 六样可调件合一管理 |
 
-- **留出集预算**：`parents/heldout` 已看 1/5 次，`products/heldout` 已看 1/5 次，`worlds/heldout` 已看 3/5 次（详见 [data/README.md](data/README.md) 观看台账）；`fresh` 三个子集已用于第 3 轮终验一次，后续新轮次采纳若需新鲜集须另造一批。
-- **真实装配发现的两条产品/工程缺陷与四项产品新想法**：已汇总在 [report/README.md](report/README.md#已知的局限与交产品决定的发现)，不越界修改产品拓扑，交负责人裁定。
+- **留出集预算**：`parents/heldout` 已看 1/5 次，`products/heldout` 已看 1/5 次，`worlds/heldout` 已看 3/5 次（详见 [data/README.md](data/README.md) 观看台账）；分布外 OOD `fresh` 三个子集已用于收口终验一次，后续新轮次采纳若需新鲜集须另造一批。
+- **五项系统与产品根治已落入正式规格与源码，下一程爬山的剩余误差瓶颈**：已汇总在 [report/README.md](report/README.md#已落地的五项系统根治与下一轮爬山的聚焦方向)。
 
 ## 怎样用评测台
 

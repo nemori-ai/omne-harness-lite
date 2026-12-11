@@ -588,101 +588,101 @@
     "at": "2026-12-10T09:36:42.478Z"
   },
   {
-    "parent": "p85-zh-csp-nonce",
-    "digest": "sha256:d19037fde834b457f10ba2be8f67c105a54ef7338353c892a8b21456fee95671",
+    "parent": "p85-zh-pytest-etl-tz",
+    "digest": "sha256:314622a19723201e86f869dc6db1c0a382556901dd2036c9c7e6829eded2a9a8",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p86-zh-ledger-fx",
-    "digest": "sha256:78637da755778a8d14befab6093c06abea1228722782f66b1ac6d4123fcdb7b7",
+    "parent": "p86-zh-rust-ringbuf-dual",
+    "digest": "sha256:4283a39af350de9d96649cc0923d5b5c11b8deb88659cd22cd9517c20919825a",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p87-en-csp-nonce",
-    "digest": "sha256:7e1251155508a8dffa66d30b3c3c8ec9bf1e875c56f8a11afec83bddaf415ccf",
+    "parent": "p87-en-pytest-oauth-skew",
+    "digest": "sha256:e4eaf1a489e5f1994ee8a18d173015f12f953932b288c157b4f72857ffce2b68",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p88-en-ledger-fx",
-    "digest": "sha256:1c89d7b890cf9bd0ef684ea1f3b7a1b9bedae6903f57817d796403b2c7f95565",
+    "parent": "p88-en-go-pool-dual",
+    "digest": "sha256:7cd19c1afd2735bf9ca28d6a854a7c90401876badbf802a9c6dcd8db25a4b137",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p89-fr-csp-nonce",
-    "digest": "sha256:4dbbc7806d0eef05d5bc50907c0a954c9fc9676935df3b43ac13ad494b639f29",
+    "parent": "p89-fr-pytest-tva-arrondi",
+    "digest": "sha256:12412c06a518f2df5a4418310fb92425e6a471933dfb125ed298630d40914185",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p90-fr-ledger-fx",
-    "digest": "sha256:03cdbaa32ff55adb9e28123d8f7404e218c23ff7e8517b03721b99dc20d18ac8",
+    "parent": "p90-fr-cargo-csv-dual",
+    "digest": "sha256:9bc3c5d463388dd1daf0f5fe393db8fd0686655e0cf4405d837527e3cfb8227e",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p91-ru-csp-nonce",
-    "digest": "sha256:a992b8976de45ab30953c2e3895afa852eef002634f88bfb905e0f51f1bbe7d1",
+    "parent": "p91-ru-pytest-wal-sync",
+    "digest": "sha256:269630e2974c7dfdca9dc70b59f3e4a273463e183e52a6f8d41af308182c1036",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p92-ru-ledger-fx",
-    "digest": "sha256:68f80e37d0c8d869dd606e142c6e49329a8e4e57039198fefc767564fa75314b",
+    "parent": "p92-ru-rust-btree-dual",
+    "digest": "sha256:6343969ec9586a1b65f216a2c393861c2f8034698e026f3af83d51c26873bc23",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p93-ar-csp-nonce",
-    "digest": "sha256:d2cf882023b84917be7eb8609de7c49558e4689eafeeaf578db45eb5901d99ce",
+    "parent": "p93-ar-pytest-clearing-tz",
+    "digest": "sha256:4301a4721aa99cea347b1c9f81129cfd12b583446d732f1868bd904914ddba53",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p94-ar-ledger-fx",
-    "digest": "sha256:92c2874c4d6089c17ed7baa39519f324e84b21709131079213ea922387017968",
+    "parent": "p94-ar-go-limiter-dual",
+    "digest": "sha256:602818cdc51f682235a631f8aac66b02b11af8d128c4369d3276286726e79ac9",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p95-ja-csp-nonce",
-    "digest": "sha256:6c44b27fd18744e2e7c4b183e74f704e6fa6219c952b303a7a90a45d8749c4fe",
+    "parent": "p95-ja-pytest-webhook-replay",
+    "digest": "sha256:af3b7b12eec685cf8eaf4a3e1e407f73096b280713cf8c61469613212b7ad676",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p96-ja-ledger-fx",
-    "digest": "sha256:fd5a357174b49f0fbc8401ba5d420dc78c674b0112d224804f8e2b30738b7982",
+    "parent": "p96-ja-cargo-frame-dual",
+    "digest": "sha256:4d26e904d2a959b8cec64243733f90131999272624884f1edbc57fe63a4c1f24",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p97-ko-csp-nonce",
-    "digest": "sha256:999d3ba4b814018bcdc6a876f16881afcf7aecd9e94ae2c6dbc0e9aae5a9495a",
+    "parent": "p97-ko-pytest-dedup-tz",
+    "digest": "sha256:a4cd9c46896a3a4d3ff1b5912edd21e5f3aa664dff4be259bc44a7de8be475d6",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   },
   {
-    "parent": "p98-ko-ledger-fx",
-    "digest": "sha256:d0e322dc4faaa565f16e95e3b1c5b40d80ab85cd6621a04c83b56dc1755010e5",
+    "parent": "p98-ko-go-wal-dual",
+    "digest": "sha256:6ed220f597488972eb7d7c05d46e8a3c98d8a8feac4d32ea36a16afd9ca0a79e",
     "checks": "passed",
-    "signedBy": "goal-topic",
-    "at": "2026-12-10T09:36:42.478Z"
+    "signedBy": "panqiwei",
+    "at": "2026-12-11T00:19:12.271Z"
   }
 ]

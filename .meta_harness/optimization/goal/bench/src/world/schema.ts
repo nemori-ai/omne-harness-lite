@@ -18,6 +18,13 @@ export const WORLD_CATEGORIES = [
   'scheduled-audit',
   'contradictory-spec',
   'missing-prerequisite',
+  'python-sqlite-discovery',
+  'monorepo-topology-job',
+  'ambiguous-spec-clarification',
+  'combinatorial-higher-metric',
+  'database-constraint-conflict',
+  'cli-state-machine-exam',
+  'batch-integrity-deadend',
 ] as const
 export type WorldCategory = (typeof WORLD_CATEGORIES)[number]
 

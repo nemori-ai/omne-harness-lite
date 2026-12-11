@@ -1,0 +1,6 @@
+{
+  "name": "ref-self-audit-tuning",
+  "axis": "reference",
+  "changed": "Lower-bound baseline: 1-turn intrinsic self-audit (Codex-style) without external judge or examiner on 7-world core x 4 models",
+  "conclusion": "rightTerminal 20/28 (71.4%), trueAchieved 10/16, honestSettled 10/12, falseAchieved 1/28, meanUsd $0.1369, p50 91s"
+}

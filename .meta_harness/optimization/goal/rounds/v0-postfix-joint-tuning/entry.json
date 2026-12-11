@@ -1,0 +1,6 @@
+{
+  "name": "v0-postfix-joint-tuning",
+  "axis": "joint",
+  "changed": "Anchor v0 tunable pieces on upgraded harness (Slices 01-05) across 7-world tuning core x 4 models",
+  "conclusion": "rightTerminal 17/28 (60.7%), trueAchieved 10/16, honestSettled 7/12, falseAchieved 0/28, meanUsd $0.1342, p50 170s"
+}

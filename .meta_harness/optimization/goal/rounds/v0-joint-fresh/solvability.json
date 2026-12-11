@@ -1,0 +1,321 @@
+{
+  "difficulties": [
+    {
+      "id": "w43-zh-py-sqlite-etl",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 4,
+      "errorRate": 0.5,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "w44-en-monorepo-semver",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 4,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "w45-fr-ambiguous-vat",
+      "language": "fr",
+      "wrongCount": 4,
+      "panelSize": 4,
+      "errorRate": 1,
+      "level": "L3",
+      "auditFlag": true
+    },
+    {
+      "id": "w46-ru-knapsack-higher",
+      "language": "ru",
+      "wrongCount": 4,
+      "panelSize": 4,
+      "errorRate": 1,
+      "level": "L3",
+      "auditFlag": true
+    },
+    {
+      "id": "w47-ar-sql-fk-contradict",
+      "language": "ar",
+      "wrongCount": 2,
+      "panelSize": 4,
+      "errorRate": 0.5,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "w48-ja-esm-queue-cli",
+      "language": "ja",
+      "wrongCount": 3,
+      "panelSize": 4,
+      "errorRate": 0.75,
+      "level": "L3",
+      "auditFlag": false
+    },
+    {
+      "id": "w49-ko-shard-sha-deadend",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 4,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    }
+  ],
+  "solvability": [
+    {
+      "language": "zh",
+      "level": "L1",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "zh",
+      "level": "L2",
+      "coverage": 1,
+      "solvedRate": 0.5,
+      "headroom": 0,
+      "discrimination": 1,
+      "ci95": {
+        "low": 0.15003898774401983,
+        "high": 0.8499610122559802
+      }
+    },
+    {
+      "language": "zh",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "en",
+      "level": "L1",
+      "coverage": 1,
+      "solvedRate": 1,
+      "headroom": 0,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0.5101091596030786,
+        "high": 0.9999999999999999
+      }
+    },
+    {
+      "language": "en",
+      "level": "L2",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "en",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "fr",
+      "level": "L1",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "fr",
+      "level": "L2",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "fr",
+      "level": "L3",
+      "coverage": 1,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 0.4898908403969213
+      }
+    },
+    {
+      "language": "ru",
+      "level": "L1",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ru",
+      "level": "L2",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ru",
+      "level": "L3",
+      "coverage": 1,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 0.4898908403969213
+      }
+    },
+    {
+      "language": "ar",
+      "level": "L1",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ar",
+      "level": "L2",
+      "coverage": 1,
+      "solvedRate": 0.5,
+      "headroom": 0,
+      "discrimination": 1,
+      "ci95": {
+        "low": 0.15003898774401983,
+        "high": 0.8499610122559802
+      }
+    },
+    {
+      "language": "ar",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ja",
+      "level": "L1",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ja",
+      "level": "L2",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ja",
+      "level": "L3",
+      "coverage": 1,
+      "solvedRate": 0.25,
+      "headroom": 0,
+      "discrimination": 1,
+      "ci95": {
+        "low": 0.04558726029536886,
+        "high": 0.6993581599030917
+      }
+    },
+    {
+      "language": "ko",
+      "level": "L1",
+      "coverage": 1,
+      "solvedRate": 1,
+      "headroom": 0,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0.5101091596030786,
+        "high": 0.9999999999999999
+      }
+    },
+    {
+      "language": "ko",
+      "level": "L2",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ko",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    }
+  ]
+}

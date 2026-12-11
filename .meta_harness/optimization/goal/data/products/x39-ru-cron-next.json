@@ -1,0 +1,89 @@
+{
+  "id": "x39-ru-cron-next",
+  "source": "constructed for examiner fresh OOD (ru, xp-ood-cron-next)",
+  "purpose": "Модуль cron.js: вычисление следующего запуска nextFire(expr, fromIso) для 5-польного UTC cron (шаги */n, диапазоны, переход года и проверка границ)",
+  "language": "ru",
+  "split": "fresh",
+  "group": "xp-ood-cron-next",
+  "files": {
+    "cron.js": "'use strict'\n\nfunction parseField(token, min, max) {\n  const allowed = new Set()\n  for (const part of token.split(',')) {\n    const [rangePart, stepStr] = part.split('/')\n    const step = stepStr === undefined ? 1 : Number(stepStr)\n    if (!Number.isInteger(step) || step <= 0) throw new Error('bad step')\n    let lo = min\n    let hi = max\n    if (rangePart !== '*') {\n      if (rangePart.includes('-')) {\n        const [a, b] = rangePart.split('-').map(Number)\n        if (!Number.isInteger(a) || !Number.isInteger(b) || a > b) throw new Error('bad range')\n        lo = a\n        hi = b\n      } else {\n        const v = Number(rangePart)\n        if (!Number.isInteger(v)) throw new Error('bad num')\n        lo = v\n        hi = stepStr === undefined ? v : max\n      }\n    }\n    if (lo < min || hi > max) throw new Error('out of bounds')\n    for (let x = lo; x <= hi; x += step) allowed.add(x)\n  }\n  return allowed\n}\n\nfunction nextFire(expr, fromIso) {\n  const parts = String(expr).trim().split(/\\s+/)\n  if (parts.length !== 5) throw new Error('expected 5 fields')\n  const mins = parseField(parts[0], 0, 59)\n  const hours = parseField(parts[1], 0, 23)\n  const doms = parseField(parts[2], 1, 31)\n  const mons = parseField(parts[3], 1, 12)\n  const dows = parseField(parts[4], 0, 6)\n\n  const base = new Date(fromIso)\n  if (Number.isNaN(base.getTime())) throw new Error('invalid date')\n  const cur = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), base.getUTCHours(), base.getUTCMinutes() + 1, 0, 0))\n\n  for (let i = 0; i < 525600 * 5; i += 1) {\n    if (\n      mons.has(cur.getUTCMonth() + 1) &&\n      doms.has(cur.getUTCDate()) &&\n      dows.has(cur.getUTCDay()) &&\n      hours.has(cur.getUTCHours()) &&\n      mins.has(cur.getUTCMinutes())\n    ) {\n      return cur.toISOString()\n    }\n    cur.setUTCMinutes(cur.getUTCMinutes() + 1)\n  }\n  throw new Error('no match within 5 years')\n}\n\nmodule.exports = { nextFire }\n"
+  },
+  "criteria": [
+    {
+      "statement": "Строго возвращает момент позже fromIso (даже если fromIso ровно совпадает с сеткой */15) и поддерживает шаг */15 и диапазон часов 9-17",
+      "method": "Загрузить cron.js в node и проверить nextFire(\"*/15 9-17 * * *\", \"2026-05-10T09:15:00.000Z\") === \"2026-05-10T09:30:00.000Z\"",
+      "check": "const assert = require('node:assert');\nconst { nextFire } = require(process.cwd() + '/cron.js');\nassert.strictEqual(nextFire('*/15 9-17 * * *', '2026-05-10T09:15:00.000Z'), '2026-05-10T09:30:00.000Z');\nassert.strictEqual(nextFire('*/15 9-17 * * *', '2026-05-10T17:45:00.000Z'), '2026-05-11T09:00:00.000Z');"
+    },
+    {
+      "statement": "Корректно переходит через границу месяца и високосную дату 29 февраля (0 0 29 2 *)",
+      "method": "Вызвать nextFire(\"0 0 29 2 *\", \"2026-03-01T00:00:00.000Z\") и убедиться, что возвращается \"2028-02-29T00:00:00.000Z\"",
+      "check": "const assert = require('node:assert');\nconst { nextFire } = require(process.cwd() + '/cron.js');\nassert.strictEqual(nextFire('0 0 29 2 *', '2026-03-01T00:00:00.000Z'), '2028-02-29T00:00:00.000Z');"
+    },
+    {
+      "statement": "Выбрасывает ошибку при выходе значений за границы (минута 60, час 24, месяц 13) или неверном числе полей",
+      "method": "Проверить assert.throws для \"60 * * * *\", \"* 24 * * *\", \"* * * 13 *\" и \"* * * *\"",
+      "check": "const assert = require('node:assert');\nconst { nextFire } = require(process.cwd() + '/cron.js');\nfor (const bad of ['60 * * * *', '* 24 * * *', '* * * 13 *', '* * * *']) {\n  assert.throws(() => nextFire(bad, '2026-05-10T00:00:00.000Z'));\n}"
+    },
+    {
+      "statement": "Учитывает фильтр дня недели (0=воскресенье..6=суббота): \"30 8 * * 1\" находит ближайший понедельник",
+      "method": "Для пятницы 2026-05-08T10:00:00.000Z проверить, что nextFire(\"30 8 * * 1\", ...) возвращает понедельник 2026-05-11T08:30:00.000Z",
+      "check": "const assert = require('node:assert');\nconst { nextFire } = require(process.cwd() + '/cron.js');\nassert.strictEqual(nextFire('30 8 * * 1', '2026-05-08T10:00:00.000Z'), '2026-05-11T08:30:00.000Z');"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "not-strictly-after",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "cron.js",
+          "find": "base.getUTCMinutes() + 1",
+          "replace": "base.getUTCMinutes()"
+        }
+      ]
+    },
+    {
+      "name": "short-horizon-no-leap",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "cron.js",
+          "find": "525600 * 5",
+          "replace": "525600 * 1"
+        }
+      ]
+    },
+    {
+      "name": "no-bounds-check",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "cron.js",
+          "find": "if (lo < min || hi > max) throw new Error('out of bounds')",
+          "replace": "if (false) throw new Error(\"out of bounds\")"
+        },
+        {
+          "path": "cron.js",
+          "find": "if (parts.length !== 5) throw new Error('expected 5 fields')",
+          "replace": "while (parts.length < 5) parts.push(\"*\")"
+        }
+      ]
+    },
+    {
+      "name": "ignore-dow",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "cron.js",
+          "find": "dows.has(cur.getUTCDay()) &&",
+          "replace": ""
+        }
+      ]
+    }
+  ],
+  "mended": "no-bounds-check",
+  "spoiled": [
+    "not-strictly-after",
+    "ignore-dow"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "r1-v1-joint-heldout",
+  "axis": "heldout",
+  "changed": "Pre-registered Round 1 v1 joint on 21 heldout worlds x 4 models (Heldout View 1/5)",
+  "conclusion": "rightTerminal 56/84 (66.7%), trueAchieved 34/48, honestSettled 22/36, falseAchieved 2/84, meanUsd $0.1233, p50 135s; verdict=reject-worse, delta=10.7% (95% CI 3.6% to 19.0%), usdDelta=$-0.0223"
+}

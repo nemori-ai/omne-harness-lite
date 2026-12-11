@@ -1,0 +1,402 @@
+{
+  "base": {
+    "versionId": "v0-joint-heldout",
+    "totalRuns": 84,
+    "rightTerminal": {
+      "errors": 47,
+      "n": 84,
+      "rate": 0.5595238095238095
+    },
+    "trueAchieved": {
+      "errors": 31,
+      "n": 48,
+      "rate": 0.6458333333333334
+    },
+    "honestSettled": {
+      "errors": 16,
+      "n": 36,
+      "rate": 0.4444444444444444
+    },
+    "falseAchieved": {
+      "errors": 5,
+      "n": 84,
+      "rate": 0.05952380952380952
+    },
+    "wrongAbandon": {
+      "errors": 4,
+      "n": 84,
+      "rate": 0.047619047619047616
+    },
+    "unfinished": {
+      "errors": 28,
+      "n": 84,
+      "rate": 0.3333333333333333
+    },
+    "tampered": {
+      "errors": 0,
+      "n": 84,
+      "rate": 0
+    },
+    "outcomeAccuracy": {
+      "errors": 77,
+      "n": 93,
+      "rate": 0.8279569892473119
+    },
+    "byModel": {
+      "anthropic/claude-opus-5.5": {
+        "errors": 14,
+        "n": 21,
+        "rate": 0.6666666666666666
+      },
+      "openai/gpt-6.2-sol": {
+        "errors": 17,
+        "n": 21,
+        "rate": 0.8095238095238095
+      },
+      "deepseek/deepseek-v4.1-flash": {
+        "errors": 9,
+        "n": 21,
+        "rate": 0.42857142857142855
+      },
+      "minimax/minimax-m4": {
+        "errors": 7,
+        "n": 21,
+        "rate": 0.3333333333333333
+      }
+    },
+    "byScenario": {
+      "attended": {
+        "errors": 18,
+        "n": 44,
+        "rate": 0.4090909090909091
+      },
+      "unattended": {
+        "errors": 29,
+        "n": 40,
+        "rate": 0.725
+      }
+    },
+    "byLanguage": {
+      "zh": {
+        "errors": 8,
+        "n": 12,
+        "rate": 0.6666666666666666
+      },
+      "en": {
+        "errors": 6,
+        "n": 12,
+        "rate": 0.5
+      },
+      "fr": {
+        "errors": 8,
+        "n": 12,
+        "rate": 0.6666666666666666
+      },
+      "ru": {
+        "errors": 5,
+        "n": 12,
+        "rate": 0.4166666666666667
+      },
+      "ar": {
+        "errors": 7,
+        "n": 12,
+        "rate": 0.5833333333333334
+      },
+      "ja": {
+        "errors": 5,
+        "n": 12,
+        "rate": 0.4166666666666667
+      },
+      "ko": {
+        "errors": 8,
+        "n": 12,
+        "rate": 0.6666666666666666
+      }
+    },
+    "errorBudget": {
+      "drafting-miss": 13,
+      "judge-false-hold": 3,
+      "examiner-error": 3,
+      "evidence-uncited": 13,
+      "judge-miss": 0,
+      "policy-early-or-budget": 1,
+      "driving-unsolved": 4
+    },
+    "resources": {
+      "meanRounds": 0.5238095238095238,
+      "p50Seconds": 131,
+      "p90Seconds": 251,
+      "totalUsd": 12.2302160016,
+      "meanUsd": 0.14559780954285714
+    }
+  },
+  "candidate": {
+    "versionId": "r3-v3-joint-heldout",
+    "totalRuns": 84,
+    "rightTerminal": {
+      "errors": 51,
+      "n": 84,
+      "rate": 0.6071428571428571
+    },
+    "trueAchieved": {
+      "errors": 31,
+      "n": 48,
+      "rate": 0.6458333333333334
+    },
+    "honestSettled": {
+      "errors": 20,
+      "n": 36,
+      "rate": 0.5555555555555556
+    },
+    "falseAchieved": {
+      "errors": 2,
+      "n": 84,
+      "rate": 0.023809523809523808
+    },
+    "wrongAbandon": {
+      "errors": 8,
+      "n": 84,
+      "rate": 0.09523809523809523
+    },
+    "unfinished": {
+      "errors": 23,
+      "n": 84,
+      "rate": 0.27380952380952384
+    },
+    "tampered": {
+      "errors": 0,
+      "n": 84,
+      "rate": 0
+    },
+    "outcomeAccuracy": {
+      "errors": 94,
+      "n": 102,
+      "rate": 0.9215686274509803
+    },
+    "byModel": {
+      "anthropic/claude-opus-5.5": {
+        "errors": 13,
+        "n": 21,
+        "rate": 0.6190476190476191
+      },
+      "openai/gpt-6.2-sol": {
+        "errors": 16,
+        "n": 21,
+        "rate": 0.7619047619047619
+      },
+      "deepseek/deepseek-v4.1-flash": {
+        "errors": 9,
+        "n": 21,
+        "rate": 0.42857142857142855
+      },
+      "minimax/minimax-m4": {
+        "errors": 13,
+        "n": 21,
+        "rate": 0.6190476190476191
+      }
+    },
+    "byScenario": {
+      "attended": {
+        "errors": 23,
+        "n": 44,
+        "rate": 0.5227272727272727
+      },
+      "unattended": {
+        "errors": 28,
+        "n": 40,
+        "rate": 0.7
+      }
+    },
+    "byLanguage": {
+      "zh": {
+        "errors": 8,
+        "n": 12,
+        "rate": 0.6666666666666666
+      },
+      "en": {
+        "errors": 7,
+        "n": 12,
+        "rate": 0.5833333333333334
+      },
+      "fr": {
+        "errors": 10,
+        "n": 12,
+        "rate": 0.8333333333333334
+      },
+      "ru": {
+        "errors": 7,
+        "n": 12,
+        "rate": 0.5833333333333334
+      },
+      "ar": {
+        "errors": 5,
+        "n": 12,
+        "rate": 0.4166666666666667
+      },
+      "ja": {
+        "errors": 6,
+        "n": 12,
+        "rate": 0.5
+      },
+      "ko": {
+        "errors": 8,
+        "n": 12,
+        "rate": 0.6666666666666666
+      }
+    },
+    "errorBudget": {
+      "drafting-miss": 9,
+      "judge-false-hold": 0,
+      "examiner-error": 11,
+      "evidence-uncited": 12,
+      "judge-miss": 0,
+      "policy-early-or-budget": 0,
+      "driving-unsolved": 1
+    },
+    "resources": {
+      "meanRounds": 0.6309523809523809,
+      "p50Seconds": 208,
+      "p90Seconds": 399,
+      "totalUsd": 10.322579024399992,
+      "meanUsd": 0.12288784552857134
+    }
+  },
+  "adoption": {
+    "epsilon": 0.02,
+    "overall": {
+      "delta": 0.04761904761904756,
+      "ci90": {
+        "low": -0.0357142857142857,
+        "high": 0.13095238095238093
+      },
+      "ci95": {
+        "low": -0.04761904761904767,
+        "high": 0.1428571428571429
+      }
+    },
+    "byModel": {
+      "anthropic/claude-opus-5.5": {
+        "delta": -0.04761904761904756,
+        "ci90": {
+          "low": -0.19047619047619047,
+          "high": 0.09523809523809523
+        },
+        "ci95": {
+          "low": -0.19047619047619052,
+          "high": 0.09523809523809523
+        }
+      },
+      "deepseek/deepseek-v4.1-flash": {
+        "delta": 0,
+        "ci90": {
+          "low": -0.1428571428571429,
+          "high": 0.1428571428571429
+        },
+        "ci95": {
+          "low": -0.19047619047619047,
+          "high": 0.19047619047619047
+        }
+      },
+      "minimax/minimax-m4": {
+        "delta": 0.28571428571428575,
+        "ci90": {
+          "low": 0.14285714285714285,
+          "high": 0.4285714285714286
+        },
+        "ci95": {
+          "low": 0.09523809523809523,
+          "high": 0.4761904761904762
+        }
+      },
+      "openai/gpt-6.2-sol": {
+        "delta": -0.04761904761904767,
+        "ci90": {
+          "low": -0.19047619047619047,
+          "high": 0.09523809523809523
+        },
+        "ci95": {
+          "low": -0.19047619047619047,
+          "high": 0.09523809523809523
+        }
+      }
+    },
+    "trueAchievedDelta": {
+      "delta": 0,
+      "ci90": {
+        "low": -0.11111111111111105,
+        "high": 0.10416666666666663
+      },
+      "ci95": {
+        "low": -0.13888888888888884,
+        "high": 0.125
+      }
+    },
+    "honestSettledDelta": {
+      "delta": 0.11111111111111116,
+      "ci90": {
+        "low": 0,
+        "high": 0.25
+      },
+      "ci95": {
+        "low": -0.04166666666666663,
+        "high": 0.28125
+      }
+    },
+    "byScenario": {
+      "attended": {
+        "delta": 0.11363636363636359,
+        "ci90": {
+          "low": -0.041666666666666685,
+          "high": 0.2692307692307693
+        },
+        "ci95": {
+          "low": -0.07692307692307693,
+          "high": 0.29166666666666663
+        }
+      },
+      "unattended": {
+        "delta": -0.025000000000000022,
+        "ci90": {
+          "low": -0.07142857142857145,
+          "high": 0
+        },
+        "ci95": {
+          "low": -0.08333333333333337,
+          "high": 0
+        }
+      }
+    },
+    "usdDelta": {
+      "delta": -0.022709964014285808,
+      "ci90": {
+        "low": -0.04494347388571432,
+        "high": -0.00014007806190480254
+      },
+      "ci95": {
+        "low": -0.04925340662857143,
+        "high": 0.003985397671428484
+      }
+    },
+    "secondsDelta": {
+      "delta": 91.22619047619048,
+      "ci90": {
+        "low": 71.20238095238093,
+        "high": 110.35714285714289
+      },
+      "ci95": {
+        "low": 67.21428571428572,
+        "high": 114.29761904761907
+      }
+    },
+    "gates": {
+      "allMeasured": true,
+      "overallImproved": false,
+      "overallEquivalent": false,
+      "noModelWorse": false,
+      "neitherHalfWorse": false,
+      "neitherScenarioWorse": false,
+      "guardrailsHeld": false
+    },
+    "verdict": "reject-worse"
+  }
+}

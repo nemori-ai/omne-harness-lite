@@ -1,0 +1,6 @@
+{
+  "name": "r2-v2-joint-tuning",
+  "axis": "joint",
+  "changed": "Round 2 v2 (v1 + goal-driving Skill + actionable notes) on 7-world tuning core x 4 models",
+  "conclusion": "rightTerminal 19/28 (67.9%), trueAchieved 11/16, honestSettled 8/12, falseAchieved 0/28, meanUsd $0.1122, p50 168s"
+}

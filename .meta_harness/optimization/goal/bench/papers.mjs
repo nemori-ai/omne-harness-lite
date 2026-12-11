@@ -278,6 +278,7 @@ function difficulty() {
     ['判定集 · 留出（5 模型跨家族测验组）', 'rounds/r3-judge-vs-v0-heldout/judge-solvability.json'],
     ['任务世界 · 调优（4 前台型号 high 档）', 'rounds/v0-joint-tuning/solvability.json'],
     ['任务世界 · 留出（4 前台型号 high 档）', 'rounds/v0-joint-heldout/solvability.json'],
+    ['任务世界 · OOD 新鲜集（4 前台型号 high 档）', 'rounds/v0-joint-fresh/solvability.json'],
   ]) {
     if (!has(path)) continue
     const d = json(path)
