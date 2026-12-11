@@ -283,6 +283,11 @@ describe('folding, on cases written out', () => {
     // With none of them the line is there all the same, at nought: a reader need not ask whether it ran.
     const alone = fold([real], query, { sources: [], undated: 0 })
     expect(alone.total.keepAlive).toEqual({ units: 0, read: '0', cost: [] })
+    // The two ratios of a chain that was kept warm are the ratios of the same chain that was not.
+    expect([result.total.rates.cacheHit, result.total.rates.cacheEfficiency]).toEqual([
+      alone.total.rates.cacheHit,
+      alone.total.rates.cacheEfficiency,
+    ])
   })
 
   it('gives the hit rate of the total from the sums when the buckets weigh differently', () => {
