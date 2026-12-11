@@ -93,6 +93,11 @@ export const EXCLUDED: readonly Excluded[] = [
     b: ['between', 'manual-compact'],
     why: NO_MATERIAL,
   },
+  ...(['image-in', 'tool-image', 'file-in'] as const).map((value): Excluded => ({
+    a: ['scale', 'tight-request'],
+    b: ['content', value],
+    why: 'under the tight request a picture or a file is left out of a later request, and which request is the first depends on sizes the combination does not fix: the scenario of the full tier that leaves an image out walks it',
+  })),
   {
     a: ['between', 'condition-flip'],
     b: ['layers', 'reviewer'],

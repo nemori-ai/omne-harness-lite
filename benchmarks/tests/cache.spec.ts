@@ -1784,6 +1784,9 @@ describe('walking one scenario of the cache suite', () => {
     chains: ['child'],
   } as const
   const TERMINAL = '#9 run.terminal: run-1 ended: completed\n'
+  // What the report of a dispatched session leaves in the one that dispatched it, once a run took it.
+  const REPORT =
+    '#8 message.delivered: This is background call b1 (Agents dispatch: hand work over)\n'
 
   // A lab and a client that keep what was asked of them: each input makes the requests `answers` names for it.
   function staged(
@@ -1854,7 +1857,6 @@ describe('walking one scenario of the cache suite', () => {
       },
       accountsMs: 1_000,
       settleMs: 1_000,
-      quietMs: 60_000,
     }
   }
 
@@ -1967,7 +1969,7 @@ describe('walking one scenario of the cache suite', () => {
     }
     const stage = staged(answers, session => accounts[session] ?? [], {
       children: ['c1'],
-      histories: { s1: TERMINAL.repeat(3), c1: TERMINAL },
+      histories: { s1: `${REPORT}${TERMINAL.repeat(3)}`, c1: TERMINAL },
     })
     const { run } = await runScenario({ ...stage, scenario: forking })
     expect(run.chains).toEqual([
@@ -2021,7 +2023,7 @@ describe('walking one scenario of the cache suite', () => {
     const stage = staged(answers, session => accounts[session] ?? [], {
       children: ['c1', 'c2'],
       histories: {
-        s1: TERMINAL.repeat(3),
+        s1: `${REPORT.repeat(2)}${TERMINAL.repeat(3)}`,
         c1: `Reply with the single word bravo.\n${TERMINAL}`,
         c2: `Reply with the single word alpha.\n${TERMINAL}`,
       },
@@ -2043,7 +2045,11 @@ describe('walking one scenario of the cache suite', () => {
     ])
     const lost = staged(answers, session => accounts[session] ?? [], {
       children: ['c1', 'c2'],
-      histories: { s1: TERMINAL.repeat(3), c1: TERMINAL, c2: `word alpha\n${TERMINAL}` },
+      histories: {
+        s1: `${REPORT.repeat(2)}${TERMINAL.repeat(3)}`,
+        c1: TERMINAL,
+        c2: `word alpha\n${TERMINAL}`,
+      },
     })
     const { run: partial } = await runScenario({
       ...lost,
@@ -2177,8 +2183,10 @@ describe('walking one scenario of the cache suite', () => {
     })
   })
 
-  it('waits for the dispatched session to end a run and for its report to wake the session that dispatched it', async () => {
-    const histories: Record<string, string> = { s1: TERMINAL.repeat(2), c1: '' }
+  it('waits for the dispatched session to end a run and for the session that dispatched it to take its report', async () => {
+    const STARTED = '#7 run.started: run-2\n'
+    const RAN = `${STARTED}${TERMINAL}`.repeat(2)
+    const histories: Record<string, string> = { s1: RAN, c1: '' }
     let listed = 0
     const stage = staged(
       [[line(2, 900)], [line(3, 1000), line(0, 1150), line(4, 1100)]],
@@ -2187,18 +2195,22 @@ describe('walking one scenario of the cache suite', () => {
     )
     stage.client.children = async () => {
       listed += 1
-      // The child shows at the second look, ends at the third, and its report wakes the parent at the fourth.
+      // The child shows at the second look and ends at the third; its report starts a run of the parent at the
+      // fourth, is delivered at the fifth, and that run ends at the sixth.
       if (listed >= 3) histories['c1'] = TERMINAL
-      if (listed >= 4) histories['s1'] = TERMINAL.repeat(3)
+      if (listed === 4) histories['s1'] = `${RAN}${STARTED}`
+      if (listed === 5) histories['s1'] = `${RAN}${STARTED}${REPORT}`
+      if (listed >= 6) histories['s1'] = `${RAN}${STARTED}${REPORT}${TERMINAL}`
       return listed >= 2 ? ['c1'] : []
     }
     const { run } = await runScenario({ ...stage, scenario: forking })
-    expect(listed).toBe(4)
+    expect(listed).toBe(6)
     expect(run.chains.map(chain => chain.requests.length)).toEqual([3, 1])
   })
 
-  it('goes on, once the gateway has been quiet, when the report of a dispatched session came while a round ran: no run more will come of it', async () => {
-    const histories: Record<string, string> = { s1: TERMINAL.repeat(2), c1: '' }
+  it('takes a report that came while a round ran as taken by that round: no run more is waited for', async () => {
+    // The report is delivered inside a run that was counted, and three reports may be taken by two runs.
+    const histories: Record<string, string> = { s1: `${REPORT}${TERMINAL.repeat(2)}`, c1: TERMINAL }
     let listed = 0
     const stage = staged(
       [[line(2, 900)], [line(3, 1000), line(0, 1150), line(4, 1100)]],
@@ -2207,23 +2219,10 @@ describe('walking one scenario of the cache suite', () => {
     )
     stage.client.children = async () => {
       listed += 1
-      // The child shows at the second look and ends at the third; the parent never runs once more.
-      if (listed >= 3) histories['c1'] = TERMINAL
-      return listed >= 2 ? ['c1'] : []
+      return ['c1']
     }
-    const { run } = await runScenario({ ...stage, scenario: forking, quietMs: 0 })
-    expect(listed).toBe(3)
-    expect(run.chains.map(chain => chain.requests.length)).toEqual([3, 1])
-    // Quiet alone is not enough: a session that is not there yet, or has not ended a run, is waited for.
-    listed = 0
-    histories['c1'] = ''
-    stage.client.children = async () => {
-      listed += 1
-      if (listed >= 5) histories['c1'] = TERMINAL
-      return listed >= 4 ? ['c1'] : []
-    }
-    await runScenario({ ...stage, scenario: forking, quietMs: 0 })
-    expect(listed).toBe(5)
+    await runScenario({ ...stage, scenario: forking })
+    expect(listed).toBe(1)
   })
 
   it('says so when a dispatched session never showed, and goes on when the wait runs out', async () => {
@@ -2459,5 +2458,38 @@ describe('walking one scenario of the cache suite', () => {
     ])
     expect(new Set(images.map(image => image.toString('base64'))).size).toBe(3)
     for (const image of images) expect(Math.abs(image.length - 30_000)).toBeLessThan(900)
+  })
+})
+
+describe('whether a session took the reports of those it dispatched', () => {
+  it('is that each was delivered to the model and no run goes on, however many runs took them', async () => {
+    const { reportsTaken } = await import('../src/trajectory.ts')
+    const report = (n: number) =>
+      `#${String(n)} message.delivered: This is background call b${String(n)} (Agents dispatch: x)`
+    const [started, ended] = ['#1 run.started: Run r', '#2 run.terminal: Run r ended']
+    const history = (...lines: string[]) => lines.join('\n')
+    // Three reports taken by two runs.
+    const taken = history(
+      started,
+      ended,
+      started,
+      report(1),
+      report(2),
+      ended,
+      started,
+      report(3),
+      ended,
+    )
+    expect(reportsTaken(taken, 3)).toBe(true)
+    expect(reportsTaken(taken, 4)).toBe(false)
+    // The last run still goes on.
+    expect(reportsTaken(history(started, ended, started, report(1), report(2), report(3)), 3)).toBe(
+      false,
+    )
+    // What a person said is delivered too, and is no report.
+    expect(reportsTaken(history(started, '#3 message.delivered: please work', ended), 1)).toBe(
+      false,
+    )
+    expect(reportsTaken('', 0)).toBe(true)
   })
 })
