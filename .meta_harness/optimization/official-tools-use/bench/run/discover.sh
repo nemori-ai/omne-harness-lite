@@ -3,13 +3,13 @@
 # 跑完按生成记录记账（costs.py）、挖工具层面的摩擦（mine.py）。
 # 用法：discover.sh <样本.jsonl> <型号与编号.txt> <输出目录> [并发数，缺省 3]
 # 可以接着跑：已有 result.json 的跳过，没跑完的只删它自己的目录。Web 搜索指到本机桩（样本带 web_search），
-# 桩在这里起，跑完按记下的进程号停。
+# 桩在这里起，跑完按记下的进程号停。两批并排跑时用 STUB_PORT 各给一个端口（缺省 18772）；L_TREE 指要评测的产品树（缺省本工作树）。
 set -u
 samples=$1; pairs=$2; out=$3; parallel=${4:-3}
 here=${0:A:h}
 mkdir -p "$out"
 print -r -- '{"answers": [], "default": []}' > "$out/search-table.json"  # 什么查询都答没有结果
-python3 -I "$here/search_stub.py" 18772 "$out/search-table.json" "$out/search-requests.jsonl" > "$out/search-stub.log" 2>&1 &
+python3 -I "$here/search_stub.py" "${STUB_PORT:-18772}" "$out/search-table.json" "$out/search-requests.jsonl" > "$out/search-stub.log" 2>&1 &
 stub=$!
 export samples out here
 xargs -P "$parallel" -n 2 zsh -c '
