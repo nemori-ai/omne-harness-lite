@@ -30,6 +30,7 @@ export type ObservePort = Readonly<{
   pause(lend: string): Promise<ObserveAnswer>
   resume(lend: string): Promise<ObserveAnswer>
   release(lend: string): Promise<ObserveAnswer>
+  point(lend: string, at: Readonly<{ x: number; y: number }>, words: string): Promise<ObserveAnswer>
   now(): Promise<number>
 }>
 
@@ -43,6 +44,8 @@ export const OBSERVE_TELLS: Readonly<Record<string, string>> = {
   pause: 'pause(lend) stops the frames; what the person paused only the person starts again',
   resume: 'resume(lend) starts them again',
   release: 'release(lend) ends this lend and takes the mark down',
+  point:
+    'point(lend, { x, y }, words) draws a mark in the window where you point, so the person sees which thing you mean; x and y are fractions of the window from its top left, and words is a short label. It is drawn only while the window is being watched',
   now: 'now() reads this application monotonic clock, the one takenAt is on',
 }
 
@@ -115,6 +118,14 @@ export function observePort(fetcher: Fetcher = (input, init) => fetch(input, ini
     release(lend) {
       held.delete(lend)
       return call('release', lend)
+    },
+    async point(lend, at, words) {
+      return answerOf(
+        await fetcher(about('point', lend), {
+          method: 'POST',
+          body: JSON.stringify({ x: at.x, y: at.y, words }),
+        }),
+      )
     },
     async now() {
       const answer = (await (await fetcher(`${ROUTE}/now`)).json()) as Readonly<{ now: number }>
