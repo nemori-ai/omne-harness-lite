@@ -130,18 +130,30 @@ async function main(): Promise<number> {
         console.log(`turn ${String(turns)} ended: ${text.slice(0, 40)}`)
       },
       // The accounts of a turn come after its Run ends: wait for more of them than before, each with its cost,
-      // and give what there is when the wait runs out. A cost that never came then stops the walk.
+      // and give what there is when the wait runs out. A cost that never came then stops the walk. A keep-alive
+      // goes out after the turn it belongs to ended, so it is waited for again on its own: one of them still in
+      // flight is no reason to give up what the turn did.
       requests: async () => {
         const mapped = async (): Promise<readonly JourneyRequest[]> =>
           (await records()).map(([chain, record]) => requestOf(chain, record))
+        const costed = (requests: readonly JourneyRequest[], kept: boolean): boolean =>
+          requests.every(each => each.costUsd !== null || (!kept && each.keepAlive === true))
         const settled = (requests: readonly JourneyRequest[]): boolean =>
-          requests.length > seen && requests.every(each => each.costUsd !== null)
-        const requests = await until(
+          requests.length > seen && costed(requests, false)
+        const first = await until(
           'the accounts of the turn',
           mapped,
           settled,
           ACCOUNTS_BOUND_MS,
         ).catch(mapped)
+        const requests = costed(first, true)
+          ? first
+          : await until(
+              'the accounts of the keep-alives of the turn',
+              mapped,
+              made => costed(made, true),
+              ACCOUNTS_BOUND_MS,
+            ).catch(mapped)
         seen = requests.length
         return requests
       },
