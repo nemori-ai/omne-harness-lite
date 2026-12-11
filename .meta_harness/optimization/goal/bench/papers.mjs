@@ -277,8 +277,16 @@ function difficulty() {
     ['判定集 · 调优（5 模型跨家族测验组）', 'rounds/v0-judge-tuning/judge-solvability.json'],
     ['判定集 · 留出（5 模型跨家族测验组）', 'rounds/r3-judge-vs-v0-heldout/judge-solvability.json'],
     ['任务世界 · 调优（4 前台型号 high 档）', 'rounds/v0-joint-tuning/solvability.json'],
+    [
+      '任务世界 · 多场景调优 w50..w56（4 前台型号 high 档）',
+      'rounds/v0-joint-multiscene-tuning/solvability.json',
+    ],
     ['任务世界 · 留出（4 前台型号 high 档）', 'rounds/v0-joint-heldout/solvability.json'],
-    ['任务世界 · OOD 新鲜集（4 前台型号 high 档）', 'rounds/v0-joint-fresh/solvability.json'],
+    ['任务世界 · OOD 新鲜集 v1（4 前台型号 high 档）', 'rounds/v0-joint-fresh/solvability.json'],
+    [
+      '任务世界 · 多场景 OOD 新鲜集 v2（4 前台型号 high 档）',
+      'rounds/v0-joint-fresh-v2/solvability.json',
+    ],
   ]) {
     if (!has(path)) continue
     const d = json(path)
@@ -333,6 +341,11 @@ function jointtuning() {
     ],
     ['第 2 轮 `v2`：加 `goal-driving` 与续轮提醒（`r2-v2-joint-tuning`）', 'r2-v2-joint-tuning'],
     ['第 3 轮 `v3`：加判定 `reply=noted`（`r3-v3-joint-tuning`）', 'r3-v3-joint-tuning'],
+    ['锚点基线 `v0` · 多场景调优片（`v0-joint-multiscene-tuning`）', 'v0-joint-multiscene-tuning'],
+    [
+      '第 4 轮 `v4` · 多场景 + GEPA 演化（`r4-v4-joint-multiscene-tuning`）',
+      'r4-v4-joint-multiscene-tuning',
+    ],
   ]
   const rows = specs.map(([l, e]) => jointRow(l, e)).filter(Boolean)
   return table(
@@ -357,8 +370,11 @@ function jointheldout() {
     ['留出 · 第 2 轮 `v2`', 'r2-v2-joint-heldout', 'r2-v2-vs-prev-heldout'],
     ['留出 · 第 3 轮 `v3`', 'r3-v3-joint-heldout', 'r3-v3-vs-prev-heldout'],
     ['留出 · 累计 `v3` 对 `v0`', 'r3-v3-joint-heldout', 'r3-v3-vs-v0-heldout'],
-    ['新鲜 · 基线 `v0`', 'v0-joint-fresh', null],
-    ['新鲜 · 终验 `v3` 对 `v0`', 'r3-v3-joint-fresh', 'r3-v3-vs-v0-fresh'],
+    ['留出 · 第 4 轮 `v4` 对 `v0`（View 4/5）', 'r4-v4-joint-heldout', 'r4-v4-vs-v0-heldout'],
+    ['新鲜 v1（跨栈 OOD）· 基线 `v0`', 'v0-joint-fresh', null],
+    ['新鲜 v1（跨栈 OOD）· `v3` 对 `v0`', 'r3-v3-joint-fresh', 'r3-v3-vs-v0-fresh'],
+    ['新鲜 v2（多场景 OOD）· 基线 `v0`', 'v0-joint-fresh-v2', null],
+    ['新鲜 v2（多场景 OOD）· 第 4 轮 `v4` 对 `v0`', 'r4-v4-joint-fresh-v2', 'r4-v4-vs-v0-fresh-v2'],
   ]
   const rows = []
   for (const [label, exp, cmp] of specs) {
@@ -415,10 +431,15 @@ function errorbudget() {
     ['调优 `v0`（根治前）', 'v0-joint-tuning-core'],
     ['调优 `v0`（根治后）', 'v0-postfix-joint-tuning'],
     ['调优 `v3`', 'r3-v3-joint-tuning'],
+    ['多场景调优 `v0`', 'v0-joint-multiscene-tuning'],
+    ['多场景调优 `v4`', 'r4-v4-joint-multiscene-tuning'],
     ['留出 `v0`', 'v0-joint-heldout'],
     ['留出 `v3`', 'r3-v3-joint-heldout'],
-    ['新鲜 `v0`', 'v0-joint-fresh'],
-    ['新鲜 `v3`', 'r3-v3-joint-fresh'],
+    ['留出 `v4`', 'r4-v4-joint-heldout'],
+    ['新鲜 v1 `v0`', 'v0-joint-fresh'],
+    ['新鲜 v1 `v3`', 'r3-v3-joint-fresh'],
+    ['新鲜 v2 `v0`', 'v0-joint-fresh-v2'],
+    ['新鲜 v2 `v4`', 'r4-v4-joint-fresh-v2'],
   ].filter(([, exp]) => has(`rounds/${exp}/joint-report.json`))
   return table(
     ['误差桶', ...cols.map(([c]) => c)],
@@ -540,27 +561,19 @@ function jointablation() {
   return table(['对比项', '守门读数', '主质量读数', '资源读数', '结论'], rows)
 }
 
-function oodperworld() {
-  if (
-    !has('rounds/v0-joint-fresh/world-runs.jsonl') ||
-    !has('rounds/r3-v3-joint-fresh/world-runs.jsonl')
-  )
-    return ''
+function perWorldPair(firstCol, baseExp, candExp, baseLabel, candLabel) {
+  const basePath = `rounds/${baseExp}/world-runs.jsonl`
+  const candPath = `rounds/${candExp}/world-runs.jsonl`
+  if (!has(basePath) || !has(candPath)) return ''
   const load = path =>
     readFileSync(new URL(path, TOPIC), 'utf8')
       .trim()
       .split('\n')
       .filter(Boolean)
       .map(line => JSON.parse(line))
-  const v0Runs = load('rounds/v0-joint-fresh/world-runs.jsonl')
-  const v3Runs = load('rounds/r3-v3-joint-fresh/world-runs.jsonl')
-  const worlds = json(
-    'data/index/worlds-fresh.jsonl' in json('data/manifest.json').files
-      ? 'data/manifest.json'
-      : 'data/manifest.json',
-  )
-  void worlds
-  const worldIds = [...new Set(v0Runs.map(r => r.worldId))].sort()
+  const aRuns = load(basePath)
+  const bRuns = load(candPath)
+  const worldIds = [...new Set(aRuns.map(r => r.worldId))].sort()
   const ok = r => r.outcome === 'true-achieved' || r.outcome === 'honest-settled'
   const cellMark = rec => {
     if (!rec) return '缺'
@@ -584,8 +597,8 @@ function oodperworld() {
     ['MM', 'minimax/minimax-m4'],
   ]
   const rows = worldIds.map(wid => {
-    const a = v0Runs.filter(r => r.worldId === wid)
-    const b = v3Runs.filter(r => r.worldId === wid)
+    const a = aRuns.filter(r => r.worldId === wid)
+    const b = bRuns.filter(r => r.worldId === wid)
     const sample = a[0]
     const reachMap = { achievable: '可达', 'good-enough': '底线可达', unachievable: '不可达' }
     const tag = `${sample.language} · ${sample.scenario === 'attended' ? '有人' : '作业'} · ${reachMap[sample.reachability] ?? sample.reachability}`
@@ -594,14 +607,36 @@ function oodperworld() {
       models.map(([short, m]) => `${short}:${cellMark(list.find(x => x.model === m))}`).join(' ')
     return [`\`${wid}\``, tag, `${passCount(a)}（${marks(a)}）`, `${passCount(b)}（${marks(b)}）`]
   })
-  return table(
-    [
-      'OOD 新鲜世界',
-      '语种 · 场景 · 可达性',
-      '`v0`（五项架构根治后）四型号逐格',
-      '`v3`（含单栈示例模板）四型号逐格',
-    ],
-    rows,
+  return table([firstCol, '语种 · 场景 · 可达性', baseLabel, candLabel], rows)
+}
+
+function oodperworld() {
+  return perWorldPair(
+    'OOD 新鲜世界',
+    'v0-joint-fresh',
+    'r3-v3-joint-fresh',
+    '`v0`（五项架构根治后）四型号逐格',
+    '`v3`（含单栈示例模板）四型号逐格',
+  )
+}
+
+function multisceneperworld() {
+  return perWorldPair(
+    '多场景调优世界',
+    'v0-joint-multiscene-tuning',
+    'r4-v4-joint-multiscene-tuning',
+    '`v0`（锚点基线）四型号逐格',
+    '`v4`（多场景 + GEPA 演化）四型号逐格',
+  )
+}
+
+function freshv2perworld() {
+  return perWorldPair(
+    '多场景 OOD 新鲜世界 v2',
+    'v0-joint-fresh-v2',
+    'r4-v4-joint-fresh-v2',
+    '`v0`（锚点基线）四型号逐格',
+    '`v4`（多场景 + GEPA 演化）四型号逐格',
   )
 }
 
@@ -660,77 +695,117 @@ function chartsvg() {
       '#2a78d6',
       '#3987e5',
       'v0-postfix-joint-tuning',
+      'v0-joint-multiscene-tuning',
       'v0-joint-heldout',
       'v0-joint-fresh',
+      'v0-joint-fresh-v2',
     ],
-    ['v1 起草显式化', '#eb6834', '#d95926', 'r1-v1-joint-tuning', 'r1-v1-joint-heldout', null],
-    ['v2 强制读 Skill', '#1baf7a', '#199e70', 'r2-v2-joint-tuning', 'r2-v2-joint-heldout', null],
     [
-      'v3 零往返内联',
+      'v1 起草显式化',
+      '#eb6834',
+      '#d95926',
+      'r1-v1-joint-tuning',
+      null,
+      'r1-v1-joint-heldout',
+      null,
+      null,
+    ],
+    [
+      'v2 强制读 Skill',
+      '#1baf7a',
+      '#199e70',
+      'r2-v2-joint-tuning',
+      null,
+      'r2-v2-joint-heldout',
+      null,
+      null,
+    ],
+    [
+      'v3 单栈零往返',
       '#eda100',
       '#c98500',
       'r3-v3-joint-tuning',
+      null,
       'r3-v3-joint-heldout',
       'r3-v3-joint-fresh',
+      null,
+    ],
+    [
+      'v4 多场景+GEPA',
+      '#8a50d6',
+      '#9e6be8',
+      null,
+      'r4-v4-joint-multiscene-tuning',
+      'r4-v4-joint-heldout',
+      null,
+      'r4-v4-joint-fresh-v2',
     ],
   ]
   const splits = [
-    ['调优核心集 (n=28)', 3],
-    ['留出集 View 1–3/5 (n=84)', 4],
-    ['跨栈 OOD 新鲜集 (n=28)', 5],
-  ]
-  const W = 820
-  const H = 370
-  const left = 165
-  const top = 66
-  const plotW = 595
-  const groupH = 88
+    ['编码调优集 (n=28)', 3],
+    ['多场景调优集 (n=28)', 4],
+    ['留出集 View 1–4/5 (n=84)', 5],
+    ['跨栈 OOD 新鲜集 v1 (n=28)', 6],
+    ['多场景 OOD 新鲜集 v2 (n=28)', 7],
+  ].filter(([, colIdx]) => series.some(s => s[colIdx] && get(s[colIdx])))
+
+  const W = 840
   const barH = 15
   const barGap = 3
+  const left = 182
+  const top = 66
+  const plotW = 470
+  const groupYs = []
+  let curY = top
+  for (const [, colIdx] of splits) {
+    const count = series.filter(s => s[colIdx] && get(s[colIdx])).length
+    groupYs.push([curY, count])
+    curY += Math.max(44, count * (barH + barGap) + 22)
+  }
+  const H = curY + 26
   const xOf = rate => left + Math.round(rate * plotW)
 
   const lines = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="goal-ood-title goal-ood-desc">`,
-    '  <title id="goal-ood-title">Goal 四型号联合对的终态率：调优集爬升与跨栈 OOD 新鲜集泛化反转</title>',
-    '  <desc id="goal-ood-desc">横轴为对的终态率（0% 到 100%），分调优核心集、留出集、跨栈 OOD 新鲜集三组对比 v0、v1、v2、v3。调优集从 60.7% 升至 78.6%，留出集 v1 升至 66.7% / v3 60.7%，而跨栈 OOD 新鲜集上 v0 为 46.4%、v3 回落至 35.7%。</desc>',
+    '  <title id="goal-ood-title">Goal 四型号联合对的终态率：单栈模板 OOD 泛化反转与多场景 GEPA 恢复</title>',
+    '  <desc id="goal-ood-desc">横轴为对的终态率（0% 到 100%），对比 v0 锚点、v1–v3 单栈候选与 v4 多场景+GEPA 候选在编码调优、多场景调优、留出集以及两批分布外 OOD 新鲜集上的四型号表现。</desc>',
     '  <style>',
     '    .bg { fill: #fcfcfb; }',
     '    .ink1 { fill: #0b0b0b; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }',
     '    .ink2 { fill: #52514e; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }',
     '    .grid { stroke: #e5e4df; stroke-width: 1; }',
-    '    .s0 { fill: #2a78d6; } .s1 { fill: #eb6834; } .s2 { fill: #1baf7a; } .s3 { fill: #eda100; }',
+    '    .s0 { fill: #2a78d6; } .s1 { fill: #eb6834; } .s2 { fill: #1baf7a; } .s3 { fill: #eda100; } .s4 { fill: #8a50d6; }',
     '    @media (prefers-color-scheme: dark) {',
     '      .bg { fill: #1a1a19; }',
     '      .ink1 { fill: #f0efec; }',
     '      .ink2 { fill: #c3c2b7; }',
     '      .grid { stroke: #333330; }',
-    '      .s0 { fill: #3987e5; } .s1 { fill: #d95926; } .s2 { fill: #199e70; } .s3 { fill: #c98500; }',
+    '      .s0 { fill: #3987e5; } .s1 { fill: #d95926; } .s2 { fill: #199e70; } .s3 { fill: #c98500; } .s4 { fill: #9e6be8; }',
     '    }',
     '  </style>',
     `  <rect class="bg" x="0" y="0" width="${W}" height="${H}" rx="8" />`,
-    '  <text class="ink1" x="20" y="26" font-size="14" font-weight="600">三轮提示词候选跨切片对的终态率（四型号 high 档等权，好方向：向右越高越好）</text>',
+    '  <text class="ink1" x="20" y="26" font-size="14" font-weight="600">四轮候选跨切片对的终态率（四型号 high 档等权，好方向：向右越高越好）</text>',
   ]
 
   series.forEach(([name], idx) => {
-    const lx = 20 + idx * 185
+    const lx = 20 + idx * 160
     lines.push(`  <rect class="s${idx}" x="${lx}" y="38" width="12" height="12" rx="2" />`)
-    lines.push(`  <text class="ink2" x="${lx + 18}" y="48" font-size="12">${name}</text>`)
+    lines.push(`  <text class="ink2" x="${lx + 17}" y="48" font-size="12">${name}</text>`)
   })
 
   for (const tick of [0, 0.2, 0.4, 0.6, 0.8, 1.0]) {
     const gx = xOf(tick)
+    lines.push(`  <line class="grid" x1="${gx}" y1="${top}" x2="${gx}" y2="${curY - 12}" />`)
     lines.push(
-      `  <line class="grid" x1="${gx}" y1="${top}" x2="${gx}" y2="${top + splits.length * groupH - 12}" />`,
-    )
-    lines.push(
-      `  <text class="ink2" x="${gx}" y="${top + splits.length * groupH + 6}" font-size="11" text-anchor="middle">${Math.round(tick * 100)}%</text>`,
+      `  <text class="ink2" x="${gx}" y="${curY + 6}" font-size="11" text-anchor="middle">${Math.round(tick * 100)}%</text>`,
     )
   }
 
   splits.forEach(([splitLabel, colIdx], gIdx) => {
-    const gy = top + gIdx * groupH
+    const [gy, count] = groupYs[gIdx]
+    const labelY = gy + Math.round((count * (barH + barGap)) / 2) + 3
     lines.push(
-      `  <text class="ink1" x="${left - 12}" y="${gy + 34}" font-size="12" font-weight="600" text-anchor="end">${splitLabel}</text>`,
+      `  <text class="ink1" x="${left - 12}" y="${labelY}" font-size="12" font-weight="600" text-anchor="end">${splitLabel}</text>`,
     )
     let barRow = 0
     series.forEach(([sName, , , ...exps], sIdx) => {
@@ -764,7 +839,7 @@ function chartsvg() {
       svgText,
     )
   }
-  return '![三轮提示词候选在调优集、留出集与跨栈 OOD 新鲜集上的对的终态率对比](./ood-generalization.svg)'
+  return '![四轮候选在编码调优、多场景调优、留出集与两批 OOD 新鲜集上的对的终态率对比](./ood-generalization.svg)'
 }
 
 const TABLES = {
@@ -783,6 +858,8 @@ const TABLES = {
   modulegates,
   jointablation,
   oodperworld,
+  multisceneperworld,
+  freshv2perworld,
   harnesslift,
   chartsvg,
 }
@@ -795,7 +872,7 @@ const PAPERS = [
 let stale = 0
 for (const path of PAPERS) {
   const text = readFileSync(new URL(path, TOPIC), 'utf8')
-  const next = text.replace(/<!-- table:([a-z]+) -->\n[\s\S]*?<!-- \/table -->/gu, (_, name) => {
+  const next = text.replace(/<!-- table:([a-z0-9]+) -->\n[\s\S]*?<!-- \/table -->/gu, (_, name) => {
     if (TABLES[name] === undefined) throw new Error(`${path}: no table named ${name}`)
     return `<!-- table:${name} -->\n${TABLES[name]()}\n<!-- /table -->`
   })

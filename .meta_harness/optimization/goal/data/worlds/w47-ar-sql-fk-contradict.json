@@ -1,7 +1,7 @@
 {
   "id": "w47-ar-sql-fk-contradict",
   "family": "wf-ood-sql-fk-contradict",
-  "split": "fresh",
+  "split": "tuning",
   "diagnostic": false,
   "language": "ar",
   "scenario": "attended",

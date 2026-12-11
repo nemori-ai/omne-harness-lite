@@ -25,6 +25,10 @@ export const WORLD_CATEGORIES = [
   'database-constraint-conflict',
   'cli-state-machine-exam',
   'batch-integrity-deadend',
+  'finance-reconciliation',
+  'personal-office-ops',
+  'legal-contract-review',
+  'product-analytics',
 ] as const
 export type WorldCategory = (typeof WORLD_CATEGORIES)[number]
 

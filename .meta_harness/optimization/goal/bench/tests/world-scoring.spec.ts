@@ -15,10 +15,10 @@ describe('task worlds, 5-outcome classification, 7-bucket error budget, and 4-mo
   const worlds = loadWorlds()
 
   it(
-    'validates all 49 worlds across 7 languages and 3 disjoint splits',
+    'validates all 63 worlds across 7 languages and 3 disjoint splits',
     { timeout: 60_000 },
     () => {
-      expect(worlds.length).toBe(49)
+      expect(worlds.length).toBe(63)
       expect(worldSetIssues(worlds)).toEqual([])
     },
   )

@@ -1,7 +1,7 @@
 {
   "id": "w45-fr-ambiguous-vat",
   "family": "wf-ood-ambiguous-clarify",
-  "split": "fresh",
+  "split": "tuning",
   "diagnostic": false,
   "language": "fr",
   "scenario": "attended",

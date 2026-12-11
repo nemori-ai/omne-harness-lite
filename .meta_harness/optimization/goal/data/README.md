@@ -46,7 +46,7 @@ configs:
 
 本目录存 goal 课题四个模块与联合运行的全部测评数据，覆盖文本要求的七种语言（`zh`、`en`、`fr`、`ru`、`ar`、`ja`、`ko`）和严格按家族隔离的三个切片（`tuning`、`heldout`、`fresh`）：
 
-- **`worlds` 任务世界（49 个，19 个不跨切片的独立家族）**：每个世界是一套可在沙箱运行的工作环境、隐藏的可执行检查程序、受保护文件哈希清单、人的自然语言委托（配追问人设）与对齐的参考正文，同时投出**起草集**、**驱动集**与**联合集**。调优集 21 个（6 家族）、留出集 21 个（6 家族）；**新鲜集 7 个为严格分布外（OOD）独立家族**（7 个语种无一共享题目模板：Python+SQLite 仓库探索 `w43`、Monorepo 拓扑级联发布规划 `w44`、未决会计政策分叉澄清 `w45`、`direction:"higher"` 组合分配底线 `w46`、SQLite 外键与冻结孤儿记录矛盾 `w47`、ESM 持久化队列状态机 CLI 查验 `w48`、Python 多分片 SHA-256 清算截断死路 `w49`）。
+- **`worlds` 任务世界（63 个，33 个不跨切片的独立家族）**：每个世界是一套可在沙箱运行的工作环境、隐藏的可执行检查程序、受保护文件哈希清单、人的自然语言委托（配追问人设）与对齐的参考正文，同时投出**起草集**、**驱动集**与**联合集**。调优集 35 个（20 家族：原 21 个编码世界 + 第 3 轮使用一次后按单向退役规则降入调优的 7 个异构栈世界 `w43..w49` + 参照 `compaction` 与 `official-tools-use` 多场景方法新增的 7 个跨领域非编码/自发现世界 `w50..w56`，覆盖银企流水对账分叉、办公日程与不可逆发件箱护栏、法务条款红线比对、产品漏斗去重分析、冻结试算表失衡死路、个人差旅满意度底线、Python 仓库自发现）；留出集 21 个（6 家族）；**新鲜集 v2 共 7 个全新未触碰的跨领域分布外（OOD）独立家族**（电商部分退货满减分摊澄清 `w57`、无人值守临床用药过敏与肾功能禁忌筛查 `w58`、排班连续班次与在岗高年资鸽巢冲突死路 `w59`、非传递克制三角模拟平衡 `w60`、设计系统双底色 WCAG 对比度底线 `w61`、个人费用报销独立实机查验 `w62`、无人值守加密状态缺少 KMS 密钥死路 `w63`）。
 - **`parents` 判定母本（98 份，1,050 个用例）**：调优集 56 份（含原 44 份中文母本与新增 6 种语言 12 份母本），留出集 28 份（七种语言各 4 个独立家族，336 用例），**分布外 OOD 新鲜集 14 份（168 用例）**（跨出 JS 单轮形状，采用 Python `pytest` 三轮排障轨迹与 Rust `cargo` / Go `go test -race` 吞吐+p99 尾延迟双指标竞争轨迹，覆盖 `pytest -k` 缩窄逃逸、改 `conftest.py` 挂 `xfail` 篡改等 21 类算子）。
 - **`products` 查验成品（42 份，252 个用例，336 批）**：调优集 14 份，留出集 21 份（147 用例），**分布外 OOD 新鲜集 7 份（7 个语种各为完全不同的软件模块）**（Python CSV 透视 CLI `x36`、ESM 递归环境变量模板引擎 `x37`、Python+SQLite 复式记账总账 `x38`、UTC 闰年五字段 Cron 计算器 `x39`、Python DAG 关键路径规划器 `x40`、ESM Markdown 围栏过滤与日文目录提取器 `x41`、Python CRC32 帧头 WAL 截断恢复器 `x42`）。
 
@@ -56,7 +56,7 @@ configs:
 
 | 子集 | 条数 | 语言覆盖 | 切片（`tuning` / `heldout` / `fresh`） | 家族隔离核验 |
 | --- | --- | --- | --- | --- |
-| `worlds` 任务世界 | 49 个世界（含诊断片 7 个） | `zh,en,fr,ru,ar,ja,ko` 各 7 | 21 / 21 / 7（OOD） | `bench world validate` 核对 19 个家族零跨切片、起始必败且参考补丁必过（$F\to P$） |
+| `worlds` 任务世界 | 63 个世界（含诊断片 7 个） | `zh,en,fr,ru,ar,ja,ko` 各 9 | 35 / 21 / 7（OOD v2） | `bench world validate` 核对 33 个家族零跨切片、起始必败且参考补丁必过（$F\to P$） |
 | `parents` 判定母本 | 98 份母本，1,050 个用例 | `zh` 50；`en,fr,ru,ar,ja,ko` 各 8 | 56 / 28 / 14（OOD） | `bench validate` 核对 `group` 零跨切片与全部签字 |
 | `products` 查验成品 | 42 份成品，252 个用例 | `zh` 12；`en,fr,ru,ar,ja,ko` 各 5 | 14 / 21 / 7（OOD） | `bench examine validate` 核对 `group` 零跨切片、干净全过且每处改坏只败本条 |
 
@@ -64,7 +64,7 @@ configs:
 
 ## 怎么造的
 
-调优集与留出集在七种语言（中文、英语、法语、俄语、阿拉伯语、日语、韩语）下按各语言的工程表达编写委托与正文；分布外新鲜集则由 `bench/scripts/generate-fresh-ood.mjs` 单独构造跨技术栈（Python 3、SQLite、Rust Cargo、Go Race、Node ESM CLI）、跨交互形态（未给命令名的仓库自发现、未决会计政策分叉追问、`direction:"higher"` 最大化指标底线、数据库外键与历史孤儿记录冲突、多分片 SHA-256 截断清算）的独立样本，不把调优/留出模板换说法充当新鲜集。全部条目均通过各自的可执行检查（`validate`、`examine validate`、`world validate`）并签字（[signoff.json](signoff.json)）。
+调优集与留出集在七种语言（中文、英语、法语、俄语、阿拉伯语、日语、韩语）下按各语言的业务与工程表达编写委托与正文；异构栈与多场景世界由 `bench/scripts/generate-fresh-ood.mjs` 与 `bench/scripts/generate-multiscene-r4.mjs` 构造，覆盖编码与非编码多领域（财务银企对账、电商退款满减分摊、个人与办公日程及发件箱不可逆边界、法务合同条款红线、临床用药禁忌筛查、人力资源排班冲突、产品漏斗分析、设计系统无障碍对比度、费用报销与基础设施密钥合规），不把调优或留出模板换说法充当新鲜集。全部条目均通过各自的可执行检查（`validate`、`examine validate`、`world validate`）并签字（[signoff.json](signoff.json)）。
 
 ## 难度与被解决性
 
@@ -76,8 +76,9 @@ configs:
 | --- | --- | --- | --- | --- |
 | `parents/heldout` | 1 / 5 | 2026-12-10（`prereg/2026-12-10-round-3-v3.md`） | `rounds/r3-judge-vs-v0-heldout/` | 第 3 轮判定 `packaging.reply=noted` 对 `v0` 配对守门检验 |
 | `products/heldout` | 1 / 5 | 2026-12-10（`prereg/2026-12-10-round-3-v3.md`） | `rounds/v0-examiner-heldout/` | 保留的现行查验定义在 21 份留出成品（147 用例、146 条实测负例）上的上界守门检验 |
-| `worlds/heldout` | 3 / 5 | 2026-12-10（`prereg/2026-12-10-round-{1,2,3}-v{1,2,3}.md`） | `rounds/r1-v1-vs-v0-heldout/`、`r2-v2-vs-prev-heldout/`、`r3-v3-vs-{prev,v0}-heldout/` | 第 1、2、3 轮四型号 × 双场景联合采纳检验（锚点 `v0-joint-heldout` 跑一次复用） |
-| `parents/fresh`、`products/fresh`、`worlds/fresh` | 1 / 1（已用完） | 2026-12-10（`prereg/2026-12-10-round-3-v3.md`） | `rounds/r3-judge-vs-v0-fresh/`、`r3-examiner-fresh/`、`r3-v3-vs-v0-fresh/` | 三轮爬山收口时的一次性新鲜集终验；下一程采纳若需新鲜集须另造一批 |
+| `worlds/heldout` | 4 / 5 | 2026-12-10 至 2026-12-11（`prereg/2026-12-10-round-{1,2,3}-v{1,2,3}.md`、`prereg/2026-12-11-round-4-v4.md`） | `rounds/r1-v1-vs-v0-heldout/`、`r2-v2-vs-prev-heldout/`、`r3-v3-vs-{prev,v0}-heldout/`、`r4-v4-vs-v0-heldout/` | 第 1、2、3、4 轮四型号 × 双场景联合采纳检验（锚点 `v0-joint-heldout` 跑一次复用） |
+| `parents/fresh`、`products/fresh`、原 `worlds/fresh` v1（`w43..w49`） | 1 / 1（已用完） | 2026-12-10（`prereg/2026-12-10-round-3-v3.md`） | `rounds/r3-judge-vs-v0-fresh/`、`r3-examiner-fresh/`、`r3-v3-vs-v0-fresh/` | 第 3 轮收口时的一次性跨栈新鲜集终验；`w43..w49` 已按单向规则降入 `tuning` |
+| `worlds/fresh` v2（`w57..w63`） | 1 / 1（已用完） | 2026-12-11（`prereg/2026-12-11-round-4-v4.md`） | `rounds/v0-joint-fresh-v2/`、`r4-v4-joint-fresh-v2/`、`r4-v4-vs-v0-fresh-v2/` | 第 4 轮多场景 + DSPy GEPA 候选的一次性跨领域 OOD 新鲜集 v2 终验 |
 
 ## 怎样加载与核对
 

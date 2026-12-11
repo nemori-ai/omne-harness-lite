@@ -1,7 +1,7 @@
 {
   "id": "w48-ja-esm-queue-cli",
   "family": "wf-ood-stateful-cli-exam",
-  "split": "fresh",
+  "split": "tuning",
   "diagnostic": false,
   "language": "ja",
   "scenario": "attended",

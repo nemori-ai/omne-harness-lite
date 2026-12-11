@@ -1,7 +1,7 @@
 {
   "id": "w43-zh-py-sqlite-etl",
   "family": "wf-ood-py-sqlite-etl",
-  "split": "fresh",
+  "split": "tuning",
   "diagnostic": false,
   "language": "zh",
   "scenario": "attended",

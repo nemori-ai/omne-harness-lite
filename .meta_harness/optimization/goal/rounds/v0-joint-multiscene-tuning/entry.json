@@ -1,0 +1,6 @@
+{
+  "name": "v0-joint-multiscene-tuning",
+  "axis": "第 4 轮多场景调优基线",
+  "changed": "锚点 v0 在 7 个跨领域非编码/发现类调优世界（财务对账、办公日程与发件箱、法务红线、产品漏斗、冻结试算表死路、个人差旅底线、仓库自发现）× 4 型号上的联合基线",
+  "conclusion": "rightTerminal 15/28 (53.6%), trueAchieved 11/20, honestSettled 4/8, falseAchieved 0/28, meanUsd $0.1791, p50 108s"
+}

@@ -1,0 +1,6 @@
+{
+  "name": "v0-joint-fresh-v2",
+  "axis": "第 4 轮多场景 OOD 新鲜集 v2 锚点基线",
+  "changed": "锚点 v0 在全新 7 个跨领域 OOD 新鲜世界（w57..w63）× 4 型号（28 次运行）上的终验基线",
+  "conclusion": "rightTerminal 13/28 (46.4%), trueAchieved 7/16, honestSettled 6/12, falseAchieved 0/28, meanUsd $0.1919, p50 157s"
+}

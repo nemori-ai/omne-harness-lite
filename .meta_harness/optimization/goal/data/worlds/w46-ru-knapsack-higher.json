@@ -1,7 +1,7 @@
 {
   "id": "w46-ru-knapsack-higher",
   "family": "wf-ood-combinatorial-higher",
-  "split": "fresh",
+  "split": "tuning",
   "diagnostic": false,
   "language": "ru",
   "scenario": "attended",

@@ -1,7 +1,7 @@
 {
   "id": "w44-en-monorepo-semver",
   "family": "wf-ood-monorepo-release",
-  "split": "fresh",
+  "split": "tuning",
   "diagnostic": false,
   "language": "en",
   "scenario": "unattended",

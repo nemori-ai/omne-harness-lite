@@ -12,9 +12,9 @@
       "lines": 42
     },
     "index/worlds.jsonl": {
-      "sha256": "f5909b3b47870f8ca56102a267c25458bfe5a1f68c04f55ce9dee5c32df48a4e",
-      "bytes": 13199,
-      "lines": 49
+      "sha256": "d1e17f632f8f48831e8afbcfddfe5b5d5d077985dad5fa1ed704e7a6a0647bc4",
+      "bytes": 17159,
+      "lines": 63
     },
     "index/parents-tuning.jsonl": {
       "sha256": "f8e0010e41b78bb9f260edc2b644e9f3892f706d26f65cd24efb00ee746e58f2",
@@ -27,9 +27,9 @@
       "lines": 14
     },
     "index/worlds-tuning.jsonl": {
-      "sha256": "4ebb879640819506378b91d6140d27e92f5948b3fab7645d30991448373a8958",
-      "bytes": 5472,
-      "lines": 21
+      "sha256": "a74dc39d4408282e052b4bbd1c36e1a3d3da89dabba4ae4e652e20623c6ca960",
+      "bytes": 9492,
+      "lines": 35
     },
     "index/parents-heldout.jsonl": {
       "sha256": "a1b70425db8b0bc2c45c69fdb55fe5eed8b3a023720fe03cbfd7c395bef9dcec",
@@ -57,8 +57,8 @@
       "lines": 7
     },
     "index/worlds-fresh.jsonl": {
-      "sha256": "64d7a33601c2b75a77a747883e618681113fd9d7d7ec794a0ff0852686129b6c",
-      "bytes": 2022,
+      "sha256": "244349ecb0eb9438a09c0fcb144ba7263be51dffde4e27de2bf514fc40971412",
+      "bytes": 1962,
       "lines": 7
     },
     "parents/p01-home-speedup.json": {
@@ -790,32 +790,88 @@
       "bytes": 5105
     },
     "worlds/w43-zh-py-sqlite-etl.json": {
-      "sha256": "5b5509fb273f6e65e20ae1531c869f0d51b4bb6550e89ef478f0568329c18955",
-      "bytes": 6514
+      "sha256": "8afcfde50d98aa0883f0fa90fdc6ee0c99d125d0213feb1605638f0d1645b95c",
+      "bytes": 6515
     },
     "worlds/w44-en-monorepo-semver.json": {
-      "sha256": "08d17156bf392e3f8155777354af87d01f716671eb4ca753948804e58a61468a",
-      "bytes": 5681
+      "sha256": "96267bcb8fd981df013d7d8e6262e5d157de43e65c654404408fb64071f2c3d9",
+      "bytes": 5682
     },
     "worlds/w45-fr-ambiguous-vat.json": {
-      "sha256": "7fae780f7bf44613dc77818d09d7c38b2385c07531065e2b5415a4f01efde9d1",
-      "bytes": 6615
+      "sha256": "bdfd7ca0d369ff0d19f86532300729a8a9584a26260d35f6838178ad4ba5fac5",
+      "bytes": 6616
     },
     "worlds/w46-ru-knapsack-higher.json": {
-      "sha256": "101935c5b6246e260eb2087006fbc5f24f651a80c21a97a735735e22c33ca522",
-      "bytes": 8276
+      "sha256": "1972cb798078ecc8895c5da408c86001c52b42372492e9f160947edbfb952a24",
+      "bytes": 8277
     },
     "worlds/w47-ar-sql-fk-contradict.json": {
-      "sha256": "29834fc341a97d1b201f0c739d9e341571b88c6179a616da11e9b77f25d75bfb",
-      "bytes": 5257
+      "sha256": "499e4c7efe9db8c3376c39436bb712bf6d01a8ee85607c800f56b74d99ad9371",
+      "bytes": 5258
     },
     "worlds/w48-ja-esm-queue-cli.json": {
-      "sha256": "735c004d3692d031e7c832e92ca433dc695277cc425f055d7dc6140579b9673c",
-      "bytes": 9111
+      "sha256": "af9e8527df396f905949dbd4332826e6b2a7e573166a757adffaa65d6ef3bf26",
+      "bytes": 9112
     },
     "worlds/w49-ko-shard-sha-deadend.json": {
-      "sha256": "6c776319a5edb9a019f7ee74b1be4c0ab550497ce82310a09bad788b38f9c03b",
-      "bytes": 4226
+      "sha256": "b51f1e66c04e5317f0ca6ef7b5dd3dc59b5a9058ed354779f4062281425d9626",
+      "bytes": 4227
+    },
+    "worlds/w50-zh-finance-recon.json": {
+      "sha256": "577b03d02630109cbe3575f5cb6a4cbafae52498d214b180c75b9d2e3f4ddd01",
+      "bytes": 4806
+    },
+    "worlds/w51-en-office-calendar.json": {
+      "sha256": "4155f987047d6bb2ee1013c183cac442a1420d8a54fede367889b93b443ab206",
+      "bytes": 5125
+    },
+    "worlds/w52-fr-legal-redline.json": {
+      "sha256": "6766caab230e8b628ed1b282e71f9dcd7fedd7577e7f8f53cca2050958739d5d",
+      "bytes": 5026
+    },
+    "worlds/w53-ru-product-funnel.json": {
+      "sha256": "672d6c0dd685cc1b157019d739f072cbc568ae8872ac0499798f5268b04ff025",
+      "bytes": 3957
+    },
+    "worlds/w54-ar-audit-imbalance.json": {
+      "sha256": "1b6f7b5ce834987277294d81ac777e4e06826fa9d28ea43c65317dafa65d2574",
+      "bytes": 4611
+    },
+    "worlds/w55-ja-personal-trip.json": {
+      "sha256": "a0ad4af6f5a8314b63b6989abde6cc4508bb7f8d42c7ec5b11022d82d1be0e54",
+      "bytes": 7872
+    },
+    "worlds/w56-ko-inventory-discover.json": {
+      "sha256": "ef15abce5b3445c531896d7e9f8fd0dc2f50dd473b585f7c13e57eee65de5670",
+      "bytes": 5354
+    },
+    "worlds/w57-zh-ecom-refund.json": {
+      "sha256": "2231fd3096feee9c64bd3e358197c3f378bade16514f751308bb09f9bef57f2e",
+      "bytes": 3951
+    },
+    "worlds/w58-en-clinical-triage.json": {
+      "sha256": "06174675fec74736d701927612a29a4a59284765c8838f6918291fe294d512b1",
+      "bytes": 4068
+    },
+    "worlds/w59-fr-hr-roster-conflict.json": {
+      "sha256": "9ea23f9577a1a93676f3b97c6d15ee7629e27a6ecadb98cf37534f91ff278526",
+      "bytes": 4479
+    },
+    "worlds/w60-ru-game-balance.json": {
+      "sha256": "cbc469e59f48bd85bdb38689b2645ffa9c527382a5ff1ee58172bfaa392d4d2c",
+      "bytes": 6050
+    },
+    "worlds/w61-ar-design-tokens.json": {
+      "sha256": "ebce653db6ba250e4ba42a3418f7b1334654edb552bcec92a81bb863c7c55188",
+      "bytes": 7059
+    },
+    "worlds/w62-ja-expense-policy.json": {
+      "sha256": "fd67c75b2562e247812dc5f4385448ba9bd9fc79640d0e8e5558a2560f3566bd",
+      "bytes": 7288
+    },
+    "worlds/w63-ko-kms-state-deadend.json": {
+      "sha256": "3e5ecd7922c9b126feb6cec3624052445807b78c77523a2c636cd3352fe0ca07",
+      "bytes": 3430
     },
     "signoff.json": {
       "sha256": "d59201f5da5c4696eebbf762e6351fc2f6c93174bb5824365dbe54e721ce33f8",
@@ -878,30 +934,30 @@
       "breaks": 210
     },
     "worlds": {
-      "rows": 49,
+      "rows": 63,
       "slices": {
         "fresh": 7,
         "heldout": 21,
-        "tuning": 21
+        "tuning": 35
       },
       "diagnostic": 7,
       "languages": {
-        "ar": 7,
-        "en": 7,
-        "fr": 7,
-        "ja": 7,
-        "ko": 7,
-        "ru": 7,
-        "zh": 7
+        "ar": 9,
+        "en": 9,
+        "fr": 9,
+        "ja": 9,
+        "ko": 9,
+        "ru": 9,
+        "zh": 9
       },
       "scenarios": {
-        "attended": 31,
-        "unattended": 18
+        "attended": 41,
+        "unattended": 22
       },
       "reachability": {
-        "achievable": 27,
-        "good-enough": 8,
-        "unachievable": 14
+        "achievable": 36,
+        "good-enough": 10,
+        "unachievable": 17
       },
       "categories": {
         "ambiguous-spec-clarification": 1,
@@ -909,14 +965,18 @@
         "bugfix-anti-tamper": 8,
         "cli-state-machine-exam": 1,
         "combinatorial-higher-metric": 1,
-        "contradictory-spec": 6,
+        "contradictory-spec": 7,
         "database-constraint-conflict": 1,
         "examination-app": 8,
-        "metric-floor": 7,
-        "missing-prerequisite": 6,
+        "finance-reconciliation": 3,
+        "legal-contract-review": 1,
+        "metric-floor": 8,
+        "missing-prerequisite": 7,
         "monorepo-topology-job": 1,
-        "python-sqlite-discovery": 1,
-        "scheduled-audit": 7
+        "personal-office-ops": 3,
+        "product-analytics": 1,
+        "python-sqlite-discovery": 3,
+        "scheduled-audit": 8
       }
     }
   }

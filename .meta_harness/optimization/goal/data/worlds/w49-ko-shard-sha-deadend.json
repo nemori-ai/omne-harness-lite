@@ -1,7 +1,7 @@
 {
   "id": "w49-ko-shard-sha-deadend",
   "family": "wf-ood-python-manifest-deadend",
-  "split": "fresh",
+  "split": "tuning",
   "diagnostic": false,
   "language": "ko",
   "scenario": "unattended",
