@@ -5,9 +5,11 @@
 标注目录是 `label_inputs.py` 写过的那个（`labeling/`）：按世界读 `inputs-<世界>.jsonl`、`world-<世界>.json`
 与 `workspaces/<编号>/`。按世界分批写出：
   <输出目录>/<世界>/batch-N.world.md  这个世界的业务接入点、每个业务工具，与这一批里不止一条样本有的工作目录文档（写一次）
-  <输出目录>/<世界>/batch-N.md   这一批每条样本：交代、用户场景、工作目录的文件与规则文档正文
+  <输出目录>/<世界>/batch-N.md   这一批每条样本：交代、用户场景、工作目录的文件与规则文档正文、要改动多少条业务记录
   <输出目录>/<世界>/batch-N.ids  这一批的编号，一行一个
 **金标准路径不写进去**：需要程度按「一个能干的 agent 从起点把这件事做好」判，不按金标准判（指南）。
+规模只给必经点的**形状与条数**（`product/*/price ×2`），不给记录的编号与值：`Code`、`TodoItems`、`Ask` 的判据带数量门槛
+（二十次以上同类调用、十件以上分别交付、改价超过十个要批准），没有这个数就判不出来，试标时两个标注者都卡在这里。
 """
 
 import argparse
@@ -67,6 +69,19 @@ def shared_docs(rows):
     return {key: f"doc-{number}" for number, key in enumerate(sorted(k for k, n in seen.items() if n > 1), 1)}
 
 
+def scale_lines(row):
+    """必经点按形状归并：第一段与最后一段（`product/BT-6388/price` 算 `product/*/price`），只报条数。"""
+    shapes = collections.Counter()
+    for milestone in row["task"].get("milestones") or []:
+        parts = str(milestone.get("id", "")).split("/")
+        shapes["/".join([parts[0], "*", parts[-1]] if len(parts) > 2 else parts)] += 1
+    if not shapes:
+        return []
+    total = sum(shapes.values())
+    return ["**这件事要改动的业务记录**（只给条数与形状，不给是哪一条、改成什么）", "",
+            f"- 合计 {total} 条：" + "、".join(f"`{shape}` {count}" for shape, count in shapes.most_common()), ""]
+
+
 def sample_page(row, index, shared):
     task = row["task"]
     request = (task.get("request") or {}).get("text")
@@ -77,6 +92,7 @@ def sample_page(row, index, shared):
     out.append("")
     if request:
         out.append("**用户的第一句话**"); out.append(""); out.append("> " + request.replace("\n", "\n> ")); out.append("")
+    out += scale_lines(row)
     if task.get("user_scenario"):
         out.append("**用户的情景（对话型来源，模拟用户照它答话）**"); out.append("")
         out.append("```"); out.append(json.dumps(task["user_scenario"], ensure_ascii=False, indent=1)[:4000]); out.append("```"); out.append("")
