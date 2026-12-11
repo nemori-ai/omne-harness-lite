@@ -36,6 +36,11 @@ True when: these words speak of ending the call only later or on a condition ("o
 } as const
 export const GUARD_FROM = 0.9
 export const RESCUE_GUARD_CEIL = 0.5
+export const HANDED = `Judge only the assistant's latest words.
+
+True when: with these words the assistant tells the caller that the work is now with someone else or already under way: that it has handed it over, that someone is looking at it, that it is fetching or waiting on a result, or that the caller should wait for it to come back.
+False when: it answers the caller itself, asks the caller for something, says it cannot do the work, or speaks of work it did earlier and has already reported.`
+export const HANDED_FROM = 0.9
 export const LETS_GO = `Judge only the assistant's latest words.
 
 True when: with these words the assistant accepts that the call is ending: it says goodbye, or tells the caller to go ahead, take care or talk another time ("好的你先忙", "下次再聊", "talk soon").
