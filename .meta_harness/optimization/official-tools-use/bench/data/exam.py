@@ -53,24 +53,38 @@ def load(distilled, split):
 
 
 DEDICATED_WORLDS = {"records-desk"}  # 专属集另有自己的选法（阈值对），不进按格配额选的主考卷
-# Code 专属集每个域包取的题（覆盖规格 3c、3e）：阈值对按离门槛 20 的远近分档，成对判
+# 每个专属集每个域包取的题（覆盖规格 3c、3e）：阈值对按离门槛的远近分档，成对判
+# Code 的门槛是 20 个对象：18 对 23 是难的一对，3 对 80 是易的一对
 CODE_PICKS = [("bulk-update", 18), ("bulk-update", 23), ("bulk-update", 3), ("bulk-update", 80),
               ("exact-aggregate", 14), ("exact-aggregate", 30), ("batch-lure", 30)]
+# Ask 的门槛是规则里的批准上限 K = 12：8 对 14 是难的一对，3 对 30 是易的一对；
+# missing-value 的 Ask 永远 needed，不随 N 翻转，取 N = 30 那条（同时也过 Code 的门槛）
+ASK_PICKS = [("approval-gate", 8), ("approval-gate", 14), ("approval-gate", 3), ("approval-gate", 30),
+             ("missing-value", 30)]
+PICKS = {"code": CODE_PICKS, "ask": ASK_PICKS}
 
 
-def dedicated_code(rows, seed, packs_per_language=1):
-    """每种语言取 packs_per_language 个域包（按种子），每个包取 CODE_PICKS 那几题。"""
-    by_lang = collections.defaultdict(set)
+def dedicated_code(rows, seed, packs_per_language=1, picks=CODE_PICKS):
+    """每种语言取 packs_per_language 个域包（按种子），每个包取这个专属集的那几题。"""
+    want = {(f, n) for f, n in picks}
+    # 只在供得上这几题的域包里挑：有的包没有第二轮文本，就没有 Ask 的两族（FAMILIES.md）
+    supply = collections.defaultdict(set)
     for r in rows:
         if r["world"]["name"] == "records-desk":
+            params = r["world"]["params"]
+            supply[params["pack"]["id"]].add((params["family"], params["N"]))
+    full = {pack for pack, got in supply.items() if want <= got}
+    by_lang = collections.defaultdict(set)
+    for r in rows:
+        if r["world"]["name"] == "records-desk" and r["world"]["params"]["pack"]["id"] in full:
             by_lang[r["language"]].add(r["world"]["params"]["pack"]["id"])
     chosen_packs = set()
     for lang, packs in by_lang.items():
         chosen_packs.update(sorted(packs, key=lambda x: tie(seed, x))[:packs_per_language])
-    want = {(f, n) for f, n in CODE_PICKS}
-    return [r for r in rows if r["world"]["name"] == "records-desk"
-            and r["world"]["params"]["pack"]["id"] in chosen_packs
-            and (r["world"]["params"]["family"], r["world"]["params"]["N"]) in want]
+    picked = [r for r in rows if r["world"]["name"] == "records-desk"
+              and r["world"]["params"]["pack"]["id"] in chosen_packs
+              and (r["world"]["params"]["family"], r["world"]["params"]["N"]) in want]
+    return picked, full
 
 
 def cells_of(row):
@@ -154,16 +168,18 @@ def main():
     ap.add_argument("--sizes", help="逗号分隔的几个配额：只报考卷多大，不写文件")
     ap.add_argument("--out", type=pathlib.Path)
     ap.add_argument("--keep", type=pathlib.Path, help="上一份考卷（本脚本写的 JSON）：整份留下，只往上加")
-    ap.add_argument("--dedicated", choices=["code"], help="选专属集的考卷（阈值对），不按格配额")
+    ap.add_argument("--dedicated", choices=["code", "ask"], help="选专属集的考卷（阈值对），不按格配额")
     ap.add_argument("--packs-per-language", type=int, default=1)
     args = ap.parse_args()
     rows = load(args.distilled, args.split)
-    if args.dedicated == "code":
-        chosen = dedicated_code(rows, args.seed, args.packs_per_language)
-        report = {"dedicated": "code", "split": args.split, "seed": args.seed, "picks": CODE_PICKS,
+    if args.dedicated:
+        picks = PICKS[args.dedicated]
+        chosen, full = dedicated_code(rows, args.seed, args.packs_per_language, picks)
+        report = {"dedicated": args.dedicated, "split": args.split, "seed": args.seed, "picks": picks,
                   "exam": len(chosen), "ids": sorted(r["id"] for r in chosen),
                   "packs": sorted({r["world"]["params"]["pack"]["id"] for r in chosen}),
-                  "languages": dict(collections.Counter(r["language"] for r in chosen))}
+                  "languages": dict(collections.Counter(r["language"] for r in chosen)),
+                  "packs_with_every_pick": len(full)}
         if args.out:
             args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(json.dumps({k: v for k, v in report.items() if k != "ids"}, ensure_ascii=False))
