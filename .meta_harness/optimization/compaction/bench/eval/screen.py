@@ -6,9 +6,10 @@ Per probe, on the cheap model's four branches (full twice, none, tail):
   no-history   answered right without any history (needs no memory, useless for compaction);
   kept         right with full history twice and wrong without history.
 A kept probe is "tail-safe" when the tail branch (the anchor's retained messages, no summary) still gets
-it right, and "tail-hurt" when it does not. An item is sensitive when it has at least one kept probe that
-is tail-hurt: removing the summarized part changes the outcome. Its exam probes are all its kept probes;
-tail-safe ones stay as guards against candidates that drop recent material. An item whose prefix measures
+it right, and "tail-hurt" when it does not. An item is sensitive when it has at least one kept probe: it
+needs its history. Whether the anchor's tail already answers it is recorded but does not decide, because
+that would make the item set depend on one retention policy and hide the losses of a candidate that keeps
+other messages (problem.md, 数据集与考卷, rule 3). Its exam probes are all its kept probes. An item whose prefix measures
 under SHORT tokens on the screening model is "short-prefix" and never sensitive (problem.md: prefixes
 under 8K give compaction no real pressure and do not count on a model that measures them under 8K).
 """
@@ -51,7 +52,7 @@ def main(results: Path, out: Path) -> None:
         status = r.get("status") or ("ok" if v else "incomplete")
         if status == "ok" and (r.get("h") or 0) < SHORT:
             status = "short-prefix"
-        sensitive = status == "ok" and any(x == "kept-tail-hurt" for x in v.values())
+        sensitive = status == "ok" and any(x.startswith("kept") for x in v.values())
         kept = sorted(p for p, x in v.items() if x.startswith("kept")) if status == "ok" else []
         rows.append({"id": r["id"], "status": status, "verdicts": v, "kept": kept, "sensitive": sensitive,
                      "h": r.get("h"), "window": r.get("window")})
