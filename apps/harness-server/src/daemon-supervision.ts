@@ -75,7 +75,7 @@ function crashLoopOf(name: ChildName): CrashLoop {
     role: name.role,
     slot: name.slot ?? null,
     falls: limit.max + 1,
-    withinMs: limit.withinMs,
+    stableMs: limit.stableMs,
   }
 }
 
@@ -101,6 +101,7 @@ export async function supervise(
     const again = await Promise.race([asked, children.start(name)])
     if (again === 'stop') return undefined
     const accepting = again !== undefined
+    if (accepting) log.ready(name)
     write({ kind: 'child-restarted', ...fell, pid: children.of(name)?.pid ?? 0, accepting })
     returned?.(name, accepting)
   }

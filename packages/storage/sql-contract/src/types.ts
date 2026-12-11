@@ -58,6 +58,7 @@ export type CommitOptions = Readonly<{
   share?: string
   /** The hold this write acts under: a commit whose epoch is no longer the lease answers unknown. */
   epoch?: number
+  origin?: string
 }>
 
 export type FailureCategory =
@@ -282,7 +283,7 @@ export interface SqlStorage {
 }
 
 export type CommitNotice =
-  | Readonly<{ domain: DomainRef; generation: number; seq: number }>
+  | Readonly<{ domain: DomainRef; generation: number; seq: number; own?: true }>
   | Readonly<{ kind: 'resubscribed' }>
 
 export interface StorageNotices {

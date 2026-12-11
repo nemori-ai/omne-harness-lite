@@ -33,6 +33,7 @@ import { heldTenants } from '../work-unit/held-tenants.ts'
 import { tenantJobsKey, type TenantJobsService } from '../work-unit/tenant-jobs.ts'
 import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { publishActing } from './acting.ts'
+import { remoteFollower } from './remote.ts'
 import { createAssetChangeFeed } from './changes.ts'
 import { heldOnRegistry } from './held.ts'
 import { publishStandingOf } from './held-standing.ts'
@@ -178,6 +179,20 @@ export const tenantAssetsRow = defineRow({
       }),
     )
     new AssetChangesService(ctx, changes)
+    // Another process may commit to a tenant's domain too: what this process placed of the tenant's holdings is a
+    // view of the tenant, read again at its commit notices and where a run adopts (`remoteFollower` says when to tell).
+    const resync = async (opened: readonly AssetsLocal[]): Promise<void> => {
+      for (const assets of opened) await assets.syncHeld().catch(() => 'missed')
+    }
+    const remotely = remoteFollower({
+      openedOf: tenant => host.openedOf([tenant]),
+      changed: changes.changed,
+    })
+    const allRemotely = (): Promise<void> => host.opened().then(resync).finally(changes.changedAll)
+    ctx.inject([tenantUnitsKey], function tenantAssetsFollowed(child) {
+      const units = child.get(tenantUnitsKey) as TenantUnits
+      child.effect(() => units.follow(remotely, allRemotely), 'tenant-assets.followed')
+    })
     sweepUploads(ctx, host, idleMs)
     ctx.effect(
       () => () => {

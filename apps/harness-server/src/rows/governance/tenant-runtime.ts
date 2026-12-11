@@ -188,6 +188,9 @@ async function openReader(
     permissionBasis,
     sessionPermissionBasis,
     readRefusal: () => null,
+    suspect(): void {
+      refused = true
+    },
     /** Whether the provider opened the scope on another epoch since: looked up only after a read of this reader was refused. */
     async superseded(): Promise<boolean> {
       if (!refused) return false

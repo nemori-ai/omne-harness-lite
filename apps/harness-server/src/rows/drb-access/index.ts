@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
-import type { DrbFaces, DrbPrincipals } from '@omne-harness/drb-access'
+import type { DrbChangeFeed, DrbFaces, DrbPrincipals } from '@omne-harness/drb-access'
 import { createDrbAccessPlugin } from '@omne-harness/drb-access/cordis'
 import { tenantIdSchema } from '@omne-harness/drb-contract'
 import { drbChangesKey, drbKey } from '@omne-harness/drb-cordis-contract/cordis'
@@ -8,6 +8,7 @@ import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { accountCodec, tenantCodec } from '@omne-harness/legal-identity'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
+import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
 
 /** The account of a tenant is the person it is: the person a record of DRB writes. */
 export function personOf(tenant: string): string {
@@ -31,10 +32,27 @@ function principalsOf(ctx: Context): DrbPrincipals {
   }
 }
 
+/** The DRBs of a tenant may have changed: by a write of this process, or of another one. */
+export function drbChangesOf(ctx: Context): DrbChangeFeed | undefined {
+  const feed = ctx.get(drbChangesKey)
+  if (feed === undefined) return undefined
+  const elsewhere = elsewhereOf(ctx)
+  return {
+    subscribe: listener =>
+      bothEnded(
+        feed.subscribe(listener),
+        elsewhere(other => {
+          const tenant = tenantIdSchema.safeParse(other)
+          if (tenant.success) listener(tenant.data)
+        }),
+      ),
+  }
+}
+
 const plugin = createDrbAccessPlugin({
   principals: principalsOf,
   faces: ctx => ctx.get(drbKey) as DrbFaces | undefined,
-  changes: ctx => ctx.get(drbChangesKey),
+  changes: drbChangesOf,
 })
 
 export const drbAccessRow = defineRow({

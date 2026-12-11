@@ -8,6 +8,7 @@ import { instantTextOf } from '../../entry/time.ts'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { mountDecisionRoute } from '../tool-runtime/decision-routes.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { createToolHitlBridge, TOOL_HITL_OWNER } from './bridge.ts'
 import { toolHitlHolder } from './holder.ts'
 import { createToolHitlHost } from './host.ts'
@@ -61,6 +62,18 @@ export function mountToolHitl(
   mountDecisionRoute(ctx, {
     contract: hitlDecisionWait.adoption,
     bridge: () => hitl.bridge ?? undefined,
+  })
+  // A card another process registered or answered is a commit of the tenant there: its notice tells the observers here.
+  ctx.inject([tenantUnitsKey], function toolHitlFollowed(child) {
+    const units = child.get(tenantUnitsKey) as TenantUnits
+    child.effect(
+      () =>
+        units.follow(
+          async tenant => host.changed(tenant),
+          async () => host.changedAll(),
+        ),
+      'tool-hitl.followed',
+    )
   })
   hitl.host = host
   hitl.bridge = bridge

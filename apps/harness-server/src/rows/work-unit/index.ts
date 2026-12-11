@@ -14,11 +14,14 @@ import { defineRow, type RowEntry } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import { ownsTenantOf } from '../../unit-gate.ts'
 import { governanceUnitsKey } from '../governance/index.ts'
+import { beatsOf, claiming } from './beats.ts'
+import { markOf } from './held-tenants.ts'
 import {
   beatTenantJobs,
   TenantJobsService,
   tenantJobsKey,
   tenantJobsOf,
+  textOf,
   type TenantJobPorts,
 } from './tenant-jobs.ts'
 import {
@@ -34,6 +37,15 @@ export const workUnitConfig = z.strictObject({
   tickMs: z.number().int().min(1000).max(2_147_483_647).default(15_000),
   othersCommit: z.boolean().default(false),
 })
+
+export function withClaimed(listed: readonly TenantId[], claimed: readonly string[]): TenantId[] {
+  const known = new Set(listed.map(textOf))
+  const added = claimed.flatMap(text => {
+    const parsed = tenantCodec.parse(text)
+    return parsed.ok && !known.has(textOf(parsed.value)) ? [parsed.value] : []
+  })
+  return [...listed, ...added]
+}
 
 /** The commits a holder is told of: the storage's when other processes commit in its tenants; alone, none, for every commit is its own. */
 export const noticesToHolder = (storage: SqlStorage, othersCommit: boolean) =>
@@ -117,34 +129,33 @@ export const workUnitRow = defineRow({
       const { tickMs, othersCommit } = workUnitConfig.parse(raw)
       const jobs = new TenantJobsService(ctx)
       const storage = ctx.get(storageKey) as SqlStorage
-      new TenantUnitsService(ctx, {
-        jobs,
-        unit: ownsTenantOf(storage),
-        notices: noticesToHolder(storage, othersCommit),
-        after: (ms, run) => runTimeOf(ctx).after(ms, run, { background: true }),
-      })
       const logger = ctx.logger('work-unit')
       const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
       const scanner: unknown = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
       const units = ctx.get(governanceUnitsKey) as GovernanceUnits
       const tree = ctx.get(dynamisKey) as DynamisService
       const running: TenantJobPorts['running'] = new Map()
-      let beating = false
-      const beat = () => {
-        if (beating) return
-        beating = true
-        const ports: TenantJobPorts = {
+      const { beat } = beatsOf(claimed =>
+        beatTenantJobs({
           jobs: () => tenantJobsOf(tree),
-          tenants: () => tenantsOf(directory, scanner),
+          tenants: async () => withClaimed(await tenantsOf(directory, scanner), claimed),
           hold: tenantHold(units),
           running,
           log: line => logger.info(line),
           warn: line => logger.warn(line),
-        }
-        void beatTenantJobs(ports).finally(() => {
-          beating = false
-        })
+        }),
+      )
+      const runs = (tenant: string): boolean => {
+        const mark = markOf(tenant)
+        return [...running.values()].some(each => textOf(each.tenant) === mark)
       }
+      new TenantUnitsService(ctx, {
+        jobs,
+        unit: claiming(ownsTenantOf(storage), runs, beat),
+        tenants: async () => (await tenantsOf(directory, scanner)).map(textOf),
+        notices: noticesToHolder(storage, othersCommit),
+        after: (ms, run) => runTimeOf(ctx).after(ms, run, { background: true }),
+      })
       ctx.effect(() => {
         const time = runTimeOf(ctx)
         const first = time.after(0, beat, { background: true })

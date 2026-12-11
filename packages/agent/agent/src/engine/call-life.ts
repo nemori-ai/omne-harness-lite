@@ -2,6 +2,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   loopObligations,
+  loopVoidable,
   type Failure,
   type ActionId,
   type EffectIntent,
@@ -38,6 +39,14 @@ type Invoked =
   | Exclude<Step, 'progress' | 'ended'>
   | Readonly<{ kind: 'rejected'; failure: unknown }>
   | Readonly<{ kind: 'accepted'; accepted: EffectIntent }>
+
+export function voidCause(
+  intent: 'model' | 'tool' | null,
+  why: Unanswered['why'],
+): 'lost' | 'not-accepted' | null {
+  if (intent === 'model') return why === 'refused' ? null : why === 'lost' ? 'lost' : 'not-accepted'
+  return intent === 'tool' && why === 'refused' ? 'not-accepted' : null
+}
 
 export const outcomeOf = (
   standing: Extract<Standing, { kind: 'arrived' | 'placeholder' }>,
@@ -140,7 +149,7 @@ export class CallLife<P, B extends ContentBlock> {
     standing: Unanswered,
   ): Promise<Step> {
     const { call } = owed
-    const voided = this.voidOf(owed, standing)
+    const voided = this.voidOf(view, owed, standing)
     const effect = read.effects.find(item => item.action === owed.action)
     const taken = owed.kind !== 'model' && standing.why === 'not-taken' && effect !== undefined
     const effects = taken ? [unbound(effect)] : []
@@ -155,12 +164,14 @@ export class CallLife<P, B extends ContentBlock> {
     return this.host.commit(read, call, phase, { append: [...voided, entry], effects })
   }
 
-  private voidOf(owed: OutsideCall, { why, reason }: Unanswered): LoopRecordEntry[] {
-    const modelGone = owed.kind === 'model' && why !== 'refused'
-    const toolRefused = owed.kind !== 'model' && why === 'refused'
-    if (!modelGone && !toolRefused) return []
+  private voidOf(
+    view: LoopRecordView,
+    owed: OutsideCall,
+    { why, reason }: Unanswered,
+  ): LoopRecordEntry[] {
     const { call, action } = owed
-    const cause = why === 'lost' ? 'lost' : 'not-accepted'
+    const cause = voidCause(loopVoidable(view, call, action), why)
+    if (cause === null) return []
     const basis = agentEvidence(`${this.host.execution}/${action}/voided`, {
       answer: cause,
       reason,

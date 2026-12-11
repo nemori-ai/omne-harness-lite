@@ -16,7 +16,7 @@ import type {
   StorageNotices,
   StorageSyncResult,
 } from '@omne-harness/sql-contract'
-import { attachNotices, noticesOf, Notices } from './notices.ts'
+import { attachNotices, noticesOf, Notices, type OriginNotice } from './notices.ts'
 import { Holds, type HoldAnswer, type StorageHolder } from './holds.ts'
 import { Leases, leaseKeyOf, type LeaseRules, type OpenAnswer } from './leases.ts'
 
@@ -118,6 +118,28 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+function connectionNames(): (socket: Socket) => string {
+  const names = new WeakMap<Socket, string>()
+  let made = 0
+  return socket => {
+    const known = names.get(socket)
+    if (known !== undefined) return known
+    made += 1
+    names.set(socket, String(made))
+    return String(made)
+  }
+}
+
+function fanOut(sockets: ReadonlySet<Socket>, originOf: (socket: Socket) => string) {
+  return (told: OriginNotice): void => {
+    const { origin, ...notice } = told
+    const line = lineOf({ notice })
+    const own = lineOf({ notice: { ...notice, own: true } })
+    for (const socket of sockets)
+      if (!socket.destroyed) socket.write(origin === originOf(socket) ? own : line)
+  }
+}
+
 /** Answers the storage calls of worker processes on a socket of this platform. */
 export function serveStorage(
   input: Readonly<{
@@ -134,6 +156,7 @@ export function serveStorage(
   const sockets = new Set<Socket>()
   const leases = new Leases(input.leases)
   const holders = new WeakMap<Socket, object>()
+  const originOf = connectionNames()
   const holderOf = (socket: Socket): object => {
     const known = holders.get(socket)
     if (known !== undefined) return known
@@ -167,6 +190,8 @@ export function serveStorage(
       const [request, options] = call.args
       if (!leases.admits(commitDomain(request), holderOf(socket), options?.epoch))
         return { kind: 'unknown', identity: request.identity, diagnostic: 'epoch_not_current' }
+      const asked = { ...options, origin: originOf(socket) }
+      return dispatchStorage(input.storage, { op: 'commit', args: [request, asked] })
     }
     return dispatchStorage(input.storage, call, input.sync, input.asks)
   }
@@ -191,10 +216,7 @@ export function serveStorage(
     server.listen(input.socket, () => {
       server.off('error', reject)
       server.on('error', () => undefined)
-      const unsubscribe = noticesOf(input.storage)?.subscribe(notice => {
-        const line = lineOf({ notice })
-        for (const socket of sockets) if (!socket.destroyed) socket.write(line)
-      })
+      const unsubscribe = noticesOf(input.storage)?.subscribe(fanOut(sockets, originOf))
       const close = () =>
         new Promise<void>(done => {
           unsubscribe?.()

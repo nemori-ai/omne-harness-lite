@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { expect, it, onTestFinished } from 'vitest'
-import { decodeCompactionOutcome } from '@omne-harness/agent-contract'
+import { coverablePrefix, decodeCompactionOutcome } from '@omne-harness/agent-contract'
 import { agentCompactionInputsKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { succeed } from '@omne-harness/operation-result'
 import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
@@ -110,7 +110,8 @@ it(
                 expect(material, 'the first summary really consumes A guidance').toContain(
                   PRIVATE_A,
                 )
-              const retained = history.logOrder.filter(ref => history.protected.includes(ref))
+              const coverable = coverablePrefix(history)
+              const retained = coverable.filter(ref => history.protected.includes(ref))
               summaries.push({
                 revoked,
                 material,
@@ -133,7 +134,7 @@ it(
                         visibility: { toModel: true, toHuman: true },
                       },
                     ],
-                    covers: { from: history.origin, to: history.upper },
+                    covers: { from: history.origin, to: coverable.at(-1) },
                     retained,
                     derivation: generation,
                   },

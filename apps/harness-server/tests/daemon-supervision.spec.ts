@@ -98,7 +98,7 @@ describe('the supervision of the children of a daemon', () => {
   })
 
   it('gives up on a child that falls more often than its limit, and says which and how often', async () => {
-    for (const [name, max, withinMs] of [
+    for (const [name, max, stableMs] of [
       [worker, 5, 10_000],
       [storage, 3, 60_000],
     ] as const) {
@@ -114,7 +114,7 @@ describe('the supervision of the children of a daemon', () => {
         role: name.role,
         slot: name.slot ?? null,
         falls: max + 1,
-        withinMs,
+        stableMs,
       })
       expect(started).toHaveLength(max)
       expect(written.filter(record => record.kind === 'child-exited')).toHaveLength(max + 1)

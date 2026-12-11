@@ -3,6 +3,7 @@ import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import type { McpFaces, McpPrincipals } from '@omne-harness/mcp-access'
 import { createMcpAccessPlugin } from '@omne-harness/mcp-access/cordis'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { isMillis } from '@omne-harness/mcp-contract'
 import {
   mcpActionDiscoveryKey,
@@ -15,6 +16,7 @@ import { z } from 'zod'
 import { defineRow } from '../../row.ts'
 import { subscriberOf } from '../mcp/principal-key.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
+import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 
@@ -33,6 +35,25 @@ function mcpPrincipals(ctx: Context): McpPrincipals {
   }
 }
 
+/** The endpoints and the events of a tenant may have changed: by this process, or by a commit another process made in
+ *  the tenant. */
+export function mcpStatusOf(status: McpFaces['status'], ctx: Context): McpFaces['status'] {
+  const elsewhere = elsewhereOf(ctx)
+  return {
+    inspect: (access, ref) => status.inspect(access, ref),
+    subscribe: listener =>
+      bothEnded(
+        status.subscribe(listener),
+        elsewhere(other => {
+          const tenant = tenantCodec.parse(other)
+          if (!tenant.ok) return
+          listener.changed(tenant.value, 'endpoints')
+          listener.changed(tenant.value, 'events')
+        }),
+      ),
+  }
+}
+
 // The services of MCP are read at each call; while one is away the answer is basis-unavailable.
 function facesOf(ctx: Context): McpFaces | undefined {
   const adoption = ctx.get(mcpAdoptionViewKey, false)
@@ -43,7 +64,7 @@ function facesOf(ctx: Context): McpFaces | undefined {
   const subscriptions = ctx.get(mcpEventSubscriptionsKey, false)
   return {
     adoption,
-    status,
+    status: mcpStatusOf(status, ctx),
     discovery,
     ...(connect === undefined ? {} : { connect }),
     ...(subscriptions === undefined ? {} : { subscriptions }),

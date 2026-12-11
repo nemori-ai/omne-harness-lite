@@ -50,6 +50,7 @@ describe('the routes a worker reports to its daemon', () => {
       {
         announce: 'routes',
         routes: [route('session/v1/send'), route('goal/v2/set')],
+        starts: [],
         maxBytes: 4096,
         owner: 'worker-2',
       },
@@ -59,7 +60,7 @@ describe('the routes a worker reports to its daemon', () => {
   it('carry no owner when the worker has none', () => {
     const { said, announce } = told()
     reportRoutes(registry([]).subscribe, announce, { caps: [7], owner: undefined })
-    expect(said).toEqual([{ announce: 'routes', routes: [], maxBytes: 7 }])
+    expect(said).toEqual([{ announce: 'routes', routes: [], starts: [], maxBytes: 7 }])
   })
 
   it('are said again at each mount and unmount, each major of a protocol by itself', () => {

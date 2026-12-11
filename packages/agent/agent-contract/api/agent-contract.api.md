@@ -429,6 +429,7 @@
 - `compactionGeneration` · `compaction.d.ts`
 - `compactionInputText` · `compaction.d.ts`
 - `compactionRequestText` · `compaction.d.ts`
+- `coverablePrefix` · `compaction.d.ts`
 - `decodeActionBatchId` · `identity.d.ts`
 - `decodeActionId` · `identity.d.ts`
 - `decodeAgentExecutionId` · `identity.d.ts`
@@ -514,6 +515,7 @@
 - `loopReadAction` · `identity.d.ts`
 - `loopRegionReach` 仅类型 · `loop-graph.d.ts`
 - `loopSendable` · `loop-record.d.ts`
+- `loopVoidable` · `loop-record.d.ts`
 - `narrowLoopCatalog` · `loop-catalog.d.ts`
 - `nestedActionOf` · `identity.d.ts`
 - `nestedPositionOf` · `identity.d.ts`
@@ -764,6 +766,7 @@ export declare function compactionRequestText(request: Omit<CompactionRequest, '
     ref: Omit<CompactionTaskRef, 'requestDigest'>;
 }>): string;
 export declare function compactionInputText(input: CompactionInput): string;
+export declare function coverablePrefix(history: CompactionHistory): readonly RecordEntryRef[];
 export declare const COMPACTION_FAILURES: readonly [
     'execution-failed',
     'execution-limit',
@@ -2249,7 +2252,7 @@ export type * from './evaluation.ts';
 export type * from './compaction.ts';
 export type * from './compaction-ending.ts';
 export { compactionDisposition } from './compaction-ending.ts';
-export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, } from './compaction.ts';
+export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, coverablePrefix, } from './compaction.ts';
 export { acceptanceIn } from './snapshot.ts';
 export { encodeCompactionRequest, decodeCompactionRequest, encodeCompactionInput, decodeCompactionInput, encodeCompactionTaskState, decodeCompactionTaskState, encodeCompactionTaskRef, decodeCompactionTaskRef, decodeCompactionHandoff, decodeCompactionOutcome, } from './compaction-codec.ts';
 export type * from './execution.ts';
@@ -2272,7 +2275,7 @@ export type * from './loop-standing.ts';
 export { loopConclusion } from './loop-outcome.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
-export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, NEEDS_COMPACTION, } from './loop-record.ts';
+export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, loopVoidable, NEEDS_COMPACTION, } from './loop-record.ts';
 export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
@@ -4123,6 +4126,7 @@ export declare function extendLoopRecord(view: LoopRecordView, entries: readonly
 export declare function loopObligations(view: LoopRecordView): readonly LoopObligation[];
 export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
 export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];
+export declare function loopVoidable(view: Pick<LoopRecordView, 'calls' | 'acts'>, call: CallNo, action: ActionId): 'model' | 'tool' | null;
 export declare function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTarget;
 ```
 

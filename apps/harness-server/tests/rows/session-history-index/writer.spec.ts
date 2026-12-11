@@ -26,6 +26,7 @@ async function withUnits(ctx: Context) {
           },
         },
         unit: async () => false,
+        tenants: async () => [],
         notices: undefined,
         after: () => () => undefined,
       }),

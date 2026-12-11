@@ -190,6 +190,22 @@ export class TenantGovernanceHost {
     return undefined
   }
 
+  async refresh(tenantRef: string): Promise<void> {
+    const pending = this.entries.get(tenantRef)
+    const entry = pending === undefined ? undefined : await pending
+    if (entry === undefined || this.closing) return
+    if (entry.spent !== undefined) entry.spent.retryAt = this.now()
+    else {
+      const opened = entry.opening === undefined ? undefined : await entry.opening
+      if (opened?.kind === 'created' && 'suspect' in opened) opened.suspect()
+    }
+    await this.runtime(tenantRef)
+  }
+
+  async refreshAll(): Promise<void> {
+    await Promise.all([...this.entries.keys()].map(tenantRef => this.refresh(tenantRef)))
+  }
+
   private async registered(tenantRef: string): Promise<boolean> {
     if (this.closing || !tenantCodec.parse(tenantRef).ok) return false
     const registration = this.options.registration?.()

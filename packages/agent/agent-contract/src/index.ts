@@ -144,6 +144,7 @@ export {
   compactionGeneration,
   compactionRequestText,
   compactionInputText,
+  coverablePrefix,
 } from './compaction.ts'
 export { acceptanceIn } from './snapshot.ts'
 export {
@@ -187,6 +188,7 @@ export {
   loopHumanWaits,
   loopObligations,
   loopSendable,
+  loopVoidable,
   NEEDS_COMPACTION,
 } from './loop-record.ts'
 export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts'

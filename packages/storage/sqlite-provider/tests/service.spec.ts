@@ -147,6 +147,27 @@ describe('the storage service', () => {
     second.close()
   })
 
+  it('tells the connection that asked for a commit that it was its own, and the others only what changed', async () => {
+    const first = await served()
+    const second = await connectStorage(sockets[0] ?? '')
+    const heard = (storage: typeof first) => {
+      const seen: CommitNotice[] = []
+      const stop = noticesOf(storage)?.subscribe(notice => seen.push(notice))
+      return { changes: () => seen.filter(notice => !('kind' in notice)), stop }
+    }
+    const asker = heard(first)
+    const other = heard(second)
+    await first.registerCombination(registration(built))
+    await first.commit(commitRequest(built))
+    await waitFor(() => asker.changes().length === 1 && other.changes().length === 1)
+    expect(asker.changes()).toMatchObject([{ seq: 1, own: true }])
+    expect(other.changes()).toEqual([expect.not.objectContaining({ own: expect.anything() })])
+    expect(JSON.stringify([...asker.changes(), ...other.changes()])).not.toContain('origin')
+    asker.stop?.()
+    other.stop?.()
+    second.close()
+  })
+
   it('registers a new tenant once when two processes ask at the same moment', async () => {
     const first = await served()
     const second = await connectStorage(sockets[0] ?? '')

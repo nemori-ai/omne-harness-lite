@@ -33,6 +33,19 @@ export const serverBin = join(memberDir, 'dist', 'bin.js')
 export const cliBin = join(memberDir, '..', 'cli', 'dist', 'bin.js')
 export const distributionPath = join(memberDir, 'config', 'serve.distribution.json')
 
+/** How many workers a test starts under the daemon the release ships: the fewest that go past one. */
+export const TEST_WORKERS = 2
+
+/** The release beside the given path, in the profile a test asserts on: one process, unless it asks for the daemon
+ *  the release ships, whose worker count it pins. */
+export function testDistribution(beside: string, profile: 'daemon' | 'single' = 'single'): string {
+  const file = `${beside}.distribution.json`
+  const release = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+  const said = profile === 'single' ? { profile } : { profile, workers: TEST_WORKERS }
+  writeFileSync(file, JSON.stringify({ ...release, ...said }))
+  return file
+}
+
 export const SHUTDOWN_DEADLINE_MS = 5000
 export const READINESS_TIMEOUT_MS = 15_000
 
@@ -649,6 +662,22 @@ export function killTree(child: ChildProcess): void {
   else child.kill('SIGKILL')
 }
 
+/** Ends a server that leads its own process group together with every process it started: a start that is given up
+ *  leaves nothing that still writes in its state root. */
+function abandon(child: ChildProcess): void {
+  if (child.pid === undefined || process.platform === 'win32') return killTree(child)
+  try {
+    process.kill(-child.pid, 'SIGKILL')
+  } catch {
+    // The group is gone already.
+  }
+}
+
+/** The starts a serve goes through one after the other, each within the readiness timeout: the daemon has its storage
+ *  service accept before it starts the workers. */
+const startPhases = (profile: 'daemon' | 'single' | undefined): number =>
+  profile === 'daemon' ? 2 : 1
+
 const parseRecords = (stdout: string): Rec[] =>
   stdout
     .split('\n')
@@ -684,12 +713,14 @@ export function startServer(options: {
   extraCaPath?: string
   /** Keep only about this many characters of the newest output, cut at a line; a long walk would outgrow a string. */
   logTail?: number
+  /** One process unless the test asks for the release's daemon. */
+  profile?: 'daemon' | 'single'
 }): Promise<ServerHandle> {
   const args = [
     serverBin,
     'serve',
     '--distribution',
-    distributionPath,
+    testDistribution(options.stateRoot, options.profile),
     '--operator',
     options.operatorPath,
     '--readiness-timeout-ms',
@@ -707,6 +738,11 @@ export function startServer(options: {
       ...(options.extraCaPath === undefined ? {} : { NODE_EXTRA_CA_CERTS: options.extraCaPath }),
     },
     stdio: ['pipe', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
+  })
+  const ended = new Promise<void>(resolve => {
+    child.once('exit', () => resolve())
+    child.once('error', () => resolve())
   })
   let stdout = ''
   let stderr = ''
@@ -745,12 +781,14 @@ export function startServer(options: {
   }
   return new Promise((resolve, reject) => {
     const fail = (why: string) => {
-      killTree(child)
-      reject(new Error(`${why}\nstdout:\n${stdout}\nstderr:\n${stderr}`))
+      abandon(child)
+      void ended.then(() => reject(new Error(`${why}\nstdout:\n${stdout}\nstderr:\n${stderr}`)))
     }
     const timer = setTimeout(
       () => fail('serve did not report startup in time'),
-      options.startupTimeoutMs ?? (options.readinessTimeoutMs ?? READINESS_TIMEOUT_MS) + 10_000,
+      options.startupTimeoutMs ??
+        startPhases(options.profile) * (options.readinessTimeoutMs ?? READINESS_TIMEOUT_MS) +
+          10_000,
     )
     const poll = setInterval(() => {
       if (stdout.includes('"kind":"startup-result"')) {

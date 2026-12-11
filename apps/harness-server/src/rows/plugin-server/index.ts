@@ -55,8 +55,9 @@ import { memberSettings } from './member-settings.ts'
 import { heldPluginPorts } from '../plugin-host/held-ports.ts'
 import { openRegisteredTenants } from '../registered-tenants.ts'
 import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/service.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { fileFloor } from './floor-file.ts'
-import { followTenants } from './following.ts'
+import { followTenants, type Following } from './following.ts'
 import { type HeldRef } from './load.ts'
 import { guestUnits } from './guest.ts'
 import { providePluginServer, pluginServerKey } from './service.ts'
@@ -259,6 +260,20 @@ export async function putAs(
 }
 
 /** Plugins on the server: what each tenant holds is loaded here, each plugin a fiber, under the floor of the server. */
+function followCommitted(
+  ctx: Context,
+  following: Pick<Following, 'refresh'>,
+  all: () => Promise<unknown>,
+): void {
+  ctx.inject([tenantUnitsKey], function pluginServerFollowed(child) {
+    const units = child.get(tenantUnitsKey) as TenantUnits
+    child.effect(
+      () => units.follow(tenant => following.refresh(tenant), all),
+      'plugin-server.followed',
+    )
+  })
+}
+
 export const pluginServerRow = defineRow({
   row: 'plugin-server',
   implementation: 'real',
@@ -402,6 +417,10 @@ export const pluginServerRow = defineRow({
     }
     // A tenant registered after the start shows on the registry once its assets are opened.
     ctx.on('dynamis-cordis/changed', discover)
+    followCommitted(ctx, following, () => {
+      discover()
+      return discovering ?? Promise.resolve()
+    })
     ctx.on('dynamis-cordis/changed', () => side.recheck())
     ctx.effect(() => {
       const first = setTimeout(discover, 0)

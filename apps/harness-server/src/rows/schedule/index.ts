@@ -349,11 +349,15 @@ function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers)
       .then(application => application?.look?.())
       .catch(reportOf(ctx))
   ctx.inject([tenantUnitsKey], child => {
-    const unnoticed = (child.get(tenantUnitsKey) as TenantUnits).noticed(
+    const units = child.get(tenantUnitsKey) as TenantUnits
+    const unnoticed = units.noticed(
       tenant => held.tenants().includes(tenant) && look(tenant),
       () => held.tenants().forEach(look),
     )
     child.effect(() => unnoticed, 'schedule.noticed')
+    // The jobs of a tenant another process wrote: whoever watches them here reads again.
+    const unheard = units.elsewhere(tenant => watchers.changed(tenant))
+    child.effect(() => unheard, 'schedule.elsewhere')
   })
   const system = systemPlace(ownsSystemOf(ctx.get(storageKey) as SqlStorage))
   function openTenant(tenantRef: string) {

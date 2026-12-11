@@ -10,7 +10,11 @@ import {
   agentToolReceptionTargetsKey,
   agentMessageHandoffKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
-import { decodeCompactionOutcome, type CompactionRequest } from '@omne-harness/agent-contract'
+import {
+  coverablePrefix,
+  decodeCompactionOutcome,
+  type CompactionRequest,
+} from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
 import { executionFailures, historyOf, onReleaseTree, pollUntil } from '../support/release-tree.ts'
 
@@ -52,6 +56,7 @@ function rulesExecutor(compactions: CompactionRequest[], delivered: unknown[]) {
     async advance(request: CompactionRequest, generation: unknown) {
       compactions.push(request)
       const history = request.input.history
+      const coverable = coverablePrefix(history)
       const judged = decodeCompactionOutcome(
         JSON.stringify({
           kind: 'completed',
@@ -66,8 +71,8 @@ function rulesExecutor(compactions: CompactionRequest[], delivered: unknown[]) {
                 visibility: { toModel: true, toHuman: true },
               },
             ],
-            covers: { from: history.origin, to: history.upper },
-            retained: history.logOrder.filter(
+            covers: { from: history.origin, to: coverable.at(-1) },
+            retained: coverable.filter(
               ref =>
                 history.protected.includes(ref) ||
                 history.entries.some(entry => entry.ref === ref && entry.message.role === 'user'),

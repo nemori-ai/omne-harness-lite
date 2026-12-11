@@ -1,4 +1,5 @@
 import {
+  coverablePrefix,
   decodeCompactionOutcome,
   type CompactionOutcome,
   type CompactionRequest,
@@ -12,17 +13,19 @@ import {
 } from '@omne-harness/context-compaction'
 import { succeed } from '@omne-harness/operation-result'
 
-/** What the provider makes of a request: a summary of the history, a summary too long to fit, an end, or no end yet. */
+/** What the provider makes of a request: a summary of the history, one too long to fit, one over a range the history
+ * does not have, an end, or no end yet. */
 export type CompactionStep =
   | 'summary'
   | 'long-summary'
+  | 'off-range'
   | 'pending'
   | Exclude<CompactionOutcome, { kind: 'completed' | 'cancelled' }>
 
 export const SUMMARY = 'summary-marker: the readme was read and said hello.'
 
-// The real compaction provider over a store in memory; the executor summarizes the history up to its upper bound and
-// keeps the protected entries and the person's messages, as the release tree's rules provider does.
+// The real compaction provider over a store in memory; the executor summarizes what it may cover of the history and
+// keeps the protected entries and the person's messages there, as the release tree's rules provider does.
 export function scriptedCompaction(script: (request: CompactionRequest) => CompactionStep) {
   const requests: CompactionRequest[] = []
   const cancelled: CompactionRequest[] = []
@@ -49,6 +52,7 @@ export function scriptedCompaction(script: (request: CompactionRequest) => Compa
       if (typeof step === 'object')
         return succeed({ phase: 'terminal', physical: 'settled', outcome: step })
       const { history } = request.input
+      const coverable = coverablePrefix(history)
       const text = step === 'long-summary' ? 'memo '.repeat(1_200) : SUMMARY
       const judged = decodeCompactionOutcome(
         JSON.stringify({
@@ -59,8 +63,11 @@ export function scriptedCompaction(script: (request: CompactionRequest) => Compa
             blocks: [
               { kind: 'text', id: 'summary', text, visibility: { toModel: true, toHuman: true } },
             ],
-            covers: { from: history.origin, to: history.upper },
-            retained: history.logOrder.filter(
+            covers: {
+              from: history.origin,
+              to: step === 'off-range' ? '999999' : coverable.at(-1),
+            },
+            retained: coverable.filter(
               ref =>
                 history.protected.includes(ref) ||
                 history.entries.some(entry => entry.ref === ref && entry.message.role === 'user'),
