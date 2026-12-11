@@ -1865,6 +1865,7 @@ describe('walking one scenario of the cache suite', () => {
       log,
       lab: {
         steps: () => steps,
+        workspace: { directory: '/lab/workspace', laidOut: ['notes.md'] },
         skip: async (duration: string) => void log.push(`skip ${duration}`),
       },
       client: {
@@ -1908,7 +1909,8 @@ describe('walking one scenario of the cache suite', () => {
         write: (file: string, data: string | Uint8Array) =>
           void log.push(`write ${file} ${String(data.length)}`),
         exists: (file: string) => over.left?.includes(file) ?? false,
-        remove: (file: string) => void log.push(`remove ${file}`),
+        reset: (directory: string, laidOut: readonly string[]) =>
+          void log.push(`reset ${directory} ${laidOut.join(',')}`),
       },
       accountsMs: 1_000,
       settleMs: 1_000,
@@ -1924,6 +1926,7 @@ describe('walking one scenario of the cache suite', () => {
     ])
     const { run, history } = await runScenario({ ...stage, scenario })
     expect(stage.log).toEqual([
+      'reset /lab/workspace notes.md',
       'skip 2h',
       'enter',
       'open coding anthropic/claude-haiku-5.5',
@@ -2117,6 +2120,13 @@ describe('walking one scenario of the cache suite', () => {
     )
   })
 
+  it('starts from the workspace the lab was laid out with, before anything of the scenario happens', async () => {
+    const stage = staged([[line(1, 1000)]], () => [account(1000)])
+    await runScenario({ ...stage, scenario: { ...scenario, acts: [round] } })
+    // A session that writes a file anew would be refused by a leftover of the same name from a scenario before.
+    expect(stage.log[0]).toBe('reset /lab/workspace notes.md')
+  })
+
   it('sets a goal on the session, waits until it settled and the session that examined it ended its run, and gives that session a chain of its own', async () => {
     const flipping: Scenario = {
       name: 'flip',
@@ -2160,13 +2170,6 @@ describe('walking one scenario of the cache suite', () => {
     }
     let reads = 0
     const { run } = await runScenario({ ...stage, script, scenario: flipping })
-    // The scenarios of a lab share its workspace, and the session makes the file of its goal anew: what a scenario
-    // before left is taken away before the goal is set.
-    const order = stage.log.filter(each => /^(remove|call goal\/v1\/write-goal)/u.test(each))
-    expect(order.map(each => each.split(' ').slice(0, 2).join(' '))).toEqual([
-      'remove /lab/workspace/made.txt',
-      'call goal/v1/write-goal',
-    ])
     expect(stage.log.filter(each => each.startsWith('call'))).toEqual([
       `call goal/v1/write-goal ${JSON.stringify({
         session: 's1',
@@ -2401,7 +2404,8 @@ describe('walking one scenario of the cache suite', () => {
     }
     const stage = staged([[line(1, 1000)]], () => [account(1000)])
     await runScenario({ ...stage, scenario: prepared })
-    expect(stage.log.slice(0, 6)).toEqual([
+    expect(stage.log.slice(0, 7)).toEqual([
+      'reset /lab/workspace notes.md',
       'skip 2h',
       'enter',
       'write /lab/scene/reviewer/AGENT.md 11',

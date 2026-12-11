@@ -76,6 +76,8 @@ export type StepLine = Readonly<{
 
 export type Lab = Readonly<{
   server: string
+  /** Where the sessions of this lab read and write, and the names it was set up with. */
+  workspace: Readonly<{ directory: string; laidOut: readonly string[] }>
   steps: () => readonly StepLine[]
   readings: () => Promise<Readings>
   entryKinds: () => Promise<readonly string[]>
@@ -257,7 +259,16 @@ function sessionBus(): NodeJS.ProcessEnv {
 const labBin = (root: string): string =>
   join(root, 'apps', 'harness-server', 'dist', 'lab', 'bin.js')
 
-function fillWorkspace(workspace: string, files: Readonly<Record<string, number>>): void {
+/** The names a workspace holds once it is laid out: what every scenario of that lab starts from. */
+export const laidOutNames = (files: Readonly<Record<string, number>>): readonly string[] => [
+  'notes.md',
+  ...new Set(Object.keys(files).map(name => name.split('/')[0] ?? name)),
+]
+
+function fillWorkspace(
+  workspace: string,
+  files: Readonly<Record<string, number>>,
+): readonly string[] {
   mkdirSync(workspace, { recursive: true })
   if (!existsSync(join(workspace, 'notes.md')))
     writeFileSync(join(workspace, 'notes.md'), '- one note\n')
@@ -267,6 +278,7 @@ function fillWorkspace(workspace: string, files: Readonly<Record<string, number>
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, filled(bytes))
   }
+  return laidOutNames(files)
 }
 
 const optionsOf = (
@@ -321,7 +333,7 @@ export async function startLab(
   const home = join(input.directory, 'server')
   const workspace = join(input.directory, 'workspace')
   const scriptFile = join(input.directory, 'script.json')
-  fillWorkspace(workspace, input.files ?? {})
+  const laidOut = fillWorkspace(workspace, input.files ?? {})
   writeFileSync(scriptFile, JSON.stringify(input.script))
   const env: NodeJS.ProcessEnv = {
     PATH: process.env['PATH'] ?? '',
@@ -397,6 +409,7 @@ export async function startLab(
   const of = (kind: string): Line[] => lines.filter(line => line['kind'] === kind)
   return {
     server: `http://127.0.0.1:${String(port)}`,
+    workspace: { directory: workspace, laidOut },
     steps: () => of('lab-step') as unknown as StepLine[],
     readings: async () => {
       const before = of('lab-storage').length

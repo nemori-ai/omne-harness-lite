@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
   judgeCount,
@@ -1379,7 +1379,7 @@ const SETTLE_MS = 600_000
 const terminals = (history: string): number => digestsOf(history).kinds['run.terminal'] ?? 0
 
 type Walk = Readonly<{
-  lab: Pick<Lab, 'skip' | 'steps'>
+  lab: Pick<Lab, 'skip' | 'steps' | 'workspace'>
   client: Pick<
     Client,
     'omne' | 'enter' | 'open' | 'send' | 'answered' | 'usage' | 'history' | 'children' | 'call'
@@ -1396,7 +1396,8 @@ type Walk = Readonly<{
   files: Readonly<{
     write(file: string, data: string | Uint8Array): void
     exists(file: string): boolean
-    remove(file: string): void
+    /** Takes everything out of a directory but the names laid out there. */
+    reset(directory: string, laidOut: readonly string[]): void
   }>
   accountsMs: number
   settleMs: number
@@ -1596,9 +1597,6 @@ type Seen = ReturnType<typeof seenSince>
 async function goalSet(walk: Walk, session: string, act: GoalAct, runs: number): Promise<Examined> {
   const operation = `cache-${walk.scenario.name}`
   const proposal = { kind: 'set', draft: GOAL }
-  // The scenarios of a lab share its workspace, and the session makes the file anew: one a scenario before left
-  // would refuse the write, and a goal whose file was not written by its session never settles.
-  walk.files.remove(join(walk.directory, '..', 'workspace', MADE_FILE))
   await walk.client.call('goal/v1/write-goal', { session, operation, proposal, words: null })
   return { child: act.examiner, session: await goalSettled(walk, session, runs) }
 }
@@ -1616,7 +1614,7 @@ async function rounded(
     ...filed(walk, act.attach ?? [], doing),
   ]
   if (act.opens !== undefined)
-    walk.files.write(join(walk.directory, '..', 'workspace', act.opens), noisePng(IMAGE_BYTES, 1))
+    walk.files.write(join(walk.lab.workspace.directory, act.opens), noisePng(IMAGE_BYTES, 1))
   const input = await walk.client.send(session, inputOf(number, act.shape), attached)
   await walk.client.answered(session, input, ROUND_MS)
   return (act.children ?? []).map(child => ({ child, round: number }))
@@ -1718,6 +1716,9 @@ export async function runScenario(
   walk: Walk,
 ): Promise<Readonly<{ run: ScenarioRun; history: string }>> {
   const { lab, client, scenario } = walk
+  // The scenarios of a lab share its workspace: each starts from what the lab was laid out with, not from what
+  // the one before it left. A session that writes a file anew would be refused by a leftover of the same name.
+  walk.files.reset(lab.workspace.directory, lab.workspace.laidOut)
   await lab.skip(APART)
   await client.enter()
   const doing: Doing = { session: undefined, kept: {}, images: 0 }
@@ -1746,13 +1747,16 @@ export async function runScenario(
 const roundsOf = (scenario: Scenario): readonly RoundShape[] =>
   scenario.acts.flatMap(act => (act.kind === 'round' ? [act.shape] : []))
 
-const FILES: Walk['files'] = {
+export const WORKSPACE_FILES: Walk['files'] = {
   write: (file, data) => {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, data)
   },
   exists: existsSync,
-  remove: file => rmSync(file, { force: true }),
+  reset: (directory, laidOut) => {
+    for (const entry of readdirSync(directory))
+      if (!laidOut.includes(entry)) rmSync(join(directory, entry), { recursive: true, force: true })
+  },
 }
 
 type LabOf = Readonly<{
@@ -1843,7 +1847,7 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
           script: { places, chains },
           model,
           directory: join(directory, `scene-${String(at).padStart(2, '0')}`),
-          files: FILES,
+          files: WORKSPACE_FILES,
           accountsMs: ACCOUNTS_MS,
           settleMs: SETTLE_MS,
         })
