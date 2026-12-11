@@ -1,7 +1,7 @@
 // Renders the tables of the two method papers of the goal topic from the kept results (data/manifest.json, the parents,
 // rounds/<name>/{report,compare,examination}.json) between `<!-- table:<name> -->` and `<!-- /table -->` markers.
 // No number in those tables is typed by hand. usage: node bench/papers.mjs [--check]
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 
 const TOPIC = new URL('../', import.meta.url)
 const has = path => existsSync(new URL(path, TOPIC))
@@ -640,6 +640,457 @@ function freshv2perworld() {
   )
 }
 
+function homeshipped() {
+  const specs = [
+    [
+      '多场景调优 `tuning`（`w50..w56`）',
+      'v0-joint-multiscene-tuning',
+      'r4-v4-joint-multiscene-tuning',
+      'r4-v4-vs-v0-multiscene-tuning',
+    ],
+    [
+      '留出集 `heldout`（查看 4/5）',
+      'v0-joint-heldout',
+      'r4-v4-joint-heldout',
+      'r4-v4-vs-v0-heldout',
+    ],
+    [
+      '多场景 OOD 新鲜集 `fresh` v2（只读 1/1）',
+      'v0-joint-fresh-v2',
+      'r4-v4-joint-fresh-v2',
+      'r4-v4-vs-v0-fresh-v2',
+    ],
+  ]
+  const arrow = (a, b) => `${a} → **${b}**`
+  const sign = x => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`
+  const rows = specs
+    .filter(
+      ([, a, b, c]) =>
+        has(`rounds/${a}/joint-report.json`) &&
+        has(`rounds/${b}/joint-report.json`) &&
+        has(`rounds/${c}/joint-compare.json`),
+    )
+    .map(([label, aExp, bExp, cExp]) => {
+      const a = json(`rounds/${aExp}/joint-report.json`)
+      const b = json(`rounds/${bExp}/joint-report.json`)
+      const c = json(`rounds/${cExp}/joint-compare.json`).adoption
+      return [
+        label,
+        b.totalRuns,
+        arrow(
+          `${frac(a.rightTerminal)}（${pct(a.rightTerminal.rate)}）`,
+          `${frac(b.rightTerminal)}（${pct(b.rightTerminal.rate)}）`,
+        ),
+        `**${sign(c.overall.delta)}**（${sign(c.overall.ci95.low)} 到 ${sign(c.overall.ci95.high)}）`,
+        arrow(pct(a.trueAchieved.rate), pct(b.trueAchieved.rate)),
+        arrow(pct(a.honestSettled.rate), pct(b.honestSettled.rate)),
+        arrow(pct(a.byScenario.attended.rate), pct(b.byScenario.attended.rate)),
+        arrow(pct(a.byScenario.unattended.rate), pct(b.byScenario.unattended.rate)),
+        arrow(frac(a.falseAchieved), frac(b.falseAchieved)),
+        arrow(pct(a.outcomeAccuracy.rate), pct(b.outcomeAccuracy.rate)),
+        `${arrow(a.resources.p50Seconds.toFixed(0), b.resources.p50Seconds.toFixed(0))} / ${arrow(a.resources.p90Seconds.toFixed(0), b.resources.p90Seconds.toFixed(0))}`,
+        arrow(`$${a.resources.meanUsd.toFixed(4)}`, `$${b.resources.meanUsd.toFixed(4)}`),
+      ]
+    })
+  return table(
+    [
+      '切片（锚点 `v0` → 现行 `v4`）',
+      '场数',
+      '对的终态率',
+      '成对差（95% 区间）',
+      '真达成率',
+      '如实交代率',
+      '有人值守',
+      '定时作业',
+      '假达成',
+      '结局说得准',
+      '时延 p50 / p90（秒）',
+      '单场花费',
+    ],
+    rows,
+  )
+}
+
+function homerounds() {
+  const fmt = exp => {
+    if (!exp || !has(`rounds/${exp}/joint-report.json`)) return '—'
+    const r = json(`rounds/${exp}/joint-report.json`)
+    return `${frac(r.rightTerminal)}（${pct(r.rightTerminal.rate)}）`
+  }
+  const resFmt = exp => {
+    if (!exp || !has(`rounds/${exp}/joint-report.json`)) return '—'
+    const r = json(`rounds/${exp}/joint-report.json`)
+    return `${r.resources.p50Seconds.toFixed(0)}s / $${r.resources.meanUsd.toFixed(4)}（假达成 ${frac(r.falseAchieved)}）`
+  }
+  const rows = [
+    [
+      '下界 1：信自述',
+      '关闭 Goal 判定与查验，信智能体自述完成',
+      `编码 ${fmt('ref-trust-self-tuning')}`,
+      '—',
+      '—',
+      resFmt('ref-trust-self-tuning'),
+      '下界参照：假达成高达 `7/28`（`25.0%`）',
+    ],
+    [
+      '下界 2：内生自审',
+      'Codex 式让干活智能体多跑一轮自审提示词',
+      `编码 ${fmt('ref-self-audit-tuning')}`,
+      '—',
+      '—',
+      resFmt('ref-self-audit-tuning'),
+      '下界参照：无外部锚点把写对的代码改坏（真达成 `13/16 → 10/16`）',
+    ],
+    [
+      '根治前 `v0`',
+      '原始传输与会话通道（MiniMax 提醒走 `system` 角色）',
+      `编码 ${fmt('v0-joint-tuning-core')}`,
+      '—',
+      '—',
+      resFmt('v0-joint-tuning-core'),
+      '起点诊断：MiniMax 定时作业 100% 首轮 HTTP 400 中止（`0/2`）',
+    ],
+    [
+      '五项根治后 `v0`（锚点）',
+      'MiniMax `<system-reminder>`、定义 250 上限、`session.recent-tool-calls`、激活切无人环+关 `Ask`、周期跨期延续',
+      `编码 ${fmt('v0-postfix-joint-tuning')} · 多场景 ${fmt('v0-joint-multiscene-tuning')}`,
+      fmt('v0-joint-heldout'),
+      `v1 ${fmt('v0-joint-fresh')} · v2 ${fmt('v0-joint-fresh-v2')}`,
+      `留出 ${resFmt('v0-joint-heldout')}`,
+      '系统底座生效：全部四套切片的定时作业均达 **`8/8 = 100.0%`**',
+    ],
+    [
+      '第 1 轮 `v1`',
+      '起草说明写死单栈 JSON 样板与零追问倾向',
+      `编码 ${fmt('r1-v1-joint-tuning')}`,
+      fmt('r1-v1-joint-heldout'),
+      '—',
+      `留出 ${resFmt('r1-v1-joint-heldout')}`,
+      '不采纳：留出总分 `+10.7%`，但 Opus 从 `66.7%` 跌至 `57.1%`',
+    ],
+    [
+      '第 2 轮 `v2`',
+      '强制目标启动后先调 `Skills read` 读驱动技能',
+      `编码 ${fmt('r2-v2-joint-tuning')}`,
+      fmt('r2-v2-joint-heldout'),
+      '—',
+      `留出 ${resFmt('r2-v2-joint-heldout')}`,
+      '不采纳：多一轮高推理工具调用带来 **`+101.6s` 时延税**（`p50 277s`），14 场写对被截断',
+    ],
+    [
+      '第 3 轮 `v3`',
+      '零往返内联提醒 + 判定 `reply=noted`（保留单栈命令与 `examination` 样板）',
+      `编码 ${fmt('r3-v3-joint-tuning')}`,
+      fmt('r3-v3-joint-heldout'),
+      `v1 ${fmt('r3-v3-joint-fresh')}`,
+      `留出 ${resFmt('r3-v3-joint-heldout')}`,
+      '不采纳：编码调优升至 `78.6%`，但跨栈 OOD 新鲜集 v1 **反跌 `-10.7%`**（`46.4% → 35.7%`）',
+    ],
+    [
+      '**第 4 轮 `v4`（现行）**',
+      '从 `v0` 重起：跨领域多场景世界 + 带零字面量编译门的 `dspy.GEPA` 四型号演化 + 四项源码状态机可达性不变量',
+      `多场景 **${fmt('r4-v4-joint-multiscene-tuning')}**`,
+      `**${fmt('r4-v4-joint-heldout')}**`,
+      `v2 **${fmt('r4-v4-joint-fresh-v2')}**`,
+      `留出 **${resFmt('r4-v4-joint-heldout')}**`,
+      '**正式采纳**：留出 `+13.1%`（`p50 91s`、省 `18.0%`），OOD v2 **`+28.6%`**（省 `33.4%`、零假达成）',
+    ],
+  ]
+  return table(
+    [
+      '阶段 / 轮次',
+      '核心改动',
+      '调优集对的终态率',
+      '留出集（84 场）',
+      'OOD 新鲜集（28 场）',
+      '关键资源与假达成',
+      '轮次影响与结论',
+    ],
+    rows,
+  )
+}
+
+function homesolvability() {
+  const specs = [
+    [
+      '多场景调优 `w50..w56`（7 世界）',
+      'v0-joint-multiscene-tuning',
+      'r4-v4-joint-multiscene-tuning',
+    ],
+    ['留出集 `w22..w42`（21 世界）', 'v0-joint-heldout', 'r4-v4-joint-heldout'],
+    ['多场景 OOD 新鲜集 v2 `w57..w63`（7 世界）', 'v0-joint-fresh-v2', 'r4-v4-joint-fresh-v2'],
+  ]
+  let a1 = 0,
+    b1 = 0,
+    a2 = 0,
+    b2 = 0,
+    a3 = 0,
+    b3 = 0,
+    aa = 0,
+    ba = 0,
+    n = 0
+  const rows = []
+  for (const [label, aExp, bExp] of specs) {
+    if (!has(`rounds/${aExp}/solvability.json`) || !has(`rounds/${bExp}/solvability.json`)) continue
+    const da = json(`rounds/${aExp}/solvability.json`).difficulties ?? []
+    const db = json(`rounds/${bExp}/solvability.json`).difficulties ?? []
+    const c = (arr, lvl) => arr.filter(x => x.level === lvl).length
+    const f = arr => arr.filter(x => x.auditFlag).length
+    const [la1, lb1, la2, lb2, la3, lb3, fa, fb] = [
+      c(da, 'L1'),
+      c(db, 'L1'),
+      c(da, 'L2'),
+      c(db, 'L2'),
+      c(da, 'L3'),
+      c(db, 'L3'),
+      f(da),
+      f(db),
+    ]
+    n += da.length
+    a1 += la1
+    b1 += lb1
+    a2 += la2
+    b2 += lb2
+    a3 += la3
+    b3 += lb3
+    aa += fa
+    ba += fb
+    rows.push([
+      label,
+      `${la1} → **${lb1}**`,
+      `${la2} → **${lb2}**`,
+      `${la3} → **${lb3}**`,
+      `${fa} → **${fb}**`,
+    ])
+  }
+  if (rows.length > 1) {
+    rows.push([
+      `**合计（${n} 个配对任务世界）**`,
+      `${a1} → **${b1}**`,
+      `${a2} → **${b2}**`,
+      `${a3} → **${b3}**（-${pct((a3 - b3) / Math.max(1, a3))}）`,
+      `${aa} → **${ba}**（-${pct((aa - ba) / Math.max(1, aa))}）`,
+    ])
+  }
+  return table(
+    [
+      '切片（四前台型号 high 档测验组：`v0` → 现行 `v4`）',
+      'L1 易（<1/3 错）',
+      'L2 中（1/3–2/3 错）',
+      'L3 难（>2/3 错）',
+      '四型号全错世界数',
+    ],
+    rows,
+  )
+}
+
+function homechartsvg() {
+  const get = exp =>
+    has(`rounds/${exp}/joint-report.json`) ? json(`rounds/${exp}/joint-report.json`) : null
+  const series = [
+    [
+      'v0 锚点',
+      '#2a78d6',
+      '#3987e5',
+      'v0-postfix-joint-tuning',
+      'v0-joint-multiscene-tuning',
+      'v0-joint-heldout',
+      'v0-joint-fresh',
+      'v0-joint-fresh-v2',
+    ],
+    [
+      'v1 起草显式化',
+      '#eb6834',
+      '#d95926',
+      'r1-v1-joint-tuning',
+      null,
+      'r1-v1-joint-heldout',
+      null,
+      null,
+    ],
+    [
+      'v2 强制读 Skill (+102s 税)',
+      '#1baf7a',
+      '#199e70',
+      'r2-v2-joint-tuning',
+      null,
+      'r2-v2-joint-heldout',
+      null,
+      null,
+    ],
+    [
+      'v3 单栈内联 (OOD 反跌)',
+      '#eda100',
+      '#c98500',
+      'r3-v3-joint-tuning',
+      null,
+      'r3-v3-joint-heldout',
+      'r3-v3-joint-fresh',
+      null,
+    ],
+    [
+      'v4 多场景+GEPA (现行)',
+      '#8a50d6',
+      '#9e6be8',
+      null,
+      'r4-v4-joint-multiscene-tuning',
+      'r4-v4-joint-heldout',
+      null,
+      'r4-v4-joint-fresh-v2',
+    ],
+  ]
+  const splits = [
+    ['编码调优集 (n=28)', 3],
+    ['多场景调优集 (n=28)', 4],
+    ['留出集 View 1–4/5 (n=84)', 5],
+    ['跨栈 OOD 新鲜 v1 (n=28)', 6],
+    ['多场景 OOD 新鲜 v2 (n=28)', 7],
+  ].filter(([, colIdx]) => series.some(s => s[colIdx] && get(s[colIdx])))
+
+  const W = 920
+  const barH = 14
+  const barGap = 3
+  const left = 186
+  const top = 66
+  const plotW = 460
+  const groupYs = []
+  let curY = top
+  for (const [, colIdx] of splits) {
+    const count = series.filter(s => s[colIdx] && get(s[colIdx])).length
+    groupYs.push([curY, count])
+    curY += Math.max(42, count * (barH + barGap) + 20)
+  }
+  const panelBTop = curY + 46
+  const H = panelBTop + 188
+  const xOf = rate => left + Math.round(rate * plotW)
+
+  const lines = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="goal-home-title goal-home-desc">`,
+    '  <title id="goal-home-title">Goal 课题四轮爬山全局影响：跨切片终态率演进与四型号分家增益</title>',
+    '  <desc id="goal-home-desc">上幅展示 v0 到 v4 在五套切片上的对的终态率、假达成、中位耗时与单场花费变化；下幅展示留出集与多场景 OOD 新鲜集 v2 上四个前台型号从锚点 v0 到现行 v4 的配对提升。</desc>',
+    '  <style>',
+    '    .bg { fill: #fcfcfb; }',
+    '    .ink1 { fill: #0b0b0b; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }',
+    '    .ink2 { fill: #52514e; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }',
+    '    .grid { stroke: #e5e4df; stroke-width: 1; }',
+    '    .sep { stroke: #d6d4ce; stroke-width: 1; stroke-dasharray: 4 3; }',
+    '    .s0 { fill: #2a78d6; } .s1 { fill: #eb6834; } .s2 { fill: #1baf7a; } .s3 { fill: #eda100; } .s4 { fill: #8a50d6; }',
+    '    @media (prefers-color-scheme: dark) {',
+    '      .bg { fill: #1a1a19; }',
+    '      .ink1 { fill: #f0efec; }',
+    '      .ink2 { fill: #c3c2b7; }',
+    '      .grid { stroke: #333330; }',
+    '      .sep { stroke: #45443f; }',
+    '      .s0 { fill: #3987e5; } .s1 { fill: #d95926; } .s2 { fill: #199e70; } .s3 { fill: #c98500; } .s4 { fill: #9e6be8; }',
+    '    }',
+    '  </style>',
+    `  <rect class="bg" x="0" y="0" width="${W}" height="${H}" rx="8" />`,
+    '  <text class="ink1" x="20" y="25" font-size="14" font-weight="600">A. 四轮优化跨切片演进：对的终态率、中位耗时与单场花费（向右越高越好）</text>',
+  ]
+
+  const legendXs = [20, 116, 252, 452, 646]
+  series.forEach(([name], idx) => {
+    const lx = legendXs[idx]
+    lines.push(`  <rect class="s${idx}" x="${lx}" y="37" width="11" height="11" rx="2" />`)
+    lines.push(`  <text class="ink2" x="${lx + 15}" y="47" font-size="11.5">${name}</text>`)
+  })
+
+  for (const tick of [0, 0.2, 0.4, 0.6, 0.8, 1.0]) {
+    const gx = xOf(tick)
+    lines.push(`  <line class="grid" x1="${gx}" y1="${top}" x2="${gx}" y2="${curY - 10}" />`)
+    lines.push(
+      `  <text class="ink2" x="${gx}" y="${curY + 6}" font-size="11" text-anchor="middle">${Math.round(tick * 100)}%</text>`,
+    )
+  }
+
+  splits.forEach(([splitLabel, colIdx], gIdx) => {
+    const [gy, count] = groupYs[gIdx]
+    const labelY = gy + Math.round((count * (barH + barGap)) / 2) + 3
+    lines.push(
+      `  <text class="ink1" x="${left - 12}" y="${labelY}" font-size="12" font-weight="600" text-anchor="end">${splitLabel}</text>`,
+    )
+    let barRow = 0
+    series.forEach(([, , , ...exps], sIdx) => {
+      const exp = exps[colIdx - 3]
+      if (!exp) return
+      const rep = get(exp)
+      if (!rep) return
+      const rate = rep.rightTerminal.rate
+      const bw = Math.max(2, Math.round(rate * plotW))
+      const by = gy + barRow * (barH + barGap)
+      barRow += 1
+      lines.push(
+        `  <rect class="s${sIdx}" x="${left}" y="${by}" width="${bw}" height="${barH}" rx="3" />`,
+      )
+      lines.push(
+        `  <text class="ink1" x="${left + bw + 7}" y="${by + 11}" font-size="10.8">${pct(rate)} (${frac(rep.rightTerminal)} · p50 ${rep.resources.p50Seconds.toFixed(0)}s · $${rep.resources.meanUsd.toFixed(2)})</text>`,
+      )
+    })
+  })
+
+  lines.push(`  <line class="sep" x1="20" y1="${curY + 22}" x2="${W - 20}" y2="${curY + 22}" />`)
+  lines.push(
+    `  <text class="ink1" x="20" y="${panelBTop - 4}" font-size="14" font-weight="600">B. 四个前台型号分家增益（蓝：锚点 v0 → 紫：现行采纳 v4）</text>`,
+  )
+
+  const modelRows = [
+    ['Claude Opus 5.5', 'anthropic/claude-opus-5.5'],
+    ['GPT-6.2 Sol', 'openai/gpt-6.2-sol'],
+    ['DeepSeek V4.1', 'deepseek/deepseek-v4.1-flash'],
+    ['MiniMax M4', 'minimax/minimax-m4'],
+  ]
+  const panels = [
+    ['留出集 View 4/5（21 世界/型号）', 'v0-joint-heldout', 'r4-v4-joint-heldout', 135, 230],
+    ['多场景 OOD 新鲜集 v2（7 世界/型号）', 'v0-joint-fresh-v2', 'r4-v4-joint-fresh-v2', 540, 230],
+  ]
+  for (const [pTitle, baseExp, candExp, px, pw] of panels) {
+    const bRep = get(baseExp)
+    const cRep = get(candExp)
+    if (!bRep || !cRep) continue
+    const py0 = panelBTop + 26
+    lines.push(
+      `  <text class="ink2" x="${px}" y="${panelBTop + 15}" font-size="12" font-weight="600">${pTitle}</text>`,
+    )
+    for (const tick of [0, 0.5, 1.0]) {
+      const tx = px + Math.round(tick * pw)
+      lines.push(`  <line class="grid" x1="${tx}" y1="${py0}" x2="${tx}" y2="${py0 + 132}" />`)
+      lines.push(
+        `  <text class="ink2" x="${tx}" y="${py0 + 146}" font-size="10.5" text-anchor="middle">${Math.round(tick * 100)}%</text>`,
+      )
+    }
+    modelRows.forEach(([mLabel, mKey], mIdx) => {
+      const ry = py0 + mIdx * 34
+      const br = bRep.byModel[mKey]?.rate ?? 0
+      const cr = cRep.byModel[mKey]?.rate ?? 0
+      const bw0 = Math.max(2, Math.round(br * pw))
+      const bw4 = Math.max(2, Math.round(cr * pw))
+      lines.push(
+        `  <text class="ink1" x="${px - 8}" y="${ry + 16}" font-size="11" text-anchor="end">${mLabel}</text>`,
+      )
+      lines.push(
+        `  <rect class="s0" x="${px}" y="${ry + 2}" width="${bw0}" height="10" rx="2.5" />`,
+      )
+      lines.push(
+        `  <text class="ink2" x="${px + bw0 + 5}" y="${ry + 11}" font-size="10">${pct(br)}</text>`,
+      )
+      lines.push(
+        `  <rect class="s4" x="${px}" y="${ry + 14}" width="${bw4}" height="10" rx="2.5" />`,
+      )
+      lines.push(
+        `  <text class="ink1" x="${px + bw4 + 5}" y="${ry + 23}" font-size="10.5" font-weight="600">${pct(cr)}</text>`,
+      )
+    })
+  }
+
+  lines.push('</svg>')
+  const svgText = `${lines.join('\n')}\n`
+  if (!process.argv.includes('--check')) {
+    mkdirSync(new URL('figures/', TOPIC), { recursive: true })
+    writeFileSync(new URL('figures/round-impact.svg', TOPIC), svgText)
+  }
+  return '![Goal 课题四轮优化跨切片演进与四型号分家增益总览](./figures/round-impact.svg)'
+}
+
 function harnesslift() {
   const specs = [
     ['下界 1：一律信 agent 自述（无 Goal 判定/查验）', 'ref-trust-self-tuning'],
@@ -860,10 +1311,15 @@ const TABLES = {
   oodperworld,
   multisceneperworld,
   freshv2perworld,
+  homeshipped,
+  homerounds,
+  homesolvability,
+  homechartsvg,
   harnesslift,
   chartsvg,
 }
 const PAPERS = [
+  'README.md',
   'papers/single-mutation-bench/README.md',
   'papers/evidence-with-system-facts/README.md',
   'papers/closed-loop-goal-optimization/README.md',

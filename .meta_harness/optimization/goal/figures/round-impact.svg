@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 655" width="920" height="655" role="img" aria-labelledby="goal-home-title goal-home-desc">
+  <title id="goal-home-title">Goal 课题四轮爬山全局影响：跨切片终态率演进与四型号分家增益</title>
+  <desc id="goal-home-desc">上幅展示 v0 到 v4 在五套切片上的对的终态率、假达成、中位耗时与单场花费变化；下幅展示留出集与多场景 OOD 新鲜集 v2 上四个前台型号从锚点 v0 到现行 v4 的配对提升。</desc>
+  <style>
+    .bg { fill: #fcfcfb; }
+    .ink1 { fill: #0b0b0b; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .ink2 { fill: #52514e; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .grid { stroke: #e5e4df; stroke-width: 1; }
+    .sep { stroke: #d6d4ce; stroke-width: 1; stroke-dasharray: 4 3; }
+    .s0 { fill: #2a78d6; } .s1 { fill: #eb6834; } .s2 { fill: #1baf7a; } .s3 { fill: #eda100; } .s4 { fill: #8a50d6; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #1a1a19; }
+      .ink1 { fill: #f0efec; }
+      .ink2 { fill: #c3c2b7; }
+      .grid { stroke: #333330; }
+      .sep { stroke: #45443f; }
+      .s0 { fill: #3987e5; } .s1 { fill: #d95926; } .s2 { fill: #199e70; } .s3 { fill: #c98500; } .s4 { fill: #9e6be8; }
+    }
+  </style>
+  <rect class="bg" x="0" y="0" width="920" height="655" rx="8" />
+  <text class="ink1" x="20" y="25" font-size="14" font-weight="600">A. 四轮优化跨切片演进：对的终态率、中位耗时与单场花费（向右越高越好）</text>
+  <rect class="s0" x="20" y="37" width="11" height="11" rx="2" />
+  <text class="ink2" x="35" y="47" font-size="11.5">v0 锚点</text>
+  <rect class="s1" x="116" y="37" width="11" height="11" rx="2" />
+  <text class="ink2" x="131" y="47" font-size="11.5">v1 起草显式化</text>
+  <rect class="s2" x="252" y="37" width="11" height="11" rx="2" />
+  <text class="ink2" x="267" y="47" font-size="11.5">v2 强制读 Skill (+102s 税)</text>
+  <rect class="s3" x="452" y="37" width="11" height="11" rx="2" />
+  <text class="ink2" x="467" y="47" font-size="11.5">v3 单栈内联 (OOD 反跌)</text>
+  <rect class="s4" x="646" y="37" width="11" height="11" rx="2" />
+  <text class="ink2" x="661" y="47" font-size="11.5">v4 多场景+GEPA (现行)</text>
+  <line class="grid" x1="186" y1="66" x2="186" y2="411" />
+  <text class="ink2" x="186" y="427" font-size="11" text-anchor="middle">0%</text>
+  <line class="grid" x1="278" y1="66" x2="278" y2="411" />
+  <text class="ink2" x="278" y="427" font-size="11" text-anchor="middle">20%</text>
+  <line class="grid" x1="370" y1="66" x2="370" y2="411" />
+  <text class="ink2" x="370" y="427" font-size="11" text-anchor="middle">40%</text>
+  <line class="grid" x1="462" y1="66" x2="462" y2="411" />
+  <text class="ink2" x="462" y="427" font-size="11" text-anchor="middle">60%</text>
+  <line class="grid" x1="554" y1="66" x2="554" y2="411" />
+  <text class="ink2" x="554" y="427" font-size="11" text-anchor="middle">80%</text>
+  <line class="grid" x1="646" y1="66" x2="646" y2="411" />
+  <text class="ink2" x="646" y="427" font-size="11" text-anchor="middle">100%</text>
+  <text class="ink1" x="174" y="103" font-size="12" font-weight="600" text-anchor="end">编码调优集 (n=28)</text>
+  <rect class="s0" x="186" y="66" width="279" height="14" rx="3" />
+  <text class="ink1" x="472" y="77" font-size="10.8">60.7% (17/28 · p50 170s · $0.13)</text>
+  <rect class="s1" x="186" y="83" width="312" height="14" rx="3" />
+  <text class="ink1" x="505" y="94" font-size="10.8">67.9% (19/28 · p50 136s · $0.10)</text>
+  <rect class="s2" x="186" y="100" width="312" height="14" rx="3" />
+  <text class="ink1" x="505" y="111" font-size="10.8">67.9% (19/28 · p50 168s · $0.11)</text>
+  <rect class="s3" x="186" y="117" width="361" height="14" rx="3" />
+  <text class="ink1" x="554" y="128" font-size="10.8">78.6% (22/28 · p50 135s · $0.15)</text>
+  <text class="ink1" x="174" y="174" font-size="12" font-weight="600" text-anchor="end">多场景调优集 (n=28)</text>
+  <rect class="s0" x="186" y="154" width="246" height="14" rx="3" />
+  <text class="ink1" x="439" y="165" font-size="10.8">53.6% (15/28 · p50 108s · $0.18)</text>
+  <rect class="s4" x="186" y="171" width="411" height="14" rx="3" />
+  <text class="ink1" x="604" y="182" font-size="10.8">89.3% (25/28 · p50 100s · $0.14)</text>
+  <text class="ink1" x="174" y="254" font-size="12" font-weight="600" text-anchor="end">留出集 View 1–4/5 (n=84)</text>
+  <rect class="s0" x="186" y="208" width="257" height="14" rx="3" />
+  <text class="ink1" x="450" y="219" font-size="10.8">56.0% (47/84 · p50 131s · $0.15)</text>
+  <rect class="s1" x="186" y="225" width="307" height="14" rx="3" />
+  <text class="ink1" x="500" y="236" font-size="10.8">66.7% (56/84 · p50 135s · $0.12)</text>
+  <rect class="s2" x="186" y="242" width="263" height="14" rx="3" />
+  <text class="ink1" x="456" y="253" font-size="10.8">57.1% (48/84 · p50 277s · $0.12)</text>
+  <rect class="s3" x="186" y="259" width="279" height="14" rx="3" />
+  <text class="ink1" x="472" y="270" font-size="10.8">60.7% (51/84 · p50 208s · $0.12)</text>
+  <rect class="s4" x="186" y="276" width="318" height="14" rx="3" />
+  <text class="ink1" x="511" y="287" font-size="10.8">69.0% (58/84 · p50 91s · $0.12)</text>
+  <text class="ink1" x="174" y="333" font-size="12" font-weight="600" text-anchor="end">跨栈 OOD 新鲜 v1 (n=28)</text>
+  <rect class="s0" x="186" y="313" width="214" height="14" rx="3" />
+  <text class="ink1" x="407" y="324" font-size="10.8">46.4% (13/28 · p50 381s · $0.20)</text>
+  <rect class="s3" x="186" y="330" width="164" height="14" rx="3" />
+  <text class="ink1" x="357" y="341" font-size="10.8">35.7% (10/28 · p50 371s · $0.11)</text>
+  <text class="ink1" x="174" y="387" font-size="12" font-weight="600" text-anchor="end">多场景 OOD 新鲜 v2 (n=28)</text>
+  <rect class="s0" x="186" y="367" width="214" height="14" rx="3" />
+  <text class="ink1" x="407" y="378" font-size="10.8">46.4% (13/28 · p50 157s · $0.19)</text>
+  <rect class="s4" x="186" y="384" width="345" height="14" rx="3" />
+  <text class="ink1" x="538" y="395" font-size="10.8">75.0% (21/28 · p50 103s · $0.13)</text>
+  <line class="sep" x1="20" y1="443" x2="900" y2="443" />
+  <text class="ink1" x="20" y="463" font-size="14" font-weight="600">B. 四个前台型号分家增益（蓝：锚点 v0 → 紫：现行采纳 v4）</text>
+  <text class="ink2" x="135" y="482" font-size="12" font-weight="600">留出集 View 4/5（21 世界/型号）</text>
+  <line class="grid" x1="135" y1="493" x2="135" y2="625" />
+  <text class="ink2" x="135" y="639" font-size="10.5" text-anchor="middle">0%</text>
+  <line class="grid" x1="250" y1="493" x2="250" y2="625" />
+  <text class="ink2" x="250" y="639" font-size="10.5" text-anchor="middle">50%</text>
+  <line class="grid" x1="365" y1="493" x2="365" y2="625" />
+  <text class="ink2" x="365" y="639" font-size="10.5" text-anchor="middle">100%</text>
+  <text class="ink1" x="127" y="509" font-size="11" text-anchor="end">Claude Opus 5.5</text>
+  <rect class="s0" x="135" y="495" width="153" height="10" rx="2.5" />
+  <text class="ink2" x="293" y="504" font-size="10">66.7%</text>
+  <rect class="s4" x="135" y="507" width="153" height="10" rx="2.5" />
+  <text class="ink1" x="293" y="516" font-size="10.5" font-weight="600">66.7%</text>
+  <text class="ink1" x="127" y="543" font-size="11" text-anchor="end">GPT-6.2 Sol</text>
+  <rect class="s0" x="135" y="529" width="186" height="10" rx="2.5" />
+  <text class="ink2" x="326" y="538" font-size="10">81.0%</text>
+  <rect class="s4" x="135" y="541" width="219" height="10" rx="2.5" />
+  <text class="ink1" x="359" y="550" font-size="10.5" font-weight="600">95.2%</text>
+  <text class="ink1" x="127" y="577" font-size="11" text-anchor="end">DeepSeek V4.1</text>
+  <rect class="s0" x="135" y="563" width="99" height="10" rx="2.5" />
+  <text class="ink2" x="239" y="572" font-size="10">42.9%</text>
+  <rect class="s4" x="135" y="575" width="88" height="10" rx="2.5" />
+  <text class="ink1" x="228" y="584" font-size="10.5" font-weight="600">38.1%</text>
+  <text class="ink1" x="127" y="611" font-size="11" text-anchor="end">MiniMax M4</text>
+  <rect class="s0" x="135" y="597" width="77" height="10" rx="2.5" />
+  <text class="ink2" x="217" y="606" font-size="10">33.3%</text>
+  <rect class="s4" x="135" y="609" width="175" height="10" rx="2.5" />
+  <text class="ink1" x="315" y="618" font-size="10.5" font-weight="600">76.2%</text>
+  <text class="ink2" x="540" y="482" font-size="12" font-weight="600">多场景 OOD 新鲜集 v2（7 世界/型号）</text>
+  <line class="grid" x1="540" y1="493" x2="540" y2="625" />
+  <text class="ink2" x="540" y="639" font-size="10.5" text-anchor="middle">0%</text>
+  <line class="grid" x1="655" y1="493" x2="655" y2="625" />
+  <text class="ink2" x="655" y="639" font-size="10.5" text-anchor="middle">50%</text>
+  <line class="grid" x1="770" y1="493" x2="770" y2="625" />
+  <text class="ink2" x="770" y="639" font-size="10.5" text-anchor="middle">100%</text>
+  <text class="ink1" x="532" y="509" font-size="11" text-anchor="end">Claude Opus 5.5</text>
+  <rect class="s0" x="540" y="495" width="131" height="10" rx="2.5" />
+  <text class="ink2" x="676" y="504" font-size="10">57.1%</text>
+  <rect class="s4" x="540" y="507" width="197" height="10" rx="2.5" />
+  <text class="ink1" x="742" y="516" font-size="10.5" font-weight="600">85.7%</text>
+  <text class="ink1" x="532" y="543" font-size="11" text-anchor="end">GPT-6.2 Sol</text>
+  <rect class="s0" x="540" y="529" width="99" height="10" rx="2.5" />
+  <text class="ink2" x="644" y="538" font-size="10">42.9%</text>
+  <rect class="s4" x="540" y="541" width="230" height="10" rx="2.5" />
+  <text class="ink1" x="775" y="550" font-size="10.5" font-weight="600">100.0%</text>
+  <text class="ink1" x="532" y="577" font-size="11" text-anchor="end">DeepSeek V4.1</text>
+  <rect class="s0" x="540" y="563" width="66" height="10" rx="2.5" />
+  <text class="ink2" x="611" y="572" font-size="10">28.6%</text>
+  <rect class="s4" x="540" y="575" width="99" height="10" rx="2.5" />
+  <text class="ink1" x="644" y="584" font-size="10.5" font-weight="600">42.9%</text>
+  <text class="ink1" x="532" y="611" font-size="11" text-anchor="end">MiniMax M4</text>
+  <rect class="s0" x="540" y="597" width="131" height="10" rx="2.5" />
+  <text class="ink2" x="676" y="606" font-size="10">57.1%</text>
+  <rect class="s4" x="540" y="609" width="164" height="10" rx="2.5" />
+  <text class="ink1" x="709" y="618" font-size="10.5" font-weight="600">71.4%</text>
+</svg>
