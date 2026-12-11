@@ -34,8 +34,9 @@ type Settled =
 
 const DECIMAL = /^(0|[1-9][0-9]*)$/u
 
+/** A keep-alive carries no answer of this call: what the meter reads of a call is what it asked for. */
 function hasAccount(record: DispatchRecord): record is Accounted {
-  return record.account !== null
+  return record.account !== null && record.keepAlive !== true
 }
 
 function settledOf(records: readonly DispatchRecord[]): Settled {
