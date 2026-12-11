@@ -33,9 +33,9 @@ def main(runs: Path, results: Path, tasks_path: Path, generated: Path, ids: Path
     import orclient
     import stage1
     wanted = set(ids.read_text().split())
-    blocked = set(json.loads((runs / "blocked.json").read_text())) if (runs / "blocked.json").exists() else set()
+    counted = stage1.counted(results)
     recs = [r for r in map(json.loads, results.read_text().splitlines())
-            if r["id"] in wanted and r["model"] not in blocked and not r.get("status") and "anchor" in r["branches"]]
+            if r["id"] in wanted and r["model"] in counted and not r.get("status") and "anchor" in r["branches"]]
     random.Random(seed).shuffle(recs)
     recs = recs[:units]
     tasks = {t["id"]: t for t in stage1.load(tasks_path, generated) if t["id"] in {r["id"] for r in recs}}

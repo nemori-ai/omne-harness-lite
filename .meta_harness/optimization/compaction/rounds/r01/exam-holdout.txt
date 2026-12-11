@@ -34,6 +34,8 @@ mypcbench-opus/counterfactual-f004
 longmemeval-s/8a2466db
 longmemeval-s/caf03d32
 longmemeval-s/e831120c
+mypcbench-opus/contradiction-f022
+longmemeval-s/945e3d21
 dabstep-open-data-scientist/67
 dabstep-open-data-scientist/1348
 da-code-runs/Ministral-3-8B-Instruct-2512/ml-competition-010
@@ -113,6 +115,9 @@ psycheval/pmt/6
 es-memeval/p15
 minimax-role-play/zh_dialogue_013/deepseek-v3.2/run_3
 rolememo/3016
+realtalk/Chat_5_Nicolas_Nebraas
+es-memeval/p11
+psycheval/pmt/10
 redline-bench-jubarte/redline-s1-t4-g13a__qvtfbNq
 harvey-lab-glm-traces/funds-asset-management/analyze-counterparty-markup-of-limited-partnership-interest-transfer-agreement/811804044a
 redline-bench-jubarte/redline-s3-t3-g02a__Rmu84fr

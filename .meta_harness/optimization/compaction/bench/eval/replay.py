@@ -127,10 +127,9 @@ def main(results: Path, screen: Path, tasks_path: Path, generated: Path, out: Pa
     import stage1
     kept = {r["id"]: r["kept"] for r in map(json.loads, screen.read_text().splitlines()) if r["sensitive"]}
     wanted = set(ids.read_text().split()) if ids else None
-    blocked_path = results.parent / "runs" / "blocked.json"
-    skip = set(json.loads(blocked_path.read_text())) if blocked_path.exists() else set()
+    counted = stage1.counted(results)
     records = [r for r in map(json.loads, results.read_text().splitlines())
-               if r["id"] in kept and (not wanted or r["id"] in wanted) and r["model"] not in skip
+               if r["id"] in kept and (not wanted or r["id"] in wanted) and r["model"] in counted
                and not r.get("status") and (r.get("h") or 0) >= 8000 and r["branches"].get("full", {}).get("parsed", True)]
     need = {r["id"] for r in records}
     tasks = {t["id"]: t for t in stage1.load(tasks_path, generated) if t["id"] in need}

@@ -59,14 +59,13 @@ def main(results: Path, screen: Path, tasks: Path, generated: Path, out: Path, i
         meta[t["id"]] = {"scenario": t["scenario"], "kinds": {p["id"]: p["kind"] for p in t["probes"]},
                          "evidence": {p["id"]: (p.get("message"), p.get("evidence")) for p in t["probes"] if p.get("origin") == "generated"}}
     wanted = set(ids.read_text().split()) if ids else None
-    blocked_path = results.parent / "runs" / "blocked.json"
-    skip = set(json.loads(blocked_path.read_text())) if blocked_path.exists() else set()
+    counted = stage1.counted(results)
     cells = collections.defaultdict(list)
     item_scores = collections.defaultdict(dict)
     status = collections.Counter()
     for line in results.read_text().splitlines():
         r = json.loads(line)
-        if r["id"] not in kept or (wanted and r["id"] not in wanted) or r["model"] in skip:
+        if r["id"] not in kept or (wanted and r["id"] not in wanted) or r["model"] not in counted:
             continue
         if r.get("status") or (r.get("h") or 0) < 8000:
             status[r.get("status") or "short-prefix"] += 1

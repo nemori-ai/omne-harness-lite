@@ -34,6 +34,8 @@ longmemeval-s/1e043500
 longmemeval-s/ceb54acb
 mypcbench-opus/aggregation-f040
 longmemeval-s/c5e8278d
+mypcbench-opus/preference_inference-f018
+longmemeval-s/0a995998
 theagentcompany-runs/20250510_OpenHands-0.28.1-sonnet-20250219/ds-predictive-modeling
 da-code-runs/Qwen3-Coder-30B-A3B-Instruct-logprobs/ml-binary-004
 theagentcompany-runs/20251110_TTE-MatrixAgent-Deepseek-V3.2/ds-visualize-data-in-pie-and-bar-chart
@@ -114,6 +116,9 @@ realtalk/Chat_3_Kevin_Paola
 minimax-role-play/zh_dialogue_039/deepseek-v3.1/run_2
 psycheval/integrative/7
 es-memeval/p2
+minimax-role-play/zh_dialogue_040/deepseek-v3.1/run_3
+locomo/conv-26
+psycheval/cbt/4
 redline-bench-jubarte/redline-s1-t4-g08a__LxHnbCV
 harvey-lab-glm-traces/capital-markets/compare-registration-statement-against-prior-filings/d55f3291bd
 harvey-lab-glm-traces/corporate-ma/compare-fund-term-sheet-against-side-letter-terms/6cd13be06e
