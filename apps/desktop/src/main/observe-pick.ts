@@ -104,6 +104,8 @@ export type Whole = Readonly<{
     bounds: Region | undefined
     covering: readonly Region[]
     look: 'watching' | 'paused'
+    /** Where the page pointed inside this window, in fractions of it, and what it called it. */
+    point?: Readonly<{ x: number; y: number; words: string }>
   }>[]
 }>
 
@@ -121,6 +123,8 @@ export type LayerView = Readonly<{
     rect: Region
     covered: readonly Region[]
     look: 'watching' | 'paused'
+    /** Where the page pointed inside this window, in this layer's pixels, and what it called it. */
+    point: Readonly<{ x: number; y: number; words: string }> | null
   }>[]
 }>
 
@@ -167,17 +171,26 @@ export function layerView(whole: Whole, screen: Region): LayerView {
                 : null,
             hover: hoverIn(pick.hover, screen),
           },
-    marks: whole.marks.flatMap(({ lend, bounds, covering, look }) =>
-      bounds === undefined || !touches(bounds, screen)
-        ? []
-        : [
-            {
-              lend,
-              rect: within(bounds, screen),
-              covered: covering.map(each => within(each, screen)),
-              look,
-            },
-          ],
-    ),
+    marks: whole.marks.flatMap(({ lend, bounds, covering, look, point }) => {
+      if (bounds === undefined || !touches(bounds, screen)) return []
+      const rect = within(bounds, screen)
+      return [
+        {
+          lend,
+          rect,
+          covered: covering.map(each => within(each, screen)),
+          look,
+          // The place is a fraction of the window, so it rides along when the window moves or is resized.
+          point:
+            point === undefined
+              ? null
+              : {
+                  x: rect.x + point.x * rect.width,
+                  y: rect.y + point.y * rect.height,
+                  words: point.words,
+                },
+        },
+      ]
+    }),
   }
 }

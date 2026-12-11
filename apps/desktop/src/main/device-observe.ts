@@ -7,6 +7,7 @@ import {
   type Effect,
   type ObserveEvent,
   type Registry,
+  type Spot,
 } from './observe-lend.ts'
 import type { Point, Rect } from './device-figure.ts'
 
@@ -24,6 +25,8 @@ export type Mark = Readonly<{
   up(): Promise<void>
   look(look: Look): void
   follow(bounds: Rect, covering: readonly Rect[]): void
+  /** Draw where the page pointed, in fractions of the target, with the words it called the place. */
+  point(at: Spot, words: string): void
   down(): void
 }>
 
@@ -86,6 +89,9 @@ type Hub = {
   listeners: Set<() => void>
   loading: Promise<WindowBackend | undefined> | undefined
 }
+
+/** The most of the agent's own words a pointing mark carries: a label, not a sentence the person must read. */
+const POINT_WORDS = 40
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), {
@@ -356,6 +362,7 @@ async function runEffect(hub: Hub, effect: Effect): Promise<void> {
     lend.mark = undefined
     return
   }
+  if (effect.kind === 'point') return lend.mark?.point(effect.at, effect.words)
   if (effect.kind === 'take-a-shot') return shoot(hub, effect.lend, effect.generation)
   if (effect.frame === 'shot') {
     give(lend)
@@ -380,6 +387,25 @@ const lendOf = (id: string): Lend => ({
   ready: undefined,
   waiting: undefined,
 })
+
+/** A fraction of the target's width or height: anything else, and the page is not naming a place in it. */
+const fraction = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : undefined
+
+/**
+ * The page points at a place in the target, so the person can see which one the agent means.
+ *
+ * A place outside the target, or words that are no words, are refused rather than drawn somewhere else: a mark
+ * in the wrong place would point the person at the wrong thing, which is worse than no mark.
+ */
+async function point(hub: Hub, lend: string, request: Request): Promise<Response> {
+  const body = await bodyOf(request)
+  const [x, y] = [fraction(body['x']), fraction(body['y'])]
+  const words = String(body['words'] ?? '').slice(0, POINT_WORDS)
+  if (x === undefined || y === undefined)
+    return json(200, { kind: 'cannot', why: 'the-place-is-not-in-the-target' })
+  return json(200, take(hub, { kind: 'page-points', lend, at: { x, y }, words }))
+}
 
 async function watch(hub: Hub, request: Request): Promise<Response> {
   const why = String((await bodyOf(request))['why'] ?? '')
@@ -459,6 +485,7 @@ function route(hub: Hub, request: Request): Promise<Response> | undefined {
   const id = url.searchParams.get('lend') ?? ''
   if (what === 'now') return Promise.resolve(json(200, { now: hub.deps.now() }))
   if (what === 'watch' && request.method === 'POST') return watch(hub, request)
+  if (what === 'point' && request.method === 'POST') return point(hub, id, request)
   if (what === 'frame') return frame(hub, id)
   if (what === 'settled') return settled(hub, id)
   const kind = PAGE_EVENTS[what]

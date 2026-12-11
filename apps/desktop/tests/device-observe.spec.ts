@@ -27,6 +27,7 @@ function world(over: Partial<ObserveDeps> = {}) {
     bounds: unknown
     looks: string[]
     follows: unknown[]
+    points: { at: Readonly<{ x: number; y: number }>; words: string }[]
     covering: unknown
     down: boolean
     up: () => void
@@ -76,6 +77,7 @@ function world(over: Partial<ObserveDeps> = {}) {
           void marks[marks.length - 1]?.follows.push(
             covering.length === 0 ? bounds : { bounds, covering },
           ),
+        point: (at, words) => void marks[marks.length - 1]?.points.push({ at, words }),
         down: () => void (marks[marks.length - 1]!.down = true),
       }
       marks.push({
@@ -83,6 +85,7 @@ function world(over: Partial<ObserveDeps> = {}) {
         bounds,
         looks: [],
         follows: [],
+        points: [],
         down: false,
         up: () => settle(),
         covering,
@@ -600,5 +603,68 @@ describe('one shot at a time', () => {
     const t = world()
     expect((await t.read('/device/observe/nowhere', { method: 'POST' })).status).toBe(404)
     expect(t.device.route(new Request(`${ORIGIN}/device/figure`))).toBeUndefined()
+  })
+})
+
+describe('pointing at a place in the watched window', () => {
+  const pointing = (lend: string, body: unknown) =>
+    ({ method: 'POST', body: JSON.stringify(body) }) as RequestInit & { lend?: string }
+
+  it('draws the mark where the page pointed, with the words it gave', async () => {
+    const t = world()
+    const lend = await watching(t)
+    const answer = await t.read(
+      `/device/observe/point?lend=${lend}`,
+      pointing(lend, { x: 0.62, y: 0.41, words: '这个' }),
+    )
+    expect(answer.body).toEqual({ kind: 'pointed' })
+    expect(t.marks[0]!.points).toEqual([{ at: { x: 0.62, y: 0.41 }, words: '这个' }])
+  })
+
+  it('refuses a place outside the window rather than drawing somewhere else', async () => {
+    const t = world()
+    const lend = await watching(t)
+    for (const at of [
+      { x: 1.2, y: 0.5 },
+      { x: -0.1, y: 0.5 },
+      { x: 0.5, y: Number.NaN },
+      { x: '0.5', y: 0.5 },
+      {},
+    ]) {
+      const answer = await t.read(`/device/observe/point?lend=${lend}`, pointing(lend, at))
+      expect(answer.body).toEqual({ kind: 'cannot', why: 'the-place-is-not-in-the-target' })
+    }
+    expect(t.marks[0]!.points).toEqual([])
+  })
+
+  it('keeps the words short: a label, not a sentence the person must read', async () => {
+    const t = world()
+    const lend = await watching(t)
+    await t.read(
+      `/device/observe/point?lend=${lend}`,
+      pointing(lend, { x: 0.5, y: 0.5, words: '很'.repeat(80) }),
+    )
+    expect(t.marks[0]!.points[0]!.words).toHaveLength(40)
+  })
+
+  it('draws nothing on a lend the person paused, and says it is paused', async () => {
+    const t = world()
+    const lend = await watching(t)
+    t.acts().pause()
+    const answer = await t.read(
+      `/device/observe/point?lend=${lend}`,
+      pointing(lend, { x: 0.5, y: 0.5, words: '这个' }),
+    )
+    expect(answer.body).toEqual({ kind: 'paused' })
+    expect(t.marks[0]!.points).toEqual([])
+  })
+
+  it('says there is no such lend when nothing was ever lent', async () => {
+    const t = world()
+    const answer = await t.read(
+      '/device/observe/point?lend=lend-9',
+      pointing('lend-9', { x: 0.5, y: 0.5, words: '这个' }),
+    )
+    expect(answer.body).toEqual({ kind: 'no-such-lend' })
   })
 })

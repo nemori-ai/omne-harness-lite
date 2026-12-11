@@ -239,6 +239,7 @@ describe('what one screen draws of the whole', () => {
           rect: { x: 200, y: 300, width: 100, height: 100 },
           covered: [],
           look: 'paused',
+          point: null,
         },
       ],
     })
@@ -276,6 +277,7 @@ describe('what one screen draws of the whole', () => {
       rect: { x: 100, y: 100, width: 50, height: 50 },
       covered: [{ x: 110, y: 110, width: 5, height: 5 }],
       look: 'watching',
+      point: null,
     })
   })
 
@@ -316,5 +318,42 @@ describe('what one screen draws of the whole', () => {
     })
     const none: Whole = { ...whole, pick: null }
     expect(layerView(none, left).pick).toBeNull()
+  })
+})
+
+describe('where the page pointed, in a screen', () => {
+  const marked = (point: Readonly<{ x: number; y: number; words: string }>) => ({
+    app: 'omne',
+    pick: null,
+    marks: [
+      {
+        lend: 'a',
+        bounds: { x: 200, y: 100, width: 400, height: 200 },
+        covering: [],
+        look: 'watching' as const,
+        point,
+      },
+    ],
+  })
+
+  it('places it by the fractions of the window, in this screen’s own points', () => {
+    const seen = layerView(marked({ x: 0.5, y: 0.25, words: '这个' }), {
+      x: 100,
+      y: 0,
+      width: 800,
+      height: 600,
+    })
+    // The window sits at 200,100 and is 400 by 200; half across and a quarter down is 400,150 of the desk.
+    expect(seen.marks[0]!.point).toEqual({ x: 300, y: 150, words: '这个' })
+  })
+
+  it('rides along when the window moves, because it is a fraction and not a place on the desk', () => {
+    const near = layerView(marked({ x: 0.25, y: 0.5, words: '' }), {
+      x: 0,
+      y: 0,
+      width: 800,
+      height: 600,
+    })
+    expect(near.marks[0]!.point).toEqual({ x: 300, y: 200, words: '' })
   })
 })

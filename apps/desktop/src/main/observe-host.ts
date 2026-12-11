@@ -29,6 +29,8 @@ import { harden, windowOptions } from './window.ts'
 const OBSERVE_PAGE = `${APP_URL}observe.html`
 export const OBSERVE_HOST = '/device/observe/host'
 const ESCAPE = 'Escape'
+/** How long a place the agent pointed at stays drawn: long enough to look at, short enough not to sit there. */
+const POINT_MS = 6000
 
 type Layer = {
   readonly ticket: string
@@ -46,6 +48,9 @@ type Drawn = {
   covering: readonly Rect[]
   look: Look
   up: (() => void) | undefined
+  /** Where the page pointed in this window, and what it called it; it fades on its own. */
+  point: Readonly<{ x: number; y: number; words: string }> | undefined
+  fade: ReturnType<typeof setTimeout> | undefined
 }
 
 type Host = {
@@ -92,11 +97,12 @@ function wholeOf(host: Host): Whole {
   return {
     app: app.name,
     pick: picking(host) ? { why: whyNow(host), at: host.at, hover: host.hover } : null,
-    marks: [...host.marks].map(([lend, { bounds, covering, look }]) => ({
+    marks: [...host.marks].map(([lend, { bounds, covering, look, point }]) => ({
       lend,
       bounds,
       covering,
       look,
+      ...(point === undefined ? {} : { point }),
     })),
   }
 }
@@ -197,7 +203,15 @@ function step(host: Host, event: PickEvent): void {
 function markOf(host: Host, lend: string, bounds: Rect, covering: readonly Rect[]): Mark {
   let settle = () => {}
   const up = new Promise<void>(done => (settle = done))
-  const drawn: Drawn = { bounds, seen: bounds, covering, look: 'watching', up: settle }
+  const drawn: Drawn = {
+    bounds,
+    seen: bounds,
+    covering,
+    look: 'watching',
+    up: settle,
+    point: undefined,
+    fade: undefined,
+  }
   host.marks.set(lend, drawn)
   arrange(host)
   return {
@@ -215,7 +229,19 @@ function markOf(host: Host, lend: string, bounds: Rect, covering: readonly Rect[
       drawn.bounds = rested ? next : undefined
       shown(host)
     },
+    /** The agent points at a place in the window. One at a time: a second one replaces the first. */
+    point(at, words) {
+      clearTimeout(drawn.fade)
+      drawn.point = { x: at.x, y: at.y, words }
+      drawn.fade = setTimeout(() => {
+        drawn.point = undefined
+        drawn.fade = undefined
+        shown(host)
+      }, POINT_MS)
+      shown(host)
+    },
     down() {
+      clearTimeout(drawn.fade)
       if (host.marks.get(lend) === drawn) host.marks.delete(lend)
       arrange(host)
     },
