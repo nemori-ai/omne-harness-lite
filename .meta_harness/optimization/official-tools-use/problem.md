@@ -565,6 +565,8 @@ z-ai 的 GLM 与 qwen 也缺省开着，负责人 2026-12-10 定**不进**本课
 
 ## 15. 数据计划
 
+**数据集的主轴是[覆盖规格](coverage.md)**：官方工具 × 决策点 × 处境（负责人 2026-12-11 认可）。下面各小节按场景铺的部分，作载体与负样本、对抗底座、回归护栏用，见覆盖规格第 6 节。
+
 数据放私有仓库 [nemori-ai/omne-harness-benchmarks](https://github.com/nemori-ai/omne-harness-benchmarks) 的 `official-tools-use/`，课题目录只放 `data-pin.json`。
 
 负责人 2026-12-10 定：**以搜集为主，不合成。** 读作「优先搜集，搜集不到的再造」——12 个领域里公开资源分布极不均匀，覆盖率按领域如实报。
