@@ -316,9 +316,16 @@ function outcomeLine(walked: Walked, budgetUsd: number): string {
   if (walked.outcome === 'walked') return `walked to a compaction and a fork; spent ${spent}`
   if (walked.outcome === 'not-reached')
     return `not reached: ${walked.missing.join(' and ')}, after ${String(walked.turns)} turns; spent ${spent}. A report short of a scenario is none: no readings are given.`
-  return walked.spentUsd === null
-    ? `stopped after ${String(walked.turns)} turns: a request reported no cost, so what was spent is not known. No readings are given.`
-    : `stopped at the budget after ${String(walked.turns)} turns: spent ${spent}, and the dearest turn so far would pass it. No readings are given.`
+  if (walked.spentUsd !== null)
+    return `stopped at the budget after ${String(walked.turns)} turns: spent ${spent}, and the dearest turn so far would pass it. No readings are given.`
+  const without = walked.requests.flatMap((request, at) =>
+    request.costUsd === null
+      ? [
+          `#${String(at + 1)} ${request.chain}/${request.purpose}${request.keepAlive === true ? ' (keep-alive)' : ''}`,
+        ]
+      : [],
+  )
+  return `stopped after ${String(walked.turns)} turns: ${String(without.length)} of ${String(walked.requests.length)} requests reported no cost (${without.join(', ')}), so what was spent is not known. No readings are given.`
 }
 
 function refusedLines(refused: readonly Refused[]): readonly string[] {

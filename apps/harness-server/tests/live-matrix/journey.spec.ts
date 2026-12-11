@@ -438,12 +438,15 @@ describe('the report of a journey', () => {
       '- stopped at the budget after 2 turns: spent 0.5000 of 3 USD, and the dearest turn so far would pass it. No readings are given.',
     )
     expect(stopped).not.toContain('## Readings')
+    const none: readonly JourneyRequest[] = WALKED.requests.map((made, at) =>
+      at === 1 ? { ...made, costUsd: null } : made,
+    )
     const unknown = journeyReport(
-      { ...WALKED, outcome: 'stopped', turns: 1, spentUsd: null },
+      { ...WALKED, outcome: 'stopped', turns: 1, spentUsd: null, requests: none },
       facts,
     )
     expect(unknown).toContain(
-      '- stopped after 1 turns: a request reported no cost, so what was spent is not known. No readings are given.',
+      `- stopped after 1 turns: 1 of ${String(none.length)} requests reported no cost (#2 main/summary), so what was spent is not known. No readings are given.`,
     )
   })
 })
