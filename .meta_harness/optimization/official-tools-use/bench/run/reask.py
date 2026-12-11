@@ -33,7 +33,8 @@ import mine  # noqa: E402
 SHELL_COMMANDS = {"create_session", "execute", "close_session", "info", "help"}
 ARMS = {"anchor": {}, "menu": {"menu": True, "schemas": "candidate"}, "receipt": {"receipt": True},
         "v1": {"menu": True, "receipt": True, "schemas": "v1"},
-        "nested": {"nested": True}}  # 只验机理：Tools 的 params 写全嵌套 schema，判据仍用现行 schema
+        "nested": {"nested": True},  # 只验机理：Tools 的 params 写全嵌套 schema，判据仍用现行 schema
+        "merged": {"merged": True}}  # 各命令的字段合并列进 params（规格对 flat 的规则用到 wrapped），判据仍用现行 schema
 
 
 def exchanges(run):
@@ -118,6 +119,12 @@ def result_slots(body):
 
 def rewrite(body, point, arm):
     body = json.loads(body)
+    if arm.get("merged"):
+        for t in body.get("tools") or []:
+            holder = t.get("function", t)
+            if holder.get("name") == "Tools":
+                schema = holder.get("parameters") or holder.get("input_schema")
+                schema["properties"]["params"] = cand.merged_params("Tools")
     if arm.get("nested"):
         for t in body.get("tools") or []:
             holder = t.get("function", t)
