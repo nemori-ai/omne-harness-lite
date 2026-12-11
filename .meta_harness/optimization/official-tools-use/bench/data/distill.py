@@ -382,6 +382,22 @@ def assign_splits(records, pairs):
     return merged
 
 
+def unweb(run_sample, result, generated):
+    """web_docs 的变体：跑题脚本开跑前把交代与金标准里的 {WEB} 换成这次本机站点的地址再存 sample.json，
+    内容就和生成的样本对不上。换回去：地址取 result.json 的 webBase；旧的运行没记，就拿生成的交代对齐着找出来。"""
+    if not generated.get("web_docs"):
+        return run_sample
+    base = result.get("webBase")
+    if base is None:
+        head = ((generated.get("request") or {}).get("text") or "").split("{WEB}")[0]
+        text = (run_sample.get("request") or {}).get("text") or ""
+        found = re.match(re.escape(head) + r"(http://127\.0\.0\.1:\d+)", text)
+        if not found:
+            return run_sample
+        base = found.group(1)
+    return json.loads(json.dumps(run_sample).replace(json.dumps(base)[1:-1], "{WEB}"))
+
+
 def attach_variants(paths, records, inputs, selected_on, withheld_ids):
     """变体与载体同一家族、同一切片（覆盖规格 6a）。载体被留给新鲜集的变体一起留下；载体不认识就报错。"""
     split_of = {r["id"]: r for r in records}
@@ -394,6 +410,8 @@ def attach_variants(paths, records, inputs, selected_on, withheld_ids):
                 continue
             if base not in split_of:
                 raise SystemExit(f"variant {sample['id']}: unknown carrier {base!r}")
+            runs = inputs["runs"].get(sample["id"]) or []
+            inputs["runs"][sample["id"]] = [(m, run, unweb(rs, res, sample), res, rp) for m, run, rs, res, rp in runs]
             record = build_record(sample, inputs, selected_on)
             if record["replay"]["verdict"] != "pass" or not record["replay"]["current"]:
                 unverified.append(sample["id"])  # 入候选的门：扩展后的金标准在真实部署里回放到 d = 0 才收

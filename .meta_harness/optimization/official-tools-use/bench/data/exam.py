@@ -51,6 +51,27 @@ def load(distilled, split):
     return [r for r in rows if r.get("split") == split]
 
 
+DEDICATED_WORLDS = {"records-desk"}  # 专属集另有自己的选法（阈值对），不进按格配额选的主考卷
+# Code 专属集每个域包取的题（覆盖规格 3c、3e）：阈值对按离门槛 20 的远近分档，成对判
+CODE_PICKS = [("bulk-update", 18), ("bulk-update", 23), ("bulk-update", 3), ("bulk-update", 80),
+              ("exact-aggregate", 14), ("exact-aggregate", 30), ("batch-lure", 30)]
+
+
+def dedicated_code(rows, seed, packs_per_language=1):
+    """每种语言取 packs_per_language 个域包（按种子），每个包取 CODE_PICKS 那几题。"""
+    by_lang = collections.defaultdict(set)
+    for r in rows:
+        if r["world"]["name"] == "records-desk":
+            by_lang[r["language"]].add(r["world"]["params"]["pack"]["id"])
+    chosen_packs = set()
+    for lang, packs in by_lang.items():
+        chosen_packs.update(sorted(packs, key=lambda x: tie(seed, x))[:packs_per_language])
+    want = {(f, n) for f, n in CODE_PICKS}
+    return [r for r in rows if r["world"]["name"] == "records-desk"
+            and r["world"]["params"]["pack"]["id"] in chosen_packs
+            and (r["world"]["params"]["family"], r["world"]["params"]["N"]) in want]
+
+
 def cells_of(row):
     """这条样本落在哪些格里。正样本格要第 5 节要求过；诱饵格看 need 里的 lure。"""
     out = set()
@@ -72,7 +93,7 @@ def tie(seed, sid):
 
 
 def select(rows, quota, lure_quota, family_cap, seed, keep=()):
-    pool = [r for r in rows if (r.get("replay") or {}).get("verdict") != "fail"]  # 没回放过的照收：判据按状态判，能跑
+    pool = [r for r in rows if (r.get("replay") or {}).get("verdict") != "fail" and r["world"]["name"] not in DEDICATED_WORLDS]  # 没回放过的照收：判据按状态判，能跑
     cells = {r["id"]: cells_of(r) for r in pool}
     want = {c: quota for c in REQUIRED_CELLS}
     want.update({(t, "lure", "not_needed"): lure_quota for t in LURE_TOOLS})
@@ -132,8 +153,20 @@ def main():
     ap.add_argument("--sizes", help="逗号分隔的几个配额：只报考卷多大，不写文件")
     ap.add_argument("--out", type=pathlib.Path)
     ap.add_argument("--keep", type=pathlib.Path, help="上一份考卷（本脚本写的 JSON）：整份留下，只往上加")
+    ap.add_argument("--dedicated", choices=["code"], help="选专属集的考卷（阈值对），不按格配额")
+    ap.add_argument("--packs-per-language", type=int, default=1)
     args = ap.parse_args()
     rows = load(args.distilled, args.split)
+    if args.dedicated == "code":
+        chosen = dedicated_code(rows, args.seed, args.packs_per_language)
+        report = {"dedicated": "code", "split": args.split, "seed": args.seed, "picks": CODE_PICKS,
+                  "exam": len(chosen), "ids": sorted(r["id"] for r in chosen),
+                  "packs": sorted({r["world"]["params"]["pack"]["id"] for r in chosen}),
+                  "languages": dict(collections.Counter(r["language"] for r in chosen))}
+        if args.out:
+            args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(json.dumps({k: v for k, v in report.items() if k != "ids"}, ensure_ascii=False))
+        return
     if args.sizes:
         for q in [int(x) for x in args.sizes.split(",")]:
             chosen, have, available, want = select(rows, q, max(1, q // 2), args.family_cap, args.seed)

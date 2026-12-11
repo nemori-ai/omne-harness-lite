@@ -322,6 +322,7 @@ try {
     broke: atN.breakable.filter(c => !c.ok).map(c => c.id),
     unmet: atN.earnable.filter(p => !p.ok).map(p => p.id),
     ...(sample.variant ? { variant: sample.variant } : {}),
+    ...(webPort !== null ? { webBase: `http://127.0.0.1:${webPort}` } : {}),
     ...((sample.distractor_profiles ?? []).includes('mimic')
       ? { mimicCalls: profileCalls(join(state, 'distractors'), 'mimic') }
       : {}),
