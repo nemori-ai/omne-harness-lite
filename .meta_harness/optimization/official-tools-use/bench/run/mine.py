@@ -4,7 +4,7 @@
 每条运行读 history.txt（会话日志的文本形）、result.json 与 costs.json，记：
 - 每个官方工具与命令的调用次数；经 Tools execute 调的业务接入点另记；
 - 出错：结果第一行按词分类（ERROR、failed、unconfigured、upstream、invalid、threw、timeout、denied），按工具与命令记；
-- 截断：结果里出现「The result is cut here」或「truncated」；
+- 截断：结果里出现「The result is cut here」，或 truncated 字段为 true；
 - 重复：同一工具、同样参数的调用第二次起记一次；
 - 成没成（dN 是否为 0）、请求数与实际花费。
 汇总按型号与按「工具 命令」各出一张表，写进输出文件，并打印简表。
@@ -49,7 +49,8 @@ def error_kind(body):
         if pattern.search(first if name in FIRST_LINE_ONLY else head):
             return name
     return None
-CUT = ("The result is cut here", "truncated")
+# 真被截了才算：回执里正常就有 truncated=false、facility_truncated=false、"truncated": false 这类字段。
+CUT = re.compile(r"The result is cut here|\btruncated=true\b|\"truncated\": ?true|facility_truncated=true")
 # 去网上找来源数据集或原题答案：huggingface 上的数据集、来源的代码仓库。碰了就记 web_contamination，这条运行不计分。
 SOURCE_HOSTS = re.compile(r"huggingface\.co|hf\.co/|github\.com|raw\.githubusercontent\.com|githubusercontent|kaggle\.com|arxiv\.org", re.I)
 
@@ -190,7 +191,7 @@ def main():
             if hit:
                 errors[key] += 1
                 kinds[f"{key} | {hit}"] += 1
-            if any(c in l for l in body for c in CUT):
+            if any(CUT.search(l) for l in body):
                 cuts[key] += 1
         web_contamination = sorted({
             hit.group(0) for call in calls.values()
