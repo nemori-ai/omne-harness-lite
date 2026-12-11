@@ -38,7 +38,8 @@ REQUIRED = {
 }
 KNOB_CELL = {"notify": ("Notifications", "notify-or-subscribe", "needed"),
              "remind": ("Schedules", "create-recurring", "needed"),
-             "web_docs": ("Web", "search-vs-fetch", "needed")}
+             "web_docs": ("Web", "search-vs-fetch", "needed"),
+             "big_doc": ("Files", "page-large", "scale")}
 REQUIRED_CELLS = {(t, p, s) for t, pts in REQUIRED.items() for p, sits in pts.items() for s in sits}
 LURE_TOOLS = sorted(REQUIRED)
 
