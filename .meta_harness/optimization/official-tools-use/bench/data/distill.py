@@ -458,7 +458,7 @@ def dedicated_record(sample, verdict, candidates, verdicts):
         "oracle": sample.get("oracle"),
         "dag": [{"id": str(m["id"]), "cost": float(m["cost"])} for m in verdict.get("dag") or []],
         "variant": None, "labels": None, "labels_status": "not-applicable", "qa_labels": None,
-        "need": sample.get("need"), "need_qa": None, "need_cells": None,
+        "need": sample.get("need"), "need_qa": None, "need_cells": sample.get("cells"),  # 专属集的格由构造写定，不经标注
         "gold": sample.get("gold"), "gold_status": "generated",
         "provenance": {
             "origin": "constructed", "source": sample["source"],

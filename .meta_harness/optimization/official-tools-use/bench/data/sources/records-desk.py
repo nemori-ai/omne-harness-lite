@@ -83,6 +83,7 @@ def candidates():
                     "oracle": {"kind": "actions", "steps": made["oracle"]},
                     "gold": {"paths": [{"by": "generator", "steps": made["gold"]}]},
                     "need": made["need"],
+                    "cells": made["cells"],
                     "construction": {
                         "built": ("one non-resident MCP endpoint over a parameterized set of business records, with the "
                                   "rules document in the working directory; task: " + TASK[family]),

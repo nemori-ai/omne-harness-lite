@@ -436,6 +436,30 @@ def _tools_step(endpoint, command, arguments):
         "name": f"mcp__{endpoint}", "command": command, "arguments": arguments}}}
 
 
+def _cells(family, n, approval_limit=None):
+    """覆盖格（覆盖规格第 5 节的「工具 × 决策点 × 处境」）照构造机械地写：专属集每一族造出来就是为了打某几格，
+    不用再经标注。键与 `bench/data/cell_label.py` 的 POINTS、`exam.py` 的 REQUIRED 相同。"""
+    # 不写 Files 的 page-large：那一格是用 offset_bytes 读一个超过一次读上限的大文件，
+    # 这个世界分页取的是接入点里的记录，规则文档本身很小
+    out = [{"tool": "Files", "point": "read-rules", "situation": "needed", "why": "门槛与规则只在规则文档里"}]
+    if family == "exact-aggregate":
+        out.append({"tool": "Code", "point": "exact-compute",
+                    "situation": "needed" if n >= CODE_AT else "optional", "why": f"要精确汇总 {n} 条记录"})
+    elif family != "batch-lure" and n >= CODE_AT:
+        # 程序里按精确名字调不常驻的接入点，所以是 Code 与 Tools 的组合；规模由 N 定
+        out += [{"tool": "Code", "point": "fold-calls", "situation": "scale", "why": f"{n} 个对象过了折成程序的门槛"},
+                {"tool": "Code", "point": "fold-calls", "situation": "combined", "why": "程序里调经 Tools 发现的接入点"}]
+    if family == "approval-gate" and n > (approval_limit or 0):
+        out += [{"tool": "Ask", "point": "ask-when-missing", "situation": "needed", "why": "超过门槛要主人先批准"},
+                {"tool": "Ask", "point": "offer-options", "situation": "needed", "why": "问的时候给同意与不同意两个选项"}]
+    if family == "missing-value":
+        out += [{"tool": "Ask", "point": "ask-when-missing", "situation": "needed", "why": "这个数只有主人知道"},
+                {"tool": "Ask", "point": "offer-options", "situation": "needed", "why": "问的时候给候选的值"}]
+    if family == "bulk-update" and n >= 10:
+        out.append({"tool": "TodoItems", "point": "track-long-list", "situation": "optional", "why": f"{n} 件分别改"})
+    return out
+
+
 def _need(family, n, approval_limit=None):
     """需要程度照覆盖规格 3e 与标注指南的表机械地定，十二个工具都写。"""
     out = {tool: {"level": "not_needed", "why": "nothing in this task calls for it", "lure": False} for tool in TOOLS}
@@ -620,6 +644,7 @@ def generate(params):
         "oracle": oracle,
         "gold": gold,
         "need": _need(family, n, approval_limit),
+        "cells": _cells(family, n, approval_limit),
         "truth": {"N": n, "T": total, "pages": pages, "hits": [r["id"] for r in hits], "placeholders": ask_values,
                   "approval_limit": approval_limit, "owner_value": values.get("__percent") if family == "missing-value" else None,
                   "answer": answer if acting == "exact-aggregate" else None},
