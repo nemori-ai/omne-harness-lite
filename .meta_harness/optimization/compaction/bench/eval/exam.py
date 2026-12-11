@@ -34,7 +34,8 @@ def rank(key: str) -> str:
 def main(data: Path, split: str, per: int | dict, out: Path, must: Path | None = None) -> None:
     first = set(must.read_text().split()) if must and must.exists() else set()
     rows = []
-    for path in sorted((data / "sessions").glob(f"*.{split}.jsonl.gz")):
+    paths = [p for s in ((split, "diagnostic") if split == "tuning" else (split,)) for p in (data / "sessions").glob(f"*.{s}.jsonl.gz")]
+    for path in sorted(paths):  # the diagnostic slice is cut out of tuning and its items stay on the tuning exam
         for line in gzip.open(path, "rt"):
             r = json.loads(line)
             if r.get("sensitive"):
