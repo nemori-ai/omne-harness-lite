@@ -1,0 +1,135 @@
+"""给「需要程度」标注准备输入（标注指南的「需要程度」一节，覆盖规格第 7 节）。
+
+用法：python3 -I need_inputs.py <标注目录> <输出目录> [--world <世界>...] [--batch 20] [--ids <编号文件>]
+
+标注目录是 `label_inputs.py` 写过的那个（`labeling/`）：按世界读 `inputs-<世界>.jsonl`、`world-<世界>.json`
+与 `workspaces/<编号>/`。按世界分批写出：
+  <输出目录>/<世界>/batch-N.world.md  这个世界的业务接入点、每个业务工具，与这一批里不止一条样本有的工作目录文档（写一次）
+  <输出目录>/<世界>/batch-N.md   这一批每条样本：交代、用户场景、工作目录的文件与规则文档正文
+  <输出目录>/<世界>/batch-N.ids  这一批的编号，一行一个
+**金标准路径不写进去**：需要程度按「一个能干的 agent 从起点把这件事做好」判，不按金标准判（指南）。
+"""
+
+import argparse
+import collections
+import json
+import pathlib
+
+DOC_BYTES = 6000
+UNIQUE_DOC_BYTES = 1200  # 只有一条样本有的文档：开头够看出它定了哪些规则；共用的写全文
+DOC_SUFFIXES = (".md", ".txt", ".rst")
+
+
+def read_jsonl(path):
+    return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+
+def world_page(world, described, shared):
+    out = [f"# 业务系统：{world}", "",
+           "agent 不知道这些工具叫什么，要先用 `Tools` 的 `search` 找到接入点，再用 `execute` 调。", ""]
+    for endpoint, spec in described.items():
+        out.append(f"## `{spec['name_in_harness']}`")
+        out.append(spec.get("purpose", ""))
+        out.append("")
+        for tool in spec["tools"]:
+            fields = list((tool.get("parameters") or {}).get("properties", {}))
+            out.append(f"- `{tool['name']}({', '.join(fields)})` — {(tool.get('description') or '').strip().splitlines()[0] if tool.get('description') else ''}")
+        out.append("")
+    if shared:
+        out.append("# 不止一条样本有的工作目录文档")
+        out.append("")
+        out.append("下面这些文件在这一批的几条样本里一字不差。各条样本只列文件名并指到这里的编号，正文看这里。")
+        out.append("")
+        for (name, text), key in sorted(shared.items(), key=lambda item: item[1]):
+            out.append(f"<details><summary>{key}　{name}（{len(text.encode())} 字节）</summary>\n\n```\n{cut_to(text)}\n```\n\n</details>")
+            out.append("")
+    return "\n".join(out)
+
+
+def cut_to(text, limit=DOC_BYTES):
+    return text if len(text) <= limit else f"{text[:limit]}\n…（这个文件还有 {len(text) - limit} 字节没显示）"
+
+
+def docs_of(row):
+    out = {}
+    for name in row["workspace"].get("files") or []:
+        path = pathlib.Path(row["workspace"]["path"]) / name
+        if path.exists() and path.suffix.lower() in DOC_SUFFIXES:
+            out[name] = path.read_text(encoding="utf-8", errors="replace")
+    return out
+
+
+def shared_docs(rows):
+    """不止一条样本有、内容一字不差的文档：按内容写一次，省得一批里重复十几遍。键是 (文件名, 内容)。"""
+    seen = collections.Counter()
+    for row in rows:
+        seen.update(docs_of(row).items())
+    return {key: f"doc-{number}" for number, key in enumerate(sorted(k for k, n in seen.items() if n > 1), 1)}
+
+
+def sample_page(row, index, shared):
+    task = row["task"]
+    request = (task.get("request") or {}).get("text")
+    workspace = pathlib.Path(row["workspace"]["path"])
+    out = [f"## {index}. `{row['id']}`", "",
+           f"- 语言：{row['language']}　领域：{row['domain']} / {row.get('subdomain', '')}",
+           f"- 工作目录里有 {row['workspace']['file_count']} 个文件"]
+    out.append("")
+    if request:
+        out.append("**用户的第一句话**"); out.append(""); out.append("> " + request.replace("\n", "\n> ")); out.append("")
+    if task.get("user_scenario"):
+        out.append("**用户的情景（对话型来源，模拟用户照它答话）**"); out.append("")
+        out.append("```"); out.append(json.dumps(task["user_scenario"], ensure_ascii=False, indent=1)[:4000]); out.append("```"); out.append("")
+    files = row["workspace"].get("files") or []
+    if files:
+        out.append("**工作目录**"); out.append("")
+        here = docs_of(row)
+        for name in files:
+            path = workspace / name
+            size = path.stat().st_size if path.exists() else 0
+            key = shared.get((name, here.get(name)))
+            out.append(f"- `{name}`（{size} 字节）" + (f"，正文见 world.md 的 {key}" if key else ""))
+        out.append("")
+        for name, text in here.items():
+            if (name, text) in shared:
+                continue
+            out.append(f"<details><summary>{name}</summary>\n\n```\n{cut_to(text, UNIQUE_DOC_BYTES)}\n```\n\n</details>")
+            out.append("")
+    return "\n".join(out)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("labeling", type=pathlib.Path)
+    ap.add_argument("out", type=pathlib.Path)
+    ap.add_argument("--world", action="append", default=[])
+    ap.add_argument("--batch", type=int, default=20)
+    ap.add_argument("--ids", type=pathlib.Path)
+    args = ap.parse_args()
+    wanted = set(args.ids.read_text().split()) if args.ids else None
+    written = []
+    for inputs_path in sorted(args.labeling.glob("*/inputs-*.jsonl")):
+        world = inputs_path.name[len("inputs-"):-len(".jsonl")]
+        if args.world and world not in args.world:
+            continue
+        rows = [r for r in read_jsonl(inputs_path) if wanted is None or r["id"] in wanted]
+        if not rows:
+            continue
+        described = json.loads((inputs_path.parent / f"world-{world}.json").read_text(encoding="utf-8"))
+        folder = args.out / world
+        folder.mkdir(parents=True, exist_ok=True)
+        for number, start in enumerate(range(0, len(rows), args.batch), 1):
+            batch = rows[start:start + args.batch]
+            shared = shared_docs(batch)
+            pages = [sample_page(row, index, shared) for index, row in enumerate(batch, 1)]
+            (folder / f"batch-{number}.md").write_text(
+                f"# {world} 第 {number} 批：{len(batch)} 条\n\n" + "\n".join(pages), encoding="utf-8")
+            (folder / f"batch-{number}.ids").write_text("\n".join(r["id"] for r in batch) + "\n", encoding="utf-8")
+            (folder / f"batch-{number}.world.md").write_text(world_page(world, described, shared), encoding="utf-8")
+            written.append({"world": world, "batch": number, "rows": len(batch)})
+    print(json.dumps({"batches": len(written), "rows": sum(b["rows"] for b in written),
+                      "worlds": sorted({b["world"] for b in written})}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
