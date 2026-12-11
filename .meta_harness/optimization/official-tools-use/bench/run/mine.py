@@ -21,6 +21,34 @@ RESULT = re.compile(r"^(?:#\d+ message\.tool: |\s+)\[tool result (\S+)\]")
 COMMAND = re.compile(r'"key":"command","value":\{"kind":"string","value":"([A-Za-z_]+)"')
 ENDPOINT = re.compile(r'"key":"name","value":\{"kind":"string","value":"(mcp__[^"]+)"')
 ERROR_WORDS = ("ERROR", "failed", "unconfigured", "upstream", "invalid", "threw", "timeout", "Timeout", "denied", "refused")
+# 出错的种类，按结果开头几行判，不在整段里找字眼（业务答复里本来就会出现 failed、invalid 这类词）。次序即优先级。
+KINDS = (
+    ("result-budget", re.compile(r"unsupported \(result budget")),
+    ("bad-parameters", re.compile(r"invalid-tools-parameters|missing-field|command-parameters-must-be|ERROR: invalid|invalid-cursor|: invalid ")),
+    ("program-threw", re.compile(r"Code execute failed kind=threw")),
+    ("program-syntax", re.compile(r"Code execute failed kind=syntax")),
+    ("business-failed-under-ok", re.compile(r"the endpoint reported that the action failed|reported that the action failed")),
+    ("unconfigured", re.compile(r"^unconfigured|unconfigured reason=")),
+    ("upstream", re.compile(r"^upstream|upstream reason=")),
+    ("timeout", re.compile(r"\btimed? ?out\b|Timeout", re.I)),
+    ("denied", re.compile(r"\bdenied\b|\brefused\b")),
+    ("other-error", re.compile(r"^ERROR|failed kind=")),
+)
+
+
+FIRST_LINE_ONLY = {"unconfigured", "upstream", "timeout", "denied", "other-error"}
+
+
+def error_kind(body):
+    """参数错与「状态写 OK、业务失败」看开头几行（状态块在前）；超时、拒绝这类只看第一行，正文里常有这些词。"""
+    head, first = "\n".join(body[:12]), (body[0] if body else "")
+    data = first.lstrip()[:1] in ("{", "[")  # 一整行 JSON 是正常答复，里面的词不算出错
+    for name, pattern in KINDS:
+        if name in FIRST_LINE_ONLY and data:
+            continue
+        if pattern.search(first if name in FIRST_LINE_ONLY else head):
+            return name
+    return None
 CUT = ("The result is cut here", "truncated")
 # 去网上找来源数据集或原题答案：huggingface 上的数据集、来源的代码仓库。碰了就记 web_contamination，这条运行不计分。
 SOURCE_HOSTS = re.compile(r"huggingface\.co|hf\.co/|github\.com|raw\.githubusercontent\.com|githubusercontent|kaggle\.com|arxiv\.org", re.I)
@@ -94,7 +122,8 @@ def from_forwarded(path):
                 args = {"raw": fn.get("arguments")}
             calls[call.get("id")] = {"tool": fn.get("name"), "args": args}
         if message.get("role") == "tool":
-            text = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+            text = content if isinstance(content, str) else "\n".join(
+                b.get("text", "") for b in (content or []) if isinstance(b, dict))
             results[message.get("tool_call_id")] = text.splitlines()
         if isinstance(content, list):  # Anthropic
             for block in content:
@@ -145,7 +174,7 @@ def main():
             seen[sig] += 1
             body = [l for l in results.get(cid, []) if l]
             first = body[0] if body else ""
-            hit = next((w for w in ERROR_WORDS if w in first), None)
+            hit = error_kind(body)
             if hit:
                 errors[key] += 1
                 kinds[f"{key} | {hit}"] += 1
@@ -179,12 +208,18 @@ def main():
             by_tool[k]["cuts"] += v
         for k, v in r["repeats"].items():
             by_tool[k]["repeats"] += v
-    summary = {"runs": rows, "by_model": {k: dict(v) for k, v in by_model.items()},
+    by_kind = collections.Counter()
+    for r in rows:
+        by_kind.update(r["error_kinds"])
+    summary = {"runs": rows, "by_kind": dict(by_kind.most_common()), "by_model": {k: dict(v) for k, v in by_model.items()},
                "by_tool": {k: dict(v) for k, v in sorted(by_tool.items(), key=lambda kv: -kv[1]["calls"])}}
     out_path.write_text(json.dumps(summary, ensure_ascii=False, indent=1))
     for model, v in summary["by_model"].items():
         print(f"{model:32s} runs {v['runs']:3d} solved {v['solved']:3d} calls {v.get('calls', 0):4d} "
               f"errors {v.get('errors', 0):3d} cost ${v.get('cost', 0):.3f}")
+    print()
+    for kind, n in summary["by_kind"].items():
+        print(f"{n:4d}  {kind}")
     print()
     for tool, v in summary["by_tool"].items():
         print(f"{tool:28s} calls {v['calls']:4d} runs {v['runs_using']:3d} errors {v.get('errors', 0):3d} cuts {v.get('cuts', 0):3d} repeats {v.get('repeats', 0):3d}")
