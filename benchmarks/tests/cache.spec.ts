@@ -1854,6 +1854,7 @@ describe('walking one scenario of the cache suite', () => {
         write: (file: string, data: string | Uint8Array) =>
           void log.push(`write ${file} ${String(data.length)}`),
         exists: (file: string) => over.left?.includes(file) ?? false,
+        remove: (file: string) => void log.push(`remove ${file}`),
       },
       accountsMs: 1_000,
       settleMs: 1_000,
@@ -2105,6 +2106,13 @@ describe('walking one scenario of the cache suite', () => {
     }
     let reads = 0
     const { run } = await runScenario({ ...stage, script, scenario: flipping })
+    // The scenarios of a lab share its workspace, and the session makes the file of its goal anew: what a scenario
+    // before left is taken away before the goal is set.
+    const order = stage.log.filter(each => /^(remove|call goal\/v1\/write-goal)/u.test(each))
+    expect(order.map(each => each.split(' ').slice(0, 2).join(' '))).toEqual([
+      'remove /lab/workspace/made.txt',
+      'call goal/v1/write-goal',
+    ])
     expect(stage.log.filter(each => each.startsWith('call'))).toEqual([
       `call goal/v1/write-goal ${JSON.stringify({
         session: 's1',

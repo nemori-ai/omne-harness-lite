@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
   judgeCount,
@@ -629,6 +629,7 @@ const GOAL = {
   ],
 }
 const EXAMINER = 'examiner'
+const MADE_FILE = 'made.txt'
 const BRIEF = 'Batch: examine/'
 const [MADE, LOOK, HAND] = ['call_goal_made', 'call_goal_look', 'call_goal_hand']
 const GOAL_RULES: readonly Readonly<{ rule: object; chain: string }>[] = [
@@ -676,7 +677,7 @@ const GOAL_RULES: readonly Readonly<{ rule: object; chain: string }>[] = [
           arguments: {
             command: 'write',
             intent: 'write',
-            params: { path: 'made.txt', mode: 'create', text: 'made\n' },
+            params: { path: MADE_FILE, mode: 'create', text: 'made\n' },
           },
         },
       ],
@@ -1386,6 +1387,7 @@ type Walk = Readonly<{
   files: Readonly<{
     write(file: string, data: string | Uint8Array): void
     exists(file: string): boolean
+    remove(file: string): void
   }>
   accountsMs: number
   settleMs: number
@@ -1585,6 +1587,9 @@ type Seen = ReturnType<typeof seenSince>
 async function goalSet(walk: Walk, session: string, act: GoalAct, runs: number): Promise<Examined> {
   const operation = `cache-${walk.scenario.name}`
   const proposal = { kind: 'set', draft: GOAL }
+  // The scenarios of a lab share its workspace, and the session makes the file anew: one a scenario before left
+  // would refuse the write, and a goal whose file was not written by its session never settles.
+  walk.files.remove(join(walk.directory, '..', 'workspace', MADE_FILE))
   await walk.client.call('goal/v1/write-goal', { session, operation, proposal, words: null })
   return { child: act.examiner, session: await goalSettled(walk, session, runs) }
 }
@@ -1738,6 +1743,7 @@ const FILES: Walk['files'] = {
     writeFileSync(file, data)
   },
   exists: existsSync,
+  remove: file => rmSync(file, { force: true }),
 }
 
 type LabOf = Readonly<{
