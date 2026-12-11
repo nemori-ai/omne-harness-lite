@@ -13,11 +13,14 @@ shipped planner (anchor_plan.ts), given per-message token estimates scaled to th
 request follows the default provider: first the main loop's request with the instruction appended (same
 prefix, so the cache reads it), then, if that attempt fails, only the material not retained with tool
 texts cut to 64 KiB; three attempts at most. The compacted history must stay under 15% of W (invariant 5);
-it is recorded, not enforced, because the anchor predates that line.
+it is recorded, not enforced, because the anchor predates that line. Its size is measured, not estimated: the
+answering request's input tokens minus the no-history branch's (`compacted_tokens`), so retained messages,
+quoted fragments and the summary count as the answering model reads them.
 """
 
 from __future__ import annotations
 
+import functools
 import gzip
 import json
 import re
@@ -32,38 +35,28 @@ import orclient  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[4]
-SUMMARY_INSTRUCTION = ("Summarize the conversation so far for a later request. Keep the user goals, decisions, "
-                       "facts, file names and open questions. Do not invent anything that is not in the material.")
-RETAIN_PERCENT = 16
-TOOL_TEXT_BYTES = 65536
-SUMMARY_ATTEMPTS = 3
 LINE = 0.15
 SHORT = 8000
 PROVIDER = REPO / "packages/context/context-compaction/src"
 
 
-def check_anchor() -> None:
-    """The anchor's constants copied above must equal the shipped provider's; stop when they drift."""
+@functools.cache
+def provider() -> dict:
+    """The summary task's instruction and settings, read from the provider in this checkout (the anchor or a
+    candidate), so a candidate that changes them is run as written. The planner is the checkout's own code
+    (anchor_plan.ts). A candidate that changes how the summary is made beyond these (more calls, another
+    request shape) changes compact() as well."""
     prep = (PROVIDER / "default-preparation.ts").read_text()
-    text = "".join(re.findall(r"'([^']*)'", prep.split("const instructionText =", 1)[1].split("\n\n", 1)[0]))
     conf = (PROVIDER / "default-configuration.ts").read_text()
-    found = {k: int(re.search(rf"{k}: (\d+)", conf).group(1)) for k in ("retainPercent", "maxToolTextBytes", "summaryAttempts")}
-    want = {"retainPercent": RETAIN_PERCENT, "maxToolTextBytes": TOOL_TEXT_BYTES, "summaryAttempts": SUMMARY_ATTEMPTS}
-    if text != SUMMARY_INSTRUCTION or found != want or "trimToolText: true" not in conf:
-        sys.exit(f"anchor drifted from {PROVIDER}: instruction equal={text == SUMMARY_INSTRUCTION}, constants {found} vs {want}")
-ASK = ("Pause the current work for a moment. Answer the questions below about this session, using only what you know "
-       "from the session itself. If you do not know an answer, write \"unknown\"; do not guess. Keep each answer short. "
-       "Return only a JSON object that maps each question id to its answer.\n\n")
-
-JUDGE_DEFAULT = "openai/gpt-6.1-terra"
-JUDGE_FOR_OPENAI = "anthropic/claude-sonnet-5.5"
-JUDGE = """You grade answers to questions about a recorded session against reference answers.
-For each item, output 1 if the candidate answer states the essential facts of the reference (wording, order,
-language and extra correct detail do not matter; a missing secondary detail is acceptable), and 0 if it is
-wrong, contradicts the reference, omits the essential fact, is "unknown", or is empty.
-Return only JSON: {"<id>": 0 or 1, ...}.
-
-"""
+    try:
+        text = "".join(re.findall(r"'([^']*)'", prep.split("const instructionText =", 1)[1].split("\n\n", 1)[0]))
+        found = {k: int(re.search(rf"{k}: (\d+)", conf).group(1)) for k in ("maxToolTextBytes", "summaryAttempts")}
+        found["trimToolText"] = re.search(r"trimToolText: (true|false)", conf).group(1) == "true"
+    except (IndexError, AttributeError):
+        sys.exit(f"cannot read the summary instruction or settings from {PROVIDER}; update provider() to the new layout")
+    if not text:
+        sys.exit(f"empty summary instruction in {PROVIDER / 'default-preparation.ts'}")
+    return {"instruction": text, **found}
 
 
 def family(model: str) -> str:
@@ -77,6 +70,13 @@ TESTED = ["anthropic/claude-opus-5.5", "openai/gpt-6.2-sol", "moonshotai/kimi-k3
 def params(model: str) -> dict:
     """The seven tested models run at high effort (optimization/AGENTS.md); the panel and helpers at low."""
     return {"reasoning": {"effort": "high" if model in TESTED else "low"}}
+
+
+def compacted_tokens(branch: dict, none: dict) -> int | None:
+    """The compacted history as the answering model reads it: this branch's input minus the no-history input."""
+    if not branch.get("prompt") or not none.get("prompt"):
+        return None
+    return branch["prompt"] - none["prompt"]
 
 
 def split_system(task: dict) -> tuple[list[dict], list[dict]]:
@@ -94,6 +94,13 @@ def pairs(history: list[dict]) -> list[tuple[int, int]]:
         if m["role"] == "tool" and m.get("tool_call_id") in where:
             out.append((where[m["tool_call_id"]], i))
     return out
+
+
+def shape(history: list[dict]) -> dict:
+    """Roles and call ids per message, for the product's compaction judge in anchor_plan.ts."""
+    return {"roles": [m["role"] for m in history],
+            "calls": [[c["id"] for c in m.get("tool_calls") or []] for m in history],
+            "results": [m.get("tool_call_id") if m["role"] == "tool" else None for m in history]}
 
 
 def ask_message(task: dict) -> dict:
@@ -180,8 +187,9 @@ def plan(tasks_tokens: list[dict]) -> dict:
 def trimmed(messages: list[dict]) -> list[dict]:
     out = []
     for m in messages:
-        if m["role"] == "tool" and isinstance(m.get("content"), str) and len(m["content"].encode()) > TOOL_TEXT_BYTES:
-            m = dict(m, content=m["content"].encode()[:TOOL_TEXT_BYTES].decode(errors="ignore"))
+        limit = provider()["maxToolTextBytes"]
+        if provider()["trimToolText"] and m["role"] == "tool" and isinstance(m.get("content"), str) and len(m["content"].encode()) > limit:
+            m = dict(m, content=m["content"].encode()[:limit].decode(errors="ignore"))
         out.append(m)
     return out
 
@@ -239,11 +247,12 @@ def compact(runs: Path, model: str, task: dict, system: list[dict], history: lis
     """
     keep = set(retained)
     attempts, material = [], False
-    for attempt in range(1, SUMMARY_ATTEMPTS + 1):
+    instruction = {"role": "user", "content": provider()["instruction"]}
+    for attempt in range(1, provider()["summaryAttempts"] + 1):
         if not material:
-            messages, cache_at, shape = history + [{"role": "user", "content": SUMMARY_INSTRUCTION}], len(history) - 1, "original"
+            messages, cache_at, shape = history + [instruction], len(history) - 1, "original"
         else:
-            messages = trimmed([m for i, m in enumerate(history) if i not in keep]) + [{"role": "user", "content": SUMMARY_INSTRUCTION}]
+            messages = trimmed([m for i, m in enumerate(history) if i not in keep]) + [instruction]
             cache_at, shape = None, "material"
         reply = orclient.call(runs, "summary", body(model, system, messages, task["tools"], cache_at, 32000), f"{replica}#{attempt}")
         info = {"shape": shape, "ok": False, "error": reply["error"], "finish": reply["finish"],
@@ -292,7 +301,7 @@ def run_unit(runs: Path, model: str, task: dict, branches: list[str]) -> dict:
         return record
     if not any(b.startswith(("tail", "anchor")) for b in branches):
         return record
-    planned = plan([{"id": task["id"], "window": window, "tokens": tokens, "pairs": pairs(history)}])[task["id"]]
+    planned = plan([{"id": task["id"], "window": window, "tokens": tokens, "pairs": pairs(history), **shape(history)}])[task["id"]]
     retained = planned.get("retained") or []
     record["plan"] = {"kind": planned["kind"], "retained": len(retained), "retained_tokens": sum(tokens[i] for i in retained),
                       "retained_idx": retained, "offset": len(system)}
@@ -313,9 +322,10 @@ def run_unit(runs: Path, model: str, task: dict, branches: list[str]) -> dict:
         view = kept + [{"role": "user", "content": made["summary"]}]
         result = answer(runs, model, task, system, view, replica, None)
         summary_tokens = next(a["completion"] for a in reversed(made["attempts"]) if a["ok"]) or 0
-        history_tokens = record["plan"]["retained_tokens"] + summary_tokens
-        result.update(attempts=made["attempts"], summary=made["summary"], summary_tokens=summary_tokens, history_tokens=history_tokens,
-                      rate=round(history_tokens / window, 4), under_line=history_tokens < LINE * window)
+        result.update(attempts=made["attempts"], summary=made["summary"], summary_tokens=summary_tokens)
+        history_tokens = compacted_tokens(result, none)
+        if history_tokens is not None:
+            result.update(history_tokens=history_tokens, rate=round(history_tokens / window, 4), under_line=history_tokens < LINE * window)
         record["branches"][branch] = result
     return record
 
@@ -356,7 +366,7 @@ def _safe(runs: Path, model: str, task: dict, branches: list[str]) -> dict:
 
 
 if __name__ == "__main__":
-    check_anchor()
+    provider()
     tasks_path, probes_path, runs, out, models, branches = sys.argv[1:7]
     tasks = load(Path(tasks_path), Path(probes_path))
     if len(sys.argv) > 7:

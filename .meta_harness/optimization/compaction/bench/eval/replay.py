@@ -148,7 +148,7 @@ def main(results: Path, screen: Path, tasks_path: Path, generated: Path, out: Pa
         probes = kept[r["id"]]
         answers = [p["answer"] for p in task["probes"] if p["id"] in probes]
         history, preamble = texts[r["id"]]
-        u = unit_readings(history, set(plan["retained_idx"]), an["summary"], answers, r["h"], an.get("history_tokens") or 0, preamble)
+        u = unit_readings(history, set(plan["retained_idx"]), an["summary"], answers, r["h"], stage1.compacted_tokens(an, r["branches"].get("none", {})) or 0, preamble)
         f, a = r["branches"]["full"]["scores"], an.get("scores", {})
         right = [p for p in probes if f.get(p)]
         u["fidelity"] = sum(a.get(p, 0) for p in right) / len(right) if right else None

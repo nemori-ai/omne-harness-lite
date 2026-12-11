@@ -9,7 +9,7 @@ Unit: one item on one model. Its score on a branch is the share of its kept prob
   aa_discord         share of probes where anchor and anchor@aa disagree (A/A noise, C42)
   tail_discord       share of probes where anchor and tail disagree (pi_d against the stand-in candidate)
   sd_aa, sd_tail     standard deviation of the per-unit score difference anchor - other
-  rate, under_line   compacted history / W, and the share under 15% of W (invariant 5; diagnostic)
+  rate, under_line   measured compacted history / W, and the share under 15% of W (invariant 5; diagnostic)
   summary_s, summary_cost  latency and cost of the compaction (all attempts), fallback = share needing attempt 2+
   failed             share of units whose compaction produced no summary
   readable           stage 0: share of kept generated probes whose evidence the compacted view still holds verbatim
@@ -95,8 +95,9 @@ def main(results: Path, screen: Path, tasks: Path, generated: Path, out: Path, i
             u["tail_discord"] = sum(a.get(p, 0) != t.get(p, 0) for p in probes) / len(probes)
             u["d_tail"] = u["anchor"] - u["tail"]
         an = b.get("anchor", {})
-        if "rate" in an:
-            u["rate"], u["under_line"] = an["rate"], 1.0 if an["under_line"] else 0.0
+        tokens = stage1.compacted_tokens(an, b.get("none", {})) if an.get("summary") is not None else None
+        if tokens is not None and r.get("window"):
+            u["rate"], u["under_line"] = tokens / r["window"], 1.0 if tokens < stage1.LINE * r["window"] else 0.0
         if an.get("attempts"):
             u["summary_s"] = sum(x.get("elapsed") or 0 for x in an["attempts"])
             u["summary_cost"] = sum(x.get("cost") or 0 for x in an["attempts"])
