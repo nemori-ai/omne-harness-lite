@@ -17,7 +17,7 @@
 | 查验配置（`examiner`） | 保持 `examiner@anthropic/claude-haiku-5.5` 现行定义，并已将查验提示词同步为从 `<block key="session.recent-tool-calls">` 直接读取调用编号（第 3 轮候选改写在调优集上令不敢认从 `3/322` 涨到 `63/322`，已撤回） | `bench examine` 在调优集（14 成品）、留出集（21 成品）与 OOD 新鲜集（7 成品）验证 |
 | 策略与执行环（`policy` + 激活态环） | 未写预算时的缺省轮数保持 50（带 `good-enough` 底线时由 `GOAL_USAGE` 显式收敛为 2–3 轮），缺省查验次数 3，停滞上限 9 次（[#2233](https://github.com/nemori-ai/omne-harness-lite/issues/2233)）；有人值守会话一旦激活目标，执行环即切到 `unattendedLoopGraph` 并关掉主动向人提问的 `Ask`，但人随时还能发消息或点右侧面板暂停、修改、取消 | 切片 04、05 系统根治、不变式 GL-18 与第 4 轮联合验证 |
 
-产品规则以 [Goal 的规格](../../../../packages/goal/SPEC.md)、[Model 的规格](../../../../packages/model/SPEC.md)、[Session 的规格](../../../../packages/session/SPEC.md)与 [Schedule 的规格](../../../../packages/schedule/SPEC.md)为准。完整评测设计与结果表见三篇课题论文：[让智能体自己跑完目标：修通道，别喂单栈提示词模板](../papers/harness-engineering-over-prompt-templates/README.md)、[任务世界投影与四模块闭环联合优化](../papers/closed-loop-goal-optimization/README.md)、[单处变异的判定评测](../papers/single-mutation-bench/README.md)。
+产品规则以 [Goal 的规格](../../../../packages/goal/SPEC.md)、[Model 的规格](../../../../packages/model/SPEC.md)、[Session 的规格](../../../../packages/session/SPEC.md)与 [Schedule 的规格](../../../../packages/schedule/SPEC.md)为准。完整评测设计与结果表见三篇课题论文：[让智能体自己跑完目标：修通道、去单栈字面量与源码状态机跳鞍部](../papers/harness-engineering-over-prompt-templates/README.md)、[任务世界投影与四模块闭环联合优化](../papers/closed-loop-goal-optimization/README.md)、[单处变异的判定评测](../papers/single-mutation-bench/README.md)。
 
 ## 核心实测读数
 
