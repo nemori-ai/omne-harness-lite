@@ -1445,7 +1445,7 @@ TAC_RUNS = ("20241217_OpenHands-0.14.2-gemini-1.5-pro", "20241217_OpenHands-0.14
             "20250510_OpenHands-0.28.1-sonnet-20250219", "20250614_OpenHands-Versa-claude-3.7-sonnet", "20250614_OpenHands-Versa-claude-sonnet-4",
             "20250729_OpenHands-0.28.1-claude37-deepseekv3", "20250729_OpenHands-0.28.1-claude37-gpt4o", "20251013_MUSE-gemini-2.5-flash",
             "20251110_TTE-MatrixAgent-Deepseek-V3.2")
-TAC_KIND = {"admin": ("office", "admin"), "hr": ("office", "hr"), "pm": ("office", "project-management"),
+TAC_KIND = {"admin": ("office", "admin"), "hr": ("office", "hr"), "pm": ("product-ops", "project-management"),
             "finance": ("finance", "finance-work"), "ds": ("data-analysis", "data-science")}
 OH_SKIP = {"agent_state_changed", "null", "recall", "system"}
 

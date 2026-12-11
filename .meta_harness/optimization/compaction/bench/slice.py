@@ -10,7 +10,11 @@ prescreen, with their verdicts), `difficulty.jsonl` (per item: the panel's level
 many times before the cut, such as the variance pilot's: they may only be tuning). Each item gains `sensitive`,
 `difficulty`, `difficulty_panel`, `user_category` and `exam_probes`.
 
-Slices are cut by family, stratified by scenario x language x difficulty, with a fixed seed: in each
+A cut is final: `labels/splits.json` (item id to tuning or holdout) is read first, and a family with an item in it
+keeps that split, so relabelling a scenario or adding items never moves an item between slices (protocol 4.4: a use
+only ever moves from holdout to tuning). The file is written back after each cut.
+
+New families are cut by family, stratified by scenario x language x difficulty, with a fixed seed: in each
 stratum the families are ordered by sha256(seed, family). Items whose task statements are near duplicates (5-gram
 Jaccard of the user turns, without the source's shared template, at least NEAR) are joined into one family first, so they never straddle
 slices. Each stratum's holdout count is its share rounded with a seeded offset, filled in hash order from
@@ -106,8 +110,15 @@ def main(data: Path) -> None:
         strata[(head["scenario"], head["language"], head["difficulty"])].append(fam)
     looked = set((labels / "looked-at.txt").read_text().split()) if (labels / "looked-at.txt").exists() else set()
     pinned = {joined[r["family"]] for r in rows if r["id"] in looked}
+    cut = json.loads((labels / "splits.json").read_text()) if (labels / "splits.json").exists() else {}
     split_of = {}
+    for r in rows:
+        if r["id"] in cut:
+            fam = joined[r["family"]]
+            if split_of.setdefault(fam, cut[r["id"]]) != cut[r["id"]]:
+                sys.exit(f"family {fam} has items cut into both slices")
     for key, fams in sorted(strata.items()):
+        fams = [f for f in fams if f not in split_of]
         fams.sort(key=rank)
         offset = int(rank("|".join(key))[:8], 16) / 16 ** 8
         target = int(len(fams) * HOLDOUT_SHARE + offset)  # the stratum's holdout count, rounded by a seeded offset
@@ -117,11 +128,13 @@ def main(data: Path) -> None:
         for f in free[:target]:
             split_of[f] = "holdout"
     for r in rows:
-        r["split"] = split_of[joined[r["family"]]]
+        r["split"] = cut[r["id"]] = split_of[joined[r["family"]]]
         if r["id"] in diagnostic:
             if r["split"] != "tuning":
                 sys.exit(f"diagnostic item {r['id']} is not in tuning")
             r["split"] = "diagnostic"
+    present = {r["id"] for r in rows}
+    (labels / "splits.json").write_text(json.dumps({i: cut[i] for i in sorted(cut) if i in present}, indent=0) + "\n")
     for old in (data / "sessions").glob("*.jsonl.gz"):
         old.unlink()
     record = json.loads((data / "sources.json").read_text())
@@ -140,7 +153,7 @@ def main(data: Path) -> None:
     for source, s in record["sources"].items():
         s["files"] = dict(sorted(files[source].items()))
     counts = collections.Counter((g[0], s) for (g, s) in [((r["scenario"],), split) for (src, split), grp in groups.items() for r in grp])
-    record["slicing"] = {"seed": SEED, "holdout_share": HOLDOUT_SHARE, "near_duplicate_jaccard": NEAR, "strata": "scenario x language x difficulty",
+    record["slicing"] = {"seed": SEED, "holdout_share": HOLDOUT_SHARE, "near_duplicate_jaccard": NEAR, "strata": "scenario x language x difficulty", "kept_from_previous_cut": "labels/splits.json",
                          "joined_families": sum(1 for f, rep in joined.items() if f != rep), "diagnostic": len(diagnostic), "looked_at": len(looked),
                          "by_split": dict(collections.Counter(s for (_, s), grp in groups.items() for _ in grp)),
                          "by_scenario_and_split": {f"{k[0][0]}/{k[1]}": v for k, v in sorted(counts.items())},
