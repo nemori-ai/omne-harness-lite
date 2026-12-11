@@ -472,6 +472,7 @@ export interface ModelInstanceHost<P> {
   schedule(
     input: Readonly<{ tenant: TenantId; call: ModelCallId; notBefore?: string }>,
   ): Reply<Readonly<{ queued: true }>>
+  unschedule?(input: Readonly<{ tenant: TenantId; call: ModelCallId }>): void
   publish(input: ExecutionRef, handle: ModelHandle<P>): Reply<Publication>
   withdraw(input: Publication): Reply<Readonly<{ removed: boolean }>>
   directory: ModelInstanceDirectory<P>

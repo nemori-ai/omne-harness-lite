@@ -101,20 +101,23 @@ async function driveOnce(
   }
 }
 
-type WakeQueue = Readonly<{ wakes: Map<string, Wake>; owed: Set<string>; stop: AbortSignal }>
+type WakeQueue = Readonly<{ wakes: Map<string, Wake>; stop: AbortSignal }>
 
 function createLaterWakes(
   { clock, settings }: Pick<HostInput, 'clock' | 'settings'>,
-  { wakes, owed, stop }: WakeQueue,
+  { wakes, stop }: WakeQueue,
   pump: () => void,
 ) {
+  const owed = new Set<string>()
+  const asked = new Map<string, AbortController>()
   const afterPause = () => new Date(Date.parse(clock.now()) + settings.scanIntervalMs).toISOString()
-  return async function wakeLater(key: string, target: Wake, at = afterPause()): Promise<void> {
+  async function wake(key: string, target: Wake, at = afterPause(), taken?: AbortSignal) {
     if (owed.has(key)) return
     owed.add(key)
+    const ends = taken === undefined ? stop : AbortSignal.any([stop, taken])
     try {
       for (let instant = at; ; instant = afterPause()) {
-        const waited = await clock.waitUntil(instant, stop)
+        const waited = await clock.waitUntil(instant, ends)
         if (waited !== 'elapsed') return
         if (wakes.has(key) || wakes.size < settings.wakeCapacity) break
       }
@@ -125,12 +128,25 @@ function createLaterWakes(
     }
     pump()
   }
+  return {
+    wake,
+    owes: (key: string): boolean => owed.has(key),
+    ask(key: string, target: Wake, at: string): void {
+      const taken = new AbortController()
+      asked.set(key, taken)
+      void wake(key, target, at, taken.signal).finally(() => {
+        if (asked.get(key) === taken) asked.delete(key)
+      })
+    },
+    forget(key: string | undefined): void {
+      if (key !== undefined) asked.get(key)?.abort()
+    },
+  }
 }
 
 function createLocalDriverHost(input: HostInput): LocalDriverHost {
   const { settings, clock, report } = input
   const wakes = new Map<string, Wake>()
-  const owed = new Set<string>()
   const running = new Map<string, Promise<void>>()
   const routes = new Map<string, { publication: Publication; handle: ModelHandle<unknown> }>()
   const stopDrives = new AbortController()
@@ -140,12 +156,12 @@ function createLocalDriverHost(input: HostInput): LocalDriverHost {
   const drive = (driver: ModelDriver<unknown>, target: Wake) =>
     driveOnce(input, stopDrives.signal, driver, target)
 
-  const wakeLater = createLaterWakes(input, { wakes, owed, stop: stopDrives.signal }, () => pump())
+  const later = createLaterWakes(input, { wakes, stop: stopDrives.signal }, () => pump())
 
   function start(driver: ModelDriver<unknown>, key: string, target: Wake): void {
     const task = drive(driver, target).then(again => {
       running.delete(key)
-      if (again) void wakeLater(key, target)
+      if (again) void later.wake(key, target)
       pump()
     })
     running.set(key, task)
@@ -189,7 +205,7 @@ function createLocalDriverHost(input: HostInput): LocalDriverHost {
     idle: signal => whenEmpty(running, signal),
     drives(target) {
       const key = keyOf(target.tenant, target.call)
-      return key !== undefined && (running.has(key) || wakes.has(key) || owed.has(key))
+      return key !== undefined && (running.has(key) || wakes.has(key) || later.owes(key))
     },
     retireRoute(target) {
       const key = keyOf(target.tenant, target.call)
@@ -222,7 +238,7 @@ function createLocalDriverHost(input: HostInput): LocalDriverHost {
       if (key === undefined)
         return { failure: { kind: 'invalid', field: 'tenant', reason: 'invalid-identity' } }
       if (notBefore !== undefined && Date.parse(notBefore) > Date.parse(clock.now())) {
-        void wakeLater(key, { tenant, call }, notBefore)
+        later.ask(key, { tenant, call }, notBefore)
         return { ok: { queued: true } }
       }
       if (!wakes.has(key)) {
@@ -233,6 +249,7 @@ function createLocalDriverHost(input: HostInput): LocalDriverHost {
       return { ok: { queued: true } }
     },
 
+    unschedule: ({ tenant, call }) => later.forget(keyOf(tenant, call)),
     async publish(execution, handle) {
       const refused = usable()
       if (refused) return refused
@@ -303,6 +320,7 @@ function createLocalDriverHost(input: HostInput): LocalDriverHost {
 
 class HostContribution extends ModelInstanceHostService<unknown> {
   readonly schedule: ModelInstanceHost<unknown>['schedule']
+  declare readonly unschedule: NonNullable<ModelInstanceHost<unknown>['unschedule']>
   readonly publish: ModelInstanceHost<unknown>['publish']
   readonly withdraw: ModelInstanceHost<unknown>['withdraw']
   readonly directory: ModelInstanceHost<unknown>['directory']
@@ -310,6 +328,7 @@ class HostContribution extends ModelInstanceHostService<unknown> {
   constructor(ctx: Context, host: ModelInstanceHost<unknown>) {
     super(ctx)
     this.schedule = input => host.schedule(input)
+    this.unschedule = input => host.unschedule?.(input)
     this.publish = (execution, handle) => host.publish(execution, handle)
     this.withdraw = publication => host.withdraw(publication)
     this.directory = { connect: access => host.directory.connect(access) }

@@ -270,6 +270,7 @@ export abstract class ModelInstanceHostService<P> extends Service implements Mod
   }
 
   abstract readonly schedule: ModelInstanceHost<P>['schedule']
+  declare readonly unschedule?: NonNullable<ModelInstanceHost<P>['unschedule']>
   abstract readonly publish: ModelInstanceHost<P>['publish']
   abstract readonly withdraw: ModelInstanceHost<P>['withdraw']
   abstract readonly directory: ModelInstanceHost<P>['directory']

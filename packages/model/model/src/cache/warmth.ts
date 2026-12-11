@@ -15,6 +15,7 @@ import type {
   ModelSendBoundary,
   SendDemand,
 } from '@omne-harness/model-contract/provider'
+import { verdictOf } from '../commands/execution-write.ts'
 import { createReceiver, newOperation } from '../receive.ts'
 import type { KeepAlivePolicy } from './keep-alive.ts'
 import { warmthOf } from './warmth-call.ts'
@@ -34,6 +35,8 @@ export type WarmthPorts<P> = Readonly<{
   batchBytes: number
   batchDelayMs: number
 }>
+
+const READ_TRIES = 8
 
 const dispatchId = (): ReturnType<typeof decodeDispatchId> =>
   decodeDispatchId(`mdisp_${randomUUID()}`)
@@ -62,7 +65,10 @@ export function createWarmth<P>(ports: WarmthPorts<P>) {
     })
     if ('failure' in prepared) return 'stop'
     const request = await commands.loadRequest(input)
-    if ('failure' in request) return 'stop'
+    if ('failure' in request) {
+      await leave(input)
+      return 'stop'
+    }
     const demand: SendDemand<P> = {
       principal: input.principal,
       tenant: input.tenant,
@@ -76,7 +82,10 @@ export function createWarmth<P>(ports: WarmthPorts<P>) {
       keepAlive: true,
     }
     const result = await send.send(demand, signal)
-    if (result.kind !== 'started') return result.kind === 'not-started' ? 'stop' : 'again'
+    if (result.kind !== 'started') {
+      await leave(input)
+      return 'stop'
+    }
     const receiver = createReceiver({
       commands,
       clock,
@@ -91,11 +100,27 @@ export function createWarmth<P>(ports: WarmthPorts<P>) {
       refresh: () => {},
     })
     try {
-      await receiver.run(signal, { replaced: false })
+      if (!(await read(receiver, signal))) await leave(input)
     } finally {
       await receiver.release()
     }
     return 'again'
+  }
+  /** Reads a keep-alive to its end. A write another one outdated is made again against the call as it is now. */
+  async function read(
+    receiver: ReturnType<typeof createReceiver<P>>,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    for (let tries = 0; tries < READ_TRIES && !signal.aborted; tries += 1) {
+      const ended = await receiver.run(signal, { replaced: false })
+      if ('ok' in ended) return ended.ok !== null && ended.ok.failure === null
+      if (verdictOf(ended.failure) !== 'outdated') return false
+    }
+    return false
+  }
+  /** A keep-alive this execution could not bring to its end is given up with it: the next execution ends it as lost. */
+  async function leave(input: ModelDriveInput<P>): Promise<void> {
+    await commands.claim({ ...input, operation: newOperation() })
   }
   /** Looks at the warmth of one settled call and acts once: waits for its instant, sends one, or leaves it. */
   return async function step(

@@ -61,6 +61,11 @@ async function settled(
 const dispatches = async (f: Fixture, call: ModelCallId = f.admit.call) =>
   unbox(await f.provider.runtime.calls.dispatches({ ...f.admit, call }))
 
+const dispatchesOf = async (
+  commands: Pick<Fixture['dependencies']['commands'], 'dispatches'>,
+  input: Readonly<{ call: ModelCallId }>,
+) => unbox(await commands.dispatches(input as never))
+
 /** What the consumer of the call sees of its outcome: a keep-alive leaves every byte of it alone. */
 const settlementOf = (state: CallState) => (state.phase === 'settled' ? state.settlement : null)
 
@@ -197,6 +202,72 @@ it('keeps no chain warm where the assembly declares no policy', async () => {
     unbox(await f.drive())
     expect(warmthScheduled(f)).toEqual([])
     expect((await dispatches(f)).length).toBe(1)
+  } finally {
+    await f.provider.quiesce()
+  }
+})
+
+it('brings a keep-alive to its end when the wish is let go while its answer is being written', async () => {
+  let race: (() => Promise<unknown>) | null = null
+  const f = runtimeFixture({ keepAlive: POLICY }, commands => ({
+    ...commands,
+    preserve: async input => {
+      const raced = input.facts.some(fact => fact.kind === 'ended') ? race : null
+      race = raced === null ? race : null
+      await raced?.()
+      return commands.preserve(input)
+    },
+  }))
+  try {
+    await settled(f, wireFor('3600'), WISH)
+    race = () => f.dependencies.commands.releaseWarmth({ ...f.admit, operation: op('let-go') })
+    f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
+    f.channel(f.admit.call).push(answer('kept'))
+    unbox(await f.drive())
+    expect(race).toBe(null)
+    const made = await dispatches(f)
+    expect(made.map(record => [record.keepAlive ?? false, record.terminal?.kind ?? null])).toEqual([
+      [false, 'completed'],
+      [true, 'completed'],
+    ])
+  } finally {
+    await f.provider.quiesce()
+  }
+})
+
+it('ends the keep-alive it could not send as lost, in the drive that made it', async () => {
+  const f = runtimeFixture({ keepAlive: POLICY }, commands => ({
+    ...commands,
+    loadRequest: async input =>
+      (await dispatchesOf(commands, input)).some(record => record.keepAlive === true)
+        ? { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'busy' } }
+        : commands.loadRequest(input),
+  }))
+  try {
+    await settled(f, wireFor('3600'), WISH)
+    f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
+    unbox(await f.drive())
+    const made = await dispatches(f)
+    expect(made.map(record => [record.keepAlive ?? false, record.terminal?.kind ?? null])).toEqual([
+      [false, 'completed'],
+      [true, 'failed'],
+    ])
+  } finally {
+    await f.provider.quiesce()
+  }
+})
+
+it('takes the wake of a call back when its wish is let go, and leaves it where the wish is aimed anew', async () => {
+  const f = runtimeFixture({ keepAlive: POLICY })
+  try {
+    await settled(f, wireFor('3600'), { until: '2026-10-19T02:00:00Z' })
+    const warmth = f.provider.runtime.warmth
+    if (warmth === undefined) throw new Error('the runtime keeps no chain warm')
+    const call = { principal: f.admit.principal, tenant: f.admit.tenant, call: f.admit.call }
+    unbox(await warmth.keep({ ...call, until: '2026-10-19T03:00:00Z' }))
+    expect(f.unscheduled).toEqual([])
+    unbox(await warmth.release(call))
+    expect(f.unscheduled).toEqual([f.admit.call])
   } finally {
     await f.provider.quiesce()
   }

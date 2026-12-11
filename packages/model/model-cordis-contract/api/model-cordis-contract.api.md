@@ -210,6 +210,7 @@ export declare abstract class ModelInstanceHostService<P> extends Service implem
     static readonly provide = "modelInstanceHost";
     constructor(ctx: CordisContext);
     abstract readonly schedule: ModelInstanceHost<P>['schedule'];
+    readonly unschedule?: NonNullable<ModelInstanceHost<P>['unschedule']>;
     abstract readonly publish: ModelInstanceHost<P>['publish'];
     abstract readonly withdraw: ModelInstanceHost<P>['withdraw'];
     abstract readonly directory: ModelInstanceHost<P>['directory'];

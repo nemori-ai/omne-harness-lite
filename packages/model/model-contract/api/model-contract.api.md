@@ -3642,6 +3642,10 @@ export interface ModelInstanceHost<P> {
     }>): Reply<Readonly<{
         queued: true;
     }>>;
+    unschedule?(input: Readonly<{
+        tenant: TenantId;
+        call: ModelCallId;
+    }>): void;
     publish(input: ExecutionRef, handle: ModelHandle<P>): Reply<Publication>;
     withdraw(input: Publication): Reply<Readonly<{
         removed: boolean;

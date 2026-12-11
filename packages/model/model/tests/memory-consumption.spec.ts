@@ -243,6 +243,113 @@ it('keeps the material of a call nobody took over yet when the wish is taken bac
   expect('warmth' in state).toBe(false)
 })
 
+it('ends a keep-alive the execution before left unended as lost, and lets the material go after it', async () => {
+  const f = await completed()
+  unbox(await f.commands.handoff(f.handoff()))
+  const until = '2026-10-19T01:00:00.000Z'
+  unbox(await f.commands.keepWarm({ ...f.admit, operation: op('keep'), until }))
+  const kept = unbox(decodeDispatchId('mdisp_kept'))
+  const supplier = f.admit.request.suppliers[0]
+  unbox(
+    await f.commands.prepareDispatch({
+      ...(await f.write()),
+      dispatch: kept,
+      supplier,
+      policyDecision: null,
+      keepAlive: true,
+    }),
+  )
+  unbox(await f.commands.openReceiveWindow({ ...(await f.write()), dispatch: kept, window: 'w' }))
+  const unended = unbox(await f.commands.dispatches(f.admit))
+  expect(unended.map(record => record.terminal?.kind ?? null)).toEqual(['completed', null])
+  // The wish is let go while that keep-alive is open: its window still holds the material.
+  unbox(await f.commands.releaseWarmth({ ...f.admit, operation: op('cool') }))
+  expect(unbox(await f.commands.loadRecovery(f.admit)).state.custody).toMatchObject({
+    cleanup: 'blocked',
+    diagnostic: 'unresolved-write-or-receive',
+  })
+  const next = unbox(
+    await f.commands.claim({
+      ...f.admit,
+      operation: op('claim-next'),
+      instance: instance('next'),
+      continuity: proof(f.admit.call),
+    }),
+  )
+  expect(unbox(await f.commands.dispatches(f.admit))[1]?.terminal).toEqual({
+    kind: 'failed',
+    fault: { cause: 'stream-lost', diagnostic: 'keep-alive-unended', upstreamStatus: null },
+  })
+  expect(
+    unbox(await f.commands.advanceCleanup({ ...next, operation: op('cleanup-next') })),
+  ).toMatchObject({ cleanup: 'released' })
+})
+
+it('holds the material no longer for a keep-alive whose sending stayed unknown, once it is ended as lost', async () => {
+  const f = await completed()
+  unbox(await f.commands.handoff(f.handoff()))
+  const until = '2026-10-19T01:00:00.000Z'
+  unbox(await f.commands.keepWarm({ ...f.admit, operation: op('keep'), until }))
+  const kept = unbox(decodeDispatchId('mdisp_kept'))
+  const supplier = f.admit.request.suppliers[0]
+  unbox(
+    await f.commands.prepareDispatch({
+      ...(await f.write()),
+      dispatch: kept,
+      supplier,
+      policyDecision: null,
+      keepAlive: true,
+    }),
+  )
+  unbox(await f.commands.recordSend({ ...(await f.write()), dispatch: kept, state: 'unknown' }))
+  unbox(await f.commands.releaseWarmth({ ...f.admit, operation: op('cool') }))
+  expect(unbox(await f.commands.loadRecovery(f.admit)).state.custody).toMatchObject({
+    cleanup: 'blocked',
+    diagnostic: 'unresolved-write-or-receive',
+  })
+  const next = unbox(
+    await f.commands.claim({
+      ...f.admit,
+      operation: op('claim-next'),
+      instance: instance('next'),
+      continuity: proof(f.admit.call),
+    }),
+  )
+  expect(unbox(await f.commands.dispatches(f.admit))[1]).toMatchObject({
+    send: 'unknown',
+    terminal: { kind: 'failed' },
+  })
+  expect(
+    unbox(await f.commands.advanceCleanup({ ...next, operation: op('cleanup-next') })),
+  ).toMatchObject({ cleanup: 'released' })
+})
+
+it('leaves the dispatch of a call still running alone when another execution takes the call', async () => {
+  const f = fixture()
+  const { commands } = createMemoryModelCommands(f.options)
+  unbox(await commands.admit(f.admit))
+  const claim = (name: string) =>
+    commands.claim({
+      ...f.admit,
+      operation: op(name),
+      instance: instance(name),
+      continuity: proof(f.admit.call),
+    })
+  const first = unbox(await claim('one'))
+  unbox(
+    await commands.prepareDispatch({
+      ...first,
+      operation: op('prepare'),
+      expected: unbox(await commands.loadRecovery(f.admit)).state.revision,
+      dispatch: unbox(decodeDispatchId('mdisp_one')),
+      supplier: f.admit.request.suppliers[0],
+      policyDecision: null,
+    }),
+  )
+  unbox(await claim('two'))
+  expect(unbox(await commands.dispatches(f.admit)).map(record => record.terminal)).toEqual([null])
+})
+
 it('refuses a wish for a call that is not there, and takes a wish back that was never made', async () => {
   const f = await completed()
   const other = { ...f.admit, call: callId('other') }

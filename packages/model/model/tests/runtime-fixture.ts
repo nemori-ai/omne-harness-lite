@@ -248,8 +248,12 @@ export function runtimeFixture(
   const drives: Promise<unknown>[] = []
   const scheduled: Parameters<typeof assembly.dependencies.instances.schedule>[0][] = []
   const results = new Map<ModelCallId, unknown>()
+  const unscheduled: ModelCallId[] = []
   const instances = {
     ...assembly.dependencies.instances,
+    unschedule(input: Readonly<{ call: ModelCallId }>) {
+      unscheduled.push(input.call)
+    },
     async publish(...args: Parameters<typeof assembly.dependencies.instances.publish>) {
       const result = await assembly.dependencies.instances.publish(...args)
       if ('ok' in result) {
@@ -337,6 +341,7 @@ export function runtimeFixture(
     publications,
     results,
     scheduled,
+    unscheduled,
     drive(call: ModelCallId = f.admit.call, signal: AbortSignal = new AbortController().signal) {
       return provider.driver.drive(
         {

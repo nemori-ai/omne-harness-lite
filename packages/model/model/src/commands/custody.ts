@@ -56,6 +56,9 @@ function abandonment(input: AbandonInput<unknown>, revision: Revision): Abandone
   }
 }
 
+const left = (d: CallDocument['dispatches'][number]): boolean =>
+  d.record.keepAlive === true && d.record.terminal !== null
+
 /** Custody ended: the material goes once no read, no write in doubt and no wish for warmth still needs it. */
 function cleanUp<P>(
   core: ModelCommandCore<P>,
@@ -71,7 +74,7 @@ function cleanUp<P>(
     (call.state.custody.kind === 'acknowledged' &&
       call.dispatches.some(d => accountUndelivered(d.record))) ||
     call.dispatches.some(
-      d => d.record.send === 'unknown' || [...d.windows.values()].includes('open'),
+      d => (d.record.send === 'unknown' && !left(d)) || [...d.windows.values()].includes('open'),
     )
   const wished = wantsWarmth(call.state, core.options.clock.now())
   const diagnostic =

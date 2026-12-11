@@ -158,9 +158,17 @@ function unavailable(operation: string, stage: string): Reply<never> {
     },
   })
 }
-const warmthOver = <P>(commands: ModelCommands<P>): NonNullable<ModelRuntime<P>['warmth']> => ({
+/** A wish let go takes its wake with it: a call nobody wants warm is not woken to be looked at. */
+const warmthOver = <P>(
+  commands: ModelCommands<P>,
+  instances: Pick<ModelInstanceHost<P>, 'unschedule'>,
+): NonNullable<ModelRuntime<P>['warmth']> => ({
   keep: input => commands.keepWarm({ ...input, operation: newOperation() }),
-  release: input => commands.releaseWarmth({ ...input, operation: newOperation() }),
+  release: async input => {
+    const released = await commands.releaseWarmth({ ...input, operation: newOperation() })
+    if ('ok' in released) instances.unschedule?.({ tenant: input.tenant, call: input.call })
+    return released
+  },
 })
 
 export function createModelRuntime<P>(
@@ -286,7 +294,7 @@ export function createModelRuntime<P>(
           return outcome
         },
       },
-      warmth: warmthOver(commands),
+      warmth: warmthOver(commands, instances),
       instances: {
         connect: async ({ principal, tenant, reference }) => {
           const resolved = resolveModelInvocationRef(reference, tenant)

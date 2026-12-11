@@ -66,6 +66,7 @@ import {
   lateTerminal,
   costMiss,
   closeForSettlement,
+  takeOver,
   mergeReceiveWindow,
   reduceFacts,
   type ModelCommandCore,
@@ -415,18 +416,13 @@ export function recoveryCommands<P>(
               }),
             )
             if ('failure' in proof) return proof
-            const generation = String(BigInt(call.execution?.generation ?? '0') + 1n)
-            call.execution = {
-              tenant: input.tenant,
-              call: input.call,
-              instance: input.instance,
-              generation,
-            }
+            const { tenant, instance } = input
+            const execution = takeOver(call, { tenant, call: input.call, instance })
             bump(call)
             return {
               ok: {
-                value: { ...call.execution },
-                receipt: { kind: 'claim', instance: input.instance, generation },
+                value: { ...execution },
+                receipt: { kind: 'claim', instance, generation: execution.generation },
               },
             }
           },

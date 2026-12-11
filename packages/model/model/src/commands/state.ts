@@ -458,6 +458,30 @@ export function abandonReceiveWindows(call: CallDocument): void {
       if (state === 'open') mergeReceiveWindow(call, dispatch, window, false)
 }
 
+const UNENDED = {
+  kind: 'failed',
+  fault: { cause: 'stream-lost', diagnostic: 'keep-alive-unended', upstreamStatus: null },
+} as const
+function endLeftKeepAlives(call: CallDocument): void {
+  if (call.state.phase !== 'settled') return
+  for (const dispatch of call.dispatches) {
+    if (dispatch.record.keepAlive !== true || dispatch.record.terminal !== null) continue
+    dispatch.logicalTerminal = structuredClone(UNENDED)
+    dispatch.record = { ...dispatch.record, terminal: structuredClone(UNENDED) }
+    for (const [window, state] of dispatch.windows)
+      if (state === 'open') mergeReceiveWindow(call, dispatch, window, false)
+  }
+}
+export function takeOver(
+  call: CallDocument,
+  successor: Omit<ExecutionRef, 'generation'>,
+): ExecutionRef {
+  const generation = String(BigInt(call.execution?.generation ?? '0') + 1n)
+  endLeftKeepAlives(call)
+  call.execution = { ...successor, generation }
+  return call.execution
+}
+
 export function expireReads(call: CallDocument, now: () => string, idleMs: number): void {
   for (const read of call.reads.values()) {
     if (
