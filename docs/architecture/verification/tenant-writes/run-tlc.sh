@@ -22,7 +22,8 @@ if [ $# -gt 1 ]; then
   shift
   cfgs=("$@")
 else
-  cfgs=(design-hash design-hash-session design-hash-holder bad-claim-not-writer bad-unfenced bad-no-resync bad-no-adopt bad-round-robin)
+  cfgs=()
+  for f in ./*.cfg; do cfgs+=("$(basename "$f" .cfg)"); done
 fi
 
 : > "$out/summary.txt"
