@@ -20,6 +20,7 @@ import collections
 import datetime
 import gzip
 import hashlib
+import importlib.util
 import io
 import itertools
 import json
@@ -725,6 +726,37 @@ def table(header, rows, right=()):
     return "\n".join(out)
 
 
+def coverage_section(rows):
+    """覆盖表（覆盖规格第 8 节：覆盖表写进数据集卡）。格的定义只有一处，在 exam.py，这里照它数。
+    第 8 节四条里只数得出第 1、4 条：消融与测验组轨迹要实跑，归 r02 的两次预试。"""
+    spec = importlib.util.spec_from_file_location("otu_exam", HERE / "exam.py")
+    exam = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(exam)
+    have = {split: collections.Counter() for split in ("tuning", "holdout")}
+    for r in rows:
+        if r.get("split") in have:
+            for c in exam.cells_of(r):
+                have[r["split"]][c] += 1
+    target = 12
+    full = sum(1 for c in exam.REQUIRED_CELLS if have["tuning"][c] + have["holdout"][c] >= target)
+    lines = ["\n## 覆盖表\n",
+             f"按覆盖规格第 5 节的格数正样本（工具 × 决策点 × 处境），由 `need_cells` 与变体的旋钮现算；格的定义在课题的 "
+             f"`bench/data/exam.py`。第 8 节要求每格先有 {target} 条起步：现在 {len(exam.REQUIRED_CELLS)} 格里 {full} 格够数。"
+             "第 8 节另外三条里，「有负样本与对抗」照这张表下面的诱饵格看；「抽样消融证实」与「测验组轨迹里用到」要拿测验组实跑，"
+             "归 r02 的两次预试，这张表不答。没够数的格为什么没补，覆盖规格 11a 逐条写了。\n",
+             "| 工具 | 决策点 | 处境 | 调优 | 留出 | 合计 |", "| --- | --- | --- | ---: | ---: | ---: |"]
+    for c in sorted(exam.REQUIRED_CELLS):
+        t, h = have["tuning"][c], have["holdout"][c]
+        mark = "" if t + h >= target else " ⚠"
+        lines.append(f"| `{c[0]}` | `{c[1]}` | `{c[2]}` | {t} | {h} | {t + h}{mark} |")
+    lines += ["", "诱饵（难负样本：读得到指向这个工具的话，其实用不着）：", "",
+              "| 工具 | 调优 | 留出 |", "| --- | ---: | ---: |"]
+    for tool in exam.LURE_TOOLS:
+        c = (tool, "lure", "not_needed")
+        lines.append(f"| `{tool}` | {have['tuning'][c]} | {have['holdout'][c]} |")
+    return "\n".join(lines) + "\n"
+
+
 def stats(records, withheld, dropped, merged):
     s = {}
     domains = sorted({r["scenario_category"]["domain"] for r in records} | {r["scenario_category"]["domain"] for r in withheld})
@@ -1135,6 +1167,7 @@ def main():
         card_text += ("\n## 定切片之前已被看过的家族\n\n下面这些家族在切片定下之前已被找问题的运行跑过，一律进调优集，"
                       "不进留出集；它们所在的世界不当新鲜集。\n\n" + "\n".join(f"- `{f}`" for f in seen) + "\n")
     card_text += dedicated_section(dedicated)
+    card_text += coverage_section(kept + variants + [r for rows in dedicated.values() for r in rows])
     (out / "README.md").write_text(yaml_header(configs, files) + card_text, encoding="utf-8")
     pin = {"repo": REPO, "path": TOPIC, "commit": "<数据仓库推送本目录之后的完整提交号>"}
     (out.parent / "data-pin.json").write_text(json.dumps(pin, ensure_ascii=False) + "\n", encoding="utf-8")
