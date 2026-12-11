@@ -243,6 +243,46 @@ it('keeps the material of a call nobody took over yet when the wish is taken bac
   expect('warmth' in state).toBe(false)
 })
 
+it('holds the material for a keep-alive that is prepared and not yet read, whenever the wish is let go', async () => {
+  const f = await completed()
+  unbox(await f.commands.handoff(f.handoff()))
+  const until = '2026-10-19T01:00:00.000Z'
+  unbox(await f.commands.keepWarm({ ...f.admit, operation: op('keep'), until }))
+  const kept = unbox(decodeDispatchId('mdisp_kept'))
+  const supplier = f.admit.request.suppliers[0]
+  unbox(
+    await f.commands.prepareDispatch({
+      ...(await f.write()),
+      dispatch: kept,
+      supplier,
+      policyDecision: null,
+      keepAlive: true,
+    }),
+  )
+  // No window is open yet: the request is on its way out. Its answer is still to be written here.
+  unbox(await f.commands.releaseWarmth({ ...f.admit, operation: op('cool') }))
+  expect(unbox(await f.commands.loadRecovery(f.admit)).state.custody).toMatchObject({
+    cleanup: 'blocked',
+    diagnostic: 'unresolved-write-or-receive',
+  })
+  unbox(await f.commands.openReceiveWindow({ ...(await f.write()), dispatch: kept, window: 'w' }))
+  const ended: TransportFact = {
+    kind: 'ended',
+    termination: { kind: 'completed', reason: 'limit' },
+  }
+  unbox(
+    await f.commands.preserve({
+      ...(await f.write()),
+      dispatch: kept,
+      window: 'w',
+      facts: [ended],
+    }),
+  )
+  expect(
+    unbox(await f.commands.advanceCleanup({ ...f.execution, operation: op('cleanup-after') })),
+  ).toMatchObject({ cleanup: 'released' })
+})
+
 it('ends a keep-alive the execution before left unended as lost, and lets the material go after it', async () => {
   const f = await completed()
   unbox(await f.commands.handoff(f.handoff()))

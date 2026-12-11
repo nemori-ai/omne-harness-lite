@@ -456,7 +456,7 @@ export function keptGates(scenario: ScenarioRun): readonly Gate[] {
       name: `keep-alive ${String(at + 1)} of ${scenario.name} read what its request left and wrote nothing`,
       from: KEPT_FROM,
       state: read === null || left === undefined ? 'blocked' : held ? 'pass' : 'fail',
-      detail: `read ${String(read)}, wrote ${String(each.account.written)}; its request left ${String(left)}`,
+      detail: `read ${String(read)}, wrote ${String(each.account.written)}; its request left ${String(left)}; the product has it ${each.account.outcome ?? 'with no outcome'}`,
     }
   })
   return [counted, ...each]

@@ -1,0 +1,122 @@
+import { judgePart } from '@omne-harness/message'
+import { expect, it } from 'vitest'
+import type { MaterializationReceipt } from '@omne-harness/model-contract'
+import type { ModelCommands, TransportFact } from '@omne-harness/model-contract/provider'
+import { eventually, runtimeFixture } from './runtime-fixture.ts'
+import { fixture, instance, op, proof, unbox } from './memory-fixture.ts'
+
+type Commands = ModelCommands<ReturnType<typeof fixture>['principal']>
+const POLICY = { marginMs: 120_000, spareMs: 15_000, most: 19 }
+const WISH = { until: '2026-10-19T02:00:00Z' }
+const WIRE: MaterializationReceipt['wire'] = {
+  prefix: {
+    blocks: 4,
+    whole: 'b'.repeat(64),
+    tools: { blocks: 2, digest: 'a'.repeat(64) },
+    system: { blocks: 2, digest: 'a'.repeat(64) },
+    marks: [{ at: 4, digest: 'b'.repeat(64), lifetime: '3600' }],
+    bytes: '4000',
+  },
+  relation: { kind: 'first', why: 'declared' },
+}
+
+const said = (id: string): TransportFact[] => {
+  const part = judgePart({
+    kind: 'text',
+    id,
+    text: 'said',
+    visibility: { toHuman: true, toModel: true },
+  })
+  if ('rejected' in part || part.ok.kind !== 'text') throw new Error('invalid text block')
+  return [
+    { kind: 'block-open', index: '0', content: 'text', mode: 'append' },
+    { kind: 'block-delta', index: '0', delta: 'said' },
+    { kind: 'block-seal', index: '0', block: part.ok },
+    { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
+  ]
+}
+
+/** One keep-alive of a call whose result was taken over, with the wish let go just before the `at`-th command the product gives while it makes it. */
+async function raced(at: number | null) {
+  const seen: string[] = []
+  let armed = false
+  let letGo: (() => Promise<unknown>) | null = null
+  const f = runtimeFixture({ keepAlive: POLICY }, commands => {
+    const wrapped = Object.entries(commands).map(([name, given]) => {
+      if (typeof given !== 'function') return [name, given]
+      const run = given as (...args: unknown[]) => unknown
+      return [
+        name,
+        async (...args: unknown[]) => {
+          if (armed) {
+            const race = seen.length === at ? letGo : null
+            seen.push(name)
+            await race?.()
+          }
+          return run(...args)
+        },
+      ]
+    })
+    letGo = () => commands.releaseWarmth({ ...f.admit, operation: op('let-go') })
+    return Object.fromEntries(wrapped) as Commands
+  })
+  try {
+    f.setWire(WIRE)
+    unbox(await f.provider.runtime.calls.admit({ ...f.admit, warmth: WISH }))
+    await f.start(f.admit.call)
+    f.channel(f.admit.call).push(said('first'))
+    await eventually(() => f.results.has(f.admit.call))
+    const { state } = unbox(await f.dependencies.commands.loadRecovery(f.admit))
+    if (state.phase !== 'settled') throw new Error('the call did not settle')
+    const result = state.settlement.version
+    const completion = proof(`${f.admit.call}/${result}`, 'consumer')
+    const evidence = { kind: 'processed' as const, completion }
+    unbox(
+      await f.dependencies.commands.handoff({ ...f.admit, operation: op('ack'), result, evidence }),
+    )
+    f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
+    f.channel(f.admit.call).push(said('kept'))
+    armed = true
+    // A wish let go before the keep-alive began leaves nothing to wake for: that drive finds the call cleaned.
+    await f.drive()
+    armed = false
+    const { commands } = f.dependencies
+    const made = unbox(await commands.dispatches(f.admit))
+    const kept = made.filter(record => record.keepAlive === true)
+    // The wish is gone by now in every walk that raced; the one that did not lets it go here.
+    await commands.releaseWarmth({ ...f.admit, operation: op('let-go-after') })
+    const found = unbox(await commands.recall({ ...f.admit, admission: f.admit.operation }))
+    if (found.kind !== 'found' || found.state.custody.kind === 'producer')
+      throw new Error('the call is not there, or was not taken over')
+    if (found.state.custody.cleanup === 'released') return { seen, kept, cleanup: 'released' }
+    // What still holds the material is asked once more, as the host does when it comes back to the call.
+    const claim = { operation: op('claim-after'), instance: instance('after') }
+    const next = unbox(
+      await commands.claim({ ...f.admit, ...claim, continuity: proof(f.admit.call) }),
+    )
+    const cleaned = unbox(await commands.advanceCleanup({ ...next, operation: op('clean') }))
+    return { seen, kept, cleanup: cleaned.kind === 'producer' ? 'producer' : cleaned.cleanup }
+  } finally {
+    await f.provider.quiesce()
+  }
+}
+
+it('ends every keep-alive it began and lets the material go after it, wherever the wish is let go while it is made', async () => {
+  const plain = await raced(null)
+  expect(plain.kept.map(record => record.terminal?.kind ?? null)).toEqual(['completed'])
+  expect(plain.seen.length).toBeGreaterThan(8)
+  const walks: string[] = []
+  for (let at = 0; at < plain.seen.length; at += 1) {
+    const walk = await raced(at)
+    const unended = walk.kept.filter(record => record.terminal === null).length
+    const sentAndLost = walk.kept.filter(
+      record => record.send === 'started' && record.terminal?.kind !== 'completed',
+    ).length
+    walks.push(
+      `${String(at)} ${plain.seen[at] ?? '?'}: ${String(unended)} unended, ${String(sentAndLost)} sent and lost, cleanup ${walk.cleanup}`,
+    )
+  }
+  expect(
+    walks.filter(walk => !walk.endsWith(': 0 unended, 0 sent and lost, cleanup released')),
+  ).toEqual([])
+}, 120_000)
