@@ -1470,9 +1470,11 @@ async function accountsOf(
     const all = await client.usage(session)
     const accounts = all.filter(account => account.keepAlive !== true)
     const warm = all.filter(account => account.keepAlive === true)
+    // A keep-alive is waited for as a request is: until the product has given the account of what it read.
     const settled =
       accounts.length >= sent.length &&
       warm.length >= kept &&
+      warm.every(account => account.cache !== null) &&
       accounts.every((account, at) => sent[at] === null || account.cache !== null)
     if (settled || performance.now() > deadline) return { accounts, kept: warm }
     await new Promise(done => setTimeout(done, ACCOUNTS_POLL_MS))

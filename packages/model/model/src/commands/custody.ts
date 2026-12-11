@@ -8,12 +8,14 @@ import type {
   AbandonReceipt,
   CallState,
   CustodyState,
+  ModelCallId,
   Revision,
 } from '@omne-harness/model-contract'
 import type { ModelCommands } from '@omne-harness/model-contract/provider'
 import type { BoundCommandAccess } from './initial.ts'
 import { authFailure, missingReceipt, unresolved } from './judge.ts'
 import { bump, expireReads, originOf, releaseMaterial, type ModelCommandCore } from './state.ts'
+import type { CallDocument, TenantDocuments } from './types.ts'
 import { digest, invalid } from './value.ts'
 import { compareInstants, parseInstant } from '@omne-harness/utc-instant'
 
@@ -54,6 +56,38 @@ function abandonment(input: AbandonInput<unknown>, revision: Revision): Abandone
   }
 }
 
+/** Custody ended: the material goes once no read, no write in doubt and no wish for warmth still needs it. */
+function cleanUp<P>(
+  core: ModelCommandCore<P>,
+  tenant: TenantDocuments,
+  call: CallDocument,
+  id: ModelCallId,
+): void {
+  if (call.state.custody.kind === 'producer' || call.state.custody.cleanup === 'released') return
+  expireReads(call, () => core.options.clock.now(), core.options.limits.readIdleMs)
+  const active = [...call.reads.values()].some(r => r.state.kind === 'reading')
+  const pending =
+    unresolved(tenant, id).length > 0 ||
+    (call.state.custody.kind === 'acknowledged' &&
+      call.dispatches.some(d => accountUndelivered(d.record))) ||
+    call.dispatches.some(
+      d => d.record.send === 'unknown' || [...d.windows.values()].includes('open'),
+    )
+  const wished = wantsWarmth(call.state, core.options.clock.now())
+  const diagnostic =
+    call.cleanupFailure ??
+    (active
+      ? 'active-read'
+      : pending
+        ? 'unresolved-write-or-receive'
+        : wished
+          ? 'warmth-wanted'
+          : null)
+  const cleanup = diagnostic === null ? 'released' : 'blocked'
+  call.state = { ...call.state, custody: { ...call.state.custody, cleanup, diagnostic } }
+  if (cleanup === 'released') releaseMaterial(call)
+}
+
 function warmthWish<P>(
   core: ModelCommandCore<P>,
   input: Parameters<ModelCommands<P>['releaseWarmth']>[0],
@@ -72,6 +106,7 @@ function warmthWish<P>(
         if (!call) return { failure: invalid('call', 'not-found') }
         const { warmth: _taken, ...rest } = call.state
         call.state = warmth === undefined ? rest : { ...rest, warmth }
+        if (warmth === undefined) cleanUp(core, draft.tenant, call, input.call)
         bump(call)
         return { ok: { value: undefined, receipt: { kind: 'warmth' } } }
       },
@@ -185,29 +220,7 @@ export function custodyCommands<P>(
               return {
                 ok: { value: structuredClone(call.state.custody), receipt: { kind: 'cleanup' } },
               }
-            expireReads(call, () => core.options.clock.now(), core.options.limits.readIdleMs)
-            const active = [...call.reads.values()].some(r => r.state.kind === 'reading')
-            const pending =
-              unresolved(draft.tenant, input.call).length > 0 ||
-              (call.state.custody.kind === 'acknowledged' &&
-                call.dispatches.some(d => accountUndelivered(d.record))) ||
-              call.dispatches.some(
-                d => d.record.send === 'unknown' || [...d.windows.values()].includes('open'),
-              )
-            // A caller that wants the entry warm has not finished with this call: its request is sent again.
-            const wished = wantsWarmth(call.state, core.options.clock.now())
-            const diagnostic =
-              call.cleanupFailure ??
-              (active
-                ? 'active-read'
-                : pending
-                  ? 'unresolved-write-or-receive'
-                  : wished
-                    ? 'warmth-wanted'
-                    : null)
-            const cleanup = diagnostic === null ? 'released' : 'blocked'
-            call.state = { ...call.state, custody: { ...call.state.custody, cleanup, diagnostic } }
-            if (cleanup === 'released') releaseMaterial(call)
+            cleanUp(core, draft.tenant, call, input.call)
             bump(call)
             return {
               ok: { value: structuredClone(call.state.custody), receipt: { kind: 'cleanup' } },

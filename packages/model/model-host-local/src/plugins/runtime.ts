@@ -28,7 +28,7 @@ import type {
   ModelHostAuthority,
   ModelSendBoundary,
 } from '@omne-harness/model-contract/provider'
-import type { LiveEventPort } from '@omne-harness/model'
+import { wantsWarmth, type LiveEventPort } from '@omne-harness/model'
 import {
   ModelRuntimeService,
   createModelResultReceiverTable,
@@ -362,7 +362,7 @@ export function createRuntimeStage(
 type Drive = ModelDriveInput<unknown>
 
 async function cleanupExecution(
-  { commands, report }: Pick<StageInput, 'commands' | 'report'>,
+  { commands, report, clock }: Pick<StageInput, 'commands' | 'report' | 'clock'>,
   record: ResultPushRecord,
   drive: Drive,
 ): Promise<ExecutionRef | 'released' | null> {
@@ -375,6 +375,7 @@ async function cleanupExecution(
   }
   const { execution, state } = recovery.ok
   if (state.custody.kind !== 'producer' && state.custody.cleanup === 'released') return 'released'
+  if (wantsWarmth(state, clock.now())) return null
   if (execution === null) report({ kind: 'cleanup-pending', reason: 'no-execution' })
   if (execution === null || execution.instance === drive.instance) return execution
   const claimed = await commands.claim(drive)

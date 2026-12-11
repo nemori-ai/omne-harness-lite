@@ -18,6 +18,7 @@ it('the public entry exports standalone execution and runtime construction', asy
       'dueOf',
       'judgeKeepAlive',
       'kept',
+      'wantsWarmth',
       'warmthOf',
       'executeModel',
       'routeRetryPolicies',

@@ -25,6 +25,7 @@ function hostOf(
   }> = {},
 ) {
   const asked: Aimed[] = []
+  const reads = { wish: 0 }
   const warmth =
     options.warmth === false
       ? undefined
@@ -48,15 +49,17 @@ function hostOf(
       ? {}
       : {
           warmth: {
-            wish: async () =>
-              options.wish === 'unavailable'
+            wish: async () => {
+              reads.wish += 1
+              return options.wish === 'unavailable'
                 ? fail({ kind: 'unavailable' })
-                : succeed(options.wish),
+                : succeed(options.wish)
+            },
           },
         }),
   }
   const host = { access: alice, deps } as never
-  return { steps: new WarmthSteps(host), asked }
+  return { steps: new WarmthSteps(host), asked, reads }
 }
 
 const RUNNING: Wish = { runningMs: 2 * HOUR, idleMs: 0 }
@@ -123,6 +126,19 @@ describe('the warmth a run asks of the chain it makes', () => {
   it('gives no wish where the tenant setting or the clock cannot be read', async () => {
     expect(await hostOf({ wish: 'unavailable' }).steps.wished()).toBe(undefined)
     expect(await hostOf({ wish: RUNNING, now: 'unreadable' }).steps.wished()).toBe(undefined)
+  })
+
+  it('reads what the tenant wants once for the run, and again only after a read that failed', async () => {
+    const adopted = hostOf({ wish: { runningMs: 2 * HOUR, idleMs: HOUR } })
+    await adopted.steps.wished()
+    await adopted.steps.admitted(seatOf(2), true)
+    await adopted.steps.wished()
+    await adopted.steps.cool()
+    expect(adopted.reads.wish).toBe(1)
+    const unread = hostOf({ wish: 'unavailable' })
+    await unread.steps.wished()
+    await unread.steps.wished()
+    expect(unread.reads.wish).toBe(2)
   })
 
   it('asks nothing at the end of a run that kept nothing', async () => {

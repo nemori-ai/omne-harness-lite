@@ -564,10 +564,10 @@ function world(
         },
       })
     },
-    async admit(name: string) {
-      return unbox(await this.tryAdmit(name))
+    async admit(name: string, warmth?: Readonly<{ until: string }>) {
+      return unbox(await this.tryAdmit(name, warmth))
     },
-    tryAdmit(name: string) {
+    tryAdmit(name: string, warmth?: Readonly<{ until: string }>) {
       return ctx.modelRuntime.calls.admit({
         principal: PRINCIPAL,
         tenant: TENANT,
@@ -575,7 +575,12 @@ function world(
         operation: op(`admit-${name}`),
         request,
         consumer: { owner: CONSUMER, work: 'work', position: 'answer', purpose: 'push-test' },
+        ...(warmth === undefined ? {} : { warmth }),
       })
+    },
+    async cool(name: string) {
+      const call = { principal: PRINCIPAL, tenant: TENANT, call: callOf(name) }
+      return unbox(await raw.releaseWarmth({ ...call, operation: op(`cool-${name}`) }))
     },
     access(name: string) {
       return { principal: PRINCIPAL, tenant: TENANT, call: callOf(name) }
@@ -914,6 +919,29 @@ it('keeps the acknowledgement when the cleanup fails, and a successor finishes t
   expect(await w.custody('one')).toMatchObject({ kind: 'acknowledged', cleanup: 'released' })
   expect(w.handoffs).toHaveLength(1)
   expect(scripted.pushes).toHaveLength(1)
+})
+
+it('asks for no cleanup while the caller wants the entry of the call warm, and records the release the wish taken back made', async () => {
+  const w = world({ limits: { ...LIMITS, delaysMs: [5] } })
+  await w.services()
+  let asked = 0
+  w.hooks.advanceCleanup = () => {
+    asked += 1
+    return 'pass'
+  }
+  await w.load()
+  await w.register(scriptedReceiver().receiver)
+  await w.admit('one', { until: '2999-01-01T00:00:00.000Z' })
+
+  await until(() => w.record('one')?.acknowledgement === 'acknowledged', 'the push and the ACK')
+  await new Promise(resolve => setTimeout(resolve, 60))
+  expect(w.record('one')).toMatchObject({ cleanup: 'pending' })
+  expect(await w.custody('one')).toMatchObject({ kind: 'acknowledged', cleanup: 'pending' })
+
+  await w.cool('one')
+  await until(() => w.record('one')?.cleanup === 'released', 'the release to be recorded')
+  expect(await w.custody('one')).toMatchObject({ kind: 'acknowledged', cleanup: 'released' })
+  expect(asked).toBe(0)
 })
 
 it('holds the result while this process holds the live body of the call, and pushes it as soon as the body is gone', async () => {

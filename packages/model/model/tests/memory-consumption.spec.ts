@@ -195,9 +195,52 @@ it('lets the material go as soon as the caller takes its wish back', async () =>
   // What was taken back is gone from the call, not merely passed over.
   const found = unbox(await f.commands.recall({ ...f.admit, admission: f.admit.operation }))
   expect(found.kind === 'found' && 'warmth' in found.state).toBe(false)
+  expect(await f.commands.loadRecovery(f.admit)).toEqual({
+    failure: { kind: 'invalid', field: 'call', reason: 'recovery-material-released' },
+  })
   expect(
     unbox(await f.commands.advanceCleanup({ ...f.execution, operation: op('two') })),
   ).toMatchObject({ cleanup: 'released' })
+})
+
+it('lets the material go in the write that takes the wish back, with no cleanup asked before or after', async () => {
+  const f = await completed()
+  unbox(await f.commands.handoff(f.handoff()))
+  unbox(
+    await f.commands.keepWarm({
+      ...f.admit,
+      operation: op('keep'),
+      until: '2026-10-19T01:00:00.000Z',
+    }),
+  )
+  expect(unbox(await f.commands.loadRecovery(f.admit)).state.custody).toMatchObject({
+    cleanup: 'pending',
+  })
+  expect(await f.commands.releaseWarmth({ ...f.admit, operation: op('cool') })).toEqual({
+    ok: undefined,
+  })
+  expect(await f.commands.loadRecovery(f.admit)).toEqual({
+    failure: { kind: 'invalid', field: 'call', reason: 'recovery-material-released' },
+  })
+  expect(unbox(await f.commands.handoff(f.handoff())).custody).toMatchObject({
+    cleanup: 'released',
+    diagnostic: null,
+  })
+})
+
+it('keeps the material of a call nobody took over yet when the wish is taken back', async () => {
+  const f = await completed()
+  unbox(
+    await f.commands.keepWarm({
+      ...f.admit,
+      operation: op('keep'),
+      until: '2026-10-19T01:00:00.000Z',
+    }),
+  )
+  unbox(await f.commands.releaseWarmth({ ...f.admit, operation: op('cool') }))
+  const { state } = unbox(await f.commands.loadRecovery(f.admit))
+  expect(state.custody.kind).toBe('producer')
+  expect('warmth' in state).toBe(false)
 })
 
 it('refuses a wish for a call that is not there, and takes a wish back that was never made', async () => {

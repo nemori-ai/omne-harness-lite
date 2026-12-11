@@ -9,14 +9,18 @@ type Wish = Readonly<{ runningMs: number; idleMs: number }>
 export class WarmthSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
   private kept: M.ModelCallId | null = null
+  private read: Wish | null = null
   constructor(host: LoopDrive<P, B>) {
     this.host = host
   }
+  /** The run adopts what its tenant wants where it first reads it; a read that fails is tried again. */
   private async wish(): Promise<Wish | null> {
+    if (this.read !== null) return this.read
     const port = this.host.deps.warmth
     if (port === undefined || this.host.deps.models.warmth === undefined) return null
     const read = await port.wish(this.host.access).catch(() => null)
-    return read !== null && 'ok' in read ? read.ok : null
+    this.read = read !== null && 'ok' in read ? read.ok : null
+    return this.read
   }
   private async aim(call: M.ModelCallId, until: string | null): Promise<void> {
     const warmth = this.host.deps.models.warmth
