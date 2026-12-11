@@ -81,6 +81,7 @@ export function modelUsageFact(fact: ModelDispatchFact): UsageFact {
             compactAtPercent: fact.contextWindow.compactionTriggerPercent,
           },
     accounted: fact.account !== null,
+    ...(fact.keepAlive === undefined ? {} : { keepAlive: fact.keepAlive }),
     ...(fact.cache === undefined ? {} : { cache: cacheOf(fact.cache) }),
   }
 }

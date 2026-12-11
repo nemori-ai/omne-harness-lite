@@ -37,6 +37,7 @@ export type UsageFact = Readonly<{
   /** Whether the producer holds an account for this unit, known numbers or not. */
   accounted: boolean
   cache?: UsageCache
+  keepAlive?: true
 }>
 export const CACHE_LOSS_KINDS = ['declared', 'expired', 'upstream', 'unexplained'] as const
 export type CacheLossKind = (typeof CACHE_LOSS_KINDS)[number]
@@ -87,6 +88,11 @@ export type UsageMeasures = Readonly<{
     whole: UsageDistribution
   }>
   cacheLost?: Readonly<Record<CacheLossKind, string>>
+  keepAlive?: Readonly<{
+    units: number
+    read: string
+    cost: readonly Readonly<{ unit: string; known: string }>[]
+  }>
   rates: Readonly<{
     cacheHit: UsageRatio
     cacheEfficiency?: UsageRatio

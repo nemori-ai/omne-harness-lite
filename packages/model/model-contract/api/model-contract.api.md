@@ -1662,6 +1662,7 @@ export type ModelDispatchFact = Readonly<{
     costLookup: CostLookupState;
     effort?: DispatchEffort;
     cache?: CacheAccount;
+    keepAlive?: true;
 }>;
 export declare function dispatchSend(record: Pick<DispatchRecord, 'send' | 'materialization'>): ModelDispatchFact['send'];
 export type ModelDispatchFactsQuery = Readonly<{
