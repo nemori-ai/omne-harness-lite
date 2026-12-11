@@ -2,6 +2,7 @@ import {
   createModelPreparationResources,
   createModelSendBoundary,
   createWarmFirstGate,
+  type KeepAlivePolicy,
   type ModelSendBoundaryOptions,
   type SendCoordinator,
   type SupplierPort,
@@ -58,6 +59,8 @@ export type LocalModelConfig<P> = Readonly<{
   beforeStart?: ModelSendBoundaryOptions<P>['beforeStart']
   /** How long a first request waits for another that writes the same beginning; absent, none waits. */
   warmFirst?: Readonly<{ waitMs: number }>
+  /** How a chain is kept warm; absent, none is kept. */
+  keepAlive?: KeepAlivePolicy
   /** The side holding the devices of direct live calls, read at each send. */
   handshake?: ModelSendBoundaryOptions<P>['handshake']
   handshakeWait?: ModelSendBoundaryOptions<P>['handshakeWait']

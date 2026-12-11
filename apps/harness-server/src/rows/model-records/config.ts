@@ -27,6 +27,7 @@ export const modelRecordsAppConfig = z
       maxRetainedAttempts: count,
       /** How long a first request waits for another that writes the same beginning. Absent: none waits. */
       warmFirst: z.strictObject({ waitMs: count }).optional(),
+      keepAlive: z.strictObject({ marginMs: count, spareMs: count, most: count }).optional(),
       materialization: z.strictObject({ maxRecords: count }),
       profiles: z.strictObject({
         retryPolicy: adoption,

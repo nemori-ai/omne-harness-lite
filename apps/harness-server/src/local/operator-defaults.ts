@@ -278,6 +278,7 @@ function modelRecords(combinationVersion: string) {
     sendStage: {
       maxRetainedAttempts: 16,
       warmFirst: { waitMs: 5000 },
+      keepAlive: { marginMs: 120_000, spareMs: 15_000, most: 19 },
       materialization: { maxRecords: LOCAL_CONCURRENT_MODEL_CALLS },
       profiles: {
         retryPolicy: PROFILES.retryPolicy,
