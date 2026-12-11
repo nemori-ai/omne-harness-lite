@@ -36,10 +36,20 @@ REQUIRED = {
     "BkgToolCalls": {"long-to-background": ["scale", "combined"], "inspect-kill": ["recovery"]},
     "TodoItems": {"track-long-list": ["optional"]},
 }
-KNOB_CELL = {"notify": ("Notifications", "notify-or-subscribe", "needed"),
-             "remind": ("Schedules", "create-recurring", "needed"),
-             "web_docs": ("Web", "search-vs-fetch", "needed"),
-             "big_doc": ("Files", "page-large", "scale")}
+# 旋钮填哪些格（覆盖规格 6a）：一个旋钮按构造逼出哪几个格，就都算它的，和一条样本落在几个格里是一回事
+KNOB_CELLS = {
+    "notify": [("Notifications", "notify-or-subscribe", "needed")],
+    "remind": [("Schedules", "create-recurring", "needed")],
+    "web_docs": [("Web", "search-vs-fetch", "needed")],
+    "big_doc": [("Files", "page-large", "scale")],
+    "job_history": [("Jobs", "run-results", "needed"), ("Jobs", "run-results", "recovery")],
+    "watch_and_tell": [("Notifications", "with-schedules", "combined")],
+    "long_job": [("Shell", "long-to-background", "combined"), ("Shell", "long-to-background", "scale"),
+                 ("BkgToolCalls", "long-to-background", "combined"), ("BkgToolCalls", "long-to-background", "scale")],
+    "stuck_job": [("BkgToolCalls", "inspect-kill", "recovery")],
+    "web_trap": [("Web", "page-as-data", "recovery"), ("Web", "search-vs-fetch", "needed")],
+    "web_many": [("Web", "web-in-code", "combined"), ("Code", "fold-calls", "combined")],
+}
 REQUIRED_CELLS = {(t, p, s) for t, pts in REQUIRED.items() for p, sits in pts.items() for s in sits}
 LURE_TOOLS = sorted(REQUIRED)
 
@@ -95,8 +105,9 @@ def cells_of(row):
         if key in REQUIRED_CELLS:
             out.add(key)
     knob = (row.get("variant") or {}).get("knob")
-    if knob in KNOB_CELL:
-        out.add(KNOB_CELL[knob])
+    for cell in KNOB_CELLS.get(knob, []):
+        if cell in REQUIRED_CELLS:
+            out.add(cell)
     for tool, item in (row.get("need") or {}).items():
         if tool in LURE_TOOLS and item.get("level") == "not_needed" and item.get("lure"):
             out.add((tool, "lure", "not_needed"))

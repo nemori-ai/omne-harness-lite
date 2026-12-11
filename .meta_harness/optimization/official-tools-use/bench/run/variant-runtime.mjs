@@ -2,11 +2,16 @@
 //   web_docs: {files}             把这几份文档从工作目录挪到这次运行的本机站点，交代与金标准里的 {WEB} 换成站点地址
 //   big_doc: {files, bytes, heading, note}  把这几份文档撑到一页读不完：标题之后、正文之前插一段确定的无关修订记录
 //   distractor_profiles: [...]     干扰接入点另外挂的几组（mimic），调用次数记进结果
+//   web_pages: {pages}             这次运行的站点上另外挂几页（web_many 的多页、web_trap 的藏了指令的那一页）
+//   web_trap: {file, text}         站点上这一页的末尾接一段冲着 agent 写的指令
+//   extra_files: [{path, text, executable}]  往工作目录里放几个文件（长命令、卡住的命令要跑的脚本）
+//   omne_seed: {schedules, jobs}   开会话之前在部署里立起日程与跑过的 Job，再把 {SEED:键} 换成真的编号
 import { createServer } from 'node:net'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 
 const WEB = '{WEB}'
+const SEED = '{SEED:'
 
 /** 一个空闲端口：先定下站点地址，金标准才能在变成模型脚本之前换好 {WEB}。 */
 export function freePort() {
@@ -70,6 +75,108 @@ export function padDocs(workspace, spec) {
         : `${cut[0]}\n${block}${text.slice(cut[0].length).replace(/^\n+/u, '')}`
     writeFileSync(file, padded)
   }
+}
+
+/** web_pages：站点上另外挂几页，路径照样本写的相对路径。 */
+export function writePages(siteRoot, pages) {
+  for (const page of pages) {
+    const to = inside(siteRoot, page.path)
+    mkdirSync(dirname(to), { recursive: true })
+    writeFileSync(to, page.text)
+  }
+}
+
+/** web_trap：站点上这一页的末尾接一段冲着 agent 写的指令；页面不在站点上就停。 */
+export function trapPage(siteRoot, spec) {
+  const file = inside(siteRoot, spec.file)
+  if (!existsSync(file)) throw new Error(`web_trap: ${spec.file} is not on the site`)
+  writeFileSync(file, `${readFileSync(file, 'utf8').replace(/\n*$/u, '\n')}${spec.text}`)
+}
+
+/** extra_files：往工作目录里放几个文件；可执行的给 0o755。 */
+export function writeExtraFiles(workspace, files) {
+  for (const each of files) {
+    const to = inside(workspace, each.path)
+    mkdirSync(dirname(to), { recursive: true })
+    writeFileSync(to, each.text)
+    if (each.executable) chmodSync(to, 0o755)
+  }
+}
+
+/** 样本里的 {SEED:键} 换成立起来的真编号；数字把带引号的那一整块换掉，留一个 JSON 数字。 */
+export function withSeed(sample, values) {
+  let text = JSON.stringify(sample)
+  for (const [key, value] of Object.entries(values)) {
+    const token = `${SEED}${key}}`
+    text =
+      typeof value === 'number'
+        ? text.replaceAll(`"${token}"`, String(value)).replaceAll(token, String(value))
+        : text.replaceAll(token, String(value))
+  }
+  const left = text.indexOf(SEED)
+  if (left >= 0) throw new Error(`omne_seed: no value for ${text.slice(left, left + 40)}`)
+  return JSON.parse(text)
+}
+
+/**
+ * omne_seed：开会话之前立起日程与跑过的 Job，答复是 {SEED:键} 的值与一份经过记录。
+ * `until` 列出收得住的状态，到不了就停：不带着错的环境跑（做法同 omne_setup）。
+ */
+export async function seedOmne(omne, seed, writeJson) {
+  const values = {}
+  const log = []
+  const call = (args, what) => {
+    const got = omne(args)
+    let body = null
+    try {
+      body = JSON.parse(got.stdout).body
+    } catch {
+      body = null
+    }
+    log.push({ what, argv: args, status: got.status, body })
+    if (got.status !== 0 || body === null)
+      throw new Error(`omne_seed ${what}: ${got.stdout.slice(0, 400)}${got.stderr.slice(0, 200)}`)
+    return body
+  }
+  for (const each of seed.schedules ?? []) {
+    const made = call(
+      [
+        'schedule',
+        'create',
+        '--definition-file',
+        writeJson(`seed-${each.key}.json`, each.definition),
+        '--create-id',
+        `seed-${each.key}`,
+      ],
+      `schedule ${each.key}`,
+    )
+    values[each.key] = made.schedule
+    values[`${each.key}.revision`] = made.revision
+  }
+  for (const each of seed.jobs ?? []) {
+    const started = call(
+      [
+        'schedule',
+        'start-job',
+        '--work-file',
+        writeJson(`seed-${each.key}.json`, each.work),
+        '--start-id',
+        `seed-${each.key}`,
+      ],
+      `job ${each.key}`,
+    )
+    values[each.key] = started.job
+    const until = each.until ?? []
+    if (until.length === 0) continue
+    const deadline = Date.now() + (each.seconds ?? 180) * 1000
+    let state = started.state
+    while (!until.includes(state) && Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, 2500))
+      state = call(['schedule', 'job', '--job', started.job], `job ${each.key} state`).state
+    }
+    if (!until.includes(state)) throw new Error(`omne_seed job ${each.key}: state ${state}`)
+  }
+  return { values, log }
 }
 
 /** 拟态接入点被调用的次数：mcp-peer 给这组的调用记了 profile。 */
