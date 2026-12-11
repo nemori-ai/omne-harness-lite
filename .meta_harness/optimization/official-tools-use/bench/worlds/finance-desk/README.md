@@ -20,7 +20,7 @@ VIRTUAL_ENV=~/.cache/otu/venvs/finance-desk uv pip install "mcp==2.3.0" "uvicorn
 
 ```sh
 ~/.cache/otu/venvs/finance-desk/bin/python -c "import hashlib, json, importlib.util as u; s = u.spec_from_file_location('src', 'data/sources/finance-desk.py'); m = u.module_from_spec(s); s.loader.exec_module(m); x, _ = m.candidates(); print(len(x), hashlib.sha256(json.dumps(x, sort_keys=True, ensure_ascii=False).encode()).hexdigest())"
-# 150 d6abb3c7d4df0d421fc22e2545a5c49c123f9c6a103705b3cf05c52e4f2c141b
+# 150 08c9b22de9fe4bb39c82c1e0250c9b4af25617f118f3fc074f2323e6b49af303
 ```
 
 指纹在 `PYTHONHASHSEED` 取 0 与 123 时量过，相同：随机数只来自 `random.Random(字符串种子)`，造题不遍历集合。

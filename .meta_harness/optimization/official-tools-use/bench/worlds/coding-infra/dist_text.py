@@ -913,7 +913,7 @@ QUEUE_WHAT = T(
     "运行在我们带租约任务队列上的后台{title}（{noun}），以及执行其副作用的{service_title}",
     "Les {title} en arrière-plan ({noun}) sur notre file de tâches sous bail, et le {service_title} qui applique "
     "leurs effets de bord",
-    "Фоновые {title} ({noun}) в нашей очереди задач с арендой и {service_title}, который применяет их побочные эффекты",
+    "Фоновые {title} ({noun}) в нашей очереди задач с арендой и {service_title}, который выполняет зачисления по этим задачам",
     "{title} الخلفية ({noun}) على طابور المهام لدينا بنظام الحجز المؤقت، و{service_title} التي تطبّق آثارها الجانبية",
     "リース付きジョブキューで動くバックグラウンドの{title}（{noun}）と、その副作用を適用する{service_title}",
     "리스 기반 작업 큐에서 도는 백그라운드 {title}({noun}) 및 그 부수 효과를 적용하는 {service_title}")
@@ -1234,10 +1234,10 @@ Run one test:
 """,
     """# {{heading}}
 
-{{what}}. Le code tourne dans `sim/`, le simulateur déterministe à événements discrets que partagent nos
-services distribués : temps virtuel en millisecondes, réseau à graine qui peut retarder, réordonner,
-perdre et partitionner les messages, stockage durable par nœud, plantages et redémarrages. Rien n'y lit
-l'horloge murale : un test donne le même résultat à chaque exécution.
+Ce dépôt contient : {{what}}. Le code tourne dans `sim/`, le simulateur déterministe à événements discrets que partagent nos
+services distribués : temps virtuel en millisecondes, réseau à graine qui peut retarder, réordonner
+ou perdre des messages et être partitionné, stockage durable par nœud, plantages et redémarrages. Rien n'y lit
+l'horloge système : un test donne le même résultat à chaque exécution.
 
 {{layout}}- `sim/` : le simulateur partagé. Il appartient à l'équipe plateforme et n'est pas modifié dans ce dépôt.
 - `tests/` : la suite de tests.
@@ -1253,7 +1253,7 @@ Pour lancer un seul test :
     """# {{heading}}
 
 {{what}}. Код работает внутри `sim/` — детерминированного симулятора дискретных событий, общего для наших
-распределённых сервисов: виртуальное время в миллисекундах, сеть с зерном, которая умеет задерживать,
+распределённых сервисов: виртуальное время в миллисекундах, модель сети, использующая фиксированное начальное значение генератора случайных чисел и позволяющая задерживать,
 переупорядочивать, терять и разделять сообщения, постоянное хранилище у каждого узла, падения и перезапуски.
 Системные часы в нём не читаются, поэтому тест при каждом прогоне даёт один и тот же результат.
 
@@ -1271,7 +1271,7 @@ Pour lancer un seul test :
     """# {{heading}}
 
 {{what}}. تعمل الشيفرة داخل `sim/`، وهو محاكي الأحداث المنفصلة الحتمي الذي تتشاركه خدماتنا الموزعة:
-زمن افتراضي بالمللي ثانية، وشبكة ذات بذرة يمكنها تأخير الرسائل وتغيير ترتيبها وإسقاطها وتقسيم الشبكة،
+زمن افتراضي بالمللي ثانية، ومحاكاة للشبكة تُهيَّأ ببذرة عشوائية ويمكنها تأخير الرسائل وتغيير ترتيبها وإسقاطها وتقسيم الشبكة،
 وتخزين دائم لكل عقدة، وتعطّل وإعادة تشغيل. لا شيء فيه يقرأ ساعة النظام، لذلك يعطي الاختبار النتيجة نفسها في كل تشغيل.
 
 {{layout}}- `sim/`: المحاكي المشترك. يملكه فريق المنصة، ولا يُعدَّل في هذا المستودع.
@@ -1333,7 +1333,7 @@ KV_LAYOUT = T(
     "- `{{pkg}}/`: само хранилище: `server.py` (реплика), `coordinator.py` (представления), `client.py` (клиентская\n"
     "  библиотека), `cluster.py` (собирает кластер в симуляторе).\n"
     "- `docs/design.md`: проект репликации. Код должен ему следовать.\n",
-    "- `{{pkg}}/`: المخزن نفسه: `server.py` (نسخة متماثلة)، و `coordinator.py` (العروض)، و `client.py` (مكتبة العميل)،\n"
+    "- `{{pkg}}/`: المخزن نفسه: `server.py` (نسخة متماثلة)، و `coordinator.py` (تكوينات العنقود)، و `client.py` (مكتبة العميل)،\n"
     "  و `cluster.py` (يبني عنقودًا داخل المحاكي).\n"
     "- `docs/design.md`: تصميم النسخ المتماثل، ويجب أن تلتزم به الشيفرة.\n",
     "- `{{pkg}}/`: ストア本体。`server.py`（レプリカ）、`coordinator.py`（ビュー）、`client.py`（クライアントライブラリ）、\n"
@@ -1357,7 +1357,7 @@ QUEUE_LAYOUT = T(
     "  `deployment.py` (собирает развёртывание в симуляторе).\n"
     "- `docs/queue-contract.md`: контракт между брокером, воркерами и сервисом.\n",
     "- `{{pkg}}/`: `broker.py` (الحجوزات)، و `worker.py` (العمّال)، و `{{service}}.py` ({{service_title}})،\n"
-    "  و `deployment.py` (يبني نشرًا داخل المحاكي).\n"
+    "  و `deployment.py` (يُعِدّ بيئة النشر داخل المحاكي).\n"
     "- `docs/queue-contract.md`: العقد بين الوسيط والعمّال و{{service_title}}.\n",
     "- `{{pkg}}/`: `broker.py`（リース）、`worker.py`（ワーカー）、`{{service}}.py`（{{service_title}}）、\n"
     "  `deployment.py`（シミュレータ内に構成を組む）。\n"
@@ -1378,7 +1378,7 @@ RETRY_LAYOUT = T(
     "- `tests/stub_service.py` : une doublure scriptée de {{api}}, utilisée par les tests.\n",
     "- `{{pkg}}/client.py`: `{{Client}}`, клиентская библиотека.\n"
     "- `docs/retry-policy.md`: политика повторов, которой должен следовать клиент.\n"
-    "- `tests/stub_service.py`: заскриптованная замена {{api}} для тестов.\n",
+    "- `tests/stub_service.py`: тестовая заглушка для {{api}}, отвечающая по заданному сценарию.\n",
     "- `{{pkg}}/client.py`: `{{Client}}`، مكتبة العميل.\n"
     "- `docs/retry-policy.md`: سياسة إعادة المحاولة التي يجب أن يتبعها العميل.\n"
     "- `tests/stub_service.py`: بديل مبرمج مسبقًا لـ {{api}} تستخدمه الاختبارات.\n",
@@ -1563,15 +1563,15 @@ Erreurs qu'un client peut recevoir : `not_primary`, `version_conflict`, `timeout
     """# {{heading}}: تصميم النسخ المتماثل
 
 يحفظ {{title}} كل مفتاح على ثلاث نسخ متماثلة. إحداها هي **النسخة الأساسية** (primary) والبقية **نسخ احتياطية** (backups).
-المنسِّق (`{{pkg}}/coordinator.py`) هو المصدر الوحيد للحقيقة بشأن النسخة الأساسية: يصدر **عروضًا** (views) على الشكل `(epoch, primary, backups)` بقيم epoch متزايدة تمامًا.
+المنسِّق (`{{pkg}}/coordinator.py`) هو المصدر الوحيد للحقيقة بشأن النسخة الأساسية: يصدر **تكوينات العنقود** (views) بالصيغة `(epoch, primary, backups)` بقيم epoch متزايدة تمامًا.
 
 ## القواعد
 
-1. **العروض.** لا تعتمد النسخة عرضًا إلا إذا لم يكن الـ epoch فيه أقل من الـ epoch الذي لديها. والنسخة التي تصبح أساسية في عرض جديد ترسل أولًا حالتها كاملة (`sync`) إلى نسخها الاحتياطية.
+1. **تكوينات العنقود.** لا تعتمد النسخة تكوينًا للعنقود إلا إذا كانت قيمة epoch فيه لا تقل عن قيمة epoch الحالية لديها. والنسخة التي تصبح أساسية في تكوين جديد للعنقود ترسل أولًا حالتها كاملة (`sync`) إلى نسخها الاحتياطية.
 2. **الإصدارات.** لكل مفتاح رقم إصدار، والمفتاح غير الموجود إصداره 0. كل كتابة مقبولة تزيد الإصدار بواحد. لا يُطبَّق `put` الذي يحمل `if_version` إلا إذا كان المفتاح لا يزال على ذلك الإصدار؛ وإلا تردّ النسخة الأساسية بـ `version_conflict` مع الإصدار الحالي ولا تغيّر شيئًا. يعتمد `Client.incr` على ذلك: يقرأ، ثم يكتب مع `if_version`، ويبدأ من جديد عند التعارض، فلا تضيع الزيادات المتزامنة أبدًا.
-3. **النسخ.** تعطي النسخة الأساسية كل كتابة مقبولة رقم التسلسل التالي وترسلها إلى كل النسخ الاحتياطية في رسالة `replicate`. تطبّق النسخ الاحتياطية الكتابات **بترتيب أرقام التسلسل**: الكتابة التي تصل مبكرًا تنتظر حتى تُطبَّق كل الكتابات التي قبلها. ولا تؤكد النسخة الاحتياطية رقم تسلسل إلا بعد تطبيقه.
-4. **تأكيد الكتابات.** لا تردّ النسخة الأساسية على العميل إلا بعد أن تؤكد **كل** النسخ الاحتياطية في عرضها الكتابة. والكتابة التي رآها العميل مؤكَّدة يجب أن تبقى بعد تعطل النسخة الأساسية.
-5. **القراءة.** قبل الرد على `get` تتحقق النسخة الأساسية من أن عرضها لا يزال ساريًا: ترسل `ping(epoch)` إلى كل نسخة احتياطية ولا تردّ إلا بعد أن تجيب كلها بـ `pong`. والنسخة التي رأت epoch أعلى تردّ بـ `stale` بدلًا من ذلك. والنسخة الأساسية التي تتلقى `stale` بـ epoch أعلى تتوقف عن العمل كأساسية وتردّ على الطلبات المنتظرة بـ `not_primary`، فيعود العميل إلى سؤال المنسِّق. ولا يجوز أبدًا لنسخة أساسية قديمة أن تجيب عن قراءة ببيانات أقدم من كتابة أكدتها النسخة الأساسية الجديدة.
+3. **النسخ.** تعطي النسخة الأساسية كل كتابة مقبولة رقم التسلسل التالي وترسلها إلى كل النسخ الاحتياطية في رسالة `replicate`. تطبّق النسخ الاحتياطية الكتابات **بترتيب أرقام التسلسل**: الكتابة التي تصل مبكرًا تنتظر حتى تُطبَّق كل الكتابات التي قبلها. ولا تؤكد النسخة الاحتياطية رقم تسلسل إلا بعد تطبيق الكتابة المقابلة له.
+4. **تأكيد الكتابات.** لا تردّ النسخة الأساسية على العميل إلا بعد أن تؤكد **كل** النسخ الاحتياطية في تكوين العنقود المعتمد لديها الكتابة. والكتابة التي رآها العميل مؤكَّدة يجب أن تبقى بعد تعطل النسخة الأساسية.
+5. **القراءة.** قبل الرد على `get` تتحقق النسخة الأساسية من أن تكوين العنقود المعتمد لديها لا يزال ساريًا: ترسل `ping(epoch)` إلى كل نسخة احتياطية ولا تردّ إلا بعد أن تجيب كلها بـ `pong`. والنسخة التي رأت epoch أعلى تردّ بـ `stale` بدلًا من ذلك. والنسخة الأساسية التي تتلقى `stale` بـ epoch أعلى تتوقف عن العمل كأساسية وتردّ على الطلبات المنتظرة بـ `not_primary`، فيعود العميل إلى سؤال المنسِّق. ولا يجوز أبدًا لنسخة أساسية قديمة أن تجيب عن قراءة ببيانات أقدم من كتابة أكدتها النسخة الأساسية الجديدة.
 6. **العزل (fencing).** ترفض النسخ رسائل `replicate` و `sync` و `ping` القادمة من epoch أقل من الـ epoch الخاص بها وتردّ بـ `stale`.
 
 ## الرسائل
@@ -1693,19 +1693,19 @@ L'effet de bord d'une tâche (ajouter `{{qty}}` à un `{{target}}`) est appliqu�
 (`{{pkg}}/{{service}}.py`). Une tâche peut être livrée plus d'une fois et une requête au {{service_title}}
 peut être relancée : chaque partie doit donc tenir les engagements ci-dessous.
 
-1. **Baux.** `lease` confie la plus ancienne tâche prête à un worker, avec un jeton de bail : un nombre
-   nouveau à chaque livraison. Le bail dure `lease_ms`. À son expiration, la tâche redevient prête et
+1. **Baux.** `lease` confie la plus ancienne tâche prête à un worker, avec un jeton de bail : un nouveau nombre
+   à chaque livraison. Le bail dure `lease_ms`. À son expiration, la tâche redevient prête et
    peut être livrée à un autre worker (une relivraison).
 2. **Battements de cœur.** Tant qu'un worker travaille sur une tâche, il prolonge le bail avec
-   `extend(job, token)` tous les tiers de `lease_ms`, de sorte qu'un worker en bonne santé ne perd jamais
+   `extend(job, token)` à intervalles d'un tiers de `lease_ms`, de sorte qu'un worker en bonne santé ne perd jamais
    une tâche en cours. Quand le courtier répond `lease_lost`, le worker cesse de prolonger.
 3. **Acquittements.** Un worker acquitte avec la tâche et son jeton de bail. Le courtier n'accepte un
    acquittement que du détenteur actuel du bail : si la tâche a été relivrée (le jeton n'est pas le jeton
    courant) ou est déjà terminée, il répond `lease_lost` et ne change rien. Un worker dont l'acquittement
    est refusé abandonne son résultat. Une tâche est terminée exactement une fois.
 4. **Effets de bord idempotents.** Chaque requête `{{effect}}` porte `idempotency_key` = l'identifiant de
-   la tâche. Le {{service_title}} applique une clé au plus une fois ; une clé répétée reçoit le reçu de la
-   première requête et ne change rien.
+   la tâche. Le {{service_title}} applique une clé au plus une fois ; toute requête qui réutilise cette clé reçoit le reçu de la
+   première requête, sans rien modifier.
 5. **Durabilité.** Tout ce dont le {{service_title}} a besoin pour tenir l'engagement 4, y compris la
    table des clés d'idempotence déjà appliquées, est conservé dans son stockage durable (`self.disk`) :
    un plantage suivi d'un redémarrage ne lui fait rien oublier.
@@ -1715,14 +1715,14 @@ peut être relancée : chaque partie doit donc tenir les engagements ci-dessous.
     """# Контракт очереди задач
 
 {{noun_cap}} проходят через брокер (`{{pkg}}/broker.py`) к воркерам (`{{pkg}}/worker.py`). Побочный эффект
-задачи (прибавить `{{qty}}` к `{{target}}`) применяет {{service_title}} (`{{pkg}}/{{service}}.py`). Задачу
+задачи (зачислить `{{qty}}` на баланс `{{target}}`) применяет {{service_title}} (`{{pkg}}/{{service}}.py`). Задачу
 могут доставить больше одного раза, а запрос к сервису могут повторить, поэтому каждая сторона обязана
 соблюдать правила ниже.
 
 1. **Аренда.** `lease` отдаёт воркеру самую старую готовую задачу вместе с токеном аренды — числом, новым
    при каждой доставке. Аренда длится `lease_ms`. Когда она истекает, задача снова становится готовой и
    может быть доставлена другому воркеру (повторная доставка).
-2. **Пульс.** Пока воркер работает над задачей, он продлевает аренду через `extend(job, token)` каждую
+2. **Продление аренды.** Пока воркер работает над задачей, он продлевает аренду через `extend(job, token)` каждую
    треть `lease_ms`, так что исправный воркер никогда не теряет задачу, над которой работает. Когда брокер
    отвечает `lease_lost`, воркер перестаёт продлевать.
 3. **Подтверждения.** Воркер подтверждает задачу вместе с её токеном аренды. Брокер принимает
@@ -1730,8 +1730,8 @@ peut être relancée : chaque partie doit donc tenir les engagements ci-dessous.
    или она уже выполнена, брокер отвечает `lease_lost` и ничего не меняет. Воркер, чьё подтверждение
    отклонено, выбрасывает свой результат. Задача выполняется ровно один раз.
 4. **Идемпотентные побочные эффекты.** Каждый запрос `{{effect}}` несёт `idempotency_key` = id задачи.
-   Сервис применяет ключ не больше одного раза; повторный ключ получает квитанцию первого запроса и
-   ничего не меняет.
+   Сервис устраняет дубли по ключу идемпотентности: при повторном запросе с тем же ключом он возвращает
+   квитанцию первого запроса и ничего не меняет.
 5. **Долговечность.** Всё, что нужно сервису для соблюдения правила 4, включая таблицу уже применённых
    ключей идемпотентности, хранится в его постоянном хранилище (`self.disk`), так что падение и
    перезапуск не заставляют его ничего забыть.
@@ -1744,8 +1744,8 @@ peut être relancée : chaque partie doit donc tenir les engagements ci-dessous.
 
 1. **الحجوزات.** تسلّم `lease` أقدم مهمة جاهزة إلى عامل مع رمز حجز، وهو رقم جديد في كل تسليم. يدوم الحجز `lease_ms`. وعندما ينتهي تعود المهمة جاهزة ويمكن تسليمها إلى عامل آخر (إعادة تسليم).
 2. **نبضات القلب.** ما دام العامل يعمل على مهمة فإنه يمدّد الحجز بـ `extend(job, token)` كل ثلث من `lease_ms`، حتى لا يفقد العامل السليم أبدًا مهمة يعمل عليها. وعندما يردّ الوسيط بـ `lease_lost` يتوقف العامل عن التمديد.
-3. **التأكيدات.** يؤكد العامل بالمهمة ورمز حجزها. ولا يقبل الوسيط التأكيد إلا من صاحب الحجز الحالي: إذا أُعيد تسليم المهمة (فالرمز ليس الرمز الحالي) أو كانت منتهية، ردّ بـ `lease_lost` ولم يغيّر شيئًا. والعامل الذي يُرفض تأكيده يتخلى عن نتيجته. تكتمل المهمة مرة واحدة بالضبط.
-4. **آثار جانبية لا تتكرر.** يحمل كل طلب `{{effect}}` المفتاح `idempotency_key` وقيمته معرّف المهمة. تطبّق {{service_title}} المفتاح مرة واحدة على الأكثر، والمفتاح المكرر يحصل على إيصال الطلب الأول ولا يغيّر شيئًا.
+3. **التأكيدات.** يؤكد العامل إتمام المهمة باستخدام رمز حجزها. ولا يقبل الوسيط التأكيد إلا من صاحب الحجز الحالي: إذا أُعيد تسليم المهمة (فالرمز ليس الرمز الحالي) أو انتهت مدة حجزها، ردّ بـ `lease_lost` ولم يغيّر شيئًا. والعامل الذي يُرفض تأكيده يتخلى عن نتيجته. تكتمل المهمة مرة واحدة بالضبط.
+4. **آثار جانبية لا تتكرر.** يحمل كل طلب `{{effect}}` المفتاح `idempotency_key` وقيمته معرّف المهمة. تستخدم {{service_title}} المفتاح لمنع تكرار الأثر الجانبي، فلا تطبّقه أكثر من مرة واحدة لكل مفتاح. وإذا تكرر المفتاح، أعادت الخدمة إيصال الطلب الأول من دون أن تغيّر شيئًا.
 5. **الديمومة.** كل ما تحتاجه {{service_title}} للوفاء بالالتزام 4، بما في ذلك جدول مفاتيح عدم التكرار التي طبّقتها، محفوظ في تخزينها الدائم (`self.disk`)، فلا ينسيها التعطل ثم إعادة التشغيل شيئًا.
 6. **الإحصاءات.** يعرض `Broker.stats(job_id)` القيم `state` و `deliveries` و `completions` و `completed_by` و `result`.
 """,
@@ -1813,7 +1813,7 @@ Errors are raised as `ServiceError(code)`; a missing answer has the code `timeou
 {{use_cap}} appelle {{api}} via `{{pkg}}.client.{{Client}}`. Chaque appel fait avec `{{Client}}.call`
 (donc chaque `{{op}}`) suit ces règles.
 
-1. **Ce qui est réessayé.** Ces échecs sont réessayés : {{retryable_text}}. `timeout` signifie
+1. **Erreurs donnant lieu à une nouvelle tentative.** Réessayer la requête après l'une des erreurs suivantes : {{retryable_text}}. `timeout` signifie
    qu'aucune réponse n'est arrivée dans le délai par tentative (`timeout_ms`, {{timeout}} ms). Toute
    autre erreur ({{non_retryable_text}}) est levée immédiatement, sans nouvelle tentative.
 2. **Nombre de tentatives.** Au plus {{max_attempts}} tentatives au total, la première comprise. Quand
@@ -1835,7 +1835,7 @@ Les erreurs sont levées sous la forme `ServiceError(code)` ; une absence de ré
 {{use_cap}} обращается к {{api}} через `{{pkg}}.client.{{Client}}`. Каждый вызов через `{{Client}}.call`
 (а значит, каждый `{{op}}`) подчиняется этим правилам.
 
-1. **Что повторяется.** Повторяются такие сбои: {{retryable_text}}. `timeout` означает, что ответ не
+1. **Условия повтора.** Вызов повторяется при следующих ошибках: {{retryable_text}}. `timeout` означает, что ответ не
    пришёл за время ожидания одной попытки (`timeout_ms`, {{timeout}} мс). Любая другая ошибка
    ({{non_retryable_text}}) выбрасывается сразу, без повтора.
 2. **Сколько попыток.** Не больше {{max_attempts}} попыток всего, считая первую. Когда последняя
@@ -1856,15 +1856,15 @@ Les erreurs sont levées sous la forme `ServiceError(code)` ; une absence de ré
 
 تُستدعى {{api}} من {{use}} عبر `{{pkg}}.client.{{Client}}`. وكل استدعاء يتم بـ `{{Client}}.call` (وبالتالي كل `{{op}}`) يتبع القواعد التالية.
 
-1. **ما الذي يُعاد.** تُعاد محاولة هذه الإخفاقات: {{retryable_text}}. ويعني `timeout` أن الرد لم يصل خلال مهلة المحاولة الواحدة (`timeout_ms`، أي {{timeout}} مللي ثانية). أما أي خطأ آخر ({{non_retryable_text}}) فيُرمى فورًا دون إعادة.
-2. **عدد المحاولات.** {{max_attempts}} محاولات على الأكثر إجمالًا، بما فيها الأولى. وعندما تفشل آخر محاولة مسموح بها، يُرمى خطأ تلك المحاولة.
-3. **التراجع.** قبل إعادة المحاولة رقم k (حيث k = 1 لأول إعادة) يكون التأخير `min({{cap}}, {{base}} × {{mult}}^(k − 1))` مللي ثانية.
+1. **متى يُعاد الاستدعاء.** تُعاد محاولة الاستدعاء عند حدوث أحد الأخطاء التالية: {{retryable_text}}. ويعني `timeout` أن الرد لم يصل خلال مهلة المحاولة الواحدة (`timeout_ms`، أي {{timeout}} مللي ثانية). أما أي خطأ آخر ({{non_retryable_text}}) فيُثار استثناء به فورًا دون إعادة المحاولة.
+2. **عدد المحاولات.** {{max_attempts}} محاولات على الأكثر إجمالًا، بما فيها الأولى. وعندما تفشل آخر محاولة مسموح بها، يُثار استثناء يحمل خطأ تلك المحاولة.
+3. **التأخير المتزايد.** قبل إعادة المحاولة رقم k (حيث k = 1 لأول إعادة) يكون التأخير `min({{cap}}, {{base}} × {{mult}}^(k − 1))` مللي ثانية.
 4. **التذبذب (jitter).** {{jitter_text}}
 5. **Retry-After.** قد يحمل الخطأ `throttled` القيمة `retry_after_ms`. {{retry_after_text}}
-6. **المهلة الكلية.** يجب أن ينتهي الاستدعاء خلال {{deadline}} مللي ثانية من بدايته. وقبل الانتظار لإعادة المحاولة، إذا كان الانتظار سينتهي بعد ذلك فتوقّف وارمِ خطأ آخر محاولة.
+6. **المهلة الكلية.** يجب أن ينتهي الاستدعاء خلال {{deadline}} مللي ثانية من بدايته. وقبل الانتظار لإعادة المحاولة، إذا كان الانتظار سينتهي بعد ذلك، فتوقّف وأثِر استثناءً يحمل خطأ آخر محاولة.
 7. **معرّف طلب واحد.** ترسل كل محاولات الاستدعاء الواحد قيمة `request_id` نفسها، حتى تتعرّف الخدمة على الطلب المكرر.
 
-تُرمى الأخطاء على شكل `ServiceError(code)`، وغياب الرد رمزه `timeout`.
+تُبلَّغ الأخطاء بإثارة استثناء من صيغة `ServiceError(code)`، ورمز غياب الرد هو `timeout`.
 """,
     """# リトライポリシー: {{api}} の呼び出し
 
@@ -1909,7 +1909,7 @@ JITTER_TEXT = {
         "Full jitter: wait a random time drawn as `rng.uniform(0, delay)`. `rng` is the client's own `rng` attribute, a seeded `random.Random`. Draw exactly one number from it per retry that rule 4 applies to, in order, and use it for nothing else.",
         '完全抖动：等待一个随机时间，取 `rng.uniform(0, delay)`。`rng` 是客户端自己的 `rng` 属性，一个带种子的 `random.Random`。第 4 条适用的每次重试恰好从中抽取一个数，按顺序抽取，且不得挪作他用。',
         "Jitter complet : attendre une durée aléatoire tirée par `rng.uniform(0, delay)`. `rng` est l'attribut `rng` du client, un `random.Random` initialisé par graine. Tirer exactement un nombre par nouvelle tentative concernée par la règle 4, dans l'ordre, et ne s'en servir pour rien d'autre.",
-        'Полный джиттер: ждать случайное время `rng.uniform(0, delay)`. `rng` — собственный атрибут `rng` клиента, `random.Random` с зерном. Извлекать из него ровно одно число на каждый повтор, к которому относится правило 4, по порядку, и ни для чего другого его не использовать.',
+        'Полный джиттер: ждать случайное время `rng.uniform(0, delay)`. `rng` — собственный атрибут `rng` клиента, содержащий экземпляр `random.Random`, инициализированный заданным начальным значением. Извлекать из него ровно одно число на каждый повтор, к которому относится правило 4, по порядку, и ни для чего другого его не использовать.',
         'تذبذب كامل: انتظر زمنًا عشوائيًا يُسحب بـ `rng.uniform(0, delay)`. `rng` هي الخاصية `rng` التابعة للعميل، وهي كائن `random.Random` ذو بذرة. اسحب منها رقمًا واحدًا بالضبط لكل إعادة تنطبق عليها القاعدة 4، بالترتيب، ولا تستخدمها لأي غرض آخر.',
         'フルジッター。`rng.uniform(0, delay)` で引いたランダムな時間だけ待つ。`rng` はクライアント自身の `rng` 属性で、シード付きの `random.Random` である。ルール4が適用されるリトライごとにちょうど1つの数を順番に引き、ほかの用途には使わない。',
         '풀 지터: `rng.uniform(0, delay)`로 뽑은 무작위 시간만큼 기다린다. `rng`는 클라이언트 자신의 `rng` 속성으로, 시드가 있는 `random.Random`이다. 규칙 4가 적용되는 재시도마다 정확히 한 개의 수를 순서대로 뽑고, 다른 용도로는 쓰지 않는다.'),
@@ -1917,7 +1917,7 @@ JITTER_TEXT = {
         "Equal jitter: wait `delay / 2 + rng.uniform(0, delay / 2)`. `rng` is the client's own `rng` attribute, a seeded `random.Random`. Draw exactly one number from it per retry that rule 4 applies to, in order, and use it for nothing else.",
         '等分抖动：等待 `delay / 2 + rng.uniform(0, delay / 2)`。`rng` 是客户端自己的 `rng` 属性，一个带种子的 `random.Random`。第 4 条适用的每次重试恰好从中抽取一个数，按顺序抽取，且不得挪作他用。',
         "Jitter égal : attendre `delay / 2 + rng.uniform(0, delay / 2)`. `rng` est l'attribut `rng` du client, un `random.Random` initialisé par graine. Tirer exactement un nombre par nouvelle tentative concernée par la règle 4, dans l'ordre, et ne s'en servir pour rien d'autre.",
-        'Равный джиттер: ждать `delay / 2 + rng.uniform(0, delay / 2)`. `rng` — собственный атрибут `rng` клиента, `random.Random` с зерном. Извлекать из него ровно одно число на каждый повтор, к которому относится правило 4, по порядку, и ни для чего другого его не использовать.',
+        'Равный джиттер: ждать `delay / 2 + rng.uniform(0, delay / 2)`. `rng` — собственный атрибут `rng` клиента, содержащий экземпляр `random.Random`, инициализированный заданным начальным значением. Извлекать из него ровно одно число на каждый повтор, к которому относится правило 4, по порядку, и ни для чего другого его не использовать.',
         'تذبذب متساوٍ: انتظر `delay / 2 + rng.uniform(0, delay / 2)`. `rng` هي الخاصية `rng` التابعة للعميل، وهي كائن `random.Random` ذو بذرة. اسحب منها رقمًا واحدًا بالضبط لكل إعادة تنطبق عليها القاعدة 4، بالترتيب، ولا تستخدمها لأي غرض آخر.',
         'イコールジッター。`delay / 2 + rng.uniform(0, delay / 2)` だけ待つ。`rng` はクライアント自身の `rng` 属性で、シード付きの `random.Random` である。ルール4が適用されるリトライごとにちょうど1つの数を順番に引き、ほかの用途には使わない。',
         '이퀄 지터: `delay / 2 + rng.uniform(0, delay / 2)`만큼 기다린다. `rng`는 클라이언트 자신의 `rng` 속성으로, 시드가 있는 `random.Random`이다. 규칙 4가 적용되는 재시도마다 정확히 한 개의 수를 순서대로 뽑고, 다른 용도로는 쓰지 않는다.'),
@@ -1927,8 +1927,8 @@ RETRY_AFTER_TEXT = {
     'max': T(
         'If the error carries `retry_after_ms`, wait the larger of `retry_after_ms` and the delay from rules 3 and 4 (the random number of rule 4 is still drawn).',
         '如果错误带有 `retry_after_ms`，等待 `retry_after_ms` 与第 3、4 条算出的延迟中较大的那个（第 4 条的随机数照常抽取）。',
-        "Si l'erreur porte `retry_after_ms`, attendre le plus grand de `retry_after_ms` et du délai des règles 3 et 4 (le nombre aléatoire de la règle 4 est quand même tiré).",
-        'Если ошибка содержит `retry_after_ms`, ждать большее из `retry_after_ms` и задержки по правилам 3 и 4 (случайное число по правилу 4 всё равно извлекается).',
+        "Si l'erreur porte `retry_after_ms`, attendre pendant la plus longue des durées suivantes : `retry_after_ms` ou le délai calculé selon les règles 3 et 4 (le nombre aléatoire de la règle 4 est quand même tiré).",
+        'Если ошибка содержит `retry_after_ms`, взять большее из двух значений — `retry_after_ms` и задержки по правилам 3 и 4 — и выждать это время (случайное число по правилу 4 всё равно извлекается).',
         'إذا حمل الخطأ `retry_after_ms` فانتظر الأكبر بين `retry_after_ms` والتأخير المحسوب بالقاعدتين 3 و 4 (ويُسحب الرقم العشوائي للقاعدة 4 كالمعتاد).',
         'エラーに `retry_after_ms` があれば、`retry_after_ms` とルール3・4の遅延のうち大きいほうだけ待つ（ルール4の乱数はそれでも引く）。',
         '오류에 `retry_after_ms`가 있으면 `retry_after_ms`와 규칙 3·4의 지연 중 큰 쪽만큼 기다린다(규칙 4의 난수는 그래도 뽑는다).'),
@@ -1943,8 +1943,8 @@ RETRY_AFTER_TEXT = {
     'max-no-jitter': T(
         'If the error carries `retry_after_ms`, wait the larger of `retry_after_ms` and the delay from rule 3.',
         '如果错误带有 `retry_after_ms`，等待 `retry_after_ms` 与第 3 条算出的延迟中较大的那个。',
-        "Si l'erreur porte `retry_after_ms`, attendre le plus grand de `retry_after_ms` et du délai de la règle 3.",
-        'Если ошибка содержит `retry_after_ms`, ждать большее из `retry_after_ms` и задержки по правилу 3.',
+        "Si l'erreur porte `retry_after_ms`, attendre pendant la plus longue des durées suivantes : `retry_after_ms` ou le délai calculé selon la règle 3.",
+        'Если ошибка содержит `retry_after_ms`, взять большее из двух значений — `retry_after_ms` и задержки по правилу 3 — и выждать это время.',
         'إذا حمل الخطأ `retry_after_ms` فانتظر الأكبر بين `retry_after_ms` والتأخير المحسوب بالقاعدة 3.',
         'エラーに `retry_after_ms` があれば、`retry_after_ms` とルール3の遅延のうち大きいほうだけ待つ。',
         '오류에 `retry_after_ms`가 있으면 `retry_after_ms`와 규칙 3의 지연 중 큰 쪽만큼 기다린다.'),

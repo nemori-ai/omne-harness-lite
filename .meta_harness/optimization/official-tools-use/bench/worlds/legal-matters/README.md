@@ -29,7 +29,7 @@ shasum -a 256 ~/.cache/otu/data/cuad/CUAD_v1.zip ~/.cache/otu/data/cuad/CUAD_v1/
 ~/.cache/otu/venvs/legal-matters/bin/python -I -c "import importlib.util as u, sys; s = u.spec_from_file_location('otu_legal_gen', 'worlds/legal-matters/gen.py'); g = u.module_from_spec(s); sys.modules['otu_legal_gen'] = g; s.loader.exec_module(g); P = g.pool(); print(len(P), sum(1 for c in P.values() if c['parties']))"
 # 498 217
 ~/.cache/otu/venvs/legal-matters/bin/python -I -c "import hashlib, json, importlib.util as u; s = u.spec_from_file_location('src', 'data/sources/legal-matters.py'); m = u.module_from_spec(s); s.loader.exec_module(m); x, _ = m.candidates(); print(len(x), hashlib.sha256(json.dumps(x, sort_keys=True).encode()).hexdigest())"
-# 150 00235f401e91eb2a29cfb7ab2b362192d29f506ef94545d06f532a06e68c4d36
+# 150 d8348ee10f7693a4eb628e43f0d5a75ba14daba890c621ab7b4e5ac9c4a6aaec
 ```
 
 498 是 JSON、CSV 与类型目录都对得上的合同；217 是恰好两家公司签、两个名字都在正文里出现的合同，只有它们出题。指纹在两个不同的 `PYTHONHASHSEED` 下量过，相同。

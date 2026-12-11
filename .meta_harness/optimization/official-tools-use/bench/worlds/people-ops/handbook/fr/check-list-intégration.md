@@ -20,7 +20,7 @@ ONB-1.2 Demandez aussi les comptes propres au service du nouveau salarié :
 | Ressources humaines | `hris-admin` |
 | Marketing | `cms` |
 
-ONB-1.3 Si le nouveau salarié encadrera des collaborateurs, demandez aussi `hris-manager`.
+ONB-1.3 Si le nouveau salarié encadre des collaborateurs, demandez aussi `hris-manager`.
 
 ## ONB-2 Matériel
 
@@ -33,7 +33,7 @@ ONB-2.1 Demandez le matériel correspondant au service du nouveau salarié :
 | Ventes, Support client | `laptop-14`, `headset` |
 | Logistique | `handheld-scanner`, `safety-kit` |
 
-ONB-2.2 Si le lieu de travail du nouveau salarié est Remote, demandez aussi `monitor-27` et faites livrer tout le matériel à son domicile. Sinon, faites-le livrer à son bureau.
+ONB-2.2 Si le nouveau salarié travaille à distance (valeur « Remote » dans le champ « Lieu de travail »), demandez aussi `monitor-27` et faites livrer tout le matériel à son domicile. Sinon, faites-le livrer à son bureau.
 
 ## ONB-3 Binôme d’intégration
 
@@ -41,7 +41,7 @@ ONB-3.1 Désignez comme binôme le membre de l’équipe du nouveau salarié (m�
 
 - le manager ;
 - une personne qui a moins de 6 mois d’ancienneté à la date d’arrivée (embauchée moins de 6 mois calendaires avant la date d’arrivée) ;
-- une personne qui a un congé approuvé sur l’un des cinq premiers jours ouvrés du nouveau salarié.
+- une personne qui a été autorisée à prendre un congé pendant au moins l’un des cinq premiers jours ouvrés du nouveau salarié.
 
 ONB-3.2 Si deux personnes ont la même date d’embauche, retenez celle dont le matricule est le plus petit.
 

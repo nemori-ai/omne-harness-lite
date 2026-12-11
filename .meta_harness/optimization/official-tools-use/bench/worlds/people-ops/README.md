@@ -20,9 +20,9 @@ VIRTUAL_ENV=~/.cache/otu/venvs/people-ops uv pip install "mcp==2.3.0" "uvicorn==
 
 ```sh
 find worlds/people-ops/handbook -name '*.md' | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done | shasum -a 256
-# 8d347bf4a70f18e4764351109683fdc17c5656571902a2fd1aead188374c949e  -
+# c8ab013362aaf0b25f6b3d0952a893edd2721837773da3291b37e2890dc99f6f  -
 ~/.cache/otu/venvs/people-ops/bin/python -I -c "import hashlib, json, importlib.util as u; s = u.spec_from_file_location('src', 'data/sources/people-ops.py'); m = u.module_from_spec(s); s.loader.exec_module(m); x, _ = m.candidates(); print(len(x), hashlib.sha256(json.dumps(x, sort_keys=True).encode()).hexdigest())"
-# 210 cfbeeedc6cfc2094be9a3cbe013d289dbb906c9f19cdd5ecdb18839bdb3feb1e
+# 210 729ecaefcf431fab20af5062435de2ff450b4a76a6afca9f2539f4c40f8f5e71
 for c in en zh fr ru ar ja ko; do ~/.cache/otu/venvs/people-ops/bin/python -I worlds/people-ops/check_lang.py $c | tail -1; done
 # 每种语言一行「<语言>: ok」
 ```

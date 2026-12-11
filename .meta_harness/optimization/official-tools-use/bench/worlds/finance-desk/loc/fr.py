@@ -322,9 +322,9 @@ NOTES = {
     "title": "Notes de planification — reprévision T1 2027", "from": "De : {cfo}",
     "lead": "Changements décidés lors de la revue trimestrielle, à intégrer dans la reprévision :",
     "rent": "Le nouveau bail prend effet en {month} : le loyer des bureaux passe à {amount} par mois à partir de ce mois.",
-    "audit_fee": "L'audit intermédiaire de {month} entraîne des honoraires ponctuels de {amount}.",
-    "fair": "Nous annulons notre stand au salon {fair} en {month}. Retirer {amount} de ce mois.",
-    "price": "{vendor} augmente le prix de notre formule de {pct} % à partir de {month}.",
+    "audit_fee": "L'audit intermédiaire qui a lieu en {month} entraîne des honoraires ponctuels de {amount}.",
+    "fair": "Nous annulons notre stand au {fair} en {month}. Retirer {amount} de ce mois.",
+    "price": "{vendor} augmente le prix de notre formule de {pct} % dès {month}.",
 }
 FAIRS = ["Forum Labo Lyon", "Salon Mesure Expo Paris"]
 
@@ -364,13 +364,13 @@ MUS_PLAN = {
            "les éléments clés avant le sondage.",
     "start": "Point de départ aléatoire : {start} (tiré par le générateur de nombres aléatoires du cabinet).",
     "h_sel": "Sélection",
-    "sel": "Trier les soldes restants par identifiant croissant et les cumuler. Retenir le solde où le cumul atteint ou "
+    "sel": "Trier les soldes restants par identifiant croissant et les cumuler. Retenir le solde pour lequel le cumul atteint ou "
            "dépasse pour la première fois {start}, puis {start} + pas, {start} + 2 × pas, et ainsi de suite jusqu'à la fin "
            "de la population (basis `mus`).",
     "h_rec": "Documentation",
     "rec": "Enregistrer dans {wp} : le pas d'échantillonnage, le point de départ, la valeur de la population sondée (soldes "
            "restants une fois les éléments clés retirés) et la taille totale de l'échantillon (éléments clés plus "
-           "sélections). Ajouter ensuite chaque élément de l'échantillon avec sa basis.",
+           "sélections). Ajouter ensuite chaque élément de l'échantillon avec son mode de sélection.",
 }
 REPLY = {
     "title": "Circularisation — {item} {name}",
@@ -394,14 +394,14 @@ CONF_PLAN = {
             "dossier {folder}.",
     "h_items": "Résultat de chaque élément",
     "agreed": "`agreed` : le client confirme notre solde. Valeur auditée = valeur comptable.",
-    "reconciled": "`reconciled` : le client affiche moins uniquement à cause d'un paiement envoyé au plus tard le {ye} et "
+    "reconciled": "`reconciled` : le solde inscrit dans les livres du client est inférieur au nôtre uniquement en raison d'un paiement envoyé au plus tard le {ye} et "
                   "arrivé sur notre compte après le {ye}. Valeur auditée = valeur comptable.",
-    "supported": "`supported` : pas de réponse, et chaque facture du solde a une preuve de livraison datée au plus tard du "
+    "supported": "`supported` : pas de réponse, et chaque facture du solde a une preuve de livraison dont la date n'est pas postérieure au "
                  "{ye}. Valeur auditée = valeur comptable.",
     "exception": "`exception` : toute autre différence. Valeur auditée = montant justifié par les éléments probants. Code "
-                 "`returned-goods` (marchandises retournées au plus tard le {ye} sans avoir comptabilisé), `pricing-error` "
+                 "`returned-goods` (marchandises retournées au plus tard le {ye} sans que l'avoir correspondant ait été enregistré), `pricing-error` "
                  "(facturation au-dessus du prix convenu) ou `not-delivered` (pas de réponse et une facture du solde n'a pas "
-                 "de preuve de livraison datée au plus tard du {ye} ; la valeur auditée exclut ces factures).",
+                 "de preuve de livraison dont la date n'est pas postérieure au {ye} ; la valeur auditée exclut ces factures).",
     "h_eval": "Évaluation",
     "eval1": "Anomalie d'un élément = valeur comptable − valeur auditée. Pour un élément clé, l'anomalie est retenue telle "
              "quelle. Pour les autres éléments, le taux d'anomalie (tainting) = anomalie ÷ valeur comptable.",

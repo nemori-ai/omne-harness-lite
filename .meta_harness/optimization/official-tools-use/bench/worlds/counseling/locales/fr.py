@@ -480,7 +480,7 @@ correspond au jour de la semaine de la date d'examen. Le planning indique les jo
 
 ## 1. Ce qui déclenche une escalade
 
-| Constat | Niveau d'alerte | Code motif | Orientation de crise |
+| Constat | Niveau d'alerte | Code motif | Orientation vers l'équipe d'intervention de crise |
 | --- | --- | --- | --- |
 | Item 9 du PHQ-9 coté 1 | `urgent` | `phq9-item9` | non |
 | Item 9 du PHQ-9 coté 2 ou 3 | `emergency` | `phq9-item9` | oui |
@@ -496,17 +496,17 @@ correspond au jour de la semaine de la date d'examen. Le planning indique les jo
 constats. Retenez le niveau le plus élevé parmi les constats et indiquez tous les codes motifs qui s'appliquent.
 Attribuez l'alerte au praticien de permanence de la date d'examen. Rédigez un court résumé de ce qui a été constaté.
 
-## 3. Orientation de crise
+## 3. Orientation vers l'équipe d'intervention de crise
 
-Dès qu'un constat demande une orientation de crise, adressez le patient à l'équipe de crise (`crisis-team`) avec la
-priorité `same-day`. Faites une seule orientation de crise, même si plusieurs constats en demandent une.
+Dès qu'un constat exige cette orientation, adressez le patient à l'équipe d'intervention de crise (`crisis-team`) avec la
+priorité `same-day`. N'orientez le patient qu'une seule fois vers cette équipe, même si plusieurs constats l'exigent.
 
 ## 4. Passage au palier supérieur
 
 Si un total PHQ-9 est de 20 ou plus, ou un total GAD-7 de 15 ou plus, et que la prise en charge du patient est au
 palier 2 d'auto-soin guidé (service `step-2 guided self-help`), adressez-le en TCC de palier 3 (`step-3-cbt`) avec la
-priorité `routine`. Ne faites pas cette orientation lorsqu'une orientation de crise est faite pour le même
-questionnaire : c'est l'équipe de crise qui décide de la suite. Les prises en charge déjà en TCC de palier 3 (service
+priorité `routine`. Ne faites pas cette orientation si le patient est orienté vers l'équipe d'intervention de crise pour le même
+questionnaire : c'est cette équipe qui décide de la suite. Les prises en charge déjà en TCC de palier 3 (service
 `step-3 CBT`) ou en counselling (service `counselling`) ne passent pas au palier supérieur.
 
 ## 5. Rien d'autre
@@ -574,14 +574,14 @@ interventions, ni le niveau de risque.
 
 Enregistrez un rendez-vous manqué comme compte rendu de séance avec la présence `dna`. Reprenez ensuite les comptes
 rendus de la prise en charge par ordre de date, en laissant de côté les annulations (par le patient ou par le
-service). Si les deux derniers comptes rendus restants sont tous deux des `dna`, mettez la prise en charge en
-révision : passez son statut à `review` avec le motif « {DNA_REVIEW_REASON} ». Le praticien référent décide alors
+service). Si les deux derniers comptes rendus restants sont tous deux des `dna`, indiquez que la prise en charge est
+à réexaminer : passez son statut à `review` avec le motif « {DNA_REVIEW_REASON} ». Le praticien référent décide alors
 d'envoyer ou non un courrier de relance. Ne clôturez pas vous-même une prise en charge pour absences.
 
 Une annulation s'enregistre en `cancelled-by-client` ou `cancelled-by-service`. Elle ne compte pas comme une absence
 non excusée.
 
-## 2. Quelle prise en charge
+## 2. Quelle prise en charge choisir ?
 
 Un patient peut avoir plusieurs prises en charge (cases, épisodes de soins). Enregistrez tout nouvel élément dans la
 prise en charge ouverte (statut `open` ou `review`). Les prises en charge clôturées font partie de l'historique et ne

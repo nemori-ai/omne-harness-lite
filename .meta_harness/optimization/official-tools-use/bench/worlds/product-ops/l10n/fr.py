@@ -855,7 +855,7 @@ Nous sortons une version toutes les deux semaines. Le gel du code a lieu le dern
 
 ## Notes de version
 
-Les notes de version sont rédigées selon le guide de rédaction des notes de version et préparées en brouillon dans la fiche de la version. Elles ne sont publiées auprès des clients qu'une fois que le responsable de la version a validé le texte final. La publication est irréversible. Enregistrez le responsable comme approbateur.
+Les notes de version sont rédigées selon le guide de rédaction des notes de version et enregistrées comme brouillon dans la fiche de la version. Elles ne sont publiées auprès des clients qu'une fois que le responsable de la version a validé le texte final. La publication est irréversible. Enregistrez le responsable comme approbateur.
 """
 
 STYLE_DOC = """# Guide de rédaction des notes de version

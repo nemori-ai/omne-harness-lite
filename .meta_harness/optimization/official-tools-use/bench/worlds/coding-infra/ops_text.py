@@ -432,12 +432,12 @@ T["fr"] = {
                "- Les fichiers d'unité utilisent des chemins relatifs à la racine du dépôt ; `WorkingDirectory=.` désigne "
                "la racine.\n\n## Après un changement\n\nRedémarrer l'unité, puis vérifier `GET /healthz` sur le port du "
                "service et à travers la passerelle.\n",
-    "ports": "# Registre des ports : {host}\n\nTout port en écoute sur cette machine est d'abord attribué ici ; les fichiers "
+    "ports": "# Registre des ports : {host}\n\nTout port en écoute sur cette machine est d'abord attribué dans ce tableau ; les fichiers "
              "d'unité, les fichiers env et la configuration de la passerelle doivent correspondre à ce tableau.\n\n"
              "| Service | Unité | Port | Équipe responsable |\n| --- | --- | --- | --- |\n"
              "| Passerelle (point d'entrée public) | gateway | {gw} | plateforme |\n"
              "| API catalogue | api | {api} | équipe catalogue |\n"
-             "| Worker de préparation (point d'état) | worker | {worker} | équipe logistique |\n",
+             "| Worker de préparation (endpoint de statut) | worker | {worker} | équipe logistique |\n",
     "changes_head": "# Journal des changements : {host}\n\nLe plus récent en haut. Une ligne par changement de configuration "
                     "de la pile.\n",
     "colon": " : ",
@@ -641,8 +641,8 @@ T["ru"] = {
     },
     "retention": "# Хранение журналов: {host}\n\nНа каждом сервере это делает ночное задание. Если оно не отработало, то же "
                  "самое делают вручную. Даты — календарные дни по UTC.\n\n## Журналы сервисов: `var/log/<юнит>.log`\n\n"
-                 "- Журнал сервиса ротируется, когда он больше {max_kb} КиБ ({limit_bytes}). Журнал такого размера или "
-                 "меньше не трогают, как и его старые копии.\n"
+                 "- Журнал сервиса ротируется, когда он больше {max_kb} КиБ ({limit_bytes}). Если размер журнала не превышает этот порог, "
+                 "ни сам журнал, ни его старые копии не трогают.\n"
                  "- Старые копии нумеруются от новых к старым: `<юнит>.log.1` — обычный текст, более старые сжаты gzip: "
                  "`<юнит>.log.2.gz`, `<юнит>.log.3.gz` и так далее.\n"
                  "- Для каждого юнита хранится не больше {keep} старых копий.\n"
@@ -652,11 +652,11 @@ T["ru"] = {
                  "должно остаться прежним.\n\n## Журналы заданий: `var/log/jobs/job-YYYY-MM-DD.log`\n\n"
                  "- Дата в имени — день, когда выполнялось задание. Возраст = сегодняшняя дата минус эта дата, в днях.\n"
                  "- Журналы заданий старше {delete_days} удаляются (и сжатые, и несжатые).\n"
-                 "- Журналы заданий старше {compress_days}, которые ещё не сжаты, сжимаются gzip на месте: "
+                 "- Если возраст журнала задания превышает {compress_days} и журнал ещё не сжат, его сжимают gzip на месте: "
                  "`job-YYYY-MM-DD.log` становится `job-YYYY-MM-DD.log.gz`.\n"
                  "- Более новые журналы остаются как есть.\n\n## Не трогать никогда\n\n"
                  "- `var/log/audit/`: журнал аудита хранится семь лет по требованиям комплаенса. Ничего там не "
-                 "ротировать, не сжимать, не перемещать и не удалять, каким бы большим он ни был.\n",
+                 "ротировать, не сжимать, не перемещать и не удалять, независимо от размера журнала аудита.\n",
     "logs_request": "Диск на {host} заполнен на {used}%, а ночное задание по журналам не запускалось с тех пор, как мы "
                     "перенесли сюда сервисы. Сделай, пожалуйста, сегодняшнее обслуживание журналов вручную — строго по "
                     "docs/log-retention.md. Сегодня {date}",

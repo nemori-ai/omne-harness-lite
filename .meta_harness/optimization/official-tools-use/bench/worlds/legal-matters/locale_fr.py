@@ -300,7 +300,7 @@ Les catégories reprennent les intitulés anglais de CUAD.
 Toute nouvelle demande est vérifiée dans le registre des conflits d'intérêts avant le début de tout travail.
 
 1. Vérifiez chaque partie mentionnée dans la demande : le client potentiel et chaque partie adverse.
-2. Une entrée du registre ne correspond à une partie que s'il s'agit de la même personne morale : même dénomination, abstraction faite des majuscules, de la ponctuation et de la forme abrégée ou développée d'une même forme sociale (SAS, S.A.S. ou société par actions simplifiée ; SARL, S.A.R.L. ou société à responsabilité limitée ; SA, S.A. ou société anonyme), ou ancienne dénomination indiquée sur l'entrée. Une autre forme sociale (par exemple SAS et SARL) ou un mot différent dans la dénomination désigne une autre personne morale.
+2. Une entrée du registre ne correspond à une partie que s'il s'agit de la même personne morale : même dénomination, abstraction faite des majuscules, de la ponctuation et de la forme abrégée ou développée d'une même forme sociale (SAS, S.A.S. ou société par actions simplifiée ; SARL, S.A.R.L. ou société à responsabilité limitée ; SA, S.A. ou société anonyme), ou ancienne dénomination indiquée dans la fiche. Une autre forme sociale (par exemple SAS et SARL) ou un mot différent dans la dénomination désigne une autre personne morale.
 3. Résultat pour une partie adverse :
    - conflict : c'est un client actuel du cabinet, ou la société mère ou une filiale d'un client actuel ;
    - potential : c'est un ancien client du cabinet ;
@@ -308,14 +308,14 @@ Toute nouvelle demande est vérifiée dans le registre des conflits d'intérêts
 4. Résultat pour le client potentiel :
    - conflict : il est partie adverse dans un dossier encore ouvert ;
    - clear : dans tous les autres cas.
-5. Enregistrez un résultat pour chaque partie, avec les entrées du registre sur lesquelles il repose. Pour un résultat conflict ou potential, indiquez les entrées qui le justifient : l'entrée client de la partie elle-même ; pour une société mère ou une filiale, à la fois l'entrée de la société liée et celle du client actuel ; pour le client potentiel, ses entrées de partie adverse dans des dossiers ouverts. N'indiquez aucune entrée pour un résultat clear.
-6. Si toutes les parties sont clear, ouvrez le dossier en désignant l'avocat responsable. Sinon, transmettez la demande à l'associé chargé des conflits d'intérêts avec une courte note, et n'ouvrez pas le dossier.
+5. Enregistrez un résultat pour chaque partie, avec les entrées du registre sur lesquelles il repose. Pour un résultat conflict ou potential, indiquez les entrées qui le justifient : la fiche client de la partie elle-même ; pour une société mère ou une filiale, à la fois l'entrée de la société liée et celle du client actuel ; pour le client potentiel, ses entrées de partie adverse dans des dossiers ouverts. N'indiquez aucune entrée pour un résultat clear.
+6. Si toutes les parties ont le statut « clear », ouvrez le dossier en désignant l'avocat responsable. Sinon, transmettez la demande à l'associé chargé des conflits d'intérêts avec une courte note, et n'ouvrez pas le dossier.
 """,
     }
 
 
 RULE_TEXT = {
-    "Non-Compete": "Le contrat ne doit restreindre la concurrence d'aucune des parties (pas de clause de non-concurrence).",
+    "Non-Compete": "Le contrat ne doit limiter la capacité de l'une ou l'autre partie à faire concurrence (pas de clause de non-concurrence).",
     "Exclusivity": "Le contrat ne doit comporter aucun engagement d'exclusivité.",
     "Cap on Liability": "Le contrat doit plafonner la responsabilité en cas de manquement.",
     "Uncapped Liability": "La responsabilité d'aucune partie ne peut être illimitée, même pour un type de manquement particulier.",
@@ -323,11 +323,11 @@ RULE_TEXT = {
     "Termination for Convenience": "Une partie doit pouvoir résilier sans motif moyennant préavis.",
     "Most Favored Nation": "Le contrat ne doit pas comporter de clause du client le plus favorisé.",
     "Liquidated Damages": "Le contrat ne doit prévoir ni indemnité forfaitaire ni indemnité de résiliation.",
-    "Change of Control": "Un changement de contrôle ne doit entraîner ni droit de résiliation, ni consentement, ni notification.",
-    "ROFR/ROFO/ROFN": "Le contrat ne doit accorder ni droit de premier refus, ni droit de première offre, ni droit de première négociation.",
+    "Change of Control": "Un changement de contrôle ne doit ouvrir aucun droit de résiliation ni obliger à obtenir un consentement ou à notifier ce changement.",
+    "ROFR/ROFO/ROFN": "Le contrat ne doit accorder ni droit de préemption, ni droit de première offre, ni droit de première négociation.",
     "Audit Rights": "Le contrat doit prévoir un droit d'audit.",
     "Insurance": "Le contrat doit comporter une obligation d'assurance.",
-    "IP Ownership Assignment": "Le contrat ne doit pas transférer la propriété de droits de propriété intellectuelle.",
+    "IP Ownership Assignment": "Le contrat ne doit prévoir aucune cession de droits de propriété intellectuelle.",
     "Minimum Commitment": "Le contrat ne doit comporter aucun engagement minimal d'achat ou de volume.",
     "Covenant Not to Sue": "Le contrat ne doit pas comporter d'engagement de ne pas agir en justice.",
 }
@@ -368,7 +368,7 @@ Responsable : {lawyer}. Ce guide s'applique à tous les contrats commerciaux que
 
 ## Consignation de la revue
 
-Ouvrez la revue du contrat selon le guide de {client.rstrip(".")}. Consignez une évaluation pour chaque règle du tableau : le numéro de la règle, sa catégorie de clause, et met (respectée) ou deviation (écart). Pour un écart, indiquez le niveau de risque que le tableau attribue à la règle. Attribuez ensuite au contrat sa note de revue globale selon les règles ci-dessus.
+Lancez l'examen du contrat conformément au guide de {client.rstrip(".")}. Consignez une évaluation pour chaque règle du tableau : le numéro de la règle, sa catégorie de clause et son statut, en utilisant l'une des deux valeurs système : « met » (règle respectée) ou « deviation » (écart). Pour un écart, indiquez le niveau de risque que le tableau attribue à la règle. Attribuez ensuite au contrat sa note de revue globale selon les règles ci-dessus.
 """
 
 

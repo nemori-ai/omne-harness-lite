@@ -4,7 +4,7 @@ Tous les montants sont en euros.
 
 ## 1. Demandes de retour
 
-- **RET-1.1** Un client peut demander le retour d'articles livrés dans les 30 jours suivant la livraison. Comptez les jours de la date de livraison (jour 0) à la date de la demande : une demande faite le jour 30 est dans les délais, une demande faite le jour 31 est hors délai. Les articles retournés comme défectueux ou comme erreur d'envoi peuvent l'être dans les 90 jours, comptés de la même façon.
+- **RET-1.1** Dans les 30 jours suivant la livraison, un client peut demander le retour des articles livrés. Comptez les jours de la date de livraison (jour 0) à la date de la demande : une demande faite le jour 30 est dans les délais, une demande faite le jour 31 est hors délai. Si les articles sont défectueux ou en cas d'erreur d'envoi, le délai de retour est de 90 jours, comptés de la même façon.
 - **RET-1.2** Les articles en vente finale ne se retournent que s'ils sont défectueux ou en cas d'erreur d'envoi.
 - **RET-1.3** Les articles du rayon Bain & soin qui ont été ouverts ne se retournent que s'ils sont défectueux.
 - **RET-1.4** Acceptez chaque ligne qui respecte ces règles, avec la quantité demandée par le client. Si aucune ligne ne les respecte, refusez la demande avec tous les codes de motif qui s'appliquent : outside-window (RET-1.1), final-sale (RET-1.2), opened-hygiene (RET-1.3).
@@ -22,7 +22,7 @@ Tous les montants sont en euros.
 | Défectueux | defective |
 | Pièces manquantes | missing-parts |
 
-- **RET-2.2** Remettez en stock vendable les unités as-new et opened, sauf les unités Bain & soin ouvertes, qui sont mises au rebut. Mettez au rebut les unités damaged, defective et missing-parts.
+- **RET-2.2** Réintégrez les unités as-new et opened au stock disponible à la vente, sauf les unités Bain & soin ouvertes, qui sont mises au rebut. Mettez au rebut les unités damaged, defective et missing-parts.
 
 ## 3. Remboursements
 

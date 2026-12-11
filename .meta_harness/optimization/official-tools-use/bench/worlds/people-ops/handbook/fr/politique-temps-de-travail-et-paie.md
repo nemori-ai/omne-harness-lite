@@ -2,7 +2,7 @@
 
 Larkspur Supply Co. · Service paie · En vigueur au 1er janvier 2027 · Version française
 
-La présente politique applique la loi fédérale sur les normes de travail équitables (Fair Labor Standards Act, FLSA, 29 U.S.C. §207(a)(1)) et sa réglementation relative aux heures supplémentaires (29 CFR Part 778). Pour les salariés dont l’État de travail est la Californie, elle applique également le Code du travail de Californie (California Labor Code, §§201, 202, 226.7, 227.3, 510, 512). Tous les horaires sont en heure du Centre des États-Unis (US Central).
+La présente politique applique la loi fédérale sur les normes de travail équitables (Fair Labor Standards Act, FLSA, 29 U.S.C. §207(a)(1)) et sa réglementation relative aux heures supplémentaires (29 CFR Part 778). Pour les salariés qui travaillent en Californie, elle applique également le Code du travail de Californie (California Labor Code, §§201, 202, 226.7, 227.3, 510, 512). Tous les horaires sont en heure du Centre des États-Unis (US Central).
 
 ## PAY-1 Semaine de travail et périodes de paie
 
@@ -14,14 +14,14 @@ PAY-1.3 Lorsqu’une période de paie est clôturée, son traitement de paie est
 
 ## PAY-2 Feuilles de temps
 
-PAY-2.1 Les salariés non exemptés au sens de la FLSA enregistrent chaque plage de travail sous la forme d’une saisie de travail, avec un pointage d’entrée et un pointage de sortie. Le code de travail est `REG`, ou `LEAD` pour les heures effectuées en tant que chef de poste au taux de chef de poste. Les absences rémunérées et les jours fériés sont enregistrés sous forme d’heures avec un code d’absence : `VAC`, `SICK` ou `HOL`.
+PAY-2.1 Les salariés non exemptés au sens de la FLSA saisissent chaque plage horaire travaillée en indiquant un pointage d’entrée et un pointage de sortie. Le code de travail est `REG`, ou `LEAD` pour les heures effectuées en tant que chef de poste au taux de chef de poste. Les absences rémunérées et les jours fériés sont enregistrés sous forme d’heures avec un code d’absence : `VAC`, `SICK` ou `HOL`.
 
-PAY-2.2 Pour contrôler une feuille de temps soumise, effectuez les contrôles suivants dans cet ordre. Si la feuille de temps échoue à un contrôle, renvoyez-la au salarié avec le code du premier contrôle auquel elle échoue. Si elle passe tous les contrôles, approuvez-la.
+PAY-2.2 Pour contrôler une feuille de temps soumise, effectuez les contrôles suivants dans cet ordre. Si la feuille de temps ne satisfait pas aux exigences d’un contrôle, renvoyez-la au salarié en indiquant le code du premier contrôle dont les exigences ne sont pas satisfaites. Si elle satisfait aux exigences de tous les contrôles, approuvez-la.
 
-| Ordre | La feuille de temps échoue lorsque | Code |
+| Ordre | La feuille de temps ne satisfait pas aux exigences du contrôle dans les cas suivants | Code |
 | --- | --- | --- |
-| 1 | Une saisie de travail n’a pas de pointage de sortie. | `missing-punch` |
-| 2 | Deux saisies de travail du même jour se chevauchent. | `overlap` |
+| 1 | Une plage horaire saisie ne comporte pas de pointage de sortie. | `missing-punch` |
+| 2 | Deux plages horaires saisies pour le même jour se chevauchent. | `overlap` |
 | 3 | Elle comporte des heures `VAC` ou `SICK` un jour qui n’est pas couvert par une demande de congé approuvée du même type (congés payés ou maladie) dans le système RH. | `leave-mismatch` |
 
 PAY-2.3 Pauses repas, Californie uniquement (Labor Code §512). Une pause repas est le temps compris entre un pointage de sortie et le pointage d’entrée suivant du même jour. Un jour où il travaille plus de 5 heures, le salarié doit avoir une pause repas d’au moins 30 minutes qui commence avant qu’il ait travaillé plus de 5 heures ce jour-là. Un jour où il travaille plus de 10 heures, il doit également avoir une deuxième pause repas d’au moins 30 minutes qui commence avant qu’il ait travaillé plus de 10 heures ce jour-là.
@@ -38,7 +38,7 @@ PAY-3.3 Les heures travaillées sont uniquement les heures des saisies de travai
 
 PAY-3.4 Le taux normal d’une semaine de travail est égal à la rémunération totale des heures travaillées dans cette semaine, augmentée des primes non discrétionnaires de cette semaine, divisée par le nombre d’heures travaillées dans cette semaine (29 CFR 778.109, 778.110, 778.115). La rémunération totale des heures travaillées applique le taux de chaque code de travail ; le taux de chef de poste est donc pris en compte (29 CFR 778.207). Les primes de production et d’assiduité (code de paie `BONUS-PROD`) sont non discrétionnaires et sont prises en compte. Les primes exceptionnelles (code de paie `BONUS-SPOT`) sont discrétionnaires et ne sont pas prises en compte (29 CFR 778.208, 778.211).
 
-PAY-3.5 Heures supplémentaires journalières en Californie (Labor Code §510). Pour les salariés dont l’État de travail est la Californie :
+PAY-3.5 Heures supplémentaires journalières en Californie (Labor Code §510). Pour les salariés qui travaillent en Californie :
 
 - heures travaillées au-delà de 8 et jusqu’à 12 dans une même journée de travail : 1,5 fois le taux normal ;
 - heures travaillées au-delà de 12 dans une même journée de travail : 2 fois le taux normal ;
@@ -67,7 +67,7 @@ PAY-4.3 N’arrondissez pas le taux journalier. Arrondissez le dernier salaire e
 
 PAY-4.4 Date de versement du solde de tout compte :
 
-| État de travail | Fin de contrat | Date de versement |
+| État où travaille le salarié | Fin de contrat | Date de versement |
 | --- | --- | --- |
 | Californie | Licenciement | Le dernier jour (Labor Code §201) |
 | Californie | Démission avec un préavis d’au moins 72 heures | Le dernier jour (Labor Code §202) |

@@ -31,7 +31,7 @@ Ce guide fixe les règles pour les prix, le réassort, les articles arrêtés et
 - **MER-4.1** Les fournisseurs annoncent les arrêts avec leurs propres références. Retrouvez notre produit par sa référence fournisseur ; ignorez les références que nous ne vendons pas.
 - **MER-4.2** Marquez le produit comme arrêté.
 - **MER-4.3** Si son stock disponible est nul ou négatif, archivez-le.
-- **MER-4.4** S'il reste du stock disponible, gardez-le en vente en vente finale : marquez-le vente finale et fixez son prix de déstockage, c'est-à-dire le plus petit prix en ,99 qui n'est pas inférieur à 70 % du prix actuel. Ce prix n'est jamais inférieur au coût unitaire : dans ce cas, prenez le plus petit prix en ,99 qui n'est pas inférieur au coût unitaire. MER-2.4 ne s'applique pas aux prix de déstockage.
+- **MER-4.4** S'il reste du stock disponible, gardez-le en vente finale : marquez-le comme étant en vente finale et fixez son prix de déstockage, c'est-à-dire le plus petit prix en ,99 qui n'est pas inférieur à 70 % du prix actuel. Si le prix ainsi calculé est inférieur au coût unitaire, prenez le plus petit prix en ,99 qui n'est pas inférieur au coût unitaire. MER-2.4 ne s'applique pas aux prix de déstockage.
 - **MER-4.5** Annulez les lignes ouvertes du produit sur les bons de commande.
 
 ## 5. Expédition des commandes
