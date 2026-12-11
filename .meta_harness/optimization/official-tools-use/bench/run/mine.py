@@ -112,6 +112,12 @@ def from_forwarded(path):
         body = json.loads(last)
     except ValueError:
         return None
+    calls, results = parse_body(body)
+    return (calls, results) if calls else None
+
+
+def parse_body(body):
+    """一份转给供应方的请求体里的历史调用与结果：{调用编号: {"tool", "args"}}、{调用编号: 结果的行}。"""
     calls, results = {}, {}
     for item in body.get("input") or [] if isinstance(body.get("input"), list) else []:  # OpenAI Responses
         if item.get("type") == "function_call":
@@ -147,7 +153,7 @@ def from_forwarded(path):
                     text = inner if isinstance(inner, str) else "\n".join(
                         b.get("text", "") for b in (inner or []) if isinstance(b, dict))
                     results[block.get("tool_use_id")] = text.splitlines()
-    return (calls, results) if calls else None
+    return calls, results
 
 
 def key_of(call):
