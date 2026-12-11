@@ -78,6 +78,11 @@ def _files(root):
     return out
 
 
+def shell(script, intent):
+    """Shell 的 execute 每次都要一行 intent（说明为什么调），没有就被拒，命令不跑。"""
+    return {"tool": "Shell", "arguments": {"command": "execute", "intent": intent, "params": {"script": script}}}
+
+
 def file_diff_path(world, sample):
     """写文件型来源（补丁、整个文件、发现单）：把来源的金标准在离线的工作目录上跑完，前后一比，
     每个变了的文本文件一次 Files.write，删掉的文件一次 Shell。二进制文件变了时，世界给了 GOLD_TAIL
@@ -115,19 +120,20 @@ def file_diff_path(world, sample):
         for rel in sorted(set(before) - set(after)):
             if by_command(rel):
                 continue
-            steps.append({"tool": "Shell", "arguments": {"command": "execute", "params": {"script": f"rm -f -- {shlex.quote(rel)}"}}})
+            steps.append(shell(f"rm -f -- {shlex.quote(rel)}", f"Remove {rel}, which the fix deletes"))
         for rel in sorted(set(before) & set(after)):  # 只改了权限的文件（如把密钥改回 0600）：文件差异看不出，补一步 chmod
             mode0, mode1 = before[rel].stat().st_mode & 0o7777, after[rel].stat().st_mode & 0o7777
             if mode0 != mode1 and not by_command(rel):
-                steps.append({"tool": "Shell", "arguments": {"command": "execute", "params": {"script": f"chmod {mode1:o} -- {shlex.quote(rel)}"}}})
+                steps.append(shell(f"chmod {mode1:o} -- {shlex.quote(rel)}", f"Set the mode of {rel} to {mode1:o}"))
         for op in runs:
             argv = op["argv"][3:] if op["argv"][:2] == ["python3", "-c"] else op["argv"]  # 去掉 _run_op 的解释器垫片
-            steps.append({"tool": "Shell", "arguments": {"command": "execute", "params": {"script": shlex.join(argv)}}})
+            steps.append(shell(shlex.join(argv), f"Run {shlex.join(argv)} as the fix requires"))
         if binary:
             tail = getattr(world, "GOLD_TAIL", None)
             if tail is None:
                 return None, binary
-            steps += tail
+            steps += [shell(st["arguments"]["params"]["script"], f"Run {st['arguments']['params']['script']}")
+                      if st["tool"] == "Shell" and not st["arguments"].get("intent") else st for st in tail]
         return steps, binary
     finally:
         if hasattr(world, "cleanup"):

@@ -28,7 +28,7 @@ import yaml
 # agent 的 Shell 要用 dbt 跑项目；只点名这一个命令，run/deploy.mjs 把它链进 PATH，不交出整个 venv。
 AGENT_BIN = ["dbt"]
 # 金标准路径机械生成时，模型与配置文件的改动之后接一步重建库（data/mech_gold.py 的 file_diff_path）。
-GOLD_TAIL = [{"tool": "Shell", "arguments": {"command": "execute", "params": {"script": "dbt run"}}}]
+GOLD_TAIL = [{"tool": "Shell", "arguments": {"command": "execute", "intent": "Build the dbt models so the tables reflect the fix", "params": {"script": "dbt run"}}}]
 
 SOURCE = {"repo": "https://github.com/dbt-labs/ade-bench", "commit": "c305600ebf17e7e7c4550bd401b6ddb530beb7c8",
           "license": "Apache-2.0", "terms": "open"}
