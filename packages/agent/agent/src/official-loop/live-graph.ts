@@ -13,6 +13,8 @@ import {
   FRONT_INSTRUCTIONS,
   GUARD_FROM,
   GUARDS,
+  HANDED,
+  HANDED_FROM,
   HANG_NOW_INSTRUCTIONS,
   LETS_GO,
   LETS_GO_FROM,
@@ -67,6 +69,7 @@ const ASKS = `[${[
   ask('closes', 'caller', CLOSES, CALLER_CLOSES_TRIGGER_FROM),
   ask('done', 'caller', DONE, CALLER_DONE_TRIGGER_FROM),
   ask('lets_go', 'model', LETS_GO, 0),
+  ask('handed', 'model', HANDED, HANDED_FROM),
 ].join(', ')}]`
 const EVENT = 'batch[i].live.event'
 const answered = (name: string, who: string) =>
@@ -74,6 +77,9 @@ const answered = (name: string, who: string) =>
 const CLOSED = answered('closes', 'caller')
 const DONE_ANS = answered('done', 'caller')
 const LET_GO = answered('lets_go', 'model')
+// The call told the caller the work is with someone else. A delegation the upstream never made would leave that
+// promise unkept, so the loop makes one of its own and hands the caller's words over under it.
+const SAID_HANDED = `${answered('handed', 'model')} && double(${EVENT}.probability) >= ${String(HANDED_FROM)}`
 const GUARDED = `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.who == 'caller' && ${EVENT}.name in [${Object.keys(
   GUARDS,
 )
@@ -248,6 +254,7 @@ const OPENED = {
   limit: "'limits' in answer ? answer.limits.command : null",
   back: 'null',
   deleg: 'null',
+  mine: 'false',
   fresh: "''",
   ending: 'false',
   kept: "''",
@@ -327,6 +334,7 @@ export const LIVE_GRAPH = {
     call: null,
     back: null,
     deleg: null,
+    mine: false,
     fresh: '',
     limit: null,
     batch: [],
@@ -447,7 +455,7 @@ export const LIVE_GRAPH = {
       kind: 'live_say',
       call: 'call',
       use: 'directive',
-      about: 'deleg',
+      about: 'mine ? null : deleg',
       content: "'Nothing can be done for the person during this call; say so when asked.'",
       exits: toAll(['taken', 'seen', 'refused', 'unavailable'], {
         to: 'route',
@@ -523,14 +531,26 @@ export const LIVE_GRAPH = {
             ...next,
           },
           {
+            when: `${SAID_HANDED} && back != null && deleg == null`,
+            set: {
+              deleg: "'said' + string(count)",
+              mine: 'true',
+              handed: 'true',
+              count: 'count + 1',
+              ...VOIDED,
+            },
+            ...next,
+          },
+          {
             when: `${ofCall('event')} && ${EVENT}.t == 'delegation' && back == null`,
-            set: { deleg: `${EVENT}.id`, step: '1', count: 'count + 1', ...VOIDED },
+            set: { deleg: `${EVENT}.id`, mine: 'false', step: '1', count: 'count + 1', ...VOIDED },
             to: 'refuse',
           },
           {
             when: `${ofCall('event')} && ${EVENT}.t == 'delegation'`,
             set: {
               deleg: `${EVENT}.id`,
+              mine: 'false',
               handed: 'true',
               count: 'count + 1',
               ...VOIDED,
@@ -543,7 +563,7 @@ export const LIVE_GRAPH = {
             when: `${fromBack} && call != null`,
             set: {
               use: `${MARKED} ? ${FIRST}[0] : 'context'`,
-              about: `${MARKED} ? dyn(${FIRST}[1]) : null`,
+              about: `${MARKED} && !mine ? dyn(${FIRST}[1]) : null`,
               says: `limit == null ? (${BODY}.trim() == '' ? [] : [${BODY}.trim()]) : chunks(${BODY}, limit)`,
               j: '0',
             },

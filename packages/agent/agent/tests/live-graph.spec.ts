@@ -29,6 +29,8 @@ import {
   FRONT_INSTRUCTIONS,
   GUARD_FROM,
   GUARDS,
+  HANDED,
+  HANDED_FROM,
   HANG_NOW_INSTRUCTIONS,
   LETS_GO,
   LETS_GO_FROM,
@@ -197,6 +199,48 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
     expect(evaluateLoopExpression(String(member?.when), at(entry({})))).toEqual({ ok: false })
   })
 
+  it('the call that tells the person the work is with someone else hands it over, even with no delegation of its own', () => {
+    const said = (probability: number) => ({
+      id: 'x',
+      source: 'session.live-call',
+      live: {
+        call: 'c-1',
+        event: { t: 'answer', name: 'handed', who: 'model', probability, startMs: 0, endMs: 1 },
+      },
+    })
+    const route = routes('route').find(one => one.set?.['deleg'] === "'said' + string(count)")
+    const whether = (vars: Readonly<Record<string, LoopData>>, probability = 1) =>
+      evaluateLoopExpression(
+        String(route?.when),
+        at(said(probability), { call: 'c-1', deleg: null, ...vars }),
+      )
+    expect(whether({})).toEqual({ ok: true })
+    expect(whether({}, 0.89)).toEqual({ ok: false })
+    expect(whether({ back: null })).toEqual({ ok: false })
+    expect(whether({ deleg: 'd-1' })).toEqual({ ok: false })
+    expect(route?.set?.['mine']).toBe('true')
+    expect(route?.set?.['handed']).toBe('true')
+    expect(route?.to).toBe('next')
+  })
+
+  it('a delegation the loop made itself is never named back to the call: the call knows no such delegation', () => {
+    const back = routes('route').find(one => String(one.when).includes('from == back'))
+    const said = (marked: string, mine: boolean) =>
+      evaluateLoopExpression(String(back?.set?.['about']), {
+        mine,
+        batch: [{ said: { text: `${marked}\nthe answer` } }],
+        i: 0,
+      })
+    expect(said('speak d-1', false)).toEqual({ ok: 'd-1' })
+    expect(said('speak said0', true)).toEqual({ ok: null })
+    expect(
+      evaluateLoopExpression(String(NODES['refuse']?.['about']), { mine: true, deleg: 'said0' }),
+    ).toEqual({ ok: null })
+    expect(
+      evaluateLoopExpression(String(NODES['refuse']?.['about']), { mine: false, deleg: 'd-1' }),
+    ).toEqual({ ok: 'd-1' })
+  })
+
   it('HeldHandedOnce (AG-67): every way into a message empties what the front kept, and so does the end of the call', () => {
     const into = [
       routes('handover')[0],
@@ -240,7 +284,7 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
 })
 
 describe('the official live loop: the person says goodbye (C503)', () => {
-  it('asks the person three frugal guards, closes and done, asks the model lets_go, and pairs them with the exchange decide node', () => {
+  it('asks the person three frugal guards, closes and done, asks the model lets_go and whether it handed the work over, and pairs them with the exchange decide node', () => {
     const guards = ['asks', 'other_end', 'later']
     const asked = [
       ...guards.map(name => ({
@@ -252,6 +296,7 @@ describe('the official live loop: the person says goodbye (C503)', () => {
       { name: 'closes', about: 'caller', instructions: CLOSES, from: CALLER_CLOSES_TRIGGER_FROM },
       { name: 'done', about: 'caller', instructions: DONE, from: CALLER_DONE_TRIGGER_FROM },
       { name: 'lets_go', about: 'model', instructions: LETS_GO, from: 0 },
+      { name: 'handed', about: 'model', instructions: HANDED, from: HANDED_FROM },
     ]
     for (const node of ['open', 'open_media'])
       expect(evaluateLoopExpression(String(NODES[node]?.['asks']), {})).toEqual({ ok: asked })
