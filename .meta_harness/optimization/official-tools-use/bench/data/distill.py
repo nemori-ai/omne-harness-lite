@@ -1,6 +1,6 @@
 """把本课题的工作数据蒸馏成数据仓库里的课题目录（方法论文 4.1、4.4、4.6；问题定义 8.6、15.4 第 8 步）。
 
-用法：python3 -I distill.py --work <工作目录，如 tmp/official-tools-use> --out <输出>/official-tools-use [--frozen <上次的 splits.json>] [--variants <变体.jsonl> ...]
+用法：python3 -I distill.py --work <工作目录，如 tmp/official-tools-use> --out <输出>/official-tools-use [--frozen <上次的 splits.json>] [--seen <看过的家族清单>] [--variants <变体.jsonl> ...]
 
 读工作目录里的挑选结果、标注、金标准、回放与本目录的 adjudication.json，写出：
   <out>/README.md                       数据集卡：卡头的 configs 定子集与切片，正文是说明书
@@ -12,6 +12,7 @@
 同样的输入写出同样的字节：行按编号排，gzip 头不带时刻。输入里「最新的一份」按文件修改时刻取（同 assemble.py），
 日期取文件修改时刻的 UTC 日期，所以复制工作目录时要保留修改时刻。<out> 只在为空或是本脚本上次写的时才整个重写。
 切片一旦有人看过留出集就不能重切：给了 --frozen，单里有的家族照单放，只有新家族按规则切；和单里的行近似重复的新行跟它进同一切片。
+--seen 列出在定切片之前已被任何运行看过的家族（一行一个）：它们一律进调优集；新鲜集的世界出现在清单里就停下。
 """
 
 import argparse
@@ -32,7 +33,7 @@ REPO = "nemori-ai/omne-harness-benchmarks"
 SELECTION = "selected/all-r13.jsonl"
 SEED = "official-tools-use-split-2026-12-11"
 HOLDOUT_SHARE = 0.4
-FRESH_WORLDS = ("a11y-site", "game-balance")
+FRESH_WORLDS = ("game-balance",)  # a11y-site 在定切片之前被找问题的运行跑过（2026-12-11），不能再当新鲜集
 NEAR_DUP = 0.6
 SHINGLE = 5
 FAMILY_FLOOR = 10
@@ -861,6 +862,7 @@ def main():
     ap.add_argument("--out", required=True, type=pathlib.Path)
     ap.add_argument("--variants", action="append", default=[], type=pathlib.Path)
     ap.add_argument("--frozen", type=pathlib.Path)
+    ap.add_argument("--seen", type=pathlib.Path)
     args = ap.parse_args()
     work, out = args.work.resolve(), args.out.resolve()
     inputs = load_inputs(work)
@@ -886,7 +888,13 @@ def main():
     withheld_ids = {r["id"] for r in withheld}
     pairs = [p for p in all_pairs if p[0] not in withheld_ids and p[1] not in withheld_ids]
     withheld_pairs = sum(1 for p in all_pairs if (p[0] in withheld_ids) != (p[1] in withheld_ids))
-    merged = assign_with_frozen(kept, pairs, json.loads(args.frozen.read_text())["families"] if args.frozen else {})
+    seen = sorted({l.strip() for l in args.seen.read_text().splitlines() if l.strip()}) if args.seen else []
+    seen_fresh = sorted({f for f in seen if f.split("/")[0] in FRESH_WORLDS})
+    if seen_fresh:
+        raise SystemExit(f"fresh worlds were already seen: {seen_fresh}")
+    frozen = json.loads(args.frozen.read_text())["families"] if args.frozen else {}
+    frozen.update({f: "tuning" for f in seen})  # 看过的只能进调优集：冻结单里写着留出的，也降成调优
+    merged = assign_with_frozen(kept, pairs, frozen)
     for key in ("family", "group"):
         spread = collections.defaultdict(set)
         for r in kept:
@@ -907,11 +915,15 @@ def main():
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     sources = sources_doc(kept, withheld, inputs)
     (out / "sources.json").write_text(json.dumps(sources, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    frozen_out = {"seed": SEED, "fresh_worlds": list(FRESH_WORLDS), "families": dict(sorted({r["family"]: r["split"] for r in kept}.items()))}
+    frozen_out = {"seed": SEED, "fresh_worlds": list(FRESH_WORLDS), "seen_before_split": seen,
+                  "families": dict(sorted({r["family"]: r["split"] for r in kept}.items()))}
     (out / "splits.json").write_text(json.dumps(frozen_out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     s = stats(kept, withheld, dropped, merged)
     rounds = fresh_ranking(records, len(FRESH_WORLDS))
     card_text = card(s, sources, merged, pairs, withheld_pairs, files, configs, rounds)
+    if seen:
+        card_text += ("\n## 定切片之前已被看过的家族\n\n下面这些家族在切片定下之前已被找问题的运行跑过，一律进调优集，"
+                      "不进留出集；它们所在的世界不当新鲜集。\n\n" + "\n".join(f"- `{f}`" for f in seen) + "\n")
     (out / "README.md").write_text(yaml_header(configs, files) + card_text, encoding="utf-8")
     pin = {"repo": REPO, "path": TOPIC, "commit": "<数据仓库推送本目录之后的完整提交号>"}
     (out.parent / "data-pin.json").write_text(json.dumps(pin, ensure_ascii=False) + "\n", encoding="utf-8")
