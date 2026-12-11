@@ -317,7 +317,7 @@ describe('the readings of a journey', () => {
       { name: 'left to it by the call it continues', value: 800 },
       { name: 'keep-alives sent', value: 0 },
       { name: 'keep-alives, cache read', value: 0 },
-      { name: 'keep-alives, cost USD', value: 0 },
+      { name: 'keep-alives, cost USD, those answered', value: 0 },
       { name: 'keep-alives the upstream has not answered', value: 0 },
       { name: 'calls of a refused command', value: 4 },
       { name: 'commands refused more than once in one session', value: 1 },
@@ -329,7 +329,7 @@ describe('the readings of a journey', () => {
     expect(warm.filter(reading => reading.name.startsWith('keep-alives'))).toEqual([
       { name: 'keep-alives sent', value: 1 },
       { name: 'keep-alives, cache read', value: 700 },
-      { name: 'keep-alives, cost USD', value: 0.002 },
+      { name: 'keep-alives, cost USD, those answered', value: 0.002 },
       { name: 'keep-alives the upstream has not answered', value: 0 },
     ])
     // One that never answered is counted, and what it would have cost is not guessed.
@@ -338,7 +338,7 @@ describe('the readings of a journey', () => {
     expect(waiting.filter(reading => reading.name.startsWith('keep-alives'))).toEqual([
       { name: 'keep-alives sent', value: 2 },
       { name: 'keep-alives, cache read', value: 1400 },
-      { name: 'keep-alives, cost USD', value: null },
+      { name: 'keep-alives, cost USD, those answered', value: 0.002 },
       { name: 'keep-alives the upstream has not answered', value: 1 },
     ])
     const same = (readings: readonly { name: string; value: number | null }[]) =>

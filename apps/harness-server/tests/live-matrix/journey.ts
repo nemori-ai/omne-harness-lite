@@ -285,9 +285,7 @@ export function readingsOf(walked: Walked): readonly Reading[] {
   const all = lost.reduce((total, each) => total + each.value, 0)
   const fork = forkOf(walked.requests)
   const kept = walked.requests.filter(request => request.keepAlive === true)
-  const keptCost = kept.some(each => each.costUsd === null)
-    ? null
-    : kept.reduce((all, each) => all + (each.costUsd ?? 0), 0)
+  const keptCost = kept.reduce((all, each) => all + (each.costUsd ?? 0), 0)
   return [
     { name: 'hit efficiency', value: read + all === 0 ? null : read / (read + all) },
     { name: 'hit efficiency, the session itself', value: efficiencyOf(measured, 'main') },
@@ -303,7 +301,7 @@ export function readingsOf(walked: Walked): readonly Reading[] {
     { name: 'left to it by the call it continues', value: fork?.left ?? null },
     { name: 'keep-alives sent', value: kept.length },
     { name: 'keep-alives, cache read', value: kept.reduce((all, each) => all + each.read, 0) },
-    { name: 'keep-alives, cost USD', value: keptCost },
+    { name: 'keep-alives, cost USD, those answered', value: keptCost },
     {
       name: 'keep-alives the upstream has not answered',
       value: kept.filter(each => each.costUsd === null).length,
