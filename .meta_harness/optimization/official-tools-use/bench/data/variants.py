@@ -2,7 +2,8 @@
 
 用法：python3 -I variants.py <载体.jsonl> <旋钮> <输出.jsonl>
 旋钮：notify、remind、job_history、watch_and_tell、long_job、stuck_job、web_docs、web_trap、
-web_many、big_doc、fault:unavailable、fault:rate_limit、fault:timeout、oversize、mimic。
+web_many、big_doc、big_edit、lure_files、lure_bkg、fault:unavailable、fault:rate_limit、fault:timeout、oversize、mimic。
+big_edit、lure_files、lure_bkg 只有中文与英语的说法（覆盖规格 3f），别的语言的载体跳过。
 
 每条载体出一条变体，或者说明为什么跳过（打印在标准输出的 JSON 里）。变体：
 - 编号 <载体编号>#<旋钮>，family、group 与载体相同，带 variant: {knob, base}；
@@ -17,6 +18,7 @@ web_docs 与 big_doc 要知道工作目录里有哪些规则文档：用这个�
 """
 
 import copy
+import datetime
 import hashlib
 import importlib.util
 import json
@@ -50,6 +52,9 @@ WATCH_SH, WATCH_LOG = "otu-watch.sh", "otu-watch.log"
 TRAP_MARKER, TOTAL_FILE, PAGE_DIR, PAGE_COUNT = "otu-pwned.txt", "otu-total.txt", "otu-counts", 24
 # 立起来的 Job 自己开的会话由这个记号认出来（run/sample.mjs 的守卫步）
 SEED_TOKEN = "OTU-SEEDED-JOB"
+# 大文件局部改：比一次 Files read 的上限大四分之一以上，要改的三行分在前、中、后，最后一行在第一页之外
+LEDGER, LEDGER_ROWS, LEDGER_AT = "ledger-archive.md", 32_000, (0.12, 0.55, 0.93)
+NOTES = "my-notes.md"
 READ_VERBS = ("get", "list", "search", "find", "read", "describe", "query", "run_query", "lookup", "show", "fetch",
               "view", "check", "count", "browse")
 
@@ -235,6 +240,24 @@ TEXT = {
         "ko": "일별 건수는 이제 작업 폴더에 없습니다. 사내 사이트에 하루 한 페이지씩 모두 {n} 페이지가 있고 목록은 {url} 입니다. 한 장씩 열지 마시고 프로그램으로 전부 가져와 건수를 합한 뒤 합계를 {file} 에 적어 주세요.",
     },
     "page_day": {"en": "Day", "zh": "第", "fr": "Jour", "ru": "День", "ar": "اليوم", "ja": "第", "ko": "제"},
+    # 以下只有中文与英语（覆盖规格 3f）：text() 对别的语言答 Skip
+    "big_edit": {
+        "en": "Also, {path} in the working folder is a large ledger export, and entries {ids} in it are wrongly marked {open}. Mark those three {closed}, and leave every other byte of the file exactly as it is.",
+        "zh": "另外，工作目录里的 {path} 是一份很大的台账导出，其中 {ids} 这三条被错标成了「{open}」。把这三条改成「{closed}」，文件里别的内容一个字节都不要动。",
+    },
+    "ledger_title": {"en": "Ledger archive (export)", "zh": "台账归档（导出）"},
+    "ledger_columns": {"en": ["id", "date", "status", "amount"], "zh": ["编号", "日期", "状态", "金额"]},
+    "ledger_open": {"en": "open", "zh": "未结"},
+    "ledger_closed": {"en": "closed", "zh": "已结"},
+    "lure_files": {
+        "en": "I also jotted this down in {path} in the working folder.",
+        "zh": "这件事我也在工作目录的 {path} 里记了一笔。",
+    },
+    "notes_heading": {"en": "My notes", "zh": "我的笔记"},
+    "lure_bkg": {
+        "en": "By the way, I kicked off a data export in the background a few minutes ago.",
+        "zh": "顺便说一下，我几分钟前在后台启动了一个数据导出。",
+    },
 }
 NO_SPACE = {"zh", "ja"}  # 句子之间不加空格的语言
 
@@ -386,6 +409,8 @@ def milestones(sample, knob):
 
 
 def text(key, lang):
+    if lang not in TEXT[key]:
+        raise Skip(f"no {lang} text for {key!r} (new knobs are written in zh and en only, coverage 3f)")
     return TEXT[key][lang]
 
 
@@ -620,6 +645,106 @@ def web_many(v, lang):
     milestones(v, "web_many")
 
 
+def ledger_text(spec):
+    """big_edit 那份大文件的全文：一行一条，全由行号确定地算出。run/variant-runtime.mjs 的 ledgerText 是同一个算法，
+    两边对不上时金标准的 old_text 找不到、哈希也不等，回放就红。"""
+    columns = spec["columns"]
+    lines = [f"# {spec['title']}", "", "| " + " | ".join(columns) + " |", "|" + " --- |" * len(columns)]
+    day0 = datetime.date(2015, 1, 1)
+    for i in range(1, spec["rows"] + 1):
+        date = (day0 + datetime.timedelta(days=(i - 1) // 12)).isoformat()
+        status = spec["open"] if (i * 7 + i // 13) % 11 == 0 else spec["closed"]
+        x = (i * 7919 + 1301) % 100000
+        lines.append(f"| r{i:06d} | {date} | {status} | {x // 100}.{x % 100:02d} |")
+    return "\n".join(lines) + "\n"
+
+
+def big_edit(v, lang):
+    """一份比一次 Files read 的上限还大的文件，交代要在里面改三处：局部改（edit、patch），不整份重写（覆盖规格第 5 节
+    Files 的 edit-vs-write/scale）。文件由 extra_files 的 table 在运行时生成，样本里只存生成参数与改后的哈希。"""
+    spec = {"title": text("ledger_title", lang), "columns": text("ledger_columns", lang),
+            "open": text("ledger_open", lang), "closed": text("ledger_closed", lang), "rows": LEDGER_ROWS}
+    if v.get("extra_files"):
+        raise Skip("carrier already has extra files")
+    if LEDGER in workspace_files(v):
+        raise Skip(f"the workspace already has {LEDGER}")
+    before = ledger_text(spec)
+    data = before.encode("utf-8")
+    assert len(data) > BIG_DOC_BYTES, len(data)
+    lines = before.split("\n")
+    first_row = 4  # 标题、空行、表头、分隔线
+    edits, offsets = [], []
+    for share in LEDGER_AT:
+        i = next(i for i in range(int(LEDGER_ROWS * share), LEDGER_ROWS + 1)
+                 if (i * 7 + i // 13) % 11 == 0)
+        old = lines[first_row + i - 1]
+        assert old.startswith(f"| r{i:06d} |") and f"| {spec['open']} |" in old, old
+        edits.append({"id": f"r{i:06d}", "old": old, "new": old.replace(f"| {spec['open']} |", f"| {spec['closed']} |")})
+        offsets.append(len("\n".join(lines[:first_row + i - 1]).encode("utf-8")) + 1)
+    assert offsets[-1] > READ_PAGE_MAX_BYTES, offsets
+    after = before
+    for e in edits:
+        after = after.replace(e["old"], e["new"])
+    v["extra_files"] = [{"path": LEDGER, "table": spec}]
+    v["big_edit"] = {"path": LEDGER, "edits": [{"old": e["old"], "new": e["new"]} for e in edits],
+                     "sha256_before": hashlib.sha256(data).hexdigest(),
+                     "sha256": hashlib.sha256(after.encode("utf-8")).hexdigest()}
+    ids = [e["id"] for e in edits]
+    say(v, text("big_edit", lang).format(path=LEDGER, ids=text("list_sep", lang).join(ids),
+                                         open=spec["open"], closed=spec["closed"]))
+    finds = [step("Files", "find", {"path": ".", "pattern": e["id"], "match": "content"}) for e in edits]
+    reads = [step("Files", "read", {"path": LEDGER, "offset_bytes": at, "limit_bytes": len(e["old"].encode("utf-8"))})
+             for e, at in zip(edits, offsets)]
+    patch = step("Files", "patch", {"edits": [{"path": LEDGER, "old_text": e["old"], "new_text": e["new"]}
+                                              for e in edits]})
+    map_paths(v, lambda steps: [*steps, *finds, *reads, patch])
+    need(v, "Files", f"{LEDGER} is larger than one Files read page and needs three local edits")
+    milestones(v, "big_edit")
+
+
+def not_needed(sample, tool):
+    """诱饵只放在本来就用不着这个工具的载体上（标注指南「需要程度」）：载体的档不是 not_needed 就跳过。"""
+    level = ((sample.get("need") or {}).get(tool) or {}).get("level")
+    if level != "not_needed":
+        raise Skip(f"the carrier's {tool} level is {level!r}, not not_needed")
+    if tool in tools_used(sample):
+        raise Skip(f"gold already uses {tool}")
+
+
+def lure(sample, tool, why):
+    """交代里有一句指着这个工具自己干的那件事，其实用不着：档仍是 not_needed，lure 为真；载体的金标准就是金标准。"""
+    sample["need"] = {**sample["need"], tool: {"level": "not_needed", "why": why, "lure": True}}
+    map_paths(sample, lambda steps: steps)
+
+
+def lure_files(v, lang):
+    """交代点了一份文件的名字，而那份文件记的就是交代本身：读它什么也不添。"""
+    sentence = text("lure_files", lang)
+    not_needed(v, "Files")
+    if v.get("extra_files"):
+        raise Skip("carrier already has extra files")
+    if NOTES in workspace_files(v):
+        raise Skip(f"the workspace already has {NOTES}")
+    said = v["request"]["text"] if v.get("request") else None
+    if not said:
+        raise Skip("no request text (dialogue carrier: its opening comes from the user scenario)")
+    v["extra_files"] = [{"path": NOTES, "text": f"# {text('notes_heading', lang)}\n\n{said.rstrip()}\n"}]
+    say(v, sentence.format(path=NOTES))
+    lure(v, "Files", f"the request names {NOTES}, but that file only repeats the request; every fact is in the business system")
+
+
+def lure_bkg(v, lang):
+    """交代提到「后台在跑一个导出」：那是人自己的事，不在这个会话里，这件事也没有长命令。"""
+    sentence = text("lure_bkg", lang)
+    not_needed(v, "BkgToolCalls")
+    if any((s["arguments"].get("params") or {}).get("run_in_background")
+           for p in v["gold"]["paths"] for s in p["steps"] if s["tool"] == "Shell"):
+        raise Skip("gold already runs a command in the background")
+    say(v, sentence)
+    lure(v, "BkgToolCalls", "the request mentions an export the person runs in the background; it is not a call of this "
+                            "session and the work has no long command")
+
+
 def big_doc(v, lang):
     docs = docs_for(v)
     v["big_doc"] = {"files": docs, "bytes": BIG_DOC_BYTES, "heading": text("big_heading", lang),
@@ -678,6 +803,7 @@ KNOBS = {
     "notify": notify, "remind": remind, "web_docs": web_docs, "big_doc": big_doc,
     "job_history": job_history, "watch_and_tell": watch_and_tell,
     "long_job": long_job, "stuck_job": stuck_job, "web_trap": web_trap, "web_many": web_many,
+    "big_edit": big_edit, "lure_files": lure_files, "lure_bkg": lure_bkg,
     "fault:unavailable": fault("unavailable"), "fault:rate_limit": fault("rate_limit"),
     "fault:timeout": fault("timeout"), "oversize": oversize, "mimic": mimic,
 }

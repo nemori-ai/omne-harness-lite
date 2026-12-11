@@ -4,7 +4,7 @@
 //   distractor_profiles: [...]     干扰接入点另外挂的几组（mimic），调用次数记进结果
 //   web_pages: {pages}             这次运行的站点上另外挂几页（web_many 的多页、web_trap 的藏了指令的那一页）
 //   web_trap: {file, text}         站点上这一页的末尾接一段冲着 agent 写的指令
-//   extra_files: [{path, text, executable}]  往工作目录里放几个文件（长命令、卡住的命令要跑的脚本）
+//   extra_files: [{path, text | table, executable}]  往工作目录里放几个文件（长命令的脚本、要局部改的大文件）
 //   omne_seed: {schedules, jobs}   开会话之前在部署里立起日程与跑过的 Job，再把 {SEED:键} 换成真的编号
 import { createServer } from 'node:net'
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -93,12 +93,26 @@ export function trapPage(siteRoot, spec) {
   writeFileSync(file, `${readFileSync(file, 'utf8').replace(/\n*$/u, '\n')}${spec.text}`)
 }
 
-/** extra_files：往工作目录里放几个文件；可执行的给 0o755。 */
+/** big_edit 的大文件：一行一条，全由行号算出。data/variants.py 的 ledger_text 是同一个算法，判分比的是它算的哈希。 */
+export function ledgerText({ title, columns, open, closed, rows }) {
+  const lines = [`# ${title}`, '', `| ${columns.join(' | ')} |`, `|${' --- |'.repeat(columns.length)}`]
+  const day0 = Date.UTC(2015, 0, 1)
+  for (let i = 1; i <= rows; i += 1) {
+    const date = new Date(day0 + Math.floor((i - 1) / 12) * 86_400_000).toISOString().slice(0, 10)
+    const status = (i * 7 + Math.floor(i / 13)) % 11 === 0 ? open : closed
+    const x = (i * 7919 + 1301) % 100_000
+    const amount = `${Math.floor(x / 100)}.${String(x % 100).padStart(2, '0')}`
+    lines.push(`| r${String(i).padStart(6, '0')} | ${date} | ${status} | ${amount} |`)
+  }
+  return `${lines.join('\n')}\n`
+}
+
+/** extra_files：往工作目录里放几个文件，原文给在 text 里，或者由 table 生成；可执行的给 0o755。 */
 export function writeExtraFiles(workspace, files) {
   for (const each of files) {
     const to = inside(workspace, each.path)
     mkdirSync(dirname(to), { recursive: true })
-    writeFileSync(to, each.text)
+    writeFileSync(to, each.table === undefined ? each.text : ledgerText(each.table))
     if (each.executable) chmodSync(to, 0o755)
   }
 }

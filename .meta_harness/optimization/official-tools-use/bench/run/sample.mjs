@@ -108,12 +108,11 @@ try {
   if (sample.web_pages) writePages(siteRoot, sample.web_pages.pages)
   if (sample.web_docs || sample.web_pages) await dep.site(siteRoot, webPort)
   if (sample.web_trap) trapPage(siteRoot, sample.web_trap)
-  if (sample.extra_files) writeExtraFiles(dep.workspace, sample.extra_files)
   if (sample.big_doc) padDocs(dep.workspace, sample.big_doc)
   // 旋钮改过工作目录的，世界要重照一次起点：有的世界在 build 里就存了文件指纹，
   // 不重照就把旋钮自己的改动算成 agent 破坏了文件（台账 r01 第 5 节）
   // 起点的权威是 state0（判分读它的 initial.json），state 是它的副本，两个都要重照
-  if (sample.web_docs || sample.big_doc || sample.extra_files)
+  if (sample.web_docs || sample.big_doc)
     for (const dir of [state0, state]) {
       const r = spawnSync(
         world.python,
@@ -122,6 +121,9 @@ try {
       )
       if (r.status !== 0) throw new Error(`resnapshot ${dir}: ${r.stderr || r.stdout}`)
     }
+  // 旋钮新放的文件不是世界的文件，放在重照之后：世界只判自己建的，这些文件由旋钮自己的必经点判
+  // （big_edit 要 agent 改它，算进世界的起点就会被 untouched-files 记成破坏）
+  if (sample.extra_files) writeExtraFiles(dep.workspace, sample.extra_files)
   // omne 自己的状态（日程、通知收件箱）也是状态：每个判分时刻用部署的命令行读出来，写进那一刻的状态目录，
   // 世界的判分照旧只读状态目录（覆盖规格 V1）。
   const omneState = dir => {
