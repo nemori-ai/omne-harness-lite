@@ -11,12 +11,12 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-fable-5.1",
+          "name": "anthropic/claude-sonnet-5.5",
           "revision": "5",
-          "digest": "4de1ef3cfd9f1dce0504508c1cc4c7874fbb2a14a1de536cc0745dd651238c9b"
+          "digest": "99878b484af503cc862ac1cb6c5133b64070e0554160d1068300ebc7e58e9d93"
         },
         "provider": "openrouter",
-        "model": "anthropic/claude-fable-5.1",
+        "model": "anthropic/claude-sonnet-5.5",
         "credential": {
           "layer": "official"
         }
@@ -123,26 +123,26 @@
     "toolChoice": "auto",
     "declarations": [
       {
-        "produces": "openrouter/anthropic/claude-fable-5.1",
+        "produces": "openrouter/anthropic/claude-sonnet-5.5",
         "accepts": [
-          "openrouter/anthropic/claude-fable-5.1"
+          "openrouter/anthropic/claude-sonnet-5.5"
         ],
         "foreignThinking": "omit"
       }
     ],
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
-      "name": "anthropic/claude-fable-5.1#representation",
+      "name": "anthropic/claude-sonnet-5.5#representation",
       "revision": "5",
-      "digest": "4de1ef3cfd9f1dce0504508c1cc4c7874fbb2a14a1de536cc0745dd651238c9b"
+      "digest": "99878b484af503cc862ac1cb6c5133b64070e0554160d1068300ebc7e58e9d93"
     },
     "parameterAdoptions": [
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-fable-5.1",
+          "name": "anthropic/claude-sonnet-5.5",
           "revision": "5",
-          "digest": "4de1ef3cfd9f1dce0504508c1cc4c7874fbb2a14a1de536cc0745dd651238c9b"
+          "digest": "99878b484af503cc862ac1cb6c5133b64070e0554160d1068300ebc7e58e9d93"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -165,9 +165,9 @@
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-fable-5.1",
+          "name": "anthropic/claude-sonnet-5.5",
           "revision": "5",
-          "digest": "4de1ef3cfd9f1dce0504508c1cc4c7874fbb2a14a1de536cc0745dd651238c9b"
+          "digest": "99878b484af503cc862ac1cb6c5133b64070e0554160d1068300ebc7e58e9d93"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -212,7 +212,7 @@
         "role": "user"
       }
     ],
-    "model": "anthropic/claude-fable-5.1",
+    "model": "anthropic/claude-sonnet-5.5",
     "output_config": {
       "effort": "high"
     },

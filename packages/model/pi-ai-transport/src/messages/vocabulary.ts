@@ -15,6 +15,8 @@ export type MessagesWire = Readonly<{
   image: Readonly<{ mediaTypes: readonly string[] }> | null
   file?: FileWire
   thinking: Readonly<{ display: 'summarized' | null }>
+  /** The least output the upstream takes, for a request sent again only to read its entry; absent: not measured, so none is sent. */
+  keepAliveOutputTokens?: string
   toolNames: Readonly<{ rule: 'underscore/1'; maxLength: number }>
 }>
 

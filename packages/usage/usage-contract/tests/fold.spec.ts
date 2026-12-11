@@ -275,7 +275,11 @@ describe('folding, on cases written out', () => {
     // The ratios are those of the real request alone: 700 read of 1000.
     expect(result.total.rates.cacheEfficiency).toEqual({ kind: 'known', value: 0.7 })
     expect(result.total.cacheLost).toEqual(lost('300'))
-    expect(result.total.keepAlive).toEqual({ units: 1, read: '700', cost: [{ unit: 'usd', known: '0.0005' }] })
+    expect(result.total.keepAlive).toEqual({
+      units: 1,
+      read: '700',
+      cost: [{ unit: 'usd', known: '0.0005' }],
+    })
     // With none of them the line is there all the same, at nought: a reader need not ask whether it ran.
     const alone = fold([real], query, { sources: [], undated: 0 })
     expect(alone.total.keepAlive).toEqual({ units: 0, read: '0', cost: [] })
