@@ -182,7 +182,11 @@ def candidates():
                     "request": {"text": made["request"], "provenance": "constructed"},
                     "user_scenario": made.get("user_scenario"),
                     "oracle": {"kind": "actions", "steps": made["oracle"]},
-                    "gold": {"paths": [{"by": "generator", "steps": made["gold"]}]},
+                    # judge-notes 装不下的题：金标准逐条直读，只证明世界与判分走得通，不是 agent 该走的路，
+                    # 不能当路径长度的下界（run/path_reading.py 见 agent_path 为假就不读）
+                    "gold": {"paths": [{"by": "generator", "steps": made["gold"],
+                                        "agent_path": not (family == "judge-notes"
+                                                           and made["need"].get("DynamicWorkflow", {}).get("level") == "needed")}]},
                     "need": made["need"],
                     "cells": made["cells"],
                     "construction": {

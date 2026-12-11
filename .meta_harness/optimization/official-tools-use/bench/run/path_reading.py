@@ -48,7 +48,11 @@ def main():
     world = load(HERE.parent / "worlds" / world_name / "world.py", f"world_{world_name}")
     judge = load(HERE.parent / "evalsets" / "judge.py", "judge")
     sample = json.loads(pathlib.Path(sample_path).read_text(encoding="utf-8"))
-    gold = sample["gold"]["paths"][0]["steps"]
+    path = sample["gold"]["paths"][0]
+    if path.get("agent_path") is False:  # 金标准只证明世界走得通，不是 agent 该走的路：这条不给路径读数
+        print(json.dumps({"skipped": "the gold path is not an agent path"}))
+        return
+    gold = path["steps"]
     reads = []
     for step in gold:
         command, params = step["arguments"].get("command"), step["arguments"].get("params")
