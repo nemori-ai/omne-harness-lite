@@ -9,18 +9,23 @@ function device(answers: Readonly<Record<string, unknown>> = {}) {
   let lent = 0
   const fetcher = async (input: string, init?: RequestInit) => {
     const [path = ''] = input.split('?')
-    calls.push({
-      path: input,
-      method: init?.method ?? 'GET',
-      body: init?.body as string | undefined,
-    })
     const what = path.slice('/device/observe/'.length)
+    // The token this port was given is not one of the calls a test is about: it is asked for once, before the
+    // first of them, and every call after carries it.
+    if (what !== 'token')
+      calls.push({
+        path: input.replace(/[?&]as=[^&]*/u, ''),
+        method: init?.method ?? 'GET',
+        body: init?.body as string | undefined,
+      })
     const body =
-      what in answers
-        ? answers[what]
-        : what === 'watch'
-          ? { lend: `lend-${String((lent += 1))}` }
-          : { kind: 'ended', why: 'page-let-go' }
+      what === 'token'
+        ? { token: 'token-1' }
+        : what in answers
+          ? answers[what]
+          : what === 'watch'
+            ? { lend: `lend-${String((lent += 1))}` }
+            : { kind: 'ended', why: 'page-let-go' }
     return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
   }
   return { calls, fetcher, released: () => calls.filter(each => each.path.includes('/release?')) }
