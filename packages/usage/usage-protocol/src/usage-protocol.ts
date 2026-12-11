@@ -191,6 +191,7 @@ const fact = object({
     ),
   },
   accounted: { rule: flag },
+  keepAlive: { rule: flag, optional: true, since: 4 },
   cache: {
     optional: true,
     since: 2,

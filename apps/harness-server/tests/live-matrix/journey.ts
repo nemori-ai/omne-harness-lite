@@ -57,6 +57,8 @@ export type JourneyRequest = Readonly<{
   /** What the cache account says was lost; null when the request has no measured account. */
   lost: Lost | null
   costUsd: number | null
+  /** Model sent it only to read the entry of the chain again: it is no request of the consumer's. */
+  keepAlive?: true
 }>
 
 /** One call a session answered by refusing it: the command is closed to the session where it called it. */
@@ -254,8 +256,9 @@ function efficiencyOf(
 
 /** The readings of a journey, in the names the offline suite gives them. */
 export function readingsOf(walked: Walked): readonly Reading[] {
+  // A keep-alive is no request of the consumer's: it is counted on its own and enters neither ratio.
   const measured = walked.requests.flatMap(request =>
-    request.lost === null ? [] : [{ ...request, lost: request.lost }],
+    request.lost === null || request.keepAlive === true ? [] : [{ ...request, lost: request.lost }],
   )
   const sum = (of: (request: (typeof measured)[number]) => number): number =>
     measured.reduce((total, request) => total + of(request), 0)
@@ -263,16 +266,26 @@ export function readingsOf(walked: Walked): readonly Reading[] {
   const lost = LOSSES.map(([cause, name]) => ({ name, value: sum(request => request.lost[cause]) }))
   const all = lost.reduce((total, each) => total + each.value, 0)
   const fork = forkOf(walked.requests)
+  const kept = walked.requests.filter(request => request.keepAlive === true)
+  const keptCost = kept.some(each => each.costUsd === null)
+    ? null
+    : kept.reduce((all, each) => all + (each.costUsd ?? 0), 0)
   return [
     { name: 'hit efficiency', value: read + all === 0 ? null : read / (read + all) },
     { name: 'hit efficiency, the session itself', value: efficiencyOf(measured, 'main') },
     { name: 'cache read', value: read },
     ...lost,
     { name: 'cache written', value: sum(request => request.written) },
-    { name: 'requests', value: walked.requests.length },
-    { name: 'requests with no measured account', value: walked.requests.length - measured.length },
+    { name: 'requests', value: walked.requests.length - kept.length },
+    {
+      name: 'requests with no measured account',
+      value: walked.requests.length - kept.length - measured.length,
+    },
     { name: 'read by the first request of the forked session', value: fork?.read ?? null },
     { name: 'left to it by the call it continues', value: fork?.left ?? null },
+    { name: 'keep-alives sent', value: kept.length },
+    { name: 'keep-alives, cache read', value: kept.reduce((all, each) => all + each.read, 0) },
+    { name: 'keep-alives, cost USD', value: keptCost },
     { name: 'calls of a refused command', value: walked.refused.length },
     {
       name: 'commands refused more than once in one session',

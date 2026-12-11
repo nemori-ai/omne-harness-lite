@@ -586,6 +586,7 @@ export declare const usageProtocol: {
                             readonly toResponse: number | null;
                             readonly total: number | null;
                         };
+                        readonly keepAlive?: boolean;
                         readonly labels: {
                             readonly model: string | null;
                             readonly profile: string | null;

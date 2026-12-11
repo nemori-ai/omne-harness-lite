@@ -315,10 +315,24 @@ describe('the readings of a journey', () => {
       { name: 'requests with no measured account', value: 1 },
       { name: 'read by the first request of the forked session', value: 0 },
       { name: 'left to it by the call it continues', value: 800 },
+      { name: 'keep-alives sent', value: 0 },
+      { name: 'keep-alives, cache read', value: 0 },
+      { name: 'keep-alives, cost USD', value: 0 },
       { name: 'calls of a refused command', value: 4 },
       { name: 'commands refused more than once in one session', value: 1 },
       { name: 'cost reported by the upstream, USD', value: 0.5 },
     ])
+    // A chain kept warm: the keep-alives are counted on their own, and the ratios do not count them at all.
+    const kept = { ...WALKED.requests[0], keepAlive: true as const, read: 700, costUsd: 0.002 }
+    const warm = readingsOf({ ...WALKED, requests: [...WALKED.requests, kept] })
+    expect(warm.filter(reading => reading.name.startsWith('keep-alives'))).toEqual([
+      { name: 'keep-alives sent', value: 1 },
+      { name: 'keep-alives, cache read', value: 700 },
+      { name: 'keep-alives, cost USD', value: 0.002 },
+    ])
+    const same = (readings: readonly { name: string; value: number | null }[]) =>
+      readings.filter(reading => !reading.name.startsWith('keep-alives'))
+    expect(same(warm)).toEqual(same(readingsOf(WALKED)))
     expect(readingsOf({ ...WALKED, requests: [] }).slice(0, 2)).toEqual([
       { name: 'hit efficiency', value: null },
       { name: 'hit efficiency, the session itself', value: null },

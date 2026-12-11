@@ -57,6 +57,7 @@ function requestOf(chain: JourneyRequest['chain'], record: UsageRecord): Journey
           }
         : null,
     costUsd: record.cost?.state === 'known' ? number(record.cost.lexeme) : null,
+    ...(record.keepAlive === true ? { keepAlive: true as const } : {}),
   }
 }
 
