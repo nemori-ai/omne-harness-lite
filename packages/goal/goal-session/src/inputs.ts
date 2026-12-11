@@ -6,10 +6,15 @@ import { GOAL_SOURCES, type GoalSource } from './sources.ts'
 const CHECKED =
   'Each time you are about to stop, what you did is checked against this goal. While it is not met and no exit of it came about, you are sent on.'
 
+const START_PREFIX =
+  'A goal was set; work on it now and keep every N rule (never change protected files or checks). Finish all file writes first; if a script wrote a file for a file criterion, call Files read on that exact path.'
+const CONTINUE_FOOTER =
+  'As your last steps, run each declared command in its own Shell execute call (exact text; no &&, ;, or cd), then call Goal track with criteria {ID:{status:"claimed-done"|"working"|"blocked",refs:[callId]}} and cite the call IDs from recent tool calls. If a verified block stops you, prove it with one standalone check, then track obstacle {what,tried:[callId],exit} plus proposal {kind:"exit",exit:"X-id"} or {kind:"unattainable"}.'
+
 /** The first input of work on a goal nobody proposed in this session: the goal, and what stopping means under it. */
 export function startText(rendered: string, priorContext?: string): string {
   return [
-    'A goal was set for this session. Work on it now.',
+    START_PREFIX,
     CHECKED,
     `The goal:\n${rendered}`,
     ...(priorContext === undefined || priorContext === ''
@@ -38,7 +43,7 @@ export function continueText(open: string, left: number, progress?: string): str
     'You were about to stop, but the goal of this session is not met yet, so this run goes on.',
     ...(progress === undefined || progress === '' ? [] : [progress]),
     ...(open === '' ? [] : [`Still open:\n${open}`]),
-    'Work on what is open, and keep the progress list true with track. When you are about to stop again, it is checked again.',
+    CONTINUE_FOOTER,
     `That check must have something new to read: if nothing changed, the goal stops there. It also stops ${afterMore(left)}. If something blocks you, record it with track.`,
   ].join('\n\n')
 }

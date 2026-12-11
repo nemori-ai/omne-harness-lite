@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BASELINE_JUDGE_CONFIG, DEFAULT_JUDGE_CONFIG } from '@omne-harness/goal-contract'
+import { fileURLToPath } from 'node:url'
+import { BASELINE_JUDGE_CONFIG } from '@omne-harness/goal-contract'
 import { describe, expect, it } from 'vitest'
 import { fileCache } from '../src/client.ts'
 import { pairedLoss, spreadOf, talliesOf, type Paired, type Spread } from '../src/compare.ts'
+import { configOf } from '../src/config.ts'
 import { loadParents } from '../src/data.ts'
 import { graded, pairs } from '../src/grade.ts'
 import { casesOf } from '../src/mutate.ts'
@@ -26,7 +28,7 @@ const SIDES = [
   ],
   [
     'the default scheme',
-    DEFAULT_JUDGE_CONFIG,
+    configOf(fileURLToPath(new URL('../configs/final.json', import.meta.url))),
     'candidate',
     [
       'final-verify',

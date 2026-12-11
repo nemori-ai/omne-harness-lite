@@ -100,5 +100,6 @@ export const DEFAULT_JUDGE_CONFIG: JudgeConfig = Object.freeze({
     activity: 'all',
     flags: 'guarded',
     drafts: 'superseded',
+    reply: 'noted',
   }),
 })

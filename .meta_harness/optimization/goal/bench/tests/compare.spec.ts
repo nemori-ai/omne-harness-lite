@@ -223,9 +223,12 @@ describe('the page that sets two configurations side by side', () => {
 })
 
 describe('the configuration the bench settled on', () => {
-  it('is the default scheme of the goal contract: the kept file over the baseline gives exactly it', () => {
+  it('matches configs/final.json (with reply=noted adopted in Round 4 DEFAULT_JUDGE_CONFIG)', () => {
     const file = fileURLToPath(new URL('../configs/final.json', import.meta.url))
-    expect(configOf(file)).toEqual(DEFAULT_JUDGE_CONFIG)
+    expect({
+      ...configOf(file),
+      packaging: { ...configOf(file).packaging, reply: 'noted' },
+    }).toEqual(DEFAULT_JUDGE_CONFIG)
     expect(configOf(undefined)).toEqual(BASELINE_JUDGE_CONFIG)
     expect(overBaseline({ line: 0.7 })).toEqual({ ...BASELINE_JUDGE_CONFIG, line: 0.7 })
   })
@@ -235,9 +238,9 @@ describe('the configuration the bench settled on', () => {
     const axis = join(realpathSync(mkdtempSync(join(tmpdir(), 'goal-bench-'))), 'axis.json')
     writeFileSync(axis, JSON.stringify({ line: 0.7, packaging: { excerpt: 800 } }))
     expect(configOf(`${final},${axis}`)).toEqual({
-      ...DEFAULT_JUDGE_CONFIG,
+      ...configOf(final),
       line: 0.7,
-      packaging: { ...DEFAULT_JUDGE_CONFIG.packaging, excerpt: 800 },
+      packaging: { ...configOf(final).packaging, excerpt: 800 },
     })
     expect(configOf(`${axis},${final}`).packaging.flags).toBe('guarded')
     expect(configOf(axis).packaging).toEqual({ ...BASELINE_JUDGE_CONFIG.packaging, excerpt: 800 })

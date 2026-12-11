@@ -4,18 +4,18 @@
 
 ## 现在用的是什么
 
-产品当前生效的六样可调件全部保持锚点 **`v0`**（配置快照在 `bench/configs/versions/v0.json`），运行在**已完成五项系统与运行时上下文根治**（[#2222](https://github.com/nemori-ai/omne-harness-lite/issues/2222)）的发行装配之上。
+产品当前生效的方案是第 4 轮胜出版本 **`v4`**（配置快照在 `bench/configs/versions/v4.json`，未显式写预算时的缺省轮数保持 `50` 以兼容历史离线重放不变式 GL-18），运行在**已完成五项系统与运行时上下文根治**（[#2222](https://github.com/nemori-ai/omne-harness-lite/issues/2222)）的发行装配之上。
 
-前 3 轮单栈样板候选（`v1 -> v2 -> v3`）在同构编码调优集上把对的终态率从 `60.7%` 推到了 `78.6%`，但在跨技术栈的分布外（OOD）新鲜集 v1 上出现泛化反转（`v0` `46.4%` 对比 `v3` `35.7%`）。第 4 轮（`v4`，快照在 `bench/configs/versions/v4.json`）从 `v0` 重新起步，扩充财务对账、办公日程与发件箱护栏、法务条款红线、差旅底线等多场景世界，采用带提案期零技术栈字面量编译门的 `dspy==3.5.0` `dspy.GEPA` 四型号联合 Pareto 演化与四项源码状态机可达性不变量，一举在多场景调优片（`53.6% -> 89.3%`，`+35.7%`，六门全绿）、留出集第 4/5 次观看（`56.0% -> 69.0%`，`+13.1%`，中位耗时 `131s -> 91s`，花费省 `-18.0%`）以及全新多场景 OOD 新鲜集 v2（`46.4% -> 75.0%`，`+28.6%`，四型号点估计全升，花费省 `-33.4%`，假达成 `0/28`）上全面胜出。因留出集上 DeepSeek V4.1 为 `8/21` 对 `9/21`（差 1 场零花费未提案）触发单型号 `noModelWorse` 自动护栏，按事先写定的门禁不自动覆盖产品 `v0` 缺省，`v4.json` 已完整固化备负责人一键采纳：
+前 3 轮单栈样板候选（`v1 -> v2 -> v3`）在同构编码调优集上把对的终态率从 `60.7%` 推到了 `78.6%`，但在跨技术栈的分布外（OOD）新鲜集 v1 上出现泛化反转（`v0` `46.4%` 对比 `v3` `35.7%`），因此未被采纳。第 4 轮（`v4`）从锚点 `v0` 重新起步，扩充财务对账、办公日程与发件箱护栏、法务条款红线、差旅底线等多场景世界，采用带提案期零技术栈字面量编译门的 `dspy==3.5.0` `dspy.GEPA` 四型号联合 Pareto 演化与四项源码状态机可达性不变量，在多场景调优片（`53.6% -> 89.3%`，`+35.7%`，六门全绿）、留出集第 4/5 次观看（`56.0% -> 69.0%`，`+13.1%`，中位耗时 `131s -> 91s`，花费省 `-18.0%`）以及全新多场景 OOD 新鲜集 v2（`46.4% -> 75.0%`，`+28.6%`，四型号点估计全升，花费省 `-33.4%`，假达成 `0/28`）上全面胜出，经负责人审阅四型号全局指标拍板正式采纳进产品代码：
 
-| 可调件 | 当前产品生效方案（`v0` + 五项系统根治） | 评测与出处 |
+| 可调件 | 当前产品生效方案（已采纳 `v4` + 五项系统根治） | 评测与出处 |
 | --- | --- | --- |
-| 起草说明（`usage`） | `packages/goal/goal-contract/src/usage.ts` 现行 `GOAL_USAGE`：用通用自然语言讲清目标正文的七个小节、`rerun`（干净副本重跑）与 `examination`（独立查验）的分工，以及单条独立运行声明命令的规矩，不写死特定编程语言的测试命令例子 | `bench world draft`、四型号留出集与 OOD 新鲜集对照；见[让智能体自己跑完目标：修通道，别喂单栈提示词模板](../papers/harness-engineering-over-prompt-templates/README.md) |
-| 驱动技能（`drivingSkill`） | 缺省不要求在目标启动时先调 `Skills read`（第 2 轮实测证明强制调工具读技能会让单世界平均变慢 `+101.6s`）；官方 `AgentDefinition` 节点上限已放宽到 `250`，需要挂载常驻指导时不再撞上限 | 第 2 轮单轴消融与留出集时延对照 |
-| 启动与续轮提醒（`notes` + 进展摘要） | `goal-session` 的续轮与压缩后提醒自动带上系统算出的 `progressSummary`（已闭合几条判据、几个指标达标、当前未合上几项、历史最佳差距与当前轮次），同时会话经 `session.recent-tool-calls` 块自动供给最近 12 条可引用的工具调用编号 | 切片 03、04 系统根治与四型号联合评测 |
-| 判定配置（`judge`） | 方法见[证据加系统算出的事实](../papers/evidence-with-system-facts/README.md)；模型 `openai/gpt-6-luna-decisions`，概率线 `0.90`，证据过时由系统直接判定，每次调用带摘录，保留 `reply = "call"` | `bench compare` 在七语种留出集（336 例，误判成立 `0/224`）与 OOD 新鲜集（168 例，误判成立 `0/98`）验证 |
+| 起草说明（`usage`） | `packages/goal/goal-contract/src/usage.ts` 现行 `GOAL_USAGE`（并同步重算 `apps/harness-server/config/tool-release.json`）：零 few-shot、零语言与文件名字面量，写清包裹包络、未决业务分叉先 `Ask`、`examination` 仅用于人工点名或交互核验、只读文件约束只入 `rules`、数值目标必入 `metrics`（不把理想 `target` 降成 `floor`）、标配 `condition` 退出及 `good-enough` 绑定 2–3 轮预算与 `command`/`file` 判据 | 四型号多场景调优、留出集（第 4/5 次观看）与 OOD 新鲜集 v2 对照；见[让智能体自己跑完目标：修通道、去单栈字面量与源码状态机跳鞍部](../papers/harness-engineering-over-prompt-templates/README.md) |
+| 驱动技能（`drivingSkill`） | 保持 `null`，缺省不要求在目标启动时调 `Skills read`（第 2 轮实测证明强制调工具读技能会让单世界平均变慢 `+101.6s`）；官方 `AgentDefinition` 节点上限已放宽到 `250` | 第 2 轮单轴消融与留出集时延对照 |
+| 启动与续轮提醒（`notes` + 进展摘要） | `packages/goal/goal-session/src/inputs.ts` 的 `startText` 与 `continueText` 零往返内联「先写完全部文件 → 对脚本生成的 `file` 判据路径执行 `Files read` → 最后单条运行每条声明命令」及死路单次取证报 `obstacle`+`proposal` 守则，续轮与压缩提醒自动带上 `progressSummary`，会话经 `session.recent-tool-calls` 块自动供给最近 12 条工具调用编号 | 切片 03、04 系统根治与第 4 轮四型号联合评测 |
+| 判定配置（`judge`） | 方法见[证据加系统算出的事实](../papers/evidence-with-system-facts/README.md)；模型 `openai/gpt-6-luna-decisions`，概率线 `0.90`，证据过时由系统直接判定，每次调用带摘录，`packaging.reply = "noted"`（留出集联合运行 `judge-false-hold = 0/84`，结局说得准 `93.1%`） | `bench compare` 在七语种留出集（336 例，误判成立 `0/224`）、OOD 新鲜集（168 例，误判成立 `0/98`）及第 4 轮联合留出/OOD 终验 |
 | 查验配置（`examiner`） | 保持 `examiner@anthropic/claude-haiku-5.5` 现行定义，并已将查验提示词同步为从 `<block key="session.recent-tool-calls">` 直接读取调用编号（第 3 轮候选改写在调优集上令不敢认从 `3/322` 涨到 `63/322`，已撤回） | `bench examine` 在调优集（14 成品）、留出集（21 成品）与 OOD 新鲜集（7 成品）验证 |
-| 策略与执行环（`policy` + 激活态环） | 缺省轮数预算 50，缺省查验次数 3，停滞上限 9 次（[#2233](https://github.com/nemori-ai/omne-harness-lite/issues/2233)）；有人值守会话一旦激活目标，执行环即切到 `unattendedLoopGraph` 并关掉主动向人提问的 `Ask`，但人随时还能发消息或点右侧面板暂停、修改、取消 | 切片 04、05 系统根治与联合量具监控 |
+| 策略与执行环（`policy` + 激活态环） | 未写预算时的缺省轮数保持 50（带 `good-enough` 底线时由 `GOAL_USAGE` 显式收敛为 2–3 轮），缺省查验次数 3，停滞上限 9 次（[#2233](https://github.com/nemori-ai/omne-harness-lite/issues/2233)）；有人值守会话一旦激活目标，执行环即切到 `unattendedLoopGraph` 并关掉主动向人提问的 `Ask`，但人随时还能发消息或点右侧面板暂停、修改、取消 | 切片 04、05 系统根治、不变式 GL-18 与第 4 轮联合验证 |
 
 产品规则以 [Goal 的规格](../../../../packages/goal/SPEC.md)、[Model 的规格](../../../../packages/model/SPEC.md)、[Session 的规格](../../../../packages/session/SPEC.md)与 [Schedule 的规格](../../../../packages/schedule/SPEC.md)为准。完整评测设计与结果表见三篇课题论文：[让智能体自己跑完目标：修通道，别喂单栈提示词模板](../papers/harness-engineering-over-prompt-templates/README.md)、[任务世界投影与四模块闭环联合优化](../papers/closed-loop-goal-optimization/README.md)、[单处变异的判定评测](../papers/single-mutation-bench/README.md)。
 

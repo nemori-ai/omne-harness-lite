@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { buildAnchorVersion, type PanelModel, type Version } from '../version.ts'
+import { buildCurrentReleaseVersion, type PanelModel, type Version } from '../version.ts'
 
 const REPO = resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..')
 const SERVE_DIST = join(REPO, 'apps/harness-server/config/serve.distribution.json')
@@ -103,7 +103,7 @@ export function syncVersionToProductPackages(version: Version): void {
   ) {
     return
   }
-  const anchor = buildAnchorVersion()
+  const anchor = buildCurrentReleaseVersion()
   spawnSync(
     'git',
     [
@@ -179,11 +179,11 @@ export function syncVersionToProductPackages(version: Version): void {
       inputsFile,
       readFileSync(inputsFile, 'utf8')
         .replace(
-          "'A goal was set for this session. Work on it now.'",
+          JSON.stringify(anchor.notes.startPrefix),
           JSON.stringify(version.notes.startPrefix),
         )
         .replace(
-          "'Work on what is open, and keep the progress list true with track. When you are about to stop again, it is checked again.'",
+          JSON.stringify(anchor.notes.continueFooter),
           JSON.stringify(version.notes.continueFooter),
         ),
     )

@@ -11,7 +11,7 @@ import { parentIssues } from '../src/check.ts'
 import { loadParents } from '../src/data.ts'
 import { binomialLowerTail, selectLineLtt, type LttObservation } from '../src/ltt.ts'
 import { casesOf } from '../src/mutate.ts'
-import { buildAnchorVersion, loadVersion } from '../src/version.ts'
+import { buildAnchorVersion, buildCurrentReleaseVersion, loadVersion } from '../src/version.ts'
 import { buildStageDistribution } from '../src/world/version-build.ts'
 
 describe('version v0 and statistical threshold calibration', () => {
@@ -38,17 +38,18 @@ describe('version v0 and statistical threshold calibration', () => {
       resident: true,
     })
   })
-  it('matches the shipped release defaults across all six tunable pieces', () => {
+  it('matches the shipped release defaults (adopted v4 prompts + judge reply=noted, preserving GL-18 defaultRounds=50) and keeps v0 anchor frozen', () => {
     const v0 = loadVersion(join(import.meta.dirname, '..', 'configs', 'versions', 'v0.json'))
     expect(v0).toEqual(buildAnchorVersion())
-    expect(v0.usage).toBe(GOAL_USAGE)
-    expect(v0.drivingSkill).toBeNull()
-    expect(v0.judge).toEqual(DEFAULT_JUDGE_CONFIG)
-    expect(v0.policy).toEqual({
-      stallLimit: STALL_LIMIT,
-      defaultRounds: DEFAULT_BUDGET_ROUNDS,
-      defaultExaminations: DEFAULT_BUDGET_EXAMINATIONS,
-    })
+    const v4 = loadVersion(join(import.meta.dirname, '..', 'configs', 'versions', 'v4.json'))
+    const release = buildCurrentReleaseVersion()
+    expect(release.usage).toBe(v4.usage)
+    expect(release.notes).toEqual(v4.notes)
+    expect(release.drivingSkill).toBeNull()
+    expect(release.judge).toEqual(v4.judge)
+    expect(DEFAULT_BUDGET_ROUNDS).toBe(50)
+    expect(STALL_LIMIT).toBe(9)
+    expect(DEFAULT_BUDGET_EXAMINATIONS).toBe(3)
   })
 
   it('certifies thresholds via Learn-then-Test fixed-sequence scan and stops at first non-rejection', () => {

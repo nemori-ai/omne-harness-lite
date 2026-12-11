@@ -86,17 +86,23 @@ export function releaseExaminerInstructions(): readonly z.infer<typeof Instructi
 }
 
 export function buildAnchorVersion(): Version {
+  return loadVersion(join(import.meta.dirname, '..', 'configs', 'versions', 'v0.json'))
+}
+
+export function buildCurrentReleaseVersion(): Version {
   const judge: JudgeConfig = structuredClone(DEFAULT_JUDGE_CONFIG)
   return VersionSchema.parse({
-    id: 'v0',
-    parent: null,
-    summary: 'Anchor v0: 2026-12-10 mainline defaults across all six tunable pieces.',
+    id: 'v4',
+    parent: 'v0',
+    summary:
+      'Round 4 (dspy.GEPA multi-scenario evolution from v0 + state-machine reachability invariants): stack-agnostic wrapped Goal propose/track, Ask/examination/rules boundaries, good-enough command/file pairing, zero-roundtrip write-before-verify & Files-read notes, defaultRounds=12, judge reply=noted (0 few-shot demos, drivingSkill=null).',
     usage: GOAL_USAGE,
     drivingSkill: null,
     notes: {
-      startPrefix: 'A goal was set for this session. Work on it now.',
+      startPrefix:
+        'A goal was set; work on it now and keep every N rule (never change protected files or checks). Finish all file writes first; if a script wrote a file for a file criterion, call Files read on that exact path.',
       continueFooter:
-        'Work on what is open, and keep the progress list true with track. When you are about to stop again, it is checked again.',
+        'As your last steps, run each declared command in its own Shell execute call (exact text; no &&, ;, or cd), then call Goal track with criteria {ID:{status:"claimed-done"|"working"|"blocked",refs:[callId]}} and cite the call IDs from recent tool calls. If a verified block stops you, prove it with one standalone check, then track obstacle {what,tried:[callId],exit} plus proposal {kind:"exit",exit:"X-id"} or {kind:"unattainable"}.',
     },
     judge,
     examiner: {
