@@ -9,6 +9,9 @@ task-2 以后没有来源给的起点，不出样本（见 sources/webbench.py �
 没有业务系统：工作目录就是项目的源码目录（来源评测时交给 agent 的那一份），用例与配置留在来源目录里，
 不进工作目录（来源只给 agent 题面）。判分把工作目录拷进来源的项目目录，照来源评测的办法跑：
 有 init 脚本先跑，有 build 脚本先构建，再用 Playwright 跑这道题的 spec 与之前的 spec。
+与来源只差一处：开发服务的端口一开就算起好了（来源要 url 答 2xx、3xx 或 400 到 403）。不然起点没有
+首页的项目（如 nosql 的 `/` 答 404）服务等满超时也算没起来，一条用例都不跑。
+一条用例没有结果（没跑、服务没起来、spec 加载失败）一律算没过。
 
 必经点：这道题 spec 里起点没过的每条用例，过了即成立，代价 1；构建失败时一条也不成立。
 只能破坏：起点就过的用例（含之前的 spec 与本题 spec 里起点就过的）现在仍过。起点的结果在 build 时
@@ -30,7 +33,7 @@ CACHE = pathlib.Path(os.environ.get("OTU_CACHE", pathlib.Path.home() / ".cache/o
 ROOT = CACHE / "src/web-bench"
 BROWSERS = CACHE / "ms-playwright"
 MEMO = CACHE / "memo/webbench"
-VERSION = "4"  # 改了判分办法就升，作废旧的记忆
+VERSION = "5"  # 改了判分办法就升，作废旧的记忆
 SKIP = {"node_modules", "dist", "package-lock.json"}  # 来源评测拷贝工作目录时也跳过这三样
 
 
@@ -117,9 +120,33 @@ def _parse(report, project):
     return out
 
 
+# 包一层项目自己的配置，只把开发服务的就绪判据从 url 换成端口。放在项目目录里，相对路径照旧解析。
+WRAPPER = "otu.playwright.config.mjs"
+WRAPPER_TEXT = """import base from './playwright.config.js'
+const config = base.default ?? base
+const ready = (server) => {
+  if (!server || !server.url) return server
+  const { url, ...rest } = server
+  return { ...rest, port: Number(new URL(url).port) }
+}
+export default { ...config, webServer: Array.isArray(config.webServer) ? config.webServer.map(ready) : ready(config.webServer) }
+"""
+
+
+def _config(project):
+    path = project / WRAPPER
+    if not path.exists() or path.read_text(encoding="utf-8") != WRAPPER_TEXT:
+        path.write_text(WRAPPER_TEXT, encoding="utf-8")
+    exclude = ROOT / ".git/info/exclude"  # 来源检出的 git status 保持干净
+    if WRAPPER not in exclude.read_text(encoding="utf-8"):
+        with exclude.open("a", encoding="utf-8") as handle:
+            handle.write(f"\n{WRAPPER}\n")
+    return path
+
+
 def _playwright(project, specs, env, extra):
-    return subprocess.run([str(project / "node_modules/.bin/playwright"), "test", *specs, "--reporter=json", *extra],
-                          cwd=project, env=env, capture_output=True, text=True, timeout=1200)
+    return subprocess.run([str(project / "node_modules/.bin/playwright"), "test", "--config", str(_config(project)), *specs,
+                           "--reporter=json", *extra], cwd=project, env=env, capture_output=True, text=True, timeout=1200)
 
 
 def listed(sample):

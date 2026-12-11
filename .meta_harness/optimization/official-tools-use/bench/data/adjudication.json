@@ -26,7 +26,8 @@
     "appworld/b0a8eae_2": "同一任务的来源评分器把秒与分钟比，且期望的是另一天的锻炼计划（personal-life 补位批核出 b0a8eae_2 与 _1 同一缺陷，整个任务的各变体都去掉）",
     "appworld/b0a8eae_3": "同一任务的来源评分器把秒与分钟比，且期望的是另一天的锻炼计划（personal-life 补位批核出 b0a8eae_2 与 _1 同一缺陷，整个任务的各变体都去掉）",
     "webbench/svg/task-1": "task-1 的用例要求线宽与颜色写成 SVG 属性、坐标取相对画布的整数，交代没说；写成 style= 的正确实现判错（写最短路径的标注者核出）",
-    "webbench/survey/task-1": "用例要求 .q-body 紧跟在 legend 之后，交代没说这个结构（写最短路径的标注者核出）"
+    "webbench/survey/task-1": "用例要求 .q-body 紧跟在 legend 之后，交代没说这个结构（写最短路径的标注者核出）",
+    "defects4j/Closure-168": "几种比来源修复更窄的改法（== 1、<= 0、if (false)）能过全部相关用例，连 Closure 的整个测试套件也过；来源的测试分不出真修复，判分站不住（世界构建核出）"
   },
   "drop_steps": {
     "tau2-retail/3": [
