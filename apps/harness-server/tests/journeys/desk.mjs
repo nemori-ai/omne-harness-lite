@@ -18,12 +18,15 @@ export async function openDesk(d, name = 'desk', extraEnv = {}) {
   // L_DESKTOP_APP: a copy of dist/test the runner made at this head, out of reach of a turbo cache restore.
   const copy = process.env.L_DESKTOP_APP
   const spec = copy === undefined ? made : { ...made, args: [copy, ...made.args.slice(1)] }
+  // L_FILM: a directory to record the window into, for a journey whose point is how it moves over time.
+  const film = process.env.L_FILM
   const app = await playwright._electron.launch({
     executablePath: spec.command,
     args: spec.args,
     cwd: spec.cwd,
     env: launchKit.launchEnvironment(process.env, { OMNE_SERVER: d.origin(), ...extraEnv }),
     chromiumSandbox: !spec.args.includes('--no-sandbox'),
+    ...(film === undefined ? {} : { recordVideo: { dir: film } }),
   })
   const launcher = app.process()
   const main = await app.evaluate(() => ({ pid: process.pid }))

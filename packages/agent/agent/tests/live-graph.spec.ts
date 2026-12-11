@@ -29,6 +29,8 @@ import {
   FRONT_INSTRUCTIONS,
   GUARD_FROM,
   GUARDS,
+  BALKED,
+  BALKED_FROM,
   HANDED,
   HANDED_FROM,
   HANG_NOW_INSTRUCTIONS,
@@ -223,6 +225,29 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
     expect(route?.to).toBe('next')
   })
 
+  it('the call balking at the screen hands the work over too: a worker can see what it cannot', () => {
+    // It is true that the call sees no screen. Answering the caller that the thing cannot be done leaves them
+    // with nothing, so the loop hands their words over instead, exactly as it does when the call says it has.
+    const balked = (probability: number) => ({
+      id: 'x',
+      source: 'session.live-call',
+      live: {
+        call: 'c-1',
+        event: { t: 'answer', name: 'balked', who: 'model', probability, startMs: 0, endMs: 1 },
+      },
+    })
+    const route = routes('route').find(one => one.set?.['deleg'] === "'said' + string(count)")
+    const whether = (vars: Readonly<Record<string, LoopData>>, probability = 1) =>
+      evaluateLoopExpression(
+        String(route?.when),
+        at(balked(probability), { call: 'c-1', deleg: null, ...vars }),
+      )
+    expect(whether({})).toEqual({ ok: true })
+    expect(whether({}, 0.89)).toEqual({ ok: false })
+    expect(whether({ back: null })).toEqual({ ok: false })
+    expect(whether({ deleg: 'd-1' })).toEqual({ ok: false })
+  })
+
   it('a delegation the loop made itself is never named back to the call: the call knows no such delegation', () => {
     const back = routes('route').find(one => String(one.when).includes('from == back'))
     const said = (marked: string, mine: boolean) =>
@@ -284,7 +309,7 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
 })
 
 describe('the official live loop: the person says goodbye (C503)', () => {
-  it('asks the person three frugal guards, closes and done, asks the model lets_go and whether it handed the work over, and pairs them with the exchange decide node', () => {
+  it('asks the person three frugal guards, closes and done, asks the model lets_go, whether it handed the work over and whether it balked at the screen, and pairs them with the exchange decide node', () => {
     const guards = ['asks', 'other_end', 'later']
     const asked = [
       ...guards.map(name => ({
@@ -297,6 +322,7 @@ describe('the official live loop: the person says goodbye (C503)', () => {
       { name: 'done', about: 'caller', instructions: DONE, from: CALLER_DONE_TRIGGER_FROM },
       { name: 'lets_go', about: 'model', instructions: LETS_GO, from: 0 },
       { name: 'handed', about: 'model', instructions: HANDED, from: HANDED_FROM },
+      { name: 'balked', about: 'model', instructions: BALKED, from: BALKED_FROM },
     ]
     for (const node of ['open', 'open_media'])
       expect(evaluateLoopExpression(String(NODES[node]?.['asks']), {})).toEqual({ ok: asked })
