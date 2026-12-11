@@ -32,13 +32,12 @@ def main(results: Path, screen: Path, tasks: Path, generated: Path, ids: Path, o
     kept = {r["id"]: r["kept"] for r in map(json.loads, screen.read_text().splitlines()) if r["sensitive"]}
     wanted = set(ids.read_text().split())
     meta = {t["id"]: t for t in stage1.load(tasks, generated) if t["id"] in wanted}
-    blocked_path = results.parent / "runs" / "blocked.json"
-    skip = set(json.loads(blocked_path.read_text())) if blocked_path.exists() else set()
+    counted = stage1.counted(results)
     places = collections.defaultdict(collections.Counter)
     examples = collections.defaultdict(list)
     for line in results.read_text().splitlines():
         r = json.loads(line)
-        if r["id"] not in wanted or r["model"] in skip or r["id"] not in kept:
+        if r["id"] not in wanted or r["model"] not in counted or r["id"] not in kept:
             continue
         task = meta[r["id"]]
         keys = [("*", "*"), ("*", task["scenario"]), (r["model"], "*")]

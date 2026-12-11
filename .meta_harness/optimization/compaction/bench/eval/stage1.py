@@ -78,13 +78,20 @@ def family(model: str) -> str:
     return model.split("/")[0]
 
 
-TESTED = ["anthropic/claude-opus-5.5", "openai/gpt-6.2-sol", "moonshotai/kimi-k3", "deepseek/deepseek-v4.1-flash",
+TESTED = ["openai/gpt-6.2-sol", "moonshotai/kimi-k3", "deepseek/deepseek-v4.1-flash",
           "minimax/minimax-m4", "x-ai/grok-4.7", "google/gemini-4-neon"]
 
 
 def params(model: str) -> dict:
-    """The seven tested models run at high effort (optimization/AGENTS.md); the panel and helpers at low."""
+    """The tested models run at high effort (optimization/AGENTS.md); the panel and helpers at low."""
     return {"reasoning": {"effort": "high" if model in TESTED else "low"}}
+
+
+def counted(results: Path) -> set[str]:
+    """The tested models whose runs count: TESTED (the owner dropped Opus on 2026-12-11), minus any model a provider
+    suspended for the account (runs/blocked.json next to the results), whose runs stop part way."""
+    path = results.parent / "runs" / "blocked.json"
+    return set(TESTED) - (set(json.loads(path.read_text())) if path.exists() else set())
 
 
 def compacted_tokens(branch: dict, none: dict) -> int | None:

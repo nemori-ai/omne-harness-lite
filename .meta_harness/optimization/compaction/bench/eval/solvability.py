@@ -26,6 +26,8 @@ LINE = 0.05
 
 
 def main(difficulty: Path, results: Path, screen: Path, tasks: Path, out: Path, ids: Path | None = None) -> dict:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import stage1
     lang = {}
     for line in gzip.open(tasks, "rt"):
         t = json.loads(line)
@@ -33,12 +35,11 @@ def main(difficulty: Path, results: Path, screen: Path, tasks: Path, out: Path, 
     diff = {r["id"]: r for r in map(json.loads, difficulty.read_text().splitlines())}
     kept = {r["id"]: r["kept"] for r in map(json.loads, screen.read_text().splitlines()) if r["sensitive"]}
     wanted = set(ids.read_text().split()) if ids else None
-    blocked_path = results.parent / "runs" / "blocked.json"
-    skip = set(json.loads(blocked_path.read_text())) if blocked_path.exists() else set()
+    counted = stage1.counted(results)
     per_item = collections.defaultdict(list)
     for line in results.read_text().splitlines():
         r = json.loads(line)
-        if r["id"] not in diff or r["id"] not in kept or (wanted and r["id"] not in wanted) or r["model"] in skip:
+        if r["id"] not in diff or r["id"] not in kept or (wanted and r["id"] not in wanted) or r["model"] not in counted:
             continue
         if r.get("status") or (r.get("h") or 0) < 8000 or not r["branches"].get("full", {}).get("parsed", True):
             continue

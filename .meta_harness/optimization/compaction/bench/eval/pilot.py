@@ -16,7 +16,7 @@ out positive with probability POWER. If each scenario is positive with probabili
 needs P(Binomial(12, p) >= 9) >= POWER; then Phi(DELTA / SE) >= p, so SE <= DELTA / z_p and the scenario
 needs n_eff >= (z_p * sigma / DELTA)^2 units, i.e. n_items = n_eff * (1 + 6 rho) / 7, plus MARGIN, and
 clamped to [FLOOR, CEIL] and to the sensitive items available. MODELS is the number of models that ran;
-models the provider suspended (runs/blocked.json next to the results) are left out.
+only the models stage1.counted names (the tested ones no provider suspended) are counted.
 """
 
 from __future__ import annotations
@@ -48,13 +48,12 @@ def main(results: Path, screen: Path, tasks: Path, generated: Path, out: Path) -
     import stage1
     kept = {r["id"]: r["kept"] for r in map(json.loads, screen.read_text().splitlines()) if r["sensitive"]}
     scenario = {t["id"]: t["scenario"] for t in stage1.load(tasks, generated)}
-    blocked_path = results.parent / "runs" / "blocked.json"
-    skip = set(json.loads(blocked_path.read_text())) if blocked_path.exists() else set()
+    counted = stage1.counted(results)
     d_aa, d_tail, by_item = {}, {}, {}
     for line in results.read_text().splitlines():
         r = json.loads(line)
         b = r.get("branches") or {}
-        if r.get("status") or (r.get("h") or 0) < 8000 or r["model"] in skip or r["id"] not in kept or not b.get("full", {}).get("parsed", True):
+        if r.get("status") or (r.get("h") or 0) < 8000 or r["model"] not in counted or r["id"] not in kept or not b.get("full", {}).get("parsed", True):
             continue
         if not all(k in b for k in ("anchor", "anchor@aa", "tail")):
             continue
