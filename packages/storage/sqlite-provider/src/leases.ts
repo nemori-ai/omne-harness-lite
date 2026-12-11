@@ -67,6 +67,12 @@ export class Leases {
     return theirs === undefined ? opened : { ...opened, took: theirs.owner }
   }
 
+  stand(domain: string, owner: string, holder: object, moving = false): OpenAnswer {
+    const held = this.#held.get(domain)
+    if (held?.holder === holder) return { kind: 'opened', epoch: held.epoch }
+    return this.open(domain, owner, holder, moving)
+  }
+
   holders(domain: string): string[] {
     return [...(this.#names.get(domain) ?? [])].sort()
   }

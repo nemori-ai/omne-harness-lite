@@ -25,9 +25,9 @@ describe('the notices of one storage', () => {
     notices.publish(tenant('a', 'e'))
     notices.publish(tenant('a', 'd'))
     expect(seen).toEqual([
-      { domain: tenant('a', 'd'), generation: 7, seq: 1 },
-      { domain: tenant('a', 'e'), generation: 7, seq: 1 },
-      { domain: tenant('a', 'd'), generation: 7, seq: 2 },
+      { domain: tenant('a', 'd'), generation: 7, seq: 1, scopeSeq: 1 },
+      { domain: tenant('a', 'e'), generation: 7, seq: 1, scopeSeq: 2 },
+      { domain: tenant('a', 'd'), generation: 7, seq: 2, scopeSeq: 3 },
     ])
   })
 
@@ -69,5 +69,55 @@ describe('the notices of one storage', () => {
   it('gives each storage made in this process the next generation', () => {
     const before = storageGeneration()
     expect([storageGeneration(), storageGeneration()]).toEqual([before + 1, before + 2])
+  })
+
+  it('counts the generations from when this process started: a service that restarted repeats none of the one before', () => {
+    const now = Date.now() * 1000
+    const generation = storageGeneration()
+    expect(generation).toBeGreaterThan(now - 600_000_000)
+    expect(generation).toBeLessThan(now + 1_000_000)
+  })
+
+  it('numbers the commits of the domains a scope shares, and leaves the domains of one owner out', () => {
+    const notices = new Notices(3)
+    const seen = heard(notices)
+    notices.publish(tenant('a', 'd'), 'c1')
+    notices.publish(tenant('a', 'session/a/one'), 'c1')
+    notices.publish(tenant('a', 'slot/a/worker-1'), 'c1')
+    notices.publish(tenant('a', 'e'), 'c2')
+    notices.publish(tenant('b', 'd'), 'c2')
+    expect(seen.map(notice => ('kind' in notice ? null : (notice.scopeSeq ?? null)))).toEqual([
+      1,
+      null,
+      null,
+      2,
+      1,
+    ])
+    expect(seen[1]).not.toHaveProperty('scopeSeq')
+    expect(notices.positionOf({ kind: 'tenant', tenant: 'a' })).toEqual({ generation: 3, seq: 2 })
+    expect(notices.positionOf({ kind: 'tenant', tenant: 'c' })).toEqual({ generation: 3, seq: 0 })
+    expect(notices.positionOf({ kind: 'system' })).toEqual({ generation: 3, seq: 0 })
+  })
+
+  it('says where the last commit of another origin is: the commits of the one that asks do not move it', () => {
+    const notices = new Notices(1)
+    const scope = { kind: 'tenant', tenant: 'a' } as const
+    expect(notices.lastByOthers(scope, 'c1')).toBe(0)
+    notices.publish(tenant('a', 'd'), 'c1')
+    expect(notices.lastByOthers(scope, 'c1')).toBe(0)
+    expect(notices.lastByOthers(scope, 'c2')).toBe(1)
+    notices.publish(tenant('a', 'd'), 'c2')
+    notices.publish(tenant('a', 'd'), 'c2')
+    notices.publish(tenant('a', 'e'), 'c1')
+    notices.publish(tenant('a', 'e'), 'c1')
+    expect(notices.lastByOthers(scope, 'c1')).toBe(3)
+    expect(notices.lastByOthers(scope, 'c2')).toBe(5)
+    expect(notices.lastByOthers(scope, 'c3')).toBe(5)
+    expect(notices.lastByOthers(scope, undefined)).toBe(5)
+    notices.publish(tenant('a', 'd'), 'c3')
+    notices.publish(tenant('a', 'session/a/one'), 'c1')
+    expect(notices.lastByOthers(scope, 'c3')).toBe(5)
+    expect(notices.lastByOthers(scope, 'c1')).toBe(6)
+    expect(notices.lastByOthers({ kind: 'tenant', tenant: 'b' }, 'c1')).toBe(0)
   })
 })
