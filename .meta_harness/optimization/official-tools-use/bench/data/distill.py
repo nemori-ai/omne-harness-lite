@@ -112,6 +112,13 @@ def load_inputs(work):
         if sample["id"] in ids:
             result = json.loads(result_path.read_text(encoding="utf-8"))
             runs[sample["id"]].append((result_path.stat().st_mtime, str(result_path.parent.relative_to(work)), sample, result, result_path))
+    for result_path in sorted((work / "variants").glob("*/replay*/*/result.json")):  # 变体的回放（覆盖规格 6a）
+        sample_path = result_path.parent / "sample.json"
+        if sample_path.exists():
+            sample = as_candidate(json.loads(sample_path.read_text(encoding="utf-8")))
+            if sample.get("variant"):
+                result = json.loads(result_path.read_text(encoding="utf-8"))
+                runs[sample["id"]].append((result_path.stat().st_mtime, str(result_path.parent.relative_to(work)), sample, result, result_path))
     candidates = collections.Counter()
     for path in sorted((work / "candidates").glob("*.candidates.jsonl")):
         for row in read_jsonl(path):
@@ -188,7 +195,17 @@ def resolve(sample, inputs):
     return labels, qa, labels_status, labeled_on, gold, gold_status
 
 
+def as_candidate(sample):
+    """变体的载体可能取自蒸馏后的记录（variant_pool.py 从蒸馏集里挑），字段名与候选样本不同；换回候选样本的字段名。"""
+    if "source" in sample or "provenance" not in sample:
+        return sample
+    prov, cat = sample["provenance"], sample["scenario_category"]
+    return {**sample, "source": prov["source"], "construction": prov.get("construction"), "domain": cat["domain"],
+            "subdomain": cat["subdomain"], "d0": sample.get("d0", sample.get("structural_difficulty"))}
+
+
 def build_record(sample, inputs, selected_on):
+    sample = as_candidate(sample)
     labels, qa, labels_status, labeled_on, gold, gold_status = resolve(sample, inputs)
     origin, world = origin_of(sample), sample["world"]
     if origin == "constructed":
@@ -232,6 +249,50 @@ def build_record(sample, inputs, selected_on):
         },
         "replay": replay_block(sample, gold, inputs),
     }
+
+
+def load_need(need):
+    """需要程度（覆盖规格第 7 节）：主标注 A，重标 A2，主会话裁定 J，后读的盖先读的；第二个标注者 B 是质检，
+    档位不进 need，诱饵取两人的并集（台账 r01 第 8 节：诱饵只是候选，强弱由测验组实际伸手的比例定）。
+    覆盖格（决策点 × 处境）来自 cells/*.A.jsonl。"""
+    final, qa, cells = {}, {}, {}
+    for name in ("A", "A2", "J"):
+        for path in sorted((need / "labels").glob(f"*.{name}.jsonl")):
+            for row in read_jsonl(path):
+                final[row["id"]] = {"need": row["need"], "by": name, "labeler": row.get("labeler"), "adjudicated": row.get("adjudicated")}
+    for path in sorted((need / "labels").glob("*.B.jsonl")):
+        for row in read_jsonl(path):
+            qa[row["id"]] = {"need": row["need"], "labeler": row.get("labeler")}
+            mine = (final.get(row["id"]) or {}).get("need") or {}
+            for tool, item in row["need"].items():
+                if item.get("lure") and (mine.get(tool) or {}).get("level") == "not_needed":
+                    mine[tool]["lure"] = True
+    for path in sorted((need / "cells").glob("*.A.jsonl")):
+        for row in read_jsonl(path):
+            cells[row["id"]] = {"cells": row["cells"], "labeler": row.get("labeler")}
+    return final, qa, cells
+
+
+def attach_need(records, need):
+    """把需要程度、质检标注与覆盖格挂到每条记录上。变体沿用载体的需要程度，被旋钮逼的那个工具换成旋钮定的档。"""
+    final, qa, cells = load_need(need)
+    by_id = {r["id"]: r for r in records}
+    for r in records:
+        base = (r.get("variant") or {}).get("base") or r["id"]
+        got = final.get(base)
+        need_now = json.loads(json.dumps(got["need"])) if got else None
+        if r.get("variant") and need_now is not None:
+            for tool, item in (r.get("need_from_knob") or {}).items():
+                need_now[tool] = item
+        r["need"] = need_now
+        r["need_qa"] = (qa.get(r["id"]) or {}).get("need")
+        r["need_cells"] = (cells.get(r["id"]) or {}).get("cells")
+        r.pop("need_from_knob", None)
+        r["provenance"]["need_labeled_by"] = None if not got else {
+            "A": "Claude Code 的 Opus 子代理", "A2": "Claude Code 的 Opus 子代理（重标）", "J": "主会话裁定"}[got["by"]]
+        r["provenance"]["cells_labeled_by"] = ((cells.get(r["id"]) or {}).get("labeler") or {}).get("model")
+    missing = sorted(i for i in by_id if by_id[i]["need"] is None)
+    return missing
 
 
 # ---------- 切片 ----------
@@ -324,7 +385,7 @@ def assign_splits(records, pairs):
 def attach_variants(paths, records, inputs, selected_on, withheld_ids):
     """变体与载体同一家族、同一切片（覆盖规格 6a）。载体被留给新鲜集的变体一起留下；载体不认识就报错。"""
     split_of = {r["id"]: r for r in records}
-    out, held = [], 0
+    out, held, unverified = [], 0, []
     for path in paths:
         for sample in read_jsonl(path):
             base = (sample.get("variant") or {}).get("base")
@@ -334,8 +395,14 @@ def attach_variants(paths, records, inputs, selected_on, withheld_ids):
             if base not in split_of:
                 raise SystemExit(f"variant {sample['id']}: unknown carrier {base!r}")
             record = build_record(sample, inputs, selected_on)
+            if record["replay"]["verdict"] != "pass" or not record["replay"]["current"]:
+                unverified.append(sample["id"])  # 入候选的门：扩展后的金标准在真实部署里回放到 d = 0 才收
+                continue
             record["family"], record["split"] = split_of[base]["family"], split_of[base]["split"]
+            record["need_from_knob"] = sample.get("need") or {}
             out.append(record)
+    if unverified:
+        print(json.dumps({"variants_not_verified": len(unverified), "examples": unverified[:5]}, ensure_ascii=False))
     return out, held
 
 
@@ -393,6 +460,12 @@ FEATURES = """  features:
   - name: labels_status
     dtype: string
   - name: qa_labels
+    dtype: json
+  - name: need
+    dtype: json
+  - name: need_qa
+    dtype: json
+  - name: need_cells
     dtype: json
   - name: gold
     dtype: json
@@ -863,6 +936,7 @@ def main():
     ap.add_argument("--variants", action="append", default=[], type=pathlib.Path)
     ap.add_argument("--frozen", type=pathlib.Path)
     ap.add_argument("--seen", type=pathlib.Path)
+    ap.add_argument("--need", type=pathlib.Path, help="需要程度标注目录（labels/、cells/）")
     args = ap.parse_args()
     work, out = args.work.resolve(), args.out.resolve()
     inputs = load_inputs(work)
@@ -908,6 +982,7 @@ def main():
     variants, variants_held = attach_variants(args.variants, kept, inputs, selected_on, withheld_ids)
     for r in variants:
         configs["variants"][r["split"]].append(r)
+    need_missing = attach_need(kept + variants, args.need) if args.need else None
     prepare_out(out)
     files = write_data(out, configs)
     manifest = {"generated_by": "bench/data/distill.py", "seed": SEED, "holdout_share": HOLDOUT_SHARE, "near_duplicate_jaccard": NEAR_DUP,
@@ -929,7 +1004,7 @@ def main():
     (out.parent / "data-pin.json").write_text(json.dumps(pin, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({"rows": len(kept), "withheld": len(withheld), "dropped": len(dropped), "variants": len(variants),
                       "variants_withheld": variants_held, "near_duplicate_pairs": len(pairs), "merged_units": merged,
-                      "files": len(files)}, ensure_ascii=False))
+                      "files": len(files), "need_missing": need_missing}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

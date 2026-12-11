@@ -32,8 +32,11 @@ def read_jsonl(path):
 
 
 def world_page(world, described, shared):
-    out = [f"# 业务系统：{world}", "",
-           "agent 不知道这些工具叫什么，要先用 `Tools` 的 `search` 找到接入点，再用 `execute` 调。", ""]
+    out = [f"# 业务系统：{world}", ""]
+    if described:
+        out += ["agent 不知道这些工具叫什么，要先用 `Tools` 的 `search` 找到接入点，再用 `execute` 调。", ""]
+    else:  # 没有业务接入点的世界照常写「先搜」，标注者会照它判 Tools 需要（台账 r01 第 8 节，spider2-dbt 12 条）
+        out += ["**这个世界没有业务系统接入点。** 要做的事都在工作目录里，用常驻的官方工具做。", ""]
     for endpoint, spec in described.items():
         out.append(f"## `{spec['name_in_harness']}`")
         out.append(spec.get("purpose", ""))

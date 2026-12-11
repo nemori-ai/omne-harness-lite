@@ -1,0 +1,166 @@
+"""按覆盖格配额选考卷（覆盖规格第 8a 节）：数据一条不删，没选上的留作后备池，配额提高时再用。
+
+用法：python3 -I exam.py <蒸馏目录>/official-tools-use --split tuning --quota 6 [--lure-quota 3] [--seed 20261211] [--out exam.json]
+      python3 -I exam.py <蒸馏目录>/official-tools-use --split tuning --sizes 4,6,8,12   只报各个配额下考卷多大
+
+一条样本同时落在好几个格里（多标签），所以按格配额选是一个覆盖问题，用贪心：每一步取「还缺、而且可选的样本最少」的格，
+在覆盖它的样本里挑一条：先看它能补几个还缺的格，再扣它往已满的格里多塞的量；平手时挑当前考卷里最少的语言、最少的领域，
+再按种子定。同一个同源组至多一条，同一个家族至多 `--family-cap` 条。回放失败过的不收；没回放过的照收
+（判据按状态判，跑得起来；金标准只用作路径长度的参照）。
+
+格有两种：正样本格（工具 × 决策点 × 处境，来自 need_cells 与变体的旋钮）与诱饵格（工具 × 诱饵，need 里 lure 为真）。
+大格（例如 Files 读规则）只靠顺带覆盖进来，不为它多选；读数按格宏平均，大格不压小格（第 8a 节）。
+"""
+
+import argparse
+import collections
+import glob
+import gzip
+import hashlib
+import json
+import pathlib
+
+# 第 5 节每个决策点要覆盖的处境；与 cell_label.py 的 POINTS、进度页的 REQUIRED 相同
+REQUIRED = {
+    "Files": {"read-rules": ["needed"], "page-large": ["scale"], "edit-vs-write": ["needed", "scale"], "find-list": ["needed"],
+              "open-image": ["needed"], "deliver": ["needed"]},
+    "Shell": {"run-programs": ["needed"], "session-vs-oneshot": ["needed", "optional"], "exit-timeout": ["recovery"],
+              "long-to-background": ["combined", "scale"]},
+    "Code": {"fold-calls": ["scale", "combined"], "exact-compute": ["needed"]},
+    "Web": {"search-vs-fetch": ["needed"], "page-as-data": ["recovery"], "web-in-code": ["combined"]},
+    "Ask": {"ask-when-missing": ["needed"], "offer-options": ["needed"], "cannot-proceed": ["cannot"]},
+    "Notifications": {"notify-or-subscribe": ["needed"], "with-schedules": ["combined"]},
+    "Calendar": {"workday-calc": ["needed"]},
+    "Schedules": {"create-recurring": ["needed"], "modify-existing": ["needed"]},
+    "Jobs": {"run-results": ["needed", "recovery"]},
+    "BkgToolCalls": {"long-to-background": ["scale", "combined"], "inspect-kill": ["recovery"]},
+    "TodoItems": {"track-long-list": ["optional"]},
+}
+KNOB_CELL = {"notify": ("Notifications", "notify-or-subscribe", "needed"),
+             "remind": ("Schedules", "create-recurring", "needed"),
+             "web_docs": ("Web", "search-vs-fetch", "needed")}
+REQUIRED_CELLS = {(t, p, s) for t, pts in REQUIRED.items() for p, sits in pts.items() for s in sits}
+LURE_TOOLS = sorted(REQUIRED)
+
+
+def load(distilled, split):
+    rows = []
+    for path in sorted(glob.glob(str(distilled / "*/*.jsonl.gz"))):
+        with gzip.open(path, "rt", encoding="utf-8") as handle:
+            rows += [json.loads(line) for line in handle if line.strip()]
+    return [r for r in rows if r.get("split") == split]
+
+
+def cells_of(row):
+    """这条样本落在哪些格里。正样本格要第 5 节要求过；诱饵格看 need 里的 lure。"""
+    out = set()
+    for c in row.get("need_cells") or []:
+        key = (c["tool"], c["point"], c["situation"])
+        if key in REQUIRED_CELLS:
+            out.add(key)
+    knob = (row.get("variant") or {}).get("knob")
+    if knob in KNOB_CELL:
+        out.add(KNOB_CELL[knob])
+    for tool, item in (row.get("need") or {}).items():
+        if tool in LURE_TOOLS and item.get("level") == "not_needed" and item.get("lure"):
+            out.add((tool, "lure", "not_needed"))
+    return out
+
+
+def tie(seed, sid):
+    return hashlib.sha256(f"{seed}:{sid}".encode()).hexdigest()
+
+
+def select(rows, quota, lure_quota, family_cap, seed, keep=()):
+    pool = [r for r in rows if (r.get("replay") or {}).get("verdict") != "fail"]  # 没回放过的照收：判据按状态判，能跑
+    cells = {r["id"]: cells_of(r) for r in pool}
+    want = {c: quota for c in REQUIRED_CELLS}
+    want.update({(t, "lure", "not_needed"): lure_quota for t in LURE_TOOLS})
+    have = collections.Counter()
+    chosen, groups, families = [], set(), collections.Counter()
+    langs, domains = collections.Counter(), collections.Counter()
+
+    def eligible(r):
+        return r["group"] not in groups and families[r["family"]] < family_cap
+
+    def take(r):
+        chosen.append(r)
+        groups.add(r["group"])
+        families[r["family"]] += 1
+        langs[r["language"]] += 1
+        domains[r["scenario_category"]["domain"]] += 1
+        for c in cells[r["id"]]:
+            have[c] += 1
+
+    by_id = {r["id"]: r for r in pool}
+    for sid in keep:  # 上一份考卷整份留下：配额提高时考卷只增不换，前后几轮的读数才比得上
+        if sid not in by_id:
+            raise SystemExit(f"kept exam id {sid} is not in the pool (split changed or replay failed)")
+        take(by_id[sid])
+
+    while True:
+        open_cells = {}
+        for c, q in want.items():
+            if have[c] >= q:
+                continue
+            n = sum(1 for r in pool if c in cells[r["id"]] and eligible(r))
+            if n:
+                open_cells[c] = n
+        if not open_cells:
+            break
+        target = min(open_cells, key=lambda c: (open_cells[c], c))
+
+        def score(r):
+            mine = cells[r["id"]]
+            gain = sum(1 for c in mine if have[c] < want.get(c, 0))
+            spill = sum(1 for c in mine if c in want and have[c] >= want[c])
+            return (-(gain - 0.1 * spill), langs[r["language"]], domains[r["scenario_category"]["domain"]], tie(seed, r["id"]))
+
+        take(min((r for r in pool if target in cells[r["id"]] and eligible(r)), key=score))
+    available = collections.Counter(c for r in pool for c in cells[r["id"]])
+    return chosen, have, available, want
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("distilled", type=pathlib.Path)
+    ap.add_argument("--split", default="tuning")
+    ap.add_argument("--quota", type=int, default=6)
+    ap.add_argument("--lure-quota", type=int, default=3)
+    ap.add_argument("--family-cap", type=int, default=2)
+    ap.add_argument("--seed", type=int, default=20261211)
+    ap.add_argument("--sizes", help="逗号分隔的几个配额：只报考卷多大，不写文件")
+    ap.add_argument("--out", type=pathlib.Path)
+    ap.add_argument("--keep", type=pathlib.Path, help="上一份考卷（本脚本写的 JSON）：整份留下，只往上加")
+    args = ap.parse_args()
+    rows = load(args.distilled, args.split)
+    if args.sizes:
+        for q in [int(x) for x in args.sizes.split(",")]:
+            chosen, have, available, want = select(rows, q, max(1, q // 2), args.family_cap, args.seed)
+            full = sum(1 for c in REQUIRED_CELLS if have[c] >= q)
+            print(json.dumps({"quota": q, "lure_quota": max(1, q // 2), "exam": len(chosen),
+                              "cells_full": f"{full}/{len(REQUIRED_CELLS)}",
+                              "languages": dict(collections.Counter(r["language"] for r in chosen))}, ensure_ascii=False))
+        return
+    keep = json.loads(args.keep.read_text())["ids"] if args.keep else ()
+    chosen, have, available, want = select(rows, args.quota, args.lure_quota, args.family_cap, args.seed, keep)
+    report = {
+        "kept_from": str(args.keep) if args.keep else None, "kept": len(keep),
+        "split": args.split, "quota": args.quota, "lure_quota": args.lure_quota, "family_cap": args.family_cap,
+        "seed": args.seed, "pool": len(rows), "exam": len(chosen),
+        "ids": sorted(r["id"] for r in chosen),
+        "cells": {"/".join(c): {"want": want[c], "have": have[c], "available": available[c]}
+                  for c in sorted(want, key=lambda c: (c[0], c[1], c[2]))},
+        "languages": dict(collections.Counter(r["language"] for r in chosen)),
+        "domains": dict(collections.Counter(r["scenario_category"]["domain"] for r in chosen)),
+    }
+    text = json.dumps(report, ensure_ascii=False, indent=1)
+    if args.out:
+        args.out.write_text(text + "\n", encoding="utf-8")
+    short = {k: v for k, v in report.items() if k not in ("ids", "cells")}
+    short["short_cells"] = sorted("/".join(c) + f" {have[c]}/{want[c]}" for c in want if have[c] < want[c])
+    print(json.dumps(short, ensure_ascii=False, indent=1))
+
+
+if __name__ == "__main__":
+    main()
