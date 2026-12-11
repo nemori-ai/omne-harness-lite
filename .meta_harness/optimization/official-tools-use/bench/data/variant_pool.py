@@ -30,7 +30,9 @@ def main():
     for path in sorted(glob.glob(str(args.distilled / "*/*.jsonl.gz"))):
         with gzip.open(path, "rt", encoding="utf-8") as handle:
             rows += [json.loads(line) for line in handle if line.strip()]
-    good = [r for r in rows if (r.get("replay") or {}).get("verdict") == "pass" and not r.get("variant")]
+    # 专属集的行不当载体：它们有自己的考卷与配置，旋钮套上去的变体在主集里找不到载体
+    good = [r for r in rows if (r.get("replay") or {}).get("verdict") == "pass" and not r.get("variant")
+            and r["world"]["name"] not in ("records-desk",)]
     if args.languages:
         wanted = set(args.languages.split(","))
         good = [r for r in good if r["language"] in wanted]
