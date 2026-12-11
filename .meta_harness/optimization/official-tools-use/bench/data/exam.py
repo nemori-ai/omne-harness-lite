@@ -191,8 +191,13 @@ def main():
     text = json.dumps(report, ensure_ascii=False, indent=1)
     if args.out:
         args.out.write_text(text + "\n", encoding="utf-8")
+    # 缺的格要把专属集算进去：主考卷按设计不收专属集的行（它们有自己的考卷），不算就会把已覆盖的格报成缺
+    ded = collections.Counter(c for r in rows if r["world"]["name"] in DEDICATED_WORLDS for c in cells_of(r))
     short = {k: v for k, v in report.items() if k not in ("ids", "cells")}
-    short["short_cells"] = sorted("/".join(c) + f" {have[c]}/{want[c]}" for c in want if have[c] < want[c])
+    short["short_cells"] = sorted("/".join(c) + f" {have[c]}/{want[c]}" for c in want
+                                  if have[c] < want[c] and ded[c] < want[c])
+    short["covered_by_dedicated"] = sorted("/".join(c) + f" {ded[c]}" for c in want
+                                           if have[c] < want[c] <= ded[c])
     print(json.dumps(short, ensure_ascii=False, indent=1))
 
 
