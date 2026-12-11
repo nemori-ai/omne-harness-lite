@@ -3,7 +3,7 @@ import { judgeMessage } from '@omne-harness/message'
 import { Context, type Message } from '@deepseek-ai/cordis'
 import { expect, it } from 'vitest'
 import { agentCompactionKey } from '@omne-harness/agent-cordis-contract/cordis'
-import type { CompactionTaskRef } from '@omne-harness/agent-contract'
+import { coverablePrefix, type CompactionTaskRef } from '@omne-harness/agent-contract'
 import { createContextCompactionPlugin } from '@omne-harness/context-compaction/cordis'
 import type {
   CompactionProviderOptions,
@@ -58,7 +58,10 @@ function completing(advanced: () => void): CompactionProviderOptions<unknown>['e
             visibility: { toModel: true, toHuman: true },
           },
         ],
-        covers: { from: request.input.history.origin, to: request.input.history.upper },
+        covers: {
+          from: request.input.history.origin,
+          to: coverablePrefix(request.input.history).at(-1),
+        },
         retained: [],
         derivation: generation,
       })

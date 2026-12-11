@@ -64,6 +64,18 @@ describe('the change feed of the tenant assets row', () => {
     expect(log).toEqual(['a changed'])
   })
 
+  it('a change of every tenant, as after the commit notices of other processes broke off, reaches each listener once', () => {
+    const feed = createAssetChangeFeed()
+    const log: string[] = []
+    feed.subscribe('tenant-a', listener(log, 'a1'))
+    feed.subscribe('tenant-a', listener(log, 'a2'))
+    feed.subscribe('tenant-b', listener(log, 'b'))
+    const release = feed.subscribe('tenant-c', listener(log, 'c'))
+    release()
+    feed.changedAll()
+    expect(log).toEqual(['a1 changed', 'a2 changed', 'b changed'])
+  })
+
   it('closing tells every listener once, and a later subscription is closed at once', () => {
     const feed = createAssetChangeFeed()
     const log: string[] = []

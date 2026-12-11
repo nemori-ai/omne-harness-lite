@@ -87,6 +87,7 @@ import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/co
 import { declare } from '@omne-harness/dynamis'
 import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { pluginProvider, settingsPortEntry } from './settings-port.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 
 const configSchema = z.strictObject({
   deploymentId: GovernanceIdSchema,
@@ -347,6 +348,18 @@ export const governanceRow = defineRow({
     })
     new StandingDestination(ctx, host)
     new GovernanceUnits(ctx, host)
+    // What this process opened of a tenant's governance is a view of the tenant: other processes' commits keep it up.
+    ctx.inject([tenantUnitsKey], function governanceFollowed(child) {
+      const units = child.get(tenantUnitsKey) as TenantUnits
+      child.effect(
+        () =>
+          units.follow(
+            tenantRef => host.refresh(tenantRef),
+            () => host.refreshAll(),
+          ),
+        'governance.followed',
+      )
+    })
     provideExtensionSources(ctx, tenantRef => host.settings(tenantRef), config.deploymentId)
     new SessionBackend(ctx, host)
     new CurrentPermissionService(ctx, {

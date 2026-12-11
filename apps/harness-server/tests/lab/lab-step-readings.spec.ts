@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { generatedText } from '../../src/lab/model-gateway/script.ts'
-import { freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
+import { freePort, killTree, runOmne, serverBin, testDistribution } from '../r9/support.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
 // Under /tmp: the state directory holds a socket, and its path has a platform limit.
@@ -125,7 +125,17 @@ describe('the lab assembly says what the storage counted at each model request',
       )
       expect(await setup.ended, setup.err()).toBe(0)
 
-      const serving = lab(['serve', '--stop-on-stdin-close', '--model-script', script], home)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          testDistribution(home),
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
       await until(() => serving.out().includes('"accepting":true'), 'the lab to accept', 120_000)
       const server = `http://127.0.0.1:${String(port)}`
       const omne = (args: readonly string[], credential?: string) =>

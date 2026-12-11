@@ -155,6 +155,12 @@ export function labAssembly(env: NodeJS.ProcessEnv = process.env): LabAssembly |
   }
 }
 
+/** What the lab is given to serve: the release under the assembly asked for, its profile always named. */
+export const labDistribution = (
+  release: object,
+  assembly: LabAssembly | undefined,
+): Readonly<Record<string, unknown>> => ({ ...release, ...(assembly ?? { profile: 'single' }) })
+
 /** A process and everything under it, each once: what a reading of the server adds up. */
 export function processTree(
   root: number,
@@ -329,11 +335,9 @@ export async function startLab(
   })
   const assembly = input.assembly ?? labAssembly()
   const distributionFile = join(input.directory, 'distribution.json')
-  if (assembly !== undefined) {
-    const bundled = join(input.root, 'apps', 'harness-server', 'config', 'serve.distribution.json')
-    const release = JSON.parse(readFileSync(bundled, 'utf8')) as object
-    writeFileSync(distributionFile, JSON.stringify({ ...release, ...assembly }))
-  }
+  const bundled = join(input.root, 'apps', 'harness-server', 'config', 'serve.distribution.json')
+  const release = JSON.parse(readFileSync(bundled, 'utf8')) as object
+  writeFileSync(distributionFile, JSON.stringify(labDistribution(release, assembly)))
   const profiling = profilingOf(input.profileTo)
   const startedMs = Date.now()
   const child = spawn(
@@ -342,7 +346,8 @@ export async function startLab(
       ...profiling.flags,
       labBin(input.root),
       'serve',
-      ...(assembly === undefined ? [] : ['--distribution', distributionFile]),
+      '--distribution',
+      distributionFile,
       '--stop-on-stdin-close',
       '--model-script',
       scriptFile,

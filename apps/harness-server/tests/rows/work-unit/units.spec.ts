@@ -15,7 +15,11 @@ const A = JSON.stringify({
   account: 'acc_znvan1y6t8hz4rr91pmkan1cx4',
 })
 
-function units(unit: (tenant: string) => Promise<boolean>) {
+function units(
+  unit: (tenant: string) => Promise<boolean>,
+  alone = false,
+  tenants: () => Promise<readonly string[]> = async () => [],
+) {
   const jobs: TenantJob[] = []
   const hears = new Set<(notice: CommitNotice) => void>()
   const waits: { ms: number; run: () => void }[] = []
@@ -28,12 +32,15 @@ function units(unit: (tenant: string) => Promise<boolean>) {
       },
     },
     unit,
-    notices: {
-      subscribe: hear => {
-        hears.add(hear)
-        return () => void hears.delete(hear)
-      },
-    },
+    tenants,
+    notices: alone
+      ? undefined
+      : {
+          subscribe: (hear: (notice: CommitNotice) => void) => {
+            hears.add(hear)
+            return () => void hears.delete(hear)
+          },
+        },
     after: (ms, run) => {
       waits.push({ ms, run })
       return () => undefined
@@ -82,6 +89,100 @@ describe('what a row asks about the tenant unit without holding the storage', ()
     expect(told).toEqual([A, 'lost'])
     stop()
     expect(w.hears.size).toBe(0)
+  })
+
+  it('keeps a view of a tenant up with the commits of other processes, and with all of it when the notices broke off', () => {
+    const w = units(async () => false)
+    const seen: string[] = []
+    w.service.follow(
+      async tenant => void seen.push(tenant),
+      async () => void seen.push('all'),
+    )
+    w.tell({
+      domain: { scope: { kind: 'tenant', tenant: A }, transactionDomain: 'd' },
+      generation: 1,
+      seq: 1,
+    })
+    w.waits.splice(0).forEach(wait => wait.run())
+    w.tell({ kind: 'resubscribed' })
+    expect(seen).toEqual([A, 'all'])
+  })
+
+  it('tells a subscriber of each tenant another process committed in, and of every registered tenant when the notices broke off', async () => {
+    const B = JSON.stringify({
+      organization: 'org_1agv4vfym4e07zx6k6nt7md0nr',
+      account: 'acc_7c1p2kq9w8m4z3x6v5b0n9r8t7',
+    })
+    const w = units(
+      async () => false,
+      false,
+      async () => [A, B],
+    )
+    const told: string[] = []
+    const stop = w.service.elsewhere(tenant => void told.push(tenant))
+    w.tell({
+      domain: { scope: { kind: 'tenant', tenant: A }, transactionDomain: 'd' },
+      generation: 1,
+      seq: 1,
+    })
+    w.waits.splice(0).forEach(wait => wait.run())
+    expect(told).toEqual([A])
+    w.tell({ kind: 'resubscribed' })
+    await new Promise(done => setTimeout(done, 0))
+    expect(told).toEqual([A, A, B])
+    stop()
+    expect(w.hears.size).toBe(0)
+  })
+
+  it('tells a subscriber nothing in a process that is alone: every commit is its own', () => {
+    const w = units(
+      async () => false,
+      true,
+      async () => [A],
+    )
+    const told: string[] = []
+    w.service.elsewhere(tenant => void told.push(tenant))
+    expect([told, w.hears.size]).toEqual([[], 0])
+  })
+
+  it('brings every view of a tenant up to date before it answers where something adopts what is current', async () => {
+    const w = units(async () => false)
+    const order: string[] = []
+    let release: () => void = () => {}
+    w.service.follow(
+      tenant =>
+        new Promise<void>(done => {
+          order.push(`view ${tenant}`)
+          release = () => {
+            order.push('view done')
+            done()
+          }
+        }),
+      async () => undefined,
+    )
+    w.service.follow(
+      async () => {
+        throw new Error('a view that cannot be read now')
+      },
+      async () => undefined,
+    )
+    const caught = w.service.caughtUp(A).then(() => order.push('caught up'))
+    await new Promise(done => setTimeout(done, 0))
+    expect(order).toEqual([`view ${A}`])
+    release()
+    await caught
+    expect(order).toEqual([`view ${A}`, 'view done', 'caught up'])
+  })
+
+  it('has nothing to catch up with in a process that is alone: its own commits keep its views', async () => {
+    const w = units(async () => true, true)
+    const seen: string[] = []
+    w.service.follow(
+      async tenant => void seen.push(tenant),
+      async () => undefined,
+    )
+    await w.service.caughtUp(A)
+    expect(seen).toEqual([])
   })
 
   it('gives a row its tenant job and its outbox under the key the row names', () => {

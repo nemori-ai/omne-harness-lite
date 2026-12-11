@@ -16,7 +16,25 @@ export function lastMessageOf(body: string): Message | undefined {
   return (JSON.parse(body) as { messages?: Message[] }).messages?.at(-1)
 }
 
-/** The recovery call a pending answer of Tools names: a model copies it to read the result. */
+export type NextCall = Readonly<{ command: string; params: Record<string, unknown> }>
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The call a Tools answer names while its call is not over (pending, or its slot not yet confirmed): a model copies it. */
+export function nextCallOf(text: string): NextCall | undefined {
+  try {
+    const answer: unknown = JSON.parse(text)
+    const next = isRecord(answer) ? answer['next'] : undefined
+    return isRecord(next) && typeof next['command'] === 'string' && isRecord(next['params'])
+      ? { command: next['command'], params: next['params'] }
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The recovery call the last answer of Tools names: a model copies it to read the result. */
 export function recoveryOf(last: Message | undefined) {
   if (last?.role !== 'tool') return undefined
   const texts =
@@ -26,15 +44,8 @@ export function recoveryOf(last: Message | undefined) {
           typeof part.text === 'string' ? [part.text] : [],
         )
   for (const text of texts) {
-    try {
-      const answer = JSON.parse(text) as {
-        state?: string
-        next?: { command: string; params: unknown }
-      }
-      if (answer.state === 'pending' && answer.next !== undefined) return answer.next
-    } catch {
-      continue
-    }
+    const next = nextCallOf(text)
+    if (next !== undefined) return next
   }
   return undefined
 }

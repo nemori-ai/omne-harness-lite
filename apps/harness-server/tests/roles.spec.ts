@@ -235,7 +235,7 @@ describe('the rows one process of a role assembles', () => {
     expect(configs()).toEqual(untouched)
   })
 
-  test('a later worker keeps what one process writes alone in places of its own: a staging area of the packages and the ledgers of commands', () => {
+  test('a later worker keeps what one process writes alone in places of its own: a staging area of the packages, the ledgers of commands and the floor of its plugins; the directory of the execution host belongs to the machine and stays one', () => {
     const shared = (): PluginRow[] =>
       [
         {
@@ -249,6 +249,16 @@ describe('the rows one process of a role assembles', () => {
           config: { commands: { stateDirectory: '/state/calls', workspace: '/work' } },
         },
         { id: 'loop-extension-bare', plugin: 'otherRow', config: {} },
+        {
+          id: 'plugin-server',
+          plugin: 'pluginServerRow',
+          config: { floorDirectory: '/state/plugin-floor' },
+        },
+        {
+          id: 'execution-host',
+          plugin: 'executionHostRow',
+          config: { stateDirectory: '/state/host-files', screen: true },
+        },
       ] as unknown as PluginRow[]
     expect(rowsOfRole('worker', shared(), '/state', 0)).toEqual(shared())
     expect(rowsOfRole('worker', shared(), '/state', undefined)).toEqual(shared())
@@ -261,6 +271,8 @@ describe('the rows one process of a role assembles', () => {
       commands: { stateDirectory: '/state/calls-3', workspace: '/work' },
     })
     expect(made.get('loop-extension-bare')).toEqual(shared()[2])
+    expect(made.get('plugin-server')?.config).toEqual({ floorDirectory: '/state/plugin-floor-3' })
+    expect(made.get('execution-host')).toEqual(shared()[4])
     for (const config of [{}, null, { commands: {} }, { commands: { stateDirectory: 7 } }]) {
       const bare = [{ id: 'loop-extension', plugin: 'loopExtensionRow', config }] as PluginRow[]
       expect(rowsOfRole('worker', bare, '/state', 2)).toEqual(bare)

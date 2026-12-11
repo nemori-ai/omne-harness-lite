@@ -26,30 +26,31 @@ describe('how many workers a daemon runs', () => {
     })
     const unsaid = settledWorkers({ profile: 'daemon', rows: [] }, machine)
     expect(unsaid).toEqual({
-      workers: 7,
-      distribution: { profile: 'daemon', rows: [], workers: 7 },
+      workers: 6,
+      distribution: { profile: 'daemon', rows: [], workers: 6 },
     })
-    expect(workersOf(unsaid.distribution)).toBe(7)
+    expect(workersOf(unsaid.distribution)).toBe(6)
     expect(settledWorkers({ profile: 'daemon', workers: 0 }, machine)).toEqual({
-      workers: 7,
-      distribution: { profile: 'daemon', workers: 7 },
+      workers: 6,
+      distribution: { profile: 'daemon', workers: 6 },
     })
     expect(settledWorkers({ profile: 'daemon', workers: 500 }, machine).workers).toBe(64)
   })
 
   it.each([
-    [14, 48, 7],
+    [14, 48, 6],
     [8, 16, 2],
-    [16, 64, 10],
+    [16, 64, 7],
     [8, 8, 1],
     [12, 32, 4],
-    [8, 64, 6],
+    [12, 24, 3],
+    [8, 64, 3],
     [2, 4, 1],
     [1, 1, 1],
-    [64, 512, 62],
-    [128, 2048, 64],
+    [64, 512, 31],
+    [132, 2048, 64],
   ])(
-    'by default on %i cores and %i GB is %i: the smaller of the cores less two and what a quarter of the memory holds',
+    'by default on %i cores and %i GB is %i: the smaller of two cores each after two are left out, and what a quarter of the memory holds',
     (cores, gigabytes, workers) => {
       expect(defaultWorkers({ cores, memoryBytes: gigabytes * GB })).toBe(workers)
     },
@@ -57,52 +58,67 @@ describe('how many workers a daemon runs', () => {
 })
 
 describe('how often a child may come back', () => {
-  it('lets a worker fall five times in ten seconds and stops at the sixth', () => {
+  it('stops a worker at the sixth fall in a row before it stayed up ten seconds, however long each start takes', () => {
     let now = 0
     const log = new RestartLog(() => now)
     const worker = { role: 'worker', slot: 2 } as const
     for (let fall = 1; fall <= 5; fall += 1) {
-      now += 1000
+      now += 3500
       expect(log.allows(worker), `fall ${String(fall)}`).toBe(true)
+      now += 3500
+      log.ready(worker)
     }
-    now += 1000
+    now += 9_999
     expect(log.allows(worker)).toBe(false)
   })
 
-  it('forgets the falls that left the window, and counts each slot by itself', () => {
+  it('counts from one again once a worker stayed up ten seconds, and counts each slot by itself', () => {
     let now = 0
     const log = new RestartLog(() => now)
-    for (let fall = 0; fall < 5; fall += 1)
-      expect(log.allows({ role: 'worker', slot: 1 })).toBe(true)
+    const one = { role: 'worker', slot: 1 } as const
+    for (let fall = 0; fall < 5; fall += 1) expect(log.allows(one)).toBe(true)
     expect(log.allows({ role: 'worker', slot: 2 })).toBe(true)
-    expect(log.allows({ role: 'worker', slot: 1 })).toBe(false)
-    now += 10_001
-    expect(log.allows({ role: 'worker', slot: 1 })).toBe(true)
+    log.ready(one)
+    now += 10_000
+    expect(log.allows(one)).toBe(true)
+    for (let fall = 0; fall < 4; fall += 1) expect(log.allows(one)).toBe(true)
+    expect(log.allows(one)).toBe(false)
   })
 
-  it('lets the storage service fall three times in a minute and stops at the fourth', () => {
+  it('counts a fall of a child that has not accepted since it last fell, however long ago that was', () => {
+    let now = 0
+    const log = new RestartLog(() => now)
+    const worker = { role: 'worker', slot: 1 } as const
+    for (let fall = 0; fall < 5; fall += 1) {
+      now += 60_000
+      expect(log.allows(worker)).toBe(true)
+    }
+    now += 60_000
+    expect(log.allows(worker)).toBe(false)
+  })
+
+  it('takes the children that run when it begins as up since then', () => {
+    let now = 0
+    const log = new RestartLog(() => now)
+    now = 9_999
+    for (let fall = 0; fall < 5; fall += 1)
+      expect(log.allows({ role: 'worker', slot: 1 })).toBe(true)
+    expect(log.allows({ role: 'worker', slot: 1 })).toBe(false)
+    const later = new RestartLog(() => now)
+    now += 10_000
+    expect(later.allows({ role: 'worker', slot: 1 })).toBe(true)
+  })
+
+  it('stops the storage service at the fourth fall in a row before it stayed up a minute', () => {
     let now = 0
     const log = new RestartLog(() => now)
     for (let fall = 0; fall < 3; fall += 1) {
       now += 15_000
       expect(log.allows({ role: 'storage' })).toBe(true)
+      log.ready({ role: 'storage' })
     }
-    now += 1000
+    now += 59_999
     expect(log.allows({ role: 'storage' })).toBe(false)
-  })
-
-  it('still counts a fall that is one millisecond inside the window, and forgets one exactly at its edge', () => {
-    let now = 0
-    const log = new RestartLog(() => now)
-    const worker = { role: 'worker', slot: 0 } as const
-    for (let fall = 0; fall < 5; fall += 1) expect(log.allows(worker)).toBe(true)
-    now = 9_999
-    expect(log.allows(worker)).toBe(false)
-    const edge = new RestartLog(() => now)
-    now = 0
-    for (let fall = 0; fall < 5; fall += 1) expect(edge.allows(worker)).toBe(true)
-    now = 10_000
-    expect(edge.allows(worker)).toBe(true)
   })
 
   it('names a child by its role, and by its slot when it has one', () => {
@@ -120,11 +136,11 @@ describe('what counts as a worker count the distribution said', () => {
 
   it('reads nothing from what is not a whole number of at least one, or from no object at all', () => {
     for (const workers of ['4', 2.5, 0, -1, Number.NaN, null])
-      expect(settledWorkers({ workers }, machine).workers, String(workers)).toBe(7)
+      expect(settledWorkers({ workers }, machine).workers, String(workers)).toBe(6)
     expect(workersOf(undefined)).toBe(1)
     expect(workersOf('workers')).toBe(1)
-    expect(settledWorkers(undefined, machine)).toEqual({ workers: 7, distribution: { workers: 7 } })
-    expect(settledWorkers('ab', machine)).toEqual({ workers: 7, distribution: { workers: 7 } })
+    expect(settledWorkers(undefined, machine)).toEqual({ workers: 6, distribution: { workers: 6 } })
+    expect(settledWorkers('ab', machine)).toEqual({ workers: 6, distribution: { workers: 6 } })
   })
 })
 

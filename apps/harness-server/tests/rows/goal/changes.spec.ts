@@ -55,4 +55,14 @@ describe('who is told that the goal of a session was written', () => {
     publisher.changed('t1', 's1')
     expect([one.seen, other.seen]).toEqual([['closed'], ['closed']])
   })
+
+  it('tells every watcher of a tenant, whatever its session, when another process wrote a goal of the tenant', () => {
+    const publisher = createGoalChangePublisher()
+    const [one, two, other] = [watcher(), watcher(), watcher()]
+    publisher.subscribe('t1', 's1', one)
+    publisher.subscribe('t1', 's2', two)
+    publisher.subscribe('t2', 's1', other)
+    publisher.changedTenant('t1')
+    expect([one.seen, two.seen, other.seen]).toEqual([['changed'], ['changed'], []])
+  })
 })

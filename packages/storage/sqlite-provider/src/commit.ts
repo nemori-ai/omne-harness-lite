@@ -243,10 +243,10 @@ export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'
     const settled = acquired instanceof Promise ? acquired.then(answer) : answer(acquired)
     return settled.then(result => {
       if (result.kind === 'committed')
-        notices?.publish({
-          scope: identity.scope,
-          transactionDomain: identity.transactionDomain,
-        })
+        notices?.publish(
+          { scope: identity.scope, transactionDomain: identity.transactionDomain },
+          options?.origin,
+        )
       return counted(result, requestBytes, commandBytes, mark.staged)
     })
   }

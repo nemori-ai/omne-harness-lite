@@ -2,7 +2,13 @@ import { request, type IncomingMessage, type Server, type ServerResponse } from 
 import { socketOf } from './daemon-supervision.ts'
 import { Suspects } from './fall-suspects.ts'
 import { UNIT_POISON, UNIT_RETURN } from './local/operator-defaults.ts'
-import { addressOf, routeKeyOf, type RouteDeclaration } from './route-request.ts'
+import {
+  addressOf,
+  meetingOf,
+  routeKeyOf,
+  tenantOf,
+  type RouteDeclaration,
+} from './route-request.ts'
 import { RouteTable } from './route-table.ts'
 import type { S0Record } from './run.ts'
 import type { ChildName } from './workers.ts'
@@ -24,6 +30,7 @@ type Relay = Readonly<{
   outgoing: ServerResponse
   body: Buffer
   unit: string | undefined
+  tenant: string | undefined
   stop: (status: number) => void
 }>
 
@@ -44,6 +51,7 @@ export class Front {
   readonly #options: FrontOptions
   readonly #table: RouteTable
   readonly #declared = new Map<number, readonly RouteDeclaration[]>()
+  readonly #starting = new Map<number, ReadonlySet<string>>()
   readonly #owners = new Map<string, number>()
   #bytes = DEFAULT_ROUTE_BYTES
   #turn = 0
@@ -58,6 +66,9 @@ export class Front {
     if (message['announce'] === 'unheld') return this.#unheld(message['units'])
     if (message['announce'] !== 'routes' || !Array.isArray(message['routes'])) return
     this.#declared.set(from.slot, routesOf(message['routes']))
+    const starts: unknown = message['starts']
+    const named = Array.isArray(starts) ? starts.filter(each => typeof each === 'string') : []
+    this.#starting.set(from.slot, new Set(named))
     const owner = message['owner']
     if (typeof owner === 'string' && owner !== '') this.#owners.set(owner, from.slot)
     const bytes = message['maxBytes']
@@ -185,13 +196,17 @@ export class Front {
     stop: (status: number) => void,
   ): void {
     const unit = this.#unitOf(incoming, body)
-    this.#forward({ incoming, outgoing, body, unit, stop }, 0)
+    const tenant =
+      unit === undefined && !this.#starts(incoming.url ?? '/')
+        ? tenantOf(incoming.headers, body)
+        : undefined
+    this.#forward({ incoming, outgoing, body, unit, tenant, stop }, 0)
   }
 
   /** Forwards once; a worker that says the unit is another worker's costs one more try, a unit whose worker is gone waits for it. */
   #forward(relay: Relay, tries: number, waited = 0): void {
-    const { incoming, unit, stop } = relay
-    const slot = this.#choose(unit, incoming.url ?? '/')
+    const { incoming, unit, tenant, stop } = relay
+    const slot = this.#choose(unit, incoming.url ?? '/', tenant)
     if (slot === 'poisoned') return this.#paused(relay.outgoing)
     if (slot === 'returning') return this.#awaitReturn(relay, tries, waited)
     if (slot === undefined) {
@@ -299,11 +314,16 @@ export class Front {
     return declaration === undefined ? undefined : routeKeyOf(declaration, incoming.headers, body)
   }
 
-  #choose(unit: string | undefined, url: string): number | 'poisoned' | 'returning' | undefined {
+  #choose(
+    unit: string | undefined,
+    url: string,
+    tenant: string | undefined,
+  ): number | 'poisoned' | 'returning' | undefined {
     if (unit !== undefined)
       return this.#slotOf(unit, addressOf(url)?.endsWith('/retry-run') === true)
     const running = this.#table.slots().filter(slot => this.#options.live(slot))
     if (running.length === 0) return undefined
+    if (tenant !== undefined) return meetingOf(tenant, running)
     this.#turn += 1
     return running[this.#turn % running.length]
   }
@@ -321,6 +341,13 @@ export class Front {
     if (before === undefined)
       this.#options.write({ kind: 'route', unit, slot: assignment.slot, epoch: assignment.epoch })
     return assignment.slot
+  }
+
+  #starts(url: string): boolean {
+    const address = addressOf(url)
+    if (address === undefined) return false
+    for (const starting of this.#starting.values()) if (starting.has(address)) return true
+    return false
   }
 
   #merged(): Map<string, RouteDeclaration> {

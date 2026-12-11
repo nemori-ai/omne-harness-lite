@@ -10,8 +10,8 @@ export type NoticedPorts = Readonly<{
   after(ms: number, run: () => void): () => void
 }>
 
-/** Tells of each tenant a domain it shares committed in, in this process or another, once for a burst: not the own
- *  domain of a session or a slot, which holds nothing a tenant hands on. `lost` when notices were missed for a while. */
+/** Tells of each tenant a domain it shares committed in, in another process, once for a burst: not the own domain of a
+ *  session or a slot, which holds nothing a tenant hands on. `lost` when notices were missed for a while. */
 export function noticedTenants(
   ports: NoticedPorts,
   run: (tenant: string) => void,
@@ -20,7 +20,7 @@ export function noticedTenants(
   const waiting = new Map<string, () => void>()
   const unsubscribe = ports.notices?.subscribe(notice => {
     if ('kind' in notice) return lost()
-    if (notice.domain.scope.kind !== 'tenant') return
+    if (notice.own === true || notice.domain.scope.kind !== 'tenant') return
     if (isOwnerDomain(notice.domain.transactionDomain)) return
     const tenant = markOf(notice.domain.scope.tenant)
     if (tenant === undefined || waiting.has(tenant)) return

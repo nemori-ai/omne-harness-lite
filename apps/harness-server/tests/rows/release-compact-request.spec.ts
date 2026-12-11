@@ -1,6 +1,10 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
-import { decodeCompactionOutcome, type CompactionRequest } from '@omne-harness/agent-contract'
+import {
+  coverablePrefix,
+  decodeCompactionOutcome,
+  type CompactionRequest,
+} from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
 import {
   executionFailures,
@@ -18,13 +22,14 @@ const TOOL = JSON.stringify({
   params: { script: 'printf compact-request-tool' },
 })
 
-// A rules provider that sums up everything up to the upper bound and keeps protected entries and the person's words.
+// A rules provider that sums up everything it may cover and keeps the protected entries and the person's words there.
 function rulesExecutor(compactions: CompactionRequest[]) {
   return () => ({
     async advance(request: CompactionRequest, generation: unknown) {
       compactions.push(request)
       const history = request.input.history
-      const kept = history.logOrder.filter(
+      const coverable = coverablePrefix(history)
+      const kept = coverable.filter(
         ref =>
           history.protected.includes(ref) ||
           history.entries.some(entry => entry.ref === ref && entry.message.role === 'user'),
@@ -34,7 +39,7 @@ function rulesExecutor(compactions: CompactionRequest[]) {
         role: 'compaction',
         id: request.input.outputMessageId,
         blocks: [{ ...summary, visibility: { toModel: true, toHuman: true } }],
-        covers: { from: history.origin, to: history.upper },
+        covers: { from: history.origin, to: coverable.at(-1) },
         retained: kept,
         derivation: generation,
       }

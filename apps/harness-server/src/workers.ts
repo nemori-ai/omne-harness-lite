@@ -45,7 +45,7 @@ export function settledWorkers(
  *  cores left out and the quarter of the memory are what the machine keeps for the other things it runs. */
 export function defaultWorkers(machine: Machine): number {
   const rule = WORKER_COUNT_RULE
-  const byCores = machine.cores - rule.spareCores
+  const byCores = Math.floor((machine.cores - rule.spareCores) / rule.coresPerWorker)
   const budget = machine.memoryBytes * rule.memoryShare - rule.reservedBytes
   const byMemory = Math.floor(budget / rule.bytesPerWorker)
   return Math.max(1, Math.min(byCores, byMemory, rule.max))
@@ -56,22 +56,31 @@ export type ChildName = Readonly<{ role: 'storage' | 'worker'; slot?: number }>
 export const labelOf = (child: ChildName): string =>
   child.slot === undefined ? child.role : `${child.role} ${String(child.slot)}`
 
-/** The falls of each child, kept only inside the window that judges it. */
+/** The falls of each child in a row, each before it stayed up the stable time since it came to accept. */
 export class RestartLog {
-  readonly #falls = new Map<string, number[]>()
+  readonly #falls = new Map<string, number>()
+  readonly #accepting = new Map<string, number | null>()
   readonly #now: () => number
+  readonly #began: number
 
   constructor(now: () => number) {
     this.#now = now
+    this.#began = now()
+  }
+
+  ready(child: ChildName): void {
+    this.#accepting.set(labelOf(child), this.#now())
   }
 
   /** Records one fall; true while the child may be started again. */
   allows(child: ChildName): boolean {
     const limit = child.role === 'storage' ? STORAGE_RESTART_LIMIT : WORKER_RESTART_LIMIT
-    const now = this.#now()
-    const kept = (this.#falls.get(labelOf(child)) ?? []).filter(at => at > now - limit.withinMs)
-    kept.push(now)
-    this.#falls.set(labelOf(child), kept)
-    return kept.length <= limit.max
+    const label = labelOf(child)
+    const since = this.#accepting.get(label)
+    const stayed = since !== null && this.#now() - (since ?? this.#began) >= limit.stableMs
+    const falls = stayed ? 1 : (this.#falls.get(label) ?? 0) + 1
+    this.#falls.set(label, falls)
+    this.#accepting.set(label, null)
+    return falls <= limit.max
   }
 }

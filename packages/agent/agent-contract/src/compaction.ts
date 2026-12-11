@@ -145,6 +145,27 @@ export function compactionInputText(input: CompactionInput): string {
   return canonical(input)
 }
 
+/** What a compaction of this history may cover, in log order: the log before the first work barrier, never ending
+ *  between a call and its result (a pair the end splits pulls it back before the call, again until none is split). */
+export function coverablePrefix(history: CompactionHistory): readonly RecordEntryRef[] {
+  const at = new Map(history.logOrder.map((ref, index) => [ref, index]))
+  const barriers = new Set(history.barriers)
+  const first = history.logOrder.findIndex(ref => barriers.has(ref))
+  let limit = first < 0 ? history.logOrder.length : first
+  for (let moved = true; moved;) {
+    moved = false
+    for (const { result, call } of history.base.pairings) {
+      const callAt = call === null ? undefined : at.get(call)
+      const resultAt = at.get(result)
+      if (callAt !== undefined && callAt < limit && (resultAt === undefined || resultAt >= limit)) {
+        limit = callAt
+        moved = true
+      }
+    }
+  }
+  return history.logOrder.slice(0, limit)
+}
+
 /** The ways a compaction the provider ran ends without a result. */
 export const COMPACTION_FAILURES = [
   'execution-failed',

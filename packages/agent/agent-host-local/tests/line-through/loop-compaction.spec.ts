@@ -203,6 +203,19 @@ describe('a loop execution whose request needs compaction', () => {
     expect(model.asked()).toBe(1)
   })
 
+  it('fails the execution as rejected when the summary breaks the compaction rules, and answers the call without voiding it', async () => {
+    const { w, model } = await compactingWorld(() => 'off-range')
+    const landed = appendedTo(w)
+    await w.createSession('loop-compaction-off-range')
+    await w.runRound(1, 'read it', 60_000)
+    expect(await w.lastOutcome()).toBe('failed')
+    expect(endOf(landed)).toMatchObject([
+      { kind: 'node-failed', category: 'rejected', failureKind: 'invalid', node: 'compact' },
+    ])
+    expect(landed.filter(entry => entry.kind === 'voided')).toEqual([])
+    expect(model.asked()).toBe(1)
+  })
+
   it('fails the execution when the request still cannot fit after the compaction', async () => {
     const { w, model } = await compactingWorld(() => 'long-summary')
     const landed = appendedTo(w)

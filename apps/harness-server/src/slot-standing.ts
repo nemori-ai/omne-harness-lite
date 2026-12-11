@@ -102,6 +102,14 @@ export class SlotStandings {
     return slot === own.slot ? undefined : slot
   }
 
+  running(): readonly string[] {
+    const numberOf = (slot: string): number =>
+      Number(/(\d+)$/u.exec(slot)?.[1] ?? Number.MAX_SAFE_INTEGER)
+    return this.#heard
+      .map(each => each.slot)
+      .sort((left, right) => numberOf(left) - numberOf(right))
+  }
+
   others(): readonly SlotStanding[] {
     const self = this.#telling?.slot
     return this.#heard.filter(each => each.slot !== self)

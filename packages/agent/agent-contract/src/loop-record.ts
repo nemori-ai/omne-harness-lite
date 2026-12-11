@@ -642,21 +642,25 @@ function cardSettled(
   }
 }
 
-function voidable(draft: Draft, call: CallNo, action: ActionId): 'model' | 'tool' | null {
-  const found = draft.calls[call - 1]
+export function loopVoidable(
+  view: Pick<LoopRecordView, 'calls' | 'acts'>,
+  call: CallNo,
+  action: ActionId,
+): 'model' | 'tool' | null {
+  const found = view.calls[call - 1]
   if (found?.kind === 'issued' && !found.fed) {
     const { target } = found
     const outside = target.kind === 'model' || target.kind === 'tool'
     return outside && target.action === action ? target.kind : null
   }
-  const act = draft.acts.find(item => item.call === call && item.action === action)
+  const act = view.acts.find(item => item.call === call && item.action === action)
   return act?.sent === true && act.slot === null ? 'tool' : null
 }
 
 // A void sends a model intent the Model never took again under its next action; any other void is answered next.
 function voidedIntent(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'voided' }>): Step {
   const { call, action, cause, again } = entry
-  const intent = voidable(draft, call, action)
+  const intent = loopVoidable(draft, call, action)
   if (intent === null || (intent === 'tool' && cause !== 'not-accepted')) return 'not-voidable'
   if (again !== null && (intent !== 'model' || cause !== 'not-accepted' || again === action))
     return 'not-voidable'

@@ -44,6 +44,8 @@ import {
 } from '../session-storage/composite.ts'
 import { storageCatalog } from '../storage/catalog.ts'
 import { mountToolHitl } from '../tool-hitl/mount.ts'
+import { interfaceInspectionsKey } from '@omne-harness/interface-access/cordis'
+import { answerInspections } from '../interface-access/meeting.ts'
 import { ensureToolRuntimeBundle, type ToolLostContact } from './bundle.ts'
 import { declareDecisionRoutes } from './decision-routes.ts'
 import { toolRuntimeConfigSchema, type ToolRuntimeConfig } from './config.ts'
@@ -93,6 +95,18 @@ function mountSql(ctx: Context, config: ToolRuntimeConfig): void {
     peers: unitPeersOf(storage),
   })
   holder.sql = sql
+  const { peers } = sql
+  if (peers !== undefined)
+    ctx.effect(
+      () =>
+        answerInspections(peers, async (...asked) => {
+          const inspections = ctx.get(interfaceInspectionsKey)
+          return inspections === undefined
+            ? { kind: 'client-absent' }
+            : inspections.inspect(...asked)
+        }),
+      'tool-records.looks',
+    )
   mountToolHitl(ctx, {
     storage,
     domains,

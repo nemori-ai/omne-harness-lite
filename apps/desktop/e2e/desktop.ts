@@ -479,6 +479,7 @@ async function startStack(
       /* wall-clock: operation-timing -- measures the test server startup duration */ performance.now()
     server = await startServer({
       ...(startupTimeoutMs === undefined ? {} : { startupTimeoutMs }),
+      profile: 'daemon',
       stateRoot: scratch.stateRoot,
       operatorPath,
       port,

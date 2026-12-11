@@ -538,7 +538,13 @@ describe('the front door, case by case', () => {
     for (const { slot } of both)
       front.announced(
         { role: 'worker', slot },
-        { announce: 'routes', routes: withRetry, owner: `worker-${String(slot)}`, ...told },
+        {
+          announce: 'routes',
+          routes: withRetry,
+          starts: ['session/v1/create-session'],
+          owner: `worker-${String(slot)}`,
+          ...told,
+        },
       )
     const { url } = await door(front)
     return { front, url, seen, written, said, live }
@@ -731,6 +737,44 @@ describe('the front door, case by case', () => {
     for (let asked = 0; asked < 4; asked += 1)
       expect((await post(url, 'other/v1/anything', { any: asked })).status).toBe(200)
     expect(seen).toEqual(['worker-2', 'worker-1', 'worker-2', 'worker-1'])
+  })
+
+  it('sends the requests of one tenant that name no session to one worker, so the tenant is read where it was just written', async () => {
+    const { url, seen } = await standing([1, 2])
+    const tenantText = JSON.stringify(TENANT)
+    for (let asked = 0; asked < 3; asked += 1) {
+      const headers = { 'omne-acting-tenant': tenantText }
+      const sent = await fetch(`${url}/api/other/v1/anything`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ any: asked }),
+      })
+      expect(sent.status).toBe(200)
+      expect((await post(url, 'other/v1/anything', { tenant: TENANT, any: asked })).status).toBe(
+        200,
+      )
+    }
+    expect(new Set(seen).size).toBe(1)
+    expect(seen).toHaveLength(6)
+  })
+
+  it('sends a call that starts a session to the workers in turn, tenant or not, so new sessions spread; another call of the same protocol goes to its tenant', async () => {
+    const { url, seen } = await standing([1, 2])
+    for (let asked = 0; asked < 4; asked += 1)
+      expect((await post(url, 'session/v1/create-session', { tenant: TENANT })).status).toBe(200)
+    expect(seen).toEqual(['worker-2', 'worker-1', 'worker-2', 'worker-1'])
+    for (let asked = 0; asked < 2; asked += 1)
+      expect((await post(url, 'session/v1/list-sessions', { tenant: TENANT })).status).toBe(200)
+    expect(seen[4]).toBe(seen[5])
+  })
+
+  it('sends the requests of a tenant whose worker is not running to one that runs', async () => {
+    const { url, seen } = await standing([2])
+    for (let asked = 0; asked < 2; asked += 1)
+      expect((await post(url, 'other/v1/anything', { tenant: TENANT, any: asked })).status).toBe(
+        200,
+      )
+    expect(seen).toEqual(['worker-2', 'worker-2'])
   })
 
   it('sends a request that names no unit only to a worker that runs', async () => {

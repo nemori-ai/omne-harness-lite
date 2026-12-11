@@ -1,4 +1,5 @@
 {
+  "profile": "daemon",
   "rows": [
     {
       "id": "telemetry",

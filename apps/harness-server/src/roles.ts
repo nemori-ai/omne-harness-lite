@@ -108,6 +108,15 @@ function withSlotLedgers(config: TreeRow['config'], slot: number): TreeRow['conf
   return { ...given, commands: named } as TreeRow['config']
 }
 
+const withOwnDirectory =
+  (key: string) =>
+  (config: TreeRow['config'], slot: number): TreeRow['config'] => {
+    const given = config as Record<string, unknown> | null
+    const directory = given?.[key]
+    if (typeof directory !== 'string') return config
+    return { ...given, [key]: `${directory}-${String(slot + 1)}` } as TreeRow['config']
+  }
+
 const withStagingArea = (config: TreeRow['config'], slot: number): TreeRow['config'] =>
   ({ ...(config as object | null), stagingArea: String(slot + 1) }) as TreeRow['config']
 
@@ -117,4 +126,5 @@ const OWN_PLACES: Readonly<
   'session-access': withSlotJournal,
   'tenant-assets': withStagingArea,
   'loop-extension': withSlotLedgers,
+  'plugin-server': withOwnDirectory('floorDirectory'),
 }

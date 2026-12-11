@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { labAssembly, processTree, processorTimeMs } from '../src/driver/lab.ts'
+import { labAssembly, labDistribution, processTree, processorTimeMs } from '../src/driver/lab.ts'
 import { suitesUnder } from '../src/suites.ts'
 
 describe('the assembly a run asks the lab for', () => {
@@ -32,6 +32,23 @@ describe('the assembly a run asks the lab for', () => {
       expect(() => labAssembly({ ...daemon, OMNE_LAB_WORKER_SLOTS: total })).toThrow(
         'OMNE_LAB_WORKER_SLOTS is a count',
       )
+  })
+
+  it('names the profile in the distribution the lab is given, so a run of one process stays one whatever the release says', () => {
+    const release = { profile: 'daemon', rows: [{ id: 'storage' }] }
+    expect(labDistribution(release, undefined)).toEqual({
+      profile: 'single',
+      rows: [{ id: 'storage' }],
+    })
+    expect(labDistribution(release, { profile: 'daemon', workers: 2 })).toEqual({
+      profile: 'daemon',
+      workers: 2,
+      rows: [{ id: 'storage' }],
+    })
+    expect(labDistribution({ rows: [] }, { profile: 'daemon' })).toEqual({
+      profile: 'daemon',
+      rows: [],
+    })
   })
 
   it('refuses a profile it does not know instead of measuring another one', () => {

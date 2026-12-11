@@ -115,7 +115,7 @@ describe('setup, then serve without arguments', () => {
       .filter(line => line.startsWith('{'))
       .map(line => JSON.parse(line) as Record<string, unknown>)
       .find(record => record['kind'] === 'startup-result')
-    expect(startup).toMatchObject({ outcome: 'ready', accepting: true })
+    expect(startup).toMatchObject({ profile: 'daemon', accepting: true })
     expect(served.stderr).toContain(`serve: accepting on http://127.0.0.1:${String(port)}`)
     expect(register?.code, register?.stderr).toBe(0)
     expect(JSON.parse(register?.stdout ?? '{}')).toMatchObject({ outcome: 'succeeded' })

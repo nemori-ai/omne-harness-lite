@@ -308,7 +308,7 @@ describe('N workers under one daemon', () => {
       role: 'worker',
       slot: 2,
       falls: 6,
-      withinMs: 10_000,
+      stableMs: 10_000,
     })
     expect(served.all().filter(r => r['kind'] === 'child-exited' && r['slot'] === 2).length).toBe(6)
     expect(await served.closed).toBe(3)

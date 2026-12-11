@@ -1,4 +1,5 @@
 import type { GatewayScript } from '../fixtures/model-gateway.ts'
+import { nextCallOf } from './tools-flow.ts'
 import {
   historyOf,
   pollUntil,
@@ -112,12 +113,7 @@ const recovers = (message: ChatMessage) =>
 /** The recovery call a forward not yet ended names (pending, or its association not yet confirmed), as Tools tells the model to copy it. */
 function recoveryOf(message: ChatMessage | undefined): unknown {
   if (message?.role !== 'tool' || typeof message.content !== 'string') return undefined
-  try {
-    const answer = JSON.parse(message.content) as { next?: unknown }
-    return typeof answer.next === 'object' && answer.next !== null ? answer.next : undefined
-  } catch {
-    return undefined
-  }
+  return nextCallOf(message.content)
 }
 
 // The planned model, which also does what Tools asks of a forward still pending: it reads the result

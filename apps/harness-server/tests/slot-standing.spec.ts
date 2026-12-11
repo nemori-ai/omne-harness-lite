@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { meetingOf } from '../src/route-request.ts'
 import { SlotStandings, SlotsHeard, placementOf } from '../src/slot-standing.ts'
 
 const own = { queued: 3, capacity: 64, resources: [], executions: ['pure', 'pty'] } as const
@@ -211,5 +212,29 @@ describe('the placing rule of a release', () => {
       enabled: false,
       queueBound: 0,
     })
+  })
+})
+
+describe('where a worker finds the clients of a tenant', () => {
+  const heard = (slots: readonly string[]) =>
+    slots.map(slot => ({ slot, queued: 0, capacity: 1, resources: [], executions: [] }))
+
+  it('lists the workers the daemon told of in the order of their slots', () => {
+    const standings = new SlotStandings()
+    standings.heard(heard(['worker-10', 'worker-2', 'worker-1']))
+    expect(standings.running()).toEqual(['worker-1', 'worker-2', 'worker-10'])
+  })
+
+  it('names the worker of the slot the front door sends the tenant to', () => {
+    const standings = new SlotStandings()
+    standings.heard(heard(['worker-3', 'worker-1', 'worker-4']))
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const tenant = JSON.stringify({
+        organization: `org_${String(n)}`,
+        account: `acc_${String(n)}`,
+      })
+      const door = meetingOf(tenant, [1, 3, 4])
+      expect(meetingOf(tenant, standings.running()), tenant).toBe(`worker-${String(door)}`)
+    }
   })
 })
