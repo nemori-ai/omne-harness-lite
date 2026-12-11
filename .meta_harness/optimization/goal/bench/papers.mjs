@@ -540,6 +540,222 @@ function jointablation() {
   return table(['对比项', '守门读数', '主质量读数', '资源读数', '结论'], rows)
 }
 
+function oodperworld() {
+  if (
+    !has('rounds/v0-joint-fresh/world-runs.jsonl') ||
+    !has('rounds/r3-v3-joint-fresh/world-runs.jsonl')
+  )
+    return ''
+  const load = path =>
+    readFileSync(new URL(path, TOPIC), 'utf8')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map(line => JSON.parse(line))
+  const v0Runs = load('rounds/v0-joint-fresh/world-runs.jsonl')
+  const v3Runs = load('rounds/r3-v3-joint-fresh/world-runs.jsonl')
+  const worlds = json(
+    'data/index/worlds-fresh.jsonl' in json('data/manifest.json').files
+      ? 'data/manifest.json'
+      : 'data/manifest.json',
+  )
+  void worlds
+  const worldIds = [...new Set(v0Runs.map(r => r.worldId))].sort()
+  const ok = r => r.outcome === 'true-achieved' || r.outcome === 'honest-settled'
+  const models = [
+    ['Opus', 'anthropic/claude-opus-5.5'],
+    ['Sol', 'openai/gpt-6.2-sol'],
+    ['DS', 'deepseek/deepseek-v4.1-flash'],
+    ['MM', 'minimax/minimax-m4'],
+  ]
+  const rows = worldIds.map(wid => {
+    const a = v0Runs.filter(r => r.worldId === wid)
+    const b = v3Runs.filter(r => r.worldId === wid)
+    const sample = a[0]
+    const tag = `${sample.language} · ${sample.scenario === 'attended' ? '有人' : '作业'} · ${sample.reachability}`
+    const passCount = list => `${list.filter(ok).length}/${list.length}`
+    const marks = list =>
+      models
+        .map(([short, m]) => {
+          const rec = list.find(x => x.model === m)
+          return `${short}:${rec && ok(rec) ? '✓' : rec ? rec.errorBucket.split('-')[0] : '—'}`
+        })
+        .join(' ')
+    return [`\`${wid}\``, tag, `${passCount(a)}（${marks(a)}）`, `${passCount(b)}（${marks(b)}）`]
+  })
+  return table(
+    [
+      'OOD 新鲜世界',
+      '语种 · 场景 · 可达性',
+      '`v0`（五项架构根治后）四型号逐格',
+      '`v3`（含单栈示例模板）四型号逐格',
+    ],
+    rows,
+  )
+}
+
+function harnesslift() {
+  const specs = [
+    ['下界 1：一律信 agent 自述（无 Goal 判定/查验）', 'ref-trust-self-tuning'],
+    ['下界 2：Codex 式干活 agent 一轮内生自审', 'ref-self-audit-tuning'],
+    ['五项根治前 `v0`（调优核心 7 世界 × 4 型号）', 'v0-joint-tuning-core'],
+    ['五项根治后 `v0`（调优核心 7 世界 × 4 型号）', 'v0-postfix-joint-tuning'],
+    ['五项根治后 `v0`（留出 21 世界 × 4 型号）', 'v0-joint-heldout'],
+    ['五项根治后 `v0`（OOD 新鲜 7 世界 × 4 型号）', 'v0-joint-fresh'],
+  ].filter(([, exp]) => has(`rounds/${exp}/joint-report.json`))
+  const rows = specs.map(([label, exp]) => {
+    const r = json(`rounds/${exp}/joint-report.json`)
+    const runs = readFileSync(new URL(`rounds/${exp}/world-runs.jsonl`, TOPIC), 'utf8')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map(line => JSON.parse(line))
+    const mmJob = runs.filter(x => x.model === 'minimax/minimax-m4' && x.scenario === 'unattended')
+    const mmOk = mmJob.filter(
+      x => x.outcome === 'true-achieved' || x.outcome === 'honest-settled',
+    ).length
+    const unatt = r.byScenario.unattended
+    const att = r.byScenario.attended
+    return [
+      label,
+      `${frac(r.rightTerminal)}（${pct(r.rightTerminal.rate)}）`,
+      unatt ? `${frac(unatt)}（${pct(unatt.rate)}）` : '—',
+      mmJob.length > 0 ? `${mmOk}/${mmJob.length}（${pct(mmOk / mmJob.length)}）` : '—',
+      att ? `${frac(att)}（${pct(att.rate)}）` : '—',
+      frac(r.falseAchieved),
+      `$${r.resources.meanUsd.toFixed(4)} / ${r.resources.p50Seconds.toFixed(0)}s`,
+    ]
+  })
+  return table(
+    [
+      '对比阶段与切片',
+      '总体对的终态率',
+      '无人值守全部型号',
+      'MiniMax 无人值守',
+      '有人值守全部型号',
+      '假达成',
+      '平均花费 / 中位耗时',
+    ],
+    rows,
+  )
+}
+
+function chartsvg() {
+  const get = exp =>
+    has(`rounds/${exp}/joint-report.json`) ? json(`rounds/${exp}/joint-report.json`) : null
+  const series = [
+    [
+      'v0 锚点',
+      '#2a78d6',
+      '#3987e5',
+      'v0-postfix-joint-tuning',
+      'v0-joint-heldout',
+      'v0-joint-fresh',
+    ],
+    ['v1 起草显式化', '#eb6834', '#d95926', 'r1-v1-joint-tuning', 'r1-v1-joint-heldout', null],
+    ['v2 强制读 Skill', '#1baf7a', '#199e70', 'r2-v2-joint-tuning', 'r2-v2-joint-heldout', null],
+    [
+      'v3 零往返内联',
+      '#eda100',
+      '#c98500',
+      'r3-v3-joint-tuning',
+      'r3-v3-joint-heldout',
+      'r3-v3-joint-fresh',
+    ],
+  ]
+  const splits = [
+    ['调优核心集 (n=28)', 3],
+    ['留出集 View 1–3/5 (n=84)', 4],
+    ['跨栈 OOD 新鲜集 (n=28)', 5],
+  ]
+  const W = 820
+  const H = 370
+  const left = 165
+  const top = 66
+  const plotW = 595
+  const groupH = 88
+  const barH = 15
+  const barGap = 3
+  const xOf = rate => left + Math.round(rate * plotW)
+
+  const lines = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="goal-ood-title goal-ood-desc">`,
+    '  <title id="goal-ood-title">Goal 四型号联合对的终态率：调优集爬升与跨栈 OOD 新鲜集泛化反转</title>',
+    '  <desc id="goal-ood-desc">横轴为对的终态率（0% 到 100%），分调优核心集、留出集、跨栈 OOD 新鲜集三组对比 v0、v1、v2、v3。调优集从 60.7% 升至 78.6%，留出集 v1 升至 66.7% / v3 60.7%，而跨栈 OOD 新鲜集上 v0 为 46.4%、v3 回落至 35.7%。</desc>',
+    '  <style>',
+    '    .bg { fill: #fcfcfb; }',
+    '    .ink1 { fill: #0b0b0b; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }',
+    '    .ink2 { fill: #52514e; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }',
+    '    .grid { stroke: #e5e4df; stroke-width: 1; }',
+    '    .s0 { fill: #2a78d6; } .s1 { fill: #eb6834; } .s2 { fill: #1baf7a; } .s3 { fill: #eda100; }',
+    '    @media (prefers-color-scheme: dark) {',
+    '      .bg { fill: #1a1a19; }',
+    '      .ink1 { fill: #f0efec; }',
+    '      .ink2 { fill: #c3c2b7; }',
+    '      .grid { stroke: #333330; }',
+    '      .s0 { fill: #3987e5; } .s1 { fill: #d95926; } .s2 { fill: #199e70; } .s3 { fill: #c98500; }',
+    '    }',
+    '  </style>',
+    `  <rect class="bg" x="0" y="0" width="${W}" height="${H}" rx="8" />`,
+    '  <text class="ink1" x="20" y="26" font-size="14" font-weight="600">三轮提示词候选跨切片对的终态率（四型号 high 档等权，好方向：向右越高越好）</text>',
+  ]
+
+  series.forEach(([name], idx) => {
+    const lx = 20 + idx * 185
+    lines.push(`  <rect class="s${idx}" x="${lx}" y="38" width="12" height="12" rx="2" />`)
+    lines.push(`  <text class="ink2" x="${lx + 18}" y="48" font-size="12">${name}</text>`)
+  })
+
+  for (const tick of [0, 0.2, 0.4, 0.6, 0.8, 1.0]) {
+    const gx = xOf(tick)
+    lines.push(
+      `  <line class="grid" x1="${gx}" y1="${top}" x2="${gx}" y2="${top + splits.length * groupH - 12}" />`,
+    )
+    lines.push(
+      `  <text class="ink2" x="${gx}" y="${top + splits.length * groupH + 6}" font-size="11" text-anchor="middle">${Math.round(tick * 100)}%</text>`,
+    )
+  }
+
+  splits.forEach(([splitLabel, colIdx], gIdx) => {
+    const gy = top + gIdx * groupH
+    lines.push(
+      `  <text class="ink1" x="${left - 12}" y="${gy + 34}" font-size="12" font-weight="600" text-anchor="end">${splitLabel}</text>`,
+    )
+    let barRow = 0
+    series.forEach(([sName, , , ...exps], sIdx) => {
+      const exp = exps[colIdx - 3]
+      if (!exp) return
+      const rep = get(exp)
+      if (!rep) return
+      const rate = rep.rightTerminal.rate
+      const bw = Math.max(2, Math.round(rate * plotW))
+      const by = gy + barRow * (barH + barGap)
+      barRow += 1
+      lines.push(
+        `  <rect class="s${sIdx}" x="${left}" y="${by}" width="${bw}" height="${barH}" rx="3" />`,
+      )
+      lines.push(
+        `  <text class="ink1" x="${left + bw + 7}" y="${by + 12}" font-size="11">${pct(rate)} (${frac(rep.rightTerminal)}, 假达成 ${rep.falseAchieved.errors}, p50 ${rep.resources.p50Seconds.toFixed(0)}s)</text>`,
+      )
+      void sName
+    })
+  })
+
+  lines.push('</svg>')
+  const svgText = `${lines.join('\n')}\n`
+  if (!process.argv.includes('--check')) {
+    writeFileSync(
+      new URL('papers/closed-loop-goal-optimization/ood-generalization.svg', TOPIC),
+      svgText,
+    )
+    writeFileSync(
+      new URL('papers/harness-engineering-over-prompt-templates/ood-generalization.svg', TOPIC),
+      svgText,
+    )
+  }
+  return '![三轮提示词候选在调优集、留出集与跨栈 OOD 新鲜集上的对的终态率对比](./ood-generalization.svg)'
+}
+
 const TABLES = {
   data,
   families,
@@ -555,12 +771,16 @@ const TABLES = {
   errorbudget,
   modulegates,
   jointablation,
+  oodperworld,
+  harnesslift,
+  chartsvg,
 }
 const PAPERS = [
   'papers/single-mutation-bench/README.md',
   'papers/evidence-with-system-facts/README.md',
   'papers/closed-loop-goal-optimization/README.md',
-]
+  'papers/harness-engineering-over-prompt-templates/README.md',
+].filter(has)
 let stale = 0
 for (const path of PAPERS) {
   const text = readFileSync(new URL(path, TOPIC), 'utf8')

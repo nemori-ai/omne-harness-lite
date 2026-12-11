@@ -13,7 +13,7 @@ anchor: v0：2026-12-10 轨道锚点（在五项系统根治之上保持 v0 可�
 
 | 你要做什么 | 读什么 |
 | --- | --- |
-| 只看当前方案、实测结论与产品发现 | [report/README.md](report/README.md)；方法论文[任务世界投影与四模块闭环联合优化](papers/closed-loop-goal-optimization/README.md) |
+| 只看当前方案、实测结论与产品发现 | [report/README.md](report/README.md)；创新发现论文[架构与上下文不变量对单栈提示词模板的泛化优势](papers/harness-engineering-over-prompt-templates/README.md)；方法论文[任务世界投影与四模块闭环联合优化](papers/closed-loop-goal-optimization/README.md) |
 | 接手继续爬下一轮 | 本页的「现状」与「怎样用评测台」；[data/README.md](data/README.md)（先核留出集剩余观看次数）；[rounds/README.md](rounds/README.md) |
 | 知道要优化什么、怎样才算提升 | [problem.md](problem.md) 第 1、2、3 节 |
 | 知道判定方法与单处变异评测台 | 方法论文[证据加系统算出的事实](papers/evidence-with-system-facts/README.md)、[单处变异的判定评测](papers/single-mutation-bench/README.md)；技能 `goal-judge-bench` |
@@ -68,7 +68,7 @@ node papers.mjs --check                         # 核三篇方法论文里的表
 | `bench/` | 工作区成员 `@omne-harness/goal-bench`：四模块与联合运行器、LTT 选线器、难度与被解决性计算、生成与校验脚本 |
 | [rounds/](rounds/README.md) | 实验台账与每轮的原始读数、对照与笔记 |
 | [prereg/](prereg/README.md) | 三轮爬山看留出集与新鲜集之前的预先登记 |
-| [papers/](papers/closed-loop-goal-optimization/README.md) | 三篇方法论文（单处变异评测、证据加系统事实、任务世界与四模块闭环联合优化） |
+| [papers/](papers/harness-engineering-over-prompt-templates/README.md) | 四篇论文（架构不变量对提示词模板的跨栈 OOD 泛化定律、任务世界与四模块闭环联合优化、证据加系统事实、单处变异评测） |
 | [report/](report/README.md) | 技术报告这一章的上层与历史方案归档 |
 | [sources.md](sources.md) | 75 条外部文献与业界做法登记 |
 

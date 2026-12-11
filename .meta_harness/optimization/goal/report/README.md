@@ -15,7 +15,7 @@
 | 查验配置（`examiner`） | 维持 `examiner@anthropic/claude-haiku-5.5` 现行定义（第 3 轮单通改写在调优消融中因不敢认升至 `63/322` 已撤回；OOD 新鲜集 7 类跨栈成品上误判成立 `0/35`、不敢认仅 `1/161`） | `bench examine` 在调优集（14 成品）、留出集（21 成品）与 OOD 新鲜集（7 成品）验证 |
 | 策略与环切换（`policy` + 激活态环） | 缺省轮数预算 50，缺省查验次数 3，停滞上限 9 次（[#2233](https://github.com/nemori-ai/omne-harness-lite/issues/2233)）；有人值守目标处于 `active` 时执行环自动切为 `unattendedLoopGraph` 并关闭主动 `Ask`，保留人的消息输入与面板控制 | 切片 04/05 架构根治与联合量具守门监控 |
 
-产品规则的权威在 [Goal 的规格](../../../../packages/goal/SPEC.md)、[Model 的规格](../../../../packages/model/SPEC.md)、[Session 的规格](../../../../packages/session/SPEC.md)与 [Schedule 的规格](../../../../packages/schedule/SPEC.md)。评测方法见[单处变异的判定评测](../papers/single-mutation-bench/README.md)与[任务世界投影与四模块闭环联合优化](../papers/closed-loop-goal-optimization/README.md)。
+产品规则的权威在 [Goal 的规格](../../../../packages/goal/SPEC.md)、[Model 的规格](../../../../packages/model/SPEC.md)、[Session 的规格](../../../../packages/session/SPEC.md)与 [Schedule 的规格](../../../../packages/schedule/SPEC.md)。评测方法与跨栈泛化实证定律见[单处变异的判定评测](../papers/single-mutation-bench/README.md)、[任务世界投影与四模块闭环联合优化](../papers/closed-loop-goal-optimization/README.md)及[架构与上下文不变量对单栈提示词模板的泛化优势](../papers/harness-engineering-over-prompt-templates/README.md)。
 
 ## 读数
 
