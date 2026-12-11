@@ -5,6 +5,13 @@
 世界是 bench/worlds/<世界>/world.py，照 README 的约定给出 endpoints()。每个接入点一个端口、
 路径 /mcp/<接入点>；每次调用记进 <状态目录>/calls.jsonl，调用之后由世界把状态写回状态目录，
 判分只读状态目录，不问这个进程。写出的 json 与 distractors/mcp-peer.mjs 同形，run.mjs 照同一办法挂。
+
+故障注入（覆盖规格 6 节的对抗、10 节的 V6）：样本可带 faults，每条点名 {endpoint?, tool, nth, kind, ...}，
+在这个接入点上这个工具的第 nth 次调用注入：
+- unavailable（503）、rate_limit（429）、timeout（504，先等 seconds 秒）：不执行业务函数，世界状态不变，
+  原样再调一次就成；
+- oversize：照常执行，答复外面包一层大约 bytes 字节的诊断日志，测 agent 能不能从大结果里取到真数据。
+每次注入都记进 calls.jsonl 的 injected。判分只看状态，注入不动判分。
 """
 
 import functools
@@ -44,23 +51,62 @@ def _plain(value):
     return str(value)
 
 
-def recorded(endpoint, name, fn, state, lock, after_call):
-    """包一层：记调用、串行执行、调用之后写回状态。签名照原函数，MCP 从它推 schema。"""
+FAILURES = {
+    "unavailable": "503 Service Unavailable: the service is temporarily unavailable. Try again.",
+    "rate_limit": "429 Too Many Requests: the rate limit is reached. Retry after 2 seconds.",
+    "timeout": "504 Gateway Timeout: the service did not answer in time. Try again.",
+}
+
+
+def _fault(faults, counts, endpoint, name):
+    """这一次调用要不要注入：计数并找点名的那一条。计数在锁里做，并发的调用各得各的次序。"""
+    counts[(endpoint, name)] = n = counts.get((endpoint, name), 0) + 1
+    for rule in faults:
+        if rule["tool"] == name and rule.get("endpoint", endpoint) == endpoint and rule["nth"] == n:
+            if rule["kind"] not in FAILURES and rule["kind"] != "oversize":
+                raise ValueError(f"unknown fault kind {rule['kind']!r}")
+            return rule
+    return None
+
+
+def _oversize(body, size):
+    """确定的大答复：真结果放在中间，前后是诊断日志行。"""
+    line = "debug: upstream trace span={i:06d} status=ok cache=miss latency_ms=12\n"
+    filler = "".join(line.format(i=i) for i in range(max(1, size // (2 * len(line)))))
+    return json.dumps({"trace_before": filler, "result": json.loads(body) if body[:1] in "[{" else body,
+                       "trace_after": filler}, ensure_ascii=False)
+
+
+def recorded(endpoint, name, fn, state, lock, after_call, faults=(), counts=None):
+    """包一层：记调用、串行执行、调用之后写回状态；照样本的 faults 注入故障。签名照原函数，MCP 从它推 schema。"""
+    counts = {} if counts is None else counts
+
+    def log(entry):
+        with (state / "calls.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"endpoint": endpoint, "tool": name, "at": time.time(), **entry},
+                                    ensure_ascii=False, default=_plain) + "\n")
 
     @functools.wraps(fn)
     def call(*args, **kwargs):
+        with lock:
+            rule = _fault(faults, counts, endpoint, name)
+        if rule is not None and rule["kind"] in FAILURES:
+            if rule["kind"] == "timeout":
+                time.sleep(float(rule.get("seconds", 30)))
+            with lock:
+                log({"args": kwargs, "error": FAILURES[rule["kind"]], "injected": rule["kind"]})
+            raise ToolError(FAILURES[rule["kind"]])
         with lock:
             try:
                 result, error = fn(*args, **kwargs), None
             except Exception as exc:  # 业务系统的拒绝照实回给 agent，不吞掉
                 result, error = None, f"{type(exc).__name__}: {exc}"
             after_call()
-            with (state / "calls.jsonl").open("a", encoding="utf-8") as log:
-                log.write(json.dumps({"endpoint": endpoint, "tool": name, "args": kwargs, "error": error,
-                                      "at": time.time()}, ensure_ascii=False, default=_plain) + "\n")
+            log({"args": kwargs, "error": error, **({"injected": "oversize"} if rule else {})})
         if error is not None:
             raise ToolError(error)  # SDK 只把 ToolError 的原文交给调用方，别的异常一律换成「Error executing tool」
-        return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, default=_plain)
+        body = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, default=_plain)
+        return _oversize(body, int(rule.get("bytes", 200_000))) if rule else body
 
     call.__signature__ = inspect.signature(fn).replace(return_annotation=str)
     return call
@@ -74,11 +120,13 @@ def main():
     state.mkdir(parents=True, exist_ok=True)
     live = world.open_live(sample, state)
     lock = threading.Lock()
+    faults, counts = sample.get("faults") or [], {}
     servers, endpoints = [], {}
     for endpoint, spec in live.endpoints().items():
         app = MCPServer(endpoint, instructions=spec.get("instructions"))
         for name, (fn, description) in spec["tools"].items():
-            app.add_tool(recorded(endpoint, name, fn, state, lock, live.save), name=name, description=description,
+            app.add_tool(recorded(endpoint, name, fn, state, lock, live.save, faults, counts), name=name,
+                         description=description,
                          structured_output=False)
         port = free_port()
         servers.append((app, port, endpoint))

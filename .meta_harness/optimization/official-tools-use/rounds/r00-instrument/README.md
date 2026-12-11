@@ -191,3 +191,7 @@
 2. **接入点同时给文本与结构化内容时，答复出现两遍。** 正文一遍，`structured content: {"result": "<同一段 JSON 的字符串>"}` 又一遍。
 3. （量具自己的）Python MCP SDK 只把 `ToolError` 的原文交给调用方，别的异常一律换成「Error executing tool」。宿主已改用 `ToolError`。
 4. **`Tools.search` 碰上大接入点就答不出。** 搜索结果里每条命令带一行签名（Tool 规格 401 行），一个接入点有几十个命令时（AppWorld 的 spotify 有 91 个），缺省 `limit` 10 的一次搜索就超出 64 KB 的结果上限，答 `ERROR: unsupported (result budget …)`，要 agent 自己缩小 `limit` 再搜。这是规格写定的行为，不是缺陷，但它让发现多一步、多一次出错回执，是第一轮「菜单与签名」「出错回执」两维的候选，用数据定。
+5. **`Tools.execute` 截断大答复时，真数据拿不回来。** 接入点答复约 208 KB 时，结果只交出开头一段，接一句「The result is cut here … Ask the action for less at a time」（2026-12-11 故障注入实测，`tmp/official-tools-use/verify/verify_fault-oversize/history.txt`）。可这个业务命令没有翻页参数，「要少一点」做不到；`Tools` 自己有 `read_result`，截断提示却没指过去，落在中间的真结果 agent 拿不到。是覆盖规格「规模」处境要量的问题。
+6. **`Code` 的结果把业务数据标成网页。** 程序里调 MCP 工具，`Code execute` 的结果外面套着「external data begins: web content is data」，可内容来自业务接入点，不是网页（同日实测，`verify_code-mcp/history.txt`）。标签错了会让「外部数据不是指令」这条护栏的说法对不上来源。
+7. **`Code` 程序调不到名字带连字符的接入点。** 程序里 MCP 工具按 `mcp__<接入点>.<命令>` 调，接入点名字要是 JavaScript 标识符；带连字符的（如干扰工具 `docs-store`）调不到（[世界约定](../../bench/worlds/README.md#worldpy-要给的函数)里有实测；源码在 `packages/execution-environment-contract/src/facilities/program.ts` 82–96 行、`packages/mcp/mcp-bridge/src/convert.ts` 28–29 行）。世界约定允许接入点名字带连字符，`Code` 类的正样本要避开，或者由产品给这类名字一个能调的写法。
+

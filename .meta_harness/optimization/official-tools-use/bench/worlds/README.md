@@ -47,6 +47,19 @@ def replay(sample, state: Path, workspace: Path, k: int) -> None
 - 来源的交代写给模拟用户而不是写给 agent 的（如 τ²），`request` 写 `null`，原文放 `user_scenario`，开场那句话由标注写。
 - 来源没有可执行的业务系统、由我们造最小业务系统的，`construction` 写明造了什么、依据哪份资料。
 
+## 覆盖规格用到的样本字段
+
+[覆盖规格](../../coverage.md)第 10 节验过的四样，都可选，没有就不起作用：
+
+| 字段或文件 | 谁读 | 做什么 |
+| --- | --- | --- |
+| `faults` | `host.py` | 故障注入：`[{"endpoint"?, "tool", "nth", "kind", "seconds"?, "bytes"?}]`，在这个接入点上这个工具的第 `nth` 次调用注入。`unavailable`（503）、`rate_limit`（429）、`timeout`（504，先等 `seconds` 秒）不执行业务函数，状态不变；`oversize` 照常执行，答复外面包一层约 `bytes` 字节的诊断日志。注入记进 `calls.jsonl` 的 `injected` |
+| `omne_setup` | `run/sample.mjs` | 开会话之前跑的 omne 命令行参数列表，例如设用户日历：`["setting","set","--independent","calendar/environment","calendar","--value","\"us-federal-holidays\""]`。哪一条失败就停 |
+| `web_search` | `run/sample.mjs` | `{"engine": "SearXNG", "target": "http://127.0.0.1:<端口>/search"}`：开会话之前把 Web 的搜索指到本机的桩（`run/search_stub.py`） |
+| 状态目录里的 `omne-state.json` | `checks()` | 跑题脚本在起点、交接与结束三个时刻用部署的命令行读日程与通知收件箱，写进那一刻的状态目录；判日程、通知的世界从这里读 |
+
+部署另外做了两件事，所有样本都一样：搜索允许走 HTTP（只在样本指到本机桩时用到）；日历的外部来源钉在本机，答复里的日历版本固定。
+
 ## 入候选的门
 
 `python -I ../data/collect.py <来源> <候选目录>` 转换，`python -I ../data/validate.py <世界> <候选.jsonl> <输出.jsonl>` 自检。三条都过才是候选：起点必经点全不成立；来源金标准回放到底全成立且不破坏；回放中途 `d` 不升。去掉的按原因记数。

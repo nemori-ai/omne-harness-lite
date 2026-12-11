@@ -69,14 +69,59 @@ try {
   const state0 = `${dep.dir}-state0`
   writeFileSync(join(OUT, 'state-dir.txt'), `${state}\n`)
   const world = await dep.world(sample, state, state0)
+  // omne 自己的状态（日程、通知收件箱）也是状态：每个判分时刻用部署的命令行读出来，写进那一刻的状态目录，
+  // 世界的判分照旧只读状态目录（覆盖规格 V1）。
+  const omneState = dir => {
+    const read = args => {
+      const r = dep.d.omne(args)
+      return { args, status: r.status, out: r.stdout, err: r.stderr }
+    }
+    writeFileSync(
+      join(dir, 'omne-state.json'),
+      JSON.stringify({
+        schedules: read(['schedule', 'list', '--all']),
+        inbox: read(['notification', 'list', '--all', '--limit', '100']),
+      }),
+    )
+  }
+  omneState(state0)
   // 工作目录也是状态：起点与交接那一刻各取一份，d₀ 与 d(s_k) 照那时的工作目录判。
   const workspace0 = `${dep.dir}-workspace0`
   const workspaceK = `${dep.dir}-workspaceK`
   cpSync(dep.workspace, workspace0, { recursive: true })
   await dep.distractors(join(state, 'distractors'))
+  // 样本要的 omne 设置（例如用户日历）在会话开始前设好；哪一条失败就停，不带着错的环境跑（覆盖规格 V3）。
+  for (const argv of sample.omne_setup ?? []) {
+    const r = dep.d.omne(argv)
+    if (r.status !== 0) throw new Error(`omne ${argv.join(' ')}: ${r.stderr || r.stdout}`)
+  }
+  // 搜索指到本机的桩（覆盖规格 V2）：持有编号部署时才有，现查现设。
+  if (sample.web_search) {
+    const { engine, target } = sample.web_search
+    const run = argv => {
+      const r = dep.d.omne(argv)
+      if (r.status !== 0) throw new Error(`omne ${argv.join(' ')}: ${r.stderr || r.stdout}`)
+      return r.stdout
+    }
+    const row = JSON.parse(run(['asset', 'list', 'web-search', '--json'])).body.items.find(
+      item => item.name === engine,
+    )
+    if (!row?.settingsHolding)
+      throw new Error(`web-search asset ${engine} is not listed with settings`)
+    const login = JSON.parse(readFileSync(join(dep.dir, 'omne-home', 'login.json'), 'utf8'))
+    const selected = {
+      tenant: login.tenantId,
+      asset: { category: 'web-search', name: engine },
+      holding: row.settingsHolding,
+      holdingRef: row.holding,
+    }
+    run(['setting', 'set', engine, 'target', '--value', JSON.stringify(target)])
+    run(['setting', 'set', 'Web', 'searchConfiguration', '--value', JSON.stringify(selected)])
+  }
   // 对话型来源（τ²、ECom-Bench）在并入标注之前没有交代；回放不调模型，开场的字不进任何读数，给一句占位。
   // 前缀与实跑必须有标注者写的第一句。
-  if (!sample.request && opt.mode !== 'replay') throw new Error(`${sample.id}: no request; merge the labels first`)
+  if (!sample.request && opt.mode !== 'replay')
+    throw new Error(`${sample.id}: no request; merge the labels first`)
   const opening = sample.request?.text ?? 'Replay of the gold path.'
   dep.session(opening)
 
@@ -120,6 +165,7 @@ try {
     if (!snapped && (sent > 0 || opt.mode === 'replay')) {
       cpSync(state, stateK, { recursive: true })
       cpSync(dep.workspace, workspaceK, { recursive: true })
+      omneState(stateK)
       snapped = true
     }
     if (!halted && n > 0 && sent >= n) {
@@ -149,6 +195,7 @@ try {
   }
   writeFileSync(join(OUT, 'dialogue.json'), JSON.stringify(turns, null, 1))
   writeFileSync(join(OUT, 'history.txt'), dep.d.history('main'))
+  omneState(state)
   const checks = (dir, workspace) =>
     JSON.parse(
       spawnSync(

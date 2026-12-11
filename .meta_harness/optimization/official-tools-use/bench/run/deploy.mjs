@@ -194,9 +194,36 @@ export async function deploy(
       },
       initialModelSelection: { ...coding.initialModelSelection, name: model },
     }
+    // 搜索可以指到本机的桩（覆盖规格 V2）：SearXNG 不带密钥，打开 allowInsecureHttp 就能走 HTTP。只有样本把搜索指过去时才用到。
+    let insecureSearch = false
+    const ops = local.operator.ops.map(op => {
+      if (op.id !== 'tool-bindings' || op.config?.web?.search === undefined) return op
+      insecureSearch = true
+      return {
+        ...op,
+        config: {
+          ...op.config,
+          web: { ...op.config.web, search: { ...op.config.web.search, allowInsecureHttp: true } },
+        },
+      }
+    })
+    if (!insecureSearch)
+      throw new Error(
+        'local operator layer has no tool-bindings web.search to open for a local search stub',
+      )
+    // 日历只用随发行带的种子数据：外部来源指到本机关着的端口，答复里的日历版本不随外部发布而变（覆盖规格 V3，做法同仓库的 r9 用例）。
+    const closedCalendarSources = Object.fromEntries(
+      [
+        'https://raw.githubusercontent.com',
+        'https://www8.cao.go.jp',
+        'https://www.opm.gov',
+        'https://www.federalregister.gov',
+      ].map(origin => [origin, 'http://127.0.0.1:1']),
+    )
     const layer = {
       ops: [
-        ...local.operator.ops,
+        ...ops,
+        { kind: 'replace', id: 'calendar', config: { sourceTestOrigins: closedCalendarSources } },
         {
           kind: 'replace',
           id: 'agent-adoptions',
