@@ -471,8 +471,10 @@ export class ModelSteps<P, B extends ContentBlock> {
       .catch(() => null)
     if (admitted === null) return 'progress'
     if ('ok' in admitted) {
-      if (admitted.ok.reference === pending.reference)
+      if (admitted.ok.reference === pending.reference) {
         this.acceptance.set(pending.action, 'accepted')
+        await this.host.warmth.keep(pending.reference)
+      }
       return 'progress'
     }
     const { failure } = admitted

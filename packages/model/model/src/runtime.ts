@@ -11,6 +11,7 @@ import type {
   ControlState,
   ModelCallId,
   ModelLiveCalls,
+  ModelRuntime,
   Mutation,
   Reply,
 } from '@omne-harness/model-contract'
@@ -157,6 +158,11 @@ function unavailable(operation: string, stage: string): Reply<never> {
     },
   })
 }
+const warmthOver = <P>(commands: ModelCommands<P>): NonNullable<ModelRuntime<P>['warmth']> => ({
+  keep: input => commands.keepWarm({ ...input, operation: newOperation() }),
+  release: input => commands.releaseWarmth({ ...input, operation: newOperation() }),
+})
+
 export function createModelRuntime<P>(
   dependencies: ModelDependencies<P>,
   configuration: ModelConfiguration,
@@ -280,6 +286,7 @@ export function createModelRuntime<P>(
           return outcome
         },
       },
+      warmth: warmthOver(commands),
       instances: {
         connect: async ({ principal, tenant, reference }) => {
           const resolved = resolveModelInvocationRef(reference, tenant)

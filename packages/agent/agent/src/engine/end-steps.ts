@@ -187,7 +187,10 @@ export class EndSteps<P, B extends ContentBlock> {
   }
 
   async observe(read: LoopRecordRead, view: LoopRecordView): Promise<Step> {
-    if (view.state.kind === 'finished') this.host.ended(view.state.outcome)
+    if (view.state.kind === 'finished') {
+      this.host.ended(view.state.outcome)
+      await this.host.warmth.cool()
+    }
     const open = view.passes.find(pass => pass.point === 'after_terminal' && pass.outcome === null)
     if (open === undefined || view.state.kind !== 'finished') return 'ended'
     if (open.chain.length === 0) return this.unobserved(read, open.call)

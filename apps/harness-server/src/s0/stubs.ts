@@ -544,6 +544,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentRunCancels',
       'agentHostPrincipal',
       'telemetry',
+      'tenantIndependentSettings',
     ],
     phase: 'business',
   },

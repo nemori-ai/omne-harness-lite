@@ -16,6 +16,7 @@ import type {
   LoopMedia,
   LoopNamedCalls,
   AgentClock,
+  CacheWarmth,
   AgentInstanceId,
   AgentJournal,
   AgentJournalEntries,
@@ -98,6 +99,7 @@ export type AgentDependencies<P, B extends ContentBlock> = Readonly<{
   enabledExtensions?: EnabledExtensions<P>
   /** The trusted system extensions of the assembly; an assembly without this port has no system source. */
   systemExtensions?: SystemExtensions<P>
+  warmth?: CacheWarmth<P>
   cards: DecisionCards<P>
   admission: ActionAdmission<P>
   handoff: MessageHandoff<P>

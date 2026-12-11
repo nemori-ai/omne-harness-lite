@@ -91,6 +91,7 @@ import {
 } from './handover.ts'
 import { ResultSteps, toolResultOf } from './result-steps.ts'
 import { ModelSteps } from './model-steps.ts'
+import { WarmthSteps } from './warmth-steps.ts'
 import { PointSteps } from './point-steps.ts'
 import { asideOf, isAskedEnd, owedReminder, type Aside, type OwedReminder } from './reading.ts'
 import { loopAction, loopDetached, loopToolCall, minted } from './requests.ts'
@@ -139,6 +140,7 @@ export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
   | 'compactionInputs'
   | 'received'
   | 'models'
+  | 'warmth'
   | 'adoptions'
   | 'extensions'
   | 'enabledExtensions'
@@ -201,6 +203,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   private readonly points = new PointSteps<P, B>(this)
   private readonly controls = new ControlSteps<P, B>(this)
   readonly ends = new EndSteps<P, B>(this)
+  readonly warmth = new WarmthSteps<P, B>(this)
   readonly batches = new BatchSteps<P, B>(this)
   readonly cards: CardSteps<P, B>
   readonly results = new ResultSteps<P, B>(this)

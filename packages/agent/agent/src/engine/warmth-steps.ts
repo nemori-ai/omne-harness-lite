@@ -1,0 +1,48 @@
+import type { ContentBlock } from '@omne-harness/content-block'
+import type * as M from '@omne-harness/model-contract'
+import { invocationParts } from '../identities.ts'
+import type { LoopDrive } from './drive.ts'
+
+type Wish = Readonly<{ runningMs: number; idleMs: number }>
+
+/** The run keeps one call warm: the one it asked last. The end of the run lets it go, or aims it at the idle span. */
+export class WarmthSteps<P, B extends ContentBlock> {
+  private readonly host: LoopDrive<P, B>
+  private kept: M.ModelCallId | null = null
+  constructor(host: LoopDrive<P, B>) {
+    this.host = host
+  }
+  private async wish(): Promise<Wish | null> {
+    const port = this.host.deps.warmth
+    if (port === undefined || this.host.deps.models.warmth === undefined) return null
+    const read = await port.wish(this.host.access).catch(() => null)
+    return read !== null && 'ok' in read ? read.ok : null
+  }
+  private async aim(call: M.ModelCallId, until: string | null): Promise<void> {
+    const warmth = this.host.deps.models.warmth
+    if (warmth === undefined) return
+    const access = { ...this.host.access, call }
+    const aimed = until === null ? warmth.release(access) : warmth.keep({ ...access, until })
+    await Promise.resolve(aimed).catch(() => undefined)
+  }
+  private async at(span: number): Promise<string | null> {
+    if (span <= 0) return null
+    const now = await this.host.deps.clock.now()
+    return 'ok' in now ? new Date(Date.parse(now.ok) + span).toISOString() : null
+  }
+  async keep(reference: M.ModelInvocationRef): Promise<void> {
+    const wish = await this.wish()
+    if (wish === null || wish.runningMs <= 0) return
+    const { call } = invocationParts(reference, this.host.access.tenant)
+    if (this.kept !== null && this.kept !== call) await this.aim(this.kept, null)
+    this.kept = call
+    await this.aim(call, await this.at(wish.runningMs))
+  }
+  async cool(): Promise<void> {
+    const call = this.kept
+    if (call === null) return
+    this.kept = null
+    const wish = await this.wish()
+    await this.aim(call, wish === null ? null : await this.at(wish.idleMs))
+  }
+}
