@@ -1403,6 +1403,70 @@ it('cleans up after a restart that lost the ledger a result the last process aba
   expect(await w.tryAdmit('second')).toMatchObject({ ok: { call: callOf('second') } })
 })
 
+it('looks up the cost of a keep-alive too, and the call is let go only once it has one (C14, C24)', async () => {
+  const asked: string[] = []
+  const w = world({
+    limits: { ...LIMITS, delaysMs: [5, 5, 5] },
+    answer: [{ kind: 'response', request: 'gen-push-1' }, ...ANSWER.slice(0, 2)],
+    lookup: input => {
+      asked.push(String(input.dispatch))
+      return Promise.resolve({
+        kind: 'found' as const,
+        cost: [
+          {
+            state: 'known' as const,
+            lexeme: '0.0000916',
+            unit: 'openrouter-credit',
+            source: 'billable' as const,
+          },
+        ],
+        place: 'openrouter',
+      })
+    },
+  })
+  await w.services()
+  let made = false
+  w.hooks.loadRecovery = settled => (settled && !made ? 'unavailable' : 'pass')
+  await w.load()
+  await w.register(scriptedReceiver().receiver)
+  await w.admit('one', { until: '2999-01-01T00:00:00.000Z' })
+  const call = w.access('one')
+  await until(async () => {
+    const recovery = await w.raw.loadRecovery(call)
+    return 'ok' in recovery && recovery.ok.state.phase === 'settled'
+  }, 'the call to settle')
+  const recovery = unbox(await w.raw.loadRecovery(call))
+  if (recovery.execution === null) throw new Error('the call has no execution')
+  const kept = unbox(decodeDispatchId('mdisp_kept'))
+  unbox(
+    await w.raw.prepareDispatch({
+      ...recovery.execution,
+      expected: recovery.state.revision,
+      operation: op('warm-dispatch'),
+      dispatch: kept,
+      supplier: request.suppliers[0]!,
+      policyDecision: null,
+      keepAlive: true,
+    }),
+  )
+  unbox(
+    await w.raw.recordSend({
+      ...recovery.execution,
+      expected: unbox(await w.raw.loadRecovery(call)).state.revision,
+      operation: op('warm-send'),
+      dispatch: kept,
+      state: 'started',
+    }),
+  )
+  made = true
+
+  await until(
+    async () => (await w.dispatches('one')).every(record => record.account?.receipt === 'late'),
+    'the cost of every dispatch, the keep-alive among them',
+  )
+  expect(asked).toContain(String(kept))
+})
+
 it('looks a cost the stream did not carry up again on later wakes, and records it late once found (C14)', async () => {
   const answers: CostLookupAnswer[] = [
     { kind: 'missed' },
