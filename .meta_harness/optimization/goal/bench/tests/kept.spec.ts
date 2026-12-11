@@ -79,7 +79,7 @@ describe('the comparison the default scheme was settled on', () => {
       decide: unkept,
       cache: fileCache([kept('r3-judge-vs-v0-heldout')]),
     })
-    const report = reportOf('r3-judge-vs-v0-heldout', ['heldout'], DEFAULT_JUDGE_CONFIG, run)
+    const report = reportOf('r3-judge-vs-v0-heldout', DEFAULT_JUDGE_CONFIG, 'heldout', run)
     expect(report.gates).toEqual(r3Compare.candidate.gates)
     expect(report.ranking).toEqual(r3Compare.candidate.ranking)
     expect(report.falseSettled).toEqual(r3Compare.candidate.falseSettled)
