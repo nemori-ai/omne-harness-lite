@@ -129,26 +129,58 @@ describe('spend remains an observed fact', () => {
 })
 
 describe('the CLI execution loop', () => {
-  it.each(['unknown', 'error', 'budget'] as const)(
-    'saves partial results and stops spending after %s',
+  it('saves partial results and stops at the budget', async () => {
+    const { executeCells } = await import('./execute.ts')
+    let calls = 0
+    const saved: number[] = []
+    const result = await executeCells(
+      cells,
+      empty,
+      0.05,
+      async () => {
+        calls += 1
+        return { measured: green, turns }
+      },
+      rows => saved.push(rows.length),
+    )
+    expect(calls).toBe(1)
+    expect(saved).toEqual([1, 2, 3, 4])
+    expect(result.slice(1).map(row => row.state)).toEqual(['not-run', 'not-run', 'not-run'])
+    expect(result.slice(1).map(row => row.reasons)).toEqual([['budget'], ['budget'], ['budget']])
+    expect(() => recordBaseline(cells, models, empty, cells, result, '2026-11-23')).toThrow()
+  })
+
+  // A cell the upstream left without a cost is charged the dearest cell so far: the run goes on and the cells
+  // after it are still measured, and the budget takes the worst it has seen rather than nothing.
+  it.each(['unknown', 'error'] as const)(
+    'runs the cells after one the upstream left %s, and charges it the dearest so far',
     async mode => {
       const { executeCells } = await import('./execute.ts')
       let calls = 0
-      const saved: number[] = []
+      // Each cell costs 0.03; the budget fits three charges, so the fourth cell is past it only if the cell
+      // the upstream left without a cost was charged the dearest so far.
       const result = await executeCells(
         cells,
         empty,
-        0.05,
+        0.09,
         async () => {
           calls += 1
-          if (mode === 'error') throw new Error('incomplete turn')
-          return { measured: mode === 'unknown' ? { ...green, costUsd: null } : green, turns }
+          if (calls === 1) return { measured: green, turns }
+          if (calls === 2) {
+            if (mode === 'error') throw new Error('incomplete turn')
+            return { measured: { ...green, costUsd: null }, turns }
+          }
+          return { measured: green, turns }
         },
-        rows => saved.push(rows.length),
+        () => {},
       )
-      expect(calls).toBe(1)
-      expect(saved).toEqual([1, 2, 3, 4])
-      expect(result.slice(1).map(row => row.state)).toEqual(['not-run', 'not-run', 'not-run'])
+      expect(calls).toBe(3)
+      expect(result.map(row => row.state)).toEqual([
+        'green',
+        mode === 'error' ? 'error' : 'red',
+        'green',
+        'not-run',
+      ])
       expect(() => recordBaseline(cells, models, empty, cells, result, '2026-11-23')).toThrow()
     },
   )
