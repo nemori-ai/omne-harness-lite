@@ -37,7 +37,9 @@ const said = (id: string): TransportFact[] => {
 }
 
 /** One keep-alive of a call whose result was taken over, with the wish let go just before the `at`-th command the product gives while it makes it. */
-async function raced(at: number | null) {
+type Other = 'let-go' | 're-aim' | 'take-over'
+
+async function raced(at: number | null, other: Other = 'let-go') {
   const seen: string[] = []
   let armed = false
   let letGo: (() => Promise<unknown>) | null = null
@@ -57,7 +59,19 @@ async function raced(at: number | null) {
         },
       ]
     })
-    letGo = () => commands.releaseWarmth({ ...f.admit, operation: op('let-go') })
+    const others: Record<Other, () => Promise<unknown>> = {
+      'let-go': () => commands.releaseWarmth({ ...f.admit, operation: op('let-go') }),
+      're-aim': () =>
+        commands.keepWarm({ ...f.admit, operation: op('re-aim'), until: '2026-10-19T03:00:00Z' }),
+      'take-over': () =>
+        commands.claim({
+          ...f.admit,
+          operation: op('claim-other'),
+          instance: instance('other'),
+          continuity: proof(f.admit.call),
+        }),
+    }
+    letGo = others[other]
     return Object.fromEntries(wrapped) as Commands
   })
   try {
@@ -101,22 +115,38 @@ async function raced(at: number | null) {
   }
 }
 
-it('ends every keep-alive it began and lets the material go after it, wherever the wish is let go while it is made', async () => {
+/** Every place a write of another party can fall while one keep-alive is made, and what each walk left. */
+async function walked(other: Other): Promise<readonly string[]> {
   const plain = await raced(null)
   expect(plain.kept.map(record => record.terminal?.kind ?? null)).toEqual(['completed'])
   expect(plain.seen.length).toBeGreaterThan(8)
   const walks: string[] = []
   for (let at = 0; at < plain.seen.length; at += 1) {
-    const walk = await raced(at)
+    const walk = await raced(at, other)
     const unended = walk.kept.filter(record => record.terminal === null).length
-    const sentAndLost = walk.kept.filter(
+    const lost = walk.kept.filter(
       record => record.send === 'started' && record.terminal?.kind !== 'completed',
     ).length
     walks.push(
-      `${String(at)} ${plain.seen[at] ?? '?'}: ${String(unended)} unended, ${String(sentAndLost)} sent and lost, cleanup ${walk.cleanup}`,
+      `${String(at)} ${plain.seen[at] ?? '?'}: ${String(unended)} unended, ${String(lost)} sent and lost, cleanup ${walk.cleanup}`,
     )
   }
+  return walks
+}
+
+const WHOLE = ': 0 unended, 0 sent and lost, cleanup released'
+
+it('ends every keep-alive it began and lets the material go after it, wherever the wish is let go while it is made', async () => {
+  expect((await walked('let-go')).filter(walk => !walk.endsWith(WHOLE))).toEqual([])
+}, 120_000)
+
+it('loses no keep-alive it sent to a wish aimed anew while it is made', async () => {
+  expect((await walked('re-aim')).filter(walk => !walk.endsWith(WHOLE))).toEqual([])
+}, 120_000)
+
+it('leaves no keep-alive unended and no material held when another execution takes the call while it is made', async () => {
+  const walks = await walked('take-over')
   expect(
-    walks.filter(walk => !walk.endsWith(': 0 unended, 0 sent and lost, cleanup released')),
+    walks.filter(walk => !/: 0 unended, [01] sent and lost, cleanup released$/u.test(walk)),
   ).toEqual([])
 }, 120_000)
