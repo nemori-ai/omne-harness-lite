@@ -40,6 +40,8 @@ const { values: opt } = parseArgs({
     attendance: { type: 'string', default: 'attended' },
     'user-model': { type: 'string', default: 'openai/gpt-6.1-sol' },
     'max-turns': { type: 'string', default: '8' },
+    // 推理档位：型号组都开 high（方法论文 3.2 的型号护栏）；不给就用型号的缺省档
+    effort: { type: 'string' },
   },
 })
 const OUT = resolve(opt.out)
@@ -90,6 +92,19 @@ try {
   const workspaceK = `${dep.dir}-workspaceK`
   cpSync(dep.workspace, workspace0, { recursive: true })
   await dep.distractors(join(state, 'distractors'))
+  if (opt.effort !== undefined) {
+    const value = JSON.stringify({ [opt.model]: opt.effort })
+    const r = dep.d.omne([
+      'setting',
+      'set',
+      'openrouter',
+      'model-reasoning-efforts',
+      '--value',
+      value,
+    ])
+    if (r.status !== 0)
+      throw new Error(`effort ${opt.effort} for ${opt.model}: ${r.stderr || r.stdout}`)
+  }
   // 样本要的 omne 设置（例如用户日历）在会话开始前设好；哪一条失败就停，不带着错的环境跑（覆盖规格 V3）。
   for (const argv of sample.omne_setup ?? []) {
     const r = dep.d.omne(argv)

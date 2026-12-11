@@ -3,6 +3,7 @@
 每个世界在自己的 venv（~/.cache/otu/venvs/<世界>）里跑 label_inputs、mech_gold 与 prune_gold；
 金标准不是业务动作的世界（写文件、补丁、脚本）留给标注者写路径，这里只出输入。
 
+可以接着跑：某个世界的标注输入已经覆盖它的全部样本就不再做；某一步的输出已经覆盖全部样本、且来自同一个输入，也不再做。
 用法：python3 -I prepare_domain.py <领域> <挑选结果.jsonl> <输出目录> [每批条数，缺省 20]
 写出：<输出目录>/samples.jsonl（挑中的样本）、samples.ready.jsonl（带金标准的）、inputs-<世界>.jsonl、
 world-<世界>.json、workspaces/、batch-<n>.json、batch-qa.json（随机两成）。
@@ -27,21 +28,46 @@ def run(world, script, *args):
     return done.stdout.strip().splitlines()[-1] if done.stdout.strip() else ""
 
 
+def ids_in(path):
+    if not path.exists():
+        return set()
+    return {json.loads(l)["id"] for l in path.read_text(encoding="utf-8").splitlines() if l.strip()}
+
+
+def done(output, source, ids):
+    """output 已覆盖 ids，且比它的输入新：上一次跑完了这一步。"""
+    return output.exists() and ids <= ids_in(output) and output.stat().st_mtime >= source.stat().st_mtime
+
+
 def main():
     domain, selection, out = sys.argv[1], pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
     size = int(sys.argv[4]) if len(sys.argv) > 4 else 20
     out.mkdir(parents=True, exist_ok=True)
     rows = [json.loads(l) for l in selection.read_text(encoding="utf-8").splitlines() if l.strip()]
     rows = [r for r in rows if r["domain"] == domain]
-    (out / "samples.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    text = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+    selection_file = out / "samples.jsonl"
+    if not selection_file.exists() or selection_file.read_text(encoding="utf-8") != text:
+        selection_file.write_text(text, encoding="utf-8")  # 挑选变了才重写，接着跑时不让后面各步失效
     worlds = sorted({r["world"]["name"] for r in rows})
-    current = out / "samples.jsonl"
+    every = {r["id"] for r in rows}
+    current = selection_file
     for world in worlds:
-        print(world, run(world, "label_inputs.py", world, out / "samples.jsonl", out))
+        own = {r["id"] for r in rows if r["world"]["name"] == world}
+        if done(out / f"inputs-{world}.jsonl", selection_file, own):
+            print(world, "label_inputs: already done")
+        else:
+            print(world, run(world, "label_inputs.py", world, selection_file, out))
         mech = out / f"samples.mech-{world}.jsonl"
-        print(world, run(world, "mech_gold.py", world, current, mech))
+        if done(mech, current, every):
+            print(world, "mech_gold: already done")
+        else:
+            print(world, run(world, "mech_gold.py", world, current, mech))
         pruned = out / f"samples.pruned-{world}.jsonl"
-        print(world, run(world, "prune_gold.py", world, mech, pruned))
+        if done(pruned, mech, every):
+            print(world, "prune_gold: already done")
+        else:
+            print(world, run(world, "prune_gold.py", world, mech, pruned))
         current = pruned
     ready = [json.loads(l) for l in current.read_text(encoding="utf-8").splitlines() if l.strip()]
     (out / "samples.ready.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in ready), encoding="utf-8")
