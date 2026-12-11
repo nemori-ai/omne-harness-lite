@@ -25,7 +25,6 @@ export type Mark = Readonly<{
   up(): Promise<void>
   look(look: Look): void
   follow(bounds: Rect, covering: readonly Rect[]): void
-  /** Draw where the page pointed, in fractions of the target, with the words it called the place. */
   point(at: Spot, words: string): void
   down(): void
 }>
@@ -90,7 +89,6 @@ type Hub = {
   loading: Promise<WindowBackend | undefined> | undefined
 }
 
-/** The most of the agent's own words a pointing mark carries: a label, not a sentence the person must read. */
 const POINT_WORDS = 40
 
 const json = (status: number, body: unknown): Response =>
@@ -388,16 +386,11 @@ const lendOf = (id: string): Lend => ({
   waiting: undefined,
 })
 
-/** A fraction of the target's width or height: anything else, and the page is not naming a place in it. */
 const fraction = (value: unknown): number | undefined =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : undefined
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+    ? value
+    : undefined
 
-/**
- * The page points at a place in the target, so the person can see which one the agent means.
- *
- * A place outside the target, or words that are no words, are refused rather than drawn somewhere else: a mark
- * in the wrong place would point the person at the wrong thing, which is worse than no mark.
- */
 async function point(hub: Hub, lend: string, request: Request): Promise<Response> {
   const body = await bodyOf(request)
   const [x, y] = [fraction(body['x']), fraction(body['y'])]

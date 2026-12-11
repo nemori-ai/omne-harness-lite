@@ -104,7 +104,6 @@ export type Whole = Readonly<{
     bounds: Region | undefined
     covering: readonly Region[]
     look: 'watching' | 'paused'
-    /** Where the page pointed inside this window, in fractions of it, and what it called it. */
     point?: Readonly<{ x: number; y: number; words: string }>
   }>[]
 }>
@@ -123,7 +122,6 @@ export type LayerView = Readonly<{
     rect: Region
     covered: readonly Region[]
     look: 'watching' | 'paused'
-    /** Where the page pointed inside this window, in this layer's pixels, and what it called it. */
     point: Readonly<{ x: number; y: number; words: string }> | null
   }>[]
 }>
@@ -180,7 +178,6 @@ export function layerView(whole: Whole, screen: Region): LayerView {
           rect,
           covered: covering.map(each => within(each, screen)),
           look,
-          // The place is a fraction of the window, so it rides along when the window moves or is resized.
           point:
             point === undefined
               ? null

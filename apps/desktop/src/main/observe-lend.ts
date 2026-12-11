@@ -42,7 +42,6 @@ export type ObserveEvent =
   | Readonly<{ kind: 'permission-gone' }>
   | Readonly<{ kind: 'page-gone' }>
 
-/** A place in the target, in fractions of its width and height from the top left corner. */
 export type Spot = Readonly<{ x: number; y: number }>
 
 export type Effect =
@@ -219,12 +218,6 @@ function wantsFrame(registry: Registry, lend: string, state: Held): Stepped {
   ])
 }
 
-/**
- * The page points at a place in the target, so the person can see which one it means.
- *
- * Only while it is being watched: a lend the person paused is one they said not to look at, and drawing on
- * their screen over it would be looking in the other direction. The mark is the host's; the page cannot draw.
- */
 function pointing(registry: Registry, state: Held, event: On<'page-points'>): Stepped {
   if (!live(state)) return absent(registry, state)
   if (state.kind === 'choosing') return answered(registry, { kind: 'not-started' })

@@ -32,9 +32,7 @@ const POINTER = 14
 const TAG_INSET = 12
 /** The room a tag needs over its window to sit on the frame's top edge; with less it sits just inside. */
 const TAG_ROOM = 40
-/** The ring drawn where the agent pointed, and how far its words sit from it. */
 const RING = 22
-const RING_WORDS = 10
 
 const post = (what: string, body?: unknown) =>
   fetch(`${HOST}/${what}?ticket=${encodeURIComponent(ticket)}`, {
@@ -93,13 +91,6 @@ function Picking({ app, pick }: Readonly<{ app: string; pick: NonNullable<View['
   )
 }
 
-/**
- * Where the agent pointed, inside a window it is watching: the same ink frame the host draws around a watched
- * window, small, around the place, with the words the agent called it.
- *
- * It is the host's mark, like the window's frame: the page cannot draw it anywhere else, it takes no pointer,
- * and it leaves on its own. The person sees it over their own window, so it says as little as it can.
- */
 function Pointing({ at }: Readonly<{ at: Pointed }>) {
   const rect = useMemo(
     () => ({ x: at.x - RING, y: at.y - RING, width: RING * 2, height: RING * 2 }),
