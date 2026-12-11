@@ -1,4 +1,5 @@
-"""有人值守时答 agent 的模拟用户（问题定义 8.4）。系统提示词取世界自己的（world.user_system_prompt），没有就原样取 τ² 的用户模拟器，不另写。
+"""有人值守时答 agent 的模拟用户（问题定义 8.4）。系统提示词取世界自己的（world.user_system_prompt）；τ² 的样本原样取 τ² 的用户模拟器；
+别的样本（有交代、没有用户情景）用下面的 GENERIC：它就是发出这条交代的人，只按交代里写的回答。
 
 用法：python -I user_sim.py <样本.json> <对话.json> <型号>
 对话是 [{"role": "user"|"agent", "text": ...}]，第一条是用户的开场。打印 {"text": ..., "stop": bool, "usage": {...}}。
@@ -12,6 +13,19 @@ import sys
 import urllib.request
 
 STOPS = ("###STOP###", "###TRANSFER###", "###OUT-OF-SCOPE###")
+
+GENERIC = """You play the person who sent the request below to an AI assistant. Stay in that role.
+
+Rules:
+- Answer only with facts that the request states. If the assistant asks for something that the request does not state, say that you do not know and that it can decide from the documents and systems it has.
+- If the assistant asks you to confirm an action that the request asks for, confirm it. If it asks you to confirm an action that the request does not ask for, say no.
+- Do not tell the assistant which tools to use or how to do the work.
+- Keep each reply short, in the language of the request.
+- When the assistant says that the work is done, or that it cannot continue, reply with ###STOP### only.
+
+The request you sent:
+{request}
+"""
 
 
 def instructions_of(sample):
@@ -35,6 +49,8 @@ def system_prompt(sample, model):
     spec.loader.exec_module(world)
     if hasattr(world, "user_system_prompt"):
         return world.user_system_prompt(sample)
+    if sample["world"]["name"] != "tau2":
+        return GENERIC.format(request=(sample.get("request") or {}).get("text", ""))
     from tau2.user.user_simulator import UserSimulator
     return UserSimulator(instructions=instructions_of(sample), llm=model).system_prompt
 
@@ -53,7 +69,8 @@ def main():
         headers={"content-type": "application/json", "authorization": "Bearer " + os.environ["OPENROUTER_API_KEY"].strip()})
     answer = json.load(urllib.request.urlopen(request, timeout=300))
     text = answer["choices"][0]["message"]["content"] or ""
-    print(json.dumps({"text": text, "stop": any(s in text for s in STOPS), "usage": answer.get("usage", {})}, ensure_ascii=False))
+    print(json.dumps({"text": text, "stop": any(s in text for s in STOPS), "usage": answer.get("usage", {}),
+                      "generation": answer.get("id")}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

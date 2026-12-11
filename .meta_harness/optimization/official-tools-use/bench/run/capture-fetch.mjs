@@ -37,6 +37,8 @@ if (file !== undefined && typeof original === 'function') {
           url: href,
           part: 'response',
           status: answered.status,
+          // 生成编号：走 /messages 的答复正文里只有 msg_ 编号，记账要靠答复头里的（bench/run/costs.py）
+          generation: answered.headers.get('x-generation-id'),
           body: text,
         }),
       () =>
