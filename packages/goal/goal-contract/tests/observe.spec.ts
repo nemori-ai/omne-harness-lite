@@ -298,16 +298,17 @@ describe('what a goal says when a round does not simply end', () => {
     if (achieved.kind !== 'next') throw new Error(achieved.kind)
     expect(priorPeriodNote(achieved.record)).toBeNull()
 
+    const stalledState = {
+      status: 'settled',
+      attendance: 'unattended',
+      generation: 1,
+      revision: 1,
+      rounds: 4,
+      outcome: { kind: 'stalled' },
+    } as const satisfies Extract<SetGoalState, { status: 'settled' }>
     const stalledRecord: GoalRecord = {
       ...going.record,
-      state: {
-        status: 'settled',
-        attendance: 'unattended',
-        generation: 1,
-        revision: 1,
-        rounds: 4,
-        outcome: { kind: 'stalled' },
-      },
+      state: stalledState,
       progress: {
         ...NO_PROGRESS,
         obstacle: { what: 'CHANGELOG 权限只读', tried: ['call-write-1'], exit: null },
@@ -326,14 +327,14 @@ describe('what a goal says when a round does not simply end', () => {
     expect(
       priorPeriodNote({
         ...stalledRecord,
-        state: { ...stalledRecord.state, outcome: { kind: 'cancelled' } },
+        state: { ...stalledState, outcome: { kind: 'cancelled' } },
       }),
     ).toBeNull()
     expect(
       priorPeriodNote({
         ...stalledRecord,
         state: {
-          ...stalledRecord.state,
+          ...stalledState,
           outcome: { kind: 'exit', exit: 'X1', counts: 'failure' },
         },
         progress: NO_PROGRESS,
