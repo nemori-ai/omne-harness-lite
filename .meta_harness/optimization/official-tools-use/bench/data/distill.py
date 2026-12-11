@@ -384,15 +384,18 @@ def assign_splits(records, pairs):
 
 
 def unweb(run_sample, result, generated):
-    """web_docs 的变体：跑题脚本开跑前把交代与金标准里的 {WEB} 换成这次本机站点的地址再存 sample.json，
+    """挂了本机站点的变体：跑题脚本开跑前把交代与金标准里的 {WEB} 换成这次本机站点的地址再存 sample.json，
     内容就和生成的样本对不上。换回去：地址取 result.json 的 webBase；旧的运行没记，就拿生成的交代对齐着找出来。"""
-    if not generated.get("web_docs"):
+    # 认的是生成的样本里有没有 {WEB}，不是哪个字段触发了替换：哪个旋钮挂了本机站点（web_docs、web_pages……）
+    # 是跑题脚本的事，这里照抄一份清单，下一个旋钮来了就又漏（web_many 就漏过一次）
+    if "{WEB}" not in json.dumps(generated, ensure_ascii=False):
         return run_sample
     base = result.get("webBase")
     if base is None:
-        head = ((generated.get("request") or {}).get("text") or "").split("{WEB}")[0]
-        text = (run_sample.get("request") or {}).get("text") or ""
-        found = re.match(re.escape(head) + r"(http://127\.0\.0\.1:\d+)", text)
+        got = json.dumps(run_sample, ensure_ascii=False)
+        pieces = json.dumps(generated, ensure_ascii=False).split("{WEB}")
+        found = re.match(re.escape(pieces[0]) + r"(http://127\.0\.0\.1:\d+)", got) if pieces[0] and got.startswith(pieces[0][:40]) else None
+        found = found or re.search(r"(http://127\.0\.0\.1:\d+)" + re.escape(pieces[1][:40]), got)
         if not found:
             return run_sample
         base = found.group(1)
