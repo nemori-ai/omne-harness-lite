@@ -246,6 +246,7 @@
 - `WireRelation` · `cache-account.d.ts`
 - `accountUndelivered` · `cost-lookup.d.ts`
 - `applyModelStreamDelta` · `model-stream-values.d.ts`
+- `askedDispatches` · `cost-lookup.d.ts`
 - `assembledContent` · `profile.d.ts`
 - `chainOf` · `cache-account.d.ts`
 - `chatNeedOf` · `profile.d.ts`
@@ -1427,6 +1428,9 @@ export type ModelConsumerOwnerDeclaration = Readonly<{
 ```ts
 import type { DispatchRecord } from './call-surface.ts';
 export type CostLookupState = 'not-needed' | 'pending' | 'found' | 'not-found' | 'no-request-id';
+export declare function askedDispatches<T extends Readonly<{
+    keepAlive?: true;
+}>>(records: readonly T[]): readonly T[];
 export declare function accountUndelivered(record: DispatchRecord): boolean;
 export declare function costLookupOf(record: DispatchRecord): CostLookupState;
 ```
@@ -1827,7 +1831,7 @@ export type * from './result.ts';
 export { faultIsTransient } from './result.ts';
 export { faultProblem } from './fault-shape.ts';
 export { profileProblems } from './profile-problems.ts';
-export { accountUndelivered, costLookupOf, type CostLookupState } from './cost-lookup.ts';
+export { accountUndelivered, askedDispatches, costLookupOf, type CostLookupState, } from './cost-lookup.ts';
 export { dispatchSend } from './dispatch-facts.ts';
 export type * from './result-delivery-values.ts';
 export type * from './result-delivery.ts';

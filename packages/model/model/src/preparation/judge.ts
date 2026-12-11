@@ -1,3 +1,4 @@
+import { askedDispatches } from '@omne-harness/model-contract'
 import type { CallAccount } from '@omne-harness/call-account'
 import { messageIdEquals, type Message, type MessageId } from '@omne-harness/message'
 import type {
@@ -34,13 +35,12 @@ type Settled =
 
 const DECIMAL = /^(0|[1-9][0-9]*)$/u
 
-/** A keep-alive carries no answer of this call: what the meter reads of a call is what it asked for. */
 function hasAccount(record: DispatchRecord): record is Accounted {
-  return record.account !== null && record.keepAlive !== true
+  return record.account !== null
 }
 
 function settledOf(records: readonly DispatchRecord[]): Settled {
-  const accounted = records.filter(hasAccount)
+  const accounted = askedDispatches(records).filter(hasAccount)
   const [only, second] = accounted
   if (only === undefined) return { kind: 'none' }
   if (second !== undefined) return { kind: 'ambiguous' }

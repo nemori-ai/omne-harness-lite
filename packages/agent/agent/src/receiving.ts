@@ -8,6 +8,7 @@ import type {
 } from '@omne-harness/agent-contract'
 import { decodeAgentOperationId } from '@omne-harness/agent-contract'
 import {
+  askedDispatches,
   judgeModelDelivery,
   resolveModelInvocationRef,
   type DispatchRecord,
@@ -138,7 +139,7 @@ function receptionLoad<P>(
 /** A result accounts for the dispatches this call asked for; a keep-alive is Model's own and comes on its own. */
 function accountable(made: readonly DispatchRecord[], delivery: ModelDelivery) {
   const ids = new Set(made.map(value => value.dispatch))
-  const asked = made.filter(value => value.keepAlive !== true).length
+  const asked = askedDispatches(made).length
   if (
     delivery.kind === 'result' &&
     (delivery.accounts.length !== asked || delivery.accounts.some(item => !ids.has(item.dispatch)))
