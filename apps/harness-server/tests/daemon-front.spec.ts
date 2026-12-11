@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import type { Server } from 'node:http'
+import type { IncomingHttpHeaders, Server } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
@@ -25,13 +25,16 @@ let root = ''
 function workerAt(
   root: string,
   slot: number,
-  answer: (body: string) => { status: number; text: string; owner?: string },
+  answer: (
+    body: string,
+    headers: IncomingHttpHeaders,
+  ) => { status: number; text: string; owner?: string },
 ) {
   const server = createServer((incoming, outgoing) => {
     let body = ''
     incoming.setEncoding('utf8').on('data', chunk => (body += chunk))
     incoming.once('end', () => {
-      const said = answer(body)
+      const said = answer(body, incoming.headers)
       const headers: Record<string, string> = {}
       if (said.owner !== undefined) headers['x-omne-unit-owner'] = said.owner
       outgoing.writeHead(said.status, headers)
@@ -848,13 +851,18 @@ describe('the front door and the calls of a tenant that name no session', () => 
   const T1 = tenantOf('acc_znvan1y6t8hz4rr91pmkan1cx4')
   const T2 = tenantOf('acc_1agv4vfym4e07zx6k6nt7md0nr')
   const routes = [{ address: 'session/v1/send-input', field: 'session' }]
-  const call = (url: string, tenant: object) =>
-    fetch(`${url}/api/settings/v1/read`, { method: 'POST', body: JSON.stringify({ tenant }) })
+  const call = (url: string, tenant: object, headers: Record<string, string> = {}) =>
+    fetch(`${url}/api/settings/v1/read`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ tenant }),
+    })
   const send = (url: string, session: string) =>
     fetch(`${url}/api/session/v1/send-input`, { method: 'POST', body: JSON.stringify({ session }) })
 
   /** Workers that gate tenant calls the way the unit gate does: the ledger names one holder per tenant, a worker that is
-   *  not it answers 409 with the holder, and a worker asked about a tenant nobody holds claims it. */
+   *  not it answers 409 with the holder, and takes the tenant only when nobody holds it, or when it is told the owner is
+   *  gone and the ledger sees no connection of that owner. */
   async function gated(
     up: readonly number[],
     options: Readonly<{
@@ -868,14 +876,18 @@ describe('the front door and the calls of a tenant that name no session', () => 
     const said: string[] = []
     const written: Record<string, unknown>[] = []
     const ledger = new Map<string, string>()
+    const connected = new Set(three.map(({ slot }) => `worker-${String(slot)}`))
     for (const { slot } of three)
-      await workerAt(root, slot, body => {
+      await workerAt(root, slot, (body, headers) => {
         const name = `worker-${String(slot)}`
         const asked = JSON.parse(body) as { tenant?: { account: string }; session?: string }
-        seen.push(`${name}:${asked.tenant?.account.slice(-4) ?? asked.session ?? ''}`)
+        const gone = headers['x-omne-unit-owner-gone'] === undefined ? '' : ':gone'
+        seen.push(`${name}:${asked.tenant?.account.slice(-4) ?? asked.session ?? ''}${gone}`)
         if (asked.tenant === undefined) return { status: 200, text: `served by ${name}` }
         if (ring) return { status: 409, owner: `worker-${String((slot % 3) + 1)}`, text: '' }
-        const holder = ledger.get(asked.tenant.account) ?? name
+        const kept = ledger.get(asked.tenant.account)
+        const takes = kept === undefined || (gone !== '' && !connected.has(kept))
+        const holder = takes ? name : kept
         ledger.set(asked.tenant.account, holder)
         return holder === name
           ? { status: 200, text: `served by ${name}` }
@@ -897,7 +909,7 @@ describe('the front door and the calls of a tenant that name no session', () => 
       )
     for (const { slot } of three) tell(slot)
     const { url } = await door(front)
-    return { front, url, seen, said, written, ledger, live, tell }
+    return { front, url, seen, said, written, ledger, connected, live, tell }
   }
   const servedBy = async (answer: Promise<Response>): Promise<number> => {
     const got = await answer
@@ -920,14 +932,14 @@ describe('the front door and the calls of a tenant that name no session', () => 
   })
 
   it('forgets only the hints that name the slot that fell: the tenant of another slot goes on where it was', async () => {
-    const { front, url, seen, ledger, live } = await gated([1, 2, 3])
+    const { front, url, seen, ledger, connected, live } = await gated([1, 2, 3])
     ledger.set(T1.account, 'worker-1')
     ledger.set(T2.account, 'worker-2')
     expect(await servedBy(call(url, T1))).toBe(1)
     expect(await servedBy(call(url, T2))).toBe(2)
     live.delete(1)
     front.fell(1)
-    ledger.delete(T1.account)
+    connected.delete('worker-1')
     seen.length = 0
     expect(await servedBy(call(url, T2))).toBe(2)
     expect(seen).toEqual(['worker-2:d0nr'])
@@ -957,28 +969,46 @@ describe('the front door and the calls of a tenant that name no session', () => 
     expect(await again.text()).not.toContain('paused')
   })
 
-  it('does not wait for the slot that held a tenant to come back: the next call goes to a worker that runs', async () => {
-    const { front, url, seen, ledger, live } = await gated([1, 2, 3])
+  it('does not wait for the slot that held a tenant to come back: a worker that runs is told the owner is gone, takes the tenant, and the next call goes straight to it', async () => {
+    const { front, url, seen, connected, live } = await gated([1, 2, 3], {
+      returning: { everyMs: 5000, withinMs: 30_000 },
+    })
     const holder = await servedBy(call(url, T1))
     live.delete(holder)
     front.fell(holder)
-    ledger.delete(T1.account)
+    connected.delete(`worker-${String(holder)}`)
     seen.length = 0
     const began = Date.now()
     const next = await servedBy(call(url, T1))
     expect(next).not.toBe(holder)
-    expect(Date.now() - began).toBeLessThan(150)
+    expect(Date.now() - began).toBeLessThan(1000)
     expect(seen.filter(each => each.startsWith(`worker-${String(holder)}`))).toEqual([])
+    expect(seen.filter(each => each.endsWith(':gone'))).toEqual([
+      `worker-${String(next)}:1cx4:gone`,
+    ])
+    expect(seen.at(-1)).toBe(`worker-${String(next)}:1cx4:gone`)
+    seen.length = 0
+    expect(await servedBy(call(url, T1))).toBe(next)
+    expect(seen).toEqual([`worker-${String(next)}:1cx4`])
   })
 
-  it('asks again after a beat when the holder a worker names does not run, and serves once a worker that runs holds the tenant', async () => {
-    const { url, seen, said, ledger } = await gated([1, 2], {
+  it('drops the word that an owner is gone when a client sends it: only the daemon says so', async () => {
+    const { url, seen, ledger, connected } = await gated([1, 2, 3])
+    ledger.set(T1.account, 'worker-3')
+    connected.delete('worker-3')
+    expect(await servedBy(call(url, T1, { 'x-omne-unit-owner-gone': '1' }))).toBe(3)
+    expect(seen.filter(each => each.endsWith(':gone'))).toEqual([])
+  })
+
+  it('asks again after a beat while the ledger still sees the owner that does not run, and serves once a worker could take the tenant', async () => {
+    const { url, seen, said, ledger, connected } = await gated([1, 2], {
       returning: { everyMs: 20, withinMs: 2000 },
     })
     ledger.set(T1.account, 'worker-3')
     const waiting = servedBy(call(url, T1))
-    await vi.waitFor(() => expect(seen.length).toBeGreaterThanOrEqual(3))
-    ledger.delete(T1.account)
+    await vi.waitFor(() => expect(seen.length).toBeGreaterThanOrEqual(4))
+    expect(seen.slice(1).every(each => each.endsWith(':gone'))).toBe(true)
+    connected.delete('worker-3')
     expect([1, 2]).toContain(await waiting)
     expect(said.some(line => line.includes('worker-3'))).toBe(true)
     expect(seen.filter(each => each.startsWith('worker-3'))).toEqual([])
@@ -988,7 +1018,8 @@ describe('the front door and the calls of a tenant that name no session', () => 
     const { url, seen, ledger } = await gated([1, 2], { returning: { everyMs: 10, withinMs: 60 } })
     ledger.set(T1.account, 'worker-3')
     expect((await call(url, T1)).status).toBe(503)
-    expect(seen).toHaveLength(7)
+    expect(seen).toHaveLength(8)
+    expect(seen.slice(1).every(each => each.endsWith(':gone'))).toBe(true)
   })
 
   it('follows the holder twice at most, then hands the answer of the last worker on', async () => {

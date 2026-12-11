@@ -58,14 +58,18 @@ function tenantJsonText(value: unknown): string | undefined {
 
 type Headers = Readonly<Record<string, string | string[] | undefined>>
 
-function parsedOf(body: unknown): unknown {
-  if (!Buffer.isBuffer(body)) return body
+export const OWNER_GONE_HEADER = 'x-omne-unit-owner-gone'
+
+function jsonOf(bytes: Buffer): unknown {
   try {
-    return JSON.parse(body.toString('utf8'))
+    return JSON.parse(bytes.toString('utf8'))
   } catch {
     return undefined
   }
 }
+
+const fieldOf = (body: unknown, name: string): unknown =>
+  typeof body === 'object' && body !== null ? Reflect.get(body, name) : undefined
 
 export function tenantCallOf(
   route: Readonly<{ unit: unknown; starts: boolean }>,
@@ -73,10 +77,10 @@ export function tenantCallOf(
   body: unknown,
 ): string | undefined {
   if (route.unit !== undefined || route.starts) return undefined
-  const parsed = parsedOf(body)
-  const named: unknown =
-    typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'tenant') : undefined
-  return tenantJsonText(named) ?? tenantJsonText(headers['omne-acting-tenant'])
+  const named = Buffer.isBuffer(body)
+    ? tenantJsonText(fieldOf(jsonOf(body), 'tenant'))
+    : tenantText(fieldOf(body, 'tenant'))
+  return named ?? tenantJsonText(headers['omne-acting-tenant'])
 }
 
 export function placeOf(tenant: string, count: number): number {

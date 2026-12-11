@@ -5,6 +5,7 @@ import { UNIT_POISON, UNIT_RETURN } from './local/operator-defaults.ts'
 import {
   addressOf,
   meetingOf,
+  OWNER_GONE_HEADER,
   routeKeyOf,
   tenantCallOf,
   type RouteDeclaration,
@@ -34,6 +35,7 @@ type Relay = Readonly<{
   body: Buffer
   unit: string | undefined
   tenant: string | undefined
+  ownerGone?: true
   stop: (status: number) => void
 }>
 
@@ -255,7 +257,8 @@ export class Front {
       this.#forward(relay, at.tries + 1, at.waited)
     } else {
       this.#hints.delete(relay.tenant)
-      this.#awaitReturn(relay, at.tries, at.waited)
+      if (relay.ownerGone === true) this.#awaitReturn(relay, at.tries, at.waited)
+      else this.#forward({ ...relay, ownerGone: true }, at.tries, at.waited)
     }
     return true
   }
@@ -273,7 +276,12 @@ export class Front {
     const { incoming, outgoing, body } = relay
     this.#suspects.given(slot, relay.unit)
     const socketPath = socketOf(this.#options.stateRoot, { role: 'worker', slot })
-    const { 'transfer-encoding': _chunked, ...headers } = incoming.headers
+    const {
+      'transfer-encoding': _chunked,
+      [OWNER_GONE_HEADER]: _claimed,
+      ...kept
+    } = incoming.headers
+    const headers = relay.ownerGone === true ? { ...kept, [OWNER_GONE_HEADER]: '1' } : kept
     const forwarded = request(
       {
         socketPath,

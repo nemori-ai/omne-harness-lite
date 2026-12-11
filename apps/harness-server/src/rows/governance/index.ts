@@ -206,6 +206,10 @@ class GovernanceUnits extends Service {
     const runtime = await this.host.runtime(tenantRef).catch(() => undefined)
     return runtime?.mode === 'provider'
   }
+
+  claimed(tenantRef: string): void {
+    this.host.claimed(tenantRef)
+  }
 }
 
 class StandingDestination extends StandingDestinationResolverService {

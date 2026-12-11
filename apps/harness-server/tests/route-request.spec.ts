@@ -235,12 +235,13 @@ describe('what names nothing to route by', () => {
     })
   })
 
-  it('takes a call for a call of its tenant when it belongs to no session and starts none: the tenant its body names, else the acting one', () => {
+  it('takes a call for a call of its tenant when it belongs to no session and starts none: the tenant its body names, as bytes on the wire or as the entry read it, else the acting one', () => {
     const plain = { unit: undefined, starts: false }
     const acting = { 'omne-acting-tenant': tenantB }
-    const named = { tenant: JSON.parse(tenantA) as object }
-    expect(tenantCallOf(plain, acting, named)).toBe(tenantA)
-    expect(tenantCallOf(plain, acting, Buffer.from(JSON.stringify(named)))).toBe(tenantA)
+    const onTheWire = (tenant: unknown) => Buffer.from(JSON.stringify({ tenant }))
+    expect(tenantCallOf(plain, acting, onTheWire(tenantA))).toBe(tenantA)
+    expect(tenantCallOf(plain, acting, onTheWire(JSON.parse(tenantA)))).toBe(tenantA)
+    expect(tenantCallOf(plain, acting, { tenant: readTenantText(tenantA) })).toBe(tenantA)
     expect(tenantCallOf(plain, {}, { tenant: tenantA })).toBe(tenantA)
     expect(tenantCallOf(plain, acting, {})).toBe(tenantB)
     expect(tenantCallOf(plain, acting, { tenant: 7 })).toBe(tenantB)

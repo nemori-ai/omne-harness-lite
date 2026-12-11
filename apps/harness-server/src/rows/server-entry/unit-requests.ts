@@ -1,8 +1,14 @@
 import type { ChannelHandler } from '../../control-channel.ts'
-import { addressOf, unitNamed, unitOf } from '../../route-request.ts'
+import {
+  addressOf,
+  OWNER_GONE_HEADER,
+  tenantCallOf,
+  unitNamed,
+  unitOf,
+} from '../../route-request.ts'
 import { unitKeyOf, type UnitActivity } from '../../unit-activity.ts'
 import { onUnit } from '../../unit-context.ts'
-import type { UnitGate, UnitHold } from '../../unit-gate.ts'
+import type { TenantGate, UnitGate, UnitHold } from '../../unit-gate.ts'
 import type { Declarations } from './daemon-routes.ts'
 
 type Asked = Readonly<{
@@ -16,20 +22,35 @@ const HELD: UnitHold = { kind: 'held' }
 type Surrounding = <T>(run: () => Promise<T>) => Promise<T>
 type RequestHold = UnitHold | Readonly<{ kind: 'held'; within: Surrounding }>
 
-/** Asks the gate for the unit a request names; a request that names none, or a process without a gate, passes. */
+export type RequestGates = Readonly<{
+  unit(): UnitGate | undefined
+  tenant(): TenantGate | undefined
+}>
+
+async function tenantHeld(gates: RequestGates, starts: boolean, input: Asked): Promise<UnitHold> {
+  const tenant = tenantCallOf({ unit: undefined, starts }, input.headers, input.body)
+  const stand = tenant === undefined ? undefined : gates.tenant()
+  if (tenant === undefined || stand === undefined) return HELD
+  return stand(tenant, input.headers[OWNER_GONE_HEADER] !== undefined)
+}
+
+/** Asks the gate of the unit a request names, else the gate of the tenant it is a call of; a request that names neither,
+ *  or a process without that gate, passes. A call of a tenant is not the work of a unit: it is not noted. */
 export function holdForRequest(
-  gate: () => UnitGate | undefined,
+  gates: RequestGates,
   declarations: () => Declarations,
   activity?: UnitActivity,
 ): (input: Asked) => Promise<RequestHold> {
   return async input => {
-    const asked = gate()
-    if (asked === undefined) return HELD
     const address = addressOf(input.path)
-    const declaration = address === undefined ? undefined : declarations().at(address)
-    if (declaration === undefined) return HELD
-    const unit = unitOf(declaration, input.headers, input.body)
-    if (unit === undefined) return HELD
+    if (address === undefined) return HELD
+    const declared = declarations()
+    const declaration = declared.at(address)
+    const unit =
+      declaration === undefined ? undefined : unitOf(declaration, input.headers, input.body)
+    if (unit === undefined) return tenantHeld(gates, declared.starts(address), input)
+    const asked = gates.unit()
+    if (asked === undefined) return HELD
     const answer = await asked.hold(unit)
     if (answer.kind !== 'held') return answer
     const key = unitKeyOf(unit.tenant, unit.session)

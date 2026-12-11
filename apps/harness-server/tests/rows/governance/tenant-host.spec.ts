@@ -382,3 +382,32 @@ it('opens nothing when it refreshes a tenant this process never asked for', asyn
   await host.refreshAll()
   expect(opens).not.toHaveBeenCalled()
 })
+
+it('opens anew, as the provider, what it keeps as a reader of a tenant whose unit came to this process; a provider stays', async () => {
+  const closed = vi.fn(async () => ({ kind: 'closed' as const }))
+  const as = (mode: string, close = vi.fn(async () => ({ kind: 'closed' as const }))) =>
+    ({ kind: 'created', mode, close, permissionBasis: undefined }) as unknown as Opened
+  const { host, opens, prepared } = hostOver([as('reader', closed), as('provider')])
+  expect(await host.runtime(TENANT)).toMatchObject({ mode: 'reader' })
+  host.claimed(TENANT)
+  expect(await host.runtime(TENANT)).toMatchObject({ mode: 'provider' })
+  expect(closed).toHaveBeenCalledTimes(1)
+  host.claimed(TENANT)
+  expect(await host.runtime(TENANT)).toMatchObject({ mode: 'provider' })
+  expect([opens.mock.calls.length, prepared()]).toEqual([2, 2])
+})
+
+it('opens a tenant whose unit came to this process while it was being opened as a reader anew at once', async () => {
+  const as = (mode: string) =>
+    ({
+      kind: 'created',
+      mode,
+      close: async () => ({ kind: 'closed' as const }),
+      permissionBasis: undefined,
+    }) as unknown as Opened
+  const { host, prepared } = hostOver([as('reader'), as('provider')])
+  const opening = host.runtime(TENANT)
+  host.claimed(TENANT)
+  expect(await opening).toMatchObject({ mode: 'provider' })
+  expect(prepared()).toBe(2)
+})

@@ -1,5 +1,11 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { sessionDomainOf, type HoldDomain, type SqlStorage } from '@omne-harness/sql-contract'
+import {
+  sessionDomainOf,
+  type HoldDomain,
+  type SqlStorage,
+  type StandAnswer,
+  type StandDomain,
+} from '@omne-harness/sql-contract'
 
 /** The gate a worker's session storage provides: the entry of the same worker asks for it by this name. */
 export const UNIT_GATE_KEY = 'harness-server.unitGate'
@@ -66,6 +72,23 @@ export function ownsTenantOf(storage: SqlStorage | undefined) {
       () => false,
     )
   }
+}
+
+export type TenantStand = (tenant: string, ownerGone: boolean) => Promise<StandAnswer>
+
+export function tenantStandOf(storage: SqlStorage): TenantStand | undefined {
+  const stand = (storage as { stand?: StandDomain }).stand
+  if (stand === undefined) return undefined
+  return (tenant, ownerGone) =>
+    stand({ scope: { kind: 'tenant', tenant }, transactionDomain: TENANT_UNIT_DOMAIN }, ownerGone)
+}
+
+export const TENANT_GATE_KEY = 'harness-server.tenantGate'
+
+export type TenantGate = (tenant: string, ownerGone: boolean) => Promise<UnitHold>
+
+export function tenantGateOf(ctx: Context): TenantGate | undefined {
+  return ctx.get(TENANT_GATE_KEY, false) as TenantGate | undefined
 }
 
 export const SYSTEM_UNIT_DOMAIN = 'unit/system'

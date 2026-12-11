@@ -19,11 +19,20 @@ import { connectStorage, leaseKeyOf } from '@omne-harness/sqlite-provider'
 import { MALFORMED_CROSSING } from '../../src/call-crossing.ts'
 import { socketDirectory } from '../../src/control-path.ts'
 import { socketOf } from '../../src/daemon-supervision.ts'
+import { TENANT_UNIT_DOMAIN } from '../../src/unit-gate.ts'
 import { MALFORMED_MODEL_CROSSING, MALFORMED_MODEL_RESULT } from '../../src/model-crossing.ts'
 import { keptFall } from '../../src/process-fall.ts'
 import { MALFORMED_RESULT } from '../../src/result-crossing.ts'
 import { onUnit } from '../../src/unit-context.ts'
-import { bodyOf, cliBin, freePort, runOmne, serverBin } from '../r9/support.ts'
+import {
+  bodyOf,
+  cliBin,
+  freePort,
+  runOmne,
+  savedLoginProof,
+  savedTenant,
+  serverBin,
+} from '../r9/support.ts'
 
 const memberDir = new URL('../..', import.meta.url).pathname
 const bundled = JSON.parse(
@@ -1053,6 +1062,114 @@ describe('N workers under one daemon', () => {
     expect(await ask(named)).toBe(503)
     expect(await ask(session)).not.toBe(503)
     served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+  }, 300_000)
+
+  it('answers the calls of a tenant that name no session on the worker that holds the tenant unit: the other worker names it, the front door goes straight there, and when the holder falls the other worker takes the tenant and its work', async () => {
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('tenant-calls', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
+    const front = `http://127.0.0.1:${String(port)}`
+    const doors = [
+      await doorTo(socketOf(stateRoot, { role: 'worker', slot: 1 })),
+      await doorTo(socketOf(stateRoot, { role: 'worker', slot: 2 })),
+    ]
+    const home = join(root, 'cli-tenant-calls')
+    mkdirSync(home, { recursive: true })
+    const omne = async (...args: string[]) => {
+      const ran = await runOmne({
+        args,
+        home,
+        server: front,
+        cwd: root,
+        credential: 'a-test-password',
+      })
+      if (ran.status !== 0) throw new Error(`omne ${args.join(' ')}: ${ran.stdout}${ran.stderr}`)
+      return bodyOf(ran)
+    }
+    const storage = await connectStorage(socketOf(stateRoot, { role: 'storage' }))
+    let sent = 0
+    const list = async (origin: string) => {
+      sent += 1
+      const response = await fetch(`${origin}/api/session/v1/list-sessions`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${savedLoginProof(home)}`,
+          'omne-message-id': `m-tenant-calls-${String(sent)}`,
+        },
+        body: JSON.stringify({ tenant: savedTenant(home), cursor: null }),
+      })
+      const owner = response.headers.get('x-omne-unit-owner')
+      const unit = response.headers.get('x-omne-unit')
+      return { status: response.status, owner, unit, text: await response.text() }
+    }
+    const followed = () => served.stderr.filter(line => line.includes('the unit is not on')).length
+    const holderOf = () => {
+      const scope = { kind: 'tenant', tenant: savedTenant(home) } as const
+      return storage.ownerOf(leaseKeyOf(scope, TENANT_UNIT_DOMAIN))
+    }
+    const jobsStartedOn = (slot: number) =>
+      served.all().filter(line => {
+        const record = line['record'] as { fields?: { text?: unknown } } | undefined
+        const text = String(record?.fields?.text ?? '')
+        return (
+          line['kind'] === 'child-record' &&
+          line['slot'] === slot &&
+          text.startsWith('tenant job started: job=')
+        )
+      }).length
+    try {
+      await omne('register', '--login-identifier', 'calls')
+      await omne('login', '--login-identifier', 'calls')
+      const session = String((await omne('create-session', '--definition', 'coding'))['session'])
+      const first = await list(front)
+      expect(first.status, JSON.stringify(first)).toBe(200)
+      expect(first.text).toContain(session)
+      const held = await holderOf()
+      expect(held?.live, JSON.stringify(held)).toBe(true)
+      const holder = Number(String(held?.owner).slice(-1))
+      const other = 3 - holder
+      const before = followed()
+      for (let call = 0; call < 20; call += 1) expect((await list(front)).status).toBe(200)
+      expect(followed()).toBe(before)
+      expect((await list(doors[holder - 1]?.origin ?? '')).status).toBe(200)
+      expect(await list(doors[other - 1]?.origin ?? '')).toMatchObject({
+        status: 409,
+        owner: `worker-${String(holder)}`,
+      })
+
+      const children = (started?.['children'] as Record_[] | undefined) ?? []
+      const pid = Number(children.find(child => child['slot'] === holder)?.['pid'])
+      if (!(pid > 0)) throw new Error('no pid of the worker that holds the tenant')
+      const from = served.all().length
+      const jobsBefore = jobsStartedOn(other)
+      process.kill(pid, 'SIGKILL')
+      const exited = (r: Record_) => r['kind'] === 'child-exited' && r['slot'] === holder
+      expect(await served.waitFor(exited, 30_000, from)).toBeDefined()
+      for (let call = 0; call < 5; call += 1) {
+        const answer = await list(front)
+        expect(answer.status, answer.text).toBe(200)
+        expect(answer.text).toContain(session)
+      }
+      expect(await holderOf()).toEqual({ owner: `worker-${String(other)}`, live: true })
+      expect(await settle(() => jobsStartedOn(other) > jobsBefore, 30_000)).toBe(true)
+      const back = (r: Record_) => r['kind'] === 'child-restarted' && r['slot'] === holder
+      expect(await served.waitFor(back, 60_000, from)).toBeDefined()
+      expect((await list(front)).status).toBe(200)
+      expect(await holderOf()).toEqual({ owner: `worker-${String(other)}`, live: true })
+      expect(await list(doors[holder - 1]?.origin ?? '')).toMatchObject({
+        status: 409,
+        owner: `worker-${String(other)}`,
+      })
+      expect(served.stderr.join('\n')).not.toContain('paused')
+    } finally {
+      storage.close()
+      for (const door of doors) door.close()
+      served.child.stdin?.end()
+    }
     expect(await served.closed).toBe(0)
   }, 300_000)
 
