@@ -197,3 +197,165 @@ describe('what the intake answers one entry given into a call', () => {
     expect(await give(runner)).toEqual({ kind: 'unavailable' })
   })
 })
+
+const REFERENCE = {
+  storage: 'media',
+  key: 'k-1',
+  mediaType: 'image/jpeg',
+  bytes: '2048',
+  digest: 'sha256:abc',
+}
+
+describe('what reaches the session when an entry is taken', () => {
+  it('carries the leg, the source, the first sequence and the words', async () => {
+    const { runner, taken, open } = world()
+    await open()
+    await give(runner)
+    expect(taken[0]).toMatchObject({
+      leg: LEG,
+      source: SOURCE,
+      sequence: 1,
+      entry: { text: 'one sentence' },
+    })
+  })
+
+  it('leaves contents out when the entry has none', async () => {
+    const { runner, taken, open } = world()
+    await open()
+    await give(runner)
+    expect(Object.hasOwn((taken[0] as { entry: object }).entry, 'contents')).toBe(false)
+  })
+
+  it('carries the references the entry named, by what a reference is', async () => {
+    const { runner, taken, open } = world()
+    await open()
+    await give(runner, {
+      entry: { text: 'with a picture', contents: [{ ...REFERENCE, extra: 1 }] },
+    })
+    expect((taken[0] as { entry: { contents: unknown[] } }).entry.contents).toEqual([REFERENCE])
+  })
+
+  it('leaves wake out unless the entry wrote it, and carries it when it did', async () => {
+    const { runner, taken, open, clock } = world()
+    await open()
+    await give(runner)
+    expect(Object.hasOwn((taken[0] as { entry: object }).entry, 'wake')).toBe(false)
+    clock.advance(1000)
+    await give(runner, { request: 'req-2', entry: { text: 'now', wake: true } })
+    expect((taken[1] as { entry: { wake: boolean } }).entry.wake).toBe(true)
+  })
+
+  it('carries what the source asked to carry, and the default when it asked nothing', async () => {
+    const plain = world()
+    await plain.open()
+    await give(plain.runner)
+    const asked = world({
+      listing: {
+        kind: 'read',
+        items: new Map([[SOURCE, { ...source(), carry: 5 }]]),
+        conflicts: [],
+      },
+    })
+    await asked.open()
+    await give(asked.runner)
+    expect((asked.taken[0] as { carry: number }).carry).toBe(5)
+    expect((plain.taken[0] as { carry: number }).carry).not.toBe(5)
+  })
+
+  it('each entry of one source gets the next sequence', async () => {
+    const { runner, taken, open, clock } = world()
+    await open()
+    await give(runner)
+    clock.advance(1000)
+    await give(runner, { request: 'req-2' })
+    expect([
+      (taken[0] as { sequence: number }).sequence,
+      (taken[1] as { sequence: number }).sequence,
+    ]).toEqual([1, 2])
+  })
+})
+
+describe('a call that is not open now', () => {
+  it('offered but not connected yet is refused with no-call', async () => {
+    const { runner } = world()
+    runner.offered(LEG, LOGIN, undefined)
+    expect(await give(runner)).toMatchObject({ kind: 'refused', why: 'no-call' })
+  })
+
+  it('ended is refused with no-call', async () => {
+    const { runner, open } = world()
+    await open()
+    runner.changed({
+      ref: LEG,
+      login: LOGIN,
+      request: 'r1' as Leg['request'],
+      offer: 'o1' as Leg['offer'],
+      phase: { state: 'ended', reason: { kind: 'left' } },
+    })
+    expect(await give(runner)).toMatchObject({ kind: 'refused', why: 'no-call' })
+  })
+})
+
+describe('what it answers when the way in is gone', () => {
+  it('a session that throws says unknown, not that it was taken', async () => {
+    const clock = manualClock()
+    const one = source()
+    const runner = new IntakeRunner({
+      read: () => ({ kind: 'read', items: new Map([[SOURCE, one]]), conflicts: [] }),
+      session: {
+        entry: async () => {
+          throw new Error('the session is away')
+        },
+        stopped: async () => 'accepted',
+      },
+      caller: async () => ({ account: MEMBER, principal: { who: MEMBER } }),
+      policy: { startMs: 1000, intervalMs: 1000 },
+      clock,
+    })
+    runner.offered(LEG, LOGIN, undefined)
+    runner.changed({
+      ref: LEG,
+      login: LOGIN,
+      request: 'r1' as Leg['request'],
+      offer: 'o1' as Leg['offer'],
+      phase: { state: 'connected', call: 'call-1', answer: 'answer-1' },
+    })
+    await new Promise(done => setTimeout(done, 0))
+    expect(await give(runner)).toEqual({ kind: 'unknown' })
+  })
+
+  it('a source the person turned off in this call is refused with source-off', async () => {
+    const { runner, open } = world()
+    await open()
+    await runner.switch({ tenant: TENANT, leg: LEG, source: SOURCE, on: false })
+    expect(await give(runner)).toMatchObject({ kind: 'refused', why: 'source-off' })
+  })
+
+  it('a source replaced by another of the same name is refused with source-off', async () => {
+    const clock = manualClock()
+    let served = source()
+    const runner = new IntakeRunner({
+      read: () => ({ kind: 'read', items: new Map([[SOURCE, served]]), conflicts: [] }),
+      session: { entry: async () => 'accepted', stopped: async () => 'accepted' },
+      caller: async () => ({ account: MEMBER, principal: { who: MEMBER } }),
+      policy: { startMs: 1000, intervalMs: 1000 },
+      clock,
+    })
+    runner.offered(LEG, LOGIN, undefined)
+    runner.changed({
+      ref: LEG,
+      login: LOGIN,
+      request: 'r1' as Leg['request'],
+      offer: 'o1' as Leg['offer'],
+      phase: { state: 'connected', call: 'call-1', answer: 'answer-1' },
+    })
+    await new Promise(done => setTimeout(done, 0))
+    expect(await give(runner)).toEqual({ kind: 'accepted' })
+    served = source()
+    clock.advance(1000)
+    expect(await give(runner, { request: 'req-2' })).toMatchObject({
+      kind: 'refused',
+      why: 'source-off',
+    })
+  })
+})
