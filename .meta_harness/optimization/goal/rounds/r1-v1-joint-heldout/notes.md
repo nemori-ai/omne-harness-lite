@@ -10,7 +10,7 @@
 
 ## 预先写定
 
-见 `prereg/2026-12-10-round-1-v1.md`（与登记的唯一工程增量：系统已按负责人授权合入切片 01–05，`v1.usage` 同步指向 `<block key="session.recent-tool-calls">`；比较基准 `v0-joint-heldout` 在同一升级后系统上配对测量）。
+见 `prereg/2026-12-10-round-1-v1.md`（与登记的工程差异说明：系统已按负责人授权合入切片 01–05，并将 `v1.json` 指向 `<block key="session.recent-tool-calls">` 及同步查验提示词，当前 `v1.json` SHA-256 为 `37a4424a6b117b20f57833a47c95dcbbcb84ff635f6864598a9f5926d7be1b0b`；比较基准 `v0-joint-heldout` 在同一升级后系统上配对测量）。
 
 - 切片：`worlds/heldout`（21 个七语种世界 × 4 型号 = 84 次运行，留出集观看 1/5）。
 - 容差与区间：$\varepsilon = 0.02$，任务世界聚类自助法 95% / 90% 区间。

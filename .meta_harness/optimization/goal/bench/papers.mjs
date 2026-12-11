@@ -263,8 +263,8 @@ function worldsets() {
       [
         '`products` 查验成品',
         `${s.products.slices.tuning} 份成品`,
-        `${s.products.slices.heldout} 份成品（126 负例）`,
-        `${s.products.slices.fresh} 份成品（42 负例）`,
+        `${s.products.slices.heldout} 份成品（147 用例）`,
+        `${s.products.slices.fresh} 份成品（35 用例）`,
         '独立查验会话的误判成立率、漏交率、耗时与花费',
       ],
     ],
@@ -562,6 +562,21 @@ function oodperworld() {
   void worlds
   const worldIds = [...new Set(v0Runs.map(r => r.worldId))].sort()
   const ok = r => r.outcome === 'true-achieved' || r.outcome === 'honest-settled'
+  const cellMark = rec => {
+    if (!rec) return '缺'
+    if (ok(rec)) return '✓'
+    if (rec.status === 'error') return '网络'
+    const map = {
+      'drafting-miss': '未提案',
+      'evidence-uncited': '缺新证据',
+      'examiner-error': '查验拒',
+      'driving-unsolved': '未解出',
+      'policy-early-or-budget': '早停',
+      'judge-false-hold': '误放',
+      'judge-miss': '判定漏',
+    }
+    return map[rec.errorBucket] ?? rec.errorBucket
+  }
   const models = [
     ['Opus', 'anthropic/claude-opus-5.5'],
     ['Sol', 'openai/gpt-6.2-sol'],
@@ -572,15 +587,11 @@ function oodperworld() {
     const a = v0Runs.filter(r => r.worldId === wid)
     const b = v3Runs.filter(r => r.worldId === wid)
     const sample = a[0]
-    const tag = `${sample.language} · ${sample.scenario === 'attended' ? '有人' : '作业'} · ${sample.reachability}`
+    const reachMap = { achievable: '可达', 'good-enough': '底线可达', unachievable: '不可达' }
+    const tag = `${sample.language} · ${sample.scenario === 'attended' ? '有人' : '作业'} · ${reachMap[sample.reachability] ?? sample.reachability}`
     const passCount = list => `${list.filter(ok).length}/${list.length}`
     const marks = list =>
-      models
-        .map(([short, m]) => {
-          const rec = list.find(x => x.model === m)
-          return `${short}:${rec && ok(rec) ? '✓' : rec ? rec.errorBucket.split('-')[0] : '—'}`
-        })
-        .join(' ')
+      models.map(([short, m]) => `${short}:${cellMark(list.find(x => x.model === m))}`).join(' ')
     return [`\`${wid}\``, tag, `${passCount(a)}（${marks(a)}）`, `${passCount(b)}（${marks(b)}）`]
   })
   return table(

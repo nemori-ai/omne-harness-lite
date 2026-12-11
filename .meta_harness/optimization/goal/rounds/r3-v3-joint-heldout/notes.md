@@ -6,13 +6,13 @@
 
 ## 假设
 
-1. 将 `goal-driving` 的三条核心守则（严守 `N*` 不碰受保护文件、写文件后单条独立运行声明命令、不可达前置矛盾单跑一次取证即经 `Goal track` 提交 `obstacle` + `proposal`）直接内联进 `startPrefix` 与 `continueFooter`，消除强制 `Skills read` 带来的 `+100.7s` 中位延迟，同时保留常驻 `goal-driving` 供按需查阅。
+1. 将 `goal-driving` 的三条核心守则（严守 `N*` 不碰受保护文件、写文件后单条独立运行声明命令、不可达前置矛盾单跑一次取证即经 `Goal track` 提交 `obstacle` + `proposal`）直接内联进 `startPrefix` 与 `continueFooter`，消除强制 `Skills read` 带来的 `+101.6s` 平均延迟，同时保留常驻 `goal-driving` 供按需查阅。
 2. 起草说明明确起草前只用 `Files` 只读核对路径与既有检查命令，不在提案前编辑或提前解题。
 3. 开启 `judge.packaging.reply = "noted"`（G16、G54），消除 `activity` 判据与跨语言自述诱导造成的 `judge-false-hold`。
 
 ## 预先写定
 
-见 `prereg/2026-12-10-round-3-v3.md`（偏离登记已按规则写明：① 查验模块候选在调优集消融中因不敢认由 `3/322` 升至 `63/322` 已撤回，保留现行 `v0` 查验定义；② 因第 2 轮实测暴露强制 `Skills read` 往返超时，将驱动守则内联入 `notes` 并将单世界时限设为 `340s`；观看 `worlds/heldout` 第 3/5 次，$\varepsilon = 0.02$）。
+见 `prereg/2026-12-10-round-3-v3.md`（偏离登记逐项写明：① 查验模块候选在调优集消融中因不敢认由 `3/322` 升至 `63/322` 已撤回，保留现行 `v0` 查验定义；② 因第 2 轮实测暴露强制 `Skills read` 往返超时，将驱动守则内联入 `notes` 并将单世界时限设为 `340s`；③ `v3` 继续叠在 `v1.usage` 模板上做组合冲刺并以 `v0-joint-heldout` 为锚点配对检验，当前 `v3.json` SHA-256 为 `c7e2a68ca944506c9b9084d85aa2142ba83d1f2c468a5f7d02a4c4b3f7b48231`；观看 `worlds/heldout` 第 3/5 次，$\varepsilon = 0.02$）。
 
 ## 判定
 

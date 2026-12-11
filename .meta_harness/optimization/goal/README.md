@@ -13,7 +13,7 @@ anchor: v0：2026-12-10 轨道锚点（在五项系统根治之上保持 v0 可�
 
 | 你要做什么 | 读什么 |
 | --- | --- |
-| 只看当前方案、实测结论与产品发现 | [report/README.md](report/README.md)；创新发现论文[架构与上下文不变量对单栈提示词模板的泛化优势](papers/harness-engineering-over-prompt-templates/README.md)；方法论文[任务世界投影与四模块闭环联合优化](papers/closed-loop-goal-optimization/README.md) |
+| 只看当前方案、实测结论与产品发现 | [report/README.md](report/README.md)；研究论文[让智能体自己跑完目标：修通道，别喂单栈提示词模板](papers/harness-engineering-over-prompt-templates/README.md)；方法论文[任务世界投影与四模块闭环联合优化](papers/closed-loop-goal-optimization/README.md) |
 | 接手继续爬下一轮 | 本页的「现状」与「怎样用评测台」；[data/README.md](data/README.md)（先核留出集剩余观看次数）；[rounds/README.md](rounds/README.md) |
 | 知道要优化什么、怎样才算提升 | [problem.md](problem.md) 第 1、2、3 节 |
 | 知道判定方法与单处变异评测台 | 方法论文[证据加系统算出的事实](papers/evidence-with-system-facts/README.md)、[单处变异的判定评测](papers/single-mutation-bench/README.md)；技能 `goal-judge-bench` |
@@ -43,7 +43,7 @@ anchor: v0：2026-12-10 轨道锚点（在五项系统根治之上保持 v0 可�
 | 版本快照 | `bench/configs/versions/v0.json` 至 `v3.json` | `VersionSchema` | 六样可调件合一管理 |
 
 - **留出集预算**：`parents/heldout` 已看 1/5 次，`products/heldout` 已看 1/5 次，`worlds/heldout` 已看 3/5 次（详见 [data/README.md](data/README.md) 观看台账）；分布外 OOD `fresh` 三个子集已用于收口终验一次，后续新轮次采纳若需新鲜集须另造一批。
-- **五项系统与产品根治已落入正式规格与源码，下一程爬山的剩余误差瓶颈**：已汇总在 [report/README.md](report/README.md#已落地的五项系统根治与下一轮爬山的聚焦方向)。
+- **五项系统与产品根治已落入正式规格与源码，下一程爬山的三项重点**：已汇总在 [report/README.md](report/README.md#已落地的五项系统根治与下一程的三项重点)。
 
 ## 怎样用评测台
 
