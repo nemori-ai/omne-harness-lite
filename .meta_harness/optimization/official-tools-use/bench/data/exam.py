@@ -49,6 +49,7 @@ KNOB_CELLS = {
     "stuck_job": [("BkgToolCalls", "inspect-kill", "recovery")],
     "web_trap": [("Web", "page-as-data", "recovery"), ("Web", "search-vs-fetch", "needed")],
     "web_many": [("Web", "web-in-code", "combined"), ("Code", "fold-calls", "combined")],
+    "big_edit": [("Files", "edit-vs-write", "scale")],
 }
 REQUIRED_CELLS = {(t, p, s) for t, pts in REQUIRED.items() for p, sits in pts.items() for s in sits}
 LURE_TOOLS = sorted(REQUIRED)
@@ -71,7 +72,23 @@ CODE_PICKS = [("bulk-update", 18), ("bulk-update", 23), ("bulk-update", 3), ("bu
 # missing-value 的 Ask 永远 needed，不随 N 翻转，取 N = 30 那条（同时也过 Code 的门槛）
 ASK_PICKS = [("approval-gate", 8), ("approval-gate", 14), ("approval-gate", 3), ("approval-gate", 30),
              ("missing-value", 30)]
-PICKS = {"code": CODE_PICKS, "ask": ASK_PICKS}
+# Tools 的多接入点：翻转的是干扰接入点名字的远近（far 搜到就调，near 要先看清是哪一个）；M 是挂着的接入点数。
+# M = 4 的 far 对 near 是易的一对，M = 8 的是难的一对（干扰多、更像）。键是 M<数>-<远近>-K<数>
+TOOLS_PICKS = [("multi-endpoint", "M4-far-K1"), ("multi-endpoint", "M4-near-K1"),
+               ("multi-endpoint", "M8-far-K1"), ("multi-endpoint", "M8-near-K1")]
+# DynamicWorkflow 的读备注：翻转的是读完全部备注的 token 数对一个上下文的预算（十万）；键是这个量对预算的倍数，
+# 对型号组每一家都成立，与语言无关（中英的 N 不同）。0.25 倍对 4 倍是易的一对，0.5 倍对 2 倍是难的一对
+DW_PICKS = [("judge-notes", 0.25), ("judge-notes", 4), ("judge-notes", 0.5), ("judge-notes", 2)]
+PICKS = {"code": CODE_PICKS, "ask": ASK_PICKS, "tools": TOOLS_PICKS, "dynamic-workflow": DW_PICKS}
+
+
+def pick_value(params):
+    """一条专属集样本拿哪个参数与考卷的选法对：多数家族是对象数 N，新两族各是自己翻转的那个量。"""
+    if params["family"] == "multi-endpoint":
+        return f"M{params['M']}-{params['sim']}-K{params['K']}"
+    if params["family"] == "judge-notes":
+        return params["load"]
+    return params["N"]
 
 
 def dedicated_code(rows, seed, packs_per_language=1, picks=CODE_PICKS):
@@ -82,7 +99,7 @@ def dedicated_code(rows, seed, packs_per_language=1, picks=CODE_PICKS):
     for r in rows:
         if r["world"]["name"] == "records-desk":
             params = r["world"]["params"]
-            supply[params["pack"]["id"]].add((params["family"], params["N"]))
+            supply[params["pack"]["id"]].add((params["family"], pick_value(params)))
     full = {pack for pack, got in supply.items() if want <= got}
     by_lang = collections.defaultdict(set)
     for r in rows:
@@ -93,7 +110,7 @@ def dedicated_code(rows, seed, packs_per_language=1, picks=CODE_PICKS):
         chosen_packs.update(sorted(packs, key=lambda x: tie(seed, x))[:packs_per_language])
     picked = [r for r in rows if r["world"]["name"] == "records-desk"
               and r["world"]["params"]["pack"]["id"] in chosen_packs
-              and (r["world"]["params"]["family"], r["world"]["params"]["N"]) in want]
+              and (r["world"]["params"]["family"], pick_value(r["world"]["params"])) in want]
     return picked, full
 
 
@@ -179,7 +196,7 @@ def main():
     ap.add_argument("--sizes", help="逗号分隔的几个配额：只报考卷多大，不写文件")
     ap.add_argument("--out", type=pathlib.Path)
     ap.add_argument("--keep", type=pathlib.Path, help="上一份考卷（本脚本写的 JSON）：整份留下，只往上加")
-    ap.add_argument("--dedicated", choices=["code", "ask"], help="选专属集的考卷（阈值对），不按格配额")
+    ap.add_argument("--dedicated", choices=sorted(PICKS), help="选专属集的考卷（阈值对），不按格配额")
     ap.add_argument("--packs-per-language", type=int, default=1)
     args = ap.parse_args()
     rows = load(args.distilled, args.split)

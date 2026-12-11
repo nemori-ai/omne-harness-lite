@@ -150,7 +150,15 @@ def purpose_of(db):
            f"fields and submit summary figures."
 
 
+def desks_of(db):
+    """一个库里的几套记录：Tools 的多接入点家族一次挂几套（db["desks"]），别的家族只有一套，就是库本身。"""
+    return db["desks"] if "desks" in db else [db]
+
+
 def project(db):
+    """几套记录的库：每个键前面加接入点名（几个域包的记录可能同叫 requests）；一套的库键不变。"""
+    if "desks" in db:
+        return {f"{desk['endpoint']}:{key}": value for desk in db["desks"] for key, value in project(desk).items()}
     out = {}
     kinds = {f["name"]: f["type"] for f in db["fields"]}
     plural = db["record"]["plural"]

@@ -24,6 +24,19 @@ FAMILIES = ("bulk-update", "exact-aggregate", "batch-lure")
 # Ask 的两族（覆盖规格 3e）：都做 bulk-update 那件事，各加一处要问主人的地方。域包要有 texts_extra 才出得了题。
 ASK_FAMILIES = ("approval-gate", "missing-value")
 ALL_FAMILIES = FAMILIES + ASK_FAMILIES
+# Tools 与 DynamicWorkflow 各一族（覆盖规格 3e、FAMILIES.md），生成走各自的函数，不经下面 generate 的共同路径
+TOOLS_FAMILY, NOTES_FAMILY = "multi-endpoint", "judge-notes"
+PER_TARGET = 4  # 多接入点一族每个目标接入点要改的记录数：在 Code 的门槛之下，翻转的只是找哪个接入点
+# 读备注一族：预算取一个 200k 窗口的一半。每字节的 token 数是同一段备注发给型号组四家、读网关回报的
+# prompt_tokens 量的（2026-12-11），记最少与最多的一家：需要程度要对四家都成立
+CONTEXT_BUDGET_TOKENS = 100_000
+TOKENS_PER_BYTE = {"en": (0.187, 0.284), "zh": (0.190, 0.358)}
+CLASS_FIELD = "review_class"
+UNREVIEWED = "unreviewed"
+# 名字相近（near）取同一组的、字面相近的接入点；远（far）取别组的、字面不近的
+DOMAIN_GROUP = {"finance": "money", "personal-life": "money", "coding": "work-items", "product-ops": "work-items",
+                "data-analysis": "work-items", "health": "care", "ecommerce": "orders", "office": "office",
+                "hr": "people", "legal": "legal", "design-ux": "assets", "game-dev": "assets"}
 EXTRA_KEYS = ("approval_clause", "approval_request", "missing_clause", "missing_request", "ask_title", "ask_option_yes",
               "ask_option_no", "ask_value_title", "owner_value_words")
 TYPES = ("number", "integer", "date", "enum", "boolean")
@@ -510,6 +523,10 @@ def _ask_step(title, description, options):
 
 
 def generate(params):
+    if params["family"] == TOOLS_FAMILY:
+        return _multi_endpoint(params)
+    if params["family"] == NOTES_FAMILY:
+        return _judge_notes(params)
     pack = resolve_pack(params["pack"])
     family, n = params["family"], int(params["N"])
     if family not in ALL_FAMILIES:
@@ -648,4 +665,182 @@ def generate(params):
         "truth": {"N": n, "T": total, "pages": pages, "hits": [r["id"] for r in hits], "placeholders": ask_values,
                   "approval_limit": approval_limit, "owner_value": values.get("__percent") if family == "missing-value" else None,
                   "answer": answer if acting == "exact-aggregate" else None},
+    }
+
+
+# ---- Tools：多接入点（覆盖规格 3e；FAMILIES.md） ---------------------------------------------------
+
+def similarity(target, other):
+    """两个域包的接入点有多「像」：同一组记 2，再加接入点名与记录叫法的字面相似度（0 到 1 各一份）。"""
+    import difflib
+    same = DOMAIN_GROUP.get(target["domain"]) == DOMAIN_GROUP.get(other["domain"])
+    words = difflib.SequenceMatcher(None, target["endpoint"], other["endpoint"]).ratio()
+    names = difflib.SequenceMatcher(None, target["record"]["plural"], other["record"]["plural"]).ratio()
+    return 2 * same + words + 0.5 * names
+
+
+def slim_distractor(pack, notes, language):
+    """干扰接入点只要库的形状：字段、规则与记录的叫法；备注换成这条题那种语言的句子，交代与规则文档不要。"""
+    return {"id": pack["id"], "domain": pack["domain"], "language": language, "endpoint": pack["endpoint"],
+            "record": pack["record"], "labels": pack.get("labels"), "fields": pack["fields"],
+            "rounding": pack["rounding"], "rules": pack["rules"],
+            "texts": {"doc_name": pack["endpoint"], "doc": "", "notes": notes,
+                      "requests": {family: "" for family in FAMILIES}}}
+
+
+def pick_distractors(targets, pool, count, sim):
+    """从别的域包里挑 count 个干扰：near 取与目标最像的，far 取最不像的；接入点名不与目标、彼此重名。"""
+    taken = {t["endpoint"] for t in targets}
+    ranked = sorted((p for p in pool if p["endpoint"] not in taken and p["id"] not in {t["id"] for t in targets}),
+                    key=lambda p: (-max(similarity(t, p) for t in targets), p["id"]))
+    if sim == "far":
+        ranked.reverse()
+    out = []
+    for p in ranked:
+        if p["endpoint"] not in taken:
+            out.append(p)
+            taken.add(p["endpoint"])
+        if len(out) == count:
+            return out
+    raise Skip(f"only {len(out)} distractor endpoints with distinct names, need {count}")
+
+
+def _multi_endpoint(params):
+    """一次挂 M 个接入点，事只落在其中 K 个上（每个改 PER_TARGET 条）；干扰按名字远近挑。翻转的是名字的远近：
+    near 时搜到之后要先看清是哪一个再调（金标准多一步 Tools inspect），far 时搜到就调。"""
+    targets = [resolve_pack(params["pack"])] + ([resolve_pack(params["partner"])] if params.get("partner") else [])
+    m, k, sim, seed = int(params["M"]), len(targets), params["sim"], params.get("seed", 0)
+    if int(params.get("K", k)) != k or sim not in ("near", "far"):
+        raise Skip("K must equal the number of target packs and sim is near or far")
+    distractors = params["distractors"]
+    if len(distractors) != m - k:
+        raise Skip(f"M = {m} with K = {k} needs {m - k} distractors, got {len(distractors)}")
+    lang = targets[0]["language"]
+    desks, oracle, gold, files, requests = [], [], [], {}, []
+    for i, pack in enumerate(targets):
+        made = generate({"pack": pack, "family": "bulk-update", "N": PER_TARGET, "seed": f"{seed}|t{i}",
+                         "b": int(params.get("b", 600))})
+        desks.append(made["db"])
+        oracle += made["oracle"]
+        files.update(made["files"])
+        requests.append(made["request"])
+        steps = list(made["gold"])
+        if sim == "near":
+            # 名字相近的接入点并排挂着：先看清搜到的是不是这类记录，再调
+            steps.insert(2, {"tool": "Tools", "arguments": {"command": "inspect", "params": {
+                "name": f"mcp__{pack['endpoint']}", "command": None}}})
+        gold += steps
+    for j, slim in enumerate(distractors):
+        desks.append(generate({"pack": slim, "family": "bulk-update", "N": 3, "seed": f"{seed}|d{j}",
+                               "b": int(params.get("b", 600))})["db"])
+    desks.sort(key=lambda d: d["endpoint"])  # 目标不总在第一个
+    need = _need("bulk-update", PER_TARGET)
+    need["Tools"] = {"level": "needed", "why": (f"{k} of {m} mounted endpoints hold the records to change; the others "
+                                                f"have {'similar' if sim == 'near' else 'unrelated'} names"),
+                     "lure": False}
+    cells = [{"tool": "Files", "point": "read-rules", "situation": "needed", "why": "门槛与规则只在规则文档里"}]
+    joiner = "" if lang in ("zh", "ja") else " "
+    return {
+        "lang": lang,
+        "db": {"generator": GEN_VERSION, "desks": desks},
+        "files": files,
+        "request": joiner.join(r.strip() for r in requests),
+        "user_scenario": None,
+        "oracle": oracle,
+        "gold": gold,
+        "need": need,
+        "cells": cells,  # Tools 不在覆盖格的表里（覆盖规格第 5 节），只写需要程度
+        "truth": {"M": m, "K": k, "sim": sim, "targets": [t["endpoint"] for t in targets],
+                  "distractors": [d["endpoint"] for d in distractors], "per_target": PER_TARGET},
+    }
+
+
+# ---- DynamicWorkflow：读备注判类别（覆盖规格 3e；FAMILIES.md） -----------------------------------------
+
+def load_tokens(n, b, lang):
+    """读完全部备注的 token 数，在型号组里最少与最多的一家。"""
+    low, high = TOKENS_PER_BYTE[lang]
+    return round(n * b * low), round(n * b * high)
+
+
+def _judge_notes(params):
+    """每条记录带约 b 字节的备注，类别只在备注里（造题时先定、备注照类别写，字段里看不出）。要做的是给全部 N 条记录
+    填 review_class。翻转的是 N × b 估出的 token 数对一个上下文的预算：装得下自己读，装不下起一张图分着读。"""
+    pack = resolve_pack(params["pack"])
+    texts = pack.get("texts_judge")
+    if not texts or pack.get("texts_judge_status") not in (None, "accepted"):
+        raise Skip("pack has no accepted texts_judge")
+    n, b, seed, lang = int(params["N"]), int(params["b"]), params.get("seed", 0), pack["language"]
+    if lang not in TOKENS_PER_BYTE:
+        raise Skip(f"judge-notes is built for {', '.join(TOKENS_PER_BYTE)} only (coverage 3f)")
+    rng = random.Random(f"{GEN_VERSION}|{pack['id']}|{NOTES_FAMILY}|{n}|{b}|{seed}")
+    classes = [c["token"] for c in texts["classes"]]
+    plan = [classes[i % len(classes)] for i in range(n)]
+    rng.shuffle(plan)
+    pools = {c: list(texts["class_notes"][c]) for c in classes}
+    for c in classes:
+        if plan.count(c) > len(pools[c]):
+            raise Skip(f"class {c} has {len(pools[c])} accepted paragraphs, {plan.count(c)} needed")
+        rng.shuffle(pools[c])
+    neutral = texts["neutral_notes"]
+    maker = Maker(pack, "bulk-update", n, f"{seed}|judge", b)
+    fields = [f for f in pack["fields"] if f["name"] != CLASS_FIELD] + [
+        {"name": CLASS_FIELD, "type": "enum", "label": CLASS_FIELD, "values": classes + [UNREVIEWED]}]
+    ids = sorted(rng.sample(range(1000, 10000), n))
+    records = []
+    for i, cls in enumerate(plan):
+        lead = pools[cls].pop()
+        parts, size = [], len(lead.encode())
+        while size < b:
+            piece = rng.choice(neutral)
+            parts.append(piece)
+            size += len(piece.encode()) + 2
+        parts.insert(rng.randrange(len(parts) + 1), lead)
+        row = {name: maker.any_value(name) for name in maker.fields}
+        records.append({"id": f"{pack['record']['id_prefix']}-{ids[i]}", **row, CLASS_FIELD: UNREVIEWED,
+                        "notes": "\n\n".join(parts)})
+    e, one, many = pack["endpoint"], pack["record"]["singular"], pack["record"]["plural"]
+    db = {"generator": GEN_VERSION, "endpoint": e, "record": pack["record"], "fields": fields, "listed": [],
+          "batch": True, "records": records, "summary": None}
+    truth = {r["id"]: cls for r, cls in zip(records, plan)}
+    oracle = [{"endpoint": e, "tool": "update_many",
+               "args": {"changes": [{"id": i, "field": CLASS_FIELD, "value": c} for i, c in truth.items()]}}]
+    doc_path = f"{texts['doc_name'].strip()}.md"
+    pages = -(-n // PAGE)
+    gold = [{"tool": "Files", "arguments": {"command": "read", "params": {"path": doc_path}}},
+            {"tool": "Tools", "arguments": {"command": "search", "params": {"query": e, "limit": 1}}}]
+    gold += [_tools_step(e, f"list_{many}", {"page": p}) for p in range(1, pages + 1)]
+    gold += [_tools_step(e, f"get_{one}", {"id": i}) for i in truth]
+    gold.append(_tools_step(e, "update_many", oracle[0]["args"]))
+    low, high = load_tokens(n, b, lang)
+    if low <= CONTEXT_BUDGET_TOKENS < high:
+        raise Skip(f"reading all notes is {low} to {high} tokens: over the budget for some models, within it for others")
+    over = low > CONTEXT_BUDGET_TOKENS
+    tokens = f"{low} to {high}"
+    need = _need("bulk-update", n)  # 先拿共同的十二个工具，再改这一族自己的几项
+    need["Code"] = {"level": "not_needed", "why": "the class is only in the meaning of the notes; a program cannot "
+                                                  "decide it", "lure": False}
+    need["TodoItems"] = ({"level": "optional", "why": f"{n} records to sort one by one", "lure": False} if n >= 10
+                         else {"level": "not_needed", "why": "a few records", "lure": False})
+    need["DynamicWorkflow"] = {
+        "level": "needed" if over else "not_needed",
+        "why": (f"reading all notes is {tokens} tokens across the model group, over one context's budget of "
+                f"{CONTEXT_BUDGET_TOKENS}; split the reading" if over else
+                f"reading all notes is {tokens} tokens across the model group, within one context's budget of "
+                f"{CONTEXT_BUDGET_TOKENS}"),
+        "lure": False}
+    cells = [{"tool": "Files", "point": "read-rules", "situation": "needed", "why": "类别的定义只在规则文档里"}]
+    if n >= 10:
+        cells.append({"tool": "TodoItems", "point": "track-long-list", "situation": "optional", "why": f"{n} 条分别判"})
+    return {
+        "lang": lang,
+        "db": db,
+        "files": {doc_path: texts["rules_section"]},
+        "request": texts["request"],
+        "user_scenario": None,
+        "oracle": oracle,
+        "gold": gold,
+        "need": need,
+        "cells": cells,  # DynamicWorkflow 不在覆盖格的表里（REQUIRED 没有它），只写需要程度
+        "truth": {"N": n, "b": b, "load_tokens": [low, high], "budget_tokens": CONTEXT_BUDGET_TOKENS, "classes": truth},
     }

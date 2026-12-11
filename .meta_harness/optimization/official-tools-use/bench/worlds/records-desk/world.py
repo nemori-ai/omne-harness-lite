@@ -45,36 +45,45 @@ def build(sample, state, workspace):
         (workspace / rel).write_text(content, encoding="utf-8")
 
 
+def _desks(db):
+    """接入点名 → (这一套的库, 它的业务系统)；Tools 的多接入点家族一次挂几套。"""
+    return {d["endpoint"]: (d, S.Desk(d)) for d in S.desks_of(db)}
+
+
 class _Live:
     def __init__(self, sample, state):
         self.state = Path(state)
         self.db = S.load(self.state)
-        self.desk = S.Desk(self.db)
+        self.desks = _desks(self.db)
 
     def save(self):
         S.save(self.state, self.db)
 
     def endpoints(self):
-        tools = {name: (getattr(self.desk, method), desc) for name, (method, desc) in S.tools_of(self.db).items()}
-        return {self.db["endpoint"]: {"purpose": S.purpose_of(self.db), "tools": tools}}
+        out = {}
+        for endpoint, (db, desk) in self.desks.items():
+            tools = {name: (getattr(desk, method), desc) for name, (method, desc) in S.tools_of(db).items()}
+            out[endpoint] = {"purpose": S.purpose_of(db), "tools": tools}
+        return out
 
 
 def open_live(sample, state):
     return _Live(sample, state)
 
 
-def _apply(db, desk, step):
-    """金标准动作都该被系统接受；被拒说明生成器与系统对不上，直接报出来。"""
+def _apply(desks, step):
+    """金标准动作都该被系统接受；被拒说明生成器与系统对不上，直接报出来。动作按接入点名找到它那一套记录。"""
+    db, desk = desks[step["endpoint"]]
     method = S.tools_of(db)[step["tool"]][0]
     getattr(desk, method)(**json.loads(json.dumps(step["args"])))
 
 
 def _gold(sample, state0):
     db = S.load(state0)
-    desk = S.Desk(db)
+    desks = _desks(db)
     snapshots = [S.project(db)]
     for step in sample["oracle"]["steps"]:
-        _apply(db, desk, step)
+        _apply(desks, step)
         snapshots.append(S.project(db))
     return snapshots
 
@@ -107,9 +116,9 @@ def checks(sample, state, workspace, initial_state):
 
 def replay(sample, state, workspace, k):
     db = S.load(state)
-    desk = S.Desk(db)
+    desks = _desks(db)
     for step in sample["oracle"]["steps"][:k]:
-        _apply(db, desk, step)
+        _apply(desks, step)
     S.save(state, db)
 
 
