@@ -1785,9 +1785,7 @@ RETRY_POLICY = T(
    last allowed attempt fails, raise the error of that attempt.
 3. **Backoff.** Before retry number k (k = 1 for the first retry), the delay is
    `min({{cap}}, {{base}} × {{mult}}^(k − 1))` milliseconds.
-4. **Jitter.** {{jitter_text}} `rng` is the client's own `rng` attribute, a seeded `random.Random`.
-   Draw exactly one number from it per retry that rule 4 applies to, in order, and use it for nothing
-   else.
+4. **Jitter.** {{jitter_text}}
 5. **Retry-After.** A `throttled` error can carry `retry_after_ms`. {{retry_after_text}}
 6. **Deadline.** A call must be over within {{deadline}} ms of the moment it started. Before waiting
    for a retry, if the wait would end later than that, stop and raise the error of the last attempt.
@@ -1803,7 +1801,7 @@ Errors are raised as `ServiceError(code)`; a missing answer has the code `timeou
 1. **哪些失败要重试。** 以下失败要重试：{{retryable_text}}。`timeout` 指在单次尝试的超时时间（`timeout_ms`，{{timeout}} 毫秒）内没有收到回复。其他错误（{{non_retryable_text}}）立即抛出，不重试。
 2. **尝试几次。** 包括第一次在内，最多尝试 {{max_attempts}} 次。最后一次允许的尝试失败时，抛出这次尝试的错误。
 3. **退避。** 第 k 次重试之前（第一次重试 k = 1）的延迟为 `min({{cap}}, {{base}} × {{mult}}^(k − 1))` 毫秒。
-4. **抖动。** {{jitter_text}} `rng` 是客户端自己的 `rng` 属性，一个带种子的 `random.Random`。第 4 条适用的每次重试恰好从中抽取一个数，按顺序抽取，且不得挪作他用。
+4. **抖动。** {{jitter_text}}
 5. **Retry-After。** `throttled` 错误可能带有 `retry_after_ms`。{{retry_after_text}}
 6. **截止时间。** 一次调用必须在开始后 {{deadline}} 毫秒内结束。在为重试等待之前，如果等待结束的时刻会晚于这个期限，就停止并抛出最后一次尝试的错误。
 7. **同一个请求 id。** 一次调用的所有尝试都发送同一个 `request_id`，以便服务识别重复的请求。
@@ -1822,9 +1820,7 @@ Errors are raised as `ServiceError(code)`; a missing answer has the code `timeou
    la dernière tentative autorisée échoue, lever l'erreur de cette tentative.
 3. **Backoff.** Avant la nouvelle tentative numéro k (k = 1 pour la première), le délai est de
    `min({{cap}}, {{base}} × {{mult}}^(k − 1))` millisecondes.
-4. **Jitter.** {{jitter_text}} `rng` est l'attribut `rng` du client, un `random.Random` initialisé par
-   graine. Tirer exactement un nombre par nouvelle tentative concernée par la règle 4, dans l'ordre, et
-   ne s'en servir pour rien d'autre.
+4. **Jitter.** {{jitter_text}}
 5. **Retry-After.** Une erreur `throttled` peut porter `retry_after_ms`. {{retry_after_text}}
 6. **Échéance.** Un appel doit être terminé dans les {{deadline}} ms qui suivent son début. Avant
    d'attendre une nouvelle tentative, si l'attente se terminait plus tard, arrêter et lever l'erreur de
@@ -1846,9 +1842,7 @@ Les erreurs sont levées sous la forme `ServiceError(code)` ; une absence de ré
    разрешённая попытка не удалась, выбросить ошибку этой попытки.
 3. **Отсрочка.** Перед повтором номер k (k = 1 для первого повтора) задержка равна
    `min({{cap}}, {{base}} × {{mult}}^(k − 1))` миллисекунд.
-4. **Джиттер.** {{jitter_text}} `rng` — собственный атрибут `rng` клиента, `random.Random` с зерном.
-   Извлекать из него ровно одно число на каждый повтор, к которому относится правило 4, по порядку, и
-   ни для чего другого его не использовать.
+4. **Джиттер.** {{jitter_text}}
 5. **Retry-After.** Ошибка `throttled` может содержать `retry_after_ms`. {{retry_after_text}}
 6. **Крайний срок.** Вызов должен закончиться в течение {{deadline}} мс с момента начала. Перед
    ожиданием повтора, если ожидание закончилось бы позже, остановиться и выбросить ошибку последней
@@ -1865,7 +1859,7 @@ Les erreurs sont levées sous la forme `ServiceError(code)` ; une absence de ré
 1. **ما الذي يُعاد.** تُعاد محاولة هذه الإخفاقات: {{retryable_text}}. ويعني `timeout` أن الرد لم يصل خلال مهلة المحاولة الواحدة (`timeout_ms`، أي {{timeout}} مللي ثانية). أما أي خطأ آخر ({{non_retryable_text}}) فيُرمى فورًا دون إعادة.
 2. **عدد المحاولات.** {{max_attempts}} محاولات على الأكثر إجمالًا، بما فيها الأولى. وعندما تفشل آخر محاولة مسموح بها، يُرمى خطأ تلك المحاولة.
 3. **التراجع.** قبل إعادة المحاولة رقم k (حيث k = 1 لأول إعادة) يكون التأخير `min({{cap}}, {{base}} × {{mult}}^(k − 1))` مللي ثانية.
-4. **التذبذب (jitter).** {{jitter_text}} و `rng` هي الخاصية `rng` التابعة للعميل، وهي كائن `random.Random` ذو بذرة. اسحب منها رقمًا واحدًا بالضبط لكل إعادة تنطبق عليها القاعدة 4، بالترتيب، ولا تستخدمها لأي غرض آخر.
+4. **التذبذب (jitter).** {{jitter_text}}
 5. **Retry-After.** قد يحمل الخطأ `throttled` القيمة `retry_after_ms`. {{retry_after_text}}
 6. **المهلة الكلية.** يجب أن ينتهي الاستدعاء خلال {{deadline}} مللي ثانية من بدايته. وقبل الانتظار لإعادة المحاولة، إذا كان الانتظار سينتهي بعد ذلك فتوقّف وارمِ خطأ آخر محاولة.
 7. **معرّف طلب واحد.** ترسل كل محاولات الاستدعاء الواحد قيمة `request_id` نفسها، حتى تتعرّف الخدمة على الطلب المكرر.
@@ -1879,7 +1873,7 @@ Les erreurs sont levées sous la forme `ServiceError(code)` ; une absence de ré
 1. **何をリトライするか。** 次の失敗はリトライする: {{retryable_text}}。`timeout` は、1回の試行のタイムアウト（`timeout_ms`、{{timeout}} ミリ秒）以内に応答が来なかったことを指す。それ以外のエラー（{{non_retryable_text}}）はリトライせず、すぐに送出する。
 2. **試行回数。** 最初の試行を含めて最大 {{max_attempts}} 回。許された最後の試行が失敗したら、その試行のエラーを送出する。
 3. **バックオフ。** k 回目のリトライ（最初のリトライが k = 1）の前の遅延は `min({{cap}}, {{base}} × {{mult}}^(k − 1))` ミリ秒とする。
-4. **ジッター。** {{jitter_text}} `rng` はクライアント自身の `rng` 属性で、シード付きの `random.Random` である。ルール4が適用されるリトライごとにちょうど1つの数を順番に引き、ほかの用途には使わない。
+4. **ジッター。** {{jitter_text}}
 5. **Retry-After。** `throttled` エラーには `retry_after_ms` が付くことがある。{{retry_after_text}}
 6. **期限。** 1回の呼び出しは開始から {{deadline}} ミリ秒以内に終わらなければならない。リトライのために待つ前に、待ち終わりがそれより後になるなら、待たずに最後の試行のエラーを送出する。
 7. **リクエスト ID は1つ。** 1回の呼び出しのすべての試行は同じ `request_id` を送り、サービスが重複したリクエストを見分けられるようにする。
@@ -1893,7 +1887,7 @@ Les erreurs sont levées sous la forme `ServiceError(code)` ; une absence de ré
 1. **무엇을 재시도하나.** 다음 실패는 재시도한다: {{retryable_text}}. `timeout`은 시도 한 번의 타임아웃(`timeout_ms`, {{timeout}}밀리초) 안에 응답이 오지 않았다는 뜻이다. 그 밖의 오류({{non_retryable_text}})는 재시도하지 않고 바로 던진다.
 2. **시도 횟수.** 첫 시도를 포함해 최대 {{max_attempts}}번. 허용된 마지막 시도가 실패하면 그 시도의 오류를 던진다.
 3. **백오프.** k번째 재시도(첫 재시도가 k = 1) 전의 지연은 `min({{cap}}, {{base}} × {{mult}}^(k − 1))`밀리초다.
-4. **지터.** {{jitter_text}} `rng`는 클라이언트 자신의 `rng` 속성으로, 시드가 있는 `random.Random`이다. 규칙 4가 적용되는 재시도마다 정확히 한 개의 수를 순서대로 뽑고, 다른 용도로는 쓰지 않는다.
+4. **지터.** {{jitter_text}}
 5. **Retry-After.** `throttled` 오류에는 `retry_after_ms`가 붙을 수 있다. {{retry_after_text}}
 6. **기한.** 한 번의 호출은 시작 후 {{deadline}}밀리초 안에 끝나야 한다. 재시도를 위해 기다리기 전에, 기다림이 그보다 늦게 끝난다면 멈추고 마지막 시도의 오류를 던진다.
 7. **요청 id는 하나.** 한 호출의 모든 시도는 같은 `request_id`를 보내서, 서비스가 반복된 요청을 알아볼 수 있게 한다.
@@ -1901,55 +1895,67 @@ Les erreurs sont levées sous la forme `ServiceError(code)` ; une absence de ré
 오류는 `ServiceError(code)`로 던진다. 응답이 없을 때의 코드는 `timeout`이다.
 """)
 
+# 第 4 条：有抖动时写明怎样从客户端的 rng 抽数；没有抖动时不抽
 JITTER_TEXT = {
-    "none": T("No jitter: wait exactly the computed delay.", "不加抖动：等待的时间就是算出来的延迟。",
-              "Pas de jitter : attendre exactement le délai calculé.", "Без джиттера: ждать ровно вычисленную задержку.",
-              "بلا تذبذب: انتظر التأخير المحسوب بالضبط.", "ジッターなし。計算した遅延だけちょうど待つ。",
-              "지터 없음: 계산한 지연만큼 정확히 기다린다."),
-    "full": T("Full jitter: wait a random time drawn as `rng.uniform(0, delay)`.",
-              "完全抖动：等待一个随机时间，取 `rng.uniform(0, delay)`。",
-              "Jitter complet : attendre une durée aléatoire tirée par `rng.uniform(0, delay)`.",
-              "Полный джиттер: ждать случайное время `rng.uniform(0, delay)`.",
-              "تذبذب كامل: انتظر زمنًا عشوائيًا يُسحب بـ `rng.uniform(0, delay)`.",
-              "フルジッター。`rng.uniform(0, delay)` で引いたランダムな時間だけ待つ。",
-              "풀 지터: `rng.uniform(0, delay)`로 뽑은 무작위 시간만큼 기다린다."),
-    "equal": T("Equal jitter: wait `delay / 2 + rng.uniform(0, delay / 2)`.",
-               "等分抖动：等待 `delay / 2 + rng.uniform(0, delay / 2)`。",
-               "Jitter égal : attendre `delay / 2 + rng.uniform(0, delay / 2)`.",
-               "Равный джиттер: ждать `delay / 2 + rng.uniform(0, delay / 2)`.",
-               "تذبذب متساوٍ: انتظر `delay / 2 + rng.uniform(0, delay / 2)`.",
-               "イコールジッター。`delay / 2 + rng.uniform(0, delay / 2)` だけ待つ。",
-               "이퀄 지터: `delay / 2 + rng.uniform(0, delay / 2)`만큼 기다린다."),
+    'none': T(
+        "No jitter: wait exactly the computed delay. The client's `rng` is not used.",
+        '不加抖动：等待的时间就是算出来的延迟，不使用客户端的 `rng`。',
+        "Pas de jitter : attendre exactement le délai calculé. Le `rng` du client n'est pas utilisé.",
+        'Без джиттера: ждать ровно вычисленную задержку. `rng` клиента не используется.',
+        'بلا تذبذب: انتظر التأخير المحسوب بالضبط، ولا يُستخدم `rng` الخاص بالعميل.',
+        'ジッターなし。計算した遅延だけちょうど待ち、クライアントの `rng` は使わない。',
+        '지터 없음: 계산한 지연만큼 정확히 기다리고, 클라이언트의 `rng`는 쓰지 않는다.'),
+    'full': T(
+        "Full jitter: wait a random time drawn as `rng.uniform(0, delay)`. `rng` is the client's own `rng` attribute, a seeded `random.Random`. Draw exactly one number from it per retry that rule 4 applies to, in order, and use it for nothing else.",
+        '完全抖动：等待一个随机时间，取 `rng.uniform(0, delay)`。`rng` 是客户端自己的 `rng` 属性，一个带种子的 `random.Random`。第 4 条适用的每次重试恰好从中抽取一个数，按顺序抽取，且不得挪作他用。',
+        "Jitter complet : attendre une durée aléatoire tirée par `rng.uniform(0, delay)`. `rng` est l'attribut `rng` du client, un `random.Random` initialisé par graine. Tirer exactement un nombre par nouvelle tentative concernée par la règle 4, dans l'ordre, et ne s'en servir pour rien d'autre.",
+        'Полный джиттер: ждать случайное время `rng.uniform(0, delay)`. `rng` — собственный атрибут `rng` клиента, `random.Random` с зерном. Извлекать из него ровно одно число на каждый повтор, к которому относится правило 4, по порядку, и ни для чего другого его не использовать.',
+        'تذبذب كامل: انتظر زمنًا عشوائيًا يُسحب بـ `rng.uniform(0, delay)`. `rng` هي الخاصية `rng` التابعة للعميل، وهي كائن `random.Random` ذو بذرة. اسحب منها رقمًا واحدًا بالضبط لكل إعادة تنطبق عليها القاعدة 4، بالترتيب، ولا تستخدمها لأي غرض آخر.',
+        'フルジッター。`rng.uniform(0, delay)` で引いたランダムな時間だけ待つ。`rng` はクライアント自身の `rng` 属性で、シード付きの `random.Random` である。ルール4が適用されるリトライごとにちょうど1つの数を順番に引き、ほかの用途には使わない。',
+        '풀 지터: `rng.uniform(0, delay)`로 뽑은 무작위 시간만큼 기다린다. `rng`는 클라이언트 자신의 `rng` 속성으로, 시드가 있는 `random.Random`이다. 규칙 4가 적용되는 재시도마다 정확히 한 개의 수를 순서대로 뽑고, 다른 용도로는 쓰지 않는다.'),
+    'equal': T(
+        "Equal jitter: wait `delay / 2 + rng.uniform(0, delay / 2)`. `rng` is the client's own `rng` attribute, a seeded `random.Random`. Draw exactly one number from it per retry that rule 4 applies to, in order, and use it for nothing else.",
+        '等分抖动：等待 `delay / 2 + rng.uniform(0, delay / 2)`。`rng` 是客户端自己的 `rng` 属性，一个带种子的 `random.Random`。第 4 条适用的每次重试恰好从中抽取一个数，按顺序抽取，且不得挪作他用。',
+        "Jitter égal : attendre `delay / 2 + rng.uniform(0, delay / 2)`. `rng` est l'attribut `rng` du client, un `random.Random` initialisé par graine. Tirer exactement un nombre par nouvelle tentative concernée par la règle 4, dans l'ordre, et ne s'en servir pour rien d'autre.",
+        'Равный джиттер: ждать `delay / 2 + rng.uniform(0, delay / 2)`. `rng` — собственный атрибут `rng` клиента, `random.Random` с зерном. Извлекать из него ровно одно число на каждый повтор, к которому относится правило 4, по порядку, и ни для чего другого его не использовать.',
+        'تذبذب متساوٍ: انتظر `delay / 2 + rng.uniform(0, delay / 2)`. `rng` هي الخاصية `rng` التابعة للعميل، وهي كائن `random.Random` ذو بذرة. اسحب منها رقمًا واحدًا بالضبط لكل إعادة تنطبق عليها القاعدة 4، بالترتيب، ولا تستخدمها لأي غرض آخر.',
+        'イコールジッター。`delay / 2 + rng.uniform(0, delay / 2)` だけ待つ。`rng` はクライアント自身の `rng` 属性で、シード付きの `random.Random` である。ルール4が適用されるリトライごとにちょうど1つの数を順番に引き、ほかの用途には使わない。',
+        '이퀄 지터: `delay / 2 + rng.uniform(0, delay / 2)`만큼 기다린다. `rng`는 클라이언트 자신의 `rng` 속성으로, 시드가 있는 `random.Random`이다. 규칙 4가 적용되는 재시도마다 정확히 한 개의 수를 순서대로 뽑고, 다른 용도로는 쓰지 않는다.'),
 }
+# 第 5 条：键是重试后等待的规则；没有抖动时用 *-no-jitter，不提随机数
 RETRY_AFTER_TEXT = {
-    "max": T(
-        "If the error carries `retry_after_ms`, wait the larger of `retry_after_ms` and the delay from rules 3 and 4 "
-        "(the random number of rule 4 is still drawn).",
-        "如果错误带有 `retry_after_ms`，等待 `retry_after_ms` 与第 3、4 条算出的延迟中较大的那个（第 4 条的随机数照常抽取）。",
-        "Si l'erreur porte `retry_after_ms`, attendre le plus grand de `retry_after_ms` et du délai des règles 3 et 4 "
-        "(le nombre aléatoire de la règle 4 est quand même tiré).",
-        "Если ошибка содержит `retry_after_ms`, ждать большее из `retry_after_ms` и задержки по правилам 3 и 4 "
-        "(случайное число по правилу 4 всё равно извлекается).",
-        "إذا حمل الخطأ `retry_after_ms` فانتظر الأكبر بين `retry_after_ms` والتأخير المحسوب بالقاعدتين 3 و 4 "
-        "(ويُسحب الرقم العشوائي للقاعدة 4 كالمعتاد).",
-        "エラーに `retry_after_ms` があれば、`retry_after_ms` とルール3・4の遅延のうち大きいほうだけ待つ（ルール4の乱数はそれでも引く）。",
-        "오류에 `retry_after_ms`가 있으면 `retry_after_ms`와 규칙 3·4의 지연 중 큰 쪽만큼 기다린다(규칙 4의 난수는 그래도 뽑는다)."),
-    "exact": T(
-        "If the error carries `retry_after_ms`, wait exactly `retry_after_ms` instead of the delay from rules 3 and "
-        "4, and draw no random number for that retry. Later retries still use their own retry number in rule 3.",
-        "如果错误带有 `retry_after_ms`，就恰好等待 `retry_after_ms`，不用第 3、4 条的延迟，这次重试也不抽随机数。"
-        "之后的重试在第 3 条里仍按自己的重试序号计算。",
-        "Si l'erreur porte `retry_after_ms`, attendre exactement `retry_after_ms` au lieu du délai des règles 3 et 4, "
-        "sans tirer de nombre aléatoire pour cette tentative. Les tentatives suivantes gardent leur propre numéro "
-        "dans la règle 3.",
-        "Если ошибка содержит `retry_after_ms`, ждать ровно `retry_after_ms` вместо задержки по правилам 3 и 4 и не "
-        "извлекать случайное число для этого повтора. Следующие повторы по-прежнему используют в правиле 3 свой номер.",
-        "إذا حمل الخطأ `retry_after_ms` فانتظر `retry_after_ms` بالضبط بدلًا من التأخير المحسوب بالقاعدتين 3 و 4، "
-        "ولا تسحب رقمًا عشوائيًا لتلك الإعادة. أما الإعادات التالية فتستخدم رقمها الخاص في القاعدة 3.",
-        "エラーに `retry_after_ms` があれば、ルール3・4の遅延の代わりにちょうど `retry_after_ms` だけ待ち、そのリトライでは"
-        "乱数を引かない。以降のリトライは、ルール3で自分のリトライ番号をそのまま使う。",
-        "오류에 `retry_after_ms`가 있으면 규칙 3·4의 지연 대신 정확히 `retry_after_ms`만큼 기다리고, 그 재시도에서는 "
-        "난수를 뽑지 않는다. 이후 재시도는 규칙 3에서 자기 재시도 번호를 그대로 쓴다."),
+    'max': T(
+        'If the error carries `retry_after_ms`, wait the larger of `retry_after_ms` and the delay from rules 3 and 4 (the random number of rule 4 is still drawn).',
+        '如果错误带有 `retry_after_ms`，等待 `retry_after_ms` 与第 3、4 条算出的延迟中较大的那个（第 4 条的随机数照常抽取）。',
+        "Si l'erreur porte `retry_after_ms`, attendre le plus grand de `retry_after_ms` et du délai des règles 3 et 4 (le nombre aléatoire de la règle 4 est quand même tiré).",
+        'Если ошибка содержит `retry_after_ms`, ждать большее из `retry_after_ms` и задержки по правилам 3 и 4 (случайное число по правилу 4 всё равно извлекается).',
+        'إذا حمل الخطأ `retry_after_ms` فانتظر الأكبر بين `retry_after_ms` والتأخير المحسوب بالقاعدتين 3 و 4 (ويُسحب الرقم العشوائي للقاعدة 4 كالمعتاد).',
+        'エラーに `retry_after_ms` があれば、`retry_after_ms` とルール3・4の遅延のうち大きいほうだけ待つ（ルール4の乱数はそれでも引く）。',
+        '오류에 `retry_after_ms`가 있으면 `retry_after_ms`와 규칙 3·4의 지연 중 큰 쪽만큼 기다린다(규칙 4의 난수는 그래도 뽑는다).'),
+    'exact': T(
+        'If the error carries `retry_after_ms`, wait exactly `retry_after_ms` instead of the delay from rules 3 and 4, and draw no random number for that retry. Later retries still use their own retry number in rule 3.',
+        '如果错误带有 `retry_after_ms`，就恰好等待 `retry_after_ms`，不用第 3、4 条的延迟，这次重试也不抽随机数。之后的重试在第 3 条里仍按自己的重试序号计算。',
+        "Si l'erreur porte `retry_after_ms`, attendre exactement `retry_after_ms` au lieu du délai des règles 3 et 4, sans tirer de nombre aléatoire pour cette tentative. Les tentatives suivantes gardent leur propre numéro dans la règle 3.",
+        'Если ошибка содержит `retry_after_ms`, ждать ровно `retry_after_ms` вместо задержки по правилам 3 и 4 и не извлекать случайное число для этого повтора. Следующие повторы по-прежнему используют в правиле 3 свой номер.',
+        'إذا حمل الخطأ `retry_after_ms` فانتظر `retry_after_ms` بالضبط بدلًا من التأخير المحسوب بالقاعدتين 3 و 4، ولا تسحب رقمًا عشوائيًا لتلك الإعادة. أما الإعادات التالية فتستخدم رقمها الخاص في القاعدة 3.',
+        'エラーに `retry_after_ms` があれば、ルール3・4の遅延の代わりにちょうど `retry_after_ms` だけ待ち、そのリトライでは乱数を引かない。以降のリトライは、ルール3で自分のリトライ番号をそのまま使う。',
+        '오류에 `retry_after_ms`가 있으면 규칙 3·4의 지연 대신 정확히 `retry_after_ms`만큼 기다리고, 그 재시도에서는 난수를 뽑지 않는다. 이후 재시도는 규칙 3에서 자기 재시도 번호를 그대로 쓴다.'),
+    'max-no-jitter': T(
+        'If the error carries `retry_after_ms`, wait the larger of `retry_after_ms` and the delay from rule 3.',
+        '如果错误带有 `retry_after_ms`，等待 `retry_after_ms` 与第 3 条算出的延迟中较大的那个。',
+        "Si l'erreur porte `retry_after_ms`, attendre le plus grand de `retry_after_ms` et du délai de la règle 3.",
+        'Если ошибка содержит `retry_after_ms`, ждать большее из `retry_after_ms` и задержки по правилу 3.',
+        'إذا حمل الخطأ `retry_after_ms` فانتظر الأكبر بين `retry_after_ms` والتأخير المحسوب بالقاعدة 3.',
+        'エラーに `retry_after_ms` があれば、`retry_after_ms` とルール3の遅延のうち大きいほうだけ待つ。',
+        '오류에 `retry_after_ms`가 있으면 `retry_after_ms`와 규칙 3의 지연 중 큰 쪽만큼 기다린다.'),
+    'exact-no-jitter': T(
+        'If the error carries `retry_after_ms`, wait exactly `retry_after_ms` instead of the delay from rule 3. Later retries still use their own retry number in rule 3.',
+        '如果错误带有 `retry_after_ms`，就恰好等待 `retry_after_ms`，不用第 3 条的延迟。之后的重试在第 3 条里仍按自己的重试序号计算。',
+        "Si l'erreur porte `retry_after_ms`, attendre exactement `retry_after_ms` au lieu du délai de la règle 3. Les tentatives suivantes gardent leur propre numéro dans la règle 3.",
+        'Если ошибка содержит `retry_after_ms`, ждать ровно `retry_after_ms` вместо задержки по правилу 3. Следующие повторы по-прежнему используют в правиле 3 свой номер.',
+        'إذا حمل الخطأ `retry_after_ms` فانتظر `retry_after_ms` بالضبط بدلًا من التأخير المحسوب بالقاعدة 3. أما الإعادات التالية فتستخدم رقمها الخاص في القاعدة 3.',
+        'エラーに `retry_after_ms` があれば、ルール3の遅延の代わりにちょうど `retry_after_ms` だけ待つ。以降のリトライは、ルール3で自分のリトライ番号をそのまま使う。',
+        '오류에 `retry_after_ms`가 있으면 규칙 3의 지연 대신 정확히 `retry_after_ms`만큼 기다린다. 이후 재시도는 규칙 3에서 자기 재시도 번호를 그대로 쓴다.'),
 }
 NON_RETRYABLE_TAIL = T(", and any code not listed here", "，以及这里没有列出的任何代码", ", ainsi que tout code non listé ici",
                        ", а также любой код, не перечисленный здесь", "، وأي رمز غير مذكور هنا",

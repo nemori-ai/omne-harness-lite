@@ -89,6 +89,9 @@ def replay(sample, state, workspace, k):
     """工作目录先回到起点（build 时打进状态的 tar），再把参考解的前 k 步直接作用上去，不经模型。"""
     workspace = pathlib.Path(workspace)
     origin = pathlib.Path(state) / "workspace0.tar"
+    module = area(sample["world"]["params"]["area"])
+    if hasattr(module, "reset"):  # 先停掉上一次回放在这个工作目录里起的进程（运维家族的服务）
+        module.reset(workspace)
     if origin.is_file():
         for child in list(workspace.iterdir()):
             if child.is_dir() and not child.is_symlink():

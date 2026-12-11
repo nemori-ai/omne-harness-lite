@@ -1095,7 +1095,9 @@ class Broker(Node):
         self.reply(src, msg, ok=True)
 '''
 
-QUEUE_ACK = ('''        if job is None or job["state"] != "leased" or job["token"] != msg["token"]:
+QUEUE_ACK = ('''        if job is None:
+            return self.reply(src, msg, ok=False, error="unknown_job")
+        if job["state"] != "leased" or job["token"] != msg["token"]:
             return self.reply(src, msg, ok=False, error="lease_lost")
 ''', '''        if job is None:
             return self.reply(src, msg, ok=False, error="unknown_job")
@@ -1790,7 +1792,7 @@ def _retry(seed):
         **p, "retryable_text": sep.join(f"`{c}`" for c in retryable),
         "non_retryable_text": sep.join(f"`{c}`" for c in non_retryable) + TEXT.NON_RETRYABLE_TAIL[lang],
         "max_attempts": max_attempts, "cap": cap, "base": base, "mult": mult, "deadline": deadline,
-        "jitter_text": TEXT.JITTER_TEXT[jitter][lang], "retry_after_text": TEXT.RETRY_AFTER_TEXT[rule][lang]}, lang)
+        "jitter_text": TEXT.JITTER_TEXT[jitter][lang], "retry_after_text": TEXT.RETRY_AFTER_TEXT[rule if jitter != "none" else f"{rule}-no-jitter"][lang]}, lang)
     pkg = skin["pkg"]
     files = {
         f"{pkg}/__init__.py": fill(RETRY_INIT, p, lang),

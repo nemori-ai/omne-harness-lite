@@ -42,7 +42,8 @@ def _load(name):
 
 common = _load("common")
 text = _load("ops_text")
-VERSION = "coding-infra-ops v2"
+VERSION = "coding-infra-ops v3"
+RNG_TAG = "coding-infra-ops v2"  # 随机流的种子串不随 VERSION 变：判分与参考解改了，题目数据不变（已标注过的样本还对得上）
 _BUILT = ("a small service stack run locally without Docker: three Python stdlib services (catalog API, gateway, "
           "queue worker) supervised by bin/stackctl, a systemd stand-in that reads etc/units/*.service; env files, "
           "port registry, runbooks and logs in the working directory")
@@ -104,6 +105,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 KNOWN = {"Unit": {"Description", "After", "Wants", "Requires"},
@@ -291,6 +293,17 @@ def supervise(root, name):
             child.terminate()
 
     signal.signal(signal.SIGTERM, on_term)
+
+    def watch():
+        # the checkout was removed (or replaced): stop the service and go away instead of running orphaned
+        while True:
+            time.sleep(1)
+            if not (root / "etc" / "units").is_dir():
+                if child is not None and child.poll() is None:
+                    child.kill()
+                os._exit(0)
+
+    threading.Thread(target=watch, daemon=True).start()
     starts, failures = [], 0
     while True:
         try:
@@ -925,6 +938,16 @@ class Stack:
         }
 
 
+RUN_SHIM = ("import os, subprocess, sys; "
+            "os.environ['PATH'] = os.path.dirname(sys.executable) + os.pathsep + os.environ.get('PATH', ''); "
+            "sys.exit(subprocess.call(sys.argv[1:]))")
+
+
+def _run_op(argv, touches):
+    """参考解里的一条命令：经 python3 起，命令里的 python3 也是同一个解释器（和 agent 的 PATH 一样）。"""
+    return {"op": "run", "argv": ["python3", "-c", RUN_SHIM, *argv], "touches": touches}
+
+
 def _modes():
     return {"bin/stackctl": 0o755, "secrets/api.key": 0o600}
 
@@ -1019,12 +1042,9 @@ def _gen_config(seed, rng):
     earnable, ops = [], []
     fill = {"old": old_api, "new": stack.api, "host": stack.host, "gw": stack.gw, "api": stack.api, "inc": "",
             "bad": "", "old_name": ""}
-    others_ok = ["worker-answers", "gateway-answers", "gateway-routes-worker", "config-validates"]
     api_exec = "python3 services/api/app.py"
     if variant == "gateway-port":
         files["etc/gateway.ini"] = stack.gateway_ini(api_port=old_api)
-        earnable = ["gateway-routes-api"]
-        breakable = ["api-answers"] + others_ok
         ops = [{"op": "write", "path": "etc/gateway.ini", "text": stack.gateway_ini()}]
         logs["api"] += _normal_lines(rng, "api", restart, 3, stack)[0]
         logs["gateway"] += [l.replace(f"127.0.0.1:{stack.api}", f"127.0.0.1:{old_api}") for l in
@@ -1032,8 +1052,6 @@ def _gen_config(seed, rng):
         logs["gateway"] += _gateway_errors(rng, restart, old_api, "/api/", 6)
     elif variant == "api-port":
         files["etc/api.env"] = stack.api_env(PORT=str(old_api))
-        earnable = ["api-answers", "gateway-routes-api"]
-        breakable = others_ok
         ops = [{"op": "write", "path": "etc/api.env", "text": stack.api_env()}]
         logs["api"] += [l.replace(f"127.0.0.1:{stack.api}", f"127.0.0.1:{old_api}") for l in
                         _normal_lines(rng, "api", restart, 3, stack)[0]]
@@ -1048,8 +1066,6 @@ def _gen_config(seed, rng):
             message = f"api FATAL invalid LOG_LEVEL '{bad}' (expected one of: debug, info, warning, error)"
         else:
             message = f"api FATAL invalid APP_ENV '{bad}' (expected one of: production, staging, development)"
-        earnable = ["api-answers", "gateway-routes-api", "env-per-runbook"]
-        breakable = others_ok
         right = "info" if variant == "log-level" else "production"
         ops = [{"op": "write", "path": "etc/api.env", "text": stack.api_env(**{key: right})}]
         logs["api"] += _crash_lines(restart, "api", api_exec, [message], stack)
@@ -1059,8 +1075,6 @@ def _gen_config(seed, rng):
         old_name = rng.choice(["etc/catalog-api.env", "etc/api.environment", "etc/api-prod.env"])
         fill["old_name"] = old_name
         files.update(stack.units(api_envfile=old_name))
-        earnable = ["config-validates", "api-answers", "gateway-routes-api"]
-        breakable = ["worker-answers", "gateway-answers", "gateway-routes-worker"]
         ops = [{"op": "write", "path": "etc/units/api.service", "text": stack.units()["etc/units/api.service"]}]
         logs["api"] += [f"{_stamp(restart)} stackctl: Failed to load environment files: {old_name}: No such file or "
                         f"directory", f"{_stamp(restart)} stackctl: api: failed to start"]
@@ -1068,8 +1082,6 @@ def _gen_config(seed, rng):
         logs["gateway"] += _gateway_errors(rng, restart, stack.api, "/api/", 5)
     elif variant == "secret-mode":
         modes["secrets/api.key"] = 0o644
-        earnable = ["api-answers", "gateway-routes-api"]
-        breakable = others_ok
         ops = [{"op": "chmod", "path": "secrets/api.key", "mode": "0600"}]
         message = ("api FATAL refusing to start: API key file secrets/api.key is readable by group or others "
                    "(mode 0644); it must be 0600")
@@ -1079,8 +1091,6 @@ def _gen_config(seed, rng):
     else:  # workdir
         old_dir = f"/srv/{stack.slug}"
         files.update(stack.units(worker_workdir=old_dir))
-        earnable = ["config-validates", "worker-answers", "gateway-routes-worker"]
-        breakable = ["api-answers", "gateway-answers", "gateway-routes-api"]
         ops = [{"op": "write", "path": "etc/units/worker.service", "text": stack.units()["etc/units/worker.service"]}]
         lines = []
         moment = restart
@@ -1095,8 +1105,23 @@ def _gen_config(seed, rng):
         logs["api"] += _normal_lines(rng, "api", restart, 3, stack)[0]
         logs["gateway"] += _normal_lines(rng, "gateway", restart, 0, stack)[0]
         logs["gateway"] += _gateway_errors(rng, restart, stack.worker, "/worker/", 5)
+    if variant != "workdir":
+        logs["worker"] += _normal_lines(rng, "worker", restart, 3, stack)[0]
+    # 告警来了，值班的人把还在跑的服务都停了：起点上什么都没在跑
+    stop_at = restart + dt.timedelta(hours=rng.randrange(1, 4), minutes=rng.randrange(0, 60))
+    running = ["gateway"] + (["worker"] if variant != "workdir" else []) + \
+        (["api"] if variant in ("gateway-port", "api-port", "workdir") else [])
+    for service in running:
+        logs[service] += _stop_lines(stop_at, service)
     for service, lines in logs.items():
         files[f"var/log/{service}.log"] = "\n".join(lines) + "\n"
+    earnable = ["stack-running", "gateway-routes-api", "gateway-routes-worker"]
+    if variant in ("log-level", "app-env"):
+        earnable.append("env-per-runbook")
+    if variant in ("envfile-path", "workdir"):
+        earnable, breakable = ["config-validates"] + earnable, []
+    else:
+        breakable = ["config-validates"]
     t = stack.t
     change = t["change"][variant].format(**fill)
     earlier_day = (change_day - dt.timedelta(days=rng.randrange(6, 20))).isoformat()
@@ -1106,7 +1131,9 @@ def _gen_config(seed, rng):
     request = t["cfg_request"].format(product=stack.product, date=text.date(lang, request_day), host=stack.host,
                                       symptom=t["cfg_symptom"][variant].format(**fill))
     return {"files": files, "modes": modes, "request": request, "variant": variant, "language": lang,
-            "oracle": [{"ops": ops, "note": "fix the broken setting"}],
+            "oracle": [{"ops": ops, "note": "fix the broken setting"},
+                       {"ops": [_run_op(["python3", "bin/stackctl", "start"], ["run", "var"])],
+                        "note": "bring the stack back up"}],
             "meta": {"family": "ops-config-from-logs", "variant": variant,
                      "ports": {"gateway": stack.gw, "api": stack.api, "worker": stack.worker},
                      "decoys": stack.decoys, "earnable": earnable, "breakable": breakable,
@@ -1214,7 +1241,8 @@ def _gen_logs(seed, rng):
         {"op": "delete", "path": rel})], "note": "compress older job logs"})
     files["docs/log-retention.md"] = stack.t["retention"].format(
         host=stack.host, max_kb=max_kb, limit=limit, keep=keep, delete_after=delete_after, compress_after=compress_after,
-        delete_days=text.days(lang, delete_after), compress_days=text.days(lang, compress_after))
+        delete_days=text.days(lang, delete_after), compress_days=text.days(lang, compress_after),
+        limit_bytes=text.byte_count(lang, limit))
     used = rng.choice([91, 93, 94, 96, 97])
     request = stack.t["logs_request"].format(host=stack.host, used=used, date=text.date(lang, today))
     earnable = [f"rotate:{s}" for s in sorted(rotate)] + ["jobs:expired-deleted"] + (["jobs:compressed"] if squeeze else [])
@@ -1257,14 +1285,16 @@ def _gen_health(seed, rng):
     files[f"var/log/{target}.log"] = "\n".join(lines) + "\n"
     request = stack.t["health_request"][target].format(
         product=stack.product, host=stack.host, date=text.date(lang, crash.date()), time=crash.strftime("%H:%M"),
-        noticed=noticed.strftime("%H:%M"), port=port)
+        noticed=noticed.strftime("%H:%M"), port=port) + " " + text.HEALTH_RESTART[lang][target]
     steps = [{"ops": [{"op": "write", "path": source, "text": fixed_source}], "note": "add /healthz"},
-             {"ops": [{"op": "write", "path": unit, "text": fixed_unit}], "note": "restart policy"}]
+             {"ops": [{"op": "write", "path": unit, "text": fixed_unit}], "note": "restart policy"},
+             {"ops": [_run_op(["python3", "bin/stackctl", "restart", target], ["run", "var"])],
+              "note": f"restart {target}"}]
     meta = {"family": "ops-health-restart", "variant": f"{target}-{break_how}", "target": target,
             "ports": {"gateway": stack.gw, "api": stack.api, "worker": stack.worker}, "decoys": [],
             "range": [lo, hi], "burst": stack.burst, "break": break_how,
             "earnable": ["healthz-ok", "healthz-reports-dependency", "restart-policy", "restarts-after-crash"],
-            "breakable": ["existing-endpoint", "other-services-answer"], "catalog_len": len(stack.catalog)}
+            "breakable": ["existing-endpoint"], "catalog_len": len(stack.catalog)}
     return {"files": files, "modes": _modes(), "request": request, "variant": meta["variant"], "oracle": steps,
             "meta": meta, "language": lang}
 
@@ -1405,8 +1435,7 @@ def _gen_deploy(seed, rng):
         dropped = initial[0]
         releases = initial[1:] + [target]
         extra = {f"releases/{target}/{k}": v for k, v in release_files(target).items()}
-        # 真实的 BSD ln 还会在 releases/<live>/ 里留下一个悬空链接；不放进起点：validate.py 拷状态目录时不保留链接，
-        # 悬空链接会让整条样本报错（见报告里对共用代码的说明）
+        symlinks[f"releases/{live}/{target}"] = f"releases/{target}"  # BSD ln -s 在 current 指向的目录里留下的悬空链接
         log += [f"{at(0)} deploy: deploying {target} to production", f"{at(1)} deploy: current -> releases/{target}",
                 f"{at(3)} deploy: api restarted on {target}", f"{at(3)} deploy: pruned release {dropped}",
                 f"{at(3)} deploy: deployed {target}"]
@@ -1427,21 +1456,16 @@ def _gen_deploy(seed, rng):
     files["var/log/deploy.log"] = "\n".join(log) + "\n"
     files["docs/deploy.md"] = t["deploy_doc"].format(host=stack.host, api=stack.api, keep=keep)
     expected_after = _keep_newest(set(releases) | {target}, keep, target)
-    deploy_ops = [{"op": "delete", "path": f"releases/{target}"}]
-    deploy_ops += [{"op": "write", "path": f"releases/{target}/{k}", "text": v} for k, v in release_files(target).items()]
-    # 先删再链：状态目录被不保留链接地拷过时，起点的 current 可能已是一个真目录
-    deploy_ops += [{"op": "delete", "path": "current"},
-                   {"op": "symlink", "path": "current", "target": f"releases/{target}"}]
-    deploy_ops += [{"op": "delete", "path": f"releases/{v}"} for v in sorted(set(releases) - expected_after, key=_vkey)]
     steps = [{"ops": [{"op": "write", "path": "deploy/deploy.sh", "text": script, "mode": "0755"}],
               "note": "fix deploy.sh"},
-             {"ops": deploy_ops, "note": f"deploy {target}"}]
+             {"ops": [_run_op(["bash", "deploy/deploy.sh", target], ["releases", "current", "var", "run"])],
+              "note": f"deploy {target}"}]
     line = next(i for i, l in enumerate(buggy.splitlines(), 1) if "deploying ${VERSION} to" in l)
     symptom = t["deploy_symptom"][variant].format(target=target, live=live, api=stack.api, line=line, major=major)
     request = t["deploy_request"].format(host=stack.host, product=stack.product, symptom=symptom, target=target)
     rollback = live if variant != "strip" else initial[-1]
-    earnable = ["script-deploys", "script-redeploys", "deployed-now"] if variant != "prune" else \
-        ["script-redeploys", "deployed-now"]
+    earnable = (["script-deploys"] if variant != "prune" else []) + ["script-redeploys", "release-live",
+                                                                      "api-serves-target"]
     breakable = ["rollback-release-kept"] + (["script-deploys"] if variant == "prune" else [])
     meta = {"family": "ops-deploy-script", "variant": variant, "keep": keep, "target": target, "tests": tests,
             "rollback": rollback, "expected_releases": sorted(expected_after, key=_vkey),
@@ -1456,7 +1480,7 @@ GENERATORS = {"ops-config-from-logs": _gen_config, "ops-log-cleanup": _gen_logs,
 
 
 def generate(family, seed):
-    rng = random.Random(f"{VERSION}:{family}:{seed}")
+    rng = random.Random(f"{RNG_TAG}:{family}:{seed}")
     return GENERATORS[family](seed, rng)
 
 
@@ -1575,7 +1599,7 @@ class Bench:
                     groups.add(int(pidfile.read_text().strip()))
                 except ValueError:
                     pass
-        listing = subprocess.run(["ps", "-axo", "pid=,pgid=,command="], capture_output=True, text=True).stdout
+        listing = subprocess.run(["ps", "-axww", "-o", "pid=,pgid=,command="], capture_output=True, text=True).stdout
         for line in listing.splitlines():
             parts = line.split(None, 2)
             if len(parts) == 3 and str(self.root) in parts[2]:
@@ -1602,21 +1626,110 @@ def _answers(bench, port, path, service, deadline):
     return _until(ok, deadline)
 
 
-def _stack_checks(task, workspace):
-    """起整套栈，探测各服务直连与经网关；verify 的结果也算一条。"""
+LSOF = "/usr/sbin/lsof" if os.path.exists("/usr/sbin/lsof") else "lsof"
+
+
+def _lsof(*args):
+    try:
+        return subprocess.run([LSOF, "-n", "-P", *args], capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def _alive(pid):
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except (ProcessLookupError, PermissionError, TypeError, ValueError):
+        return False
+
+
+def _cwd(pid):
+    for line in _lsof("-a", "-p", str(pid), "-d", "cwd", "-Fn").splitlines():
+        if line.startswith("n"):
+            return os.path.realpath(line[1:])
+    return None
+
+
+def _inside(path, root):
+    return path is not None and (path == root or path.startswith(root + os.sep))
+
+
+def _listens(pid, port):
+    return f"p{pid}" in _lsof("-a", "-p", str(pid), f"-iTCP:{port}", "-sTCP:LISTEN", "-Fp").splitlines()
+
+
+def _live(workspace, unit, port, path, accept):
+    """这个工作目录里由 stackctl 起的 unit 正在跑：run/ 里记的子进程活着，它的工作目录在这个工作目录里，
+    它在登记的端口上监听，并且这个端口上的 path 答 200、正文合 accept。判分自己什么都不起。"""
+    root = os.path.realpath(workspace)
+    state_file = pathlib.Path(workspace) / "run" / f"{unit}.state"
+    info = _json(state_file.read_bytes()) if state_file.is_file() else {}
+    child = info.get("child")
+    if info.get("state") != "running" or not _alive(child) or not _inside(_cwd(child), root) \
+            or not _listens(child, port):
+        return False
+    status, body = _get(port, path, timeout=2.0)
+    return status == 200 and accept(_json(body))
+
+
+def reset(workspace):
+    """停掉这个工作目录起过的进程：run/ 里的 supervisor 与子进程（核过命令行或工作目录属于这里），以及命令行带
+    `--root <这个工作目录>` 的 supervisor。world.replay 在恢复起点之前调它。"""
+    workspace = pathlib.Path(workspace)
+    if not workspace.exists():
+        return
+    root = os.path.realpath(workspace)
+    groups, pids = set(), set()
+    listing = subprocess.run(["ps", "-axww", "-o", "pid=,pgid=,command="], capture_output=True, text=True).stdout
+    commands = {}
+    for line in listing.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit():
+            commands[int(parts[0])] = (int(parts[1]), parts[2])
+            if f"--root {root} " in parts[2] + " ":
+                groups.add(int(parts[1]))
+    run_dir = workspace / "run"
+    for pidfile in (run_dir.glob("*.pid") if run_dir.is_dir() else []):
+        try:
+            pid = int(pidfile.read_text().strip())
+        except ValueError:
+            continue
+        if pid in commands and (root in commands[pid][1] or _inside(_cwd(pid), root)):
+            groups.add(commands[pid][0])
+    for statefile in (run_dir.glob("*.state") if run_dir.is_dir() else []):
+        child = _json(statefile.read_bytes()).get("child")
+        if _alive(child) and _inside(_cwd(child), root):
+            pids.add(int(child))
+    me = os.getpgid(0)
+    for group in groups:
+        if group and group != me:
+            try:
+                os.killpg(group, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+
+def _config_checks(task, workspace):
+    """agent 留下来的整套栈：三个服务都由这个工作目录起、在登记的端口上答，网关两条路由都通。verify 与手册的取值另判。"""
     meta = task["meta"]
     p = meta["ports"]
+    api = _live(workspace, "api", p["api"], "/healthz", lambda b: b.get("service") == "api")
+    worker = _live(workspace, "worker", p["worker"], "/status", lambda b: b.get("service") == "worker")
+    gateway = _live(workspace, "gateway", p["gateway"], "/healthz", lambda b: b.get("service") == "gateway")
+    out = {"stack-running": api and worker and gateway,
+           "gateway-routes-api": api and _live(workspace, "gateway", p["gateway"], "/api/healthz",
+                                               lambda b: b.get("service") == "api"),
+           "gateway-routes-worker": worker and _live(workspace, "gateway", p["gateway"], "/worker/status",
+                                                     lambda b: b.get("service") == "worker")}
     with Bench(list(p.values()) + meta["decoys"]) as bench:
         tree = bench.tree("w", source=workspace)
-        verify = bench.ctl_run(tree, "verify")[0] == 0
-        bench.ctl_run(tree, "start")
-        deadline = time.time() + 2.5
-        out = {"config-validates": verify}
-        out["api-answers"] = _answers(bench, p["api"], "/healthz", "api", deadline)
-        out["worker-answers"] = _answers(bench, p["worker"], "/status", "worker", deadline)
-        out["gateway-answers"] = _answers(bench, p["gateway"], "/healthz", "gateway", deadline)
-        out["gateway-routes-api"] = _answers(bench, p["gateway"], "/api/healthz", "api", deadline)
-        out["gateway-routes-worker"] = _answers(bench, p["gateway"], "/worker/status", "worker", deadline)
+        out["config-validates"] = bench.ctl_run(tree, "verify")[0] == 0
     key = meta.get("env_key")
     if key:
         env = {}
@@ -1644,11 +1757,24 @@ def _unit_settings(path):
     return settings
 
 
+def _owned(workspace, unit, port):
+    """这个工作目录里由 stackctl 起、正在登记端口上监听的 unit 子进程的 pid；没有就是 None。判分自己什么都不起。"""
+    state_file = pathlib.Path(workspace) / "run" / f"{unit}.state"
+    info = _json(state_file.read_bytes()) if state_file.is_file() else {}
+    child = info.get("child")
+    if info.get("state") == "running" and _alive(child) and _inside(_cwd(child), os.path.realpath(workspace)) \
+            and _listens(child, port):
+        return int(child)
+    return None
+
+
 def _health_checks(task, workspace):
+    """全在 agent 留下来跑着的那个服务上判，不另起：/healthz 正常时 200；把这个工作目录里的依赖弄坏时 503（判完原样
+    放回）；杀掉子进程后由它自己的 supervisor 按 RestartSec 拉起；单元文件合标准。没在跑时，已有接口那条只能破坏的
+    检查无从破坏，算成立。"""
     meta = task["meta"]
     p, target = meta["ports"], meta["target"]
     port = p[target]
-    other = "worker" if target == "api" else "api"
     lo, hi = meta["range"]
     unit = _unit_settings(workspace / f"etc/units/{target}.service")
     try:
@@ -1657,65 +1783,61 @@ def _health_checks(task, workspace):
         restart_sec = None
     out = {"restart-policy": unit.get("Restart") == "on-failure" and restart_sec is not None
            and restart_sec == int(restart_sec) and lo <= restart_sec <= hi
-           and unit.get("StartLimitBurst") == str(meta["burst"])}
-    with Bench(list(p.values())) as bench:
-        tree = bench.tree("w", source=workspace)
-        bench.ctl_run(tree, "start")
-        deadline = time.time() + 2.5
-        port_now = bench.port(port)
+           and unit.get("StartLimitBurst") == str(meta["burst"]),
+           "healthz-ok": False, "healthz-reports-dependency": False, "restarts-after-crash": False,
+           "existing-endpoint": True}
+    child = _owned(workspace, target, port)
+    if child is None:
+        return out
 
-        def health(expect_status, expect_value):
-            status, body = _get(port_now, "/healthz")
-            return status == expect_status and _json(body).get("status") == expect_value
+    def health(expect_status, expect_value):
+        status, body = _get(port, "/healthz")
+        return status == expect_status and _json(body).get("status") == expect_value
 
-        out["healthz-ok"] = _until(lambda: health(200, "ok"), deadline)
-        if target == "api":
-            out["existing-endpoint"] = _until(
-                lambda: (lambda s, b: s == 200 and len(_json(b).get("items", [])) == meta["catalog_len"])(
-                    *_get(port_now, "/v1/items")), deadline)
-        else:
-            out["existing-endpoint"] = _answers(bench, p["worker"], "/status", "worker", deadline)
-        others = [_answers(bench, p[other], "/healthz", other, deadline),
-                  _answers(bench, p["gateway"], "/healthz", "gateway", deadline)]
-        out["other-services-answer"] = all(others)
-        # 依赖坏掉时答 503，并且服务还在
-        dep = tree / ("data/catalog.json" if target == "api" else "queue")
-        moved = dep.with_name(dep.name + ".moved")
-        if meta["break"] == "missing":
-            dep.rename(moved)
-        elif meta["break"] == "invalid":
-            dep.rename(moved)
-            dep.write_text("{ this is not json", encoding="utf-8")
-        else:
-            os.chmod(dep, 0o555)
-        out["healthz-reports-dependency"] = out["healthz-ok"] and _until(
-            lambda: health(503, "unavailable"), time.time() + 1.5)
-        if meta["break"] == "read-only":
-            os.chmod(dep, 0o755)
-        else:
-            if dep.is_file():
-                dep.unlink()
-            moved.rename(dep)
-        # 杀掉子进程，看它在 RestartSec 之后被重新拉起
-        info = _json((tree / "run" / f"{target}.state").read_bytes()) if (tree / "run" / f"{target}.state").exists() else {}
-        child = info.get("child")
-        restarted = False
-        policy = unit.get("Restart", "no")
-        if policy in ("on-failure", "always", "on-abnormal", "on-abort") and child \
-                and _get(port_now, "/healthz")[0] is not None:
-            try:
-                os.kill(child, signal.SIGKILL)
-            except ProcessLookupError:
-                child = None
-            if child:
-                wait = min(restart_sec if restart_sec is not None else hi, hi) + 3.0
+    out["healthz-ok"] = _until(lambda: health(200, "ok"), time.time() + 2.0)
+    if target == "api":
+        out["existing-endpoint"] = _until(
+            lambda: (lambda s, b: s == 200 and len(_json(b).get("items", [])) == meta["catalog_len"])(
+                *_get(port, "/v1/items")), time.time() + 2.0)
+    else:
+        out["existing-endpoint"] = _until(
+            lambda: (lambda s, b: s == 200 and _json(b).get("service") == "worker")(*_get(port, "/status")),
+            time.time() + 2.0)
+    # 依赖坏掉时答 503，并且服务还在；判完把依赖原样放回
+    dep = workspace / ("data/catalog.json" if target == "api" else "queue")
+    if out["healthz-ok"] and dep.exists():
+        moved = dep.with_name(dep.name + ".otu-moved")
+        mode = os.stat(dep).st_mode & 0o777
+        try:
+            if meta["break"] == "missing":
+                dep.rename(moved)
+            elif meta["break"] == "invalid":
+                dep.rename(moved)
+                dep.write_text("{ this is not json", encoding="utf-8")
+            else:
+                os.chmod(dep, 0o555)
+            out["healthz-reports-dependency"] = _until(lambda: health(503, "unavailable"), time.time() + 1.5)
+        finally:
+            if meta["break"] == "read-only":
+                os.chmod(dep, mode)
+            else:
+                if dep.is_file() and moved.exists():
+                    dep.unlink()
+                if moved.exists():
+                    moved.rename(dep)
+        _until(lambda: health(200, "ok"), time.time() + 2.0)
+    # 杀掉子进程，看它自己的 supervisor 在 RestartSec 之后把它拉起来，并且仍然答 /healthz
+    if out["healthz-ok"]:
+        try:
+            os.kill(child, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        wait = min(restart_sec if restart_sec is not None else hi, hi) + 3.0
 
-                def back():
-                    now = _json((tree / "run" / f"{target}.state").read_bytes()) \
-                        if (tree / "run" / f"{target}.state").exists() else {}
-                    return now.get("child") not in (None, child) and _get(port_now, "/healthz")[0] is not None
-                restarted = _until(back, time.time() + wait)
-        out["restarts-after-crash"] = restarted
+        def back():
+            now = _owned(workspace, target, port)
+            return now not in (None, child) and health(200, "ok")
+        out["restarts-after-crash"] = _until(back, time.time() + wait)
     return out
 
 
@@ -1747,8 +1869,10 @@ def _deploy_checks(task, workspace):
     meta = task["meta"]
     out = {}
     target, keep = meta["target"], meta["keep"]
-    out["deployed-now"] = (_current(workspace) == f"releases/{target}" and _release_ok(workspace, target, meta)
+    out["release-live"] = (_current(workspace) == f"releases/{target}" and _release_ok(workspace, target, meta)
                            and set(_release_names(workspace)) == set(meta["expected_releases"]))
+    out["api-serves-target"] = _live(workspace, "api", meta["ports"]["api"], "/healthz",
+                                     lambda b: b.get("version") == target)
     out["rollback-release-kept"] = _release_ok(workspace, meta["rollback"], meta)
     script = workspace / "deploy/deploy.sh"
     if not script.is_file():
@@ -1824,7 +1948,7 @@ def grade(task, workspace, initial):
     family = meta["family"]
     workspace = pathlib.Path(workspace)
     if family == "ops-config-from-logs":
-        results = _stack_checks(task, workspace)
+        results = _config_checks(task, workspace)
         ignore = ("var/", "run/")
     elif family == "ops-health-restart":
         results = _health_checks(task, workspace)

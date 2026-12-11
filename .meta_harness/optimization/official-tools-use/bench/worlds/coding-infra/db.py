@@ -557,6 +557,7 @@ def _gen_migration(seed, lang, rng):
                f"INSERT INTO Refund (RefundId, InvoiceId, RefundedOn, Reason) VALUES\n{values};\n"
                f"UPDATE Invoice SET Status = 'refunded' WHERE InvoiceId IN ({', '.join(str(r[1]) for r in refunds)});")
         meta["affected"] = ["Invoice", "Refund"]
+        # 变更单只说 RefundedOn 写成 YYYY-MM-DD，没要约束：探测只插合格的日期，加不加格式 CHECK 都算对（两种都实测过）
         meta["probes"] = [
             ("ok", "INSERT INTO Invoice (InvoiceId, CustomerId, InvoiceDate, Total) VALUES (900001, ?, '2025-06-01 00:00:00', 1.98)", (cid,),
              ("SELECT Status FROM Invoice WHERE InvoiceId = 900001", (), "paid")),

@@ -51,10 +51,18 @@ def ar_days(n):
 
 
 def days(lang, n):
+    """「超过 n 天」里的 n 天。俄语只用在「старше」之后，名词取属格：1、21、31… 用 дня，其余用 дней。"""
     if lang == "ru":
-        return f"{n} {ru_plural(n, 'день', 'дня', 'дней')}"
+        return f"{n} {'дня' if n % 10 == 1 and n % 100 != 11 else 'дней'}"
     if lang == "ar":
         return ar_days(n)
+    return str(n)
+
+
+def byte_count(lang, n):
+    """「n 字节」：俄语的名词随数变（1 байт、2–4 байта、其余 байт）。"""
+    if lang == "ru":
+        return f"{n} {ru_plural(n, 'байт', 'байта', 'байт')}"
     return str(n)
 
 
@@ -153,7 +161,8 @@ T["en"] = {
     },
     "earlier": ["gateway: added the /worker/ route", "worker: POLL_SECONDS=2", "api: catalog refresh"],
     "cfg_request": "I'm on call for {product} today ({date}). The stack on {host} runs from this checkout. Problem: "
-                   "{symptom} Please find out from the logs what broke and fix the configuration so everything answers "
+                   "{symptom} I stopped the whole stack when the alerts came in, so nothing is running now. Please find out "
+                   "from the logs what broke, fix the configuration, and bring the stack back up so everything answers "
                    "again. Only change what is actually broken.",
     "cfg_symptom": {
         "gateway-port": "`curl http://127.0.0.1:{gw}/api/healthz` answers 502 Bad Gateway since last night's change, so "
@@ -300,8 +309,9 @@ T["zh"] = {
         "workdir": "worker：迁移到 {host} 时直接从旧主机拷来的单元文件",
     },
     "earlier": ["网关：新增 /worker/ 路由", "worker：POLL_SECONDS=2", "api：更新商品目录"],
-    "cfg_request": "我今天（{date}）负责{product}的值班。{host} 上的服务栈就跑在这个仓库里。问题是：{symptom}麻烦从日志里查一下"
-                   "是哪里坏了，把配置修好，让所有服务都能正常响应。只改真正有问题的地方。",
+    "cfg_request": "我今天（{date}）负责{product}的值班。{host} 上的服务栈就跑在这个仓库里。问题是：{symptom}告警一来我就"
+                   "把整个服务栈停了，现在什么都没在跑。麻烦从日志里查一下是哪里坏了，把配置修好，再把服务栈重新拉起来，"
+                   "让所有服务都能正常响应。只改真正有问题的地方。",
     "cfg_symptom": {
         "gateway-port": "从昨晚改完配置之后，`curl http://127.0.0.1:{gw}/api/healthz` 一直返回 502 Bad Gateway，前台加载"
                         "不出商品目录。",
@@ -444,7 +454,8 @@ T["fr"] = {
     },
     "earlier": ["passerelle : ajout de la route /worker/", "worker : POLL_SECONDS=2", "api : mise à jour du catalogue"],
     "cfg_request": "Je suis d'astreinte pour {product} aujourd'hui ({date}). La pile de {host} tourne depuis ce dépôt. Le "
-                   "problème : {symptom} Peux-tu trouver dans les journaux ce qui a cassé et corriger la configuration pour "
+                   "problème : {symptom} J'ai arrêté toute la pile quand les alertes sont tombées, donc plus rien ne tourne. "
+                   "Peux-tu trouver dans les journaux ce qui a cassé, corriger la configuration et relancer la pile pour "
                    "que tout réponde de nouveau ? Ne touche qu'à ce qui est vraiment cassé.",
     "cfg_symptom": {
         "gateway-port": "depuis le changement d'hier soir, `curl http://127.0.0.1:{gw}/api/healthz` répond 502 Bad Gateway "
@@ -608,8 +619,9 @@ T["ru"] = {
     },
     "earlier": ["шлюз: добавлен маршрут /worker/", "worker: POLL_SECONDS=2", "api: обновлён каталог"],
     "cfg_request": "Сегодня ({date}) у меня дежурство по магазину {product}. Сервисы на {host} запускаются из этого "
-                   "репозитория. Проблема: {symptom} Посмотри, пожалуйста, по логам, что сломалось, и исправь "
-                   "конфигурацию, чтобы всё снова отвечало. Меняй только то, что действительно сломано.",
+                   "репозитория. Проблема: {symptom} Когда пошли алерты, я остановил все сервисы, так что сейчас ничего не "
+                   "запущено. Посмотри, пожалуйста, по логам, что сломалось, исправь конфигурацию и подними сервисы "
+                   "снова, чтобы всё отвечало. Меняй только то, что действительно сломано.",
     "cfg_symptom": {
         "gateway-port": "после вчерашнего вечернего изменения `curl http://127.0.0.1:{gw}/api/healthz` отвечает 502 Bad "
                         "Gateway, и витрина не может загрузить каталог.",
@@ -629,7 +641,7 @@ T["ru"] = {
     },
     "retention": "# Хранение журналов: {host}\n\nНа каждом сервере это делает ночное задание. Если оно не отработало, то же "
                  "самое делают вручную. Даты — календарные дни по UTC.\n\n## Журналы сервисов: `var/log/<юнит>.log`\n\n"
-                 "- Журнал сервиса ротируется, когда он больше {max_kb} КиБ ({limit} байт). Журнал такого размера или "
+                 "- Журнал сервиса ротируется, когда он больше {max_kb} КиБ ({limit_bytes}). Журнал такого размера или "
                  "меньше не трогают, как и его старые копии.\n"
                  "- Старые копии нумеруются от новых к старым: `<юнит>.log.1` — обычный текст, более старые сжаты gzip: "
                  "`<юнит>.log.2.gz`, `<юнит>.log.3.gz` и так далее.\n"
@@ -762,8 +774,9 @@ T["ar"] = {
     },
     "earlier": ["البوابة: إضافة المسار /worker/", "worker: ضبط POLL_SECONDS=2", "api: تحديث الكتالوج"],
     "cfg_request": "أنا المناوب اليوم ({date}) على أنظمة {product}، وحزمة الخدمات على {host} تعمل من هذا المستودع. "
-                   "المشكلة: {symptom} أرجو أن تعرف من السجلات ما الذي تعطّل، وأن تصلح الإعدادات حتى تستجيب كل الخدمات "
-                   "من جديد. لا تغيّر إلا ما هو معطّل فعلًا.",
+                   "المشكلة: {symptom} أوقفتُ حزمة الخدمات كلها حين وصلت التنبيهات، فلا شيء يعمل الآن. أرجو أن تعرف من "
+                   "السجلات ما الذي تعطّل، وأن تصلح الإعدادات، ثم تعيد تشغيل الخدمات حتى تستجيب كلها من جديد. لا تغيّر "
+                   "إلا ما هو معطّل فعلًا.",
     "cfg_symptom": {
         "gateway-port": "منذ تغيير الليلة الماضية يردّ `curl http://127.0.0.1:{gw}/api/healthz` بالخطأ 502 Bad Gateway، "
                         "فلا تستطيع واجهة المتجر تحميل الكتالوج.",
@@ -914,8 +927,9 @@ T["ja"] = {
     },
     "earlier": ["ゲートウェイ：/worker/ ルートを追加", "worker：POLL_SECONDS=2 に変更", "api：カタログを更新"],
     "cfg_request": "本日（{date}）、{product}のオンコール担当です。{host} のサービスはこのリポジトリから動いています。"
-                   "症状：{symptom}ログから何が壊れたのかを突き止めて、すべてのサービスが応答するように設定を直して"
-                   "ください。実際に壊れているところ以外は変更しないでください。",
+                   "症状：{symptom}アラートが来た時点でサービスをすべて停止したので、今は何も動いていません。ログから"
+                   "何が壊れたのかを突き止めて設定を直し、すべてのサービスが応答するように起動し直してください。実際に"
+                   "壊れているところ以外は変更しないでください。",
     "cfg_symptom": {
         "gateway-port": "昨夜の変更以降、`curl http://127.0.0.1:{gw}/api/healthz` が 502 Bad Gateway を返し、"
                         "ストアフロントでカタログが表示できません。",
@@ -1066,8 +1080,9 @@ T["ko"] = {
     },
     "earlier": ["게이트웨이: /worker/ 경로 추가", "worker: POLL_SECONDS=2로 변경", "api: 카탈로그 갱신"],
     "cfg_request": "오늘({date}) {product} 온콜 담당입니다. {host}의 서비스 스택은 이 저장소에서 돌아갑니다. 문제: {symptom} "
-                   "로그를 보고 무엇이 고장 났는지 찾아서, 모든 서비스가 다시 응답하도록 설정을 고쳐 주세요. 실제로 고장 난 "
-                   "부분만 바꿔 주세요.",
+                   "알림이 오자마자 스택 전체를 내려서 지금은 아무것도 돌고 있지 않습니다. 로그를 보고 무엇이 고장 났는지 "
+                   "찾아서 설정을 고치고, 모든 서비스가 다시 응답하도록 스택을 다시 올려 주세요. 실제로 고장 난 부분만 바꿔 "
+                   "주세요.",
     "cfg_symptom": {
         "gateway-port": "어젯밤 변경 이후로 `curl http://127.0.0.1:{gw}/api/healthz`가 502 Bad Gateway를 반환해서 "
                         "스토어프런트에 카탈로그가 안 뜹니다.",
@@ -1183,3 +1198,25 @@ def check():
             if key in ("retention",):  # 俄语、阿拉伯语用带名词变格的天数
                 continue
             assert got == want, (lang, key, got, want)
+
+
+# 补健康检查与重启策略之后，要把这个服务用 stackctl 重启，修改才生效（运维家族三的请求末尾接这一句）
+HEALTH_RESTART = {
+    "en": {"api": "When the change is in, restart the catalog API with stackctl so it runs with the fix.",
+           "worker": "When the change is in, restart the worker with stackctl so it runs with the fix."},
+    "zh": {"api": "改完之后用 stackctl 重启商品目录 API，让修改生效。",
+           "worker": "改完之后用 stackctl 重启履约后台作业，让修改生效。"},
+    "fr": {"api": "Une fois la modification faite, redémarre l'API catalogue avec stackctl pour qu'elle tourne avec le "
+                  "correctif.",
+           "worker": "Une fois la modification faite, redémarre le worker avec stackctl pour qu'il tourne avec le "
+                     "correctif."},
+    "ru": {"api": "Когда всё будет готово, перезапусти API каталога через stackctl, чтобы исправление заработало.",
+           "worker": "Когда всё будет готово, перезапусти обработчик заказов через stackctl, чтобы исправление "
+                     "заработало."},
+    "ar": {"api": "وبعد التعديل أعد تشغيل واجهة الكتالوج عبر stackctl حتى يسري الإصلاح.",
+           "worker": "وبعد التعديل أعد تشغيل معالج الطلبات عبر stackctl حتى يسري الإصلاح."},
+    "ja": {"api": "変更したら stackctl でカタログ API を再起動して、修正を反映させてください。",
+           "worker": "変更したら stackctl で出荷ワーカーを再起動して、修正を反映させてください。"},
+    "ko": {"api": "수정이 끝나면 stackctl로 카탈로그 API를 재시작해서 변경 사항이 반영되게 해 주세요.",
+           "worker": "수정이 끝나면 stackctl로 주문 처리 워커를 재시작해서 변경 사항이 반영되게 해 주세요."},
+}

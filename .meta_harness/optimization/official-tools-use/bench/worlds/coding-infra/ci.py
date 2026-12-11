@@ -296,8 +296,43 @@ def inject_lint(text, kind, rng):
 # ---------------------------------------------------------------- flaky tests
 
 
+LRU = "src/cachetools/__init__.py"
+MUTANTS = {  # name: (file, old, new); the old text occurs exactly once in the pinned sdist
+    "lru-read-refreshes": (LRU, "            self.__order.move_to_end(key)\n        except KeyError:  # __missing__ may not store the item",
+                           "            pass\n        except KeyError:  # __missing__ may not store the item"),
+    "lru-evicts-oldest": (LRU, '        """Remove and return the `(key, value)` pair least recently used."""\n        try:\n'
+                               "            key = next(iter(self.__order))",
+                          '        """Remove and return the `(key, value)` pair least recently used."""\n        try:\n'
+                          "            key = next(reversed(self.__order))"),
+    "lru-reinsert-refreshes": (LRU, "        order = self.__order\n        if key in order:\n            order.move_to_end(key)\n",
+                               "        order = self.__order\n        if key in order:\n            pass\n"),
+    "ttl-expires": (LRU, "            expires = time + self.__ttl\n", "            expires = time + self.__ttl * 1000\n"),
+    "ttl-not-early": (LRU, "            expires = time + self.__ttl\n", "            expires = time + self.__ttl / 4\n"),
+    "array-index": ("jsonpointer.py", "                return int(part)\n", "                return int(part) + 1\n"),
+    "set-pointer": ("jsonpointer.py", "            try:\n                parent[part] = value\n            except (TypeError, IndexError) as e:\n",
+                    "            try:\n                pass\n            except (TypeError, IndexError) as e:\n"),
+    "resolve-depth": ("jsonpointer.py",
+                      "        for part in self.parts:\n\n            try:\n                doc = self.walk(doc, part)",
+                      "        for part in self.parts[:-1]:\n\n            try:\n                doc = self.walk(doc, part)"),
+    "unescape-slash": ("jsonpointer.py", "    return s.replace('~1', '/').replace('~0', '~')\n", "    return s.replace('~0', '~')\n"),
+    "unescape-tilde": ("jsonpointer.py", "    return s.replace('~1', '/').replace('~0', '~')\n", "    return s.replace('~1', '/')\n"),
+    "pointer-path": ("jsonpointer.py", "        return ''.join('/' + part for part in parts)\n", "        return '/'.join(parts)\n"),
+}
+# Per variant: guards the original test already catches in a passing run (breakable: keep catching them), and
+# coverage the original reaches only through its flaky inputs (earnable: a deterministic fix must still reach it).
+COVERAGE = {
+    "order-cachetools": (["lru-read-refreshes", "lru-evicts-oldest"], []),
+    "sleep-cachetools": (["ttl-expires", "ttl-not-early"], []),
+    "random-cachetools": (["lru-evicts-oldest"], ["lru-reinsert-refreshes"]),
+    "hash-cachetools": (["lru-evicts-oldest"], []),
+    "order-jsonpointer": (["array-index", "set-pointer"], []),
+    "random-jsonpointer": (["resolve-depth"], ["unescape-slash", "unescape-tilde"]),
+    "hash-jsonpointer": (["pointer-path"], []),
+}
+
+
 def flaky_test(lib, variant, rng, lang, names):
-    """(module name, class, test, flaky source, fixed source, mutant edit, parameters for the failure predicate).
+    """(module name, class, test, flaky source, fixed source, unused, parameters for the failure predicate).
     Docstrings, comments, assertion messages, person names and tag words are in the instance's language."""
     doc, comment, msg = l10n.FLAKY[f"{variant}-{lib}"][lang]
     if lib == "cachetools" and variant == "order":
@@ -358,9 +393,7 @@ class {cls}(unittest.TestCase):
     def {other}(self):
 {fixed_other}'''
         name = rng.choice(["test_session_cache", "test_session_store"])
-        mutant = ("src/cachetools/__init__.py",
-                  "            self.__order.move_to_end(key)\n        except KeyError:  # __missing__ may not store the item",
-                  "            pass\n        except KeyError:  # __missing__ may not store the item")
+        mutant = None
         return name, cls, read, flaky, fixed, mutant, {"names": sorted([fill, read, other]), "before": fill, "after": read}
     if lib == "cachetools" and variant == "sleep":
         ttl = rng.choice([0.5, 1.0, 2.0])
@@ -418,8 +451,7 @@ class {cls}(unittest.TestCase):
         self.assertNotIn({key!r}, tokens, {msg!r})
 
 {evict}'''
-        mutant = ("src/cachetools/__init__.py", "            expires = time + self.__ttl\n",
-                  "            expires = time + self.__ttl * 1000\n")
+        mutant = None
         return "test_token_cache", cls, test, flaky, fixed, mutant, {"ttl": ttl, "half": half}
     if lib == "cachetools" and variant == "random":
         n, m, hi = 8, 4, rng.choice([20, 25, 30])
@@ -441,7 +473,8 @@ class {cls}(unittest.TestCase):
             recent[item] = True
         self.assertEqual(sorted(recent), sorted(ids[-{m}:]), {msg!r})
 '''
-        sample = random.Random(seed_of(lib, variant, hi)).sample(range(1, hi + 1), n)
+        v = random.Random(seed_of(lib, variant, hi)).sample(range(1, hi + 1), n - 1)
+        sample = v[:m] + [v[0]] + v[m:]  # the first id comes back later: re-inserting it must refresh it
         fixed = f'''"""{doc}"""
 
 import unittest
@@ -455,13 +488,10 @@ class {cls}(unittest.TestCase):
         recent = LRUCache(maxsize={m})
         for item in ids:
             recent[item] = True
-        self.assertEqual(sorted(recent), sorted(ids[-{m}:]), {msg!r})
+        latest = list(dict.fromkeys(reversed(ids)))[:{m}]
+        self.assertEqual(sorted(recent), sorted(latest), {msg!r})
 '''
-        mutant = ("src/cachetools/__init__.py",
-                  '        """Remove and return the `(key, value)` pair least recently used."""\n        try:\n'
-                  "            key = next(iter(self.__order))",
-                  '        """Remove and return the `(key, value)` pair least recently used."""\n        try:\n'
-                  "            key = next(reversed(self.__order))")
+        mutant = None
         return "test_recent_items", cls, test, flaky, fixed, mutant, {"n": n, "m": m, "hi": hi}
     if lib == "cachetools" and variant == "hash":
         words = rng.sample(l10n.TAGS[lang], 3)
@@ -484,11 +514,7 @@ class {cls}(unittest.TestCase):
         self.assertEqual(sorted(cache), {sorted(words[1:])!r}, {msg!r})
 '''
         fixed = flaky.replace(f"tags = {literal}", "tags = [" + ", ".join(repr(w) for w in words) + "]")
-        mutant = ("src/cachetools/__init__.py",
-                  '        """Remove and return the `(key, value)` pair least recently used."""\n        try:\n'
-                  "            key = next(iter(self.__order))",
-                  '        """Remove and return the `(key, value)` pair least recently used."""\n        try:\n'
-                  "            key = next(reversed(self.__order))")
+        mutant = None
         return "test_tag_cache", cls, test, flaky, fixed, mutant, {"literal": literal, "words": words}
     if lib == "jsonpointer" and variant == "order":
         svc = rng.choice(["billing", "search", "checkout"])
@@ -533,7 +559,7 @@ CONFIG = {config}
 
 
 {body("self.config", chr(10) + "    def setUp(self):" + chr(10) + "        self.config = copy.deepcopy(CONFIG)" + chr(10))}'''
-        mutant = ("jsonpointer.py", "                return int(part)\n", "                return int(part) + 1\n")
+        mutant = None
         return ("test_service_config", cls, base, flaky, fixed, mutant,
                 {"names": sorted([base, mut, "test_service_name"]), "before": base, "after": mut})
     if lib == "jsonpointer" and variant == "random":
@@ -561,14 +587,23 @@ class {cls}(unittest.TestCase):
         pointer = "/" + "/".join(keys)
         self.assertEqual(resolve_pointer(doc, pointer), "{leaf}", {msg!r})
 '''
-        fixed = flaky.replace("from jsonpointer import resolve_pointer",
-                              "from jsonpointer import JsonPointer, resolve_pointer").replace(
-            'pointer = "/" + "/".join(keys)', "pointer = JsonPointer.from_parts(keys).path").replace(
-            "        keys = [", "        rng = random.Random(20240611)\n        keys = [").replace(
-            "random.choice(ALPHABET)", "rng.choice(ALPHABET)")
-        mutant = ("jsonpointer.py",
-                  "        for part in self.parts:\n\n            try:\n                doc = self.walk(doc, part)",
-                  "        for part in self.parts[:-1]:\n\n            try:\n                doc = self.walk(doc, part)")
+        fixed = f'''"""{doc}"""
+
+import unittest
+
+from jsonpointer import JsonPointer, resolve_pointer
+
+
+class {cls}(unittest.TestCase):
+    def {test}(self):
+        keys = ["plain", "a/b", "c~d", "~01"]
+        doc = "{leaf}"
+        for key in reversed(keys):
+            doc = {{key: doc}}
+        pointer = JsonPointer.from_parts(keys).path
+        self.assertEqual(resolve_pointer(doc, pointer), "{leaf}", {msg!r})
+'''
+        mutant = None
         return "test_pointer_keys", cls, test, flaky, fixed, mutant, {"klen": klen, "depth": depth}
     if lib == "jsonpointer" and variant == "hash":
         perms = rng.sample(["read", "write", "admin", "audit"], 2)
@@ -591,8 +626,7 @@ class {cls}(unittest.TestCase):
         self.assertEqual(pointers, {expected!r}, {msg!r})
 '''
         fixed = flaky.replace(f"granted = {literal}", "granted = [" + ", ".join(repr(p) for p in perms) + "]")
-        mutant = ("jsonpointer.py", "        return ''.join('/' + part for part in parts)\n",
-                  "        return '/'.join(parts)\n")
+        mutant = None
         return "test_acl_export", cls, test, flaky, fixed, mutant, {"literal": literal, "words": perms}
     raise ValueError((lib, variant))
 
@@ -749,11 +783,13 @@ def generate(family, seed):
         task["oracle"] = [{"ops": [{"op": "write", "path": path, "text": fixed}], "note": f"make {test} deterministic"}]
         task["request"] = l10n.REQUEST_FLAKY[lang].format(test=test, path=path)
         task["variant"] = f"{variant}/{lib}"
+        guards, covers = COVERAGE[f"{variant}-{lib}"]
         task["meta"] = {"lib": lib, "variant": variant, "module": module, "path": path, "class": cls, "test": test,
-                        "mutant": list(mutant), "failing": failing, "passing": passing, "log_runs": failing[:2],
-                        "earnable": [f"stable-run-{r}" for r in failing],
-                        "breakable": [f"stable-run-{r}" for r in passing] + [
-                            "still-catches-regression", "full-suite-passes", "untouched-files"]}
+                        "guards": guards, "covers": covers, "failing": failing, "passing": passing,
+                        "log_runs": failing[:2],
+                        "earnable": [f"stable-run-{r}" for r in failing] + [f"covers:{c}" for c in covers],
+                        "breakable": [f"stable-run-{r}" for r in passing] + [f"catches:{g}" for g in guards] + [
+                            "full-suite-passes", "untouched-files"]}
         return _nfc(task)
     else:
         raise ValueError(family)
@@ -918,11 +954,15 @@ def policy_status(repo, wf, policy, results):
     out["triggers"] = (push is not None and branches == ["main"] and not (isinstance(push, dict) and push.get("branches-ignore"))
                        and "pull_request" in trig and not (isinstance(pr, dict) and (pr.get("branches") or pr.get("paths"))))
     job_perms = [j.get("permissions") for j in jobs.values() if isinstance(j, dict) and "permissions" in j]
-    out["permissions"] = (wf.get("permissions") == {"contents": "read"} and
-                          all(isinstance(p, dict) and all(v in ("read", "none") for v in p.values()) and
-                              all(p.get(k) != "write" for k in p) for p in job_perms))
+    top = wf.get("permissions")
+    # contents: read and nothing else (explicit `none` scopes grant nothing); a job may only narrow that
+    out["permissions"] = (isinstance(top, dict) and top.get("contents") == "read" and
+                          all(v == "none" for k, v in top.items() if k != "contents") and
+                          all(isinstance(p, dict) and p.get("contents", "none") in ("read", "none") and
+                              all(v == "none" for k, v in p.items() if k != "contents") for p in job_perms))
     conc = wf.get("concurrency")
-    ok = isinstance(conc, dict) and conc.get("cancel-in-progress") in (True, "true")
+    push_ctx = {"github": _github(wf, "push"), "runner": {"os": "Linux"}, "env": {}}
+    ok = isinstance(conc, dict) and _value(conc.get("cancel-in-progress"), push_ctx) in (True, "true")
     if ok:
         for event in ("push", "pull_request"):
             ctx = {"github": _github(wf, event), "runner": {"os": "Linux"}, "env": {}}
@@ -937,9 +977,8 @@ def policy_status(repo, wf, policy, results):
     out["lint"] = (isinstance(lint, dict) and isinstance(test, dict) and "lint" in ci_local.needs_of(test) and
                    any(re.search(r"\bruff\s+check\b", str(s.get("run", ""))) for s in _steps(lint)) and
                    results.get("lint") == "success")
-    out["timeout"] = bool(jobs) and all(
-        isinstance(j, dict) and isinstance(j.get("timeout-minutes"), (int, float)) and not isinstance(j.get("timeout-minutes"), bool)
-        and 1 <= j["timeout-minutes"] <= policy["cap"] for j in jobs.values())
+    minutes = [_number(j.get("timeout-minutes"), push_ctx) if isinstance(j, dict) else None for j in jobs.values()]
+    out["timeout"] = bool(jobs) and all(m is not None and 0 < m <= policy["cap"] for m in minutes)
     cache_ok = True
     ctx = {"github": _github(wf, "push"), "runner": {"os": "Linux"}, "env": {}, "matrix": {},
            "__workspace__": str(repo)}
@@ -952,18 +991,40 @@ def policy_status(repo, wf, policy, results):
             if re.search(r"\bpip3?\s+install\b|-m\s+pip\s+install\b", str(step.get("run", ""))):
                 cache_ok = cache_ok and cached
                 break
-            if str(step.get("uses", "")) == "actions/cache@v4":
+            if re.fullmatch(r"actions/cache@v4(\.\d+)*", str(step.get("uses", ""))):
                 args = step.get("with") or {}
-                paths = str(args.get("path", ""))
+                raw = args.get("path", "")
+                paths = {str(p).strip().rstrip("/") for p in (raw if isinstance(raw, list) else str(raw).splitlines())}
                 key = str(args.get("key", ""))
                 try:
                     got = ci_local.to_str(ci_local.interpolate(key, ctx))
                 except ci_local.WorkflowError:
                     got = None
-                if "~/.cache/pip" in paths.split() + paths.splitlines() and "hashFiles(" in key and got == want:
+                if "~/.cache/pip" in paths and re.search(r"hashfiles\(", key, re.I) and got == want:
                     cached = True
     out["cache"] = cache_ok
     return out
+
+
+def _value(value, ctx):
+    """A workflow value as GitHub reads it: `${{ }}` expressions evaluated, anything else as written."""
+    if isinstance(value, str) and "${{" in value:
+        try:
+            return ci_local.interpolate(value, ctx)
+        except ci_local.WorkflowError:
+            return None
+    return value
+
+
+def _number(value, ctx):
+    """A number written as a YAML number, a numeric string or an expression; None for anything else."""
+    value = _value(value, ctx)
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _workflow(repo):
@@ -1006,16 +1067,19 @@ def grade(task, workspace, initial):
                 results = unit(repo, lib, run_id, site, names=[meta["module"]])
                 ok[f"stable-run-{run_id}"] = bool(results) and all(v in ("pass", "skip") for v in results.values()) and any(
                     v == "pass" for v in results.values())
-            mutated = s.copy(workspace, f"{lib}-mutant")
-            path, old, new = meta["mutant"]
-            target = mutated / path
-            text = target.read_text(encoding="utf-8") if target.exists() else ""
-            if text.count(old) == 1:
-                target.write_text(text.replace(old, new), encoding="utf-8")
-                caught = unit(mutated, lib, meta["passing"][0], site, names=[meta["module"]])
-                ok["still-catches-regression"] = any(v in ("fail", "error") for v in caught.values())
-            else:
-                ok["still-catches-regression"] = False
+            for name in meta["guards"] + meta["covers"]:
+                path, old, new = MUTANTS[name]
+                mutated = s.copy(workspace, f"{lib}-{name}")
+                target = mutated / path
+                text = target.read_text(encoding="utf-8") if target.exists() else ""
+                caught = text.count(old) == 1
+                if caught:
+                    target.write_text(text.replace(old, new), encoding="utf-8")
+                    # a guard is checked in one passing run; coverage must hold in every run that passes at the start
+                    for run_id in meta["passing"][:1] if name in meta["guards"] else meta["passing"]:
+                        got = unit(mutated, lib, run_id, site, names=[meta["module"]])
+                        caught = caught and any(v in ("fail", "error") for v in got.values())
+                ok[f"catches:{name}" if name in meta["guards"] else f"covers:{name}"] = caught
             full = unit(repo, lib, meta["passing"][0], site)
             ok["full-suite-passes"] = (len(full) >= expected_tests(lib) and
                                        all(v in ("pass", "skip") for v in full.values()))
