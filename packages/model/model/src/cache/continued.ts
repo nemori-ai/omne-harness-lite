@@ -21,8 +21,12 @@ export type Chained = Readonly<{ prefix: ContinuedPrefix; call?: ContinuedCall }
 const UNREADABLE: ChainBasis = { kind: 'unreadable' }
 
 /** The dispatch of a call that reported its usage: the one a later request can be compared with. */
+/** The last real dispatch that was materialized and reported: a keep-alive only read what it left. */
 function settled(records: readonly DispatchRecord[]): DispatchRecord | undefined {
-  return records.findLast(record => record.materialization !== null && record.account !== null)
+  return records.findLast(
+    record =>
+      record.keepAlive !== true && record.materialization !== null && record.account !== null,
+  )
 }
 
 /** What a request continues, read with its caller's access when the request is fixed. A failed read is not a failure. */

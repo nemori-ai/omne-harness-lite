@@ -383,6 +383,16 @@ describe('what a request carries of the call it continues', () => {
     })
   })
 
+  it('is the last real dispatch, not a keep-alive after it: a keep-alive changes what the chain left, not what it continues', async () => {
+    const kept = settled({ keepAlive: true } as never)
+    const basis = await chainBasisOf(reading({ ok: [settled(), kept] }), access, PREVIOUS)
+    expect(basis).toEqual(KNOWN)
+    // A chain of keep-alives alone is no chain to continue.
+    expect(await chainBasisOf(reading({ ok: [kept] }), access, PREVIOUS)).toEqual({
+      kind: 'unreadable',
+    })
+  })
+
   it('is the last dispatch that was both materialized and reported, not a later one that was only reported', async () => {
     const reportedOnly = settled({ materialization: null })
     expect(
