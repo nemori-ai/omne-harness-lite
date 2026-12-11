@@ -18,6 +18,9 @@ import json
 import pathlib
 
 DOC_BYTES = 6000
+LIST_MAX = 30  # 工作目录的文件清单最多逐个列这么多；再多就按一级目录归并，照「索引而非倾倒」
+VENDORED = ("dbt_packages", "node_modules", ".venv", "venv", "site-packages", "vendor", "target",
+            ".git", "dist", "build", "__pycache__", ".mypy_cache", ".pytest_cache")
 UNIQUE_DOC_BYTES = 1200  # 只有一条样本有的文档：开头够看出它定了哪些规则；共用的写全文
 DOC_SUFFIXES = (".md", ".txt", ".rst")
 
@@ -52,12 +55,42 @@ def cut_to(text, limit=DOC_BYTES):
     return text if len(text) <= limit else f"{text[:limit]}\n…（这个文件还有 {len(text) - limit} 字节没显示）"
 
 
+def vendored(name):
+    return any(part in VENDORED for part in pathlib.PurePosixPath(name).parts[:-1])
+
+
 def docs_of(row):
+    """要给标注者看正文的文档：依赖目录里的不算，那是第三方的随包文件，不是这件事的规则。"""
     out = {}
     for name in row["workspace"].get("files") or []:
         path = pathlib.Path(row["workspace"]["path"]) / name
-        if path.exists() and path.suffix.lower() in DOC_SUFFIXES:
+        if path.exists() and path.suffix.lower() in DOC_SUFFIXES and not vendored(name):
             out[name] = path.read_text(encoding="utf-8", errors="replace")
+    return out
+
+
+def listing(files, workspace, shared, here):
+    """文件少就逐个列；多了按一级目录归并成一行，依赖目录永远归并。要的是「这里有什么」，不是全部路径。"""
+    size = lambda name: (workspace / name).stat().st_size if (workspace / name).exists() else 0
+    flat = [f for f in files if not vendored(f)]
+    if len(flat) <= LIST_MAX and len(files) == len(flat):
+        return [f"- `{name}`（{size(name)} 字节）"
+                + (f"，正文见 world.md 的 {shared[(name, here[name])]}" if (name, here.get(name)) in shared else "")
+                for name in files]
+    groups, loose = collections.defaultdict(list), []
+    for name in files:
+        parts = pathlib.PurePosixPath(name).parts
+        (loose if len(parts) == 1 else groups[parts[0]]).append(name)
+    out = []
+    for name in loose[:LIST_MAX]:
+        out.append(f"- `{name}`（{size(name)} 字节）"
+                   + (f"，正文见 world.md 的 {shared[(name, here[name])]}" if (name, here.get(name)) in shared else ""))
+    if len(loose) > LIST_MAX:
+        out.append(f"- 根下另有 {len(loose) - LIST_MAX} 个文件")
+    for folder, inside in sorted(groups.items()):
+        total = sum(size(name) for name in inside)
+        note = "，第三方依赖" if folder in VENDORED else ""
+        out.append(f"- `{folder}/`：{len(inside)} 个文件，合计 {total // 1024} KB{note}")
     return out
 
 
@@ -105,11 +138,7 @@ def sample_page(row, index, shared):
     if files:
         out.append("**工作目录**"); out.append("")
         here = docs_of(row)
-        for name in files:
-            path = workspace / name
-            size = path.stat().st_size if path.exists() else 0
-            key = shared.get((name, here.get(name)))
-            out.append(f"- `{name}`（{size} 字节）" + (f"，正文见 world.md 的 {key}" if key else ""))
+        out += listing(files, workspace, shared, here)
         out.append("")
         for name, text in here.items():
             if (name, text) in shared:
@@ -123,7 +152,7 @@ def batches(rows, count, limit):
     """一批至多 count 条，而且写出来不超过 limit 字节：工作目录是代码仓的世界，一条就能占十几万字节。"""
     batch, size = [], 0
     for row in rows:
-        here = sum(len(text) for text in docs_of(row).values()) + 2000
+        here = sum(min(len(text), DOC_BYTES) for text in docs_of(row).values()) + 2000  # 按渲染时的上限估，不按原文
         if batch and (len(batch) >= count or size + here > limit):
             yield batch
             batch, size = [], 0
