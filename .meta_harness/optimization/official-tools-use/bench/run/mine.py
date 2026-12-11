@@ -95,8 +95,8 @@ def mine(history):
 
 
 def from_forwarded(path):
-    """最后一次转给供应方的请求带着完整的消息历史：调用的参数不会像日志那样被截断。认 OpenAI 的 tool_calls
-    与 Anthropic 的 tool_use 两种形状。读不出来就返回 None，退回会话日志。"""
+    """最后一次转给供应方的请求带着完整的消息历史：调用的参数不会像日志那样被截断。认 OpenAI Responses 的 function_call、OpenAI 的 tool_calls
+    与 Anthropic 的 tool_use 三种形状。读不出来就返回 None，退回会话日志。"""
     if not path.exists():
         return None
     last = None
@@ -108,11 +108,23 @@ def from_forwarded(path):
     if last is None:
         return None
     try:
-        messages = json.loads(last).get("messages") or []
+        body = json.loads(last)
     except ValueError:
         return None
     calls, results = {}, {}
-    for message in messages:
+    for item in body.get("input") or [] if isinstance(body.get("input"), list) else []:  # OpenAI Responses
+        if item.get("type") == "function_call":
+            try:
+                args = json.loads(item.get("arguments") or "{}")
+            except ValueError:
+                args = {"raw": item.get("arguments")}
+            calls[item.get("call_id")] = {"tool": item.get("name"), "args": args}
+        elif item.get("type") == "function_call_output":
+            out = item.get("output")
+            text = out if isinstance(out, str) else "\n".join(
+                b.get("text", "") for b in (out or []) if isinstance(b, dict))
+            results[item.get("call_id")] = text.splitlines()
+    for message in body.get("messages") or []:
         content = message.get("content")
         for call in message.get("tool_calls") or []:  # OpenAI
             fn = call.get("function") or {}
