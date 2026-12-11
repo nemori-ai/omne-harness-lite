@@ -26,7 +26,9 @@ export async function openDesk(d, name = 'desk', extraEnv = {}) {
     cwd: spec.cwd,
     env: launchKit.launchEnvironment(process.env, { OMNE_SERVER: d.origin(), ...extraEnv }),
     chromiumSandbox: !spec.args.includes('--no-sandbox'),
-    ...(film === undefined ? {} : { recordVideo: { dir: film } }),
+    ...(film === undefined
+      ? {}
+      : { recordVideo: { dir: film, size: { width: 1280, height: 860 } } }),
   })
   const launcher = app.process()
   const main = await app.evaluate(() => ({ pid: process.pid }))
@@ -63,10 +65,13 @@ export async function openDesk(d, name = 'desk', extraEnv = {}) {
       })
       return done.status
     },
-    close: () =>
-      closeApplication(app, launcher, main, () =>
+    close: async () => {
+      // A recording ends where the window was: hold on the last state long enough to read it.
+      if (film !== undefined) await page.waitForTimeout(4000).catch(() => undefined)
+      return closeApplication(app, launcher, main, () =>
         d.step(`桌面进程 ${String(main.pid)} 的退出没有确认`),
-      ),
+      )
+    },
   }
 }
 
