@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { goalClosedCommands } from '../../entry/meta-capabilities.ts'
 import { residentDefinitions } from '../session-ad03/closed-commands.ts'
 import type { SessionScopeBlock } from '../session-ad03/modes.ts'
-import { examiningOf } from './examines.ts'
+import { goalStandingOf } from './examines.ts'
 import { GOAL_EXAMINING_KEY, goalExaminingProducer } from './examining-producer.ts'
 
 const text = z.string().min(1)
@@ -77,13 +77,13 @@ export async function goalExaminingOf(
   access: SessionAccess<unknown>,
   work: Pick<WorkSnapshot, 'residents'>,
 ): Promise<GoalExamining | undefined> {
-  const examining = await examiningOf(ctx, access, access.session)
-  if ('failure' in examining) return undefined
+  const standing = await goalStandingOf(ctx, access, access.session)
+  if ('failure' in standing) return undefined
   const definitions = await residentDefinitions(ctx, access, work.residents)
   if (definitions === undefined) return undefined
   return {
-    examining: examining.ok ?? null,
-    closed: goalClosedCommands(definitions, examining.ok),
+    examining: standing.ok.examining ?? null,
+    closed: goalClosedCommands(definitions, standing.ok.examining, standing.ok.goalActive),
   }
 }
 

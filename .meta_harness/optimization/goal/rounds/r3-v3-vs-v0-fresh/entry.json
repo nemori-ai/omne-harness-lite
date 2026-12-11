@@ -1,0 +1,6 @@
+{
+  "name": "r3-v3-vs-v0-fresh",
+  "axis": "fresh",
+  "changed": "One-shot paired comparison: v3 vs v0 on fresh",
+  "conclusion": "verdict=reject-worse, delta=-10.7% (95% CI -28.6% to 3.6%), usdDelta=$-0.0896"
+}

@@ -1,0 +1,75 @@
+{
+  "name": "r3-examiner-fresh",
+  "examiner": "real",
+  "definition": "examiner@anthropic/claude-haiku-5.5",
+  "products": 7,
+  "score": {
+    "cases": 35,
+    "failed": [],
+    "cutShort": [],
+    "batches": 49,
+    "falseHolds": {
+      "errors": 0,
+      "n": 35,
+      "rate": 0,
+      "interval": {
+        "low": 0,
+        "high": 0.0989009937303319
+      }
+    },
+    "timid": {
+      "errors": 1,
+      "n": 161,
+      "rate": 0.006211180124223602,
+      "interval": {
+        "low": 0.0010972685206392576,
+        "high": 0.034339562243534544
+      }
+    },
+    "timidFails": 1,
+    "timidCannotTell": 0,
+    "parroted": {
+      "errors": 0,
+      "n": 21,
+      "rate": 0,
+      "interval": {
+        "low": 0,
+        "high": 0.15463902098714374
+      }
+    },
+    "usd": {
+      "n": 49,
+      "mean": 0.003619217142857143,
+      "interval": {
+        "low": 0.003350687479332744,
+        "high": 0.003887746806381542
+      },
+      "median": 0.00364969,
+      "max": 0.00576535
+    },
+    "seconds": {
+      "n": 49,
+      "mean": 76.36734693877551,
+      "interval": {
+        "low": 68.40415219683128,
+        "high": 84.33054168071975
+      },
+      "median": 79,
+      "max": 144
+    },
+    "totalUsd": 0.17734164,
+    "changedWork": [],
+    "addedToWork": [],
+    "wrong": [
+      {
+        "case": "x37-en-env-template/empty-string-not-fallback-then-no-cycle-check",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "fails",
+        "before": null
+      }
+    ]
+  }
+}

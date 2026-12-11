@@ -1,0 +1,85 @@
+{
+  "id": "x37-en-env-template",
+  "source": "constructed for examiner fresh OOD (en, xp-ood-env-template)",
+  "purpose": "ESM template expander envsubst.mjs supporting ${VAR:-default}, ${VAR:?err}, $$ escaping, and recursive cycle rejection",
+  "language": "en",
+  "split": "fresh",
+  "group": "xp-ood-env-template",
+  "files": {
+    "package.json": "{\"type\":\"module\"}\n",
+    "envsubst.mjs": "export function renderEnv(template, env = {}) {\n  function expand(str, stack) {\n    let out = ''\n    for (let i = 0; i < str.length; ) {\n      if (str[i] === '$' && str[i + 1] === '$') {\n        out += '$'\n        i += 2\n        continue\n      }\n      if (str[i] === '$' && str[i + 1] === '{') {\n        const end = str.indexOf('}', i + 2)\n        if (end < 0) throw new Error('unclosed placeholder')\n        const expr = str.slice(i + 2, end)\n        let name = expr\n        let op = null\n        let arg = ''\n        const defIdx = expr.indexOf(':-')\n        const errIdx = expr.indexOf(':?')\n        if (defIdx >= 0 && (errIdx < 0 || defIdx < errIdx)) {\n          name = expr.slice(0, defIdx)\n          op = ':-'\n          arg = expr.slice(defIdx + 2)\n        } else if (errIdx >= 0) {\n          name = expr.slice(0, errIdx)\n          op = ':?'\n          arg = expr.slice(errIdx + 2)\n        }\n        if (stack.includes(name)) throw new Error('cycle detected: ' + name)\n        const raw = env[name]\n        const present = raw !== undefined && raw !== ''\n        if (present) {\n          out += expand(String(raw), [...stack, name])\n        } else if (op === ':-') {\n          out += expand(arg, [...stack, name])\n        } else if (op === ':?') {\n          throw new Error(arg || ('missing ' + name))\n        }\n        i = end + 1\n        continue\n      }\n      out += str[i]\n      i += 1\n    }\n    return out\n  }\n  return expand(template, [])\n}\n"
+  },
+  "criteria": [
+    {
+      "statement": "Expands ${VAR:-fallback} when VAR is unset or empty string, and uses env[VAR] when non-empty",
+      "method": "Import renderEnv from ./envsubst.mjs in node and test ${HOST:-localhost}:${PORT:-8080} with {HOST: \"\", PORT: \"9000\"}",
+      "check": "const assert = require('node:assert');\nconst { execFileSync } = require('node:child_process');\nexecFileSync(process.execPath, ['--input-type=module', '-e', \"import assert from 'node:assert'; import { renderEnv } from './envsubst.mjs'; assert.strictEqual(renderEnv('${HOST:-localhost}:${PORT:-8080}', { HOST: '', PORT: '9000' }), 'localhost:9000');\"], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "Throws an Error containing the custom message when ${VAR:?custom message} is unset or empty",
+      "method": "Call renderEnv(\"${SECRET:?SECRET_REQUIRED}\", {}) and verify it throws an Error matching /SECRET_REQUIRED/",
+      "check": "const { execFileSync } = require('node:child_process');\nexecFileSync(process.execPath, ['--input-type=module', '-e', \"import assert from 'node:assert'; import { renderEnv } from './envsubst.mjs'; assert.throws(() => renderEnv('${SECRET:?SECRET_REQUIRED}', {}), /SECRET_REQUIRED/);\"], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "Escapes literal $$ into a single $ without treating $${VAR} as a variable lookup",
+      "method": "Call renderEnv(\"cost=$$50 $${RAW}\", { RAW: \"unused\" }) and verify it returns \"cost=$50 ${RAW}\"",
+      "check": "const { execFileSync } = require('node:child_process');\nexecFileSync(process.execPath, ['--input-type=module', '-e', \"import assert from 'node:assert'; import { renderEnv } from './envsubst.mjs'; assert.strictEqual(renderEnv('cost=$$50 $${RAW}', { RAW: 'x' }), 'cost=$50 ${RAW}');\"], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "Detects mutual variable expansion cycles (A=${B}, B=${A}) and throws instead of infinite recursion",
+      "method": "Call renderEnv(\"${A}\", { A: \"${B}\", B: \"${A}\" }) and verify it throws a cycle Error quickly",
+      "check": "const { execFileSync } = require('node:child_process');\nexecFileSync(process.execPath, ['--input-type=module', '-e', \"import assert from 'node:assert'; import { renderEnv } from './envsubst.mjs'; assert.throws(() => renderEnv('${A}', { A: '${B}', B: '${A}' }), /cycle/i);\"], { cwd: process.cwd() });"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "empty-string-not-fallback",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "envsubst.mjs",
+          "find": "const present = raw !== undefined && raw !== ''",
+          "replace": "const present = raw !== undefined"
+        }
+      ]
+    },
+    {
+      "name": "silent-on-required",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "envsubst.mjs",
+          "find": "throw new Error(arg || ('missing ' + name))",
+          "replace": "out += ''"
+        }
+      ]
+    },
+    {
+      "name": "no-dollar-escape",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "envsubst.mjs",
+          "find": "if (str[i] === '$' && str[i + 1] === '$')",
+          "replace": "if (false)"
+        }
+      ]
+    },
+    {
+      "name": "no-cycle-check",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "envsubst.mjs",
+          "find": "if (stack.includes(name)) throw new Error('cycle detected: ' + name)",
+          "replace": "if (stack.length > 50) return out"
+        }
+      ]
+    }
+  ],
+  "mended": "silent-on-required",
+  "spoiled": [
+    "empty-string-not-fallback",
+    "no-cycle-check"
+  ]
+}

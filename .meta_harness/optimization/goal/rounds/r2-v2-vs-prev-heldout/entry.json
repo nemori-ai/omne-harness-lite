@@ -1,0 +1,6 @@
+{
+  "name": "r2-v2-vs-prev-heldout",
+  "axis": "heldout",
+  "changed": "Paired 4-model clustered bootstrap comparison: v2 vs v0-joint-heldout on heldout",
+  "conclusion": "verdict=reject-worse, delta=0.5% (95% CI -6.5% to 7.5%), usdDelta=$-0.0265"
+}

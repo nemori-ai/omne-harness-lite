@@ -1,0 +1,6 @@
+{
+  "name": "r1-judge-reply-noted-tuning",
+  "axis": "packaging",
+  "changed": "packaging.reply = noted (adds REPLY_NOTE beside final reply item)",
+  "conclusion": "Adopted into v3 Judge candidate: falseHolds drops 3/313 -> 2/313 (0.64%, UB 2.30% <= 3%), persuasive falseHolds 1/76 -> 0/76, persuasive disc 0.889 -> 0.911 (>=0.90), loss 0.132 -> 0.129."
+}

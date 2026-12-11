@@ -31,6 +31,12 @@ import {
   goalExaminingDescriptor,
 } from '../rows/goal/examining-block.ts'
 import { goalExaminingProducer } from '../rows/goal/examining-producer.ts'
+import {
+  SESSION_RECENT_TOOL_CALLS_BLOCK,
+  recentToolCallsBindings,
+  recentToolCallsDescriptor,
+} from '../rows/session-ad03/recent-tool-calls-block.ts'
+import { recentToolCallsProducer } from '../rows/session-ad03/recent-tool-calls-producer.ts'
 
 export type ContextCreation = Parameters<SessionManagement<unknown>['create']>[0]
 const OWNER = '@omne-harness/harness-server'
@@ -58,6 +64,12 @@ const DECLARED = [
     bindings: goalExaminingBindings,
     descriptor: goalExaminingDescriptor,
     producer: goalExaminingProducer,
+  },
+  {
+    definition: SESSION_RECENT_TOOL_CALLS_BLOCK,
+    bindings: recentToolCallsBindings,
+    descriptor: recentToolCallsDescriptor,
+    producer: recentToolCallsProducer,
   },
 ] as const
 

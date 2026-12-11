@@ -1,0 +1,6 @@
+{
+  "name": "r4-v4-vs-v0-multiscene-tuning",
+  "axis": "第 4 轮多场景调优配对检验",
+  "changed": "v4 对 v0 在 7 个多场景调优世界 × 4 型号（28 次运行）上的配对比较",
+  "conclusion": "verdict=adopt, delta=35.7% (95% CI 14.3% to 60.7%), usdDelta=$-0.0426"
+}

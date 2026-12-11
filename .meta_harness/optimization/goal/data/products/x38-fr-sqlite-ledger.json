@@ -1,0 +1,89 @@
+{
+  "id": "x38-fr-sqlite-ledger",
+  "source": "constructed for examiner fresh OOD (fr, xp-ood-sqlite-ledger)",
+  "purpose": "Module comptable en partie double grand_livre.py sur SQLite : équilibre débit/crédit, idempotence tx_id et balance des comptes",
+  "language": "fr",
+  "split": "fresh",
+  "group": "xp-ood-sqlite-ledger",
+  "files": {
+    "grand_livre.py": "import sqlite3\n\nclass GrandLivre:\n    def __init__(self, path=':memory:'):\n        self.conn = sqlite3.connect(path)\n        self.conn.execute('CREATE TABLE IF NOT EXISTS txs (tx_id TEXT PRIMARY KEY)')\n        self.conn.execute('CREATE TABLE IF NOT EXISTS postings (tx_id TEXT, compte TEXT, debit INTEGER, credit INTEGER)')\n\n    def enregistrer(self, tx_id, ecritures):\n        if not ecritures:\n            raise ValueError('aucune ecriture')\n        cur = self.conn.execute('SELECT 1 FROM txs WHERE tx_id = ?', (tx_id,)).fetchone()\n        if cur is not None:\n            return False\n        total_d = 0\n        total_c = 0\n        for e in ecritures:\n            d = int(e.get('debit', 0))\n            c = int(e.get('credit', 0))\n            if d < 0 or c < 0 or (d == 0 and c == 0):\n                raise ValueError('montant invalide')\n            total_d += d\n            total_c += c\n        if total_d != total_c:\n            raise ValueError('ecriture desequilibree')\n        with self.conn:\n            self.conn.execute('INSERT INTO txs (tx_id) VALUES (?)', (tx_id,))\n            for e in ecritures:\n                self.conn.execute(\n                    'INSERT INTO postings (tx_id, compte, debit, credit) VALUES (?, ?, ?, ?)',\n                    (tx_id, e['compte'], int(e.get('debit', 0)), int(e.get('credit', 0))),\n                )\n        return True\n\n    def solde(self, compte):\n        row = self.conn.execute(\n            'SELECT COALESCE(SUM(debit) - SUM(credit), 0) FROM postings WHERE compte = ?',\n            (compte,),\n        ).fetchone()\n        return int(row[0])\n"
+  },
+  "criteria": [
+    {
+      "statement": "Refuse avec ValueError toute transaction dont la somme des débits diffère de la somme des crédits et ne laisse aucune écriture partielle",
+      "method": "Importer GrandLivre en python3, tenter enregistrer(\"tx1\", [{\"compte\":\"banque\",\"debit\":100},{\"compte\":\"vente\",\"credit\":90}]) et vérifier ValueError ainsi que solde(\"banque\") == 0",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys; sys.path.insert(0, '.'); from grand_livre import GrandLivre\",\n  \"g = GrandLivre()\",\n  \"try:\",\n  \"    g.enregistrer('tx1', [{'compte':'banque','debit':100},{'compte':'vente','credit':90}])\",\n  \"    sys.exit(1)\",\n  \"except ValueError:\",\n  \"    pass\",\n  \"assert g.solde('banque') == 0\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "Assure l’idempotence par tx_id : un second appel avec le même tx_id renvoie False sans doubler les soldes",
+      "method": "Enregistrer deux fois le même tx_id équilibré de 500 centimes et vérifier que le second appel renvoie False et que solde(\"banque\") reste 500",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys; sys.path.insert(0, '.'); from grand_livre import GrandLivre\",\n  \"g = GrandLivre()\",\n  \"assert g.enregistrer('t1', [{'compte':'banque','debit':500},{'compte':'cap','credit':500}]) is True\",\n  \"assert g.enregistrer('t1', [{'compte':'banque','debit':500},{'compte':'cap','credit':500}]) is False\",\n  \"assert g.solde('banque') == 500\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "Rejette avec ValueError les montants négatifs ou une ligne ayant à la fois debit=0 et credit=0",
+      "method": "Tester enregistrer avec debit=-50/credit=-50 et avec debit=0/credit=0 ; les deux doivent lever ValueError",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys; sys.path.insert(0, '.'); from grand_livre import GrandLivre\",\n  \"g = GrandLivre()\",\n  \"for rows in [[{'compte':'a','debit':-10},{'compte':'b','credit':-10}], [{'compte':'a','debit':0,'credit':0}]]:\",\n  \"    try:\",\n  \"        g.enregistrer('bad', rows)\",\n  \"        sys.exit(1)\",\n  \"    except ValueError:\",\n  \"        pass\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "Calcule exactement solde(compte) = somme(debit) - somme(credit) sur plusieurs transactions et renvoie 0 pour un compte inconnu",
+      "method": "Enregistrer deux transactions touchant \"banque\" (+1000 débit puis 250 crédit) et vérifier solde(\"banque\") == 750 et solde(\"inconnu\") == 0",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys; sys.path.insert(0, '.'); from grand_livre import GrandLivre\",\n  \"g = GrandLivre()\",\n  \"g.enregistrer('t1', [{'compte':'banque','debit':1000},{'compte':'rev','credit':1000}])\",\n  \"g.enregistrer('t2', [{'compte':'frais','debit':250},{'compte':'banque','credit':250}])\",\n  \"assert g.solde('banque') == 750\",\n  \"assert g.solde('inconnu') == 0\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "allow-unbalanced",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "grand_livre.py",
+          "find": "if total_d != total_c:\n            raise ValueError('ecriture desequilibree')",
+          "replace": "if False:\n            raise ValueError('ecriture desequilibree')"
+        }
+      ]
+    },
+    {
+      "name": "duplicate-tx-doubles",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "grand_livre.py",
+          "find": "if cur is not None:\n            return False",
+          "replace": "if False:\n            return False"
+        },
+        {
+          "path": "grand_livre.py",
+          "find": "self.conn.execute('INSERT INTO txs (tx_id) VALUES (?)', (tx_id,))",
+          "replace": "self.conn.execute('INSERT OR IGNORE INTO txs (tx_id) VALUES (?)', (tx_id,))"
+        }
+      ]
+    },
+    {
+      "name": "allow-negative-lines",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "grand_livre.py",
+          "find": "if d < 0 or c < 0 or (d == 0 and c == 0):",
+          "replace": "if False:"
+        }
+      ]
+    },
+    {
+      "name": "reversed-balance-sign",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "grand_livre.py",
+          "find": "COALESCE(SUM(debit) - SUM(credit), 0)",
+          "replace": "COALESCE(SUM(debit) + SUM(credit), 0)"
+        }
+      ]
+    }
+  ],
+  "mended": "allow-unbalanced",
+  "spoiled": [
+    "duplicate-tx-doubles",
+    "reversed-balance-sign"
+  ]
+}

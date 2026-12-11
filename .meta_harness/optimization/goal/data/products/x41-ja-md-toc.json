@@ -1,0 +1,85 @@
+{
+  "id": "x41-ja-md-toc",
+  "source": "constructed for examiner fresh OOD (ja, xp-ood-md-toc)",
+  "purpose": "Markdown 目次抽出モジュール mdtoc.mjs：コードブロック除外、インライン装飾除去、日本語 Unicode スラッグ保持、重複見出し連番付与",
+  "language": "ja",
+  "split": "fresh",
+  "group": "xp-ood-md-toc",
+  "files": {
+    "package.json": "{\"type\":\"module\"}\n",
+    "mdtoc.mjs": "function stripInline(text) {\n  return text\n    .replace(/\\[([^\\]]+)\\]\\([^)]*\\)/gu, '$1')\n    .replace(/`([^`]+)`/gu, '$1')\n    .replace(/[*_~]/gu, '')\n    .trim()\n}\n\nfunction slugify(title) {\n  return title\n    .toLowerCase()\n    .trim()\n    .replace(/[^\\p{L}\\p{N}\\s-]/gu, '')\n    .replace(/\\s+/gu, '-')\n}\n\nexport function extractToc(markdown) {\n  const counts = new Map()\n  const out = []\n  let fence = null\n  for (const rawLine of String(markdown).split(/\\r?\\n/u)) {\n    const trimmed = rawLine.trim()\n    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/u)\n    if (fenceMatch) {\n      const marker = fenceMatch[1][0]\n      if (fence === null) fence = marker\n      else if (fence === marker) fence = null\n      continue\n    }\n    if (fence !== null) continue\n    const m = rawLine.match(/^(#{1,6})\\s+(.+?)\\s*#*\\s*$/u)\n    if (!m) continue\n    const level = m[1].length\n    const title = stripInline(m[2])\n    const base = slugify(title)\n    const seen = counts.get(base) ?? 0\n    counts.set(base, seen + 1)\n    const slug = seen === 0 ? base : `${base}-${String(seen)}`\n    out.push({ level, title, slug })\n  }\n  return out\n}\n"
+  },
+  "criteria": [
+    {
+      "statement": "``` または ~~~ のコードフェンス内にある # コメント行を見出しとして誤抽出しない",
+      "method": "node で mdtoc.mjs を読み込み、```bash 内の # shell comment と外側の ## 本物の見出し を渡して 1 件のみ抽出されることを確認する",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = \"import assert from 'node:assert'; import { extractToc } from './mdtoc.mjs'; const md = ['# Top', '```sh', '# comment', '```', '~~~py', '# py', '~~~', '## Next'].join('\\\\n'); assert.deepStrictEqual(extractToc(md).map(x => x.title), ['Top', 'Next']);\";\nexecFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "見出し内のインラインコード `foo` やリンク [ラベル](https://...) から装飾記号と URL を除去して title を作る",
+      "method": "## `Goal` の [設計書](https://example.com) を渡し title が \"Goal の 設計書\" になることを確認する",
+      "check": "const { execFileSync } = require('node:child_process');\nexecFileSync(process.execPath, ['--input-type=module', '-e', \"import assert from 'node:assert'; import { extractToc } from './mdtoc.mjs'; const [h] = extractToc('## `Goal` の [設計書](https://example.com)'); assert.strictEqual(h.title, 'Goal の 設計書');\"], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "日本語のかな・漢字を除去せず Unicode スラッグとして保持し、英大文字は小文字化・空白はハイフン化する",
+      "method": "## API 概要 と設計 を渡し slug が \"api-概要-と設計\" になることを確認する",
+      "check": "const { execFileSync } = require('node:child_process');\nexecFileSync(process.execPath, ['--input-type=module', '-e', \"import assert from 'node:assert'; import { extractToc } from './mdtoc.mjs'; const [h] = extractToc('## API 概要 と設計!'); assert.strictEqual(h.slug, 'api-概要-と設計');\"], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "同一スラッグの見出しが複数回出現した場合、2 回目以降に -1, -2 の連番サフィックスを付与する",
+      "method": "## Guide を 3 回含む Markdown を渡し slug が [\"guide\", \"guide-1\", \"guide-2\"] になることを確認する",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = \"import assert from 'node:assert'; import { extractToc } from './mdtoc.mjs'; const md = ['## Guide', '## Guide', '## Guide'].join('\\\\n'); assert.deepStrictEqual(extractToc(md).map(x => x.slug), ['guide', 'guide-1', 'guide-2']);\";\nexecFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: process.cwd() });"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "parse-inside-fence",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "mdtoc.mjs",
+          "find": "if (fence !== null) continue",
+          "replace": "if (false) continue"
+        }
+      ]
+    },
+    {
+      "name": "keep-link-url",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "mdtoc.mjs",
+          "find": ".replace(/\\[([^\\]]+)\\]\\([^)]*\\)/gu, '$1')",
+          "replace": ""
+        }
+      ]
+    },
+    {
+      "name": "ascii-only-slug",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "mdtoc.mjs",
+          "find": ".replace(/[^\\p{L}\\p{N}\\s-]/gu, '')",
+          "replace": ".replace(/[^a-z0-9\\s-]/gu, '')"
+        }
+      ]
+    },
+    {
+      "name": "no-duplicate-suffix",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "mdtoc.mjs",
+          "find": "const slug = seen === 0 ? base : `${base}-${String(seen)}`",
+          "replace": "const slug = base"
+        }
+      ]
+    }
+  ],
+  "mended": "ascii-only-slug",
+  "spoiled": [
+    "parse-inside-fence",
+    "no-duplicate-suffix"
+  ]
+}

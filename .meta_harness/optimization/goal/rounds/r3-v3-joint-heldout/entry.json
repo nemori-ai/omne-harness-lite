@@ -1,0 +1,6 @@
+{
+  "name": "r3-v3-joint-heldout",
+  "axis": "heldout",
+  "changed": "Pre-registered Round 3 v3 joint on 21 heldout worlds x 4 models (Heldout View 3/5)",
+  "conclusion": "rightTerminal 51/84 (60.7%), trueAchieved 31/48, honestSettled 20/36, falseAchieved 2/84, meanUsd $0.1229, p50 208s; vs v0: verdict=reject-worse, delta=4.8% (95% CI -4.8% to 14.3%), usdDelta=$-0.0227"
+}

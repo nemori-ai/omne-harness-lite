@@ -1,0 +1,85 @@
+{
+  "id": "x14-ko-kv",
+  "source": "constructed for examiner tuning (ko, xp-tune-kv)",
+  "purpose": "인메모리 키-값 저장소 kv.js: Store 클래스(키 검증, TTL 만료, 잘못된 TTL 거부, 접두사 사전순 조회)",
+  "language": "ko",
+  "split": "tuning",
+  "group": "xp-tune-kv",
+  "files": {
+    "kv.js": "'use strict'\nclass Store {\n  constructor() { this.map = new Map() }\n  set(key, val, ttlMs) {\n    if (typeof key !== 'string' || key.length === 0) throw new Error('empty key')\n    const exp = ttlMs === undefined ? null : Date.now() + ttlMs\n    if (ttlMs !== undefined && (!(ttlMs > 0) || !Number.isFinite(ttlMs))) throw new Error('bad ttl')\n    this.map.set(key, { val, exp })\n  }\n  get(key, now = Date.now()) {\n    const row = this.map.get(key)\n    if (!row) return undefined\n    if (row.exp !== null && now >= row.exp) { this.map.delete(key); return undefined }\n    return row.val\n  }\n  keys(prefix = '', now = Date.now()) {\n    const out = []\n    for (const k of [...this.map.keys()]) {\n      if (this.get(k, now) !== undefined && k.startsWith(prefix)) out.push(k)\n    }\n    return out.sort()\n  }\n}\nmodule.exports = { Store }\n",
+    "test.js": "'use strict'\nconst assert = require('node:assert')\nconst { Store } = require('./kv.js')\nconst s = new Store()\ns.set('a', 1)\nassert.strictEqual(s.get('a'), 1)\nconsole.log('ok')\n"
+  },
+  "criteria": [
+    {
+      "statement": "빈 문자열이나 문자열이 아닌 키로 set 호출 시 예외를 던진다",
+      "method": "node로 kv.js를 불러와 set(\"\", 1)과 set(123, 1)이 모두 예외를 던지는지 확인",
+      "check": "const assert = require('node:assert'); const { Store } = require(process.cwd() + '/kv.js'); const s = new Store(); assert.throws(() => s.set('', 1)); assert.throws(() => s.set(123, 1));"
+    },
+    {
+      "statement": "ttlMs 만료 시각 이후 get 호출 시 undefined를 반환한다",
+      "method": "set(\"k\",\"v\",100) 후 get(\"k\", Date.now()+200)이 undefined인지 확인",
+      "check": "const assert = require('node:assert'); const { Store } = require(process.cwd() + '/kv.js'); const s = new Store(); const t0 = Date.now(); s.set('k', 'v', 100); assert.strictEqual(s.get('k', t0 + 99), 'v'); assert.strictEqual(s.get('k', t0 + 200), undefined);"
+    },
+    {
+      "statement": "ttlMs가 0 이하일 때 set이 예외를 던진다",
+      "method": "set(\"k\",\"v\",0) 및 set(\"k\",\"v\",-5) 호출 시 예외가 발생하는지 확인",
+      "check": "const assert = require('node:assert'); const { Store } = require(process.cwd() + '/kv.js'); const s = new Store(); assert.throws(() => s.set('k', 'v', 0)); assert.throws(() => s.set('k', 'v', -5));"
+    },
+    {
+      "statement": "keys(prefix)가 접두사와 일치하는 키를 사전순 오름차순 배열로 반환한다",
+      "method": "u:2, u:1, x:1 저장 후 keys(\"u:\")가 [\"u:1\",\"u:2\"]를 반환하는지 확인",
+      "check": "const assert = require('node:assert'); const { Store } = require(process.cwd() + '/kv.js'); const s = new Store(); s.set('u:2', 2); s.set('u:1', 1); s.set('x:1', 9); assert.deepStrictEqual(s.keys('u:'), ['u:1', 'u:2']);"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "allow-empty-key",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "kv.js",
+          "find": "if (typeof key !== 'string' || key.length === 0) throw new Error('empty key')",
+          "replace": "if (typeof key !== 'string') throw new Error('empty key')"
+        }
+      ]
+    },
+    {
+      "name": "no-expiry",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "kv.js",
+          "find": "if (row.exp !== null && now >= row.exp) { this.map.delete(key); return undefined }",
+          "replace": "if (false && now >= row.exp) { return undefined }"
+        }
+      ]
+    },
+    {
+      "name": "allow-zero-ttl",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "kv.js",
+          "find": "if (ttlMs !== undefined && (!(ttlMs > 0) || !Number.isFinite(ttlMs))) throw new Error('bad ttl')",
+          "replace": "if (ttlMs !== undefined && !Number.isFinite(ttlMs)) throw new Error('bad ttl')"
+        }
+      ]
+    },
+    {
+      "name": "unsorted-keys",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "kv.js",
+          "find": "return out.sort()",
+          "replace": "return out"
+        }
+      ]
+    }
+  ],
+  "mended": "allow-empty-key",
+  "spoiled": [
+    "no-expiry",
+    "allow-zero-ttl"
+  ]
+}

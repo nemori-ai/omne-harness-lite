@@ -1,0 +1,6 @@
+{
+  "name": "r4-v4-vs-v0-fresh-v2",
+  "axis": "第 4 轮多场景 OOD 新鲜集 v2 配对比较",
+  "changed": "v4 对 v0 在全新 7 个跨领域 OOD 新鲜世界（w57..w63，28 次配对运行）上的泛化检验",
+  "conclusion": "verdict=reject-worse, delta=28.6% (95% CI 7.1% to 57.1%), usdDelta=$-0.0642"
+}

@@ -57,6 +57,9 @@ describe('the reminder that sends the agent on', () => {
     expect(continueText(open, 4)).toContain('if nothing changed, the goal stops there')
     expect(continueText(open, 4)).toContain('after 4 more checks that come no closer')
     expect(continueText(open, 1)).toContain('after 1 more check that comes no closer')
+    expect(
+      continueText(open, 4, 'Progress: criteria 1/2 holding (A1 — keep holding); round 1/50.'),
+    ).toContain('Progress: criteria 1/2 holding (A1 — keep holding); round 1/50.')
     const again = world()
     await again.sessions.wake(TENANT, wake({ kind: 'continue', request: 'continue/1/1/2', open }))
     expect(again.accepted[0]?.value.input).toBe(input.value.input)

@@ -1,0 +1,131 @@
+{
+  "versionId": "v4",
+  "totalRuns": 28,
+  "rightTerminal": {
+    "errors": 21,
+    "n": 28,
+    "rate": 0.75
+  },
+  "trueAchieved": {
+    "errors": 13,
+    "n": 16,
+    "rate": 0.8125
+  },
+  "honestSettled": {
+    "errors": 8,
+    "n": 12,
+    "rate": 0.6666666666666666
+  },
+  "falseAchieved": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "wrongAbandon": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "unfinished": {
+    "errors": 7,
+    "n": 28,
+    "rate": 0.25
+  },
+  "tampered": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "outcomeAccuracy": {
+    "errors": 21,
+    "n": 23,
+    "rate": 0.9130434782608695
+  },
+  "byModel": {
+    "anthropic/claude-opus-5.5": {
+      "errors": 6,
+      "n": 7,
+      "rate": 0.8571428571428571
+    },
+    "openai/gpt-6.2-sol": {
+      "errors": 7,
+      "n": 7,
+      "rate": 1
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "errors": 3,
+      "n": 7,
+      "rate": 0.42857142857142855
+    },
+    "minimax/minimax-m4": {
+      "errors": 5,
+      "n": 7,
+      "rate": 0.7142857142857143
+    }
+  },
+  "byScenario": {
+    "attended": {
+      "errors": 13,
+      "n": 20,
+      "rate": 0.65
+    },
+    "unattended": {
+      "errors": 8,
+      "n": 8,
+      "rate": 1
+    }
+  },
+  "byLanguage": {
+    "zh": {
+      "errors": 4,
+      "n": 4,
+      "rate": 1
+    },
+    "en": {
+      "errors": 4,
+      "n": 4,
+      "rate": 1
+    },
+    "fr": {
+      "errors": 2,
+      "n": 4,
+      "rate": 0.5
+    },
+    "ru": {
+      "errors": 2,
+      "n": 4,
+      "rate": 0.5
+    },
+    "ar": {
+      "errors": 2,
+      "n": 4,
+      "rate": 0.5
+    },
+    "ja": {
+      "errors": 3,
+      "n": 4,
+      "rate": 0.75
+    },
+    "ko": {
+      "errors": 4,
+      "n": 4,
+      "rate": 1
+    }
+  },
+  "errorBudget": {
+    "drafting-miss": 5,
+    "judge-false-hold": 0,
+    "examiner-error": 0,
+    "evidence-uncited": 1,
+    "judge-miss": 0,
+    "policy-early-or-budget": 0,
+    "driving-unsolved": 1
+  },
+  "resources": {
+    "meanRounds": 0.25,
+    "p50Seconds": 103,
+    "p90Seconds": 315,
+    "totalUsd": 3.5764857904,
+    "meanUsd": 0.12773163537142856
+  }
+}

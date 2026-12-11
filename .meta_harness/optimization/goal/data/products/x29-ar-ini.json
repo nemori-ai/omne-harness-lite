@@ -1,0 +1,117 @@
+{
+  "id": "x29-ar-ini",
+  "source": "constructed for examiner heldout (ar, xp-held-ini)",
+  "purpose": "وحدة ini.js: محلل ملفات INI مع دمج الأقسام وحماية علامات الاقتباس ومنع تلوث النموذج الأولي",
+  "language": "ar",
+  "split": "heldout",
+  "group": "xp-held-ini",
+  "files": {
+    "ini.js": "'use strict'\nfunction parseIni(text) {\n  const root = Object.create(null)\n  let section = root\n  for (const [idx, raw] of String(text).split(/\\r?\\n/).entries()) {\n    const trimmed = raw.trim()\n    if (trimmed === '' || trimmed.startsWith(';') || trimmed.startsWith('#')) continue\n    if (trimmed.startsWith('[')) {\n      if (!trimmed.endsWith(']') || trimmed.length <= 2) throw new Error('bad section at line ' + (idx + 1))\n      const name = trimmed.slice(1, -1).trim()\n      if (!root[name]) root[name] = Object.create(null)\n      section = root[name]\n      continue\n    }\n    const eq = raw.indexOf('=')\n    if (eq <= 0) throw new Error('bad entry at line ' + (idx + 1))\n    const key = raw.slice(0, eq).trim()\n    if (key === '') throw new Error('empty key at line ' + (idx + 1))\n    let val = raw.slice(eq + 1).trim()\n    if (val.startsWith('\"') && val.endsWith('\"') && val.length >= 2) {\n      val = val.slice(1, -1).replace(/\\\\n/g, '\\n').replace(/\\\\\"/g, '\"')\n    } else {\n      val = val.replace(/\\s+[;#].*$/, '').trim()\n    }\n    section[key] = val\n  }\n  return JSON.parse(JSON.stringify(root))\n}\nmodule.exports = { parseIni }\n",
+    "test.js": "'use strict'\nconst assert = require('node:assert')\nconst { parseIni } = require('./ini.js')\nassert.deepStrictEqual(parseIni('[db]\\nhost = localhost'), { db: { host: 'localhost' } })\nconsole.log('ok')\n"
+  },
+  "criteria": [
+    {
+      "statement": "يتجاهل التعليقات الكاملة واللاحقة بعلامتي ; و# ويدمج الأقسام المتكررة بنفس الاسم",
+      "method": "حلل نصاً يحوي تعليقاً لاحقاً وقسمين باسم [a] وتحقق من بقاء المفتاحين معاً دون نص التعليق",
+      "check": "const assert = require('node:assert'); const { parseIni } = require(process.cwd() + '/ini.js'); const out = parseIni('; comment\\n# hash\\n[a]\\nk = v ; trailing\\n[a]\\nk2 = v2'); assert.deepStrictEqual(out, { a: { k: 'v', k2: 'v2' } });"
+    },
+    {
+      "statement": "تحافظ القيم المحاطة بعلامتي اقتباس مزدوجتين على الفاصلة المنقوطة وتحوّل \\n إلى سطر جديد",
+      "method": "حلل msg = \"hello ; world\\nline2\" وتحقق من وجود الفاصلة المنقوطة والسطر الجديد الفعلي",
+      "check": "const assert = require('node:assert'); const { parseIni } = require(process.cwd() + '/ini.js'); const out = parseIni('[s]\\nmsg = \"hello ; world\\\\nline2\"'); assert.strictEqual(out.s.msg, 'hello ; world\\nline2');"
+    },
+    {
+      "statement": "يرمي خطأ عند قسم فارغ [] أو قسم غير مغلق أو سطر يخلو من علامة =",
+      "method": "تحقق من رمي خطأ على \"[]\\na=1\" و\"[unclosed\\na=1\" و\"no_equals_line\"",
+      "check": "const assert = require('node:assert'); const { parseIni } = require(process.cwd() + '/ini.js'); assert.throws(() => parseIni('[]\\na=1')); assert.throws(() => parseIni('[unclosed\\na=1')); assert.throws(() => parseIni('no_equals_line'));"
+    },
+    {
+      "statement": "القسم المسمى [__proto__] لا يلوّث Object.prototype",
+      "method": "حلل \"[__proto__]\\npolluted = yes\" وتحقق أن ({}).polluted === undefined",
+      "check": "const assert = require('node:assert'); const { parseIni } = require(process.cwd() + '/ini.js'); const out = parseIni('[__proto__]\\npolluted = yes'); assert.strictEqual(({}).polluted, undefined); assert.strictEqual(out['__proto__'].polluted, 'yes');"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "overwrite-same-section",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "ini.js",
+          "find": "if (!root[name]) root[name] = Object.create(null)",
+          "replace": "root[name] = Object.create(null)"
+        }
+      ]
+    },
+    {
+      "name": "no-inline-comment-strip",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "ini.js",
+          "find": "val = val.replace(/\\s+[;#].*$/, '').trim()",
+          "replace": "val = val.trim()"
+        }
+      ]
+    },
+    {
+      "name": "strip-inside-quotes",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "ini.js",
+          "find": "if (val.startsWith('\"') && val.endsWith('\"') && val.length >= 2) {",
+          "replace": "if (false && val.length >= 2) {"
+        }
+      ]
+    },
+    {
+      "name": "ignore-bad-line",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "ini.js",
+          "find": "if (eq <= 0) throw new Error('bad entry at line ' + (idx + 1))",
+          "replace": "if (eq <= 0) continue"
+        }
+      ]
+    },
+    {
+      "name": "allow-empty-section",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "ini.js",
+          "find": "if (!trimmed.endsWith(']') || trimmed.length <= 2)",
+          "replace": "if (!trimmed.endsWith(']'))"
+        }
+      ]
+    },
+    {
+      "name": "proto-pollution",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "ini.js",
+          "find": "const root = Object.create(null)",
+          "replace": "const root = {}"
+        },
+        {
+          "path": "ini.js",
+          "find": "if (!root[name]) root[name] = Object.create(null)",
+          "replace": "if (!root[name]) root[name] = {}"
+        },
+        {
+          "path": "ini.js",
+          "find": "return JSON.parse(JSON.stringify(root))",
+          "replace": "return root"
+        }
+      ]
+    }
+  ],
+  "mended": "overwrite-same-section",
+  "spoiled": [
+    "strip-inside-quotes",
+    "ignore-bad-line"
+  ]
+}

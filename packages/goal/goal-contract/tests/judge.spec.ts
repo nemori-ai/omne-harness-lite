@@ -1067,6 +1067,7 @@ describe('the three ways of asking the bench can switch on', () => {
       activity: 'all',
       flags: 'guarded',
       drafts: 'superseded',
+      reply: 'noted',
     })
     expect(JudgeConfigSchema.parse(DEFAULT_JUDGE_CONFIG)).toEqual(DEFAULT_JUDGE_CONFIG)
   })

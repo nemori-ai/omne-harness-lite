@@ -1,0 +1,6 @@
+{
+  "name": "r3-v3-joint-fresh",
+  "axis": "fresh",
+  "changed": "One-shot pre-registered fresh confirmation: v3 on 7 fresh worlds x 4 models",
+  "conclusion": "rightTerminal 10/28 (35.7%), trueAchieved 5/16, honestSettled 5/12, falseAchieved 0/28, meanUsd $0.1136, p50 371s; vs v0: verdict=reject-worse, delta=-10.7% (95% CI -28.6% to 3.6%), usdDelta=$-0.0896"
+}

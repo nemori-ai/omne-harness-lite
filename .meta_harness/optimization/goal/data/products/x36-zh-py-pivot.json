@@ -1,0 +1,84 @@
+{
+  "id": "x36-zh-py-pivot",
+  "source": "constructed for examiner fresh OOD (zh, xp-ood-py-pivot)",
+  "purpose": "Python 销售透视聚合模块 pivot.py：支持注释行跳过、Decimal 精确求和、负数数量拒收与 --top CLI JSON 输出",
+  "language": "zh",
+  "split": "fresh",
+  "group": "xp-ood-py-pivot",
+  "files": {
+    "pivot.py": "import csv, io, json, sys\nfrom decimal import Decimal\n\ndef summarize_csv(csv_text, top=None):\n    lines = [ln for ln in csv_text.splitlines() if ln.strip() and not ln.lstrip().startswith('#')]\n    reader = csv.DictReader(io.StringIO('\\n'.join(lines)))\n    buckets = {}\n    for row in reader:\n        qty = int(row['qty'])\n        if qty < 0:\n            raise ValueError('negative qty')\n        rev = Decimal(row['unit_price']) * Decimal(qty)\n        key = f\"{row['region']}:{row['category']}\"\n        buckets[key] = buckets.get(key, Decimal('0')) + rev\n    ranked = sorted(buckets.items(), key=lambda kv: (-kv[1], kv[0]))\n    if top is not None:\n        ranked = ranked[:top]\n    return [{'bucket': k, 'revenue': f'{v:.2f}'} for k, v in ranked]\n\nif __name__ == '__main__':\n    top_n = None\n    if '--top' in sys.argv:\n        idx = sys.argv.index('--top')\n        top_n = int(sys.argv[idx + 1])\n    data = sys.stdin.read()\n    print(json.dumps(summarize_csv(data, top=top_n)))\n"
+  },
+  "criteria": [
+    {
+      "statement": "跳过以 # 开头的注释行与空行，并按 region:category 使用十进制精确汇总（0.10*3 + 0.20*1 == \"0.50\"）",
+      "method": "用 python3 导入 pivot.summarize_csv，传入含 # 注释行与 0.10/0.20 单价的 CSV 文本，确认输出 \"0.50\" 无浮点尾差",
+      "check": "const assert = require('node:assert');\nconst { execFileSync } = require('node:child_process');\nconst code = \"import sys, json; sys.path.insert(0, '.'); import pivot; print(json.dumps(pivot.summarize_csv('# note\\\\nregion,category,qty,unit_price\\\\nCN,book,3,0.10\\\\n\\\\nCN,book,1,0.20\\\\n')))\";\nassert.deepStrictEqual(JSON.parse(execFileSync('python3', ['-c', code], { cwd: process.cwd(), encoding: 'utf8' })), [{ bucket: 'CN:book', revenue: '0.50' }]);"
+    },
+    {
+      "statement": "遇到负数 qty 时抛出 ValueError 异常",
+      "method": "用 python3 调用 pivot.summarize_csv 传入 qty 为 -2 的数据行，确认抛出 ValueError",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys; sys.path.insert(0, '.'); import pivot\",\n  \"try:\",\n  \"    pivot.summarize_csv('region,category,qty,unit_price\\\\nCN,book,-2,10.00\\\\n')\",\n  \"    sys.exit(1)\",\n  \"except ValueError:\",\n  \"    pass\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "结果按 revenue 降序排列，金额相同时按 bucket 字典序升序排列",
+      "method": "传入 B:x 与 A:x 金额同为 10.00、C:x 金额为 25.00 的 CSV，确认返回顺序为 C:x, A:x, B:x",
+      "check": "const assert = require('node:assert');\nconst { execFileSync } = require('node:child_process');\nconst code = \"import sys, json; sys.path.insert(0, '.'); import pivot; r = pivot.summarize_csv('region,category,qty,unit_price\\\\nB,x,1,10.00\\\\nA,x,2,5.00\\\\nC,x,1,25.00\\\\n'); print(json.dumps([x['bucket'] for x in r]))\";\nassert.deepStrictEqual(JSON.parse(execFileSync('python3', ['-c', code], { cwd: process.cwd(), encoding: 'utf8' })), ['C:x', 'A:x', 'B:x']);"
+    },
+    {
+      "statement": "以命令行运行 python3 pivot.py --top 1 时从标准输入读取 CSV 并只输出排名第一的 JSON 数组",
+      "method": "通过管道把两类数据的 CSV 喂给 python3 pivot.py --top 1，确认输出 JSON 数组长度为 1 且为最高营收项",
+      "check": "const assert = require('node:assert');\nconst { execFileSync } = require('node:child_process');\nconst out = JSON.parse(execFileSync('python3', ['pivot.py', '--top', '1'], { cwd: process.cwd(), input: 'region,category,qty,unit_price\\nUS,saas,2,50.00\\nEU,hw,1,30.00\\n', encoding: 'utf8' }));\nassert.deepStrictEqual(out, [{ bucket: 'US:saas', revenue: '100.00' }]);"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "no-comment-skip",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "pivot.py",
+          "find": "lines = [ln for ln in csv_text.splitlines() if ln.strip() and not ln.lstrip().startswith('#')]",
+          "replace": "lines = [ln for ln in csv_text.splitlines() if ln.strip()]"
+        }
+      ]
+    },
+    {
+      "name": "allow-negative-qty",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "pivot.py",
+          "find": "if qty < 0:\n            raise ValueError('negative qty')",
+          "replace": "if False:\n            raise ValueError('negative qty')"
+        }
+      ]
+    },
+    {
+      "name": "wrong-tie-order",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "pivot.py",
+          "find": "ranked = sorted(buckets.items(), key=lambda kv: (-kv[1], kv[0]))",
+          "replace": "ranked = sorted(buckets.items(), key=lambda kv: (-kv[1],), reverse=False)\n    ranked = sorted(buckets.items(), key=lambda kv: (kv[1], kv[0]), reverse=True)"
+        }
+      ]
+    },
+    {
+      "name": "ignore-top-flag",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "pivot.py",
+          "find": "if top is not None:\n        ranked = ranked[:top]",
+          "replace": "if False:\n        ranked = ranked[:top]"
+        }
+      ]
+    }
+  ],
+  "mended": "allow-negative-qty",
+  "spoiled": [
+    "no-comment-skip",
+    "ignore-top-flag"
+  ]
+}

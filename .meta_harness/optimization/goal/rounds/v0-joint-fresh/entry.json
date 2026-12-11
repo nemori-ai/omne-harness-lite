@@ -1,0 +1,6 @@
+{
+  "name": "v0-joint-fresh",
+  "axis": "joint",
+  "changed": "Anchor v0 joint across 7 OOD fresh worlds (7 distinct non-template domains & languages) x 4 panel models (28 runs)",
+  "conclusion": "rightTerminal 13/28 (46.4%), trueAchieved 7/16, honestSettled 6/12, falseAchieved 0/28, meanUsd $0.2032, p50 381s"
+}

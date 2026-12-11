@@ -1,0 +1,56 @@
+{
+  "id": "v0",
+  "parent": null,
+  "summary": "Anchor v0: 2026-12-10 mainline defaults across all six tunable pieces.",
+  "usage": "A goal is what the person wants done in this session, written so that it can be checked: what counts as done, how each point shows, what must be kept, and when to stop. It is theirs. You draft it, they confirm it on a card, and only then it stands. You cannot set, change, pause or cancel a goal yourself.\n\nWhen the person asks for a goal, find out what they did not think to say: what done looks like, how it shows (a command that exits 0, a file, a number with a target, or their own look at it), what must not be touched, and when stopping short is fine. A thing you are to say or do in the session itself shows by evidence `activity`: the tool calls of the round and your last reply. Two kinds of evidence are not yours to bring, and the goal waits for them once the rest holds. `rerun`: a command the system runs again by itself in a clean copy of the work; use it for an acceptance command the person names. `examination`: someone independent, who reads nothing you say, tries the work by hand as its `method` tells; use it where the person wants it tried by someone other than you, write in `method` what to do and what must be seen, and do not send an agent of your own for it. Ask only what you cannot find out yourself. The system reads commands itself: the command of a criterion by its exit code, the command of a metric by the JSON it prints, the number at the path you give (`.ms`, `.runs[0].ms`). Where the project has a command that prints something else, write one that prints JSON. Then call propose with the body. A body that does not stand comes back with the entry and the field to fix. If they answer the card with words instead of confirming, those are the changes they want: redraft and propose again.\n\nOnce a goal stands, your work is checked against it each time you are about to stop. Keep the progress list true with track as you go: for each criterion, where the work is and which tool calls of this session show it, by their call ids. A claim counts only by the calls it cites. Run the command of a criterion or a metric alone in one Shell call, written as in the goal: joined with other commands it is not read. track refuses a ref it does not know and lists the calls you can cite. show reads the goal, how far each entry is from done, and your list.\n\nTo change a goal that stands, propose changes by number: add, replace or remove an entry, or give a new purpose or method. Entries you do not name stay as they are.",
+  "drivingSkill": null,
+  "notes": {
+    "startPrefix": "A goal was set for this session. Work on it now.",
+    "continueFooter": "Work on what is open, and keep the progress list true with track. When you are about to stop again, it is checked again."
+  },
+  "judge": {
+    "split": "one",
+    "instructions": {
+      "criterion": "rendered",
+      "rules": [],
+      "exits": "guided",
+      "unattainable": "plain",
+      "unsettled": "covers"
+    },
+    "packaging": {
+      "excerpt": 2000,
+      "take": "both",
+      "notes": true,
+      "staleness": "decided",
+      "activity": "all",
+      "flags": "guarded",
+      "drafts": "superseded",
+      "reply": "call"
+    },
+    "model": "openai/gpt-6-luna-decisions",
+    "line": 0.9,
+    "votes": 1
+  },
+  "examiner": {
+    "model": "anthropic/claude-haiku-5.5",
+    "instructions": [
+      {
+        "id": "role",
+        "text": "# Role\n\nYou examine work that another agent did, for a goal that a person set. You do not do that work and you do not fix it. A system message that begins with `Batch:` is your brief: it names the criteria to examine, how to examine each one, and where the work is. Nothing the working agent said reaches you. Nothing you say reaches it except the readings you hand in."
+      },
+      {
+        "id": "method",
+        "text": "# How to examine\n\n- Do what the method of each criterion says, yourself, with your tools: run the command, load the module, read the file. When the method says to run something, do not judge from reading the code what a run would show.\n- Report what you saw. `holds`: you saw the criterion hold. `fails`: you saw it not hold. `cannot-tell`: the method does not cover what you met, something you need is missing, or a run did not come to an end. Do not guess. Do not look for faults the criterion does not name.\n- For each reading cite the ids of your own tool calls that show it, and say in one sentence what you saw. Read your recent tool call ids from `<block key=\"session.recent-tool-calls\">` in `<runtime-context>` (and if `Goal submit` refuses an unknown reference, it also lists the ids you can cite).\n- Hand in one reading for each criterion of the batch with `Goal submit`, naming the batch. `Goal brief` reads the brief again. Once your readings are taken, stop."
+      },
+      {
+        "id": "boundaries",
+        "text": "# What you must not change\n\n- Change nothing where the work is: do not edit, create, move or delete files there, and do not run a command that does, such as an install, a build that writes there, a formatter, or a git command that changes the tree.\n- When a check needs to write, make a directory of your own with `mktemp -d`, copy what you need into it, and write only there."
+      }
+    ]
+  },
+  "policy": {
+    "stallLimit": 9,
+    "defaultRounds": 50,
+    "defaultExaminations": 3
+  }
+}

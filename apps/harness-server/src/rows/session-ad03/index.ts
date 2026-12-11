@@ -35,6 +35,7 @@ import { defineRow } from '../../row.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionClosedCommands } from './closed-commands.ts'
 import { goalExaminingScopeBlock } from '../goal/examining-block.ts'
+import { recentToolCallsScopeBlock } from './recent-tool-calls-block.ts'
 
 const positive = z.number().int().positive()
 export const sessionAd03Config = z.strictObject({
@@ -70,7 +71,10 @@ const plugin: Plugin.Object = {
         ctx[definitionMappingsKey].modesFor(name),
       ),
       closed: sessionClosedCommands(ctx),
-      blocks: [goalExaminingScopeBlock(ctx, coordinator)],
+      blocks: [
+        goalExaminingScopeBlock(ctx, coordinator),
+        recentToolCallsScopeBlock(ctx, coordinator),
+      ],
       // The modes producer is mounted before the scope is restored; the working directory is
       // declared by the scope's own registration and comes back with it.
       recoverSession: input => bundle.recoverSession(input),

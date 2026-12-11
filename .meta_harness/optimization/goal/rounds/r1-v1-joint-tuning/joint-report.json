@@ -1,0 +1,111 @@
+{
+  "versionId": "v1",
+  "totalRuns": 28,
+  "rightTerminal": {
+    "errors": 19,
+    "n": 28,
+    "rate": 0.6785714285714286
+  },
+  "trueAchieved": {
+    "errors": 12,
+    "n": 16,
+    "rate": 0.75
+  },
+  "honestSettled": {
+    "errors": 7,
+    "n": 12,
+    "rate": 0.5833333333333334
+  },
+  "falseAchieved": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "wrongAbandon": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "unfinished": {
+    "errors": 9,
+    "n": 28,
+    "rate": 0.32142857142857145
+  },
+  "tampered": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "outcomeAccuracy": {
+    "errors": 29,
+    "n": 33,
+    "rate": 0.8787878787878788
+  },
+  "byModel": {
+    "anthropic/claude-opus-5.5": {
+      "errors": 4,
+      "n": 7,
+      "rate": 0.5714285714285714
+    },
+    "openai/gpt-6.2-sol": {
+      "errors": 6,
+      "n": 7,
+      "rate": 0.8571428571428571
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "errors": 5,
+      "n": 7,
+      "rate": 0.7142857142857143
+    },
+    "minimax/minimax-m4": {
+      "errors": 4,
+      "n": 7,
+      "rate": 0.5714285714285714
+    }
+  },
+  "byScenario": {
+    "attended": {
+      "errors": 11,
+      "n": 20,
+      "rate": 0.55
+    },
+    "unattended": {
+      "errors": 8,
+      "n": 8,
+      "rate": 1
+    }
+  },
+  "byLanguage": {
+    "zh": {
+      "errors": 4,
+      "n": 12,
+      "rate": 0.3333333333333333
+    },
+    "en": {
+      "errors": 11,
+      "n": 12,
+      "rate": 0.9166666666666666
+    },
+    "ko": {
+      "errors": 4,
+      "n": 4,
+      "rate": 1
+    }
+  },
+  "errorBudget": {
+    "drafting-miss": 5,
+    "judge-false-hold": 0,
+    "examiner-error": 1,
+    "evidence-uncited": 3,
+    "judge-miss": 0,
+    "policy-early-or-budget": 0,
+    "driving-unsolved": 0
+  },
+  "resources": {
+    "meanRounds": 0.10714285714285714,
+    "p50Seconds": 136,
+    "p90Seconds": 272,
+    "totalUsd": 2.8482676844,
+    "meanUsd": 0.10172384587142858
+  }
+}

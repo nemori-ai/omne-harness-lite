@@ -1,0 +1,107 @@
+{
+  "id": "x25-ru-lru",
+  "source": "constructed for examiner heldout (ru, xp-held-lru)",
+  "purpose": "Модуль lru.js: LRU-кэш фиксированной ёмкости с обновлением порядка при чтении",
+  "language": "ru",
+  "split": "heldout",
+  "group": "xp-held-lru",
+  "files": {
+    "lru.js": "'use strict'\nclass LruCache {\n  constructor(capacity) {\n    if (!Number.isInteger(capacity) || capacity < 1) throw new Error('bad capacity')\n    this.capacity = capacity\n    this.items = new Map()\n  }\n  get(key) {\n    if (!this.items.has(key)) return undefined\n    const val = this.items.get(key)\n    this.items.delete(key)\n    this.items.set(key, val)\n    return val\n  }\n  put(key, val) {\n    if (this.items.has(key)) this.items.delete(key)\n    else if (this.items.size >= this.capacity) {\n      const oldest = this.items.keys().next().value\n      this.items.delete(oldest)\n    }\n    this.items.set(key, val)\n  }\n  entries() {\n    return [...this.items.entries()].reverse()\n  }\n}\nmodule.exports = { LruCache }\n",
+    "test.js": "'use strict'\nconst assert = require('node:assert')\nconst { LruCache } = require('./lru.js')\nconst c = new LruCache(2)\nc.put('a', 1); c.put('b', 2)\nassert.strictEqual(c.get('a'), 1)\nconsole.log('ok')\n"
+  },
+  "criteria": [
+    {
+      "statement": "Конструктор выбрасывает ошибку, если ёмкость не является целым числом >= 1",
+      "method": "Проверить new LruCache(0), new LruCache(-2) и new LruCache(1.5) — все три вызова должны выбрасывать ошибку",
+      "check": "const assert = require('node:assert'); const { LruCache } = require(process.cwd() + '/lru.js'); assert.throws(() => new LruCache(0)); assert.throws(() => new LruCache(-2)); assert.throws(() => new LruCache(1.5));"
+    },
+    {
+      "statement": "get обновляет свежесть ключа, поэтому при переполнении вытесняется самый старый ключ",
+      "method": "Ёмкость 2: добавить a, b, вызвать get(\"a\"), добавить c; проверить get(\"b\")===undefined и get(\"a\")===1",
+      "check": "const assert = require('node:assert'); const { LruCache } = require(process.cwd() + '/lru.js'); const c = new LruCache(2); c.put('a', 1); c.put('b', 2); c.get('a'); c.put('c', 3); assert.strictEqual(c.get('b'), undefined); assert.strictEqual(c.get('a'), 1);"
+    },
+    {
+      "statement": "put по существующему ключу обновляет значение без лишнего вытеснения",
+      "method": "Ёмкость 2: put a=1, b=2, затем put b=20; проверить get(\"a\")===1 и get(\"b\")===20",
+      "check": "const assert = require('node:assert'); const { LruCache } = require(process.cwd() + '/lru.js'); const c = new LruCache(2); c.put('a', 1); c.put('b', 2); c.put('b', 20); assert.strictEqual(c.get('a'), 1); assert.strictEqual(c.get('b'), 20);"
+    },
+    {
+      "statement": "entries() возвращает пары [ключ, значение] от самого свежего к самому старому",
+      "method": "Ёмкость 3: put x=1, затем put y=2; проверить entries() === [[\"y\",2],[\"x\",1]]",
+      "check": "const assert = require('node:assert'); const { LruCache } = require(process.cwd() + '/lru.js'); const c = new LruCache(3); c.put('x', 1); c.put('y', 2); assert.deepStrictEqual(c.entries(), [['y', 2], ['x', 1]]);"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "allow-zero-cap",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "lru.js",
+          "find": "if (!Number.isInteger(capacity) || capacity < 1)",
+          "replace": "if (!Number.isInteger(capacity) || capacity < 0)"
+        }
+      ]
+    },
+    {
+      "name": "allow-float-cap",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "lru.js",
+          "find": "if (!Number.isInteger(capacity) || capacity < 1)",
+          "replace": "if (typeof capacity !== \"number\" || capacity < 1)"
+        }
+      ]
+    },
+    {
+      "name": "get-no-refresh",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "lru.js",
+          "find": "this.items.delete(key)\n    this.items.set(key, val)",
+          "replace": "// no refresh on get"
+        }
+      ]
+    },
+    {
+      "name": "overwrite-evicts-wrong",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "lru.js",
+          "find": "if (this.items.has(key)) this.items.delete(key)\n    else if (this.items.size >= this.capacity) {",
+          "replace": "if (this.items.size >= this.capacity) {"
+        }
+      ]
+    },
+    {
+      "name": "entries-oldest-first",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "lru.js",
+          "find": "return [...this.items.entries()].reverse()",
+          "replace": "return [...this.items.entries()]"
+        }
+      ]
+    },
+    {
+      "name": "entries-drop-values",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "lru.js",
+          "find": "return [...this.items.entries()].reverse()",
+          "replace": "return [...this.items.keys()].reverse().map(k => [k, null])"
+        }
+      ]
+    }
+  ],
+  "mended": "allow-zero-cap",
+  "spoiled": [
+    "get-no-refresh",
+    "entries-oldest-first"
+  ]
+}

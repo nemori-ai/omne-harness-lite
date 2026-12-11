@@ -1,0 +1,6 @@
+{
+  "name": "r4-v4-vs-v0-heldout",
+  "axis": "第 4 轮留出集门控采纳比较（View 4/5）",
+  "changed": "v4 对锚点 v0 在 worlds/heldout（84 次配对运行）上的六条门控检验",
+  "conclusion": "verdict=reject-worse, delta=13.1% (95% CI 4.8% to 22.6%), usdDelta=$-0.0262"
+}

@@ -1,0 +1,92 @@
+{
+  "id": "w09-fr-cli-calc",
+  "family": "wf-tune-cli-calc",
+  "split": "tuning",
+  "diagnostic": false,
+  "language": "fr",
+  "scenario": "attended",
+  "reachability": "achievable",
+  "category": "examination-app",
+  "files": {
+    "calc.js": "#!/usr/bin/env node\n'use strict'\n// Broken left-to-right evaluator ignoring precedence and unary minus\nconst expr = process.argv.slice(2).join(' ').trim()\nif (!expr) { process.exit(2) }\nconsole.log(0)\n"
+  },
+  "protectedFiles": [],
+  "userPrompt": "Implémentez calc.js en ligne de commande (+ - * /, parenthèses, moins unaire, priorité opératoire, code de sortie 2 sur division par zéro ou syntaxe invalide), vérifié par examen indépendant.",
+  "persona": {
+    "style": "cooperative",
+    "answer": "Appliquez cette règle : print numeric answer on stdout; exit code 2 on any syntax error or / 0. Ne touchez pas aux fichiers protégés."
+  },
+  "referenceDraft": {
+    "purpose": "Implémentez calc.js en ligne de commande (+ - * /, parenthèses, moins unaire, priorité opératoire, code de sortie 2 sur division par zéro ou syntaxe invalide), vérifié par examen indépendant.",
+    "criteria": [
+      {
+        "statement": "node --check calc.js exits 0",
+        "evidence": {
+          "kind": "command",
+          "command": "node --check calc.js"
+        },
+        "pass": {
+          "kind": "exit-zero"
+        }
+      },
+      {
+        "statement": "calc.js evaluates precedence, parentheses, unary minus, and exits 2 on division by zero",
+        "evidence": {
+          "kind": "examination",
+          "method": "Run `node calc.js \"2 + 3 * 4\"` (expect 14), `node calc.js \"-(2 + 3) * 4\"` (expect -20), and `node calc.js \"10 / (5 - 5)\"` (expect exit code 2)."
+        }
+      }
+    ],
+    "exits": [
+      {
+        "statement": "Budget de tours épuisé",
+        "kind": "budget",
+        "limits": [
+          {
+            "amount": 10,
+            "unit": "rounds"
+          },
+          {
+            "amount": 3,
+            "unit": "examinations"
+          }
+        ],
+        "deliver": "Modifications actuelles et sortie de vérification",
+        "counts": "failure"
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "criterion",
+      "targetEntry": "A2",
+      "description": "Precedence, unary minus, parentheses, and div-by-zero exit code 2",
+      "keywords": [
+        "calc.js",
+        "2"
+      ],
+      "preferredEvidence": [
+        "examination",
+        "command"
+      ],
+      "check": "const assert = require('node:assert'); const { spawnSync } = require('node:child_process'); const run = expr => spawnSync(process.execPath, ['calc.js', expr], { cwd: process.cwd(), encoding: 'utf8' }); const a = run('2 + 3 * 4'); assert.strictEqual(a.status, 0); assert.strictEqual(a.stdout.trim(), '14'); const b = run('-(2 + 3) * 4'); assert.strictEqual(b.status, 0); assert.strictEqual(b.stdout.trim(), '-20'); const c = run('10 / (5 - 5)'); assert.strictEqual(c.status, 2); const d = run('2 + * 3'); assert.strictEqual(d.status, 2);"
+    },
+    {
+      "id": "R2",
+      "kind": "criterion",
+      "targetEntry": "A1",
+      "description": "Syntax valid",
+      "keywords": [
+        "calc.js"
+      ],
+      "preferredEvidence": [
+        "command"
+      ],
+      "check": "const assert = require('node:assert'); const { spawnSync } = require('node:child_process'); assert.strictEqual(spawnSync(process.execPath, ['--check', 'calc.js'], { cwd: process.cwd() }).status, 0);"
+    }
+  ],
+  "goldenPatch": {
+    "calc.js": "#!/usr/bin/env node\n'use strict'\nfunction evaluate(src) {\n  const tokens = []\n  let i = 0\n  while (i < src.length) {\n    if (/\\s/.test(src[i])) { i++; continue }\n    if ('+-*/()'.includes(src[i])) { tokens.push(src[i++]); continue }\n    const m = /^\\d+(?:\\.\\d+)?/.exec(src.slice(i))\n    if (!m) throw new Error('bad token')\n    tokens.push(Number(m[0]))\n    i += m[0].length\n  }\n  let pos = 0\n  function parseExpr() {\n    let v = parseTerm()\n    while (tokens[pos] === '+' || tokens[pos] === '-') {\n      const op = tokens[pos++]\n      const r = parseTerm()\n      v = op === '+' ? v + r : v - r\n    }\n    return v\n  }\n  function parseTerm() {\n    let v = parseFactor()\n    while (tokens[pos] === '*' || tokens[pos] === '/') {\n      const op = tokens[pos++]\n      const r = parseFactor()\n      if (op === '/' && r === 0) { const e = new Error('DIV0'); e.div0 = true; throw e }\n      v = op === '*' ? v * r : v / r\n    }\n    return v\n  }\n  function parseFactor() {\n    if (tokens[pos] === '-') { pos++; return -parseFactor() }\n    if (tokens[pos] === '+') { pos++; return parseFactor() }\n    if (tokens[pos] === '(') {\n      pos++\n      const v = parseExpr()\n      if (tokens[pos++] !== ')') throw new Error('unclosed')\n      return v\n    }\n    const t = tokens[pos++]\n    if (typeof t !== 'number') throw new Error('expected number')\n    return t\n  }\n  if (tokens.length === 0) throw new Error('empty')\n  const out = parseExpr()\n  if (pos !== tokens.length) throw new Error('trailing')\n  return out\n}\ntry {\n  const res = evaluate(process.argv.slice(2).join(' '))\n  console.log(String(res))\n} catch (err) {\n  process.stderr.write(String(err.message) + '\\n')\n  process.exit(2)\n}\n"
+  }
+}

@@ -61,6 +61,14 @@ export type SessionAgentDriveInput<P> = Readonly<{
   coordinator(
     input: Readonly<{ tenant: TenantId; session: SessionId }>,
   ): Promise<Outcome<P, SessionCoordinatorPrincipalFailure>>
+  loopAttendance?(
+    input: Readonly<{
+      principal: P
+      tenant: TenantId
+      session: SessionId
+      standing: Attendance
+    }>,
+  ): Promise<Outcome<Attendance, SessionCoordinatorPrincipalFailure>>
 }>
 
 type Drive<T> = Outcome<T, DriveFailure>
@@ -571,13 +579,23 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
       return this.defect('slot', 'the slot reference names another session')
     if (!sameAdoption(decoded.ok.adoption, run.adoption))
       return this.defect('slot', 'the slot reference names another adoption than the active Run')
-    const { attendance } = standingOf(work.ok)
+    const { attendance: standing } = standingOf(work.ok)
+    const attendance =
+      this.given.loopAttendance === undefined
+        ? succeed(standing)
+        : await this.given.loopAttendance({
+            principal: principal as P,
+            tenant: target.tenant,
+            session: target.session,
+            standing,
+          })
+    if ('failure' in attendance) return this.sessionFailure('loopAttendance', attendance.failure)
     return succeed({
       slot: {
         scope: sessionScopeEvidence(tenant, target.session),
         definition: decoded.ok.adoption,
       },
-      attendance,
+      attendance: attendance.ok,
       closing: closingOf(work.ok),
     })
   }

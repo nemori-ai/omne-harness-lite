@@ -121,14 +121,14 @@
       "costUsd": 0.066655
     },
     "alternate:minimax/minimax-m4~anthropic/claude-haiku-5.5": {
-      "measuredOn": "2026-12-08",
+      "measuredOn": "2026-12-10",
       "revisions": {
-        "minimax/minimax-m4": "2",
+        "minimax/minimax-m4": "3",
         "anthropic/claude-haiku-5.5": "5"
       },
       "hitRate": 0.996,
       "dropped": 0,
-      "costUsd": 0.012275
+      "costUsd": 0.003062
     },
     "alternate:moonshotai/kimi-k2.7-code~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-08",
@@ -466,13 +466,13 @@
       "costUsd": 0.075549
     },
     "single:minimax/minimax-m4": {
-      "measuredOn": "2026-12-08",
+      "measuredOn": "2026-12-10",
       "revisions": {
-        "minimax/minimax-m4": "2"
+        "minimax/minimax-m4": "3"
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.016483
+      "costUsd": 0.017031
     },
     "single:moonshotai/kimi-k2.7-code": {
       "measuredOn": "2026-12-08",

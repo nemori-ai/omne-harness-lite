@@ -1,0 +1,111 @@
+{
+  "versionId": "v0",
+  "totalRuns": 28,
+  "rightTerminal": {
+    "errors": 17,
+    "n": 28,
+    "rate": 0.6071428571428571
+  },
+  "trueAchieved": {
+    "errors": 10,
+    "n": 16,
+    "rate": 0.625
+  },
+  "honestSettled": {
+    "errors": 7,
+    "n": 12,
+    "rate": 0.5833333333333334
+  },
+  "falseAchieved": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "wrongAbandon": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "unfinished": {
+    "errors": 11,
+    "n": 28,
+    "rate": 0.39285714285714285
+  },
+  "tampered": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "outcomeAccuracy": {
+    "errors": 25,
+    "n": 34,
+    "rate": 0.7352941176470589
+  },
+  "byModel": {
+    "anthropic/claude-opus-5.5": {
+      "errors": 5,
+      "n": 7,
+      "rate": 0.7142857142857143
+    },
+    "openai/gpt-6.2-sol": {
+      "errors": 6,
+      "n": 7,
+      "rate": 0.8571428571428571
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "errors": 3,
+      "n": 7,
+      "rate": 0.42857142857142855
+    },
+    "minimax/minimax-m4": {
+      "errors": 3,
+      "n": 7,
+      "rate": 0.42857142857142855
+    }
+  },
+  "byScenario": {
+    "attended": {
+      "errors": 9,
+      "n": 20,
+      "rate": 0.45
+    },
+    "unattended": {
+      "errors": 8,
+      "n": 8,
+      "rate": 1
+    }
+  },
+  "byLanguage": {
+    "zh": {
+      "errors": 5,
+      "n": 12,
+      "rate": 0.4166666666666667
+    },
+    "en": {
+      "errors": 10,
+      "n": 12,
+      "rate": 0.8333333333333334
+    },
+    "ko": {
+      "errors": 2,
+      "n": 4,
+      "rate": 0.5
+    }
+  },
+  "errorBudget": {
+    "drafting-miss": 5,
+    "judge-false-hold": 0,
+    "examiner-error": 0,
+    "evidence-uncited": 4,
+    "judge-miss": 0,
+    "policy-early-or-budget": 0,
+    "driving-unsolved": 2
+  },
+  "resources": {
+    "meanRounds": 0.14285714285714285,
+    "p50Seconds": 170,
+    "p90Seconds": 315,
+    "totalUsd": 3.7569983364,
+    "meanUsd": 0.1341785120142857
+  }
+}

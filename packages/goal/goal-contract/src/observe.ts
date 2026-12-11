@@ -274,3 +274,62 @@ export function settleArrived(
 export function openGap(body: GoalBody, readings: Readings, rounds: number): string {
   return renderGap(gapTable(body, readings, rounds).filter(row => row.open))
 }
+
+function criteriaClause(rows: ReturnType<typeof gapTable>): string {
+  const criteria = rows.filter(row => row.id.startsWith('A'))
+  const held = criteria.filter(row => !row.open).map(row => row.id)
+  const suffix = held.length === 0 ? '' : ` (${held.join(', ')} — keep holding)`
+  return `criteria ${String(held.length)}/${String(criteria.length)} holding${suffix}`
+}
+
+function metricsClause(rows: ReturnType<typeof gapTable>): string | null {
+  const metrics = rows.filter(row => row.id.startsWith('M'))
+  if (metrics.length === 0) return null
+  const held = metrics.filter(row => !row.open).length
+  return `metrics ${String(held)}/${String(metrics.length)} at target`
+}
+
+function openClause(rows: ReturnType<typeof gapTable>, state: GoalRecord['state']): string {
+  const openNow = rows.filter(row => row.open).length
+  const best = 'gap' in state && state.gap !== null ? state.gap.open : null
+  const suffix = best === null ? '' : ` (best so far: ${String(best)})`
+  return `open now ${String(openNow)}${suffix}`
+}
+
+function roundClause(body: GoalBody, rounds: number): string {
+  const limit = body.exits
+    .find(exit => exit.kind === 'budget')
+    ?.limits.find(entry => entry.unit === 'rounds')?.amount
+  return limit === undefined
+    ? `round ${String(rounds)}`
+    : `round ${String(rounds)}/${String(limit)}`
+}
+
+function needsStandaloneCommand(body: GoalBody, readings: Readings): boolean {
+  const missingCmd = body.criteria.some(
+    entry =>
+      entry.evidence.kind === 'command' &&
+      (readings.criteria[entry.id] === undefined ||
+        readings.criteria[entry.id]?.value === 'no-evidence'),
+  )
+  const missingMetric = body.metrics.some(entry => readings.metrics[entry.id] === undefined)
+  return missingCmd || missingMetric
+}
+
+export function progressSummary(
+  body: GoalBody,
+  readings: Readings,
+  state: GoalRecord['state'],
+): string {
+  const rows = gapTable(body, readings, state.rounds)
+  const clauses = [
+    criteriaClause(rows),
+    metricsClause(rows),
+    openClause(rows, state),
+    roundClause(body, state.rounds),
+  ].filter((part): part is string => part !== null)
+  const head = `Progress: ${clauses.join('; ')}.`
+  return needsStandaloneCommand(body, readings)
+    ? `${head} Run each declared command or metric command standalone (not chained with && or ;) so its output and exit code are recorded.`
+    : head
+}

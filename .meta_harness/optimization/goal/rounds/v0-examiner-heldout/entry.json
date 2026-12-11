@@ -1,0 +1,6 @@
+{
+  "name": "v0-examiner-heldout",
+  "axis": "examiner",
+  "changed": "Kept v0 examiner@anthropic/claude-haiku-5.5 across 21 multilingual heldout products (126 negative criteria, View 1/5)",
+  "conclusion": "falseHolds 2/146 (95% UB 4.86%), timid 27/606, mean $0.0035 / 29s"
+}
