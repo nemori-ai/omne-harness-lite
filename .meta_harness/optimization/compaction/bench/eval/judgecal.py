@@ -1,16 +1,20 @@
-"""Judge calibration: three strong models grade a stratified sample of the judges' verdicts blind; the majority is the reference grade.
+"""Judge calibration: three strong models grade a stratified sample of the recorded verdicts blind; the majority is the reference grade.
 
   python3 -I bench/eval/judgecal.py <runs> <results.jsonl> <tasks.jsonl.gz> <probes-gen.jsonl> <ids.txt> <out.json> [per-stratum] [limit]
 
 Population: on the exam's units (one item on one tested model), the anchor and full branches, the probes a judge
 decided. Probes settled by rule are left out: an empty or "unknown" answer is 0 and an answer equal to the
-reference is 1, without a judge. Strata: judge (Terra for non-OpenAI models, Sonnet for OpenAI ones) x the judge's
-verdict; PER items per stratum, ordered by sha256(SEED, key). Each voter sees the judges' criteria, plus the evidence
+reference is 1, without a judge. Strata: whose answer (an OpenAI model's or another's; until 2026-12-11 Sonnet judged
+the first and Terra the second) x the recorded verdict; PER items per stratum, ordered by sha256(SEED, key). Each voter sees the judges' criteria, plus the evidence
 quote the probe was written from, and not the judge's verdict. The reference grade is the vote of at least two of
 the three (the owner chose model votes over a person's labels, 2026-12-11). The voters are from three families;
 Gemini Neon is also a tested model, so its votes on its own answers are reported apart.
 
-Reports per judge: agreement with the reference grade, false-positive rate (the judge gave 1, the reference 0) and
+Then every candidate judge in CANDIDATES grades the same sample with the production prompt (stage1.grade), and each
+candidate, each three-judge majority of TRIOS, and the production panel (stage1.panel over stage1.judges_for) are
+scored against the reference: this is how stage1.JUDGES was chosen. A candidate's missing verdict counts as wrong.
+
+Reports per stratum group: agreement of the recorded verdicts with the reference grade, false-positive rate (the judge gave 1, the reference 0) and
 false-negative rate, re-weighted to the population, with 90% bootstrap intervals; the net shift of the anchor's main
 reading in points; per voter, its agreement with the majority; how often the vote was unanimous and how often a
 majority doubted the reference; and every disagreement for reading.
@@ -21,6 +25,7 @@ from __future__ import annotations
 
 import collections
 import hashlib
+import itertools
 import json
 import random
 import re
@@ -33,6 +38,9 @@ import orclient  # noqa: E402
 import stage1  # noqa: E402
 
 VOTERS = ["anthropic/claude-opus-5.5", "openai/gpt-6.2-astra", "google/gemini-4-neon"]
+CANDIDATES = ["openai/gpt-6.1-terra", "anthropic/claude-sonnet-5.5", "z-ai/glm-5.3", "mistralai/mistral-large-4-0",
+              "xiaomi/mimo-v2.6-pro", "bytedance-seed/seed-2-1-turbo", "cohere/command-a-plus", "tencent/hy4"]
+TRIOS = CANDIDATES[:4]  # three-judge majorities are scored over these; the rest compete for the stand-in seat
 SEED = "compaction-judgecal"
 BATCH = 5
 INSTRUCTIONS = stage1.JUDGE.split("Return only JSON")[0] + """Each item also shows "evidence": the passage of the session the reference was written from, when there is one.
@@ -70,7 +78,7 @@ def population(results: Path, tasks: dict, wanted: set[str]) -> tuple[list[dict]
         r = json.loads(line)
         if r["id"] not in wanted or r["model"] not in counted or r.get("status"):
             continue
-        judge = stage1.JUDGE_FOR_OPENAI if stage1.family(r["model"]) == "openai" else stage1.JUDGE_DEFAULT
+        judge = "openai" if stage1.family(r["model"]) == "openai" else "other"
         for branch in ("anchor", "full"):
             b = r["branches"].get(branch) or {}
             answers, scores = b.get("answers") or {}, b.get("scores") or {}
@@ -119,6 +127,39 @@ def rates(graded: list[dict], weight: dict) -> dict:
     fp = sum(g["gold"] == 0 for g in by[1]) / len(by[1])
     fn = sum(g["gold"] == 1 for g in by[0]) / len(by[0])
     return {"fp": fp, "fn": fn, "agree": 1 - (weight[1] * fp + weight[0] * fn) / (weight[0] + weight[1])}
+
+
+def candidates(runs: Path, good: list[dict], sizes: dict) -> dict:
+    """Score each candidate judge and each three-judge majority against the reference grade, weighted to the population."""
+    verdicts = {}
+    for judge in CANDIDATES:
+        chunks = [good[i:i + BATCH] for i in range(0, len(good), BATCH)]
+        with ThreadPoolExecutor(4) as pool:
+            parts = pool.map(lambda c: stage1.grade(runs, judge, [{"id": f"g{n}", "question": g["question"], "reference": g["reference"],
+                                                                     "candidate": g["answer"]} for n, g in enumerate(c)], "judgecal"), chunks)
+        verdicts[judge] = [v for chunk, part in zip(chunks, parts) for v in (part[f"g{n}"] for n in range(len(chunk)))]
+    def no_verdict_wrong(k: int, g: dict, judge: str) -> int:
+        return verdicts[judge][k] if verdicts[judge][k] is not None else 1 - g["gold"]
+    panels = {"recorded (the judge that graded the results)": [g["verdict"] for g in good]}
+    panels |= {judge: [no_verdict_wrong(k, g, judge) for k, g in enumerate(good)] for judge in CANDIDATES}
+    panels["production (stage1.panel)"] = [stage1.panel(stage1.judges_for(g["model"]), [{"id": k}], lambda j, ask: {k: verdicts[j][k]})[k]
+                                           for k, g in enumerate(good)]
+    for trio in itertools.combinations(TRIOS, 3):
+        panels[" + ".join(trio)] = [1 if sum(verdicts[j][k] == 1 for j in trio) >= 2 else 0 for k in range(len(good))]
+    missing = {judge: sum(v is None for v in verdicts[judge]) for judge in CANDIDATES}
+    weight = [sizes[(g["judge"], g["verdict"])] / sum(1 for h in good if (h["judge"], h["verdict"]) == (g["judge"], g["verdict"])) for g in good]
+    total = sum(weight)
+    out = {}
+    for name, says in panels.items():
+        def share(pick) -> float:
+            return sum(w for w, g, v in zip(weight, good, says) if pick(g, v)) / total
+        out[name] = {"agree": round(share(lambda g, v: v == g["gold"]), 4),
+                     "says_1_gold_0": round(share(lambda g, v: v == 1 and g["gold"] == 0), 4),
+                     "says_0_gold_1": round(share(lambda g, v: v == 0 and g["gold"] == 1), 4),
+                     "by_group": {grp: round(sum(w for w, g, v in zip(weight, good, says) if g["judge"] == grp and v == g["gold"]) /
+                                             sum(w for w, g in zip(weight, good) if g["judge"] == grp), 4) for grp in ("openai", "other")}}
+    out["no verdict (items)"] = missing
+    return out
 
 
 def main(runs: Path, results: Path, tasks_path: Path, generated: Path, ids: Path, out: Path, per: int = 125, limit: int | None = None) -> dict:
@@ -170,6 +211,7 @@ def main(runs: Path, results: Path, tasks_path: Path, generated: Path, ids: Path
                                    "fp": round(point["fp"], 4), "fp_ci": ci(lambda b: b["fp"]), "fn": round(point["fn"], 4),
                                    "fn_ci": ci(lambda b: b["fn"]), "anchor_shift": round(shift(point), 4),
                                    "anchor_shift_ci": ci(shift), "anchor_judged_share": round(sum(anchor_judged.values()) / anchor_total, 4)}
+    report["candidates"] = candidates(runs, good, {k: len(v) for k, v in strata.items()})
     report["disagreements"] = [g for g in good if g["gold"] != g["verdict"]]
     report["doubted"] = [g for g in good if g["doubt"]]
     out.write_text(json.dumps(report, ensure_ascii=False, indent=1))
