@@ -95,7 +95,7 @@ export function buildCurrentReleaseVersion(): Version {
     id: 'v4',
     parent: 'v0',
     summary:
-      'Round 4 (dspy.GEPA multi-scenario evolution from v0 + state-machine reachability invariants): stack-agnostic wrapped Goal propose/track, Ask/examination/rules boundaries, good-enough command/file pairing, zero-roundtrip write-before-verify & Files-read notes, defaultRounds=12, judge reply=noted (0 few-shot demos, drivingSkill=null).',
+      'Adopted Release v4: stack-agnostic wrapped Goal propose/track, Ask/examination/rules boundaries, good-enough command/file pairing, zero-roundtrip write-before-verify & Files-read notes, judge reply=noted, preserving GL-18 defaultRounds=50 (0 few-shot demos, drivingSkill=null).',
     usage: GOAL_USAGE,
     drivingSkill: null,
     notes: {
