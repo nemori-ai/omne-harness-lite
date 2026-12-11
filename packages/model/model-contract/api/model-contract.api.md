@@ -1914,7 +1914,7 @@ export declare class InputTree {
     private record;
 }
 export declare function freezeTree<T>(value: T): T;
-export declare function captureRoot(value: object, keys: readonly string[]): Outcome<void, ModelInputRejection>;
+export declare function captureRoot(value: object, keys: readonly string[], optional?: readonly string[]): Outcome<readonly string[], ModelInputRejection>;
 export {};
 ```
 
@@ -1933,6 +1933,7 @@ export type ModelAdmitCandidate<P> = Access<P> & Readonly<{
     operation: unknown;
     request: unknown;
     consumer: unknown;
+    warmth?: unknown;
 }>;
 export declare const isJudgedModelRequest: (value: unknown) => value is FixedModelRequest;
 export declare function judgeFixedModelRequest(value: unknown): Outcome<FixedModelRequest, ModelInputRejection>;
@@ -4311,6 +4312,9 @@ export type FixedRequestHead = LlmRequestHead | DecisionsRequestHead | LiveReque
 export type Admit<P> = Mutation<P> & Readonly<{
     request: FixedModelRequest;
     consumer: ConsumerRef;
+    warmth?: Readonly<{
+        until: string;
+    }>;
 }>;
 ```
 

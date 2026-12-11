@@ -53,6 +53,7 @@ import {
   completionOf,
   carriesContent,
   encodedBytes,
+  dispatchable,
   makePage,
   MAX_TERMINATION_BYTES,
   pageEnd,
@@ -785,8 +786,11 @@ export class ModelCommandCore<P> {
     if (stage === 'prepare') {
       const failure = this.execution(input.execution, call, bound)
       if (failure) return failure
-      if (call.state.control.kind !== 'none' || call.state.phase === 'settled')
-        return invalid('call', 'send-no-longer-valid')
+      const stale =
+        input.keepAlive === true
+          ? dispatchable(call, true) !== null
+          : call.state.control.kind !== 'none' || call.state.phase === 'settled'
+      if (stale) return invalid('call', 'send-no-longer-valid')
     }
     return this.requestBinding(input, call)
   }

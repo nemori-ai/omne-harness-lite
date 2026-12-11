@@ -87,6 +87,20 @@ describe('what the warmth of a call stands at', () => {
     expect(of(wish, at(3600_000 - 15_000))).toEqual({ kind: 'stop', why: 'late' })
   })
 
+  it('stops after a keep-alive that went out and reported nothing: it is not sent a second time', () => {
+    const wish = { until: at(10 * 3600_000) }
+    const unproven = went(at(58 * MINUTE), '3600', { keepAlive: true, account: null } as never)
+    const now = at(59 * MINUTE)
+    expect(
+      warmthOf({ dispatches: [went(SENT, '3600'), unproven], wish, policy: POLICY, now }),
+    ).toEqual({ kind: 'stop', why: 'failed' })
+    // One that reported is a touch like any other: the next is due a lifetime less the margin after it.
+    const proven = went(at(58 * MINUTE), '3600', { keepAlive: true, account: {} } as never)
+    expect(
+      warmthOf({ dispatches: [went(SENT, '3600'), proven], wish, policy: POLICY, now }),
+    ).toEqual({ kind: 'due', at: at(116 * MINUTE) })
+  })
+
   it('stops where the entry lives no longer than the margin: nothing could go out in time', () => {
     const wish = { until: at(10 * 3600_000) }
     // Two minutes is the margin itself; one minute is under it.

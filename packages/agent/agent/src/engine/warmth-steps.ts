@@ -30,13 +30,17 @@ export class WarmthSteps<P, B extends ContentBlock> {
     const now = await this.host.deps.clock.now()
     return 'ok' in now ? new Date(Date.parse(now.ok) + span).toISOString() : null
   }
-  async keep(reference: M.ModelInvocationRef): Promise<void> {
+  /** What an admission of this run carries: until when its chain is wanted warm, or nothing. */
+  async wished(): Promise<Readonly<{ until: string }> | undefined> {
     const wish = await this.wish()
-    if (wish === null || wish.runningMs <= 0) return
+    const until = wish === null ? null : await this.at(wish.runningMs)
+    return until === null ? undefined : { until }
+  }
+  /** The call was admitted: the one before it is let go, and this one is the one kept where it carried a wish. */
+  async admitted(reference: M.ModelInvocationRef, wished: boolean): Promise<void> {
     const { call } = invocationParts(reference, this.host.access.tenant)
     if (this.kept !== null && this.kept !== call) await this.aim(this.kept, null)
-    this.kept = call
-    await this.aim(call, await this.at(wish.runningMs))
+    this.kept = wished ? call : null
   }
   async cool(): Promise<void> {
     const call = this.kept

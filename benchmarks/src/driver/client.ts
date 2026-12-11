@@ -18,6 +18,8 @@ export type UsageRecord = Readonly<{
   read: number
   written: number
   cache: Readonly<{ read: number; lost: Lost }> | null
+  /** Model sent it only to read the entry of the chain again: it is no request of the session's. */
+  keepAlive?: true
 }>
 
 type Item = Readonly<{ name: string; state: string; lexeme: string }>
@@ -27,6 +29,7 @@ type Entry = Readonly<{
   consumer: Readonly<{ purpose: string }>
   usage: readonly Item[]
   cache?: Readonly<{ kind: string; read?: string; lost?: Readonly<Record<keyof Lost, string>> }>
+  keepAlive?: boolean
 }>
 
 function recordOf(entry: Entry): UsageRecord {
@@ -42,6 +45,7 @@ function recordOf(entry: Entry): UsageRecord {
     input: known('input'),
     read: known('cache-read'),
     written: known('cache-write'),
+    ...(entry.keepAlive === true ? { keepAlive: true as const } : {}),
     cache:
       cache?.kind !== 'measured' || lost === undefined
         ? null

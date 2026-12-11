@@ -44,9 +44,15 @@ export const wireFor = (lifetime: string): MaterializationReceipt['wire'] => ({
 
 type Fixture = ReturnType<typeof runtimeFixture>
 
-async function settled(f: Fixture, wire: MaterializationReceipt['wire']) {
+async function settled(
+  f: Fixture,
+  wire: MaterializationReceipt['wire'],
+  warmth?: Readonly<{ until: string }>,
+) {
   f.setWire(wire)
-  unbox(await f.provider.runtime.calls.admit(f.admit))
+  unbox(
+    await f.provider.runtime.calls.admit(warmth === undefined ? f.admit : { ...f.admit, warmth }),
+  )
   await f.start(f.admit.call)
   f.channel(f.admit.call).push(answer('first'))
   await eventually(() => f.results.has(f.admit.call))
@@ -100,6 +106,36 @@ it('sends one keep-alive of its own once the instant passed, and leaves the sett
     expect(made.map(record => record.keepAlive ?? false)).toEqual([false, true])
     const after = unbox(await f.dependencies.commands.loadControl(f.admit)).state
     expect(settlementOf(after)).toEqual(before)
+  } finally {
+    await f.provider.quiesce()
+  }
+})
+
+const WISH = { until: '2026-10-19T02:00:00Z' }
+
+it('looks at the wish an admission carried when the drive of that call ends: nothing else has to wake it', async () => {
+  const f = runtimeFixture({ keepAlive: POLICY })
+  try {
+    await settled(f, wireFor('3600'), WISH)
+    expect(warmthScheduled(f)).toEqual(['2026-10-19T00:58:00.000Z'])
+    expect((await dispatches(f)).length).toBe(1)
+  } finally {
+    await f.provider.quiesce()
+  }
+})
+
+it('goes on from the records after a restart: a new process sends the keep-alive that came due', async () => {
+  const f = runtimeFixture({ keepAlive: POLICY })
+  try {
+    await settled(f, wireFor('3600'), WISH)
+    f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
+    f.channel(f.admit.call).push(answer('kept'))
+    // The process that held the wait is gone; the one after it has only the store.
+    unbox(await f.restart(f.admit.call, instance('next')))
+    const made = await dispatches(f)
+    expect(made.map(record => record.keepAlive ?? false)).toEqual([false, true])
+    // It was a keep-alive of the first request: one read of what that left, counted since it.
+    expect(made[1]?.send).toBe('started')
   } finally {
     await f.provider.quiesce()
   }

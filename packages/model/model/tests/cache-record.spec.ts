@@ -14,6 +14,7 @@ import {
   type TransportTermination,
 } from '@omne-harness/model-contract/provider'
 import { chainBasisOf, chainedOf, dispatchFactOf } from '@omne-harness/model/commands'
+import { ownPrefixOf } from '../src/cache/continued.ts'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
 import { createModelPreparationResources } from '../src/preparation/resources.ts'
 import { withCache } from '../src/cache/record.ts'
@@ -389,6 +390,44 @@ describe('what a request carries of the call it continues', () => {
     expect(basis).toEqual(KNOWN)
     // A chain of keep-alives alone is no chain to continue.
     expect(await chainBasisOf(reading({ ok: [kept] }), access, PREVIOUS)).toEqual({
+      kind: 'unreadable',
+    })
+  })
+
+  it('counts the life of what the chain left from the last keep-alive that reported: reading an entry renews it', async () => {
+    const LATER = '2026-10-19T00:58:05.000Z'
+    const kept = settled({ keepAlive: true, instants: { sent: LATER } } as never)
+    const read = await chainBasisOf(reading({ ok: [settled(), kept] }), access, PREVIOUS)
+    expect(read).toEqual({ ...KNOWN, continued: { ...KNOWN.continued, at: LATER } })
+    // One that went out and reported nothing proves no read: the life is counted from where it was.
+    const silent = settled({ keepAlive: true, account: null, instants: { sent: LATER } } as never)
+    expect(await chainBasisOf(reading({ ok: [settled(), silent] }), access, PREVIOUS)).toEqual(
+      KNOWN,
+    )
+  })
+
+  it('gives a keep-alive the entry its own call left: the marks of the last dispatch before it, aged from when that went', () => {
+    const own = settled({ dispatch: 'mdisp_real' } as never)
+    const self = settled({ dispatch: 'mdisp_kept', keepAlive: true } as never)
+    expect(ownPrefixOf([own, self], self)).toEqual({
+      kind: 'known',
+      prefix: WIRE.prefix,
+      sentAt: '2026-10-19T00:00:01.000Z',
+    })
+    // The second keep-alive reads what the first one touched.
+    const first = settled({
+      dispatch: 'mdisp_first',
+      keepAlive: true,
+      instants: { sent: '2026-10-19T00:58:05.000Z' },
+    } as never)
+    expect(ownPrefixOf([own, first, self], self)).toMatchObject({
+      sentAt: '2026-10-19T00:58:05.000Z',
+    })
+    // Nothing went before it with a shape on the wire: what it would read cannot be told.
+    expect(ownPrefixOf([self], self)).toEqual({ kind: 'unreadable' })
+    expect(
+      ownPrefixOf([settled({ dispatch: 'x', materialization: null } as never), self], self),
+    ).toEqual({
       kind: 'unreadable',
     })
   })

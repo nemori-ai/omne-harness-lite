@@ -7,8 +7,9 @@ import {
   type ModelFailure,
   type ModelOperationId,
 } from '@omne-harness/model-contract'
+import { parseInstant } from '@omne-harness/utc-instant'
 import type { Applied, CallDocument } from './types.ts'
-import { digest, revision } from './value.ts'
+import { digest, revision, unavailable } from './value.ts'
 
 type Admitting = Readonly<{
   tenant: TenantId
@@ -35,4 +36,28 @@ export function admittedAgain(
   return {
     ok: { value: { ...admission, recovered: true }, receipt: { kind: 'admit', admission } },
   }
+}
+
+export const WISH_UNREADABLE: ModelFailure = {
+  kind: 'invalid',
+  field: 'warmth.until',
+  reason: 'instant',
+}
+
+/** The wish an admission carries, as the state keeps it; null where its instant cannot be read. Asked again with a later instant, an admission is the one it was. */
+export function wishOf(
+  warmth: Readonly<{ until: string }> | undefined,
+): Readonly<{ warmth?: Readonly<{ until: string }> }> | null {
+  if (warmth === undefined) return {}
+  return parseInstant(warmth.until).ok ? { warmth: { until: warmth.until } } : null
+}
+
+/** The refusal of an admission past the tenant's share of results nobody acknowledged yet; null under it. */
+export function shareRefusal(
+  share: number,
+  storage: Readonly<{ held(): number }>,
+): ModelFailure | null {
+  return storage.held() < share
+    ? null
+    : unavailable('model-capacity', 'the tenant share is full: unacknowledged results')
 }

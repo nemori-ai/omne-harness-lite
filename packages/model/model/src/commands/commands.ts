@@ -34,7 +34,6 @@ import {
   resultVersion,
   revision,
   tenantKey,
-  unavailable,
 } from './value.ts'
 import { continuedField } from '../cache/continued.ts'
 import { materialized } from '../cache/record.ts'
@@ -71,22 +70,15 @@ import {
   reduceFacts,
   type ModelCommandCore,
 } from './state.ts'
-import { admittedAgain } from './admitted.ts'
+import { admittedAgain, shareRefusal, wishOf, WISH_UNREADABLE } from './admitted.ts'
 import { beginDispatch, initialAttempts, positionRetry, recordRetryDecision } from './attempts.ts'
 import { readInstant } from './instants.ts'
-import type { ModelCommandStorage } from './storage.ts'
 import type { Applied, CallDocument, DispatchDocument, Draft } from './types.ts'
 import { initialRunPort, type BoundCommandAccess } from './initial.ts'
 import { handoffQuestion, provenHandoff, readHandoffProof } from './handoff-evidence.ts'
 import { controlCommands, settledState } from './control.ts'
 import { custodyCommands } from './custody.ts'
 import { lateFactProof } from './late-evidence.ts'
-
-function shareRefusal(share: number, storage: Pick<ModelCommandStorage, 'held'>) {
-  return storage.held() < share
-    ? null
-    : unavailable('model-capacity', 'the tenant share is full: unacknowledged results')
-}
 
 function atExpected<T>(
   draft: Draft,
@@ -127,6 +119,8 @@ export function callCommands<P>(
               : { kind: 'invalid', ...checked.failure },
         })
       const input = checked.ok
+      const warmth = wishOf(input.warmth)
+      if (warmth === null) return Promise.resolve({ failure: WISH_UNREADABLE })
       return core.runWrite(input, () => {
         const { call, operation, request, consumer } = input
         const fields = { call, operation, request, consumer }
@@ -165,6 +159,7 @@ export function callCommands<P>(
                 control: { kind: 'none' },
                 custody: { kind: 'producer' },
                 attempts: initialAttempts(request),
+                ...warmth,
               },
               request: structuredClone(requestHead(request)),
               requestDigest: digest(request),

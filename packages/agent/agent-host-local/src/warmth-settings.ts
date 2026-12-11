@@ -47,6 +47,7 @@ export const cacheWarmthSettings: SettingDefinitions = SettingDefinitionsSchema.
         impact: '之后结束的轮按这一项；保着的每一次续期都按真实价钱计入这次调用的用量。',
         clear: '回到声明的默认：0 小时。',
         adoption: 'next-read',
+        unit: '小时',
       },
       valueSchema: { type: 'integer', minimum: 0, maximum: 24 },
       default: { kind: 'value', value: 0 },

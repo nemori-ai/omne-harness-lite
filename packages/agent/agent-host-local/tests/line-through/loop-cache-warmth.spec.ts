@@ -25,7 +25,7 @@ function warmthPlugin(wish: Readonly<{ runningMs: number; idleMs: number }>) {
   return [[{ name: 'test-cache-warmth', apply: (ctx: Context) => void new Wished(ctx) }]] as const
 }
 
-type Asked = readonly [kind: 'keep' | 'release', until: string | null]
+type Asked = readonly [kind: 'admit' | 'keep' | 'release', until: string | null]
 
 async function opened(
   wish: Readonly<{ runningMs: number; idleMs: number }>,
@@ -38,16 +38,25 @@ async function opened(
     model: () => ({ parts: [replyText('r', 'said')], reason: 'stop' }),
     tool: () => ({ content: [] }),
     plugins: warmthPlugin(wish),
+    // The Model of this world is the scripted one, which keeps no chain warm: its port is doubled here, and what the
+    // Agent asked of it is noted. That a kept chain is read in an assembled system is the offline cache suite's to show.
     wrapModels: models => ({
       ...models,
+      calls: {
+        ...models.calls,
+        admit: input => {
+          asked.push(['admit', input.warmth?.until ?? null])
+          return models.calls.admit(input)
+        },
+      },
       warmth: {
         keep: async input => {
           asked.push(['keep', input.until])
-          return models.warmth?.keep(input) ?? succeed(undefined)
+          return succeed(undefined)
         },
-        release: async input => {
+        release: async () => {
           asked.push(['release', null])
-          return models.warmth?.release(input) ?? succeed(undefined)
+          return succeed(undefined)
         },
       },
     }),
@@ -61,7 +70,7 @@ async function opened(
 async function ran(
   wish: Readonly<{ runningMs: number; idleMs: number }>,
   name: string,
-  expected = 2,
+  expected: number,
   steps?: readonly string[],
 ) {
   const { w, asked } = await opened(wish, steps)
@@ -72,15 +81,23 @@ async function ran(
   return asked
 }
 
+const kinds = (asked: readonly Asked[]) => asked.map(([kind, until]) => [kind, until !== null])
+
 describe('the warmth a run asks of the chain it makes', () => {
-  it('keeps the chain while the run goes on, and lets it go when the run ends', async () => {
-    const asked = await ran({ runningMs: 2 * HOUR, idleMs: 0 }, 'warm-run')
-    expect(asked.map(([kind]) => kind)).toEqual(['keep', 'release'])
+  it('gives the wish with the admission, and lets the chain go when the run ends', async () => {
+    const asked = await ran({ runningMs: 2 * HOUR, idleMs: 0 }, 'warm-run', 2)
+    expect(kinds(asked)).toEqual([
+      ['admit', true],
+      ['release', false],
+    ])
   })
 
   it('aims the chain at the idle span the tenant asked for instead of letting it go', async () => {
-    const asked = await ran({ runningMs: 2 * HOUR, idleMs: HOUR }, 'warm-idle')
-    expect(asked.map(([kind]) => kind)).toEqual(['keep', 'keep'])
+    const asked = await ran({ runningMs: 2 * HOUR, idleMs: HOUR }, 'warm-idle', 2)
+    expect(kinds(asked)).toEqual([
+      ['admit', true],
+      ['keep', true],
+    ])
     const [running, idle] = asked
     expect(Date.parse(running?.[1] ?? '') > Date.parse(idle?.[1] ?? '')).toBe(true)
   })
@@ -91,10 +108,15 @@ describe('the warmth a run asks of the chain it makes', () => {
       'model',
       'model',
     ])
-    expect(asked.map(([kind]) => kind)).toEqual(['keep', 'release', 'keep', 'release'])
+    expect(kinds(asked)).toEqual([
+      ['admit', true],
+      ['admit', true],
+      ['release', false],
+      ['release', false],
+    ])
   })
 
-  it('asks for none where the tenant turned the warmth of a running run off', async () => {
-    expect(await ran({ runningMs: 0, idleMs: 0 }, 'warm-off', 1)).toEqual([])
+  it('admits with no wish and asks nothing more where the tenant turned the warmth of a running run off', async () => {
+    expect(kinds(await ran({ runningMs: 0, idleMs: 0 }, 'warm-off', 2))).toEqual([['admit', false]])
   })
 })

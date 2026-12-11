@@ -44,7 +44,14 @@ export async function chainBasisOf<P>(
     if (record === undefined || receipt?.wire === undefined) return UNREADABLE
     const continued = continuedOf(call, record)
     if (continued === null) return UNREADABLE
-    return { kind: 'known', supplier: receipt.supplier, prefix: receipt.wire.prefix, continued }
+    const touched = records.ok.findLast(each => each.keepAlive === true && each.account !== null)
+      ?.instants?.sent
+    return {
+      kind: 'known',
+      supplier: receipt.supplier,
+      prefix: receipt.wire.prefix,
+      continued: typeof touched === 'string' ? { ...continued, at: touched } : continued,
+    }
   } catch {
     return UNREADABLE
   }
@@ -68,13 +75,30 @@ type Carrier = { continued?: ContinuedCall }
 export const continuedField = (carrier: Readonly<Carrier>): Carrier =>
   carrier.continued === undefined ? {} : { continued: carrier.continued }
 
-/** Prepares the request with what it continues, and keeps the call it continues for the record. */
+/** What a keep-alive reads: the entry the last dispatch of its own call left, by the marks that one placed. */
+export function ownPrefixOf(
+  dispatches: readonly DispatchRecord[],
+  self: Pick<DispatchRecord, 'dispatch'>,
+): ContinuedPrefix {
+  const last = dispatches.findLast(
+    record =>
+      record.dispatch !== self.dispatch && record.materialization?.receipt.wire !== undefined,
+  )
+  const wire = last?.materialization?.receipt.wire
+  if (last === undefined || wire === undefined) return { kind: 'unreadable' }
+  return { kind: 'known', prefix: wire.prefix, sentAt: last.instants?.sent ?? null }
+}
+
+/** Prepares the request with what it continues, and keeps the call it continues for the record. A keep-alive continues its own call. */
 export function prepareContinuing(
   resource: Readonly<{ transport: Pick<ModelTransport, 'prepare'> }>,
   carrier: Carrier,
   demand: Readonly<{ request: FixedModelRequest; supplier: Supplier }>,
   sent: Readonly<Omit<TransportDispatch, 'continued'>>,
+  own?: ContinuedPrefix,
 ): ReturnType<ModelTransport['prepare']> {
+  if (own !== undefined)
+    return resource.transport.prepare(demand.request, demand.supplier, { ...sent, continued: own })
   const chained = chainedOf(demand.request, demand.supplier)
   if (chained.call !== undefined) carrier.continued = chained.call
   return resource.transport.prepare(demand.request, demand.supplier, {

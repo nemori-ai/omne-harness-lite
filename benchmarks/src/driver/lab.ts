@@ -1,6 +1,14 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { filled } from '../script.ts'
 import { ended, freePort, ran, until } from './process.ts'
@@ -64,6 +72,8 @@ export type StepLine = Readonly<{
   gatewayMs?: number
   storage: Readings
   receivedMs: number
+  /** The most output the request asks for, where its body says: a keep-alive asks for the least the upstream takes. */
+  maxTokens?: number
   /** With the cache simulation on: the request on the wire, in tokens. */
   wire?: Readonly<{
     tokens: number
@@ -378,7 +388,10 @@ export async function startLab(
   const lines: Line[] = []
   let pending = ''
   let stderr = ''
+  // Where a walk is looked into: every line the lab prints, as it prints it, in the file this names.
+  const tee = process.env['OMNE_LAB_TEE']
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    if (tee !== undefined && tee !== '') appendFileSync(tee, chunk)
     pending += chunk
     const parts = pending.split('\n')
     pending = parts.pop() ?? ''

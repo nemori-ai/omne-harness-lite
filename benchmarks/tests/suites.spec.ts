@@ -797,6 +797,7 @@ describe('the suites', () => {
           ? [
               'short',
               'full',
+              'warmth',
               'automatic',
               'space',
               'space-1',

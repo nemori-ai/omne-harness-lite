@@ -201,6 +201,8 @@ export abstract class ModelRuntimeService<P> extends Service implements ModelRun
   abstract readonly calls: ModelRuntime<P>['calls']
   abstract readonly consumption: ModelRuntime<P>['consumption']
   abstract readonly instances: ModelRuntime<P>['instances']
+  /** Absent where the runtime behind this service keeps no chain warm. */
+  declare readonly warmth?: NonNullable<ModelRuntime<P>['warmth']>
 }
 export const modelRuntimeKey = ModelRuntimeService.provide
 

@@ -63,6 +63,8 @@ export function placeIn(base: string, name = ''): string {
 
 /** One model request: what the gateway saw of it on the wire, and the account the product gave of it. */
 export type Request = Readonly<{ sent: Sent; account: UsageRecord }>
+/** A keep-alive: a request Model sent again to read its entry, after the request of the chain counted from 0. */
+export type Kept = Request & Readonly<{ after: number }>
 
 export const MAIN = 'main'
 
@@ -81,6 +83,8 @@ export type ChainRun = Readonly<{
   together?: true
   /** The requests, counted from 0, the upstream refused a reasoning state: the state comes back after the resend. */
   refusals?: readonly number[]
+  /** The keep-alives Model sent for the chain: they are no requests of it. */
+  kept?: readonly Kept[]
   /** Why the accounts could not be laid beside the requests, when they could not. */
   mismatch?: string
 }>
@@ -92,6 +96,8 @@ export type ScenarioRun = Readonly<{
   reaches: readonly string[]
   /** What it asks of the sessions it dispatches together: the beginning they share written once, or by each. */
   shared?: 'once' | 'each'
+  /** How many keep-alives it is there to make; absent: none. */
+  keeps?: number
 }>
 
 export type CacheRun = Readonly<{
@@ -427,6 +433,35 @@ function sharedGate(scenario: ScenarioRun): readonly Gate[] {
   ]
 }
 
+const KEPT_FROM =
+  'the cache page of Model: a keep-alive reads the entry its request left and writes none, and goes only for a chain the caller wants warm'
+
+/** The keep-alives of a scenario: as many as it is there to make, each reading what its request left and writing nothing. One that asks for none and made none says nothing. */
+export function keptGates(scenario: ScenarioRun): readonly Gate[] {
+  const asked = scenario.keeps ?? 0
+  const kept = scenario.chains.flatMap(chain =>
+    (chain.kept ?? []).map(each => ({ each, left: chain.requests[each.after]?.sent.marked })),
+  )
+  if (asked === 0 && kept.length === 0) return []
+  const counted: Gate = {
+    name: `the chains of ${scenario.name} were kept warm ${String(asked)} times`,
+    from: KEPT_FROM,
+    state: kept.length === asked ? 'pass' : 'fail',
+    detail: `${String(kept.length)} keep-alives`,
+  }
+  const each = kept.map(({ each, left }, at): Gate => {
+    const read = each.account.cache?.read ?? null
+    const held = read !== null && read === left && each.account.written === 0
+    return {
+      name: `keep-alive ${String(at + 1)} of ${scenario.name} read what its request left and wrote nothing`,
+      from: KEPT_FROM,
+      state: read === null || left === undefined ? 'blocked' : held ? 'pass' : 'fail',
+      detail: `read ${String(read)}, wrote ${String(each.account.written)}; its request left ${String(left)}`,
+    }
+  })
+  return [counted, ...each]
+}
+
 function scenarioGates(scenario: ScenarioRun, marks: boolean): Judgment {
   const placed = placedIn(scenario)
   const name = `the accounts of ${scenario.name} are those of the requests the gateway saw`
@@ -458,7 +493,13 @@ function scenarioGates(scenario: ScenarioRun, marks: boolean): Judgment {
     }
   })
   return {
-    gates: [aligned, ...reached, ...sharedGate(scenario), ...judged.flatMap(each => each.gates)],
+    gates: [
+      aligned,
+      ...reached,
+      ...sharedGate(scenario),
+      ...keptGates(scenario),
+      ...judged.flatMap(each => each.gates),
+    ],
     controls: judged.flatMap(each => each.controls),
   }
 }
@@ -549,6 +590,8 @@ export type Round = Readonly<{
   refused?: true
   /** What the scenario made of the first request of the round that was answered. */
   makes?: Event
+  /** Its tool is held while this much time passes, a part at a time, and then let go; `makes`: what that made of its next request. */
+  held?: Readonly<{ skips: readonly string[]; makes?: Event }>
 }>
 /** A command of the client: on the session unless it is of the tenant. `{dir}` in an argument is the directory of the scenario, `{name}` what a command before it kept under that name. */
 export type Command = Readonly<{
@@ -588,6 +631,8 @@ export type Scenario = Readonly<{
   warmFirstMs?: string
   /** What it asks of the sessions it dispatches together. */
   shared?: 'once' | 'each'
+  /** How many keep-alives it is there to make; absent: none. */
+  keeps?: number
   /** What is done as the tenant before the session is opened. */
   setup?: readonly (Command | Files)[]
   /** A file, by its path from its directory, that is there once it was walked, where no count would tell that it was not. */
@@ -602,6 +647,24 @@ export type Scenario = Readonly<{
 const round = (shape: RoundShape, ...children: readonly Child[]): Act =>
   children.length === 0 ? { kind: 'round', shape } : { kind: 'round', shape, children }
 const LISTING: RoundShape = { steps: [[LIST]] }
+/** The file whose coming lets a held tool go, in the workspace of the lab. */
+const RELEASED = '.released'
+// A tool that returns when the walk lets it go, or after a minute: the walk moves the clock of the lab meanwhile.
+const HOLD: Call = {
+  tool: 'Shell',
+  arguments: {
+    command: 'execute',
+    intent: 'wait to be let go',
+    params: {
+      script: `n=0; while [ ! -f ${RELEASED} ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n+1)); done; echo held`,
+    },
+  },
+}
+// Past the instant a keep-alive is due at (two minutes before the hour an entry lives), then half an hour more:
+// the next request comes 88 minutes after the one that left the entry.
+const HELD_SKIPS = ['3485s', '30m'] as const
+const WARMTH_SETTING = ['--independent', 'agent/cache-warmth', 'while-running'] as const
+const HELD_NAME = 'a tool held past the lifetime'
 const listing = (count: number): Act[] => Array.from({ length: count }, () => round(LISTING))
 const long = (count: number): Act[] =>
   Array.from({ length: count }, () => round({ steps: [], inputBytes: LONG_INPUT }))
@@ -813,6 +876,38 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
       round({ steps: [] }),
       { kind: 'wait', duration: APART, makes: 'expired' },
       round(LISTING),
+    ],
+    reaches: [LABELS.expired],
+    reasons: ['expired'],
+  },
+  {
+    name: HELD_NAME,
+    // The wait is within one round: Model reads the entry once before it dies, and the request after the tool reads all.
+    acts: [
+      ...plain(1),
+      { kind: 'round', shape: { steps: [[HOLD]] }, held: { skips: HELD_SKIPS } },
+      ...plain(1),
+    ],
+    keeps: 1,
+    reaches: [],
+    reasons: [],
+  },
+  {
+    name: `${HELD_NAME}, not kept warm`,
+    // The same with the tenant's setting off: nothing is sent while the tool holds, and the entry runs out.
+    setup: [
+      {
+        kind: 'command',
+        of: 'tenant',
+        args: ['setting', 'set', ...WARMTH_SETTING, '--value', 'false'],
+        makes: null,
+      },
+    ],
+    acts: [
+      ...plain(1),
+      { kind: 'round', shape: { steps: [[HOLD]] }, held: { skips: HELD_SKIPS, makes: 'expired' } },
+      ...plain(1),
+      { kind: 'command', of: 'tenant', args: ['setting', 'unset', ...WARMTH_SETTING], makes: null },
     ],
     reaches: [LABELS.expired],
     reasons: ['expired'],
@@ -1275,6 +1370,11 @@ const TIERS: Readonly<Record<string, Tier>> = {
     model: MODEL,
   },
   full: { scenarios: scenariosOf(8, 24), model: MODEL },
+  // The waits within one round alone: what a change to the keep-alive is tried on.
+  warmth: {
+    scenarios: scenariosOf(2, 12).filter(scenario => scenario.name.startsWith(HELD_NAME)),
+    model: MODEL,
+  },
   automatic: {
     scenarios: scenariosOf(2, 12).filter(scenario => AUTOMATIC.includes(scenario.name)),
   },
@@ -1363,14 +1463,18 @@ async function accountsOf(
   session: string,
   sent: readonly (Sent | null)[],
   waitMs: number,
-): Promise<readonly UsageRecord[]> {
+  kept = 0,
+): Promise<Readonly<{ accounts: readonly UsageRecord[]; kept: readonly UsageRecord[] }>> {
   const deadline = performance.now() + waitMs
   for (;;) {
-    const accounts = await client.usage(session)
+    const all = await client.usage(session)
+    const accounts = all.filter(account => account.keepAlive !== true)
+    const warm = all.filter(account => account.keepAlive === true)
     const settled =
       accounts.length >= sent.length &&
+      warm.length >= kept &&
       accounts.every((account, at) => sent[at] === null || account.cache !== null)
-    if (settled || performance.now() > deadline) return accounts
+    if (settled || performance.now() > deadline) return { accounts, kept: warm }
     await new Promise(done => setTimeout(done, ACCOUNTS_POLL_MS))
   }
 }
@@ -1453,14 +1557,22 @@ async function chainOf(
     refusals?: readonly number[]
     waits?: readonly number[]
     together?: true
+    kept?: ReturnType<Seen['kept']>
   }>,
 ): Promise<ChainRun> {
   const { name, sent, continues, events } = given
   const waits = given.waits === undefined || given.waits.length === 0 ? {} : { waits: given.waits }
-  const accounts =
+  const warm = given.kept ?? []
+  const read =
     given.session === undefined
-      ? []
-      : await accountsOf(walk.client, given.session, sent, walk.accountsMs)
+      ? { accounts: [], kept: [] }
+      : await accountsOf(walk.client, given.session, sent, walk.accountsMs, warm.length)
+  const { accounts } = read
+  // A keep-alive the gateway saw and the product gave no account of stays, with none: its gate then says so.
+  const kept = warm.flatMap((each, at): Kept[] => {
+    const account = read.kept[at]
+    return account === undefined ? [] : [{ ...each, account }]
+  })
   const at = name === MAIN ? '' : `${name}: `
   const requests: Request[] = []
   let fault =
@@ -1489,6 +1601,12 @@ async function chainOf(
       : { refusals: given.refusals }),
     ...(given.together === true ? { together: true } : {}),
     ...waits,
+    ...(warm.length === 0 && read.kept.length === 0 ? {} : { kept }),
+    ...(warm.length === read.kept.length
+      ? {}
+      : {
+          mismatch: `${at}${String(warm.length)} keep-alives at the gateway, ${String(read.kept.length)} in the accounts`,
+        }),
     ...(fault === undefined ? {} : { mismatch: fault }),
   }
 }
@@ -1517,7 +1635,7 @@ async function commanded(walk: Walk, act: Command, doing: Doing): Promise<void> 
   if (ran.status !== ends)
     throw new Error(
       ends === 0
-        ? `${what}: ${ran.stderr.trim()}`
+        ? `${what}: ${ran.stderr.trim() || ran.stdout.trim().slice(0, 300)}`
         : `${what} ended with ${String(ran.status)}, not with ${String(ends)}${ran.status === 0 ? '' : `: ${ran.stderr.trim()}`}`,
     )
   if (act.keeps === undefined) return
@@ -1589,13 +1707,27 @@ function seenSince(walk: Walk, opened: number) {
   const chainAt = (line: StepLine): string =>
     line.step === null ? MAIN : (script.chains[line.step] ?? MAIN)
   const lines = (): readonly StepLine[] => lab.steps().slice(opened)
-  const by = (chain: string): readonly StepLine[] => lines().filter(line => chainAt(line) === chain)
+  // A request that asks for one token of output is a keep-alive: no request of a session asks for so little.
+  const isKept = (line: StepLine): boolean => line.maxTokens === 1
+  const every = (chain: string): readonly StepLine[] =>
+    lines().filter(line => chainAt(line) === chain)
+  const by = (chain: string): readonly StepLine[] => every(chain).filter(line => !isKept(line))
   return {
     lines,
     /** Those the upstream answered: a refused one has no shape on the wire. */
     answered: (chain: string): readonly StepLine[] =>
       by(chain).filter(line => line.wire !== undefined),
     sent: (chain: string): readonly (Sent | null)[] => by(chain).map(line => line.wire ?? null),
+    /** The keep-alives of a chain, each after the answered request of it counted from 0. */
+    kept: (chain: string): readonly Readonly<{ sent: Sent; after: number }>[] => {
+      let answered = 0
+      return every(chain).flatMap(line => {
+        if (line.wire === undefined) return []
+        if (isKept(line)) return [{ sent: line.wire, after: answered - 1 }]
+        answered += 1
+        return []
+      })
+    },
   }
 }
 type Seen = ReturnType<typeof seenSince>
@@ -1608,6 +1740,46 @@ async function goalSet(walk: Walk, session: string, act: GoalAct, runs: number):
   return { child: act.examiner, session: await goalSettled(walk, session, runs) }
 }
 
+const HOLD_POLL_MS = 100
+// How long a round that is to make no keep-alive is left held: long enough for one sent by mistake to reach the gateway.
+const HOLD_QUIET_MS = 3000
+// The held tool gives up after a minute: a keep-alive that has not come by then never comes in time.
+const KEPT_WAIT_MS = 45_000
+
+async function reached(what: string, holds: () => boolean, waitMs: number): Promise<void> {
+  const deadline = performance.now() + waitMs
+  while (!holds()) {
+    if (performance.now() > deadline) throw new Error(`${what}: the wait for it ran out`)
+    await new Promise(done => setTimeout(done, HOLD_POLL_MS))
+  }
+}
+
+/** Lets time pass while the tool of a round holds it, a part at a time, then lets the tool go. After the first part a keep-alive is waited for where the scenario is there to make one. */
+async function heldThrough(
+  walk: Walk,
+  held: NonNullable<Round['held']>,
+  seen: Seen,
+  asked: number,
+): Promise<void> {
+  await reached(
+    'the request that calls the held tool',
+    () => seen.answered(MAIN).length > asked,
+    ROUND_MS,
+  )
+  const before = seen.kept(MAIN).length
+  const [first, ...rest] = held.skips
+  if (first !== undefined) await walk.lab.skip(first)
+  if ((walk.scenario.keeps ?? 0) > 0)
+    await reached(
+      'the keep-alive of the held round',
+      () => seen.kept(MAIN).length > before,
+      KEPT_WAIT_MS,
+    )
+  else await new Promise(done => setTimeout(done, HOLD_QUIET_MS))
+  for (const part of rest) await walk.lab.skip(part)
+  walk.files.write(join(walk.lab.workspace.directory, RELEASED), '')
+}
+
 /** Sends the input of one round and waits for its answer; gives the sessions the round dispatches. */
 async function rounded(
   walk: Walk,
@@ -1615,6 +1787,7 @@ async function rounded(
   act: Round,
   number: number,
   doing: Doing,
+  seen: Seen,
 ): Promise<readonly Dispatched[]> {
   const attached = [
     ...pictured(walk, act.images ?? 0, doing),
@@ -1622,7 +1795,9 @@ async function rounded(
   ]
   if (act.opens !== undefined)
     walk.files.write(join(walk.lab.workspace.directory, act.opens), noisePng(IMAGE_BYTES, 1))
+  const asked = seen.answered(MAIN).length
   const input = await walk.client.send(session, inputOf(number, act.shape), attached)
+  if (act.held !== undefined) await heldThrough(walk, act.held, seen, asked)
   await walk.client.answered(session, input, ROUND_MS)
   return (act.children ?? []).map(child => ({ child, round: number }))
 }
@@ -1648,8 +1823,10 @@ async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Pro
     if (act.kind === 'command' && act.waits === true) waits.push(seen.answered(MAIN).length)
     if (act.kind === 'round' && act.refused === true) refusals.push(seen.answered(MAIN).length)
     if (act.kind !== 'round') continue
+    // The request after the held tool is the second of the round.
+    if (act.held?.makes !== undefined) events[seen.answered(MAIN).length + 1] = act.held.makes
     rounds += 1
-    dispatched.push(...(await rounded(walk, session, act, walk.roundsBefore + rounds, doing)))
+    dispatched.push(...(await rounded(walk, session, act, walk.roundsBefore + rounds, doing, seen)))
   }
   return { rounds, events, refusals, waits, dispatched, examined }
 }
@@ -1685,6 +1862,7 @@ async function chainsOf(
     events: done.events,
     refusals: done.refusals,
     waits: done.waits,
+    kept: seen.kept(MAIN),
   })
   const sessions = await sessionsOf(
     walk,
@@ -1749,6 +1927,7 @@ export async function runScenario(
       chains,
       reaches: scenario.reaches,
       ...(scenario.shared === undefined ? {} : { shared: scenario.shared }),
+      ...(scenario.keeps === undefined ? {} : { keeps: scenario.keeps }),
     },
     history: await client.history(session),
   }
@@ -1940,6 +2119,7 @@ export const CACHE: Suite = {
           ...(scenario.trigger === undefined ? {} : { trigger: scenario.trigger }),
           ...(scenario.warmFirstMs === undefined ? {} : { warmFirstMs: scenario.warmFirstMs }),
           ...(scenario.shared === undefined ? {} : { shared: scenario.shared }),
+          ...(scenario.keeps === undefined ? {} : { keeps: scenario.keeps }),
           ...(scenario.setup === undefined ? {} : { setup: scenario.setup.map(described) }),
           ...(scenario.leaves === undefined ? {} : { leaves: scenario.leaves }),
           acts: scenario.acts.map(described),

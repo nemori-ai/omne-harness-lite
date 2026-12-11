@@ -25,7 +25,7 @@ import {
   type SendResult,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
-import { continuedField, prepareContinuing } from '../cache/continued.ts'
+import { continuedField, ownPrefixOf, prepareContinuing } from '../cache/continued.ts'
 import { offerOf } from '../live/handshake.ts'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
 import { passWarmFirst } from './warm-first-entry.ts'
@@ -217,7 +217,8 @@ async function acquireResources<P>(
   if ('failure' in acquired) return acquired
   attempt.lifetime.resource = acquired.ok
   const sent = dispatchOf(resentOf(input.request, dispatch), device.ok, input.keepAlive)
-  const prepared = await prepareContinuing(acquired.ok, attempt.lifetime, input, sent)
+  const own = input.keepAlive === true ? ownPrefixOf(dispatches, dispatch) : undefined
+  const prepared = await prepareContinuing(acquired.ok, attempt.lifetime, input, sent, own)
   if ('failure' in prepared) return transportRefusal(prepared.failure)
   attempt.lifetime.prepared = prepared.ok
   const materialized = await prepared.ok.materialize(attempt.signal)

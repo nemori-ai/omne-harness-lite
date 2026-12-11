@@ -60,80 +60,69 @@ function hostOf(
 }
 
 const RUNNING: Wish = { runningMs: 2 * HOUR, idleMs: 0 }
+const UNTIL = { until: '2026-10-19T02:00:00.000Z' }
 
 describe('the warmth a run asks of the chain it makes', () => {
-  it('keeps the call the reference names, until the span the tenant allows a running run', async () => {
+  it('gives an admission the instant the tenant allows a running run, and asks the model nothing', async () => {
     const { steps, asked } = hostOf({ wish: RUNNING })
-    await steps.keep(seatOf(2))
-    expect(asked).toEqual([['keep', callOf(2), '2026-10-19T02:00:00.000Z']])
+    expect(await steps.wished()).toEqual(UNTIL)
+    await steps.admitted(seatOf(2), true)
+    expect(asked).toEqual([])
   })
 
-  it('lets the call before it go when the run asks another, and keeps only the last one', async () => {
+  it('lets the call before it go when the run is admitted another, and keeps only the last one', async () => {
     const { steps, asked } = hostOf({ wish: RUNNING })
-    await steps.keep(seatOf(2))
-    await steps.keep(seatOf(4))
-    expect(asked.map(([kind]) => kind)).toEqual(['keep', 'release', 'keep'])
-    expect(asked.map(([, call]) => call)).toEqual([callOf(2), callOf(2), callOf(4)])
+    await steps.admitted(seatOf(2), true)
+    await steps.admitted(seatOf(4), true)
+    expect(asked).toEqual([['release', callOf(2), null]])
+    await steps.cool()
+    expect(asked).toEqual([
+      ['release', callOf(2), null],
+      ['release', callOf(4), null],
+    ])
   })
 
-  it('asks the same call twice without letting it go in between', async () => {
+  it('lets nothing go when the same call is admitted again', async () => {
     const { steps, asked } = hostOf({ wish: RUNNING })
-    await steps.keep(seatOf(2))
-    await steps.keep(seatOf(2))
-    expect(asked.map(([kind]) => kind)).toEqual(['keep', 'keep'])
+    await steps.admitted(seatOf(2), true)
+    await steps.admitted(seatOf(2), true)
+    expect(asked).toEqual([])
+  })
+
+  it('lets the call before it go when the next one carries no wish, and keeps none', async () => {
+    const { steps, asked } = hostOf({ wish: RUNNING })
+    await steps.admitted(seatOf(2), true)
+    await steps.admitted(seatOf(4), false)
+    await steps.cool()
+    expect(asked).toEqual([['release', callOf(2), null]])
   })
 
   it('lets the chain go at the end of the run where the tenant keeps none while idle', async () => {
     const { steps, asked } = hostOf({ wish: RUNNING })
-    await steps.keep(seatOf(2))
+    await steps.admitted(seatOf(2), true)
     await steps.cool()
-    expect(asked.map(([kind, , until]) => [kind, until])).toEqual([
-      ['keep', '2026-10-19T02:00:00.000Z'],
-      ['release', null],
-    ])
+    expect(asked).toEqual([['release', callOf(2), null]])
   })
 
   it('aims the chain at the idle span instead of letting it go, where the tenant asked for one', async () => {
     const { steps, asked } = hostOf({ wish: { runningMs: 2 * HOUR, idleMs: HOUR } })
-    await steps.keep(seatOf(2))
+    await steps.admitted(seatOf(2), true)
     await steps.cool()
-    expect(asked.map(([kind, , until]) => [kind, until])).toEqual([
-      ['keep', '2026-10-19T02:00:00.000Z'],
-      ['keep', '2026-10-19T01:00:00.000Z'],
-    ])
+    expect(asked).toEqual([['keep', callOf(2), '2026-10-19T01:00:00.000Z']])
   })
 
-  it('asks nothing of a run the tenant keeps no chain warm for, and nothing at its end', async () => {
-    const { steps, asked } = hostOf({ wish: { runningMs: 0, idleMs: 0 } })
-    await steps.keep(seatOf(2))
-    await steps.cool()
-    expect(asked).toEqual([])
+  it('gives no wish where the tenant keeps no chain warm for a running run', async () => {
+    expect(await hostOf({ wish: { runningMs: 0, idleMs: 0 } }).steps.wished()).toBe(undefined)
   })
 
-  it('asks nothing where the assembly brings no warmth port of its own', async () => {
-    const { steps, asked } = hostOf({})
-    await steps.keep(seatOf(2))
-    await steps.cool()
-    expect(asked).toEqual([])
+  it('gives no wish where the assembly brings no warmth port, or the model keeps no chain warm', async () => {
+    expect(await hostOf({}).steps.wished()).toBe(undefined)
+    expect(await hostOf({ wish: RUNNING, warmth: false }).steps.wished()).toBe(undefined)
   })
 
-  it('asks nothing where the model keeps no chain warm', async () => {
-    const { steps, asked } = hostOf({ wish: RUNNING, warmth: false })
-    await steps.keep(seatOf(2))
-    await steps.cool()
-    expect(asked).toEqual([])
-  })
-
-  it('asks nothing where the tenant setting cannot be read', async () => {
-    const { steps, asked } = hostOf({ wish: 'unavailable' })
-    await steps.keep(seatOf(2))
-    expect(asked).toEqual([])
-  })
-
-  it('lets the chain go where the clock cannot be read: no instant, no wish', async () => {
-    const { steps, asked } = hostOf({ wish: RUNNING, now: 'unreadable' })
-    await steps.keep(seatOf(2))
-    expect(asked.map(([kind, , until]) => [kind, until])).toEqual([['release', null]])
+  it('gives no wish where the tenant setting or the clock cannot be read', async () => {
+    expect(await hostOf({ wish: 'unavailable' }).steps.wished()).toBe(undefined)
+    expect(await hostOf({ wish: RUNNING, now: 'unreadable' }).steps.wished()).toBe(undefined)
   })
 
   it('asks nothing at the end of a run that kept nothing', async () => {

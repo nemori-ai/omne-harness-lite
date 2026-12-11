@@ -15,6 +15,7 @@ import type { StepLine } from '../src/driver/lab.ts'
 import type { Event } from '../src/suites/cache-model.ts'
 import {
   CACHE,
+  keptGates,
   labsOf,
   bothOf,
   madeOf,
@@ -146,6 +147,44 @@ const readGates = (given: CacheRun, scenario: string): string[] =>
   gatesOf(given)
     .map(item => item.gate.name)
     .filter(name => name.startsWith(`cache read, ${scenario}`))
+
+describe('the keep-alives of a scenario', () => {
+  const chain = [request(1000, 0), request(1400, 1000), request(1800, 1400)]
+  // A keep-alive of the second request: the same request again, with what it read and what it wrote.
+  const kept = (read: number, written = 0) => ({ ...request(1400, read, { written }), after: 1 })
+  const told = (keeps: number | undefined, warm: readonly ReturnType<typeof kept>[]) =>
+    keptGates({
+      name: 'held',
+      chains: [{ ...main(chain), ...(warm.length === 0 ? {} : { kept: warm }) }],
+      reaches: [],
+      ...(keeps === undefined ? {} : { keeps }),
+    }).map(gate => `${gate.name}: ${gate.state}`)
+
+  it('say nothing of a scenario that asks for none and made none', () => {
+    expect(told(undefined, [])).toEqual([])
+  })
+
+  it('pass where as many were made as it is there to make, each reading what its request left and writing nothing', () => {
+    expect(told(1, [kept(1400)])).toEqual([
+      'the chains of held were kept warm 1 times: pass',
+      'keep-alive 1 of held read what its request left and wrote nothing: pass',
+    ])
+  })
+
+  it('fail where one was made that the scenario asked for none of, or none where it asked for one', () => {
+    expect(told(undefined, [kept(1400)])[0]).toBe('the chains of held were kept warm 0 times: fail')
+    expect(told(1, [])).toEqual(['the chains of held were kept warm 1 times: fail'])
+  })
+
+  it('fail one that read less than its request left, and one that wrote', () => {
+    expect(told(1, [kept(1000)])[1]).toBe(
+      'keep-alive 1 of held read what its request left and wrote nothing: fail',
+    )
+    expect(told(1, [kept(1400, 400)])[1]).toBe(
+      'keep-alive 1 of held read what its request left and wrote nothing: fail',
+    )
+  })
+})
 
 describe('a chain in which the upstream refused a reasoning state', () => {
   it('takes the request after the resend as reading what the request before the refusal left: it carries the state again', () => {
@@ -1005,6 +1044,9 @@ describe('the cache suite', () => {
       children: [],
     })
     const LIST = '{"tool":"Files","arguments":{"command":"list","params":{"path":"."}}}'
+    const HOLD =
+      '{"tool":"Shell","arguments":{"command":"execute","intent":"wait to be let go","params":{"script":"n=0; while [ ! -f .released ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n+1)); done; echo held"}}}'
+    const WARMTH = ['setting', '--independent', 'agent/cache-warmth', 'while-running']
     const delegated = (word: string) =>
       `{"tool":"Agents","arguments":{"command":"dispatch","intent":"hand one piece of work to another agent","params":{"mode":"delegate","agent":"reviewer","model":"anthropic/claude-haiku-5.5","instruction":"Reply with the single word ${word}."}}}`
     // The definition a tenant holds, as a file and the command that makes it the one in force.
@@ -1054,6 +1096,32 @@ describe('the cache suite', () => {
           round([]),
           { kind: 'wait', duration: '2h', makes: 'expired' },
           round([[LIST]]),
+        ],
+        reaches: ['past the lifetime'],
+        reasons: ['expired'],
+      },
+      {
+        name: 'a tool held past the lifetime',
+        acts: [round([]), { ...round([[HOLD]]), held: { skips: ['3485s', '30m'] } }, round([])],
+        keeps: 1,
+        reaches: [],
+        reasons: [],
+      },
+      {
+        name: 'a tool held past the lifetime, not kept warm',
+        setup: [
+          {
+            kind: 'command',
+            of: 'tenant',
+            args: [...WARMTH, '--value', 'false'].toSpliced(1, 0, 'set'),
+            makes: null,
+          },
+        ],
+        acts: [
+          round([]),
+          { ...round([[HOLD]]), held: { skips: ['3485s', '30m'], makes: 'expired' } },
+          round([]),
+          { kind: 'command', of: 'tenant', args: WARMTH.toSpliced(1, 0, 'unset'), makes: null },
         ],
         reaches: ['past the lifetime'],
         reasons: ['expired'],
@@ -1409,6 +1477,7 @@ describe('the cache suite', () => {
     expect(CACHE.tiers).toEqual([
       'short',
       'full',
+      'warmth',
       'automatic',
       'space',
       'space-1',

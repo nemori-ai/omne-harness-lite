@@ -308,6 +308,7 @@ class RuntimeContribution extends ModelRuntimeService<unknown> {
   readonly calls: ModelRuntime<unknown>['calls']
   readonly consumption: ModelRuntime<unknown>['consumption']
   readonly instances: ModelRuntime<unknown>['instances']
+  declare readonly warmth?: NonNullable<ModelRuntime<unknown>['warmth']>
 
   constructor(
     ctx: Context,
@@ -334,6 +335,7 @@ class RuntimeContribution extends ModelRuntimeService<unknown> {
     this.calls = Object.freeze(calls)
     this.consumption = Object.freeze(consumption)
     this.instances = Object.freeze(instances)
+    if (runtime.warmth !== undefined) this.warmth = Object.freeze({ ...runtime.warmth })
   }
 }
 

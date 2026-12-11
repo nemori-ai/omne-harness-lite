@@ -160,6 +160,7 @@ export declare abstract class ModelRuntimeService<P> extends Service implements 
     abstract readonly calls: ModelRuntime<P>['calls'];
     abstract readonly consumption: ModelRuntime<P>['consumption'];
     abstract readonly instances: ModelRuntime<P>['instances'];
+    readonly warmth?: NonNullable<ModelRuntime<P>['warmth']>;
 }
 export declare const modelRuntimeKey = "modelRuntime";
 export declare abstract class ModelCommandsService<P> extends Service implements ModelCommands<P> {

@@ -7,7 +7,7 @@ export type WarmthStanding =
   | Readonly<{ kind: 'unknown' }>
   | Readonly<{ kind: 'due'; at: string }>
   | Readonly<{ kind: 'send'; carries: DispatchRecord }>
-  | Readonly<{ kind: 'stop'; why: 'over' | 'spent' | 'late' }>
+  | Readonly<{ kind: 'stop'; why: 'over' | 'spent' | 'late' | 'failed' }>
 
 const WENT: readonly DispatchRecord['send'][] = ['started', 'unknown']
 
@@ -21,6 +21,10 @@ function lifetimeOf(record: DispatchRecord): number | null {
   const kept = marks.length === 0 ? (wire.kept ?? null) : String(Math.max(...marks))
   return kept === null ? null : Number(kept)
 }
+
+/** A keep-alive that went out and reported nothing: whether it read the entry is not known, and it is not sent again. */
+const unproven = (record: DispatchRecord | undefined): boolean =>
+  record?.keepAlive === true && record.account === null
 
 /** What the entry of the chain stands at: the last dispatch that went out, and the keep-alives since the last real one. */
 function entryOf(dispatches: readonly DispatchRecord[]): KeptEntry | null {
@@ -44,6 +48,8 @@ export function warmthOf(
 ): WarmthStanding {
   const { wish, policy } = input
   if (wish === undefined) return { kind: 'idle' }
+  const went = input.dispatches.filter(record => WENT.includes(record.send))
+  if (unproven(went.at(-1))) return { kind: 'stop', why: 'failed' }
   const entry = entryOf(input.dispatches)
   if (entry === null) return { kind: 'unknown' }
   const now = Date.parse(input.now)
