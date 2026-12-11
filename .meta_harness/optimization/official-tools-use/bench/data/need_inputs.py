@@ -70,16 +70,21 @@ def shared_docs(rows):
 
 
 def scale_lines(row):
-    """必经点按形状归并：第一段与最后一段（`product/BT-6388/price` 算 `product/*/price`），只报条数。"""
-    shapes = collections.Counter()
+    """必经点按形状归并（`product/BT-6388/price` 算 `product/*/price`），报两个数：动到几个对象、改了几条记录。
+    数量门槛说的是要处理多少个对象，不是业务调用几次：一次调用可以改一个对象的几条记录。"""
+    shapes, objects = collections.Counter(), collections.defaultdict(set)
     for milestone in row["task"].get("milestones") or []:
         parts = str(milestone.get("id", "")).split("/")
         shapes["/".join([parts[0], "*", parts[-1]] if len(parts) > 2 else parts)] += 1
+        if len(parts) > 2:
+            objects[parts[0]].add(parts[1])
     if not shapes:
         return []
-    total = sum(shapes.values())
-    return ["**这件事要改动的业务记录**（只给条数与形状，不给是哪一条、改成什么）", "",
-            f"- 合计 {total} 条：" + "、".join(f"`{shape}` {count}" for shape, count in shapes.most_common()), ""]
+    counted = "、".join(f"`{kind}` {len(ids)} 个" for kind, ids in sorted(objects.items(), key=lambda item: -len(item[1])))
+    return ["**这件事的规模**（只给条数，不给是哪一条、改成什么）", "",
+            f"- 要动的对象：{counted or '（算不出来）'}　←　`Code`、`TodoItems` 的数量门槛按这个数判",
+            f"- 要改的记录：合计 {sum(shapes.values())} 条，" + "、".join(f"`{shape}` {count}" for shape, count in shapes.most_common()),
+            "", "一个对象可以有几条记录一起变（发一张订单会同时动它的状态、运单与库存），所以记录数比对象数多。", ""]
 
 
 def sample_page(row, index, shared):
