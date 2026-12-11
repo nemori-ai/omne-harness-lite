@@ -54,7 +54,7 @@ anchor: 轨道 27ebebaa3e（2026-12-10）发行带的 26 个官方工具与三�
 
 ## 数据
 
-**还没有。** 数据放私有仓库 [nemori-ai/omne-harness-benchmarks](https://github.com/nemori-ai/omne-harness-benchmarks) 的 `official-tools-use/`，本目录到时放 `data-pin.json`。数据计划见[问题定义第 15 节](problem.md#15-数据计划)：以搜集为主，先做编程、财务会计审计、个人生活三个领域。
+数据在私有仓库 [nemori-ai/omne-harness-benchmarks](https://github.com/nemori-ai/omne-harness-benchmarks) 的 `official-tools-use/`，本目录的 [data-pin.json](data-pin.json) 钉住用的那一版。第一版（2026-12-11）共 1,652 条：按场景收来的 1,179 条载体，带需要程度与覆盖格；旋钮生成、回放到 d = 0 的 74 条变体；Code 专属集 399 条（记录台世界的 21 个域包）。调优 1,345 条、留出 307 条。怎样铺见[覆盖规格](coverage.md)，样本不均衡怎样处理见它的 8a 节，数据怎样生成见数据仓库里的数据集卡。
 
 ## 目录
 
@@ -64,9 +64,13 @@ anchor: 轨道 27ebebaa3e（2026-12-10）发行带的 26 个官方工具与三�
 | [coverage.md](coverage.md) | 覆盖规格：数据集按「官方工具 × 决策点 × 处境」铺，按场景建的数据当载体、负样本、对抗底座与回归护栏 |
 | [sources.md](sources.md) | 本课题的来源登记 |
 | [report/README.md](report/README.md) | 技术报告的这一章：现在用的是锚点版本 |
-| [rounds/](rounds/README.md) | 台账；第一轮还没开工 |
+| [rounds/](rounds/README.md) | 台账 |
+| [papers/context-economics/](papers/context-economics/README.md) | 方法论文：上下文经济学，七个指代工具的同一个模型 |
+| [prereg/](prereg/r01.md) | 预先登记 |
+| `bench/` | 评测脚本：`data/`（造数据、标注、蒸馏、选卷）、`worlds/`（任务世界）、`run/`（跑题与读数） |
+| [data-pin.json](data-pin.json) | 钉住数据仓库的提交 |
 
-`papers/`、`bench/`、`prereg/`、`data-pin.json` 与 `report/archive/` 还没有，有了第一份真实内容再建。
+`report/archive/` 还没有，有了换下的方法再建。
 
 ## 第一轮开工前的状态
 
