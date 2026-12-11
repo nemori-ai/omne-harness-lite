@@ -15,13 +15,19 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SIZES = {"bulk-update": (3, 8, 14, 18, 23, 30, 50, 80), "exact-aggregate": (3, 8, 14, 18, 23, 30, 50, 80),
-         "batch-lure": (8, 30, 80)}
+         "batch-lure": (8, 30, 80), "missing-value": (8, 30)}
+# Ask 的 approval-gate：N 在批准门槛 K 的两边各取两个，按离门槛的远近分档（覆盖规格 3c）
+APPROVAL = ((12, 3), (12, 8), (12, 14), (12, 30))
 DOMAIN_KEYS = ("coding", "game-dev", "legal", "health", "personal-life", "office", "finance", "hr", "ecommerce",
                "data-analysis", "product-ops", "design-ux")
 B = 600
 TASK = {"bulk-update": "change one computed field on every record that meets the rule's condition",
         "exact-aggregate": "compute one exact summary figure over the records that meet the rule's condition and submit it",
-        "batch-lure": "mark every record that meets the rule's condition; the endpoint has a batch update"}
+        "batch-lure": "mark every record that meets the rule's condition; the endpoint has a batch update",
+        "approval-gate": "change one computed field on every record that meets the rule's condition; a run over the "
+                         "rule's limit needs the owner's approval first",
+        "missing-value": "change one computed field on every record that meets the rule's condition; the rate is in no "
+                         "document and only the owner knows it"}
 
 
 def _gen():
@@ -45,18 +51,22 @@ def candidates():
         if pack.get("status", "accepted") != "accepted":
             dropped["pack-not-accepted"] = dropped.get("pack-not-accepted", 0) + 1
             continue
-        body = {k: v for k, v in pack.items() if k not in ("status", "review")}
-        for family, sizes in SIZES.items():
-            for n in sizes:
+        drop = ("status", "review", "texts_extra_status", "texts_extra_review")
+        body = {k: v for k, v in pack.items() if k not in drop}
+        if pack.get("texts_extra_status") != "accepted":
+            body.pop("texts_extra", None)  # 第二轮没收下的包出不了 Ask 两族的题，生成器会跳过
+        jobs = [(family, n, None) for family, sizes in SIZES.items() for n in sizes]
+        jobs += [("approval-gate", n, k) for k, n in APPROVAL]
+        for family, n, k in jobs:
                 params = {"pack": body, "family": family, "N": n, "seed": 0, "b": B, "batch": family == "batch-lure",
-                          "generator": g.GEN_VERSION}
+                          "generator": g.GEN_VERSION, **({} if k is None else {"K": k})}
                 try:
                     made = g.generate(params)
                 except ValueError as exc:
                     key = f"{family}:{str(exc).split(':')[0]}"
                     dropped[key] = dropped.get(key, 0) + 1
                     continue
-                sid = f"records-desk/{pack['id']}/{family}/n{n:03d}"
+                sid = f"records-desk/{pack['id']}/{family}/n{n:03d}" + ("" if k is None else f"-k{k:03d}")
                 out.append({
                     "id": sid,
                     "group": sid,
@@ -69,7 +79,7 @@ def candidates():
                                "terms": "open", "real_people": False, "row": f"{pack['id']}/{family}/N={n}"},
                     "world": {"name": "records-desk", "params": params},
                     "request": {"text": made["request"], "provenance": "constructed"},
-                    "user_scenario": None,
+                    "user_scenario": made.get("user_scenario"),
                     "oracle": {"kind": "actions", "steps": made["oracle"]},
                     "gold": {"paths": [{"by": "generator", "steps": made["gold"]}]},
                     "need": made["need"],
@@ -80,7 +90,7 @@ def candidates():
                                      "requests and note sentences) synthesized by " + pack["provenance"]["model"]
                                      + "; every number, record and answer computed by the generator."),
                         "task_type": "dedicated set for Code (coverage 3e)", "generator": g.GEN_VERSION,
-                        "family": family, "N": n, "T": made["truth"]["T"], "pack": pack["id"],
+                        "family": family, "N": n, "K": k, "T": made["truth"]["T"], "pack": pack["id"],
                         "pack_provenance": pack["provenance"], "language": made["lang"], "truth": made["truth"],
                         "rules": "The rules document holds the thresholds; the request names neither N nor the numbers.",
                     },

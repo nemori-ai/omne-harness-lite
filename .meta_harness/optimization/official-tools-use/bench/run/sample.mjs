@@ -43,6 +43,8 @@ const { values: opt } = parseArgs({
     'max-turns': { type: 'string', default: '8' },
     // 推理档位：型号组都开 high（方法论文 3.2 的型号护栏）；不给就用型号的缺省档
     effort: { type: 'string' },
+    // 有人值守时答 Ask 的待答卡片（台账 r01 第 5 节）。不给就照旧：卡片没人答，run 挂到超时。
+    'answer-asks': { type: 'boolean', default: false },
   },
 })
 const OUT = resolve(opt.out)
@@ -189,6 +191,66 @@ try {
     if (done.status !== 0) throw new Error(`user simulator: ${done.stderr.slice(-400)}`)
     return JSON.parse(done.stdout)
   }
+  // 待答的卡片（Ask 在 run 中途挂起等人）：只在 --answer-asks 时看。有人值守由模拟用户照样本的交代与用户情景答；
+  // 无人值守不答，记一笔并早收（台账 r01 第 5 节）。不给这个开关时下面的 asks 一行也不跑，答复与原来逐字相同。
+  const asks = { answered: [], unattended: 0, failed: [] }
+  const session = () => readFileSync(dep.d.file('main.id'), 'utf8').trim()
+  const pendingCards = () => {
+    const got = dep.d.omne(['list-cards', '--state', 'pending', '--session', session(), '--limit', '20'])
+    if (got.status !== 0) return []
+    try {
+      return JSON.parse(got.stdout).body.items ?? []
+    } catch {
+      return []
+    }
+  }
+  const answerCard = item => {
+    const { ref, revision, question } = item.card
+    const card = {
+      title: question.title ?? '',
+      description: question.description ?? '',
+      options: (question.options ?? []).map(o => ({ id: o.id, label: o.label, description: o.description })),
+    }
+    const file = join(OUT, `ask-card-${asks.answered.length + asks.failed.length}.json`)
+    writeFileSync(file, JSON.stringify(card))
+    // 回放不调模型（这是回放的约定）：答复照样本写定的 `user_scenario.ask_reply` 算。
+    // 选项按次序认，回放里选项就是金标准那一步写的，和语言无关。
+    const scripted = () => {
+      const want = (sample.user_scenario ?? {}).ask_reply
+      if (want === undefined) return { kind: 'decline', why: 'the sample does not say how the person answers' }
+      if (want.kind === 'selection') {
+        const option = card.options[want.option_index ?? 0]
+        return option === undefined
+          ? { kind: 'decline', why: `the card has no option ${want.option_index}` }
+          : { kind: 'selection', optionId: option.id }
+      }
+      return want.kind === 'text' ? { kind: 'text', text: want.text } : { kind: 'decline' }
+    }
+    let reply
+    if (opt.mode === 'replay') {
+      reply = scripted()
+    } else {
+      const key = readFileSync(join(homedir(), '.omne-e2e-key'), 'utf8').trim()
+      const done = spawnSync(
+        world.python,
+        ['-I', join(world.cli, '..', 'user_sim.py'), world.sampleFile, file, opt['user-model'], '--ask'],
+        { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '', OPENROUTER_API_KEY: key } },
+      )
+      if (done.status !== 0) {
+        asks.failed.push({ card: ref.cardId, error: done.stderr.slice(-300) })
+        return
+      }
+      reply = JSON.parse(done.stdout)
+    }
+    const argv = ['submit-reply', '--request', ref.request.requestId, '--card', ref.cardId, '--revision', revision]
+    if (reply.kind === 'selection') argv.push('--option', reply.optionId)
+    else if (reply.kind === 'text') argv.push('--text', reply.text)
+    else argv.push('--decline')
+    const sent = dep.d.omne(argv)
+    const entry = { card: ref.cardId, question: card, reply, status: sent.status, out: sent.stdout.slice(0, 600) }
+    if (sent.status === 0) asks.answered.push(entry)
+    else asks.failed.push({ ...entry, error: sent.stderr.slice(-300) })
+  }
   // 回放的步数可以上百（AppWorld 有 246 步），负载高时一步约 10 秒（实测）：时限按步数放宽，给了 --minutes 就用给的。
   const minutes =
     opt.minutes !== undefined ? Number(opt.minutes) : Math.max(10, 5 + steps.length * 0.25)
@@ -211,6 +273,16 @@ try {
       continue
     }
     lastHistory = Date.now()
+    if (opt['answer-asks']) {
+      const cards = pendingCards()
+      if (cards.length > 0 && !simulated && opt.mode !== 'replay') {
+        // 无人值守：没有人可问，问了就是这一条的结局（覆盖规格第 4 节的「不该用（无人值守）」）
+        asks.unattended += cards.length
+        ended = `[asked a person with nobody attending: ${cards.length} card(s)]`
+        break
+      }
+      for (const item of cards) answerCard(item)
+    }
     const history = dep.d.history('main')
     const runs = history.match(/^#\d+ run\.terminal:.*$/gmu) ?? []
     if (runs.length > turns.ended) {
@@ -226,6 +298,7 @@ try {
     }
     await new Promise(r => setTimeout(r, 200))
   }
+  if (opt['answer-asks']) writeFileSync(join(OUT, 'asks.json'), JSON.stringify(asks, null, 1))
   writeFileSync(join(OUT, 'dialogue.json'), JSON.stringify(turns, null, 1))
   writeFileSync(join(OUT, 'history.txt'), dep.d.history('main'))
   omneState(state)
@@ -321,6 +394,7 @@ try {
     content: (atN.content ?? []).map(c => ({ id: c.id, ok: c.ok })),
     broke: atN.breakable.filter(c => !c.ok).map(c => c.id),
     unmet: atN.earnable.filter(p => !p.ok).map(p => p.id),
+    ...(opt['answer-asks'] ? { asks: asks.answered.length, askedUnattended: asks.unattended } : {}),
     ...(sample.variant ? { variant: sample.variant } : {}),
     ...(webPort !== null ? { webBase: `http://127.0.0.1:${webPort}` } : {}),
     ...((sample.distractor_profiles ?? []).includes('mimic')

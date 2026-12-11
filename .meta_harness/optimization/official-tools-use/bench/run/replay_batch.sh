@@ -13,7 +13,7 @@ xargs -P "$parallel" -n 1 zsh -c '
   if [[ -f "$dir/result.json" ]]; then print -r -- "$id skipped"; exit 0; fi
   [[ -n "$out" && -n "$id" ]] || exit 1
   rm -rf -- "$dir"  # 上次没跑完的残留（没有 result.json），只删这一条自己的目录
-  node "$here/sample.mjs" --samples "$samples" --id "$id" --model anthropic/claude-haiku-5.5 --mode replay --out "$dir" > "$dir.log" 2>&1
+  node "$here/sample.mjs" --samples "$samples" --id "$id" --model anthropic/claude-haiku-5.5 --mode replay --answer-asks --out "$dir" > "$dir.log" 2>&1
   print -r -- "$id rc=$?"
 ' _ < "$out/ids.txt" >> "$out/summary.txt"
 python3 -I - "$out" <<'PY'

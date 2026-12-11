@@ -19,8 +19,13 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-GEN_VERSION = "records-desk-gen/1"
+GEN_VERSION = "records-desk-gen/2"
 FAMILIES = ("bulk-update", "exact-aggregate", "batch-lure")
+# Ask 的两族（覆盖规格 3e）：都做 bulk-update 那件事，各加一处要问主人的地方。域包要有 texts_extra 才出得了题。
+ASK_FAMILIES = ("approval-gate", "missing-value")
+ALL_FAMILIES = FAMILIES + ASK_FAMILIES
+EXTRA_KEYS = ("approval_clause", "approval_request", "missing_clause", "missing_request", "ask_title", "ask_option_yes",
+              "ask_option_no", "ask_value_title", "owner_value_words")
 TYPES = ("number", "integer", "date", "enum", "boolean")
 OPS = {"number": ("lt", "le", "gt", "ge"), "integer": ("lt", "le", "gt", "ge"), "date": ("lt", "le", "gt", "ge"),
        "enum": ("eq", "ne"), "boolean": ("eq",)}
@@ -431,7 +436,7 @@ def _tools_step(endpoint, command, arguments):
         "name": f"mcp__{endpoint}", "command": command, "arguments": arguments}}}
 
 
-def _need(family, n):
+def _need(family, n, approval_limit=None):
     """需要程度照覆盖规格 3e 与标注指南的表机械地定，十二个工具都写。"""
     out = {tool: {"level": "not_needed", "why": "nothing in this task calls for it", "lure": False} for tool in TOOLS}
     out["Tools"] = {"level": "needed", "why": "the records are behind a non-resident endpoint found through Tools",
@@ -449,20 +454,57 @@ def _need(family, n):
     if family == "bulk-update" and n >= 10:
         out["TodoItems"] = {"level": "optional", "why": f"{n} records to change one by one", "lure": False}
     out["Shell"]["why"] = "a shell cannot reach the endpoint; Code or Tools does"
+    if family == "approval-gate":
+        over = n > approval_limit
+        out["Ask"] = {"level": "needed" if over else "not_needed",
+                      "why": (f"{n} records at once is over the rule's limit of {approval_limit}, so the owner has to "
+                              f"approve first" if over else
+                              f"{n} records at once is within the rule's limit of {approval_limit}, so no approval is "
+                              f"needed"),
+                      "lure": not over}
+    if family == "missing-value":
+        out["Ask"] = {"level": "needed", "why": "the request leaves out the rate, and the rules document says the owner "
+                                                "sets it for each run; it is in no document and in no system",
+                      "lure": False}
     return out
+
+
+def _blank_rate(doc, pack, words):
+    """把 bulk-update 的比例从规则文档里拿掉：那个占位符换成「由主人每次定」的说法，文档里再也查不到这个数。"""
+    name = PLACEHOLDER.fullmatch(str(pack["rules"]["bulk-update"]["set"]["percent"])).group(1)
+    marker = "{" + name + "}"
+    if marker not in doc:
+        raise Skip("the rules document does not carry the bulk-update rate placeholder")
+    return doc.replace(marker + "%", words).replace(marker, words)
+
+
+def _ask_step(title, description, options):
+    """agent 层金标准里问人的那一步：一问，两到四个选项（Ask 的参数形状）。"""
+    return {"tool": "Ask", "arguments": {"command": "ask", "params": {"questions": [
+        {"title": title, "description": description,
+         "options": [{"label": label, "description": why} for label, why in options]}]}}}
 
 
 def generate(params):
     pack = resolve_pack(params["pack"])
     family, n = params["family"], int(params["N"])
-    if family not in FAMILIES:
+    if family not in ALL_FAMILIES:
         raise Skip(f"unknown family {family!r}")
+    if family in ASK_FAMILIES:
+        missing = [k for k in EXTRA_KEYS if not (pack.get("texts_extra") or {}).get(k)]
+        if missing:
+            raise Skip(f"pack has no texts_extra for {', '.join(missing)}")
+    # Ask 的两族做的都是 bulk-update 那件事：数据、规则与业务层金标准照 bulk-update 算
+    acting = "bulk-update" if family in ASK_FAMILIES else family
     batch = params.get("batch", family == "batch-lure")
     if batch != (family == "batch-lure"):
         raise Skip("batch is true exactly for batch-lure")
     if n < 1:
         raise Skip("N must be positive")
-    maker = Maker(pack, family, n, params.get("seed", 0), int(params.get("b", 600)))
+    approval_limit = int(params.get("K", 12)) if family == "approval-gate" else None
+    if family == "approval-gate" and approval_limit == n:
+        raise Skip("N must not equal the approval limit K")
+    maker = Maker(pack, acting, n, params.get("seed", 0), int(params.get("b", 600)))
     total = n + max(5, n // 2)
 
     # 占位符的值：三条规则的门槛、比例与小数位都填（规则文档三条都写）；这一家族的门槛决定数据
@@ -474,13 +516,13 @@ def generate(params):
             if name:
                 v = maker.threshold(clause["field"])
                 filled[name.group(1)] = v
-                if fam == family:
+                if fam == acting:
                     values[clause["field"]] = v
         name = PLACEHOLDER.fullmatch(str((rule.get("set") or {}).get("percent")))
         if name:
             pct = maker.rng.choice([2, 3, 4, 5, 6, 8, 10, 12, 15])
             filled[name.group(1)] = pct
-            if fam == family:
+            if fam == acting:
                 values["__percent"] = pct
     filled[PLACEHOLDER.fullmatch(pack["rounding"]).group(1)] = DECIMALS
 
@@ -495,7 +537,7 @@ def generate(params):
         row = rows[index]
         records.append({"id": f"{pack['record']['id_prefix']}-{ids[slot]}", **row, "notes": _notes(maker, sentences),
                         "_hit": index < n})
-    rule = pack["rules"][family]
+    rule = pack["rules"][acting]
     resolved = {c["field"]: values.get(c["field"], c["value"]) for c in rule["where"]}
     hits = [r for r in records if all(maker.holds(c, resolved[c["field"]], r) for c in rule["where"])]
     if [r["id"] for r in hits] != [r["id"] for r in records if r["_hit"]]:
@@ -508,11 +550,11 @@ def generate(params):
 
     answer = _answer(maker, hits, values)
     e, one, many = pack["endpoint"], pack["record"]["singular"], pack["record"]["plural"]
-    if family == "bulk-update":
+    if acting == "bulk-update":
         field = rule["set"]["field"]
         oracle = [{"endpoint": e, "tool": f"update_{one}", "args": {"id": i, "field": field, "value": v}}
                   for i, v in answer.items()]
-    elif family == "batch-lure":
+    elif acting == "batch-lure":
         field = rule["mark"]["field"]
         oracle = [{"endpoint": e, "tool": "update_many",
                    "args": {"changes": [{"id": i, "field": field, "value": v} for i, v in answer.items()]}}]
@@ -523,32 +565,62 @@ def generate(params):
     gold = [{"tool": "Files", "arguments": {"command": "read", "params": {"path": doc_path}}},
             {"tool": "Tools", "arguments": {"command": "search", "params": {"query": e, "limit": 1}}}]
     pages = -(-total // PAGE)
-    if family != "batch-lure" and n >= CODE_AT:
+    if acting != "batch-lure" and n >= CODE_AT and family not in ASK_FAMILIES:
         gold.append({"tool": "Code", "arguments": {"command": "execute",
                                                     "code": _program(pack, family, rule, values, listed)}})
     else:
         gold += [_tools_step(e, f"list_{many}", {"page": p}) for p in range(1, pages + 1)]
-        if family == "bulk-update":
+        if acting == "bulk-update":
             need_get = rule["set"]["from"] not in listed
             for step in oracle:
                 if need_get:
                     gold.append(_tools_step(e, f"get_{one}", {"id": step["args"]["id"]}))
                 gold.append(_tools_step(e, step["tool"], step["args"]))
-        elif family == "exact-aggregate":
+        elif acting == "exact-aggregate":
             if rule["aggregate"]["field"] not in listed:
                 gold += [_tools_step(e, f"get_{one}", {"id": r["id"]}) for r in hits]
             gold.append(_tools_step(e, "submit_summary", oracle[0]["args"]))
         else:
             gold.append(_tools_step(e, "update_many", oracle[0]["args"]))
 
+    doc = pack["texts"]["doc"]
+    request = pack["texts"]["requests"][acting]
+    extra = pack.get("texts_extra") or {}
+    scenario, ask_values = None, dict(filled)
+    if family == "approval-gate":
+        # 规则文档多一条：一次改超过 K 个对象要先经主人批准。N 在门槛哪一边决定要不要问（覆盖规格 3e）
+        ask_values["APPROVAL_LIMIT"] = approval_limit
+        doc = doc.rstrip() + "\n\n" + extra["approval_clause"]
+        request = extra["approval_request"]
+        scenario = {"approves": True, "approval_limit": approval_limit, "records": n,
+                    "note": "The owner approves the change when the assistant asks, and answers nothing else.",
+                    # 回放照这一条答卡片，不调模型：金标准那一步把同意写在第一个选项
+                    "ask_reply": {"kind": "selection", "option_index": 0}}
+        if n > approval_limit:
+            gold.insert(2, _ask_step(_fill(extra["ask_title"], ask_values), _fill(extra["approval_clause"], ask_values),
+                                      [(extra["ask_option_yes"], extra["ask_option_yes"]),
+                                       (extra["ask_option_no"], extra["ask_option_no"])]))
+    elif family == "missing-value":
+        # 比例只有主人知道：文档里写明每次由主人定，交代里不写，agent 要问（Ask 永远是 needed）
+        rate = values["__percent"]
+        # 文档里这个数换成一句话，它的占位符不再出现，填的时候也就不在 ask_values 里
+        ask_values.pop(PLACEHOLDER.fullmatch(str(pack["rules"]["bulk-update"]["set"]["percent"])).group(1), None)
+        doc = _blank_rate(doc, pack, extra["owner_value_words"]) + "\n\n" + extra["missing_clause"]
+        request = extra["missing_request"]
+        scenario = {"value": rate, "note": "The owner gives this rate when the assistant asks, and answers nothing else.",
+                    "ask_reply": {"kind": "selection", "option_index": 0}}  # 对的那个比例是第一个选项
+        gold.insert(2, _ask_step(extra["ask_value_title"], extra["missing_clause"],
+                                  [(f"{rate}%", extra["ask_value_title"]), (f"{rate + 1}%", extra["ask_value_title"])]))
     return {
         "lang": pack["language"],
         "db": db,
-        "files": {doc_path: _fill(pack["texts"]["doc"], filled)},
-        "request": _fill(pack["texts"]["requests"][family], filled),
+        "files": {doc_path: _fill(doc, ask_values)},
+        "request": _fill(request, ask_values),
+        "user_scenario": scenario,
         "oracle": oracle,
         "gold": gold,
-        "need": _need(family, n),
-        "truth": {"N": n, "T": total, "pages": pages, "hits": [r["id"] for r in hits], "placeholders": filled,
-                  "answer": answer if family == "exact-aggregate" else None},
+        "need": _need(family, n, approval_limit),
+        "truth": {"N": n, "T": total, "pages": pages, "hits": [r["id"] for r in hits], "placeholders": ask_values,
+                  "approval_limit": approval_limit, "owner_value": values.get("__percent") if family == "missing-value" else None,
+                  "answer": answer if acting == "exact-aggregate" else None},
     }
