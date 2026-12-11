@@ -17,6 +17,7 @@ import {
 import { createTestModelDependencies, testLiveHosting } from '@omne-harness/model/testing'
 import {
   decodeModelCallId,
+  decodeDispatchId,
   decodeModelInstanceId,
   decodeModelOperationId,
   decodeResultVersion,
@@ -228,7 +229,7 @@ type Hooks = {
   successor?: string
   dispatches?(): Promise<void> | void
   scanPending?(): 'unavailable' | 'denied' | 'pass' | Promise<void>
-  loadRecovery?(): 'unavailable' | 'pass'
+  loadRecovery?(settled: boolean): 'unavailable' | 'pass'
   loadOrigin?(): 'unavailable' | 'pass'
   settle?(): 'unavailable' | 'pass'
 }
@@ -377,10 +378,13 @@ function world(
       if (answer === 'denied') return { failure: { kind: 'denied', action: 'scan' } }
       return raw.scanPending(input)
     },
-    loadRecovery: async input =>
-      hooks.loadRecovery?.() === 'unavailable'
+    loadRecovery: async input => {
+      const loaded = await raw.loadRecovery(input)
+      const settled = 'ok' in loaded && loaded.ok.state.phase === 'settled'
+      return hooks.loadRecovery?.(settled) === 'unavailable'
         ? { failure: { kind: 'unavailable', dependency: 'storage', diagnostic: 'queue_timeout' } }
-        : raw.loadRecovery(input),
+        : loaded
+    },
     loadOrigin: async input =>
       hooks.loadOrigin?.() === 'unavailable'
         ? { failure: { kind: 'unavailable', dependency: 'storage', diagnostic: 'queue_timeout' } }
@@ -919,6 +923,61 @@ it('keeps the acknowledgement when the cleanup fails, and a successor finishes t
   expect(await w.custody('one')).toMatchObject({ kind: 'acknowledged', cleanup: 'released' })
   expect(w.handoffs).toHaveLength(1)
   expect(scripted.pushes).toHaveLength(1)
+})
+
+it('leaves the keep-alive of a call out of the result it freezes, and lets the material go once it ends', async () => {
+  const w = world({ limits: { ...LIMITS, delaysMs: [5] } })
+  await w.services()
+  // The freeze waits while the keep-alive of this call is made: the result is then frozen with it in the records.
+  let made = false
+  w.hooks.loadRecovery = settled => (settled && !made ? 'unavailable' : 'pass')
+  await w.load()
+  const scripted = scriptedReceiver()
+  await w.register(scripted.receiver)
+  await w.admit('one', { until: '2999-01-01T00:00:00.000Z' })
+  const call = w.access('one')
+  await until(async () => {
+    const recovery = await w.raw.loadRecovery(call)
+    return 'ok' in recovery && recovery.ok.state.phase === 'settled'
+  }, 'the call to settle')
+  const recovery = unbox(await w.raw.loadRecovery(call))
+  if (recovery.execution === null) throw new Error('the call has no execution')
+  unbox(
+    await w.raw.prepareDispatch({
+      ...recovery.execution,
+      expected: recovery.state.revision,
+      operation: op('warm-dispatch'),
+      dispatch: unbox(decodeDispatchId('mdisp_kept')),
+      supplier: request.suppliers[0]!,
+      policyDecision: null,
+      keepAlive: true,
+    }),
+  )
+  made = true
+
+  await until(() => w.record('one')?.acknowledgement === 'acknowledged', 'the push and the ACK')
+  const dispatches = await w.dispatches('one')
+  expect(dispatches.filter(record => record.keepAlive === true)).toHaveLength(1)
+  const [delivery] = scripted.pushes
+  if (delivery?.kind !== 'result') throw new Error('a result was expected')
+  expect(delivery.accounts.map(item => item.dispatch)).toEqual(
+    dispatches.filter(record => record.keepAlive !== true).map(record => record.dispatch),
+  )
+  // The keep-alive never ended, so the material stays; the execution after it ends that keep-alive as lost.
+  await w.cool('one')
+  expect(await w.custody('one')).toMatchObject({ cleanup: 'blocked' })
+  unbox(
+    await w.raw.claim({
+      ...call,
+      operation: op('after'),
+      instance: unbox(decodeModelInstanceId('minst_one')),
+      continuity: { owner: 'host', record: 'after', revision: '1', digest: '1'.repeat(64) },
+    }),
+  )
+  await until(
+    () => w.record('one')?.cleanup === 'released',
+    'the cleanup after the keep-alive ended',
+  )
 })
 
 it('asks for no cleanup while the caller wants the entry of the call warm, and records the release the wish taken back made', async () => {

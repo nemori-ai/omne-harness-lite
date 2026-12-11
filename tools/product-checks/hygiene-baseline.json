@@ -142,7 +142,7 @@
       },
       "packages/agent/agent/src/receiving.ts": {
         "count": 1,
-        "longest": 293
+        "longest": 285
       },
       "packages/agent/agent/src/testing/journal-receiving.ts": {
         "count": 1,
@@ -398,7 +398,7 @@
       },
       "packages/model/model-host-local/src/plugins/runtime.ts": {
         "count": 1,
-        "longest": 497
+        "longest": 496
       },
       "packages/model/model-storage-sql/src/commit.ts": {
         "count": 1,

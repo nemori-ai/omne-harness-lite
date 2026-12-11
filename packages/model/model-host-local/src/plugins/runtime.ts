@@ -43,6 +43,7 @@ import {
   answerOf,
   awaitsReceiver,
   custodyEnded,
+  askedOf,
   definite,
   due,
   frozen,
@@ -592,18 +593,17 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     if (parts === 'acknowledged')
       return save({ ...record, origin, acknowledgement: 'acknowledged' })
     if (parts === null) return record
+    const asked = askedOf(dispatches.ok)
     const delivery = frozen<ResultDelivery>({
       kind: 'result',
       key: { kind: 'result', reference: reference.ok, result: state.settlement.version },
       consumer: state.consumer,
       settlement: state.settlement,
       parts,
-      accounts: dispatches.ok.map(item => ({ dispatch: item.dispatch, account: item.account })),
+      accounts: asked.accounts,
     })
-    const delivered: Record<string, string | null> = {}
-    for (const item of dispatches.ok) delivered[item.dispatch] = item.account?.revision ?? null
     const accounts = record.accounts.filter(held => {
-      const known = delivered[held.delivery.key.dispatch]
+      const known = asked.delivered[held.delivery.key.dispatch]
       const later =
         known === undefined || known === null || laterRevision(held.delivery.key.revision, known)
       if (!later) reservations.delete(held.reservation)
@@ -613,7 +613,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
       ...record,
       origin,
       result: { delivery, standing: { status: 'pending' }, attempts: 0 },
-      delivered: { ...record.delivered, ...delivered },
+      delivered: { ...record.delivered, ...asked.delivered },
       accounts,
     })
   }

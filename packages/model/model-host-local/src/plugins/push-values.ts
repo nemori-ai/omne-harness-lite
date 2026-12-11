@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import type {
+  DispatchRecord,
   ModelDelivery,
   ModelDeliveryFailure,
   ModelFailure,
@@ -108,4 +109,15 @@ export function awaitsReceiver(
 ): boolean {
   if (record?.origin === undefined || record.origin === null) return false
   return !custodyEnded(record.acknowledgement) && resolve(record.origin.consumer.owner) === null
+}
+
+/** A keep-alive is no request of the consumer's: the result accounts for the dispatches it asked for. */
+export function askedOf(made: readonly DispatchRecord[]) {
+  const asked = made.filter(item => item.keepAlive !== true)
+  const delivered: Record<string, string | null> = {}
+  for (const item of asked) delivered[item.dispatch] = item.account?.revision ?? null
+  return {
+    accounts: asked.map(item => ({ dispatch: item.dispatch, account: item.account })),
+    delivered,
+  }
 }
