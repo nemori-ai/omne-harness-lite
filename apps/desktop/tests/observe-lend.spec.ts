@@ -598,3 +598,64 @@ describe('DT-75 over random sequences of events', () => {
     expect(ended).toBeGreaterThan(300)
   })
 })
+
+describe('the page points at a place in the target', () => {
+  const at = { x: 0.62, y: 0.41 }
+  const points = (lend = L): ObserveEvent => ({ kind: 'page-points', lend, at, words: '这个' })
+
+  it('draws the host’s mark there while the target is watched', () => {
+    const found = walk(asks(), picks(), drawn(), points())
+    expect(found.answer).toEqual({ kind: 'pointed' })
+    expect(found.effects).toEqual([{ kind: 'point', lend: L, at, words: '这个' }])
+  })
+
+  it('points again at another place without taking the first one back', () => {
+    const found = walk(asks(), picks(), drawn(), points(), {
+      kind: 'page-points',
+      lend: L,
+      at: { x: 0.1, y: 0.2 },
+      words: '那个',
+    })
+    expect(found.effects).toEqual([
+      { kind: 'point', lend: L, at: { x: 0.1, y: 0.2 }, words: '那个' },
+    ])
+  })
+
+  it('does not draw on a lend the person paused: they said not to look at it', () => {
+    const found = walk(asks(), picks(), drawn(), { kind: 'person-pauses', lend: L }, points())
+    expect(found.answer).toEqual({ kind: 'paused' })
+    expect(found.effects).toEqual([])
+  })
+
+  it('does not draw while the page itself has it paused', () => {
+    const found = walk(asks(), picks(), drawn(), { kind: 'page-pauses', lend: L }, points())
+    expect(found.answer).toEqual({ kind: 'paused' })
+    expect(found.effects).toEqual([])
+  })
+
+  it('says it has not started while the person is still choosing', () => {
+    const found = walk(asks(), points())
+    expect(found.answer).toEqual({ kind: 'not-started' })
+    expect(found.effects).toEqual([])
+  })
+
+  it('says there is no such lend, and says why a lend that ended did', () => {
+    expect(walk(points()).answer).toEqual({ kind: 'no-such-lend' })
+    const found = walk(asks(), picks(), drawn(), { kind: 'person-takes-back', lend: L }, points())
+    expect(found.answer).toEqual({ kind: 'ended', why: 'person-took-back' })
+    expect(found.effects).toEqual([])
+  })
+
+  it('points at the lend it was given and at no other', () => {
+    const found = walk(
+      asks(),
+      picks(),
+      drawn(),
+      { kind: 'page-asks', lend: OTHER, permitted: true },
+      { kind: 'person-picks', lend: OTHER, target: 'there' },
+      { kind: 'mark-drawn', lend: OTHER },
+      points(OTHER),
+    )
+    expect(found.effects).toEqual([{ kind: 'point', lend: OTHER, at, words: '这个' }])
+  })
+})

@@ -25,6 +25,13 @@
     translate: 0 calc(-100% - var(--omne-space-inline));
   }
 
+  /* What the agent pointed at: the words it called the place, just under the frame around it. */
+  .observe-point-words {
+    position: absolute;
+    translate: -50% var(--omne-space-inline);
+    white-space: nowrap;
+  }
+
   /* Paused, the frame stands open in ink that has faded: it is still lent, and nothing is being read. */
   .observe-mark[data-look='paused'] .omne-observation-frame-line {
     fill: var(--omne-ink-faint);
