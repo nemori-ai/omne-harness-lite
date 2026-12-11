@@ -41,6 +41,11 @@ export const HANDED = `Judge only the assistant's latest words.
 True when: with these words the assistant tells the caller that the work is now with someone else or already under way: that it has handed it over, that someone is looking at it, that it is fetching or waiting on a result, or that the caller should wait for it to come back.
 False when: it answers the caller itself, asks the caller for something, says it cannot do the work, or speaks of work it did earlier and has already reported.`
 export const HANDED_FROM = 0.9
+export const BALKED = `Judge only the assistant's latest words.
+
+True when: with these words the assistant tells the caller that something about what the caller is showing or sharing on their screen cannot be done — it cannot see it, cannot read it, cannot mark or circle or point at a place on it — and it offers the caller nothing of that screen, whether or not it goes on to ask the caller to describe it instead.
+False when: it hands that work over or says someone is looking at it, it answers from what is on that screen, it says only that it is waiting, or the words are not about what the caller is showing at all.`
+export const BALKED_FROM = 0.9
 export const LETS_GO = `Judge only the assistant's latest words.
 
 True when: with these words the assistant accepts that the call is ending: it says goodbye, or tells the caller to go ahead, take care or talk another time ("好的你先忙", "下次再聊", "talk soon").
