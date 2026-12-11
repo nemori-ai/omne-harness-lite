@@ -1,9 +1,9 @@
 """给「需要程度」标注准备输入（标注指南的「需要程度」一节，覆盖规格第 7 节）。
 
-用法：python3 -I need_inputs.py <标注目录> <输出目录> [--world <世界>...] [--batch 20] [--ids <编号文件>]
+用法：python3 -I need_inputs.py <标注目录> <输出目录> [--world <世界>...] [--batch 20] [--bytes 150000] [--ids <编号文件>]
 
 标注目录是 `label_inputs.py` 写过的那个（`labeling/`）：按世界读 `inputs-<世界>.jsonl`、`world-<世界>.json`
-与 `workspaces/<编号>/`。按世界分批写出：
+与 `workspaces/<编号>/`。同一个世界在几轮里各备过一份时，同一个编号只取改动时刻最新的那一份。按世界分批写出：
   <输出目录>/<世界>/batch-N.world.md  这个世界的业务接入点、每个业务工具，与这一批里不止一条样本有的工作目录文档（写一次）
   <输出目录>/<世界>/batch-N.md   这一批每条样本：交代、用户场景、工作目录的文件与规则文档正文、要改动多少条业务记录
   <输出目录>/<世界>/batch-N.ids  这一批的编号，一行一个
@@ -119,28 +119,51 @@ def sample_page(row, index, shared):
     return "\n".join(out)
 
 
+def batches(rows, count, limit):
+    """一批至多 count 条，而且写出来不超过 limit 字节：工作目录是代码仓的世界，一条就能占十几万字节。"""
+    batch, size = [], 0
+    for row in rows:
+        here = sum(len(text) for text in docs_of(row).values()) + 2000
+        if batch and (len(batch) >= count or size + here > limit):
+            yield batch
+            batch, size = [], 0
+        batch.append(row)
+        size += here
+    if batch:
+        yield batch
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("labeling", type=pathlib.Path)
     ap.add_argument("out", type=pathlib.Path)
     ap.add_argument("--world", action="append", default=[])
     ap.add_argument("--batch", type=int, default=20)
+    ap.add_argument("--bytes", type=int, default=150_000, help="一批的上限；写满就换一批，代码仓那种大工作目录一批装不下 20 条")
     ap.add_argument("--ids", type=pathlib.Path)
     args = ap.parse_args()
     wanted = set(args.ids.read_text().split()) if args.ids else None
     written = []
+    newest = {}
     for inputs_path in sorted(args.labeling.glob("*/inputs-*.jsonl")):
         world = inputs_path.name[len("inputs-"):-len(".jsonl")]
         if args.world and world not in args.world:
             continue
-        rows = [r for r in read_jsonl(inputs_path) if wanted is None or r["id"] in wanted]
-        if not rows:
-            continue
+        when = inputs_path.stat().st_mtime
+        for row in read_jsonl(inputs_path):
+            if wanted is not None and row["id"] not in wanted:
+                continue
+            known = newest.get(row["id"])
+            if known is None or known[0] < when:
+                newest[row["id"]] = (when, world, inputs_path, row)
+    for world in sorted({v[1] for v in newest.values()}):
+        picked = [v for v in newest.values() if v[1] == world]
+        inputs_path = max(picked, key=lambda v: v[0])[2]
+        rows = [v[3] for v in sorted(picked, key=lambda v: v[3]["id"])]
         described = json.loads((inputs_path.parent / f"world-{world}.json").read_text(encoding="utf-8"))
         folder = args.out / world
         folder.mkdir(parents=True, exist_ok=True)
-        for number, start in enumerate(range(0, len(rows), args.batch), 1):
-            batch = rows[start:start + args.batch]
+        for number, batch in enumerate(batches(rows, args.batch, args.bytes), 1):
             shared = shared_docs(batch)
             pages = [sample_page(row, index, shared) for index, row in enumerate(batch, 1)]
             (folder / f"batch-{number}.md").write_text(
