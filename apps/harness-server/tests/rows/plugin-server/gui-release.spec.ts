@@ -22,7 +22,7 @@ import {
   type PluginServerService,
 } from '../../../src/rows/plugin-server/service.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { inWorkspace, type Ask } from '../../self-extension/support.ts'
+import { doneJson, endedCall, inWorkspace, type Ask } from '../../self-extension/support.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
@@ -102,20 +102,7 @@ const reading = (point: string) => ({
 
 /** Asks once, then reads on while Tools answers pending; the answer the port gave. */
 async function read(ask: Ask, point: string): Promise<unknown> {
-  let said = await ask([reading(point)])
-  for (let reads = 0; reads < 20; reads += 1) {
-    let next: unknown
-    try {
-      const told = JSON.parse(said) as { state?: string; next?: unknown }
-      next = told.state === 'pending' ? told.next : undefined
-    } catch {
-      next = undefined
-    }
-    if (next === undefined) break
-    said = await ask([{ tool: 'Tools', arguments: next as Record<string, unknown> }])
-  }
-  const text = said.slice(said.indexOf('done dream__read'))
-  return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as unknown
+  return doneJson(await endedCall(ask, reading(point)), 'dream__read', '{')
 }
 
 const textOf = (who: TenantId): string => {

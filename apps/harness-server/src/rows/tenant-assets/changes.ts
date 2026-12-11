@@ -1,7 +1,7 @@
 import type { AssetChangeListener, AssetChanges } from '@omne-harness/assets-cordis-contract/cordis'
 
 export type AssetChangeFeed = AssetChanges &
-  Readonly<{ changed(tenant: string): void; close(): void }>
+  Readonly<{ changed(tenant: string): void; changedAll(): void; close(): void }>
 
 /** Listeners by tenant: a change of one tenant's assets reaches that tenant's listeners only. */
 export function createAssetChangeFeed(): AssetChangeFeed {
@@ -31,6 +31,12 @@ export function createAssetChangeFeed(): AssetChangeFeed {
     },
     changed(tenant) {
       each(listeners.get(tenant) ?? [], listener => listener.changed())
+    },
+    changedAll() {
+      each(
+        [...listeners.values()].flatMap(set => [...set]),
+        listener => listener.changed(),
+      )
     },
     close() {
       closed = true

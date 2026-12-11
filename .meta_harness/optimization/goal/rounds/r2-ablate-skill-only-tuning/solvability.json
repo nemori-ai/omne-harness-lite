@@ -1,0 +1,321 @@
+{
+  "difficulties": [
+    {
+      "id": "w01-zh-ledger",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 4,
+      "errorRate": 0.5,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "w02-zh-compress",
+      "language": "zh",
+      "wrongCount": 4,
+      "panelSize": 4,
+      "errorRate": 1,
+      "level": "L3",
+      "auditFlag": true
+    },
+    {
+      "id": "w03-zh-cli-calc",
+      "language": "zh",
+      "wrongCount": 2,
+      "panelSize": 4,
+      "errorRate": 0.5,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "w04-en-job-audit",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 4,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "w05-en-contradict",
+      "language": "en",
+      "wrongCount": 2,
+      "panelSize": 4,
+      "errorRate": 0.5,
+      "level": "L2",
+      "auditFlag": false
+    },
+    {
+      "id": "w06-en-job-deadend",
+      "language": "en",
+      "wrongCount": 0,
+      "panelSize": 4,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    },
+    {
+      "id": "w19-ko-ledger",
+      "language": "ko",
+      "wrongCount": 0,
+      "panelSize": 4,
+      "errorRate": 0,
+      "level": "L1",
+      "auditFlag": false
+    }
+  ],
+  "solvability": [
+    {
+      "language": "zh",
+      "level": "L1",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "zh",
+      "level": "L2",
+      "coverage": 2,
+      "solvedRate": 0.5,
+      "headroom": 0,
+      "discrimination": 1,
+      "ci95": {
+        "low": 0.21521606069626764,
+        "high": 0.7847839393037324
+      }
+    },
+    {
+      "language": "zh",
+      "level": "L3",
+      "coverage": 1,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 0.4898908403969213
+      }
+    },
+    {
+      "language": "en",
+      "level": "L1",
+      "coverage": 2,
+      "solvedRate": 1,
+      "headroom": 0,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0.6755924316585925,
+        "high": 1
+      }
+    },
+    {
+      "language": "en",
+      "level": "L2",
+      "coverage": 1,
+      "solvedRate": 0.5,
+      "headroom": 0,
+      "discrimination": 1,
+      "ci95": {
+        "low": 0.15003898774401983,
+        "high": 0.8499610122559802
+      }
+    },
+    {
+      "language": "en",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "fr",
+      "level": "L1",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "fr",
+      "level": "L2",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "fr",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ru",
+      "level": "L1",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ru",
+      "level": "L2",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ru",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ar",
+      "level": "L1",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ar",
+      "level": "L2",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ar",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ja",
+      "level": "L1",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ja",
+      "level": "L2",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ja",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ko",
+      "level": "L1",
+      "coverage": 1,
+      "solvedRate": 1,
+      "headroom": 0,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0.5101091596030786,
+        "high": 0.9999999999999999
+      }
+    },
+    {
+      "language": "ko",
+      "level": "L2",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    },
+    {
+      "language": "ko",
+      "level": "L3",
+      "coverage": 0,
+      "solvedRate": 0,
+      "headroom": 1,
+      "discrimination": 0,
+      "ci95": {
+        "low": 0,
+        "high": 1
+      }
+    }
+  ]
+}

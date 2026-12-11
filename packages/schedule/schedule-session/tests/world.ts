@@ -147,6 +147,8 @@ export function world() {
     changes: { changed: () => {} },
   })
   const definitions = new Set(['coding'])
+  const badWorkspaces = new Set<string>()
+  const priorNotes = new Map<string, string | null>()
   /** The DRBs a new session can select: null when it can, else why not; one not here is not readable. */
   const drbs = new Map<string, string | null>()
   const made: unknown[] = []
@@ -172,6 +174,14 @@ export function world() {
       async selectable({ drb }) {
         const answer = drbs.get(drb)
         return answer === undefined ? { kind: 'unavailable' } : { kind: 'read', value: answer }
+      },
+      async workspace({ workspace }) {
+        return {
+          kind: 'read',
+          value: badWorkspaces.has(workspace.workspaceRef)
+            ? 'invalid: workspace: not a workspace'
+            : null,
+        }
       },
       async create(input) {
         if (faults.create !== null) return faults.create
@@ -216,7 +226,7 @@ export function world() {
         const state = { status: 'settled', attendance, generation, revision, rounds, outcome }
         return { ...read, value: GoalRecordSchema.parse({ ...read.value, state, wake: null }) }
       },
-      set: ({ session, operation, by, draft }) =>
+      set: ({ session, operation, by, draft, priorContext }) =>
         goals.write(SCHEDULE, {
           session,
           operation,
@@ -224,7 +234,11 @@ export function world() {
           proposal: { kind: 'set', draft },
           words: null,
           draftedBy: 'creator',
+          ...(priorContext === undefined ? {} : { priorContext }),
         }),
+      async priorContext({ scheduleId }) {
+        return { kind: 'read', value: priorNotes.get(scheduleId) ?? null }
+      },
       command: ({ session, command }) =>
         goals.command(SCHEDULE, { session, command: { kind: command } }),
       async rules(input) {
@@ -257,6 +271,8 @@ export function world() {
     authority,
     goalSessions,
     definitions,
+    badWorkspaces,
+    priorNotes,
     drbs,
     made,
     stopped,

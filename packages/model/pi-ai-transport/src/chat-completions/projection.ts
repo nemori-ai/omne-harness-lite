@@ -305,6 +305,7 @@ function contentMessage(
   role: WireRole,
   input: ProjectionInput,
 ): Outcome<WireMessage | null, TransportFailure> {
+  const tag = message.role === 'system_reminder' ? input.record.wire.reminderTag : undefined
   const parts: WirePart[] = []
   const blocks: ProjectedPart[] = []
   for (const [index, block] of message.blocks.entries()) {
@@ -317,6 +318,12 @@ function contentMessage(
     )
     if (!('ok' in part)) return part
     if (part.ok === null) continue
+    if (tag !== undefined && block.kind === 'text') {
+      const wrapped = `<${tag}>\n${block.text}\n</${tag}>`
+      parts.push({ type: 'text', text: wrapped })
+      blocks.push({ ...block, text: wrapped })
+      continue
+    }
     parts.push(part.ok)
     blocks.push(block)
   }

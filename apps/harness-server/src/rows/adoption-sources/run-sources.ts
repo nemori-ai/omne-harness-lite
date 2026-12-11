@@ -23,6 +23,8 @@ export type RunSourcesPorts = Readonly<{
   categories(): CategoryView | undefined
   drb(): Pick<DrbServices, 'selection'> | undefined
   report(reason: string): void
+  /** Brings this process's views of the tenant up with what other processes committed, before what is current is adopted. */
+  caughtUp(tenant: string): Promise<void>
 }>
 
 type StartRun = Extract<AdoptionEvidenceCommand, { kind: 'startRun' }>

@@ -5099,8 +5099,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-minimax",
           "name": "minimax/minimax-m4",
-          "revision": "3",
-          "digest": "456debddaacf8308755b0047d80a86eb3c62045b19deeea452b321ad7c292cfe"
+          "revision": "4",
+          "digest": "89dc2974636b93eb20ec38ae5c036dfb06a6a9ce241786cdd6ab48c111d678f6"
         },
         "provider": "openrouter",
         "model": "minimax/minimax-m4",
@@ -5123,8 +5123,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-minimax",
               "name": "minimax/minimax-m4",
-              "revision": "3",
-              "digest": "456debddaacf8308755b0047d80a86eb3c62045b19deeea452b321ad7c292cfe"
+              "revision": "4",
+              "digest": "89dc2974636b93eb20ec38ae5c036dfb06a6a9ce241786cdd6ab48c111d678f6"
             },
             "limit": {
               "kind": "finite",
@@ -5132,8 +5132,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-minimax",
                 "name": "minimax/minimax-m4#evidence",
-                "revision": "3",
-                "digest": "456debddaacf8308755b0047d80a86eb3c62045b19deeea452b321ad7c292cfe"
+                "revision": "4",
+                "digest": "89dc2974636b93eb20ec38ae5c036dfb06a6a9ce241786cdd6ab48c111d678f6"
               }
             }
           }
@@ -5147,8 +5147,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-minimax",
               "name": "minimax/minimax-m4",
-              "revision": "3",
-              "digest": "456debddaacf8308755b0047d80a86eb3c62045b19deeea452b321ad7c292cfe"
+              "revision": "4",
+              "digest": "89dc2974636b93eb20ec38ae5c036dfb06a6a9ce241786cdd6ab48c111d678f6"
             },
             "limit": {
               "kind": "finite",
@@ -5156,8 +5156,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-minimax",
                 "name": "minimax/minimax-m4#evidence",
-                "revision": "3",
-                "digest": "456debddaacf8308755b0047d80a86eb3c62045b19deeea452b321ad7c292cfe"
+                "revision": "4",
+                "digest": "89dc2974636b93eb20ec38ae5c036dfb06a6a9ce241786cdd6ab48c111d678f6"
               }
             }
           }
@@ -5174,8 +5174,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-minimax",
               "name": "minimax/minimax-m4",
-              "revision": "3",
-              "digest": "456debddaacf8308755b0047d80a86eb3c62045b19deeea452b321ad7c292cfe"
+              "revision": "4",
+              "digest": "89dc2974636b93eb20ec38ae5c036dfb06a6a9ce241786cdd6ab48c111d678f6"
             },
             "limit": {
               "kind": "unknown"
@@ -5194,14 +5194,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-minimax",
       "name": "minimax/minimax-m4#representation",
-      "revision": "3",
-      "digest": "456debddaacf8308755b0047d80a86eb3c62045b19deeea452b321ad7c292cfe"
+      "revision": "4",
+      "digest": "89dc2974636b93eb20ec38ae5c036dfb06a6a9ce241786cdd6ab48c111d678f6"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-minimax",
       "name": "minimax/minimax-m4#meter",
-      "revision": "3",
-      "digest": "456debddaacf8308755b0047d80a86eb3c62045b19deeea452b321ad7c292cfe"
+      "revision": "4",
+      "digest": "89dc2974636b93eb20ec38ae5c036dfb06a6a9ce241786cdd6ab48c111d678f6"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",

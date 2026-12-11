@@ -605,4 +605,57 @@ describe('the official loop live: the person says goodbye (C503)', () => {
     await errand(front, 7, 'd1', 1)
     expect(endsAsked(front.landed)).toBe(0)
   })
+
+  it('vetoes a false preclose via judge_exchange and ratifies a genuine closing exchange below fast-path thresholds', async () => {
+    const vetoFront = await openFront(worlds, 'judge-veto', {
+      judge: () => ({
+        choice: 'ongoing_task_or_substep',
+        probabilities: {
+          ongoing_task_or_substep: 0.96,
+          hold_quote_or_aside: 0.01,
+          call_closing_complete: 0.03,
+        },
+        hangNow: 0.02,
+      }),
+    })
+    await pickedUp(vetoFront)
+    await vetoFront.double.frames(0, [
+      modelSaid(1, '你想去古镇还是海边?', 0, 800),
+      transcript(2, '那就古镇吧就这样', 1000, 1400),
+      answer(3, 'closes', 'caller', 0.89, [1000, 1400]),
+      modelSaid(4, '好。', 1500, 1700),
+      answer(5, 'lets_go', 'model', 0.95, [1500, 1700]),
+    ])
+    await vetoFront.w.until(() => vetoFront.judgedCalls.length === 1, 30_000)
+    await settle()
+    expect(endsAsked(vetoFront.landed)).toBe(0)
+    expect(phase(vetoFront)).toBe('open')
+    await errand(vetoFront, 6, 'd1', 1)
+    expect(vetoFront.staff.params('message')).toEqual([
+      { to: back(vetoFront), text: 'd1\n那就古镇吧就这样', id: 'live-d1' },
+    ])
+
+    const ratifyFront = await openFront(worlds, 'judge-ratify', {
+      judge: () => ({
+        choice: 'call_closing_complete',
+        probabilities: {
+          ongoing_task_or_substep: 0.02,
+          hold_quote_or_aside: 0.01,
+          call_closing_complete: 0.97,
+        },
+        hangNow: 0.94,
+      }),
+    })
+    await pickedUp(ratifyFront)
+    await ratifyFront.double.frames(0, [
+      modelSaid(1, '好的,已经记下了。', 0, 800),
+      transcript(2, '好嘞,先这样', 1000, 1400),
+      answer(3, 'closes', 'caller', 0.35, [1000, 1400]),
+      modelSaid(4, '嗯,祝你顺利。', 1500, 1900),
+      answer(5, 'lets_go', 'model', 0.45, [1500, 1900]),
+    ])
+    await ratifyFront.w.until(() => endsAsked(ratifyFront.landed) === 1, 30_000)
+    expect(ratifyFront.judgedCalls).toHaveLength(1)
+    expect(phase(ratifyFront)).toBe('closing')
+  })
 })

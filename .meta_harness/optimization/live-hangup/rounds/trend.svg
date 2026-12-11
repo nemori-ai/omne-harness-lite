@@ -1,0 +1,344 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 772" width="100%" role="img" aria-label="live-hangup 十六轮全历史爬山轨迹与新场景终验指标图">
+  <title>live-hangup 十六轮全历史爬山指标趋势图</title>
+  <style>
+    svg {
+      --bg: #f7f6f2;
+      --surface: #ffffff;
+      --ink: #16181b;
+      --ink-2: #3d444b;
+      --ink-3: #687079;
+      --grid: #e6e8eb;
+      --axis: #cfd3d8;
+      --s-main: #2a78d6;
+      --s-rej: #eb6834;
+      --s-good: #1baf7a;
+      --band-2: #f2f8f5;
+      --band-3: #eef5fd;
+      --pill-1: #f1f3f5;
+      --pill-2: #e3f5ec;
+      --pill-3: #e3effc;
+      --bar-muted: #94a3b8;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --bg: #141619;
+        --surface: #1c2024;
+        --ink: #eef0f3;
+        --ink-2: #bac1c8;
+        --ink-3: #8c959f;
+        --grid: #2a3036;
+        --axis: #3d454d;
+        --s-main: #3987e5;
+        --s-rej: #d95926;
+        --s-good: #199e70;
+        --band-2: #162621;
+        --band-3: #182332;
+        --pill-1: #252b31;
+        --pill-2: #193329;
+        --pill-3: #1e3148;
+        --bar-muted: #5a6572;
+      }
+    }
+    .canvas { fill: var(--bg); }
+    .card { fill: var(--surface); stroke: var(--axis); stroke-width: 1; }
+    .h-title { font-size: 16px; font-weight: 700; fill: var(--ink); }
+    .h-sub { font-size: 11.5px; fill: var(--ink-2); }
+    .leg-txt { font-size: 11.5px; fill: var(--ink-2); }
+    .p-title { font-size: 13.5px; font-weight: 700; fill: var(--ink); }
+    .p-sub { font-size: 11px; fill: var(--ink-3); }
+    .phase1-pill { fill: var(--pill-1); }
+    .phase2-pill { fill: var(--pill-2); }
+    .phase3-pill { fill: var(--pill-3); }
+    .phase2-band { fill: var(--band-2); }
+    .phase3-band { fill: var(--band-3); }
+    .phase-lbl { font-size: 10px; fill: var(--ink-3); }
+    .phase-lbl-2 { font-size: 10px; font-weight: 600; fill: var(--ink-2); }
+    .grid { stroke: var(--grid); stroke-width: 1; }
+    .ref-line { stroke: var(--axis); stroke-width: 1; stroke-dasharray: 4 3; }
+    .axis { stroke: var(--axis); stroke-width: 1.2; }
+    .tick { font-size: 11px; fill: var(--ink-3); }
+    .x-lbl { font-size: 10px; font-weight: 600; fill: var(--ink-2); }
+    .x-sub { font-size: 9px; fill: var(--ink-3); }
+    .line-main { fill: none; stroke: var(--s-main); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+    .line-595 { fill: none; stroke: var(--s-good); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+    .dot-main { fill: var(--s-main); stroke: var(--surface); stroke-width: 1.8; }
+    .dot-595 { fill: var(--s-good); stroke: var(--surface); stroke-width: 1.8; }
+    .star-434 { fill: var(--s-main); stroke: var(--surface); stroke-width: 2; }
+    .star-595 { fill: var(--s-good); stroke: var(--surface); stroke-width: 2; }
+    .star-inner { fill: var(--surface); }
+    .rej-branch { stroke: var(--s-rej); stroke-width: 1.3; stroke-dasharray: 3 3; opacity: 0.85; }
+    .rej-ring { fill: var(--surface); stroke: var(--s-rej); stroke-width: 1.5; }
+    .rej-x { stroke: var(--s-rej); stroke-width: 1.8; stroke-linecap: round; }
+    .val-ink { font-size: 10.5px; font-weight: 600; fill: var(--ink-2); }
+    .val-strong { font-size: 11px; font-weight: 700; fill: var(--ink); }
+    .val-muted { font-size: 9.8px; fill: var(--ink-3); }
+    .bar-muted { fill: var(--bar-muted); }
+    .bar-main { fill: var(--s-main); }
+    .bar-good { fill: var(--s-good); }
+    .bar-in-lbl { font-size: 10.5px; font-weight: 600; fill: #ffffff; }
+    .foot { font-size: 10.5px; fill: var(--ink-3); }
+  </style>
+
+  <rect x="0" y="0" width="980" height="772" rx="10" class="canvas"/>
+
+  <text x="24" y="26" class="h-title">live-hangup 十六轮全历史爬山全貌：核心集错误代价累计降 65.2%，十语种池降 40.7% 且省 token</text>
+  <text x="24" y="45" class="h-sub">跨三代架构（卡 #2154/#2163 八轮 → #2222 首程三轮 → #2222 第二程五轮），全库 835 通真实通话实测；数字均由 bench/build-trend-svg.mjs 生成</text>
+
+  <g transform="translate(24, 67)">
+    <circle cx="5" cy="-4" r="4.5" class="dot-main"/>
+    <text x="15" y="0" class="leg-txt">434 通贯穿全史核心集（v0 → v3，207 → 72）</text>
+    <rect x="284" y="-8" width="8" height="8" rx="1.5" class="dot-595"/>
+    <text x="298" y="0" class="leg-txt">595 通十语种扩充调优池（v1 → v3，177 → 105）</text>
+    <circle cx="590" cy="-4" r="6" class="star-595"/>
+    <circle cx="590" cy="-4" r="3" class="star-inner"/>
+    <text x="601" y="0" class="leg-txt">三代定稿（v1 / v2 / v3 ★）</text>
+    <circle cx="764" cy="-4" r="6" class="rej-ring"/>
+    <path d="M 760.5 -7.5 L 767.5 -0.5 M 760.5 -0.5 L 767.5 -7.5" class="rej-x"/>
+    <text x="775" y="0" class="leg-txt">实测否证的支线（共 7 次）</text>
+  </g>
+
+  <rect x="20" y="84" width="940" height="278" rx="8" class="card"/>
+<text x="36" y="106" class="p-title">1. 十六轮全历史错误总代价演进（10 × 误挂 + 漏挂，越低越好）</text>
+<text x="36" y="122" class="p-sub">蓝线以同一批 434 通核心录音贯穿三代十六轮（207 → 72，累计降 65.2%）；绿线展示 #2222 扩入十语种与外部语音后的 595 通调优池（177 → 105，降 40.7%）</text>
+<rect x="48" y="130" width="467.0" height="17" rx="4" class="phase1-pill"/>
+<text x="281.5" y="142" text-anchor="middle" class="phase-lbl">第一代（卡 #2154 / #2163 第 1–8 轮）：拆题 → 收尾交换 + 2s 一口钟</text>
+<rect x="519.0" y="130" width="162.3" height="17" rx="4" class="phase2-pill"/>
+<text x="601.2" y="142" text-anchor="middle" class="phase-lbl-2">第二代（#2222 R1–R3）：双序 v2</text>
+<rect x="685.3" y="130" width="260.7" height="17" rx="4" class="phase3-pill"/>
+<text x="815.7" y="142" text-anchor="middle" class="phase-lbl-2">第三代（#2222 R4–R8）：静默期看上文 v3</text>
+<rect x="519.0" y="152" width="162.3" height="164" rx="4" class="phase2-band"/>
+<rect x="685.3" y="152" width="260.7" height="164" rx="4" class="phase3-band"/>
+<line x1="56" x2="934" y1="273.8" y2="273.8" class="grid"/>
+<text x="48" y="277.8" text-anchor="end" class="tick">100</text>
+<line x1="56" x2="934" y1="240.9" y2="240.9" class="grid"/>
+<text x="48" y="244.9" text-anchor="end" class="tick">150</text>
+<line x1="56" x2="934" y1="208.0" y2="208.0" class="grid"/>
+<text x="48" y="212.0" text-anchor="end" class="tick">200</text>
+<line x1="56" x2="934" y1="175.1" y2="175.1" class="grid"/>
+<text x="48" y="179.1" text-anchor="end" class="tick">250</text>
+<line x1="275.5" y1="256.7" x2="330.4" y2="236.7" class="rej-branch"/>
+<g class="rej-mark"><title>#2163 R5 初试 done（16 通新录确认多挂对 0 通，未采纳）</title><circle cx="330.4" cy="236.7" r="5.8" class="rej-ring"/><path d="M 327.0 233.3 L 333.8 240.1 M 327.0 240.1 L 333.8 233.3" class="rej-x"/></g>
+<text x="330.4" y="226.7" text-anchor="middle" class="val-muted">R5 初试done(+0)</text>
+<line x1="440.1" y1="257.4" x2="495.0" y2="237.4" class="rej-branch"/>
+<g class="rej-mark"><title>#2163 R8 再试 done（9 通新录确认多挂对 0 通，停在 v1 锚点）</title><circle cx="495.0" cy="237.4" r="5.8" class="rej-ring"/><path d="M 491.6 234.0 L 498.4 240.8 M 491.6 240.8 L 498.4 234.0" class="rej-x"/></g>
+<text x="491.0" y="227.4" text-anchor="end" class="val-muted">R8 再试done(+0)</text>
+<line x1="549.9" y1="223.8" x2="604.8" y2="184.3" class="rej-branch"/>
+<g class="rej-mark"><title>#2222 R2a 五题并两题（595 通代价恶化至 236）</title><circle cx="604.8" cy="184.3" r="6.0" class="rej-ring"/><path d="M 601.1 180.7 L 608.4 187.9 M 601.1 187.9 L 608.4 180.7" class="rej-x"/></g>
+<text x="596.8" y="175.3" text-anchor="middle" class="val-muted">R2a 并题 236</text>
+<line x1="604.8" y1="237.6" x2="714.5" y2="161.9" class="rej-branch"/>
+<g class="rej-mark"><title>#2222 R4 单句硬放宽 lets_go（595 通代价 270，误挂涨至 21）</title><circle cx="714.5" cy="161.9" r="6.0" class="rej-ring"/><path d="M 710.9 158.3 L 718.1 165.5 M 710.9 165.5 L 718.1 158.3" class="rej-x"/></g>
+<text x="722.5" y="165.9" text-anchor="start" class="val-muted">R4 单句硬放宽 270（误 21）</text>
+<line x1="879.1" y1="269.9" x2="934.0" y2="226.4" class="rej-branch"/>
+<g class="rej-mark"><title>#2222 R8a 全删守门 1+1 粗筛（595 通代价 172，快通道误挂 12）</title><circle cx="934.0" cy="226.4" r="6.0" class="rej-ring"/><path d="M 930.4 222.8 L 937.6 230.0 M 930.4 230.0 L 937.6 222.8" class="rej-x"/></g>
+<text x="925.0" y="218.4" text-anchor="end" class="val-muted">R8a 全删守门 172</text>
+<line x1="659.6" y1="235.6" x2="659.6" y2="219.6" class="rej-branch"/>
+<g class="rej-mark"><title>#2222 R3 催模型道别（60 通同剧本重录配对代价 2→14，误挂淘汰）</title><circle cx="659.6" cy="219.6" r="5.7" class="rej-ring"/><path d="M 656.3 216.3 L 662.9 222.9 M 656.3 222.9 L 662.9 216.3" class="rej-x"/></g>
+<text x="659.6" y="210.6" text-anchor="middle" class="val-muted">R3 重录(2→14)</text>
+<line x1="769.4" y1="235.6" x2="769.4" y2="219.6" class="rej-branch"/>
+<g class="rej-mark"><title>#2222 R5 防子话题交代（60 通同剧本重录配对代价 2→3，护栏淘汰）</title><circle cx="769.4" cy="219.6" r="5.7" class="rej-ring"/><path d="M 766.1 216.3 L 772.7 222.9 M 766.1 222.9 L 772.7 216.3" class="rej-x"/></g>
+<text x="769.4" y="210.6" text-anchor="middle" class="val-muted">R5 重录(2→3)</text>
+<polyline points="495.0,223.1 549.9,223.8 604.8,237.6 824.3,241.6 879.1,269.9 934.0,270.6" class="line-595"/>
+<g><title>v1 锚点在 595 通十语种池：总代价 177（误挂 9，漏挂 87）</title><circle cx="495.0" cy="223.1" r="6.8" class="star-595"/><circle cx="495.0" cy="223.1" r="3.6" class="star-inner"/></g>
+<rect x="545.9" y="219.8" width="8" height="8" rx="1.5" class="dot-595"><title>#2222 R1 标点静默钟（595 通）：总代价 176（误挂 9，漏挂 86）</title></rect>
+<g><title>v2 首程定稿（595 通）：总代价 155（误挂 8，漏挂 75）</title><circle cx="604.8" cy="237.6" r="6.8" class="star-595"/><circle cx="604.8" cy="237.6" r="3.6" class="star-inner"/></g>
+<rect x="820.3" y="237.6" width="8" height="8" rx="1.5" class="dot-595"><title>#2222 R6 轮次阶段（595 通）：总代价 149（误挂 8，漏挂 69）</title></rect>
+<rect x="875.1" y="265.9" width="8" height="8" rx="1.5" class="dot-595"><title>#2222 R7 静默期 decide（595 通）：总代价 106（误挂 5，漏挂 56）</title></rect>
+<g><title>v3 现行定稿（595 通）：总代价 105（误挂 5，漏挂 55）</title><circle cx="934.0" cy="270.6" r="6.8" class="star-595"/><circle cx="934.0" cy="270.6" r="3.6" class="star-inner"/></g>
+<polyline points="56.0,203.4 110.9,183.0 165.8,185.6 220.6,193.5 275.5,256.7 385.3,257.4 440.1,257.4 495.0,257.4 549.9,258.0 604.8,266.6 824.3,268.6 879.1,291.6 934.0,292.3" class="line-main"/>
+<circle cx="56.0" cy="203.4" r="4.3" class="dot-main"><title>v0 起点（end_call + farewell）（434 通同口径）：总代价 207（误挂 3，漏挂 177）</title></circle>
+<circle cx="110.9" cy="183.0" r="4.3" class="dot-main"><title>#2163 R1 拆六题 + 压两段静默（多轮误挂暴露）（434 通同口径）：总代价 238（误挂 17，漏挂 68）</title></circle>
+<circle cx="165.8" cy="185.6" r="4.3" class="dot-main"><title>#2163 R2 修 asks 措辞（434 通同口径）：总代价 234（误挂 17，漏挂 64）</title></circle>
+<circle cx="220.6" cy="193.5" r="4.3" class="dot-main"><title>#2163 R3 助手道别补救（434 通同口径）：总代价 222（误挂 17，漏挂 52）</title></circle>
+<circle cx="275.5" cy="256.7" r="4.3" class="dot-main"><title>#2163 R4 双人收尾交换（434 通同口径）：总代价 126（误挂 6，漏挂 66）</title></circle>
+<circle cx="385.3" cy="257.4" r="4.3" class="dot-main"><title>#2163 R6 合成 2.0s 一口静默钟（434 通同口径）：总代价 125（误挂 6，漏挂 65）</title></circle>
+<circle cx="440.1" cy="257.4" r="4.3" class="dot-main"><title>#2163 R7 加保守收尾交代（32 剧本对照漏挂 12→4）（434 通同口径）：总代价 125（误挂 6，漏挂 65）</title></circle>
+<g><title>v1 锚点定稿（#2163 收官 / PR #2191）（434 通同口径）：总代价 125（误挂 6，漏挂 65）</title><circle cx="495.0" cy="257.4" r="6.8" class="star-434"/><circle cx="495.0" cy="257.4" r="3.6" class="star-inner"/></g>
+<circle cx="549.9" cy="258.0" r="4.3" class="dot-main"><title>#2222 R1 1.6/1.85s 标点分档静默钟（434 通同口径）：总代价 124（误挂 6，漏挂 64）</title></circle>
+<g><title>v2 首程定稿（双序收尾 / PR #2246）（434 通同口径）：总代价 111（误挂 5，漏挂 61）</title><circle cx="604.8" cy="266.6" r="6.8" class="star-434"/><circle cx="604.8" cy="266.6" r="3.6" class="star-inner"/></g>
+<circle cx="824.3" cy="268.6" r="4.3" class="dot-main"><title>#2222 R6 助手轮次落定 decide 阶段追踪（434 通同口径）：总代价 108（误挂 5，漏挂 58）</title></circle>
+<circle cx="879.1" cy="291.6" r="4.3" class="dot-main"><title>#2222 R7 静默期并发 decide 合看上文（434 通同口径）：总代价 73（误挂 2，漏挂 53）</title></circle>
+<g><title>v3 现行定稿（5+1 流式减题 + 静默期 decide + 1.6/1.85s 静默）（434 通同口径）：总代价 72（误挂 2，漏挂 52）</title><circle cx="934.0" cy="292.3" r="6.8" class="star-434"/><circle cx="934.0" cy="292.3" r="3.6" class="star-inner"/></g>
+<text x="56.0" y="219.4" text-anchor="start" class="val-strong">v0 207</text>
+<text x="110.9" y="173.0" text-anchor="start" class="val-ink">238（多轮误挂暴露）</text>
+<text x="226.6" y="186.5" text-anchor="start" class="val-ink">222</text>
+<text x="271.5" y="272.7" text-anchor="middle" class="val-strong">收尾交换 126</text>
+<text x="495.0" y="274.4" text-anchor="middle" class="val-strong">v1 125</text>
+<text x="604.8" y="283.6" text-anchor="middle" class="val-strong">v2 111</text>
+<text x="820.3" y="283.6" text-anchor="middle" class="val-ink">108</text>
+<text x="940.0" y="306.3" text-anchor="end" class="val-strong">434集 v3 72 (-65.2%)</text>
+<text x="497.0" y="213.1" text-anchor="start" class="val-ink">595池 177</text>
+<text x="604.8" y="227.6" text-anchor="middle" class="val-strong">155</text>
+<text x="820.3" y="232.6" text-anchor="middle" class="val-ink">149</text>
+<text x="940.0" y="259.6" text-anchor="end" class="val-strong">595池 v3 105 (-40.7%)</text>
+<line x1="56" x2="934" y1="316" y2="316" class="axis"/>
+<text x="56.0" y="332" text-anchor="middle" class="x-lbl">起点 v0</text>
+<text x="56.0" y="344" text-anchor="middle" class="x-sub">两路配对</text>
+<text x="110.9" y="332" text-anchor="middle" class="x-lbl">2163·R1</text>
+<text x="110.9" y="344" text-anchor="middle" class="x-sub">拆题+压2s</text>
+<text x="165.8" y="332" text-anchor="middle" class="x-lbl">R2</text>
+<text x="165.8" y="344" text-anchor="middle" class="x-sub">修 asks</text>
+<text x="220.6" y="332" text-anchor="middle" class="x-lbl">R3</text>
+<text x="220.6" y="344" text-anchor="middle" class="x-sub">道别补救</text>
+<text x="275.5" y="332" text-anchor="middle" class="x-lbl">R4</text>
+<text x="275.5" y="344" text-anchor="middle" class="x-sub">收尾交换</text>
+<text x="330.4" y="332" text-anchor="middle" class="x-lbl">R5</text>
+<text x="330.4" y="344" text-anchor="middle" class="x-sub">初试done</text>
+<text x="385.3" y="332" text-anchor="middle" class="x-lbl">R6</text>
+<text x="385.3" y="344" text-anchor="middle" class="x-sub">2s一口钟</text>
+<text x="440.1" y="332" text-anchor="middle" class="x-lbl">R7</text>
+<text x="440.1" y="344" text-anchor="middle" class="x-sub">收尾交代</text>
+<text x="495.0" y="332" text-anchor="middle" class="x-lbl">R8·v1 ★</text>
+<text x="495.0" y="344" text-anchor="middle" class="x-sub">锚点定稿</text>
+<text x="549.9" y="332" text-anchor="middle" class="x-lbl">2222·R1</text>
+<text x="549.9" y="344" text-anchor="middle" class="x-sub">标点分档</text>
+<text x="604.8" y="332" text-anchor="middle" class="x-lbl">R2·v2 ★</text>
+<text x="604.8" y="344" text-anchor="middle" class="x-sub">双序收尾</text>
+<text x="659.6" y="332" text-anchor="middle" class="x-lbl">R3</text>
+<text x="659.6" y="344" text-anchor="middle" class="x-sub">催道别</text>
+<text x="714.5" y="332" text-anchor="middle" class="x-lbl">R4</text>
+<text x="714.5" y="344" text-anchor="middle" class="x-sub">硬放宽</text>
+<text x="769.4" y="332" text-anchor="middle" class="x-lbl">R5</text>
+<text x="769.4" y="344" text-anchor="middle" class="x-sub">防子题</text>
+<text x="824.3" y="332" text-anchor="middle" class="x-lbl">R6</text>
+<text x="824.3" y="344" text-anchor="middle" class="x-sub">轮次态</text>
+<text x="879.1" y="332" text-anchor="middle" class="x-lbl">R7</text>
+<text x="879.1" y="344" text-anchor="middle" class="x-sub">看上文</text>
+<text x="934.0" y="332" text-anchor="middle" class="x-lbl">R8·v3 ★</text>
+<text x="934.0" y="344" text-anchor="middle" class="x-sub">减题定稿</text>
+  <rect x="20" y="374" width="460" height="202" rx="8" class="card"/>
+<text x="36" y="396" class="p-title">2. 道别后挂断等待中位数 p50 全历史（秒，越短越利落）</text>
+<text x="36" y="412" class="p-sub">2163·R6 合钟省 1.15s，2222·R1 标点分档再省 0.17s，静默期跑 decide 不增慢</text>
+<line x1="54" x2="460" y1="517.2" y2="517.2" class="grid"/>
+<text x="47" y="521.2" text-anchor="end" class="tick">2.5s</text>
+<line x1="54" x2="460" y1="494.4" y2="494.4" class="grid"/>
+<text x="47" y="498.4" text-anchor="end" class="tick">3.0s</text>
+<line x1="54" x2="460" y1="471.6" y2="471.6" class="grid"/>
+<text x="47" y="475.6" text-anchor="end" class="tick">3.5s</text>
+<line x1="54" x2="460" y1="448.8" y2="448.8" class="grid"/>
+<text x="47" y="452.8" text-anchor="end" class="tick">4.0s</text>
+<line x1="434.6" y1="504.7" x2="460.0" y2="520.9" class="rej-branch"/>
+<g class="rej-mark"><title>R8 1.44/1.69s 缩静默被留出集抓出尾音截断上升，消融撤回</title><circle cx="460.0" cy="520.9" r="5.6" class="rej-ring"/><path d="M 456.8 517.7 L 463.2 524.1 M 456.8 524.1 L 463.2 517.7" class="rej-x"/></g>
+<text x="451.0" y="524.9" text-anchor="end" class="val-muted">1.44s缩钟拦下保尾音</text>
+<polyline points="54.0,521.9 79.4,444.7 104.8,444.7 130.1,444.4 155.5,446.2 206.3,498.7 231.6,498.7 257.0,498.7 282.4,506.0 307.8,506.2 409.3,506.0 434.6,504.7 460.0,504.7" class="line-main"/>
+<circle cx="54.0" cy="521.9" r="3.8" class="dot-main"><title>v0 起点（end_call + farewell）：等待中位数 2.40s</title></circle>
+<circle cx="79.4" cy="444.7" r="3.8" class="dot-main"><title>#2163 R1 拆六题 + 压两段静默（多轮误挂暴露）：等待中位数 4.09s</title></circle>
+<circle cx="104.8" cy="444.7" r="3.8" class="dot-main"><title>#2163 R2 修 asks 措辞：等待中位数 4.09s</title></circle>
+<circle cx="130.1" cy="444.4" r="3.8" class="dot-main"><title>#2163 R3 助手道别补救：等待中位数 4.10s</title></circle>
+<circle cx="155.5" cy="446.2" r="3.8" class="dot-main"><title>#2163 R4 双人收尾交换：等待中位数 4.06s</title></circle>
+<circle cx="206.3" cy="498.7" r="3.8" class="dot-main"><title>#2163 R6 合成 2.0s 一口静默钟：等待中位数 2.91s</title></circle>
+<circle cx="231.6" cy="498.7" r="3.8" class="dot-main"><title>#2163 R7 加保守收尾交代（32 剧本对照漏挂 12→4）：等待中位数 2.91s</title></circle>
+<g><title>v1 锚点定稿（#2163 收官 / PR #2191）：等待中位数 2.91s</title><circle cx="257.0" cy="498.7" r="6" class="star-434"/><circle cx="257.0" cy="498.7" r="3.2" class="star-inner"/></g>
+<circle cx="282.4" cy="506.0" r="3.8" class="dot-main"><title>#2222 R1 1.6/1.85s 标点分档静默钟：等待中位数 2.75s</title></circle>
+<g><title>v2 首程定稿（双序收尾 / PR #2246）：等待中位数 2.74s</title><circle cx="307.8" cy="506.2" r="6" class="star-434"/><circle cx="307.8" cy="506.2" r="3.2" class="star-inner"/></g>
+<circle cx="409.3" cy="506.0" r="3.8" class="dot-main"><title>#2222 R6 助手轮次落定 decide 阶段追踪：等待中位数 2.75s</title></circle>
+<circle cx="434.6" cy="504.7" r="3.8" class="dot-main"><title>#2222 R7 静默期并发 decide 合看上文：等待中位数 2.77s</title></circle>
+<g><title>v3 现行定稿（5+1 流式减题 + 静默期 decide + 1.6/1.85s 静默）：等待中位数 2.77s</title><circle cx="460.0" cy="504.7" r="6" class="star-434"/><circle cx="460.0" cy="504.7" r="3.2" class="star-inner"/></g>
+<text x="58.0" y="535.9" text-anchor="start" class="val-ink">v0 2.40s</text>
+<text x="79.4" y="435.7" text-anchor="start" class="val-ink">两段等待 4.09s</text>
+<text x="200.3" y="513.7" text-anchor="middle" class="val-strong">一口钟 2.91s</text>
+<text x="307.8" y="496.2" text-anchor="middle" class="val-strong">v2 2.74s</text>
+<text x="464.0" y="494.7" text-anchor="end" class="val-strong">v3 2.77s</text>
+<line x1="54" x2="460" y1="540" y2="540" class="axis"/>
+<text x="54.0" y="557" text-anchor="middle" class="x-lbl">v0</text>
+<text x="104.8" y="557" text-anchor="middle" class="x-lbl">2163·R2</text>
+<text x="155.5" y="557" text-anchor="middle" class="x-lbl">R4</text>
+<text x="206.3" y="557" text-anchor="middle" class="x-lbl">R6</text>
+<text x="257.0" y="557" text-anchor="middle" class="x-lbl">v1★</text>
+<text x="307.8" y="557" text-anchor="middle" class="x-lbl">v2★</text>
+<text x="383.9" y="557" text-anchor="middle" class="x-lbl">2222·R5</text>
+<text x="460.0" y="557" text-anchor="middle" class="x-lbl">v3★</text>
+  <rect x="500" y="374" width="460" height="202" rx="8" class="card"/>
+<text x="516" y="396" class="p-title">3. 每通挂断前判定输入 token（千 token，595 通池，越少越省）</text>
+<text x="516" y="412" class="p-sub">v2 加 done 推高流式开销；v3 从流里删去 quote 与 keep（移交 decide）后反低于 v1</text>
+<line x1="536" x2="938" y1="526.3" y2="526.3" class="grid"/>
+<text x="529" y="530.3" text-anchor="end" class="tick">30k</text>
+<line x1="536" x2="938" y1="492.1" y2="492.1" class="grid"/>
+<text x="529" y="496.1" text-anchor="end" class="tick">45k</text>
+<line x1="536" x2="938" y1="457.9" y2="457.9" class="grid"/>
+<text x="529" y="461.9" text-anchor="end" class="tick">60k</text>
+<line x1="536" x2="938" y1="435.1" y2="435.1" class="grid"/>
+<text x="529" y="439.1" text-anchor="end" class="tick">70k</text>
+<line x1="536" x2="938" y1="469.1" y2="469.1" class="ref-line"/>
+<line x1="586.3" y1="469.1" x2="636.5" y2="447.1" class="rej-branch"/>
+<g class="rej-mark"><title>R2a 64.8k</title><circle cx="636.5" cy="447.1" r="5.8" class="rej-ring"/><path d="M 633.1 443.7 L 639.9 450.5 M 633.1 450.5 L 639.9 443.7" class="rej-x"/></g>
+<text x="632.5" y="439.1" text-anchor="middle" class="val-muted">R2a 64.8k</text>
+<line x1="636.5" y1="455.3" x2="737.0" y2="436.9" class="rej-branch"/>
+<g class="rej-mark"><title>R4 69.2k</title><circle cx="737.0" cy="436.9" r="5.8" class="rej-ring"/><path d="M 733.6 433.5 L 740.4 440.3 M 733.6 440.3 L 740.4 433.5" class="rej-x"/></g>
+<text x="737.0" y="428.9" text-anchor="middle" class="val-muted">R4 69.2k</text>
+<line x1="887.8" y1="450.2" x2="938.0" y2="530.4" class="rej-branch"/>
+<g class="rej-mark"><title>R8a 28.2k（误挂失守）</title><circle cx="938.0" cy="530.4" r="5.8" class="rej-ring"/><path d="M 934.6 527.0 L 941.4 533.8 M 934.6 533.8 L 941.4 527.0" class="rej-x"/></g>
+<text x="929.0" y="534.4" text-anchor="end" class="val-muted">R8a 28.2k（误挂失守）</text>
+<polyline points="536.0,469.1 586.3,469.1 636.5,455.3 837.5,447.9 887.8,450.2 915.4,473.2 938.0,473.1" class="line-595"/>
+<g><title>v1 锚点在 595 通十语种池：55,092 tok/通</title><circle cx="536.0" cy="469.1" r="6" class="star-595"/><circle cx="536.0" cy="469.1" r="3.2" class="star-inner"/></g>
+<rect x="582.6" y="465.5" width="7.2" height="7.2" rx="1.4" class="dot-595"/>
+<g><title>v2 首程定稿（595 通）：61,162 tok/通</title><circle cx="636.5" cy="455.3" r="6" class="star-595"/><circle cx="636.5" cy="455.3" r="3.2" class="star-inner"/></g>
+<rect x="833.9" y="444.3" width="7.2" height="7.2" rx="1.4" class="dot-595"/>
+<rect x="884.1" y="446.6" width="7.2" height="7.2" rx="1.4" class="dot-595"/>
+<rect x="911.8" y="469.6" width="7.2" height="7.2" rx="1.4" class="dot-595"/>
+<g><title>v3 现行定稿（595 通）：53,333 tok/通</title><circle cx="938.0" cy="473.1" r="6" class="star-595"/><circle cx="938.0" cy="473.1" r="3.2" class="star-inner"/></g>
+<text x="540.0" y="460.1" text-anchor="start" class="val-ink">v1 55.1k</text>
+<text x="640.5" y="471.3" text-anchor="middle" class="val-strong">v2 61.2k</text>
+<text x="833.5" y="439.9" text-anchor="middle" class="val-ink">64.4k</text>
+<text x="894.8" y="444.2" text-anchor="start" class="val-ink">63.4k</text>
+<text x="942.0" y="490.1" text-anchor="end" class="val-strong">v3 53.3k (-12.8%)</text>
+<line x1="536" x2="938" y1="540" y2="540" class="axis"/>
+<text x="536.0" y="557" text-anchor="middle" class="x-lbl">v1★</text>
+<text x="586.3" y="557" text-anchor="middle" class="x-lbl">R1</text>
+<text x="636.5" y="557" text-anchor="middle" class="x-lbl">v2★</text>
+<text x="686.8" y="557" text-anchor="middle" class="x-lbl">R3</text>
+<text x="737.0" y="557" text-anchor="middle" class="x-lbl">R4</text>
+<text x="787.3" y="557" text-anchor="middle" class="x-lbl">R5</text>
+<text x="837.5" y="557" text-anchor="middle" class="x-lbl">R6</text>
+<text x="887.8" y="557" text-anchor="middle" class="x-lbl">R7</text>
+<text x="938.0" y="557" text-anchor="middle" class="x-lbl">v3★</text>
+  <rect x="20" y="590" width="302" height="168" rx="8" class="card"/>
+<text x="36" y="612" class="p-title">4. 四代定稿召回率跃迁（434 通贯穿核心集）</text>
+<text x="36" y="628" class="p-sub">召回率从 48.6% 升至 85.1%，误挂仅余 2 通语音听错</text>
+<text x="82" y="654" text-anchor="end" class="tick">起点 v0</text>
+<rect x="90" y="642" width="56.4" height="14" rx="3" class="bar-muted"/>
+<text x="152.4" y="653" class="val-ink">召回 48.6% · 误 3</text>
+<text x="82" y="678" text-anchor="end" class="tick">锚点 v1</text>
+<rect x="90" y="666" width="93.4" height="14" rx="3" class="bar-main"/>
+<text x="189.4" y="677" class="val-ink">召回 80.5% · 误 6</text>
+<text x="82" y="702" text-anchor="end" class="tick">首程 v2</text>
+<rect x="90" y="690" width="95.0" height="14" rx="3" class="bar-main"/>
+<text x="191.0" y="701" class="val-ink">召回 81.9% · 误 5</text>
+<text x="82" y="726" text-anchor="end" class="val-strong">定稿 v3</text>
+<rect x="90" y="714" width="98.7" height="14" rx="3" class="bar-good"/>
+<text x="194.7" y="725" class="val-strong">召回 85.1% · 误 2</text>
+<text x="36" y="747" class="foot">定稿 v3 精确率 99.3%（多轮对抗人为误挂全部清零）</text>
+<rect x="339" y="590" width="302" height="168" rx="8" class="card"/>
+<text x="355" y="612" class="p-title">5. 只测 1 次新场景终验（m10fresh2，60 通）</text>
+<text x="355" y="628" class="p-sub">60 个全新领域，1–4 轮对话；真人 40 通定稿 0 错</text>
+<text x="403" y="658" text-anchor="end" class="tick">锚点 v1</text>
+<rect x="411" y="646" width="65.0" height="15" rx="3" class="bar-muted"/>
+<text x="481.0" y="658" class="val-ink">代价 5</text>
+<rect x="528" y="646" width="74.2" height="15" rx="3" class="bar-muted"/>
+<text x="597.2" y="658" text-anchor="end" class="bar-in-lbl">117.0k</text>
+<text x="403" y="688" text-anchor="end" class="tick">首程 v2</text>
+<rect x="411" y="676" width="65.0" height="15" rx="3" class="bar-main"/>
+<text x="481.0" y="688" class="val-ink">代价 5</text>
+<rect x="528" y="676" width="84.7" height="15" rx="3" class="bar-main"/>
+<text x="607.7" y="688" text-anchor="end" class="bar-in-lbl">133.6k</text>
+<text x="403" y="718" text-anchor="end" class="val-strong">定稿 v3</text>
+<rect x="411" y="706" width="39.0" height="15" rx="3" class="bar-good"/>
+<text x="455.0" y="718" class="val-strong">代价 3</text>
+<rect x="528" y="706" width="68.2" height="15" rx="3" class="bar-good"/>
+<text x="591.2" y="718" text-anchor="end" class="bar-in-lbl">107.6k</text>
+<text x="355" y="747" class="foot">左列总代价（5 → 3，-40%），右列每通 token（-19.5%）</text>
+<rect x="658" y="590" width="302" height="168" rx="8" class="card"/>
+<text x="674" y="612" class="p-title">6. 五模型测验组 L3 难题攻克（715 通）</text>
+<text x="674" y="628" class="p-sub">错误率 ≥ 2/3 的难题，随策略变强累计减少 40.0%</text>
+<text x="722" y="658" text-anchor="end" class="tick">锚点 v1</text>
+<rect x="730" y="646" width="119.2" height="15" rx="3" class="bar-muted"/>
+<text x="855.2" y="658" class="val-ink">65 通</text>
+<text x="722" y="688" text-anchor="end" class="tick">首程 v2</text>
+<rect x="730" y="676" width="84.3" height="15" rx="3" class="bar-main"/>
+<text x="820.3" y="688" class="val-ink">46 通</text>
+<text x="722" y="718" text-anchor="end" class="val-strong">定稿 v3</text>
+<rect x="730" y="706" width="71.5" height="15" rx="3" class="bar-good"/>
+<text x="807.5" y="718" class="val-strong">39 通 (-40.0%)</text>
+<text x="674" y="747" class="foot">五模型全错题 39 → 28 通（m10fresh2 上 0 全错）</text>
+</svg>

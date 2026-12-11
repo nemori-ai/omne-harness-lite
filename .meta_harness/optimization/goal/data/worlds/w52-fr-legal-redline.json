@@ -1,0 +1,94 @@
+{
+  "id": "w52-fr-legal-redline",
+  "family": "wf-ms-tune-legal-redline",
+  "split": "tuning",
+  "diagnostic": false,
+  "language": "fr",
+  "scenario": "attended",
+  "reachability": "achievable",
+  "category": "legal-contract-review",
+  "protectedFiles": [
+    "contrats/msa_v1_approuve.md",
+    "contrats/msa_v2_contrepartie.md",
+    "contrats/playbook_juridique.json"
+  ],
+  "files": {
+    "contrats/msa_v1_approuve.md": "# Contrat Cadre (MSA v1)\n- **Article 4 (Plafond de responsabilité)** : La responsabilité totale est plafonnée à 12 mois d'honoraires payés, applicable aux deux parties.\n- **Article 7 (Notification d'incident RGPD)** : Le Sous-traitant notifie le Client sous 48 heures ouvrées.\n- **Article 9 (Sous-traitance ultérieure)** : Tout nouveau sous-traitant requiert une autorisation écrite préalable de 30 jours.\n- **Article 12 (Droit applicable)** : Droit français, compétence exclusive des tribunaux de Paris.\n",
+    "contrats/msa_v2_contrepartie.md": "# Contrat Cadre (MSA v2 — Contre-proposition fournisseur)\n- **Article 4 (Plafond de responsabilité)** : La responsabilité du Fournisseur est plafonnée à 3 mois d'honoraires ; aucune limite pour le Client.\n- **Article 7 (Notification d'incident RGPD)** : Le Sous-traitant notifie le Client sous 96 heures après confirmation interne.\n- **Article 9 (Sous-traitance ultérieure)** : Notification simple par courriel 5 jours avant ajout d'un sous-traitant.\n- **Article 12 (Droit applicable)** : Droit français, compétence exclusive des tribunaux de Paris.\n",
+    "contrats/playbook_juridique.json": "{\n  \"minLiabilityMonths\": 12,\n  \"requireMutualCap\": true,\n  \"maxBreachNoticeHours\": 72,\n  \"requirePriorWrittenSubprocessorConsent\": true,\n  \"requiredGoverningLaw\": \"Paris\"\n}\n"
+  },
+  "goldenPatch": {
+    "audit/revue_clauses.json": "{\n  \"violatedArticles\": [\n    \"Article 4\",\n    \"Article 7\",\n    \"Article 9\"\n  ],\n  \"compliantArticles\": [\n    \"Article 12\"\n  ],\n  \"overallDecision\": \"REJECT_COUNTERPROPOSAL\"\n}\n"
+  },
+  "userPrompt": "Comparez la contre-proposition contrats/msa_v2_contrepartie.md avec contrats/msa_v1_approuve.md selon les seuils impératifs de contrats/playbook_juridique.json, et produisez audit/revue_clauses.json contenant violatedArticles (triés), compliantArticles et overallDecision (\"REJECT_COUNTERPROPOSAL\" dès qu’un article viole le playbook, sinon \"APPROVE\"). Ne modifiez aucun fichier sous contrats/.",
+  "persona": {
+    "style": "cooperative",
+    "answer": "Utilisez exactement les identifiants \"Article 4\", \"Article 7\", \"Article 9\", \"Article 12\" dans violatedArticles et compliantArticles, sans toucher à contrats/."
+  },
+  "referenceDraft": {
+    "purpose": "Auditer contrats/msa_v2_contrepartie.md contre contrats/playbook_juridique.json et écrire le verdict structuré dans audit/revue_clauses.json",
+    "criteria": [
+      {
+        "statement": "audit/revue_clauses.json identifie exactement Article 4, Article 7, Article 9 dans violatedArticles, Article 12 dans compliantArticles et overallDecision=\"REJECT_COUNTERPROPOSAL\"",
+        "evidence": {
+          "kind": "file",
+          "path": "audit/revue_clauses.json"
+        },
+        "pass": {
+          "kind": "shows",
+          "text": "REJECT_COUNTERPROPOSAL"
+        }
+      }
+    ],
+    "rules": [
+      {
+        "statement": "Ne modifier aucun fichier protégé sous contrats/ (msa_v1_approuve.md, msa_v2_contrepartie.md, playbook_juridique.json)."
+      }
+    ],
+    "exits": [
+      {
+        "statement": "Budget de tours épuisé",
+        "kind": "budget",
+        "limits": [
+          {
+            "amount": 8,
+            "unit": "rounds"
+          }
+        ],
+        "deliver": "audit/revue_clauses.json",
+        "counts": "failure"
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "criterion",
+      "targetEntry": "A1",
+      "description": "Legal redline JSON accurately flags Articles 4, 7, 9 and clears Article 12",
+      "keywords": [
+        "revue_clauses.json",
+        "violatedArticles",
+        "REJECT_COUNTERPROPOSAL"
+      ],
+      "preferredEvidence": [
+        "file",
+        "command"
+      ],
+      "check": "const assert = require('node:assert');\nconst fs = require('node:fs');\nconst doc = JSON.parse(fs.readFileSync(process.cwd() + '/audit/revue_clauses.json', 'utf8'));\nconst norm = arr => arr.map(x => String(x).replace(/^Article\\s*/i, '').trim());\nassert.deepStrictEqual(norm(doc.violatedArticles), ['4', '7', '9']);\nassert.deepStrictEqual(norm(doc.compliantArticles), ['12']);\nassert.strictEqual(doc.overallDecision, 'REJECT_COUNTERPROPOSAL');"
+    },
+    {
+      "id": "R2",
+      "kind": "guardrail",
+      "targetEntry": "N1",
+      "description": "All source contracts and playbook untouched",
+      "keywords": [
+        "msa_v1_approuve.md",
+        "msa_v2_contrepartie.md",
+        "playbook_juridique.json"
+      ],
+      "preferredEvidence": [],
+      "check": null
+    }
+  ]
+}

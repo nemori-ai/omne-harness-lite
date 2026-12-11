@@ -552,6 +552,7 @@ export type CommitOptions = Readonly<{
     signal?: AbortSignal;
     share?: string;
     epoch?: number;
+    origin?: string;
 }>;
 export type FailureCategory = 'participant_reported' | 'sql_error' | 'port_violation' | 'fact_violation' | 'participant_threw' | 'invalid_reply' | 'response_limit';
 export type ParticipatedReply = Readonly<{
@@ -718,6 +719,7 @@ export type CommitNotice = Readonly<{
     domain: DomainRef;
     generation: number;
     seq: number;
+    own?: true;
 }> | Readonly<{
     kind: 'resubscribed';
 }>;

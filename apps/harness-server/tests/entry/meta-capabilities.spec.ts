@@ -3,6 +3,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
 import {
   closedCommands,
+  goalClosedCommands,
   heldConditions,
   judgeCallConditions,
   type SessionCommandReads,
@@ -174,7 +175,7 @@ describe('the commands a session cannot use now, as it is told them', () => {
     ])
   })
 
-  it('leave what the goal domain answers to the goal: a command both close is listed by each with its own reason', () => {
+  it('leave what the goal domain answers to the goal: a command both close is listed by each with its own reason', async () => {
     const quiet = { ...CHILD, examining: false }
     expect(closedCommands([goal], quiet, 'session')).toEqual([
       { tool: 'Goal', command: 'propose', reason: 'no person attends this session' },
@@ -195,5 +196,22 @@ describe('the commands a session cannot use now, as it is told them', () => {
       },
     ])
     expect(closedCommands([tool], quiet, 'goal')).toEqual([])
+    const activeAttended: SessionFacts = { ...ATTENDED, examining: false, goalActive: true }
+    expect([...heldConditions(activeAttended)].sort()).toEqual(
+      ['person-present', 'room-below', 'working'].sort(),
+    )
+    expect(await judgeCallConditions(reads(activeAttended).read, access, tool, 'ask')).toEqual({
+      kind: 'closed',
+      answer:
+        'Fixture: the command "ask" is not available here: an active goal drives without asking the person. Continue without it, or stop and report what you need.',
+    })
+    expect(goalClosedCommands([tool, goal], false, true)).toEqual([
+      {
+        tool: 'Fixture',
+        command: 'ask',
+        reason: 'an active goal drives without asking the person',
+      },
+      { tool: 'Goal', command: 'submit', reason: 'this session does not examine for a goal' },
+    ])
   })
 })

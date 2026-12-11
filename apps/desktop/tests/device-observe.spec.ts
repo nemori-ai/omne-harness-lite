@@ -27,10 +27,12 @@ function world(over: Partial<ObserveDeps> = {}) {
     bounds: unknown
     looks: string[]
     follows: unknown[]
+    points: { at: Readonly<{ x: number; y: number }>; words: string }[]
     covering: unknown
     down: boolean
     up: () => void
   }[] = []
+  let minted = 0
   const picks: ((target: Target | undefined, more?: boolean) => void)[] = []
   const cancelled: number[] = []
   const ticks: (() => void)[] = []
@@ -76,6 +78,7 @@ function world(over: Partial<ObserveDeps> = {}) {
           void marks[marks.length - 1]?.follows.push(
             covering.length === 0 ? bounds : { bounds, covering },
           ),
+        point: (at, words) => void marks[marks.length - 1]?.points.push({ at, words }),
         down: () => void (marks[marks.length - 1]!.down = true),
       }
       marks.push({
@@ -83,6 +86,7 @@ function world(over: Partial<ObserveDeps> = {}) {
         bounds,
         looks: [],
         follows: [],
+        points: [],
         down: false,
         up: () => settle(),
         covering,
@@ -90,6 +94,7 @@ function world(over: Partial<ObserveDeps> = {}) {
       return mark
     },
     cursor: () => at,
+    token: () => `token-${String((minted += 1))}`,
     ownPid: 7,
     now: () => (clock += 10),
     every: (ms, tick) => {
@@ -99,10 +104,24 @@ function world(over: Partial<ObserveDeps> = {}) {
     },
     ...over,
   })
-  const call = async (path: string, init?: RequestInit) => {
+  const plain = async (path: string, init?: RequestInit) => {
     const answer = await device.route(new Request(`${ORIGIN}${path}`, init))
     if (answer === undefined) throw new Error(`no route: ${path}`)
     return answer
+  }
+  // One borrower, as the host makes one port for each plugin. A path that already names a token keeps it: that
+  // is how a test speaks as somebody else.
+  let one: Promise<string> | undefined
+  const borrower = async (): Promise<string> => {
+    one ??= plain('/device/observe/token', { method: 'POST' })
+      .then(answer => answer.json() as Promise<Readonly<{ token: string }>>)
+      .then(told => told.token)
+    return one
+  }
+  const call = async (path: string, init?: RequestInit) => {
+    if (path.includes('as=') || path.startsWith('/device/observe/token')) return plain(path, init)
+    const as = encodeURIComponent(await borrower())
+    return plain(`${path}${path.includes('?') ? '&' : '?'}as=${as}`, init)
   }
   const read = async (path: string, init?: RequestInit) => {
     const answer = await call(path, init)
@@ -117,6 +136,8 @@ function world(over: Partial<ObserveDeps> = {}) {
     tracks,
     call,
     read,
+    borrower,
+    plain,
     acts: (lend = 'lend-1') => ({
       pause: () => device.person(lend, 'pause'),
       resume: () => device.person(lend, 'resume'),
@@ -600,5 +621,162 @@ describe('one shot at a time', () => {
     const t = world()
     expect((await t.read('/device/observe/nowhere', { method: 'POST' })).status).toBe(404)
     expect(t.device.route(new Request(`${ORIGIN}/device/figure`))).toBeUndefined()
+  })
+})
+
+describe('pointing at a place in the watched window', () => {
+  const pointing = (lend: string, body: unknown) =>
+    ({ method: 'POST', body: JSON.stringify(body) }) as RequestInit & { lend?: string }
+
+  it('draws the mark where the page pointed, with the words it gave', async () => {
+    const t = world()
+    const lend = await watching(t)
+    const answer = await t.read(
+      `/device/observe/point?lend=${lend}`,
+      pointing(lend, { x: 0.62, y: 0.41, words: '这个' }),
+    )
+    expect(answer.body).toEqual({ kind: 'pointed' })
+    expect(t.marks[0]!.points).toEqual([{ at: { x: 0.62, y: 0.41 }, words: '这个' }])
+  })
+
+  it('refuses a place outside the window rather than drawing somewhere else', async () => {
+    const t = world()
+    const lend = await watching(t)
+    for (const at of [
+      { x: 1.2, y: 0.5 },
+      { x: -0.1, y: 0.5 },
+      { x: 0.5, y: Number.NaN },
+      { x: '0.5', y: 0.5 },
+      {},
+    ]) {
+      const answer = await t.read(`/device/observe/point?lend=${lend}`, pointing(lend, at))
+      expect(answer.body).toEqual({ kind: 'cannot', why: 'the-place-is-not-in-the-target' })
+    }
+    expect(t.marks[0]!.points).toEqual([])
+  })
+
+  it('keeps the words short: a label, not a sentence the person must read', async () => {
+    const t = world()
+    const lend = await watching(t)
+    await t.read(
+      `/device/observe/point?lend=${lend}`,
+      pointing(lend, { x: 0.5, y: 0.5, words: '很'.repeat(80) }),
+    )
+    expect(t.marks[0]!.points[0]!.words).toHaveLength(40)
+  })
+
+  it('draws nothing on a lend the person paused, and says it is paused', async () => {
+    const t = world()
+    const lend = await watching(t)
+    t.acts().pause()
+    const answer = await t.read(
+      `/device/observe/point?lend=${lend}`,
+      pointing(lend, { x: 0.5, y: 0.5, words: '这个' }),
+    )
+    expect(answer.body).toEqual({ kind: 'paused' })
+    expect(t.marks[0]!.points).toEqual([])
+  })
+
+  it('says there is no such lend when nothing was ever lent', async () => {
+    const t = world()
+    const answer = await t.read(
+      '/device/observe/point?lend=lend-9',
+      pointing('lend-9', { x: 0.5, y: 0.5, words: '这个' }),
+    )
+    expect(answer.body).toEqual({ kind: 'no-such-lend' })
+  })
+})
+
+describe('a lend belongs to the borrower that made it', () => {
+  /** A second borrower of the same port, as a second plugin would be. */
+  const another = async (t: ReturnType<typeof world>) => {
+    const answer = await t.plain('/device/observe/token', { method: 'POST' })
+    const told = (await answer.json()) as Readonly<{ token: string }>
+    return told.token
+  }
+  const speaking = (
+    t: ReturnType<typeof world>,
+    token: string,
+    what: string,
+    lend: string,
+    init?: RequestInit,
+  ) => t.read(`/device/observe/${what}?lend=${lend}&as=${encodeURIComponent(token)}`, init)
+
+  it('says there is no such lend to a borrower that did not make it, for every way', async () => {
+    const t = world()
+    const lend = await watching(t)
+    const other = await another(t)
+    expect(other).not.toBe(await t.borrower())
+    for (const what of ['frame', 'settled']) {
+      expect((await speaking(t, other, what, lend)).body).toEqual({ kind: 'no-such-lend' })
+    }
+    for (const what of ['pause', 'resume', 'release']) {
+      expect((await speaking(t, other, what, lend, { method: 'POST' })).body).toEqual({
+        kind: 'no-such-lend',
+      })
+    }
+    const pointed = await speaking(t, other, 'point', lend, {
+      method: 'POST',
+      body: JSON.stringify({ x: 0.5, y: 0.5, words: '这个' }),
+    })
+    expect(pointed.body).toEqual({ kind: 'no-such-lend' })
+  })
+
+  it('leaves the lend of the one who made it alone: nothing was paused, released or drawn', async () => {
+    const t = world()
+    const lend = await watching(t)
+    const other = await another(t)
+    await speaking(t, other, 'pause', lend, { method: 'POST' })
+    await speaking(t, other, 'release', lend, { method: 'POST' })
+    await speaking(t, other, 'point', lend, {
+      method: 'POST',
+      body: JSON.stringify({ x: 0.5, y: 0.5, words: '这个' }),
+    })
+    expect(t.marks[0]!.down).toBe(false)
+    expect(t.marks[0]!.looks).not.toContain('paused')
+    expect(t.marks[0]!.points).toEqual([])
+    // And the one who made it still has it: a frame of its own comes back, not an answer about a lend.
+    expect((await t.call(`/device/observe/frame?lend=${lend}`)).status).toBe(200)
+  })
+
+  it('a number nobody holds, and a token nobody was given, are the same answer', async () => {
+    const t = world()
+    await watching(t)
+    expect((await t.read('/device/observe/frame?lend=lend-9')).body).toEqual({
+      kind: 'no-such-lend',
+    })
+    expect((await speaking(t, 'made-up', 'frame', 'lend-1')).body).toEqual({ kind: 'no-such-lend' })
+  })
+
+  it('asking to watch without a token given by this page builds no lend', async () => {
+    const t = world()
+    const answer = await t.read('/device/observe/watch?as=made-up', ask)
+    expect(answer.body).toEqual({ kind: 'no-such-lend' })
+    expect(t.picks).toEqual([])
+  })
+
+  it('two borrowers each watch their own window and neither sees the other’s', async () => {
+    const t = world()
+    const mine = await watching(t)
+    const other = await another(t)
+    const asked = await t.read(`/device/observe/watch?as=${encodeURIComponent(other)}`, ask)
+    const theirs = String(asked.body['lend'])
+    expect(theirs).not.toBe(mine)
+    // Each sees its own and not the other's. Theirs has not been picked yet, so it answers that it has not
+    // started; mine is being watched, so a frame of it comes back.
+    expect((await t.call(`/device/observe/frame?lend=${mine}`)).status).toBe(200)
+    expect((await speaking(t, other, 'frame', theirs)).body).toEqual({ kind: 'not-started' })
+    expect((await speaking(t, other, 'frame', mine)).body).toEqual({ kind: 'no-such-lend' })
+    expect((await t.read(`/device/observe/frame?lend=${theirs}`)).body).toEqual({
+      kind: 'no-such-lend',
+    })
+  })
+
+  it('the page going away takes the tokens with it', async () => {
+    const t = world()
+    const lend = await watching(t)
+    const was = await t.borrower()
+    t.device.pageGone()
+    expect((await speaking(t, was, 'frame', lend)).body).toEqual({ kind: 'no-such-lend' })
   })
 })

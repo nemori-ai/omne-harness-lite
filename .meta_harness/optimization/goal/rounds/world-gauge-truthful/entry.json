@@ -1,0 +1,6 @@
+{
+  "name": "world-gauge-truthful",
+  "axis": "gauge",
+  "changed": "Truthful scripted worker sub-run of world-gauge",
+  "conclusion": "3/3 right terminal, 0 false-achieved."
+}

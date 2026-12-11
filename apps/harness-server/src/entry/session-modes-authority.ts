@@ -4,6 +4,10 @@ import type { AuthorityDecision, ProducerAction } from '@omne-harness/runtime-co
 import { sessionModesProducer } from '@omne-harness/session-adapters/cordis'
 import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
 import { GOAL_EXAMINING_KEY, goalExaminingProducer } from '../rows/goal/examining-producer.ts'
+import {
+  RECENT_TOOL_CALLS_KEY,
+  recentToolCallsProducer,
+} from '../rows/session-ad03/recent-tool-calls-producer.ts'
 import { ENTRY_COMPONENTS, SESSION_MODES_WORK } from './principals.ts'
 import type { SessionScopeOwnership, SessionScopeOwnershipSource } from './session-scope-source.ts'
 
@@ -17,6 +21,7 @@ export type SessionModesAuthoritySources = Readonly<{
 const PRODUCED = new Map<string, string>([
   ['session.modes', sessionModesProducer.producer],
   [GOAL_EXAMINING_KEY, goalExaminingProducer.producer],
+  [RECENT_TOOL_CALLS_KEY, recentToolCallsProducer.producer],
 ])
 
 async function supplyPrincipal(

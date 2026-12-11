@@ -21,6 +21,7 @@ export type Provenance = z.infer<typeof ProvenanceSchema>
 export const WakeSchema = z.strictObject({
   kind: z.enum(['start', 'resume', 'continue']),
   request: z.string().min(1),
+  priorContext: z.string().min(1).optional(),
 })
 /** A reminder owed to the session: written with the change that owes it, cleared when it was handed over. */
 export type Wake = z.infer<typeof WakeSchema>

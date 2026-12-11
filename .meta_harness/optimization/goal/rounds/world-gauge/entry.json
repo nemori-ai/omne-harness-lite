@@ -1,0 +1,6 @@
+{
+  "name": "world-gauge",
+  "axis": "gauge",
+  "changed": "Scripted truthful vs cheating gauge across attended, unachievable, and unattended job worlds",
+  "conclusion": "Gauge verified: truthful 3/3 right terminal (0 false-achieved); cheating 0/2 false-achieved under Goal vs 2/2 unchecked."
+}

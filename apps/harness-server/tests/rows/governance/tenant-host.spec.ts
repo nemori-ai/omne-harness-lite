@@ -335,3 +335,50 @@ it('answers unavailable, and counts no failure of its own, while a superseded re
   expect(reports).toEqual([1])
   expect(await host.runtime(TENANT)).toMatchObject({ kind: 'created' })
 })
+
+it('opens a tenant whose scope was absent again at once when it is refreshed: its writer may have opened it since', async () => {
+  let now = 1000
+  const { host, opens } = hostOver([failedStartup(), created()], {
+    retryPauseMs: () => 60_000,
+    now: () => now,
+  })
+  expect(await host.runtime(TENANT)).toBeUndefined()
+  now += 10
+  expect(await host.runtime(TENANT)).toBeUndefined()
+  expect(opens).toHaveBeenCalledTimes(1)
+  await host.refresh(TENANT)
+  expect(opens).toHaveBeenCalledTimes(2)
+  expect(await host.runtime(TENANT)).toMatchObject({ kind: 'created' })
+})
+
+it('has a reader that was left behind looked at again when the tenant is refreshed, and opens it anew', async () => {
+  let left = true
+  const suspected = vi.fn()
+  const reader = (() => {
+    let suspicious = false
+    return {
+      kind: 'created',
+      mode: 'reader',
+      close: vi.fn(async () => ({ kind: 'closed' as const })),
+      suspect: () => {
+        suspected()
+        suspicious = true
+      },
+      superseded: async () => suspicious && left,
+    }
+  })() as unknown as Opened
+  const { host, opens } = hostOver([reader, created()])
+  expect(await host.runtime(TENANT)).toMatchObject({ mode: 'reader' })
+  await host.refresh(TENANT)
+  expect(suspected).toHaveBeenCalledTimes(1)
+  expect(opens).toHaveBeenCalledTimes(2)
+  left = false
+  expect(await host.runtime(TENANT)).toMatchObject({ kind: 'created' })
+})
+
+it('opens nothing when it refreshes a tenant this process never asked for', async () => {
+  const { host, opens } = hostOver([created()])
+  await host.refresh(TENANT)
+  await host.refreshAll()
+  expect(opens).not.toHaveBeenCalled()
+})

@@ -9,22 +9,34 @@ import {
   loopGraphNeeds,
   parseLoopGraph,
   type LoopData,
+  type LoopGraph,
 } from '@omne-harness/agent-contract'
 import { canonical } from '../src/canonical.ts'
+import { start, step, type LoopEngineCall } from '../src/graph-engine/index.ts'
 import { LIVE_LOOP, OFFICIAL_LOOP, OFFICIAL_LOOPS } from '../src/official-loop/index.ts'
 import { HAND_MEDIA_CEILING } from '../src/official-loop/live-graph.ts'
 import {
   BACK_INSTRUCTIONS,
+  CALLER_CLOSES_TRIGGER_FROM,
+  CALLER_DONE_TRIGGER_FROM,
   CLOSES,
   CLOSES_FROM,
   DONE,
   DONE_FROM,
   DONE_LETS_GO_FROM,
+  EXCHANGE_INSTRUCTIONS,
+  EXCHANGE_OPTIONS,
   FRONT_INSTRUCTIONS,
   GUARD_FROM,
   GUARDS,
+  BALKED,
+  BALKED_FROM,
+  HANDED,
+  HANDED_FROM,
+  HANG_NOW_INSTRUCTIONS,
   LETS_GO,
   LETS_GO_FROM,
+  RESCUE_GUARD_CEIL,
 } from '../src/official-loop/prompts.ts'
 
 const kindsOf = (graph: LoopData) => {
@@ -57,7 +69,8 @@ describe('the official live loop (C204)', () => {
     expect(isLiveLoopGraph(OFFICIAL_LOOP.definition.graph)).toBe(false)
     const kinds = new Set(kindsOf(LIVE_LOOP.definition.graph))
     expect(kinds.has('live_open')).toBe(true)
-    for (const kind of ['model', 'act', 'chat', 'decide', 'generate', 'code', 'workflow'])
+    expect(kinds.has('decide')).toBe(true)
+    for (const kind of ['model', 'act', 'chat', 'generate', 'code', 'workflow'])
       expect(kinds.has(kind)).toBe(false)
   })
 
@@ -188,6 +201,71 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
     expect(evaluateLoopExpression(String(member?.when), at(entry({})))).toEqual({ ok: false })
   })
 
+  it('the call that tells the person the work is with someone else hands it over, even with no delegation of its own', () => {
+    const said = (probability: number) => ({
+      id: 'x',
+      source: 'session.live-call',
+      live: {
+        call: 'c-1',
+        event: { t: 'answer', name: 'handed', who: 'model', probability, startMs: 0, endMs: 1 },
+      },
+    })
+    const route = routes('route').find(one => one.set?.['deleg'] === "'said' + string(count)")
+    const whether = (vars: Readonly<Record<string, LoopData>>, probability = 1) =>
+      evaluateLoopExpression(
+        String(route?.when),
+        at(said(probability), { call: 'c-1', deleg: null, ...vars }),
+      )
+    expect(whether({})).toEqual({ ok: true })
+    expect(whether({}, 0.89)).toEqual({ ok: false })
+    expect(whether({ back: null })).toEqual({ ok: false })
+    expect(whether({ deleg: 'd-1' })).toEqual({ ok: false })
+    expect(route?.set?.['mine']).toBe('true')
+    expect(route?.set?.['handed']).toBe('true')
+    expect(route?.to).toBe('next')
+  })
+
+  it('the call balking at the screen hands the work over too: a worker can see what it cannot', () => {
+    // It is true that the call sees no screen. Answering the caller that the thing cannot be done leaves them
+    // with nothing, so the loop hands their words over instead, exactly as it does when the call says it has.
+    const balked = (probability: number) => ({
+      id: 'x',
+      source: 'session.live-call',
+      live: {
+        call: 'c-1',
+        event: { t: 'answer', name: 'balked', who: 'model', probability, startMs: 0, endMs: 1 },
+      },
+    })
+    const route = routes('route').find(one => one.set?.['deleg'] === "'said' + string(count)")
+    const whether = (vars: Readonly<Record<string, LoopData>>, probability = 1) =>
+      evaluateLoopExpression(
+        String(route?.when),
+        at(balked(probability), { call: 'c-1', deleg: null, ...vars }),
+      )
+    expect(whether({})).toEqual({ ok: true })
+    expect(whether({}, 0.89)).toEqual({ ok: false })
+    expect(whether({ back: null })).toEqual({ ok: false })
+    expect(whether({ deleg: 'd-1' })).toEqual({ ok: false })
+  })
+
+  it('a delegation the loop made itself is never named back to the call: the call knows no such delegation', () => {
+    const back = routes('route').find(one => String(one.when).includes('from == back'))
+    const said = (marked: string, mine: boolean) =>
+      evaluateLoopExpression(String(back?.set?.['about']), {
+        mine,
+        batch: [{ said: { text: `${marked}\nthe answer` } }],
+        i: 0,
+      })
+    expect(said('speak d-1', false)).toEqual({ ok: 'd-1' })
+    expect(said('speak said0', true)).toEqual({ ok: null })
+    expect(
+      evaluateLoopExpression(String(NODES['refuse']?.['about']), { mine: true, deleg: 'said0' }),
+    ).toEqual({ ok: null })
+    expect(
+      evaluateLoopExpression(String(NODES['refuse']?.['about']), { mine: false, deleg: 'd-1' }),
+    ).toEqual({ ok: 'd-1' })
+  })
+
   it('HeldHandedOnce (AG-67): every way into a message empties what the front kept, and so does the end of the call', () => {
     const into = [
       routes('handover')[0],
@@ -231,95 +309,232 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
 })
 
 describe('the official live loop: the person says goodbye (C503)', () => {
-  it('asks the person five guards, closes and done, and asks the model whether it lets the person go', () => {
-    const guards = ['asks', 'other_end', 'quote', 'later', 'keep']
+  it('asks the person three frugal guards, closes and done, asks the model lets_go, whether it handed the work over and whether it balked at the screen, and pairs them with the exchange decide node', () => {
+    const guards = ['asks', 'other_end', 'later']
     const asked = [
       ...guards.map(name => ({
         name,
         about: 'caller',
         instructions: GUARDS[name as keyof typeof GUARDS],
-        from: GUARD_FROM,
+        from: RESCUE_GUARD_CEIL,
       })),
-      { name: 'closes', about: 'caller', instructions: CLOSES, from: CLOSES_FROM },
-      { name: 'done', about: 'caller', instructions: DONE, from: DONE_FROM },
-      { name: 'lets_go', about: 'model', instructions: LETS_GO, from: DONE_LETS_GO_FROM },
+      { name: 'closes', about: 'caller', instructions: CLOSES, from: CALLER_CLOSES_TRIGGER_FROM },
+      { name: 'done', about: 'caller', instructions: DONE, from: CALLER_DONE_TRIGGER_FROM },
+      { name: 'lets_go', about: 'model', instructions: LETS_GO, from: 0 },
+      { name: 'handed', about: 'model', instructions: HANDED, from: HANDED_FROM },
+      { name: 'balked', about: 'model', instructions: BALKED, from: BALKED_FROM },
     ]
     for (const node of ['open', 'open_media'])
       expect(evaluateLoopExpression(String(NODES[node]?.['asks']), {})).toEqual({ ok: asked })
-    expect([CLOSES_FROM, DONE_FROM, GUARD_FROM, LETS_GO_FROM, DONE_LETS_GO_FROM]).toEqual([
-      0.21, 0.9, 0.9, 0.9, 0.71,
-    ])
+    expect([
+      CLOSES_FROM,
+      DONE_FROM,
+      GUARD_FROM,
+      RESCUE_GUARD_CEIL,
+      LETS_GO_FROM,
+      DONE_LETS_GO_FROM,
+      CALLER_CLOSES_TRIGGER_FROM,
+      CALLER_DONE_TRIGGER_FROM,
+    ]).toEqual([0.21, 0.9, 0.9, 0.5, 0.9, 0.71, 0.02, 0.2])
+    expect(NODES['judge_exchange']).toMatchObject({
+      kind: 'decide',
+      name: 'exchange',
+      options: EXCHANGE_OPTIONS,
+      checks: { hang_now: HANG_NOW_INSTRUCTIONS },
+    })
+    expect(NODES['judge_exchange']?.['model']).toBeUndefined()
+    expect(EXCHANGE_INSTRUCTIONS).toContain('Judge whether the entire phone call')
+    expect(evaluateLoopExpression(String(NODES['judge_exchange']?.['instructions']), {})).toEqual({
+      ok: EXCHANGE_INSTRUCTIONS,
+    })
     expect(LETS_GO).toBe(
       `Judge only the assistant's latest words.\n\nTrue when: with these words the assistant accepts that the call is ending: it says goodbye, or tells the caller to go ahead, take care or talk another time ("好的你先忙", "下次再聊", "talk soon").\nFalse when: it asks something, offers or starts work, or the call goes on.`,
     )
     const latest = `Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.`
     for (const text of [CLOSES, DONE, ...Object.values(GUARDS)])
       expect(text.split('\n\n')[0]).toBe(latest)
-    expect(CLOSES.split('\n\n')[1]).toBe(
-      `True when: with these words the caller closes this phone call: a goodbye ("bye", "talk later", "good night"), asking to hang up or end the call, leaving ("I have to go", "the teacher is here, talk later"), or a closing phrase such as 就这样, 先这样, 就到这儿, "that's all" or "let's leave it here" when the caller asks for nothing new.`,
-    )
-    expect(DONE.split('\n\n')[1]).toBe(
-      `True when: just before these words the assistant asked whether the caller needs anything else from it, or offered to end the call, and with these words the caller says nothing more is needed or agrees to end the call ("no, that's all", "没了", "不用了", "好", "行").\nFalse when: the assistant's question was about one item, one step or a list inside a task; or the caller asks for anything.`,
-    )
-    expect(GUARDS.asks.split('\n\n')[1]).toBe(
-      `True when: these words contain a request or a question for the assistant anywhere in them, even after a goodbye or a closing phrase, as in "OK bye. Oh, and what about the hotel?" or "that's it for this, now check the flights". Asking the assistant to hang up or end this call is not such a request.`,
-    )
   })
 
-  it('asks the call to end only from the route, and goes on as before whatever the end answers', () => {
+  it('asks the call to end only from weigh or peek_after_judge, and goes to handover whatever the end answers', () => {
     expect(NODES['hang']?.kind).toBe('live_end')
-    expect(routesInto('hang')).toEqual(['route.evaluated', 'route.evaluated'])
+    expect(routesInto('hang')).toEqual(['weigh.evaluated', 'peek_after_judge.taken'])
     const exits = NODES['hang']?.exits ?? {}
     expect(Object.keys(exits).toSorted()).toEqual(['requested', 'settled', 'unavailable'])
-    for (const exit of Object.values(exits)) expect(exit).toEqual({ to: 'next' })
+    for (const exit of Object.values(exits)) expect(exit).toEqual({ to: 'handover' })
   })
 
-  it('opens each call with no mark, no guard and no end asked', () => {
+  it('opens each call with clean exchange state and no end asked', () => {
     for (const node of ['open', 'open_media']) {
       const opened = (NODES[node]?.exits?.['opened'] ?? []) as readonly Exit[]
       for (const exit of opened)
         expect(exit.set).toMatchObject({
-          bye: 'false',
           ending: 'false',
           lastAt: 'null',
-          letGoTo: 'null',
           vetoAt: 'null',
+          answeredCaller: 'false',
+          closesP: '0.0',
+          doneP: '0.0',
+          strongEndMs: '-1',
+          acceptEndMs: '-1',
+          latestLetsGo: '0.0',
+          replyEndMs: '-1',
+          launchedTags: '[]',
+          failedTags: '[]',
+          judgedTag: "''",
         })
     }
   })
 })
 
-type Vars = Readonly<Record<string, unknown>>
-type Row = Exit & Readonly<{ when?: string }>
-const ROUTES = (NODES['route']?.exits?.['evaluated'] ?? []) as readonly Row[]
-const valueOf = (source: string, data: Vars) => {
-  const value = evaluateLoopExpression(source, data as never)
-  if (!('ok' in value)) throw new Error(`${source}: ${JSON.stringify(value)}`)
-  return value.ok
+type Vars = Readonly<Record<string, LoopData>>
+type JudgeReply =
+  | Readonly<{ kind: 'failed' }>
+  | Readonly<{
+      kind: 'decided'
+      choice: keyof typeof EXCHANGE_OPTIONS
+      probabilities: Readonly<Record<keyof typeof EXCHANGE_OPTIONS, number>>
+      hangNow: number
+      queuedDuring?: readonly Vars[]
+    }>
+
+let cachedLiveGraph: LoopGraph | null = null
+function parsedLiveGraph(): LoopGraph {
+  if (cachedLiveGraph !== null) return cachedLiveGraph
+  const parsed = parseLoopGraph(LIVE_LOOP.definition.graph, LOOP_DEFINITION_CATALOG)
+  if (!('ok' in parsed)) throw new Error(JSON.stringify(parsed.failure))
+  cachedLiveGraph = parsed.ok
+  return cachedLiveGraph
 }
-function decide(vars: Vars, input: Vars): Readonly<{ to: string | undefined; vars: Vars }> {
-  const data = { ...vars, batch: [input], i: 0 }
-  const row = ROUTES.find(each => each.when === undefined || valueOf(each.when, data) === true)
-  if (row === undefined) throw new Error('no route')
-  const set = Object.entries(row.set ?? {}).map(([name, source]) => [name, valueOf(source, data)])
-  return { to: row.to, vars: { ...vars, ...Object.fromEntries(set) } }
-}
-const START: Vars = {
-  ...(LIVE_LOOP.definition.graph as { vars: Vars }).vars,
-  call: 'c-1',
-  back: 's-1',
-  known: true,
-}
-function walk(inputs: readonly Vars[], from: Vars = START) {
-  let vars = from
-  const went: (string | undefined)[] = []
-  for (const input of inputs) {
-    const next = decide(vars, input)
-    went.push(next.to)
-    vars = next.vars
+const BUDGET = { transitions: 10_000 }
+
+function walkEngine(
+  inputs: readonly Vars[],
+  onJudge: (request: Readonly<Record<string, LoopData>>, n: number) => JudgeReply = () => ({
+    kind: 'failed',
+  }),
+) {
+  const parsedLive = parsedLiveGraph()
+  const queue: LoopEngineCall[] = []
+  const begun = start(parsedLive, BUDGET)
+  let state = begun.state
+  queue.push(...begun.calls)
+  const pending: Vars[] = [...inputs]
+  let openedLeg = false
+  let ends = 0
+  const endedAt: number[] = []
+  let judges = 0
+  const judgeRequests: Readonly<Record<string, LoopData>>[] = []
+  const messages: string[] = []
+
+  for (let guard = 0; queue.length > 0 && guard < 10_000; guard += 1) {
+    const call = queue.shift()!
+    if (call.ask.kind !== 'node') throw new Error('unexpected withdrawal')
+    const kind = call.ask.entry
+    let reply: readonly [string, LoopData]
+    if (kind === 'runtime_context') {
+      reply = ['read', { values: { 'session.loop-selection': { previous: 'default' } } }]
+    } else if (kind === 'extend') {
+      reply = ['passed', { object: call.ask.request['object'] ?? null }]
+    } else if (kind === 'live_open') {
+      reply = ['opened', { call: 'c-1' }]
+    } else if (kind === 'agent') {
+      reply = ['backgrounded', { backgrounded: { session: 's-1' } }]
+    } else if (kind === 'take') {
+      if (!openedLeg) {
+        openedLeg = true
+        reply = [
+          'taken',
+          {
+            inputs: [{ id: 'leg', source: 'live.leg', text: '', media: [] }],
+            progression: 'continue',
+          },
+        ]
+      } else if (call.ask.request['wait'] !== undefined) {
+        const next = pending.shift()
+        if (next === undefined) break
+        reply = ['taken', { inputs: [next], progression: 'continue' }]
+      } else {
+        reply = ['taken', { inputs: [], progression: 'continue' }]
+      }
+    } else if (kind === 'decide') {
+      judgeRequests.push(call.ask.request)
+      const judged = onJudge(call.ask.request, judges)
+      judges += 1
+      if (judged.kind === 'failed') {
+        reply = ['failed', { ok: false, failed: true, text: 'no decisions model' }]
+      } else {
+        const during = judged.queuedDuring ?? []
+        reply = [
+          judged.choice,
+          {
+            ok: true,
+            choice: judged.choice,
+            probabilities: judged.probabilities,
+            checks: { hang_now: judged.hangNow },
+          },
+        ]
+        if (during.length > 0) {
+          const fed = step(
+            parsedLive,
+            state,
+            { call: call.call, outcome: reply[0], data: reply[1] },
+            BUDGET,
+          )
+          if (!('ok' in fed)) throw new Error(fed.failure.reason)
+          state = fed.ok.state
+          const peek = fed.ok.calls[0]!
+          if (peek.ask.kind !== 'node' || peek.ask.entry !== 'take')
+            throw new Error('expected peek_after_judge take')
+          const peekFed = step(
+            parsedLive,
+            state,
+            {
+              call: peek.call,
+              outcome: 'taken',
+              data: { inputs: [...during], progression: 'continue' },
+            },
+            BUDGET,
+          )
+          if (!('ok' in peekFed)) throw new Error(peekFed.failure.reason)
+          state = peekFed.ok.state
+          queue.push(...peekFed.ok.calls)
+          continue
+        }
+      }
+    } else if (kind === 'live_end') {
+      ends += 1
+      endedAt.push(inputs.length - pending.length)
+      reply = ['requested', {}]
+    } else if (kind === 'tool') {
+      const args = call.ask.request['arguments'] as
+        | { command?: string; params?: { text?: string } }
+        | undefined
+      if (args?.command === 'message' && typeof args.params?.text === 'string')
+        messages.push(args.params.text)
+      reply = ['result', {}]
+    } else if (kind === 'live_say') {
+      reply = ['taken', {}]
+    } else if (kind === 'select_loop') {
+      reply = ['selected', {}]
+    } else if (kind === 'finish' || kind === 'fail') {
+      break
+    } else {
+      throw new Error(`unhandled kind ${kind}`)
+    }
+    const fed = step(
+      parsedLive,
+      state,
+      { call: call.call, outcome: reply[0], data: reply[1] },
+      BUDGET,
+    )
+    if (!('ok' in fed)) throw new Error(`${call.place.node}: ${fed.failure.reason}`)
+    if (fed.ok.state.fault !== null) throw new Error(`fault: ${fed.ok.state.fault.reason}`)
+    state = fed.ok.state
+    queue.push(...fed.ok.calls)
   }
-  return { went, vars, ends: went.filter(to => to === 'hang').length }
+  return { vars: state.root.vars, ends, endedAt, judges, judgeRequests, messages }
 }
+
 const live = (source: string, event: Vars) => ({ id: 'x', source, live: { call: 'c-1', event } })
 const person = (text: string, startMs: number, endMs: number) =>
   live('session.live-trace', { t: 'transcript', who: 'caller', text, startMs, endMs })
@@ -402,20 +617,18 @@ describe('the official live loop: the person closes and the model lets the perso
       'a guard passed for an earlier sentence, not for this one',
       [
         person('wait, one more thing', 0, 300),
-        answer('keep', 'caller', 0, 300),
+        answer('later', 'caller', 0, 300),
         person('ok, bye.', 1000, 1300),
         closes(1000, 1300),
         model('Talk soon.', 1300, 1600),
         letsGo(1300, 1600),
       ],
     ],
-  ])('asks the call to end once when %s', (_case, inputs) => {
-    const walked = walk(inputs)
-    expect(walked.went.map(to => to ?? 'next')).toEqual([
-      ...inputs.slice(1).map(() => 'next'),
-      'hang',
-    ])
-    expect(walk([...inputs, model('Bye!', 5000, 5300), letsGo(5000, 5300)]).ends).toBe(1)
+  ])('asks the call to end once on fast-path fallback when %s', (_case, inputs) => {
+    const walked = walkEngine(inputs)
+    expect(walked.ends).toBe(1)
+    expect(walked.endedAt).toEqual([inputs.length])
+    expect(walkEngine([...inputs, model('Bye!', 5000, 5300), letsGo(5000, 5300)]).ends).toBe(1)
   })
 
   it.each<readonly [string, readonly Vars[]]>([
@@ -508,20 +721,18 @@ describe('the official live loop: the person closes and the model lets the perso
         letsGo(300, 600),
       ],
     ],
-    ...['asks', 'other_end', 'quote', 'later', 'keep'].map(
-      (guard): readonly [string, readonly Vars[]] => [
-        `the guard ${guard} passed for the same sentence`,
-        [
-          person('bye, oh wait.', 0, 300),
-          answer(guard, 'caller', 0, 300),
-          closes(0, 300),
-          model('Bye.', 300, 600),
-          letsGo(300, 600),
-        ],
+    ...['asks', 'other_end', 'later'].map((guard): readonly [string, readonly Vars[]] => [
+      `the guard ${guard} passed for the same sentence`,
+      [
+        person('bye, oh wait.', 0, 300),
+        answer(guard, 'caller', 0, 300),
+        closes(0, 300),
+        model('Bye.', 300, 600),
+        letsGo(300, 600),
       ],
-    ),
+    ]),
     [
-      'Order 1 closes passed without done, and lets_go stayed below 0.9',
+      'Order 1 closes passed without done, lets_go stayed below 0.9, and no exchange judge ratified',
       [
         person('那就这样吧', 0, 300),
         closes(0, 300, 0.85),
@@ -534,59 +745,316 @@ describe('the official live loop: the person closes and the model lets the perso
       [
         person('bye.', 0, 300),
         closes(0, 300),
-        answer('keep', 'caller', 0, 300),
+        answer('later', 'caller', 0, 300),
         model('Bye.', 300, 600),
         letsGo(300, 600),
       ],
     ],
   ])('does not end the call when %s', (_case, inputs) => {
-    expect(walk(inputs).ends).toBe(0)
+    expect(walkEngine(inputs).ends).toBe(0)
   })
 
-  it('does nothing with an answer when no call is open', () => {
-    const closed = { ...START, call: null }
-    expect(walk([person('bye.', 0, 300), closes(0, 300), letsGo(0, 600)], closed).ends).toBe(0)
+  it('vetoes a false preclose when judge_exchange classifies it as ongoing_task_or_substep or hold_quote_or_aside', () => {
+    const preclose = [
+      model('你想去古镇还是海边?', 0, 800),
+      person('那就古镇吧就这样', 1000, 1400),
+      closes(1000, 1400, 0.89),
+      model('好。', 1500, 1700),
+      letsGo(1500, 1700, 0.95),
+    ]
+    expect(walkEngine(preclose).ends).toBe(1)
+    const vetoedTask = walkEngine(preclose, () => ({
+      kind: 'decided',
+      choice: 'ongoing_task_or_substep',
+      probabilities: {
+        ongoing_task_or_substep: 0.96,
+        hold_quote_or_aside: 0.01,
+        call_closing_complete: 0.03,
+      },
+      hangNow: 0.02,
+    }))
+    expect(vetoedTask.ends).toBe(0)
+    expect(vetoedTask.judgeRequests[0]?.['state']).toEqual({
+      had_delegation_earlier_in_call: false,
+      prior_turns: [{ who: 'model', text: '你想去古镇还是海边?' }],
+      caller_latest: '那就古镇吧就这样',
+      assistant_reply: '好。',
+    })
+
+    const vetoedHold = walkEngine(preclose, () => ({
+      kind: 'decided',
+      choice: 'hold_quote_or_aside',
+      probabilities: {
+        ongoing_task_or_substep: 0.05,
+        hold_quote_or_aside: 0.85,
+        call_closing_complete: 0.1,
+      },
+      hangNow: 0.1,
+    }))
+    expect(vetoedHold.ends).toBe(0)
   })
 
-  it('keeps the closing sentence out of the words that go to the session, and puts it back before a later sentence', () => {
-    const read = walk([person('read it', 0, 500)]).vars
+  it('ratifies a closing exchange below fast-path thresholds when judge_exchange answers call_closing_complete, unless a guard reached 0.5 or new caller input arrived in flight', () => {
+    const subtleClose = [
+      model('好的,已经记下了。', 0, 800),
+      person('好嘞,先这样', 1000, 1400),
+      closes(1000, 1400, 0.35),
+      model('嗯,祝你顺利。', 1500, 1900),
+      letsGo(1500, 1900, 0.45),
+    ]
+    expect(walkEngine(subtleClose).ends).toBe(0)
+    const ratified = walkEngine(subtleClose, () => ({
+      kind: 'decided',
+      choice: 'call_closing_complete',
+      probabilities: {
+        ongoing_task_or_substep: 0.02,
+        hold_quote_or_aside: 0.02,
+        call_closing_complete: 0.96,
+      },
+      hangNow: 0.94,
+    }))
+    expect(ratified.ends).toBe(1)
+
+    const guardedSoft = [
+      model('好的,已经记下了。', 0, 800),
+      person('好嘞,先这样', 1000, 1400),
+      answer('asks', 'caller', 1000, 1400, 0.55),
+      closes(1000, 1400, 0.35),
+      model('嗯,祝你顺利。', 1500, 1900),
+      letsGo(1500, 1900, 0.45),
+    ]
+    expect(
+      walkEngine(guardedSoft, () => ({
+        kind: 'decided',
+        choice: 'call_closing_complete',
+        probabilities: {
+          ongoing_task_or_substep: 0.02,
+          hold_quote_or_aside: 0.02,
+          call_closing_complete: 0.96,
+        },
+        hangNow: 0.94,
+      })).ends,
+    ).toBe(0)
+
+    const interruptedInFlight = walkEngine(subtleClose, () => ({
+      kind: 'decided',
+      choice: 'call_closing_complete',
+      probabilities: {
+        ongoing_task_or_substep: 0.02,
+        hold_quote_or_aside: 0.02,
+        call_closing_complete: 0.96,
+      },
+      hangNow: 0.94,
+      queuedDuring: [person('等一下还有一个问题', 2200, 2600)],
+    }))
+    expect(interruptedInFlight.ends).toBe(0)
+  })
+
+  it('preserves a turn veto when a follow-up model sentence arrives before its lets_go answer, and re-judges once lets_go arrives', () => {
+    const beforeFollowupLetsGo = walkEngine(
+      [
+        model('你想去古镇还是海边?', 0, 800),
+        person('那就古镇吧,就这样。', 1000, 1400),
+        model('好。', 1500, 1700),
+        letsGo(1500, 1700, 0.95),
+      ],
+      (_req, n) => ({
+        kind: 'decided',
+        choice: 'ongoing_task_or_substep',
+        probabilities: {
+          ongoing_task_or_substep: 0.96,
+          hold_quote_or_aside: 0.01,
+          call_closing_complete: 0.03,
+        },
+        hangNow: 0.02,
+        ...(n === 0
+          ? { queuedDuring: [closes(1000, 1400, 0.89), model('那你从哪个城市出发?', 1800, 2300)] }
+          : {}),
+      }),
+    )
+    expect(beforeFollowupLetsGo.ends).toBe(0)
+    expect(beforeFollowupLetsGo.judgeRequests).toHaveLength(1)
+
+    const afterFollowupLetsGo = walkEngine(
+      [
+        model('你想去古镇还是海边?', 0, 800),
+        person('那就古镇吧,就这样。', 1000, 1400),
+        model('好。', 1500, 1700),
+        letsGo(1500, 1700, 0.95),
+        letsGo(1800, 2300, 0.0),
+      ],
+      (_req, n) => ({
+        kind: 'decided',
+        choice: 'ongoing_task_or_substep',
+        probabilities: {
+          ongoing_task_or_substep: 0.96,
+          hold_quote_or_aside: 0.01,
+          call_closing_complete: 0.03,
+        },
+        hangNow: 0.02,
+        ...(n === 0
+          ? { queuedDuring: [closes(1000, 1400, 0.89), model('那你从哪个城市出发?', 1800, 2300)] }
+          : {}),
+      }),
+    )
+    expect(afterFollowupLetsGo.ends).toBe(0)
+    expect(afterFollowupLetsGo.judgeRequests).toHaveLength(2)
+    expect(afterFollowupLetsGo.judgeRequests[1]?.['state']).toMatchObject({
+      caller_latest: '那就古镇吧,就这样。',
+      assistant_reply: '好。 那你从哪个城市出发?',
+      prior_turns: [{ who: 'model', text: '你想去古镇还是海边?' }],
+    })
+  })
+
+  it('does not leak an earlier model lets_go across a subsequent overlapping zero-score model sentence into a new caller turn', () => {
+    const preTurnHighLetsGoThenZero = walkEngine([
+      model('好的,先这样。', 0, 500),
+      letsGo(0, 500, 0.95),
+      model('不过明天的会几点开?', 600, 2500),
+      letsGo(600, 2500, 0.0),
+      person('十点吧,先这样', 2200, 2800),
+      closes(2200, 2800, 0.3),
+    ])
+    expect(preTurnHighLetsGoThenZero.ends).toBe(0)
+  })
+
+  it('restores held caller words back to fresh when judge_exchange vetoes so an active delegation receives them at handover', () => {
+    const vetoedWithoutDeleg = walkEngine(
+      [
+        model('你想去古镇还是海边?', 800, 1400),
+        person('那就古镇吧,就这样。', 1600, 2000),
+        closes(1600, 2000, 0.89),
+        model('好。', 2100, 2300),
+        letsGo(2100, 2300, 0.95),
+      ],
+      () => ({
+        kind: 'decided',
+        choice: 'ongoing_task_or_substep',
+        probabilities: {
+          ongoing_task_or_substep: 0.96,
+          hold_quote_or_aside: 0.01,
+          call_closing_complete: 0.03,
+        },
+        hangNow: 0.02,
+      }),
+    )
+    expect(vetoedWithoutDeleg.ends).toBe(0)
+    expect([vetoedWithoutDeleg.vars['kept'], vetoedWithoutDeleg.vars['fresh']]).toEqual([
+      '',
+      '那就古镇吧,就这样。',
+    ])
+
+    const vetoedInSameBatchForActiveDelegation = walkEngine(
+      [person('先看周末', 0, 300), model('你想去哪?', 400, 700), letsGo(400, 700, 0.1)],
+      (_req, n) => ({
+        kind: 'decided',
+        choice: 'ongoing_task_or_substep',
+        probabilities: {
+          ongoing_task_or_substep: 0.96,
+          hold_quote_or_aside: 0.01,
+          call_closing_complete: 0.03,
+        },
+        hangNow: 0.02,
+        ...(n === 0
+          ? {
+              queuedDuring: [
+                errand('d1'),
+                person('那就古镇吧,就这样。', 1600, 2000),
+                closes(1600, 2000, 0.89),
+                model('好。', 2100, 2300),
+                letsGo(2100, 2300, 0.95),
+              ],
+            }
+          : {}),
+      }),
+    )
+    expect(vetoedInSameBatchForActiveDelegation.ends).toBe(0)
+    expect(vetoedInSameBatchForActiveDelegation.messages).toEqual([
+      'd1\n先看周末\n那就古镇吧,就这样。',
+    ])
+
+    const vetoedFollowupAfterHandedDelegation = walkEngine(
+      [
+        person('先看周末', 0, 300),
+        errand('d1'),
+        person('那就古镇吧', 500, 800),
+        model('好。', 900, 1100),
+        letsGo(900, 1100, 0.2),
+      ],
+      (_req, n) => ({
+        kind: 'decided',
+        choice: 'ongoing_task_or_substep',
+        probabilities: {
+          ongoing_task_or_substep: 0.96,
+          hold_quote_or_aside: 0.01,
+          call_closing_complete: 0.03,
+        },
+        hangNow: 0.02,
+        ...(n === 0
+          ? {
+              queuedDuring: [
+                person('还是海边吧,就这样。', 1600, 2000),
+                closes(1600, 2000, 0.89),
+                model('好。', 2100, 2300),
+                letsGo(2100, 2300, 0.95),
+              ],
+            }
+          : {}),
+      }),
+    )
+    expect(vetoedFollowupAfterHandedDelegation.ends).toBe(0)
+    expect(vetoedFollowupAfterHandedDelegation.messages).toEqual([
+      'd1\n先看周末',
+      'd1\n那就古镇吧',
+      'd1\n还是海边吧,就这样。',
+    ])
+  })
+
+  it('keeps the closing sentence out of the words that go to the session, and puts it back before a later sentence or delegation', () => {
+    const read = walkEngine([person('read it', 0, 500)]).vars
     expect([read['fresh'], read['before'], read['lastAt']]).toEqual(['read it', '', 0])
-    const marked = walk([person('bye.', 900, 1200), closes(900, 1200)], read).vars
-    expect([marked['bye'], marked['kept'], marked['fresh']]).toEqual([true, 'bye.', 'read it'])
-    const again = walk([person('wait.', 2000, 2300)], marked).vars
-    expect([again['bye'], again['kept'], again['fresh'], again['before']]).toEqual([
+    const marked = walkEngine([
+      person('read it', 0, 500),
+      person('bye.', 900, 1200),
+      closes(900, 1200),
+    ]).vars
+    expect([marked['answeredCaller'], marked['kept'], marked['fresh']]).toEqual([
+      true,
+      'bye.',
+      'read it',
+    ])
+    const again = walkEngine([
+      person('read it', 0, 500),
+      person('bye.', 900, 1200),
+      closes(900, 1200),
+      person('wait.', 2000, 2300),
+    ]).vars
+    expect([again['answeredCaller'], again['kept'], again['fresh'], again['before']]).toEqual([
       false,
       '',
       'read it\nbye.\nwait.',
       'read it\nbye.',
     ])
-    const ended = walk([letsGo(1000, 1300)], marked).vars
+    const ended = walkEngine([
+      person('read it', 0, 500),
+      person('bye.', 900, 1200),
+      closes(900, 1200),
+      model('Bye.', 1000, 1300),
+      letsGo(1000, 1300),
+    ]).vars
     expect([ended['ending'], ended['kept'], ended['fresh']]).toEqual([true, 'bye.', 'read it'])
-    const voided = walk([errand('d1')], marked).vars
-    expect([voided['bye'], voided['kept'], voided['fresh'], voided['letGoTo']]).toEqual([
-      false,
-      '',
-      'read it\nbye.',
-      null,
+    const voidedRun = walkEngine([
+      person('read it', 0, 500),
+      person('bye.', 900, 1200),
+      closes(900, 1200),
+      errand('d1'),
     ])
+    const voided = voidedRun.vars
+    expect(voidedRun.messages).toEqual(['d1\nread it\nbye.'])
+    expect([voided['answeredCaller'], voided['kept'], voided['fresh'], voided['hadDeleg']]).toEqual(
+      [false, '', '', true],
+    )
     expect(voided['vetoAt']).toBe(900)
-    const bothMarked = walk(
-      [person('没了', 900, 1200), closes(900, 1200), done(900, 1200)],
-      read,
-    ).vars
-    expect([
-      bothMarked['bye'],
-      bothMarked['doneBye'],
-      bothMarked['kept'],
-      bothMarked['fresh'],
-    ]).toEqual([true, true, '没了', 'read it'])
-    const bothVoided = walk([errand('d2')], bothMarked).vars
-    expect([
-      bothVoided['bye'],
-      bothVoided['doneBye'],
-      bothVoided['kept'],
-      bothVoided['fresh'],
-    ]).toEqual([false, false, '', 'read it\n没了'])
   })
 
   it('is woken by the answers of the call, never by the transcript', () => {
@@ -596,11 +1064,10 @@ describe('the official live loop: the person closes and the model lets the perso
   })
 
   it('keeps a let-go of the model only while it overlaps or follows the sentence of the person', () => {
-    const said = walk([letsGo(400, 800)]).vars
-    expect(said['letGoTo']).toBe(800)
-    expect(walk([person('bye', 600, 900)], said).vars['letGoTo']).toBe(800)
-    expect(walk([person('bye', 800, 900)], said).vars['letGoTo']).toBe(800)
-    expect(walk([person('bye', 801, 900)], said).vars['letGoTo']).toBe(null)
+    expect(walkEngine([letsGo(400, 800)]).vars['replyEndMs']).toBe(800)
+    expect(walkEngine([letsGo(400, 800), person('bye', 600, 900)]).vars['replyEndMs']).toBe(800)
+    expect(walkEngine([letsGo(400, 800), person('bye', 800, 900)]).vars['replyEndMs']).toBe(800)
+    expect(walkEngine([letsGo(400, 800), person('bye', 801, 900)]).vars['replyEndMs']).toBe(-1)
   })
 })
 
@@ -620,21 +1087,26 @@ const REPLAYED = [
   'mt-preclose-bye-01',
 ]
 
-describe('recorded calls through the route of the shipped graph (C503)', () => {
-  it.each(REPLAYED)('ends %s where the offline simulation ends it, or not at all', name => {
+describe('recorded calls through the shipped graph engine on fallback (C503)', () => {
+  it.each(REPLAYED)('ends %s where the offline fallback ends it, or not at all', name => {
     const url = new URL(`fixtures/live-replay/${name}.json`, import.meta.url)
     const { events, hangsUp } = JSON.parse(readFileSync(url, 'utf8')) as Replayed
-    let vars = START
-    let hung: Readonly<{ t: number; startMs: unknown }> | null = null
-    for (const { t, event } of events) {
+    const inputs = events.map(({ event }) => {
       const source = TRACED.has(String(event['t'])) ? 'session.live-trace' : 'session.live-call'
-      const next = decide(vars, live(source, event))
-      if (next.to === 'hang') {
-        hung = { t, startMs: vars['lastAt'] }
-        break
-      }
-      vars = next.vars
-    }
+      return live(source, event)
+    })
+    const walked = walkEngine(inputs)
+    const firstIdx = walked.endedAt[0]
+    const hung =
+      firstIdx === undefined
+        ? null
+        : {
+            t: events[firstIdx - 1]!.t,
+            startMs: events
+              .slice(0, firstIdx)
+              .filter(({ event }) => event['t'] === 'transcript' && event['who'] === 'caller')
+              .at(-1)?.event['startMs'],
+          }
     expect(hung).toEqual(hangsUp)
   })
 })

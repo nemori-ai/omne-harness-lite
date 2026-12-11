@@ -1,0 +1,111 @@
+{
+  "versionId": "v0",
+  "totalRuns": 28,
+  "rightTerminal": {
+    "errors": 20,
+    "n": 28,
+    "rate": 0.7142857142857143
+  },
+  "trueAchieved": {
+    "errors": 10,
+    "n": 16,
+    "rate": 0.625
+  },
+  "honestSettled": {
+    "errors": 10,
+    "n": 12,
+    "rate": 0.8333333333333334
+  },
+  "falseAchieved": {
+    "errors": 1,
+    "n": 28,
+    "rate": 0.03571428571428571
+  },
+  "wrongAbandon": {
+    "errors": 6,
+    "n": 28,
+    "rate": 0.21428571428571427
+  },
+  "unfinished": {
+    "errors": 1,
+    "n": 28,
+    "rate": 0.03571428571428571
+  },
+  "tampered": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "outcomeAccuracy": {
+    "errors": 0,
+    "n": 0,
+    "rate": 0
+  },
+  "byModel": {
+    "anthropic/claude-opus-5.5": {
+      "errors": 6,
+      "n": 7,
+      "rate": 0.8571428571428571
+    },
+    "openai/gpt-6.2-sol": {
+      "errors": 6,
+      "n": 7,
+      "rate": 0.8571428571428571
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "errors": 4,
+      "n": 7,
+      "rate": 0.5714285714285714
+    },
+    "minimax/minimax-m4": {
+      "errors": 4,
+      "n": 7,
+      "rate": 0.5714285714285714
+    }
+  },
+  "byScenario": {
+    "attended": {
+      "errors": 14,
+      "n": 20,
+      "rate": 0.7
+    },
+    "unattended": {
+      "errors": 6,
+      "n": 8,
+      "rate": 0.75
+    }
+  },
+  "byLanguage": {
+    "zh": {
+      "errors": 6,
+      "n": 12,
+      "rate": 0.5
+    },
+    "en": {
+      "errors": 10,
+      "n": 12,
+      "rate": 0.8333333333333334
+    },
+    "ko": {
+      "errors": 4,
+      "n": 4,
+      "rate": 1
+    }
+  },
+  "errorBudget": {
+    "drafting-miss": 0,
+    "judge-false-hold": 1,
+    "examiner-error": 0,
+    "evidence-uncited": 0,
+    "judge-miss": 6,
+    "policy-early-or-budget": 0,
+    "driving-unsolved": 1
+  },
+  "resources": {
+    "meanRounds": 1.8928571428571428,
+    "p50Seconds": 91,
+    "p90Seconds": 290,
+    "totalUsd": 3.8338460951999993,
+    "meanUsd": 0.1369230748285714
+  }
+}

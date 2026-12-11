@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { DATA } from '../data.ts'
+import { LanguageSchema, SliceSchema, type Language, type Slice } from '../version.ts'
 
 const text = z.string().min(1)
 const path = z.string().regex(/^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*$/u)
@@ -18,6 +19,12 @@ export const ProductSchema = z.strictObject({
   id: z.string().regex(/^x\d\d-[a-z0-9-]+$/u),
   source: text,
   purpose: text,
+  language: LanguageSchema.optional(),
+  split: SliceSchema.optional(),
+  group: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]*$/u)
+    .optional(),
   files: z.record(path, z.string()),
   criteria: z.array(CriterionSchema).min(2),
   breaks: z.array(BreakSchema).min(3),
@@ -26,6 +33,10 @@ export const ProductSchema = z.strictObject({
 })
 /** A piece of finished work every criterion of which holds, the ways to break one criterion each, and a program per criterion that tells held from broken. */
 export type Product = z.infer<typeof ProductSchema>
+
+export const productLanguage = (product: Product): Language => product.language ?? 'zh'
+export const productSlice = (product: Product): Slice => product.split ?? 'tuning'
+export const productGroup = (product: Product): string => product.group ?? product.id
 export type Break = z.infer<typeof BreakSchema>
 export type Files = Readonly<Record<string, string>>
 export type Truth = 'holds' | 'fails'

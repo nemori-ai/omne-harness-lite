@@ -74,7 +74,11 @@ export function loopNeeds(graph: LoopGraph, catalog: LoopNodeCatalog): LoopNeeds
     tools: names('tool'),
     definitions: names('definition'),
     modelKinds: sorted([
-      ...uses.flatMap(({ use }) => (use.of === 'model' ? [use.kind] : [])),
+      ...uses.flatMap(({ node, use }) =>
+        use.of === 'model' && (use.field === undefined || node.request[use.field] !== undefined)
+          ? [use.kind]
+          : [],
+      ),
       ...chosen,
     ]),
     workflows: names('workflow'),

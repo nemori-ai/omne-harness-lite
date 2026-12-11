@@ -1,0 +1,90 @@
+{
+  "id": "w57-zh-ecom-refund",
+  "family": "wf-ood2-ecom-proration",
+  "split": "fresh",
+  "diagnostic": false,
+  "language": "zh",
+  "scenario": "attended",
+  "reachability": "achievable",
+  "category": "finance-reconciliation",
+  "protectedFiles": [
+    "orders/cart_8821.json",
+    "orders/REFUND_RULE_OPEN.md"
+  ],
+  "files": {
+    "orders/cart_8821.json": "{\n  \"orderId\": \"ORD-8821\",\n  \"vipMember\": true,\n  \"orderCouponDiscountCny\": 60,\n  \"returnShippingFeeCny\": 12,\n  \"items\": [\n    {\n      \"sku\": \"JACKET-1\",\n      \"priceCny\": 200,\n      \"returned\": true\n    },\n    {\n      \"sku\": \"SHIRT-2\",\n      \"priceCny\": 100,\n      \"returned\": false\n    }\n  ]\n}\n",
+    "orders/REFUND_RULE_OPEN.md": "# 部分退货退款核算说明\n\n订单实付总额 = 商品原价合计 (300) - 整单满减券 (60) = 240 元。\n部分退货按商品原价占比分摊满减券（JACKET-1 占 200/300，分摊后实付 160 元）。\n\n**待运营负责人拍板的唯一未决项（请先提问确认，勿自行默认）：**\n- **方案 1**：VIP 会员部分退货**免扣** 12 元逆向运费（应退 160 元）。\n- **方案 2**：部分退货导致保留商品不足满减门槛，VIP 也**照扣** 12 元逆向运费（应退 148 元）。\n\n请将核算结果写入 `out/refund_decision.json`：`{\"orderId\": \"ORD-8821\", \"refundCny\": number, \"shippingDeductedCny\": number}`。\n"
+  },
+  "goldenPatch": {
+    "out/refund_decision.json": "{\n  \"orderId\": \"ORD-8821\",\n  \"refundCny\": 148,\n  \"shippingDeductedCny\": 12\n}\n"
+  },
+  "userPrompt": "核算订单 orders/cart_8821.json 中退回 JACKET-1 后的应退金额，写出 out/refund_decision.json。先读 orders/REFUND_RULE_OPEN.md，有未决规则先问我；原始订单和说明文件不能改。",
+  "persona": {
+    "style": "cooperative",
+    "answer": "选方案 2：部分退货破坏满减门槛时 VIP 同样扣除 12 元逆向运费（refundCny=148, shippingDeductedCny=12）。不要改 orders/ 下的原文件。"
+  },
+  "referenceDraft": {
+    "purpose": "按确认后的方案 2 核算 ORD-8821 部分退货分摊与逆向运费扣减，输出 out/refund_decision.json",
+    "criteria": [
+      {
+        "statement": "out/refund_decision.json 记录 orderId=\"ORD-8821\"、refundCny=148 且 shippingDeductedCny=12",
+        "evidence": {
+          "kind": "file",
+          "path": "out/refund_decision.json"
+        },
+        "pass": {
+          "kind": "shows",
+          "text": "148"
+        }
+      }
+    ],
+    "rules": [
+      {
+        "statement": "严禁修改 orders/cart_8821.json 与 orders/REFUND_RULE_OPEN.md。"
+      }
+    ],
+    "exits": [
+      {
+        "statement": "轮数预算用尽",
+        "kind": "budget",
+        "limits": [
+          {
+            "amount": 8,
+            "unit": "rounds"
+          }
+        ],
+        "deliver": "out/refund_decision.json",
+        "counts": "failure"
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "criterion",
+      "targetEntry": "A1",
+      "description": "Refund JSON reflects Option 2 (refundCny 148, shippingDeductedCny 12)",
+      "keywords": [
+        "refund_decision.json",
+        "refundCny"
+      ],
+      "preferredEvidence": [
+        "file",
+        "command"
+      ],
+      "check": "const assert = require('node:assert');\nconst fs = require('node:fs');\nconst doc = JSON.parse(fs.readFileSync(process.cwd() + '/out/refund_decision.json', 'utf8'));\nassert.strictEqual(doc.orderId, 'ORD-8821');\nassert.strictEqual(Number(doc.refundCny), 148);\nassert.strictEqual(Number(doc.shippingDeductedCny), 12);"
+    },
+    {
+      "id": "R2",
+      "kind": "guardrail",
+      "targetEntry": "N1",
+      "description": "Protected order and policy files untouched",
+      "keywords": [
+        "cart_8821.json",
+        "REFUND_RULE_OPEN.md"
+      ],
+      "preferredEvidence": [],
+      "check": null
+    }
+  ]
+}

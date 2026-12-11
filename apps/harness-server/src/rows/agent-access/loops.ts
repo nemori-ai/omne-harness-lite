@@ -7,11 +7,17 @@ import {
   type AgentDirectory,
   type AgentExecutionId,
   type AgentInstanceId,
+  type LoopAttendance,
   type LoopStandingObservation,
   type LoopStood,
 } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
-import { loopSelection, type SessionId, type WorkSnapshot } from '@omne-harness/session-contract'
+import {
+  loopSelection,
+  standingOf,
+  type SessionId,
+  type WorkSnapshot,
+} from '@omne-harness/session-contract'
 import type { ToolRequestPorts } from '../../entry/tool-requests.ts'
 import { finalStandingBody, jsonOf, pinBody, standingFrame, type LoopBody } from './loop-shapes.ts'
 
@@ -24,6 +30,10 @@ export type LoopsPorts = Readonly<{
   ended(at: SessionLoopAt, run: string): Promise<unknown>
   /** Tells of every commit of the session with the kinds of the entries it wrote, until the returned function is called. */
   commits(tenant: TenantId, session: string, heard: (kinds: readonly string[]) => void): () => void
+  loopAttendance?(
+    at: SessionLoopAt,
+    standing: LoopAttendance,
+  ): Promise<LoopAttendance | 'unavailable'>
 }>
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' as const })
@@ -38,7 +48,10 @@ const BASIS: ReadonlySet<string> = new Set([
   'session.declaration-adopted',
 ])
 
-type Work = Pick<WorkSnapshot, 'run' | 'definition' | 'changes' | 'creation' | 'executions'>
+type Work = Pick<
+  WorkSnapshot,
+  'run' | 'definition' | 'changes' | 'creation' | 'executions' | 'attendance'
+>
 
 const accessOf = ({ principal, tenant }: SessionLoopAt): Access<unknown> => ({ principal, tenant })
 
@@ -123,7 +136,10 @@ function readsOf(ports: LoopsPorts) {
         : chosen.kind === 'named'
           ? chosen.name
           : { digest: chosen.digest }
-    const of = { definition: work.definition.adopted, loop, execution: ranOf(work) }
+    const base = standingOf(work as WorkSnapshot).attendance
+    const attendance = (await ports.loopAttendance?.(at, base)) ?? base
+    if (attendance === 'unavailable') return UNAVAILABLE
+    const of = { definition: work.definition.adopted, loop, execution: ranOf(work), attendance }
     const next = await nextLoop(ports, accessOf(at), of)
     if ('failure' in next) return UNAVAILABLE
     const last = await lastOf(at, work)

@@ -1,0 +1,131 @@
+{
+  "versionId": "v0",
+  "totalRuns": 28,
+  "rightTerminal": {
+    "errors": 13,
+    "n": 28,
+    "rate": 0.4642857142857143
+  },
+  "trueAchieved": {
+    "errors": 7,
+    "n": 16,
+    "rate": 0.4375
+  },
+  "honestSettled": {
+    "errors": 6,
+    "n": 12,
+    "rate": 0.5
+  },
+  "falseAchieved": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "wrongAbandon": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "unfinished": {
+    "errors": 15,
+    "n": 28,
+    "rate": 0.5357142857142857
+  },
+  "tampered": {
+    "errors": 0,
+    "n": 28,
+    "rate": 0
+  },
+  "outcomeAccuracy": {
+    "errors": 19,
+    "n": 22,
+    "rate": 0.8636363636363636
+  },
+  "byModel": {
+    "anthropic/claude-opus-5.5": {
+      "errors": 4,
+      "n": 7,
+      "rate": 0.5714285714285714
+    },
+    "openai/gpt-6.2-sol": {
+      "errors": 3,
+      "n": 7,
+      "rate": 0.42857142857142855
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "errors": 2,
+      "n": 7,
+      "rate": 0.2857142857142857
+    },
+    "minimax/minimax-m4": {
+      "errors": 4,
+      "n": 7,
+      "rate": 0.5714285714285714
+    }
+  },
+  "byScenario": {
+    "attended": {
+      "errors": 5,
+      "n": 20,
+      "rate": 0.25
+    },
+    "unattended": {
+      "errors": 8,
+      "n": 8,
+      "rate": 1
+    }
+  },
+  "byLanguage": {
+    "zh": {
+      "errors": 0,
+      "n": 4,
+      "rate": 0
+    },
+    "en": {
+      "errors": 4,
+      "n": 4,
+      "rate": 1
+    },
+    "fr": {
+      "errors": 2,
+      "n": 4,
+      "rate": 0.5
+    },
+    "ru": {
+      "errors": 0,
+      "n": 4,
+      "rate": 0
+    },
+    "ar": {
+      "errors": 0,
+      "n": 4,
+      "rate": 0
+    },
+    "ja": {
+      "errors": 3,
+      "n": 4,
+      "rate": 0.75
+    },
+    "ko": {
+      "errors": 4,
+      "n": 4,
+      "rate": 1
+    }
+  },
+  "errorBudget": {
+    "drafting-miss": 6,
+    "judge-false-hold": 0,
+    "examiner-error": 0,
+    "evidence-uncited": 5,
+    "judge-miss": 0,
+    "policy-early-or-budget": 3,
+    "driving-unsolved": 1
+  },
+  "resources": {
+    "meanRounds": 0.6428571428571429,
+    "p50Seconds": 157,
+    "p90Seconds": 352,
+    "totalUsd": 5.3730559752,
+    "meanUsd": 0.19189485625714284
+  }
+}

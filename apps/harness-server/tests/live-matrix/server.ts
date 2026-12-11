@@ -103,6 +103,12 @@ export async function startServer(
   )
   if (setup.status !== 0) throw new Error(`setup failed with ${String(setup.status)}`)
   const log = join(out, 'serve.log')
+  // The exchanges are captured in the process the import is loaded into, so the release is served in one.
+  const distribution = join(out, 'distribution.json')
+  const release = JSON.parse(
+    readFileSync(join(member, 'config', 'serve.distribution.json'), 'utf8'),
+  ) as object
+  writeFileSync(distribution, JSON.stringify({ ...release, profile: 'single' }))
   const child: ChildProcess = spawn(
     process.execPath,
     [
@@ -110,6 +116,8 @@ export async function startServer(
       join(here, 'capture.mjs'),
       serverBin,
       'serve',
+      '--distribution',
+      distribution,
       ...operatorArgs(options, env, base, out),
     ],
     {

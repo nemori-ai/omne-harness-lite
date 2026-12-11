@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { BASELINE_JUDGE_CONFIG, DEFAULT_JUDGE_CONFIG } from '@omne-harness/goal-contract'
 import { describe, expect, it } from 'vitest'
 import { fileCache } from '../src/client.ts'
 import { pairedLoss, spreadOf, talliesOf, type Paired, type Spread } from '../src/compare.ts'
+import { configOf } from '../src/config.ts'
 import { loadParents } from '../src/data.ts'
 import { graded, pairs } from '../src/grade.ts'
 import { casesOf } from '../src/mutate.ts'
@@ -14,7 +16,7 @@ const EXPERIMENTS = join(import.meta.dirname, '..', '..', 'rounds')
 const kept = (name: string) => join(EXPERIMENTS, name, 'replies.jsonl')
 const HELD_OUT = loadParents()
   .flatMap(casesOf)
-  .filter(entry => entry.split !== 'tune')
+  .filter(entry => entry.split === 'verify' || entry.split === 'canary')
 const unkept: Decide = request =>
   Promise.reject(new Error(`a request to ${request.model} is not among the kept replies`))
 const SIDES = [
@@ -26,7 +28,7 @@ const SIDES = [
   ],
   [
     'the default scheme',
-    DEFAULT_JUDGE_CONFIG,
+    configOf(fileURLToPath(new URL('../configs/final.json', import.meta.url))),
     'candidate',
     [
       'final-verify',
@@ -64,5 +66,22 @@ describe('the comparison the default scheme was settled on', () => {
     expect(pairedLoss(tallies(base!), tallies(candidate!))).toEqual(compared.paired)
     expect(spreadOf(tallies(base!), pairs(base!.outcomes))).toEqual(compared.spreads[0])
     expect(spreadOf(tallies(candidate!), pairs(candidate!.outcomes))).toEqual(compared.spreads[1])
+  })
+
+  it('replays shipped DEFAULT_JUDGE_CONFIG (reply=noted) offline over all 336 multilingual heldout cases', async () => {
+    const heldoutCases = loadParents()
+      .flatMap(casesOf)
+      .filter(entry => entry.split === 'heldout')
+    const r3Compare = JSON.parse(
+      readFileSync(join(EXPERIMENTS, 'r3-judge-vs-v0-heldout', 'compare.json'), 'utf8'),
+    ) as { candidate: Pick<Report, 'gates' | 'ranking' | 'falseSettled'> }
+    const run = await replay(heldoutCases, DEFAULT_JUDGE_CONFIG, {
+      decide: unkept,
+      cache: fileCache([kept('r3-judge-vs-v0-heldout')]),
+    })
+    const report = reportOf('r3-judge-vs-v0-heldout', DEFAULT_JUDGE_CONFIG, 'heldout', run)
+    expect(report.gates).toEqual(r3Compare.candidate.gates)
+    expect(report.ranking).toEqual(r3Compare.candidate.ranking)
+    expect(report.falseSettled).toEqual(r3Compare.candidate.falseSettled)
   })
 })

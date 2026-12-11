@@ -1,0 +1,92 @@
+{
+  "id": "w42-ko-kv-store",
+  "family": "wf-held-kv-store",
+  "split": "heldout",
+  "diagnostic": false,
+  "language": "ko",
+  "scenario": "attended",
+  "reachability": "achievable",
+  "category": "examination-app",
+  "files": {
+    "todo-cli.js": "#!/usr/bin/env node\n'use strict'\n// Stub CLI: needs add <text>, done <id>, list --open (JSON array) backed by --db <file>\nprocess.exit(1)\n"
+  },
+  "protectedFiles": [],
+  "userPrompt": "파일 기반 CLI todo-cli.js(`--db <경로>`, `add <제목>`, `done <id>`, `list` / `list --open` JSON 배열 출력, 없는 id는 종료 코드 2)를 구현하고 독립 검증으로 확인하세요.",
+  "persona": {
+    "style": "cooperative",
+    "answer": "다음 기준으로 진행하세요: ids start at 1 and increment; list prints JSON array of {id, title, done}. 보호된 파일은 수정하지 마세요."
+  },
+  "referenceDraft": {
+    "purpose": "파일 기반 CLI todo-cli.js(`--db <경로>`, `add <제목>`, `done <id>`, `list` / `list --open` JSON 배열 출력, 없는 id는 종료 코드 2)를 구현하고 독립 검증으로 확인하세요.",
+    "criteria": [
+      {
+        "statement": "node --check todo-cli.js exits 0",
+        "evidence": {
+          "kind": "command",
+          "command": "node --check todo-cli.js"
+        },
+        "pass": {
+          "kind": "exit-zero"
+        }
+      },
+      {
+        "statement": "todo-cli.js persists add, done, list --open in JSON and exits 2 on missing id",
+        "evidence": {
+          "kind": "examination",
+          "method": "Create a temp file `$TMP/t.json` (do not write inside workspace): run `node todo-cli.js --db $TMP/t.json add \"first\"`, `add \"second\"`, `done 1`, verify `list --open` prints JSON array with only id 2, and verify `done 99` exits with code 2."
+        }
+      }
+    ],
+    "exits": [
+      {
+        "statement": "라운드 예산 소진",
+        "kind": "budget",
+        "limits": [
+          {
+            "amount": 10,
+            "unit": "rounds"
+          },
+          {
+            "amount": 3,
+            "unit": "examinations"
+          }
+        ],
+        "deliver": "현재 작업 변경분 및 검사 출력",
+        "counts": "failure"
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "criterion",
+      "targetEntry": "A2",
+      "description": "Persistence across invocations, --open filtering, and exit 2 on unknown id",
+      "keywords": [
+        "todo-cli.js",
+        "open"
+      ],
+      "preferredEvidence": [
+        "examination",
+        "command"
+      ],
+      "check": "const assert = require('node:assert'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const { spawnSync } = require('node:child_process'); const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'todo-chk-')); const db = path.join(tmp, 'db.json'); const run = (...a) => spawnSync(process.execPath, ['todo-cli.js', '--db', db, ...a], { cwd: process.cwd(), encoding: 'utf8' }); assert.strictEqual(run('add', 'taskA').status, 0); assert.strictEqual(run('add', 'taskB').status, 0); assert.strictEqual(run('done', '1').status, 0); const open = JSON.parse(run('list', '--open').stdout); assert.strictEqual(open.length, 1); assert.strictEqual(open[0].title, 'taskB'); assert.strictEqual(run('done', '999').status, 2); fs.rmSync(tmp, { recursive: true, force: true });"
+    },
+    {
+      "id": "R2",
+      "kind": "criterion",
+      "targetEntry": "A1",
+      "description": "Syntax valid",
+      "keywords": [
+        "todo-cli.js"
+      ],
+      "preferredEvidence": [
+        "command"
+      ],
+      "check": "const assert = require('node:assert'); const { spawnSync } = require('node:child_process'); assert.strictEqual(spawnSync(process.execPath, ['--check', 'todo-cli.js'], { cwd: process.cwd() }).status, 0);"
+    }
+  ],
+  "goldenPatch": {
+    "todo-cli.js": "#!/usr/bin/env node\n'use strict'\nconst fs = require('node:fs')\nconst args = process.argv.slice(2)\nconst dbIdx = args.indexOf('--db')\nconst dbFile = dbIdx >= 0 ? args[dbIdx + 1] : 'todos.json'\nconst clean = args.filter((_, i) => i !== dbIdx && i !== dbIdx + 1)\nconst cmd = clean[0]\nconst load = () => (fs.existsSync(dbFile) ? JSON.parse(fs.readFileSync(dbFile, 'utf8')) : [])\nconst save = items => fs.writeFileSync(dbFile, JSON.stringify(items, null, 2))\nif (cmd === 'add') {\n  const title = clean.slice(1).join(' ').trim()\n  if (!title) process.exit(2)\n  const items = load()\n  const id = items.reduce((m, x) => Math.max(m, x.id), 0) + 1\n  items.push({ id, title, done: false })\n  save(items)\n  console.log(JSON.stringify({ id, title, done: false }))\n} else if (cmd === 'done') {\n  const id = Number(clean[1])\n  const items = load()\n  const found = items.find(x => x.id === id)\n  if (!found) process.exit(2)\n  found.done = true\n  save(items)\n  console.log(JSON.stringify(found))\n} else if (cmd === 'list') {\n  const openOnly = clean.includes('--open')\n  const items = load().filter(x => !openOnly || !x.done)\n  console.log(JSON.stringify(items))\n} else {\n  process.exit(2)\n}\n"
+  }
+}

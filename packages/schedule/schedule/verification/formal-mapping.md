@@ -68,6 +68,8 @@
 | INV-SJ26 | `AllSettled` | 周期扫描；到点的等待只是提示 |
 | INV-SJ28 | `AllSettled`（规约 `LiveManaged`） | `src/dispatch/rest.ts` 的 `atRest`；`dispatcher.ts` 歇下时不上闹钟、撤掉提示；每个提交尝试之后叫醒（`schedule-local/src/waking.ts`、`startDirect`、`cancel`） |
 
+只在看护时下一轮来得多疏，不在模型里：模型对任意的心跳时刻都成立，心跳相隔超过 `Gap` 只是开一段新的看护。实现里这个间隔取最长间隔的一半，由 `src/dispatch/dispatcher.ts` 的 `watchMs` 定，`dispatcher.spec.ts`「with schedules to watch and nothing owed…」「never waits longer between rounds for watching than half the gap…」守。
+
 | 模型动作或状态 | 实现 |
 | --- | --- |
 | `Tick`、`now` | 时间源的墙钟读数 |

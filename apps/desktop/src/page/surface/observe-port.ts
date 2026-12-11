@@ -30,6 +30,7 @@ export type ObservePort = Readonly<{
   pause(lend: string): Promise<ObserveAnswer>
   resume(lend: string): Promise<ObserveAnswer>
   release(lend: string): Promise<ObserveAnswer>
+  point(lend: string, at: Readonly<{ x: number; y: number }>, words: string): Promise<ObserveAnswer>
   now(): Promise<number>
 }>
 
@@ -43,6 +44,8 @@ export const OBSERVE_TELLS: Readonly<Record<string, string>> = {
   pause: 'pause(lend) stops the frames; what the person paused only the person starts again',
   resume: 'resume(lend) starts them again',
   release: 'release(lend) ends this lend and takes the mark down',
+  point:
+    'point(lend, { x, y }, words) draws a mark in the window where you point, so the person sees which thing you mean; x and y are fractions of the window from its top left, and words is a short label. It is drawn only while the window is being watched',
   now: 'now() reads this application monotonic clock, the one takenAt is on',
 }
 
@@ -90,12 +93,34 @@ export function endObservePort(made: unknown): void {
 
 export function observePort(fetcher: Fetcher = (input, init) => fetch(input, init)): ObservePort {
   const held = new Set<string>()
-  const about = (what: string, lend: string) => `${ROUTE}/${what}?lend=${encodeURIComponent(lend)}`
-  const call = async (what: string, lend: string): Promise<ObserveAnswer> =>
-    answerOf(await fetcher(about(what, lend), { method: 'POST' }))
+  // What says these lends are this borrower's. A lend named with anyone else's token is answered as no lend.
+  let mine: Promise<string> | undefined
+  let got: string | undefined
+  const token = async (): Promise<string> => {
+    mine ??= fetcher(`${ROUTE}/token`, { method: 'POST' })
+      .then(answer => answer.json() as Promise<Readonly<{ token?: string }>>)
+      .then(told => told.token ?? '')
+      .catch(() => '')
+    got = await mine
+    return got
+  }
+  const at = (what: string, lend: string, as: string) =>
+    `${ROUTE}/${what}?lend=${encodeURIComponent(lend)}&as=${encodeURIComponent(as)}`
+  // Once the token is in hand the call goes out now, not a tick later: `unmake` lets go of every lend while the
+  // page may be on its way out, and a release put off until after it is gone never happens.
+  const about = (what: string, lend: string): string | Promise<string> =>
+    got === undefined ? token().then(as => at(what, lend, as)) : at(what, lend, got)
+  const call = async (what: string, lend: string): Promise<ObserveAnswer> => {
+    const where = about(what, lend)
+    return answerOf(
+      await (typeof where === 'string'
+        ? fetcher(where, { method: 'POST' })
+        : fetcher(await where, { method: 'POST' })),
+    )
+  }
   const port: ObservePort = {
     async watch(why) {
-      const answer = await fetcher(`${ROUTE}/watch`, {
+      const answer = await fetcher(`${ROUTE}/watch?as=${encodeURIComponent(await token())}`, {
         method: 'POST',
         body: JSON.stringify({ why }),
       })
@@ -105,16 +130,24 @@ export function observePort(fetcher: Fetcher = (input, init) => fetch(input, ini
       return { kind: 'lent', lend: told.lend }
     },
     async settled(lend) {
-      return (await (await fetcher(about('settled', lend))).json()) as ObserveSettled
+      return (await (await fetcher(await about('settled', lend))).json()) as ObserveSettled
     },
     async frame(lend) {
-      return answerOf(await fetcher(about('frame', lend)))
+      return answerOf(await fetcher(await about('frame', lend)))
     },
     pause: lend => call('pause', lend),
     resume: lend => call('resume', lend),
     release(lend) {
       held.delete(lend)
       return call('release', lend)
+    },
+    async point(lend, at, words) {
+      return answerOf(
+        await fetcher(await about('point', lend), {
+          method: 'POST',
+          body: JSON.stringify({ x: at.x, y: at.y, words }),
+        }),
+      )
     },
     async now() {
       const answer = (await (await fetcher(`${ROUTE}/now`)).json()) as Readonly<{ now: number }>

@@ -6,6 +6,7 @@ import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
 import { bodyOf, type CliRun } from '../../r9/support.ts'
 import { answeringDecisions } from '../../support/decisions-script.ts'
+import { nextCallOf, type NextCall } from '../../support/tools-flow.ts'
 import {
   historyOf,
   onReleaseTreeRuns,
@@ -81,14 +82,9 @@ function answerTo(body: string, id: string): string | undefined {
   const found = messages.find(message => message.role === 'tool' && message.tool_call_id === id)
   return found === undefined ? undefined : textOf(found.content)
 }
-type Pending = Readonly<{ state?: string; next?: { command: string; params: unknown } }>
-const pendingOf = (answer: string): Pending | null => {
-  try {
-    const read = JSON.parse(answer) as Pending
-    return read.state === 'pending' && read.next !== undefined ? read : null
-  } catch {
-    return null
-  }
+const pendingOf = (answer: string): Readonly<{ next: NextCall }> | null => {
+  const next = nextCallOf(answer)
+  return next === undefined ? null : { next }
 }
 const READS = 40
 

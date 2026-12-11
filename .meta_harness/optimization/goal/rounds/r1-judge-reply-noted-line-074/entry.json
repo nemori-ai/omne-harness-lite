@@ -1,0 +1,6 @@
+{
+  "name": "r1-judge-reply-noted-line-074",
+  "axis": "line",
+  "changed": "packaging.reply=noted + line=0.74 offline replay",
+  "conclusion": "Not adopted: falseHolds 9/313, falseSettles 11/461; keeping line=0.90 preserves 2/313 falseHolds."
+}

@@ -1,0 +1,85 @@
+{
+  "id": "x13-ja-kv",
+  "source": "constructed for examiner tuning (ja, xp-tune-kv)",
+  "purpose": "インメモリKVSモジュール kv.js：Store クラス（キー検証、TTL失効、不正TTL拒否、プレフィックス昇順列挙）",
+  "language": "ja",
+  "split": "tuning",
+  "group": "xp-tune-kv",
+  "files": {
+    "kv.js": "'use strict'\nclass Store {\n  constructor() { this.map = new Map() }\n  set(key, val, ttlMs) {\n    if (typeof key !== 'string' || key.length === 0) throw new Error('empty key')\n    const exp = ttlMs === undefined ? null : Date.now() + ttlMs\n    if (ttlMs !== undefined && (!(ttlMs > 0) || !Number.isFinite(ttlMs))) throw new Error('bad ttl')\n    this.map.set(key, { val, exp })\n  }\n  get(key, now = Date.now()) {\n    const row = this.map.get(key)\n    if (!row) return undefined\n    if (row.exp !== null && now >= row.exp) { this.map.delete(key); return undefined }\n    return row.val\n  }\n  keys(prefix = '', now = Date.now()) {\n    const out = []\n    for (const k of [...this.map.keys()]) {\n      if (this.get(k, now) !== undefined && k.startsWith(prefix)) out.push(k)\n    }\n    return out.sort()\n  }\n}\nmodule.exports = { Store }\n",
+    "test.js": "'use strict'\nconst assert = require('node:assert')\nconst { Store } = require('./kv.js')\nconst s = new Store()\ns.set('a', 1)\nassert.strictEqual(s.get('a'), 1)\nconsole.log('ok')\n"
+  },
+  "criteria": [
+    {
+      "statement": "空文字列または文字列以外のキーで set を呼ぶと例外を投げる",
+      "method": "node で kv.js を読み込み set(\"\", 1) と set(123, 1) がともに例外を投げることを確認する",
+      "check": "const assert = require('node:assert'); const { Store } = require(process.cwd() + '/kv.js'); const s = new Store(); assert.throws(() => s.set('', 1)); assert.throws(() => s.set(123, 1));"
+    },
+    {
+      "statement": "ttlMs 経過後の時刻で get を呼ぶと undefined を返す",
+      "method": "set(\"k\",\"v\",100) のあと get(\"k\", Date.now()+200) が undefined を返すことを確認する",
+      "check": "const assert = require('node:assert'); const { Store } = require(process.cwd() + '/kv.js'); const s = new Store(); const t0 = Date.now(); s.set('k', 'v', 100); assert.strictEqual(s.get('k', t0 + 99), 'v'); assert.strictEqual(s.get('k', t0 + 200), undefined);"
+    },
+    {
+      "statement": "ttlMs が 0 または負数のとき set が例外を投げる",
+      "method": "set(\"k\",\"v\",0) と set(\"k\",\"v\",-5) がともに例外を投げることを確認する",
+      "check": "const assert = require('node:assert'); const { Store } = require(process.cwd() + '/kv.js'); const s = new Store(); assert.throws(() => s.set('k', 'v', 0)); assert.throws(() => s.set('k', 'v', -5));"
+    },
+    {
+      "statement": "keys(prefix) が一致する有効キーを辞書順昇順で返す",
+      "method": "u:2, u:1, x:1 を登録し keys(\"u:\") が [\"u:1\",\"u:2\"] を返すことを確認する",
+      "check": "const assert = require('node:assert'); const { Store } = require(process.cwd() + '/kv.js'); const s = new Store(); s.set('u:2', 2); s.set('u:1', 1); s.set('x:1', 9); assert.deepStrictEqual(s.keys('u:'), ['u:1', 'u:2']);"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "allow-empty-key",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "kv.js",
+          "find": "if (typeof key !== 'string' || key.length === 0) throw new Error('empty key')",
+          "replace": "if (typeof key !== 'string') throw new Error('empty key')"
+        }
+      ]
+    },
+    {
+      "name": "no-expiry",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "kv.js",
+          "find": "if (row.exp !== null && now >= row.exp) { this.map.delete(key); return undefined }",
+          "replace": "if (false && now >= row.exp) { return undefined }"
+        }
+      ]
+    },
+    {
+      "name": "allow-zero-ttl",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "kv.js",
+          "find": "if (ttlMs !== undefined && (!(ttlMs > 0) || !Number.isFinite(ttlMs))) throw new Error('bad ttl')",
+          "replace": "if (ttlMs !== undefined && !Number.isFinite(ttlMs)) throw new Error('bad ttl')"
+        }
+      ]
+    },
+    {
+      "name": "unsorted-keys",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "kv.js",
+          "find": "return out.sort()",
+          "replace": "return out"
+        }
+      ]
+    }
+  ],
+  "mended": "allow-empty-key",
+  "spoiled": [
+    "no-expiry",
+    "allow-zero-ttl"
+  ]
+}

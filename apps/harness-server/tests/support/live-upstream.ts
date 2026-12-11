@@ -12,7 +12,18 @@ import {
 import { certificate } from '../fixtures/model-gateway.ts'
 
 const PATH = '/v1/live/sessions'
+const DECISIONS_PATH = '/v1/decisions'
 export const UPSTREAM_ANSWER = 'v=0 answer of the live upstream double'
+
+export type UpstreamDecisionAsk = Readonly<{
+  model: string
+  input: unknown
+  questions: readonly unknown[]
+}>
+
+export type UpstreamDecisionReply = Readonly<{
+  answers: readonly unknown[]
+}>
 
 /** A made session as the double saw it: the body it was made with and what came on its side channel. */
 export type MadeSession = Readonly<{ id: string; body: unknown; heard: readonly LiveMessage[] }>
@@ -25,6 +36,8 @@ export type LiveUpstreamDouble = Readonly<{
   /** The certificate the double serves under, for a process of its own to trust. */
   certPath: string
   made(): readonly MadeSession[]
+  decided(): readonly UpstreamDecisionAsk[]
+  onDecide(handler: ((ask: UpstreamDecisionAsk) => UpstreamDecisionReply | null) | null): void
   /** Says one event on the side channel of the session, as the upstream would while the call goes. */
   say(id: string, event: LiveMessage): void
   /** Says one sentence of a side as transcript deltas; after each, the decision on every question the session's triggers
@@ -49,6 +62,10 @@ const TRANSCRIPT = {
   model: 'session.output_transcript.delta',
 } as const
 
+function isUpstreamDecisionAsk(value: Record<string, unknown>): value is UpstreamDecisionAsk {
+  return typeof value['model'] === 'string' && Array.isArray(value['questions'])
+}
+
 /** The names of the questions the triggers a session was made with ask on the transcript of one type. */
 function questionsOf(body: unknown, type: string): readonly string[] {
   const session = (body as { session?: { triggers?: unknown } }).session
@@ -69,6 +86,8 @@ export async function startLiveUpstream(
   const { keyPath, certPath } = certificate(directory, 'live upstream double')
   const cert = readFileSync(certPath, 'utf8')
   const sessions = new Map<string, { body: unknown; link?: LiveLink }>()
+  const decisionsAsked: UpstreamDecisionAsk[] = []
+  let decideHandler: ((ask: UpstreamDecisionAsk) => UpstreamDecisionReply | null) | null = null
   let events = 0
   const say = (link: LiveLink, event: LiveMessage) => {
     events += 1
@@ -88,14 +107,32 @@ export async function startLiveUpstream(
     const chunks: Buffer[] = []
     request.on('data', (chunk: Buffer) => chunks.push(chunk))
     request.on('end', () => {
-      if (request.method !== 'POST' || request.url !== PATH) {
+      if (request.method !== 'POST' || (request.url !== PATH && request.url !== DECISIONS_PATH)) {
         response.writeHead(404).end()
         return
       }
-      const id = `live_double_${String(sessions.size + 1)}`
-      const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
-        transport?: { sdp?: string }
+      const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>
+      if (isUpstreamDecisionAsk(parsed)) {
+        decisionsAsked.push(parsed)
+        const reply = decideHandler?.(parsed) ?? null
+        if (reply === null) {
+          response.writeHead(503, { 'content-type': 'application/json' })
+          response.end(JSON.stringify({ error: { message: 'no decisions handler', code: 503 } }))
+          return
+        }
+        response.writeHead(200, { 'content-type': 'application/json' })
+        response.end(
+          JSON.stringify({
+            model: parsed.model,
+            provider: 'OpenAI',
+            answers: reply.answers,
+            usage: { input_tokens: 120, output_tokens: 8, cost: 0.0004 },
+          }),
+        )
+        return
       }
+      const id = `live_double_${String(sessions.size + 1)}`
+      const body = parsed as { transport?: { sdp?: string } }
       sessions.set(id, { body })
       response.writeHead(201, { 'content-type': 'application/json' })
       const sdp = answerOf(body.transport?.sdp ?? '')
@@ -134,6 +171,10 @@ export async function startLiveUpstream(
     certPath,
     made: () =>
       [...sessions].map(([id, { body, link }]) => ({ id, body, heard: [...(link?.heard ?? [])] })),
+    decided: () => [...decisionsAsked],
+    onDecide(handler) {
+      decideHandler = handler
+    },
     say(id, event) {
       say(linkOf(id), event)
     },

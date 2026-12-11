@@ -275,12 +275,20 @@ export function runS0Process(options = {}) {
   }
 }
 
+/** The release in one process, beside the state directory: these checks read the records of its one tree. */
+function singleDistribution(stateRoot) {
+  const file = `${stateRoot}.distribution.json`
+  const release = JSON.parse(readFileSync(serveDistribution, 'utf8'))
+  writeFileSync(file, JSON.stringify({ ...release, profile: 'single' }))
+  return file
+}
+
 export function startServer(options) {
   const args = [
     serverBin,
     'serve',
     '--distribution',
-    options.distribution ?? serveDistribution,
+    options.distribution ?? singleDistribution(options.stateRoot),
     '--operator',
     options.operatorPath,
     '--readiness-timeout-ms',

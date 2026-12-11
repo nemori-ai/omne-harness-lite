@@ -462,6 +462,12 @@ const WEATHER = {
       body: { kind: 'object', fields: {} },
       result: { kind: 'text' },
     },
+    mine: {
+      effect: 'read',
+      limit: 'small',
+      body: { kind: 'object', fields: { tenant: { rule: { kind: 'tenant' } } } },
+      result: { kind: 'text' },
+    },
   },
 }
 
@@ -482,14 +488,17 @@ async function connected(root: Context, look: () => CallReport = SUNNY) {
       return () => listeners.delete(listener)
     },
   }
+  const sent: unknown[] = []
   const scoped = { protocols: [{ name: 'weather', major: 1, contract: treeOf(WEATHER) }] }
   const written = accessProtocol.operations.scoped.outcomes.succeeded.write(scoped, LIMITS)
   if (!written.ok) throw new Error('an answer outside access/v1')
   const transport: Transport = {
-    call: async request =>
-      request.operation === 'scoped'
-        ? { kind: 'answered', outcome: 'succeeded', body: written.value }
-        : look(),
+    call: async request => {
+      if (request.operation === 'scoped')
+        return { kind: 'answered', outcome: 'succeeded', body: written.value }
+      sent.push(request.body)
+      return look()
+    },
     async *observe(request) {
       yield* []
       await new Promise(resolve => request.signal.addEventListener('abort', resolve))
@@ -498,6 +507,7 @@ async function connected(root: Context, look: () => CallReport = SUNNY) {
   }
   await root.plugin(connectionPlugin({ transport, login }))
   return {
+    sent,
     async signIn() {
       state = 'signed-in'
       for (const listener of Array.from(listeners)) listener(state)
@@ -550,6 +560,31 @@ describe('the ports the code of a plugin is handed on the client', () => {
     expect(await ports['weather/v1']!['look']!({})).toEqual({ outcome: 'unavailable' })
     await link.signIn()
     expect(await ports['weather/v1']!['look']!({})).toEqual({ outcome: 'succeeded', body: 'sunny' })
+  })
+
+  it('a call that names the tenant takes it as the text the shell gives, and one that is no tenant is not sent', async () => {
+    const handed: Readonly<{ ports: Readonly<Record<string, Port>> }>[] = []
+    const t = await world({
+      'send.js': {
+        send: (given: Given & { ports: Readonly<Record<string, Port>> }) => {
+          handed.push(given)
+          return counting(given)
+        },
+      },
+    })
+    const link = await connected(t.root)
+    await t.install({ ...brand(sendCode), needs: ['weather/v1'] })
+    await link.signIn()
+    const mine = handed[0]!.ports['weather/v1']!['mine']!
+    const text =
+      '{"organization":"org_0kkc1y8erkp6n900c98stehdj1","account":"acc_ybw780jqd1xpe7q5mbbbqpmw6s"}'
+    expect(await mine({ tenant: text })).toEqual({ outcome: 'succeeded', body: 'sunny' })
+    expect(link.sent).toEqual([
+      { kind: 'object', entries: [{ key: 'tenant', value: { kind: 'string', value: text } }] },
+    ])
+    await expect(mine({ tenant: 'the first tenant' })).rejects.toThrow('weather/v1/mine: tenant is')
+    await expect(mine({ tenant: 7 })).rejects.toThrow('weather/v1/mine: tenant is')
+    expect(link.sent).toHaveLength(1)
   })
 
   it('tells the plugin of each call it could not send and of each answer that rejected it, with where, given and allows', async () => {

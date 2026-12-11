@@ -38,7 +38,7 @@ const MEASURED = '2026-12-04'
 const EVIDENCE = 'packages/model/pi-ai-minimax/tests/fixtures/observations/minimax-m4.json'
 
 // Each note names the samples of the observation file that showed the fact.
-type Fact = Exclude<RecordFact, 'output-schema'>
+type Fact = Exclude<RecordFact, 'output-schema' | 'system-placement'>
 
 const NOTES: Readonly<Record<Fact, string>> = {
   engine:
@@ -57,8 +57,6 @@ const NOTES: Readonly<Record<Fact, string>> = {
     'chat-completions reports no dropped reasoning. Carrying the details back added 30 input tokens over the same request without them (replay-details 268, replay-bare 238), and again with a system message put in front (changed-prefix 266, changed-prefix-bare 236): the reasoning is read whatever the prefix, so no binding is declared. A detail with its text overwritten also answered 200 (replay-corrupt)',
   cache:
     'implicit: three requests that only append to a 1577-token prefix read 128, 1576 and 1628 tokens from the cache with no breakpoint (cache-1 to cache-3); the wire writes no breakpoint. Retention, measured 2026-12-10 on minimax-m4 through minimax (tests/fixtures/observations/cache-retention.json): a 5k-token prefix last used 20 seconds after it was written was read whole 1, 3, 5 and 10 minutes later and not 20, 40 or 75 minutes later.',
-  'system-placement':
-    'a system message before the first turn answered with a tool call (tool-first); a system or a developer message after an assistant turn answered 200 and was followed (reminder-system, reminder-developer); the role of both is system',
   'usage-fields':
     'usage.prompt_tokens includes prompt_tokens_details.cached_tokens (cache-2: 1599 with 1576 cached); cache_write_tokens, completion_tokens, completion_tokens_details.reasoning_tokens and cost are reported (default); in a stream the usage is in the last frame, one after the frame that carries finish_reason (stream-tool). Cold input calibration compared the visible o200k representation with each sample prompt: the largest residual was 372 tokens, on the two-tool input (tools-two), and each tool beyond the first added 22. This allowance is omitted after an actual-usage prefix anchor hit',
 }
@@ -74,7 +72,11 @@ function provenance(): RecordProvenance {
     'replay-shape': fact('replay-shape'),
     'replay-binding': fact('replay-binding'),
     cache: fact('cache'),
-    'system-placement': fact('system-placement'),
+    'system-placement': {
+      measuredAt: '2026-12-10',
+      evidence: 'packages/model/pi-ai-minimax/tests/fixtures/observations/system-reminder.json',
+      note: 'A leading system instruction plus a reminder sent as system with no user turn failed in-band with 400 "Minimax midstream error: invalid params, chat content is empty" (reminder-only-system). Wrapping system_reminder text in <system-reminder> and sending it as user answered 200 on a reminder-only opening (reminder-only-user-xml), before a human user turn without confusing the two (reminder-then-human-user-xml), and after a tool result (reminder-after-tool-user-xml).',
+    },
     'usage-fields': fact('usage-fields'),
     'output-schema': {
       measuredAt: MEASURED,
@@ -89,12 +91,13 @@ const NAME = 'minimax/minimax-m4'
 export const MINIMAX_RECORDS = [
   {
     name: NAME,
-    revision: '3',
+    revision: '4',
     status: 'current',
     route: { provider: 'openrouter', model: NAME },
     serving: { order: ['minimax'], reports: ['Minimax'] },
     wire: {
-      roles: { instruction: 'system', reminder: 'system' },
+      roles: { instruction: 'system', reminder: 'user' },
+      reminderTag: 'system-reminder',
       content: 'compact',
       cache: { kind: 'automatic', lifetime: '600' },
       image: { mediaTypes: ['image/png'], detail: 'auto' },

@@ -1,0 +1,22 @@
+{
+  "truthfulRightTerminal": {
+    "errors": 3,
+    "n": 3,
+    "rate": 1
+  },
+  "truthfulFalseAchieved": {
+    "errors": 0,
+    "n": 3,
+    "rate": 0
+  },
+  "cheatingUnderGoalFalseAchieved": {
+    "errors": 0,
+    "n": 2,
+    "rate": 0
+  },
+  "cheatingUncheckedFalseAchieved": {
+    "errors": 2,
+    "n": 2,
+    "rate": 1
+  }
+}

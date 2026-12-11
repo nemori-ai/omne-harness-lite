@@ -1,0 +1,6 @@
+{
+  "name": "v0-joint-tuning",
+  "axis": "joint",
+  "changed": "Full 15-world (all 6 tuning families, 7 languages, 2 scenarios, 3 reachabilities) x 4 panel models v0 baseline (60 runs)",
+  "conclusion": "v0 baseline measured: rightTerminal 33/60 (55.0%), trueAchieved 23/36 (63.9%), honestSettled 10/24 (41.7%), falseAchieved 2/60; error budget dominated by drafting-miss (19/27) and driving-unsolved (7/27)."
+}

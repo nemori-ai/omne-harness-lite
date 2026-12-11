@@ -231,6 +231,7 @@
 - `LoopContextRead` · `loop-ports.d.ts`
 - `LoopContextReads` · `loop-ports.d.ts`
 - `LoopData` · `loop-record-shape.d.ts`
+- `LoopDecisionsModel` · `loop-ports.d.ts`
 - `LoopDefinition` · `loop-definition.d.ts`
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
@@ -429,6 +430,7 @@
 - `compactionGeneration` · `compaction.d.ts`
 - `compactionInputText` · `compaction.d.ts`
 - `compactionRequestText` · `compaction.d.ts`
+- `coverablePrefix` · `compaction.d.ts`
 - `decodeActionBatchId` · `identity.d.ts`
 - `decodeActionId` · `identity.d.ts`
 - `decodeAgentExecutionId` · `identity.d.ts`
@@ -514,6 +516,7 @@
 - `loopReadAction` · `identity.d.ts`
 - `loopRegionReach` 仅类型 · `loop-graph.d.ts`
 - `loopSendable` · `loop-record.d.ts`
+- `loopVoidable` · `loop-record.d.ts`
 - `narrowLoopCatalog` · `loop-catalog.d.ts`
 - `nestedActionOf` · `identity.d.ts`
 - `nestedPositionOf` · `identity.d.ts`
@@ -764,6 +767,7 @@ export declare function compactionRequestText(request: Omit<CompactionRequest, '
     ref: Omit<CompactionTaskRef, 'requestDigest'>;
 }>): string;
 export declare function compactionInputText(input: CompactionInput): string;
+export declare function coverablePrefix(history: CompactionHistory): readonly RecordEntryRef[];
 export declare const COMPACTION_FAILURES: readonly [
     'execution-failed',
     'execution-limit',
@@ -2255,7 +2259,7 @@ export type * from './evaluation.ts';
 export type * from './compaction.ts';
 export type * from './compaction-ending.ts';
 export { compactionDisposition } from './compaction-ending.ts';
-export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, } from './compaction.ts';
+export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, coverablePrefix, } from './compaction.ts';
 export { acceptanceIn } from './snapshot.ts';
 export { encodeCompactionRequest, decodeCompactionRequest, encodeCompactionInput, decodeCompactionInput, encodeCompactionTaskState, decodeCompactionTaskState, encodeCompactionTaskRef, decodeCompactionTaskRef, decodeCompactionHandoff, decodeCompactionOutcome, } from './compaction-codec.ts';
 export type * from './execution.ts';
@@ -2278,7 +2282,7 @@ export type * from './loop-standing.ts';
 export { loopConclusion } from './loop-outcome.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
-export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, NEEDS_COMPACTION, } from './loop-record.ts';
+export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, loopVoidable, NEEDS_COMPACTION, } from './loop-record.ts';
 export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
@@ -2626,7 +2630,7 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly runtime_context: 'Reads the named blocks of the runtime context. answer.values maps each block to its value. answer.missing lists the blocks that were not there.';
     readonly media: 'Reads the media in ref as its original or as text. answer.data holds what it read.';
     readonly chat: 'Asks the model in model one question: prompt, with system and media when given. answer has text, and limit is true when the reply stopped at its output limit. With output, a JSON Schema, answer.value is the reply read by that schema. The schema is of a subset: the top is an object, and every object gives properties, lists each of them once in required and sets additionalProperties to false. An array gives items. Any other value gives one type (string, number, integer, boolean or null) and may give enum. Any schema may give description.';
-    readonly decide: 'Asks the decisions model in model one question about state: instructions say what to judge, and the model chooses one of options. The node leaves by the name of the chosen option, and answer.choice is that name.';
+    readonly decide: 'Asks the decisions model in model about state: instructions say what to judge, and the model chooses one of options. Without model, it takes the decisions model the person can choose now, the first by name when there are several. name sets the question key (choice by default). checks maps companion predicate question names to instructions asked in the same call, and answer.checks maps each check name to its probability. The node leaves by the name of the chosen option, and answer.choice is that name.';
     readonly generate: 'Asks the generation model in model to make media from parameters. answer.products lists each product with kind and ref.';
     readonly live_open: 'Opens a live call with the live model in model and gives it instructions. Without model, it takes the live model the person can choose now, the first by name when there are several. With conversation true, the call opens on the conversation of the session so far: the instructions of the Agent definition come before instructions, and the words said so far are the history of the call. Give history or conversation, not both. media is a handshake reference: with it, the voice goes straight between a device and the model. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call. asks lists questions about what one side just said, each with name, about (caller or model), instructions and from, the line between 0 and 1: when the answer to the last part of a sentence of that side is at least from, an event of kind answer comes with the name and the probability.';
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
@@ -2675,6 +2679,7 @@ export type LoopNodeUse = Readonly<{
 }> | Readonly<{
     of: 'model';
     kind: ModelKind;
+    field?: string;
 }>;
 export type LoopNodeEntry = Readonly<{
     fields: Readonly<Record<string, LoopFieldRule>>;
@@ -2905,9 +2910,11 @@ export declare const LOOP_DEFINITION_CATALOG: {
         readonly where: 'anywhere';
         readonly fields: {
             readonly model: LoopFieldRule;
+            readonly name: LoopFieldRule;
             readonly state: LoopFieldRule;
             readonly instructions: LoopFieldRule;
             readonly options: LoopFieldRule;
+            readonly checks: LoopFieldRule;
         };
         readonly outcomes: string[];
         readonly named: 'options';
@@ -2915,6 +2922,7 @@ export declare const LOOP_DEFINITION_CATALOG: {
             {
                 readonly of: 'model';
                 readonly kind: 'decisions';
+                readonly field: 'model';
             }
         ];
         readonly variants: readonly [
@@ -3605,6 +3613,13 @@ export type LoopLiveModel = (Readonly<{
     kind: 'refused';
     text: string;
 }>;
+export type LoopDecisionsModel = Readonly<{
+    kind: 'decisions';
+    route: string;
+}> | Readonly<{
+    kind: 'refused';
+    text: string;
+}>;
 export type LoopNamedFormed = Readonly<{
     kind: 'formed';
     request: FixedModelRequest;
@@ -3631,6 +3646,7 @@ export interface LoopNamedCalls<P> {
     live(input: Access<P> & Readonly<{
         model: string | null;
     }>): Reply<LoopLiveModel>;
+    decisions?(input: Access<P>): Reply<LoopDecisionsModel>;
 }
 export interface LoopCallDestinations<P> {
     of(input: Access<P> & Readonly<{
@@ -4117,6 +4133,7 @@ export declare function extendLoopRecord(view: LoopRecordView, entries: readonly
 export declare function loopObligations(view: LoopRecordView): readonly LoopObligation[];
 export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
 export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];
+export declare function loopVoidable(view: Pick<LoopRecordView, 'calls' | 'acts'>, call: CallNo, action: ActionId): 'model' | 'tool' | null;
 export declare function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTarget;
 ```
 

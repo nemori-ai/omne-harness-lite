@@ -8,6 +8,8 @@ import type {
 const domainKey = (domain: DomainRef): string =>
   `${domain.scope.kind}:${domain.scope.kind === 'tenant' ? domain.scope.tenant : '-'}:${domain.transactionDomain}`
 
+export type OriginNotice = CommitNotice & Readonly<{ origin?: string }>
+
 let generations = 0
 
 /** One generation per storage created in this process; a restarted service gets a larger one. */
@@ -33,11 +35,17 @@ export class Notices implements StorageNotices {
     }
   }
 
-  publish(domain: DomainRef): void {
+  publish(domain: DomainRef, origin?: string): void {
     const key = domainKey(domain)
     const seq = (this.seqs.get(key) ?? 0) + 1
     this.seqs.set(key, seq)
-    this.emit({ domain, generation: this.generation, seq })
+    const notice: OriginNotice = {
+      domain,
+      generation: this.generation,
+      seq,
+      ...(origin === undefined ? {} : { origin }),
+    }
+    this.emit(notice)
   }
 
   /** Says this subscriber's kept state may be wholly stale, without naming a seq to merge with. */

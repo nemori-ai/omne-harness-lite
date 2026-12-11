@@ -100,5 +100,9 @@ describe('the authoring of the loop definition category (C211)', () => {
     const written = loopDefinitionCategoryDisplay.authoring ?? ''
     expect(written).toContain('A body has vars of its own')
     expect(written).toContain('sets additionalProperties to false')
+    expect(written).toContain(
+      '- decide (model?, name literal?, state, instructions, options literal, checks literal?):',
+    )
+    expect(written).toContain('answer.checks')
   })
 })

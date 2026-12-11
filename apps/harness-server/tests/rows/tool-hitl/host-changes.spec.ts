@@ -64,6 +64,20 @@ async function applicationOf(host: ReturnType<typeof makeHost>, tenant: TenantId
 }
 
 describe('the card change signal of the HITL host', () => {
+  it('a commit of a tenant another process made tells the listeners of that tenant; notices that broke off tell everyone', () => {
+    const host = makeHost()
+    const mine = listener()
+    const other = listener()
+    host.changes.subscribe(textOf(alice), mine.listener)
+    host.changes.subscribe(textOf(bob), other.listener)
+    host.changed(textOf(alice))
+    expect(mine.heard).toEqual(['changed'])
+    expect(other.heard).toEqual([])
+    host.changedAll()
+    expect(mine.heard).toEqual(['changed', 'changed'])
+    expect(other.heard).toEqual(['changed'])
+  })
+
   it('a registration of a card tells the listeners of its tenant and no one else', async () => {
     const host = makeHost()
     const mine = listener()

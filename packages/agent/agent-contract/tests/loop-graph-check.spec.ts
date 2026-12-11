@@ -385,6 +385,34 @@ describe('what the check refuses in the shape of a graph', () => {
       ])
         expect(placed({ ...decide, options, exits: all })).toContainEqual(wrong('invalid-field'))
     })
+
+    it('lets decide omit model, name its choice question and attach companion predicate checks unless a check collides with the choice question', () => {
+      const all = exits('keep', 'drop', 'refused', 'failed', 'blocked')
+      const { model: _model, ...opportunistic } = decide
+      expect(placed({ ...opportunistic, exits: all })).toEqual([])
+      expect(
+        placed({
+          ...opportunistic,
+          name: 'exchange',
+          checks: { hang_now: 'True when both sides closed.' },
+          exits: all,
+        }),
+      ).toEqual([])
+      for (const bad of [
+        { ...opportunistic, model: 7 },
+        { ...opportunistic, name: 'Not-Valid' },
+        { ...opportunistic, checks: {} },
+        { ...opportunistic, checks: { hang_now: '' } },
+        { ...opportunistic, checks: { 'Bad-Name': 'True when done.' } },
+        { ...opportunistic, checks: { choice: 'Collides with default name.' } },
+        {
+          ...opportunistic,
+          name: 'exchange',
+          checks: { exchange: 'Collides with explicit name.' },
+        },
+      ])
+        expect(placed({ ...bad, exits: all })).toContainEqual(wrong('invalid-field'))
+    })
   })
 
   describe('the select_loop node (C107)', () => {

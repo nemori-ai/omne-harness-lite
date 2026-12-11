@@ -8,6 +8,7 @@ import {
   freePort,
   operatorLayer,
   serverBin,
+  testDistribution,
   writeOperator,
 } from '../../r9/support.ts'
 import { startTree } from '../server-entry/support.ts'
@@ -94,7 +95,7 @@ describe('the serve process with the release', () => {
           serverBin,
           'serve',
           '--distribution',
-          distributionPath,
+          testDistribution(stateRoot),
           '--operator',
           operatorPath,
           '--readiness-timeout-ms',

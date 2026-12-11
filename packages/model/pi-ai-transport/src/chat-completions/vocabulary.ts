@@ -53,6 +53,7 @@ export type WireProfile = Readonly<{
     instruction: 'system' | 'developer'
     reminder: 'system' | 'developer' | 'user'
   }>
+  reminderTag?: 'system-reminder'
   content: 'compact' | 'parts'
   cache: CacheMode
   image: Readonly<{

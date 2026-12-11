@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
+import { freePort, killTree, runOmne, serverBin, testDistribution } from '../r9/support.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'lab-quiet-')))
@@ -120,8 +120,22 @@ describe('a quiet instance leaves its storage alone', () => {
       )
       expect(await setup.ended, setup.err()).toBe(0)
 
-      const serving = lab(['serve', '--stop-on-stdin-close', '--model-script', script], home)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          testDistribution(home, 'daemon'),
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
       await until(() => serving.out().includes('"accepting":true'), 'the lab to accept', 120_000)
+      expect(linesOf(serving.out(), 'startup-result')[0]).toMatchObject({
+        profile: 'daemon',
+        workers: 2,
+      })
       const omne = (args: readonly string[], credential?: string) =>
         runOmne({
           args,

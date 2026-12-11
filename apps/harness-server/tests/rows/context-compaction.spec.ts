@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { expect, it } from 'vitest'
 import {
+  coverablePrefix,
   decodeActionId,
   decodeCompactionOperationId,
   decodeCompactionOutcome,
@@ -103,7 +104,10 @@ it('mounts a rule provider over the release SQL catalog and checks each operatio
                 role: 'compaction',
                 id: input.input.outputMessageId,
                 blocks: input.input.history.entries[0]!.message.blocks,
-                covers: { from: input.input.history.origin, to: input.input.history.upper },
+                covers: {
+                  from: input.input.history.origin,
+                  to: coverablePrefix(input.input.history).at(-1),
+                },
                 retained: [],
                 derivation: generation,
               },

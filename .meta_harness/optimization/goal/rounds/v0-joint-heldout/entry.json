@@ -1,0 +1,6 @@
+{
+  "name": "v0-joint-heldout",
+  "axis": "joint",
+  "changed": "Anchor v0 joint across all 21 heldout worlds (7 languages, 6 families, 2 scenarios) x 4 panel models (84 runs)",
+  "conclusion": "rightTerminal 47/84 (56.0%), trueAchieved 31/48, honestSettled 16/36, falseAchieved 5/84, meanUsd $0.1456, p50 131s"
+}

@@ -1,0 +1,6 @@
+{
+  "name": "v0-draft-tuning",
+  "axis": "draft",
+  "changed": "Anchor v0 GOAL_USAGE drafting benchmark across 5 attended worlds x 4 models",
+  "conclusion": "validRate 65.0%, alignment 75.0%, guardrails 80.0%"
+}

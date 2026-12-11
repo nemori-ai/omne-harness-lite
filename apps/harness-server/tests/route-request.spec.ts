@@ -5,6 +5,7 @@ import {
   addressOf,
   routeKeyOf,
   routesOf,
+  startsOf,
   unitNamed,
   unitOf,
   type RouteDeclaration,
@@ -114,6 +115,18 @@ describe('the unit a route key names', () => {
     expect(unitNamed(`${text}/`)).toBeUndefined()
     expect(unitNamed('not a tenant/s-1')).toBeUndefined()
     expect(unitNamed(undefined)).toBeUndefined()
+  })
+})
+
+describe('the operations of a protocol that start a session', () => {
+  it('are the commits whose body names no session and whose success names one', () => {
+    expect(startsOf(sessionProtocol)).toContain('session/v1/create-session')
+    expect(startsOf(sessionProtocol)).not.toContain('session/v1/query-create-session')
+    expect(startsOf(sessionProtocol)).not.toContain('session/v1/send-input')
+  })
+
+  it('are none in a protocol whose successes name no session', () => {
+    expect(startsOf({ name: 'thing', major: 1, operations: {} } as never)).toEqual([])
   })
 })
 

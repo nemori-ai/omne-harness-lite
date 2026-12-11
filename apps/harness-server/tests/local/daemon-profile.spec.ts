@@ -5,7 +5,7 @@ import { connect } from 'node:net'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, totalmem } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, onTestFinished } from 'vitest'
 import { cliBin, freePort, serverBin } from '../r9/support.ts'
 import { defaultWorkers } from '../../src/workers.ts'
 
@@ -274,6 +274,11 @@ describe('the daemon profile', () => {
       cwd: root,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    onTestFinished(() => {
+      for (const each of childrenOf(child.pid))
+        if (alive(each.pid)) process.kill(each.pid, 'SIGKILL')
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
     })
     let stdout = ''
     child.stderr.setEncoding('utf8').on('data', () => undefined)

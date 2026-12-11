@@ -1,0 +1,84 @@
+{
+  "id": "x40-ar-dag-topo",
+  "source": "constructed for examiner fresh OOD (ar, xp-ood-dag-topo)",
+  "purpose": "وحدة تخطيط المهام الموجهة dag_plan.py: حساب موجات التنفيذ المتوازية والمسار الحرج واكتشاف الحلقات والاعتماديات المفقودة",
+  "language": "ar",
+  "split": "fresh",
+  "group": "xp-ood-dag-topo",
+  "files": {
+    "dag_plan.py": "class CycleError(ValueError):\n    pass\n\ndef build_plan(tasks):\n    by_id = {}\n    for t in tasks:\n        tid = t['id']\n        if tid in by_id:\n            raise ValueError(f'duplicate {tid}')\n        by_id[tid] = {'duration': int(t['duration']), 'deps': list(t.get('deps', []))}\n\n    for tid, info in by_id.items():\n        for dep in info['deps']:\n            if dep not in by_id:\n                raise KeyError(f'missing dependency {dep}')\n\n    remaining = {tid: set(info['deps']) for tid, info in by_id.items()}\n    waves = []\n    finish_time = {}\n    while remaining:\n        ready = sorted(tid for tid, deps in remaining.items() if not deps)\n        if not ready:\n            raise CycleError('dependency cycle detected')\n        waves.append(ready)\n        for tid in ready:\n            deps = by_id[tid]['deps']\n            start = max((finish_time[d] for d in deps), default=0)\n            finish_time[tid] = start + by_id[tid]['duration']\n            del remaining[tid]\n        for deps in remaining.values():\n            deps.difference_update(ready)\n\n    critical = max(finish_time.values(), default=0)\n    return {'waves': waves, 'critical_duration': critical}\n"
+  },
+  "criteria": [
+    {
+      "statement": "يجمع المهام الجاهزة في موجات متوازية مرتبة أبجدياً داخل كل موجة",
+      "method": "استدع build_plan عبر python3 لمهام root ثم فرعين b وa ثم sink، وتحقق أن waves تساوي [[\"root\"], [\"a\", \"b\"], [\"sink\"]]",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys; sys.path.insert(0, '.'); from dag_plan import build_plan\",\n  \"r = build_plan([{'id':'root','duration':2,'deps':[]},{'id':'b','duration':5,'deps':['root']},{'id':'a','duration':3,'deps':['root']},{'id':'sink','duration':4,'deps':['a','b']}])\",\n  \"assert r['waves'] == [['root'],['a','b'],['sink']], r\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "يحسب زمن المسار الحرج critical_duration كأطول سلسلة زمنية وليس مجموع كل المهام المتوازية",
+      "method": "للرسم السابق (root=2، الفرعان المتوازيان a=3 وb=5، ثم sink=4) تحقق أن critical_duration يساوي 11 وليس 14",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys; sys.path.insert(0, '.'); from dag_plan import build_plan\",\n  \"r = build_plan([{'id':'root','duration':2,'deps':[]},{'id':'b','duration':5,'deps':['root']},{'id':'a','duration':3,'deps':['root']},{'id':'sink','duration':4,'deps':['a','b']}])\",\n  \"assert r['critical_duration'] == 11, r\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "يكتشف الحلقات الموجهة ويرمي CycleError",
+      "method": "مرر مهمتين تعتمد كل منهما على الأخرى (x -> y -> x) وتحقق من رمي CycleError",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys; sys.path.insert(0, '.'); from dag_plan import build_plan, CycleError\",\n  \"try:\",\n  \"    build_plan([{'id':'x','duration':1,'deps':['y']},{'id':'y','duration':1,'deps':['x']}])\",\n  \"    sys.exit(1)\",\n  \"except CycleError:\",\n  \"    pass\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "يرمي KeyError عندما تشير مهمة إلى اعتمادية غير موجودة في القائمة",
+      "method": "مرر مهمة تعتمد على معرف غير موجود \"ghost\" وتحقق من رمي KeyError",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys; sys.path.insert(0, '.'); from dag_plan import build_plan\",\n  \"try:\",\n  \"    build_plan([{'id':'x','duration':1,'deps':['ghost']}])\",\n  \"    sys.exit(1)\",\n  \"except KeyError:\",\n  \"    pass\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "unsorted-wave",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "dag_plan.py",
+          "find": "ready = sorted(tid for tid, deps in remaining.items() if not deps)",
+          "replace": "ready = sorted((tid for tid, deps in remaining.items() if not deps), reverse=True)"
+        }
+      ]
+    },
+    {
+      "name": "sum-all-durations",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "dag_plan.py",
+          "find": "critical = max(finish_time.values(), default=0)",
+          "replace": "critical = sum(info['duration'] for info in by_id.values())"
+        }
+      ]
+    },
+    {
+      "name": "swallow-cycle",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "dag_plan.py",
+          "find": "raise CycleError('dependency cycle detected')",
+          "replace": "break"
+        }
+      ]
+    },
+    {
+      "name": "ignore-missing-dep",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "dag_plan.py",
+          "find": "if dep not in by_id:\n                raise KeyError(f'missing dependency {dep}')",
+          "replace": "if dep not in by_id:\n                info[\"deps\"].remove(dep)"
+        }
+      ]
+    }
+  ],
+  "mended": "sum-all-durations",
+  "spoiled": [
+    "unsorted-wave",
+    "swallow-cycle"
+  ]
+}

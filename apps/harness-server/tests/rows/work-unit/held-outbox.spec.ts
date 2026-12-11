@@ -126,6 +126,23 @@ describe('what a tenant keeps to hand on, handed on by the one process that does
     expect(w.waits).toHaveLength(1)
   })
 
+  it('hears nothing of a commit this process made itself: its own writer tells that one', () => {
+    const w = world()
+    w.hold(A)
+    w.drained.length = 0
+    w.hears.forEach(hear =>
+      hear({
+        domain: { scope: { kind: 'tenant', tenant: A }, transactionDomain: 'tenant.main' },
+        generation: 1,
+        seq: 1,
+        own: true,
+      }),
+    )
+    expect(w.waits).toEqual([])
+    w.commit(A, 2)
+    expect(w.waits).toHaveLength(1)
+  })
+
   it('hears nothing of the system scope, and after the notices were lost for a while hands on for every tenant it holds', () => {
     const w = world()
     w.hold(A)

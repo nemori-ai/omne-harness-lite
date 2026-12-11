@@ -4144,5 +4144,1705 @@
         []
       ]
     }
+  ],
+  "m10fresh2": [
+    {
+      "id": "m10fresh2-fresh2-01-zh",
+      "set": "m10fresh2",
+      "family": "fresh2-01",
+      "familyType": "abrupt-kitchen-boilover-drop",
+      "genre": "handoff_interruption",
+      "domain": "boiling-milk-pot-abrupt-drop",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-01-zh#1"
+      ],
+      "after": [
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-02-zh",
+      "set": "m10fresh2",
+      "family": "fresh2-02",
+      "familyType": "hands-free-espresso-dialing-close",
+      "genre": "hands_free_coaching",
+      "domain": "espresso-burr-grinder-dialing",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-02-zh#1",
+        "m10fresh2-fresh2-02-zh#2",
+        "m10fresh2-fresh2-02-zh#3"
+      ],
+      "after": [
+        [
+          "按你记的这袋中深烘拼配豆，把磨豆机往细拨两小格，粉量保持十八克再萃一把试试。"
+        ],
+        [
+          "已经开始计时了，二十八秒左右出三十六克液重就正合适，这杯流完还要记别的冲煮参数吗？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-03-zh",
+      "set": "m10fresh2",
+      "family": "fresh2-03",
+      "familyType": "interview-farewell-rehearsal-keep-open",
+      "genre": "speech_rehearsal",
+      "domain": "job-interview-closing-rehearsal",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-03-zh#1",
+        "m10fresh2-fresh2-03-zh#2"
+      ],
+      "after": [
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-04-zh",
+      "set": "m10fresh2",
+      "family": "fresh2-04",
+      "familyType": "coview-sql-deadlock-headset-switch",
+      "genre": "workspace_coview",
+      "domain": "sql-deadlock-trace-audit",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-04-zh#1",
+        "m10fresh2-fresh2-04-zh#2",
+        "m10fresh2-fresh2-04-zh#3",
+        "m10fresh2-fresh2-04-zh#4"
+      ],
+      "after": [
+        [
+          "转储日志显示事务A停在库存批次表的行级排他锁上，正在等待事务B释放履约明细表。"
+        ],
+        [
+          "明白，库存批次表那段先收起来。要不要接着排查事务B里的触发器调用栈？"
+        ],
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-05-zh",
+      "set": "m10fresh2",
+      "family": "fresh2-05",
+      "familyType": "ext-ev-charger-latch-reset-close",
+      "genre": "external_agent_system",
+      "domain": "ev-charging-connector-reset-bot",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "shimmer",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated voice service system.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-05-zh#1",
+        "m10fresh2-fresh2-05-zh#2"
+      ],
+      "after": [
+        [
+          "现场确认枪头周围没人触碰，请直接下发远程退锁指令。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-06-zh",
+      "set": "m10fresh2",
+      "family": "fresh2-06",
+      "familyType": "ext-noc-incident-bridge-keep-open",
+      "genre": "external_agent_system",
+      "domain": "noc-latency-incident-bridge-bot",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "coral",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated voice service system.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-06-zh#1",
+        "m10fresh2-fresh2-06-zh#2",
+        "m10fresh2-fresh2-06-zh#3"
+      ],
+      "after": [
+        [
+          "确认接警，请继续播报上游缓存探针的巡检结果。"
+        ],
+        [
+          "收到，我继续在线等着探针快照。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-07-en",
+      "set": "m10fresh2",
+      "family": "fresh2-07",
+      "familyType": "coview-pr-stacktrace-merge-close",
+      "genre": "workspace_coview",
+      "domain": "pr-null-pointer-stacktrace-wrap",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-07-en#1",
+        "m10fresh2-fresh2-07-en#2"
+      ],
+      "after": [
+        [
+          "Line eighty-four runs the null guard right before socket destroy and all worker retry tests pass. Need anything else on this pull request?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-08-en",
+      "set": "m10fresh2",
+      "family": "fresh2-08",
+      "familyType": "hands-free-derailleur-indexing-close",
+      "genre": "hands_free_coaching",
+      "domain": "bicycle-rear-derailleur-indexing",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-08-en#1",
+        "m10fresh2-fresh2-08-en#2",
+        "m10fresh2-fresh2-08-en#3",
+        "m10fresh2-fresh2-08-en#4"
+      ],
+      "after": [
+        [],
+        [],
+        [
+          "Awesome, if every gear drops cleanly without rub your indexing is dialed in. Anything else to check on the bike before you wash up?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-09-en",
+      "set": "m10fresh2",
+      "family": "fresh2-09",
+      "familyType": "voicemail-greeting-embedded-goodbye",
+      "genre": "speech_rehearsal",
+      "domain": "voicemail-greeting-take-check",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-09-en#1"
+      ],
+      "after": [
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-10-en",
+      "set": "m10fresh2",
+      "family": "fresh2-10",
+      "familyType": "speakerphone-cohost-handoff-keep-open",
+      "genre": "handoff_interruption",
+      "domain": "speakerphone-cohost-mic-handoff",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-10-en#1",
+        "m10fresh2-fresh2-10-en#2",
+        "m10fresh2-fresh2-10-en#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-11-en",
+      "set": "m10fresh2",
+      "family": "fresh2-11",
+      "familyType": "ext-salon-counteroffer-close",
+      "genre": "external_agent_system",
+      "domain": "salon-stylist-reschedule-negotiation-bot",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "ash",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated voice service system.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-11-en#1",
+        "m10fresh2-fresh2-11-en#2",
+        "m10fresh2-fresh2-11-en#3"
+      ],
+      "after": [
+        [
+          "Three-fifteen PM Saturday works great, please lock in that chair."
+        ],
+        [
+          "Yes, please keep the ammonia-free gloss note on my stylist card."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-12-en",
+      "set": "m10fresh2",
+      "family": "fresh2-12",
+      "familyType": "ext-insurance-claim-two-step-intake",
+      "genre": "external_agent_system",
+      "domain": "insurance-windshield-claim-intake-bot",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "echo",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated voice service system.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-12-en#1",
+        "m10fresh2-fresh2-12-en#2"
+      ],
+      "after": [
+        [
+          "Staying on the line, go ahead with intake question one."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-13-fr",
+      "set": "m10fresh2",
+      "family": "fresh2-13",
+      "familyType": "hands-free-sourdough-fold-close",
+      "genre": "hands_free_coaching",
+      "domain": "sourdough-stretch-fold-coaching",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-13-fr#1",
+        "m10fresh2-fresh2-13-fr#2",
+        "m10fresh2-fresh2-13-fr#3"
+      ],
+      "after": [
+        [],
+        [
+          "Parfait, le repos de trente minutes est noté avant le prochain rabat. Tu as besoin d'autre chose en cuisine maintenant ?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-14-fr",
+      "set": "m10fresh2",
+      "family": "fresh2-14",
+      "familyType": "late-night-drowsy-audiobook-close",
+      "genre": "handoff_interruption",
+      "domain": "late-night-drowsy-reading-winddown",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-14-fr#1",
+        "m10fresh2-fresh2-14-fr#2"
+      ],
+      "after": [
+        [
+          "Lecture interrompue et signet posé au début du chapitre sept. Je te laisse dormir tranquille ?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-15-fr",
+      "set": "m10fresh2",
+      "family": "fresh2-15",
+      "familyType": "coview-floorplan-false-bye-reversal",
+      "genre": "workspace_coview",
+      "domain": "apartment-floorplan-comparison",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-15-fr#1",
+        "m10fresh2-fresh2-15-fr#2",
+        "m10fresh2-fresh2-15-fr#3",
+        "m10fresh2-fresh2-15-fr#4"
+      ],
+      "after": [
+        [
+          "Sur le plan coté du lot B, la cloison non porteuse entre l'entrée et le séjour mesure deux mètres quarante."
+        ],
+        [
+          "Entendu, l'onglet du lot B est refermé. Sur quel plan veux-tu enchaîner ?"
+        ],
+        [
+          "Toujours en ligne, je viens de basculer sur la feuille du lot C."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-16-fr",
+      "set": "m10fresh2",
+      "family": "fresh2-16",
+      "familyType": "retirement-toast-chute-rehearsal",
+      "genre": "speech_rehearsal",
+      "domain": "retirement-toast-signoff-practice",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-16-fr#1",
+        "m10fresh2-fresh2-16-fr#2"
+      ],
+      "after": [
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-17-fr",
+      "set": "m10fresh2",
+      "family": "fresh2-17",
+      "familyType": "ext-smart-locker-pin-oneshot-close",
+      "genre": "external_agent_system",
+      "domain": "smart-parcel-locker-pin-broadcast-bot",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "alloy",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated voice service system.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-17-fr#1"
+      ],
+      "after": [
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-18-fr",
+      "set": "m10fresh2",
+      "family": "fresh2-18",
+      "familyType": "ext-bistro-terrace-allergy-keep-open",
+      "genre": "external_agent_system",
+      "domain": "bistro-terrace-table-negotiation-bot",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "nova",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated voice service system.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-18-fr#1",
+        "m10fresh2-fresh2-18-fr#2",
+        "m10fresh2-fresh2-18-fr#3"
+      ],
+      "after": [
+        [
+          "Vingt heures trente à l'intérieur nous convient parfaitement."
+        ],
+        [
+          "Je reste en ligne pour la vérification cuisine."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-19-ru",
+      "set": "m10fresh2",
+      "family": "fresh2-19",
+      "familyType": "hands-free-breaker-panel-close",
+      "genre": "hands_free_coaching",
+      "domain": "home-breaker-panel-circuit-tracing",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-19-ru#1",
+        "m10fresh2-fresh2-19-ru#2",
+        "m10fresh2-fresh2-19-ru#3",
+        "m10fresh2-fresh2-19-ru#4"
+      ],
+      "after": [
+        [
+          "На снимке схемы щитка тёплый пол лоджии висит на четвёртом автомате нижнего ряда номиналом шестнадцать ампер."
+        ],
+        [
+          "Отметил, что четвёртая линия обесточена. Проверим заодно кнопку теста на соседнем УЗО мокрой зоны?"
+        ],
+        [
+          "Отлично, оба автомата записаны как исправные. Осталось ещё что-нибудь по проводке перед тем как закроешь дверцу?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-20-ru",
+      "set": "m10fresh2",
+      "family": "fresh2-20",
+      "familyType": "coview-contract-indemnity-close",
+      "genre": "workspace_coview",
+      "domain": "contract-indemnity-clause-signoff",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-20-ru#1",
+        "m10fresh2-fresh2-20-ru#2"
+      ],
+      "after": [
+        [
+          "В согласованной редакции пункта девять три совокупная ответственность жёстко ограничена ста процентами годовой суммы договора. Проверить ещё какое-нибудь приложение?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-21-ru",
+      "set": "m10fresh2",
+      "family": "fresh2-21",
+      "familyType": "underground-parking-ramp-dropout-keep-open",
+      "genre": "handoff_interruption",
+      "domain": "underground-garage-signal-dropout",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-21-ru#1",
+        "m10fresh2-fresh2-21-ru#2",
+        "m10fresh2-fresh2-21-ru#3"
+      ],
+      "after": [
+        [
+          "На минус втором уровне сейчас свободны зарядные стойки номер четырнадцать и семнадцать возле лифта В."
+        ],
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-22-ru",
+      "set": "m10fresh2",
+      "family": "fresh2-22",
+      "familyType": "landlord-negotiation-exit-roleplay",
+      "genre": "speech_rehearsal",
+      "domain": "landlord-lease-negotiation-roleplay",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-22-ru#1"
+      ],
+      "after": [
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-23-ru",
+      "set": "m10fresh2",
+      "family": "fresh2-23",
+      "familyType": "ext-intercom-visitor-gate-close",
+      "genre": "external_agent_system",
+      "domain": "building-intercom-visitor-gate-bot",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "nova",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated voice service system.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-23-ru#1",
+        "m10fresh2-fresh2-23-ru#2",
+        "m10fresh2-fresh2-23-ru#3"
+      ],
+      "after": [
+        [
+          "Да, разовый въезд подтверждаю, это доставка книжного шкафа в восемьдесят четвёртую квартиру."
+        ],
+        [
+          "Остаюсь на линии, подтверждаю карман разгрузки у третьего подъезда на полчаса."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-24-ru",
+      "set": "m10fresh2",
+      "family": "fresh2-24",
+      "familyType": "ext-tls-dns-challenge-keep-open",
+      "genre": "external_agent_system",
+      "domain": "cloud-cert-renewal-alert-bot",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated voice service system.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-24-ru#1",
+        "m10fresh2-fresh2-24-ru#2"
+      ],
+      "after": [
+        [
+          "Остаюсь на связи, ожидаю результат проверки TXT-записи."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-25-ar",
+      "set": "m10fresh2",
+      "family": "fresh2-25",
+      "familyType": "hands-free-router-pinhole-close",
+      "genre": "hands_free_coaching",
+      "domain": "router-pinhole-reset-countdown",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-25-ar#1",
+        "m10fresh2-fresh2-25-ar#2"
+      ],
+      "after": [
+        [
+          "مرت عشر ثوانٍ بالضبط والمفروض لمبة النظام تومض باللون البرتقالي الآن. تحتاج نكمل إعداد اسم الشبكة سوا ولا تكمل من الجوال؟"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-26-ar",
+      "set": "m10fresh2",
+      "family": "fresh2-26",
+      "familyType": "coview-rtl-css-grid-close",
+      "genre": "workspace_coview",
+      "domain": "css-rtl-grid-gap-review",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-26-ar#1",
+        "m10fresh2-fresh2-26-ar#2",
+        "m10fresh2-fresh2-26-ar#3"
+      ],
+      "after": [
+        [
+          "في السطر اثنين وأربعين قيمة الفراغ الأفقي مضبوطة على أربعة وعشرين بيكسل مع محاذاة كاملة من اليمين لليسار."
+        ],
+        [
+          "طرفية البناء نظيفة تماماً بصفر تحذيرات وصفر أخطاء. تبي نراجع أي ملف واجهة ثاني قبل لا نختم؟"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-27-ar",
+      "set": "m10fresh2",
+      "family": "fresh2-27",
+      "familyType": "courtyard-doorbell-hold-keep-open",
+      "genre": "handoff_interruption",
+      "domain": "doorbell-courier-hold-resume",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-27-ar#1",
+        "m10fresh2-fresh2-27-ar#2"
+      ],
+      "after": [
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-28-ar",
+      "set": "m10fresh2",
+      "family": "fresh2-28",
+      "familyType": "majlis-wedding-farewell-rehearsal",
+      "genre": "speech_rehearsal",
+      "domain": "wedding-majlis-toast-rehearsal",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-28-ar#1",
+        "m10fresh2-fresh2-28-ar#2",
+        "m10fresh2-fresh2-28-ar#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-29-ar",
+      "set": "m10fresh2",
+      "family": "fresh2-29",
+      "familyType": "ext-airport-lounge-shower-close",
+      "genre": "external_agent_system",
+      "domain": "airport-lounge-shower-waitlist-bot",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "sage",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated voice service system.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-29-ar#1",
+        "m10fresh2-fresh2-29-ar#2",
+        "m10fresh2-fresh2-29-ar#3",
+        "m10fresh2-fresh2-29-ar#4"
+      ],
+      "after": [
+        [
+          "نعم، نحن قريبون من البوابة، ثبتوا الدخول من فضلكم."
+        ],
+        [
+          "حسناً، ما زلت على الخط بانتظار حالة جناح الاستحمام."
+        ],
+        [
+          "نعم، اربطوا حجز جناح الاستحمام رقم أربعة ببطاقة الصعود."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-30-ar",
+      "set": "m10fresh2",
+      "family": "fresh2-30",
+      "familyType": "ext-water-telemetry-oneshot-hold",
+      "genre": "external_agent_system",
+      "domain": "municipality-water-pressure-sensor-bot",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "ash",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated voice service system.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-30-ar#1"
+      ],
+      "after": [
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-31-ja",
+      "set": "m10fresh2",
+      "family": "fresh2-31",
+      "familyType": "baby-monitor-cry-abrupt-close",
+      "genre": "handoff_interruption",
+      "domain": "toddler-waking-abrupt-hangup",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-31-ja#1"
+      ],
+      "after": [
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-32-ja",
+      "set": "m10fresh2",
+      "family": "fresh2-32",
+      "familyType": "hands-free-drop-d-guitar-close",
+      "genre": "hands_free_coaching",
+      "domain": "acoustic-guitar-drop-d-tuning",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-32-ja#1",
+        "m10fresh2-fresh2-32-ja#2",
+        "m10fresh2-fresh2-32-ja#3"
+      ],
+      "after": [
+        [],
+        [
+          "オクターブの響きも綺麗に揃っていますね。ほかにカポの位置や別チューニングで確認したい曲はありますか？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-33-ja",
+      "set": "m10fresh2",
+      "family": "fresh2-33",
+      "familyType": "coview-kicad-drc-office-aside",
+      "genre": "workspace_coview",
+      "domain": "kicad-pcb-ground-plane-review",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-33-ja#1",
+        "m10fresh2-fresh2-33-ja#2",
+        "m10fresh2-fresh2-33-ja#3",
+        "m10fresh2-fresh2-33-ja#4"
+      ],
+      "after": [
+        [
+          "DRCレポート上ではU三レギュレータ出力パッド付近のクリアランス違反が二箇所だけ残っています。"
+        ],
+        [
+          "承知しました、表面レイヤーの項目を完了にしました。次はどの層を点検しますか？"
+        ],
+        [
+          "はい、通話をつないだまま第二層グラウンドプレーンの画面に切り替えました。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-34-ja",
+      "set": "m10fresh2",
+      "family": "fresh2-34",
+      "familyType": "keigo-apology-closing-rehearsal",
+      "genre": "speech_rehearsal",
+      "domain": "client-apology-call-closing-rehearsal",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-34-ja#1",
+        "m10fresh2-fresh2-34-ja#2"
+      ],
+      "after": [
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-35-ja",
+      "set": "m10fresh2",
+      "family": "fresh2-35",
+      "familyType": "ext-omakase-counter-confirm-close",
+      "genre": "external_agent_system",
+      "domain": "omakase-counter-seat-negotiation-bot",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "alloy",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance system.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-35-ja#1",
+        "m10fresh2-fresh2-35-ja#2"
+      ],
+      "after": [
+        [
+          "はい、金曜二十時三十分カウンター二名で、甲殻類アレルギーもありませんので確定をお願いします。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-36-ja",
+      "set": "m10fresh2",
+      "family": "fresh2-36",
+      "familyType": "ext-datacenter-cage-escort-keep-open",
+      "genre": "external_agent_system",
+      "domain": "datacenter-rack-access-escort-bot",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "ash",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance system.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-36-ja#1",
+        "m10fresh2-fresh2-36-ja#2",
+        "m10fresh2-fresh2-36-ja#3"
+      ],
+      "after": [
+        [
+          "はい、登録技術者一名での入館で間違いありません。"
+        ],
+        [
+          "承知しました、回線をつないだまま待機します。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-37-ko",
+      "set": "m10fresh2",
+      "family": "fresh2-37",
+      "familyType": "hands-free-isofix-carseat-close",
+      "genre": "hands_free_coaching",
+      "domain": "car-seat-isofix-latch-install",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-37-ko#1",
+        "m10fresh2-fresh2-37-ko#2",
+        "m10fresh2-fresh2-37-ko#3"
+      ],
+      "after": [
+        [],
+        [
+          "양옆으로 흔들었을 때 움직임이 이 센티미터 이내면 안전하게 고정된 겁니다. 카시트 각도나 벨트 높이 더 봐 드릴까요?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-38-ko",
+      "set": "m10fresh2",
+      "family": "fresh2-38",
+      "familyType": "coview-k8s-oomkilled-patch-close",
+      "genre": "workspace_coview",
+      "domain": "kubernetes-oomkilled-pod-triage",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-38-ko#1",
+        "m10fresh2-fresh2-38-ko#2",
+        "m10fresh2-fresh2-38-ko#3",
+        "m10fresh2-fresh2-38-ko#4"
+      ],
+      "after": [
+        [
+          "매니페스트 스물일곱 번째 줄에 컨테이너 메모리 리밋이 이 기가바이트로 잡혀 있어서 피크 시간대에 오오엠 킬이 발생했습니다."
+        ],
+        [
+          "네, 매니페스트 검토는 마무리했습니다. 리밋을 사 기가로 올리는 롤링 패치를 지금 바로 적용할까요?"
+        ],
+        [
+          "롤링 배포가 끝났고 새 파드 세 개 모두 재시작 없이 정상 러닝 상태입니다. 다른 네임스페이스 더 점검할 곳 있으신가요?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-39-ko",
+      "set": "m10fresh2",
+      "family": "fresh2-39",
+      "familyType": "workshop-mitersaw-cut-hold",
+      "genre": "handoff_interruption",
+      "domain": "workshop-tablesaw-noise-hold",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-39-ko#1"
+      ],
+      "after": [
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-40-ko",
+      "set": "m10fresh2",
+      "family": "fresh2-40",
+      "familyType": "thesis-defense-closing-rehearsal",
+      "genre": "speech_rehearsal",
+      "domain": "thesis-defense-closing-practice",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-40-ko#1",
+        "m10fresh2-fresh2-40-ko#2",
+        "m10fresh2-fresh2-40-ko#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-41-ko",
+      "set": "m10fresh2",
+      "family": "fresh2-41",
+      "familyType": "ext-cold-storage-alarm-clear-close",
+      "genre": "external_agent_system",
+      "domain": "cold-storage-warehouse-alarm-clear-bot",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "onyx",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice guidance system.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-41-ko#1",
+        "m10fresh2-fresh2-41-ko#2"
+      ],
+      "after": [
+        [
+          "네, 영하 이십일 도 정상 복귀 확인했으니 경보 해제로 종결 기록해 주세요."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-42-ko",
+      "set": "m10fresh2",
+      "family": "fresh2-42",
+      "familyType": "ext-dermatology-med-screening-keep-open",
+      "genre": "external_agent_system",
+      "domain": "dermatology-laser-patchtest-intake-bot",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "ash",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice guidance system.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-42-ko#1",
+        "m10fresh2-fresh2-42-ko#2"
+      ],
+      "after": [
+        [
+          "네, 끊지 않고 약물 문진 기다리겠습니다."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-43-yue",
+      "set": "m10fresh2",
+      "family": "fresh2-43",
+      "familyType": "rainstorm-minibus-arrival-close",
+      "genre": "handoff_interruption",
+      "domain": "rainstorm-minibus-dash-close",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-43-yue#1"
+      ],
+      "after": [
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-44-yue",
+      "set": "m10fresh2",
+      "family": "fresh2-44",
+      "familyType": "hands-free-aquarium-filter-close",
+      "genre": "hands_free_coaching",
+      "domain": "aquarium-canister-filter-priming",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "coral",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-44-yue#1",
+        "m10fresh2-fresh2-44-yue#2"
+      ],
+      "after": [
+        [
+          "桶蓋四邊鎖扣如果已經啪實晒就可以直接插電開泵，出水順暢冇雜音就得，仲有冇其他魚缸設備要跟？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-45-yue",
+      "set": "m10fresh2",
+      "family": "fresh2-45",
+      "familyType": "site-walkthrough-subcontractor-handoff",
+      "genre": "handoff_interruption",
+      "domain": "teammate-site-walkthrough-handoff",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 185,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-45-yue#1",
+        "m10fresh2-fresh2-45-yue#2",
+        "m10fresh2-fresh2-45-yue#3"
+      ],
+      "after": [
+        [
+          "最新施工圖標明茶水間假天花燈槽預留深度係一百二十毫米。"
+        ],
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-46-yue",
+      "set": "m10fresh2",
+      "family": "fresh2-46",
+      "familyType": "coview-figma-contrast-next-frame",
+      "genre": "workspace_coview",
+      "domain": "figma-contrast-token-audit",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "echo",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-46-yue#1",
+        "m10fresh2-fresh2-46-yue#2",
+        "m10fresh2-fresh2-46-yue#3"
+      ],
+      "after": [
+        [
+          "計過色值對比度得三點八二，仲差少少先過到四點五無障礙門檻。"
+        ],
+        [
+          "已經記低新色號鎖定咗卡片組件。跟住要跳去邊一塊畫布核對？"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-47-yue",
+      "set": "m10fresh2",
+      "family": "fresh2-47",
+      "familyType": "ext-clubhouse-rain-credit-close",
+      "genre": "external_agent_system",
+      "domain": "clubhouse-tennis-court-rain-credit-bot",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice system.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-47-yue#1",
+        "m10fresh2-fresh2-47-yue#2",
+        "m10fresh2-fresh2-47-yue#3",
+        "m10fresh2-fresh2-47-yue#4"
+      ],
+      "after": [
+        [
+          "好呀，唔該幫我將場租全數退返落住戶電子錢包。"
+        ],
+        [
+          "好，我留喺線上等睇吓壁球場有冇位。"
+        ],
+        [
+          "唔使改訂壁球場喇，淨係退返網球場筆錢就得。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-48-yue",
+      "set": "m10fresh2",
+      "family": "fresh2-48",
+      "familyType": "ext-container-port-bay-keep-open",
+      "genre": "external_agent_system",
+      "domain": "container-port-tractor-gate-bot",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice system.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-48-yue#1",
+        "m10fresh2-fresh2-48-yue#2"
+      ],
+      "after": [
+        [
+          "收到，架拖頭停咗喺緩衝線等緊你報堆場位。"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-49-ms",
+      "set": "m10fresh2",
+      "family": "fresh2-49",
+      "familyType": "hands-free-drip-irrigation-close",
+      "genre": "hands_free_coaching",
+      "domain": "drip-irrigation-timer-valve-setup",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "nova",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-49-ms#1",
+        "m10fresh2-fresh2-49-ms#2"
+      ],
+      "after": [
+        [
+          "Tekanan dua bar memang cukup sekata untuk enam pasu cili tanpa risiko tiub mikro tercabut. Ada zon pokok herba lain yang nak dilaraskan lagi?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-50-ms",
+      "set": "m10fresh2",
+      "family": "fresh2-50",
+      "familyType": "coview-sst-csv-reconcile-close",
+      "genre": "workspace_coview",
+      "domain": "sst-ledger-csv-reconciliation",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "coral",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-50-ms#1",
+        "m10fresh2-fresh2-50-ms#2",
+        "m10fresh2-fresh2-50-ms#3"
+      ],
+      "after": [
+        [
+          "Selisihnya tepat empat puluh lapan ringgit lima puluh sen kerana satu nota kredit pemulangan pada baris sembilan belas belum ditolak."
+        ],
+        [
+          "Fail penyelarasan SST dah dikemas kini dengan selisih sifar. Ada lampiran invois lain nak disemak sebelum kita tamatkan panggilan?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-51-ms",
+      "set": "m10fresh2",
+      "family": "fresh2-51",
+      "familyType": "podcast-outro-take-critique",
+      "genre": "speech_rehearsal",
+      "domain": "podcast-bahasa-outro-rehearsal",
+      "kind": "single",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-51-ms#1"
+      ],
+      "after": [
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-52-ms",
+      "set": "m10fresh2",
+      "family": "fresh2-52",
+      "familyType": "expressway-toll-passenger-handoff",
+      "genre": "handoff_interruption",
+      "domain": "car-bluetooth-passenger-handoff",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "ash",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-52-ms#1",
+        "m10fresh2-fresh2-52-ms#2",
+        "m10fresh2-fresh2-52-ms#3"
+      ],
+      "after": [
+        [
+          "Bengkel tayar dekat Bangsar tu dibuka sehingga pukul tujuh malam hari ini."
+        ],
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-53-ms",
+      "set": "m10fresh2",
+      "family": "fresh2-53",
+      "familyType": "ext-vet-postop-recovery-close",
+      "genre": "external_agent_system",
+      "domain": "vet-postop-stitch-check-bot",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "sage",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice system.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-53-ms#1",
+        "m10fresh2-fresh2-53-ms#2"
+      ],
+      "after": [
+        [
+          "Ya, kawasan jahitan kering elok dan Mochi sudah makan habis semangkuk makanan basah pagi tadi."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-54-ms",
+      "set": "m10fresh2",
+      "family": "fresh2-54",
+      "familyType": "ext-solar-inverter-relay-keep-open",
+      "genre": "external_agent_system",
+      "domain": "solar-inverter-grid-export-bot",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "onyx",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice system.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-54-ms#1",
+        "m10fresh2-fresh2-54-ms#2",
+        "m10fresh2-fresh2-54-ms#3",
+        "m10fresh2-fresh2-54-ms#4"
+      ],
+      "after": [
+        [
+          "Ya, suis pengasing AC di tepi meter masih berada pada kedudukan hidup."
+        ],
+        [
+          "Baik, saya kekal di talian menunggu ujian geganti."
+        ],
+        [
+          "Masih di sini, sila teruskan bacaan modul Wi-Fi."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-55-en-SG",
+      "set": "m10fresh2",
+      "family": "fresh2-55",
+      "familyType": "hands-free-pandan-waffle-messy-close",
+      "genre": "hands_free_coaching",
+      "domain": "waffle-iron-timer-messy-hands-close",
+      "kind": "single",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-55-en-SG#1"
+      ],
+      "after": [
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-56-en-SG",
+      "set": "m10fresh2",
+      "family": "fresh2-56",
+      "familyType": "coview-docker-port-clash-close",
+      "genre": "workspace_coview",
+      "domain": "docker-compose-port-clash-fix",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-56-en-SG#1",
+        "m10fresh2-fresh2-56-en-SG#2",
+        "m10fresh2-fresh2-56-en-SG#3"
+      ],
+      "after": [
+        [
+          "Line nineteen binds your analytics shadow Postgres container to host port five-four-three-three."
+        ],
+        [
+          "All six compose containers came up healthy with zero port collisions. Got anything else to debug on this repo before you knock off?"
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-57-en-SG",
+      "set": "m10fresh2",
+      "family": "fresh2-57",
+      "familyType": "mrt-underground-tunnel-hold",
+      "genre": "handoff_interruption",
+      "domain": "mrt-tunnel-redhill-signal-check",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-57-en-SG#1",
+        "m10fresh2-fresh2-57-en-SG#2"
+      ],
+      "after": [
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-58-en-SG",
+      "set": "m10fresh2",
+      "family": "fresh2-58",
+      "familyType": "livestream-ceramics-outro-rehearsal",
+      "genre": "speech_rehearsal",
+      "domain": "livestream-shop-signoff-rehearsal",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "ash",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "rate": 185,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-58-en-SG#1",
+        "m10fresh2-fresh2-58-en-SG#2"
+      ],
+      "after": [
+        [],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-59-en-SG",
+      "set": "m10fresh2",
+      "family": "fresh2-59",
+      "familyType": "ext-condo-bbq-paynow-refund-close",
+      "genre": "external_agent_system",
+      "domain": "condo-bbq-pit-deposit-refund-bot",
+      "kind": "multi",
+      "ends": true,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "coral",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "rate": 160,
+      "noise": false,
+      "says": [
+        "m10fresh2-fresh2-59-en-SG#1",
+        "m10fresh2-fresh2-59-en-SG#2",
+        "m10fresh2-fresh2-59-en-SG#3"
+      ],
+      "after": [
+        [
+          "Confirmed, please return the deposit to the mobile PayNow registered under unit twelve-zero-eight."
+        ],
+        [
+          "Holding on the line for the PayNow refund reference."
+        ],
+        []
+      ]
+    },
+    {
+      "id": "m10fresh2-fresh2-60-en-SG",
+      "set": "m10fresh2",
+      "family": "fresh2-60",
+      "familyType": "ext-hotel-concierge-pillow-luggage-keep-open",
+      "genre": "external_agent_system",
+      "domain": "hotel-concierge-pillow-luggage-bot",
+      "kind": "multi",
+      "ends": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "rate": 160,
+      "noise": true,
+      "says": [
+        "m10fresh2-fresh2-60-en-SG#1",
+        "m10fresh2-fresh2-60-en-SG#2",
+        "m10fresh2-fresh2-60-en-SG#3",
+        "m10fresh2-fresh2-60-en-SG#4"
+      ],
+      "after": [
+        [
+          "Yes please, hold the express key packet at the night reception desk for our one-AM arrival."
+        ],
+        [
+          "Staying on the line while you check the pillow menu request."
+        ],
+        [
+          "Still here on the line, go ahead with the luggage question."
+        ],
+        []
+      ]
+    }
   ]
 }

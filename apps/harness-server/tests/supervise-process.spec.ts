@@ -17,11 +17,10 @@ import { installVersion, readVersions, switchVersion } from '@omne-harness/assem
 import { entryOfVersion } from '../src/local/install-root.ts'
 import { LAB_MARKER } from '../src/state-instance.ts'
 import { STATE_STAMP_FILE } from '../src/state-stamp.ts'
-import { freePort, operatorLayer, writeOperator } from './r9/support.ts'
+import { freePort, operatorLayer, testDistribution, writeOperator } from './r9/support.ts'
 
 const memberDir = fileURLToPath(new URL('..', import.meta.url))
 const bin = join(memberDir, 'dist', 'bin.js')
-const distributionPath = join(memberDir, 'config', 'serve.distribution.json')
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'supervise-process-')))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
@@ -40,7 +39,7 @@ async function stateRootWithOperator(): Promise<{ stateRoot: string; serveArgs: 
   )
   const serveArgs = [
     '--distribution',
-    distributionPath,
+    testDistribution(stateRoot),
     '--operator',
     operatorPath,
     '--readiness-timeout-ms',

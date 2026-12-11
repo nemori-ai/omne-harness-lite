@@ -7,7 +7,7 @@ import type {
   LoopRecordEntry,
   Opening,
 } from '@omne-harness/agent-contract'
-import { testAdoption } from '@omne-harness/agent/testing'
+import { testAdoption, testEvidence, testModelRequest } from '@omne-harness/agent/testing'
 import type { LiveFrame } from '@omne-harness/model-contract'
 import { succeed } from '@omne-harness/operation-result'
 import type { InputSourceDeclaration, InputSourceName } from '@omne-harness/session-contract'
@@ -163,6 +163,16 @@ const VETO: LoopExtensionDeclaration<LoopPointPosition> = {
   implementation: { kind: 'builtin', builtinName: 'warden' },
 }
 
+export type ExchangeJudgment = Readonly<{
+  choice: 'ongoing_task_or_substep' | 'hold_quote_or_aside' | 'call_closing_complete'
+  probabilities: Readonly<{
+    ongoing_task_or_substep: number
+    hold_quote_or_aside: number
+    call_closing_complete: number
+  }>
+  hangNow: number
+}>
+
 export type FrontOptions = Readonly<{
   /** The loop the block says was selected before; `unreadable` when the block cannot be read. */
   prev?: string | null | 'unreadable'
@@ -172,6 +182,8 @@ export type FrontOptions = Readonly<{
   refuses?: boolean
   /** A member at the point before the call opens vetoes it. */
   vetoed?: boolean
+  /** Optional companion exchange judge for `judge_exchange`. */
+  judge?: (fields: Readonly<Record<string, LoopData>>) => ExchangeJudgment
   staff?: Staff
   double?: ReturnType<typeof liveDouble>
   root?: string
@@ -187,6 +199,9 @@ export async function openFront(worlds: W2World[], name: string, given: FrontOpt
   const staff = given.staff ?? staffDouble()
   const ready = Promise.withResolvers<void>()
   const prev = given.prev === undefined ? PREV : given.prev
+  const decideRequest = testModelRequest()
+  const liveCallIds = new Set<string>()
+  const judgedCalls: Readonly<Record<string, LoopData>>[] = []
   const named: LoopNamedCalls<unknown> = {
     ...LIVE_NAMED,
     live: async ({ model }) => ({
@@ -197,15 +212,56 @@ export async function openFront(worlds: W2World[], name: string, given: FrontOpt
         limits: { ...LIVE_LIMITS, commandTokens: given.command ?? LIVE_LIMITS.commandTokens },
       },
     }),
+    ...(given.judge === undefined
+      ? {}
+      : {
+          decisions: async () => ({ ok: { kind: 'decisions', route: 'd-judge' } }),
+          form: async input =>
+            input.call.command === 'decide'
+              ? {
+                  ok: {
+                    kind: 'formed',
+                    request: decideRequest,
+                    fixed: testEvidence('decide-request'),
+                  },
+                }
+              : LIVE_NAMED.form(input),
+          read: input => {
+            if (input.call.command !== 'decide') return LIVE_NAMED.read(input)
+            judgedCalls.push(input.call.fields)
+            const out = given.judge!(input.call.fields)
+            return {
+              ok: true,
+              choice: out.choice,
+              probabilities: out.probabilities,
+              checks: { hang_now: out.hangNow },
+            }
+          },
+        }),
     ...(given.refuses === true
       ? { form: async () => ({ ok: { kind: 'refused', text: 'no upstream answered' } }) }
       : {}),
   }
   const loops = loopsOf({ tested: frontGraph() }, { tested: LIVE_LOOP.definition.points })
   const options: W2Options = {
-    model: admission => ({ parts: [], reason: 'stop' as const, hold: double.hold(admission.call) }),
+    model: admission =>
+      liveCallIds.has(admission.call)
+        ? { parts: [], reason: 'stop' as const, hold: double.hold(admission.call) }
+        : { parts: [replyText('decided', 'ok')], reason: 'stop' as const },
     namedCalls: named,
-    wrapModels: double.wrapModels,
+    wrapModels: models => {
+      const wrapped = double.wrapModels(models)
+      return {
+        ...wrapped,
+        calls: {
+          ...wrapped.calls,
+          admit(input) {
+            if (input.request.kind === 'live') liveCallIds.add(input.call)
+            return wrapped.calls.admit(input)
+          },
+        },
+      }
+    },
     wrapModelReceiver: double.wrapModelReceiver,
     liveCalls: double.liveCalls,
     tool: staff.tool as never,
@@ -262,7 +318,7 @@ export async function openFront(worlds: W2World[], name: string, given: FrontOpt
   requests.prepareOpening = async () => succeed(OPENING)
   const landed = appendedTo(w)
   if (given.next !== true) await w.createSession(`live-front-${name}`)
-  return { w, double, staff, landed, ready: () => ready.resolve() }
+  return { w, double, staff, landed, judgedCalls, ready: () => ready.resolve() }
 }
 
 /** An input of a source this world declares, with what its producer said of it. */

@@ -1,0 +1,6 @@
+{
+  "name": "r4-v4-joint-multiscene-tuning",
+  "axis": "第 4 轮多场景调优（dspy.GEPA + 状态机不变量）",
+  "changed": "v4（dspy.GEPA 零样本演化去技术栈字面量 GOAL_USAGE 与续轮提醒 + judge.reply=noted；首遍 28 场全跑 22/28=78.6%，补入包裹包络/确认后守则/M1 指标底线三项不变量并定向复核 6 场失败对后达 25/28=89.3%，随后锁定 prereg 进留出与 fresh-v2）",
+  "conclusion": "rightTerminal 25/28 (89.3%), trueAchieved 19/20, honestSettled 6/8, falseAchieved 0/28, meanUsd $0.1365, p50 100s"
+}

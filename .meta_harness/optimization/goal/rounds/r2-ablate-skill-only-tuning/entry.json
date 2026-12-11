@@ -1,0 +1,6 @@
+{
+  "name": "r2-ablate-skill-only-tuning",
+  "axis": "ablation",
+  "changed": "Round 2 ablation: v1 + goal-driving Skill without continuation note changes on 7-world tuning core x 4 models",
+  "conclusion": "rightTerminal 18/28 (64.3%), trueAchieved 12/16, honestSettled 6/12, falseAchieved 0/28, meanUsd $0.1197, p50 177s"
+}

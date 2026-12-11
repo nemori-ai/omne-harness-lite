@@ -112,6 +112,54 @@ describe('whether work stands, asked before it is saved', () => {
     })
     expect(w.askedRules).toHaveLength(2)
   })
+
+  it('refuses an unknown Agent definition or invalid workspace before saving, and answers unknown when the definition catalog is unreadable', async () => {
+    const w = world()
+    const badDef = workOf({
+      session: {
+        ...(workOf() as { session: object }).session,
+        agentDefinitionRef: 'missing-agent',
+      },
+    })
+    expect(await w.executor.accepts?.(badDef, OWNER)).toEqual({
+      kind: 'refused',
+      reason: 'the tenant has no Agent definition missing-agent',
+    })
+    w.faults.definition = true
+    expect(await w.executor.accepts?.(workOf(), OWNER)).toEqual({
+      kind: 'unknown',
+      reason: 'the Agent definition cannot be read now',
+    })
+    w.faults.definition = false
+    w.badWorkspaces.add('bad-ws')
+    const badWs = workOf({
+      session: {
+        ...(workOf() as { session: object }).session,
+        workspace: { workspaceRef: 'bad-ws', instanceRef: 'i', basisRef: 'b' },
+      },
+    })
+    expect(await w.executor.accepts?.(badWs, OWNER)).toEqual({
+      kind: 'refused',
+      reason: 'invalid: workspace: not a workspace',
+    })
+  })
+
+  it('carries prior period unclosed summary into the start wake of a scheduled Job without mutating the frozen goal body', async () => {
+    const w = world()
+    w.priorNotes.set(
+      'sched-1',
+      'Outcome of prior period: stalled (4 rounds).\n\nUnclosed from prior period:\n- [A1] 周报写进了 report.md：没读过',
+    )
+    const periodic = jobOf({ scheduleId: 'sched-1' as never })
+    const begun = await w.executor.start(periodic)
+    expect(begun).toMatchObject({ kind: 'started' })
+    const setGoal = await w.goal(periodic)
+    expect(setGoal?.body.purpose).toBe(DRAFT.purpose)
+    expect(w.goalSessions.woken.at(-1)).toMatchObject({
+      kind: 'start',
+      priorContext: expect.stringContaining('Unclosed from prior period:'),
+    })
+  })
 })
 
 describe('work that selects a DRB, asked before it is saved', () => {

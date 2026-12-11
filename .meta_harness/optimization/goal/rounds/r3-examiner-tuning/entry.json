@@ -1,0 +1,6 @@
+{
+  "name": "r3-examiner-tuning",
+  "axis": "examiner",
+  "changed": "Single-pass node -e and schema-explicit examiner instructions across 14 tuning products",
+  "conclusion": "Reverted on tuning ablation: falseHolds stayed 0/70 and cost dropped $0.0034 -> $0.0024, but timid rose 3/322 (0.9%) -> 63/322 (19.6%) and mean time rose 33s -> 50s because skipping Files read / Goal brief caused unsubmitted turns. Kept v0 examiner definition."
+}

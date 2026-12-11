@@ -1,6 +1,10 @@
 // @module-tag slow
 import type { Context } from '@deepseek-ai/cordis'
-import { decodeCompactionOutcome, type CompactionRequest } from '@omne-harness/agent-contract'
+import {
+  coverablePrefix,
+  decodeCompactionOutcome,
+  type CompactionRequest,
+} from '@omne-harness/agent-contract'
 import type { ModelProfiles } from '@omne-harness/model-contract/provider'
 import { modelProfilesKey } from '@omne-harness/model-cordis-contract/cordis'
 import { ModelProfilesLocalPlugin } from '@omne-harness/model-host-local/cordis'
@@ -62,7 +66,8 @@ function rulesExecutor(compactions: CompactionRequest[]) {
     async advance(request: CompactionRequest, generation: unknown) {
       compactions.push(request)
       const history = request.input.history
-      const kept = history.logOrder.filter(
+      const coverable = coverablePrefix(history)
+      const kept = coverable.filter(
         ref =>
           history.protected.includes(ref) ||
           history.entries.some(entry => entry.ref === ref && entry.message.role === 'user'),
@@ -78,7 +83,7 @@ function rulesExecutor(compactions: CompactionRequest[]) {
             visibility: { toModel: true, toHuman: true },
           },
         ],
-        covers: { from: history.origin, to: history.upper },
+        covers: { from: history.origin, to: coverable.at(-1) },
         retained: kept,
         derivation: generation,
       }

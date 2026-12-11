@@ -341,6 +341,26 @@ describe('the request a call of the engine is to the driver', () => {
       },
     ],
     [
+      node(5, 'decide', {
+        name: 'exchange',
+        state: { line: 1 },
+        instructions: 'Closed?',
+        options: { keep: 'worth it', drop: null },
+        checks: { hang_now: 'True when closed.' },
+      }),
+      {
+        kind: 'named',
+        command: 'decide',
+        fields: {
+          name: 'exchange',
+          state: { line: 1 },
+          instructions: 'Closed?',
+          options: { keep: 'worth it', drop: null },
+          checks: { hang_now: 'True when closed.' },
+        },
+      },
+    ],
+    [
       node(5, 'generate', { model: 'g-1', parameters: { prompt: 'a cat' } }),
       {
         kind: 'named',
@@ -426,7 +446,26 @@ describe('the request a call of the engine is to the driver', () => {
       ['chat', { model: '', prompt: 'hi' }, 'model is not the name of a model'],
       ['chat', { model: 7, prompt: 'hi' }, 'model is not the name of a model'],
       ['chat', { model: 'm-1', prompt: { text: 'hi' } }, 'prompt is not text'],
-      ['decide', { state: 's', options: { a: null, b: null } }, 'model is not the name of a model'],
+      [
+        'decide',
+        { model: '', state: 's', options: { a: null, b: null } },
+        'model is not the name of a model',
+      ],
+      [
+        'decide',
+        { name: 'Bad-Name', state: 's', options: { a: null, b: null } },
+        'name is not a question name',
+      ],
+      [
+        'decide',
+        { checks: {}, state: 's', options: { a: null, b: null } },
+        'checks is not a mapping of question names to instructions',
+      ],
+      [
+        'decide',
+        { checks: { choice: 'dup' }, state: 's', options: { a: null, b: null } },
+        'checks cannot also use the question name "choice"',
+      ],
       [
         'generate',
         { model: 'g-1', parameters: 'a cat' },

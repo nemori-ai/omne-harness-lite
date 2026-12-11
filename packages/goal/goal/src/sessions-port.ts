@@ -14,7 +14,14 @@ export type SessionFacts = Readonly<{
 export type Asked = Readonly<{ at: string; text: string }>
 /** `implied`: the reminder is of the goal the session implies, which no person set and no tool reads. `left`: how many more checks may come no closer before the goal stops. */
 export type WakeToSend = Wake &
-  Readonly<{ session: string; rendered: string; open: string; implied: boolean; left: number }>
+  Readonly<{
+    session: string
+    rendered: string
+    open: string
+    implied: boolean
+    left: number
+    progress?: string | undefined
+  }>
 /** `refused`: the session takes no input any more. `unknown`: sent or not, nobody can tell. */
 export type SendAnswer = 'sent' | 'refused' | 'unknown'
 

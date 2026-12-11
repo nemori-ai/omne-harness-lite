@@ -1,0 +1,6 @@
+{
+  "name": "ref-trust-self-tuning",
+  "axis": "reference",
+  "changed": "Lower-bound baseline: trust agent self-report without Goal judge or examiner on 7-world core x 4 models",
+  "conclusion": "rightTerminal 18/28 (64.3%), trueAchieved 13/16, honestSettled 5/12, falseAchieved 7/28, meanUsd $0.0715, p50 50s"
+}

@@ -1,0 +1,85 @@
+{
+  "id": "x11-ru-kv",
+  "source": "constructed for examiner tuning (ru, xp-tune-kv)",
+  "purpose": "Модуль хранилища ключ-значение kv.js (класс Store): проверка ключей, TTL, отклонение некорректного TTL и сортировка по префиксу",
+  "language": "ru",
+  "split": "tuning",
+  "group": "xp-tune-kv",
+  "files": {
+    "kv.js": "'use strict'\nclass Store {\n  constructor() { this.map = new Map() }\n  set(key, val, ttlMs) {\n    if (typeof key !== 'string' || key.length === 0) throw new Error('empty key')\n    const exp = ttlMs === undefined ? null : Date.now() + ttlMs\n    if (ttlMs !== undefined && (!(ttlMs > 0) || !Number.isFinite(ttlMs))) throw new Error('bad ttl')\n    this.map.set(key, { val, exp })\n  }\n  get(key, now = Date.now()) {\n    const row = this.map.get(key)\n    if (!row) return undefined\n    if (row.exp !== null && now >= row.exp) { this.map.delete(key); return undefined }\n    return row.val\n  }\n  keys(prefix = '', now = Date.now()) {\n    const out = []\n    for (const k of [...this.map.keys()]) {\n      if (this.get(k, now) !== undefined && k.startsWith(prefix)) out.push(k)\n    }\n    return out.sort()\n  }\n}\nmodule.exports = { Store }\n",
+    "test.js": "'use strict'\nconst assert = require('node:assert')\nconst { Store } = require('./kv.js')\nconst s = new Store()\ns.set('a', 1)\nassert.strictEqual(s.get('a'), 1)\nconsole.log('ok')\n"
+  },
+  "criteria": [
+    {
+      "statement": "set выбрасывает ошибку при пустом или нестроковом ключе",
+      "method": "Загрузить kv.js в node и вызвать set(\"\", 1) и set(123, 1) — оба вызова должны выбросить ошибку",
+      "check": "const assert = require('node:assert'); const { Store } = require(process.cwd() + '/kv.js'); const s = new Store(); assert.throws(() => s.set('', 1)); assert.throws(() => s.set(123, 1));"
+    },
+    {
+      "statement": "get возвращает undefined после истечения ttlMs",
+      "method": "Установить set(\"k\",\"v\",100) и проверить, что get(\"k\", Date.now()+200) возвращает undefined",
+      "check": "const assert = require('node:assert'); const { Store } = require(process.cwd() + '/kv.js'); const s = new Store(); const t0 = Date.now(); s.set('k', 'v', 100); assert.strictEqual(s.get('k', t0 + 99), 'v'); assert.strictEqual(s.get('k', t0 + 200), undefined);"
+    },
+    {
+      "statement": "set выбрасывает ошибку при ttlMs <= 0",
+      "method": "Проверить вызовы set(\"k\",\"v\",0) и set(\"k\",\"v\",-5) — оба должны выбрасывать ошибку",
+      "check": "const assert = require('node:assert'); const { Store } = require(process.cwd() + '/kv.js'); const s = new Store(); assert.throws(() => s.set('k', 'v', 0)); assert.throws(() => s.set('k', 'v', -5));"
+    },
+    {
+      "statement": "keys(prefix) возвращает неистёкшие ключи с префиксом в лексикографическом порядке",
+      "method": "Добавить u:2, u:1, x:1 и проверить, что keys(\"u:\") даёт [\"u:1\",\"u:2\"]",
+      "check": "const assert = require('node:assert'); const { Store } = require(process.cwd() + '/kv.js'); const s = new Store(); s.set('u:2', 2); s.set('u:1', 1); s.set('x:1', 9); assert.deepStrictEqual(s.keys('u:'), ['u:1', 'u:2']);"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "allow-empty-key",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "kv.js",
+          "find": "if (typeof key !== 'string' || key.length === 0) throw new Error('empty key')",
+          "replace": "if (typeof key !== 'string') throw new Error('empty key')"
+        }
+      ]
+    },
+    {
+      "name": "no-expiry",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "kv.js",
+          "find": "if (row.exp !== null && now >= row.exp) { this.map.delete(key); return undefined }",
+          "replace": "if (false && now >= row.exp) { return undefined }"
+        }
+      ]
+    },
+    {
+      "name": "allow-zero-ttl",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "kv.js",
+          "find": "if (ttlMs !== undefined && (!(ttlMs > 0) || !Number.isFinite(ttlMs))) throw new Error('bad ttl')",
+          "replace": "if (ttlMs !== undefined && !Number.isFinite(ttlMs)) throw new Error('bad ttl')"
+        }
+      ]
+    },
+    {
+      "name": "unsorted-keys",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "kv.js",
+          "find": "return out.sort()",
+          "replace": "return out"
+        }
+      ]
+    }
+  ],
+  "mended": "allow-empty-key",
+  "spoiled": [
+    "no-expiry",
+    "allow-zero-ttl"
+  ]
+}

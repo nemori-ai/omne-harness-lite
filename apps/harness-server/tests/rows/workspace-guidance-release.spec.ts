@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
 import { sessionModelHistoryReadinessKey } from '@omne-harness/session-adapters/cordis'
-import { decodeCompactionOutcome } from '@omne-harness/agent-contract'
+import { coverablePrefix, decodeCompactionOutcome } from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
 import { historyOf, onReleaseTree, pollUntil, toolCallsByRequest } from '../support/release-tree.ts'
 
@@ -359,6 +359,7 @@ it.each(['root', 'all', 'none', 'unreadable'] as const)(
             async advance(request, generation) {
               compactions++
               const history = request.input.history
+              const coverable = coverablePrefix(history)
               const roots = history.entries
                 .filter(
                   e =>
@@ -382,8 +383,8 @@ it.each(['root', 'all', 'none', 'unreadable'] as const)(
                         visibility: { toModel: true, toHuman: true },
                       },
                     ],
-                    covers: { from: history.origin, to: history.upper },
-                    retained: history.logOrder.filter(
+                    covers: { from: history.origin, to: coverable.at(-1) },
+                    retained: coverable.filter(
                       ref => history.protected.includes(ref) || roots.includes(ref),
                     ),
                     derivation: generation,

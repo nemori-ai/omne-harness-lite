@@ -239,6 +239,37 @@ function unspawnedWithoutAgent(
   return request['agent'] === undefined && !(mode?.form === 'literal' && mode.value === 'spawn')
 }
 
+function collidingCheck(request: Readonly<Record<string, LoopField>>): string | null {
+  const checks = request['checks']
+  if (checks?.form !== 'literal') return null
+  const name = request['name']
+  const question = name?.form === 'literal' ? String(name.value) : 'choice'
+  return Object.hasOwn(Object(checks.value), question) ? question : null
+}
+
+function checkCallRequest(
+  at: At,
+  entry: LoopNodeEntry,
+  kind: string,
+  request: Readonly<Record<string, LoopField>>,
+): boolean {
+  if (unspawnedWithoutAgent(entry, request)) {
+    refuse(at, 'missing-field', `${kind}: agent is required unless mode is spawn`)
+    return false
+  }
+  const colliding = collidingCheck(request)
+  if (colliding !== null) {
+    refuse(at, 'invalid-field', `${kind}: checks cannot also use the question name "${colliding}"`)
+    return false
+  }
+  const both = (entry.exclusive ?? []).filter(name => request[name] !== undefined)
+  if (both.length > 1) {
+    refuse(at, 'invalid-field', `${kind}: write one of ${both.join(' and ')}, not both`)
+    return false
+  }
+  return true
+}
+
 function callOf(at: At, raw: Written, kind: string): LoopNode | undefined {
   const { catalog, path } = at.site
   const entry = Object.hasOwn(catalog, kind) ? catalog[kind] : undefined
@@ -257,11 +288,7 @@ function callOf(at: At, raw: Written, kind: string): LoopNode | undefined {
   const read = fielded(at, callShape(entry), raw)
   if (read === undefined) return undefined
   const request = requestOf(entry, raw)
-  if (unspawnedWithoutAgent(entry, request))
-    return refuse(at, 'missing-field', `${kind}: agent is required unless mode is spawn`)
-  const both = (entry.exclusive ?? []).filter(name => request[name] !== undefined)
-  if (both.length > 1)
-    return refuse(at, 'invalid-field', `${kind}: write one of ${both.join(' and ')}, not both`)
+  if (!checkCallRequest(at, entry, kind, request)) return undefined
   const literals = Object.fromEntries(
     Object.entries(request).flatMap(([name, field]) =>
       field.form === 'literal' ? [[name, field.value]] : [],
