@@ -95,7 +95,12 @@ export {
 export { judgePreparationFact } from './judge-preparation.ts'
 export { judgeConsumerRef, judgeHandoff } from './judge-release.ts'
 export { judgeToolState } from './judge-state.ts'
-export { commandAddedModalities, evaluateToolAvailability, presentTool } from './catalog.ts'
+export {
+  commandAddedModalities,
+  commandCutsSlices,
+  evaluateToolAvailability,
+  presentTool,
+} from './catalog.ts'
 export {
   TOOL_REFERENCE_MAX_LENGTH,
   decodeToolInvocationRef,

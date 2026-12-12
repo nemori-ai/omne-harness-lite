@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
 import {
   commandAddedModalities,
+  commandCutsSlices,
   defineCommandTool,
   defineToolOperation,
   judgeToolDefinition,
@@ -103,5 +104,47 @@ describe('what a command adds to the modalities of its tool', () => {
       declarations: { ...declarations(), outputModalities: ['text', 'image'] as const },
     }
     expect(commandAddedModalities(definition, 'read')).toEqual([])
+  })
+})
+
+describe('a command declares that its media products are media slices', () => {
+  const sliced = (slices: unknown): Commands => {
+    const definition = commands(['image', 'voice'])
+    const [read, shell] = definition.commands
+    return { ...definition, commands: [{ ...read!, slices } as never, shell!] }
+  }
+
+  it('accepts the declaration and answers it for that command only', () => {
+    const definition = sliced(true)
+    expect(judgeToolDefinition(definition)).toHaveProperty('ok')
+    expect(commandCutsSlices(definition, 'read')).toBe(true)
+    expect(commandCutsSlices(definition, 'shell')).toBe(false)
+    expect(commandCutsSlices(commands(['image']), 'read')).toBe(false)
+    expect(commandCutsSlices(functionDefinition(), 'read')).toBe(false)
+  })
+
+  it('refuses a declaration that is not a boolean', () => {
+    expect(judgeToolDefinition(sliced('yes'))).toMatchObject({
+      failure: { field: 'commands[0].slices' },
+    })
+  })
+
+  it('carries the declaration from the author’s command table into the definition', () => {
+    const tool = defineCommandTool({
+      encoding: 'wrapped',
+      implementation: declaration(),
+      commands: {
+        read: {
+          summary: 'Read a video.',
+          operation: operation(),
+          modalities: ['image'],
+          slices: true,
+        },
+      },
+    })
+    if (!('ok' in tool)) throw new Error(tool.failure.field)
+    const shape = tool.ok.facts.implements
+    if (shape.kind !== 'commands') throw new Error('commands')
+    expect(shape.commands[0]).toMatchObject({ name: 'read', slices: true })
   })
 })

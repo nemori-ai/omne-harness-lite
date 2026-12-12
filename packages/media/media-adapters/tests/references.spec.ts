@@ -68,6 +68,17 @@ describe('the processor media.references', () => {
     }
   })
 
+  it('takes no media slice from a block a person sends: only the tool that cut a medium says so', async () => {
+    const w = world()
+    const [a, b] = [await w.staged(T1, 'up-a', A), await w.staged(T1, 'up-b', B)]
+    const processor = processorOver(w.media.custody, w.media.representations)
+    const claimed = { ...image('b2', a), slice: { of: b, at: { start: 1, end: 1 } } }
+    const verdict = await processor.run(screening('in-1', T1, claimed))
+    expect(blocksOf(verdict)).toEqual([
+      { ...image('b2', a), facts: { kind: 'image', widthPixels: 4, heightPixels: 3 } },
+    ])
+  })
+
   it('the same input again holds once; another input of the session is another holder', async () => {
     const w = world()
     const ref = await w.staged(T1, 'up-a', A)

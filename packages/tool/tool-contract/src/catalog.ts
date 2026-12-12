@@ -28,6 +28,12 @@ export function commandAddedModalities(
   return added.filter(modality => !own.includes(modality))
 }
 
+/** Whether the named command declares its media products to be media slices. */
+export function commandCutsSlices(definition: ToolDefinition, command: string | null): boolean {
+  if (definition.kind !== 'commands') return false
+  return definition.commands.find(entry => entry.name === command)?.slices === true
+}
+
 type Condition = (facts: AvailabilityFacts) => readonly string[]
 
 function unmet(holds: (facts: AvailabilityFacts) => boolean, reason: string): Condition {

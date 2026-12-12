@@ -90,7 +90,8 @@ export function createReferencesProcessor<P>(
           : { kind: 'unavailable', diagnostic: `the hold answered ${held.failure.kind}` },
       )
     const done = read.ok.kind === 'done' ? written(read.ok.representation) : {}
-    return { block: { ...block, facts: held.ok.facts, ...done } as Block }
+    const { slice: _claimed, ...sent } = block as Referring & { slice?: unknown }
+    return { block: { ...sent, facts: held.ok.facts, ...done } as Block }
   }
 
   async function run(screening: Screening<P>): Promise<IntakeVerdict> {

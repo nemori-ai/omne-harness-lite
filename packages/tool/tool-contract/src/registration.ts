@@ -358,6 +358,7 @@ const commandEntry = record(
     program: programAccess,
     release: commandRelease,
     modalities: commandModalities,
+    slices: bool,
     conditions: callConditions,
     readOnly: bool,
   },
@@ -371,6 +372,7 @@ type CommandEntry = readonly [
     program?: ToolProgramAccess
     release?: ToolCommandRelease
     modalities?: readonly Modality[]
+    slices?: boolean
     conditions?: ToolCallConditions
     readOnly?: boolean
   }>,
@@ -411,6 +413,7 @@ export function defineCommandTool<E, B extends ContentBlock>(
           program?: ToolProgramAccess
           release?: ToolCommandRelease
           modalities?: readonly Modality[]
+          slices?: boolean
           conditions?: ToolCallConditions
           readOnly?: boolean
         }>
@@ -460,6 +463,7 @@ export function defineCommandTool<E, B extends ContentBlock>(
         ...(declared.program === undefined ? {} : { program: declared.program }),
         ...(declared.release === undefined ? {} : { release: declared.release }),
         ...(declared.modalities === undefined ? {} : { modalities: declared.modalities }),
+        ...(declared.slices === undefined ? {} : { slices: declared.slices }),
         ...(declared.conditions === undefined ? {} : { conditions: declared.conditions }),
         ...(readOnly === undefined ? {} : { readOnly }),
       })),
