@@ -52,9 +52,39 @@ async function keyDirect(d) {
 /** Picks the model of the open session in its heading: the two routes of one name say who serves each. */
 async function pick(page, provider) {
   await page.getByRole('combobox', { name: '模型' }).click()
-  await sleep(1200)
+  await sleep(3500)
   await page.getByRole('option', { name: `${MODEL}（经 ${provider}）`, exact: true }).click()
   await expect(page.getByRole('combobox', { name: '模型' })).toContainText(MODEL)
+  await sleep(1500)
+}
+
+/** Scrolls the last reply from its top to its end at a pace a person can read, then holds on it. */
+async function readThrough(page) {
+  const reply = page.locator('.omne-message[data-role=assistant]').last()
+  await reply.evaluate(element => element.scrollIntoView({ block: 'start' }))
+  const box = await reply.boundingBox()
+  if (box !== null) await page.mouse.move(box.x + box.width / 2, 420)
+  await sleep(3000)
+  for (let step = 0; step < 40; step += 1) {
+    const before = await reply.evaluate(element => element.getBoundingClientRect().bottom)
+    if (before < 760) break
+    await page.mouse.wheel(0, 110)
+    await sleep(900)
+  }
+  await sleep(4000)
+}
+
+/** Opens each call of the Video tool in the last turn, so what the model chose to read shows. */
+async function openReads(page) {
+  const rows = page.getByRole('button', { name: /^Video/u })
+  const count = await rows.count()
+  for (let at = 0; at < count; at += 1) {
+    const row = rows.nth(at)
+    await row.scrollIntoViewIfNeeded().catch(() => undefined)
+    await row.click().catch(() => undefined)
+    await sleep(2500)
+  }
+  await sleep(3000)
 }
 
 /** Attaches `file`, asks `text`, and waits for the turn to end; answers the last reply. */
@@ -105,7 +135,9 @@ if (process.argv[1] === import.meta.filename)
     await signIn(d, page)
     const film = await startFilm(d, page, d.file('film'))
     try {
-      await film.caption('GPT-6.3 Astra · 经 OpenRouter：直接听一段语音备忘')
+      await film.caption('omne × GPT-6.3 Astra：经 OpenRouter 与 OpenAI 直连，原生听录音、看视频')
+      await sleep(4000)
+      await film.caption('① 经 OpenRouter：模型直接听一段 19 秒的语音备忘（不先转文字）')
       await page.getByRole('button', { name: '新建会话' }).click()
       await pick(page, 'openrouter')
       const viaGateway = await ask(page, film, memo, MEMO_ASK)
@@ -114,19 +146,27 @@ if (process.argv[1] === import.meta.filename)
         /王总|国贸|合同/u.test(viaGateway) && /李|财务|报告/u.test(viaGateway),
         viaGateway,
       )
+      await readThrough(page)
 
-      await film.caption('GPT-6.3 Astra · OpenAI 直连：同一段语音备忘')
+      await film.caption('② OpenAI 直连：同一段语音备忘，同一个型号的另一条路由')
       await page.getByRole('button', { name: '新建会话' }).click()
       await pick(page, 'openai')
       const direct = await ask(page, film, memo, MEMO_ASK)
       check('直连路由听懂了录音', /王总|国贸|合同/u.test(direct) && /游泳/u.test(direct), direct)
+      await readThrough(page)
 
-      await film.caption('GPT-6.3 Astra · OpenAI 直连：原生看视频，模型自己决定读哪几秒')
+      await film.caption('③ OpenAI 直连：原生看视频，模型自己决定读哪几秒、要不要听声音')
       const watched = await ask(page, film, clip, CLIP_ASK)
       check('直连路由看懂了视频', /网球|球/u.test(watched), watched)
       const flow = await page.locator('main').innerText()
       check('模型经 Video 工具读了视频', /Video|看视频/u.test(flow), flow.slice(-1200))
+      await film.caption('模型调用 Video 工具：先读元数据，再按它自己选的时段与帧率读帧和声音')
+      await openReads(page)
+      await film.caption('③ 模型的回答：逐秒说回合，并说出听到的解说')
+      await readThrough(page)
       await page.screenshot({ path: d.file('shots/last.png') })
+      await film.caption('完')
+      await sleep(3000)
     } finally {
       await film.stop()
     }
