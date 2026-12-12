@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import {
   chooseRepresentations,
+  modalityOfBlock,
   nativeRequirement,
   project,
   unmetBy,
@@ -183,6 +184,105 @@ describe('a media slice always has a representation (C5)', () => {
     )
   })
 
+  it.each([
+    [
+      'the one slice a model that takes images cannot take',
+      VISION,
+      read(),
+      [],
+      `[the sound of the video ${WRITTEN(VIDEO)} from 1 s to 2 s: this model does not take sound; it can be read again by a model that does.]`,
+    ],
+    [
+      'the frames a model that hears cannot see',
+      HEARING,
+      read(),
+      [],
+      `[2 frames of the video ${WRITTEN(VIDEO)} from 1 s to 1.5 s: this model does not take images; they can be read again by a model that does.]`,
+    ],
+    [
+      'every slice a text model takes in neither form',
+      TEXT,
+      read(),
+      [],
+      `[2 frames and the sound of the video ${WRITTEN(VIDEO)} from 1 s to 2 s: this model does not take images or sound; they can be read again by a model that does.]`,
+    ],
+    [
+      'every slice of a message the model has answered after',
+      ALL,
+      read(),
+      'seen',
+      `[2 frames and the sound of the video ${WRITTEN(VIDEO)} from 1 s to 2 s were read earlier and are left out here; they can be read again.]`,
+    ],
+    [
+      'one frame read earlier',
+      ALL,
+      message([result('r'), frame('f1', 1)], 1, 'tool'),
+      'seen',
+      `[1 frame of the video ${WRITTEN(VIDEO)} at 1 s was read earlier and is left out here; it can be read again.]`,
+    ],
+    [
+      'two sounds',
+      VISION,
+      message([result('r'), sound('s1', 0, 1), sound('s2', 1, 2)], 1, 'tool'),
+      [],
+      `[2 sounds of the video ${WRITTEN(VIDEO)} from 0 s to 2 s: this model does not take sound; they can be read again by a model that does.]`,
+    ],
+  ] as const)(
+    'says what it leaves out, of what, where, and how to have it again: %s',
+    (_, capability, asked, seen, note) => {
+      const answer = chosen(choose(capability, [asked], seen === 'seen' ? [asked.id] : []))
+      expect(textsOf(answer).filter(text => text.startsWith('['))).toEqual([note])
+    },
+  )
+
+  it('names a slice of a medium it has no word for as a part of a medium', () => {
+    const SOURCE = refTo('k-bundle', 'application/octet-stream')
+    const part = (id: string, at: number) => ({
+      kind: 'file',
+      id,
+      visibility,
+      ref: refTo(`k-${id}`, 'application/pdf'),
+      transcript: null,
+      slice: { of: SOURCE, at: { start: at, end: at } },
+    })
+    const one = chosen(choose(TEXT, [message([result('r'), part('p1', 0)], 1, 'tool')]))
+    expect(textsOf(one)).toEqual([
+      `[1 part of the medium ${WRITTEN(SOURCE)} at 0 s: this model does not take this content; it can be read again by a model that does.]`,
+    ])
+    const two = chosen(
+      choose(TEXT, [message([result('r'), part('p1', 0), part('p2', 1)], 1, 'tool')]),
+    )
+    expect(textsOf(two)).toEqual([
+      `[2 parts of the medium ${WRITTEN(SOURCE)} from 0 s to 1 s: this model does not take this content; they can be read again by a model that does.]`,
+    ])
+  })
+
+  it('fetches the bytes of the slices that go as themselves, and of no slice that becomes a note', () => {
+    const asked = read()
+    const refOf = (id: string) => refTo(`k-${id}`, id.startsWith('f') ? 'image/jpeg' : 'audio/wav')
+    expect(chosen(choose(VISION, [asked])).deferred).toEqual([refOf('f1'), refOf('f2')])
+    expect(chosen(choose(HEARING, [asked])).deferred).toEqual([refOf('s1')])
+    expect(chosen(choose(TEXT, [asked])).deferred).toEqual([])
+    expect(chosen(choose(ALL, [asked], [asked.id])).deferred).toEqual([])
+  })
+
+  it('chooses a message the model has answered after anew for each model, as it does any other', () => {
+    const picture = {
+      kind: 'image',
+      id: 'p',
+      visibility,
+      ref: refTo('k-p', 'image/png'),
+      transcript: null,
+    }
+    const view = project([rowWith(0, message([words('b1'), picture, frame('f1', 1)], 0))], epoch)
+    const [frozen] = view.messages.map(each => each.message)
+    if (frozen === undefined) throw new Error('the view holds the message')
+    expect(choose(VISION, [frozen], [frozen.id]).kind).toBe('chosen')
+    expect(choose(TEXT, [frozen], [frozen.id]).kind).toBe('unavailable')
+    expect(chosen(choose(VISION, [frozen])).choices.at(-1)?.choice).toBe('original')
+    expect(chosen(choose(VISION, [frozen], [frozen.id])).choices.at(-1)?.choice).toBe('slice-note')
+  })
+
   it('leaves a block that was not cut from anything to the three rows, seen or not', () => {
     const picture = {
       kind: 'image',
@@ -223,6 +323,28 @@ describe('the messages the model has already answered after, as of the last comp
     const view = project(compacted, epoch)
     expect(view.seen).toEqual([rows[2]!.message.id])
     expect(project(rows, epoch).seen).toEqual([])
+  })
+
+  it('counts the reply that ends the covered range as one the messages before it were answered by', () => {
+    const rows = [
+      rowWith(0, message([words('a', 'what happens?')], 0)),
+      rowWith(1, message([result('r', 'c1'), frame('f1', 1)], 1, 'tool')),
+      rowWith(2, message([words('d', 'a rally')], 2, 'assistant')),
+    ]
+    const view = project([...rows, compaction(3, rows[0]!, rows[2]!, [rows[1]!, rows[2]!])], epoch)
+    expect(view.seen).toEqual([rows[1]!.message.id])
+  })
+})
+
+describe('the modality of a block', () => {
+  it('is text for words and thinking, and the modality of its medium for anything else', () => {
+    expect(modalityOfBlock(words('a') as never)).toBe('text')
+    expect(modalityOfBlock({ kind: 'thinking', id: 't', visibility, text: 'hm' } as never)).toBe(
+      'text',
+    )
+    expect(modalityOfBlock(clip('v') as never)).toBe('video')
+    expect(modalityOfBlock(frame('f', 1) as never)).toBe('image')
+    expect(modalityOfBlock(sound('s', 0, 1) as never)).toBe('voice')
   })
 })
 

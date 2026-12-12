@@ -259,6 +259,35 @@ describe('Files open hands a video to the store of products, for the model to re
     })
   })
 
+  it.each([
+    ['/cut/final.MP4', 'video/mp4'],
+    ['/cut/final.m4v', 'video/mp4'],
+    ['/cut/final.mov', 'video/quicktime'],
+    ['/cut/final.webm', 'video/webm'],
+  ])('names the type of %s from its extension, as %s', async (path, mediaType) => {
+    const { fixture } = await opened({ [path]: MP4 }, path)
+    expect(fixture.puts.map(put => put.mediaType)).toEqual([mediaType])
+  })
+
+  it('reads no video type from a file whose name only starts with a dot, and opens it as a picture', async () => {
+    const { fixture, result } = await opened({ '/cut/.mp4': MP4 }, '/cut/.mp4')
+    expect(fixture.puts).toEqual([])
+    expect(textOf(result)).toBe('rejected reason=not-image path="/cut/.mp4"')
+  })
+
+  it('opens a video exactly as large as its limit', async () => {
+    const { fixture } = await opened({ '/a.mp4': MP4 }, '/a.mp4', {
+      limits: { openVideoMaxBytes: MP4.byteLength },
+    })
+    expect(fixture.puts.map(put => put.mediaType)).toEqual(['video/mp4'])
+  })
+
+  it('answers as any read does when the video is not there, and stores nothing', async () => {
+    const { fixture, result } = await opened({}, '/gone.mp4')
+    expect(fixture.puts).toEqual([])
+    expect(textOf(result)).toBe('rejected request="fixture" reason=notFound')
+  })
+
   it('reads a video up to its own limit, past the limit of the files it reads as pictures', async () => {
     const { fixture } = await opened({ '/a.webm': MP4 }, '/a.webm', {
       limits: { openMaxBytes: 10 },

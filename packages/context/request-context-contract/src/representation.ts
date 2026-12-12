@@ -5,6 +5,7 @@ import {
   type BlockId,
   type ContentReference,
   type InconvertibleReason,
+  type SliceOrigin,
 } from '@omne-harness/content-block'
 import { judgeModelMessage } from '@omne-harness/model-contract/provider'
 import type { Message, MessageId, MessagePart } from '@omne-harness/message'
@@ -143,10 +144,8 @@ function referenceLine(block: Referring): ContentBlock {
   return textBlock(`Content reference of the ${nounOf(block)} above: ${written(block.ref)}`, at)
 }
 
-type NoteReason = 'seen' | 'not-taken'
 type SliceNote = Readonly<{
   of: ContentReference
-  reason: NoteReason
   modality: Modality | null
   start: number
   end: number
@@ -154,9 +153,7 @@ type SliceNote = Readonly<{
 }>
 const counted = (n: number, one: string, many: string) =>
   n === 0 ? null : n === 1 ? `1 ${one}` : `${String(n)} ${many}`
-function noteText(run: readonly SliceNote[]): string {
-  const [first] = run
-  if (first === undefined) throw new Error('a note covers at least one slice')
+function noteText(first: SliceNote, run: readonly SliceNote[], seen: boolean): string {
   const frames = run.filter(each => each.modality === 'image').length
   const sounds = run.filter(each => each.modality === 'voice').length
   const what = [
@@ -171,15 +168,14 @@ function noteText(run: readonly SliceNote[]): string {
   const span =
     start === end ? `at ${String(start)} s` : `from ${String(start)} s to ${String(end)} s`
   const source = `the ${modalityOf(first.of.mediaType) ?? 'medium'} ${written(first.of)} ${span}`
-  if (first.reason === 'seen')
-    return `[${what} of ${source} were read earlier and are left out here; they can be read again.]`
+  const [was, is, it] = run.length === 1 ? ['was', 'is', 'it'] : ['were', 'are', 'they']
+  if (seen)
+    return `[${what} of ${source} ${was} read earlier and ${is} left out here; ${it} can be read again.]`
   const taken = [frames > 0 ? 'images' : null, sounds > 0 ? 'sound' : null].filter(Boolean)
   const kinds = taken.length === 0 ? 'this content' : taken.join(' or ')
-  return `[${what} of ${source}: this model does not take ${kinds}; they can be read again by a model that does.]`
+  return `[${what} of ${source}: this model does not take ${kinds}; ${it} can be read again by a model that does.]`
 }
-function sameRun(a: SliceNote, b: SliceNote): boolean {
-  return a.reason === b.reason && written(a.of) === written(b.of)
-}
+const sameSource = (a: SliceNote, b: SliceNote) => written(a.of) === written(b.of)
 function words(block: Referring, at: Position, capability: NativeCapability): Candidate | null {
   const { inline, kept } = fallbacksOf(block)
   if (inline === null) return standIn('transcript', kept, at, capability)
@@ -212,9 +208,7 @@ type ChosenPart = Readonly<{
 }>
 type Unavailable = Extract<RepresentationResult, { kind: 'unavailable' }>
 
-function noted(message: Message, block: Referring, reason: NoteReason): ChosenPart {
-  const { slice } = block
-  if (slice === undefined) throw new Error('only a media slice is noted')
+function noted(message: Message, block: Referring, slice: SliceOrigin): ChosenPart {
   return {
     kind: 'selected',
     parts: [],
@@ -222,7 +216,6 @@ function noted(message: Message, block: Referring, reason: NoteReason): ChosenPa
     deferred: [],
     note: {
       of: slice.of,
-      reason,
       modality: modalityOf(block.ref.mediaType),
       start: slice.at.start,
       end: slice.at.end,
@@ -248,12 +241,12 @@ function choosePart(
   if ('rejected' in parsed)
     return { kind: 'selected', parts: [part], choice: null, needs: [], deferred: [] }
   const block = parsed.ok
-  const cut = 'ref' in block && block.slice !== undefined ? block : null
-  if (cut !== null && seen) return noted(message, cut, 'seen')
+  const cut = 'ref' in block && block.slice !== undefined ? { block, slice: block.slice } : null
+  if (cut !== null && seen) return noted(message, cut.block, cut.slice)
   const candidates = block.visibility.toModel ? candidatesOf(message, block, input.capability) : []
   const option = input.policy.choose({ block, available: candidates.map(each => each.option) })
   const taken = candidates.find(each => each.option === option)
-  if (taken === undefined && cut !== null) return noted(message, cut, 'not-taken')
+  if (taken === undefined && cut !== null) return noted(message, cut.block, cut.slice)
   if (taken === undefined)
     return { kind: 'unavailable', reason: 'modality', message: message.id, block: block.id }
   const snapshot = 'ref' in block ? block.snapshot : undefined
@@ -320,14 +313,16 @@ function chooseMessage(
   const close = () => {
     const [first] = run
     if (first !== undefined)
-      blocks.push(textBlock(noteText(run), { ...first.at, representation: 'slice-note' }))
+      blocks.push(
+        textBlock(noteText(first, run, seen), { ...first.at, representation: 'slice-note' }),
+      )
     run = []
   }
   for (const part of message.blocks) {
     const chosen = choosePart(message, part, input, seen)
     if (chosen.kind === 'unavailable') return chosen
     const { note } = chosen
-    if (note === undefined || (run[0] !== undefined && !sameRun(run[0], note))) close()
+    if (note === undefined || (run[0] !== undefined && !sameSource(run[0], note))) close()
     if (note !== undefined) run.push(note)
     blocks.push(...chosen.parts)
     deferred.push(...chosen.deferred)

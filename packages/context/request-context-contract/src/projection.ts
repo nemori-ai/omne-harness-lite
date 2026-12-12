@@ -55,7 +55,7 @@ export function project(rows: readonly HistoryRow[], epoch: EpochId): ProjectedH
     const projected = projectRow(row)
     if (projected === null) continue
     messages.push(projected)
-    if (compact !== null && i < lastReply) seen.push(projected.message.id)
+    if (i < lastReply) seen.push(projected.message.id)
   }
   return {
     epoch,
