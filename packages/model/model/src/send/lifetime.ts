@@ -6,12 +6,32 @@ import type {
 } from '@omne-harness/model-contract/provider'
 import type { SendResource } from './types.ts'
 
+/** The facts only an answer brings: headers alone, a retry or a diagnostic are none. */
+const ANSWERS: ReadonlySet<string> = new Set([
+  'block-open',
+  'block-delta',
+  'block-replace',
+  'block-seal',
+  'account',
+  'submitted',
+  'product',
+])
+
 export class SendLifetime {
   resource: SendResource | undefined
   prepared: PreparedTransport | undefined
   materialized: MaterializedTransport | MaterializedLiveTransport | undefined
   continued?: ContinuedCall
+  /** The gate the request passed, told once whether an answer began. */
+  gate?: Readonly<{ started(): void; ended(): void }>
+  private answered = false
   private closing: Promise<void> | undefined
+
+  saw(fact: unknown): void {
+    if (this.answered || !ANSWERS.has((fact as { kind?: string }).kind ?? '')) return
+    this.answered = true
+    this.gate?.started()
+  }
 
   close(): Promise<void> {
     this.closing ??= this.releaseAll()
@@ -30,6 +50,7 @@ export class SendLifetime {
         failed = true
       }
     }
+    if (!this.answered) this.gate?.ended()
     if (failed) throw new Error('model-send resource-release-failed')
   }
 }
@@ -68,6 +89,7 @@ export function ownedFacts<F>(
             try {
               const result = await get().next()
               if (result.done) await finish()
+              else lifetime.saw(result.value)
               return result
             } catch {
               await finish()

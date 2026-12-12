@@ -685,6 +685,20 @@ describe('anchor misses, each with its own reason and a fallback to full meterin
     ).toEqual({ anchor: { kind: 'miss', reason: 'ambiguous-dispatch' } })
   })
 
+  it('reads the call through a keep-alive beside it: the keep-alive is no answer of that call', async () => {
+    const kept = recordOf({ messages: prefix, dispatch: 'mdisp_y', keepAlive: true })
+    const answer = { ok: [recordOf({ messages: prefix }), kept] }
+    const family = stubFamily()
+    const lease = await acquire(
+      { commands: stubStore(new Map([[X, answer]])), bindings: family.bindings },
+      f.admit,
+      { continues: X },
+    )
+    expect(reportOf(await measureWith(lease, current))).toEqual({ anchor: { kind: 'hit' } })
+    expect(family.calibrations[0]?.anchor).toEqual({ covered: prefix, inputTotal: '123' })
+    await lease.release()
+  })
+
   it('supplier-changed: the receipt names another supplier adoption', async () => {
     expect(
       await missOf(

@@ -88,7 +88,8 @@ function provenanceFor(route: Route): RecordProvenance {
       'Retained, altered, omitted and changed-prefix probes are independent. Internal upstream reuse is unknown.',
     ),
     cache: fact(
-      'cache-1 through cache-3 append to one prefix. Only reported read and write amounts count.',
+      'cache-1 through cache-3 append to one prefix. Only reported read and write amounts count.' +
+        ' Retention, measured 2026-12-10 on glm-5.3-flashx through z-ai/fp8 (tests/fixtures/observations/cache-retention.json): a 5.6k-token prefix last used 20 seconds after it was written was read whole 1, 3, 5, 10, 20 and 40 minutes later and not 75 minutes later. Another upstream was not measured.',
     ),
     'system-placement': fact(
       'The tool sample used a separate system message and an object-root function.',
@@ -113,14 +114,14 @@ function record(route: Route): GlmRecord {
   const format = route.model + '-reasoning-text/1'
   return {
     name,
-    revision: '2',
+    revision: '3',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.upstream], reports: [route.reports] },
     wire: {
       roles: { instruction: 'system', reminder: 'user' },
       content: 'compact',
-      cache: { kind: 'none' },
+      cache: { kind: 'automatic', lifetime: route.upstream === ZAI.upstream ? '2400' : null },
       image: route.image ? { mediaTypes: ['image/png'], detail: 'auto' } : null,
       fixed: [],
       usageTail: { maxFrames: 2 },

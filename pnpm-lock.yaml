@@ -1954,6 +1954,9 @@ importers:
       '@omne-harness/operation-result':
         specifier: workspace:*
         version: link:../../common/operation-result
+      '@omne-harness/settings':
+        specifier: workspace:*
+        version: link:../../assets/settings
       '@omne-harness/tool-contract':
         specifier: workspace:*
         version: link:../../tool/tool-contract

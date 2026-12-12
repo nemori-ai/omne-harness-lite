@@ -93,6 +93,8 @@ export function createSqlModelRecordsPlugin<P, C>(
     readonly abandon
     readonly confirmAccount
     readonly advanceCleanup
+    readonly keepWarm
+    readonly releaseWarmth
     readonly query
     readonly dispatches
 
@@ -142,6 +144,8 @@ export function createSqlModelRecordsPlugin<P, C>(
       this.abandon = commands.abandon
       this.confirmAccount = commands.confirmAccount
       this.advanceCleanup = commands.advanceCleanup
+      this.keepWarm = commands.keepWarm
+      this.releaseWarmth = commands.releaseWarmth
       this.query = commands.query
       this.dispatches = commands.dispatches
       if (coordinator === null) throw new TypeError('records requires the send coordinator')

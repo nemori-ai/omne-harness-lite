@@ -1,3 +1,4 @@
+import { keptOf } from '../cache-mode.ts'
 import { wireLimits } from '../media.ts'
 import type { RouteAccounting } from '../config.ts'
 import type {
@@ -179,6 +180,7 @@ export function bindChatCompletions(input: ChatCompletionsBindingInput): PiChatB
     supplier,
     adoption,
     mediaLimits,
+    ...keptOf(record.wire.cache),
     ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
     ...(input.imageCount === undefined ? {} : { imageCount: input.imageCount }),
     counting: meter.instance.basis,

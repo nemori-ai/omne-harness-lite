@@ -396,6 +396,9 @@ export interface AgentAccessCheck<P> {
     }>,
   ): Promise<AgentAccessDecision>
 }
+export interface CacheWarmth<P> {
+  wish(input: Access<P>): Reply<Readonly<{ runningMs: number; idleMs: number }>>
+}
 export interface AgentClock {
   now(): Reply<AgentInstant>
   waitUntil(instant: AgentInstant, signal: AbortSignal): Reply<'elapsed' | 'cancelled'>

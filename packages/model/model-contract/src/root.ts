@@ -164,4 +164,5 @@ export type Admit<P> = Mutation<P> &
   Readonly<{
     request: FixedModelRequest
     consumer: ConsumerRef
+    warmth?: Readonly<{ until: string }>
   }>

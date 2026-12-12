@@ -1,8 +1,8 @@
 [
-  {"name":"z-ai/glm-5.2","revision":"2","digest":"bc067c6c16c4ff75850f5a44598ac0129b76458533a110a64cff2641bf953bb2"},
-  {"name":"z-ai/glm-5.3","revision":"2","digest":"c56cc28c0d8a386492a15eefff1c39710484dce9c597e8454be24e98482b1e79"},
-  {"name":"z-ai/glm-5.3-flash","revision":"2","digest":"1f74ba44f27e0be7bfb25ad950957d37b34e4a65117ccb456911812be859818a"},
-  {"name":"z-ai/glm-5.3-flashx","revision":"2","digest":"a3dcd9d4d27494c90610dde814d3645e365a33878bcea134027215c4215be628"},
-  {"name":"z-ai/glm-5.3-flashx-legal","revision":"2","digest":"8a7446825c24caffaae6f2db164d96fd5c53de0a5437f4b78e347fb4af3981f4"},
-  {"name":"z-ai/glm-5.3-prime","revision":"2","digest":"ef529cb10731a74ddae7f45b4bf687fcb6a27370b70af20c6d44a4a32d4af9c5"}
+  {"name":"z-ai/glm-5.2","revision":"3","digest":"ea8410d850bfc5477d7cb65b7c1e6b036eadd004db84d14feb531a65eca29f13"},
+  {"name":"z-ai/glm-5.3","revision":"3","digest":"45734e28e0195df0821cff4d81f4e650588b6976227e46d48c29c3cf02c2b3b0"},
+  {"name":"z-ai/glm-5.3-flash","revision":"3","digest":"1abdf1166a681749e8c866ee62ba0e02c1b771860d4e76f709021e3088aeedd0"},
+  {"name":"z-ai/glm-5.3-flashx","revision":"3","digest":"b9bbcd9d44f98f6258f98a9a3706590bba50a2450ea4e31ac4e3a9ce065783ea"},
+  {"name":"z-ai/glm-5.3-flashx-legal","revision":"3","digest":"f9600eb5b71c3da5bf80d92a456d95ffc90663db648711941825aea0501bf930"},
+  {"name":"z-ai/glm-5.3-prime","revision":"3","digest":"8247224540736aab497b885a98a278492de6b766439382b83bfe37762aa996fe"}
 ]

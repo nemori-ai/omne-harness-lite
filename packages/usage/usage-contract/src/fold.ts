@@ -111,6 +111,7 @@ class Cell {
   readonly excluded = { cacheHit: 0, cacheEfficiency: 0, reasoningShare: 0, outputPerSecond: 0 }
   private cacheRead: Decimal = ZERO
   private readonly lost = new Map<CacheLossKind, Decimal>()
+  private readonly kept = { units: 0, read: ZERO, cost: new Map<string, Decimal>() }
 
   add({ fact, retry, tokens, cost }: Parsed): void {
     if (retry) this.retried += 1
@@ -132,6 +133,15 @@ class Cell {
       this.wholes.push(total)
     }
     if (toFirstContent !== null) this.firsts.push(toFirstContent)
+    // A keep-alive is of Model's own doing: it is no part of what the cache gave the callers.
+    if (fact.keepAlive === true) {
+      this.kept.units += 1
+      if (fact.cache?.kind === 'measured')
+        this.kept.read = plus(this.kept.read, decimalOf(fact.cache.read))
+      if (cost !== 'unknown' && cost !== null)
+        this.kept.cost.set(cost.unit, plus(this.kept.cost.get(cost.unit) ?? ZERO, cost.value))
+      return
+    }
     this.addRates(tokens, generation)
     this.addCache(fact.cache)
   }
@@ -200,6 +210,13 @@ class Cell {
       cacheLost: Object.fromEntries(
         CACHE_LOSS_KINDS.map(kind => [kind, lexemeOf(this.lost.get(kind) ?? ZERO)]),
       ) as NonNullable<UsageMeasures['cacheLost']>,
+      keepAlive: {
+        units: this.kept.units,
+        read: lexemeOf(this.kept.read),
+        cost: [...this.kept.cost]
+          .map(([unit, sum]) => ({ unit, known: lexemeOf(sum) }))
+          .sort((a, b) => (a.unit < b.unit ? -1 : 1)),
+      },
       rates: {
         cacheHit: ratio(numberOf(this.cache.part), numberOf(this.cache.whole)),
         cacheEfficiency: ratio(

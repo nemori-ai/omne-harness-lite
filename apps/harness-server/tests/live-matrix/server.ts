@@ -14,7 +14,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { withCompactionTrigger } from '../../src/lab/model-gateway/script.ts'
+import { withCompactionTrigger, withKeepAlive } from '../../src/lab/model-gateway/script.ts'
 import { localServeInputs } from '../../src/local/serve-local.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -67,7 +67,11 @@ export async function until<T>(
 
 export type Server = Readonly<{ origin: string; workspace: string; stop(): Promise<void> }>
 /** `compactionTriggerPercent`: the share of the window a compaction is due at, in place of the release's. */
-export type ServerOptions = Readonly<{ compactionTriggerPercent?: string }>
+export type ServerOptions = Readonly<{
+  compactionTriggerPercent?: string
+  /** How a chain is kept warm, in place of the release's: a walk cannot wait a whole lifetime for one keep-alive. */
+  keepAlive?: Readonly<{ marginMs?: number; most?: number }>
+}>
 
 export async function startServer(
   key: string,
@@ -142,7 +146,7 @@ function operatorArgs(
   home: string,
   out: string,
 ): readonly string[] {
-  if (options.compactionTriggerPercent === undefined) return []
+  if (options.compactionTriggerPercent === undefined && options.keepAlive === undefined) return []
   const distribution: unknown = JSON.parse(
     readFileSync(join(member, 'config', 'serve.distribution.json'), 'utf8'),
   )
@@ -162,7 +166,12 @@ function operatorArgs(
   if (ops.length !== local.operator.ops.length)
     throw new Error('the operator layer of the local setup inserts rows')
   const file = join(out, 'operator.json')
-  const layer = withCompactionTrigger({ ops }, options.compactionTriggerPercent)
+  const triggered =
+    options.compactionTriggerPercent === undefined
+      ? { ops }
+      : withCompactionTrigger({ ops }, options.compactionTriggerPercent)
+  const layer =
+    options.keepAlive === undefined ? triggered : withKeepAlive(triggered, options.keepAlive)
   writeFileSync(file, `${JSON.stringify(layer, null, 2)}\n`)
   return ['--operator', file]
 }

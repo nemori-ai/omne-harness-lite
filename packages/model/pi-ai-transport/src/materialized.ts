@@ -53,6 +53,7 @@ export type MaterializeInput = Readonly<{
   supplier: Supplier
   resent: TransportDispatch['resent']
   continued?: TransportDispatch['continued']
+  keepAlive?: TransportDispatch['keepAlive']
   send: PiRequestSend
   signal: AbortSignal
 }>
@@ -77,6 +78,7 @@ function wireOf(
     return {
       prefix: withCarried(blocks.summary, continued?.live ?? [], blocks),
       relation: relate(input.continued, blocks),
+      ...(input.send.kept === undefined ? {} : { kept: input.send.kept }),
       ...(own.length === 0 ? {} : { own }),
     }
   } catch {
@@ -109,6 +111,7 @@ export async function materialize(
       others: others.ok,
       resent,
       continued,
+      keepAlive: input.keepAlive,
       signal,
       limit,
     })
@@ -259,6 +262,7 @@ async function fitImages(
     others: readonly PiMaterializedMedia[]
     resent: TransportDispatch['resent']
     continued: ContinuedMarks | undefined
+    keepAlive: true | undefined
     signal: AbortSignal
     limit: number | undefined
   }>,
@@ -282,6 +286,7 @@ async function fitImages(
     resent,
     left.length === 0 ? undefined : new Set(left.map(image => image.block)),
     continued,
+    input.keepAlive,
   )
   if ('failure' in encoded) return { failure: encoded.failure }
   return {

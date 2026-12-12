@@ -348,6 +348,7 @@ export function observeParts(
     windows,
     ...host.deps,
     cursor: () => screen.getCursorScreenPoint(),
+    token: () => randomUUID(),
     ownPid,
     now: () =>
       /* wall-clock: clock-source -- this process's monotonic clock, the one every frame is stamped with and the page reads to align its own */ performance.now(),

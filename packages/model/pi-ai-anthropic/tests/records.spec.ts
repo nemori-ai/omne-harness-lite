@@ -11,13 +11,13 @@ const RECORDS: readonly AnthropicRecord[] = ANTHROPIC_RECORDS
 // Each model at the revision of its current record; a record changes its revision when its data
 // changes, so the adoption digest of an older revision never names new data.
 const REVISIONS = {
-  'anthropic/claude-fable-5.2': '3',
-  'anthropic/claude-fable-5.1': '5',
-  'anthropic/claude-opus-5.5': '5',
-  'anthropic/claude-opus-5': '5',
-  'anthropic/claude-sonnet-5.5': '4',
-  'anthropic/claude-sonnet-5': '5',
-  'anthropic/claude-haiku-5.5': '5',
+  'anthropic/claude-fable-5.2': '4',
+  'anthropic/claude-fable-5.1': '6',
+  'anthropic/claude-opus-5.5': '6',
+  'anthropic/claude-opus-5': '6',
+  'anthropic/claude-sonnet-5.5': '5',
+  'anthropic/claude-sonnet-5': '6',
+  'anthropic/claude-haiku-5.5': '6',
 } as const
 
 describe('the migrated models', () => {
@@ -110,6 +110,8 @@ describe('the wire data', () => {
         cache: { kind: 'explicit', ttl: '1h' },
         image: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] },
         thinking: { display: 'summarized' },
+        // The least output this upstream takes: what a request sent again only to read its entry asks for.
+        keepAliveOutputTokens: '1',
         toolNames: { rule: 'underscore/1', maxLength: 64 },
       })
       expect(record.extensions).toEqual([])

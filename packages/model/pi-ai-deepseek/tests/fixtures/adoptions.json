@@ -1,9 +1,9 @@
 [
-  {"name":"deepseek/deepseek-v4.1-flash-1017","revision":"3","digest":"beb5a617f9a21712b2df788b0acc35e642fa5dbc0530f028694b30c69e958a6f"},
-  {"name":"deepseek/deepseek-v4.1-flash","revision":"3","digest":"d5cf773a860861d74a61f3a76e5d1ad48339d9ba29614968a729e59e393b1ae9"},
-  {"name":"deepseek/deepseek-v4-flash-vision-exp","revision":"3","digest":"b7265b0524742d36aa1cc768fbf3ce19b3bb0dc2c256510d11fe0e6dd307ef37"},
-  {"name":"deepseek/deepseek-v4-pro-0813","revision":"2","digest":"850affea29e2f3b59385f1ff286cc3978fe427d08453a38066d94ca663650ad5"},
-  {"name":"deepseek/deepseek-v4-flash-0731","revision":"2","digest":"197e83ce969a9706de4c67b3080fb3b1c8fc9aefe8eee8f41afe1a56584b2bdf"},
-  {"name":"deepseek/deepseek-v4-pro","revision":"2","digest":"1f77a21425a50c8e3dc6569196de1c3028f050bc45254e6a6a5cebf65b79a028"},
-  {"name":"deepseek/deepseek-v4-flash","revision":"2","digest":"776aaac788f23eb8a01e2a2aee4413759a45889b4b0f01754938c009616da6d7"}
+  {"name":"deepseek/deepseek-v4.1-flash-1017","revision":"4","digest":"83d4b8ff037af4a49a8d9321cae7e8e7a08adfc02a61e1ae7e1857a6553301af"},
+  {"name":"deepseek/deepseek-v4.1-flash","revision":"4","digest":"96d0b57ab52b49e140a27f283b577bb85856b44c0707a75fb6d0310d04541665"},
+  {"name":"deepseek/deepseek-v4-flash-vision-exp","revision":"4","digest":"31b363a6e61d477114ff7ab39eafce8bf0cd9d1a15636108c2755c4b2460b266"},
+  {"name":"deepseek/deepseek-v4-pro-0813","revision":"3","digest":"986980a89a961b17b11533e16ad877449b9495b42744babc14fa1f5b1477b74d"},
+  {"name":"deepseek/deepseek-v4-flash-0731","revision":"3","digest":"f42c1a26be727e147aac3d71ef40c833383db5bf0f60e2c5ef3ed46514fea2db"},
+  {"name":"deepseek/deepseek-v4-pro","revision":"3","digest":"507e37dcc5f82832449b041ca9d1c9f83cbcf255b704c9209d3608acd8d2c83b"},
+  {"name":"deepseek/deepseek-v4-flash","revision":"3","digest":"1559f863e53e532f4c83ef8169ac0635e0390bf789ad610f7fc2ba9d979e731d"}
 ]

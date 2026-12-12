@@ -28,7 +28,7 @@ import type {
   ModelHostAuthority,
   ModelSendBoundary,
 } from '@omne-harness/model-contract/provider'
-import type { LiveEventPort } from '@omne-harness/model'
+import { wantsWarmth, type LiveEventPort } from '@omne-harness/model'
 import {
   ModelRuntimeService,
   createModelResultReceiverTable,
@@ -43,6 +43,7 @@ import {
   answerOf,
   awaitsReceiver,
   custodyEnded,
+  askedOf,
   definite,
   due,
   frozen,
@@ -308,6 +309,7 @@ class RuntimeContribution extends ModelRuntimeService<unknown> {
   readonly calls: ModelRuntime<unknown>['calls']
   readonly consumption: ModelRuntime<unknown>['consumption']
   readonly instances: ModelRuntime<unknown>['instances']
+  declare readonly warmth?: NonNullable<ModelRuntime<unknown>['warmth']>
 
   constructor(
     ctx: Context,
@@ -334,6 +336,7 @@ class RuntimeContribution extends ModelRuntimeService<unknown> {
     this.calls = Object.freeze(calls)
     this.consumption = Object.freeze(consumption)
     this.instances = Object.freeze(instances)
+    if (runtime.warmth !== undefined) this.warmth = Object.freeze({ ...runtime.warmth })
   }
 }
 
@@ -360,7 +363,7 @@ export function createRuntimeStage(
 type Drive = ModelDriveInput<unknown>
 
 async function cleanupExecution(
-  { commands, report }: Pick<StageInput, 'commands' | 'report'>,
+  { commands, report, clock }: Pick<StageInput, 'commands' | 'report' | 'clock'>,
   record: ResultPushRecord,
   drive: Drive,
 ): Promise<ExecutionRef | 'released' | null> {
@@ -373,6 +376,7 @@ async function cleanupExecution(
   }
   const { execution, state } = recovery.ok
   if (state.custody.kind !== 'producer' && state.custody.cleanup === 'released') return 'released'
+  if (wantsWarmth(state, clock.now())) return null
   if (execution === null) report({ kind: 'cleanup-pending', reason: 'no-execution' })
   if (execution === null || execution.instance === drive.instance) return execution
   const claimed = await commands.claim(drive)
@@ -589,18 +593,17 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     if (parts === 'acknowledged')
       return save({ ...record, origin, acknowledgement: 'acknowledged' })
     if (parts === null) return record
+    const asked = askedOf(dispatches.ok)
     const delivery = frozen<ResultDelivery>({
       kind: 'result',
       key: { kind: 'result', reference: reference.ok, result: state.settlement.version },
       consumer: state.consumer,
       settlement: state.settlement,
       parts,
-      accounts: dispatches.ok.map(item => ({ dispatch: item.dispatch, account: item.account })),
+      accounts: asked.accounts,
     })
-    const delivered: Record<string, string | null> = {}
-    for (const item of dispatches.ok) delivered[item.dispatch] = item.account?.revision ?? null
     const accounts = record.accounts.filter(held => {
-      const known = delivered[held.delivery.key.dispatch]
+      const known = asked.delivered[held.delivery.key.dispatch]
       const later =
         known === undefined || known === null || laterRevision(held.delivery.key.revision, known)
       if (!later) reservations.delete(held.reservation)
@@ -610,7 +613,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
       ...record,
       origin,
       result: { delivery, standing: { status: 'pending' }, attempts: 0 },
-      delivered: { ...record.delivered, ...delivered },
+      delivered: { ...record.delivered, ...asked.delivered },
       accounts,
     })
   }

@@ -95,7 +95,20 @@ export type StepLine = Readonly<{
   gatewayMs: number
   storage: StorageReadings | null
   wire?: WireShape
+  maxTokens?: number
 }>
+
+const CAPS = ['max_tokens', 'max_output_tokens', 'max_completion_tokens'] as const
+
+function maxTokensOf(rawBody: string): number | undefined {
+  try {
+    const body = JSON.parse(rawBody) as Readonly<Record<string, unknown>>
+    const cap = CAPS.map(name => body[name]).find(value => typeof value === 'number')
+    return typeof cap === 'number' ? cap : undefined
+  } catch {
+    return undefined
+  }
+}
 
 /** The line a model request leaves as it arrives: which request, what it carried, what the gateway had spent on the ones before, what the storage had counted. */
 export function stepLine(
@@ -110,6 +123,7 @@ export function stepLine(
   step: number | null = null,
   home: string = homedir(),
 ): StepLine {
+  const cap = maxTokensOf(request.rawBody)
   return {
     kind: 'lab-step',
     request: request.index + 1,
@@ -121,6 +135,7 @@ export function stepLine(
     gatewayMs: request.answeredMs ?? 0,
     storage: source.read?.() ?? null,
     ...(request.wire === undefined ? {} : { wire: request.wire }),
+    ...(cap === undefined ? {} : { maxTokens: cap }),
   }
 }
 

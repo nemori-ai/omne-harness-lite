@@ -13,6 +13,8 @@ import {
   FRONT_INSTRUCTIONS,
   GUARD_FROM,
   GUARDS,
+  BALKED,
+  BALKED_FROM,
   HANDED,
   HANDED_FROM,
   HANG_NOW_INSTRUCTIONS,
@@ -70,6 +72,7 @@ const ASKS = `[${[
   ask('done', 'caller', DONE, CALLER_DONE_TRIGGER_FROM),
   ask('lets_go', 'model', LETS_GO, 0),
   ask('handed', 'model', HANDED, HANDED_FROM),
+  ask('balked', 'model', BALKED, BALKED_FROM),
 ].join(', ')}]`
 const EVENT = 'batch[i].live.event'
 const answered = (name: string, who: string) =>
@@ -80,6 +83,9 @@ const LET_GO = answered('lets_go', 'model')
 // The call told the caller the work is with someone else. A delegation the upstream never made would leave that
 // promise unkept, so the loop makes one of its own and hands the caller's words over under it.
 const SAID_HANDED = `${answered('handed', 'model')} && double(${EVENT}.probability) >= ${String(HANDED_FROM)}`
+// The call told the caller that something about their screen cannot be done. It cannot see that screen itself,
+// which is true, but a worker can: the loop hands the caller's words over rather than leaving them refused.
+const SAID_BALKED = `${answered('balked', 'model')} && double(${EVENT}.probability) >= ${String(BALKED_FROM)}`
 const GUARDED = `${ofCall('event')} && ${EVENT}.t == 'answer' && ${EVENT}.who == 'caller' && ${EVENT}.name in [${Object.keys(
   GUARDS,
 )
@@ -531,7 +537,7 @@ export const LIVE_GRAPH = {
             ...next,
           },
           {
-            when: `${SAID_HANDED} && back != null && deleg == null`,
+            when: `(${SAID_HANDED} || ${SAID_BALKED}) && back != null && deleg == null`,
             set: {
               deleg: "'said' + string(count)",
               mine: 'true',

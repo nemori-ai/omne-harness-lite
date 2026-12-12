@@ -86,6 +86,7 @@ const COMMON = {
     cache: { kind: 'explicit', ttl: '1h' },
     image: { mediaTypes: IMAGE_MEDIA_TYPES },
     thinking: { display: 'summarized' },
+    keepAliveOutputTokens: '1',
     toolNames: { rule: 'underscore/1', maxLength: 64 },
   },
   parameters: PARAMETERS,
@@ -124,6 +125,8 @@ const MATRIX: Readonly<Partial<Record<RecordFact, string>>> = {
   'reasoning-off':
     'thinking disabled, one request; no record maps effort none, by the project convention',
   'forced-tool-choice': 'tool_choice any and tool, one request each',
+  cache:
+    'a ladder of output caps on 2026-12-10, through OpenRouter to anthropic with the thinking of this record: 1 was taken (tests/fixtures/observations/keep-alive.json). The same request sent again with that cap read the whole entry and wrote nothing, and the entry was read whole 395 s after a write of a five-minute mark and 70 min after a write of an hour one, where a chain that did not send it read nothing',
   'ends-with-assistant':
     'a request ending with an assistant message, one request: 400 "does not support assistant message prefill"',
   'replay-binding':
@@ -201,28 +204,28 @@ function recordOf(item: Measured) {
 export const ANTHROPIC_RECORDS = [
   recordOf({
     model: 'claude-fable-5.2',
-    revision: '3',
+    revision: '4',
     forcedToolChoice: false,
     binding: 'prefix',
   }),
   recordOf({
     model: 'claude-fable-5.1',
-    revision: '5',
+    revision: '6',
     forcedToolChoice: false,
     binding: 'prefix',
   }),
-  recordOf({ model: 'claude-opus-5.5', revision: '5', forcedToolChoice: false, binding: 'prefix' }),
-  recordOf({ model: 'claude-opus-5', revision: '5', forcedToolChoice: true, binding: 'none' }),
+  recordOf({ model: 'claude-opus-5.5', revision: '6', forcedToolChoice: false, binding: 'prefix' }),
+  recordOf({ model: 'claude-opus-5', revision: '6', forcedToolChoice: true, binding: 'none' }),
   recordOf({
     model: 'claude-sonnet-5.5',
-    revision: '4',
+    revision: '5',
     forcedToolChoice: false,
     binding: 'prefix',
   }),
-  recordOf({ model: 'claude-sonnet-5', revision: '5', forcedToolChoice: true, binding: 'none' }),
+  recordOf({ model: 'claude-sonnet-5', revision: '6', forcedToolChoice: true, binding: 'none' }),
   recordOf({
     model: 'claude-haiku-5.5',
-    revision: '5',
+    revision: '6',
     forcedToolChoice: true,
     binding: 'prefix',
     files: {

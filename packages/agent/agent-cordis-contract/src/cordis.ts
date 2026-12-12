@@ -11,6 +11,7 @@ import {
   type AgentAccessOperation,
   type AgentAdoptions,
   type AgentClock,
+  type CacheWarmth,
   type AgentDirectory,
   type AgentExecutionControl,
   type AgentExecutionRecovery,
@@ -296,6 +297,16 @@ export abstract class RegisteredReadsService<P> extends Service implements Regis
   abstract readonly lookup: RegisteredReads<P>['lookup']
 }
 export const agentReadsKey = RegisteredReadsService.provide
+
+/** @owner packages/agent/agent-cordis-contract */
+export abstract class CacheWarmthService<P> extends Service implements CacheWarmth<P> {
+  static readonly provide = 'agentCacheWarmth'
+  constructor(ctx: Context) {
+    super(ctx, CacheWarmthService.provide)
+  }
+  abstract readonly wish: CacheWarmth<P>['wish']
+}
+export const agentCacheWarmthKey = CacheWarmthService.provide
 
 /** @owner packages/agent/agent-cordis-contract */
 export abstract class AgentClockService extends Service implements AgentClock {
@@ -917,6 +928,7 @@ declare module '@deepseek-ai/cordis' {
     agentCompactionInputs: CompactionInputStoreService<unknown>
     agentMaterials: AgentMaterialsService<unknown, ContentBlock>
     agentReads: RegisteredReadsService<unknown>
+    agentCacheWarmth: CacheWarmthService<unknown>
     agentClock: AgentClockService
     agentInstanceHost: AgentInstanceHostService<unknown>
     agentPublicationAuthority: AgentPublicationAuthorityService<unknown>

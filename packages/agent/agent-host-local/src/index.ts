@@ -42,3 +42,9 @@ export function createLocalToolReceiver<P>(
   return createAgentToolReceiver(dependencies, state)
 }
 export { createLoopNamedCalls, type LoopNamedCallsInput } from './named-calls.ts'
+export {
+  cacheWarmthItems,
+  cacheWarmthSettings,
+  warmthWishOf,
+  RUNNING_WARMTH_MS,
+} from './warmth-settings.ts'

@@ -73,7 +73,7 @@
       "packages/execution/execution-environment/src/registry.ts": 1034,
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
-      "packages/model/model/src/commands/commands.ts": 1020,
+      "packages/model/model/src/commands/commands.ts": 1011,
       "packages/session/session-adapters/src/cordis/agent-journal.ts": 1482,
       "packages/session/session-adapters/src/cordis/context-holder.ts": 1146,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
@@ -142,7 +142,7 @@
       },
       "packages/agent/agent/src/receiving.ts": {
         "count": 1,
-        "longest": 293
+        "longest": 285
       },
       "packages/agent/agent/src/testing/journal-receiving.ts": {
         "count": 1,
@@ -398,7 +398,7 @@
       },
       "packages/model/model-host-local/src/plugins/runtime.ts": {
         "count": 1,
-        "longest": 497
+        "longest": 496
       },
       "packages/model/model-storage-sql/src/commit.ts": {
         "count": 1,
@@ -418,7 +418,7 @@
       },
       "packages/model/model/src/driver.ts": {
         "count": 1,
-        "longest": 546
+        "longest": 524
       },
       "packages/model/model/src/observation.ts": {
         "count": 1,
@@ -426,7 +426,7 @@
       },
       "packages/model/model/src/receive.ts": {
         "count": 1,
-        "longest": 286
+        "longest": 285
       },
       "packages/model/model/src/send/attempt.ts": {
         "count": 1,

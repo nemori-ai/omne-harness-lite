@@ -404,6 +404,18 @@ export function withRequestBytes<L extends Layer>(layer: L, bytes: string): L {
   })
 }
 
+export function withWarmFirstWait<L extends Layer>(layer: L, ms: string): L {
+  if (!/^(0|[1-9][0-9]*)$/u.test(ms))
+    throw new Error(`warm first wait: ${ms} is not a whole number of milliseconds`)
+  const { row, sendStage } = sendingRow(layer, 'warm first wait')
+  const { warmFirst: _taken, ...rest } = sendStage
+  return withSendStage(
+    layer,
+    row,
+    ms === '0' ? rest : { ...rest, warmFirst: { waitMs: Number(ms) } },
+  )
+}
+
 const CONTEXT_ROW = 'request-context'
 
 export function withReloadShare<L extends Layer>(layer: L, percent: string): L {
@@ -422,6 +434,33 @@ export function withReloadShare<L extends Layer>(layer: L, percent: string): L {
 }
 
 const PROFILES_ROW = 'model-profiles'
+const HOST_ROW = 'model-host'
+
+export function withKeepAlive<L extends Layer>(
+  layer: L,
+  patch: Readonly<{ marginMs?: number; most?: number }>,
+): L {
+  for (const [name, value] of Object.entries(patch))
+    if (!Number.isSafeInteger(value) || value < 0)
+      throw new Error(`keep-alive: ${name} ${String(value)} is no whole count`)
+  const row = layer.ops.find(op => op.id === HOST_ROW)
+  const runtime = row?.config['runtime'] as Readonly<Record<string, unknown>> | undefined
+  if (row === undefined || runtime === undefined)
+    throw new Error(`keep-alive: the operator layer has no runtime in ${HOST_ROW}`)
+  const kept = runtime['keepAlive'] as Readonly<Record<string, unknown>> | undefined
+  if (kept === undefined) throw new Error(`keep-alive: ${HOST_ROW} keeps no chain warm`)
+  return {
+    ...layer,
+    ops: layer.ops.map(op =>
+      op === row
+        ? {
+            ...op,
+            config: { ...row.config, runtime: { ...runtime, keepAlive: { ...kept, ...patch } } },
+          }
+        : op,
+    ),
+  }
+}
 
 export function withCompactionTrigger<L extends Layer>(layer: L, percent: string): L {
   if (!/^(100|[1-9][0-9]?)$/u.test(percent))

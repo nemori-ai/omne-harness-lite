@@ -150,20 +150,23 @@ function everyMethod(f: ReturnType<typeof fixture>) {
         closure: { kind: 'saved', receipt: evidence },
       }),
     advanceCleanup: c => c.advanceCleanup({ ...execution, operation: op('advanceCleanup') }),
+    keepWarm: c =>
+      c.keepWarm({ ...access, call, operation: op('keepWarm'), until: '2026-10-19T01:00:00.000Z' }),
+    releaseWarmth: c => c.releaseWarmth({ ...access, call, operation: op('releaseWarmth') }),
     query: c => c.query({ ...access, call, operation: op('admit') }),
     dispatches: c => c.dispatches({ ...access, call }),
   }
   return calls
 }
 
-it('every one of the 28 methods runs its attempt under a scope that names the tenant and the call, and a write or a query also names its operation', async () => {
+it('every one of the 30 methods runs its attempt under a scope that names the tenant and the call, and a write or a query also names its operation', async () => {
   const f = fixture()
   const text = tenantCodec.encode(f.tenant)
   if (!text.ok) throw new Error('fixture tenant')
   const writes: readonly string[] = MODEL_WRITE_METHODS
   const calls = everyMethod(f)
   const methods = Object.keys(calls) as (keyof typeof calls)[]
-  expect(methods).toHaveLength(28)
+  expect(methods).toHaveLength(30)
   for (const method of methods) {
     const { commands, scopes } = recording(f)
     await calls[method](commands)

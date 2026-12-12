@@ -114,7 +114,7 @@ const RESPONSES = {
   serving: { order: ['openai'], reports: ['OpenAI'] },
   wire: {
     system: 'developer',
-    cache: { kind: 'automatic' },
+    cache: { kind: 'automatic', lifetime: '1200' },
     image: { mediaTypes: IMAGE_MEDIA_TYPES },
     reasoning: { summary: 'auto' },
     toolNames: { rule: 'underscore/1', maxLength: 64 },
@@ -141,7 +141,7 @@ const MATRIX: Readonly<Partial<Record<RecordFact, string>>> = {
   'replay-binding':
     'reasoning items carried after an earlier message was edited, one request: on gpt-6.2-astra and gpt-6.2-sol the input tokens fell by 7 to 16, read as dropped, so bound to the prefix; on the others they counted as usual, so no binding',
   cache:
-    'a three-turn session on the release service (live model matrix): with automatic caching and a session key the later requests read 0.996 of their input from the cache on gpt-6.1-terra and gpt-6.2-sol; an explicit breakpoint moved to the newest message each turn read nothing on gpt-6.1-terra',
+    'a three-turn session on the release service (live model matrix): with automatic caching and a session key the later requests read 0.996 of their input from the cache on gpt-6.1-terra and gpt-6.2-sol; an explicit breakpoint moved to the newest message each turn read nothing on gpt-6.1-terra. Retention, measured 2026-12-10 on gpt-6-luna through openai (tests/fixtures/observations/cache-retention.json): a 4.8k-token prefix with a session key, last used 20 seconds after it was written, was read whole 1, 3, 5, 10 and 20 minutes later and not 40 or 75 minutes later',
   'system-placement': 'one developer message asking for capital letters: the reply was in capitals',
 }
 
@@ -234,7 +234,7 @@ const DIRECT_NOTES: Readonly<Partial<Record<RecordFact, string>>> = {
   'replay-binding':
     'one reasoning item carried back, with and without an earlier user message edited: it counted 29 input tokens both times, so no binding',
   cache:
-    'a three-turn session that only appends, with automatic caching and a session key: the second request read 1392 of 1416 input tokens from the cache, the third 1413 of 1475',
+    'a three-turn session that only appends, with automatic caching and a session key: the second request read 1392 of 1416 input tokens from the cache, the third 1413 of 1475; how long the direct route keeps a prefix was not measured',
   'system-placement':
     'one developer message first in the input asking for capital letters: the reply was in capitals',
   'usage-fields':
@@ -250,7 +250,7 @@ const DIRECT_LUNA_PROFILE = {
 export const OPENAI_RECORDS = [
   recordOf({
     model: 'gpt-6-astra',
-    revision: '4',
+    revision: '5',
     binding: 'none',
     profile: ENDPOINT_PROFILE,
     image: 'astra-patch/1',
@@ -277,7 +277,7 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-6-luna',
-    revision: '4',
+    revision: '5',
     binding: 'none',
     profile: ENDPOINT_PROFILE,
     image: 'sol-luna-auto-proxy/1',
@@ -294,14 +294,14 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-6.1-sol',
-    revision: '4',
+    revision: '5',
     binding: 'none',
     profile: GPT61_SOL_PROFILE,
     image: 'sol-luna-auto-proxy/1',
   }),
   recordOf({
     model: 'gpt-6.1-terra',
-    revision: '4',
+    revision: '5',
     binding: 'none',
     profile: GPT61_TERRA_PROFILE,
     image: 'sol-luna-auto-proxy/1',
@@ -318,7 +318,7 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-5.6-terra',
-    revision: '4',
+    revision: '5',
     binding: 'none',
     profile: ENDPOINT_PROFILE,
     image: 'gpt56-patch/1',
@@ -335,7 +335,7 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-5.6-luna',
-    revision: '5',
+    revision: '6',
     binding: 'none',
     profile: ENDPOINT_PROFILE,
     image: 'gpt56-patch/1',
@@ -356,24 +356,25 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-6.2-astra',
-    revision: '3',
+    revision: '4',
     binding: 'prefix',
     profile: gpt62Profile('gpt-6.2-astra'),
     image: 'sol-luna-auto-proxy/1',
   }),
   recordOf({
     model: 'gpt-6.2-sol',
-    revision: '3',
+    revision: '4',
     binding: 'prefix',
     profile: gpt62Profile('gpt-6.2-sol'),
     image: 'sol-luna-auto-proxy/1',
   }),
   {
     name: 'gpt-6-luna',
-    revision: '2',
+    revision: '3',
     route: { provider: 'openai', model: 'gpt-6-luna' },
     status: 'current',
     ...RESPONSES,
+    wire: { ...RESPONSES.wire, cache: { kind: 'automatic', lifetime: null } },
     parameters: { ...PARAMETERS, 'output-schema': { support: 'unsupported' } },
     serving: null,
     replay: replayOf('none'),
@@ -381,7 +382,7 @@ export const OPENAI_RECORDS = [
     meter: { ...METER, image: 'sol-luna-auto-proxy/1' },
     provenance: provenanceOf(
       'gpt-6-luna',
-      '2',
+      '3',
       DIRECT_MEASURED,
       DIRECT_NOTES,
       'not measured: no credential for the direct route was at hand on 2026-12-04; the record states unsupported until it is',

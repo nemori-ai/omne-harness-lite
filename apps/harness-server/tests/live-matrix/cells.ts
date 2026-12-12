@@ -179,23 +179,26 @@ export type MatrixRow = Readonly<{
   turns?: readonly Turn[]
 }>
 
+/**
+ * The baseline after a run: every green row of it is recorded, every entry that was already sound is kept, and
+ * a cell that came out red records nothing. One run of the whole matrix rarely has every cell green — each one
+ * asks a real upstream, and any of them may miss its cache or leave a turn unanswered that minute — so a cell
+ * is measured where it was measured green, and the cells still left are named by the caller and run again.
+ * Nothing degraded is ever written: a red row is refused here, whatever else the run did.
+ */
 export function recordBaseline(
   cells: readonly LiveCell[],
   models: readonly LiveModel[],
   baseline: Baseline,
-  required: readonly LiveCell[],
   rows: readonly MatrixRow[],
   measuredOn: string,
 ): Baseline {
-  const ids = new Set(required.map(cell => cell.id))
+  const ids = new Set(cells.map(cell => cell.id))
   if (
-    ids.size === 0 ||
-    ids.size !== required.length ||
-    rows.length !== ids.size ||
-    new Set(rows.map(row => row.cell)).size !== ids.size ||
+    new Set(rows.map(row => row.cell)).size !== rows.length ||
     rows.some(row => !ids.has(row.cell))
   )
-    throw new Error('matrix results must match the nonempty required cell set exactly')
+    throw new Error('matrix results must name each cell of the run once')
   const recorded: Record<string, BaselineEntry> = {}
   for (const cell of cells) {
     const entry = baseline.cells[cell.id]
@@ -205,9 +208,8 @@ export function recordBaseline(
   for (const row of rows) {
     const cell = cells.find(item => item.id === row.cell)
     const measured = row.measured
+    if (cell === undefined || row.state !== 'green') continue
     if (
-      cell === undefined ||
-      row.state !== 'green' ||
       row.reasons.length !== 0 ||
       measured === null ||
       measured.costUsd === null ||
@@ -239,10 +241,7 @@ export function recordBaseline(
         : { forkChanged: measured.cache.forkChanged }),
     }
   }
-  const next = {
+  return {
     cells: Object.fromEntries(Object.entries(recorded).sort(([a], [b]) => (a < b ? -1 : 1))),
   }
-  if (requiredCells(cells, models, next).length > 0)
-    throw new Error('matrix baseline would be incomplete')
-  return next
 }

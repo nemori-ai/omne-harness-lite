@@ -566,6 +566,8 @@ function commandsServiceOver(commands: ModelCommands<Principal>) {
     declare readonly abandon: ModelCommands<unknown>['abandon']
     declare readonly confirmAccount: ModelCommands<unknown>['confirmAccount']
     declare readonly advanceCleanup: ModelCommands<unknown>['advanceCleanup']
+    declare readonly keepWarm: ModelCommands<unknown>['keepWarm']
+    declare readonly releaseWarmth: ModelCommands<unknown>['releaseWarmth']
     declare readonly query: ModelCommands<unknown>['query']
     declare readonly dispatches: ModelCommands<unknown>['dispatches']
     constructor(ctx: Context) {

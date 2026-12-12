@@ -48,6 +48,7 @@ export type WireRecord = Readonly<{
   prefix: WirePrefix
   relation: WireRelation
   own?: readonly OwnChange[]
+  kept?: string | null
 }>
 /** What a dispatch knew of the call it continues when it was sent; the amounts are null when that call reported none. */
 export type ContinuedCall = Readonly<{

@@ -315,10 +315,35 @@ describe('the readings of a journey', () => {
       { name: 'requests with no measured account', value: 1 },
       { name: 'read by the first request of the forked session', value: 0 },
       { name: 'left to it by the call it continues', value: 800 },
+      { name: 'keep-alives sent', value: 0 },
+      { name: 'keep-alives, cache read', value: 0 },
+      { name: 'keep-alives, cost USD, those answered', value: 0 },
+      { name: 'keep-alives the upstream has not answered', value: 0 },
       { name: 'calls of a refused command', value: 4 },
       { name: 'commands refused more than once in one session', value: 1 },
       { name: 'cost reported by the upstream, USD', value: 0.5 },
     ])
+    // A chain kept warm: the keep-alives are counted on their own, and the ratios do not count them at all.
+    const kept = { ...WALKED.requests[0], keepAlive: true as const, read: 700, costUsd: 0.002 }
+    const warm = readingsOf({ ...WALKED, requests: [...WALKED.requests, kept] })
+    expect(warm.filter(reading => reading.name.startsWith('keep-alives'))).toEqual([
+      { name: 'keep-alives sent', value: 1 },
+      { name: 'keep-alives, cache read', value: 700 },
+      { name: 'keep-alives, cost USD, those answered', value: 0.002 },
+      { name: 'keep-alives the upstream has not answered', value: 0 },
+    ])
+    // One that never answered is counted, and what it would have cost is not guessed.
+    const silent = { ...kept, costUsd: null, lost: null }
+    const waiting = readingsOf({ ...WALKED, requests: [...WALKED.requests, kept, silent] })
+    expect(waiting.filter(reading => reading.name.startsWith('keep-alives'))).toEqual([
+      { name: 'keep-alives sent', value: 2 },
+      { name: 'keep-alives, cache read', value: 1400 },
+      { name: 'keep-alives, cost USD, those answered', value: 0.002 },
+      { name: 'keep-alives the upstream has not answered', value: 1 },
+    ])
+    const same = (readings: readonly { name: string; value: number | null }[]) =>
+      readings.filter(reading => !reading.name.startsWith('keep-alives'))
+    expect(same(warm)).toEqual(same(readingsOf(WALKED)))
     expect(readingsOf({ ...WALKED, requests: [] }).slice(0, 2)).toEqual([
       { name: 'hit efficiency', value: null },
       { name: 'hit efficiency, the session itself', value: null },
@@ -424,12 +449,15 @@ describe('the report of a journey', () => {
       '- stopped at the budget after 2 turns: spent 0.5000 of 3 USD, and the dearest turn so far would pass it. No readings are given.',
     )
     expect(stopped).not.toContain('## Readings')
+    const none: readonly JourneyRequest[] = WALKED.requests.map((made, at) =>
+      at === 1 ? { ...made, costUsd: null } : made,
+    )
     const unknown = journeyReport(
-      { ...WALKED, outcome: 'stopped', turns: 1, spentUsd: null },
+      { ...WALKED, outcome: 'stopped', turns: 1, spentUsd: null, requests: none },
       facts,
     )
     expect(unknown).toContain(
-      '- stopped after 1 turns: a request reported no cost, so what was spent is not known. No readings are given.',
+      `- stopped after 1 turns: 1 of ${String(none.length)} requests reported no cost (#2 main/summary), so what was spent is not known. No readings are given.`,
     )
   })
 })

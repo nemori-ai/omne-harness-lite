@@ -25,9 +25,10 @@ import {
   type SendResult,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
-import { continuedField, prepareContinuing } from '../cache/continued.ts'
+import { continuedField, ownPrefixOf, prepareContinuing } from '../cache/continued.ts'
 import { offerOf } from '../live/handshake.ts'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
+import { passWarmFirst } from './warm-first-entry.ts'
 import type {
   CredentialSelection,
   ModelSendBoundaryOptions,
@@ -119,8 +120,11 @@ function handed(
     session: { facts: ownedFacts(facts, lifetime, finished), input },
   }
 }
-const dispatchOf = (resent: readonly MessageId[], device: LiveDevice | undefined) =>
-  device === undefined ? { resent } : { resent, device }
+const dispatchOf = (
+  resent: readonly MessageId[],
+  device: LiveDevice | undefined,
+  keepAlive: true | undefined,
+) => ({ resent, ...(device === undefined ? {} : { device }), ...(keepAlive ? { keepAlive } : {}) })
 function credentialFault(diagnostic: string): ModelFault {
   return { cause: 'credential', diagnostic, upstreamStatus: null }
 }
@@ -186,13 +190,16 @@ function operation(): ModelOperationId {
   throw new Error('invalid generated Model operation')
 }
 
-async function confirmedForStart<P>(
+async function readyToStart<P>(
   options: ModelSendBoundaryOptions<P>,
+  attempt: SendAttempt<P>,
   entry: Materialization,
   written: ReturnType<Commands['recordMaterialization']>,
 ): ReturnType<Commands['recordMaterialization']> {
   const result = await written
-  if (!('failure' in result)) await options.beforeStart?.({ tenant: entry.tenant })
+  if ('failure' in result) return result
+  await passWarmFirst(options.warmFirst, attempt, entry.receipt)
+  await options.beforeStart?.({ tenant: entry.tenant })
   return result
 }
 
@@ -209,8 +216,9 @@ async function acquireResources<P>(
   const acquired = await options.resources.acquire(input)
   if ('failure' in acquired) return acquired
   attempt.lifetime.resource = acquired.ok
-  const sent = dispatchOf(resentOf(input.request, dispatch), device.ok)
-  const prepared = await prepareContinuing(acquired.ok, attempt.lifetime, input, sent)
+  const sent = dispatchOf(resentOf(input.request, dispatch), device.ok, input.keepAlive)
+  const own = input.keepAlive === true ? ownPrefixOf(dispatches, dispatch) : undefined
+  const prepared = await prepareContinuing(acquired.ok, attempt.lifetime, input, sent, own)
   if ('failure' in prepared) return transportRefusal(prepared.failure)
   attempt.lifetime.prepared = prepared.ok
   const materialized = await prepared.ok.materialize(attempt.signal)
@@ -392,7 +400,7 @@ export function createAttemptRunner<P>(
           ...continuedField(attempt.lifetime),
         },
         confirmation: 'new',
-        run: entry => confirmedForStart(options, entry, commands.recordMaterialization(entry)),
+        run: entry => readyToStart(options, attempt, entry, commands.recordMaterialization(entry)),
       },
     }
     return { kind: 'continue' }

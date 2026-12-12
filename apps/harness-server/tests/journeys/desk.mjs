@@ -18,12 +18,17 @@ export async function openDesk(d, name = 'desk', extraEnv = {}) {
   // L_DESKTOP_APP: a copy of dist/test the runner made at this head, out of reach of a turbo cache restore.
   const copy = process.env.L_DESKTOP_APP
   const spec = copy === undefined ? made : { ...made, args: [copy, ...made.args.slice(1)] }
+  // L_FILM: a directory to record the window into, for a journey whose point is how it moves over time.
+  const film = process.env.L_FILM
   const app = await playwright._electron.launch({
     executablePath: spec.command,
     args: spec.args,
     cwd: spec.cwd,
     env: launchKit.launchEnvironment(process.env, { OMNE_SERVER: d.origin(), ...extraEnv }),
     chromiumSandbox: !spec.args.includes('--no-sandbox'),
+    ...(film === undefined
+      ? {}
+      : { recordVideo: { dir: film, size: { width: 1280, height: 860 } } }),
   })
   const launcher = app.process()
   const main = await app.evaluate(() => ({ pid: process.pid }))
@@ -60,10 +65,13 @@ export async function openDesk(d, name = 'desk', extraEnv = {}) {
       })
       return done.status
     },
-    close: () =>
-      closeApplication(app, launcher, main, () =>
+    close: async () => {
+      // A recording ends where the window was: hold on the last state long enough to read it.
+      if (film !== undefined) await page.waitForTimeout(4000).catch(() => undefined)
+      return closeApplication(app, launcher, main, () =>
         d.step(`桌面进程 ${String(main.pid)} 的退出没有确认`),
-      ),
+      )
+    },
   }
 }
 

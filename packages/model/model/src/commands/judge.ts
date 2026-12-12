@@ -214,6 +214,12 @@ export function ready(call: CallDocument): ModelFailure | null {
     ? invalid('call', 'controlled-or-settled')
     : null
 }
+export function dispatchable(call: CallDocument, keepAlive: true | undefined): ModelFailure | null {
+  if (keepAlive !== true) return ready(call)
+  if (call.state.phase !== 'settled' || call.state.control.kind !== 'none')
+    return invalid('call', 'running-or-controlled')
+  return call.state.warmth === undefined ? invalid('call', 'warmth-not-wanted') : null
+}
 export function retryable(call: CallDocument, dispatch: DispatchDocument): ModelFailure | null {
   const failure = ready(call)
   if (failure) return failure
@@ -229,7 +235,7 @@ export function retryable(call: CallDocument, dispatch: DispatchDocument): Model
 }
 type DispatchPlan = Pick<
   Parameters<ModelCommands<never>['prepareDispatch']>[0],
-  'supplier' | 'policyDecision'
+  'supplier' | 'policyDecision' | 'keepAlive'
 >
 export function prepareSupplierFailure(
   call: CallDocument,
@@ -238,6 +244,8 @@ export function prepareSupplierFailure(
 ): ModelFailure | null {
   if (!request.suppliers.some(s => digest(s) === digest(input.supplier)))
     return invalid('supplier', 'outside-request')
+  if (input.keepAlive === true)
+    return input.policyDecision === null ? null : invalid('policyDecision', 'not-decided')
   const prior = call.dispatches.at(-1)
   if (prior) return retrySupplierFailure(call, prior, input)
   if (digest(input.supplier) !== digest(request.suppliers[0]) || input.policyDecision !== null)

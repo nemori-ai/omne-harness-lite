@@ -1,0 +1,217 @@
+{
+  "measuredAt": "2026-12-10",
+  "what": "How long an upstream that caches by itself keeps a prefix after its last use. Each chain has a prefix of its own: g<minutes>-write sends it, g<minutes>-confirm sends it again 20 seconds later with one more turn (the last use), g<minutes>-read sends it once more that many minutes after the confirmation. read is the cached input the upstream reported.",
+  "request": "POST /api/v1/chat/completions (openai: /api/v1/responses with a prompt_cache_key), provider.order pinned to the upstream of the record with allow_fallbacks false, a system prompt of about 400 sentences, max_tokens 16",
+  "rows": [
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g1-write",
+      "at": "2026-12-10T18:38:37.803Z",
+      "status": 200,
+      "input": 4986,
+      "read": 180,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g3-write",
+      "at": "2026-12-10T18:38:39.303Z",
+      "status": 200,
+      "input": 4991,
+      "read": 180,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g5-write",
+      "at": "2026-12-10T18:38:40.806Z",
+      "status": 200,
+      "input": 4982,
+      "read": 180,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g10-write",
+      "at": "2026-12-10T18:38:42.304Z",
+      "status": 200,
+      "input": 4994,
+      "read": 180,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g20-write",
+      "at": "2026-12-10T18:38:43.803Z",
+      "status": 200,
+      "input": 4987,
+      "read": 180,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g40-write",
+      "at": "2026-12-10T18:38:45.304Z",
+      "status": 200,
+      "input": 4995,
+      "read": 180,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g75-write",
+      "at": "2026-12-10T18:38:46.804Z",
+      "status": 200,
+      "input": 4984,
+      "read": 180,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g1-confirm",
+      "at": "2026-12-10T18:39:01.183Z",
+      "status": 200,
+      "input": 5004,
+      "read": 4984,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g3-confirm",
+      "at": "2026-12-10T18:39:02.198Z",
+      "status": 200,
+      "input": 5009,
+      "read": 4988,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g5-confirm",
+      "at": "2026-12-10T18:39:03.644Z",
+      "status": 200,
+      "input": 5000,
+      "read": 4980,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g10-confirm",
+      "at": "2026-12-10T18:39:05.542Z",
+      "status": 200,
+      "input": 5012,
+      "read": 4992,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g20-confirm",
+      "at": "2026-12-10T18:39:05.876Z",
+      "status": 200,
+      "input": 5005,
+      "read": 4984,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g40-confirm",
+      "at": "2026-12-10T18:39:08.340Z",
+      "status": 200,
+      "input": 5013,
+      "read": 4992,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g75-confirm",
+      "at": "2026-12-10T18:39:09.312Z",
+      "status": 200,
+      "input": 5002,
+      "read": 4984,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g1-read",
+      "at": "2026-12-10T18:40:02.143Z",
+      "status": 200,
+      "input": 5022,
+      "read": 5004,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g3-read",
+      "at": "2026-12-10T18:42:03.311Z",
+      "status": 200,
+      "input": 5027,
+      "read": 5008,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g5-read",
+      "at": "2026-12-10T18:44:05.300Z",
+      "status": 200,
+      "input": 5018,
+      "read": 5000,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g10-read",
+      "at": "2026-12-10T18:49:06.562Z",
+      "status": 200,
+      "input": 5030,
+      "read": 5012,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g20-read",
+      "at": "2026-12-10T18:59:06.783Z",
+      "status": 200,
+      "input": 5023,
+      "read": 180,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g40-read",
+      "at": "2026-12-10T19:19:09.149Z",
+      "status": 200,
+      "input": 5031,
+      "read": 180,
+      "written": 0,
+      "served": "Minimax"
+    },
+    {
+      "model": "minimax/minimax-m4",
+      "id": "g75-read",
+      "at": "2026-12-10T19:54:10.145Z",
+      "status": 200,
+      "input": 5020,
+      "read": 180,
+      "written": 0,
+      "served": "Minimax"
+    }
+  ]
+}

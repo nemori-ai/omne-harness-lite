@@ -1,0 +1,217 @@
+{
+  "measuredAt": "2026-12-10",
+  "what": "How long an upstream that caches by itself keeps a prefix after its last use. Each chain has a prefix of its own: g<minutes>-write sends it, g<minutes>-confirm sends it again 20 seconds later with one more turn (the last use), g<minutes>-read sends it once more that many minutes after the confirmation. read is the cached input the upstream reported.",
+  "request": "POST /api/v1/chat/completions (openai: /api/v1/responses with a prompt_cache_key), provider.order pinned to the upstream of the record with allow_fallbacks false, a system prompt of about 400 sentences, max_tokens 16",
+  "rows": [
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g1-write",
+      "at": "2026-12-10T18:38:48.304Z",
+      "status": 200,
+      "input": 6608,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g3-write",
+      "at": "2026-12-10T18:38:49.808Z",
+      "status": 200,
+      "input": 6599,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g5-write",
+      "at": "2026-12-10T18:38:51.305Z",
+      "status": 200,
+      "input": 6597,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g10-write",
+      "at": "2026-12-10T18:38:52.802Z",
+      "status": 200,
+      "input": 6599,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g20-write",
+      "at": "2026-12-10T18:38:54.302Z",
+      "status": 200,
+      "input": 6600,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g40-write",
+      "at": "2026-12-10T18:38:55.804Z",
+      "status": 200,
+      "input": 6596,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g75-write",
+      "at": "2026-12-10T18:38:57.303Z",
+      "status": 200,
+      "input": 6599,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g1-confirm",
+      "at": "2026-12-10T18:39:09.712Z",
+      "status": 200,
+      "input": 6625,
+      "read": 5376,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g3-confirm",
+      "at": "2026-12-10T18:39:11.411Z",
+      "status": 200,
+      "input": 6616,
+      "read": 5376,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g5-confirm",
+      "at": "2026-12-10T18:39:12.807Z",
+      "status": 200,
+      "input": 6614,
+      "read": 5376,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g10-confirm",
+      "at": "2026-12-10T18:39:14.797Z",
+      "status": 200,
+      "input": 6616,
+      "read": 5376,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g20-confirm",
+      "at": "2026-12-10T18:39:16.470Z",
+      "status": 200,
+      "input": 6617,
+      "read": 5376,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g40-confirm",
+      "at": "2026-12-10T18:39:17.662Z",
+      "status": 200,
+      "input": 6613,
+      "read": 5376,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g75-confirm",
+      "at": "2026-12-10T18:39:18.841Z",
+      "status": 200,
+      "input": 6616,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g1-read",
+      "at": "2026-12-10T18:40:11.619Z",
+      "status": 200,
+      "input": 6642,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g3-read",
+      "at": "2026-12-10T18:42:13.721Z",
+      "status": 200,
+      "input": 6633,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g5-read",
+      "at": "2026-12-10T18:44:17.583Z",
+      "status": 200,
+      "input": 6631,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g10-read",
+      "at": "2026-12-10T18:49:17.782Z",
+      "status": 200,
+      "input": 6633,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g20-read",
+      "at": "2026-12-10T18:59:18.778Z",
+      "status": 200,
+      "input": 6634,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g40-read",
+      "at": "2026-12-10T19:19:19.339Z",
+      "status": 200,
+      "input": 6630,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    },
+    {
+      "model": "qwen/qwen3.8-omni-flash",
+      "id": "g75-read",
+      "at": "2026-12-10T19:54:19.999Z",
+      "status": 200,
+      "input": 6633,
+      "read": 0,
+      "written": 0,
+      "served": "Alibaba"
+    }
+  ]
+}

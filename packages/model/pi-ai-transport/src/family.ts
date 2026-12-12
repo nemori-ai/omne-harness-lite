@@ -63,6 +63,7 @@ export type PiChatBinding = Readonly<{
   mediaLimits(reference: ContentReference): ModelMediaLimits | null
   requestBytes?: number
   imageCount?: number
+  kept?: string | null
   counting: ModelCountingBasis
   rules: ModelRequestRules
   meter: CalibratedInputMeter
@@ -78,6 +79,7 @@ export type PiChatBinding = Readonly<{
       resent: TransportDispatch['resent']
       omitted?: ReadonlySet<ContentBlock>
       continued?: ContinuedMarks
+      keepAlive?: true
     }>,
   ): Outcome<
     Readonly<{

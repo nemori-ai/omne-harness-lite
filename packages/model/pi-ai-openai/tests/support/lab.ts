@@ -120,7 +120,7 @@ export const LAB_RESPONSES = {
   serving: { order: ['openai'], reports: ['OpenAI'] },
   wire: {
     system: 'developer',
-    cache: { kind: 'automatic' },
+    cache: { kind: 'automatic', lifetime: null },
     image: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] },
     reasoning: { summary: 'auto' },
     toolNames: { rule: 'underscore/1', maxLength: 64 },

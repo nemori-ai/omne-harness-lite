@@ -579,7 +579,7 @@ describe('encode: the conversation', () => {
 
 describe('encode: the automatic cache', () => {
   const CACHED = responsesRecord({
-    wire: { ...responsesRecord().wire, cache: { kind: 'automatic' } },
+    wire: { ...responsesRecord().wire, cache: { kind: 'automatic', lifetime: null } },
   })
 
   function digests(prefix: string): string {

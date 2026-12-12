@@ -85,6 +85,8 @@ function commandsServiceOver(commands: ModelCommands<unknown>) {
     declare readonly abandon: ModelCommands<unknown>['abandon']
     declare readonly confirmAccount: ModelCommands<unknown>['confirmAccount']
     declare readonly advanceCleanup: ModelCommands<unknown>['advanceCleanup']
+    declare readonly keepWarm: ModelCommands<unknown>['keepWarm']
+    declare readonly releaseWarmth: ModelCommands<unknown>['releaseWarmth']
     declare readonly query: ModelCommands<unknown>['query']
     declare readonly dispatches: ModelCommands<unknown>['dispatches']
     constructor(ctx: Context) {
@@ -180,7 +182,7 @@ function fixture(
     return gate
   }
   const state = {
-    wait: (): Promise<'elapsed' | 'cancelled'> => Promise.resolve('elapsed'),
+    wait: (_signal?: AbortSignal): Promise<'elapsed' | 'cancelled'> => Promise.resolve('elapsed'),
     resolve: async (input: { tenant: TenantId; call: ModelCallId }) =>
       ({
         ok: {
@@ -199,9 +201,9 @@ function fixture(
   const waits: string[] = []
   class Clock extends ModelClockService {
     readonly now = () => '2026-11-02T00:00:00.000Z'
-    readonly waitUntil = (instant: string) => {
+    readonly waitUntil = (instant: string, signal: AbortSignal) => {
       waits.push(instant)
-      return state.wait()
+      return state.wait(signal)
     }
   }
   const commands = memoryCommands()
@@ -1068,6 +1070,25 @@ describe('a drive that ended without ending the call', () => {
     pause.resolve('elapsed')
     await until(() => f.drives.length === 2, 'the drive at the instant')
     expect(f.drives).toEqual([callOf('a'), callOf('a')])
+  })
+
+  it('a wake for a later instant that was taken back never drives the call, and the call can be asked a wake again', async () => {
+    const f = scripted([])
+    await f.load()
+    f.state.wait = signal =>
+      new Promise(resolve =>
+        signal?.addEventListener('abort', () => resolve('cancelled'), { once: true }),
+      )
+    const later = '2026-11-02T00:00:03.000Z'
+    await f.ctx.modelInstanceHost.schedule({ ...wake('a'), notBefore: later })
+    await f.ctx.modelInstanceHost.schedule({ ...wake('b'), notBefore: later })
+    f.ctx.modelInstanceHost.unschedule?.(wake('a'))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(f.drives).toEqual([])
+    f.state.wait = () => Promise.resolve('elapsed')
+    await f.ctx.modelInstanceHost.schedule({ ...wake('a'), notBefore: later })
+    await until(() => f.drives.length === 1, 'the drive of the wake asked anew')
+    expect(f.drives).toEqual([callOf('a')])
   })
 
   it('does not drive the call at the later instant once the host closed', async () => {

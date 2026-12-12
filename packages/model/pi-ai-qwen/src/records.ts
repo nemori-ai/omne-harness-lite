@@ -68,7 +68,7 @@ const NOTES: Readonly<Record<RecordFact, string>> = {
   'replay-binding':
     'chat-completions reports no dropped reasoning; the reasoning carried back in qwen-facts replay-2 was accepted and counted as input, so no binding is declared',
   cache:
-    'implicit: the same 5009-token prefix read 3584 tokens from the cache on the second request (probes p5-qwen cache-1/2 and p6q implicit-1/2); a 1443-token prefix read nothing (qwen-facts cache-1 to cache-3); the wire writes no breakpoint',
+    'implicit: the same 5009-token prefix read 3584 tokens from the cache on the second request (probes p5-qwen cache-1/2 and p6q implicit-1/2); a 1443-token prefix read nothing (qwen-facts cache-1 to cache-3); the wire writes no breakpoint. Retention, measured 2026-12-10 on qwen3.8-omni-flash through alibaba (tests/fixtures/observations/cache-retention.json): a 5.4k-token prefix last used 20 seconds after it was written was read at that confirmation and not 1 minute later, nor 3, 5, 10, 20 or 40 minutes later: it keeps a prefix for under a minute.',
   'system-placement':
     'a system message before the first turn (qwen-facts cache-1 to cache-3) and a system or a developer message after it (probe p7 reminder-system, reminder-developer) answered 200; the role of Qwen is system',
   'usage-fields':
@@ -105,14 +105,14 @@ const NAME = 'qwen/qwen3.8-omni-flash'
 export const QWEN_RECORDS = [
   {
     name: NAME,
-    revision: '2',
+    revision: '3',
     route: { provider: 'openrouter', model: NAME },
     status: 'current',
     serving: { order: ['alibaba'], reports: ['Alibaba'] },
     wire: {
       roles: { instruction: 'system', reminder: 'system' },
       content: 'compact',
-      cache: { kind: 'none' },
+      cache: { kind: 'automatic', lifetime: '20' },
       image: null,
       voice: { formats: { 'audio/wav': 'wav' } },
       fixed: [],
@@ -138,6 +138,6 @@ export const QWEN_RECORDS = [
       text: 'o200k-proxy/1',
       tokenizer: O200K_PROXY_TOKENIZER,
     },
-    provenance: provenanceOf(NAME, '2'),
+    provenance: provenanceOf(NAME, '3'),
   },
 ] as const satisfies readonly QwenRecord[]

@@ -93,12 +93,34 @@ export function endObservePort(made: unknown): void {
 
 export function observePort(fetcher: Fetcher = (input, init) => fetch(input, init)): ObservePort {
   const held = new Set<string>()
-  const about = (what: string, lend: string) => `${ROUTE}/${what}?lend=${encodeURIComponent(lend)}`
-  const call = async (what: string, lend: string): Promise<ObserveAnswer> =>
-    answerOf(await fetcher(about(what, lend), { method: 'POST' }))
+  // What says these lends are this borrower's. A lend named with anyone else's token is answered as no lend.
+  let mine: Promise<string> | undefined
+  let got: string | undefined
+  const token = async (): Promise<string> => {
+    mine ??= fetcher(`${ROUTE}/token`, { method: 'POST' })
+      .then(answer => answer.json() as Promise<Readonly<{ token?: string }>>)
+      .then(told => told.token ?? '')
+      .catch(() => '')
+    got = await mine
+    return got
+  }
+  const at = (what: string, lend: string, as: string) =>
+    `${ROUTE}/${what}?lend=${encodeURIComponent(lend)}&as=${encodeURIComponent(as)}`
+  // Once the token is in hand the call goes out now, not a tick later: `unmake` lets go of every lend while the
+  // page may be on its way out, and a release put off until after it is gone never happens.
+  const about = (what: string, lend: string): string | Promise<string> =>
+    got === undefined ? token().then(as => at(what, lend, as)) : at(what, lend, got)
+  const call = async (what: string, lend: string): Promise<ObserveAnswer> => {
+    const where = about(what, lend)
+    return answerOf(
+      await (typeof where === 'string'
+        ? fetcher(where, { method: 'POST' })
+        : fetcher(await where, { method: 'POST' })),
+    )
+  }
   const port: ObservePort = {
     async watch(why) {
-      const answer = await fetcher(`${ROUTE}/watch`, {
+      const answer = await fetcher(`${ROUTE}/watch?as=${encodeURIComponent(await token())}`, {
         method: 'POST',
         body: JSON.stringify({ why }),
       })
@@ -108,10 +130,10 @@ export function observePort(fetcher: Fetcher = (input, init) => fetch(input, ini
       return { kind: 'lent', lend: told.lend }
     },
     async settled(lend) {
-      return (await (await fetcher(about('settled', lend))).json()) as ObserveSettled
+      return (await (await fetcher(await about('settled', lend))).json()) as ObserveSettled
     },
     async frame(lend) {
-      return answerOf(await fetcher(about('frame', lend)))
+      return answerOf(await fetcher(await about('frame', lend)))
     },
     pause: lend => call('pause', lend),
     resume: lend => call('resume', lend),
@@ -121,7 +143,7 @@ export function observePort(fetcher: Fetcher = (input, init) => fetch(input, ini
     },
     async point(lend, at, words) {
       return answerOf(
-        await fetcher(about('point', lend), {
+        await fetcher(await about('point', lend), {
           method: 'POST',
           body: JSON.stringify({ x: at.x, y: at.y, words }),
         }),
