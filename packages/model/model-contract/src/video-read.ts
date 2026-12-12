@@ -175,6 +175,7 @@ export function readVideoReadArguments(value: JsonValue): VideoReadCall | null {
                   height: crop['height'] ?? 0,
                 },
         }
+  if (frames === null && modalities.includes('frames')) return null
   return { command, video, startSeconds, endSeconds, modalities, frames }
 }
 

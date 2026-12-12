@@ -377,6 +377,24 @@ describe('encode: a call of the reader and its result', () => {
     ])
   })
 
+  it('a read the reader refused for asking frames without their options goes as a plain call and its words', () => {
+    const refused = videoReadArguments({ ...READ, frames: null })
+    const messages = [
+      asked,
+      message('a1', 'assistant', [{ ...call('c1', 'call-1', READ), arguments: refused }]),
+      message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h', WORDS)]),
+    ]
+    expect(input(encodeWith(messages)).slice(1)).toEqual([
+      {
+        type: 'function_call',
+        call_id: 'call-1',
+        name: 'Video',
+        arguments: writeJsonText(refused),
+      },
+      { type: 'function_call_output', call_id: 'call-1', output: WORDS },
+    ])
+  })
+
   it('a call of the reader whose arguments are not a read, and any call of another tool, go as plain calls', () => {
     const messages = [
       asked,
