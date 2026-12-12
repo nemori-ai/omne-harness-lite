@@ -1325,7 +1325,8 @@ const VOCABULARY: Vocabulary = {
   compact: { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
   wait: (duration, makes) => ({ kind: 'wait', duration, makes }),
   apart: APART,
-  within: '30m',
+  // The shortest retention measured of a model the release turns on is 20 minutes: the wait that must stay within one is shorter even on an upstream that caches by itself.
+  within: engine => (engine === 'automatic' ? '10s' : '30m'),
   fork: (agent, event) => round({ steps: [[spawnOf(agent)]] }, { chain: CHILD, event }),
   together: round({ steps: [TOGETHER.map(delegateOf)] }, ...TOGETHER.map(togetherOf)),
   goal: { kind: 'goal', examiner: { chain: EXAMINER, event: 'first' } },

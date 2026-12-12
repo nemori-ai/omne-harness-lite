@@ -2,17 +2,20 @@
 
 照[问题定义](../problem.md)建的量具。现在有两样，都在 AppWorld 上验过。
 
-## `bare-agent/make.py`：裸 agent 定义
+## `agent/make_general.py`：课题用的通用 agent 定义
 
-从发行的 coding 定义现算出量具用的裸定义（[问题定义第 6 节](../problem.md#6-裸-agent-定义)），不手抄 JSON：产品定义一改这里跟着变，产品加了没分类的段就报错退出。
+从发行的 coding 定义现取，生成课题量具用的通用 agent 定义（[问题定义第 6 节](../problem.md#6-课题用的-agent-定义)）：结构照 coding，不要工具段与 Skill 段，不点名任何工具的用法，**全部官方工具与 Skill 都常驻**。原样留的段核源摘要，产品改了就报错；产品加了没分类的段也报错。
 
 ```sh
-python3 -I bench/bare-agent/make.py apps/harness-server/config/serve.distribution.json <输出.json>
+python3 -I bench/agent/make_general.py \
+  apps/harness-server/config/serve.distribution.json \
+  apps/harness-server/config/tool-release.json \
+  bench/agent/general.json
 ```
 
-读于轨道 `9c328f0205`：**13 段 → 5 段，22,516 → 4,951 字节**。留 `role`、`trust`、`autonomy`（截断）、`safety`、`environment`。
+读于轨道 `8d3e215949`：**13 段 → 8 段，22,516 → 9,466 字节**；常驻工具 26 个、Skill 8 个。产物是 [`agent/general.json`](agent/general.json)。每段的去留与改写理由在[问题定义第 6 节](../problem.md#6-课题用的-agent-定义)。
 
-`autonomy` 从「什么时候先问人」那一条截断：后面几条在替 `Ask` 工具与回合机制说话，会污染「问人问得对不对」这个读数。
+它取代了早先的「裸定义」：负责人定课题的定义是一个完整的通用 agent，只去掉工具与 Skill 的用法，不是一份只剩骨架的提示词。
 
 ## `rho/rho.py`：`d(s)` 与 ρ
 

@@ -1,0 +1,43 @@
+{
+ "dedicated": "dynamic-workflow",
+ "split": "holdout",
+ "seed": 20261211,
+ "picks": [
+  [
+   "judge-notes",
+   0.25
+  ],
+  [
+   "judge-notes",
+   4
+  ],
+  [
+   "judge-notes",
+   0.5
+  ],
+  [
+   "judge-notes",
+   2
+  ]
+ ],
+ "exam": 8,
+ "ids": [
+  "records-desk/ecommerce-zh/judge-notes/n004-b16k",
+  "records-desk/ecommerce-zh/judge-notes/n008-b16k",
+  "records-desk/ecommerce-zh/judge-notes/n033-b32k",
+  "records-desk/ecommerce-zh/judge-notes/n065-b32k",
+  "records-desk/finance-en/judge-notes/n005-b16k",
+  "records-desk/finance-en/judge-notes/n010-b16k",
+  "records-desk/finance-en/judge-notes/n033-b32k",
+  "records-desk/finance-en/judge-notes/n066-b32k"
+ ],
+ "packs": [
+  "ecommerce-zh",
+  "finance-en"
+ ],
+ "languages": {
+  "zh": 4,
+  "en": 4
+ },
+ "packs_with_every_pick": 2
+}

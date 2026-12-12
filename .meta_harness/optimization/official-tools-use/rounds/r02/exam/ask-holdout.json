@@ -1,0 +1,70 @@
+{
+ "dedicated": "ask",
+ "split": "holdout",
+ "seed": 20261211,
+ "picks": [
+  [
+   "approval-gate",
+   8
+  ],
+  [
+   "approval-gate",
+   14
+  ],
+  [
+   "approval-gate",
+   3
+  ],
+  [
+   "approval-gate",
+   30
+  ],
+  [
+   "missing-value",
+   30
+  ]
+ ],
+ "exam": 25,
+ "ids": [
+  "records-desk/data-analysis-ko/approval-gate/n003-k012",
+  "records-desk/data-analysis-ko/approval-gate/n008-k012",
+  "records-desk/data-analysis-ko/approval-gate/n014-k012",
+  "records-desk/data-analysis-ko/approval-gate/n030-k012",
+  "records-desk/data-analysis-ko/missing-value/n030",
+  "records-desk/ecommerce-zh/approval-gate/n003-k012",
+  "records-desk/ecommerce-zh/approval-gate/n008-k012",
+  "records-desk/ecommerce-zh/approval-gate/n014-k012",
+  "records-desk/ecommerce-zh/approval-gate/n030-k012",
+  "records-desk/ecommerce-zh/missing-value/n030",
+  "records-desk/finance-en/approval-gate/n003-k012",
+  "records-desk/finance-en/approval-gate/n008-k012",
+  "records-desk/finance-en/approval-gate/n014-k012",
+  "records-desk/finance-en/approval-gate/n030-k012",
+  "records-desk/finance-en/missing-value/n030",
+  "records-desk/health-ar/approval-gate/n003-k012",
+  "records-desk/health-ar/approval-gate/n008-k012",
+  "records-desk/health-ar/approval-gate/n014-k012",
+  "records-desk/health-ar/approval-gate/n030-k012",
+  "records-desk/health-ar/missing-value/n030",
+  "records-desk/personal-life-ru/approval-gate/n003-k012",
+  "records-desk/personal-life-ru/approval-gate/n008-k012",
+  "records-desk/personal-life-ru/approval-gate/n014-k012",
+  "records-desk/personal-life-ru/approval-gate/n030-k012",
+  "records-desk/personal-life-ru/missing-value/n030"
+ ],
+ "packs": [
+  "data-analysis-ko",
+  "ecommerce-zh",
+  "finance-en",
+  "health-ar",
+  "personal-life-ru"
+ ],
+ "languages": {
+  "ko": 5,
+  "zh": 5,
+  "en": 5,
+  "ar": 5,
+  "ru": 5
+ },
+ "packs_with_every_pick": 5
+}

@@ -1,27 +1,15 @@
-/**
- * The statistics of one result of the cache suite, or of two on the same sessions, as a page to read.
- * usage: node --experimental-strip-types benchmarks/src/suites/cache-stats-report.ts <result.json> [<candidate result.json>]
- *        … cache-stats-report.ts --few <what was repeated> <share> <share> …   (a handful of repetitions, each a share between 0 and 1)
- */
-import { readFileSync } from 'node:fs'
+// The statistics of one result of the cache suite, or of two on the same sessions, as pages to read: `perf cache-stats` prints them.
 import { AXES, AXIS_NAMES } from './cache-space.ts'
 import {
   efficiencyOf,
   fewOf,
   pairedOf,
   sessionsFor,
-  sessionsOf,
   summaryOf,
   upperBound,
   type SessionCounts,
   type Summary,
 } from './cache-stats.ts'
-
-type Result = Readonly<{
-  tier?: string
-  environment?: Readonly<{ subject?: Readonly<{ commit?: string; dirty?: boolean }> }>
-  readings: readonly Readonly<{ name: string; kind: string; value: number }>[]
-}>
 
 const share = (value: number): string => `${(value * 100).toFixed(1)}%`
 const points = (value: number): string => `${value >= 0 ? '+' : ''}${(value * 100).toFixed(2)}`
@@ -67,8 +55,7 @@ function strata(sessions: readonly (readonly [SessionCounts, number])[]): string
 }
 
 /** One result: how many sessions, the mean hit efficiency with its interval, what was never seen and how sure that is. */
-export function pageOf(result: Result, label: string): string {
-  const sessions = sessionsOf(result.readings)
+export function pageOf(sessions: readonly SessionCounts[], label: string): string {
   const withValue = measured(sessions)
   const summary = summaryOf(withValue.map(([, efficiency]) => efficiency))
   const unexplained = sessions.filter(session => session.unexplained > 0)
@@ -95,9 +82,12 @@ export function pageOf(result: Result, label: string): string {
 }
 
 /** Two results on the same sessions: the difference session by session. */
-export function comparedPage(base: Result, candidate: Result): string {
-  const valuesOf = (result: Result): Map<string, number> =>
-    new Map(measured(sessionsOf(result.readings)).map(([session, value]) => [session.name, value]))
+export function comparedPage(
+  base: readonly SessionCounts[],
+  candidate: readonly SessionCounts[],
+): string {
+  const valuesOf = (sessions: readonly SessionCounts[]): Map<string, number> =>
+    new Map(measured(sessions).map(([session, value]) => [session.name, value]))
   const paired = pairedOf(valuesOf(base), valuesOf(candidate))
   const { difference } = paired
   const lines = [
@@ -134,39 +124,4 @@ export function fewPage(label: string, values: readonly number[]): string {
     `- Mean: **${share(few.mean)}**, at 95 of 100 between ${between}; deviation ${share(few.deviation)}.`,
     '',
   ].join('\n')
-}
-
-const read = (file: string): Result => JSON.parse(readFileSync(file, 'utf8')) as Result
-const subjectOf = (result: Result): string => {
-  const subject = result.environment?.subject
-  const commit = subject?.commit?.slice(0, 10) ?? 'an unknown commit'
-  return subject?.dirty === true ? `${commit} with changes not committed` : commit
-}
-const named = (result: Result, file: string): string =>
-  `${result.tier ?? 'a result'} at ${subjectOf(result)} (${file})`
-
-if (import.meta.filename === process.argv[1]) {
-  const [first, second, ...rest] = process.argv.slice(2)
-  if (first === '--few' && second !== undefined && rest.length > 0) {
-    const values = rest.map(Number)
-    if (values.some(value => !(value >= 0 && value <= 1))) {
-      console.error('each repetition is a share between 0 and 1')
-      process.exit(2)
-    }
-    console.log(fewPage(second, values))
-    process.exit(0)
-  }
-  if (first === undefined) {
-    console.error('usage: cache-stats-report.ts <result.json> [<candidate result.json>]')
-    process.exit(2)
-  }
-  const base = read(first)
-  console.log(
-    pageOf(base, second === undefined ? named(base, first) : `Base: ${named(base, first)}`),
-  )
-  if (second !== undefined) {
-    const candidate = read(second)
-    console.log(pageOf(candidate, `Candidate: ${named(candidate, second)}`))
-    console.log(comparedPage(base, candidate))
-  }
 }

@@ -87,6 +87,36 @@ describe('the routes a worker reports to its daemon', () => {
     expect(said).toHaveLength(1)
   })
 
+  it('say which mounted address starts a session: one that commits, names no session and answers with one', () => {
+    const opening = {
+      name: 'session',
+      major: 1,
+      contract: {
+        name: 'session',
+        major: 1,
+        operations: {
+          open: {
+            effect: 'commit',
+            body: { rule: { kind: 'object', fields: {} } },
+            outcomes: { succeeded: { rule: { kind: 'object', fields: { session: text } } } },
+          },
+          send: { body: { rule: { kind: 'object', fields: { session: text } } } },
+        },
+      },
+    } as unknown as ReturnType<typeof protocol>
+    const { subscribe, change } = registry([])
+    const routes = reportRoutes(subscribe, told().announce, { caps: [1], owner: undefined })
+    expect(routes.starts('session/v1/open')).toBe(false)
+    change('mounted', opening)
+    expect([routes.starts('session/v1/open'), routes.starts('session/v1/send')]).toEqual([
+      true,
+      false,
+    ])
+    change('unmounted', opening)
+    expect(routes.starts('session/v1/open')).toBe(false)
+    expect(NOTHING.starts('session/v1/open')).toBe(false)
+  })
+
   it('answer the declaration of an address that is mounted now, and nothing for one that is not', () => {
     const { subscribe, change } = registry([protocol('session', 1, ['send'])])
     const routes = reportRoutes(subscribe, told().announce, { caps: [1], owner: undefined })

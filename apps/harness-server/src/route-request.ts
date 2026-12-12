@@ -56,30 +56,32 @@ function tenantJsonText(value: unknown): string | undefined {
   return read === undefined ? undefined : encodeTenantText(read)
 }
 
-export function tenantOf(
-  headers: Readonly<Record<string, string | string[] | undefined>>,
-  body: Buffer,
-): string | undefined {
-  let parsed: unknown
+type Headers = Readonly<Record<string, string | string[] | undefined>>
+
+export const OWNER_GONE_HEADER = 'x-omne-unit-owner-gone'
+
+function jsonOf(bytes: Buffer): unknown {
   try {
-    parsed = JSON.parse(body.toString('utf8'))
+    return JSON.parse(bytes.toString('utf8'))
   } catch {
-    parsed = undefined
+    return undefined
   }
-  const named: unknown =
-    typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'tenant') : undefined
-  return tenantJsonText(named) ?? tenantJsonText(headers['omne-acting-tenant'])
 }
 
-export function placeOf(tenant: string, count: number): number {
-  let hash = 0x811c9dc5
-  for (let at = 0; at < tenant.length; at += 1)
-    hash = Math.imul(hash ^ tenant.charCodeAt(at), 0x01000193) >>> 0
-  return hash % count
-}
+const fieldOf = (body: unknown, name: string): unknown =>
+  typeof body === 'object' && body !== null ? Reflect.get(body, name) : undefined
 
-export const meetingOf = <T>(tenant: string, running: readonly T[]): T | undefined =>
-  running.length === 0 ? undefined : running[placeOf(tenant, running.length)]
+export function tenantCallOf(
+  route: Readonly<{ unit: unknown; starts: boolean }>,
+  headers: Headers,
+  body: unknown,
+): string | undefined {
+  if (route.unit !== undefined || route.starts) return undefined
+  const named = Buffer.isBuffer(body)
+    ? tenantJsonText(fieldOf(jsonOf(body), 'tenant'))
+    : tenantText(fieldOf(body, 'tenant'))
+  return named ?? tenantJsonText(headers['omne-acting-tenant'])
+}
 
 export function unitOf(
   declaration: RouteDeclaration,

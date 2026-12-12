@@ -33,9 +33,9 @@
 
 | 模型 | 设计里的含义 | 代码 |
 | --- | --- | --- |
-| `holder`、`Claim`、`Release`、`Fall` | 单元账本里租户单元的持有者；占下、租约放掉、进程倒下。倒下的持有者留下的单元，下一个来问的进程接过去 | 存储服务的单元账本；`unit-gate.ts` |
+| `holder`、`Claim`、`Release`、`Fall` | 单元账本里租户单元的持有者；占下、租约放掉、进程倒下。模型里空着的单元任一进程都能占下，持有者仍在跑时也可能失去租约；实现比模型窄：倒下的持有者留下的单元只由 daemon 点头的那个进程接过去，活着的持有者不被换掉 | 存储服务的单元账本；`unit-gate.ts` |
 | `believes`、`Forget` | 进程以为自己持有；它察觉自己已经不持有。只在 `Serve = "belief"` 的负对照里用 | |
-| `ClaimIsWriter`、`Beat` | 占下的进程当场成为写者，不等下一次心跳 | `rows/work-unit/beats.ts` 的 `claiming`、`beatsOf` |
+| `ClaimIsWriter`、`Beat` | 占下的进程当场成为写者，不等下一次心跳；它以只读的身份开着的治理在下一次用到时作废，重开成提供者 | `rows/work-unit/beats.ts` 的 `claiming`、`beatsOf`；`rows/governance/tenant-host.ts` 的 `claimed` |
 | `Fenced` | 不持有单元的进程照样提交写：带持有者纪元的存储提交，存储服务串行 | `rows/governance/tenant-settings-write.ts` |
 | `Resync` | 提交的进程在本进程的视图里当场看到自己的写 | 各行在本进程提交后的同步 |
 | `store`、`by` | 这个租户共用域的提交位置；每一次提交来自哪条连接 | 存储服务按租户范围的计数与提交方 |

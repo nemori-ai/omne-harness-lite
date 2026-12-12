@@ -185,6 +185,7 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
     open: service.open,
     release: async (key: string, to?: string) => service.release(key, to),
     hold: service.hold,
+    stand: service.stand,
     holding: service.holding,
     ownerOf: service.ownerOf,
     holders: service.holders,

@@ -1,20 +1,28 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
+import type { TenantStand, UnitHold } from '../../unit-gate.ts'
 import { heldOutbox, noticedTenants, type HeldOutbox, type HeldOutboxPorts } from './held-outbox.ts'
 import { heldTenants } from './held-tenants.ts'
+import { TenantViews, type TenantView } from './tenant-views.ts'
 
 export type TenantUnitsPorts = Omit<HeldOutboxPorts, 'drain'> &
   Readonly<{
     tenants(): Promise<readonly string[]>
+    stand: TenantStand | undefined
   }>
 
-type View = Readonly<{ tenant(tenant: string): Promise<unknown>; all(): Promise<unknown> }>
+const HELD: UnitHold = { kind: 'held' }
+const UNREAD: UnitHold = {
+  kind: 'unavailable',
+  diagnostic: 'the views of the tenant could not be read',
+}
 
 /** What a row asks about the tenant unit without holding the storage: whose a tenant's work is now, and when a
  *  tenant's domain committed in any process. */
 export class TenantUnitsService extends Service {
   static readonly provide = 'tenantUnits'
   private readonly ports: TenantUnitsPorts
-  private readonly views = new Set<View>()
+  private readonly views = new TenantViews()
+  private unfollow: (() => void) | undefined
 
   constructor(ctx: Context, ports: TenantUnitsPorts) {
     super(ctx, TenantUnitsService.provide)
@@ -35,21 +43,22 @@ export class TenantUnitsService extends Service {
     return heldOutbox(key, { ...this.ports, drain })
   }
 
-  noticed(run: (tenant: string) => void, lost: () => void): () => void {
+  noticed(run: Parameters<typeof noticedTenants>[1], lost: () => void): () => void {
     return noticedTenants(this.ports, run, lost)
   }
 
-  follow(tenant: View['tenant'], all: View['all']): () => void {
-    const view: View = { tenant, all }
-    this.views.add(view)
-    const quiet = (done: Promise<unknown>): void => void done.catch(() => undefined)
-    const unnoticed = this.noticed(
-      ref => quiet(tenant(ref)),
-      () => quiet(all()),
+  follow(tenant: TenantView['tenant'], all: TenantView['all']): () => void {
+    const leave = this.views.add({ tenant, all })
+    this.unfollow ??= this.noticed(
+      (ref, at) =>
+        void (at === undefined ? this.views.reread(ref) : this.views.caughtUp(ref, at, at)),
+      () => void this.views.lost(),
     )
     return () => {
-      this.views.delete(view)
-      unnoticed()
+      leave()
+      if (this.views.size > 0) return
+      this.unfollow?.()
+      this.unfollow = undefined
     }
   }
 
@@ -62,7 +71,18 @@ export class TenantUnitsService extends Service {
 
   async caughtUp(tenant: string): Promise<void> {
     if (this.ports.notices === undefined) return
-    await Promise.all([...this.views].map(view => view.tenant(tenant).catch(() => undefined)))
+    await this.views.reread(tenant)
+  }
+
+  /** Whether a call of the tenant that names no session is answered here: by the holder, once its views read what others committed. */
+  async standFor(tenant: string, ownerGone: boolean): Promise<UnitHold> {
+    if (this.ports.stand === undefined) return HELD
+    const answer = await this.ports.stand(tenant, ownerGone)
+    if (answer.kind === 'unavailable') return answer
+    if (answer.kind === 'held') return { kind: 'elsewhere', owner: answer.owner }
+    const { committed, lastByOthers } = answer
+    const needed = { generation: committed.generation, seq: lastByOthers }
+    return (await this.views.caughtUp(tenant, needed, committed)) ? HELD : UNREAD
   }
 }
 

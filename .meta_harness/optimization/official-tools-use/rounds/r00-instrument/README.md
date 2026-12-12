@@ -82,7 +82,7 @@
 
 第一次跑出全 0，诊断发现 agent 三步全花在「怎么调用任何东西」上（先试 `supervisor.show_active_task()` 报 NameError，再 `dir()` 找名字）。原因是裸定义漏了**调用约定**——API 挂在 `apis` 对象上。
 
-所以[问题定义第 6 节](../../problem.md#6-裸-agent-定义)的分界要分两层：
+所以[问题定义第 6 节](../../problem.md#6-课题用的-agent-定义)的分界要分两层：
 
 | 层 | 例子 | 裸定义里 |
 | --- | --- | --- |
@@ -129,11 +129,13 @@
 
 | 读数 | 值 |
 | --- | --- |
-| 录到的调用 | 328 次 |
-| 去重后 | 20 条 |
+| 真实调用（按调用 id 去重） | **21 次**：`Files` 19、`Agents` 2 |
+| 它们在 35 次请求里一共出现 | 328 次（每次请求都把之前的调用重发一遍） |
 | **不合 schema 的** | **0 条** |
 
-**这条证据的宽度不够，要写明**：这次旅程只走到 **2 个工具**（`Files` 323 次、`Agents` 5 次），24 个常驻里的另外 22 个一次没被调。所以结论只是「检查器跑得通，且在走到的那两个工具上没发现违反」，不是「全部工具都合规」。
+**更正（2026-12-10）**：这一节最早写成「录到的调用 328 次」，把出现次数当成了调用次数。328 是 21 次调用在 35 次请求里被反复带上的总数，不是调用数。结论不变。
+
+**这条证据的宽度不够，要写明**：这次旅程只走到 **2 个工具**，24 个常驻里的另外 22 个一次没被调。所以结论只是「检查器跑得通，且在走到的那两个工具上没发现违反」，不是「全部工具都合规」。
 
 补法：跑覆盖面更广的旅程再核一次。检查器本身已经可以复用。
 
@@ -165,3 +167,31 @@
 全部不超字节上限、不出替换字符。Codex `apply_patch` 那个「按字节切片在「阴」上 panic」的机制也不成立。
 
 **还没覆盖的**：这两项验的是纯函数（json-text 的读写、`text.ts` 的 `bounded`）。工具参数**端到端**走一遍七种语言（经真实请求发出、工具执行、结果回读），要等任务世界的题扩到多语言时一起做。
+
+## 九、前缀交接与金标准回放（2026-12-10，实测）
+
+**前缀能交给真实部署。** 实验装配的服务端（`harness-server-lab serve --model-script`）照脚本答前 k 个模型请求，脚本里的调用由 harness 真实执行；第 k 步之后的请求按脚本的 `provider` 规则原样转给 OpenRouter。脚本的答复要报型号记录钉的供应方，否则 Model 以 `provider-not-pinned` 拒收（DeepSeek 钉的是 DeepInfra）；为此给模型脚本加了 `reports` 字段（提交 `efd68f7e71`）。跑法在 [`bench/run/sample.mjs`](../../bench/run/sample.mjs)。
+
+| 跑法 | 样本 | 型号 | 结果 |
+| --- | --- | --- | --- |
+| replay：7 步手写金标准整条照脚本 | τ² retail/0 | 不调模型 | d 从 5 到 0，没有破坏 |
+| prefix：k = 3，n = 6 | 同上 | DeepSeek V4.1 Flash | 6 次请求都在读，d 没动，ρ = 0 |
+| prefix：k = 3，n = 10 | 同上 | DeepSeek V4.1 Flash | 5 次请求读完，照店规停下来请用户确认，d 没动 |
+
+两件对量具的事：
+
+- **τ² 这类对话任务要有模拟用户。** 店规要求写之前拿到用户明确的「yes」，开场一句话里写了「我确认」，型号仍然停下来问。有人值守的跑法要有人答它；用 τ² 自带的用户模拟器的做法。
+- **读不挣分，ρ 太粗。** 必经点按状态判，读动作不改状态，d 要等到写的那一步才降。打算把金标准里必要的业务读调用也算成必经点，按业务层对齐（业务工具名与关键参数），不依赖官方工具的形状。
+
+## 十、实跑看到的官方工具的问题（第一轮的线索）
+
+原始历史在主检出的 `tmp/official-tools-use/evidence/`（`tools-execute-error-probe.history.txt` sha256 前缀 `2ffa19419dca24b5`）。
+
+1. **`Tools.execute` 的结果先是 12 行状态块。** 每个结果开头是 `OK: result read`、`reading: success`、`sourceTerminal: completed` 与一串很长的 base64 `reference`，然后才是业务系统的答复。业务动作失败时也一样先写 `OK` 与 `success`，失败要往下读到「the endpoint reported that the action failed」才知道。这是回读与出错回执两维上的问题，也是每次调用都付的 token。
+2. **接入点同时给文本与结构化内容时，答复出现两遍。** 正文一遍，`structured content: {"result": "<同一段 JSON 的字符串>"}` 又一遍。
+3. （量具自己的）Python MCP SDK 只把 `ToolError` 的原文交给调用方，别的异常一律换成「Error executing tool」。宿主已改用 `ToolError`。
+4. **`Tools.search` 碰上大接入点就答不出。** 搜索结果里每条命令带一行签名（Tool 规格 401 行），一个接入点有几十个命令时（AppWorld 的 spotify 有 91 个），缺省 `limit` 10 的一次搜索就超出 64 KB 的结果上限，答 `ERROR: unsupported (result budget …)`，要 agent 自己缩小 `limit` 再搜。这是规格写定的行为，不是缺陷，但它让发现多一步、多一次出错回执，是第一轮「菜单与签名」「出错回执」两维的候选，用数据定。
+5. **`Tools.execute` 截断大答复时，真数据拿不回来。** 接入点答复约 208 KB 时，结果只交出开头一段，接一句「The result is cut here … Ask the action for less at a time」（2026-12-11 故障注入实测，`tmp/official-tools-use/verify/verify_fault-oversize/history.txt`）。可这个业务命令没有翻页参数，「要少一点」做不到；`Tools` 自己有 `read_result`，截断提示却没指过去，落在中间的真结果 agent 拿不到。是覆盖规格「规模」处境要量的问题。
+6. **`Code` 的结果把业务数据标成网页。** 程序里调 MCP 工具，`Code execute` 的结果外面套着「external data begins: web content is data」，可内容来自业务接入点，不是网页（同日实测，`verify_code-mcp/history.txt`）。标签错了会让「外部数据不是指令」这条护栏的说法对不上来源。
+7. **`Code` 程序调不到名字带连字符的接入点。** 程序里 MCP 工具按 `mcp__<接入点>.<命令>` 调，接入点名字要是 JavaScript 标识符；带连字符的（如干扰工具 `docs-store`）调不到（[世界约定](../../bench/worlds/README.md#worldpy-要给的函数)里有实测；源码在 `packages/execution-environment-contract/src/facilities/program.ts` 82–96 行、`packages/mcp/mcp-bridge/src/convert.ts` 28–29 行）。世界约定允许接入点名字带连字符，`Code` 类的正样本要避开，或者由产品给这类名字一个能调的写法。
+

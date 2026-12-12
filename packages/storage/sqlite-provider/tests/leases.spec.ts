@@ -292,4 +292,40 @@ describe('the leases of transaction domains', () => {
     )
     expect(leaseKeyOf({ kind: 'system' }, 'identity')).toBe('system/identity')
   })
+
+  it('stands: the holder itself is told it holds, another is told who does, a free domain is claimed', () => {
+    const leases = new Leases()
+    expect(leases.stand(session, 'worker-2', a)).toEqual({ kind: 'opened', epoch: 1 })
+    expect(leases.stand(session, 'worker-2', a)).toEqual({ kind: 'opened', epoch: 1 })
+    expect(leases.stand(session, 'worker-3', b)).toEqual({
+      kind: 'held',
+      epoch: 1,
+      owner: 'worker-2',
+    })
+    expect(leases.stand(session, 'worker-3', b, true)).toEqual({
+      kind: 'held',
+      epoch: 1,
+      owner: 'worker-2',
+    })
+  })
+
+  it('stands on a domain kept for an owner that went away: held, unless it may move, then the next epoch', () => {
+    const leases = new Leases()
+    leases.stand(session, 'worker-2', a)
+    leases.drop(a)
+    expect(leases.stand(session, 'worker-3', b)).toEqual({
+      kind: 'held',
+      epoch: 1,
+      owner: 'worker-2',
+    })
+    expect(leases.stand(session, 'worker-3', b, true)).toMatchObject({ kind: 'opened', epoch: 2 })
+    const back = { worker: 'worker-2' }
+    expect(leases.stand(session, 'worker-2', back, true)).toEqual({
+      kind: 'held',
+      epoch: 2,
+      owner: 'worker-3',
+    })
+    expect(leases.admits(session, b, 2)).toBe(true)
+    expect(leases.admits(session, back, 1)).toBe(false)
+  })
 })

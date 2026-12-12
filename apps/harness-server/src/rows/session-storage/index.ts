@@ -1,6 +1,7 @@
 import { unitPeersOf, workerSlotsOf } from '@omne-harness/sqlite-provider/cordis'
 import { WORKER_SLOTS_TOPIC, ownSlots } from '../../slot-budget.ts'
 import { UNIT_GATE_KEY, gateOf } from '../../unit-gate.ts'
+import { SESSION_HOLDERS_KEY, sessionHoldersOf } from '../../session-holders.ts'
 import { bindUnitEvidence, tellingUnheld } from './unit-evidence.ts'
 import { symbols, type Context } from '@deepseek-ai/cordis'
 import type { SystemActionAuthorization } from '@omne-harness/authorization'
@@ -558,6 +559,7 @@ function keepUnitGate(ctx: Context): void {
   ownSlots.holds(workerSlotsOf(ctx.storage))
   const peers = unitPeersOf(ctx.storage)
   if (peers === undefined) return
+  ctx.provide(SESSION_HOLDERS_KEY, sessionHoldersOf(peers))
   const told = (): Promise<unknown> => Promise.resolve(ownSlots.told())
   ctx.effect(() => peers.answer(WORKER_SLOTS_TOPIC, told), 'session-storage.worker-slots')
 }

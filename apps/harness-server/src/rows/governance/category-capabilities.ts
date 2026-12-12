@@ -267,6 +267,25 @@ async function settleAdopted(
   }
 }
 
+const UNREADABLE = 'the held capabilities of gated categories could not be read'
+const declarationsOf = (
+  capabilities: readonly GovernedCategoryCapability[],
+  tenantRef: string,
+): readonly PermissionDeclaration[] =>
+  capabilities.flatMap(({ target, publication, declaration, interpretations }) =>
+    target.kind !== 'asset'
+      ? []
+      : [
+          {
+            asset: { category: publication.reference.category, name: publication.reference.name },
+            definition: null,
+            governance: { declaration, interpretations },
+            holdingRef: target.holdingRef,
+            tenantRef,
+          },
+        ],
+  )
+
 export function createCategoryCapabilities(options: CategoryCapabilitiesOptions) {
   const templates = new Map(options.templates.map(template => [template.category, template]))
   let desired: readonly GovernedCategoryCapability[] = []
@@ -279,6 +298,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   let opened: Opened | undefined
   let running: Promise<void> = Promise.resolve()
   let again = false
+  let following = false
   let closed = false
 
   const registering = registrations(options, released, (capability, contribution) => {
@@ -299,27 +319,21 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     return true
   }
 
-  function publish() {
+  function declare(capabilities: readonly GovernedCategoryCapability[]) {
     for (const withdraw of declared) withdraw()
-    declared = [...leased].flatMap(([key, { capability }]) =>
-      !adopted.has(key) || capability.target.kind !== 'asset'
-        ? []
-        : [
-            options.declare({
-              asset: {
-                category: capability.publication.reference.category,
-                name: capability.publication.reference.name,
-              },
-              definition: null,
-              governance: {
-                declaration: capability.declaration,
-                interpretations: capability.interpretations,
-              },
-              holdingRef: capability.target.holdingRef,
-              tenantRef: options.scope.tenantRef,
-            }),
-          ],
-    )
+    declared = declarationsOf(capabilities, options.scope.tenantRef).map(options.declare)
+  }
+
+  function publish() {
+    declare([...leased].flatMap(([key, { capability }]) => (adopted.has(key) ? [capability] : [])))
+  }
+
+  async function follow() {
+    if (closed) return
+    const read = await heldBy(options)
+    if (closed) return
+    if (read === undefined) return options.warn(UNREADABLE)
+    declare((desired = namedBy(templates, read)))
   }
 
   function adoptLeased(current: Opened, wanted: ReadonlySet<string>) {
@@ -339,7 +353,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   async function reconcile(current: Opened): Promise<ToolInstallationResult> {
     const read = await heldBy(options)
     if (read === undefined) {
-      options.warn('the held capabilities of gated categories could not be read')
+      options.warn(UNREADABLE)
       return adoptLeased(current, new Set(desired.map(keyOf)))
     }
     const wanted = namedBy(templates, read)
@@ -371,6 +385,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   }
 
   function schedule() {
+    if (following && !closed) running = running.then(follow).catch(() => undefined)
     if (opened === undefined || closed) return
     again = true
     running = running.then(async () => {
@@ -405,6 +420,11 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
         () => undefined,
       )
       return first
+    },
+    follow(): Promise<void> {
+      following = true
+      running = running.then(follow).catch(() => undefined)
+      return running
     },
     changed: schedule,
     settled: () => running,

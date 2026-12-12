@@ -12,9 +12,9 @@ import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-s
 import { runTimeOf } from '../../entry/time.ts'
 import { defineRow, type RowEntry } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
-import { ownsTenantOf } from '../../unit-gate.ts'
+import { ownsTenantOf, TENANT_GATE_KEY, tenantStandOf, type TenantGate } from '../../unit-gate.ts'
 import { governanceUnitsKey } from '../governance/index.ts'
-import { beatsOf, claiming } from './beats.ts'
+import { beatsOf, claiming, standClaiming } from './beats.ts'
 import { markOf } from './held-tenants.ts'
 import {
   beatTenantJobs,
@@ -69,11 +69,14 @@ export async function tenantsOf(directory: TenantDomains<unknown>, scanner: unkn
   })
 }
 
-type GovernanceUnits = Readonly<{ provider(tenantRef: string): Promise<boolean> }>
+type GovernanceUnits = Readonly<{
+  provider(tenantRef: string): Promise<boolean>
+  claimed(tenantRef: string): void
+}>
 
 /** The tenant unit is held by the process that opened the tenant's governance as its provider; every other
  *  process reads only. A tenant whose governance is not open here yet is asked again. */
-export function tenantHold(units: GovernanceUnits): TenantJobPorts['hold'] {
+export function tenantHold(units: Pick<GovernanceUnits, 'provider'>): TenantJobPorts['hold'] {
   return async tenant => {
     const encoded = tenantCodec.encode(tenant)
     if (!encoded.ok) return 'unavailable'
@@ -149,13 +152,19 @@ export const workUnitRow = defineRow({
         const mark = markOf(tenant)
         return [...running.values()].some(each => textOf(each.tenant) === mark)
       }
-      new TenantUnitsService(ctx, {
+      const claims = claiming(runs, tenant => units.claimed(tenant), beat)
+      const owns = ownsTenantOf(storage)
+      const stand = tenantStandOf(storage)
+      const service = new TenantUnitsService(ctx, {
         jobs,
-        unit: claiming(ownsTenantOf(storage), runs, beat),
+        unit: async tenant => claims(tenant, await owns(tenant)),
+        stand: stand === undefined ? undefined : standClaiming(stand, claims),
         tenants: async () => (await tenantsOf(directory, scanner)).map(textOf),
         notices: noticesToHolder(storage, othersCommit),
         after: (ms, run) => runTimeOf(ctx).after(ms, run, { background: true }),
       })
+      const gate: TenantGate = (tenant, ownerGone) => service.standFor(tenant, ownerGone)
+      if (stand !== undefined) ctx.provide(TENANT_GATE_KEY, gate)
       ctx.effect(() => {
         const time = runTimeOf(ctx)
         const first = time.after(0, beat, { background: true })
