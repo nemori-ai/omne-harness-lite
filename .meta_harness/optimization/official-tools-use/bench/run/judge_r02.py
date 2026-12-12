@@ -43,7 +43,11 @@ def used(run, tool):
 
 
 def right(run, sample):
-    """专属集的一题对不对：做成，而且焦点工具该用就用了、不该用就没用。"""
+    """专属集的一题对不对：做成，而且焦点工具该用就用了、不该用就没用。
+
+    `Tools` 这一片翻转的是 M、K 与名字的相似度（覆盖规格 7a），不是该不该用：它的题全是 needed，
+    所以这一片的「决策对」恒成立，判的其实是在不同发现难度下还找不找得到正确的接入点。
+    """
     if not T3.solved(run):
         return False
     tool = FOCUS[sample["world"]["params"]["family"]]
