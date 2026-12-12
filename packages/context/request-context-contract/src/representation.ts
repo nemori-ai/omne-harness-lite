@@ -36,11 +36,16 @@ export type NativeRequirement = Readonly<{
 
 const WORDS: Need = { modality: 'text' }
 
+function modalityOf(mediaType: string): Modality | null {
+  const judged = judgeMediaType(mediaType)
+  return 'rejected' in judged ? null : judged.ok.modality
+}
 function needOf(mediaType: string): Need {
   const judged = judgeMediaType(mediaType)
   if ('rejected' in judged) return { fileType: mediaType }
   const { modality } = judged.ok
-  return modality === null ? { fileType: judged.ok.mediaType } : { modality }
+  if (modality === null) return { fileType: judged.ok.mediaType }
+  return { modality: modality === 'video' ? 'image' : modality }
 }
 function needOfBlock(block: ContentBlock): Need {
   if (block.kind === 'text' || block.kind === 'thinking') return WORDS
@@ -53,14 +58,15 @@ function takes(capability: NativeCapability, need: Need): boolean {
 }
 
 export function modalityOfBlock(block: ContentBlock): Modality | null {
-  const need = needOfBlock(block)
-  return 'modality' in need ? need.modality : null
+  if (block.kind === 'text' || block.kind === 'thinking') return 'text'
+  return modalityOf('ref' in block ? block.ref.mediaType : block.mediaType)
 }
 
 type RepresentationInput = Readonly<{
   messages: readonly Message[]
   capability: NativeCapability
   policy: RepresentationPolicyPort
+  seen?: readonly MessageId[]
 }>
 type Candidate = Readonly<{
   option: RepresentationOption
@@ -94,8 +100,8 @@ const REFERENCE_KIND: Partial<Record<Modality, 'image' | 'voice'>> = {
   voice: 'voice',
 }
 function referenceBlock(ref: ContentReference, identity: unknown): ContentBlock {
-  const need = needOf(ref.mediaType)
-  const kind = ('modality' in need ? REFERENCE_KIND[need.modality] : undefined) ?? 'file'
+  const modality = modalityOf(ref.mediaType)
+  const kind = (modality === null ? undefined : REFERENCE_KIND[modality]) ?? 'file'
   return { kind, ...blockIdentity(identity), ref, transcript: null }
 }
 
@@ -127,11 +133,52 @@ const NOUN: Readonly<Record<Referring['kind'], string>> = {
   voice: 'voice recording',
   file: 'file',
 }
+const nounOf = (block: Referring) =>
+  block.kind === 'file' && modalityOf(block.ref.mediaType) === 'video' ? 'video' : NOUN[block.kind]
+function written({ storage, key, mediaType, bytes, digest }: ContentReference): string {
+  return JSON.stringify({ storage, key, mediaType, bytes, digest })
+}
 function referenceLine(block: Referring): ContentBlock {
-  const { storage, key, mediaType, bytes, digest } = block.ref
-  const written = JSON.stringify({ storage, key, mediaType, bytes, digest })
   const at = { block: block.id, representation: 'reference' }
-  return textBlock(`Content reference of the ${NOUN[block.kind]} above: ${written}`, at)
+  return textBlock(`Content reference of the ${nounOf(block)} above: ${written(block.ref)}`, at)
+}
+
+type NoteReason = 'seen' | 'not-taken'
+type SliceNote = Readonly<{
+  of: ContentReference
+  reason: NoteReason
+  modality: Modality | null
+  start: number
+  end: number
+  at: Position
+}>
+const counted = (n: number, one: string, many: string) =>
+  n === 0 ? null : n === 1 ? `1 ${one}` : `${String(n)} ${many}`
+function noteText(run: readonly SliceNote[]): string {
+  const [first] = run
+  if (first === undefined) throw new Error('a note covers at least one slice')
+  const frames = run.filter(each => each.modality === 'image').length
+  const sounds = run.filter(each => each.modality === 'voice').length
+  const what = [
+    counted(frames, 'frame', 'frames'),
+    sounds === 1 ? 'the sound' : counted(sounds, 'sound', 'sounds'),
+    counted(run.length - frames - sounds, 'part', 'parts'),
+  ]
+    .filter(each => each !== null)
+    .join(' and ')
+  const start = Math.min(...run.map(each => each.start))
+  const end = Math.max(...run.map(each => each.end))
+  const span =
+    start === end ? `at ${String(start)} s` : `from ${String(start)} s to ${String(end)} s`
+  const source = `the ${modalityOf(first.of.mediaType) ?? 'medium'} ${written(first.of)} ${span}`
+  if (first.reason === 'seen')
+    return `[${what} of ${source} were read earlier and are left out here; they can be read again.]`
+  const taken = [frames > 0 ? 'images' : null, sounds > 0 ? 'sound' : null].filter(Boolean)
+  const kinds = taken.length === 0 ? 'this content' : taken.join(' or ')
+  return `[${what} of ${source}: this model does not take ${kinds}; they can be read again by a model that does.]`
+}
+function sameRun(a: SliceNote, b: SliceNote): boolean {
+  return a.reason === b.reason && written(a.of) === written(b.of)
 }
 function words(block: Referring, at: Position, capability: NativeCapability): Candidate | null {
   const { inline, kept } = fallbacksOf(block)
@@ -161,21 +208,52 @@ type ChosenPart = Readonly<{
   choice: RepresentationChoice | null
   needs: readonly Need[]
   deferred: readonly ContentReference[]
+  note?: SliceNote
 }>
 type Unavailable = Extract<RepresentationResult, { kind: 'unavailable' }>
+
+function noted(message: Message, block: Referring, reason: NoteReason): ChosenPart {
+  const { slice } = block
+  if (slice === undefined) throw new Error('only a media slice is noted')
+  return {
+    kind: 'selected',
+    parts: [],
+    needs: [WORDS],
+    deferred: [],
+    note: {
+      of: slice.of,
+      reason,
+      modality: modalityOf(block.ref.mediaType),
+      start: slice.at.start,
+      end: slice.at.end,
+      at: { message: message.id, block: block.id },
+    },
+    choice: {
+      message: message.id,
+      block: block.id,
+      choice: 'slice-note',
+      source: null,
+      mediaType: block.ref.mediaType,
+    },
+  }
+}
 
 function choosePart(
   message: Message,
   part: MessagePart,
   input: RepresentationInput,
+  seen: boolean,
 ): ChosenPart | Unavailable {
   const parsed = judgeContentBlock(part)
   if ('rejected' in parsed)
     return { kind: 'selected', parts: [part], choice: null, needs: [], deferred: [] }
   const block = parsed.ok
+  const cut = 'ref' in block && block.slice !== undefined ? block : null
+  if (cut !== null && seen) return noted(message, cut, 'seen')
   const candidates = block.visibility.toModel ? candidatesOf(message, block, input.capability) : []
   const option = input.policy.choose({ block, available: candidates.map(each => each.option) })
   const taken = candidates.find(each => each.option === option)
+  if (taken === undefined && cut !== null) return noted(message, cut, 'not-taken')
   if (taken === undefined)
     return { kind: 'unavailable', reason: 'modality', message: message.id, block: block.id }
   const snapshot = 'ref' in block ? block.snapshot : undefined
@@ -230,6 +308,7 @@ function chooseMessage(
   message: Message,
   input: RepresentationInput,
   key: string,
+  seen: boolean,
 ): ChosenMessage | Unavailable {
   const kept = chosenFor.get(message)
   if (kept !== undefined && kept.key === key) return kept.chosen
@@ -237,14 +316,25 @@ function chooseMessage(
   const choices: RepresentationChoice[] = []
   const deferred: ContentReference[] = []
   const needs: Need[] = []
+  let run: SliceNote[] = []
+  const close = () => {
+    const [first] = run
+    if (first !== undefined)
+      blocks.push(textBlock(noteText(run), { ...first.at, representation: 'slice-note' }))
+    run = []
+  }
   for (const part of message.blocks) {
-    const chosen = choosePart(message, part, input)
+    const chosen = choosePart(message, part, input, seen)
     if (chosen.kind === 'unavailable') return chosen
+    const { note } = chosen
+    if (note === undefined || (run[0] !== undefined && !sameRun(run[0], note))) close()
+    if (note !== undefined) run.push(note)
     blocks.push(...chosen.parts)
     deferred.push(...chosen.deferred)
     needs.push(...chosen.needs)
     if (chosen.choice !== null) choices.push(chosen.choice)
   }
+  close()
   const judged = judgeModelMessage({ ...message, blocks })
   if ('failure' in judged)
     throw new Error(`Representation policy produced an invalid message: ${judged.failure.reason}`)
@@ -264,8 +354,10 @@ export function chooseRepresentations(input: RepresentationInput): Representatio
   const messages: Message[] = []
   const deferred: ContentReference[] = []
   const needs: Need[] = []
+  const seen = new Set(input.seen)
   for (const message of input.messages) {
-    const chosen = chooseMessage(message, input, key)
+    const answered = seen.has(message.id)
+    const chosen = chooseMessage(message, input, answered ? `${key}|seen` : key, answered)
     if ('kind' in chosen) return chosen
     messages.push(chosen.message)
     choices.push(...chosen.choices)
@@ -284,6 +376,7 @@ export function chooseRepresentations(input: RepresentationInput): Representatio
 function standsAlone(block: ContentBlock): boolean {
   if (block.kind === 'text' || block.kind === 'thinking' || !block.visibility.toModel) return false
   if (!('ref' in block)) return true
+  if (block.slice !== undefined) return false
   const { others, inline, kept } = fallbacksOf(block)
   return others.length === 0 && inline === null && kept === null
 }

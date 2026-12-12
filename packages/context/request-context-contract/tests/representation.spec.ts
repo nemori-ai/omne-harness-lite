@@ -44,7 +44,7 @@ const lineOf = (block: { kind: string; ref: ReturnType<typeof refTo> }) => ({
   kind: 'text',
   id: expect.stringMatching(/^rq_/u),
   visibility,
-  text: `Content reference of the ${NOUN[block.kind] ?? ''} above: {"storage":"${block.ref.storage}","key":"${block.ref.key}","mediaType":"${block.ref.mediaType}","bytes":"${block.ref.bytes}","digest":"${block.ref.digest}"}`,
+  text: `Content reference of the ${block.ref.mediaType.startsWith('video/') ? 'video' : (NOUN[block.kind] ?? '')} above: {"storage":"${block.ref.storage}","key":"${block.ref.key}","mediaType":"${block.ref.mediaType}","bytes":"${block.ref.bytes}","digest":"${block.ref.digest}"}`,
 })
 
 const SOURCE = {
@@ -67,7 +67,6 @@ const TEXT: NativeCapability = { input: ['text'] }
 const VISION: NativeCapability = { input: ['text', 'image'] }
 const HEARING: NativeCapability = { input: ['text', 'voice'] }
 const READS_PDF: NativeCapability = { input: ['text'], fileTypes: ['application/pdf'] }
-const WATCHES: NativeCapability = { input: ['text', 'image', 'voice', 'video'] }
 
 const policy = createScriptedRepresentationPolicy()
 const choose = (capability: NativeCapability, ...messages: Message[]) =>
@@ -89,7 +88,7 @@ describe('the decision table of one block (T5)', () => {
   it.each([
     ['an image', 'image/png', VISION, { modalities: ['text', 'image'] }],
     ['a voice', 'audio/wav', HEARING, { modalities: ['text', 'voice'] }],
-    ['a video, in its file block', 'video/mp4', WATCHES, { modalities: ['text', 'video'] }],
+    ['a video, in its file block', 'video/mp4', VISION, { modalities: ['text', 'image'] }],
     [
       'a PDF',
       'application/pdf',
@@ -208,16 +207,16 @@ describe('the decision table of one block (T5)', () => {
     },
   )
 
-  it('a video goes only to a model that takes video, and to no other is skipped', () => {
+  it('a video goes to a model that takes images, and to no other is skipped', () => {
     const clip = message([words('b1'), medium('b2', 'video/mp4'), words('b3')])
-    for (const capability of [TEXT, VISION, HEARING, READS_PDF])
+    for (const capability of [TEXT, HEARING, READS_PDF])
       expect(choose(capability, clip)).toEqual({
         kind: 'unavailable',
         reason: 'modality',
         message: clip.id,
         block: 'b2',
       })
-    expect(chosen(choose(WATCHES, clip)).choices[1]?.choice).toBe('original')
+    expect(chosen(choose(VISION, clip)).choices[1]?.choice).toBe('original')
   })
 
   it('a file of no modality is judged by its media type, never by a modality', () => {

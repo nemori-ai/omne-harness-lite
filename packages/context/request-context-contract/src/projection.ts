@@ -1,6 +1,7 @@
 import {
   projectMessage as filterMessage,
   type Message,
+  type MessageId,
   type RecordEntryRef,
 } from '@omne-harness/message'
 import { freezeMessage } from './frozen-messages.js'
@@ -46,16 +47,21 @@ export function project(rows: readonly HistoryRow[], epoch: EpochId): ProjectedH
   const retained = new Set(compact?.retained)
   const coveredEnd = compact === null ? -1 : rows.findIndex(r => r.entry === compact.covers.to)
   const messages: ProjectedMessage[] = []
+  const lastReply = rows.findLastIndex((r, i) => i <= coveredEnd && r.message.role === 'assistant')
+  const seen: MessageId[] = []
   for (const [i, row] of rows.entries()) {
     if (compact !== null && i <= coveredEnd && !retained.has(row.entry)) continue
     if (row.message.role === 'compaction' && row !== latest && !retained.has(row.entry)) continue
     const projected = projectRow(row)
-    if (projected !== null) messages.push(projected)
+    if (projected === null) continue
+    messages.push(projected)
+    if (compact !== null && i < lastReply) seen.push(projected.message.id)
   }
   return {
     epoch,
     messages,
     compaction: latest === undefined ? null : { seq: latest.seq, entry: latest.entry },
+    seen,
   }
 }
 export function appendProjection(
@@ -70,7 +76,7 @@ export function appendProjection(
     const projected = projectRow(row)
     if (projected !== null) messages.push(projected)
   }
-  return { epoch, messages, compaction: previous.compaction }
+  return { epoch, messages, compaction: previous.compaction, seen: previous.seen }
 }
 export function projectForHuman(rows: readonly HistoryRow[]): HumanProjection {
   const compact = [...rows].reverse().find(r => r.message.role === 'compaction')?.message
