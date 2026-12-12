@@ -71,7 +71,7 @@ async function readThrough(page) {
   await sleep(4000)
 }
 
-/** The session made since `before`, and how many times its log records a call of `tool`; keeps the log. */
+/** The session made since `before`, and how many of its logged calls are `tool` (a tool, or a tool and its command); keeps the log. */
 function logged(d, before, tool, name) {
   const id = [...sessionIds(d)].find(each => !before.has(each))
   if (id === undefined) throw new Error(`no session was made for ${name}`)
@@ -79,7 +79,7 @@ function logged(d, before, tool, name) {
   if (read.status !== 0) throw new Error(`read-history of ${name}: ${read.stderr.slice(0, 300)}`)
   const text = read.stdout
   writeFileSync(d.file(`${name}.history.txt`), text)
-  return callsIn(text).filter(([called]) => called === tool).length
+  return callsIn(text).filter(call => call === tool || call.startsWith(`${tool} `)).length
 }
 
 /** Opens each call of a tool on the page, so what the model asked for shows on film. */
@@ -188,11 +188,11 @@ if (process.argv[1] === import.meta.filename)
       await pick(page, new RegExp(`^${CLAUDE.replaceAll('.', '\\.')}`, 'u'))
       const own = await ask(page, film, null, OWN)
       await openCalls(page, 'Video')
-      const opened = logged(d, beforeOwn, 'Files', 'own')
+      const opened = logged(d, beforeOwn, 'Files open', 'own')
       check(
         'agent 用 Files 打开了工作区的视频',
         opened >= 1,
-        `会话日志里 Files ${String(opened)} 次`,
+        `会话日志里 Files open ${String(opened)} 次`,
       )
       const ownReads = logged(d, beforeOwn, 'Video', 'own')
       check('agent 读了它打开的视频', ownReads >= 1, `会话日志里 ${String(ownReads)} 次`)
