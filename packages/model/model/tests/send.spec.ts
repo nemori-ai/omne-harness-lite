@@ -1136,24 +1136,81 @@ it('a live stream or failed release also retains capacity until an observable re
   })
   expect(f.counts().acquired).toBe(1)
 })
-it('a send-record conflict after actual start retains the untouched stream and remains unknown', async () => {
-  const f = await sendFixture()
+/** A sender whose send record is preceded by `before` on its `n`-th write; `answer` stands in for the store. */
+function recordRaced(
+  f: Awaited<ReturnType<typeof sendFixture>>,
+  before: (n: number) => Promise<unknown>,
+  answer?: (input: Parameters<ModelCommands<unknown>['recordSend']>[0]) => ModelFailure | null,
+) {
   const recordSend = f.dependencies.commands.recordSend
+  const seen = { writes: 0 }
   const sender = f.makeSender({
     commands: {
       ...f.dependencies.commands,
       async recordSend(input) {
-        await f.provider.runtime.calls.cancel({ ...f.admit, operation: op('cancel-after-start') })
-        return recordSend(input)
+        seen.writes += 1
+        await before(seen.writes)
+        const failure = answer?.(input) ?? null
+        return failure === null ? recordSend(input) : { failure }
       },
     },
   })
+  return { sender, seen }
+}
+it('writes a send record a cancel outdated after the actual start again, against the call as it is now', async () => {
+  const f = await sendFixture()
+  const { sender, seen } = recordRaced(f, async n => {
+    if (n === 1)
+      await f.provider.runtime.calls.cancel({ ...f.admit, operation: op('cancel-after-start') })
+  })
+  const sent = await sender.send(f.demand, signal())
+  if (sent.kind !== 'started') throw new Error(`sent ${sent.kind}`)
+  expect((await collect(sent.facts)).at(-1)).toMatchObject({ kind: 'ended' })
+  expect(seen.writes).toBe(2)
+  expect(f.counts()).toMatchObject({ starts: 1 })
+  expect(unbox(await f.dependencies.commands.dispatches(f.admit))[0]?.send).toBe('started')
+})
+it('gives a send record up as unknown when another write outdates it every time, within a bound', async () => {
+  const f = await sendFixture()
+  const { sender, seen } = recordRaced(
+    f,
+    async () => {},
+    input => ({ kind: 'conflict', operation: input.operation, revision: input.expected }),
+  )
   expect(await sender.send(f.demand, signal())).toMatchObject({
     kind: 'unknown',
     diagnostic: 'send-record-unconfirmed',
   })
-  expect(f.counts()).toMatchObject({ starts: 1, pulls: 0, returns: 0 })
-  expect(f.events).toEqual([])
+  expect(seen.writes).toBeGreaterThan(1)
+  expect(seen.writes).toBeLessThanOrEqual(8)
+  expect(f.counts()).toMatchObject({ starts: 1, pulls: 0 })
+})
+it('does not write a send record again once another execution took the call it was outdated on', async () => {
+  const f = await sendFixture()
+  // The successor takes the call while the first record is on its way, and the store answers that record outdated.
+  const { sender, seen } = recordRaced(
+    f,
+    async n => {
+      if (n === 1)
+        unbox(
+          await f.dependencies.commands.claim({
+            ...f.admit,
+            operation: op('successor-after-conflict'),
+            instance: instance('successor'),
+            continuity: proof(f.admit.call),
+          }),
+        )
+    },
+    input =>
+      seen.writes === 1
+        ? { kind: 'conflict', operation: input.operation, revision: input.expected }
+        : null,
+  )
+  expect(await sender.send(f.demand, signal())).toMatchObject({
+    kind: 'unknown',
+    diagnostic: 'send-record-unconfirmed',
+  })
+  expect(seen.writes).toBe(1)
 })
 it('a mismatched materialization never reaches a commit or start', async () => {
   const f = await sendFixture()

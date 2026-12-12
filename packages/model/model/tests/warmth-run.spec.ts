@@ -257,6 +257,37 @@ it('ends the keep-alive it could not send as lost, in the drive that made it', a
   }
 })
 
+it('stops the answer of a keep-alive whose send record went unconfirmed and gives back what it held, in the drive that sent it', async () => {
+  const kept = new Set<string>()
+  const f = runtimeFixture({ keepAlive: POLICY }, commands => ({
+    ...commands,
+    prepareDispatch: async input => {
+      if (input.keepAlive === true) kept.add(input.dispatch)
+      return commands.prepareDispatch(input)
+    },
+    recordSend: async input =>
+      kept.has(input.dispatch)
+        ? { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'busy' } }
+        : commands.recordSend(input),
+  }))
+  try {
+    await settled(f, wireFor('3600'), WISH)
+    const stream = f.channel(f.admit.call)
+    const before = { starts: stream.starts, returns: stream.returns, closes: stream.closes }
+    f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
+    stream.push(answer('kept'))
+    await f.drive()
+    expect(kept.size).toBe(1)
+    expect({
+      starts: stream.starts - before.starts,
+      returns: stream.returns - before.returns,
+      closes: stream.closes - before.closes,
+    }).toEqual({ starts: 1, returns: 1, closes: 1 })
+  } finally {
+    await f.provider.quiesce()
+  }
+})
+
 it('takes the wake of a call back when its wish is let go, and leaves it where the wish is aimed anew', async () => {
   const f = runtimeFixture({ keepAlive: POLICY })
   try {

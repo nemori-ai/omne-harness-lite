@@ -15,6 +15,7 @@ import {
 import {
   MODEL_SEND,
   requestRepresentation,
+  type ExecutionRef,
   type LiveDevice,
   type MaterializeFailure,
   type MaterializedLiveTransport,
@@ -26,6 +27,7 @@ import {
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import { continuedField, ownPrefixOf, prepareContinuing } from '../cache/continued.ts'
+import { verdictOf } from '../commands/execution-write.ts'
 import { offerOf } from '../live/handshake.ts'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
 import { passWarmFirst } from './warm-first-entry.ts'
@@ -184,6 +186,21 @@ function transportRefusal(failure: MaterializeFailure): RefusalReason {
     },
   }
 }
+// As many tries as the reading side gives a write others keep outdating.
+const RECORD_TRIES = 8
+
+/** A record outdated by another write, of a request that may have left: what was refused before it left is decided again instead. */
+const outdatedAfterStart = <T>(
+  entry: Readonly<{ result: SendStart }>,
+  recorded: WriteResult<T>,
+): boolean =>
+  entry.result.kind !== 'refused' &&
+  recorded.kind === 'rejected' &&
+  verdictOf(recorded.failure) === 'outdated'
+
+const holds = (current: ExecutionRef | null, own: ExecutionRef): boolean =>
+  current?.instance === own.instance && current.generation === own.generation
+
 function operation(): ModelOperationId {
   const decoded = decodeModelOperationId(`mop_${randomBytes(16).toString('hex')}`)
   if ('ok' in decoded) return decoded.ok
@@ -532,13 +549,33 @@ export function createAttemptRunner<P>(
     }
     return { kind: 'complete', result: refused(decision.failure) }
   }
+  /** That a request may have left stays true whatever else was written: an outdated record of it is made again on the call as it is now. */
+  async function writeSendRecord(
+    attempt: SendAttempt<P>,
+    entry: Extract<Stage, { kind: 'record' }>,
+  ): Promise<WriteResult<RecordSend['expected']>> {
+    let recorded = await write(attempt, entry.write)
+    for (let tries = 1; tries < RECORD_TRIES && outdatedAfterStart(entry, recorded); tries += 1) {
+      const current = await commands.loadRecovery(attempt.input)
+      if ('failure' in current || !holds(current.ok.execution, attempt.input.execution))
+        return recorded
+      const { input } = entry.write
+      entry.write = {
+        ...entry.write,
+        input: { ...input, operation: operation(), expected: current.ok.state.revision },
+        confirmation: 'new',
+      }
+      recorded = await write(attempt, entry.write)
+    }
+    return recorded
+  }
   async function recordStarted(
     id: string,
     attempt: SendAttempt<P>,
     entry: Extract<Stage, { kind: 'record' }>,
   ): Promise<Completion> {
-    const { result: decision, write: original } = entry
-    const recorded = await write(attempt, original)
+    const { result: decision } = entry
+    const recorded = await writeSendRecord(attempt, entry)
     if (recorded.kind === 'rejected' && decision.kind === 'refused')
       return rejectedRefusal(id, attempt, decision, recorded.failure)
     if (recorded.kind !== 'confirmed')
@@ -617,7 +654,24 @@ export function createAttemptRunner<P>(
       result: stop(id, attempt, unavailable('model-send', 'transport-prepare-failed')),
     }
   }
+  /** A keep-alive is never taken up again: one that ends unknown stops its answer and gives back what it holds. */
+  async function letGo(id: string, attempt: SendAttempt<P>): Promise<void> {
+    attempts.delete(id)
+    const { stage, lifetime } = attempt
+    try {
+      if (stage.kind === 'record' && stage.result.kind === 'started')
+        await ownedFacts(stage.result.facts, lifetime, () => {})
+          [Symbol.asyncIterator]()
+          .return?.()
+      else await lifetime.close()
+    } catch {}
+  }
   async function perform(id: string, attempt: SendAttempt<P>): Promise<SendResult> {
+    const result = await advance(id, attempt)
+    if (result.kind === 'unknown' && attempt.input.keepAlive === true) await letGo(id, attempt)
+    return result
+  }
+  async function advance(id: string, attempt: SendAttempt<P>): Promise<SendResult> {
     try {
       if (attempt.stage.kind === 'acquire') {
         const result = await acquire(id, attempt)
