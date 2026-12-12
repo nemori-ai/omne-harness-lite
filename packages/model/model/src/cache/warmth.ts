@@ -40,7 +40,6 @@ export type WarmthPorts<P> = Readonly<{
 
 const READ_TRIES = 8
 
-/** What one keep-alive came to: another may follow, none follows, or ending it could not be written. */
 type Went = 'again' | 'stop' | Readonly<{ failure: ModelFailure }>
 
 const dispatchId = (): ReturnType<typeof decodeDispatchId> =>
@@ -122,10 +121,6 @@ export function createWarmth<P>(ports: WarmthPorts<P>) {
     }
     return false
   }
-  /**
-   * A keep-alive this execution cannot bring to its end it ends as lost itself. One that is not there, or is no longer
-   * this execution's to end, is left as it is: the execution that took the call over ends it.
-   */
   async function leave(
     execution: ExecutionRef,
     dispatch: DispatchId,

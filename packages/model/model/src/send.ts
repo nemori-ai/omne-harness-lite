@@ -9,7 +9,13 @@ import {
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import { SendLifetime } from './send/lifetime.ts'
-import { createAttemptRunner, refused, unavailable, type SendAttempt } from './send/attempt.ts'
+import {
+  createAttemptRunner,
+  letGo,
+  refused,
+  unavailable,
+  type SendAttempt,
+} from './send/attempt.ts'
 import type { ModelSendBoundaryOptions } from './send/types.ts'
 export { createWarmFirstGate } from './send/warm-first.ts'
 export type { WarmFirstGate, WarmFirstGateOptions } from './send/warm-first.ts'
@@ -118,6 +124,10 @@ export function createModelSendBoundary<P>(
       }
       attempt.busy = true
       const result = await perform(id, attempt)
+      if (result.kind === 'unknown' && input.keepAlive === true) {
+        attempts.delete(id)
+        await letGo(attempt)
+      }
       if (result.kind === 'not-started') attempt.device?.notOpened('unreachable')
       return result
     },

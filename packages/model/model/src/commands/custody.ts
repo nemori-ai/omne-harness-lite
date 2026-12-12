@@ -13,8 +13,15 @@ import type {
 } from '@omne-harness/model-contract'
 import type { ModelCommands } from '@omne-harness/model-contract/provider'
 import type { BoundCommandAccess } from './initial.ts'
-import { authFailure, missingReceipt, unresolved } from './judge.ts'
-import { bump, expireReads, originOf, releaseMaterial, type ModelCommandCore } from './state.ts'
+import { authFailure, dispatchOf, missingReceipt, unresolved } from './judge.ts'
+import {
+  bump,
+  expireReads,
+  loseKeepAlive,
+  originOf,
+  releaseMaterial,
+  type ModelCommandCore,
+} from './state.ts'
 import type { CallDocument, TenantDocuments } from './types.ts'
 import { digest, invalid } from './value.ts'
 import { compareInstants, parseInstant } from '@omne-harness/utc-instant'
@@ -118,14 +125,52 @@ function warmthWish<P>(
   )
 }
 
+function endKeepAlive<P>(
+  core: ModelCommandCore<P>,
+  input: Parameters<ModelCommands<P>['endKeepAlive']>[0],
+  bound: BoundCommandAccess<P> | undefined,
+): ReturnType<ModelCommands<P>['endKeepAlive']> {
+  const { instance, generation, dispatch: id } = input
+  return core.runWrite(input, () =>
+    core.write<void>({
+      input,
+      method: 'endKeepAlive',
+      fields: { instance, generation, dispatch: id },
+      check: call => core.execution(input, call, bound),
+      apply: draft => {
+        const call = draft.call
+        if (!call) return { failure: invalid('call', 'not-found') }
+        const dispatch = dispatchOf(call, id)
+        if ('kind' in dispatch) return { failure: dispatch }
+        if (dispatch.record.keepAlive !== true)
+          return { failure: invalid('dispatch', 'not-keep-alive') }
+        if (dispatch.record.terminal === null) {
+          loseKeepAlive(call, dispatch)
+          bump(call)
+        }
+        const { revision } = call.state
+        return { ok: { value: undefined, receipt: { kind: 'revision', revision } } }
+      },
+      replay: () => ({ ok: undefined }),
+    }),
+  )
+}
+
 export function custodyCommands<P>(
   core: ModelCommandCore<P>,
   bound?: BoundCommandAccess<P>,
 ): Pick<
   ModelCommands<P>,
-  'abandon' | 'advanceCleanup' | 'confirmAccount' | 'loadOrigin' | 'keepWarm' | 'releaseWarmth'
+  | 'abandon'
+  | 'advanceCleanup'
+  | 'confirmAccount'
+  | 'loadOrigin'
+  | 'keepWarm'
+  | 'releaseWarmth'
+  | 'endKeepAlive'
 > {
   return {
+    endKeepAlive: input => endKeepAlive(core, input, bound),
     keepWarm: input =>
       parseInstant(input.until).ok
         ? warmthWish(core, input, 'keepWarm', { until: input.until }, { until: input.until })
