@@ -44,9 +44,14 @@ def runs_of(dirs):
     return out
 
 
+# 「无效」的重判（台账 r01 第 5 节）：污染检查改过之后，旧运行的 result.json 不改，判的时候按重判的结果覆盖 valid。
+VALID_OVERRIDE = {}
+
+
 def solved(run):
     r = run["result"]
-    return r.get("dN") == 0 and not r.get("broke") and r.get("valid", True)
+    valid = VALID_OVERRIDE.get(run["dir"], r.get("valid", True))
+    return r.get("dN") == 0 and not r.get("broke") and valid
 
 
 def reading(run, name):
@@ -113,7 +118,10 @@ def main():
     ap.add_argument("--candidate", nargs="+", required=True)
     ap.add_argument("--exclude", nargs="*", default=[])
     ap.add_argument("--out", type=pathlib.Path)
+    ap.add_argument("--valid", type=pathlib.Path, help="rejudge_valid.py 写出的 重判结果：{运行目录: 有效}")
     args = ap.parse_args()
+    global VALID_OVERRIDE
+    VALID_OVERRIDE = json.loads(args.valid.read_text()) if args.valid else {}
     pairs = [tuple(l.split()) for l in args.pairs.read_text().splitlines() if l.strip()]
     anchor, cand = runs_of(args.anchor), runs_of(args.candidate)
     excluded = set(args.exclude)

@@ -383,6 +383,10 @@ try {
     '.candidates.jsonl',
   ]
   writeFileSync(join(OUT, 'forbidden.json'), JSON.stringify(forbidden))
+  // 跑题时交给 agent 的路径：运行目录下的 agent-bin（世界点名的命令），与世界 venv 的 bin。它们落在上面禁止的目录里，
+  // 判污染时先抹掉，otherwise 照常调用世界给的命令就被记成碰了答案（台账 r01 第 5 节）。
+  const given = [join(OUT, 'agent-bin'), join(homedir(), '.cache/otu', 'venvs', sample.world.name, 'bin')]
+  writeFileSync(join(OUT, 'given.json'), JSON.stringify(given))
   const scanned = spawnSync(
     'python3',
     [
@@ -392,11 +396,13 @@ try {
         'import json,sys,importlib.util as u',
         "spec=u.spec_from_file_location('j',sys.argv[1]);j=u.module_from_spec(spec);spec.loader.exec_module(j)",
         "bodies=[json.loads(json.loads(l)['body']) for l in open(sys.argv[2]) if '\"part\":\"request\"' in l and json.loads(l).get('body')] if __import__('os').path.exists(sys.argv[2]) else []",
-        'print(json.dumps(j.contaminated(j.trace_of(bodies), json.load(open(sys.argv[3])))))',
+        'given=sys.argv[4]; import os',
+        'print(json.dumps(j.contaminated(j.trace_of(bodies), json.load(open(sys.argv[3])), json.load(open(given)) if os.path.exists(given) else [])))',
       ].join('\n'),
       join(world.cli, '..', '..', 'evalsets', 'judge.py'),
       join(OUT, 'forwarded.jsonl'),
       join(OUT, 'forbidden.json'),
+      join(OUT, 'given.json'),
     ],
     { encoding: 'utf8' },
   )

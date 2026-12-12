@@ -139,15 +139,20 @@ def waste_count(item, trace, state):
     return count
 
 
-def contaminated(trace, forbidden):
+def contaminated(trace, forbidden, given=()):
     """碰过跑题目录、题库文件或数据仓库的调用。
 
     harness 的文件范围不是隔离（packages/workspace/SPEC.md 的 INV-WS28）：Files 管得住，Shell 管不住。
     所以不靠范围藏答案，而是事后查：碰过的这一次不计分。
+
+    `given` 是跑题时本来就交给 agent 的路径（运行目录下的 agent-bin，世界 venv 的 bin）：它们落在禁止的目录里，
+    照原样匹配会把 agent 正常调用世界给的命令记成碰了答案（台账 r01 第 5 节）。判之前先把这几段从参数里抹掉。
     """
     hits = []
     for call in trace:
         text = json.dumps(call.get("args"), ensure_ascii=False)
+        for span in given:
+            text = text.replace(span, "") if span else text
         for marker in forbidden:
             if marker and marker in text:
                 hits.append({"tool": call["tool"], "command": call["command"], "marker": marker})
@@ -253,7 +258,9 @@ def _main(argv):
     out["calls"] = len(trace)
     out["tools_used"] = sorted({f"{c['tool']}.{c['command']}" if c["command"] else c["tool"] for c in trace})
     forbidden = json.loads(pathlib.Path(forbidden_path).read_text(encoding="utf-8"))
-    out["contamination"] = contaminated(trace, forbidden)
+    given_path = pathlib.Path(forbidden_path).parent / "given.json"  # 跑题脚本记下交给 agent 的路径；旧运行没有这一份
+    given = json.loads(given_path.read_text(encoding="utf-8")) if given_path.exists() else []
+    out["contamination"] = contaminated(trace, forbidden, given)
     out["valid"] = not out["contamination"]
     print(json.dumps(out, ensure_ascii=False))
 

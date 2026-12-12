@@ -65,7 +65,9 @@ def main():
     ap.add_argument("--candidate", nargs="+", required=True)
     ap.add_argument("--split", default="tuning")
     ap.add_argument("--out", type=pathlib.Path)
+    ap.add_argument("--valid", type=pathlib.Path, help="rejudge_valid.py 写出的 重判结果：{运行目录: 有效}")
     args = ap.parse_args()
+    T3.VALID_OVERRIDE = json.loads(args.valid.read_text()) if args.valid else {}
     samples = {json.loads(l)["id"]: json.loads(l) for l in args.samples.read_text(encoding="utf-8").splitlines() if l.strip()}
     anchor, cand = T3.runs_of(args.anchor), T3.runs_of(args.candidate)
     models = sorted({m for m, _ in anchor} & {m for m, _ in cand})
