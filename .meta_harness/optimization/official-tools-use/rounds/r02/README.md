@@ -38,9 +38,30 @@ python3 -I $T/judge_r02.py --samples <样本.jsonl> --exam <课题目录>/rounds
 
 | 读数 | 值 | 怎样得到 |
 | --- | --- | --- |
-| 两遍结果一致的题 | 待填 | 同一题两遍都做成或都没做成的比例 |
-| 每次运行 | 中位数 468 秒、26 次模型请求 | 两遍的全部运行 |
-| 每次运行的花费 | $0.0355 | 上游的生成记录（`costs.py`），与 r01 登记的 $0.035 一致 |
+| **两遍结果一致的题** | **69.8%**（43 题里 30 题），13 题两遍不一致 | 同一题两遍都做成、或都没做成 |
+| 每次运行 | 中位数 460 秒、26 次模型请求 | 两遍的全部运行 |
+| 每次运行的花费 | 中位数 $0.044、均值 **$0.0555** | 上游的生成记录（`costs.py`），49 次运行 |
+
+**两遍不一致的近三成就是噪声底**：一轮爬山每支每题跑 3 遍，把它压到约 1/√3；候选要被判成「更好」，提升得明显大过这个底。
+预先登记第 4 节的 ε = 0.05 与这个底是相称的。
+
+**每次运行比 r01 贵 52%**（$0.0555 对 $0.0366，都是 DeepSeek 实测）：r02 的考卷按覆盖格选，题更长。
+[预先登记第 8 节](../../prereg/r02.md#8-花费)按 r01 的单价估的数要按这个重算：一轮爬山约 **$58**（原估 $37）。
+
+**预试跑到哪了**：两遍各跑完 43 题（考卷 174 题）就交出。上面的读数是这 43 题上的；接着跑会让区间更窄，不会改变结论的量级。
+要接着跑，用同样的两条命令，已有 `result.json` 的会跳过：
+
+```sh
+cd <主检出>/tmp/official-tools-use
+T=<课题目录>/bench/run
+STUB_PORT=18774 SAMPLE_FLAGS="--answer-asks" zsh $T/discover.sh r02-pilot/samples.jsonl r02-pilot/pairs.txt r02-pilot/anchor-1 2
+STUB_PORT=18775 SAMPLE_FLAGS="--answer-asks" zsh $T/discover.sh r02-pilot/samples-b.jsonl r02-pilot/pairs.txt r02-pilot/anchor-2 2
+python3 -I $T/rejudge_valid.py --samples r02-pilot/samples.jsonl --runs r02-pilot/anchor-1 r02-pilot/anchor-2 --map r02-pilot/valid-map.json
+python3 -I $T/pilot_stats.py --samples r02-pilot/samples.jsonl --exam <课题目录>/rounds/r02/exam \
+  --runs r02-pilot/anchor-1 r02-pilot/anchor-2 --valid r02-pilot/valid-map.json
+```
+
+**预试不挡爬山**：它答的三个问题（数据起得来、量具不错判、噪声底多高）都已经有答案。爬山照[上面「怎样跑一轮」](#怎样跑一轮)开跑即可。
 
 **暴露出来的三处缺陷**，都已修好并记进[台账第 5 节](../r01-v1/README.md#5-量具与数据的修正这一轮里发现的)：
 
