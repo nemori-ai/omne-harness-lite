@@ -8,7 +8,8 @@ import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { deploy, reportsOf, scriptFor, stopped } from './deploy.mjs'
+import { deploy, exclusiveWorld, reportsOf, scriptFor, stopped } from './deploy.mjs'
+import { exclusive } from './world-lock.mjs'
 import {
   freePort,
   moveToSite,
@@ -90,6 +91,8 @@ const dep = await deploy(OUT, {
   residentMcp: crowd,
   worldName: sample.world.name,
 })
+// 等锁的时间不算进这次运行；变体与载体种子相同，按载体锁
+const release = exclusiveWorld(sample.world.name) ? await exclusive(sample.variant?.base ?? sample.id) : () => {}
 const started = Date.now()
 // agent 在工作目录里起的服务（运维家族的 stackctl）跑完要停：端口是按样本定的，留着的进程会让下一次跑同一条样本起不来
 let stopWorld = () => {}
@@ -461,5 +464,6 @@ try {
   console.log(JSON.stringify(result))
 } finally {
   stopWorld()
+  release()
   await dep.down()
 }
