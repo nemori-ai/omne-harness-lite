@@ -220,6 +220,21 @@ def as_candidate(sample):
             "subdomain": cat["subdomain"], "d0": sample.get("d0", sample.get("structural_difficulty"))}
 
 
+# 样本里不对应任何一列的字段，都是跑它要的（旋钮的说明、要注入的故障、要预置的日程……）。不收进来，数据仓库里的变体
+# 就只是换了交代的载体（第二、三版就是这样，台账 r01 第 5 节）。不抄一份字段清单：抄过两次，新旋钮一来就漏
+COLUMNS = {"id", "family", "group", "language", "split", "difficulty", "difficulty_test_group", "structural_difficulty",
+           "user_category", "scenario_category", "world", "request", "user_scenario", "communicate", "oracle", "dag",
+           "variant", "runtime", "labels", "labels_status", "qa_labels", "need", "need_qa", "need_cells", "gold",
+           "gold_status", "provenance", "replay", "cells"}
+# 候选样本里有、但在记录里换了名字或并进别的列的字段
+MAPPED = {"source", "domain", "subdomain", "construction", "d0", "params"}
+
+
+def runtime_of(sample):
+    got = {k: v for k, v in sample.items() if k not in COLUMNS and k not in MAPPED and v is not None}
+    return got or None
+
+
 def build_record(sample, inputs, selected_on):
     sample = as_candidate(sample)
     labels, qa, labels_status, labeled_on, gold, gold_status = resolve(sample, inputs)
@@ -246,6 +261,7 @@ def build_record(sample, inputs, selected_on):
         "oracle": sample.get("oracle"),
         "dag": [{"id": str(m["id"]), "cost": float(m["cost"])} for m in sample.get("dag") or []],
         "variant": sample.get("variant"),
+        "runtime": runtime_of(sample),
         "labels": labels,
         "labels_status": labels_status,
         "qa_labels": qa,
@@ -476,7 +492,7 @@ def dedicated_record(sample, verdict, candidates, verdicts):
         "request": sample.get("request"), "user_scenario": sample.get("user_scenario"), "communicate": None,
         "oracle": sample.get("oracle"),
         "dag": [{"id": str(m["id"]), "cost": float(m["cost"])} for m in verdict.get("dag") or []],
-        "variant": None, "labels": None, "labels_status": "not-applicable", "qa_labels": None,
+        "variant": None, "runtime": runtime_of(sample), "labels": None, "labels_status": "not-applicable", "qa_labels": None,
         "need": sample.get("need"), "need_qa": None, "need_cells": sample.get("cells"),  # 专属集的格由构造写定，不经标注
         "gold": sample.get("gold"), "gold_status": "generated",
         "provenance": {
@@ -594,6 +610,8 @@ FEATURES = """  features:
     - name: cost
       dtype: float64
   - name: variant
+    dtype: json
+  - name: runtime
     dtype: json
   - name: labels
     dtype: json

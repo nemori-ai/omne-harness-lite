@@ -63,6 +63,7 @@ const listed = readFileSync(opt.samples, 'utf8')
   .split('\n')
   .filter(Boolean)
   .map(l => JSON.parse(l))
+  .map(s => (s.runtime ? { ...s, ...s.runtime } : s)) // 数据仓库的行把旋钮的运行时字段收在 runtime 里
   .find(s => s.id === opt.id)
 if (listed === undefined) throw new Error(`no sample ${opt.id}`)
 // web_docs 的变体：先定下这次站点的端口，交代与金标准里的 {WEB} 换成它，再把金标准变成模型脚本（覆盖规格 6a）。
