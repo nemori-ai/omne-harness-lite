@@ -13,7 +13,7 @@
           "owner": "@omne-harness/pi-ai-anthropic",
           "name": "anthropic/claude-haiku-5.5",
           "revision": "6",
-          "digest": "a23041ff6d91ade6a3162d993053a1bb1987cf5bc567783d0ad6d494f5379cb6"
+          "digest": "a4c3c9705de476aba9841079653cbf8b2bf5d0added5c62c43ebcaecc4ccda91"
         },
         "provider": "openrouter",
         "model": "anthropic/claude-haiku-5.5",
@@ -134,7 +134,7 @@
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-haiku-5.5#representation",
       "revision": "6",
-      "digest": "a23041ff6d91ade6a3162d993053a1bb1987cf5bc567783d0ad6d494f5379cb6"
+      "digest": "a4c3c9705de476aba9841079653cbf8b2bf5d0added5c62c43ebcaecc4ccda91"
     },
     "parameterAdoptions": [
       {
@@ -142,7 +142,7 @@
           "owner": "@omne-harness/pi-ai-anthropic",
           "name": "anthropic/claude-haiku-5.5",
           "revision": "6",
-          "digest": "a23041ff6d91ade6a3162d993053a1bb1987cf5bc567783d0ad6d494f5379cb6"
+          "digest": "a4c3c9705de476aba9841079653cbf8b2bf5d0added5c62c43ebcaecc4ccda91"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -167,7 +167,7 @@
           "owner": "@omne-harness/pi-ai-anthropic",
           "name": "anthropic/claude-haiku-5.5",
           "revision": "6",
-          "digest": "a23041ff6d91ade6a3162d993053a1bb1987cf5bc567783d0ad6d494f5379cb6"
+          "digest": "a4c3c9705de476aba9841079653cbf8b2bf5d0added5c62c43ebcaecc4ccda91"
         },
         "applied": {
           "kind": "reasoning-effort",

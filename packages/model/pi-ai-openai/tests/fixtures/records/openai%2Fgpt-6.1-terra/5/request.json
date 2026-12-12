@@ -13,7 +13,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.1-terra",
           "revision": "5",
-          "digest": "e42cfb6f659dce4b6acde6dd4b03e81aaaeb9dfd984b269c8ba515d5bc8ddb83"
+          "digest": "c2a80022264e39da6fcfd39f8e54cb66fe1ad4687ca2284095b4d91d27e725b7"
         },
         "provider": "openrouter",
         "model": "openai/gpt-6.1-terra",
@@ -134,7 +134,7 @@
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.1-terra#representation",
       "revision": "5",
-      "digest": "e42cfb6f659dce4b6acde6dd4b03e81aaaeb9dfd984b269c8ba515d5bc8ddb83"
+      "digest": "c2a80022264e39da6fcfd39f8e54cb66fe1ad4687ca2284095b4d91d27e725b7"
     },
     "parameterAdoptions": [
       {
@@ -142,7 +142,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.1-terra",
           "revision": "5",
-          "digest": "e42cfb6f659dce4b6acde6dd4b03e81aaaeb9dfd984b269c8ba515d5bc8ddb83"
+          "digest": "c2a80022264e39da6fcfd39f8e54cb66fe1ad4687ca2284095b4d91d27e725b7"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -167,7 +167,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.1-terra",
           "revision": "5",
-          "digest": "e42cfb6f659dce4b6acde6dd4b03e81aaaeb9dfd984b269c8ba515d5bc8ddb83"
+          "digest": "c2a80022264e39da6fcfd39f8e54cb66fe1ad4687ca2284095b4d91d27e725b7"
         },
         "applied": {
           "kind": "reasoning-effort",

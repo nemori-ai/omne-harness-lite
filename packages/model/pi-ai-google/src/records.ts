@@ -141,6 +141,7 @@ function record(route: Route): GoogleRecord {
       },
       limits: [
         { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } },
+        { metric: 'image-count', provided: '3600', upstream: { kind: 'finite', amount: '3600' } },
         ...(route.body === undefined
           ? []
           : [
@@ -151,7 +152,7 @@ function record(route: Route): GoogleRecord {
               },
             ]),
       ],
-      evidence: `Limits from the fixed ${route.upstream} endpoint directory observed 2026-12-04: a 1048576-token context and a ${route.output}-token max completion, not filled to measure. A PNG cost about the same at every size measured from 28×28 to 2048×2048, at most ${route.image} tokens (image-*). The 4 MiB image limit is imposed by the adapter.${route.body === undefined ? '' : ` ${route.body.evidence}`}`,
+      evidence: `Limits from the fixed ${route.upstream} endpoint directory observed 2026-12-04: a 1048576-token context and a ${route.output}-token max completion, not filled to measure. A PNG cost about the same at every size measured from 28×28 to 2048×2048, at most ${route.image} tokens (image-*). The 4 MiB image limit is imposed by the adapter. The Gemini image understanding guide (https://ai.google.dev/gemini-api/docs/image-understanding), observed 2026-12-12: at most 3,600 image files per request; not measured through OpenRouter.${route.body === undefined ? '' : ` ${route.body.evidence}`}`,
     },
     rules: {
       reasoning: 'gemini-signature/1',

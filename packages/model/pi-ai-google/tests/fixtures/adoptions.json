@@ -1,6 +1,6 @@
 [
-  {"name":"google/gemini-4-argon","revision":"4","digest":"d3a680439843c03e18407bd588894a17c942c5569083347470799026a36938b5"},
-  {"name":"google/gemini-4-carbon","revision":"4","digest":"876a2f6d7a00a5c01e1a2f0db1266819fe0054389d7ce668eeb1c155f7f9700f"},
-  {"name":"google/gemini-4-hydrogen","revision":"4","digest":"a3dbe70bf205e70ed822261cb6fa2048adff6ca0c544c39e569317507ade2523"},
-  {"name":"google/gemini-4-neon","revision":"4","digest":"5c2af838ef73900c0ae9aaf2a33a1e02f5941d11d6d01c8bad9a23d48e90f508"}
+  {"name":"google/gemini-4-argon","revision":"4","digest":"6e4801e24cb8d5c8e5d7b43d852c78d69dc9b1d5c641abd53303bef5439a3a5a"},
+  {"name":"google/gemini-4-carbon","revision":"4","digest":"074df76d12cbc656a4776319e479361604b2f0e0922e39203219c43505db3a3a"},
+  {"name":"google/gemini-4-hydrogen","revision":"4","digest":"9eefb0da8e07f50705c7c0d264c20df48bda63af0a1e4636a1030afdc7358e75"},
+  {"name":"google/gemini-4-neon","revision":"4","digest":"9e1c668dbf46abf9246ae5b78484ca3630bcc9ea5eac8486fbf7ad5ec8f0158e"}
 ]

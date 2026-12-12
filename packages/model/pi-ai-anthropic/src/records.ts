@@ -99,9 +99,12 @@ const COMMON = {
       input: { provided: '872000', upstream: { kind: 'unknown' } },
       output: { provided: '128000', upstream: { kind: 'finite', amount: '128000' } },
     },
-    limits: [{ metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } }],
+    limits: [
+      { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } },
+      { metric: 'image-count', provided: '600', upstream: { kind: 'finite', amount: '600' } },
+    ],
     evidence:
-      'Anthropic models overview (https://platform.claude.com/docs/en/about-claude/models/overview) and model pages (https://platform.claude.com/docs/en/models/<model>/overview) observed 2026-11-03: a 1M-token context window and a 128K-token max output on the synchronous Messages API for every model of these records. OpenRouter endpoint metadata (https://openrouter.ai/api/v1/models/<route>/endpoints) observed 2026-11-03 for the Anthropic endpoint agrees: a 1000000-token context and a 128000-token max completion, with no max prompt; the same endpoint metadata for claude-fable-5.2, observed 2026-11-18, gives the same two values. No upstream input limit is published; the 872000-token input limit reserves the whole output ceiling. The 4194304-byte image limit and the stop sequence limits are the offering of this project.',
+      'The Claude vision guide (https://platform.claude.com/docs/en/build-with-claude/vision), observed 2026-12-12: up to 600 images in one API request for these models, whose window is 1M tokens; not measured through OpenRouter. Anthropic models overview (https://platform.claude.com/docs/en/about-claude/models/overview) and model pages (https://platform.claude.com/docs/en/models/<model>/overview) observed 2026-11-03: a 1M-token context window and a 128K-token max output on the synchronous Messages API for every model of these records. OpenRouter endpoint metadata (https://openrouter.ai/api/v1/models/<route>/endpoints) observed 2026-11-03 for the Anthropic endpoint agrees: a 1000000-token context and a 128000-token max completion, with no max prompt; the same endpoint metadata for claude-fable-5.2, observed 2026-11-18, gives the same two values. No upstream input limit is published; the 872000-token input limit reserves the whole output ceiling. The 4194304-byte image limit and the stop sequence limits are the offering of this project.',
   },
   meter: {
     representation: 'anthropic-visible-json/1',

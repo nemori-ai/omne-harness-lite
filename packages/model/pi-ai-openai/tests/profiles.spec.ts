@@ -66,6 +66,7 @@ describe('officialOpenAiProfiles', () => {
         },
         limits: [
           unknown('image-bytes', '4194304'),
+          { metric: 'image-count', provided: '1500', upstream: finite('1500') },
           ...(voice
             ? [unknown('voice-bytes', '37748736'), unknown('voice-duration-ms', '1200000')]
             : []),

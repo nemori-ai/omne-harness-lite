@@ -157,7 +157,10 @@ describe('the migrated models', () => {
         input: ['text', 'image'],
         output: ['text'],
         context: { window: finite('1050000'), input: finite('922000'), output: finite('128000') },
-        limits: [{ metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } }],
+        limits: [
+          { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } },
+          { metric: 'image-count', provided: '1500', upstream: { kind: 'finite', amount: '1500' } },
+        ],
         evidence: '',
       })
       expect(record?.profile.evidence, name).toContain(
@@ -188,6 +191,11 @@ describe('the migrated models', () => {
 
   it('keeps the sealed capabilities: text and image in (and speech on GPT-6.3), text out, 922000 input, 128000 output', () => {
     const image = { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } }
+    const count = {
+      metric: 'image-count',
+      provided: '1500',
+      upstream: { kind: 'finite', amount: '1500' },
+    }
     const speech = [
       { metric: 'voice-bytes', provided: '37748736', upstream: { kind: 'unknown' } },
       { metric: 'voice-duration-ms', provided: '1200000', upstream: { kind: 'unknown' } },
@@ -199,7 +207,7 @@ describe('the migrated models', () => {
       expect(record.profile.context.input?.provided).toBe('922000')
       expect(record.profile.context.output.provided).toBe('128000')
       expect(record.profile.context.window.provided).toBe('1050000')
-      expect(record.profile.limits).toEqual(voice ? [image, ...speech] : [image])
+      expect(record.profile.limits).toEqual(voice ? [image, count, ...speech] : [image, count])
     }
   })
 })

@@ -51,9 +51,12 @@ const ENDPOINT_PROFILE = {
     input: { provided: '922000', upstream: { kind: 'finite', amount: '922000' } },
     output: { provided: '128000', upstream: { kind: 'finite', amount: '128000' } },
   },
-  limits: [{ metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } }],
+  limits: [
+    { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } },
+    { metric: 'image-count', provided: '1500', upstream: { kind: 'finite', amount: '1500' } },
+  ],
   evidence:
-    'OpenRouter endpoint metadata observed 2026-09-28 for the selected OpenAI endpoint: a 1050000-token shared window, a 922000-token max prompt and a 128000-token max completion. The 4194304-byte image limit is the offering of this project; no upstream per-image byte limit is established.',
+    'OpenRouter endpoint metadata observed 2026-09-28 for the selected OpenAI endpoint: a 1050000-token shared window, a 922000-token max prompt and a 128000-token max completion. The 4194304-byte image limit is the offering of this project; no upstream per-image byte limit is established. The OpenAI images and vision guide (https://developers.openai.com/api/docs/guides/images-vision), observed 2026-12-12: up to 1,500 images per request; not measured through OpenRouter.',
 } as const
 
 const CHAT = {
