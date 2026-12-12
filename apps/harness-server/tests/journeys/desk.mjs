@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { TREE } from './lib.mjs'
+import { saveSound, tapeSound } from './sound.mjs'
 
 const playwright = await import(join(TREE, 'apps/desktop/node_modules/@playwright/test/index.mjs'))
 const launchKit = await import(join(TREE, 'apps/desktop/scripts/launch.ts'))
@@ -42,6 +43,23 @@ export async function openDesk(d, name = 'desk', extraEnv = {}) {
   if (page === undefined) throw new Error(`no page window: ${app.windows().map(w => w.url())}`)
   const errors = []
   page.on('pageerror', failure => errors.push(String(failure)))
+  // A film has the sound of the call on it: the page tapes it, and the tracks are written beside the picture
+  // before the app closes, whichever way a journey closes it. It ends where the window was, held long enough to read.
+  let kept = film === undefined
+  const keep = async () => {
+    if (kept) return
+    kept = true
+    await page.waitForTimeout(4000).catch(() => undefined)
+    await saveSound(page, film).catch(() => undefined)
+  }
+  if (film !== undefined) {
+    await tapeSound(page)
+    const leave = app.close.bind(app)
+    app.close = async () => {
+      await keep()
+      return leave()
+    }
+  }
   let shots = 0
   return {
     app,
@@ -66,8 +84,7 @@ export async function openDesk(d, name = 'desk', extraEnv = {}) {
       return done.status
     },
     close: async () => {
-      // A recording ends where the window was: hold on the last state long enough to read it.
-      if (film !== undefined) await page.waitForTimeout(4000).catch(() => undefined)
+      await keep()
       return closeApplication(app, launcher, main, () =>
         d.step(`桌面进程 ${String(main.pid)} 的退出没有确认`),
       )
