@@ -43,8 +43,20 @@ const VIDEO = {
   bytes: '1000',
   digest: 'f'.repeat(64),
 }
-const FRAME = { ...VIDEO, key: 'frame-1', mediaType: 'image/jpeg', bytes: '4', digest: 'a'.repeat(64) }
-const SOUND = { ...VIDEO, key: 'sound-1', mediaType: 'audio/wav', bytes: '4', digest: 'b'.repeat(64) }
+const FRAME = {
+  ...VIDEO,
+  key: 'frame-1',
+  mediaType: 'image/jpeg',
+  bytes: '4',
+  digest: 'a'.repeat(64),
+}
+const SOUND = {
+  ...VIDEO,
+  key: 'sound-1',
+  mediaType: 'audio/wav',
+  bytes: '4',
+  digest: 'b'.repeat(64),
+}
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xd9])
 
 const videoBlock = (id: string, ref: ContentReference = VIDEO): unknown => ({
@@ -89,7 +101,11 @@ const WATCHING = responsesRecord({
   },
 })
 const BLIND = responsesRecord({
-  wire: { ...responsesRecord().wire, image: { mediaTypes: ['image/png', 'image/jpeg'] }, voice: { mediaTypes: ['audio/wav'] } },
+  wire: {
+    ...responsesRecord().wire,
+    image: { mediaTypes: ['image/png', 'image/jpeg'] },
+    voice: { mediaTypes: ['audio/wav'] },
+  },
 })
 const TOOLS = [tool('Video'), tool('lookup')]
 
@@ -189,15 +205,19 @@ describe('encode: a video by reference', () => {
       expect(outcome).toMatchObject({
         failure: { kind: 'unsupported', field: '/messages/0/blocks/0' },
       })
-    expect(bodyOf(encodeWith([message('u1', 'user', [textBlock('t1', 'hi')])], { record: blind })).tools)
-      .toEqual([
-        expect.objectContaining({ type: 'function', name: 'Video' }),
-        expect.objectContaining({ type: 'function', name: 'lookup' }),
-      ])
+    expect(
+      bodyOf(encodeWith([message('u1', 'user', [textBlock('t1', 'hi')])], { record: blind })).tools,
+    ).toEqual([
+      expect.objectContaining({ type: 'function', name: 'Video' }),
+      expect.objectContaining({ type: 'function', name: 'lookup' }),
+    ])
   })
 
   it('is never read: gathering media skips it, and reads the frames and sound around it', async () => {
-    const request = fixedRequest(WATCHING, { messages: answered(READ, textBlock('h', READ_HEADER), frameBlock('f1'), soundBlock('a1')), tools: TOOLS })
+    const request = fixedRequest(WATCHING, {
+      messages: answered(READ, textBlock('h', READ_HEADER), frameBlock('f1'), soundBlock('a1')),
+      tools: TOOLS,
+    })
     const reads: ContentReference[] = []
     const gathered = await gatherMedia({
       request,
@@ -224,7 +244,9 @@ describe('encode: a video by reference', () => {
 
 describe('encode: a call of the reader and its result', () => {
   it('a read goes as a native read call with an id made from the call, its result as frames and sound', () => {
-    const outcome = encodeWith(answered(READ, textBlock('h', READ_HEADER), frameBlock('f1'), soundBlock('a1')))
+    const outcome = encodeWith(
+      answered(READ, textBlock('h', READ_HEADER), frameBlock('f1'), soundBlock('a1')),
+    )
     const videoId = firstPart(outcome)['video_id']
     expect(input(outcome).slice(1)).toEqual([
       {
@@ -282,6 +304,33 @@ describe('encode: a call of the reader and its result', () => {
     })
   })
 
+  it('the words of a read are cut to the 2000 characters the interface takes', () => {
+    const long = '读'.repeat(2500)
+    const output = input(encodeWith(answered(READ, textBlock('h', long)))).at(-1)?.['output']
+    expect(typeof output === 'string' ? Array.from(output).length : null).toBe(2000)
+    expect(typeof output === 'string' && output.endsWith('读…')).toBe(true)
+  })
+
+  it('a read keeps its frames and sound when the request put a reference line after each of them', () => {
+    const line = (id: string) => textBlock(id, 'Content reference of the image above: {}')
+    const items = input(
+      encodeWith(
+        answered(
+          READ,
+          textBlock('h', READ_HEADER),
+          frameBlock('f1'),
+          line('n1'),
+          soundBlock('a1'),
+          line('n2'),
+        ),
+      ),
+    )
+    expect(items.at(-1)).toMatchObject({
+      type: 'video_read_call_output',
+      output: { frames: [{ timestamp_seconds: 1 }], audio: { start_seconds: 1 } },
+    })
+  })
+
   it('a metadata call that could not be read goes as a plain call and its words, which the interface takes', () => {
     const items = input(encodeWith(answered(METADATA, textBlock('h', WORDS))))
     expect(items.slice(1)).toEqual([
@@ -298,21 +347,24 @@ describe('encode: a call of the reader and its result', () => {
   it('a call of the reader whose arguments are not a read, and any call of another tool, go as plain calls', () => {
     const messages = [
       asked,
-      message('a1', 'assistant', [callBlock('c1', 'call-1', 'Video'), callBlock('c2', 'call-2', 'lookup')]),
+      message('a1', 'assistant', [
+        callBlock('c1', 'call-1', 'Video'),
+        callBlock('c2', 'call-2', 'lookup'),
+      ]),
       message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h1', 'bad arguments')]),
       message('r2', 'tool', [resultBlock('x2', 'call-2'), textBlock('h2', 'found')]),
     ]
-    expect(input(encodeWith(messages)).slice(1).map(item => item['type'])).toEqual([
-      'function_call',
-      'function_call',
-      'function_call_output',
-      'function_call_output',
-    ])
+    expect(
+      input(encodeWith(messages))
+        .slice(1)
+        .map(item => item['type']),
+    ).toEqual(['function_call', 'function_call', 'function_call_output', 'function_call_output'])
   })
 
   it('frames do not go in the user message that carries the images of other results', () => {
-    const types = input(encodeWith(answered(READ, textBlock('h', READ_HEADER), frameBlock('f1'), soundBlock('a1'))))
-      .map(item => item['type'] ?? item['role'])
+    const types = input(
+      encodeWith(answered(READ, textBlock('h', READ_HEADER), frameBlock('f1'), soundBlock('a1'))),
+    ).map(item => item['type'] ?? item['role'])
     expect(types).toEqual(['message', 'video_read_call', 'video_read_call_output'])
   })
 
@@ -361,9 +413,14 @@ describe('encode: a reply that carries its video call back', () => {
   it('puts the item back as the upstream wrote it, after its reasoning', () => {
     const messages = [
       asked,
-      message('a1', 'assistant', [call('c1', 'call-1', READ), stateBlock('s1', sealItems(entries))], {
-        replay: { scope: SCOPE, format: ITEMS_FORMAT, at: [1] },
-      }),
+      message(
+        'a1',
+        'assistant',
+        [call('c1', 'call-1', READ), stateBlock('s1', sealItems(entries))],
+        {
+          replay: { scope: SCOPE, format: ITEMS_FORMAT, at: [1] },
+        },
+      ),
       message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h', WORDS)]),
     ]
     expect(input(encodeWith(messages)).slice(1, 3)).toEqual([
@@ -423,7 +480,12 @@ describe('decode: a call of the native reader', () => {
   it('becomes a call of the reader tool, its arguments the read of the video the id was made from', () => {
     const run = decode([
       stream.created,
-      stream.added(0, { type: 'video_read_call', id: 'vrc_up', call_id: 'call_9', status: 'in_progress' }),
+      stream.added(0, {
+        type: 'video_read_call',
+        id: 'vrc_up',
+        call_id: 'call_9',
+        status: 'in_progress',
+      }),
       stream.done(0, readItem(videoIdSent())),
     ])
     expect(run.fault).toBeNull()
@@ -452,7 +514,13 @@ describe('decode: a call of the native reader', () => {
     const run = decode([
       stream.created,
       stream.added(0, { type: 'video_metadata_call', id: 'vmc_up', call_id: 'call_8' }),
-      stream.done(0, { type: 'video_metadata_call', id: 'vmc_up', call_id: 'call_8', execution: 'client', video_id: videoIdSent() }),
+      stream.done(0, {
+        type: 'video_metadata_call',
+        id: 'vmc_up',
+        call_id: 'call_8',
+        execution: 'client',
+        video_id: videoIdSent(),
+      }),
     ])
     expect(sealedOf(run)).toEqual([
       expect.objectContaining({ name: 'Video', arguments: videoReadArguments(METADATA) }),
@@ -474,7 +542,10 @@ describe('decode: a call of the native reader', () => {
             { key: 'command', value: { kind: 'string', value: 'read' } },
             {
               key: 'params',
-              value: { kind: 'object', entries: [{ key: 'video_id', value: { kind: 'string', value: 'unknown' } }] },
+              value: {
+                kind: 'object',
+                entries: [{ key: 'video_id', value: { kind: 'string', value: 'unknown' } }],
+              },
             },
           ],
         },
@@ -491,7 +562,10 @@ describe('decode: a call of the native reader', () => {
     ])
     const state = sealedOf(run).find(block => block.kind === 'reasoning_state')
     if (state?.kind !== 'reasoning_state') throw new Error('no reasoning state')
-    expect(readItems(state.payload)?.map(entry => entry.type)).toEqual(['reasoning', 'video_read_call'])
+    expect(readItems(state.payload)?.map(entry => entry.type)).toEqual([
+      'reasoning',
+      'video_read_call',
+    ])
   })
 
   it('is refused as out of place when no reader is bound', () => {
@@ -511,7 +585,13 @@ describe('a read call, decoded and then sent back, asks for the same read', () =
     end: seconds,
     modalities: fc.subarray(['frames', 'audio'] as const, { minLength: 1 }),
     fps: fc.integer({ min: 1, max: 600 }).map(tenths => tenths / 10),
-    size: fc.option(fc.record({ width: fc.integer({ min: 1, max: 4096 }), height: fc.integer({ min: 1, max: 4096 }) }), { nil: undefined }),
+    size: fc.option(
+      fc.record({
+        width: fc.integer({ min: 1, max: 4096 }),
+        height: fc.integer({ min: 1, max: 4096 }),
+      }),
+      { nil: undefined },
+    ),
   })
 
   it('holds for any interval, modalities, rate and size', () => {

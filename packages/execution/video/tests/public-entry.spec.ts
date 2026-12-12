@@ -14,7 +14,11 @@ const BUDGET = {
 
 it('the root entry exports the reader, the frame times and the shortest sound', async () => {
   const root = (await import('@omne-harness/video')) as Record<string, unknown>
-  expect(Object.keys(root).toSorted()).toEqual(['SHORTEST_AUDIO_SECONDS', 'frameTimes', 'videoReader'])
+  expect(Object.keys(root).toSorted()).toEqual([
+    'SHORTEST_AUDIO_SECONDS',
+    'frameTimes',
+    'videoReader',
+  ])
 })
 
 it('frame times lie in [start, end), rise strictly, step by 1/fps and are at least one', () => {

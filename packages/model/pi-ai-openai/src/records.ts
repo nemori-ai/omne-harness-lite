@@ -304,7 +304,7 @@ const GPT63_DIRECT: Readonly<Partial<Record<RecordFact, string>>> = {
   efforts:
     "one request per effort: low, medium, high, xhigh and max accepted; none and minimal refused with 400 \"Unsupported value: 'minimal' is not supported with the 'gpt-6.3-astra' model. Supported values are: 'low', 'medium', 'high', 'xhigh', and 'max'.\"",
   'reasoning-off':
-    "reasoning.enabled false, one request: refused with 400 \"Unknown parameter: 'reasoning.enabled'.\"; no record maps effort none, by the project convention",
+    'reasoning.enabled false, one request: refused with 400 "Unknown parameter: \'reasoning.enabled\'."; no record maps effort none, by the project convention',
   'replay-binding':
     'a reply at effort high with its reasoning item carried into the next request: 931 input tokens, against 919 without the item; carried after the first user message was edited by three tokens: 922, read as dropped, so bound to the prefix',
   'usage-fields':

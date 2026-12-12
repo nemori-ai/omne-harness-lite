@@ -28,14 +28,32 @@ let voiced: Uint8Array = new Uint8Array()
 let silent: Uint8Array = new Uint8Array()
 
 function make(name: string, sound: boolean): Uint8Array {
-  const parts = COLORS.map((color, index) => `color=${color}:s=320x240:r=10:d=1,format=yuv420p[c${index}]`)
+  const parts = COLORS.map(
+    (color, index) => `color=${color}:s=320x240:r=10:d=1,format=yuv420p[c${index}]`,
+  )
   const graph = `${parts.join(';')};[c0][c1][c2][c3]concat=n=4:v=1:a=0[v]`
   const out = join(dir, name)
   const audio = sound ? ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=4'] : []
   const map = sound ? ['-map', '1:a', '-c:a', 'aac', '-shortest'] : []
   const made = spawnSync(FFMPEG, [
-    '-v', 'error', '-y', '-f', 'lavfi', '-i', 'nullsrc', ...audio,
-    '-filter_complex', graph, '-map', '[v]', ...map, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', out,
+    '-v',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'nullsrc',
+    ...audio,
+    '-filter_complex',
+    graph,
+    '-map',
+    '[v]',
+    ...map,
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    out,
   ])
   if (made.status !== 0) throw new Error(`could not make ${name}: ${String(made.stderr)}`)
   return new Uint8Array(readFileSync(out))
@@ -47,7 +65,7 @@ function value<T>(answer: VideoAnswer<T>): T {
 }
 
 function jpegSize(bytes: Uint8Array): Readonly<{ width: number; height: number }> {
-  for (let at = 2; at + 9 < bytes.length; ) {
+  for (let at = 2; at + 9 < bytes.length;) {
     const marker = bytes[at + 1] ?? 0
     const length = ((bytes[at + 2] ?? 0) << 8) | (bytes[at + 3] ?? 0)
     if (marker >= 0xc0 && marker <= 0xc2)
@@ -63,7 +81,21 @@ function jpegSize(bytes: Uint8Array): Readonly<{ width: number; height: number }
 function colorOf(jpeg: Uint8Array): (typeof COLORS)[number] {
   const pixel = spawnSync(
     FFMPEG,
-    ['-v', 'error', '-f', 'image2pipe', '-i', 'pipe:0', '-vf', 'scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'],
+    [
+      '-v',
+      'error',
+      '-f',
+      'image2pipe',
+      '-i',
+      'pipe:0',
+      '-vf',
+      'scale=1:1',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgb24',
+      'pipe:1',
+    ],
     { input: jpeg },
   ).stdout
   const seen = [pixel[0] ?? 0, pixel[1] ?? 0, pixel[2] ?? 0]
@@ -121,13 +153,17 @@ describe('a read of one interval', () => {
             }),
           )
           const end = Math.min(start + length, 4)
-          expect(read.frames.map(frame => frame.timestampSeconds)).toEqual(frameTimes(start, end, fps))
+          expect(read.frames.map(frame => frame.timestampSeconds)).toEqual(
+            frameTimes(start, end, fps),
+          )
           expect(read.audio).toBeNull()
           for (const frame of read.frames) {
             expect(jpegSize(frame.jpeg)).toEqual({ width, height })
             const second = Math.floor(frame.timestampSeconds)
-            const nearEdge = frame.timestampSeconds - second < 0.15 || second + 1 - frame.timestampSeconds < 0.15
-            if (!nearEdge) expect(colorOf(frame.jpeg), String(frame.timestampSeconds)).toBe(COLORS[second])
+            const nearEdge =
+              frame.timestampSeconds - second < 0.15 || second + 1 - frame.timestampSeconds < 0.15
+            if (!nearEdge)
+              expect(colorOf(frame.jpeg), String(frame.timestampSeconds)).toBe(COLORS[second])
           }
         },
       ),
@@ -140,7 +176,11 @@ describe('a read of one interval', () => {
       await reader.read(voiced, {
         start: 2.5,
         end: 2.6,
-        frames: { fps: 1, crop: { x: 0, y: 0, width: 160, height: 120 }, size: { width: 80, height: 60 } },
+        frames: {
+          fps: 1,
+          crop: { x: 0, y: 0, width: 160, height: 120 },
+          size: { width: 80, height: 60 },
+        },
         audio: false,
       }),
     )
@@ -150,7 +190,9 @@ describe('a read of one interval', () => {
   })
 
   it('cuts the end at the length of the video', async () => {
-    const read = value(await reader.read(voiced, { start: 3.5, end: 10, frames: { fps: 2 }, audio: false }))
+    const read = value(
+      await reader.read(voiced, { start: 3.5, end: 10, frames: { fps: 2 }, audio: false }),
+    )
     expect(read.frames.map(frame => frame.timestampSeconds)).toEqual([3.5])
     expect(jpegSize(read.frames[0]?.jpeg ?? new Uint8Array())).toEqual({ width: 320, height: 240 })
   })
@@ -163,7 +205,9 @@ describe('a read of one interval', () => {
     expect(wav).toMatchObject({ channels: 1, rate: 16000 })
     expect(wav.seconds).toBeGreaterThan(1.95)
     expect(wav.seconds).toBeLessThan(2.05)
-    const quiet = value(await reader.read(silent, { start: 1, end: 3, frames: { fps: 1 }, audio: true }))
+    const quiet = value(
+      await reader.read(silent, { start: 1, end: 3, frames: { fps: 1 }, audio: true }),
+    )
     expect(quiet.audio).toBeNull()
     expect(quiet.frames).toHaveLength(2)
   })
@@ -171,16 +215,37 @@ describe('a read of one interval', () => {
 
 describe('what a read refuses', () => {
   it.each([
-    ['an interval past the end', { start: 5, end: 6, frames: { fps: 1 }, audio: false }, { kind: 'outside' }],
-    ['an empty interval', { start: 2, end: 2, frames: { fps: 1 }, audio: false }, { kind: 'invalid' }],
-    ['no frame rate', { start: 0, end: 1, frames: { fps: 0 }, audio: false }, { kind: 'invalid' }],
-    ['neither frames nor sound', { start: 0, end: 1, frames: null, audio: false }, { kind: 'invalid' }],
     [
-      'a crop outside the frame',
-      { start: 0, end: 1, frames: { fps: 1, crop: { x: 300, y: 0, width: 40, height: 10 } }, audio: false },
+      'an interval past the end',
+      { start: 5, end: 6, frames: { fps: 1 }, audio: false },
+      { kind: 'outside' },
+    ],
+    [
+      'an empty interval',
+      { start: 2, end: 2, frames: { fps: 1 }, audio: false },
       { kind: 'invalid' },
     ],
-    ['more frames than the budget', { start: 0, end: 4, frames: { fps: 24 }, audio: false }, { kind: 'too-large' }],
+    ['no frame rate', { start: 0, end: 1, frames: { fps: 0 }, audio: false }, { kind: 'invalid' }],
+    [
+      'neither frames nor sound',
+      { start: 0, end: 1, frames: null, audio: false },
+      { kind: 'invalid' },
+    ],
+    [
+      'a crop outside the frame',
+      {
+        start: 0,
+        end: 1,
+        frames: { fps: 1, crop: { x: 300, y: 0, width: 40, height: 10 } },
+        audio: false,
+      },
+      { kind: 'invalid' },
+    ],
+    [
+      'more frames than the budget',
+      { start: 0, end: 4, frames: { fps: 24 }, audio: false },
+      { kind: 'too-large' },
+    ],
     [
       'a frame edge over the budget',
       { start: 0, end: 1, frames: { fps: 1, size: { width: 2048, height: 10 } }, audio: false },
@@ -192,7 +257,10 @@ describe('what a read refuses', () => {
   })
 
   it('a video over the byte budget, bytes that are no video, and a read cancelled before it starts', async () => {
-    const small = videoReader({ ffmpeg: FFMPEG, ffprobe: FFPROBE }, { ...BUDGET, maxVideoBytes: 10 })
+    const small = videoReader(
+      { ffmpeg: FFMPEG, ffprobe: FFPROBE },
+      { ...BUDGET, maxVideoBytes: 10 },
+    )
     expect(await small.metadata(voiced)).toMatchObject({ refusal: { kind: 'too-large' } })
     expect(await reader.metadata(new Uint8Array([1, 2, 3, 4]))).toMatchObject({
       refusal: { kind: 'unreadable' },

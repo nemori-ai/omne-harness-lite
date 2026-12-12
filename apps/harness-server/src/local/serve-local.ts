@@ -70,7 +70,9 @@ function vaultProblem(path: string): LocalServe | undefined {
 }
 
 /** The ffmpeg and ffprobe the operator named; both or neither, since the release ships neither. */
-function videoTools(env: LocalServeInput['env']): Readonly<{ ffmpeg: string; ffprobe: string }> | null {
+function videoTools(
+  env: LocalServeInput['env'],
+): Readonly<{ ffmpeg: string; ffprobe: string }> | null {
   const ffmpeg = env['OMNE_FFMPEG']
   const ffprobe = env['OMNE_FFPROBE']
   return ffmpeg === undefined || ffmpeg === '' || ffprobe === undefined || ffprobe === ''

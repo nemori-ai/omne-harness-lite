@@ -119,10 +119,12 @@ function listedOf(
   const { identity, definition } = resolution.profile
   // model/v1 names three kinds and its value sets are closed; a generation model is listed elsewhere.
   if (definition.kind === 'generation') return []
+  const [first] = definition.suppliers
   return [
     {
       kind: definition.kind,
       route: identity.route,
+      ...(first === undefined ? {} : { provider: first.provider }),
       selectable: resolution.selectable,
       reasons: resolution.reasons.filter(reason => reason !== 'not-enabled'),
       enabled: !resolution.reasons.includes('not-enabled'),

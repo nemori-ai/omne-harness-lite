@@ -40,6 +40,7 @@ const model = object({
   input: modalities,
   output: modalities,
   video: { rule: boolean, optional: true, since: 6 },
+  provider: { rule: text, optional: true, since: 6 },
   // Asked for a session: the blocks of its history this model cannot take natively.
   blocks: { rule: { kind: 'array', item: blockPosition, max: 16 }, optional: true, since: 4 },
 })

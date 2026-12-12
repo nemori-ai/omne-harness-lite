@@ -9,6 +9,8 @@ type Listed = Extract<Answer, { outcome: 'succeeded' }>['body']['models'][number
 /** One model as a person picks from it: its route, whether it can be picked, and a word on it. */
 export type ModelChoice = Readonly<{
   route: string
+  /** The provider that serves the route, where the server said it. */
+  provider?: string
   selectable: boolean
   note: string | null
   reasoningEfforts: NonNullable<Listed['reasoningEfforts']>
@@ -71,6 +73,7 @@ export function createModelChoices(client: Client): ModelChoices {
         return { kind: 'unavailable', reason: REFUSALS[answer.outcome] ?? '模型的列表暂时读不到' }
       const choices = answer.body.models.map(model => ({
         route: model.route,
+        ...(model.provider === undefined ? {} : { provider: model.provider }),
         selectable: model.selectable,
         note: noteOf(model),
         reasoningEfforts: model.reasoningEfforts ?? [],

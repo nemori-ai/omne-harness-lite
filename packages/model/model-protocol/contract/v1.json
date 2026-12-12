@@ -5,7 +5,7 @@
     "3": "sha256:050259eaa5eff88845777912efd9dc16f07cbf1a89bffbceb2d13dfad9c876d8",
     "4": "sha256:6db509c927923331b7644393f7e43fc7f0ec323fe059005ada7304e9884567fb",
     "5": "sha256:6bb0cd34636d535417b55b017a0dd8c857088c3f6e2f50468265c9a23b1bfb9b",
-    "6": "sha256:d7beb049be55ea210ed919c12bb53ebe484c7e5a17d525d9e98d87504184f2c4"
+    "6": "sha256:3c0cad30bd276bd6c53a6c7c848c137196836003a2f7c88107c85e9e87eb9b64"
   },
   "major": 1,
   "name": "model",
@@ -147,6 +147,13 @@
                           },
                           "kind": "array"
                         }
+                      },
+                      "provider": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "text"
+                        },
+                        "since": 6
                       },
                       "reasoningEfforts": {
                         "optional": true,

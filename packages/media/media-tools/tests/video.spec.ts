@@ -6,9 +6,20 @@ import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import { commandArguments, deriveDefinition } from '@omne-harness/tool-contract/provider'
 import type { ReadRequest, VideoAnswer, VideoRead, VideoReader } from '@omne-harness/video'
 import { describe, expect, it } from 'vitest'
-import { attachVideo, createVideoAuthor, videoToolModule, type VideoSource } from '@omne-harness/media-tools'
+import {
+  attachVideo,
+  createVideoAuthor,
+  videoToolModule,
+  type VideoSource,
+} from '@omne-harness/media-tools'
 
-const VIDEO = { storage: 'media', key: 'k-clip', mediaType: 'video/mp4', bytes: '9', digest: 'd'.repeat(64) }
+const VIDEO = {
+  storage: 'media',
+  key: 'k-clip',
+  mediaType: 'video/mp4',
+  bytes: '9',
+  digest: 'd'.repeat(64),
+}
 const METADATA = { durationSeconds: 12, width: 1920, height: 1080, sourceFps: 30, hasAudio: true }
 const READ: VideoRead = {
   frames: [
@@ -53,9 +64,14 @@ type Setup = Readonly<{
 async function call(command: 'metadata' | 'read', params: unknown, setup: Setup = {}) {
   const { read, definition } = tool()
   const operation = read.operations.find(([name]) => name === command)?.[1]
-  if (operation === undefined || operation.author.kind !== 'structured') throw new Error('structured')
+  if (operation === undefined || operation.author.kind !== 'structured')
+    throw new Error('structured')
   const text = JSON.stringify({ command, params })
-  const cut = commandArguments(definition, command, { original: text, effective: text, complete: true })
+  const cut = commandArguments(definition, command, {
+    original: text,
+    effective: text,
+    complete: true,
+  })
   if ('failure' in cut) return { failure: cut.failure, kept: [], asked: [] }
   const parsed = operation.author.parameters.parse(cut.ok)
   if ('failure' in parsed) return { failure: parsed.failure, kept: [], asked: [] }
@@ -80,7 +96,13 @@ async function call(command: 'metadata' | 'read', params: unknown, setup: Setup 
         kept.push(mediaType)
         const voice = mediaType.startsWith('audio/')
         return succeed({
-          ref: { storage: 'media', key: `kept-${String(kept.length)}`, mediaType, bytes: String(bytes.byteLength), digest: 'e'.repeat(64) },
+          ref: {
+            storage: 'media',
+            key: `kept-${String(kept.length)}`,
+            mediaType,
+            bytes: String(bytes.byteLength),
+            digest: 'e'.repeat(64),
+          },
           facts: voice
             ? { kind: 'voice', durationMs: 500, sampleRate: 16000, channels: 1 }
             : { kind: 'image', widthPixels: 4, heightPixels: 3 },
@@ -90,7 +112,12 @@ async function call(command: 'metadata' | 'read', params: unknown, setup: Setup 
   }
   const created = createIndependentToolScope({
     signal: new AbortController().signal,
-    limits: { authorBufferBytes: 65_536, authorBufferItems: 100, authorWaitHistoryBytes: 65_536, authorWaitHistoryItems: 100 },
+    limits: {
+      authorBufferBytes: 65_536,
+      authorBufferItems: 100,
+      authorWaitHistoryBytes: 65_536,
+      authorWaitHistoryItems: 100,
+    },
     process: null,
     waits: null,
   })
@@ -118,7 +145,12 @@ describe('Video read', () => {
   it('keeps each frame and the sound as products of the call, and answers in the video-read layout with references only', async () => {
     const { result, kept, asked } = await call('read', READ_PARAMS)
     expect(asked).toEqual([
-      { start: 1, end: 2, frames: { fps: 2, size: { width: 4, height: 3 }, crop: null }, audio: true },
+      {
+        start: 1,
+        end: 2,
+        frames: { fps: 2, size: { width: 4, height: 3 }, crop: null },
+        audio: true,
+      },
     ])
     expect(kept).toEqual(['image/jpeg', 'image/jpeg', 'audio/wav'])
     const read = readVideoReadBlocks(contentOf(result))
@@ -150,13 +182,17 @@ describe('Video read', () => {
     const large = await call('read', READ_PARAMS, {
       answer: { kind: 'refused', refusal: { kind: 'too-large', reason: 'over 64 frames' } },
     })
-    expect(linesOf(large.result)[0]).toMatch(/^rejected reason=too-large over 64 frames; ask for a shorter interval/u)
+    expect(linesOf(large.result)[0]).toMatch(
+      /^rejected reason=too-large over 64 frames; ask for a shorter interval/u,
+    )
   })
 
   it('refuses frames asked for without a rate, before it reads anything', async () => {
     const { result, asked } = await call('read', { ...READ_PARAMS, frames: undefined })
     expect(asked).toEqual([])
-    expect(linesOf(result)).toEqual(['rejected reason=invalid frames are asked for: give frames.fps'])
+    expect(linesOf(result)).toEqual([
+      'rejected reason=invalid frames are asked for: give frames.fps',
+    ])
   })
 
   it('refuses parameters outside its schema', async () => {
@@ -177,11 +213,19 @@ describe('Video metadata', () => {
 describe('what Video cannot read', () => {
   it.each([
     ['a video of no medium of this tenant', { missing: true }, /^rejected reason=no-video/u],
-    ['a medium that is no video', { mediaType: 'image/png' }, /^rejected reason=not-video the medium is image\/png/u],
+    [
+      'a medium that is no video',
+      { mediaType: 'image/png' },
+      /^rejected reason=not-video the medium is image\/png/u,
+    ],
     ['a server given no ffmpeg', { reader: null }, /^unavailable reason=no-decoder/u],
   ] as const)('%s', async (_name, setup, line) => {
     for (const command of ['metadata', 'read'] as const) {
-      const { result, kept } = await call(command, command === 'read' ? READ_PARAMS : { video: VIDEO }, setup)
+      const { result, kept } = await call(
+        command,
+        command === 'read' ? READ_PARAMS : { video: VIDEO },
+        setup,
+      )
       expect(linesOf(result)[0]).toMatch(line)
       expect(kept).toEqual([])
     }

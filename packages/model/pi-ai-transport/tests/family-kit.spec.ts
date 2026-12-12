@@ -406,7 +406,9 @@ describe('chatRepresentation and chatUnitsOf', () => {
       messages: [{ role: 'user', content: [], reasoning_details: { opaque: '2' } }],
       tool_choice: 'auto',
     })
-    expect(chatUnitsOf(tokenInput)).toEqual([{ images: [], voices: 0, files: false, reasoning: true }])
+    expect(chatUnitsOf(tokenInput)).toEqual([
+      { images: [], voices: 0, files: false, reasoning: true },
+    ])
   })
 
   it('writes a recording only where the shape asks for it, and counts it in its unit', () => {

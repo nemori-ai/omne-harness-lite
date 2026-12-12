@@ -95,7 +95,9 @@ const membersOf = (value: Json | undefined): Members | null =>
   value?.kind === 'object' ? new Map(value.entries.map(entry => [entry.key, entry.value])) : null
 const numberOf = (members: Members | null, key: string): number | null => {
   const value = members?.get(key)
-  return value?.kind === 'number' && Number.isFinite(Number(value.lexeme)) ? Number(value.lexeme) : null
+  return value?.kind === 'number' && Number.isFinite(Number(value.lexeme))
+    ? Number(value.lexeme)
+    : null
 }
 const textOf = (members: Members | null, key: string): string | null => {
   const value = members?.get(key)
@@ -149,9 +151,14 @@ export function readVideoReadArguments(value: JsonValue): VideoReadCall | null {
   if (startSeconds === null || endSeconds === null || modalities.length === 0) return null
   const options = membersOf(params?.get('frames'))
   const fps = numberOf(options, 'fps')
-  const size = options?.has('size') === true ? pairOf(membersOf(options.get('size')), ['width', 'height']) : null
+  const size =
+    options?.has('size') === true
+      ? pairOf(membersOf(options.get('size')), ['width', 'height'])
+      : null
   const crop =
-    options?.has('crop') === true ? pairOf(membersOf(options.get('crop')), ['x', 'y', 'width', 'height']) : null
+    options?.has('crop') === true
+      ? pairOf(membersOf(options.get('crop')), ['x', 'y', 'width', 'height'])
+      : null
   const frames =
     options === null || fps === null
       ? null
@@ -161,7 +168,12 @@ export function readVideoReadArguments(value: JsonValue): VideoReadCall | null {
           crop:
             crop === null
               ? null
-              : { x: crop['x'] ?? 0, y: crop['y'] ?? 0, width: crop['width'] ?? 0, height: crop['height'] ?? 0 },
+              : {
+                  x: crop['x'] ?? 0,
+                  y: crop['y'] ?? 0,
+                  width: crop['width'] ?? 0,
+                  height: crop['height'] ?? 0,
+                },
         }
   return { command, video, startSeconds, endSeconds, modalities, frames }
 }
@@ -210,7 +222,8 @@ function headerOf(text: string): Header | null {
     const height = numberOf(metadata, 'height')
     const sourceFps = numberOf(metadata, 'source_fps')
     const hasAudio = metadata.get('has_audio')
-    if (durationSeconds === null || width === null || height === null || sourceFps === null) return null
+    if (durationSeconds === null || width === null || height === null || sourceFps === null)
+      return null
     if (hasAudio?.kind !== 'boolean') return null
     return {
       kind: 'metadata',
@@ -231,12 +244,11 @@ function headerOf(text: string): Header | null {
   return start === null ? null : { kind: 'read', frames: times, audio: start }
 }
 
-/** The result a tool message holds after its result part; anything not in the layout is read as words. */
+/** The result a tool message holds after its result part; words between its media are skipped, anything else not in the layout is read as words. */
 export function readVideoReadBlocks(blocks: readonly ContentBlock[]): VideoReadResult {
-  const words = blocks
-    .flatMap(block => (block.kind === 'text' ? [block.text] : []))
-    .join('\n')
-  const [first, ...media] = blocks
+  const words = blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n')
+  const [first, ...rest] = blocks
+  const media = rest.filter(block => block.kind !== 'text')
   const header = first?.kind === 'text' ? headerOf(first.text) : null
   if (header === null) return { kind: 'unread', text: words }
   if (header.kind === 'metadata')

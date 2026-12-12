@@ -47,14 +47,30 @@ function block(value: unknown): ToolMessageContentBlock {
   return judged.ok as ToolMessageContentBlock
 }
 
-function media(kind: 'image' | 'voice', id: string, product: ToolMediaProduct): ReferenceContentBlock {
-  const made = block({ kind, id, visibility: VISIBLE, ref: product.ref, transcript: null, facts: product.facts })
+function media(
+  kind: 'image' | 'voice',
+  id: string,
+  product: ToolMediaProduct,
+): ReferenceContentBlock {
+  const made = block({
+    kind,
+    id,
+    visibility: VISIBLE,
+    ref: product.ref,
+    transcript: null,
+    facts: product.facts,
+  })
   if (!('ref' in made)) throw new TypeError('a product block names its reference')
   return made
 }
 
 function result(content: readonly ToolMessageContentBlock[]): ToolResult<ToolMessageContentBlock> {
-  return { content: [...content], data: { kind: 'none' }, original: { kind: 'none' }, attachments: [] }
+  return {
+    content: [...content],
+    data: { kind: 'none' },
+    original: { kind: 'none' },
+    attachments: [],
+  }
 }
 
 const said = (command: string, text: string) =>
@@ -77,7 +93,10 @@ function refusalLine(refusal: VideoRefusal): string {
   }
 }
 
-type Opened = Readonly<{ source: VideoSource & { reader: NonNullable<VideoSource['reader']> }; bytes: Uint8Array }>
+type Opened = Readonly<{
+  source: VideoSource & { reader: NonNullable<VideoSource['reader']> }
+  bytes: Uint8Array
+}>
 
 /** The source of the call and the bytes of the video, or the line that says why there are none. */
 async function opened(
@@ -95,7 +114,10 @@ async function opened(
     )
   const original = await source.media.read({ ref: video })
   if ('failure' in original)
-    return said(command, `rejected reason=no-video ${original.failure.kind}: there is no such video of this tenant`)
+    return said(
+      command,
+      `rejected reason=no-video ${original.failure.kind}: there is no such video of this tenant`,
+    )
   if (!original.ok.mediaType.startsWith('video/'))
     return said(command, `rejected reason=not-video the medium is ${original.ok.mediaType}`)
   return { source: { ...source, reader }, bytes: original.ok.bytes }
@@ -128,7 +150,11 @@ async function read(
     end: params.end_seconds,
     frames:
       wantsFrames && params.frames !== undefined
-        ? { fps: params.frames.fps, size: params.frames.size ?? null, crop: params.frames.crop ?? null }
+        ? {
+            fps: params.frames.fps,
+            size: params.frames.size ?? null,
+            crop: params.frames.crop ?? null,
+          }
         : null,
     audio: params.modalities.includes('audio'),
   }
@@ -141,15 +167,27 @@ async function read(
   for (const [index, frame] of frames.entries()) {
     const stored = await open.source.media.put({ mediaType: 'image/jpeg', bytes: frame.jpeg })
     if ('failure' in stored)
-      return said('read', `unavailable reason=unstored a frame was not kept: ${stored.failure.kind}`)
-    kept.push({ timestampSeconds: frame.timestampSeconds, block: media('image', `Video.read.frame.${String(index)}`, stored.ok) })
+      return said(
+        'read',
+        `unavailable reason=unstored a frame was not kept: ${stored.failure.kind}`,
+      )
+    kept.push({
+      timestampSeconds: frame.timestampSeconds,
+      block: media('image', `Video.read.frame.${String(index)}`, stored.ok),
+    })
   }
   let sound: { startSeconds: number; block: ReferenceContentBlock } | null = null
   if (audio !== null) {
     const stored = await open.source.media.put({ mediaType: 'audio/wav', bytes: audio.wav })
     if ('failure' in stored)
-      return said('read', `unavailable reason=unstored the sound was not kept: ${stored.failure.kind}`)
-    sound = { startSeconds: audio.startSeconds, block: media('voice', 'Video.read.audio', stored.ok) }
+      return said(
+        'read',
+        `unavailable reason=unstored the sound was not kept: ${stored.failure.kind}`,
+      )
+    sound = {
+      startSeconds: audio.startSeconds,
+      block: media('voice', 'Video.read.audio', stored.ok),
+    }
   }
   const header = videoReadHeader({ kind: 'read', frames: kept, audio: sound })
   const text = block({ kind: 'text', id: 'Video.read.header', visibility: VISIBLE, text: header })
@@ -160,7 +198,12 @@ const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
 
 const textBody = {
   kind: 'text',
-  codec: describedAdoption({ owner: OWNER, name: 'utf8-text-body', revision: '1', encoding: 'UTF-8' }),
+  codec: describedAdoption({
+    owner: OWNER,
+    name: 'utf8-text-body',
+    revision: '1',
+    encoding: 'UTF-8',
+  }),
 } as const
 
 export function createVideoAuthor(
@@ -172,7 +215,10 @@ export function createVideoAuthor(
   const operationOf = <A>(
     contract: ReturnType<typeof readContract>,
     parameters: ParameterCodec<A>,
-    execute: (args: A, execution: ToolExecutionContext) => Promise<ToolResult<ToolMessageContentBlock>>,
+    execute: (
+      args: A,
+      execution: ToolExecutionContext,
+    ) => Promise<ToolResult<ToolMessageContentBlock>>,
   ) =>
     defineToolOperation({
       parameters: { kind: 'declared', value: contract },
@@ -197,14 +243,17 @@ export function createVideoAuthor(
         },
         program: { kind: 'none' },
         executor: {
-          execute: (args: A, _environment: null, execution: ToolExecutionContext) => execute(args, execution),
+          execute: (args: A, _environment: null, execution: ToolExecutionContext) =>
+            execute(args, execution),
         },
       },
     })
   const describing = operationOf(metadataContract(), metadataParameterCodec(), metadata)
   const reading = operationOf(readContract(), readParameterCodec(), read)
-  if ('failure' in describing) return fail({ field: 'commands', reason: JSON.stringify(describing.failure) })
-  if ('failure' in reading) return fail({ field: 'commands', reason: JSON.stringify(reading.failure) })
+  if ('failure' in describing)
+    return fail({ field: 'commands', reason: JSON.stringify(describing.failure) })
+  if ('failure' in reading)
+    return fail({ field: 'commands', reason: JSON.stringify(reading.failure) })
   const author = defineCommandTool({
     gates: GATES,
     implementation: {
@@ -239,7 +288,9 @@ export function createVideoAuthor(
       },
     },
   })
-  return 'failure' in author ? fail({ field: 'commands', reason: JSON.stringify(author.failure) }) : author
+  return 'failure' in author
+    ? fail({ field: 'commands', reason: JSON.stringify(author.failure) })
+    : author
 }
 
 export const videoToolModule: ToolImplementationModule<null, ToolMessageContentBlock> = {

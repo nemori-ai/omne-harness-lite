@@ -113,7 +113,9 @@ describe('acquire', () => {
       )
       const voice = 'engine' in record ? record.wire.voice : undefined
       expect(binding.mediaLimits({ ...picture, mediaType: 'audio/wav' })).toEqual(
-        voice === undefined ? null : { mediaTypes: voice.mediaTypes, maxBytes: 37_748_736, image: null },
+        voice === undefined
+          ? null
+          : { mediaTypes: voice.mediaTypes, maxBytes: 37_748_736, image: null },
       )
       expect(binding.counting).toBe(binding.meter.basis)
       expect(binding.counting.supplier.adoption).toEqual(supplier.adoption)

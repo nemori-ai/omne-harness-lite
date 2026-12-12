@@ -194,14 +194,19 @@ export function deployment(dir) {
     serve,
     alive,
     gone,
-    /** Sets the server up on a free port with the real model key, starts it, registers and logs the person in. */
-    async up({ args = [] } = {}) {
+    /**
+     * Sets the server up on a free port with the real model key, starts it, registers and logs the person in.
+     * `key` is the key itself for a journey that got it from its environment; absent, it is the key file's.
+     */
+    async up({ args = [], key } = {}) {
       const head = install()
       if (port() === '') writeFileSync(file('port'), String(await freePort()))
+      const stdin =
+        key === undefined ? { stdio: [openSync(KEY, 'r'), 'pipe', 'pipe'] } : { input: `${key}\n` }
       const setup = spawnSync(
         process.execPath,
         [serverBin(), 'setup', '--port', port(), '--workspace', join(D, 'workspace')],
-        { env: env(), cwd: D, stdio: [openSync(KEY, 'r'), 'pipe', 'pipe'], encoding: 'utf8' },
+        { env: env(), cwd: D, ...stdin, encoding: 'utf8' },
       )
       writeFileSync(file('setup.log'), `${setup.stdout}${setup.stderr}`)
       if (setup.status !== 0) throw new Error('setup failed: see setup.log')

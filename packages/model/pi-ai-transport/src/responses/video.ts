@@ -41,7 +41,6 @@ export function videoIdOf(reference: ContentReference): string {
   return `v${digest.slice(0, 32)}`
 }
 
-/** The videos a request sends, by the id each goes by. */
 export function videoTable(
   request: Pick<LlmModelRequest, 'system' | 'messages'>,
 ): ReadonlyMap<string, ContentReference> {
@@ -61,7 +60,10 @@ function framesJson(frames: VideoFrameOptions): JsonValue {
   const { size, crop } = frames
   return object({
     fps: finite(frames.fps),
-    size: size === null ? undefined : object({ width: finite(size.width), height: finite(size.height) }),
+    size:
+      size === null
+        ? undefined
+        : object({ width: finite(size.width), height: finite(size.height) }),
     crop:
       crop === null
         ? undefined
@@ -134,7 +136,9 @@ function framesOf(value: JsonValue | undefined): VideoFrameOptions | null {
 function modalitiesOf(value: JsonValue | undefined): readonly ('frames' | 'audio')[] {
   if (value?.kind !== 'array') return []
   return value.items.flatMap(item =>
-    item.kind === 'string' && (item.value === 'frames' || item.value === 'audio') ? [item.value] : [],
+    item.kind === 'string' && (item.value === 'frames' || item.value === 'audio')
+      ? [item.value]
+      : [],
   )
 }
 
@@ -180,6 +184,15 @@ export function metadataJson(metadata: VideoMetadataAnswer): JsonValue {
     source_fps: finite(metadata.sourceFps),
     has_audio: bool(metadata.hasAudio),
   })
+}
+
+// The interface refuses the words of a read longer than this (400, 2026-12-12): they are cut to fit.
+const READ_WORDS_MAX = 2000
+
+export function readWords(words: string): JsonValue {
+  const characters = Array.from(words)
+  if (characters.length <= READ_WORDS_MAX) return text(words)
+  return text(`${characters.slice(0, READ_WORDS_MAX - 1).join('')}…`)
 }
 
 /** The answer to a call of the reader: a read always says completed, a metadata answer never does. */

@@ -40,7 +40,13 @@ export type DoneItem =
   | Readonly<{ type: 'reasoning'; id: string; item: JsonValue }>
   | Readonly<{ type: 'message'; id: string; phase: string | null }>
   | Readonly<{ type: 'function_call'; id: string; callId: string }>
-  | Readonly<{ type: 'video_call'; command: VideoCommand; id: string; callId: string; item: JsonValue }>
+  | Readonly<{
+      type: 'video_call'
+      command: VideoCommand
+      id: string
+      callId: string
+      item: JsonValue
+    }>
 
 /** The usage members an event carried, as decimal lexemes. */
 export type Usage = Readonly<{
@@ -109,7 +115,8 @@ function headOf(item: Members): ItemHead | ItemFailure {
   const type = textOf(item, 'type') ?? ''
   const id = wordOf(item, 'id')
   const command = commandOfItem(type)
-  if (command !== null) return id === null ? 'item-without-members' : { type: 'video_call', command, id }
+  if (command !== null)
+    return id === null ? 'item-without-members' : { type: 'video_call', command, id }
   if (type !== 'reasoning' && type !== 'message' && type !== 'function_call')
     return 'unsupported-item'
   return id === null ? 'item-without-members' : { type, id }
@@ -118,7 +125,9 @@ function headOf(item: Members): ItemHead | ItemFailure {
 function videoHead(
   head: Extract<ItemHead, { type: 'video_call' }>,
   item: Members,
-): Readonly<{ type: 'video_call'; command: VideoCommand; id: string; callId: string }> | ItemFailure {
+):
+  | Readonly<{ type: 'video_call'; command: VideoCommand; id: string; callId: string }>
+  | ItemFailure {
   const callId = wordOf(item, 'call_id')
   return callId === null ? 'item-without-members' : { ...head, callId }
 }

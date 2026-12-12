@@ -69,7 +69,11 @@ export type VideoAnswer<T> =
 
 export interface VideoReader {
   metadata(bytes: Uint8Array, signal?: AbortSignal): Promise<VideoAnswer<VideoMetadata>>
-  read(bytes: Uint8Array, request: ReadRequest, signal?: AbortSignal): Promise<VideoAnswer<VideoRead>>
+  read(
+    bytes: Uint8Array,
+    request: ReadRequest,
+    signal?: AbortSignal,
+  ): Promise<VideoAnswer<VideoRead>>
 }
 
 /** The shortest recording the upstream takes back, in seconds. */
@@ -87,7 +91,10 @@ const BUDGET_KEYS = [
 /** Frames of `[start, end)` at `fps`: the i-th at `start + i / fps`, at least one. */
 export function frameTimes(start: number, end: number, fps: number): readonly number[] {
   const count = Math.max(1, Math.ceil((end - start) * fps - 1e-9))
-  return Array.from({ length: count }, (_, index) => Math.round((start + index / fps) * 1000) / 1000)
+  return Array.from(
+    { length: count },
+    (_, index) => Math.round((start + index / fps) * 1000) / 1000,
+  )
 }
 
 export function videoReader(tools: VideoTools, budget: VideoBudget): VideoReader {
@@ -122,8 +129,14 @@ export function videoReader(tools: VideoTools, budget: VideoBudget): VideoReader
     const done = await run(
       tools.ffprobe,
       [
-        '-v', 'error', '-protocol_whitelist', 'file', '-print_format', 'json',
-        '-show_entries', 'format=duration:stream=codec_type,width,height,avg_frame_rate,r_frame_rate',
+        '-v',
+        'error',
+        '-protocol_whitelist',
+        'file',
+        '-print_format',
+        'json',
+        '-show_entries',
+        'format=duration:stream=codec_type,width,height,avg_frame_rate,r_frame_rate',
         source,
       ],
       signal,
@@ -141,7 +154,12 @@ export function videoReader(tools: VideoTools, budget: VideoBudget): VideoReader
         if (described.kind !== 'ok') return described
         const plan = planOf(request, described.value, budget)
         if ('refusal' in plan) return refused(plan.refusal)
-        const work: Work = { ffmpeg: tools.ffmpeg, dir, source, run: args => run(tools.ffmpeg, args, signal) }
+        const work: Work = {
+          ffmpeg: tools.ffmpeg,
+          dir,
+          source,
+          run: args => run(tools.ffmpeg, args, signal),
+        }
         const frames = plan.frames === null ? ok([]) : await framesOf(work, plan, plan.frames)
         if (frames.kind !== 'ok') return frames
         const audio = plan.audio === null ? ok(null) : await audioOf(work, plan.audio)
@@ -165,8 +183,17 @@ async function framesOf(
 ): Promise<VideoAnswer<readonly VideoFrame[]>> {
   const done = await work.run([
     ...INPUT(plan.start, plan.end - plan.start, work.source),
-    '-map', '0:v:0', '-vf', frames.filter, '-frames:v', String(frames.times.length),
-    '-q:v', '3', '-f', 'image2', join(work.dir, 'frames-%05d.jpg'),
+    '-map',
+    '0:v:0',
+    '-vf',
+    frames.filter,
+    '-frames:v',
+    String(frames.times.length),
+    '-q:v',
+    '3',
+    '-f',
+    'image2',
+    join(work.dir, 'frames-%05d.jpg'),
   ])
   if (done.kind !== 'exited') return refused(done)
   const names = (await readdir(work.dir)).filter(name => name.startsWith('frames-')).toSorted()
@@ -180,14 +207,20 @@ async function framesOf(
   return ok(read)
 }
 
-async function audioOf(
-  work: Work,
-  audio: AudioPlan,
-): Promise<VideoAnswer<VideoRead['audio']>> {
+async function audioOf(work: Work, audio: AudioPlan): Promise<VideoAnswer<VideoRead['audio']>> {
   const out = join(work.dir, 'audio.wav')
   const done = await work.run([
     ...INPUT(audio.start, audio.seconds, work.source),
-    '-map', '0:a:0', '-vn', '-ac', '1', '-ar', '16000', '-f', 'wav', out,
+    '-map',
+    '0:a:0',
+    '-vn',
+    '-ac',
+    '1',
+    '-ar',
+    '16000',
+    '-f',
+    'wav',
+    out,
   ])
   if (done.kind !== 'exited') return refused(done)
   if (done.code !== 0) return refused({ kind: 'unreadable' })
@@ -196,11 +229,26 @@ async function audioOf(
 
 type FramePlan = Readonly<{ filter: string; times: readonly number[] }>
 type AudioPlan = Readonly<{ start: number; seconds: number }>
-type Plan = Readonly<{ start: number; end: number; frames: FramePlan | null; audio: AudioPlan | null }>
+type Plan = Readonly<{
+  start: number
+  end: number
+  frames: FramePlan | null
+  audio: AudioPlan | null
+}>
 
 const INPUT = (start: number, seconds: number, source: string) => [
-  '-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
-  '-ss', start.toFixed(3), '-t', seconds.toFixed(3), '-i', source, '-y',
+  '-nostdin',
+  '-v',
+  'error',
+  '-protocol_whitelist',
+  'file',
+  '-ss',
+  start.toFixed(3),
+  '-t',
+  seconds.toFixed(3),
+  '-i',
+  source,
+  '-y',
 ]
 
 function planOf(
@@ -209,7 +257,9 @@ function planOf(
   budget: VideoBudget,
 ): Plan | Readonly<{ refusal: VideoRefusal }> {
   const { start, frames } = request
-  if (!(Number.isFinite(start) && Number.isFinite(request.end) && start >= 0 && request.end > start))
+  if (
+    !(Number.isFinite(start) && Number.isFinite(request.end) && start >= 0 && request.end > start)
+  )
     return { refusal: { kind: 'invalid', reason: 'the interval must have 0 <= start < end' } }
   if (frames === null && !request.audio)
     return { refusal: { kind: 'invalid', reason: 'ask for frames, audio or both' } }
@@ -220,7 +270,9 @@ function planOf(
   if (framePlan !== null && 'refusal' in framePlan) return framePlan
   const seconds = Math.max(end - start, SHORTEST_AUDIO_SECONDS)
   if (request.audio && seconds > budget.maxAudioSeconds)
-    return { refusal: { kind: 'too-large', reason: `over ${String(budget.maxAudioSeconds)} s of sound` } }
+    return {
+      refusal: { kind: 'too-large', reason: `over ${String(budget.maxAudioSeconds)} s of sound` },
+    }
   const audio = request.audio && video.hasAudio ? { start, seconds } : null
   return { start, end, frames: framePlan, audio }
 }
@@ -244,10 +296,17 @@ function frameFilter(
   }
   const seen = { width: crop?.width ?? video.width, height: crop?.height ?? video.height }
   const size = frames.size ?? fitted(seen, budget.maxFrameEdge)
-  if (!Number.isInteger(size.width) || !Number.isInteger(size.height) || size.width < 1 || size.height < 1)
+  if (
+    !Number.isInteger(size.width) ||
+    !Number.isInteger(size.height) ||
+    size.width < 1 ||
+    size.height < 1
+  )
     return invalid('a size is whole pixels')
   if (Math.max(size.width, size.height) > budget.maxFrameEdge)
-    return { refusal: { kind: 'too-large', reason: `a frame edge over ${String(budget.maxFrameEdge)} px` } }
+    return {
+      refusal: { kind: 'too-large', reason: `a frame edge over ${String(budget.maxFrameEdge)} px` },
+    }
   const times = frameTimes(start, end, frames.fps)
   if (times.length > budget.maxFrames)
     return { refusal: { kind: 'too-large', reason: `over ${String(budget.maxFrames)} frames` } }
@@ -271,7 +330,13 @@ function metadataOf(json: string): VideoMetadata | null {
   try {
     const read = JSON.parse(json) as {
       format?: { duration?: string }
-      streams?: { codec_type?: string; width?: number; height?: number; avg_frame_rate?: string; r_frame_rate?: string }[]
+      streams?: {
+        codec_type?: string
+        width?: number
+        height?: number
+        avg_frame_rate?: string
+        r_frame_rate?: string
+      }[]
     }
     const video = read.streams?.find(stream => stream.codec_type === 'video')
     const duration = Number(read.format?.duration)

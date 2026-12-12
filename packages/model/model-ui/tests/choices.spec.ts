@@ -120,6 +120,27 @@ describe('the list of models of a tenant', () => {
     expect('session' in (asked[1] as object)).toBe(false)
   })
 
+  it('gives the provider that serves a route where the server said it', async () => {
+    const { choices } = choicesOver({
+      outcome: 'succeeded',
+      body: {
+        models: [
+          model('openai/gpt-6.3-astra', { provider: 'openrouter' }),
+          model('gpt-6.3-astra', { provider: 'openai' }),
+          model('older'),
+        ],
+      },
+    })
+    const listed = await choices.list(TENANT)
+    if (listed.kind !== 'listed') throw new Error(listed.reason)
+    expect(listed.choices.map(choice => choice.provider)).toEqual([
+      'openrouter',
+      'openai',
+      undefined,
+    ])
+    expect(Object.hasOwn(listed.choices[2] ?? {}, 'provider')).toBe(false)
+  })
+
   it('gives the default effort the tenant set for a model, and none where it set none', async () => {
     const { choices } = choicesOver({
       outcome: 'succeeded',

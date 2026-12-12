@@ -23,6 +23,7 @@ export const EFFORT_WORD: Readonly<Record<ReasoningEffort, string>> = {
 }
 export type ModelChoice = Readonly<{
   route: string
+  provider?: string
   selectable: boolean
   note: string | null
   reasoningEfforts?: readonly ReasoningEffort[]

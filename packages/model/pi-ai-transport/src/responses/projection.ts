@@ -35,6 +35,7 @@ import {
   ITEM_TYPES,
   metadataJson,
   outputItem,
+  readWords,
   videoIdOf,
   videoOfBlock,
   type VideoCommand,
@@ -736,7 +737,7 @@ function readResultOf(
     answered = readJson(answer, message, path, input)
   else if (command === 'read') {
     const words = texts.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('')
-    answered = { ok: { output: text(words), blocks: texts } }
+    answered = { ok: { output: readWords(words), blocks: texts } }
   } else return invalid(`${path}/blocks/0`, 'unanswered-metadata-call')
   if (!('ok' in answered)) return answered
   const turn: ProjectedTurn = {

@@ -142,7 +142,8 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
     supplier,
     adoption,
     mediaLimits,
-    byReference: (reference: ContentReference) => videoReader !== null && isVideoReference(reference),
+    byReference: (reference: ContentReference) =>
+      videoReader !== null && isVideoReference(reference),
     ...keptOf(record.wire.cache),
     ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
     ...(input.imageCount === undefined ? {} : { imageCount: input.imageCount }),
@@ -176,7 +177,9 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
           `the request of a decoder has tool names that encode refuses: ${names.failure.kind}`,
         )
       const video =
-        videoReader === null ? null : { reader: names.ok.wire(videoReader), table: videoTable(request) }
+        videoReader === null
+          ? null
+          : { reader: names.ok.wire(videoReader), table: videoTable(request) }
       return createResponsesDecoder({ record, accounting, limits, names: names.ok, video })
     },
     release(): Promise<void> {

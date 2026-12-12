@@ -215,13 +215,19 @@ describe('encode: what the projection leaves out or moves', () => {
     ) => {
       const messages = [message('u1', 'user', [speechBlock('v1'), textBlock('t1', 'listen')])]
       const request: LlmModelRequest = fixedRequest(record, { messages })
-      return bind(record).encode({ request, media, declaration: request.declarations[0], resent: [] })
+      return bind(record).encode({
+        request,
+        media,
+        declaration: request.declarations[0],
+        resent: [],
+      })
     }
 
     it('is written as input_audio with a data URL of its own type where the wire takes that type', () => {
       const data = Buffer.from(SPEECH_BYTES).toString('base64')
-      const content = (body(encodeWith(speaking, [speechRead()])).input as { content?: unknown }[])
-        .at(-1)?.content
+      const content = (
+        body(encodeWith(speaking, [speechRead()])).input as { content?: unknown }[]
+      ).at(-1)?.content
       expect(content).toEqual([
         { type: 'input_audio', audio_url: `data:audio/wav;base64,${data}` },
         { type: 'input_text', text: 'listen' },

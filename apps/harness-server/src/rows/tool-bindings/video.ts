@@ -45,7 +45,11 @@ export function bindReleaseVideo(
     purpose: 'product',
   } as const
   const unhosted = (operation: string) =>
-    fail({ kind: 'unavailable', operation, reason: 'no provider keeps media on this host' } as const)
+    fail({
+      kind: 'unavailable',
+      operation,
+      reason: 'no provider keeps media on this host',
+    } as const)
   return holdLiveCall(
     ctx,
     parent,

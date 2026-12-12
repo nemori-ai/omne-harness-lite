@@ -46,15 +46,23 @@ const reference = z
     bytes: z.string().min(1),
     digest: z.string().min(1),
   })
-  .describe('The content reference of the video, as the line after it in the conversation writes it.')
+  .describe(
+    'The content reference of the video, as the line after it in the conversation writes it.',
+  )
 
 const metadataShape = z.strictObject({ video: reference })
 
 const pixels = z.int().min(1)
 const readShape = z.strictObject({
   video: reference,
-  start_seconds: z.number().min(0).describe('Where the interval starts, in seconds from the start of the video.'),
-  end_seconds: z.number().positive().describe('Where it ends, exclusive; cut at the length of the video.'),
+  start_seconds: z
+    .number()
+    .min(0)
+    .describe('Where the interval starts, in seconds from the start of the video.'),
+  end_seconds: z
+    .number()
+    .positive()
+    .describe('Where it ends, exclusive; cut at the length of the video.'),
   modalities: z
     .array(z.enum(['frames', 'audio']))
     .min(1)
@@ -63,17 +71,25 @@ const readShape = z.strictObject({
   frames: z
     .strictObject({
       fps: z.number().positive().max(30).describe('Frames a second to take from the interval.'),
-      size: z.strictObject({ width: pixels, height: pixels }).optional().describe('The size of each frame.'),
+      size: z
+        .strictObject({ width: pixels, height: pixels })
+        .optional()
+        .describe('The size of each frame.'),
       crop: z
         .strictObject({ x: z.int().min(0), y: z.int().min(0), width: pixels, height: pixels })
         .optional()
-        .describe('A rectangle of the source, in its pixels from the top left, cut before the frame is sized.'),
+        .describe(
+          'A rectangle of the source, in its pixels from the top left, cut before the frame is sized.',
+        ),
     })
     .optional()
     .describe('How to take the frames; needed when frames are asked for.'),
 })
 
-export type MetadataArguments = Readonly<{ command: 'metadata'; params: z.output<typeof metadataShape> }>
+export type MetadataArguments = Readonly<{
+  command: 'metadata'
+  params: z.output<typeof metadataShape>
+}>
 export type ReadArguments = Readonly<{ command: 'read'; params: z.output<typeof readShape> }>
 
 const contractOf = (of: z.ZodType): ParameterContract => {

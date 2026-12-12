@@ -1,4 +1,8 @@
-import { judgeBlockIdentity, type BlockId, type ContentReference } from '@omne-harness/content-block'
+import {
+  judgeBlockIdentity,
+  type BlockId,
+  type ContentReference,
+} from '@omne-harness/content-block'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ModelBlock, ModelFault } from '@omne-harness/model-contract'
 import type {
@@ -415,7 +419,9 @@ function sealAll(input: ResponsesDecoderInput, work: Work, truncated: boolean): 
     work.facts.push({ kind: 'block-seal', index: block.index, block: sealed })
   }
   // A call the output limit cut is not sealed, so its item does not go back either.
-  const entries = truncated ? work.phase.entries.filter(entry => !isCall(entry)) : work.phase.entries
+  const entries = truncated
+    ? work.phase.entries.filter(entry => !isCall(entry))
+    : work.phase.entries
   sealReasoning(work, entries, thinkingIds)
   return null
 }

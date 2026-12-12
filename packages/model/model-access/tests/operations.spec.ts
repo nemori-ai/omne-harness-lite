@@ -88,6 +88,7 @@ describe('list-models of one kind of model (C8)', () => {
           {
             kind: 'decisions',
             route: 'vendor/judge',
+            provider: 'openrouter',
             selectable: true,
             reasons: [],
             enabled: true,
@@ -155,6 +156,7 @@ describe('what Model answers becomes an outcome of the protocol', () => {
     ]
     const io = {
       kind: 'llm',
+      provider: 'openrouter',
       enabled: true,
       reasoningEfforts: [],
       input: ['text', 'image'],
