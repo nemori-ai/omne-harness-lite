@@ -34,10 +34,12 @@ export declare const modelProtocol: {
                         readonly input: readonly ("image" | "text" | "voice")[];
                         readonly kind?: "decisions" | "live" | "llm";
                         readonly output: readonly ("image" | "text" | "voice")[];
+                        readonly provider?: string;
                         readonly reasoningEfforts?: readonly ("high" | "low" | "medium" | "xhigh")[];
                         readonly reasons: readonly ("locked" | "modality" | "scope")[];
                         readonly route: string;
                         readonly selectable: boolean;
+                        readonly video?: boolean;
                     }[];
                     readonly supply?: {
                         readonly by?: "credential" | "locked" | "no-offering" | "not-enabled" | "scope";
