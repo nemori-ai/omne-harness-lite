@@ -14,7 +14,7 @@ const json = text => {
 }
 
 /** The person's tenant as the CLI writes it: a session the app made is not known to the CLI, so its reads name the owner. */
-const tenantOf = d => {
+export const tenantOf = d => {
   const { tenantId } = JSON.parse(readFileSync(d.file('omne-home/login.json'), 'utf8'))
   return typeof tenantId === 'string' ? tenantId : JSON.stringify(tenantId)
 }
