@@ -1,6 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { ModelModality } from './profile.ts'
+import type { LiveModality } from './profile.ts'
 import type { ControlState, Reply, Termination } from './result.ts'
 import type { Adoption, CallAccess, ModelCallId, ModelOperationId, Mutation } from './root.ts'
 
@@ -57,7 +57,7 @@ export type LiveFrame =
   | Readonly<{ seq: number; at: string; event: LiveEvent }>
   | Readonly<{ gap: Readonly<{ from: number; to: number }> }>
 
-export type MediaFrame = Readonly<{ modality: ModelModality; bytes: Uint8Array }>
+export type MediaFrame = Readonly<{ modality: LiveModality; bytes: Uint8Array }>
 export type MediaWrite = 'sent' | 'dropped' | Readonly<{ refused: 'modality' }>
 
 /** The media of one open call; frames are neither numbered nor kept. */

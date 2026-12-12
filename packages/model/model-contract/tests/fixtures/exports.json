@@ -853,6 +853,11 @@
               "pending": false
             },
             {
+              "name": "LiveModality",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "ProfileScope",
               "kind": "type",
               "pending": false
@@ -1574,6 +1579,51 @@
             },
             {
               "name": "ChainBasis",
+              "kind": "type",
+              "pending": false
+            }
+          ]
+        },
+        {
+          "title": "视频读取：调用的参数与结果在消息里的布局",
+          "names": [
+            {
+              "name": "readVideoReadArguments",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "readVideoReadBlocks",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "videoReadArguments",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "videoReadHeader",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "VideoFrameOptions",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "VideoMetadataAnswer",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "VideoReadCall",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "VideoReadResult",
               "kind": "type",
               "pending": false
             }

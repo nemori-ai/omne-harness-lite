@@ -481,7 +481,7 @@ describe('the provider model catalog (C1, C2)', () => {
     ['a window with a tail', { models: [{ ...MODEL, window: '200000k' }] }],
     ['a window with a head', { models: [{ ...MODEL, window: 'k200000' }] }],
     ['a modality that is not text', { models: [{ ...MODEL, input: ['text', 7] }] }],
-    ['a modality no model takes', { models: [{ ...MODEL, input: ['text', 'video'] }] }],
+    ['a modality no model takes', { models: [{ ...MODEL, input: ['text', 'smell'] }] }],
     ['efforts that are not a list', { models: [{ ...MODEL, efforts: 'low' }] }],
     ['a model of no kind', { models: [{ ...MODEL, kind: undefined }] }],
     ['a model of an unknown kind', { models: [{ ...MODEL, kind: 'image' }] }],

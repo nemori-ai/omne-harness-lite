@@ -147,7 +147,12 @@ export function policiesFixture(): AssemblyPolicies {
   return {
     representation: {
       identity: adoption,
-      config: { preferences: { text: ['original'], image: ['original'], voice: ['original'] } },
+      config: { preferences: {
+        text: ['original'],
+        image: ['original'],
+        voice: ['original'],
+        video: ['original'],
+      } },
       choose: () => 'original',
     },
     compaction: {

@@ -41,6 +41,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
     'gated: processes start on a lease, taken by a tool call after its start authority answered started or by a loop extension after its run location was given; what the host starts for itself tells nothing of storage',
   'execution/screen/src/platforms.ts':
     'gated: the screen facility is used by a tool call after its start authority answered started',
+  'execution/video/src/index.ts':
+    'gated: ffprobe and ffmpeg run for the Video tool after its start authority answered started; they read a private copy of the bytes and reach no network',
   'mcp/mcp-host-local/src/':
     'gated for tool calls by the start authority; discovery and token traffic carry what the vault holds, and the vault is written before the facts',
   'storage/sqlite-provider/src/service.ts':

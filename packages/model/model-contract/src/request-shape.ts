@@ -21,7 +21,7 @@ import type {
 import {
   GENERATION_PARAMETERS,
   type GenerationParameterName,
-  type ModelModality,
+  type LiveModality,
   type ParameterAdoption,
   type ReplayDeclaration,
 } from './profile.ts'
@@ -466,8 +466,8 @@ function decisionsRequest(value: unknown, field: string): Checked<DecisionsModel
 }
 
 const LIVE_KEYS = [...COMMON_KEYS, 'input', 'instructions', 'history', 'voice', 'media']
-const LIVE_MODALITIES: ReadonlySet<string> = new Set<ModelModality>(['text', 'image', 'voice'])
-const isModality = (item: unknown): item is ModelModality =>
+const LIVE_MODALITIES: ReadonlySet<string> = new Set<LiveModality>(['text', 'image', 'voice'])
+const isModality = (item: unknown): item is LiveModality =>
   typeof item === 'string' && LIVE_MODALITIES.has(item)
 
 function liveInput(value: unknown, field: string): Checked<LiveModelRequest['input']> {

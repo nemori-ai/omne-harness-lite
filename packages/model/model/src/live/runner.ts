@@ -5,7 +5,7 @@ import type {
   MediaFrame,
   MediaWrite,
   ModelCallId,
-  ModelModality,
+  LiveModality,
   ModelOperationId,
   Termination,
 } from '@omne-harness/model-contract'
@@ -52,7 +52,7 @@ export type LiveRunnerInput = Readonly<{
   consumer: ConsumerRef
   session: LiveSession
   capacity: number
-  takes: readonly ModelModality[]
+  takes: readonly LiveModality[]
   deadlines: LiveDeadlines
   clock: ModelClock
   port: LiveEventPort

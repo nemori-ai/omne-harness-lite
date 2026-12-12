@@ -8,7 +8,7 @@ import type { DecisionAsk } from './decision-call.ts'
 import type { GenerationParameter } from './generation-call.ts'
 import type { MessagesWitness } from './messages-witness.ts'
 import type { RequestChain } from './cache-account.ts'
-import type { ModelModality, ParameterAdoption, ReplayDeclaration } from './profile.ts'
+import type { LiveModality, ParameterAdoption, ReplayDeclaration } from './profile.ts'
 
 declare const identity: unique symbol
 export type Identity<K extends string> = string & { readonly [identity]: K }
@@ -118,7 +118,7 @@ export type DecisionsRequest = Readonly<{ kind: 'decisions'; ask: DecisionAsk }>
 export type LiveRequest = Readonly<{
   kind: 'live'
   /** The modalities the profile takes in, fixed with the request: commands and media outside them are refused. */
-  input: readonly ModelModality[]
+  input: readonly LiveModality[]
   instructions: string
   history: readonly Message[]
   voice: string | null
