@@ -384,13 +384,13 @@ describe('chatRepresentation and chatUnitsOf', () => {
       parameters: '[]',
     })
     expect(chatUnitsOf(tokenInput, ['low'])).toEqual([
-      { images: [], files: false, reasoning: false },
-      { images: [{ detail: 'low' }], files: true, reasoning: false },
+      { images: [], voices: 0, files: false, reasoning: false },
+      { images: [{ detail: 'low' }], voices: 0, files: true, reasoning: false },
     ])
     expect(chatUnitsOf(tokenInput, ['auto'])).toBeNull()
     expect(chatUnitsOf(tokenInput)).toEqual([
-      { images: [], files: false, reasoning: false },
-      { images: [{ detail: '' }], files: true, reasoning: false },
+      { images: [], voices: 0, files: false, reasoning: false },
+      { images: [{ detail: '' }], voices: 0, files: true, reasoning: false },
     ])
   })
 
@@ -406,7 +406,20 @@ describe('chatRepresentation and chatUnitsOf', () => {
       messages: [{ role: 'user', content: [], reasoning_details: { opaque: '2' } }],
       tool_choice: 'auto',
     })
-    expect(chatUnitsOf(tokenInput)).toEqual([{ images: [], files: false, reasoning: true }])
+    expect(chatUnitsOf(tokenInput)).toEqual([{ images: [], voices: 0, files: false, reasoning: true }])
+  })
+
+  it('writes a recording only where the shape asks for it, and counts it in its unit', () => {
+    const recording = { kind: 'voice' }
+    const read = (voices: boolean) =>
+      chatUnitsOf(
+        chatRepresentation(
+          view({ instruction: [], turns: [turn([recording, recording])] as never }),
+          { instructionRole: 'system', imageDetail: null, files: false, voices },
+        ).tokenInput,
+      )
+    expect(read(true)).toEqual([{ images: [], voices: 2, files: false, reasoning: false }])
+    expect(read(false)).toEqual([{ images: [], voices: 0, files: false, reasoning: false }])
   })
 
   it('cannot read back a request that is not shaped as messages of typed parts', () => {
@@ -696,7 +709,7 @@ describe('the parts of a chat representation', () => {
     })
     expect(chatUnitsOf(input, ['auto'])).toBeNull()
     expect(chatUnitsOf(input)).toEqual([
-      { images: [{ detail: '' }], files: false, reasoning: false },
+      { images: [{ detail: '' }], voices: 0, files: false, reasoning: false },
     ])
   })
 })

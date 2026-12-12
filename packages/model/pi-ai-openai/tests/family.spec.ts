@@ -111,7 +111,10 @@ describe('acquire', () => {
       expect(binding.mediaLimits({ ...picture, mediaType: 'application/pdf' })).toEqual(
         file === undefined ? null : { ...file, image: null },
       )
-      expect(binding.mediaLimits({ ...picture, mediaType: 'audio/wav' })).toBeNull()
+      const voice = 'engine' in record ? record.wire.voice : undefined
+      expect(binding.mediaLimits({ ...picture, mediaType: 'audio/wav' })).toEqual(
+        voice === undefined ? null : { mediaTypes: voice.mediaTypes, maxBytes: 37_748_736, image: null },
+      )
       expect(binding.counting).toBe(binding.meter.basis)
       expect(binding.counting.supplier.adoption).toEqual(supplier.adoption)
       expect(binding.counting.tokenization).toEqual({

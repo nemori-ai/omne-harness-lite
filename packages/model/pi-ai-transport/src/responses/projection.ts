@@ -1,4 +1,4 @@
-import { sentFile, sentImage, sentWords, type MediaView } from '../media.ts'
+import { sentFile, sentImage, sentVoiceUrl, sentWords, type MediaView } from '../media.ts'
 import { sealJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type {
@@ -108,6 +108,12 @@ function contentJson(
   if (block.kind === 'text')
     return { ok: object({ type: text('input_text'), text: text(block.text) }) }
   if (block.kind === 'file') return fileJson(block, path, input)
+  if (block.kind === 'voice') {
+    const voice = sentVoiceUrl(block, input.record.wire.voice?.mediaTypes, input.media)
+    if (voice === null) return unsupported(path, input.adapter)
+    const url = `data:${voice.mime};base64,${voice.data}`
+    return { ok: object({ type: text('input_audio'), audio_url: text(url) }) }
+  }
   if (block.kind === 'image' && 'ref' in block) {
     const left = input.media.omitted(block)
     if (left !== null) return { ok: object({ type: text('input_text'), text: text(left) }) }

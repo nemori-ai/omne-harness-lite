@@ -153,6 +153,7 @@ function provenanceOf(
   measured: string = MEASURED,
   notes: Readonly<Partial<Record<RecordFact, string>>> = MATRIX,
   outputSchema: string = OUTPUT_SCHEMA_FITS,
+  schemaMeasured: string = '2026-12-04',
 ): RecordProvenance {
   const evidence = `packages/model/pi-ai-openai/tests/fixtures/records/${encodeURIComponent(name)}/${revision}/stream.sse`
   const fact = (key: RecordFact) => {
@@ -173,7 +174,7 @@ function provenanceOf(
     'system-placement': fact('system-placement'),
     'usage-fields': fact('usage-fields'),
     'output-schema': {
-      measuredAt: '2026-12-04',
+      measuredAt: schemaMeasured,
       evidence: OUTPUT_SCHEMA_EVIDENCE,
       note: outputSchema,
     },
@@ -247,14 +248,101 @@ const DIRECT_LUNA_PROFILE = {
     'The OpenAI model page read 2026-11-26: a 1050000-token window, a 922000-token max input and a 128000-token max output, not measured, since a request that fills the window costs dollars. One 8x8 PNG read 2026-11-27: the reply named its color. The 4194304-byte image limit is the offering of this project; no upstream per-image byte limit is established.',
 } as const
 
+const GPT63_MEASURED = '2026-12-12'
+
+const GPT63_WIRE = {
+  ...RESPONSES.wire,
+  cache: { kind: 'automatic', lifetime: null },
+  voice: { mediaTypes: ['audio/wav', 'audio/mpeg'] },
+} as const
+
+const GPT63_PROFILE = {
+  ...ENDPOINT_PROFILE,
+  input: ['text', 'image', 'voice'],
+  limits: [
+    ...ENDPOINT_PROFILE.limits,
+    { metric: 'voice-bytes', provided: '37748736', upstream: { kind: 'unknown' } },
+    { metric: 'voice-duration-ms', provided: '1200000', upstream: { kind: 'unknown' } },
+  ],
+  evidence:
+    'The OpenAI model page of gpt-6.3-astra and the OpenRouter endpoint metadata of openai/gpt-6.3-astra, read 2026-12-12: a 1050000-token window, a 922000-token max input and a 128000-token max output on the OpenAI endpoint; not measured, since a request that fills the window costs dollars. The image rule sol-luna-auto-proxy/1 is an inference: the OpenAI site gives no image rule for GPT-6.3, so the rule of GPT-6.2 Astra stands in. The 4194304-byte image limit is the offering of this project; no upstream per-image byte limit is established. Speech in: a WAV and an MP3 of one doorbell sent as input_audio with an audio_url data URL, one request each on 2026-12-12 on both routes, each answered that a doorbell rang at about 4 seconds; the OpenRouter form input_audio.data with a format was refused at OpenAI with 400 "Missing required parameter". The record stream sends three beeps and the tool call it made follows them. The 37748736-byte and 1200000-ms limits of one recording are the offering of this project, taken from the 50 MiB inline data URL (base64 and prefix counted) and the 20 minutes the OpenAI audio understanding guide states; neither upstream bound was measured.',
+} as const
+
+const GPT63_COMMON: Readonly<Partial<Record<RecordFact, string>>> = {
+  'forced-tool-choice': 'tool_choice required and a named function, one request each: accepted',
+  'ends-with-assistant': 'a request ending with an assistant message, one request: accepted',
+  cache:
+    'a three-turn session that only appends, with automatic caching and a session key: the second request read 2852 of 2890 input tokens from the cache, the third 2887 of 2927; how long a prefix is kept was not measured',
+  'system-placement':
+    'one developer message first in the input asking for capital letters: the reply was "RED"',
+}
+
+const GPT63_GATEWAY: Readonly<Partial<Record<RecordFact, string>>> = {
+  ...GPT63_COMMON,
+  efforts:
+    'one request per effort: minimal, low, medium, high, xhigh and max accepted; none refused with 400 "Reasoning is mandatory for this endpoint and cannot be disabled."',
+  'reasoning-off':
+    'reasoning disabled, one request: refused with 400 "Reasoning is mandatory for this endpoint and cannot be disabled."; no record maps effort none, by the project convention',
+  'replay-binding':
+    'a reply at effort high with its reasoning item carried into the next request: 930 input tokens, against 919 without the item; carried after the first user message was edited by three tokens: 922, read as dropped, so bound to the prefix',
+  'usage-fields':
+    'input_tokens counts the cache reads (input_tokens_details.cached_tokens) and writes (input_tokens_details.cache_write_tokens); output_tokens_details.reasoning_tokens; usage.cost',
+}
+
+const GPT63_DIRECT: Readonly<Partial<Record<RecordFact, string>>> = {
+  ...GPT63_COMMON,
+  engine:
+    'one streamed request: the events of the Responses interface, ending at response.completed with no end marker',
+  efforts:
+    "one request per effort: low, medium, high, xhigh and max accepted; none and minimal refused with 400 \"Unsupported value: 'minimal' is not supported with the 'gpt-6.3-astra' model. Supported values are: 'low', 'medium', 'high', 'xhigh', and 'max'.\"",
+  'reasoning-off':
+    "reasoning.enabled false, one request: refused with 400 \"Unknown parameter: 'reasoning.enabled'.\"; no record maps effort none, by the project convention",
+  'replay-binding':
+    'a reply at effort high with its reasoning item carried into the next request: 931 input tokens, against 919 without the item; carried after the first user message was edited by three tokens: 922, read as dropped, so bound to the prefix',
+  'usage-fields':
+    'input_tokens counts the cache reads (input_tokens_details.cached_tokens) and writes (input_tokens_details.cache_write_tokens, split by retention); output_tokens_details.reasoning_tokens; no cost',
+}
+
 export const OPENAI_RECORDS = [
-  recordOf({
-    model: 'gpt-6-astra',
-    revision: '5',
-    binding: 'none',
-    profile: ENDPOINT_PROFILE,
-    image: 'astra-patch/1',
-  }),
+  {
+    name: 'openai/gpt-6.3-astra',
+    revision: '1',
+    route: { provider: OPENROUTER, model: 'openai/gpt-6.3-astra' },
+    status: 'current',
+    ...RESPONSES,
+    wire: GPT63_WIRE,
+    replay: replayOf('prefix'),
+    profile: GPT63_PROFILE,
+    meter: { ...METER, image: 'sol-luna-auto-proxy/1' },
+    provenance: provenanceOf(
+      'openai/gpt-6.3-astra',
+      '1',
+      GPT63_MEASURED,
+      GPT63_GATEWAY,
+      OUTPUT_SCHEMA_FITS,
+      GPT63_MEASURED,
+    ),
+  },
+  {
+    name: 'gpt-6.3-astra',
+    revision: '1',
+    route: { provider: 'openai', model: 'gpt-6.3-astra' },
+    status: 'current',
+    ...RESPONSES,
+    wire: GPT63_WIRE,
+    serving: null,
+    replay: replayOf('prefix'),
+    profile: GPT63_PROFILE,
+    meter: { ...METER, image: 'sol-luna-auto-proxy/1' },
+    provenance: provenanceOf(
+      'gpt-6.3-astra',
+      '1',
+      GPT63_MEASURED,
+      GPT63_DIRECT,
+      OUTPUT_SCHEMA_FITS,
+      GPT63_MEASURED,
+    ),
+  },
   {
     name: 'openai/gpt-6-astra-pro',
     revision: '2',

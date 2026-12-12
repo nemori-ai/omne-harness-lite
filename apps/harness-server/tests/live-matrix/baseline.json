@@ -546,15 +546,6 @@
       "dropped": 0,
       "costUsd": 0.084335
     },
-    "single:openai/gpt-6-astra": {
-      "measuredOn": "2026-12-12",
-      "revisions": {
-        "openai/gpt-6-astra": "5"
-      },
-      "hitRate": 0.998,
-      "dropped": 0,
-      "costUsd": 0.252154
-    },
     "single:openai/gpt-6-astra-pro": {
       "measuredOn": "2026-12-12",
       "revisions": {
@@ -626,6 +617,15 @@
       "hitRate": 0.998,
       "dropped": 0,
       "costUsd": 0.046983
+    },
+    "single:openai/gpt-6.3-astra": {
+      "measuredOn": "2026-12-12",
+      "revisions": {
+        "openai/gpt-6.3-astra": "1"
+      },
+      "hitRate": 0.998,
+      "dropped": 0,
+      "costUsd": 0.187564
     },
     "single:qwen/qwen3.8-omni-flash": {
       "measuredOn": "2026-12-12",

@@ -12,11 +12,12 @@ import { arr, memberOf, obj, str } from './meter.ts'
 import type { ImageTokenRule } from './record.ts'
 
 // How a chat-shaped record writes the request its meter counts. `imageDetail` is null when the
-// record takes no images; `files` says whether a file reference is written.
+// record takes no images; `files` and `voices` say whether a file or a recording is written.
 export type ChatRepresentation = Readonly<{
   instructionRole: string
   imageDetail: string | null
   files: boolean
+  voices?: boolean
 }>
 
 function partJson(part: ProjectedPart, shape: ChatRepresentation): JsonValue | null {
@@ -46,9 +47,10 @@ function partJson(part: ProjectedPart, shape: ChatRepresentation): JsonValue | n
       })
     case 'tool_result':
       return obj({ type: str('tool_result'), id: str(part.callId) })
+    case 'voice':
+      return shape.voices === true ? obj({ type: str('voice') }) : null
     case 'thinking':
     case 'tool_call_incomplete':
-    case 'voice':
       return null
     default: {
       const _exhaustive: never = part
@@ -102,7 +104,7 @@ const turnUnits = new WeakMap<ProjectedTurn, Readonly<{ shape: string; json: Jso
 
 function turnUnit(turn: ProjectedTurn, shape: ChatRepresentation): JsonValue {
   if (!isFrozenThrough(turn)) return turnJson(turn, shape)
-  const key = `${shape.instructionRole}\u0000${shape.imageDetail ?? ''}\u0000${String(shape.files)}`
+  const key = `${shape.instructionRole}\u0000${shape.imageDetail ?? ''}\u0000${String(shape.files)}\u0000${String(shape.voices === true)}`
   const known = turnUnits.get(turn)
   if (known?.shape === key) return known.json
   const json = sealJson(turnJson(turn, shape))
@@ -145,6 +147,7 @@ export function chatRepresentation(
 
 export type ChatUnit<D extends string = string> = Readonly<{
   images: readonly Readonly<{ detail: D }>[]
+  voices: number
   files: boolean
   reasoning: boolean
 }>
@@ -175,16 +178,23 @@ function unitOf(message: JsonValue, details: readonly string[] | undefined): Cha
   if (content?.kind !== 'array') return null
   const images: { detail: string }[] = []
   let files = false
+  let voices = 0
   for (const part of content.items) {
     const type = memberOf(part, 'type')
     if (type?.kind !== 'string') return null
     if (type.value === 'file') files = true
+    if (type.value === 'voice') voices += 1
     if (type.value !== 'image') continue
     const detail = details === undefined ? '' : detailOf(part, details)
     if (detail === null) return null
     images.push({ detail })
   }
-  return { images, files, reasoning: memberOf(message, 'reasoning_details') !== undefined }
+  return {
+    images,
+    voices,
+    files,
+    reasoning: memberOf(message, 'reasoning_details') !== undefined,
+  }
 }
 
 function detailOf(part: JsonValue, details: readonly string[]): string | null {

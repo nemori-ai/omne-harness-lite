@@ -403,6 +403,25 @@ describe('measure', () => {
     })
   })
 
+  it('counts a recording at ten tokens a second of its length, from the facts on its block', async () => {
+    const astra = OPENAI_RECORDS.find(record => record.name === 'openai/gpt-6.3-astra')
+    if (astra === undefined) throw new Error('no GPT-6.3 Astra record')
+    const recording = {
+      kind: 'voice',
+      id: 'v1',
+      visibility: { toHuman: true, toModel: true },
+      ref: { ...reference, mediaType: 'audio/mpeg', bytes: '16640' },
+      transcript: null,
+      facts: { kind: 'voice', durationMs: 4100, sampleRate: 16000, channels: 1 },
+    }
+    const parts = { messages: [message('u1', 'user', [textBlock('b1', 'listen'), recording])] }
+    const { measured, tokenInput } = await planAndMeasure(astra, parts)
+    if (!('ok' in measured)) throw new Error(JSON.stringify(measured.failure))
+    const [input] = measured.ok.checks
+    const text = o200k.encode(sortedJsonText(tokenInput), [], []).length
+    expect(input?.measurement).toMatchObject({ kind: 'estimate', amount: String(text + 50) })
+  })
+
   it('counts an image by reference from the facts on its block, and leaves its bytes to the read', async () => {
     const referred = {
       kind: 'image',

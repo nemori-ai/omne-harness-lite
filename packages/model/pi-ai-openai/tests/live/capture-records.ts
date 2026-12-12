@@ -13,13 +13,18 @@ import { fileURLToPath } from 'node:url'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { Adoption, LlmModelRequest } from '@omne-harness/model-contract'
 import { judgeModelRequest, judgeReplayDeclaration } from '@omne-harness/model-contract/provider'
-import { recordAdoption, recordProvider } from '@omne-harness/pi-ai-transport'
+import {
+  recordAdoption,
+  recordProvider,
+  type PiMaterializedMedia,
+} from '@omne-harness/pi-ai-transport'
 import { bindResponses } from '@omne-harness/pi-ai-transport/responses'
 import { fixtureDirectory, replayStream } from '@omne-harness/pi-ai-transport/testing'
 import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
 import { OPENAI_OWNER } from '../../src/owner.ts'
 import type { OpenAiRecord, OpenAiResponsesRecord } from '../../src/record.ts'
 import { OPENAI_RECORDS } from '../../src/records.ts'
+import { BEEPS, BEEPS_FACTS, BEEPS_REF } from '../support/beeps.ts'
 
 const ROOT = fileURLToPath(new URL('../fixtures/records/', import.meta.url))
 const ALL: readonly OpenAiRecord[] = OPENAI_RECORDS
@@ -63,6 +68,21 @@ const WEATHER_SCHEMA = {
 }
 const shown = { toHuman: true, toModel: true }
 
+// A record that takes speech is sent a recording, and the city it asks the weather of depends on
+// what is heard.
+const TOOL_TASK =
+  'Work out how many positive integers below 100 are divisible by 3 or by 7 but not by both. If the count is even, get the weather of Oslo, otherwise of Lima. Use the tool.'
+const VOICE_TASK =
+  'Listen to the recording. If it has exactly three beeps, get the weather of Oslo, otherwise of Lima. Use the tool.'
+
+function takesVoice(record: OpenAiResponsesRecord): boolean {
+  return record.wire.voice !== undefined
+}
+
+function mediaOf(record: OpenAiResponsesRecord): readonly PiMaterializedMedia[] {
+  return takesVoice(record) ? [BEEPS] : []
+}
+
 function requestOf(record: OpenAiResponsesRecord): Readonly<{
   plain: Record<string, unknown>
   request: LlmModelRequest
@@ -102,14 +122,19 @@ function requestOf(record: OpenAiResponsesRecord): Readonly<{
       {
         id: 'msg_u100000000000000000000',
         role: 'user',
-        blocks: [
-          {
-            kind: 'text',
-            id: 'b1',
-            visibility: shown,
-            text: 'Work out how many positive integers below 100 are divisible by 3 or by 7 but not by both. If the count is even, get the weather of Oslo, otherwise of Lima. Use the tool.',
-          },
-        ],
+        blocks: takesVoice(record)
+          ? [
+              {
+                kind: 'voice',
+                id: 'b0',
+                visibility: shown,
+                ref: BEEPS_REF,
+                transcript: null,
+                facts: BEEPS_FACTS,
+              },
+              { kind: 'text', id: 'b1', visibility: shown, text: VOICE_TASK },
+            ]
+          : [{ kind: 'text', id: 'b1', visibility: shown, text: TOOL_TASK }],
       },
     ],
     tools: [
@@ -178,7 +203,7 @@ async function rewrite(record: OpenAiResponsesRecord) {
   const binding = bindingOf(record, request)
   const encoded = binding.encode({
     request,
-    media: [],
+    media: mediaOf(record),
     declaration: request.declarations[0],
     resent: [],
   })
@@ -206,7 +231,7 @@ async function capture(origin: string, record: OpenAiResponsesRecord) {
   const binding = bindingOf(record, request)
   const encoded = binding.encode({
     request,
-    media: [],
+    media: mediaOf(record),
     declaration: request.declarations[0],
     resent: [],
   })

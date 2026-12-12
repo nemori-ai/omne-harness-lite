@@ -16,6 +16,18 @@ import type { OpenAiRecord } from './record.ts'
 import { OPENAI_RECORDS } from './records.ts'
 import { hooksOf } from './rules.ts'
 
+/** A record that takes speech: its wire, its profile and its two limits of a recording agree on it. */
+function voiceBytesOf(record: OpenAiRecord): number | undefined {
+  const wire = 'engine' in record ? record.wire.voice !== undefined : false
+  const limits = ['voice-bytes', 'voice-duration-ms'].map(metric => byteLimitOf(record, metric))
+  if (
+    wire !== record.profile.input.includes('voice') ||
+    limits.some(limit => (limit !== undefined) !== wire)
+  )
+    throw new RangeError(`record ${record.name} has inconsistent voice support`)
+  return limits[0]
+}
+
 export type OpenAiFamilyConfig = GatewayFamilyConfig &
   Readonly<{ tokenizer: TiktokenResources; executor: Pick<TiktokenExecutor, 'acquire'> }>
 
@@ -33,12 +45,14 @@ export function defineOpenAiFamily(
     config,
     bind(record, { supplier, tokenizer, release }) {
       const imageBytes = byteLimitOf(record, 'image-bytes')
+      const voiceBytes = voiceBytesOf(record)
       const input = {
         bindingEfforts: efforts(record),
         supplier,
         meter: createOpenAiMeter(owner, record, tokenizer, config.margin),
         limits: config.limits,
         ...(imageBytes === undefined ? {} : { imageBytes }),
+        ...(voiceBytes === undefined ? {} : { voiceBytes }),
         ...requestLimitsOf(record),
         release,
       }

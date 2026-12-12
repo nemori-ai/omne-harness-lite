@@ -16,6 +16,7 @@ export type ResponsesWire = Readonly<{
   /** Automatic caching goes with a session key; a breakpoint that moves each turn never hit, so marks are not written. */
   cache: CacheMode
   image: Readonly<{ mediaTypes: readonly string[] }> | null
+  voice?: Readonly<{ mediaTypes: readonly string[] }>
   file?: FileWire
   reasoning: Readonly<{ summary: 'auto' | null }>
   toolNames: Readonly<{ rule: 'underscore/1'; maxLength: number }>

@@ -29,6 +29,10 @@ import {
   documentBlock,
   documentRead,
   NATIVE_PARSING,
+  SPEECH,
+  SPEECH_BYTES,
+  speechBlock,
+  speechRead,
   PDF_WIRE,
   WORDS_TEXT,
   wordsBlock,
@@ -199,6 +203,41 @@ describe('encode: what the projection leaves out or moves', () => {
     if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome.failure))
     expect(outcome.ok.replayCarried).toBe(false)
     expect(writeJsonText(outcome.ok.body)).not.toContain('cipher')
+  })
+
+  describe('a recording by reference', () => {
+    const speaking = responsesRecord({
+      wire: { ...responsesRecord().wire, voice: { mediaTypes: ['audio/wav'] } },
+    })
+    const encodeWith = (
+      record: ResponsesRecord,
+      media: Parameters<PiChatBinding['encode']>[0]['media'],
+    ) => {
+      const messages = [message('u1', 'user', [speechBlock('v1'), textBlock('t1', 'listen')])]
+      const request: LlmModelRequest = fixedRequest(record, { messages })
+      return bind(record).encode({ request, media, declaration: request.declarations[0], resent: [] })
+    }
+
+    it('is written as input_audio with a data URL of its own type where the wire takes that type', () => {
+      const data = Buffer.from(SPEECH_BYTES).toString('base64')
+      const content = (body(encodeWith(speaking, [speechRead()])).input as { content?: unknown }[])
+        .at(-1)?.content
+      expect(content).toEqual([
+        { type: 'input_audio', audio_url: `data:audio/wav;base64,${data}` },
+        { type: 'input_text', text: 'listen' },
+      ])
+    })
+
+    it('is unsupported at its path where the wire takes no speech or not this type', () => {
+      const mp3 = speechRead({ ...SPEECH, mediaType: 'audio/mpeg' })
+      for (const [record, media] of [
+        [responsesRecord(), [speechRead()]],
+        [speaking, [mp3]],
+      ] as const)
+        expect(encodeWith(record, media)).toMatchObject({
+          failure: { kind: 'unsupported', field: '/messages/0/blocks/0' },
+        })
+    })
   })
 
   describe('an image by reference', () => {

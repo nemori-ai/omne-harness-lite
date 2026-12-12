@@ -37,6 +37,8 @@ export type ResponsesBindingInput = Readonly<{
   limits: ResponsesLimits
   /** The byte limit of one image of this profile; absent, images have none. */
   imageBytes?: number
+  /** The byte limit of one recording of this profile; absent, recordings have none. */
+  voiceBytes?: number
   /** What the profile declares of one whole request; absent, the deployment default or no limit applies. */
   requestBytes?: number
   imageCount?: number
@@ -120,7 +122,7 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
     toolArguments: Object.freeze({ ...input.limits.toolArguments }),
     maxReasoningText: input.limits.maxReasoningText,
   })
-  const mediaLimits = wireLimits(record.wire, { image: input.imageBytes })
+  const mediaLimits = wireLimits(record.wire, { image: input.imageBytes, voice: input.voiceBytes })
   const context: ResponsesContext = {
     images: { limits: mediaLimits, most: input.imageCount },
     record,

@@ -8,7 +8,7 @@ import { judgeFixedModelRequest, type SentFact } from '@omne-harness/model-contr
 import { sorted } from '../chat-completions/json.ts'
 import { decodeBody, type Progress } from '../fact-stream.ts'
 import { composeFamilies, familyRecords, recordProvider, type PiFamily } from '../family-table.ts'
-import { chatBindingsOf, type PiChatBinding } from '../family.ts'
+import { chatBindingsOf, type PiChatBinding, type PiMaterializedMedia } from '../family.ts'
 import { terminationOf } from '../termination.ts'
 
 export const GATEWAY_END_MARKER = '[DONE]'
@@ -38,8 +38,15 @@ export function fixtureDirectory(record: Readonly<{ name: string; revision: stri
   return join(encodeURIComponent(record.name), encodeURIComponent(record.revision))
 }
 
+/** The media a fixture's request refers to, as its capture read them; none by default. */
+export type FixtureMedia = (request: LlmModelRequest) => readonly PiMaterializedMedia[]
+
 /** Checks each record of the family against its fixture directory, whatever engine it binds. */
-export async function checkRecordFixtures(family: PiFamily, root: string): Promise<FixtureReport> {
+export async function checkRecordFixtures(
+  family: PiFamily,
+  root: string,
+  media: FixtureMedia = () => [],
+): Promise<FixtureReport> {
   const records = familyRecords(family)
   const contributions = composeFamilies([family])
   const problems: string[] = []
@@ -66,7 +73,7 @@ export async function checkRecordFixtures(family: PiFamily, root: string): Promi
       continue
     }
     try {
-      const encoded = checkEncode(label, acquired.ok, files.request)
+      const encoded = checkEncode(label, acquired.ok, files.request, media)
       problems.push(...encoded.problems)
       if (encoded.request !== null)
         problems.push(
@@ -130,7 +137,12 @@ type EncodeCheck = Readonly<{
   request: LlmModelRequest | null
 }>
 
-function checkEncode(label: string, binding: PiChatBinding, text: string): EncodeCheck {
+function checkEncode(
+  label: string,
+  binding: PiChatBinding,
+  text: string,
+  media: FixtureMedia,
+): EncodeCheck {
   const where = `${label}: request.json`
   const tree = readJsonText(text, budgetsOf(new TextEncoder().encode(text).length))
   if (tree.kind !== 'ok' || tree.value.kind !== 'object')
@@ -158,7 +170,12 @@ function checkEncode(label: string, binding: PiChatBinding, text: string): Encod
   const declaration = request.ok.declarations[index]
   if (declaration === undefined)
     return { problems: [`${where}: no supplier of the request is this record`], request: null }
-  const encoded = binding.encode({ request: request.ok, media: [], declaration, resent: [] })
+  const encoded = binding.encode({
+    request: request.ok,
+    media: media(request.ok),
+    declaration,
+    resent: [],
+  })
   if (!('ok' in encoded))
     return {
       problems: [`${label}: encode failed: ${JSON.stringify(encoded.failure)}`],
