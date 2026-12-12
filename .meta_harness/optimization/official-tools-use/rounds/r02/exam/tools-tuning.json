@@ -1,0 +1,43 @@
+{
+ "dedicated": "tools",
+ "split": "tuning",
+ "seed": 20261211,
+ "picks": [
+  [
+   "multi-endpoint",
+   "M4-far-K1"
+  ],
+  [
+   "multi-endpoint",
+   "M4-near-K1"
+  ],
+  [
+   "multi-endpoint",
+   "M8-far-K1"
+  ],
+  [
+   "multi-endpoint",
+   "M8-near-K1"
+  ]
+ ],
+ "exam": 8,
+ "ids": [
+  "records-desk/coding-en/multi-endpoint/m4-far-k1",
+  "records-desk/coding-en/multi-endpoint/m4-near-k1",
+  "records-desk/coding-en/multi-endpoint/m8-far-k1",
+  "records-desk/coding-en/multi-endpoint/m8-near-k1",
+  "records-desk/data-analysis-zh/multi-endpoint/m4-far-k1",
+  "records-desk/data-analysis-zh/multi-endpoint/m4-near-k1",
+  "records-desk/data-analysis-zh/multi-endpoint/m8-far-k1",
+  "records-desk/data-analysis-zh/multi-endpoint/m8-near-k1"
+ ],
+ "packs": [
+  "coding-en",
+  "data-analysis-zh"
+ ],
+ "languages": {
+  "en": 4,
+  "zh": 4
+ },
+ "packs_with_every_pick": 4
+}

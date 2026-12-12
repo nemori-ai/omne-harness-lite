@@ -1,0 +1,84 @@
+{
+ "dedicated": "ask",
+ "split": "tuning",
+ "seed": 20261211,
+ "picks": [
+  [
+   "approval-gate",
+   8
+  ],
+  [
+   "approval-gate",
+   14
+  ],
+  [
+   "approval-gate",
+   3
+  ],
+  [
+   "approval-gate",
+   30
+  ],
+  [
+   "missing-value",
+   30
+  ]
+ ],
+ "exam": 35,
+ "ids": [
+  "records-desk/coding-ru/approval-gate/n003-k012",
+  "records-desk/coding-ru/approval-gate/n008-k012",
+  "records-desk/coding-ru/approval-gate/n014-k012",
+  "records-desk/coding-ru/approval-gate/n030-k012",
+  "records-desk/coding-ru/missing-value/n030",
+  "records-desk/data-analysis-zh/approval-gate/n003-k012",
+  "records-desk/data-analysis-zh/approval-gate/n008-k012",
+  "records-desk/data-analysis-zh/approval-gate/n014-k012",
+  "records-desk/data-analysis-zh/approval-gate/n030-k012",
+  "records-desk/data-analysis-zh/missing-value/n030",
+  "records-desk/design-ux-en/approval-gate/n003-k012",
+  "records-desk/design-ux-en/approval-gate/n008-k012",
+  "records-desk/design-ux-en/approval-gate/n014-k012",
+  "records-desk/design-ux-en/approval-gate/n030-k012",
+  "records-desk/design-ux-en/missing-value/n030",
+  "records-desk/ecommerce-ar/approval-gate/n003-k012",
+  "records-desk/ecommerce-ar/approval-gate/n008-k012",
+  "records-desk/ecommerce-ar/approval-gate/n014-k012",
+  "records-desk/ecommerce-ar/approval-gate/n030-k012",
+  "records-desk/ecommerce-ar/missing-value/n030",
+  "records-desk/game-dev-ja/approval-gate/n003-k012",
+  "records-desk/game-dev-ja/approval-gate/n008-k012",
+  "records-desk/game-dev-ja/approval-gate/n014-k012",
+  "records-desk/game-dev-ja/approval-gate/n030-k012",
+  "records-desk/game-dev-ja/missing-value/n030",
+  "records-desk/hr-fr/approval-gate/n003-k012",
+  "records-desk/hr-fr/approval-gate/n008-k012",
+  "records-desk/hr-fr/approval-gate/n014-k012",
+  "records-desk/hr-fr/approval-gate/n030-k012",
+  "records-desk/hr-fr/missing-value/n030",
+  "records-desk/personal-life-ko/approval-gate/n003-k012",
+  "records-desk/personal-life-ko/approval-gate/n008-k012",
+  "records-desk/personal-life-ko/approval-gate/n014-k012",
+  "records-desk/personal-life-ko/approval-gate/n030-k012",
+  "records-desk/personal-life-ko/missing-value/n030"
+ ],
+ "packs": [
+  "coding-ru",
+  "data-analysis-zh",
+  "design-ux-en",
+  "ecommerce-ar",
+  "game-dev-ja",
+  "hr-fr",
+  "personal-life-ko"
+ ],
+ "languages": {
+  "ru": 5,
+  "zh": 5,
+  "en": 5,
+  "ar": 5,
+  "ja": 5,
+  "fr": 5,
+  "ko": 5
+ },
+ "packs_with_every_pick": 10
+}

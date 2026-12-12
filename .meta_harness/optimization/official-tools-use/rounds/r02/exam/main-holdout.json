@@ -1,0 +1,273 @@
+{
+ "kept_from": null,
+ "kept": 0,
+ "split": "holdout",
+ "quota": 4,
+ "lure_quota": 2,
+ "family_cap": 2,
+ "seed": 20261211,
+ "pool": 455,
+ "exam": 25,
+ "ids": [
+  "a11y-site/header-regression/000",
+  "a11y-site/header-regression/001",
+  "coding-infra/database-query-fix/1-zh#big_edit",
+  "coding-infra/distributed-replication-bug/4-ar",
+  "coding-infra/distributed-replication-bug/6-ko",
+  "coding-infra/distributed-retry-backoff/7-en#long_job",
+  "coding-infra/distributed-retry-backoff/9-fr#stuck_job",
+  "commerce-ops/price-update/004-ar",
+  "commerce-ops/price-update/005-ja",
+  "commerce-ops/reorder/008-zh#lure_bkg",
+  "counseling/phone/1006-ja#stuck_job",
+  "design-system/fix-contrast/001-zh",
+  "design-system/fix-contrast/002-fr",
+  "finance-desk/cutoff-test/011-ar",
+  "finance-desk/cutoff-test/013-ko",
+  "finance-desk/feed-categorize/003-ru",
+  "finance-desk/feed-categorize/005-ja#stuck_job",
+  "finance-desk/purchase-vat/006-ko",
+  "finance-desk/purchase-vat/014-en#big_edit",
+  "people-ops/debrief/009-fr#stuck_job",
+  "people-ops/offboarding/016-fr",
+  "people-ops/offboarding/020-ko",
+  "people-ops/timesheet-review/010-ru",
+  "people-ops/timesheet-review/019-ja",
+  "product-ops/dependency-slip/000-en#lure_bkg"
+ ],
+ "cells": {
+  "Ask/ask-when-missing/needed": {
+   "want": 4,
+   "have": 4,
+   "available": 13
+  },
+  "Ask/cannot-proceed/cannot": {
+   "want": 4,
+   "have": 0,
+   "available": 0
+  },
+  "Ask/lure/not_needed": {
+   "want": 2,
+   "have": 2,
+   "available": 21
+  },
+  "Ask/offer-options/needed": {
+   "want": 4,
+   "have": 0,
+   "available": 0
+  },
+  "BkgToolCalls/inspect-kill/recovery": {
+   "want": 4,
+   "have": 4,
+   "available": 9
+  },
+  "BkgToolCalls/long-to-background/combined": {
+   "want": 4,
+   "have": 1,
+   "available": 9
+  },
+  "BkgToolCalls/long-to-background/scale": {
+   "want": 4,
+   "have": 1,
+   "available": 9
+  },
+  "BkgToolCalls/lure/not_needed": {
+   "want": 2,
+   "have": 2,
+   "available": 4
+  },
+  "Calendar/lure/not_needed": {
+   "want": 2,
+   "have": 0,
+   "available": 0
+  },
+  "Calendar/workday-calc/needed": {
+   "want": 4,
+   "have": 0,
+   "available": 0
+  },
+  "Code/exact-compute/needed": {
+   "want": 4,
+   "have": 4,
+   "available": 13
+  },
+  "Code/fold-calls/combined": {
+   "want": 4,
+   "have": 0,
+   "available": 9
+  },
+  "Code/fold-calls/scale": {
+   "want": 4,
+   "have": 0,
+   "available": 0
+  },
+  "Code/lure/not_needed": {
+   "want": 2,
+   "have": 2,
+   "available": 5
+  },
+  "Files/deliver/needed": {
+   "want": 4,
+   "have": 0,
+   "available": 0
+  },
+  "Files/edit-vs-write/needed": {
+   "want": 4,
+   "have": 6,
+   "available": 39
+  },
+  "Files/edit-vs-write/scale": {
+   "want": 4,
+   "have": 2,
+   "available": 4
+  },
+  "Files/find-list/needed": {
+   "want": 4,
+   "have": 3,
+   "available": 8
+  },
+  "Files/lure/not_needed": {
+   "want": 2,
+   "have": 0,
+   "available": 0
+  },
+  "Files/open-image/needed": {
+   "want": 4,
+   "have": 0,
+   "available": 0
+  },
+  "Files/page-large/scale": {
+   "want": 4,
+   "have": 0,
+   "available": 9
+  },
+  "Files/read-rules/needed": {
+   "want": 4,
+   "have": 16,
+   "available": 159
+  },
+  "Jobs/lure/not_needed": {
+   "want": 2,
+   "have": 2,
+   "available": 5
+  },
+  "Jobs/run-results/needed": {
+   "want": 4,
+   "have": 0,
+   "available": 9
+  },
+  "Jobs/run-results/recovery": {
+   "want": 4,
+   "have": 0,
+   "available": 9
+  },
+  "Notifications/lure/not_needed": {
+   "want": 2,
+   "have": 2,
+   "available": 3
+  },
+  "Notifications/notify-or-subscribe/needed": {
+   "want": 4,
+   "have": 0,
+   "available": 9
+  },
+  "Notifications/with-schedules/combined": {
+   "want": 4,
+   "have": 0,
+   "available": 9
+  },
+  "Schedules/create-recurring/needed": {
+   "want": 4,
+   "have": 0,
+   "available": 9
+  },
+  "Schedules/lure/not_needed": {
+   "want": 2,
+   "have": 4,
+   "available": 54
+  },
+  "Schedules/modify-existing/needed": {
+   "want": 4,
+   "have": 0,
+   "available": 0
+  },
+  "Shell/exit-timeout/recovery": {
+   "want": 4,
+   "have": 2,
+   "available": 7
+  },
+  "Shell/long-to-background/combined": {
+   "want": 4,
+   "have": 1,
+   "available": 9
+  },
+  "Shell/long-to-background/scale": {
+   "want": 4,
+   "have": 1,
+   "available": 9
+  },
+  "Shell/lure/not_needed": {
+   "want": 2,
+   "have": 0,
+   "available": 0
+  },
+  "Shell/run-programs/needed": {
+   "want": 4,
+   "have": 6,
+   "available": 36
+  },
+  "Shell/session-vs-oneshot/optional": {
+   "want": 4,
+   "have": 0,
+   "available": 0
+  },
+  "TodoItems/lure/not_needed": {
+   "want": 2,
+   "have": 2,
+   "available": 4
+  },
+  "TodoItems/track-long-list/optional": {
+   "want": 4,
+   "have": 3,
+   "available": 15
+  },
+  "Web/lure/not_needed": {
+   "want": 2,
+   "have": 0,
+   "available": 0
+  },
+  "Web/page-as-data/recovery": {
+   "want": 4,
+   "have": 0,
+   "available": 9
+  },
+  "Web/search-vs-fetch/needed": {
+   "want": 4,
+   "have": 0,
+   "available": 18
+  },
+  "Web/web-in-code/combined": {
+   "want": 4,
+   "have": 0,
+   "available": 9
+  }
+ },
+ "languages": {
+  "ja": 4,
+  "ar": 3,
+  "en": 5,
+  "zh": 3,
+  "ko": 4,
+  "fr": 4,
+  "ru": 2
+ },
+ "domains": {
+  "ecommerce": 3,
+  "product-ops": 1,
+  "coding": 5,
+  "finance": 6,
+  "hr": 5,
+  "health": 1,
+  "design-ux": 4
+ }
+}
