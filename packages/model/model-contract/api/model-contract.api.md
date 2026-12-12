@@ -94,7 +94,6 @@
 - `LiveLimits` · `profile.d.ts`
 - `LiveMedia` · `live-call.d.ts`
 - `LiveMediaVia` · `profile.d.ts`
-- `LiveModality` · `profile.d.ts`
 - `LiveModelRequest` · `root.d.ts`
 - `LiveNotOpened` · `live-call.d.ts`
 - `LiveOffer` · `live-call.d.ts`
@@ -1865,7 +1864,7 @@ export { estimateLiveTokens } from './live-tokens.ts';
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judgeGenerationMedia, } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, LiveModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { assembledContent, GENERATION_OUTPUTS, GENERATION_PARAMETERS, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
 export type { ModelPreparationLease, ModelPreparationResources, ContinuedEntryFacts, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
@@ -1973,7 +1972,7 @@ export declare function judgeModelMessage(value: unknown): Outcome<Message, Mode
 ```ts
 import type { ContentBlock } from '@omne-harness/content-block';
 import type { TenantId } from '@omne-harness/legal-identity';
-import type { LiveModality } from './profile.ts';
+import type { ModelModality } from './profile.ts';
 import type { ControlState, Reply, Termination } from './result.ts';
 import type { Adoption, CallAccess, ModelCallId, ModelOperationId, Mutation } from './root.ts';
 export declare const LIVE_REPRESENTATION: Adoption;
@@ -2035,7 +2034,7 @@ export type LiveFrame = Readonly<{
     }>;
 }>;
 export type MediaFrame = Readonly<{
-    modality: LiveModality;
+    modality: ModelModality;
     bytes: Uint8Array;
 }>;
 export type MediaWrite = 'sent' | 'dropped' | Readonly<{
@@ -2548,8 +2547,7 @@ import type { DurableEvidence, Reply } from './result.ts';
 import type { CommitQuery, TransportFailure } from './provider-protocol.ts';
 import type { ModelCountingBasis } from './tokenizer.ts';
 import type { DeclaredChange, FollowUp } from './cache-account.ts';
-export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice' | 'video'>;
-export type LiveModality = Exclude<ModelModality, 'video'>;
+export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice'>;
 export type ProfileScope = Readonly<{
     kind: 'factory';
 }> | Readonly<{
@@ -4148,7 +4146,7 @@ import type { DecisionAsk } from './decision-call.ts';
 import type { GenerationParameter } from './generation-call.ts';
 import type { MessagesWitness } from './messages-witness.ts';
 import type { RequestChain } from './cache-account.ts';
-import type { LiveModality, ParameterAdoption, ReplayDeclaration } from './profile.ts';
+import type { ModelModality, ParameterAdoption, ReplayDeclaration } from './profile.ts';
 declare const identity: unique symbol;
 export type Identity<K extends string> = string & {
     readonly [identity]: K;
@@ -4287,7 +4285,7 @@ export type DecisionsRequest = Readonly<{
 }>;
 export type LiveRequest = Readonly<{
     kind: 'live';
-    input: readonly LiveModality[];
+    input: readonly ModelModality[];
     instructions: string;
     history: readonly Message[];
     voice: string | null;

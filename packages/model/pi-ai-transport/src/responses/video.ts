@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { ContentBlock, ContentReference } from '@omne-harness/content-block'
+import type { ContentReference } from '@omne-harness/content-block'
 import type { JsonValue } from '@omne-harness/json-text'
 import {
   videoReadArguments,
@@ -11,6 +11,7 @@ import {
 import { bool, finite, list, object, text } from '../chat-completions/json.ts'
 import { mediaPlaces } from '../media.ts'
 import { referenceKey } from '../media-fit.ts'
+import { isVideoReference } from '../video-handle.ts'
 import type { VideoItemType } from './vocabulary.ts'
 
 export type VideoCommand = VideoReadCall['command']
@@ -25,14 +26,6 @@ const ID_PREFIXES: Readonly<Record<VideoCommand, string>> = { read: 'vrc', metad
 export function commandOfItem(type: string): VideoCommand | null {
   if (type === ITEM_TYPES.read) return 'read'
   return type === ITEM_TYPES.metadata ? 'metadata' : null
-}
-
-export function isVideoReference(reference: ContentReference): boolean {
-  return reference.mediaType.startsWith('video/')
-}
-
-export function videoOfBlock(block: ContentBlock): ContentReference | null {
-  return block.kind === 'file' && 'ref' in block && isVideoReference(block.ref) ? block.ref : null
 }
 
 /** The id a video goes by: the same for the same reference, in every request. */

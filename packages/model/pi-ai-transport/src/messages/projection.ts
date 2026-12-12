@@ -1,4 +1,5 @@
 import { sentFile, sentImage, sentWords, type MediaView } from '../media.ts'
+import { declaredReader, videoHandle, videoOfBlock } from '../video-handle.ts'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type {
@@ -56,6 +57,7 @@ export type MessagesProjectionInput = Readonly<{
   replayOff: boolean
   resent: ReadonlySet<ChatMessageId>
   media: MediaView
+  videoReader?: string | null
   unfinished?: boolean
 }>
 
@@ -98,6 +100,11 @@ function contentJson(
 ): Outcome<JsonValue | null, TransportFailure> {
   if (!block.visibility.toModel) return { ok: null }
   if (block.kind === 'text') return { ok: object({ type: text('text'), text: text(block.text) }) }
+  if (videoOfBlock(block) !== null) {
+    const reader = declaredReader(input.videoReader, input.tools)
+    if (reader === null) return unsupported(path, input.adapter)
+    return { ok: object({ type: text('text'), text: text(videoHandle(reader)) }) }
+  }
   if (block.kind === 'file') return documentJson(block, path, input)
   if (block.kind === 'image' && 'ref' in block) {
     const left = input.media.omitted(block)

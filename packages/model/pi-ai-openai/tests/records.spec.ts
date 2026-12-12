@@ -419,7 +419,7 @@ describe('the models OpenAI serves itself', () => {
     const gateway = RESPONSES_RECORDS.find(record => record.name === 'openai/gpt-6.3-astra')
     expect(astra.wire).toEqual({ ...gateway?.wire, video: { read: 'client' } })
     expect(gateway?.wire.video).toBeUndefined()
-    expect(astra.profile.input).toEqual(['text', 'image', 'voice', 'video'])
+    expect(astra.profile.input).toEqual(['text', 'image', 'voice'])
     expect(astra.profile.evidence).toContain('input_video_reference')
     expect(astra.parameters).toEqual(gateway?.parameters)
     expect(astra.replay.binding).toBe('prefix')

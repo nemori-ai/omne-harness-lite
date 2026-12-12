@@ -22,7 +22,7 @@ export function createGoogleFamily(config: GoogleFamilyConfig): PiFamily<PiChatB
     title: 'Google',
     records: GOOGLE_RECORDS,
     config,
-    bind(record, { supplier, tokenizer, release }) {
+    bind(record, { supplier, tokenizer, release, videoReader }) {
       const imageBytes = byteLimitOf(record, 'image-bytes')
       if (imageBytes === undefined)
         throw new RangeError(`record ${record.name} has no image-bytes limit`)
@@ -36,6 +36,7 @@ export function createGoogleFamily(config: GoogleFamilyConfig): PiFamily<PiChatB
         imageBytes,
         ...requestLimitsOf(record),
         release,
+        ...(videoReader === undefined ? {} : { videoReader }),
       })
     },
   })

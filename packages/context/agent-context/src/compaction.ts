@@ -246,14 +246,7 @@ export function createCompactionAssessment<P>(
       capability: frozen.target.profile.profile.definition,
       policy: {
         identity: frozen.target.representation,
-        config: {
-          preferences: {
-            text: ['original'],
-            image: ['original'],
-            voice: ['original'],
-            video: ['original'],
-          },
-        },
+        config: { preferences: { text: ['original'], image: ['original'], voice: ['original'] } },
         choose: () => 'original',
       },
     })

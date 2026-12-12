@@ -141,7 +141,6 @@ export type {
   ModelInputMeter,
   ModelLimit,
   ModelModality,
-  LiveModality,
   ModelProfile,
   ModelProfileDefinition,
   LlmProfile,

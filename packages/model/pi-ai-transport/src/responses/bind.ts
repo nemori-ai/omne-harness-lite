@@ -1,7 +1,6 @@
-import type { ContentReference } from '@omne-harness/content-block'
 import { keptOf } from '../cache-mode.ts'
 import { wireLimits } from '../media.ts'
-import { isVideoReference, videoTable } from './video.ts'
+import { videoTable } from './video.ts'
 import type {
   Adoption,
   LlmModelRequest,
@@ -44,7 +43,7 @@ export type ResponsesBindingInput = Readonly<{
   /** What the profile declares of one whole request; absent, the deployment default or no limit applies. */
   requestBytes?: number
   imageCount?: number
-  /** The tool that reads a video for a record that reads video through the client; absent, no video goes. */
+  /** The tool that reads a video; absent, a request with a video is unsupported. */
   videoReader?: string
   release(): Promise<void>
 }>
@@ -127,7 +126,8 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
     maxReasoningText: input.limits.maxReasoningText,
   })
   const mediaLimits = wireLimits(record.wire, { image: input.imageBytes, voice: input.voiceBytes })
-  const videoReader = record.wire.video === undefined ? null : (input.videoReader ?? null)
+  const videoReader = input.videoReader ?? null
+  const nativeReader = record.wire.video === undefined ? null : videoReader
   const context: ResponsesContext = {
     images: { limits: mediaLimits, most: input.imageCount },
     record,
@@ -142,8 +142,6 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
     supplier,
     adoption,
     mediaLimits,
-    byReference: (reference: ContentReference) =>
-      videoReader !== null && isVideoReference(reference),
     ...keptOf(record.wire.cache),
     ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
     ...(input.imageCount === undefined ? {} : { imageCount: input.imageCount }),
@@ -177,9 +175,9 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
           `the request of a decoder has tool names that encode refuses: ${names.failure.kind}`,
         )
       const video =
-        videoReader === null
+        nativeReader === null
           ? null
-          : { reader: names.ok.wire(videoReader), table: videoTable(request) }
+          : { reader: names.ok.wire(nativeReader), table: videoTable(request) }
       return createResponsesDecoder({ record, accounting, limits, names: names.ok, video })
     },
     release(): Promise<void> {

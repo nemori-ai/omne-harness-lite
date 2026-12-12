@@ -22,6 +22,7 @@ import {
   referenceKey,
   sentSides,
 } from './media-fit.ts'
+import { isVideoReference } from './video-handle.ts'
 
 /** Reads one medium for the send it was made for: the access is already bound into it. */
 export type PiMediaReader = (
@@ -192,7 +193,7 @@ export async function readOne(
 export async function gatherMedia(
   input: Readonly<{
     request: LlmModelRequest
-    binding: Pick<PiChatBinding, 'mediaLimits' | 'adoption' | 'byReference'>
+    binding: Pick<PiChatBinding, 'mediaLimits' | 'adoption'>
     read: PiMediaReader | undefined
     signal: AbortSignal
   }>,
@@ -201,7 +202,7 @@ export async function gatherMedia(
   const media = new Map<string, PiMaterializedMedia>()
   for (const place of mediaPlaces(request)) {
     const { path, reference } = place
-    if (binding.byReference?.(reference) === true) continue
+    if (isVideoReference(reference)) continue
     const accepted = binding.mediaLimits(reference)
     if (accepted === null)
       return { failure: { kind: 'unsupported', field: path, adapter: binding.adoption } }

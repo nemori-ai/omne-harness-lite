@@ -13,7 +13,7 @@ import type {
   MediaFrame,
   MediaWrite,
   ModelLiveCalls,
-  LiveModality,
+  ModelModality,
   ModelOperationId,
 } from '@omne-harness/model-contract'
 import type { ModelLivePreparation } from '@omne-harness/model-contract/provider'
@@ -56,7 +56,7 @@ it('events are numbered frames, and a run of dropped numbers is a gap', () => {
 })
 
 it('media frames are neither numbered nor kept, and a write says what became of the frame', () => {
-  expectTypeOf<MediaFrame['modality']>().toEqualTypeOf<LiveModality>()
+  expectTypeOf<MediaFrame['modality']>().toEqualTypeOf<ModelModality>()
   expectTypeOf<ReturnType<LiveMedia['write']>>().toEqualTypeOf<MediaWrite>()
   expectTypeOf<MediaWrite>().toEqualTypeOf<'sent' | 'dropped' | { readonly refused: 'modality' }>()
   expectTypeOf<Answer<Calls['media']>>().toExtend<{ ok: LiveMedia } | { failure: unknown }>()

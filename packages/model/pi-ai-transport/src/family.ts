@@ -61,7 +61,6 @@ export type PiChatBinding = Readonly<{
   adoption: Adoption
   /** What this model takes of a referenced medium; null: it takes none of this kind. */
   mediaLimits(reference: ContentReference): ModelMediaLimits | null
-  byReference?(reference: ContentReference): boolean
   requestBytes?: number
   imageCount?: number
   kept?: string | null

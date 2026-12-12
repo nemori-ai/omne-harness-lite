@@ -14,5 +14,5 @@
   {"name":"openai/gpt-6.2-sol","revision":"4","digest":"64a183e3e550e148ea766efea9ba0738dc5393bffae28bae63e385363eaea45b"},
   {"name":"gpt-6-luna","revision":"3","digest":"786f1bd129108198f5467c672cef8754fbb6cde6ce4c637d2d8bd151b8c2de21"},
   {"name":"openai/gpt-6.3-astra","revision":"1","digest":"68615f4b074ad56117e22470b239a7175fb5523257575327201a57a5afcea23a"},
-  {"name":"gpt-6.3-astra","revision":"1","digest":"7cc9506606f048129f508cb3f36ee75a806de354d3dbc540bfd02a43e870eefc"}
+  {"name":"gpt-6.3-astra","revision":"1","digest":"c208a9db3005758b8d10ee8b867a9f28204a33d55135975b35391fb7164b4032"}
 ]

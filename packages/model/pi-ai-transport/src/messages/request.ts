@@ -39,7 +39,8 @@ import type { MessagesRecord } from './vocabulary.ts'
 import { cacheMarks, type MarkBelief, type MarkLayout } from './marks.ts'
 import { wireBlocks, type ContinuedMarks } from '../wire-prefix.ts'
 
-export type MessagesContext = EngineBinding & Readonly<{ record: MessagesRecord }>
+export type MessagesContext = EngineBinding &
+  Readonly<{ record: MessagesRecord; videoReader: string | null }>
 
 type Members = Record<string, JsonValue | undefined>
 
@@ -251,6 +252,7 @@ export function planMessages(
     replayOff: assembled.replay === 'off',
     resent: new Set(),
     media,
+    videoReader: context.videoReader,
     unfinished: input.unfinished === true,
   })
   if (!('ok' in projection)) return projection
@@ -313,6 +315,7 @@ export function encodeMessages(
     replayOff: request.replay === 'off',
     resent: new Set(input.resent),
     media,
+    videoReader: context.videoReader,
   })
   if (!('ok' in projection)) return projection
   const common = {
