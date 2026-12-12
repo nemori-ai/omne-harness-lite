@@ -265,10 +265,15 @@ async function main(): Promise<number> {
     if (Date.now() - Date.parse(entry.measuredOn) > STALE_DAYS * 86_400_000)
       console.log(`${id}: measured ${entry.measuredOn}, more than ${String(STALE_DAYS)} days ago`)
   if (options.record) {
-    const next = recordBaseline(allCells, models, baseline, cells, rows, today)
+    const next = recordBaseline(allCells, models, baseline, rows, today)
     const staged = `${baselinePath}.${String(process.pid)}.tmp`
     writeFileSync(staged, `${JSON.stringify(next, null, 2)}\n`)
     renameSync(staged, baselinePath)
+    const left = requiredCells(allCells, models, next)
+    if (left.length > 0)
+      console.log(
+        `recorded what came out green; ${String(left.length)} cell(s) still to measure: ${left.map(cell => cell.id).join(' ')}`,
+      )
   }
   return rows.length !== cells.length || rows.some(row => row.state !== 'green') ? 1 : 0
 }

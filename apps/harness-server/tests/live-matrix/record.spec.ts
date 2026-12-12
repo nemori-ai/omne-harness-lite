@@ -36,43 +36,56 @@ describe('incremental matrix recording', () => {
     ])
   })
   it('records a complete green run and leaves no required cells', () => {
-    const recorded = recordBaseline(cells, models, empty, cells, rows, '2026-11-23')
+    const recorded = recordBaseline(cells, models, empty, rows, '2026-11-23')
     expect(requiredCells(cells, models, recorded)).toEqual([])
   })
-  it.each(['red', 'error', 'not-run'] as const)('rejects %s without creating a baseline', state => {
-    expect(() =>
-      recordBaseline(
-        cells,
-        models,
-        empty,
-        cells,
-        [{ ...rows[0]!, state }, ...rows.slice(1)],
-        '2026-11-23',
-      ),
-    ).toThrow()
+  it.each(['red', 'error', 'not-run'] as const)('records nothing for a %s cell', state => {
+    const next = recordBaseline(
+      cells,
+      models,
+      empty,
+      [{ ...rows[0]!, state }, ...rows.slice(1)],
+      '2026-11-23',
+    )
+    expect(next.cells[rows[0]!.cell]).toBeUndefined()
+    // The cells that did come out green are recorded: the run is worth what it measured.
+    expect(Object.keys(next.cells)).toEqual(
+      rows
+        .slice(1)
+        .map(row => row.cell)
+        .sort(),
+    )
+    expect(requiredCells(cells, models, next).map(cell => cell.id)).toEqual([rows[0]!.cell])
   })
-  it('rejects missing, duplicate, extra and empty results', () => {
+  it('tops up a baseline cell by cell, so a run of the cells left over finishes it', () => {
+    const first = recordBaseline(
+      cells,
+      models,
+      empty,
+      [{ ...rows[0]!, state: 'red' }, ...rows.slice(1)],
+      '2026-11-23',
+    )
+    const left = requiredCells(cells, models, first)
+    expect(left.map(cell => cell.id)).toEqual([rows[0]!.cell])
+    const second = recordBaseline(cells, models, first, [rows[0]!], '2026-11-24')
+    expect(requiredCells(cells, models, second)).toEqual([])
+    expect(second.cells[rows[1]!.cell]?.measuredOn).toBe('2026-11-23')
+    expect(second.cells[rows[0]!.cell]?.measuredOn).toBe('2026-11-24')
+  })
+  it('rejects a duplicate or unknown cell, and records nothing from nothing', () => {
     for (const invalid of [
-      [],
-      rows.slice(1),
       [...rows, rows[0]!],
       [...rows, { ...rows[0]!, cell: 'extra' }],
     ])
-      expect(() => recordBaseline(cells, models, empty, cells, invalid, '2026-11-23')).toThrow()
-    expect(() => recordBaseline(cells, models, empty, [], [], '2026-11-23')).toThrow()
+      expect(() => recordBaseline(cells, models, empty, invalid, '2026-11-23')).toThrow()
+    expect(recordBaseline(cells, models, empty, [], '2026-11-23')).toEqual({ cells: {} })
   })
-  it('rejects a repeated ID that masks an omitted cell even with a complete prior baseline', () => {
-    const previous = recordBaseline(cells, models, empty, cells, rows, '2026-11-22')
-    const duplicate = [rows[0]!, rows[0]!, ...rows.slice(2)]
-    expect(() => recordBaseline(cells, models, previous, cells, duplicate, '2026-11-23')).toThrow()
-  })
-  it('does not let --only hide a required cell', () => {
-    expect(() =>
-      recordBaseline(cells, models, empty, cells.slice(0, 1), rows.slice(0, 1), '2026-11-23'),
-    ).toThrow()
+  it('refuses a green label over a measurement that is not', () => {
+    const lying = [{ ...rows[0]!, measured: { ...green, unanswered: 1 } }, ...rows.slice(1)]
+    expect(() => recordBaseline(cells, models, empty, lying, '2026-11-23')).toThrow()
   })
   it('removes obsolete pairs and preserves valid untouched measurements', () => {
-    const old = recordBaseline(cells, models, empty, cells, rows, '2026-11-20')
+    const old = recordBaseline(cells, models, empty, rows, '2026-11-20')
     const changedModels = models.map(model =>
       model.route === 'b/two' ? { ...model, revision: '3' } : model,
     )
@@ -87,7 +100,6 @@ describe('incremental matrix recording', () => {
       cells,
       changedModels,
       prior,
-      required,
       rows.filter(row => row.cell !== 'single:a/one'),
       '2026-11-23',
     )
@@ -147,7 +159,12 @@ describe('the CLI execution loop', () => {
     expect(saved).toEqual([1, 2, 3, 4])
     expect(result.slice(1).map(row => row.state)).toEqual(['not-run', 'not-run', 'not-run'])
     expect(result.slice(1).map(row => row.reasons)).toEqual([['budget'], ['budget'], ['budget']])
-    expect(() => recordBaseline(cells, models, empty, cells, result, '2026-11-23')).toThrow()
+    // What it measured is recorded; the cells it never reached are named as still to measure.
+    const next = recordBaseline(cells, models, empty, result, '2026-11-23')
+    expect(Object.keys(next.cells)).toEqual([cells[0]!.id])
+    expect(requiredCells(cells, models, next).map(cell => cell.id)).toEqual(
+      cells.slice(1).map(cell => cell.id),
+    )
   })
 
   // A cell the upstream left without a cost is charged the dearest cell so far: the run goes on and the cells
@@ -181,12 +198,13 @@ describe('the CLI execution loop', () => {
         'green',
         'not-run',
       ])
-      expect(() => recordBaseline(cells, models, empty, cells, result, '2026-11-23')).toThrow()
+      const recorded = recordBaseline(cells, models, empty, result, '2026-11-23')
+      expect(Object.keys(recorded.cells)).toEqual([cells[0]!.id, cells[2]!.id].sort())
     },
   )
 })
 
 it('does not promote a green label with red measurements', () => {
   const lying = rows.map(row => ({ ...row, measured: { ...green, hitRate: 0.1 } }))
-  expect(() => recordBaseline(cells, models, empty, cells, lying, '2026-11-23')).toThrow()
+  expect(() => recordBaseline(cells, models, empty, lying, '2026-11-23')).toThrow()
 })
