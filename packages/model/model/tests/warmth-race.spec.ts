@@ -150,3 +150,58 @@ it('leaves no keep-alive unended and no material held when another execution tak
     walks.filter(walk => !/: 0 unended, [01] sent and lost, cleanup released$/u.test(walk)),
   ).toEqual([])
 }, 120_000)
+
+/** One keep-alive whose writes are refused `times` times before they go through; `denied` is no reason to try again. */
+async function outdated(times: number, how: 'conflict' | 'denied' = 'conflict') {
+  let left = times
+  let writes = 0
+  const kept = new Set<string>()
+  const f = runtimeFixture({ keepAlive: POLICY }, commands => ({
+    ...commands,
+    prepareDispatch: async input => {
+      if (input.keepAlive === true) kept.add(String(input.dispatch))
+      return commands.prepareDispatch(input)
+    },
+    preserve: async input => {
+      if (!kept.has(String(input.dispatch))) return commands.preserve(input)
+      writes += 1
+      if (left <= 0) return commands.preserve(input)
+      left -= 1
+      if (how === 'denied') return { failure: { kind: 'denied' as const, action: 'preserve' } }
+      const recovery = await commands.loadRecovery(f.admit)
+      if (!('ok' in recovery)) return recovery
+      const revision = recovery.ok.state.revision
+      return { failure: { kind: 'conflict' as const, operation: input.operation, revision } }
+    },
+  }))
+  try {
+    f.setWire(WIRE)
+    unbox(await f.provider.runtime.calls.admit({ ...f.admit, warmth: WISH }))
+    await f.start(f.admit.call)
+    f.channel(f.admit.call).push(said('first'))
+    await eventually(() => f.results.has(f.admit.call))
+    f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
+    f.channel(f.admit.call).push(said('kept'))
+    unbox(await f.drive())
+    const made = unbox(await f.provider.runtime.calls.dispatches(f.admit))
+    return { kept: made.filter(record => record.keepAlive === true), writes }
+  } finally {
+    await f.provider.quiesce()
+  }
+}
+
+it('writes the answer of a keep-alive again when another write outdated it, within a bound', async () => {
+  // The write goes through on the next try: the keep-alive ends, and its answer was written twice.
+  const twice = await outdated(1)
+  expect(twice.kept.map(record => record.terminal?.kind ?? null)).toEqual(['completed'])
+  expect(twice.writes).toBeGreaterThanOrEqual(2)
+  // Outdated every time: it gives up inside the bound instead of writing for ever, and is ended as lost.
+  const forever = await outdated(50)
+  expect(forever.kept.map(record => record.terminal?.kind ?? null)).toEqual(['failed'])
+  expect(forever.writes).toBeLessThanOrEqual(8)
+  expect(forever.writes).toBeGreaterThan(1)
+  // A refusal that is not «another write got there first» is no reason to try again: it stops at the first.
+  const refused = await outdated(50, 'denied')
+  expect(refused.kept.map(record => record.terminal?.kind ?? null)).toEqual(['failed'])
+  expect(refused.writes).toBe(1)
+}, 60_000)
