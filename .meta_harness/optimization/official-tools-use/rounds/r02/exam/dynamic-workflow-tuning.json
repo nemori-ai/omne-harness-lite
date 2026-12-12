@@ -1,0 +1,43 @@
+{
+ "dedicated": "dynamic-workflow",
+ "split": "tuning",
+ "seed": 20261211,
+ "picks": [
+  [
+   "judge-notes",
+   0.25
+  ],
+  [
+   "judge-notes",
+   4
+  ],
+  [
+   "judge-notes",
+   0.5
+  ],
+  [
+   "judge-notes",
+   2
+  ]
+ ],
+ "exam": 8,
+ "ids": [
+  "records-desk/coding-en/judge-notes/n005-b16k",
+  "records-desk/coding-en/judge-notes/n010-b16k",
+  "records-desk/coding-en/judge-notes/n033-b32k",
+  "records-desk/coding-en/judge-notes/n066-b32k",
+  "records-desk/data-analysis-zh/judge-notes/n004-b16k",
+  "records-desk/data-analysis-zh/judge-notes/n008-b16k",
+  "records-desk/data-analysis-zh/judge-notes/n033-b32k",
+  "records-desk/data-analysis-zh/judge-notes/n065-b32k"
+ ],
+ "packs": [
+  "coding-en",
+  "data-analysis-zh"
+ ],
+ "languages": {
+  "en": 4,
+  "zh": 4
+ },
+ "packs_with_every_pick": 4
+}

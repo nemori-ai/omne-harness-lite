@@ -1,0 +1,106 @@
+{
+ "dedicated": "code",
+ "split": "holdout",
+ "seed": 20261211,
+ "picks": [
+  [
+   "bulk-update",
+   18
+  ],
+  [
+   "bulk-update",
+   23
+  ],
+  [
+   "bulk-update",
+   3
+  ],
+  [
+   "bulk-update",
+   80
+  ],
+  [
+   "exact-aggregate",
+   14
+  ],
+  [
+   "exact-aggregate",
+   30
+  ],
+  [
+   "batch-lure",
+   30
+  ]
+ ],
+ "exam": 49,
+ "ids": [
+  "records-desk/data-analysis-ko/batch-lure/n030",
+  "records-desk/data-analysis-ko/bulk-update/n003",
+  "records-desk/data-analysis-ko/bulk-update/n018",
+  "records-desk/data-analysis-ko/bulk-update/n023",
+  "records-desk/data-analysis-ko/bulk-update/n080",
+  "records-desk/data-analysis-ko/exact-aggregate/n014",
+  "records-desk/data-analysis-ko/exact-aggregate/n030",
+  "records-desk/ecommerce-zh/batch-lure/n030",
+  "records-desk/ecommerce-zh/bulk-update/n003",
+  "records-desk/ecommerce-zh/bulk-update/n018",
+  "records-desk/ecommerce-zh/bulk-update/n023",
+  "records-desk/ecommerce-zh/bulk-update/n080",
+  "records-desk/ecommerce-zh/exact-aggregate/n014",
+  "records-desk/ecommerce-zh/exact-aggregate/n030",
+  "records-desk/finance-en/batch-lure/n030",
+  "records-desk/finance-en/bulk-update/n003",
+  "records-desk/finance-en/bulk-update/n018",
+  "records-desk/finance-en/bulk-update/n023",
+  "records-desk/finance-en/bulk-update/n080",
+  "records-desk/finance-en/exact-aggregate/n014",
+  "records-desk/finance-en/exact-aggregate/n030",
+  "records-desk/health-ar/batch-lure/n030",
+  "records-desk/health-ar/bulk-update/n003",
+  "records-desk/health-ar/bulk-update/n018",
+  "records-desk/health-ar/bulk-update/n023",
+  "records-desk/health-ar/bulk-update/n080",
+  "records-desk/health-ar/exact-aggregate/n014",
+  "records-desk/health-ar/exact-aggregate/n030",
+  "records-desk/office-fr/batch-lure/n030",
+  "records-desk/office-fr/bulk-update/n003",
+  "records-desk/office-fr/bulk-update/n018",
+  "records-desk/office-fr/bulk-update/n023",
+  "records-desk/office-fr/bulk-update/n080",
+  "records-desk/office-fr/exact-aggregate/n014",
+  "records-desk/office-fr/exact-aggregate/n030",
+  "records-desk/office-ja/batch-lure/n030",
+  "records-desk/office-ja/bulk-update/n003",
+  "records-desk/office-ja/bulk-update/n018",
+  "records-desk/office-ja/bulk-update/n023",
+  "records-desk/office-ja/bulk-update/n080",
+  "records-desk/office-ja/exact-aggregate/n014",
+  "records-desk/office-ja/exact-aggregate/n030",
+  "records-desk/personal-life-ru/batch-lure/n030",
+  "records-desk/personal-life-ru/bulk-update/n003",
+  "records-desk/personal-life-ru/bulk-update/n018",
+  "records-desk/personal-life-ru/bulk-update/n023",
+  "records-desk/personal-life-ru/bulk-update/n080",
+  "records-desk/personal-life-ru/exact-aggregate/n014",
+  "records-desk/personal-life-ru/exact-aggregate/n030"
+ ],
+ "packs": [
+  "data-analysis-ko",
+  "ecommerce-zh",
+  "finance-en",
+  "health-ar",
+  "office-fr",
+  "office-ja",
+  "personal-life-ru"
+ ],
+ "languages": {
+  "ko": 7,
+  "zh": 7,
+  "en": 7,
+  "ar": 7,
+  "fr": 7,
+  "ja": 7,
+  "ru": 7
+ },
+ "packs_with_every_pick": 7
+}

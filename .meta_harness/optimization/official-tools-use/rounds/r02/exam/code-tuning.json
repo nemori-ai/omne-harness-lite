@@ -1,0 +1,106 @@
+{
+ "dedicated": "code",
+ "split": "tuning",
+ "seed": 20261211,
+ "picks": [
+  [
+   "bulk-update",
+   18
+  ],
+  [
+   "bulk-update",
+   23
+  ],
+  [
+   "bulk-update",
+   3
+  ],
+  [
+   "bulk-update",
+   80
+  ],
+  [
+   "exact-aggregate",
+   14
+  ],
+  [
+   "exact-aggregate",
+   30
+  ],
+  [
+   "batch-lure",
+   30
+  ]
+ ],
+ "exam": 49,
+ "ids": [
+  "records-desk/coding-en/batch-lure/n030",
+  "records-desk/coding-en/bulk-update/n003",
+  "records-desk/coding-en/bulk-update/n018",
+  "records-desk/coding-en/bulk-update/n023",
+  "records-desk/coding-en/bulk-update/n080",
+  "records-desk/coding-en/exact-aggregate/n014",
+  "records-desk/coding-en/exact-aggregate/n030",
+  "records-desk/data-analysis-zh/batch-lure/n030",
+  "records-desk/data-analysis-zh/bulk-update/n003",
+  "records-desk/data-analysis-zh/bulk-update/n018",
+  "records-desk/data-analysis-zh/bulk-update/n023",
+  "records-desk/data-analysis-zh/bulk-update/n080",
+  "records-desk/data-analysis-zh/exact-aggregate/n014",
+  "records-desk/data-analysis-zh/exact-aggregate/n030",
+  "records-desk/design-ux-ko/batch-lure/n030",
+  "records-desk/design-ux-ko/bulk-update/n003",
+  "records-desk/design-ux-ko/bulk-update/n018",
+  "records-desk/design-ux-ko/bulk-update/n023",
+  "records-desk/design-ux-ko/bulk-update/n080",
+  "records-desk/design-ux-ko/exact-aggregate/n014",
+  "records-desk/design-ux-ko/exact-aggregate/n030",
+  "records-desk/ecommerce-ar/batch-lure/n030",
+  "records-desk/ecommerce-ar/bulk-update/n003",
+  "records-desk/ecommerce-ar/bulk-update/n018",
+  "records-desk/ecommerce-ar/bulk-update/n023",
+  "records-desk/ecommerce-ar/bulk-update/n080",
+  "records-desk/ecommerce-ar/exact-aggregate/n014",
+  "records-desk/ecommerce-ar/exact-aggregate/n030",
+  "records-desk/finance-ru/batch-lure/n030",
+  "records-desk/finance-ru/bulk-update/n003",
+  "records-desk/finance-ru/bulk-update/n018",
+  "records-desk/finance-ru/bulk-update/n023",
+  "records-desk/finance-ru/bulk-update/n080",
+  "records-desk/finance-ru/exact-aggregate/n014",
+  "records-desk/finance-ru/exact-aggregate/n030",
+  "records-desk/hr-fr/batch-lure/n030",
+  "records-desk/hr-fr/bulk-update/n003",
+  "records-desk/hr-fr/bulk-update/n018",
+  "records-desk/hr-fr/bulk-update/n023",
+  "records-desk/hr-fr/bulk-update/n080",
+  "records-desk/hr-fr/exact-aggregate/n014",
+  "records-desk/hr-fr/exact-aggregate/n030",
+  "records-desk/product-ops-ja/batch-lure/n030",
+  "records-desk/product-ops-ja/bulk-update/n003",
+  "records-desk/product-ops-ja/bulk-update/n018",
+  "records-desk/product-ops-ja/bulk-update/n023",
+  "records-desk/product-ops-ja/bulk-update/n080",
+  "records-desk/product-ops-ja/exact-aggregate/n014",
+  "records-desk/product-ops-ja/exact-aggregate/n030"
+ ],
+ "packs": [
+  "coding-en",
+  "data-analysis-zh",
+  "design-ux-ko",
+  "ecommerce-ar",
+  "finance-ru",
+  "hr-fr",
+  "product-ops-ja"
+ ],
+ "languages": {
+  "en": 7,
+  "zh": 7,
+  "ko": 7,
+  "ar": 7,
+  "ru": 7,
+  "fr": 7,
+  "ja": 7
+ },
+ "packs_with_every_pick": 14
+}

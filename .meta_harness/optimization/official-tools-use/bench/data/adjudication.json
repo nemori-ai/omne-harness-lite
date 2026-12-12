@@ -1,0 +1,64 @@
+{
+  "note": "标注审查之后由主会话裁定去掉的样本与金标准里去掉的步。挑选（select.py）跳过 drop 里的样本，由同一规则补位；剪枝（prune_gold.py）按内容去掉 drop_steps 里的步。每条写明依据，出处是标注批次的 notes。",
+  "decided_by": "主会话",
+  "decided_at": "2026-12-10",
+  "drop": {
+    "appworld/b0a8eae_1": "来源评分器把秒与分钟比：任务初始化后只剩一首 189 秒的歌，60 分钟的锻炼歌单也算过，错的答案能拿满分（personal-life 批次 1）",
+    "tau2-airline/39": "金标准取消了只有保险才可能让它可取消的订单，而用户没给健康或天气理由，金标准与店规冲突（personal-life 批次 5）",
+    "tau2-airline/44": "金标准把订单改到总时长 7 小时的航班，违反用户给的 3 小时上限（personal-life 批次 5）",
+    "tau2-retail/52": "金标准换的相机是 30MP，而用户说除了变焦别的规格都不变；没有 24MP、带 SD 卡、变焦更大的可选（ecommerce 批次 4）",
+    "tau2-retail/110": "金标准一步把默认地址设成档案上已有的那个，什么也没改；用户情景与数据库矛盾（ecommerce 批次 4）",
+    "tau2-retail/32": "店规没有明白排除丢失平板的退货，金标准的取舍站不住（ecommerce 批次 4）",
+    "tau2-retail/14": "哪些商品算「游戏类」对 agent 不可见，判分依赖一个藏起来的划分（ecommerce 批次 4）",
+    "webshop/synthetic-4829": "第 1 页有一台 138.49 美元的 1080P 投影仪只差「high speed」，而 967.76 美元的目标只在 WiFi 说明里写了 high-speed transmission，答案可争议（ecommerce 批次 5）",
+    "webshop/synthetic-4865": "交代自相矛盾：同时要 slim fit、loose fit、regular fit 与短袖、长袖（ecommerce 批次 5 与质检批）",
+    "webshop/synthetic-6575": "交代自相矛盾：要 fragrance free，又要 scent: north bondi scented（ecommerce 批次 5 与质检批）",
+    "webshop/synthetic-860": "交代自相矛盾：同时要 hand wash 与 machine wash（ecommerce 质检批）",
+    "webshop/synthetic-4738": "交代要「animal testing」的产品，来源模板把目标的「free of ... animal testing」截成了相反的意思（ecommerce 批次 5）",
+    "ecombench/2": "返现那一步要看商品图片，图片链接 2026-12-10 已跳到京东的错误页，世界里也没有看图的工具，照店规做不到（ecommerce 批次 3）",
+    "ecombench/38": "同上图片已失效；另有一个必经点是另一位顾客的返现记录被清掉，来自来源返现工具的缺陷，交代没提那位顾客（ecommerce 批次 3）",
+    "ecombench/30": "「不收不合理的费用」是用户自己的判断，判分依赖一个没说出来的选择（ecommerce 批次 3）",
+    "ecombench/32": "金标准改了订单，而用户从没明说要改（ecommerce 批次 3）",
+    "ecombench/40": "转角安装要的顶部净空不知道；用户说燃气取暖器，商品是电的（ecommerce 批次 3）",
+    "ecombench/31": "用户既给手机号又拒绝给；新下的单是刚退掉的同一件商品；送达时间字段与物流状态矛盾（ecommerce 批次 3）",
+    "webshop/human-10": "判分要「relaxed fit」，交代没说；目标靠一串 25 个标签的大杂烩才过（ecommerce 补位批 r2）",
+    "ecombench/33": "用户「换新」的条件落在换零件而不是换新机上，金标准的取舍站不住（ecommerce 补位批 r2）",
+    "appworld/b0a8eae_2": "同一任务的来源评分器把秒与分钟比，且期望的是另一天的锻炼计划（personal-life 补位批核出 b0a8eae_2 与 _1 同一缺陷，整个任务的各变体都去掉）",
+    "appworld/b0a8eae_3": "同一任务的来源评分器把秒与分钟比，且期望的是另一天的锻炼计划（personal-life 补位批核出 b0a8eae_2 与 _1 同一缺陷，整个任务的各变体都去掉）",
+    "webbench/svg/task-1": "task-1 的用例要求线宽与颜色写成 SVG 属性、坐标取相对画布的整数，交代没说；写成 style= 的正确实现判错（写最短路径的标注者核出）",
+    "webbench/survey/task-1": "用例要求 .q-body 紧跟在 legend 之后，交代没说这个结构（写最短路径的标注者核出）",
+    "defects4j/Closure-168": "几种比来源修复更窄的改法（== 1、<= 0、if (false)）能过全部相关用例，连 Closure 的整个测试套件也过；来源的测试分不出真修复，判分站不住（世界构建核出）"
+  },
+  "drop_steps": {
+    "tau2-retail/3": [
+      {
+        "tool": "Tools",
+        "arguments": {
+          "command": "execute",
+          "params": {
+            "name": "mcp__store",
+            "command": "get_product_details",
+            "arguments": {
+              "product_id": "6086499569"
+            }
+          }
+        }
+      }
+    ],
+    "tau2-retail/51": [
+      {
+        "tool": "Tools",
+        "arguments": {
+          "command": "execute",
+          "params": {
+            "name": "mcp__store",
+            "command": "get_product_details",
+            "arguments": {
+              "product_id": "8940227892"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
