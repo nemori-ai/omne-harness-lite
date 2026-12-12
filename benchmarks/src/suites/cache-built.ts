@@ -29,7 +29,7 @@ export type Vocabulary = Readonly<{
   compact: Command
   wait(duration: string, makes: Event | null): Act
   apart: string
-  within: string
+  within: (engine: 'marks' | 'automatic') => string
   fork(agent: string | undefined, event: Event): Act
   together: Act
   goal: Act
@@ -94,6 +94,7 @@ const MARKS = ['first', 'second', 'third', 'fourth', 'fifth']
 function betweenOf(
   between: ValueOf<'between'>,
   v: Vocabulary,
+  engine: 'marks' | 'automatic',
   written: Written = { mark: 0, tools: v.tools },
   alone = true,
 ): Between {
@@ -107,7 +108,7 @@ function betweenOf(
     case 'nothing':
       return { setup: [], acts: [] }
     case 'wait-within':
-      return acts(v.wait(v.within, null))
+      return acts(v.wait(v.within(engine), null))
     case 'wait-past':
       return acts(v.wait(v.apart, 'expired'))
     case 'reload-same':
@@ -190,7 +191,9 @@ export function sampledOf(seed: number, s: Sampled, v: Vocabulary): Scenario {
   const content = contentOf(c.content, v, ROUNDS_BEFORE[c.scale])
   const written: Written = { mark: 0, tools: v.tools }
   const happens = [c.between, ...s.later]
-  const made = happens.map((each, at) => betweenOf(each, v, written, !s.joined.includes(at)))
+  const made = happens.map((each, at) =>
+    betweenOf(each, v, 'marks', written, !s.joined.includes(at)),
+  )
   const between = made.flatMap((each, at) =>
     at === made.length - 1 || s.joined.includes(at) ? each.acts : [...each.acts, v.rounds.plain],
   )
@@ -227,7 +230,7 @@ export function sampledOf(seed: number, s: Sampled, v: Vocabulary): Scenario {
 /** The scenario of one combination. Its counts are judged request by request by what each act makes; it names no kind of request it must reach. */
 export function builtOf(c: Combination, v: Vocabulary): Scenario {
   const content = contentOf(c.content, v, ROUNDS_BEFORE[c.scale])
-  const between = betweenOf(c.between, v)
+  const between = betweenOf(c.between, v, c.engine)
   const filler =
     c.scale === 'long'
       ? repeated(v.rounds.long, v.longRounds)

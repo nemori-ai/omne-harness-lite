@@ -26,6 +26,12 @@ import { answered, capturedOf, reconcileCaptured, reconcileChecks } from './reco
 import { EXCHANGES_FILE, keyUsage, startServer, until } from './server.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
+// What makes two walks the same journey: `perf cache-stats --journeys` compares no walks that differ in these.
+const optionsOf = (options: ReturnType<typeof journeyOptions>) => ({
+  triggerPercent: options.triggerPercent,
+  files: options.files,
+  keepAlive: options.keepAlive ?? null,
+})
 const TURN_BOUND_MS = 1_200_000
 const ACCOUNTS_BOUND_MS = 60_000
 const instant = (at: number): string => new Date(at).toISOString().replace(/\.\d{3}Z$/u, 'Z')
@@ -182,7 +188,7 @@ async function main(): Promise<number> {
     writeFileSync(join(out, 'report.md'), journeyReport(walked, facts))
     writeFileSync(
       join(out, 'journey.json'),
-      `${JSON.stringify({ ...facts, ...walked, readings: walked.outcome === 'walked' ? readingsOf(walked) : [] }, null, 2)}\n`,
+      `${JSON.stringify({ ...facts, options: optionsOf(options), ...walked, readings: walked.outcome === 'walked' ? readingsOf(walked) : [] }, null, 2)}\n`,
     )
     const exchanges = join(out, EXCHANGES_FILE)
     const captured = existsSync(exchanges) ? capturedOf(readFileSync(exchanges, 'utf8')) : []

@@ -87,8 +87,7 @@ function within(t: number, degrees: number): number {
 
 /** How far either way Student's t of so many degrees lies 95 times of 100: found by halving, on the distribution itself. */
 export function studentBound(degrees: number): number {
-  if (!Number.isInteger(degrees) || degrees < 1)
-    throw new RangeError(`${String(degrees)} is no count of degrees`)
+  if (!(degrees >= 1)) throw new RangeError(`${String(degrees)} is no count of degrees`)
   const known = BOUNDS.get(degrees)
   if (known !== undefined) return known
   let [low, high] = [0, 1e6]
@@ -191,6 +190,78 @@ export function pairedOf(
     difference,
     chance,
     verdict: !shown ? 'no difference shown' : difference.mean > 0 ? 'higher' : 'lower',
+  }
+}
+
+export type Two = Readonly<{
+  base: Summary
+  candidate: Summary
+  difference: Readonly<{ mean: number; interval: Summary['interval'] }>
+  chance: number
+  verdict: Paired['verdict']
+}>
+
+const SPLITS_COUNTED = 200_000
+
+const waysOf = (n: number, k: number): number => {
+  let ways = 1
+  for (let at = 1; at <= k; at += 1) ways = (ways * (n - k + at)) / at
+  return Math.round(ways)
+}
+
+function splitsApart(
+  pooled: readonly number[],
+  size: number,
+  observed: number,
+  seed: number,
+): readonly [number, number] {
+  const total = pooled.reduce((sum, value) => sum + value, 0)
+  const rest = pooled.length - size
+  const apart = (taken: number): boolean =>
+    Math.abs((total - taken) / rest - taken / size) >= observed - 1e-12
+  if (waysOf(pooled.length, size) <= SPLITS_COUNTED) {
+    const picked = Array.from({ length: size }, (_, at) => at)
+    let [asFar, ways] = [0, 0]
+    for (;;) {
+      ways += 1
+      if (apart(picked.reduce((sum, at) => sum + (pooled[at] as number), 0))) asFar += 1
+      let moved = size - 1
+      while (moved >= 0 && picked[moved] === pooled.length - size + moved) moved -= 1
+      if (moved < 0) return [asFar, ways]
+      picked[moved] = (picked[moved] as number) + 1
+      for (let at = moved + 1; at < size; at += 1) picked[at] = (picked[at - 1] as number) + 1
+    }
+  }
+  const next = seeded(seed ^ 0x5bd1e995)
+  let asFar = 1
+  for (let draw = 0; draw < RESAMPLES; draw += 1) {
+    const order = [...pooled]
+    for (let at = order.length - 1; at > 0; at -= 1) {
+      const other = next() % (at + 1)
+      ;[order[at], order[other]] = [order[other] as number, order[at] as number]
+    }
+    if (apart(order.slice(0, size).reduce((sum, value) => sum + value, 0))) asFar += 1
+  }
+  return [asFar, RESAMPLES + 1]
+}
+
+/** Two handfuls that share no unit: candidate less base with the interval of Welch, and the share of the ways to split the pooled values that set the means as far apart. */
+export function twoOf(base: readonly number[], candidate: readonly number[], seed = 1): Two {
+  const [from, to] = [fewOf(base), fewOf(candidate)]
+  const mean = to.mean - from.mean
+  const [a, b] = [from.deviation ** 2 / from.n, to.deviation ** 2 / to.n]
+  const error = Math.sqrt(a + b)
+  const welch = (): number => (a + b) ** 2 / (a ** 2 / (from.n - 1) + b ** 2 / (to.n - 1))
+  const half = (): number => (error === 0 ? 0 : studentBound(Math.max(1, welch())) * error)
+  const interval = from.n < 2 || to.n < 2 ? null : { low: mean - half(), high: mean + half() }
+  const [asFar, ways] = splitsApart([...base, ...candidate], base.length, Math.abs(mean), seed)
+  const shown = interval !== null && (interval.low > 0 || interval.high < 0)
+  return {
+    base: from,
+    candidate: to,
+    difference: { mean, interval },
+    chance: asFar / ways,
+    verdict: !shown ? 'no difference shown' : mean > 0 ? 'higher' : 'lower',
   }
 }
 

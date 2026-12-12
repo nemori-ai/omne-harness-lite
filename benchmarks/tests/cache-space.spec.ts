@@ -111,6 +111,22 @@ describe('the scenarios made of the combinations', () => {
     expect(waiting('reload-rewritten') + waiting('manual-compact') + waiting('nothing')).toBe(0)
   })
 
+  it('wait within the lifetime of whichever upstream it walks, measured in minutes on one and seconds on the other', async () => {
+    const { spaceScenarios } = await import('../src/suites/cache.ts')
+    const waits = (engine: 'marks' | 'automatic', makes: string | null): readonly string[] =>
+      spaceScenarios(engine).flatMap(scenario =>
+        scenario.acts.flatMap(act =>
+          act.kind === 'wait' && act.makes === makes ? [act.duration] : [],
+        ),
+      )
+    // The default the release walks without naming a model keeps an entry 20 minutes: a wait within it has to be under that.
+    // Waiting past the lifetime is excluded on that upstream: its simulated semantics were never measured against one.
+    expect(new Set(waits('automatic', null))).toEqual(new Set(['10s']))
+    expect(waits('automatic', 'expired')).toEqual([])
+    expect(new Set(waits('marks', null))).toEqual(new Set(['30m']))
+    expect(new Set(waits('marks', 'expired'))).toEqual(new Set(['2h']))
+  })
+
   it('are one for each combination of its engine, each under a name of its own', async () => {
     const { spaceScenarios } = await import('../src/suites/cache.ts')
     const marks = spaceScenarios('marks')
