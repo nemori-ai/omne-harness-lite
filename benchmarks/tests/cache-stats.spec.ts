@@ -8,6 +8,7 @@ import {
   sessionsOf,
   studentBound,
   summaryOf,
+  twoOf,
   upperBound,
 } from '../src/suites/cache-stats.ts'
 
@@ -90,6 +91,10 @@ describe('the summary of a handful of repetitions', () => {
     const bounds = [1, 2, 3, 4, 5, 9, 29].map(studentBound)
     expect([...bounds].sort((a, b) => b - a)).toEqual(bounds)
     expect(() => studentBound(0)).toThrow('degrees')
+    // The degrees of Welch are seldom whole: the bound lies between those of the whole degrees about it.
+    expect(studentBound(4.5)).toBeLessThan(studentBound(4))
+    expect(studentBound(4.5)).toBeGreaterThan(studentBound(5))
+    expect(() => studentBound(0.5)).toThrow('degrees')
   })
 
   it('gives the mean, the deviation, and the mean either way by the bound of its degrees times the standard error', () => {
@@ -121,6 +126,69 @@ describe('the summary of a handful of repetitions', () => {
     console.log(`handfuls of five: the interval held the mean in ${String(held)} of 2000`)
     expect(held).toBeGreaterThan(1870)
     expect(held).toBeLessThan(1930)
+  })
+})
+
+describe('two handfuls of repetitions that share no unit', () => {
+  it('give the difference of the means with the interval of Welch at his degrees', () => {
+    // Both of variance 2.5 over five: the standard error is 1 and the degrees are 8.
+    const two = twoOf([1, 2, 3, 4, 5], [11, 12, 13, 14, 15])
+    expect([two.base.mean, two.candidate.mean, two.difference.mean]).toEqual([3, 13, 10])
+    expect(two.difference.interval?.low).toBeCloseTo(10 - studentBound(8), 9)
+    expect(two.difference.interval?.high).toBeCloseTo(10 + studentBound(8), 9)
+    expect(two.verdict).toBe('higher')
+    // One side of no variance leaves the degrees of the other: here one, of standard error 1.
+    const lone = twoOf([0, 2], [10, 10, 10])
+    expect(lone.difference.interval?.low).toBeCloseTo(9 - studentBound(1), 9)
+    expect(twoOf([11, 12, 13], [1, 2, 3]).verdict).toBe('lower')
+  })
+
+  it('count every way to split the pooled values that sets the means at least as far apart', () => {
+    // Of the six ways to take two of four, the one seen and its mirror alone are two apart.
+    expect(twoOf([1, 2], [3, 4]).chance).toBe(2 / 6)
+    // Five against five wholly apart: two of 252, the least five against five can show.
+    expect(twoOf([1, 2, 3, 4, 5], [11, 12, 13, 14, 15]).chance).toBe(2 / 252)
+    const same = twoOf([1, 2, 3], [1, 2, 3])
+    expect([same.difference.mean, same.chance, same.verdict]).toEqual([0, 1, 'no difference shown'])
+  })
+
+  it('draw the splits where there are too many to count, the same for the same seed', () => {
+    const [base, candidate] = [drawsOf(3, 12, 0.5, 0.2), drawsOf(4, 12, 0.5, 0.2)]
+    const two = twoOf(base, candidate, 7)
+    expect(two.chance).toBe(twoOf(base, candidate, 7).chance)
+    expect(two.chance).toBeGreaterThan(0)
+    expect(two.chance).toBeLessThanOrEqual(1)
+    expect(
+      twoOf(
+        base,
+        base.map(value => value + 1),
+        7,
+      ).chance,
+    ).toBeLessThan(0.001)
+  })
+
+  it('give no interval where a side is one repetition, call nothing shown then, and refuse a side of none', () => {
+    const one = twoOf([1], [5, 6, 7])
+    expect([one.difference.interval, one.verdict]).toEqual([null, 'no difference shown'])
+    expect(() => twoOf([], [1, 2])).toThrow('no repetition')
+  })
+
+  it('hold a difference of none in about 95 of 100 pairs of handfuls drawn alike', () => {
+    const next = seeded(13)
+    const normal = (): number => {
+      let sum = 0
+      for (let draw = 0; draw < 12; draw += 1) sum += next() / 2 ** 32
+      return sum - 6
+    }
+    const handful = (): number[] => Array.from({ length: 5 }, () => 0.9 + 0.01 * normal())
+    let held = 0
+    for (let pair = 0; pair < 1000; pair += 1) {
+      const { interval } = twoOf(handful(), handful()).difference
+      if (interval !== null && interval.low <= 0 && 0 <= interval.high) held += 1
+    }
+    console.log(`pairs of handfuls of five: the interval held nought in ${String(held)} of 1000`)
+    expect(held).toBeGreaterThan(930)
+    expect(held).toBeLessThan(980)
   })
 })
 
@@ -320,7 +388,7 @@ describe('the page of the statistics', () => {
 
   it('tells the sessions, the mean with its interval, what was never seen with its bound, and each value of each axis', async () => {
     const { pageOf } = await import('../src/suites/cache-stats-report.ts')
-    const page = pageOf(result(0), 'a sample')
+    const page = pageOf(sessionsOf(result(0).readings), 'a sample')
     expect(page).toContain('Sessions: 3, of 3 requests; 3 of them could read something.')
     expect(page).toContain('mean over sessions: **80.0%**')
     expect(page).toContain('**0 of 3**; at 95 of 100 no more than 63.2%')
@@ -328,7 +396,7 @@ describe('the page of the statistics', () => {
     expect(page).toContain(
       '| between | wait-past | 1 | 70.0% | no interval under two sessions | 70.0% |',
     )
-    const seen = pageOf(result(0, 40), 'a sample')
+    const seen = pageOf(sessionsOf(result(0, 40).readings), 'a sample')
     expect(seen).toContain('**1 of 3**')
     expect(seen).toContain(
       'They are: sample 2: coding, image-in, wait-past, fork, long, marks; then model-switch.',
@@ -337,11 +405,11 @@ describe('the page of the statistics', () => {
 
   it('compares two results session by session, and does not call a difference whose interval holds nought better or worse', async () => {
     const { comparedPage } = await import('../src/suites/cache-stats-report.ts')
-    const same = comparedPage(result(0), result(0))
+    const same = comparedPage(sessionsOf(result(0).readings), sessionsOf(result(0).readings))
     expect(same).toContain('Sessions both walked: 3')
     expect(same).toContain('**+0.00 points**')
     expect(same).toContain('Verdict: **no difference shown** (the interval holds nought')
-    const higher = comparedPage(result(0), result(50))
+    const higher = comparedPage(sessionsOf(result(0).readings), sessionsOf(result(50).readings))
     expect(higher).toContain('**+5.00 points**')
     expect(higher).toContain('Verdict: **higher**.')
   })

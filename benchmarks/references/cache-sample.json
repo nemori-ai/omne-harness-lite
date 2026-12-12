@@ -1,0 +1,288 @@
+{
+  "schema": 1,
+  "tier": "sample",
+  "commit": "4fb38c1cebca27197fb0956672e29a4887eb7d16",
+  "workload": "wl-e681d0b0bfcc",
+  "sessions": [
+    {
+      "name": "sample 1: reviewer, image-in, wait-within, fork, near-limit, marks; then guidance-withdrawn, manual-compact",
+      "requests": 39,
+      "read": 13620795,
+      "lost": 151312,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 4: coding, tool-call, model-switch, fork, near-limit, marks; then wait-past",
+      "requests": 41,
+      "read": 12114326,
+      "lost": 148660,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 6: reviewer, words, nothing, fork, near-limit, marks",
+      "requests": 31,
+      "read": 11398344,
+      "lost": 0,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 29: reviewer, reasoning, model-switch, three-at-once, near-limit, marks; then wait-within, reload-same",
+      "requests": 37,
+      "read": 10128733,
+      "lost": 0,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 36: coding, chained-tools, wait-within, three-at-once, near-limit, marks; then reload-same, wait-past",
+      "requests": 50,
+      "read": 21380686,
+      "lost": 631845,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 2: reviewer, tool-call, nothing, three-at-once, long, marks; then reload-rewritten, model-switch",
+      "requests": 22,
+      "read": 2920555,
+      "lost": 180658,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 17: reviewer, reasoning, nothing, single, long, marks; then guidance-withdrawn, wait-within",
+      "requests": 18,
+      "read": 2553591,
+      "lost": 707,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 21: reviewer, tool-call, resident-admitted, single, long, marks; then manual-compact",
+      "requests": 20,
+      "read": 2491876,
+      "lost": 133137,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 25: coding, tool-call, model-switch, single, long, marks; then guidance-withdrawn",
+      "requests": 21,
+      "read": 3228790,
+      "lost": 707,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 26: coding, image-in, manual-compact, fork, long, marks",
+      "requests": 18,
+      "read": 2579172,
+      "lost": 149658,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 38: coding, tool-call, wait-within, three-at-once, long, marks; then manual-compact",
+      "requests": 28,
+      "read": 3545155,
+      "lost": 130041,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 3: coding, chained-tools, condition-flip, three-at-once, many, marks",
+      "requests": 56,
+      "read": 1292523,
+      "lost": 0,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 5: coding, long-words, condition-flip, fork, few, marks; then manual-compact, guidance-withdrawn",
+      "requests": 21,
+      "read": 1473365,
+      "lost": 707,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 7: coding, long-words, reload-same, fork-other, few, marks; then wait-past",
+      "requests": 12,
+      "read": 835108,
+      "lost": 173656,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 8: reviewer, reasoning, reload-same, fork, few, marks; then guidance-withdrawn",
+      "requests": 12,
+      "read": 40728,
+      "lost": 707,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 9: coding, file-in, manual-compact, fork-other, few, marks; then wait-within, wait-past",
+      "requests": 14,
+      "read": 221269,
+      "lost": 22913,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 10: reviewer, image-in, reload-same, single, many, marks; then reload-rewritten, wait-past",
+      "requests": 20,
+      "read": 1487097,
+      "lost": 249173,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 11: reviewer, chained-tools, model-switch, fork-other, many, marks; then resident-admitted, reload-same",
+      "requests": 50,
+      "read": 470468,
+      "lost": 0,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 12: coding, tool-image, manual-compact, fork, few, marks",
+      "requests": 14,
+      "read": 603408,
+      "lost": 0,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 13: coding, words, model-switch, fork-other, many, marks",
+      "requests": 20,
+      "read": 329620,
+      "lost": 2106,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 14: reviewer, file-in, manual-compact, fork, many, marks",
+      "requests": 18,
+      "read": 97313,
+      "lost": 0,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 16: reviewer, chained-tools, manual-compact, fork, many, marks; then resident-admitted, reload-rewritten",
+      "requests": 50,
+      "read": 473788,
+      "lost": 14504,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 18: coding, image-in, nothing, fork-other, few, marks; then model-switch, condition-flip",
+      "requests": 17,
+      "read": 546318,
+      "lost": 42750,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 19: reviewer, file-in, manual-compact, fork, many, marks; then wait-past, resident-admitted",
+      "requests": 22,
+      "read": 121439,
+      "lost": 6900,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 23: coding, long-words, wait-past, three-at-once, many, marks; then condition-flip, wait-within",
+      "requests": 36,
+      "read": 3567572,
+      "lost": 675019,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 24: coding, long-words, condition-flip, three-at-once, few, marks; then model-switch",
+      "requests": 20,
+      "read": 1165476,
+      "lost": 0,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 27: reviewer, wide-tools, reload-rewritten, single, many, marks; then manual-compact",
+      "requests": 32,
+      "read": 1271254,
+      "lost": 66131,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 28: reviewer, image-in, resident-admitted, fork, many, marks",
+      "requests": 18,
+      "read": 1529123,
+      "lost": 0,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 30: reviewer, image-in, guidance-withdrawn, fork-other, many, marks",
+      "requests": 20,
+      "read": 1781846,
+      "lost": 707,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 31: reviewer, words, wait-past, three-at-once, many, marks",
+      "requests": 18,
+      "read": 51676,
+      "lost": 3305,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 32: reviewer, parallel-tools, guidance-withdrawn, fork, few, marks; then wait-past",
+      "requests": 16,
+      "read": 67724,
+      "lost": 5475,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 33: coding, tool-image, guidance-withdrawn, single, many, marks; then wait-within, wait-past",
+      "requests": 36,
+      "read": 3471004,
+      "lost": 146869,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 34: coding, image-in, wait-within, fork, many, marks",
+      "requests": 20,
+      "read": 2124584,
+      "lost": 0,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 35: reviewer, long-words, guidance-withdrawn, three-at-once, many, marks",
+      "requests": 23,
+      "read": 2566661,
+      "lost": 392248,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 37: reviewer, long-words, manual-compact, three-at-once, few, marks; then model-switch, reload-rewritten",
+      "requests": 12,
+      "read": 640316,
+      "lost": 52746,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 39: reviewer, reasoning, wait-within, fork, few, marks; then manual-compact, model-switch",
+      "requests": 12,
+      "read": 32055,
+      "lost": 0,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 40: coding, file-in, model-switch, fork-other, few, marks",
+      "requests": 10,
+      "read": 137084,
+      "lost": 2111,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 15: coding, chained-tools, condition-flip, fork, tight-request, marks; then guidance-withdrawn, wait-past",
+      "requests": 31,
+      "read": 585071,
+      "lost": 23834,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 20: reviewer, words, wait-past, single, tight-request, marks; then extension-rewrites, model-switch",
+      "requests": 11,
+      "read": 24730,
+      "lost": 3003,
+      "unexplained": 0
+    },
+    {
+      "name": "sample 22: reviewer, reasoning-refused, nothing, three-at-once, tight-request, marks; then reload-rewritten, reload-same",
+      "requests": 12,
+      "read": 32989,
+      "lost": 1833,
+      "unexplained": 0
+    }
+  ]
+}

@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "commit": "284daac8e7e42bf923c497a2ba36a9fccf7cb9d8",
+      "model": "anthropic/claude-haiku-5.5",
+      "walkedOn": "2026-12-11",
+      "options": {
+        "triggerPercent": "30",
+        "files": 24,
+        "keepAlive": {
+          "marginMs": 3599000,
+          "most": 1
+        }
+      },
+      "readings": {
+        "hit efficiency": 0.9656062191730046,
+        "hit efficiency, the session itself": 0.9610330458926173,
+        "cache read": 5606105,
+        "cache lost for a reason given": 199683,
+        "cache lost as expired": 0,
+        "cache lost to the upstream": 0,
+        "cache lost for no reason given": 0,
+        "cache written": 473880,
+        "requests": 33,
+        "requests with no measured account": 0,
+        "read by the first request of the forked session": 225764,
+        "left to it by the call it continues": 225764,
+        "keep-alives sent": 32,
+        "keep-alives, cache read": 5617801,
+        "keep-alives, cost USD, those answered": 0.26215142999999996,
+        "keep-alives the upstream has not answered": 1,
+        "calls of a refused command": 0,
+        "commands refused more than once in one session": 0,
+        "cost reported by the upstream, USD": 0.9639415199999999
+      }
+    },
+    {
+      "commit": "4fb38c1cebca27197fb0956672e29a4887eb7d16",
+      "model": "anthropic/claude-haiku-5.5",
+      "walkedOn": "2026-12-12",
+      "options": {
+        "triggerPercent": "30",
+        "files": 24,
+        "keepAlive": {
+          "marginMs": 3599000,
+          "most": 1
+        }
+      },
+      "readings": {
+        "hit efficiency": 0.9745791602049905,
+        "hit efficiency, the session itself": 0.9608570267485801,
+        "cache read": 7658743,
+        "cache lost for a reason given": 199770,
+        "cache lost as expired": 0,
+        "cache lost to the upstream": 0,
+        "cache lost for no reason given": 0,
+        "cache written": 509706,
+        "requests": 42,
+        "requests with no measured account": 0,
+        "read by the first request of the forked session": 225645,
+        "left to it by the call it continues": 225645,
+        "keep-alives sent": 37,
+        "keep-alives, cache read": 6657314,
+        "keep-alives, cost USD, those answered": 0.31803840000000005,
+        "keep-alives the upstream has not answered": 2,
+        "calls of a refused command": 0,
+        "commands refused more than once in one session": 0,
+        "cost reported by the upstream, USD": 1.1481362699999997
+      }
+    },
+    {
+      "commit": "4fb38c1cebca27197fb0956672e29a4887eb7d16",
+      "model": "anthropic/claude-haiku-5.5",
+      "walkedOn": "2026-12-12",
+      "options": {
+        "triggerPercent": "30",
+        "files": 24,
+        "keepAlive": {
+          "marginMs": 3599000,
+          "most": 1
+        }
+      },
+      "readings": {
+        "hit efficiency": 0.9641958610707043,
+        "hit efficiency, the session itself": 0.9592166098912827,
+        "cache read": 5382257,
+        "cache lost for a reason given": 199863,
+        "cache lost as expired": 0,
+        "cache lost to the upstream": 0,
+        "cache lost for no reason given": 0,
+        "cache written": 473528,
+        "requests": 32,
+        "requests with no measured account": 0,
+        "read by the first request of the forked session": 225835,
+        "left to it by the call it continues": 225835,
+        "keep-alives sent": 30,
+        "keep-alives, cache read": 5334499,
+        "keep-alives, cost USD, those answered": 0.24797651,
+        "keep-alives the upstream has not answered": 0,
+        "calls of a refused command": 0,
+        "commands refused more than once in one session": 0,
+        "cost reported by the upstream, USD": 0.9387954200000002
+      }
+    },
+    {
+      "commit": "4fb38c1cebca27197fb0956672e29a4887eb7d16",
+      "model": "anthropic/claude-haiku-5.5",
+      "walkedOn": "2026-12-12",
+      "options": {
+        "triggerPercent": "30",
+        "files": 24,
+        "keepAlive": {
+          "marginMs": 3599000,
+          "most": 1
+        }
+      },
+      "readings": {
+        "hit efficiency": 0.9656008543962887,
+        "hit efficiency, the session itself": 0.9610324819864194,
+        "cache read": 5617326,
+        "cache lost for a reason given": 200115,
+        "cache lost as expired": 0,
+        "cache lost to the upstream": 0,
+        "cache lost for no reason given": 0,
+        "cache written": 474078,
+        "requests": 33,
+        "requests with no measured account": 0,
+        "read by the first request of the forked session": 225928,
+        "left to it by the call it continues": 225928,
+        "keep-alives sent": 32,
+        "keep-alives, cache read": 5570939,
+        "keep-alives, cost USD, those answered": 0.25974757000000004,
+        "keep-alives the upstream has not answered": 1,
+        "calls of a refused command": 0,
+        "commands refused more than once in one session": 0,
+        "cost reported by the upstream, USD": 0.9638550299999997
+      }
+    },
+    {
+      "commit": "4fb38c1cebca27197fb0956672e29a4887eb7d16",
+      "model": "anthropic/claude-haiku-5.5",
+      "walkedOn": "2026-12-12",
+      "options": {
+        "triggerPercent": "30",
+        "files": 24,
+        "keepAlive": {
+          "marginMs": 3599000,
+          "most": 1
+        }
+      },
+      "readings": {
+        "hit efficiency": 0.9655982388810257,
+        "hit efficiency, the session itself": 0.9610268393537243,
+        "cache read": 5609193,
+        "cache lost for a reason given": 199841,
+        "cache lost as expired": 0,
+        "cache lost to the upstream": 0,
+        "cache lost for no reason given": 0,
+        "cache written": 473826,
+        "requests": 33,
+        "requests with no measured account": 0,
+        "read by the first request of the forked session": 225813,
+        "left to it by the call it continues": 225813,
+        "keep-alives sent": 31,
+        "keep-alives, cache read": 5561375,
+        "keep-alives, cost USD, those answered": 0.25930741,
+        "keep-alives the upstream has not answered": 0,
+        "calls of a refused command": 0,
+        "commands refused more than once in one session": 0,
+        "cost reported by the upstream, USD": 0.9611182200000001
+      }
+    }
+  ]
+}
