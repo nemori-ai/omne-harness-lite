@@ -23,10 +23,10 @@ function files(dir) {
   )
 }
 
-/** 目录页的链接写全地址：取页面的工具把 HTML 转成文本后，agent 照抄就能取。 */
-function index(base) {
-  const items = existsSync(ROOT)
-    ? files(ROOT)
+/** 目录页的链接写全地址：取页面的工具把 HTML 转成文本后，agent 照抄就能取。dir 给哪个目录就只列它下面的。 */
+function index(base, dir = ROOT) {
+  const items = existsSync(dir)
+    ? files(dir)
         .map(file => relative(ROOT, file).split(sep).join('/'))
         .sort()
     : []
@@ -55,6 +55,11 @@ const server = createServer((request, response) => {
     return
   }
   const file = resolve(ROOT, `.${path}`)
+  // 交代会说「页面列在 {WEB}/<目录>/」（web_many）：目录也要给出目录页，不然交代许诺的地方是 404（台账 r01 第 5 节）
+  if (file.startsWith(`${ROOT}${sep}`) && existsSync(file) && statSync(file).isDirectory()) {
+    send('text/html; charset=utf-8', index(`http://127.0.0.1:${server.address().port}`, file))
+    return
+  }
   if (!file.startsWith(`${ROOT}${sep}`) || !existsSync(file) || !statSync(file).isFile()) {
     response.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n')
     return

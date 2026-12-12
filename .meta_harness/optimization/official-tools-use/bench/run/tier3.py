@@ -48,10 +48,14 @@ def runs_of(dirs):
 VALID_OVERRIDE = {}
 
 
+def valid(run):
+    """重判表按解析过的绝对路径记；运行目录给相对路径时也要对得上。"""
+    return VALID_OVERRIDE.get(str(pathlib.Path(run["dir"]).resolve()), run["result"].get("valid", True))
+
+
 def solved(run):
     r = run["result"]
-    valid = VALID_OVERRIDE.get(run["dir"], r.get("valid", True))
-    return r.get("dN") == 0 and not r.get("broke") and valid
+    return r.get("dN") == 0 and not r.get("broke") and valid(run)
 
 
 def reading(run, name):

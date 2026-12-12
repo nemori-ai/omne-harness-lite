@@ -69,7 +69,7 @@ def main():
             "seconds_median": round(statistics.median(r["result"].get("seconds") or 0 for r in all_runs)),
             "requests_median": round(statistics.median(r["result"].get("requests") or 0 for r in all_runs)),
             "asks": sum(r["result"].get("asks") or 0 for r in all_runs),
-            "invalid": sum(1 for r in all_runs if not T3.VALID_OVERRIDE.get(r["dir"], r["result"].get("valid", True))),
+            "invalid": sum(1 for r in all_runs if not T3.valid(r)),
             "broke": sum(1 for r in all_runs if r["result"].get("broke")),
             "halted": sum(1 for r in all_runs if r["result"].get("halted")),
         },

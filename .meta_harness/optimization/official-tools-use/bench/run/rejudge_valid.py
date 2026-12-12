@@ -60,7 +60,7 @@ def main():
         for res in sorted(d.glob("*/*/result.json")):
             r = json.loads(res.read_text())
             out = recompute(res.parent, samples[r["id"]])
-            valid[str(res.parent)] = out["then_valid"]
+            valid[str(res.parent.resolve())] = out["then_valid"]
             counts["runs"] += 1
             if out["now_valid"]:
                 counts["valid_before"] += 1
