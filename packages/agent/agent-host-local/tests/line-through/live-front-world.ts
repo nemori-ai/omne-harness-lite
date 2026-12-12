@@ -228,6 +228,8 @@ export async function openFront(worlds: W2World[], name: string, given: FrontOpt
               : LIVE_NAMED.form(input),
           read: input => {
             if (input.call.command !== 'decide') return LIVE_NAMED.read(input)
+            // The sentence judge is another question: here it leaves every sentence to talking.
+            if (input.call.fields['name'] === 'work') return { ok: true, choice: 'talk_handles' }
             judgedCalls.push(input.call.fields)
             const out = given.judge!(input.call.fields)
             return {
