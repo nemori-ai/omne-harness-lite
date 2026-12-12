@@ -847,6 +847,7 @@ it('installs the actual Tool release and adopts its original holdings before exp
     'tool.SwitchWorkspace',
     'tool.TodoItems',
     'tool.Tools',
+    'tool.Video',
     'tool.Web',
   ])
   for (const item of catalog.items)
@@ -893,6 +894,7 @@ it('installs the actual Tool release and adopts its original holdings before exp
         'SwitchWorkspace',
         'TodoItems',
         'Tools',
+        'Video',
         'Web',
       ].map(name => ['asset', `harness.preinstalled.tool.${name}`]),
     ]
