@@ -96,6 +96,39 @@ describe('the tenant sources of the loop extensions over the governance of a ten
     const { sources } = sourcesOver(async () => undefined)
     expect(await sources.run({ capability, asset: 'a' })).toEqual({ kind: 'unavailable' })
   })
+
+  it('treat a plugin-placed extension as running without opening tenant settings, and forward registry changes', async () => {
+    const settings = settingsDouble()
+    const regListeners = new Set<() => void>()
+    let asked = 0
+    const sources = tenantExtensionSources({
+      assets: assetsDouble('absent'),
+      settings: async () => {
+        asked += 1
+        return settings.access
+      },
+      tenantRef: TENANT,
+      deploymentRef: 'deployment',
+      layers: [],
+      assetsChanged: () => () => {},
+      registryChanged: listener => {
+        regListeners.add(listener)
+        return () => regListeners.delete(listener)
+      },
+    })
+    let heard = 0
+    const stop = sources.changes.subscribe(() => (heard += 1))
+    expect(await sources.run({ capability, asset: 'a', from: 'plugin:screen-share' })).toEqual({
+      kind: 'value',
+      value: true,
+    })
+    expect(asked).toBe(0)
+    regListeners.forEach(fn => fn())
+    expect(heard).toBe(1)
+    stop()
+    regListeners.forEach(fn => fn())
+    expect(heard).toBe(1)
+  })
 })
 
 describe('the sources of a tenant as the governance row gives them', () => {

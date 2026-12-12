@@ -1,14 +1,16 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { AssetLayerSource } from '@omne-harness/assets'
+import type { AssetLayerSource, BodyContract, OfficialAsset } from '@omne-harness/assets'
 import type { AssetsLocal } from '@omne-harness/assets-local'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
+  LOOP_EXTENSION_CATEGORY,
   RUN_SETTING,
   type RunSetting,
   type TenantExtensionSources,
 } from '@omne-harness/loop-extension-contract'
 import { ExtensionSourcesService } from '@omne-harness/loop-extension-cordis-contract/cordis'
 import { evaluateSettings } from '@omne-harness/settings'
+import { tenantLayers } from '../tenant-assets/layers.ts'
 import type { TenantSettingsAccess } from './tenant-runtime.ts'
 
 type SettingsOf = () => Promise<TenantSettingsAccess | undefined>
@@ -21,7 +23,10 @@ type TenantInput = Readonly<{
   tenantRef: string
   deploymentRef: string
   layers: readonly AssetLayerSource[]
+  contract?: () => BodyContract | undefined
+  official?: () => readonly OfficialAsset[] | 'unavailable'
   assetsChanged(listener: () => void): () => void
+  registryChanged?: (listener: () => void) => () => void
 }>
 
 // The settings of a tenant are asked for when the run setting of a held extension is read, not
@@ -79,18 +84,23 @@ type Watching = Readonly<{ settingsWatched(): TenantSettingsAccess | undefined }
 export function tenantExtensionSources(input: TenantInput): TenantExtensionSources & Watching {
   const { assets } = input
   const settings = watchedSettings(input.settings)
+  const reader = tenantLayers(
+    assets,
+    input.layers,
+    input.contract ?? (() => undefined),
+    input.official ?? (() => []),
+  )
   return {
     layers: input.layers,
     settingsWatched: settings.watched,
-    async body({ asset, version }) {
-      const read = await assets.readVersion({ assetRef: asset, version })
-      return read.kind === 'version' ? read.version.body : undefined
-    },
+    body: version =>
+      reader.body({ ...version, disabled: false, immutable: false, replaceLocked: false }),
     async locate({ asset, version }) {
       const found = await assets.packages.locate({ assetRef: asset, version })
       return found.kind === 'local-directory' ? { kind: 'directory', path: found.path } : found
     },
-    async run({ capability }) {
+    async run({ capability, from }) {
+      if (from !== undefined) return { kind: 'value', value: true }
       const held = await assets.readHeldCapability({ capability })
       if (held.kind === 'rejected') return UNAVAILABLE
       if (held.kind === 'absent') return { kind: 'absent' }
@@ -108,9 +118,11 @@ export function tenantExtensionSources(input: TenantInput): TenantExtensionSourc
     changes: {
       subscribe(listener) {
         const leaveAssets = input.assetsChanged(listener)
+        const leaveRegistry = input.registryChanged?.(listener) ?? (() => {})
         settings.listeners.add(listener)
         return () => {
           leaveAssets()
+          leaveRegistry()
           settings.listeners.delete(listener)
         }
       },
@@ -122,7 +134,10 @@ type SourcesInput = Readonly<{
   assets(tenantRef: string): Promise<AssetsLocal | undefined>
   settings(tenantRef: string): Promise<TenantSettingsAccess | undefined>
   layers(tenantRef: string): readonly AssetLayerSource[]
+  contract?: (tenantRef: string) => BodyContract | undefined
+  official?: () => readonly OfficialAsset[] | 'unavailable'
   assetsChanged(tenantRef: string, listener: () => void): () => void
+  registryChanged?: (listener: () => void) => () => void
   deploymentRef: string
 }>
 
@@ -147,13 +162,17 @@ export class GovernanceExtensionSources extends ExtensionSourcesService<unknown>
     if (!tenant.ok || assets === undefined) return undefined
     const kept = this.known.get(tenant.value)
     if (kept !== undefined && (await this.current(tenant.value, kept, assets))) return kept.sources
+    const { contract, official, registryChanged } = this.input
     const sources = tenantExtensionSources({
       assets,
       settings: () => this.input.settings(tenant.value),
       tenantRef: tenant.value,
       deploymentRef: this.input.deploymentRef,
       layers: this.input.layers(tenant.value),
+      ...(contract === undefined ? {} : { contract: () => contract(tenant.value) }),
+      ...(official === undefined ? {} : { official }),
       assetsChanged: listener => this.input.assetsChanged(tenant.value, listener),
+      ...(registryChanged === undefined ? {} : { registryChanged }),
     })
     this.known.set(tenant.value, { assets, sources })
     return sources
@@ -170,8 +189,11 @@ export function provideExtensionSources(
     assets: tenantRef => ctx.tenantAssets.open(tenantRef),
     settings: settingsOf,
     layers: tenantRef => ctx.tenantAssets.layerSources(tenantRef),
+    contract: tenantRef => ctx.assetCategories.view.lookup(LOOP_EXTENSION_CATEGORY, tenantRef),
+    official: () => ctx.tenantAssets.official(),
     assetsChanged: (tenantRef, listener) =>
       ctx.assetChanges.subscribe(tenantRef, { changed: listener, closed() {} }),
+    registryChanged: listener => ctx.on('dynamis-cordis/changed', () => listener()),
     deploymentRef,
   })
 }

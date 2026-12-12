@@ -195,4 +195,102 @@ describe('the facts of the extensions a tenant holds', () => {
       ],
     ])
   })
+
+  it('passes a plugin-placed extension directory and origin to body and run for builtins, and refuses auto-run for commands', async () => {
+    const bodyCalls: unknown[] = []
+    const runCalls: unknown[] = []
+    const commandDecl: LoopExtensionDeclaration = {
+      name: 'shell-ext',
+      position: 'execution_started',
+      power: 'observe',
+      implementation: { kind: 'command', interpreter: 'node', entry: 'run.mjs', timeout: 'PT5S' },
+    }
+    const entries: AssetEntry[] = [
+      {
+        capability: capability('plug-builtin'),
+        layer: 'tenant',
+        asset: 'asset/plugin-1',
+        version: 'v1',
+        selection: 'pinned',
+        enabled: true,
+        from: 'plugin:screen-share',
+      },
+      {
+        capability: capability('shell-ext'),
+        layer: 'tenant',
+        asset: 'asset/plugin-1',
+        version: 'v1',
+        selection: 'pinned',
+        enabled: true,
+        from: 'plugin:screen-share',
+      },
+    ]
+    const layer: AssetLayerSource = {
+      layer: 'tenant',
+      async list() {
+        return {
+          layer: 'tenant',
+          state: 'read',
+          page: { items: entries, next: null, completeness: 'complete' },
+        }
+      },
+      async candidates(asked) {
+        return {
+          layer: 'tenant',
+          state: 'read',
+          candidates: [
+            {
+              asset: 'asset/plugin-1',
+              version: 'v1',
+              disabled: false,
+              immutable: true,
+              replaceLocked: false,
+              within: `extensions/${asked.name}`,
+            },
+          ],
+        }
+      },
+    }
+    const given: Pick<TenantExtensionSources, 'layers' | 'body' | 'run'> = {
+      layers: [layer],
+      async body(version) {
+        bodyCalls.push(version)
+        return version.within === 'extensions/shell-ext'
+          ? { declaration: commandDecl }
+          : { declaration: declaration('plug-builtin') }
+      },
+      async run(asked) {
+        runCalls.push(asked)
+        return { kind: 'value', value: true }
+      },
+    }
+    const facts = await gatherFacts(given, plain)
+    expect(bodyCalls).toEqual([
+      { asset: 'asset/plugin-1', version: 'v1', within: 'extensions/plug-builtin' },
+      { asset: 'asset/plugin-1', version: 'v1', within: 'extensions/shell-ext' },
+    ])
+    expect(runCalls).toEqual([
+      {
+        capability: capability('plug-builtin'),
+        asset: 'asset/plugin-1',
+        from: 'plugin:screen-share',
+      },
+    ])
+    expect(facts).toEqual([
+      {
+        capability: 'plug-builtin',
+        assetRef: 'asset/plugin-1',
+        holding: 'enabled',
+        winner: { kind: 'version', version: 'v1', declaration: declaration('plug-builtin') },
+        run: { kind: 'value', value: true },
+      },
+      {
+        capability: 'shell-ext',
+        assetRef: 'asset/plugin-1',
+        holding: 'enabled',
+        winner: { kind: 'version', version: 'v1', declaration: commandDecl },
+        run: { kind: 'absent' },
+      },
+    ])
+  })
 })

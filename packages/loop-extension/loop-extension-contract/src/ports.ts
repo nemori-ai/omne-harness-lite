@@ -21,8 +21,10 @@ export type RunSetting =
 /** What the assets and the settings of one tenant give this group. `body` and `basis` answer undefined when they cannot read; `changes` calls after each committed change. Unreadable is never empty. */
 export type TenantExtensionSources = Readonly<{
   layers: readonly AssetLayerSource[]
-  body(version: Pick<Candidate, 'asset' | 'version'>): Promise<unknown>
-  run(held: Readonly<{ capability: CapabilityId; asset: string }>): Promise<RunSetting>
+  body(version: Pick<Candidate, 'asset' | 'version' | 'within' | 'valueAt'>): Promise<unknown>
+  run(
+    held: Readonly<{ capability: CapabilityId; asset: string; from?: string }>,
+  ): Promise<RunSetting>
   locate(version: Pick<Candidate, 'asset' | 'version'>): Promise<PackageDirectory>
   basis(): Promise<EnabledExtensionsView['basis'] | undefined>
   changes: Readonly<{ subscribe(listener: () => void): () => void }>

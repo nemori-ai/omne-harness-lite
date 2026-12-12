@@ -125,6 +125,7 @@ export function createIntakeSessionPort(ports: IntakeSessionPorts): IntakeSessio
               ? {}
               : { contents: entry.contents }),
             ...(entry.wake === undefined ? {} : { wake: entry.wake }),
+            ...(entry.quiet === undefined ? {} : { quiet: entry.quiet }),
             carry,
           },
           entry.contents,

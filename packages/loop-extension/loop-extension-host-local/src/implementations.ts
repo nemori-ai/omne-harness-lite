@@ -6,7 +6,7 @@ import type {
   LoopExtensionImplementation,
   Reply,
 } from '@omne-harness/agent-contract'
-import { capabilityId, collectCandidates } from '@omne-harness/assets'
+import { capabilityId, collectCandidates, type Candidate } from '@omne-harness/assets'
 import type { Access } from '@omne-harness/legal-identity'
 import { memberOfImplementation } from '@omne-harness/loop-extension'
 import {
@@ -43,17 +43,21 @@ const BUILTIN_MISSING = {
   unavailable: 'the builtin implementations cannot be read',
 } as const
 
-async function held(sources: TenantExtensionSources, member: Member): Promise<boolean> {
+async function held(
+  sources: TenantExtensionSources,
+  member: Member,
+): Promise<Candidate | undefined> {
   const capability = capabilityId(LOOP_EXTENSION_CATEGORY, member.capability)
-  if (!capability.ok) return false
+  if (!capability.ok) return undefined
   const layers = await collectCandidates(sources.layers, capability.id)
-  return layers.some(
-    layer =>
-      layer.state === 'read' &&
-      layer.candidates.some(
-        candidate => candidate.asset === member.assetRef && !candidate.disabled,
-      ),
-  )
+  for (const layer of layers) {
+    if (layer.state !== 'read') continue
+    const found = layer.candidates.find(
+      candidate => candidate.asset === member.assetRef && !candidate.disabled,
+    )
+    if (found !== undefined) return found
+  }
+  return undefined
 }
 
 /** The implementation of a member by the exact version the Agent recorded, not by the version that wins now. */
@@ -70,10 +74,17 @@ export function createExtensionImplementations<P>(
   ): Reply<LoopExtensionImplementation['invoke']> {
     const sources = await input.sources.of(access).catch(() => undefined)
     if (sources === undefined) return fail(unavailable('the sources of the tenant are away'))
-    if (!(await held(sources, member)))
+    const candidate = await held(sources, member)
+    if (candidate === undefined)
       return fail(unavailable('the holding is disabled, removed or cannot be read'))
+    const { within, valueAt } = candidate
     const body = await sources
-      .body({ asset: member.assetRef, version: member.version })
+      .body({
+        asset: member.assetRef,
+        version: member.version,
+        ...(within === undefined ? {} : { within }),
+        ...(valueAt === undefined ? {} : { valueAt }),
+      })
       .catch(() => undefined)
     const declaration = declarationOf(body)
     if (declaration === null || declaration.name !== member.capability)

@@ -34,6 +34,8 @@ describe('an entry of an input source (C7)', () => {
       { text: 'a map', contents: [] },
       { text: 'it rang', wake: true },
       { text: 'a map', contents: [ref('a')], wake: false },
+      { text: 'a map', contents: [ref('a')], quiet: true },
+      { text: 'a map', quiet: false },
     ]
     expect(taken.map(intakeEntryProblem)).toEqual(taken.map(() => null))
   })
@@ -54,6 +56,7 @@ describe('an entry of an input source (C7)', () => {
         'content 1 of the entry is no reference',
       ],
       [{ text: 'a', wake: 'yes' }, 'wake of the entry is no boolean'],
+      [{ text: 'a', quiet: 'yes' }, 'quiet of the entry is no boolean'],
       ...[
         'a reference',
         [ref('a')],
