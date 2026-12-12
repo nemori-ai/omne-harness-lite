@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DomainRef, StorageControl } from '@omne-harness/sql-contract'
+import type { DomainRef, StandDomain, StorageControl } from '@omne-harness/sql-contract'
 import { StorageHostService, type StorageService } from '@omne-harness/sql-contract/cordis'
 import { SqliteStorageServicePlugin } from '../src/cordis.ts'
 import { noticesOf } from '../src/notices.ts'
@@ -70,6 +70,9 @@ async function worker(config: Readonly<{ holder?: string }> = {}): Promise<Stora
   return ctx.get('storage') as StorageService
 }
 
+const standOf = (storage: object): StandDomain | undefined =>
+  (storage as { stand?: StandDomain }).stand
+
 describe('the storage a worker assembles from the storage service', () => {
   it('sends what the worker registers and commits to the service, and holds nothing without a holder name', async () => {
     const storage = await worker()
@@ -78,6 +81,23 @@ describe('the storage a worker assembles from the storage service', () => {
     expect((await provider.storage.query(identity())).kind).toBe('committed')
     expect(storage.hold).toBeUndefined()
     expect(storage.holding).toBeUndefined()
+    expect(standOf(storage)).toBeUndefined()
+  })
+
+  it('stands on a domain through the storage of its tree, under the name of this process', async () => {
+    const storage = await worker({ holder: 'worker-1' })
+    const unit = {
+      scope: { kind: 'tenant', tenant: 'tenant-a' },
+      transactionDomain: 'unit/tenant',
+    } as const
+    expect(await standOf(storage)?.(unit)).toMatchObject({
+      kind: 'opened',
+      epoch: 1,
+      lastByOthers: 0,
+    })
+    expect(storage.holding?.(unit)).toBe(1)
+    const other = await worker({ holder: 'worker-2' })
+    expect(await standOf(other)?.(unit)).toMatchObject({ kind: 'held', owner: 'worker-1' })
   })
 
   it('hears through the storage of its tree a commit another worker sent to the service', async () => {

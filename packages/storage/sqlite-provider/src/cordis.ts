@@ -2,10 +2,12 @@ import { definePlugin, type StandardSchema } from '@omne-harness/kernel-basis/co
 import type { Context } from '@deepseek-ai/cordis'
 import {
   isOwnerDomain,
+  type DomainRef,
   type HeldEpoch,
   type HeldFile,
   type HoldDomain,
   type SqlStorage,
+  type StandDomain,
   type StorageNotices,
 } from '@omne-harness/sql-contract'
 import { StorageService, storageHostKey } from '@omne-harness/sql-contract/cordis'
@@ -25,6 +27,15 @@ import { rmSync } from 'node:fs'
 const UNIT_PEERS = Symbol.for('@omne-harness/sqlite-provider/unit-peers')
 const WORKER_SLOTS = Symbol.for('@omne-harness/sqlite-provider/worker-slots')
 
+type Holding = Readonly<{
+  hold?: HoldDomain
+  holding?: HeldEpoch
+  stand?: StandDomain
+  heldFile?: HeldFile
+  peers?: UnitPeers
+  workers?: WorkerSlots
+}>
+
 class SqliteStorageService extends StorageService {
   readonly database: SqlStorage['database']
   readonly registerCombination: SqlStorage['registerCombination']
@@ -33,24 +44,19 @@ class SqliteStorageService extends StorageService {
   readonly read: SqlStorage['read']
   override readonly hold: HoldDomain | undefined = undefined
   override readonly holding: HeldEpoch | undefined = undefined
+  readonly stand?: StandDomain
   /** Beside `holding`: the file the lock of a unit is on, for a process that keeps its units itself. */
   readonly heldFile?: HeldFile
   readonly [CARRIED_NOTICES]: StorageNotices | undefined
   readonly [UNIT_PEERS]: UnitPeers | undefined
   readonly [WORKER_SLOTS]: WorkerSlots | undefined
 
-  constructor(
-    ctx: Context,
-    storage: SqlStorage,
-    hold?: HoldDomain,
-    holding?: HeldEpoch,
-    heldFile?: HeldFile,
-    peers?: UnitPeers,
-    workers?: WorkerSlots,
-  ) {
+  constructor(ctx: Context, storage: SqlStorage, held: Holding = {}) {
     super(ctx)
+    const { hold, holding, stand, heldFile, peers, workers } = held
     if (hold !== undefined) this.hold = hold
     if (holding !== undefined) this.holding = holding
+    if (stand !== undefined) this.stand = stand
     if (heldFile !== undefined) this.heldFile = heldFile
     this.database = storage.database
     this.registerCombination = input => storage.registerCombination(input)
@@ -178,16 +184,16 @@ export const SqliteStorageServicePlugin = definePlugin({
         ? {}
         : { holder: { owner: holder, claims: domain => isOwnerDomain(domain.transactionDomain) } },
     )
-    new SqliteStorageService(
-      ctx,
-      storage,
+    const key = (domain: DomainRef): string => leaseKeyOf(domain.scope, domain.transactionDomain)
+    const held: Holding =
       holder === undefined
-        ? undefined
-        : domain => storage.hold(leaseKeyOf(domain.scope, domain.transactionDomain)),
-      holder === undefined
-        ? undefined
-        : domain => storage.holding(leaseKeyOf(domain.scope, domain.transactionDomain)),
-    )
+        ? {}
+        : {
+            hold: domain => storage.hold(key(domain)),
+            holding: domain => storage.holding(key(domain)),
+            stand: storage.stand,
+          }
+    new SqliteStorageService(ctx, storage, held)
     // The gate an effect passes before it leaves this process asks the storage host of this process:
     // the host has to reach the service, which alone can put on disk what took effect.
     ctx.storageHost.attachControl({
@@ -273,15 +279,14 @@ async function applyUnitHolder(ctx: Context, config: UnitHolderConfig): Promise<
     service,
     ...(unit === undefined ? {} : { peer: unit.readerOf }),
   })
-  new SqliteStorageService(
-    ctx,
-    storage,
-    storage.holdDomain,
-    storage.heldDomain,
-    storage.heldFile,
-    unit?.peers,
-    created.workers,
-  )
+  new SqliteStorageService(ctx, storage, {
+    hold: storage.holdDomain,
+    holding: storage.heldDomain,
+    stand: storage.stand,
+    heldFile: storage.heldFile,
+    workers: created.workers,
+    ...(unit === undefined ? {} : { peers: unit.peers }),
+  })
   const closeLinks = (): void => {
     unit?.close()
     storage.close()

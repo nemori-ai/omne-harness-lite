@@ -22,20 +22,32 @@ export function beatsOf(
   return { beat }
 }
 
-/** Holding a tenant unit is being its writer: each time this process comes to hold one, one beat at once. */
+export type Claims = (tenant: string, mine: boolean) => boolean
+
+/** Holding a tenant unit is being its writer: each time this process comes to hold one, it is told, and one beat at once. */
 export function claiming(
-  owns: (tenant: string) => Promise<boolean>,
   running: (tenant: string) => boolean,
+  came: (tenant: string) => void,
   beat: (claimed: string) => void,
-): (tenant: string) => Promise<boolean> {
+): Claims {
   const beaten = new Set<string>()
-  return async tenant => {
-    const mine = await owns(tenant)
+  return (tenant, mine) => {
     if (!mine) beaten.delete(tenant)
     else if (!running(tenant) && !beaten.has(tenant)) {
       beaten.add(tenant)
+      came(tenant)
       beat(tenant)
     }
     return mine
   }
 }
+
+type Stood = Readonly<{ kind: 'opened' | 'held' | 'unavailable' }>
+
+export const standClaiming =
+  <A extends Stood>(stand: (tenant: string, ownerGone: boolean) => Promise<A>, claims: Claims) =>
+  async (tenant: string, ownerGone: boolean): Promise<A> => {
+    const answer = await stand(tenant, ownerGone)
+    if (answer.kind !== 'unavailable') claims(tenant, answer.kind === 'opened')
+    return answer
+  }

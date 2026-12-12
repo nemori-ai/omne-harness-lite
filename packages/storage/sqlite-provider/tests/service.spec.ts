@@ -327,7 +327,7 @@ describe('the storage service', () => {
     expect(() => dispatchStorage(provider.storage, { op: 'vacuum' } as never)).toThrow(
       'unknown storage operation',
     )
-    for (const op of ['open', 'close', 'owner', 'left', 'holders'])
+    for (const op of ['open', 'close', 'owner', 'left', 'holders', 'stand'])
       expect(() => dispatchStorage(provider.storage, { op, args: ['d', 'o'] } as never)).toThrow(
         'a lease needs the connection that asks for it',
       )
@@ -511,5 +511,144 @@ describe('the storage service', () => {
       epoch: 1,
       owner: 'worker-2',
     })
+  })
+
+  const UNIT = {
+    scope: { kind: 'tenant', tenant: 'tenant-a' },
+    transactionDomain: 'unit/tenant',
+  } as const
+  const UNIT_KEY = 'tenant-a/unit/tenant'
+  const as = (owner: string) =>
+    connectStorage(sockets[0] ?? '', { holder: { owner, claims: () => false } })
+
+  it('stands at the ledger each time: the first is told it holds, the next who does, with where the scope is committed', async () => {
+    await served()
+    const first = await as('worker-1')
+    const second = await as('worker-2')
+    const opened = await first.stand(UNIT)
+    expect(opened).toMatchObject({
+      kind: 'opened',
+      epoch: 1,
+      committed: { seq: 0 },
+      lastByOthers: 0,
+    })
+    expect(first.holding(UNIT_KEY)).toBe(1)
+    expect(await second.stand(UNIT)).toMatchObject({ kind: 'held', epoch: 1, owner: 'worker-1' })
+    expect(second.holding(UNIT_KEY)).toBeUndefined()
+    await second.registerCombination(registration(built))
+    await second.commit(commitRequest(built))
+    expect(await first.stand(UNIT)).toMatchObject({
+      kind: 'opened',
+      epoch: 1,
+      committed: { seq: 1 },
+      lastByOthers: 1,
+    })
+    expect(await second.stand(UNIT)).toMatchObject({
+      kind: 'held',
+      committed: { seq: 1 },
+      lastByOthers: 0,
+    })
+    await first.commit(commitRequest(built, { identity: identity({ operationKey: 'key-2' }) }))
+    expect(await first.stand(UNIT)).toMatchObject({ committed: { seq: 2 }, lastByOthers: 1 })
+    expect(await second.stand(UNIT)).toMatchObject({ committed: { seq: 2 }, lastByOthers: 2 })
+    first.close()
+    second.close()
+  })
+
+  it('numbers under the generation of the notices, and tells the others where in the scope a commit is', async () => {
+    await served()
+    const first = await as('worker-1')
+    const second = await as('worker-2')
+    const seen: CommitNotice[] = []
+    const stop = noticesOf(second)?.subscribe(notice => seen.push(notice))
+    await first.registerCombination(registration(built))
+    await first.commit(commitRequest(built))
+    await waitFor(() => seen.some(notice => !('kind' in notice)))
+    const told = seen.find(notice => !('kind' in notice))
+    const stood = await second.stand(UNIT)
+    expect(told).toMatchObject({ scopeSeq: 1 })
+    expect(stood).toMatchObject({
+      committed: { generation: (told as { generation: number }).generation, seq: 1 },
+    })
+    stop?.()
+    first.close()
+    second.close()
+  })
+
+  it('gives the unit of a holder that went away to the next that stands and may take it, and tells the one that comes back', async () => {
+    await served()
+    const first = await as('worker-1')
+    const second = await as('worker-2')
+    expect(await first.stand(UNIT, true)).toMatchObject({ kind: 'opened', epoch: 1 })
+    first.close()
+    await vi.waitFor(async () => {
+      expect(await second.ownerOf(UNIT_KEY)).toEqual({ owner: 'worker-1', live: false })
+    })
+    expect(await second.stand(UNIT)).toMatchObject({ kind: 'held', epoch: 1, owner: 'worker-1' })
+    expect(await second.stand(UNIT, true)).toMatchObject({ kind: 'opened', epoch: 2 })
+    expect(second.holding(UNIT_KEY)).toBe(2)
+    const back = await as('worker-1')
+    expect(await back.stand(UNIT, true)).toMatchObject({
+      kind: 'held',
+      epoch: 2,
+      owner: 'worker-2',
+    })
+    expect(back.holding(UNIT_KEY)).toBeUndefined()
+    second.close()
+    back.close()
+  })
+
+  it('cannot stand as nobody, nor at a service that is gone', async () => {
+    const nobody = await served()
+    expect(await nobody.stand(UNIT)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'this connection holds as nobody',
+    })
+    const named = await as('worker-1')
+    for (const server of servers.splice(0)) await server.close()
+    expect(await named.stand(UNIT)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'storage_service_gone',
+    })
+    named.close()
+  })
+
+  it('cannot say where a unit stands when the owner cannot be written down, nor over a storage that numbers no commits', async () => {
+    const socket = join(workspace.root, 'storage-unwritten.sock')
+    sockets.push(socket)
+    servers.push(
+      await serveStorage({
+        socket,
+        storage: provider.storage,
+        leases: {
+          book: {
+            read: () => new Map(),
+            write: () => {
+              throw new Error('disk full')
+            },
+          },
+        },
+      }),
+    )
+    const unwritten = await connectStorage(socket, {
+      holder: { owner: 'worker-1', claims: () => false },
+    })
+    expect(await unwritten.stand(UNIT)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the owner of the domain could not be written down: disk full',
+    })
+    expect(unwritten.holding(UNIT_KEY)).toBeUndefined()
+    unwritten.close()
+    const bare = join(workspace.root, 'storage-bare.sock')
+    sockets.push(bare)
+    servers.push(await serveStorage({ socket: bare, storage: { ...provider.storage } }))
+    const unnumbered = await connectStorage(bare, {
+      holder: { owner: 'worker-1', claims: () => false },
+    })
+    expect(await unnumbered.stand(UNIT)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'storage_service_numbers_no_commits',
+    })
+    unnumbered.close()
   })
 })

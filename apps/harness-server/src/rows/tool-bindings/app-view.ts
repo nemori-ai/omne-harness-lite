@@ -7,7 +7,6 @@ import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { toolMediaStoreKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { TOOL_PRODUCT_OWNER } from '@omne-harness/tool-host-local'
-import { slotStandings } from '../../slot-standing.ts'
 import { meetingInspect } from '../interface-access/meeting.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { holdLiveCall } from './live-calls.ts'
@@ -27,16 +26,12 @@ export function bindReleaseAppView(
     position: 'result',
     purpose: 'product',
   } as const
-  // A look reaches the clients of the tenant where they observe: the worker the front door pins the tenant to.
+  // A look reaches the clients of the tenant where they observe: the worker that holds the tenant unit.
   const inspect = (): ReturnType<typeof meetingInspect> | undefined => {
     const inspections = ctx.get(interfaceInspectionsKey)
     if (inspections === undefined) return undefined
     const peers = toolRuntimeHolder(ctx).sql?.peers
-    return meetingInspect(
-      peers,
-      () => slotStandings.running(),
-      (...asked) => inspections.inspect(...asked),
-    )
+    return meetingInspect(peers, (...asked) => inspections.inspect(...asked))
   }
   return holdLiveCall(
     ctx,

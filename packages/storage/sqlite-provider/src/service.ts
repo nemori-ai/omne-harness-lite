@@ -5,6 +5,7 @@ import type {
   CommitNotice,
   CommitOptions,
   CommitRequestV2,
+  DomainRef,
   QueryResultV2,
   ReadOptions,
   ReadRequest,
@@ -12,11 +13,20 @@ import type {
   RegisterResultV2,
   SqlIdentity,
   SqlStorage,
+  StandAnswer,
+  StandDomain,
   StorageControl,
   StorageNotices,
   StorageSyncResult,
 } from '@omne-harness/sql-contract'
-import { attachNotices, noticesOf, Notices, type OriginNotice } from './notices.ts'
+import {
+  attachNotices,
+  noticesOf,
+  Notices,
+  positionsOf,
+  type OriginNotice,
+  type ScopePositions,
+} from './notices.ts'
 import { Holds, type HoldAnswer, type StorageHolder } from './holds.ts'
 import { Leases, leaseKeyOf, type LeaseRules, type OpenAnswer } from './leases.ts'
 
@@ -29,6 +39,7 @@ export type StorageCall =
   | Readonly<{ op: 'sync'; args: readonly [SyncScope?] }>
   | Readonly<{ op: 'ask'; args: readonly [topic: string, asking: unknown] }>
   | Readonly<{ op: 'open'; args: readonly [domain: string, owner: string, moving?: boolean] }>
+  | Readonly<{ op: 'stand'; args: readonly [domain: DomainRef, owner: string, moving?: boolean] }>
   | Readonly<{ op: 'close'; args: readonly [domain: string, to?: string] }>
   | Readonly<{ op: 'owner'; args: readonly [domain: string] }>
   | Readonly<{ op: 'holders'; args: readonly [domain: string] }>
@@ -78,6 +89,29 @@ function leaseAnswer(leases: Leases, call: LeaseCall, holder: object): unknown {
   }
 }
 
+type Stand = Extract<StorageCall, { op: 'stand' }>['args']
+
+function stood(
+  leases: Leases,
+  positions: ScopePositions | undefined,
+  [domain, owner, moving]: Stand,
+  asking: Readonly<{ holder: object; origin: string }>,
+): StandAnswer {
+  if (positions === undefined)
+    return { kind: 'unavailable', diagnostic: 'storage_service_numbers_no_commits' }
+  const key = leaseKeyOf(domain.scope, domain.transactionDomain)
+  const answer = leases.stand(key, owner, asking.holder, moving === true)
+  if (answer.kind === 'unavailable') return answer
+  const at = {
+    epoch: answer.epoch,
+    committed: positions.positionOf(domain.scope),
+    lastByOthers: positions.lastByOthers(domain.scope, asking.origin),
+  }
+  return answer.kind === 'held'
+    ? { kind: 'held', owner: answer.owner, ...at }
+    : { kind: 'opened', ...at }
+}
+
 function asked(asks: StorageAsks, [topic, asking]: Extract<StorageCall, { op: 'ask' }>['args']) {
   const answer = Object.hasOwn(asks, topic) ? asks[topic] : undefined
   if (answer === undefined) throw new Error('storage_service_serves_no_such_ask')
@@ -90,7 +124,8 @@ export function dispatchStorage(
   sync: Sync = NO_SYNC,
   asks: StorageAsks = {},
 ): Promise<unknown> {
-  if (LEASE_OPS.has(call.op)) throw new Error('a lease needs the connection that asks for it')
+  if (LEASE_OPS.has(call.op) || call.op === 'stand')
+    throw new Error('a lease needs the connection that asks for it')
   switch (call.op) {
     case 'ask':
       return asked(asks, call.args)
@@ -184,7 +219,13 @@ export function serveStorage(
     socket.on('close', gone)
     socket.on('error', gone)
   })
+  const positions = positionsOf(input.storage)
   const serveCall = async (call: StorageCall, socket: Socket): Promise<unknown> => {
+    if (call.op === 'stand')
+      return stood(leases, positions, call.args, {
+        holder: holderOf(socket),
+        origin: originOf(socket),
+      })
     if (isLeaseCall(call)) return leaseAnswer(leases, call, holderOf(socket))
     if (call.op === 'commit') {
       const [request, options] = call.args
@@ -302,12 +343,26 @@ export type ServiceStorage = SqlStorage &
     open(domain: string, owner: string, moving?: boolean): Promise<OpenAnswer>
     release(domain: string, to?: string): Promise<boolean>
     hold(domain: string, moving?: boolean): Promise<HoldAnswer>
+    stand: StandDomain
     holding(domain: string): number | undefined
     ownerOf(domain: string): Promise<UnitOwner | null | undefined>
     holders(domain: string): Promise<readonly string[] | undefined>
     leftBy(owner: string): Promise<readonly string[]>
     close(): void
   }>
+
+function standingOver(call: Call, holds: Holds, owner: string | undefined): StandDomain {
+  return async (domain, moving) => {
+    if (owner === undefined)
+      return { kind: 'unavailable', diagnostic: 'this connection holds as nobody' }
+    const answer = await unlessGone(
+      call('stand', [domain, owner, moving === true]) as Promise<StandAnswer>,
+      { kind: 'unavailable', diagnostic: 'storage_service_gone' } as const,
+    )
+    holds.stood(leaseKeyOf(domain.scope, domain.transactionDomain), answer)
+    return answer
+  }
+}
 
 export function connectStorage(
   socket: string,
@@ -442,6 +497,7 @@ export function connectStorage(
       open: (domain: string, owner: string, moving?: boolean) => holds.open(domain, owner, moving),
       release,
       hold: (domain: string, moving?: boolean) => holds.hold(domain, moving),
+      stand: standingOver(call, holds, options.holder?.owner),
       holders: (domain: string) =>
         unlessGone(call('holders', [domain]) as Promise<readonly string[]>, undefined),
       holding: (domain: string) => holds.epochOf(domain),

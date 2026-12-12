@@ -1,13 +1,13 @@
 import type { Inspections } from '@omne-harness/interface-access'
 import type { UnitPeers } from '@omne-harness/sqlite-provider'
-import { meetingOf } from '../../route-request.ts'
+import { TENANT_UNIT_DOMAIN } from '../../unit-gate.ts'
 
 /** The ask by which one worker has another ask the clients of a tenant. */
 export const INSPECT_TOPIC = 'interface.inspect'
 
 export type InspectHere = Inspections['inspect']
 
-type Peers = Pick<UnitPeers, 'self' | 'ask' | 'answer'>
+type Peers = Pick<UnitPeers, 'self' | 'ask' | 'answer' | 'holderOf'>
 type Answer = Awaited<ReturnType<InspectHere>>
 
 /** Bytes cross between workers as base64 text; everything else crosses as it is. */
@@ -28,17 +28,18 @@ const unpacked = (value: unknown): unknown => {
   return Object.fromEntries(entries.map(([key, each]) => [key, unpacked(each)]))
 }
 
-/** A look goes to the worker the tenant meets at; where that one cannot be asked, this one asks its own clients. */
-export function meetingInspect(
-  peers: Peers | undefined,
-  running: () => readonly string[],
-  here: InspectHere,
-): InspectHere {
+/** A look goes to the worker that holds the tenant unit: the clients of the tenant observe there. Where nobody holds it,
+ *  or its holder cannot be asked, this one asks its own clients. */
+export function meetingInspect(peers: Peers | undefined, here: InspectHere): InspectHere {
   return async (tenant, asked, signal) => {
-    const meeting = meetingOf(tenant, running())
-    if (peers === undefined || meeting === undefined || meeting === peers.self)
+    const unit = {
+      scope: { kind: 'tenant', tenant },
+      transactionDomain: TENANT_UNIT_DOMAIN,
+    } as const
+    const holder = await peers?.holderOf(unit).catch(() => undefined)
+    if (peers === undefined || holder?.live !== true || holder.owner === peers.self)
       return here(tenant, asked, signal)
-    const told = await peers.ask(meeting, INSPECT_TOPIC, packed({ tenant, asked }))
+    const told = await peers.ask(holder.owner, INSPECT_TOPIC, packed({ tenant, asked }))
     if (signal?.aborted === true) return { kind: 'cancelled' }
     return told.kind === 'answered'
       ? (unpacked(told.answer) as Answer)

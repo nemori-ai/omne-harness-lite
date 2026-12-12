@@ -3,6 +3,7 @@ import type {
   CommitRequestV2,
   DomainRef,
   HoldAnswer,
+  StandAnswer,
 } from '@omne-harness/sql-contract'
 import { leaseKeyOf, type OpenAnswer } from './leases.ts'
 
@@ -33,6 +34,12 @@ export class Holds {
 
   released(domain: string): void {
     this.#epochs.delete(domain)
+  }
+
+  /** What the ledger just said of the domain replaces what this connection remembered. */
+  stood(domain: string, answer: StandAnswer): void {
+    if (answer.kind === 'opened') this.#epochs.set(domain, answer.epoch)
+    if (answer.kind === 'held') this.#epochs.delete(domain)
   }
 
   lost(): void {

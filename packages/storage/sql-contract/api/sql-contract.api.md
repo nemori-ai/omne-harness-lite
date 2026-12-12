@@ -15,6 +15,7 @@
 - `CombinationRegistrationV2` · `types.d.ts`
 - `CommitNotice` · `types.d.ts`
 - `CommitOptions` · `types.d.ts`
+- `CommitPosition` · `types.d.ts`
 - `CommitReceiptV2` · `types.d.ts`
 - `CommitRejectReason` · `types.d.ts`
 - `CommitRejectedV2` · `types.d.ts`
@@ -71,6 +72,8 @@
 - `SqlMaterialCatalog` · `types.d.ts`
 - `SqlStorage` · `types.d.ts`
 - `SqlStorageProtocol1Query` · `types.d.ts`
+- `StandAnswer` · `types.d.ts`
+- `StandDomain` · `types.d.ts`
 - `StoppingEntry` · `types.d.ts`
 - `StoppingReply` · `types.d.ts`
 - `StorageCloseResult` · `types.d.ts`
@@ -518,6 +521,25 @@ export type HoldAnswer = Readonly<{
     diagnostic: string;
 }>;
 export type HoldDomain = (domain: DomainRef) => Promise<HoldAnswer>;
+export type CommitPosition = Readonly<{
+    generation: number;
+    seq: number;
+}>;
+type Stood = Readonly<{
+    epoch: number;
+    committed: CommitPosition;
+    lastByOthers: number;
+}>;
+export type StandAnswer = (Stood & Readonly<{
+    kind: 'opened';
+}>) | (Stood & Readonly<{
+    kind: 'held';
+    owner: string;
+}>) | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
+export type StandDomain = (domain: DomainRef, moving?: boolean) => Promise<StandAnswer>;
 export type HeldEpoch = (domain: DomainRef) => number | undefined;
 export type LockedFile = Readonly<{
     dev: number;
@@ -720,6 +742,7 @@ export type CommitNotice = Readonly<{
     generation: number;
     seq: number;
     own?: true;
+    scopeSeq?: number;
 }> | Readonly<{
     kind: 'resubscribed';
 }>;
