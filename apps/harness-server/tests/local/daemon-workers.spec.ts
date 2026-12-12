@@ -1,7 +1,6 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { createServer, request } from 'node:http'
 import {
   existsSync,
   mkdirSync,
@@ -33,6 +32,8 @@ import {
   savedTenant,
   serverBin,
 } from '../r9/support.ts'
+import { modernPeer } from '../rows/mcp/peer.ts'
+import { doorTo } from '../support/worker-door.ts'
 
 const memberDir = new URL('../..', import.meta.url).pathname
 const bundled = JSON.parse(
@@ -187,29 +188,6 @@ function daemonDistribution(name: string, workers: number, more: object = {}): s
   const path = join(root, `serve.${name}.json`)
   writeFileSync(path, JSON.stringify({ ...bundled, profile: 'daemon', workers, ...more }))
   return path
-}
-
-/** A loopback address that reaches one worker's own socket, so a client can ask that worker. */
-async function doorTo(socketPath: string): Promise<{ origin: string; close: () => void }> {
-  const door = createServer((incoming, outgoing) => {
-    const forwarded = request(
-      {
-        socketPath,
-        path: incoming.url ?? '/',
-        method: incoming.method ?? 'GET',
-        headers: incoming.headers,
-      },
-      answer => {
-        outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
-        answer.pipe(outgoing)
-      },
-    )
-    forwarded.once('error', () => outgoing.writeHead(502).end())
-    incoming.pipe(forwarded)
-  })
-  const port = await freePort()
-  await new Promise<void>(resolve => door.listen(port, '127.0.0.1', () => resolve()))
-  return { origin: `http://127.0.0.1:${String(port)}`, close: () => door.close() }
 }
 
 /** Asks the storage service of a daemon, as a process that holds nothing, about the domain of a session. */
@@ -1169,6 +1147,142 @@ describe('N workers under one daemon', () => {
       storage.close()
       for (const door of doors) door.close()
       served.child.stdin?.end()
+    }
+    expect(await served.closed).toBe(0)
+  }, 300_000)
+
+  it('answers every call of a tenant on the worker that holds it, whatever the call asks, and tells there of a source of the tenant that went down', async () => {
+    const peer = await modernPeer(
+      [{ name: 'echo', description: 'Says it back.', answer: 'echo' }],
+      {
+        events: [
+          {
+            name: 'incident.created',
+            description: 'an incident was opened',
+            delivery: ['poll', 'push'],
+            inputSchema: { type: 'object', properties: {} },
+            payloadSchema: { type: 'object' },
+          },
+        ],
+      },
+    )
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('tenant-source', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
+    const front = `http://127.0.0.1:${String(port)}`
+    const doors = [
+      await doorTo(socketOf(stateRoot, { role: 'worker', slot: 1 })),
+      await doorTo(socketOf(stateRoot, { role: 'worker', slot: 2 })),
+    ]
+    const home = join(root, 'cli-tenant-source')
+    mkdirSync(home, { recursive: true })
+    const omne = async (...args: string[]) => {
+      const ran = await runOmne({
+        args,
+        home,
+        server: front,
+        cwd: root,
+        credential: 'a-test-password',
+      })
+      if (ran.status !== 0) throw new Error(`omne ${args.join(' ')}: ${ran.stdout}${ran.stderr}`)
+      return ran.stdout
+    }
+    const storage = await connectStorage(socketOf(stateRoot, { role: 'storage' }))
+    let sent = 0
+    const ask = async (origin: string, address: string, body: Record<string, unknown>) => {
+      sent += 1
+      const response = await fetch(`${origin}/api/${address}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${savedLoginProof(home)}`,
+          'omne-message-id': `m-tenant-source-${String(sent)}`,
+          ...(address.endsWith('/list-standing') ? { 'omne-contract-revision': '2' } : {}),
+        },
+        body: JSON.stringify({ tenant: savedTenant(home), ...body }),
+      })
+      const text = await response.text()
+      const owner = response.headers.get('x-omne-unit-owner')
+      const said = (response.status === 200 ? JSON.parse(text) : {}) as {
+        outcome?: string
+        body?: Record<string, unknown>
+      }
+      return { status: response.status, owner, outcome: said.outcome, body: said.body ?? {}, text }
+    }
+    const person = { kind: 'person' }
+    const followed = () => served.stderr.filter(line => line.includes('the unit is not on')).length
+    try {
+      await omne('register', '--login-identifier', 'source')
+      await omne('login', '--login-identifier', 'source')
+      await omne('create-session', '--definition', 'coding')
+      const data = '{"name":"live","transport":"streamable-http","auth":"none"}'
+      await omne('asset', 'create', 'mcp:live', '--data', data)
+      await omne('setting', 'set', 'mcp:live', 'target', '--value', JSON.stringify(peer.target))
+      await omne('mcp', 'refresh', 'live')
+      type Source = Readonly<{ name: string; label: string }>
+      const sourceOfLive = async () => {
+        const listed = await ask(front, 'notification/v2/list-sources', {})
+        const sources = (listed.body['sources'] as Source[] | undefined) ?? []
+        return sources.find(each => each.label === 'live')
+      }
+      expect(await settle2(async () => (await sourceOfLive()) !== undefined, 60_000)).toBe(true)
+      const source = String((await sourceOfLive())?.name)
+      const subscribed = await ask(front, 'notification/v2/set-subscription', {
+        recipient: person,
+        source,
+        type: 'incident.created',
+        scope: { kind: 'all' },
+        level: 'weak',
+        note: null,
+        term: { kind: 'standing' },
+      })
+      expect(subscribed.outcome, subscribed.text).toBe('succeeded')
+      expect(await settle(() => peer.log.open() === 1, 60_000)).toBe(true)
+      peer.log.terminate(-32024)
+      type Standing = Readonly<{ source: string; type: string; subject: string }>
+      const standing = async (origin: string) => {
+        const read = await ask(origin, 'notification/v2/list-standing', { recipient: person })
+        const items = (read.body['items'] as Standing[] | undefined) ?? []
+        return items
+          .filter(each => each.source === source)
+          .map(({ type, subject }) => ({ type, subject }))
+      }
+      expect(await settle2(async () => (await standing(front)).length > 0, 60_000)).toBe(true)
+      expect(await standing(front)).toEqual([
+        { type: 'omne.source-down', subject: 'incident.created' },
+      ])
+
+      const scope = { kind: 'tenant', tenant: savedTenant(home) } as const
+      const held = await storage.ownerOf(leaseKeyOf(scope, TENANT_UNIT_DOMAIN))
+      expect(held?.live, JSON.stringify(held)).toBe(true)
+      const holder = Number(String(held?.owner).slice(-1))
+      const other = 3 - holder
+      const calls: (readonly [string, Record<string, unknown>])[] = [
+        ['session/v1/list-sessions', { cursor: null }],
+        ['notification/v2/list-standing', { recipient: person }],
+        ['notification/v2/list-sources', {}],
+      ]
+      const before = followed()
+      for (let round = 0; round < 6; round += 1) {
+        for (const [address, body] of calls)
+          expect((await ask(front, address, body)).status).toBe(200)
+        await omne('setting', 'list')
+      }
+      expect(followed()).toBe(before)
+      for (const [address, body] of calls) {
+        expect((await ask(doors[holder - 1]?.origin ?? '', address, body)).status).toBe(200)
+        expect(await ask(doors[other - 1]?.origin ?? '', address, body)).toMatchObject({
+          status: 409,
+          owner: `worker-${String(holder)}`,
+        })
+      }
+    } finally {
+      storage.close()
+      for (const door of doors) door.close()
+      served.child.stdin?.end()
+      await peer.close()
     }
     expect(await served.closed).toBe(0)
   }, 300_000)

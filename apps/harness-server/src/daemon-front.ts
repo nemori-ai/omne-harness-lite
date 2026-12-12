@@ -4,7 +4,6 @@ import { Suspects } from './fall-suspects.ts'
 import { UNIT_POISON, UNIT_RETURN } from './local/operator-defaults.ts'
 import {
   addressOf,
-  meetingOf,
   OWNER_GONE_HEADER,
   routeKeyOf,
   tenantCallOf,
@@ -243,23 +242,19 @@ export class Front {
   }
 
   #sentOn(relay: Relay, said: Readonly<{ slot: number; owner: string }>, at: Tried): boolean {
-    if (at.tries >= 2) return false
     const ownerSlot = this.#owners.get(said.owner)
     const runs = ownerSlot !== undefined && this.#options.live(ownerSlot)
+    if (relay.tenant !== undefined && runs) this.#hints.set(relay.tenant, ownerSlot)
+    if (at.tries >= 2) return false
     this.#options.stderr(
       `daemon: the unit is not on slot ${String(said.slot)} but on ${said.owner}`,
     )
     if (relay.tenant === undefined) {
       this.#heldElsewhere(relay.unit, said.owner)
       this.#forward(relay, at.tries + 1)
-    } else if (runs) {
-      this.#hints.set(relay.tenant, ownerSlot)
-      this.#forward(relay, at.tries + 1, at.waited)
-    } else {
-      this.#hints.delete(relay.tenant)
-      if (relay.ownerGone === true) this.#awaitReturn(relay, at.tries, at.waited)
-      else this.#forward({ ...relay, ownerGone: true }, at.tries, at.waited)
-    }
+    } else if (runs) this.#forward(relay, at.tries + 1, at.waited)
+    else if (relay.ownerGone === true) this.#awaitReturn(relay, at.tries, at.waited)
+    else this.#forward({ ...relay, ownerGone: true }, at.tries, at.waited)
     return true
   }
 
@@ -267,6 +262,8 @@ export class Front {
     const owner = answer.headers['x-omne-unit-owner']
     const elsewhere = answer.statusCode === 409 && typeof owner === 'string'
     if (elsewhere && this.#sentOn(relay, { slot, owner }, at)) return void answer.resume()
+    const stood = !elsewhere && answer.headers['x-omne-unit'] === undefined
+    if (stood && relay.tenant !== undefined) this.#hints.set(relay.tenant, slot)
     relay.outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
     answer.pipe(relay.outgoing)
     answer.once('end', () => relay.outgoing.end())
@@ -349,16 +346,10 @@ export class Front {
       return this.#slotOf(unit, addressOf(url)?.endsWith('/retry-run') === true)
     const running = this.#table.slots().filter(slot => this.#options.live(slot))
     if (running.length === 0) return undefined
-    if (tenant !== undefined) return this.#hinted(tenant, running)
+    const hinted = tenant === undefined ? undefined : this.#hints.get(tenant)
+    if (hinted !== undefined && running.includes(hinted)) return hinted
     this.#turn += 1
     return running[this.#turn % running.length]
-  }
-
-  #hinted(tenant: string, running: readonly number[]): number | undefined {
-    const hinted = this.#hints.get(tenant)
-    if (hinted !== undefined && running.includes(hinted)) return hinted
-    this.#hints.delete(tenant)
-    return meetingOf(tenant, running)
   }
 
   #slotOf(unit: string, retry: boolean): number | 'poisoned' | 'returning' | undefined {

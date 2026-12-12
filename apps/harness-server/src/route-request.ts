@@ -83,16 +83,6 @@ export function tenantCallOf(
   return named ?? tenantJsonText(headers['omne-acting-tenant'])
 }
 
-export function placeOf(tenant: string, count: number): number {
-  let hash = 0x811c9dc5
-  for (let at = 0; at < tenant.length; at += 1)
-    hash = Math.imul(hash ^ tenant.charCodeAt(at), 0x01000193) >>> 0
-  return hash % count
-}
-
-export const meetingOf = <T>(tenant: string, running: readonly T[]): T | undefined =>
-  running.length === 0 ? undefined : running[placeOf(tenant, running.length)]
-
 export function unitOf(
   declaration: RouteDeclaration,
   headers: Readonly<Record<string, string | string[] | undefined>>,
