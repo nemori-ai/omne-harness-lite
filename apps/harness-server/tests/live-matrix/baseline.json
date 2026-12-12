@@ -20,6 +20,16 @@
       "dropped": 0,
       "costUsd": 0.002006
     },
+    "alternate:deepseek/deepseek-v4-flash-vision-exp~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-12",
+      "revisions": {
+        "deepseek/deepseek-v4-flash-vision-exp": "4",
+        "anthropic/claude-haiku-5.5": "6"
+      },
+      "hitRate": 0.992,
+      "dropped": 0,
+      "costUsd": 0.004809
+    },
     "alternate:deepseek/deepseek-v4-flash~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-12",
       "revisions": {
@@ -39,6 +49,16 @@
       "hitRate": 0.985,
       "dropped": 0,
       "costUsd": 0.02776
+    },
+    "alternate:deepseek/deepseek-v4-pro~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-12",
+      "revisions": {
+        "deepseek/deepseek-v4-pro": "3",
+        "anthropic/claude-haiku-5.5": "6"
+      },
+      "hitRate": 0.984,
+      "dropped": 0,
+      "costUsd": 0.027781
     },
     "alternate:deepseek/deepseek-v4.1-flash-1017~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-12",
@@ -79,6 +99,16 @@
       "hitRate": 0.887,
       "dropped": 0,
       "costUsd": 0.089744
+    },
+    "alternate:google/gemini-4-hydrogen~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-12",
+      "revisions": {
+        "google/gemini-4-hydrogen": "4",
+        "anthropic/claude-haiku-5.5": "6"
+      },
+      "hitRate": 0.886,
+      "dropped": 0,
+      "costUsd": 0.034198
     },
     "alternate:google/gemini-4-neon~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-12",
@@ -273,6 +303,15 @@
         "upstream": 0
       }
     },
+    "single:anthropic/claude-fable-5.1": {
+      "measuredOn": "2026-12-12",
+      "revisions": {
+        "anthropic/claude-fable-5.1": "6"
+      },
+      "hitRate": 0.998,
+      "dropped": 0,
+      "costUsd": 0.548832
+    },
     "single:anthropic/claude-fable-5.2": {
       "measuredOn": "2026-12-12",
       "revisions": {
@@ -345,6 +384,15 @@
       "dropped": 0,
       "costUsd": 0.002734
     },
+    "single:deepseek/deepseek-v4-flash-vision-exp": {
+      "measuredOn": "2026-12-12",
+      "revisions": {
+        "deepseek/deepseek-v4-flash-vision-exp": "4"
+      },
+      "hitRate": 0.993,
+      "dropped": 0,
+      "costUsd": 0.004498
+    },
     "single:deepseek/deepseek-v4-pro": {
       "measuredOn": "2026-12-12",
       "revisions": {
@@ -353,6 +401,15 @@
       "hitRate": 0.985,
       "dropped": 0,
       "costUsd": 0.029602
+    },
+    "single:deepseek/deepseek-v4-pro-0813": {
+      "measuredOn": "2026-12-12",
+      "revisions": {
+        "deepseek/deepseek-v4-pro-0813": "3"
+      },
+      "hitRate": 0.985,
+      "dropped": 0,
+      "costUsd": 0.029578
     },
     "single:deepseek/deepseek-v4.1-flash": {
       "measuredOn": "2026-12-12",
@@ -398,6 +455,15 @@
       "hitRate": 0.889,
       "dropped": 0,
       "costUsd": 0.038386
+    },
+    "single:google/gemini-4-neon": {
+      "measuredOn": "2026-12-12",
+      "revisions": {
+        "google/gemini-4-neon": "4"
+      },
+      "hitRate": 0.888,
+      "dropped": 0,
+      "costUsd": 0.077046
     },
     "single:minimax/minimax-m4": {
       "measuredOn": "2026-12-12",
