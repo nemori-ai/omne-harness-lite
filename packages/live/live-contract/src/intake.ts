@@ -14,11 +14,12 @@ export type IntakeContent = Readonly<{
 export const INTAKE_CONTENTS_MOST = 8
 export const INTAKE_CARRY = 1
 
-/** One entry of an input source: the text goes to the call, the originals with the session's next handing; wake hands them now. */
+/** One entry of an input source: the text goes to the call unless quiet is true, the originals with the session's next handing; wake hands them now. */
 export type IntakeEntry = Readonly<{
   text: string
   contents?: readonly IntakeContent[]
   wake?: boolean
+  quiet?: boolean
 }>
 
 export type IntakeHost = Readonly<{
@@ -142,6 +143,8 @@ export function intakeEntryProblem(entry: unknown): string | null {
   if (wrong >= 0) return `content ${String(wrong + 1)} of the entry is no reference`
   if (entry['wake'] !== undefined && typeof entry['wake'] !== 'boolean')
     return 'wake of the entry is no boolean'
+  if (entry['quiet'] !== undefined && typeof entry['quiet'] !== 'boolean')
+    return 'quiet of the entry is no boolean'
   return entry['text'] === '' && contents.length === 0
     ? 'the entry has neither text nor contents'
     : null

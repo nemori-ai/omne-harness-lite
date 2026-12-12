@@ -378,7 +378,7 @@ export class IntakeRunner implements LiveIntake, LegWatch {
     sequence: number,
     entry: IntakeEntry,
   ): Promise<IntakeDelivery> {
-    const { text, contents = [], wake } = entry
+    const { text, contents = [], wake, quiet } = entry
     const given = {
       leg: call.ref,
       source: key,
@@ -388,6 +388,7 @@ export class IntakeRunner implements LiveIntake, LegWatch {
         text,
         ...(contents.length === 0 ? {} : { contents: contents.map(referenceOf) }),
         ...(wake === undefined ? {} : { wake }),
+        ...(quiet === undefined ? {} : { quiet }),
       },
     }
     return this.#options.session.entry(given).catch(() => 'unknown' as const)

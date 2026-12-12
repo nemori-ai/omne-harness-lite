@@ -264,6 +264,20 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
     expect(
       evaluateLoopExpression(String(NODES['refuse']?.['about']), { mine: false, deleg: 'd-1' }),
     ).toEqual({ ok: 'd-1' })
+    // A loop-made delegation still ends when the worker speaks back under its id (answers == deleg).
+    const answersOf = (marked: string) =>
+      evaluateLoopExpression(String(back?.set?.['answers']), {
+        batch: [{ said: { text: `${marked}\nthe answer` } }],
+        i: 0,
+      })
+    expect(answersOf('speak said0')).toEqual({ ok: 'said0' })
+    const speakExit = (NODES['say_speak']?.exits?.['taken'] as Exit | undefined)?.set?.['deleg']
+    expect(evaluateLoopExpression(String(speakExit), { answers: 'said0', deleg: 'said0' })).toEqual(
+      { ok: null },
+    )
+    expect(evaluateLoopExpression(String(speakExit), { answers: 'said1', deleg: 'said0' })).toEqual(
+      { ok: 'said0' },
+    )
   })
 
   it('HeldHandedOnce (AG-67): every way into a message empties what the front kept, and so does the end of the call', () => {

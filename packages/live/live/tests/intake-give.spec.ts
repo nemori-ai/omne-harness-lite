@@ -240,9 +240,13 @@ describe('what reaches the session when an entry is taken', () => {
     await open()
     await give(runner)
     expect(Object.hasOwn((taken[0] as { entry: object }).entry, 'wake')).toBe(false)
+    expect(Object.hasOwn((taken[0] as { entry: object }).entry, 'quiet')).toBe(false)
     clock.advance(1000)
-    await give(runner, { request: 'req-2', entry: { text: 'now', wake: true } })
-    expect((taken[1] as { entry: { wake: boolean } }).entry.wake).toBe(true)
+    await give(runner, { request: 'req-2', entry: { text: 'now', wake: true, quiet: true } })
+    expect((taken[1] as { entry: { wake: boolean; quiet: boolean } }).entry).toMatchObject({
+      wake: true,
+      quiet: true,
+    })
   })
 
   it('carries what the source asked to carry, and the default when it asked nothing', async () => {

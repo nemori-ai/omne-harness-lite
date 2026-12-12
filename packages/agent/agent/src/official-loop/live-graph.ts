@@ -202,7 +202,7 @@ const say = (use: 'speak' | 'context' | 'directive') => ({
       back: 'budget',
       set: {
         j: 'j + 1',
-        ...(use === 'speak' ? { deleg: 'about != null && about == deleg ? null : deleg' } : {}),
+        ...(use === 'speak' ? { deleg: 'answers != null && answers == deleg ? null : deleg' } : {}),
       },
     }),
     ...toAll(['refused', 'unavailable'], next),
@@ -218,6 +218,7 @@ const KEPT = [
 const HELD_WORDS = "held.filter(h, h.ref == null && h.text != '').map(h, h.text)"
 const HELD_REFS = 'held.filter(h, h.ref != null).map(h, h.ref)'
 const WAKES = "'wake' in batch[i].said && batch[i].said.wake"
+const QUIET = "'quiet' in batch[i].said && batch[i].said.quiet"
 export const HAND_MEDIA_CEILING = 8
 const taking = (first: string, refs = HELD_REFS) => ({
   lines: `(${first} == '' ? [] : [${first}]) + ${HELD_WORDS}`,
@@ -360,6 +361,7 @@ export const LIVE_GRAPH = {
     j: 0,
     use: 'context',
     about: null,
+    answers: null,
     ending: false,
     kept: '',
     before: '',
@@ -563,13 +565,17 @@ export const LIVE_GRAPH = {
             },
             ...next,
           },
-          { when: at(`${is('intake')} && call != null && x.text != ''`), to: 'tell' },
+          {
+            when: `${at(`${is('intake')} && call != null && x.text != ''`)} && !(${QUIET})`,
+            to: 'tell',
+          },
           { when: at(`${is('intake')} && call != null`), to: 'told' },
           {
             when: `${fromBack} && call != null`,
             set: {
               use: `${MARKED} ? ${FIRST}[0] : 'context'`,
               about: `${MARKED} && !mine ? dyn(${FIRST}[1]) : null`,
+              answers: `${MARKED} ? dyn(${FIRST}[1]) : null`,
               says: `limit == null ? (${BODY}.trim() == '' ? [] : [${BODY}.trim()]) : chunks(${BODY}, limit)`,
               j: '0',
             },

@@ -215,6 +215,7 @@ export type IntakeEntry = Readonly<{
     text: string;
     contents?: readonly IntakeContent[];
     wake?: boolean;
+    quiet?: boolean;
 }>;
 export type IntakeHost = Readonly<{
     tenant: TenantId;

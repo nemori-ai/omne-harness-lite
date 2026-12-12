@@ -53,16 +53,32 @@ async function factsOf(
       winner: { kind: evaluation.kind },
       run: { kind: 'absent' },
     }
-  const { asset, version } = evaluation.candidate
-  const body = await sources.body({ asset, version }).catch(() => undefined)
-  const run = await sources
-    .run({ capability, asset })
-    .catch((): ExtensionFacts['run'] => ({ kind: 'unavailable' }))
+  const { asset, version, within, valueAt } = evaluation.candidate
+  const placed =
+    within === undefined && valueAt === undefined
+      ? undefined
+      : entries.find(entry => entry.asset === asset && entry.version === version)?.from
+  const body = await sources
+    .body({
+      asset,
+      version,
+      ...(within === undefined ? {} : { within }),
+      ...(valueAt === undefined ? {} : { valueAt }),
+    })
+    .catch(() => undefined)
+  const declaration = declarationOf(body)
+  // A plugin-placed extension runs its own builtin code; it cannot auto-run a host shell command.
+  const run =
+    placed !== undefined && declaration?.implementation.kind !== 'builtin'
+      ? ({ kind: 'absent' } as const)
+      : await sources
+          .run({ capability, asset, ...(placed === undefined ? {} : { from: placed }) })
+          .catch((): ExtensionFacts['run'] => ({ kind: 'unavailable' }))
   return {
     capability: capability.name,
     assetRef: asset,
     holding: 'enabled',
-    winner: { kind: 'version', version, declaration: declarationOf(body) },
+    winner: { kind: 'version', version, declaration },
     run,
   }
 }

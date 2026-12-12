@@ -75,7 +75,7 @@ export const intakePortEntry = (deps: IntakePortDeps) => ({
     methods: {
       give: {
         takes:
-          '{ source, session, entry, request }: one entry handed at once into the call open in this session, as the person who calls; source is a source this plugin put on live.intake-sources and that is on in the call; entry is { text, contents?, wake? } as a source gives it; the same request is the same entry, so hand it again with the same request when the answer was unknown',
+          '{ source, session, entry, request }: one entry handed at once into the call open in this session, as the person who calls; source is a source this plugin put on live.intake-sources and that is on in the call; entry is { text, contents?, wake?, quiet? } as a source gives it; the same request is the same entry, so hand it again with the same request when the answer was unknown',
         answers:
           'done when the entry was taken; refused with a reason that starts with its kind: not-its-source, no-call (this session has no call open that the caller is in), source-off, invalid (with what is wrong with the entry), or too-fast: wait <n> ms (nothing was taken: hand it again after that long, or put it into your next entry); unknown; unavailable',
       },

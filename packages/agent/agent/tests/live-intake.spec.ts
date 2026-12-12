@@ -37,6 +37,7 @@ type Item =
       text: string
       refs: number
       wake: boolean
+      quiet?: boolean
       carry: number
     }>
   | Readonly<{ kind: 'typed'; text: string }>
@@ -106,6 +107,7 @@ function inputsOf(batch: Batch, at: { n: number; ms: number }): LoopData[] {
         text: item.text,
         ...(refs.length === 0 ? {} : { contents: refs }),
         ...(item.wake ? { wake: true } : {}),
+        ...(item.quiet === undefined ? {} : { quiet: item.quiet }),
         carry: item.carry,
       },
     }
@@ -265,6 +267,19 @@ describe('AG-67 on the real graph of the official loop live, with generated inpu
     expect(run.messages).toEqual([
       { to: BACK, text: 'd2', media: [refOf('in-1-0'), refOf('in-1-1')], id: 'live-d2' },
     ])
+  })
+
+  it('a quiet entry keeps its words and originals for the worker without telling the call', () => {
+    const quietEntry: Item = { ...plain('screen #1: changed', 1), quiet: true }
+    const run = runOf(graph, [[quietEntry], [{ kind: 'delegation' }]])
+    expect(run.told).toEqual([])
+    expect(run.messages).toEqual([
+      { to: BACK, text: 'd2\nscreen #1: changed', media: [refOf('in-1-0')], id: 'live-d2' },
+    ])
+    const wokeQuiet: Item = { ...plain('build stopped', 0, 'watch'), wake: true, quiet: true }
+    const woke = runOf(graph, [[wokeQuiet]])
+    expect(woke.told).toEqual([])
+    expect(woke.messages).toEqual([{ to: BACK, text: 'build stopped', media: [] }])
   })
 
   it('a source keeps as many entries as it declares; a new one puts out its oldest, and no other source', () => {
