@@ -18,18 +18,45 @@
 
 ## 怎样跑一轮
 
-一轮是：锚点与候选在调优考卷上各跑 3 遍，用 `bench/run/judge_r02.py` 判。爬山只用 DeepSeek V4.1（预先登记第 5 节）。
+一轮是：锚点与候选在调优考卷上各跑 3 遍，用 `bench/run/judge_r02.py` 判。爬山只用 DeepSeek V4.1（预先登记第 5 节）。下面从一个新会话开始，按次序做。
+
+**1. 取钉住的数据。** 数据在私有仓库 `nemori-ai/omne-harness-benchmarks`，本课题钉在 [data-pin.json](../../data-pin.json) 的提交（已在它的 `main` 上）。主检出旁边的 `omne-harness-benchmarks` 别的课题也在用、停在它们钉的提交上，**不要切换它**；给本课题另开一棵钉住的工作树（这台机器上已有一棵：`<主检出的上一级>/omne-harness-benchmarks-otu`）：
 
 ```sh
-# 在主检出的 tmp/official-tools-use 下；样本文件由数据仓库钉住的那一版加上本机搜索桩生成，见下面「开跑之前的预试」
-T=<课题目录>/bench/run
-STUB_PORT=18774 SAMPLE_FLAGS="--answer-asks" zsh $T/discover.sh <样本.jsonl> <型号与编号.txt> <锚点输出目录> 3
-STUB_PORT=18775 SAMPLE_FLAGS="--answer-asks" L_TREE=<候选的工作树> zsh $T/discover.sh <样本.jsonl> <型号与编号.txt> <候选输出目录> 3
-python3 -I $T/judge_r02.py --samples <样本.jsonl> --exam <课题目录>/rounds/r02/exam \
-  --anchor <锚点三遍的目录>... --candidate <候选三遍的目录>... --out <报告.json>
+D=<主检出的上一级>/omne-harness-benchmarks
+git -C $D fetch origin
+git -C $D worktree add --detach $D-otu $(python3 -c "import json;print(json.load(open('<课题目录>/data-pin.json'))['commit'])")
+git -C $D-otu lfs pull --include "official-tools-use/**"
+export OMNE_BENCHMARKS_DIR=$D-otu
 ```
 
-两批并排跑要各给一个 `STUB_PORT`，样本里的 `web_search` 指到哪个端口，那一批就用哪个。
+**2. 建样本文件。** 两批并排跑各用一个搜索桩端口，各建一份；`build_samples.py` 先核检出的 HEAD 等于钉住的提交，不等就停：
+
+```sh
+T=<课题目录>/bench/run
+cd <主检出>/tmp/official-tools-use        # 运行的产物放这里，不进 Git
+python3 -I $T/build_samples.py --out-dir r02 --port 18774 --name anchor     # 写 r02/anchor.jsonl 与 r02/anchor-pairs.txt
+python3 -I $T/build_samples.py --out-dir r02 --port 18775 --name candidate
+```
+
+**3. 跑。** 锚点用课题工作树本身（不给 `L_TREE`），候选用候选的工作树；每支跑 3 遍，每遍一个输出目录。`discover.sh` 可以接着跑：已有 `result.json` 的跳过。
+
+```sh
+STUB_PORT=18774 SAMPLE_FLAGS="--answer-asks" zsh $T/discover.sh r02/anchor.jsonl r02/anchor-pairs.txt r02/anchor-1 2
+STUB_PORT=18775 SAMPLE_FLAGS="--answer-asks" L_TREE=<候选的工作树> zsh $T/discover.sh r02/candidate.jsonl r02/candidate-pairs.txt r02/cand-1 2
+```
+
+并发写 2：预试就是这样跑的，每次运行的耗时读数是在这个负载下量的；锚点与候选要在同样的条件下跑。锚点不变，**三遍锚点每轮都能复用**；预试的两遍（`r02-pilot/anchor-1`、`anchor-2`）各跑了 46 题，可以当锚点的前两遍接着跑（它的样本文件是 `r02-pilot/samples.jsonl` 与 `samples-b.jsonl`，与第 2 步建出来的逐行相同）。
+
+**4. 判。**
+
+```sh
+python3 -I $T/judge_r02.py --samples r02/anchor.jsonl --exam <课题目录>/rounds/r02/exam \
+  --anchor r02/anchor-1 r02/anchor-2 r02/anchor-3 --candidate r02/cand-1 r02/cand-2 r02/cand-3 --out r02/report.json
+python3 -I $T/error_budget.py --samples r02/anchor.jsonl --runs r02/cand-1 r02/cand-2 r02/cand-3 --out r02/budget-cand.json
+```
+
+现在的跑题脚本在每次运行里记下 `given.json`，污染检查已经按改过的规则判。复用预试那两遍时，它们早于这处修正，判之前先跑 `rejudge_valid.py` 出重判表，再给判定脚本加 `--valid`（命令在预试一节）。误差预算怎样读，见[第一轮爬山往哪爬](directions.md)。
 
 ## 开跑之前的预试
 
