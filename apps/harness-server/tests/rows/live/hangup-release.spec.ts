@@ -109,7 +109,7 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
               INPUT,
               ['asks', 'other_end', 'later', 'closes', 'done'].map(name => ['predicate', name]),
             ],
-            ['decisions', OUTPUT, [['predicate', 'lets_go']]],
+            ['decisions', OUTPUT, ['lets_go', 'handed', 'balked'].map(name => ['predicate', name])],
           ])
           await within(
             'first leg connected',
@@ -121,8 +121,8 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
             { text: '再见。', startMs: 1200, endMs: 1400, probability: 0, by: { closes: 1 } },
           ])
           await upstream.speak(firstMade.id, 'model', [
-            { text: '好，', startMs: 1500, endMs: 1700, probability: 0.2 },
-            { text: '再见。', startMs: 1700, endMs: 1900, probability: 0.97 },
+            { text: '好，', startMs: 1500, endMs: 1700, probability: 0, by: { lets_go: 0.2 } },
+            { text: '再见。', startMs: 1700, endMs: 1900, probability: 0, by: { lets_go: 0.97 } },
           ])
           const firstEnded = await within(
             'the fallback leg ended',
@@ -160,7 +160,25 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
               : undefined
             return (first?.content?.[0]?.data ?? {}) as Record<string, unknown>
           }
+          const asksWork = (ask: { questions: readonly unknown[] }) =>
+            ask.questions.some(question => (question as { name?: string }).name === 'work')
+          // The judge of each sentence is asked too; these sentences are goodbyes, which talking handles.
+          const exchanges = () => upstream.decided().filter(ask => !asksWork(ask))
           upstream.onDecide(ask => {
+            if (asksWork(ask))
+              return {
+                answers: [
+                  {
+                    type: 'choice',
+                    name: 'work',
+                    choice: 'talk_handles',
+                    probabilities: [
+                      { value: 'needs_worker', probability: 0.02 },
+                      { value: 'talk_handles', probability: 0.98 },
+                    ],
+                  },
+                ],
+              }
             const state = extractData(ask.input)
             const isPreclose = String(state['caller_latest'] ?? '').includes('古镇')
             return isPreclose
@@ -228,11 +246,11 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
             },
           ])
           await upstream.speak(secondMade.id, 'model', [
-            { text: '好。', startMs: 1600, endMs: 1800, probability: 0.95 },
+            { text: '好。', startMs: 1600, endMs: 1800, probability: 0, by: { lets_go: 0.95 } },
           ])
           const firstDecisions = await within(
             'the preclose decision call',
-            upstream.decided,
+            exchanges,
             seen => seen.length >= 1,
           )
           expect(firstDecisions[0]?.model).toBe('gpt-6-luna')
@@ -253,11 +271,17 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
             },
           ])
           await upstream.speak(secondMade.id, 'model', [
-            { text: '好的，祝你旅途愉快。', startMs: 4600, endMs: 5200, probability: 0.45 },
+            {
+              text: '好的，祝你旅途愉快。',
+              startMs: 4600,
+              endMs: 5200,
+              probability: 0,
+              by: { lets_go: 0.45 },
+            },
           ])
           await within(
             'the closing ratification decision call',
-            upstream.decided,
+            exchanges,
             seen => seen.length >= 2,
           )
           const secondEnded = await within(
