@@ -95,9 +95,10 @@ def main():
         return sum(means) / len(means) if means else 0.0
 
     ci = T3.bootstrap(units, macro, rng)
+    # 没有单位时 bootstrap 的区间全是 0，照 verdict 的规则会答「相当」：那是「没量」，不是「量过了，一样」。
     report["slices"]["main"] = {"units": len(units), "missing": len(missing), "diff": round(macro(units), 4),
                                 **{k: [round(x, 4) for x in v] for k, v in ci.items()},
-                                "verdict": T3.verdict(ci["ci90"], ci["ci95"])}
+                                "verdict": T3.verdict(ci["ci90"], ci["ci95"], len(units))}
 
     # 专属集：成对判
     for name in SETS:
@@ -127,7 +128,7 @@ def main():
         ci = T3.bootstrap(punits, stat, rng)
         report["slices"][name] = {"units": len(punits), "diff": round(stat(punits), 4),
                                   **{k: [round(x, 4) for x in v] for k, v in ci.items()},
-                                  "verdict": T3.verdict(ci["ci90"], ci["ci95"])}
+                                  "verdict": T3.verdict(ci["ci90"], ci["ci95"], len(punits))}
 
     verdicts = [s["verdict"] for s in report["slices"].values()]
     report["combined"] = ("worse" if "worse" in verdicts else "inconclusive" if "inconclusive" in verdicts

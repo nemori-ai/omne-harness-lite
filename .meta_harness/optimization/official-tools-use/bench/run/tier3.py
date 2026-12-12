@@ -101,7 +101,11 @@ def equal_weight(xs, value):
     return sum(sum(v) / len(v) for v in by.values()) / len(by)
 
 
-def verdict(ci90, ci95):
+def verdict(ci90, ci95, units=1):
+    """units 是这一片的条数：一条也没有时 bootstrap 的区间全是 0，照规则会答「相当」。
+    那是「没量」，不是「量过了，一样」——方法论文 3.2「条数不够的写不够」。"""
+    if not units:
+        return "inconclusive"
     if ci95[0] > 0:
         return "better"
     if ci95[1] < 0:
@@ -150,7 +154,7 @@ def main():
         report["quality"][scope] = {"units": len(us), "anchor": round(equal_weight(us, lambda u: u["qa"]), 4),
                                     "candidate": round(equal_weight(us, lambda u: u["qc"]), 4),
                                     "diff": round(diff(us), 4), **{k: [round(x, 4) for x in v] for k, v in ci.items()},
-                                    "verdict": verdict(ci["ci90"], ci["ci95"])}
+                                    "verdict": verdict(ci["ci90"], ci["ci95"], len(us))}
     for u in units:  # 每个单位每项读数只算一次：重抽样里再读文件，一万次乘几百个单位会跑几十分钟
         mean = lambda runs, name: sum(reading(r, name) for r in runs) / len(runs)
         u["ra"] = {name: mean(u["a"], name) for name in names}
