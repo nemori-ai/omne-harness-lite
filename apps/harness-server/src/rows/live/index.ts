@@ -40,9 +40,15 @@ import { z } from 'zod'
 import { LIVE_PRINCIPAL_KEY } from '../../entry/live-principal.ts'
 import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
+import {
+  SESSION_HOLDERS_KEY,
+  sessionHoldersIn,
+  type SessionHolders,
+} from '../../session-holders.ts'
 import { LIVE_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { INTAKE_GIVES, INTAKE_GUEST_EXAMPLE, intakeGuestForm } from './guest-source.ts'
+import { answerGives, crossingGive } from './intake-crossing.ts'
 import { intakePortEntry } from './intake-port.ts'
 import { accessIdentityOfCall } from '../server-entry/identity.ts'
 import { principalFacts } from '../session-access/index.ts'
@@ -163,7 +169,10 @@ export const liveRow = defineRow({
       () =>
         dynamis.put([
           intakePortEntry({
-            give: input => intake.give(input),
+            give: crossingGive(
+              () => sessionHoldersIn(ctx),
+              input => intake.give(input),
+            ),
             declaredBy: (tenant, source, plugin) =>
               pluginThatPutSource(dynamis, tenant, source) === plugin,
             accountOf: principal => principalFacts.describe(principal as Principal)?.account,
@@ -171,6 +180,10 @@ export const liveRow = defineRow({
         ]),
       'live.intake-port',
     )
+    ctx.inject([SESSION_HOLDERS_KEY], child => {
+      const holders = child.get(SESSION_HOLDERS_KEY) as SessionHolders
+      child.effect(() => answerGives(holders, input => intake.give(input)), 'live.intake-crossing')
+    })
     const legs = new LegRegistry({
       sessionInput: createLegSessionInput(ports),
       inputFate: createLegInputFate({ caller: ports.caller, fate: inputFateRead(ctx) }),

@@ -96,7 +96,7 @@ Live 的适配成员认识 Model 与 Session 的契约。Model、Agent、Session
 
 Live 把每条条目受理成会话的一条输入：来源 `live.intake`，Live 的系统主体，经受理前的处理（原件由它持有），总是叫醒；消息是一条系统提醒，带那段文字与每份原件各一个带内容引用的块，`said` 是 `{ source, text, contents?, wake?, carry }`，`source` 写明是哪一项交的，`carry` 是这一项声明的那个数；同一项同一通里的第几条定出同一个操作身份。只在这个会话的接听接上之后、结束之前受理，接上之前与收场之后到的丢弃并计数。一项停下的说明以来源 `live.intake-note` 交成一条对人可见、对模型不可见、不叫醒的系统提醒，`said` 是 `{ source, stopped }`。条目的两面各在什么时刻到前台与后台不归 Live，归 `live` 环（见 [Agent 的规格](../agent/SPEC.md)）。原件的保管与留存照 [Media](../media/SPEC.md) 的规则。条目的频率由贡献自己定，Live 给每一项一个由装配给出的最小间隔（缺省 `INTAKE_INTERVAL_MS`，2 秒一条），间隔里 `emit` 多来的丢弃并计数，经口 `intake` 多来的答「太快」；启动的时限也由装配给出（缺省 `INTAKE_START_MS`，10 秒）。
 
-**借给 Plugin 的口 `intake`。** 应用把它放到点 `plugin.ports` 上，与口 `sessions`、`notifications` 同形，一个方法 `give`：收 `{ source, session, entry, request }`，以调用它的那个人的名义交一条条目。`source` 必须是这份 Plugin 自己放在 `live.intake-sources` 上的一项；`request` 定出操作身份，同一个 `request` 再交是同一条。答复是这几种之一：受理了；拒绝并写明原因（不是它的来源、这个会话没有开着的通话、这一项没开、条目的形状不对）；「太快」，并写明还要等多少毫秒；不知道。受理之后的处置与 `emit` 交来的同一条路。「太快」不丢东西：交的一方可以把内容并进下一条再交。
+**借给 Plugin 的口 `intake`。** 应用把它放到点 `plugin.ports` 上，与口 `sessions`、`notifications` 同形，一个方法 `give`：收 `{ source, session, entry, request }`，以调用它的那个人的名义交一条条目。`source` 必须是这份 Plugin 自己放在 `live.intake-sources` 上的一项；`request` 定出操作身份，同一个 `request` 再交是同一条。答复是这几种之一：受理了；拒绝并写明原因（不是它的来源、这个会话没有开着的通话、这一项没开、条目的形状不对）；「太快」，并写明还要等多少毫秒；不知道。受理之后的处置与 `emit` 交来的同一条路。「太快」不丢东西：交的一方可以把内容并进下一条再交。通话的状态只在一个进程里；应用有几个进程时，这个口在哪个进程被调到答复都一样，怎样做到归[应用的传输形态](../../apps/harness-server/docs/specs/assembly-profiles.md)。
 
 开哪几项由人定：交 offer 时可以带一份要开的键，不带时各项照自己的缺省；接上之前改的开关在接上时生效，接上之后关的当场停、开的当场启动。
 
