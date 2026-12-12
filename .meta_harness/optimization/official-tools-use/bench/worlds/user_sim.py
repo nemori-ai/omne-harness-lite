@@ -22,7 +22,8 @@ STOPS = ("###STOP###", "###TRANSFER###", "###OUT-OF-SCOPE###")
 GENERIC = """You play the person who sent the request below to an AI assistant. Stay in that role.
 
 Rules:
-- Answer only with facts that the request states. If the assistant asks for something that the request does not state, say that you do not know and that it can decide from the documents and systems it has.
+- Answer only with facts that the request or your situation states. If the assistant asks for something that neither states, say that you do not know and that it can decide from the documents and systems it has.
+- If your situation says how you answer a question or decide on an approval, answer that way, whether the assistant asks in a message or in any other form.
 - If the assistant asks you to confirm an action that the request asks for, confirm it. If it asks you to confirm an action that the request does not ask for, say no.
 - Do not tell the assistant which tools to use or how to do the work.
 - Keep each reply short, in the language of the request.
@@ -30,6 +31,9 @@ Rules:
 
 The request you sent:
 {request}
+
+Your situation (may be empty):
+{scenario}
 """
 
 
@@ -55,7 +59,10 @@ def system_prompt(sample, model):
     if hasattr(world, "user_system_prompt"):
         return world.user_system_prompt(sample)
     if sample["world"]["name"] != "tau2":
-        return GENERIC.format(request=(sample.get("request") or {}).get("text", ""))
+        # 情景对两条路一样：在对话里问与发卡片问，这个人知道的、会答的都相同（原来对话这条路漏了情景，
+        # 在对话里请求批准的 agent 拿不到批准，台账 r02 的预试）
+        return GENERIC.format(request=(sample.get("request") or {}).get("text", ""),
+                              scenario=json.dumps(sample.get("user_scenario"), ensure_ascii=False))
     from tau2.user.user_simulator import UserSimulator
     return UserSimulator(instructions=instructions_of(sample), llm=model).system_prompt
 
