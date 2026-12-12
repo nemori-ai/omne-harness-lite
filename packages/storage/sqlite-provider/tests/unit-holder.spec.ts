@@ -60,7 +60,7 @@ afterEach(async () => {
 
 const portOf = (holder: string): string => join(workspace.root, `u-${holder}.sock`)
 
-async function worker(holder: string, workerLimit?: number): Promise<StorageService> {
+async function worker(holder: string, workerLimit?: number, port = true): Promise<StorageService> {
   class Host extends StorageHostService {
     readonly materials = built.catalog
     readonly closeLeases = leases
@@ -75,7 +75,7 @@ async function worker(holder: string, workerLimit?: number): Promise<StorageServ
     socket,
     holder,
     local: { ...defaultConfig(workspace.storageRoot), writeSetLingerMs: 60_000 },
-    unitPort: { prefix: join(workspace.root, 'u-'), suffix: '.sock' },
+    ...(port ? { unitPort: { prefix: join(workspace.root, 'u-'), suffix: '.sock' } } : {}),
     ...(workerLimit === undefined ? {} : { workerLimit }),
   })
   return ctx.get('storage') as StorageService
@@ -124,6 +124,12 @@ describe('the storage plugin of a worker that holds units', () => {
       answer: { heard: 'hello' },
     })
     expect(unitPeersOf(shared.storage)).toBeUndefined()
+  })
+
+  it('holds its units without a port of its own when it is given none: it has no peers to ask', async () => {
+    const alone = await worker('w3', undefined, false)
+    expect(unitPeersOf(alone)).toBeUndefined()
+    expect(alone.hold).toBeDefined()
   })
 
   it('hands the Worker slots of the storage it keeps to the plugins of its tree, starting at the limit it was given', async () => {
