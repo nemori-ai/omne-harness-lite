@@ -260,11 +260,12 @@ export class Front {
 
   #answered(relay: Relay, slot: number, at: Tried, answer: IncomingMessage): void {
     const owner = answer.headers['x-omne-unit-owner']
-    const elsewhere = answer.statusCode === 409 && typeof owner === 'string'
+    const status = answer.statusCode ?? 502
+    const elsewhere = status === 409 && typeof owner === 'string'
     if (elsewhere && this.#sentOn(relay, { slot, owner }, at)) return void answer.resume()
-    const stood = !elsewhere && answer.headers['x-omne-unit'] === undefined
-    if (stood && relay.tenant !== undefined) this.#hints.set(relay.tenant, slot)
-    relay.outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
+    const served = status >= 200 && status < 300
+    if (served && relay.tenant !== undefined) this.#hints.set(relay.tenant, slot)
+    relay.outgoing.writeHead(status, answer.headers)
     answer.pipe(relay.outgoing)
     answer.once('end', () => relay.outgoing.end())
   }

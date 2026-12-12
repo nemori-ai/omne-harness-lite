@@ -878,7 +878,7 @@ describe('the front door and the calls of a tenant that name no session', () => 
     const written: Record<string, unknown>[] = []
     const ledger = new Map<string, string>()
     const connected = new Set(three.map(({ slot }) => `worker-${String(slot)}`))
-    const away = { ledger: false }
+    const away = { ledger: false, denied: false }
     for (const { slot } of three)
       await workerAt(root, slot, (body, headers) => {
         const name = `worker-${String(slot)}`
@@ -886,6 +886,7 @@ describe('the front door and the calls of a tenant that name no session', () => 
         const gone = headers['x-omne-unit-owner-gone'] === undefined ? '' : ':gone'
         seen.push(`${name}:${asked.tenant?.account.slice(-4) ?? asked.session ?? ''}${gone}`)
         if (asked.tenant === undefined) return { status: 200, text: `served by ${name}` }
+        if (away.denied) return { status: 403, text: '' }
         if (away.ledger) return { status: 503, unit: 'storage_service_gone', text: '' }
         if (ring) return { status: 409, owner: `worker-${String((slot % 3) + 1)}`, text: '' }
         const kept = ledger.get(asked.tenant.account)
@@ -1060,6 +1061,16 @@ describe('the front door and the calls of a tenant that name no session', () => 
     away.ledger = true
     const first = await call(url, T1)
     expect([first.status, first.headers.get('x-omne-unit')]).toEqual([503, 'storage_service_gone'])
+    await call(url, T1)
+    expect(seen).toHaveLength(2)
+    expect(seen[1]).not.toBe(seen[0])
+  })
+
+  it('learns nothing from an answer that is no success: a call a worker refused teaches the door nothing of where the tenant is', async () => {
+    const { url, seen, away } = await gated([1, 2, 3])
+    away.denied = true
+    expect((await call(url, T1)).status).toBe(403)
+    away.denied = false
     await call(url, T1)
     expect(seen).toHaveLength(2)
     expect(seen[1]).not.toBe(seen[0])
