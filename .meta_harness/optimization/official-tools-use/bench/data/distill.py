@@ -235,10 +235,31 @@ def runtime_of(sample):
     return got or None
 
 
+def opening_of(sample, inputs):
+    """对话型来源（τ²、ECom-Bench）没有交代，第一句由标注者写；apply_labels.py 并标注时取它，蒸馏原来没取，这些行进了
+    数据仓库却起不来（台账 r01 第 5 节）。变体不改对话载体的交代（改交代的旋钮跳过它们），所以沿用载体的那一句。"""
+    if (sample.get("request") or {}).get("text"):
+        return sample["request"]
+    return opening_by_id(sample["id"], inputs) or opening_by_id((sample.get("variant") or {}).get("base"), inputs)
+
+
+def opening_by_id(sid, inputs):
+    if sid in inputs["final"]:
+        request = inputs["final"][sid][0].get("request")
+        if (request or {}).get("text"):
+            return request
+    primary = latest(inputs["labels"][sid]["primary"]) if sid in inputs["labels"] else None
+    request = (primary[2].get("request") if primary else None) or None
+    if request and request.get("text"):
+        where = "/".join(pathlib.PurePath(primary[1]).parts[-2:])
+        return {**request, "provenance": request.get("provenance") or f"labeler {where}"}
+    return None
+
+
 def build_record(sample, inputs, selected_on):
     sample = as_candidate(sample)
     labels, qa, labels_status, labeled_on, gold, gold_status = resolve(sample, inputs)
-    origin, world = origin_of(sample), sample["world"]
+    origin, world, request = origin_of(sample), sample["world"], opening_of(sample, inputs)
     if origin == "constructed":
         built_by = f"本课题的生成器 {sample['source'].get('version')}（bench/worlds/{world['name']}/），按种子与语言生成"
     else:
@@ -255,7 +276,7 @@ def build_record(sample, inputs, selected_on):
         "user_category": "human-user",
         "scenario_category": {"domain": sample["domain"], "subdomain": sample["subdomain"]},
         "world": {"name": world["name"], "params": world.get("params")},
-        "request": sample.get("request"),
+        "request": request,
         "user_scenario": sample.get("user_scenario"),
         "communicate": sample.get("communicate"),
         "oracle": sample.get("oracle"),
@@ -270,7 +291,7 @@ def build_record(sample, inputs, selected_on):
         "provenance": {
             "origin": origin,
             "source": sample["source"],
-            "request_provenance": (sample.get("request") or {}).get("provenance"),
+            "request_provenance": (request or {}).get("provenance"),
             "construction": sample.get("construction"),
             "built_by": built_by,
             "labeled_by": "Claude Code 的 Opus 子代理（主标注）" if labels else None,
@@ -1188,6 +1209,9 @@ def main():
             configs[config][r["split"]].append(r)
     inputs["candidates"].update(dedicated_counts)
     dedicated_rows = [r for rows in dedicated.values() for r in rows]
+    silent = [r["id"] for r in records + variants + dedicated_rows if not (r["request"] or {}).get("text")]
+    if silent:  # 起不来的行不进数据仓库：跑题脚本没有交代就不开跑
+        raise SystemExit(f"rows without an opening request: {len(silent)}, e.g. {silent[:5]}")
     prepare_out(out)
     files = write_data(out, configs)
     manifest = {"generated_by": "bench/data/distill.py", "seed": SEED, "holdout_share": HOLDOUT_SHARE, "near_duplicate_jaccard": NEAR_DUP,
