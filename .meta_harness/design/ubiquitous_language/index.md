@@ -565,13 +565,15 @@
 | [UL-reasoning-replay-scope](terms/record-and-context.md#ul-reasoning-replay-scope--推理回放范围--reasoning-replay-scope) | 推理回放范围 | Reasoning Replay Scope | 回复上标明其推理续接状态能交给哪些模型的不透明值；默认是同一接收方的同一模型 |
 | [UL-derived-rendering](terms/record-and-context.md#ul-derived-rendering--派生表示--derived-rendering) | 派生表示 | Derived Rendering | 转换件做出、挂在原块上的一组别的模态的块；原块不动，进日志前写好不变；转出来了也可以没有它 |
 | [UL-transcript](terms/record-and-context.md#ul-transcript--transcript--transcript) | transcript | Transcript | 转换件为一个块做出的纯文本兜底，转出来了就有；有它的块不再把模型挡在合法目标外 |
-| [UL-modality](terms/record-and-context.md#ul-modality--模态--modality) | 模态 | Modality | 一类内容的形态，**恰四种**：文本 · 图 · 语音 · 视频；档案上与块上两处必须对得上；**块的模态看媒体类型**，视频装在文件块里 |
-| [UL-video-read](terms/record-and-context.md#ul-video-read--视频读取--video-read) | 视频读取 | Video Read | 原生读视频的模型要元数据或要某一段的帧与声音时发出的请求；**是一次普通的工具调用**，读出的帧与声音存成媒体对象记进历史；**视频字节不进模型请求** |
+| [UL-modality](terms/record-and-context.md#ul-modality--模态--modality) | 模态 | Modality | 一类内容的形态，**恰四种**：文本 · 图 · 语音 · 视频；档案上与块上两处必须对得上；**块的模态看媒体类型**，视频装在文件块里；**档案的收得下里没有视频**，视频块要模型收图 |
+| [UL-video-read](terms/record-and-context.md#ul-video-read--视频读取--video-read) | 视频读取 | Video Read | 模型要元数据或要某一段的帧与声音时发出的请求；**是一次普通的工具调用**，所有模型同一种，读出的帧与声音存成媒体切片记进历史；**视频字节不进模型请求** |
 | [UL-media-type](terms/record-and-context.md#ul-media-type--媒体类型--media-type) | 媒体类型 | Media Type | 块里内容的具体格式，**块的模态看它**；四种之外的文件只给档案写明读得了它的模型原件 |
 | [UL-modality-projection](terms/record-and-context.md#ul-modality-projection--模态投影--modality-projection) | 模态投影 | Modality Projection | 会话历史里给模型看的块中出现过哪几种**没有 transcript** 的模态与文件媒体类型；从日志派生、只增不减；合法目标的输入 |
 | [UL-media-object](terms/record-and-context.md#ul-media-object--媒体对象--media-object) | 媒体对象 | Media Object | 一份不可变的非文字内容，属于一个租户；日志里只放引用，凭引用取到的始终是当初那一份 |
 | [UL-media-staging](terms/record-and-context.md#ul-media-staging--媒体暂存--media-staging) | 媒体暂存 | Media Staging | 媒体对象上传完成、还没人引用的状态；到期清掉 |
 | [UL-media-hold](terms/record-and-context.md#ul-media-hold--媒体持有--media-hold) | 媒体持有 | Media Hold | 引用方对媒体对象的声明：我的事实引用了它；被持有的不到期，**不是资产持有** |
+| [UL-media-slice](terms/record-and-context.md#ul-media-slice--媒体切片--media-slice) | 媒体切片 | Media Slice | 从另一个媒体对象按一段时间切出来的媒体对象，记着切自哪一个、哪一段；**能照原样再切一次**；视频读取读出的帧与声音 |
+| [UL-media-slice-note](terms/record-and-context.md#ul-media-slice-note--媒体切片说明--media-slice-note) | 媒体切片说明 | Media Slice Note | 请求里代替一份媒体切片的一行文字：切自哪里、为什么没放进来、可以再读；**每次组装现算，不进日志** |
 | [UL-representation-snapshot](terms/record-and-context.md#ul-representation-snapshot--表示快照--representation-snapshot) | 表示快照 | Representation Snapshot | 块进日志时写在块上的、这份媒体当时的表示；之后不变，请求只读它 |
 | [UL-request-version](terms/record-and-context.md#ul-request-version--请求版本--request-version) | 请求版本 | Request Version | 同一模态下按模型限额从原件做的适配版，如缩小的图；仍算原件，可重做 |
 | [UL-block-annotation](terms/record-and-context.md#ul-block-annotation--块标注--block-annotation) | 块标注 | Block Annotation | 给人看吗、给模型看吗——**标在块上不在消息上** |
