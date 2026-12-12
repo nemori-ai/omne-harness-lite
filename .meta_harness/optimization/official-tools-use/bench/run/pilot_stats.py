@@ -34,7 +34,9 @@ def main():
     ap.add_argument("--runs", nargs="+", required=True)
     ap.add_argument("--split", default="tuning")
     ap.add_argument("--out", type=pathlib.Path)
+    ap.add_argument("--valid", type=pathlib.Path, help="rejudge_valid.py 写出的 重判结果：{运行目录: 有效}")
     args = ap.parse_args()
+    T3.VALID_OVERRIDE = json.loads(args.valid.read_text()) if args.valid else {}
     samples = {json.loads(l)["id"]: json.loads(l) for l in args.samples.read_text(encoding="utf-8").splitlines() if l.strip()}
 
     # 按「遍」分组：每个运行目录是一遍
@@ -67,7 +69,7 @@ def main():
             "seconds_median": round(statistics.median(r["result"].get("seconds") or 0 for r in all_runs)),
             "requests_median": round(statistics.median(r["result"].get("requests") or 0 for r in all_runs)),
             "asks": sum(r["result"].get("asks") or 0 for r in all_runs),
-            "invalid": sum(1 for r in all_runs if not r["result"].get("valid", True)),
+            "invalid": sum(1 for r in all_runs if not T3.VALID_OVERRIDE.get(r["dir"], r["result"].get("valid", True))),
             "broke": sum(1 for r in all_runs if r["result"].get("broke")),
             "halted": sum(1 for r in all_runs if r["result"].get("halted")),
         },
