@@ -49,6 +49,7 @@ def error_kind(body):
         if pattern.search(first if name in FIRST_LINE_ONLY else head):
             return name
     return None
+OVER_BUDGET = "ERROR: unsupported (result budget"  # Tools search 一页装不下时的答复开头
 # 真被截了才算：回执里正常就有 truncated=false、facility_truncated=false、"truncated": false 这类字段。
 CUT = re.compile(r"The result is cut here|\btruncated=true\b|\"truncated\": ?true|facility_truncated=true")
 # 去网上找来源数据集或原题答案：huggingface 上的数据集、来源的代码仓库。碰了就记 web_contamination，这条运行不计分。
@@ -181,7 +182,8 @@ def main():
         calls, results = parsed or mine((run / "history.txt").read_text(encoding="utf-8", errors="replace"))
         result = json.loads((run / "result.json").read_text()) if (run / "result.json").exists() else {}
         costs = json.loads((run / "costs.json").read_text()) if (run / "costs.json").exists() else {}
-        per, errors, cuts, endpoints, seen, repeats, kinds = (collections.Counter() for _ in range(7))
+        per, errors, cuts, endpoints, seen, repeats, kinds, receipt = (collections.Counter() for _ in range(8))
+        notes = collections.Counter()  # 预先登记 r01 第 2 节几条预测要的：搜索超预算、程序抛错的两种原因
         for cid, call in calls.items():
             key, endpoint = key_of(call)
             per[key] += 1
@@ -193,6 +195,14 @@ def main():
             seen[sig] += 1
             body = [l for l in results.get(cid, []) if l]
             first = body[0] if body else ""
+            receipt[key] += len("\n".join(body).encode("utf-8"))
+            text = "\n".join(body[:20])
+            if key == "Tools search" and OVER_BUDGET in text:
+                notes["search-over-budget"] += 1
+            if "gave a program no value" in text:
+                notes["program-no-value"] += 1
+            if "Tools is not defined" in text:
+                notes["program-tools-undefined"] += 1
             hit = error_kind(body)
             if hit:
                 errors[key] += 1
@@ -208,7 +218,8 @@ def main():
                      "solved": result.get("dN") == 0, "requests": result.get("requests"),
                      "cost": round(sum(v.get("cost") or 0 for v in costs.values()), 6),
                      "calls": dict(per), "errors": dict(errors), "error_kinds": dict(kinds), "cuts": dict(cuts),
-                     "repeats": dict(repeats), "endpoints": dict(endpoints), "web_contamination": web_contamination})
+                     "repeats": dict(repeats), "endpoints": dict(endpoints), "web_contamination": web_contamination,
+                     "receipt_bytes": dict(receipt), "notes": dict(notes)})
     by_model = collections.defaultdict(lambda: collections.Counter())
     by_tool = collections.defaultdict(lambda: collections.Counter())
     for r in rows:
