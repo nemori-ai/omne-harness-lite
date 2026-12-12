@@ -18,6 +18,7 @@ import {
   renderedCases,
 } from './support/fixture-files.ts'
 import { FAMILY, LAB_FAMILY, ownerOf, recordNamed } from './support/openai.ts'
+import { fixtureMedia } from './support/beeps.ts'
 import { LAB_CHAT } from './support/lab.ts'
 
 const root = fileURLToPath(FIXTURES_ROOT)
@@ -51,7 +52,7 @@ describe('the fixture files are the case table', () => {
 
 describe('checkRecordFixtures', () => {
   it('the record fixtures of every record match the engine', async () => {
-    const report = await checkRecordFixtures(FAMILY, join(root, RECORDS_DIRECTORY))
+    const report = await checkRecordFixtures(FAMILY, join(root, RECORDS_DIRECTORY), fixtureMedia)
     expect(report.problems).toEqual([])
   })
 

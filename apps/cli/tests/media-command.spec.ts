@@ -183,6 +183,8 @@ describe('omne media put', () => {
     ['picture.JPEG', 'image/jpeg'],
     ['picture.webp', 'image/webp'],
     ['voice.wav', 'audio/wav'],
+    ['voice.mp3', 'audio/mpeg'],
+    ['clip.mp4', 'video/mp4'],
     ['paper.pdf', 'application/pdf'],
   ])('takes the type of %s from its name', async (name, mediaType) => {
     const service = await serve()

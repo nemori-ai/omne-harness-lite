@@ -35,9 +35,16 @@ describe('officialOpenAiProfiles', () => {
       const supplier = recordAdoption(OPENAI_OWNER, record)
       const evidence = componentAdoption(OPENAI_OWNER, record, 'evidence')
       const file = 'file' in record.wire ? record.wire.file : undefined
+      const voice = 'voice' in record.wire && record.wire.voice !== undefined
+      const video = 'video' in record.wire && record.wire.video !== undefined
       const finite = (amount: string) => [
         { supplier, limit: { kind: 'finite', amount, source: evidence } },
       ]
+      const unknown = (metric: string, provided: string) => ({
+        metric,
+        provided,
+        upstream: [{ supplier, limit: { kind: 'unknown' } }],
+      })
       expect(PROFILES[index]).toEqual({
         kind: 'llm',
         suppliers: [
@@ -49,7 +56,7 @@ describe('officialOpenAiProfiles', () => {
           },
         ],
         fallback: false,
-        input: ['text', 'image'],
+        input: ['text', 'image', ...(voice ? ['voice'] : []), ...(video ? ['video'] : [])],
         ...(file === undefined ? {} : { fileTypes: file.mediaTypes }),
         output: ['text'],
         context: {
@@ -59,11 +66,10 @@ describe('officialOpenAiProfiles', () => {
           compactionTriggerPercent: '80',
         },
         limits: [
-          {
-            metric: 'image-bytes',
-            provided: '4194304',
-            upstream: [{ supplier, limit: { kind: 'unknown' } }],
-          },
+          unknown('image-bytes', '4194304'),
+          ...(voice
+            ? [unknown('voice-bytes', '37748736'), unknown('voice-duration-ms', '1200000')]
+            : []),
           ...(file !== undefined
             ? [
                 {

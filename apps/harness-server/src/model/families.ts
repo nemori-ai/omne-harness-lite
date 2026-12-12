@@ -21,6 +21,7 @@ import { createKimiFamily } from '@omne-harness/pi-ai-kimi'
 import { createMiniMaxFamily } from '@omne-harness/pi-ai-minimax'
 import { createQwenFamily } from '@omne-harness/pi-ai-qwen'
 import { createXaiFamily } from '@omne-harness/pi-ai-xai'
+import { VIDEO } from '@omne-harness/media-tools'
 import { composeFamilies, type PiFamilyBinding } from '@omne-harness/pi-ai-transport'
 import type { TiktokenExecutor } from '@omne-harness/tokenizer-tiktoken'
 import type { ModelRequestPreparationConfig } from '../rows/model-request-preparation/config.ts'
@@ -35,7 +36,12 @@ export function releaseFamilies(
   executor: Pick<TiktokenExecutor, 'acquire'>,
 ): ReturnType<typeof composeFamilies> {
   return composeFamilies<PiFamilyBinding>([
-    createOpenAiFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.openai }),
+    createOpenAiFamily({
+      tokenizer: openAiTokenizerResources(),
+      executor,
+      ...config.openai,
+      videoReader: VIDEO,
+    }),
     createAnthropicFamily({
       tokenizer: anthropicTokenizerResources(),
       executor,

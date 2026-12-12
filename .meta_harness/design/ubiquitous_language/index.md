@@ -566,6 +566,7 @@
 | [UL-derived-rendering](terms/record-and-context.md#ul-derived-rendering--派生表示--derived-rendering) | 派生表示 | Derived Rendering | 转换件做出、挂在原块上的一组别的模态的块；原块不动，进日志前写好不变；转出来了也可以没有它 |
 | [UL-transcript](terms/record-and-context.md#ul-transcript--transcript--transcript) | transcript | Transcript | 转换件为一个块做出的纯文本兜底，转出来了就有；有它的块不再把模型挡在合法目标外 |
 | [UL-modality](terms/record-and-context.md#ul-modality--模态--modality) | 模态 | Modality | 一类内容的形态，**恰四种**：文本 · 图 · 语音 · 视频；档案上与块上两处必须对得上；**块的模态看媒体类型**，视频装在文件块里 |
+| [UL-video-read](terms/record-and-context.md#ul-video-read--视频读取--video-read) | 视频读取 | Video Read | 原生读视频的模型要元数据或要某一段的帧与声音时发出的请求；**是一次普通的工具调用**，读出的帧与声音存成媒体对象记进历史；**视频字节不进模型请求** |
 | [UL-media-type](terms/record-and-context.md#ul-media-type--媒体类型--media-type) | 媒体类型 | Media Type | 块里内容的具体格式，**块的模态看它**；四种之外的文件只给档案写明读得了它的模型原件 |
 | [UL-modality-projection](terms/record-and-context.md#ul-modality-projection--模态投影--modality-projection) | 模态投影 | Modality Projection | 会话历史里给模型看的块中出现过哪几种**没有 transcript** 的模态与文件媒体类型；从日志派生、只增不减；合法目标的输入 |
 | [UL-media-object](terms/record-and-context.md#ul-media-object--媒体对象--media-object) | 媒体对象 | Media Object | 一份不可变的非文字内容，属于一个租户；日志里只放引用，凭引用取到的始终是当初那一份 |

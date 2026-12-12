@@ -16,6 +16,8 @@ export type ResponsesWire = Readonly<{
   /** Automatic caching goes with a session key; a breakpoint that moves each turn never hit, so marks are not written. */
   cache: CacheMode
   image: Readonly<{ mediaTypes: readonly string[] }> | null
+  voice?: Readonly<{ mediaTypes: readonly string[] }>
+  video?: Readonly<{ read: 'client' }>
   file?: FileWire
   reasoning: Readonly<{ summary: 'auto' | null }>
   toolNames: Readonly<{ rule: 'underscore/1'; maxLength: number }>
@@ -50,6 +52,9 @@ export type ItemEntry =
   | Readonly<{ type: 'reasoning'; item: JsonValue }>
   | Readonly<{ type: 'message'; id: string; parts: number; phase: string | null }>
   | Readonly<{ type: 'function_call'; id: string; callId: string }>
+  | Readonly<{ type: VideoItemType; id: string; callId: string; item: JsonValue }>
+
+export type VideoItemType = 'video_read_call' | 'video_metadata_call'
 
 /** A phase is kept as the interface wrote it when it is a word, and is otherwise absent. */
 export const PHASE = /^[a-z_]{1,64}$/

@@ -69,6 +69,7 @@ export const ACCEPTED_TYPES: readonly string[] = [
   'audio/webm',
   'audio/flac',
   'audio/aac',
+  'video/mp4',
   ...DOCUMENT_TYPES,
 ]
 const SOURCE = 'media'

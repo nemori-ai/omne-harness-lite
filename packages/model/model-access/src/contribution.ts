@@ -7,7 +7,9 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   chatNeedOf,
   supportedReasoningEfforts,
+  type LiveModality,
   type ModelFailure,
+  type ModelModality,
   type ModelNeed,
   type ModelProfileDefinition,
   type ProfileKind,
@@ -107,6 +109,8 @@ function chatFactsOf(
 }
 
 // A name that resolves to no profile is not a model of the tenant: it is left out of the list.
+const published = (modality: ModelModality): modality is LiveModality => modality !== 'video'
+
 function listedOf(
   resolution: ProfileResolution,
   session: SessionRequirement | null,
@@ -115,16 +119,19 @@ function listedOf(
   const { identity, definition } = resolution.profile
   // model/v1 names three kinds and its value sets are closed; a generation model is listed elsewhere.
   if (definition.kind === 'generation') return []
+  const [first] = definition.suppliers
   return [
     {
       kind: definition.kind,
       route: identity.route,
+      ...(first === undefined ? {} : { provider: first.provider }),
       selectable: resolution.selectable,
       reasons: resolution.reasons.filter(reason => reason !== 'not-enabled'),
       enabled: !resolution.reasons.includes('not-enabled'),
       credential: CREDENTIAL[resolution.credential],
-      input: [...definition.input],
-      output: [...definition.output],
+      input: definition.input.filter(published),
+      output: definition.output.filter(published),
+      ...(definition.input.includes('video') ? { video: true } : {}),
       ...(definition.kind === 'llm' ? chatFactsOf(resolution, definition, session) : {}),
     },
   ]

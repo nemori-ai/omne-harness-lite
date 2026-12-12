@@ -1,6 +1,7 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { isEventType } from '../skipped-events.ts'
 import { sorted } from '../chat-completions/json.ts'
+import { commandOfItem, type VideoCommand } from './video.ts'
 import { PHASE } from './vocabulary.ts'
 
 /** One stream event of the Responses interface, read into what the decoder needs. */
@@ -33,11 +34,19 @@ export type AddedItem =
   | Readonly<{ type: 'reasoning'; id: string }>
   | Readonly<{ type: 'message'; id: string }>
   | Readonly<{ type: 'function_call'; id: string; callId: string; name: string; arguments: string }>
+  | Readonly<{ type: 'video_call'; command: VideoCommand; id: string; callId: string }>
 
 export type DoneItem =
   | Readonly<{ type: 'reasoning'; id: string; item: JsonValue }>
   | Readonly<{ type: 'message'; id: string; phase: string | null }>
   | Readonly<{ type: 'function_call'; id: string; callId: string }>
+  | Readonly<{
+      type: 'video_call'
+      command: VideoCommand
+      id: string
+      callId: string
+      item: JsonValue
+    }>
 
 /** The usage members an event carried, as decimal lexemes. */
 export type Usage = Readonly<{
@@ -54,7 +63,9 @@ export type EventRead = Readonly<{ ok: ResponsesEvent }> | Readonly<{ failure: s
 type Members = ReadonlyMap<string, JsonValue>
 type Reader = (members: Members) => EventRead
 type ItemFailure = 'unsupported-item' | 'item-without-members'
-type ItemHead = Readonly<{ type: 'reasoning' | 'message' | 'function_call'; id: string }>
+type ItemHead =
+  | Readonly<{ type: 'reasoning' | 'message' | 'function_call'; id: string }>
+  | Readonly<{ type: 'video_call'; command: VideoCommand; id: string }>
 
 const DECIMAL = /^(0|[1-9][0-9]*)$/
 const NUMBER = /^(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$/
@@ -101,16 +112,30 @@ function usageOf(response: Members | null): Usage {
 }
 
 function headOf(item: Members): ItemHead | ItemFailure {
-  const type = textOf(item, 'type')
+  const type = textOf(item, 'type') ?? ''
+  const id = wordOf(item, 'id')
+  const command = commandOfItem(type)
+  if (command !== null)
+    return id === null ? 'item-without-members' : { type: 'video_call', command, id }
   if (type !== 'reasoning' && type !== 'message' && type !== 'function_call')
     return 'unsupported-item'
-  const id = wordOf(item, 'id')
   return id === null ? 'item-without-members' : { type, id }
+}
+
+function videoHead(
+  head: Extract<ItemHead, { type: 'video_call' }>,
+  item: Members,
+):
+  | Readonly<{ type: 'video_call'; command: VideoCommand; id: string; callId: string }>
+  | ItemFailure {
+  const callId = wordOf(item, 'call_id')
+  return callId === null ? 'item-without-members' : { ...head, callId }
 }
 
 function addedOf(item: Members): AddedItem | ItemFailure {
   const head = headOf(item)
   if (typeof head === 'string') return head
+  if (head.type === 'video_call') return videoHead(head, item)
   if (head.type === 'reasoning') return { type: 'reasoning', id: head.id }
   if (head.type === 'message')
     return textOf(item, 'role') === 'assistant'
@@ -133,6 +158,10 @@ function doneOf(value: Extract<JsonValue, { kind: 'object' }>): DoneItem | ItemF
   const item: Members = new Map(value.entries.map(entry => [entry.key, entry.value]))
   const head = headOf(item)
   if (typeof head === 'string') return head
+  if (head.type === 'video_call') {
+    const video = videoHead(head, item)
+    return typeof video === 'string' ? video : { ...video, item: sorted(value) }
+  }
   if (head.type === 'reasoning') {
     const kept = value.entries.filter(entry => entry.key !== 'status')
     return { type: 'reasoning', id: head.id, item: sorted({ kind: 'object', entries: kept }) }

@@ -116,26 +116,47 @@ function optionItem(option: FoldedOption) {
   )
 }
 
-function routeOption(choice: ModelChoice, previous: ReasoningEffort | undefined) {
+// Two routes that show the same name are told apart by the provider that serves each.
+function routeOption(
+  choice: ModelChoice,
+  previous: ReasoningEffort | undefined,
+  shared: ReadonlySet<string>,
+) {
   const effort =
     previous !== undefined && choice.reasoningEfforts?.includes(previous) ? previous : undefined
   const usesDefault = choice.selectable && previous !== effort
-  const note = usesDefault
-    ? [
-        choice.note,
-        `未提供${previous === undefined ? '' : EFFORT_WORD[previous]}档，切换并使用模型默认强度`,
-      ]
-        .filter(Boolean)
-        .join('；')
-    : choice.note
+  const served =
+    shared.has(nameOf(choice.route)) && choice.provider !== undefined
+      ? `经 ${choice.provider}`
+      : null
+  const note = [
+    served,
+    choice.note,
+    usesDefault
+      ? `未提供${previous === undefined ? '' : EFFORT_WORD[previous]}档，切换并使用模型默认强度`
+      : null,
+  ]
+    .filter(Boolean)
+    .join('；')
   return {
     value: choice.route,
     label: nameOf(choice.route),
-    group: providerOf(choice.route),
+    group: providerOf(choice.route) ?? choice.provider,
     disabled: !choice.selectable,
-    note,
+    note: note === '' ? null : note,
     effort,
   }
+}
+
+function sharedNames(choices: readonly ModelChoice[]): ReadonlySet<string> {
+  const seen = new Set<string>()
+  const shared = new Set<string>()
+  for (const { route } of choices) {
+    const name = nameOf(route)
+    if (seen.has(name)) shared.add(name)
+    seen.add(name)
+  }
+  return shared
 }
 
 // A model that cannot be picked is offered while it is the current one, or while this session's
@@ -145,9 +166,11 @@ function routesOf(
   model: string,
   previous: ReasoningEffort | undefined,
 ) {
-  const routes = choices
-    .filter(choice => choice.selectable || choice.route === model || (choice.blocks ?? 0) > 0)
-    .map(choice => routeOption(choice, previous))
+  const offered = choices.filter(
+    choice => choice.selectable || choice.route === model || (choice.blocks ?? 0) > 0,
+  )
+  const shared = sharedNames(offered)
+  const routes = offered.map(choice => routeOption(choice, previous, shared))
   if (!choices.some(choice => choice.route === model))
     routes.unshift({
       value: model,

@@ -1,5 +1,9 @@
-import { judgeBlockIdentity, type BlockId } from '@omne-harness/content-block'
-import { readJsonText, type JsonValue } from '@omne-harness/json-text'
+import {
+  judgeBlockIdentity,
+  type BlockId,
+  type ContentReference,
+} from '@omne-harness/content-block'
+import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ModelBlock, ModelFault } from '@omne-harness/model-contract'
 import type {
   CallAccountReport,
@@ -23,6 +27,7 @@ import {
   type Usage,
 } from './events.ts'
 import { sealItems } from './reasoning.ts'
+import { callArguments, ITEM_TYPES, type VideoCommand } from './video.ts'
 import type { ItemEntry, ResponsesLimits, ResponsesRecord } from './vocabulary.ts'
 
 export type ResponsesDecoderInput = Readonly<{
@@ -30,6 +35,7 @@ export type ResponsesDecoderInput = Readonly<{
   accounting: RouteAccounting
   limits: ResponsesLimits
   names: ToolNames
+  video?: Readonly<{ reader: string; table: ReadonlyMap<string, ContentReference> }> | null
 }>
 
 const REASONING_STATE_PAYLOAD_MAX_LENGTH = 1048576
@@ -54,6 +60,7 @@ type Open =
       growing: Growing | null
     }>
   | Readonly<{ kind: 'function_call'; at: number; id: string; tool: ToolUse }>
+  | Readonly<{ kind: 'video_call'; at: number; id: string; callId: string; command: VideoCommand }>
 
 type Streaming = Readonly<{
   kind: 'streaming'
@@ -137,9 +144,9 @@ function stream(
     case 'in-progress':
       return work
     case 'item-added':
-      return added(input.limits, work, event)
+      return added(input, work, event)
     case 'item-done':
-      return itemDone(work, event)
+      return itemDone(input, work, event)
     case 'text':
     case 'summary':
       return partStep(input.limits, work, event)
@@ -168,12 +175,18 @@ function openBlock(work: Work, content: 'text' | 'thinking' | 'tool-arguments'):
 }
 
 function added(
-  limits: ResponsesLimits,
+  input: ResponsesDecoderInput,
   work: Work,
   event: Extract<ResponsesEvent, { type: 'item-added' }>,
 ): StepResult {
   const { at, item } = event
   if (work.phase.open !== null || at !== work.phase.expected) return protocol('item-out-of-order')
+  if (item.type === 'video_call') {
+    if ((input.video ?? null) === null) return protocol('unsupported-item')
+    const { command, id, callId } = item
+    work.phase = { ...work.phase, open: { kind: 'video_call', at, id, callId, command } }
+    return work
+  }
   if (item.type !== 'function_call') {
     const open: Open = { kind: item.type, at, id: item.id, count: 0, growing: null }
     work.phase = { ...work.phase, open }
@@ -182,7 +195,7 @@ function added(
   const index = openBlock(work, 'tool-arguments')
   const tool: ToolUse = { kind: 'tool', index, id: item.callId, name: item.name, json: '' }
   work.phase = { ...work.phase, open: { kind: 'function_call', at, id: item.id, tool } }
-  return argumentsStep(limits, work, { at, delta: item.arguments })
+  return argumentsStep(input.limits, work, { at, delta: item.arguments })
 }
 
 type PartOpen = Extract<Open, { kind: 'reasoning' | 'message' }>
@@ -195,8 +208,9 @@ function opened(work: Work, open: PartOpen, content: 'text' | 'thinking'): void 
 
 function grow(limits: ResponsesLimits, work: Work, piece: string): StepResult {
   const open = work.phase.open
-  if (piece === '' || open === null || open.kind === 'function_call' || open.growing === null)
+  if (piece === '' || open === null || (open.kind !== 'reasoning' && open.kind !== 'message'))
     return work
+  if (open.growing === null) return work
   if (open.kind === 'reasoning') {
     const reasoningText = work.phase.reasoningText + piece.length
     if (reasoningText > limits.maxReasoningText) return protocol('reasoning-over-buffer-limit')
@@ -304,7 +318,21 @@ function argumentsStep(
   return work
 }
 
+function wholeVideoCall(
+  input: ResponsesDecoderInput,
+  work: Work,
+  item: Extract<DoneItem, { type: 'video_call' }>,
+): ToolUse | null {
+  const video = input.video ?? null
+  if (video === null) return null
+  const json = writeJsonText(callArguments(item.command, item.item, video.table))
+  const index = openBlock(work, 'tool-arguments')
+  work.facts.push({ kind: 'block-delta', index, delta: json })
+  return { kind: 'tool', index, id: item.callId, name: video.reader, json }
+}
+
 function itemDone(
+  input: ResponsesDecoderInput,
   work: Work,
   { at, item }: Extract<ResponsesEvent, { type: 'item-done' }>,
 ): StepResult {
@@ -312,7 +340,8 @@ function itemDone(
   if (open === null || open.at !== at || open.id !== item.id) return protocol('item-out-of-place')
   const entry = entryOf(open, item)
   if (entry === null) return protocol('item-out-of-place')
-  const tool = open.kind === 'function_call' ? [open.tool] : []
+  const read = item.type === 'video_call' ? wholeVideoCall(input, work, item) : null
+  const tool = open.kind === 'function_call' ? [open.tool] : read === null ? [] : [read]
   work.phase = {
     ...work.phase,
     open: null,
@@ -327,6 +356,12 @@ function entryOf(open: Open, item: DoneItem): ItemEntry | null {
   if (open.kind === 'function_call')
     return item.type === 'function_call' && item.callId === open.tool.id
       ? { type: 'function_call', id: item.id, callId: item.callId }
+      : null
+  if (open.kind === 'video_call')
+    return item.type === 'video_call' &&
+      item.callId === open.callId &&
+      item.command === open.command
+      ? { type: ITEM_TYPES[item.command], id: item.id, callId: item.callId, item: item.item }
       : null
   if (open.kind !== item.type || open.growing !== null) return null
   if (item.type === 'reasoning') return { type: 'reasoning', item: item.item }
@@ -385,10 +420,14 @@ function sealAll(input: ResponsesDecoderInput, work: Work, truncated: boolean): 
   }
   // A call the output limit cut is not sealed, so its item does not go back either.
   const entries = truncated
-    ? work.phase.entries.filter(entry => entry.type !== 'function_call')
+    ? work.phase.entries.filter(entry => !isCall(entry))
     : work.phase.entries
   sealReasoning(work, entries, thinkingIds)
   return null
+}
+
+function isCall(entry: ItemEntry): boolean {
+  return entry.type !== 'reasoning' && entry.type !== 'message'
 }
 
 function written(block: Written): ModelBlock {

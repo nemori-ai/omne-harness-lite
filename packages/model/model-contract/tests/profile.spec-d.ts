@@ -16,6 +16,7 @@ import type {
   ModelInputMeter,
   ModelLimit,
   ModelModality,
+  LiveModality,
   ModelProfile,
   ModelProfileDefinition,
   ParameterAdoption,
@@ -109,17 +110,18 @@ it('scopes, identities and modalities are closed vocabularies', () => {
   ]
   // @ts-expect-error an organization scope takes a minted OrganizationId, not bare text
   const bare: ProfileScope = { kind: 'organization', organization: 'org' }
-  const modalities: ModelModality[] = ['text', 'image', 'voice']
-  // @ts-expect-error video is a modality, and this phase of Model does not support it
-  const video: ModelModality = 'video'
+  const modalities: ModelModality[] = ['text', 'image', 'voice', 'video']
+  // @ts-expect-error a live call takes no video
+  const liveVideo: LiveModality = 'video'
   // @ts-expect-error an unlisted scope
   const user: ProfileScope = { kind: 'user' }
-  void [scopes, bare, modalities, video, user]
+  void [scopes, bare, modalities, liveVideo, user]
 })
 
 it('the supported modalities are a subset of the shared vocabulary, and a requirement may carry any of it', () => {
   expectTypeOf<ModelModality>().toExtend<Modality>()
-  expectTypeOf<ModelModality>().toEqualTypeOf<'text' | 'image' | 'voice'>()
+  expectTypeOf<ModelModality>().toEqualTypeOf<'text' | 'image' | 'voice' | 'video'>()
+  expectTypeOf<LiveModality>().toEqualTypeOf<'text' | 'image' | 'voice'>()
   expectTypeOf<ModalityRequirement['modalities'][number]>().toEqualTypeOf<Modality>()
   const video: ModalityRequirement = { modalities: ['text', 'video'], source: evidence }
   // @ts-expect-error an unlisted modality
@@ -187,11 +189,9 @@ it('a profile supplier carries no credential and a profile needs at least one su
   const empty: ModelProfileDefinition<'llm'> = { ...definition, suppliers: [] }
   // @ts-expect-error a definition needs at least one input modality
   const noInput: ModelProfileDefinition<'llm'> = { ...definition, input: [] }
-  // @ts-expect-error a definition cannot accept video input: this phase of Model does not support it
+  // A definition can take video in: the model reads it through a tool.
   const videoInput: ModelProfileDefinition<'llm'> = { ...definition, input: ['text', 'video'] }
-  // @ts-expect-error a definition cannot produce video output either
-  const videoOutput: ModelProfileDefinition<'llm'> = { ...definition, output: ['text', 'video'] }
-  void [noSecret, withCredential, empty, noInput, videoInput, videoOutput, profile]
+  void [noSecret, withCredential, empty, noInput, videoInput, profile]
 })
 
 it('ModelProfile and ProfileResolution keep availability and selectability apart', () => {

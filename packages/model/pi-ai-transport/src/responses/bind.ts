@@ -1,5 +1,7 @@
+import type { ContentReference } from '@omne-harness/content-block'
 import { keptOf } from '../cache-mode.ts'
 import { wireLimits } from '../media.ts'
+import { isVideoReference, videoTable } from './video.ts'
 import type {
   Adoption,
   LlmModelRequest,
@@ -37,9 +39,13 @@ export type ResponsesBindingInput = Readonly<{
   limits: ResponsesLimits
   /** The byte limit of one image of this profile; absent, images have none. */
   imageBytes?: number
+  /** The byte limit of one recording of this profile; absent, recordings have none. */
+  voiceBytes?: number
   /** What the profile declares of one whole request; absent, the deployment default or no limit applies. */
   requestBytes?: number
   imageCount?: number
+  /** The tool that reads a video for a record that reads video through the client; absent, no video goes. */
+  videoReader?: string
   release(): Promise<void>
 }>
 
@@ -120,7 +126,8 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
     toolArguments: Object.freeze({ ...input.limits.toolArguments }),
     maxReasoningText: input.limits.maxReasoningText,
   })
-  const mediaLimits = wireLimits(record.wire, { image: input.imageBytes })
+  const mediaLimits = wireLimits(record.wire, { image: input.imageBytes, voice: input.voiceBytes })
+  const videoReader = record.wire.video === undefined ? null : (input.videoReader ?? null)
   const context: ResponsesContext = {
     images: { limits: mediaLimits, most: input.imageCount },
     record,
@@ -128,12 +135,15 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
     supplier,
     adapter: adoption,
     bindingEfforts: input.bindingEfforts,
+    videoReader,
   }
   let released: Promise<void> | undefined
   return Object.freeze({
     supplier,
     adoption,
     mediaLimits,
+    byReference: (reference: ContentReference) =>
+      videoReader !== null && isVideoReference(reference),
     ...keptOf(record.wire.cache),
     ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
     ...(input.imageCount === undefined ? {} : { imageCount: input.imageCount }),
@@ -166,7 +176,11 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
         throw new RangeError(
           `the request of a decoder has tool names that encode refuses: ${names.failure.kind}`,
         )
-      return createResponsesDecoder({ record, accounting, limits, names: names.ok })
+      const video =
+        videoReader === null
+          ? null
+          : { reader: names.ok.wire(videoReader), table: videoTable(request) }
+      return createResponsesDecoder({ record, accounting, limits, names: names.ok, video })
     },
     release(): Promise<void> {
       released ??= input.release()

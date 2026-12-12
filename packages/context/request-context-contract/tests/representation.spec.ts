@@ -67,6 +67,7 @@ const TEXT: NativeCapability = { input: ['text'] }
 const VISION: NativeCapability = { input: ['text', 'image'] }
 const HEARING: NativeCapability = { input: ['text', 'voice'] }
 const READS_PDF: NativeCapability = { input: ['text'], fileTypes: ['application/pdf'] }
+const WATCHES: NativeCapability = { input: ['text', 'image', 'voice', 'video'] }
 
 const policy = createScriptedRepresentationPolicy()
 const choose = (capability: NativeCapability, ...messages: Message[]) =>
@@ -88,6 +89,7 @@ describe('the decision table of one block (T5)', () => {
   it.each([
     ['an image', 'image/png', VISION, { modalities: ['text', 'image'] }],
     ['a voice', 'audio/wav', HEARING, { modalities: ['text', 'voice'] }],
+    ['a video, in its file block', 'video/mp4', WATCHES, { modalities: ['text', 'video'] }],
     [
       'a PDF',
       'application/pdf',
@@ -205,6 +207,18 @@ describe('the decision table of one block (T5)', () => {
       expect(chosen(choose(READS_PDF, message([block]))).choices[0]?.choice).toBe('original')
     },
   )
+
+  it('a video goes only to a model that takes video, and to no other is skipped', () => {
+    const clip = message([words('b1'), medium('b2', 'video/mp4'), words('b3')])
+    for (const capability of [TEXT, VISION, HEARING, READS_PDF])
+      expect(choose(capability, clip)).toEqual({
+        kind: 'unavailable',
+        reason: 'modality',
+        message: clip.id,
+        block: 'b2',
+      })
+    expect(chosen(choose(WATCHES, clip)).choices[1]?.choice).toBe('original')
+  })
 
   it('a file of no modality is judged by its media type, never by a modality', () => {
     const zip = medium('b1', 'application/zip')

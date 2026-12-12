@@ -544,6 +544,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'SwitchWorkspace',
       'TodoItems',
       'Tools',
+      'Video',
       'Web',
     ])
     for (const tool of [

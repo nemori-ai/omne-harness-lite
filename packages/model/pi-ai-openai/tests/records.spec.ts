@@ -26,7 +26,6 @@ const RESPONSES_RECORDS = RECORDS.filter(
 )
 
 const SEALED = {
-  'openai/gpt-6-astra': ['astra', 'astra-patch', 'inherited'],
   'openai/gpt-6-astra-pro': ['astra', 'astra-patch', 'unknown'],
   'openai/gpt-6-sol-pro': ['standard', 'sol-luna-auto-proxy', 'unknown'],
   'openai/gpt-6-luna': ['standard', 'sol-luna-auto-proxy', 'inherited'],
@@ -43,6 +42,7 @@ const ADDED = {
   'openai/gpt-6.1-terra': ['standard', 'sol-luna-auto-proxy', 'inherited'],
   'openai/gpt-6.2-astra': ['astra', 'sol-luna-auto-proxy', 'inherited'],
   'openai/gpt-6.2-sol': ['astra', 'sol-luna-auto-proxy', 'inherited'],
+  'openai/gpt-6.3-astra': ['astra', 'sol-luna-auto-proxy', 'inherited'],
 } as const
 
 const MODELS = { ...SEALED, ...ADDED }
@@ -50,8 +50,8 @@ const MODELS = { ...SEALED, ...ADDED }
 // Each model at the revision of its current record; a record changes its revision when its data
 // changes, so the adoption digest of an older revision never names new data.
 const REVISIONS = {
+  'openai/gpt-6.3-astra': '1',
   'openai/gpt-6.2-astra': '4',
-  'openai/gpt-6-astra': '5',
   'openai/gpt-6.2-sol': '4',
   'openai/gpt-6.1-sol': '5',
   'openai/gpt-6.1-terra': '5',
@@ -65,6 +65,12 @@ const REVISIONS = {
   'openai/gpt-5.6-terra-pro': '2',
   'openai/gpt-5.6-luna-pro': '2',
 } as const
+
+// The GPT-6.3 records, measured on their own day: their stream and their output schema alike.
+const GPT63: Readonly<Record<string, { stream: string; schema: string }>> = {
+  'openai/gpt-6.3-astra': { stream: '2026-12-12', schema: '2026-12-12' },
+  'gpt-6.3-astra': { stream: '2026-12-12', schema: '2026-12-12' },
+}
 
 // The facts a record cites its own stream for; whether it holds a reply to an output schema was measured apart.
 const STREAM_FACTS = RECORD_FACTS.filter(fact => fact !== 'output-schema')
@@ -180,16 +186,20 @@ describe('the migrated models', () => {
     }
   })
 
-  it('keeps the sealed capabilities: text and image in, text out, 922000 input, 128000 output', () => {
+  it('keeps the sealed capabilities: text and image in (and speech on GPT-6.3), text out, 922000 input, 128000 output', () => {
+    const image = { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } }
+    const speech = [
+      { metric: 'voice-bytes', provided: '37748736', upstream: { kind: 'unknown' } },
+      { metric: 'voice-duration-ms', provided: '1200000', upstream: { kind: 'unknown' } },
+    ]
     for (const record of RECORDS) {
-      expect(record.profile.input).toEqual(['text', 'image'])
+      const voice = record.name in GPT63
+      expect(record.profile.input).toEqual(voice ? ['text', 'image', 'voice'] : ['text', 'image'])
       expect(record.profile.output).toEqual(['text'])
       expect(record.profile.context.input?.provided).toBe('922000')
       expect(record.profile.context.output.provided).toBe('128000')
       expect(record.profile.context.window.provided).toBe('1050000')
-      expect(record.profile.limits).toEqual([
-        { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } },
-      ])
+      expect(record.profile.limits).toEqual(voice ? [image, ...speech] : [image])
     }
   })
 })
@@ -198,8 +208,8 @@ describe('the wire data', () => {
   it('puts the models of its rows on the Responses interface and leaves the Pro models on chat-completions', () => {
     expect(RESPONSES_RECORDS.map(record => record.name).toSorted()).toEqual(
       [
+        'openai/gpt-6.3-astra',
         'openai/gpt-6.2-astra',
-        'openai/gpt-6-astra',
         'openai/gpt-6.2-sol',
         'openai/gpt-6.1-sol',
         'openai/gpt-6.1-terra',
@@ -239,15 +249,19 @@ describe('the wire data', () => {
   it('pins the one OpenAI upstream on the Responses interface: a developer message, automatic caching keyed by the session, four image types, automatic summaries, 64-character tool names', () => {
     for (const record of RESPONSES_RECORDS) {
       expect(record.serving).toEqual({ order: ['openai'], reports: ['OpenAI'] })
-      const { file, ...wire } = record.wire
+      const { file, voice, ...wire } = record.wire
       expect(file).toEqual(
         record.name === 'openai/gpt-5.6-luna'
           ? { mediaTypes: ['application/pdf'], maxBytes: 33554432 }
           : undefined,
       )
+      expect(voice).toEqual(
+        record.name in GPT63 ? { mediaTypes: ['audio/wav', 'audio/mpeg'] } : undefined,
+      )
       expect(wire).toEqual({
         system: 'developer',
-        cache: { kind: 'automatic', lifetime: '1200' },
+        // How long OpenRouter keeps a GPT-6.3 prefix was not measured, so its record states no lifetime.
+        cache: { kind: 'automatic', lifetime: record.name in GPT63 ? null : '1200' },
         image: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] },
         reasoning: { summary: 'auto' },
         toolNames: { rule: 'underscore/1', maxLength: 64 },
@@ -275,12 +289,12 @@ describe('the wire data', () => {
     }
   })
 
-  it('binds the reasoning of the two GPT-6.2 models to the prefix and of the other six to nothing', () => {
+  it('binds the reasoning of GPT-6.3 Astra and the two GPT-6.2 models to the prefix and of the other five to nothing', () => {
     expect(
       Object.fromEntries(RESPONSES_RECORDS.map(record => [record.name, record.replay.binding])),
     ).toEqual({
+      'openai/gpt-6.3-astra': 'prefix',
       'openai/gpt-6.2-astra': 'prefix',
-      'openai/gpt-6-astra': 'none',
       'openai/gpt-6.2-sol': 'prefix',
       'openai/gpt-6.1-sol': 'none',
       'openai/gpt-6.1-terra': 'none',
@@ -291,17 +305,18 @@ describe('the wire data', () => {
   })
 
   it.each(RESPONSES_RECORDS.map(record => [record.name, record] as const))(
-    '%s cites for every fact its own stream on the Responses interface, measured 2026-11-18',
+    '%s cites for every fact its own stream on the Responses interface, measured on its day',
     (_name, record) => {
       const stream = `packages/model/pi-ai-openai/tests/fixtures/records/${encodeURIComponent(record.name)}/${record.revision}/stream.sse`
+      const measured = GPT63[record.name] ?? { stream: '2026-11-18', schema: '2026-12-04' }
       expect(Object.keys(record.provenance).toSorted()).toEqual([...RECORD_FACTS].toSorted())
       for (const fact of STREAM_FACTS)
         expect(record.provenance[fact], fact).toMatchObject({
-          measuredAt: '2026-11-18',
+          measuredAt: measured.stream,
           evidence: stream,
         })
       expect(record.provenance['output-schema']).toMatchObject({
-        measuredAt: '2026-12-04',
+        measuredAt: measured.schema,
         evidence: 'packages/model/pi-ai-openai/tests/fixtures/observations/output-schema.json',
         note: expect.stringMatching(/\S/u),
       })
@@ -382,13 +397,41 @@ describe('purity and adoption', () => {
   })
 })
 
-describe('the model OpenAI serves itself', () => {
-  it('is gpt-6-luna alone, current at revision 3, on the Responses interface with no gateway pin', () => {
+function directRecord(name: string): OpenAiResponsesRecord {
+  const found = DIRECT.find(record => record.name === name)
+  if (found === undefined || !('engine' in found)) throw new Error(`no direct record ${name}`)
+  return found
+}
+
+describe('the models OpenAI serves itself', () => {
+  it('are gpt-6.3-astra and gpt-6-luna, current, on the Responses interface with no gateway pin', () => {
     expect(
       DIRECT.map(record => [record.name, record.revision, record.status, record.route]),
-    ).toEqual([['gpt-6-luna', '3', 'current', { provider: 'openai', model: 'gpt-6-luna' }]])
-    const [luna] = DIRECT
-    if (luna === undefined || !('engine' in luna)) throw new Error('no direct Responses record')
+    ).toEqual([
+      ['gpt-6.3-astra', '1', 'current', { provider: 'openai', model: 'gpt-6.3-astra' }],
+      ['gpt-6-luna', '3', 'current', { provider: 'openai', model: 'gpt-6-luna' }],
+    ])
+    for (const record of DIRECT) if ('engine' in record) expect(record.serving).toBeNull()
+  })
+
+  it('gives gpt-6.3-astra the wire of its gateway record and video read through the client, the prefix binding and the parameters, its facts measured at OpenAI on 2026-12-12', () => {
+    const astra = directRecord('gpt-6.3-astra')
+    const gateway = RESPONSES_RECORDS.find(record => record.name === 'openai/gpt-6.3-astra')
+    expect(astra.wire).toEqual({ ...gateway?.wire, video: { read: 'client' } })
+    expect(gateway?.wire.video).toBeUndefined()
+    expect(astra.profile.input).toEqual(['text', 'image', 'voice', 'video'])
+    expect(astra.profile.evidence).toContain('input_video_reference')
+    expect(astra.parameters).toEqual(gateway?.parameters)
+    expect(astra.replay.binding).toBe('prefix')
+    const evidence = 'packages/model/pi-ai-openai/tests/fixtures/records/gpt-6.3-astra/1/stream.sse'
+    for (const fact of STREAM_FACTS)
+      expect(astra.provenance[fact]).toMatchObject({ measuredAt: '2026-12-12', evidence })
+    expect(astra.provenance.efforts.note).toContain("Supported values are: 'low', 'medium'")
+    expect(astra.provenance['usage-fields'].note).toContain('no cost')
+  })
+
+  it('keeps gpt-6-luna on its own wire, with no output schema since the route was not measured with one', () => {
+    const luna = directRecord('gpt-6-luna')
     expect(luna.serving).toBeNull()
     expect(luna.wire).toEqual({
       system: 'developer',
@@ -406,9 +449,8 @@ describe('the model OpenAI serves itself', () => {
     })
   })
 
-  it('cites for every fact its own stream at OpenAI, measured 2026-11-27, and says how the stream ends', () => {
-    const [luna] = DIRECT
-    if (luna === undefined || !('engine' in luna)) throw new Error('no direct Responses record')
+  it('cites for every fact of gpt-6-luna its own stream at OpenAI, measured 2026-11-27, and says how the stream ends', () => {
+    const luna = directRecord('gpt-6-luna')
     const evidence = 'packages/model/pi-ai-openai/tests/fixtures/records/gpt-6-luna/3/stream.sse'
     expect(Object.keys(luna.provenance).toSorted()).toEqual([...RECORD_FACTS].toSorted())
     expect(luna.provenance['output-schema']).toMatchObject({

@@ -1,12 +1,16 @@
-import { sentFile, sentImage, sentWords, type MediaView } from '../media.ts'
+import { sentFile, sentImage, sentVoiceUrl, sentWords, type MediaView } from '../media.ts'
 import { sealJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ContentBlock } from '@omne-harness/content-block'
-import type {
-  Adoption,
-  LlmModelRequest,
-  ReplayDeclaration,
-  ToolDeclaration,
-  TransportFailure,
+import {
+  readVideoReadArguments,
+  readVideoReadBlocks,
+  type Adoption,
+  type LlmModelRequest,
+  type ReplayDeclaration,
+  type ToolDeclaration,
+  type TransportFailure,
+  type VideoReadCall,
+  type VideoReadResult,
 } from '@omne-harness/model-contract'
 import {
   isJudgedModelMessage,
@@ -15,7 +19,7 @@ import {
   type ReplayTreatment,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
-import { list, object, sorted, text } from '../chat-completions/json.ts'
+import { finite, list, object, sorted, text } from '../chat-completions/json.ts'
 import { normalizeToolCallId } from '../chat-completions/projection.ts'
 import { toolNamesOf, type ToolNames } from '../chat-completions/tool-names.ts'
 import type {
@@ -26,7 +30,17 @@ import type {
 } from '../chat-completions/vocabulary.ts'
 import { freezeThrough } from '../frozen.ts'
 import { readItems } from './reasoning.ts'
-import type { ItemEntry, ResponsesRecord } from './vocabulary.ts'
+import {
+  derivedItem,
+  ITEM_TYPES,
+  metadataJson,
+  outputItem,
+  readWords,
+  videoIdOf,
+  videoOfBlock,
+  type VideoCommand,
+} from './video.ts'
+import type { ItemEntry, ResponsesRecord, VideoItemType } from './vocabulary.ts'
 
 type Members = Readonly<Record<string, JsonValue>>
 
@@ -60,6 +74,7 @@ export type ResponsesProjectionInput = Readonly<{
   replayOff: boolean
   resent: ReadonlySet<ChatMessageId>
   media: MediaView
+  videoReader?: string | null
   unfinished?: boolean
 }>
 
@@ -73,6 +88,7 @@ type Built = {
   items: ResponsesItem[]
   view: ProjectedTurn[]
   pending: Map<string, string>
+  reads: Map<string, VideoCommand>
   images: Images | null
   last: ProjectedTurn['role'] | null
 }
@@ -107,7 +123,21 @@ function contentJson(
   if (!block.visibility.toModel) return { ok: null }
   if (block.kind === 'text')
     return { ok: object({ type: text('input_text'), text: text(block.text) }) }
+  const video = videoOfBlock(block)
+  if (video !== null) {
+    if ((input.videoReader ?? null) === null) return unsupported(path, input.adapter)
+    const id = text(videoIdOf(video))
+    return {
+      ok: object({ type: text('input_video_reference'), execution: text('client'), video_id: id }),
+    }
+  }
   if (block.kind === 'file') return fileJson(block, path, input)
+  if (block.kind === 'voice') {
+    const voice = sentVoiceUrl(block, input.record.wire.voice?.mediaTypes, input.media)
+    if (voice === null) return unsupported(path, input.adapter)
+    const url = `data:${voice.mime};base64,${voice.data}`
+    return { ok: object({ type: text('input_audio'), audio_url: text(url) }) }
+  }
   if (block.kind === 'image' && 'ref' in block) {
     const left = input.media.omitted(block)
     if (left !== null) return { ok: object({ type: text('input_text'), text: text(left) }) }
@@ -197,11 +227,20 @@ function conversation(
   system: string | null,
 ): Outcome<Built, TransportFailure> {
   const treated = new Map(treatments.map(treatment => [treatment.index, treatment]))
-  const built: Built = { items: [], view: [], pending: new Map(), images: null, last: null }
+  const built: Built = {
+    items: [],
+    view: [],
+    pending: new Map(),
+    reads: new Map(),
+    images: null,
+    last: null,
+  }
   if (system !== null && input.record.wire.system === 'developer')
     built.items.push(
       messageItem('developer', [object({ type: text('input_text'), text: text(system) })]),
     )
+  const reader = input.videoReader ?? null
+  const answers = reader === null ? NO_ANSWERS : answersOf(input.messages)
   for (const [index, message] of input.messages.entries()) {
     const path = `/messages/${index}`
     if (
@@ -209,7 +248,14 @@ function conversation(
       !built.pending.has(normalizeToolCallId(message.blocks[0].callId))
     )
       return invalid(`${path}/blocks/0`, 'orphan-tool-result')
-    const context = { input, names, treatment: treated.get(index) }
+    const context = {
+      input,
+      names,
+      treatment: treated.get(index),
+      reader,
+      answers,
+      reads: built.reads,
+    }
     const contribution = contributionOf(message, path, context)
     if (!('ok' in contribution)) return contribution
     apply(built, message, contribution.ok, path)
@@ -223,16 +269,35 @@ function conversation(
   return { ok: built }
 }
 
+type Answers = ReadonlyMap<string, readonly ContentBlock[]>
+
+const NO_ANSWERS: Answers = new Map()
+
+function answersOf(messages: readonly ChatMessage[]): Answers {
+  const answers = new Map<string, readonly ContentBlock[]>()
+  for (const message of messages)
+    if (message.role === 'tool') {
+      const [result, ...body] = message.blocks
+      answers.set(normalizeToolCallId(result.callId), body)
+    }
+  return answers
+}
+
 type MessageContext = Readonly<{
   input: ResponsesProjectionInput
   names: ToolNames
   treatment: ReplayTreatment | undefined
+  reader: string | null
+  answers: Answers
+  reads: ReadonlyMap<string, VideoCommand>
 }>
+
+type PendingCall = Readonly<{ id: string; block: number; read: VideoCommand | null }>
 
 type Contribution = Readonly<{
   items: readonly ResponsesItem[]
   turn: ProjectedTurn | null
-  calls: readonly Readonly<{ id: string; block: number }>[]
+  calls: readonly PendingCall[]
   result: string | null
   images: readonly Readonly<{ content: JsonValue; block: ProjectedPart }>[]
 }>
@@ -247,8 +312,14 @@ const NOTHING: Contribution = Object.freeze({
 
 function apply(built: Built, message: ChatMessage, added: Contribution, path: string): void {
   if (message.role !== 'tool') flushImages(built)
-  if (added.result !== null) built.pending.delete(added.result)
-  for (const call of added.calls) built.pending.set(call.id, `${path}/blocks/${call.block}`)
+  if (added.result !== null) {
+    built.pending.delete(added.result)
+    built.reads.delete(added.result)
+  }
+  for (const call of added.calls) {
+    built.pending.set(call.id, `${path}/blocks/${call.block}`)
+    if (call.read !== null) built.reads.set(call.id, call.read)
+  }
   for (const { content, block } of added.images) {
     if (built.images === null)
       built.images = { message: message.id, content: [content], blocks: [block] }
@@ -275,6 +346,21 @@ function refersToMedia(message: ChatMessage): boolean {
   return message.blocks.some(block => 'ref' in block && block.visibility.toModel)
 }
 
+// How a call of the reader goes depends on its answer, so neither is kept with the message alone.
+function touchesReader(message: ChatMessage, context: MessageContext): boolean {
+  if (context.reader === null) return false
+  if (message.role === 'tool')
+    return context.reads.has(normalizeToolCallId(message.blocks[0].callId))
+  return (
+    message.role === 'assistant' &&
+    message.blocks.some(
+      block =>
+        (block.kind === 'tool_call' || block.kind === 'tool_call_unparsed') &&
+        block.name === context.reader,
+    )
+  )
+}
+
 function contributionOf(
   message: ChatMessage,
   path: string,
@@ -286,11 +372,17 @@ function contributionOf(
     kept = new WeakMap()
     remembered.set(record, kept)
   }
-  const treatment = treatmentKey(context.treatment)
+  const treatment = `${treatmentKey(context.treatment) ?? ''}|${context.reader ?? ''}`
   const known = kept.get(message)
   if (known?.treatment === treatment) return { ok: known.contribution }
   const made = contributionAnew(message, path, context)
-  if (!('ok' in made) || !isJudgedModelMessage(message) || refersToMedia(message)) return made
+  if (
+    !('ok' in made) ||
+    !isJudgedModelMessage(message) ||
+    refersToMedia(message) ||
+    touchesReader(message, context)
+  )
+    return made
   kept.set(message, { contribution: freezeThrough(made.ok), treatment })
   return made
 }
@@ -314,7 +406,7 @@ function contributionAnew(
       return assistantOf(message, path, { ...context, treatment: context.treatment })
     }
     case 'tool':
-      return resultOf(message, path, context.input)
+      return resultOf(message, path, context)
     default: {
       const _exhaustive: never = message
       return _exhaustive
@@ -344,15 +436,35 @@ function contentOf(
 
 type AssistantBlock = Extract<ChatMessage, { role: 'assistant' }>['blocks'][number]
 
-type Call = Readonly<{ callId: string; id: string; name: string; arguments: string }>
+type Call = Readonly<{
+  callId: string
+  id: string
+  name: string
+  arguments: string
+  read: VideoReadCall | null
+}>
 
 type AssistantParts = {
   payloads: string[]
   thoughts: string[]
   content: JsonValue[]
   calls: Call[]
-  pending: { id: string; block: number }[]
+  pending: PendingCall[]
   blocks: ProjectedPart[]
+}
+
+// A call of the reader goes natively when it reads a video and, for metadata, was answered with metadata.
+function nativeRead(
+  block: Extract<AssistantBlock, { kind: 'tool_call' | 'tool_call_unparsed' }>,
+  id: string,
+  context: MessageContext,
+): VideoReadCall | null {
+  if (context.reader === null || block.kind !== 'tool_call' || block.name !== context.reader)
+    return null
+  const read = readVideoReadArguments(block.arguments)
+  if (read?.command !== 'metadata') return read
+  const answer = context.answers.get(id)
+  return answer === undefined || readVideoReadBlocks(answer).kind === 'metadata' ? read : null
 }
 
 type AssistantContext = MessageContext &
@@ -390,8 +502,9 @@ function assistantPart(
       const id = normalizeToolCallId(block.callId)
       const name = context.names.wire(block.name)
       const args = block.kind === 'tool_call' ? writeJsonText(block.arguments) : block.raw
-      parts.calls.push({ callId: block.callId, id, name, arguments: args })
-      parts.pending.push({ id, block: at.index })
+      const read = nativeRead(block, id, context)
+      parts.calls.push({ callId: block.callId, id, name, arguments: args, read })
+      parts.pending.push({ id, block: at.index, read: read?.command ?? null })
       parts.blocks.push({ ...block, name })
       return { ok: undefined }
     }
@@ -472,17 +585,18 @@ function plainReply(
     return unsupported(path, input.adapter)
   const items: ResponsesItem[] =
     parts.content.length === 0 ? [] : [messageItem('assistant', parts.content)]
-  for (const call of parts.calls)
-    items.push({
-      kind: 'item',
-      json: object({
-        type: text('function_call'),
-        call_id: text(call.id),
-        name: text(call.name),
-        arguments: text(call.arguments),
-      }),
-    })
+  for (const call of parts.calls) items.push({ kind: 'item', json: callJson(call) })
   return { ok: { items, reasoning: [] } }
+}
+
+function callJson(call: Call): JsonValue {
+  if (call.read !== null) return derivedItem(call.read, call.id)
+  return object({
+    type: text('function_call'),
+    call_id: text(call.id),
+    name: text(call.name),
+    arguments: text(call.arguments),
+  })
 }
 
 // A reply that carries its items back in their order, its text and calls taken from its blocks.
@@ -521,19 +635,13 @@ function rebuiltItem(
       if (entry.phase !== null) members['phase'] = text(entry.phase)
       return messageItem('assistant', content, members)
     }
-    case 'function_call': {
+    case 'function_call':
+    case 'video_read_call':
+    case 'video_metadata_call': {
       const call = parts.calls[taken.calls]
       if (call?.callId !== entry.callId) return null
       taken.calls += 1
-      const json = object({
-        type: text('function_call'),
-        id: text(entry.id),
-        call_id: text(call.id),
-        name: text(call.name),
-        arguments: text(call.arguments),
-        status: text('completed'),
-      })
-      return { kind: 'item', json }
+      return { kind: 'item', json: carriedCall(entry, call) }
     }
     default: {
       const _exhaustive: never = entry
@@ -542,18 +650,43 @@ function rebuiltItem(
   }
 }
 
+// A call goes back as the upstream wrote it when it goes the same way; otherwise as this request needs it.
+function carriedCall(
+  entry: Extract<ItemEntry, { type: 'function_call' | VideoItemType }>,
+  call: Call,
+): JsonValue {
+  if (entry.type !== 'function_call')
+    return call.read !== null && ITEM_TYPES[call.read.command] === entry.type
+      ? entry.item
+      : callJson(call)
+  if (call.read !== null) return callJson(call)
+  return object({
+    type: text('function_call'),
+    id: text(entry.id),
+    call_id: text(call.id),
+    name: text(call.name),
+    arguments: text(call.arguments),
+    status: text('completed'),
+  })
+}
+
 function detailOf(item: JsonValue): Readonly<Record<string, JsonValue>> {
   if (item.kind !== 'object') throw new Error('a reasoning item is an object')
   return Object.fromEntries(item.entries.map(entry => [entry.key, entry.value]))
 }
 
+type ToolMessage = Extract<ChatMessage, { role: 'tool' }>
+
 function resultOf(
-  message: Extract<ChatMessage, { role: 'tool' }>,
+  message: ToolMessage,
   path: string,
-  input: ResponsesProjectionInput,
+  context: MessageContext,
 ): Outcome<Contribution, TransportFailure> {
+  const { input } = context
   const [result, ...body] = message.blocks
   const id = normalizeToolCallId(result.callId)
+  const read = context.reads.get(id)
+  if (read !== undefined) return readResultOf(message, path, input, read)
   const texts: string[] = []
   const blocks: ProjectedPart[] = [result]
   const images: { content: JsonValue; block: ProjectedPart }[] = []
@@ -583,6 +716,70 @@ function resultOf(
     replay: { kind: 'none' },
   }
   return { ok: { ...NOTHING, items: [item], turn, result: id, images } }
+}
+
+type Answered = Readonly<{ output: JsonValue; blocks: readonly ProjectedPart[] }>
+
+function readResultOf(
+  message: ToolMessage,
+  path: string,
+  input: ResponsesProjectionInput,
+  command: VideoCommand,
+): Outcome<Contribution, TransportFailure> {
+  const [result, ...body] = message.blocks
+  const id = normalizeToolCallId(result.callId)
+  const answer = readVideoReadBlocks(body)
+  const texts = body.filter(block => block.kind === 'text' && block.visibility.toModel)
+  let answered: Outcome<Answered, TransportFailure>
+  if (answer.kind === 'metadata' && command === 'metadata')
+    answered = { ok: { output: metadataJson(answer.metadata), blocks: texts } }
+  else if (answer.kind === 'read' && command === 'read')
+    answered = readJson(answer, message, path, input)
+  else if (command === 'read') {
+    const words = texts.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('')
+    answered = { ok: { output: readWords(words), blocks: texts } }
+  } else return invalid(`${path}/blocks/0`, 'unanswered-metadata-call')
+  if (!('ok' in answered)) return answered
+  const turn: ProjectedTurn = {
+    message: message.id,
+    role: 'tool',
+    blocks: [result, ...answered.ok.blocks],
+    replay: { kind: 'none' },
+  }
+  const item: ResponsesItem = { kind: 'item', json: outputItem(command, id, answered.ok.output) }
+  return { ok: { ...NOTHING, items: [item], turn, result: id } }
+}
+
+function readJson(
+  answer: Extract<VideoReadResult, { kind: 'read' }>,
+  message: ToolMessage,
+  path: string,
+  input: ResponsesProjectionInput,
+): Outcome<Answered, TransportFailure> {
+  const at = (block: ContentBlock) =>
+    `${path}/blocks/${message.blocks.findIndex(each => each === block)}`
+  const [header] = message.blocks.slice(1)
+  const blocks: ProjectedPart[] = header === undefined ? [] : [header]
+  const frames: JsonValue[] = []
+  for (const frame of answer.frames) {
+    if (input.media.omitted(frame.block) !== null) continue
+    const sent = sentImage(frame.block, input.record.wire.image?.mediaTypes, input.media)
+    if (sent === null) return unsupported(at(frame.block), input.adapter)
+    const url = text(`data:${sent.mime};base64,${sent.data}`)
+    frames.push(object({ timestamp_seconds: finite(frame.timestampSeconds), image_url: url }))
+    blocks.push(frame.block)
+  }
+  let audio: JsonValue | undefined
+  if (answer.audio !== null) {
+    const { block, startSeconds } = answer.audio
+    const sent = sentVoiceUrl(block, input.record.wire.voice?.mediaTypes, input.media)
+    if (sent === null) return unsupported(at(block), input.adapter)
+    const url = text(`data:${sent.mime};base64,${sent.data}`)
+    audio = object({ start_seconds: finite(startSeconds), audio_url: url })
+    blocks.push(block)
+  }
+  const listed = answer.frames.length === 0 ? undefined : list(frames)
+  return { ok: { output: object({ frames: listed, audio }), blocks } }
 }
 
 type Flushed = Readonly<{ images: Images; item: ResponsesItem; turn: ProjectedTurn }>
@@ -643,11 +840,13 @@ function toolsJson(
     if (tool.argumentsSchema.kind !== 'object')
       return unsupported(`/tools/${index}/argumentsSchema`, input.adapter)
     const name = names.wire(tool.name)
-    json.push(toolJson(name, tool))
+    json.push(tool.name === input.videoReader ? NATIVE_READER : toolJson(name, tool))
     declared.push({ ...tool, name })
   }
   return { ok: { json, declared } }
 }
+
+const NATIVE_READER = object({ type: text('video_read'), execution: text('client') })
 
 function toolChoiceOf(
   input: ResponsesProjectionInput,
@@ -665,6 +864,7 @@ function toolChoiceOf(
   if (!input.record.accepts.forcedToolChoice) return unsupported('toolChoice', input.adapter)
   if (choice === 'required') return { ok: { json: text('required'), choice } }
   if (!tools.some(tool => tool.name === choice.name)) return invalid('toolChoice', 'unknown-tool')
+  if (choice.name === input.videoReader) return unsupported('toolChoice', input.adapter)
   const name = names.wire(choice.name)
   return {
     ok: { json: object({ type: text('function'), name: text(name) }), choice: { name } },

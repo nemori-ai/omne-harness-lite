@@ -299,7 +299,12 @@ describe('the list of models for a session and selecting a model in it (I-4)', (
     everything: { input: ['text', 'image'], fileTypes: ['application/pdf'] },
   }
   function resolutionOf(route: string, required: ModelNeed): ProfileResolution<'llm'> {
-    const definition = { kind: 'llm', ...DEFINITIONS[route], output: ['text'] }
+    const definition = {
+      kind: 'llm',
+      suppliers: [{ provider: 'openrouter', model: route }],
+      ...DEFINITIONS[route],
+      output: ['text'],
+    }
     const covered = meetsNeed(definition as unknown as ModelProfile<'llm'>['definition'], required)
     return resolved({
       profile: {

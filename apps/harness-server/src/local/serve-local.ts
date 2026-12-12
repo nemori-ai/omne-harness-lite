@@ -69,6 +69,17 @@ function vaultProblem(path: string): LocalServe | undefined {
   }
 }
 
+/** The ffmpeg and ffprobe the operator named; both or neither, since the release ships neither. */
+function videoTools(
+  env: LocalServeInput['env'],
+): Readonly<{ ffmpeg: string; ffprobe: string }> | null {
+  const ffmpeg = env['OMNE_FFMPEG']
+  const ffprobe = env['OMNE_FFPROBE']
+  return ffmpeg === undefined || ffmpeg === '' || ffprobe === undefined || ffprobe === ''
+    ? null
+    : { ffmpeg, ffprobe }
+}
+
 export function localServeInputs(input: LocalServeInput): LocalServe {
   if (!input.needOperator && !input.needStateRoot) return { kind: 'ready' }
   const located = resolveLocations(input)
@@ -108,6 +119,7 @@ export function localServeInputs(input: LocalServeInput): LocalServe {
       settings: { ...settings, workspace },
       shutdownDeadlineMs: input.shutdownDeadlineMs,
       platform: input.platform,
+      video: videoTools(input.env),
     })
     const external = externalRowInserts(input.distribution, settings.externalRows)
     const operator = { ops: [...profile.ops, ...external] }

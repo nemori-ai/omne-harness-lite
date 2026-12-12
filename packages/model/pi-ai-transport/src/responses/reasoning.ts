@@ -1,6 +1,6 @@
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { lexeme, object, text } from '../chat-completions/json.ts'
-import { PHASE, type ItemEntry } from './vocabulary.ts'
+import { PHASE, type ItemEntry, type VideoItemType } from './vocabulary.ts'
 
 const COUNT = /^(0|[1-9][0-9]{0,8})$/
 
@@ -20,6 +20,14 @@ function entryJson(entry: ItemEntry): JsonValue {
         call_id: text(entry.callId),
         id: text(entry.id),
         type: text('function_call'),
+      })
+    case 'video_read_call':
+    case 'video_metadata_call':
+      return object({
+        call_id: text(entry.callId),
+        id: text(entry.id),
+        item: entry.item,
+        type: text(entry.type),
       })
     default: {
       const _exhaustive: never = entry
@@ -71,10 +79,23 @@ function callOf(members: Members): ItemEntry | null {
   return id === null || callId === null ? null : { type: 'function_call', id, callId }
 }
 
+function videoOf(type: VideoItemType): (members: Members) => ItemEntry | null {
+  return members => {
+    const id = word(members, 'id')
+    const callId = word(members, 'call_id')
+    const item = members.get('item')
+    return id === null || callId === null || item?.kind !== 'object'
+      ? null
+      : { type, id, callId, item }
+  }
+}
+
 const READERS: ReadonlyMap<string, (members: Members) => ItemEntry | null> = new Map([
   ['reasoning', reasoningOf],
   ['message', messageOf],
   ['function_call', callOf],
+  ['video_read_call', videoOf('video_read_call')],
+  ['video_metadata_call', videoOf('video_metadata_call')],
 ])
 
 function entryOf(value: JsonValue): ItemEntry | null {

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   ModelSelectionStore,
@@ -232,6 +232,30 @@ describe('the model in the heading of a conversation', () => {
     expect(select.mock.calls[0]?.[0]).toMatchObject({ session: SESSION, model: CLAUDE })
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByRole('combobox', { name: '模型' }).textContent).toBe('claude-y')
+  })
+
+  it('tells two routes of one name apart by the provider that serves each, in the group of the vendor', async () => {
+    const { store } = storeWith([selection(GPT, '1')])
+    store.attach(
+      sourceOf({
+        kind: 'listed',
+        choices: [
+          { route: GPT, selectable: true, note: null },
+          { route: 'openai/twin', provider: 'openrouter', selectable: true, note: null },
+          { route: 'twin', provider: 'openai', selectable: true, note: null },
+        ],
+      }),
+    )
+    render(<ModelAction store={store} tenant={TENANT} session={SESSION} />)
+    await settle()
+    fireEvent.keyDown(screen.getByRole('combobox', { name: '模型' }), { key: 'Enter' })
+    await screen.findByRole('option', { name: /经 openrouter/u })
+    const group = screen.getByRole('group', { name: 'openai' })
+    expect(
+      within(group)
+        .getAllByRole('option')
+        .map(option => option.textContent),
+    ).toEqual(['gpt-x', 'twin（经 openrouter）', 'twin（经 openai）'])
   })
 
   it('asked to open from elsewhere, the choice of this session opens; that of another session stays shut', async () => {

@@ -9,11 +9,12 @@ import { OPENAI_RECORDS } from './records.ts'
 
 export function effortMapping(record: OpenAiRecord): ReasoningEffortMapping {
   switch (record.name) {
+    case 'openai/gpt-6.3-astra':
+    case 'gpt-6.3-astra':
     case 'openai/gpt-6.2-astra':
     case 'openai/gpt-6.2-sol':
     case 'openai/gpt-6.1-sol':
     case 'openai/gpt-6.1-terra':
-    case 'openai/gpt-6-astra':
     case 'openai/gpt-6-luna':
     case 'gpt-6-luna':
     case 'openai/gpt-5.6-terra':

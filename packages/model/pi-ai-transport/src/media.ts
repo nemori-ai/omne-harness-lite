@@ -41,11 +41,18 @@ export type AcceptedMedia = Readonly<{
   edge?: number
 }>
 export type FileWire = Readonly<{ mediaTypes: readonly string[]; maxBytes: number }>
+type VoiceWire =
+  | Readonly<{ formats: Readonly<Record<string, string>> }>
+  | Readonly<{ mediaTypes: readonly string[] }>
 type MediaWire = Readonly<{
   image: Readonly<{ mediaTypes: readonly string[] }> | null
-  voice?: Readonly<{ formats: Readonly<Record<string, string>> }>
+  voice?: VoiceWire
   file?: FileWire
 }>
+
+function voiceTypes(voice: VoiceWire): readonly string[] {
+  return 'formats' in voice ? Object.keys(voice.formats) : voice.mediaTypes
+}
 const WORDS: AcceptedMedia = {
   prefix: 'text/plain',
   mediaTypes: ['text/plain'],
@@ -74,7 +81,7 @@ export function wireLimits(
       : [{ prefix: 'image/', ...image, maxBytes: bytes.image, edge: IMAGE_EDGE }]),
     ...(voice === undefined
       ? []
-      : [{ prefix: 'audio/', mediaTypes: Object.keys(voice.formats), maxBytes: bytes.voice }]),
+      : [{ prefix: 'audio/', mediaTypes: voiceTypes(voice), maxBytes: bytes.voice }]),
     ...(file?.mediaTypes.map(type => ({
       prefix: type,
       mediaTypes: [type],
@@ -185,7 +192,7 @@ export async function readOne(
 export async function gatherMedia(
   input: Readonly<{
     request: LlmModelRequest
-    binding: Pick<PiChatBinding, 'mediaLimits' | 'adoption'>
+    binding: Pick<PiChatBinding, 'mediaLimits' | 'adoption' | 'byReference'>
     read: PiMediaReader | undefined
     signal: AbortSignal
   }>,
@@ -194,6 +201,7 @@ export async function gatherMedia(
   const media = new Map<string, PiMaterializedMedia>()
   for (const place of mediaPlaces(request)) {
     const { path, reference } = place
+    if (binding.byReference?.(reference) === true) continue
     const accepted = binding.mediaLimits(reference)
     if (accepted === null)
       return { failure: { kind: 'unsupported', field: path, adapter: binding.adoption } }
@@ -360,6 +368,18 @@ export function sentVoice(
   if (found === null) return null
   const format = formats[found.mime ?? block.ref.mediaType]
   return format === undefined ? null : { format, data: found.data }
+}
+
+export function sentVoiceUrl(
+  block: ContentBlock,
+  mediaTypes: readonly string[] | undefined,
+  view: MediaView,
+): Readonly<{ mime: string; data: string }> | null {
+  if (!('ref' in block) || block.kind !== 'voice' || mediaTypes === undefined) return null
+  const found = view.read(block)
+  if (found === null) return null
+  const mime = found.mime ?? block.ref.mediaType
+  return mediaTypes.includes(mime) ? { mime, data: found.data } : null
 }
 
 const EXTENSIONS: Readonly<Record<string, string>> = { 'application/pdf': 'pdf' }

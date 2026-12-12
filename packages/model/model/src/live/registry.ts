@@ -9,7 +9,7 @@ import type {
   ModelCallId,
   ModelFailure,
   ModelLiveCalls,
-  ModelModality,
+  LiveModality,
   Reply,
 } from '@omne-harness/model-contract'
 import type { FixedRequestHead, ModelCommands } from '@omne-harness/model-contract/provider'
@@ -64,7 +64,7 @@ const DIRECT: { failure: ModelFailure } = {
 const MODALITY: { failure: ModelFailure } = {
   failure: { kind: 'invalid', field: 'content', reason: 'modality' },
 }
-const MODALITY_OF: Readonly<Record<ContentBlock['kind'], ModelModality | null>> = {
+const MODALITY_OF: Readonly<Record<ContentBlock['kind'], LiveModality | null>> = {
   text: 'text',
   thinking: 'text',
   image: 'image',

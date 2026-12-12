@@ -21,6 +21,29 @@ function unavailable(owner: string, diagnostic: string): Outcome<never, Transpor
   return { failure: { kind: 'unavailable', dependency: owner, diagnostic } }
 }
 
+// A minute of speech takes about 600 tokens of the window (OpenAI audio understanding guide, read
+// 2026-12-12); the bill counts twice that, which is the gateway's affair, not the window's.
+const VOICE_TOKENS_PER_SECOND = 10
+
+function voiceTokens(
+  owner: string,
+  units: readonly ChatUnit<ImageDetail>[],
+  media: readonly MediaMeasurementFact[],
+  extras: bigint[],
+): Outcome<void, TransportFailure> {
+  const facts = media.filter(fact => fact.kind === 'voice')
+  const voices = units.flatMap((unit, index) => Array.from({ length: unit.voices }, () => index))
+  if (facts.length !== voices.length) return unavailable(owner, 'voice-measurement-missing')
+  for (const [position, fact] of facts.entries()) {
+    const index = voices[position]
+    if (fact.kind !== 'voice' || index === undefined)
+      return unavailable(owner, 'voice-measurement-missing')
+    const seconds = Math.ceil(Number(fact.durationMs) / 1000)
+    extras[index] = (extras[index] ?? 0n) + BigInt(seconds * VOICE_TOKENS_PER_SECOND)
+  }
+  return { ok: undefined }
+}
+
 function imageTokens(
   owner: string,
   record: OpenAiRecord,
@@ -32,6 +55,8 @@ function imageTokens(
   if (facts.length !== images.length) return unavailable(owner, 'image-measurement-missing')
   const rule = IMAGE_RULES[record.meter.image]
   const extras = units.map(() => 0n)
+  const spoken = voiceTokens(owner, units, media, extras)
+  if (!('ok' in spoken)) return spoken
   for (const [position, fact] of facts.entries()) {
     const image = images[position]
     if (fact.kind !== 'image' || image === undefined)
@@ -78,6 +103,7 @@ export function createOpenAiMeter(
         instructionRole: responses ? 'developer' : record.wire.roles.instruction,
         imageDetail: responses ? 'auto' : (record.wire.image?.detail ?? 'auto'),
         files: false,
+        voices: responses && record.wire.voice !== undefined,
       }),
   })
 }

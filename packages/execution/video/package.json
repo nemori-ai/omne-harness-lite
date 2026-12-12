@@ -1,0 +1,43 @@
+{
+  "name": "@omne-harness/video",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bounded reads of a video: its metadata, and the frames and sound of one interval, through ffprobe and ffmpeg",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "catalog:",
+    "@ffprobe-installer/ffprobe": "catalog:",
+    "@types/node": "catalog:",
+    "fast-check": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "omneHarness": {
+    "packageTemplate": {
+      "id": "typescript-package",
+      "version": "5.0.0",
+      "variant": "module"
+    }
+  }
+}

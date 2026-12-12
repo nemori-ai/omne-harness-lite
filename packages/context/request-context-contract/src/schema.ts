@@ -42,7 +42,8 @@ const decodeRepresentationPolicy: Decoder<RepresentationPolicyConfig> = (v, path
     !record(v.preferences) ||
     !choices(v.preferences.text) ||
     !choices(v.preferences.image) ||
-    !choices(v.preferences.voice)
+    !choices(v.preferences.voice) ||
+    !choices(v.preferences.video)
   )
     return reject(path)
   return {
@@ -52,6 +53,7 @@ const decodeRepresentationPolicy: Decoder<RepresentationPolicyConfig> = (v, path
         text: [...v.preferences.text],
         image: [...v.preferences.image],
         voice: [...v.preferences.voice],
+        video: [...v.preferences.video],
       },
     },
   }

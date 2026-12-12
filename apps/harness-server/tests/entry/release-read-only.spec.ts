@@ -35,6 +35,7 @@ const READ_ONLY: Readonly<Record<string, readonly string[]>> = {
   Code: ['help'],
   Canvas: ['help', 'look', 'away', 'kinds'],
   AppView: ['inspect', 'look', 'shot'],
+  Video: ['metadata', 'read'],
 }
 
 describe('the read-only commands of the release', () => {

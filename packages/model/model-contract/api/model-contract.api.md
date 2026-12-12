@@ -94,6 +94,7 @@
 - `LiveLimits` · `profile.d.ts`
 - `LiveMedia` · `live-call.d.ts`
 - `LiveMediaVia` · `profile.d.ts`
+- `LiveModality` · `profile.d.ts`
 - `LiveModelRequest` · `root.d.ts`
 - `LiveNotOpened` · `live-call.d.ts`
 - `LiveOffer` · `live-call.d.ts`
@@ -238,6 +239,10 @@
 - `ToolSuggestion` · `result.d.ts`
 - `TransportFailure` · `provider-protocol.d.ts`
 - `UpstreamLimit` · `profile.d.ts`
+- `VideoFrameOptions` · `video-read.d.ts`
+- `VideoMetadataAnswer` · `video-read.d.ts`
+- `VideoReadCall` · `video-read.d.ts`
+- `VideoReadResult` · `video-read.d.ts`
 - `VisibleBlock` · `call-surface.d.ts`
 - `WIRE_LAYERS` · `cache-account.d.ts`
 - `WireLayer` · `cache-account.d.ts`
@@ -302,9 +307,13 @@
 - `projectModelOutputV1` · `model-output-v1.d.ts`
 - `readOutputSchema` · `output-schema.d.ts`
 - `readProfileResolution` · `profile-codec.d.ts`
+- `readVideoReadArguments` · `video-read.d.ts`
+- `readVideoReadBlocks` · `video-read.d.ts`
 - `replaySourceCall` · `replay-values.d.ts`
 - `resolveModelInvocationRef` · `reference.d.ts`
 - `supportedReasoningEfforts` · `profile.d.ts`
+- `videoReadArguments` · `video-read.d.ts`
+- `videoReadHeader` · `video-read.d.ts`
 
 ## 入口 `./conformance` · `conformance/index.d.ts`
 
@@ -1831,6 +1840,7 @@ export type * from './result.ts';
 export { faultIsTransient } from './result.ts';
 export { faultProblem } from './fault-shape.ts';
 export { profileProblems } from './profile-problems.ts';
+export { readVideoReadArguments, readVideoReadBlocks, videoReadArguments, videoReadHeader, type VideoFrameOptions, type VideoMetadataAnswer, type VideoReadCall, type VideoReadResult, } from './video-read.ts';
 export { accountUndelivered, askedDispatches, costLookupOf, type CostLookupState, } from './cost-lookup.ts';
 export { dispatchSend } from './dispatch-facts.ts';
 export type * from './result-delivery-values.ts';
@@ -1855,7 +1865,7 @@ export { estimateLiveTokens } from './live-tokens.ts';
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judgeGenerationMedia, } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, LiveModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { assembledContent, GENERATION_OUTPUTS, GENERATION_PARAMETERS, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
 export type { ModelPreparationLease, ModelPreparationResources, ContinuedEntryFacts, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
@@ -1963,7 +1973,7 @@ export declare function judgeModelMessage(value: unknown): Outcome<Message, Mode
 ```ts
 import type { ContentBlock } from '@omne-harness/content-block';
 import type { TenantId } from '@omne-harness/legal-identity';
-import type { ModelModality } from './profile.ts';
+import type { LiveModality } from './profile.ts';
 import type { ControlState, Reply, Termination } from './result.ts';
 import type { Adoption, CallAccess, ModelCallId, ModelOperationId, Mutation } from './root.ts';
 export declare const LIVE_REPRESENTATION: Adoption;
@@ -2025,7 +2035,7 @@ export type LiveFrame = Readonly<{
     }>;
 }>;
 export type MediaFrame = Readonly<{
-    modality: ModelModality;
+    modality: LiveModality;
     bytes: Uint8Array;
 }>;
 export type MediaWrite = 'sent' | 'dropped' | Readonly<{
@@ -2538,7 +2548,8 @@ import type { DurableEvidence, Reply } from './result.ts';
 import type { CommitQuery, TransportFailure } from './provider-protocol.ts';
 import type { ModelCountingBasis } from './tokenizer.ts';
 import type { DeclaredChange, FollowUp } from './cache-account.ts';
-export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice'>;
+export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice' | 'video'>;
+export type LiveModality = Exclude<ModelModality, 'video'>;
 export type ProfileScope = Readonly<{
     kind: 'factory';
 }> | Readonly<{
@@ -4137,7 +4148,7 @@ import type { DecisionAsk } from './decision-call.ts';
 import type { GenerationParameter } from './generation-call.ts';
 import type { MessagesWitness } from './messages-witness.ts';
 import type { RequestChain } from './cache-account.ts';
-import type { ModelModality, ParameterAdoption, ReplayDeclaration } from './profile.ts';
+import type { LiveModality, ParameterAdoption, ReplayDeclaration } from './profile.ts';
 declare const identity: unique symbol;
 export type Identity<K extends string> = string & {
     readonly [identity]: K;
@@ -4276,7 +4287,7 @@ export type DecisionsRequest = Readonly<{
 }>;
 export type LiveRequest = Readonly<{
     kind: 'live';
-    input: readonly ModelModality[];
+    input: readonly LiveModality[];
     instructions: string;
     history: readonly Message[];
     voice: string | null;
@@ -5135,4 +5146,65 @@ export type ModelCountingBasis = Readonly<{
     replay: Adoption;
     evidence: Adoption;
 }>;
+```
+
+## 声明文件 `video-read.d.ts`
+
+```ts
+import type { ContentBlock, ContentReference, ReferenceContentBlock } from '@omne-harness/content-block';
+import { type JsonValue } from '@omne-harness/json-text';
+export type VideoFrameOptions = Readonly<{
+    fps: number;
+    size: Readonly<{
+        width: number;
+        height: number;
+    }> | null;
+    crop: Readonly<{
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    }> | null;
+}>;
+export type VideoReadCall = Readonly<{
+    command: 'metadata';
+    video: ContentReference;
+}> | Readonly<{
+    command: 'read';
+    video: ContentReference;
+    startSeconds: number;
+    endSeconds: number;
+    modalities: readonly ('frames' | 'audio')[];
+    frames: VideoFrameOptions | null;
+}>;
+export type VideoMetadataAnswer = Readonly<{
+    durationSeconds: number;
+    width: number;
+    height: number;
+    sourceFps: number;
+    hasAudio: boolean;
+}>;
+export type VideoReadResult = Readonly<{
+    kind: 'metadata';
+    metadata: VideoMetadataAnswer;
+}> | Readonly<{
+    kind: 'read';
+    frames: readonly Readonly<{
+        timestampSeconds: number;
+        block: ReferenceContentBlock;
+    }>[];
+    audio: Readonly<{
+        startSeconds: number;
+        block: ReferenceContentBlock;
+    }> | null;
+}> | Readonly<{
+    kind: 'unread';
+    text: string;
+}>;
+export declare function videoReadArguments(call: VideoReadCall): JsonValue;
+export declare function readVideoReadArguments(value: JsonValue): VideoReadCall | null;
+export declare function videoReadHeader(result: Exclude<VideoReadResult, {
+    kind: 'unread';
+}>): string;
+export declare function readVideoReadBlocks(blocks: readonly ContentBlock[]): VideoReadResult;
 ```
