@@ -140,7 +140,7 @@ export function journeyFiles(count: number): Readonly<Record<string, string>> {
 }
 
 /**
- * What the walk has spent. A keep-alive that has not answered yet has no cost of its own to add: it is Model's
+ * What the walk has spent. A keep-alive the product has no account of yet has no cost of its own to add: it is Model's
  * own request, bounded by what it reads, and the walk is not held up by one. A request of the walk's own without
  * a cost leaves the spend unknown, and the walk stops rather than go on blind.
  */
@@ -301,9 +301,9 @@ export function readingsOf(walked: Walked): readonly Reading[] {
     { name: 'left to it by the call it continues', value: fork?.left ?? null },
     { name: 'keep-alives sent', value: kept.length },
     { name: 'keep-alives, cache read', value: kept.reduce((all, each) => all + each.read, 0) },
-    { name: 'keep-alives, cost USD, those answered', value: keptCost },
+    { name: 'keep-alives, cost USD, those with an account', value: keptCost },
     {
-      name: 'keep-alives the upstream has not answered',
+      name: 'keep-alives the product has no account of',
       value: kept.filter(each => each.costUsd === null).length,
     },
     { name: 'calls of a refused command', value: walked.refused.length },

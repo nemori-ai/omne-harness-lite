@@ -2299,6 +2299,45 @@ describe('walking one scenario of the cache suite', () => {
     ])
   })
 
+  it('ends a scenario that sets a goal only once the goal drives its session no more, not when the examiner hands in', async () => {
+    const flipping: Scenario = {
+      name: 'flip',
+      acts: [round, { kind: 'goal', examiner: { chain: 'examiner', event: 'first' } }],
+      reaches: [],
+      reasons: [],
+    }
+    const script = {
+      places: [...SCRIPT.places, null, null],
+      chains: ['child', 'main', 'main', 'main', 'main', 'examiner', 'main'],
+    }
+    const stage = staged([[line(2, 900)], [line(6, 1000), line(5, 300)]], session =>
+      session === 's1' ? [900, 1000].map(account) : [account(300)],
+    )
+    const STARTED = '#3 run.started: run-1 began\n'
+    // Each read of the goal finds it a step further: handed in while still active; stopped with a round of its own
+    // going on; quiet. A walk that took the hand-in for the end would go on at the first.
+    const steps = [
+      { status: 'active', session: STARTED.repeat(2) + TERMINAL.repeat(2) },
+      { status: 'paused', session: STARTED.repeat(3) + TERMINAL.repeat(2) },
+      { status: 'paused', session: STARTED.repeat(3) + TERMINAL.repeat(3) },
+    ]
+    let reads = 0
+    const send = stage.client.send
+    stage.client.call = async (path: string) => {
+      if (path === 'goal/v1/write-goal') {
+        await send('s1', 'the goal')
+        return {}
+      }
+      const at = steps[Math.min(reads, steps.length - 1)]
+      reads += 1
+      return { goal: { state: { status: at?.status }, examiner: 'x1' } }
+    }
+    stage.client.history = async (session: string) =>
+      session === 'x1' ? TERMINAL : (steps[Math.min(reads, steps.length) - 1]?.session ?? '')
+    await runScenario({ ...stage, script, scenario: flipping })
+    expect(reads).toBe(3)
+  })
+
   it('says what the goal was doing when no examiner of it ended a run, and goes on when the wait runs out', async () => {
     const flipping: Scenario = {
       name: 'flip',
@@ -2329,7 +2368,7 @@ describe('walking one scenario of the cache suite', () => {
       continues: null,
       events: { 0: 'first' },
       mismatch:
-        'examiner: 1 requests, and no session to read their accounts from: the wait of 0 s for it ran out, the goal is no goal with no examiner, and the session ended 0 of 1',
+        'examiner: 1 requests, and no session to read their accounts from: the wait of 0 s for it ran out, the goal is no goal with no examiner, and the session ended 0 of 1 with 0 going on',
     })
   })
 
