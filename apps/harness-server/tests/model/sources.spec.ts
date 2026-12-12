@@ -165,7 +165,11 @@ describe('the official send sources', () => {
       profiles: PROFILES,
       current: () => ({ ok: { authorized: false } }),
     }).filter(source => source.provider === 'openai')
-    expect([...new Set(direct.map(source => source.model))]).toEqual(['gpt-6-luna', 'gpt-live-1.1'])
+    expect([...new Set(direct.map(source => source.model))]).toEqual([
+      'gpt-6.3-astra',
+      'gpt-6-luna',
+      'gpt-live-1.1',
+    ])
     const ctx = new Context()
     await ctx.plugin(ModelProfilesLocalPlugin, { ...PROFILES, updatedAt: '2026-11-27T00:00:00Z' })
     const profiles = ctx.get(modelProfilesKey) as ModelProfiles<unknown>

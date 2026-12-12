@@ -24,8 +24,8 @@ const COLORS = ['red', 'green', 'blue', 'white'] as const
 const RGB = { red: [255, 0, 0], green: [0, 128, 0], blue: [0, 0, 255], white: [255, 255, 255] }
 
 let dir = ''
-let voiced = new Uint8Array()
-let silent = new Uint8Array()
+let voiced: Uint8Array = new Uint8Array()
+let silent: Uint8Array = new Uint8Array()
 
 function make(name: string, sound: boolean): Uint8Array {
   const parts = COLORS.map((color, index) => `color=${color}:s=320x240:r=10:d=1,format=yuv420p[c${index}]`)

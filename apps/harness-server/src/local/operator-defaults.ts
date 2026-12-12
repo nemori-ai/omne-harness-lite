@@ -597,7 +597,17 @@ export type LocalOperatorInput = Readonly<{
   settings: ServerSettings
   shutdownDeadlineMs: number
   platform: NodeJS.Platform
+  video?: Readonly<{ ffmpeg: string; ffprobe: string }> | null
 }>
+
+const VIDEO_BUDGET = {
+  maxConcurrent: 2,
+  maxVideoBytes: 268_435_456,
+  maxFrames: 512,
+  maxFrameEdge: 2048,
+  maxAudioSeconds: 1200,
+  timeoutMs: 120_000,
+}
 
 export type ReplaceOperation = Readonly<{
   kind: 'replace'
@@ -641,6 +651,7 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Agents: { resultMaxBytes: 1_048_576 },
   DynamicWorkflow: { resultMaxBytes: 1_048_576 },
   Models: { resultMaxBytes: 131_072 },
+  Video: { resultMaxBytes: 131_072 },
   Goal: { resultMaxBytes: 1_048_576 },
   SwitchWorkspace: { resultMaxBytes: 65_536 },
   Loops: { resultMaxBytes: 65_536 },
@@ -721,6 +732,9 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
           fetch: { maxRedirects: 5, timeoutMs: 30_000, maxBodyBytes: 5 * 1024 * 1024 },
         },
         sources: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, listTimeoutMs: 5000 },
+        ...(input.video === undefined || input.video === null
+          ? {}
+          : { video: { ...input.video, budget: VIDEO_BUDGET } }),
       },
     ],
     ...(rows.has('tenant-assets')

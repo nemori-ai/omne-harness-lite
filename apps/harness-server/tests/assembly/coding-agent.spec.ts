@@ -68,6 +68,7 @@ describe('the coding entry of the release mapping', () => {
       { capability: { category: 'tool', name: 'OmneExtensions' }, resident: true },
       { capability: { category: 'tool', name: 'Screen' }, resident: true },
       { capability: { category: 'tool', name: 'AppView' }, resident: true },
+      { capability: { category: 'tool', name: 'Video' }, resident: true },
       { capability: { category: 'tool', name: 'Skills' }, resident: true },
       { capability: { category: 'tool', name: 'Code' }, resident: true },
       { capability: { category: 'tool', name: 'Loops' }, resident: false },
@@ -194,7 +195,10 @@ describe('the coding entry of the release mapping', () => {
     expect('ok' in resolved && resolved.ok.definition).toEqual(configured)
     const wrong = await face.resolve({
       ...access,
-      adoption: { ...entry.candidate, digest: `${entry.candidate.digest.slice(0, -1)}0` },
+      adoption: {
+        ...entry.candidate,
+        digest: `${entry.candidate.digest.slice(0, -1)}${entry.candidate.digest.endsWith('0') ? '1' : '0'}`,
+      },
     })
     expect(wrong).toMatchObject({ failure: { kind: 'invalid', field: 'adoption' } })
   })

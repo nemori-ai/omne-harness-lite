@@ -1,3 +1,4 @@
+import { type ContentBlock, judgeContentBlock, type ReferenceContentBlock } from '@omne-harness/content-block'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
@@ -10,14 +11,25 @@ import {
 
 const shown = { toHuman: true, toModel: true }
 const VIDEO = { storage: 's', key: 'k-video', mediaType: 'video/mp4', bytes: '100', digest: 'd'.repeat(64) }
-const media = (kind: 'image' | 'voice', key: string) => ({
-  kind,
-  id: `b-${key}`,
-  visibility: shown,
-  ref: { ...VIDEO, key, mediaType: kind === 'image' ? 'image/jpeg' : 'audio/wav' },
-  transcript: null,
-})
-const text = (value: string) => ({ kind: 'text' as const, id: 'h', visibility: shown, text: value })
+function block(value: unknown): ContentBlock {
+  const judged = judgeContentBlock(value)
+  if (!('ok' in judged)) throw new Error(`not a block: ${JSON.stringify(judged)}`)
+  return judged.ok
+}
+function reference(value: unknown): ReferenceContentBlock {
+  const judged = block(value)
+  if (!('ref' in judged)) throw new Error('not a reference')
+  return judged
+}
+const media = (kind: 'image' | 'voice', key: string) =>
+  reference({
+    kind,
+    id: `b-${key}`,
+    visibility: shown,
+    ref: { ...VIDEO, key, mediaType: kind === 'image' ? 'image/jpeg' : 'audio/wav' },
+    transcript: null,
+  })
+const text = (value: string) => block({ kind: 'text', id: 'h', visibility: shown, text: value })
 
 const seconds = fc.integer({ min: 0, max: 36_000_000 }).map(ms => ms / 1000)
 const pixels = fc.integer({ min: 1, max: 8192 })
@@ -96,22 +108,23 @@ describe('the arguments of a video read', () => {
 
 describe('the result of a video read', () => {
   it('reads back the frames in order with their times, and the sound with its start', () => {
-    const frames = [media('image', 'f1'), media('image', 'f2')]
+    const first = media('image', 'f1')
+    const second = media('image', 'f2')
     const voice = media('voice', 'a1')
     const header = videoReadHeader({
       kind: 'read',
       frames: [
-        { timestampSeconds: 1, block: frames[0] as never },
-        { timestampSeconds: 1.5, block: frames[1] as never },
+        { timestampSeconds: 1, block: first },
+        { timestampSeconds: 1.5, block: second },
       ],
-      audio: { startSeconds: 1, block: voice as never },
+      audio: { startSeconds: 1, block: voice },
     })
     expect(header).toBe('{"frames":[{"timestamp_seconds":1},{"timestamp_seconds":1.5}],"audio":{"start_seconds":1}}')
-    expect(readVideoReadBlocks([text(header), ...frames, voice] as never)).toEqual({
+    expect(readVideoReadBlocks([text(header), first, second, voice])).toEqual({
       kind: 'read',
       frames: [
-        { timestampSeconds: 1, block: frames[0] },
-        { timestampSeconds: 1.5, block: frames[1] },
+        { timestampSeconds: 1, block: first },
+        { timestampSeconds: 1.5, block: second },
       ],
       audio: { startSeconds: 1, block: voice },
     })
@@ -130,6 +143,6 @@ describe('the result of a video read', () => {
     ['metadata with media after it', [text('{"metadata":{"duration_seconds":1,"width":1,"height":1,"source_fps":1,"has_audio":false}}'), media('image', 'f')]],
     ['sound before a frame', [text('{"frames":[{"timestamp_seconds":1}],"audio":{"start_seconds":1}}'), media('voice', 'a'), media('image', 'f')]],
   ])('reads %s as words', (_name, blocks) => {
-    expect(readVideoReadBlocks(blocks as never)).toMatchObject({ kind: 'unread' })
+    expect(readVideoReadBlocks(blocks)).toMatchObject({ kind: 'unread' })
   })
 })

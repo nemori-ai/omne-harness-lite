@@ -53,6 +53,7 @@ export const toolHostConfig = z
         Agents: z.strictObject({ resultMaxBytes: positive }).optional(),
         DynamicWorkflow: z.strictObject({ resultMaxBytes: positive }).optional(),
         Models: z.strictObject({ resultMaxBytes: positive }).optional(),
+        Video: z.strictObject({ resultMaxBytes: positive }).optional(),
         Goal: z.strictObject({ resultMaxBytes: positive }).optional(),
         SwitchWorkspace: z.strictObject({ resultMaxBytes: positive }).optional(),
         Loops: z.strictObject({ resultMaxBytes: positive }).optional(),

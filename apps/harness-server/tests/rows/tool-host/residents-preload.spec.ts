@@ -40,6 +40,7 @@ const CODING = [
   'SwitchWorkspace',
   'TodoItems',
   'Tools',
+  'Video',
   'Web',
 ] as const
 const SYSTEM = { scope: 'system' } as const
