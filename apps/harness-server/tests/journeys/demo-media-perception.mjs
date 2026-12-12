@@ -23,6 +23,8 @@ const WATCH = '看一下这段视频：发生了什么？这一分是谁赢的�
 const FOLLOW = '换你接着看同一段视频：最后一拍是谁打的、落在哪里、是第几秒？说说你读了哪几秒。'
 const OWN =
   '工作区里有一段剪好的片子「成片.mp4」。打开它完整看一遍，告诉我片子里发生了什么，画面有没有不连贯的地方。'
+// The clip is a point of tennis; a model may answer in either language.
+const TENNIS = /网球|球|tennis|rally|court/iu
 
 /** Turns the direct model on and gives OpenAI's key, the way an operator does with the CLI. */
 async function keyDirect(d) {
@@ -158,7 +160,7 @@ if (process.argv[1] === import.meta.filename)
       await page.getByRole('button', { name: '新建会话' }).click()
       await pick(page, new RegExp(`^${CLAUDE.replaceAll('.', '\\.')}`, 'u'))
       const watched = await ask(page, film, clip, WATCH)
-      check('Claude 看懂了视频', /网球|球/u.test(watched), watched)
+      check('Claude 看懂了视频', TENNIS.test(watched), watched)
       await openCalls(page, 'Video')
       const claudeReads = logged(d, beforeWatch, 'Video', 'watch')
       check(
@@ -196,7 +198,7 @@ if (process.argv[1] === import.meta.filename)
       )
       const ownReads = logged(d, beforeOwn, 'Video', 'own')
       check('agent 读了它打开的视频', ownReads >= 1, `会话日志里 ${String(ownReads)} 次`)
-      check('agent 说出了片子里的事', /网球|球/u.test(own), own)
+      check('agent 说出了片子里的事', TENNIS.test(own), own)
       await readThrough(page)
       await page.screenshot({ path: d.file('shots/last.png') })
       await film.caption('完')
