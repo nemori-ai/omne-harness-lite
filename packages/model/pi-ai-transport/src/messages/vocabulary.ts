@@ -1,3 +1,4 @@
+import type { CacheMode } from '../cache-mode.ts'
 import type { FileWire } from '../media.ts'
 import type { ProfileReplay } from '@omne-harness/model-contract'
 import type { PiModelRecordHead } from '../family-table.ts'
@@ -10,10 +11,12 @@ import type {
 
 /** How a request of the record is written on the Messages interface. */
 export type MessagesWire = Readonly<{
-  cache: Readonly<{ kind: 'none' }> | Readonly<{ kind: 'explicit'; ttl: '5m' | '1h' }>
+  cache: CacheMode
   image: Readonly<{ mediaTypes: readonly string[] }> | null
   file?: FileWire
   thinking: Readonly<{ display: 'summarized' | null }>
+  /** The least output the upstream takes, for a request sent again only to read its entry; absent: not measured, so none is sent. */
+  keepAliveOutputTokens?: string
   toolNames: Readonly<{ rule: 'underscore/1'; maxLength: number }>
 }>
 

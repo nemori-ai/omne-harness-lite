@@ -53,6 +53,7 @@ export type ModelAdmitCandidate<P> = Access<P> &
     operation: unknown
     request: unknown
     consumer: unknown
+    warmth?: unknown
   }>
 /** Whether this very object is a request the judge gave back: it is frozen all the way down. */
 export const isJudgedModelRequest = (value: unknown): value is FixedModelRequest =>
@@ -103,14 +104,26 @@ function isRequestOf<K extends FixedModelRequest['kind']>(
 }
 
 const admitKeys = ['principal', 'tenant', 'call', 'operation', 'request', 'consumer']
+const WARMTH = 'warmth'
+function warmthShape(value: unknown): Outcome<Admit<never>['warmth'], ModelInputRejection> {
+  if (value === undefined) return succeed(undefined)
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return rejected('/warmth', 'type')
+  const keys = Object.keys(value)
+  const until: unknown = Reflect.get(value, 'until')
+  if (keys.length !== 1 || typeof until !== 'string' || until.length === 0 || until.length > 64)
+    return rejected('/warmth/until', 'type')
+  return succeed(Object.freeze({ until }))
+}
 function captureAdmitFields(
   value: unknown,
 ): Outcome<Record<string, PropertyDescriptor>, ModelInputRejection> {
   if (typeof value !== 'object' || value === null) return rejected('', 'type')
-  const root = captureRoot(value, admitKeys)
+  // The wish for warmth may be left out: an admission that gives none is whole.
+  const root = captureRoot(value, admitKeys, [WARMTH])
   if ('failure' in root) return root
   const fields: Record<string, PropertyDescriptor> = {}
-  for (const key of admitKeys) {
+  for (const key of [...admitKeys, ...root.ok]) {
     const captured = dataField(value, key, `/${key}`)
     if ('failure' in captured) return captured
     fields[key] = captured.ok
@@ -127,7 +140,8 @@ function copyAdmitPayload(
   const tree = new InputTree(true)
   const payload: Record<string, unknown> = {}
   let request: AdmitPayload['request'] | undefined
-  for (const key of ['call', 'operation', 'request', 'consumer']) {
+  const copied = ['call', 'operation', 'request', 'consumer', ...(WARMTH in fields ? [WARMTH] : [])]
+  for (const key of copied) {
     const budget = tree.key(key, `/${key}`)
     if (budget) return fail(budget)
     const taken = tree.take(fields[key]?.value, `/${key}`, 2)
@@ -161,6 +175,8 @@ export function judgeAdmit<P>(
   if ('failure' in request) return request
   const consumer = consumerShape(payload.consumer)
   if ('failure' in consumer) return consumer
+  const warmth = warmthShape(payload[WARMTH])
+  if ('failure' in warmth) return warmth
   return succeed(
     Object.freeze({
       principal,
@@ -169,6 +185,7 @@ export function judgeAdmit<P>(
       operation: operation.ok,
       request: request.ok,
       consumer: freezeTree(consumer.ok),
+      ...(warmth.ok === undefined ? {} : { warmth: warmth.ok }),
     }),
   )
 }

@@ -261,6 +261,33 @@ describe('host Model receiver', () => {
       failure: { kind: 'invalid', field: 'accounts', reason: 'dispatch-set-mismatch' },
     })
   })
+  it('takes a result that accounts for the dispatches the call asked for while a keep-alive of Model stands beside them', async () => {
+    const s = await setup()
+    if (s.delivery.kind !== 'result') throw new Error('result expected')
+    const beside = async (access: never) => {
+      const made = await s.dependencies.models.dispatches(access)
+      if ('failure' in made) return made
+      const first = made.ok[0]
+      if (first === undefined) throw new Error('the call made no dispatch')
+      const kept = { ...first, dispatch: 'mdisp_kept' as typeof first.dispatch, keepAlive: true }
+      return { ok: [...made.ok, kept] as typeof made.ok }
+    }
+    const receiver = createAgentModelReceiver(
+      { ...s.dependencies, models: { ...s.dependencies.models, dispatches: beside } },
+      s.state,
+    )
+    const input = { access: alice, signal: new AbortController().signal }
+    expect(await receiver.push({ ...input, delivery: s.delivery })).toMatchObject({ ok: {} })
+    // One account more is still a mismatch: the result must not carry the keep-alive of Model.
+    const over = {
+      ...s.delivery,
+      accounts: [...s.delivery.accounts, { dispatch: 'mdisp_kept', account: null }],
+    }
+    expect(await receiver.push({ ...input, delivery: over as typeof s.delivery })).toEqual({
+      failure: { kind: 'invalid', field: 'accounts', reason: 'dispatch-set-mismatch' },
+    })
+  })
+
   it('routes the target query to the execution its own consumer position names', async () => {
     const s = await setup()
     const routes: unknown[] = []

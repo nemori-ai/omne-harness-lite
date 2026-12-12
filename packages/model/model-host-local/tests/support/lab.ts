@@ -246,7 +246,7 @@ export const LAB_OPENAI_RESPONSES = {
   serving: { order: ['openai'], reports: ['OpenAI'] },
   wire: {
     system: 'developer',
-    cache: { kind: 'automatic' },
+    cache: { kind: 'automatic', lifetime: null },
     image: { mediaTypes: IMAGE_MEDIA_TYPES },
     reasoning: { summary: 'auto' },
     toolNames: { rule: 'underscore/1', maxLength: 64 },

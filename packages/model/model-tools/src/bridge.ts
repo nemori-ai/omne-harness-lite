@@ -1,6 +1,7 @@
 import type { Outcome } from '@omne-harness/operation-result'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
+  askedDispatches,
   decodeModelInvocationRef,
   namedCallEnd,
   type CallState,
@@ -121,7 +122,7 @@ async function accountOf(access: Access, found: Waited) {
     .dispatches({ principal: access.principal, tenant: access.tenant, call: found.state.call })
     .catch(() => undefined)
   if (read === undefined || 'failure' in read) return null
-  return read.ok.findLast(record => record.account !== null)?.account ?? null
+  return askedDispatches(read.ok).findLast(record => record.account !== null)?.account ?? null
 }
 
 async function readContent(access: Access, found: Waited, settlement: Settlement) {

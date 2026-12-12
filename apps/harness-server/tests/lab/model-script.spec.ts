@@ -11,8 +11,10 @@ import {
   parseModelScript,
   scriptedAnswer,
   withCompactionTrigger,
+  withKeepAlive,
   withReloadShare,
   withRequestBytes,
+  withWarmFirstWait,
   withModelRoute,
   type ModelScript,
 } from '../../src/lab/model-gateway/script.ts'
@@ -620,6 +622,33 @@ describe('the operator layer with the model route of the lab gateway', () => {
     expect(['101', '4.5', '', '040'].map(parsed)).toEqual([false, false, false, false])
   })
 
+  it('replaces the margin a chain is kept warm by, and nothing else of the layer', () => {
+    const hostOf = (layer: typeof local) =>
+      (layer.ops.find(op => op.id === 'model-host')?.config ?? {}) as Record<string, unknown>
+    const runtimeOf = (layer: typeof local) => hostOf(layer)['runtime'] as Record<string, unknown>
+    const near = withKeepAlive(local, { marginMs: 3_570_000, most: 1 })
+    expect(runtimeOf(local)['keepAlive']).toEqual({
+      marginMs: 120_000,
+      spareMs: 15_000,
+      most: 19,
+    })
+    expect(runtimeOf(near)['keepAlive']).toEqual({ marginMs: 3_570_000, spareMs: 15_000, most: 1 })
+    expect({ ...runtimeOf(near), keepAlive: null }).toEqual({
+      ...runtimeOf(local),
+      keepAlive: null,
+    })
+    expect(near.ops.filter(op => op.id !== 'model-host')).toEqual(
+      local.ops.filter(op => op.id !== 'model-host'),
+    )
+    // Only the runtime of that row changes: everything else it is configured with stays.
+    expect({ ...hostOf(near), runtime: null }).toEqual({ ...hostOf(local), runtime: null })
+    for (const margin of [-1, 1.5, Number.NaN])
+      expect(() => withKeepAlive(local, { marginMs: margin })).toThrow('keep-alive: marginMs')
+    expect(() => withKeepAlive({ ops: [] }, { most: 1 })).toThrow(
+      'keep-alive: the operator layer has no runtime in model-host',
+    )
+  })
+
   it('replaces the share of the window at which a compaction is due in the two rows that hold it, and nothing else of the layer', () => {
     const profilesOf = (layer: typeof local) =>
       (sendingOf(layer).sendStage as unknown as { profiles: Record<string, unknown> }).profiles
@@ -670,6 +699,26 @@ describe('the operator layer with the model route of the lab gateway', () => {
     expect(limitsOf(withRequestBytes(local, '1'))['maxRequestBytes']).toBe(1)
     expect(() => withRequestBytes({ ops: [] }, '3')).toThrow(
       'request bytes: the operator layer has no send stage in model-records',
+    )
+  })
+
+  it('sets how long a first request waits for another that writes the same beginning, takes the wait away at 0, and nothing else of the layer', () => {
+    const waitOf = (layer: typeof local) =>
+      (sendingOf(layer).sendStage as unknown as { warmFirst?: unknown }).warmFirst
+    expect(waitOf(local)).toEqual({ waitMs: 5000 })
+    expect(waitOf(withWarmFirstWait(local, '30000'))).toEqual({ waitMs: 30_000 })
+    const off = withWarmFirstWait(local, '0')
+    expect('warmFirst' in (sendingOf(off).sendStage as object)).toBe(false)
+    const others = (layer: typeof local) => layer.ops.filter(op => op.id !== 'model-records')
+    expect(others(off)).toEqual(others(local))
+    const { warmFirst: _was, ...rest } = sendingOf(local).sendStage as Record<string, unknown>
+    expect(sendingOf(off).sendStage).toEqual(rest)
+    for (const ms of ['-1', '2.5', 'long', '', '05', ' 5', '1e3'])
+      expect(() => withWarmFirstWait(local, ms)).toThrow(
+        `warm first wait: ${ms} is not a whole number of milliseconds`,
+      )
+    expect(() => withWarmFirstWait({ ops: [] }, '3')).toThrow(
+      'warm first wait: the operator layer has no send stage in model-records',
     )
   })
 

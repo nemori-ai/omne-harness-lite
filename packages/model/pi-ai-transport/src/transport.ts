@@ -93,6 +93,7 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
       supplier,
       resent: Object.freeze([...dispatch.resent]),
       ...(dispatch.continued === undefined ? {} : { continued: dispatch.continued }),
+      ...(dispatch.keepAlive === undefined ? {} : { keepAlive: dispatch.keepAlive }),
       device: dispatch.device,
       send,
       onClosed: () => open.delete(prepared),
@@ -197,6 +198,7 @@ function createPrepared(
     supplier: Supplier
     resent: TransportDispatch['resent']
     continued?: TransportDispatch['continued']
+    keepAlive?: TransportDispatch['keepAlive']
     device: TransportDispatch['device']
     send: PiSend
     onClosed: () => void
@@ -222,6 +224,7 @@ function createPrepared(
       supplier,
       resent,
       ...(continued === undefined ? {} : { continued }),
+      ...(input.keepAlive === undefined ? {} : { keepAlive: input.keepAlive }),
       send,
       signal: either,
     })

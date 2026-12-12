@@ -12,6 +12,7 @@ import {
   type MaterializedTransport,
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
+import type { WireRecord } from '@omne-harness/model-contract'
 import { fixture, identity, instance, op, proof, unbox } from './memory-fixture.ts'
 
 export const synthetic = 'synthetic-send-credential'
@@ -25,6 +26,7 @@ export async function sendFixture(
     registered?: boolean
     max?: number
     facts?: Parameters<typeof createScriptedTransport>[0]['facts']
+    wire?: WireRecord
     configureSource?(source: MemorySendSource<Principal>): void
   } = {},
 ) {
@@ -110,6 +112,7 @@ export async function sendFixture(
           supplier: dispatch.supplier.adoption,
           representation: request.representation,
           payloadDigest: 'a'.repeat(64),
+          ...(options.wire === undefined ? {} : { wire: options.wire }),
         },
         facts: options.facts ?? [
           { kind: 'block-open', index: 'one', mode: 'append', content: 'text' },

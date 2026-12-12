@@ -237,6 +237,7 @@ export type UsageFact = Readonly<{
     }> | null;
     accounted: boolean;
     cache?: UsageCache;
+    keepAlive?: true;
 }>;
 export declare const CACHE_LOSS_KINDS: readonly [
     'declared',
@@ -337,6 +338,14 @@ export type UsageMeasures = Readonly<{
         whole: UsageDistribution;
     }>;
     cacheLost?: Readonly<Record<CacheLossKind, string>>;
+    keepAlive?: Readonly<{
+        units: number;
+        read: string;
+        cost: readonly Readonly<{
+            unit: string;
+            known: string;
+        }>[];
+    }>;
     rates: Readonly<{
         cacheHit: UsageRatio;
         cacheEfficiency?: UsageRatio;

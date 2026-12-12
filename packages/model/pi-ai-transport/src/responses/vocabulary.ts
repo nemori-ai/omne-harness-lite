@@ -1,3 +1,4 @@
+import type { CacheMode } from '../cache-mode.ts'
 import type { FileWire } from '../media.ts'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ProfileReplay } from '@omne-harness/model-contract'
@@ -12,8 +13,8 @@ import type {
 /** How a request of the record is written on the Responses interface. */
 export type ResponsesWire = Readonly<{
   system: 'developer' | 'instructions'
-  /** Automatic caching with a session key; a breakpoint that moves each turn never hit. */
-  cache: Readonly<{ kind: 'none' }> | Readonly<{ kind: 'automatic' }>
+  /** Automatic caching goes with a session key; a breakpoint that moves each turn never hit, so marks are not written. */
+  cache: CacheMode
   image: Readonly<{ mediaTypes: readonly string[] }> | null
   file?: FileWire
   reasoning: Readonly<{ summary: 'auto' | null }>

@@ -1,0 +1,217 @@
+{
+  "measuredAt": "2026-12-10",
+  "what": "How long an upstream that caches by itself keeps a prefix after its last use. Each chain has a prefix of its own: g<minutes>-write sends it, g<minutes>-confirm sends it again 20 seconds later with one more turn (the last use), g<minutes>-read sends it once more that many minutes after the confirmation. read is the cached input the upstream reported.",
+  "request": "POST /api/v1/chat/completions (openai: /api/v1/responses with a prompt_cache_key), provider.order pinned to the upstream of the record with allow_fallbacks false, a system prompt of about 400 sentences, max_tokens 16",
+  "rows": [
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g1-write",
+      "at": "2026-12-10T18:38:06.303Z",
+      "status": 200,
+      "input": 5643,
+      "read": 0,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g3-write",
+      "at": "2026-12-10T18:38:07.805Z",
+      "status": 200,
+      "input": 5635,
+      "read": 0,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g5-write",
+      "at": "2026-12-10T18:38:09.304Z",
+      "status": 200,
+      "input": 5630,
+      "read": 0,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g10-write",
+      "at": "2026-12-10T18:38:10.803Z",
+      "status": 200,
+      "input": 5629,
+      "read": 0,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g20-write",
+      "at": "2026-12-10T18:38:12.304Z",
+      "status": 200,
+      "input": 5620,
+      "read": 0,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g40-write",
+      "at": "2026-12-10T18:38:13.805Z",
+      "status": 200,
+      "input": 5623,
+      "read": 0,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g75-write",
+      "at": "2026-12-10T18:38:15.305Z",
+      "status": 200,
+      "input": 5604,
+      "read": 0,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g1-confirm",
+      "at": "2026-12-10T18:38:28.062Z",
+      "status": 200,
+      "input": 5654,
+      "read": 5632,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g3-confirm",
+      "at": "2026-12-10T18:38:29.242Z",
+      "status": 200,
+      "input": 5646,
+      "read": 5632,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g5-confirm",
+      "at": "2026-12-10T18:38:30.650Z",
+      "status": 200,
+      "input": 5641,
+      "read": 5568,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g10-confirm",
+      "at": "2026-12-10T18:38:32.229Z",
+      "status": 200,
+      "input": 5640,
+      "read": 5568,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g20-confirm",
+      "at": "2026-12-10T18:38:33.649Z",
+      "status": 200,
+      "input": 5631,
+      "read": 5568,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g40-confirm",
+      "at": "2026-12-10T18:38:35.287Z",
+      "status": 200,
+      "input": 5634,
+      "read": 5568,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g75-confirm",
+      "at": "2026-12-10T18:38:36.537Z",
+      "status": 200,
+      "input": 5615,
+      "read": 5568,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g1-read",
+      "at": "2026-12-10T18:39:29.362Z",
+      "status": 200,
+      "input": 5665,
+      "read": 5632,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g3-read",
+      "at": "2026-12-10T18:41:30.516Z",
+      "status": 200,
+      "input": 5657,
+      "read": 5632,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g5-read",
+      "at": "2026-12-10T18:43:31.869Z",
+      "status": 200,
+      "input": 5652,
+      "read": 5632,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g10-read",
+      "at": "2026-12-10T18:48:33.470Z",
+      "status": 200,
+      "input": 5651,
+      "read": 5632,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g20-read",
+      "at": "2026-12-10T18:58:34.930Z",
+      "status": 200,
+      "input": 5642,
+      "read": 5568,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g40-read",
+      "at": "2026-12-10T19:18:36.526Z",
+      "status": 200,
+      "input": 5645,
+      "read": 5632,
+      "written": 0,
+      "served": "Z.AI"
+    },
+    {
+      "model": "z-ai/glm-5.3-flashx",
+      "id": "g75-read",
+      "at": "2026-12-10T19:53:37.619Z",
+      "status": 200,
+      "input": 5626,
+      "read": 0,
+      "written": 0,
+      "served": "Z.AI"
+    }
+  ]
+}

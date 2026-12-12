@@ -34,6 +34,7 @@ import {
   withCompactionTrigger,
   withReloadShare,
   withRequestBytes,
+  withWarmFirstWait,
   withModelRoute,
   type ModelScript,
 } from './model-gateway/script.ts'
@@ -60,12 +61,13 @@ const USAGE =
   'usage: harness-server-lab setup [setup options]\n' +
   '       harness-server-lab serve [serve options] [--skip <duration>] [--speed <factor>] [--model-script <file>]\n' +
   '           [--examiner-model <model>] [--compaction-trigger <percent>] [--request-bytes <bytes>]\n' +
-  '           [--compaction-before-reload <percent>]\n' +
+  '           [--compaction-before-reload <percent>] [--warm-first-wait <milliseconds>]\n' +
   '--model-script: the model is a script read from the file at each request, not a provider;\n' +
   '    the requests its `provider` rules fit go to the provider as they came.\n' +
   '--examiner-model: every examination of a goal runs under this model, whatever the tenant set.\n' +
   '--compaction-trigger: a compaction is due at this share of the window of the model, 1 to 100.\n' +
   '--request-bytes: a model request may be this many bytes at most.\n' +
+  '--warm-first-wait: a first request waits this long at most for another that writes the same beginning; 0: none waits.\n' +
   '--compaction-before-reload: before a beginning that must change, compact when the call before used this share of its window, 0 to 100.\n' +
   '--declare-placement <tool>=<pure|pty|host-files>: under the daemon profile, a worker takes the tool to\n' +
   '    declare this of where it may run, though its definition declares nothing; may be given more than once.\n' +
@@ -87,6 +89,7 @@ const LAB_OPTIONS = {
   'simulate-queued': { type: 'string', multiple: true },
   'request-bytes': { type: 'string' },
   'compaction-before-reload': { type: 'string' },
+  'warm-first-wait': { type: 'string' },
 } as const
 
 const PROTOCOL = 'simulated-clock'
@@ -212,6 +215,17 @@ function withBytes(inputs: ServeInputs, bytes: string | undefined): ServeInputs 
   }
 }
 
+function withWait(inputs: ServeInputs, ms: string | undefined): ServeInputs {
+  if (ms === undefined) return inputs
+  const layer = inputs.operator as Parameters<typeof withWarmFirstWait>[0] | undefined
+  if (layer === undefined) throw new UsageError('--warm-first-wait needs an operator layer')
+  try {
+    return { ...inputs, operator: withWarmFirstWait(layer, ms) }
+  } catch (error) {
+    throw new UsageError(`--warm-first-wait: ${(error as Error).message}`)
+  }
+}
+
 /** The release distribution and, after its rows, the rows only the lab assembly has. */
 function withLabRows(inputs: ServeInputs, examiner: string | undefined): ServeInputs {
   const counted = withStatementReadings(inputs)
@@ -277,6 +291,7 @@ async function serve(argv: readonly string[]): Promise<number> {
     'compaction-trigger': trigger,
     'request-bytes': bytes,
     'compaction-before-reload': reload,
+    'warm-first-wait': wait,
     'no-step-readings': unread,
     'declare-placement': declared,
     'simulate-queued': simulated,
@@ -350,7 +365,10 @@ async function serve(argv: readonly string[]): Promise<number> {
   const model = await labModel(script, carried, () => clock.source.now())
   try {
     const routed = model.route(await serveInputs({ ...given, 'state-root': dir }))
-    const inputs = withBytes(withReload(withTrigger(routed, trigger), reload), bytes)
+    const inputs = withWait(
+      withBytes(withReload(withTrigger(routed, trigger), reload), bytes),
+      wait,
+    )
     const stop = values['stop-on-stdin-close'] === true
     const daemon = declaredProfile(inputs.distribution) === 'daemon'
     return await serveUntilStopped(withLabRows(inputs, examiner), stop, {

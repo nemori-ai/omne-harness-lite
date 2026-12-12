@@ -216,17 +216,19 @@ export function freezeTree<T>(value: T): T {
   return value
 }
 
+/** Checks the keys of a root against those it must have and those it may have; gives the ones it may have that are there. */
 export function captureRoot(
   value: object,
   keys: readonly string[],
-): Outcome<void, ModelInputRejection> {
+  optional: readonly string[] = [],
+): Outcome<readonly string[], ModelInputRejection> {
   const observed = inspect(value, '')
   if ('failure' in observed) return observed
   if (observed.ok.array) return rejected('', 'type')
   for (const key of observed.ok.keys) {
     if (typeof key !== 'string') return rejected('', 'symbol-key')
-    if (!keys.includes(key)) return rejected('', 'unknown-field')
+    if (!keys.includes(key) && !optional.includes(key)) return rejected('', 'unknown-field')
   }
   for (const key of keys) if (!observed.ok.keys.includes(key)) return rejected(`/${key}`, 'missing')
-  return succeed(undefined)
+  return succeed(optional.filter(key => observed.ok.keys.includes(key)))
 }

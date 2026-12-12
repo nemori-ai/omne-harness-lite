@@ -134,6 +134,7 @@ export function newOperation(): ModelOperationId {
   if ('ok' in value) return value.ok
   throw new Error('invalid generated Model operation')
 }
+const settled = (call: { state: { phase: string } }): boolean => call.state.phase === 'settled'
 const unavailable = (diagnostic: string): ModelFailure => ({
   kind: 'unavailable',
   dependency: 'model-receive',
@@ -318,8 +319,7 @@ export function createReceiver<P>(input: {
     const current = await commands.loadRecovery(demand)
     if ('failure' in current) return current
     if (
-      competition.replaced ||
-      current.ok.state.phase === 'settled' ||
+      (demand.keepAlive !== true && (competition.replaced || settled(current.ok))) ||
       current.ok.execution?.instance !== entry.input.instance ||
       current.ok.execution.generation !== entry.input.generation
     )

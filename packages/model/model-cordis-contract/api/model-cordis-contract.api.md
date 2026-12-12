@@ -160,6 +160,7 @@ export declare abstract class ModelRuntimeService<P> extends Service implements 
     abstract readonly calls: ModelRuntime<P>['calls'];
     abstract readonly consumption: ModelRuntime<P>['consumption'];
     abstract readonly instances: ModelRuntime<P>['instances'];
+    readonly warmth?: NonNullable<ModelRuntime<P>['warmth']>;
 }
 export declare const modelRuntimeKey = "modelRuntime";
 export declare abstract class ModelCommandsService<P> extends Service implements ModelCommands<P> {
@@ -191,6 +192,8 @@ export declare abstract class ModelCommandsService<P> extends Service implements
     abstract readonly abandon: ModelCommands<P>['abandon'];
     abstract readonly confirmAccount: ModelCommands<P>['confirmAccount'];
     abstract readonly advanceCleanup: ModelCommands<P>['advanceCleanup'];
+    abstract readonly keepWarm: ModelCommands<P>['keepWarm'];
+    abstract readonly releaseWarmth: ModelCommands<P>['releaseWarmth'];
     abstract readonly query: ModelCommands<P>['query'];
     abstract readonly dispatches: ModelCommands<P>['dispatches'];
 }
@@ -207,6 +210,7 @@ export declare abstract class ModelInstanceHostService<P> extends Service implem
     static readonly provide = "modelInstanceHost";
     constructor(ctx: CordisContext);
     abstract readonly schedule: ModelInstanceHost<P>['schedule'];
+    readonly unschedule?: NonNullable<ModelInstanceHost<P>['unschedule']>;
     abstract readonly publish: ModelInstanceHost<P>['publish'];
     abstract readonly withdraw: ModelInstanceHost<P>['withdraw'];
     abstract readonly directory: ModelInstanceHost<P>['directory'];

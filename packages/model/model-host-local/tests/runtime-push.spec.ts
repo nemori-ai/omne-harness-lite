@@ -17,6 +17,7 @@ import {
 import { createTestModelDependencies, testLiveHosting } from '@omne-harness/model/testing'
 import {
   decodeModelCallId,
+  decodeDispatchId,
   decodeModelInstanceId,
   decodeModelOperationId,
   decodeResultVersion,
@@ -228,7 +229,7 @@ type Hooks = {
   successor?: string
   dispatches?(): Promise<void> | void
   scanPending?(): 'unavailable' | 'denied' | 'pass' | Promise<void>
-  loadRecovery?(): 'unavailable' | 'pass'
+  loadRecovery?(settled: boolean): 'unavailable' | 'pass'
   loadOrigin?(): 'unavailable' | 'pass'
   settle?(): 'unavailable' | 'pass'
 }
@@ -377,10 +378,13 @@ function world(
       if (answer === 'denied') return { failure: { kind: 'denied', action: 'scan' } }
       return raw.scanPending(input)
     },
-    loadRecovery: async input =>
-      hooks.loadRecovery?.() === 'unavailable'
+    loadRecovery: async input => {
+      const loaded = await raw.loadRecovery(input)
+      const settled = 'ok' in loaded && loaded.ok.state.phase === 'settled'
+      return hooks.loadRecovery?.(settled) === 'unavailable'
         ? { failure: { kind: 'unavailable', dependency: 'storage', diagnostic: 'queue_timeout' } }
-        : raw.loadRecovery(input),
+        : loaded
+    },
     loadOrigin: async input =>
       hooks.loadOrigin?.() === 'unavailable'
         ? { failure: { kind: 'unavailable', dependency: 'storage', diagnostic: 'queue_timeout' } }
@@ -468,6 +472,8 @@ function world(
     declare readonly abandon: ModelCommands<unknown>['abandon']
     declare readonly confirmAccount: ModelCommands<unknown>['confirmAccount']
     declare readonly advanceCleanup: ModelCommands<unknown>['advanceCleanup']
+    declare readonly keepWarm: ModelCommands<unknown>['keepWarm']
+    declare readonly releaseWarmth: ModelCommands<unknown>['releaseWarmth']
     declare readonly query: ModelCommands<unknown>['query']
     declare readonly dispatches: ModelCommands<unknown>['dispatches']
     constructor(ctx: Context) {
@@ -562,10 +568,10 @@ function world(
         },
       })
     },
-    async admit(name: string) {
-      return unbox(await this.tryAdmit(name))
+    async admit(name: string, warmth?: Readonly<{ until: string }>) {
+      return unbox(await this.tryAdmit(name, warmth))
     },
-    tryAdmit(name: string) {
+    tryAdmit(name: string, warmth?: Readonly<{ until: string }>) {
       return ctx.modelRuntime.calls.admit({
         principal: PRINCIPAL,
         tenant: TENANT,
@@ -573,7 +579,12 @@ function world(
         operation: op(`admit-${name}`),
         request,
         consumer: { owner: CONSUMER, work: 'work', position: 'answer', purpose: 'push-test' },
+        ...(warmth === undefined ? {} : { warmth }),
       })
+    },
+    async cool(name: string) {
+      const call = { principal: PRINCIPAL, tenant: TENANT, call: callOf(name) }
+      return unbox(await raw.releaseWarmth({ ...call, operation: op(`cool-${name}`) }))
     },
     access(name: string) {
       return { principal: PRINCIPAL, tenant: TENANT, call: callOf(name) }
@@ -912,6 +923,84 @@ it('keeps the acknowledgement when the cleanup fails, and a successor finishes t
   expect(await w.custody('one')).toMatchObject({ kind: 'acknowledged', cleanup: 'released' })
   expect(w.handoffs).toHaveLength(1)
   expect(scripted.pushes).toHaveLength(1)
+})
+
+it('leaves the keep-alive of a call out of the result it freezes, and lets the material go once it ends', async () => {
+  const w = world({ limits: { ...LIMITS, delaysMs: [5] } })
+  await w.services()
+  // The freeze waits while the keep-alive of this call is made: the result is then frozen with it in the records.
+  let made = false
+  w.hooks.loadRecovery = settled => (settled && !made ? 'unavailable' : 'pass')
+  await w.load()
+  const scripted = scriptedReceiver()
+  await w.register(scripted.receiver)
+  await w.admit('one', { until: '2999-01-01T00:00:00.000Z' })
+  const call = w.access('one')
+  await until(async () => {
+    const recovery = await w.raw.loadRecovery(call)
+    return 'ok' in recovery && recovery.ok.state.phase === 'settled'
+  }, 'the call to settle')
+  const recovery = unbox(await w.raw.loadRecovery(call))
+  if (recovery.execution === null) throw new Error('the call has no execution')
+  unbox(
+    await w.raw.prepareDispatch({
+      ...recovery.execution,
+      expected: recovery.state.revision,
+      operation: op('warm-dispatch'),
+      dispatch: unbox(decodeDispatchId('mdisp_kept')),
+      supplier: request.suppliers[0]!,
+      policyDecision: null,
+      keepAlive: true,
+    }),
+  )
+  made = true
+
+  await until(() => w.record('one')?.acknowledgement === 'acknowledged', 'the push and the ACK')
+  const dispatches = await w.dispatches('one')
+  expect(dispatches.filter(record => record.keepAlive === true)).toHaveLength(1)
+  const [delivery] = scripted.pushes
+  if (delivery?.kind !== 'result') throw new Error('a result was expected')
+  expect(delivery.accounts.map(item => item.dispatch)).toEqual(
+    dispatches.filter(record => record.keepAlive !== true).map(record => record.dispatch),
+  )
+  // The keep-alive never ended, so the material stays; the execution after it ends that keep-alive as lost.
+  await w.cool('one')
+  expect(await w.custody('one')).toMatchObject({ cleanup: 'blocked' })
+  unbox(
+    await w.raw.claim({
+      ...call,
+      operation: op('after'),
+      instance: unbox(decodeModelInstanceId('minst_one')),
+      continuity: { owner: 'host', record: 'after', revision: '1', digest: '1'.repeat(64) },
+    }),
+  )
+  await until(
+    () => w.record('one')?.cleanup === 'released',
+    'the cleanup after the keep-alive ended',
+  )
+})
+
+it('asks for no cleanup while the caller wants the entry of the call warm, and records the release the wish taken back made', async () => {
+  const w = world({ limits: { ...LIMITS, delaysMs: [5] } })
+  await w.services()
+  let asked = 0
+  w.hooks.advanceCleanup = () => {
+    asked += 1
+    return 'pass'
+  }
+  await w.load()
+  await w.register(scriptedReceiver().receiver)
+  await w.admit('one', { until: '2999-01-01T00:00:00.000Z' })
+
+  await until(() => w.record('one')?.acknowledgement === 'acknowledged', 'the push and the ACK')
+  await new Promise(resolve => setTimeout(resolve, 60))
+  expect(w.record('one')).toMatchObject({ cleanup: 'pending' })
+  expect(await w.custody('one')).toMatchObject({ kind: 'acknowledged', cleanup: 'pending' })
+
+  await w.cool('one')
+  await until(() => w.record('one')?.cleanup === 'released', 'the release to be recorded')
+  expect(await w.custody('one')).toMatchObject({ kind: 'acknowledged', cleanup: 'released' })
+  expect(asked).toBe(0)
 })
 
 it('holds the result while this process holds the live body of the call, and pushes it as soon as the body is gone', async () => {
@@ -1312,6 +1401,70 @@ it('cleans up after a restart that lost the ledger a result the last process aba
   expect(scripted.pushes).toHaveLength(1)
   expect(w.handoffs).toEqual([])
   expect(await w.tryAdmit('second')).toMatchObject({ ok: { call: callOf('second') } })
+})
+
+it('looks up the cost of a keep-alive too, and the call is let go only once it has one (C14, C24)', async () => {
+  const asked: string[] = []
+  const w = world({
+    limits: { ...LIMITS, delaysMs: [5, 5, 5] },
+    answer: [{ kind: 'response', request: 'gen-push-1' }, ...ANSWER.slice(0, 2)],
+    lookup: input => {
+      asked.push(String(input.dispatch))
+      return Promise.resolve({
+        kind: 'found' as const,
+        cost: [
+          {
+            state: 'known' as const,
+            lexeme: '0.0000916',
+            unit: 'openrouter-credit',
+            source: 'billable' as const,
+          },
+        ],
+        place: 'openrouter',
+      })
+    },
+  })
+  await w.services()
+  let made = false
+  w.hooks.loadRecovery = settled => (settled && !made ? 'unavailable' : 'pass')
+  await w.load()
+  await w.register(scriptedReceiver().receiver)
+  await w.admit('one', { until: '2999-01-01T00:00:00.000Z' })
+  const call = w.access('one')
+  await until(async () => {
+    const recovery = await w.raw.loadRecovery(call)
+    return 'ok' in recovery && recovery.ok.state.phase === 'settled'
+  }, 'the call to settle')
+  const recovery = unbox(await w.raw.loadRecovery(call))
+  if (recovery.execution === null) throw new Error('the call has no execution')
+  const kept = unbox(decodeDispatchId('mdisp_kept'))
+  unbox(
+    await w.raw.prepareDispatch({
+      ...recovery.execution,
+      expected: recovery.state.revision,
+      operation: op('warm-dispatch'),
+      dispatch: kept,
+      supplier: request.suppliers[0]!,
+      policyDecision: null,
+      keepAlive: true,
+    }),
+  )
+  unbox(
+    await w.raw.recordSend({
+      ...recovery.execution,
+      expected: unbox(await w.raw.loadRecovery(call)).state.revision,
+      operation: op('warm-send'),
+      dispatch: kept,
+      state: 'started',
+    }),
+  )
+  made = true
+
+  await until(
+    async () => (await w.dispatches('one')).every(record => record.account?.receipt === 'late'),
+    'the cost of every dispatch, the keep-alive among them',
+  )
+  expect(asked).toContain(String(kept))
 })
 
 it('looks a cost the stream did not carry up again on later wakes, and records it late once found (C14)', async () => {

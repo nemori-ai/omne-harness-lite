@@ -44,7 +44,12 @@ export type * from './result.ts'
 export { faultIsTransient } from './result.ts'
 export { faultProblem } from './fault-shape.ts'
 export { profileProblems } from './profile-problems.ts'
-export { accountUndelivered, costLookupOf, type CostLookupState } from './cost-lookup.ts'
+export {
+  accountUndelivered,
+  askedDispatches,
+  costLookupOf,
+  type CostLookupState,
+} from './cost-lookup.ts'
 export { dispatchSend } from './dispatch-facts.ts'
 export type * from './result-delivery-values.ts'
 export type * from './result-delivery.ts'

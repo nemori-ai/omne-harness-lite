@@ -1,6 +1,7 @@
 import {
   createModelPreparationResources,
   createModelSendBoundary,
+  createWarmFirstGate,
   type ModelSendBoundaryOptions,
   type SendCoordinator,
   type SupplierPort,
@@ -55,6 +56,8 @@ export type LocalModelConfig<P> = Readonly<{
   onConnectRetry?: (retry: ConnectRetryReport) => void
   /** Awaited before a request starts or a live session opens; a rejection keeps it from starting. */
   beforeStart?: ModelSendBoundaryOptions<P>['beforeStart']
+  /** How long a first request waits for another that writes the same beginning; absent, none waits. */
+  warmFirst?: Readonly<{ waitMs: number }>
   /** The side holding the devices of direct live calls, read at each send. */
   handshake?: ModelSendBoundaryOptions<P>['handshake']
   handshakeWait?: ModelSendBoundaryOptions<P>['handshakeWait']
@@ -146,6 +149,24 @@ const sendResourcesOf = <P, N extends ClosableNetwork>(
     ...(config.products === undefined ? {} : { products: config.products }),
   })
 
+function timerSleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((done, stopped) => {
+    const timer = setTimeout(done, ms)
+    timer.unref()
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer)
+        stopped(new Error('stopped'))
+      },
+      { once: true },
+    )
+  })
+}
+
+const warmFirstOf = <P>(config: Pick<LocalModelConfig<P>, 'clock'>, given: { waitMs: number }) =>
+  createWarmFirstGate({ limitMs: given.waitMs, now: millisOf(config.clock), sleep: timerSleep })
+
 const sendBoundaryOf = <P>(config: LocalModelConfig<P>, resources: PiSendResources<P>) =>
   createModelSendBoundary<P>({
     commands: config.commands,
@@ -154,6 +175,7 @@ const sendBoundaryOf = <P>(config: LocalModelConfig<P>, resources: PiSendResourc
     resources,
     maxRetainedAttempts: config.maxRetainedAttempts,
     ...(config.beforeStart === undefined ? {} : { beforeStart: config.beforeStart }),
+    ...(config.warmFirst === undefined ? {} : { warmFirst: warmFirstOf(config, config.warmFirst) }),
     ...(config.handshake === undefined ? {} : { handshake: config.handshake }),
     ...(config.handshakeWait === undefined ? {} : { handshakeWait: config.handshakeWait }),
   })

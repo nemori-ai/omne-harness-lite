@@ -1,6 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { CacheWarmthImpl } from './cache-warmth.ts'
+import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { createAgentTelemetry, type AgentMeasure } from '@omne-harness/agent'
 import {
+  agentCacheWarmthSettingsPlugin,
   agentHostPlugin,
   createAgentHostLocalPlugin,
   type AgentHostConfig,
@@ -118,6 +121,7 @@ function handleOf(plugin: AgentHostPlugin): RowHandle {
 function bodyOver(pluginOf: (ctx: Context) => AgentHostPlugin): RowBody {
   return async (ctx, config) => {
     const plugin = pluginOf(ctx)
+    new CacheWarmthImpl(ctx)
     await plugin.apply(ctx, config as AgentHostConfig)
     new ReleaseProgramAdmission(ctx)
     return handleOf(plugin)
@@ -162,6 +166,7 @@ export function createAgentHostRowOver(pluginOf: (ctx: Context) => AgentHostPlug
         agentRunCancelsKey,
         AGENT_HOST_PRINCIPAL,
         telemetryKey,
+        tenantIndependentSettingsKey,
       ],
       sameProviderGroup: null,
     },
@@ -169,6 +174,8 @@ export function createAgentHostRowOver(pluginOf: (ctx: Context) => AgentHostPlug
     swap: 'implementation',
     contracts: Object.fromEntries(AGENT_HOST_PROVIDES.map(key => [key, `${key}/1`])),
     entries: agentHostEntries(),
+    // The declaration of the agent's own warmth settings is not of a generation: a version that changes it is no swap.
+    fixed: [agentCacheWarmthSettingsPlugin],
     Config: agentHostRowConfig,
     body: bodyOver(pluginOf),
   })

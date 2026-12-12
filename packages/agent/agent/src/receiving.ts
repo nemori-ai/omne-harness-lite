@@ -8,8 +8,10 @@ import type {
 } from '@omne-harness/agent-contract'
 import { decodeAgentOperationId } from '@omne-harness/agent-contract'
 import {
+  askedDispatches,
   judgeModelDelivery,
   resolveModelInvocationRef,
+  type DispatchRecord,
   type ModelDelivery,
   type ModelDeliveryFailure,
   type ModelResultReceiver,
@@ -132,6 +134,20 @@ function receptionLoad<P>(
   if (sameTenant.reduce((sum, item) => sum + item.attachments, attachments) > capacity.attachments)
     return fail({ kind: 'backpressured', resource: 'attachments' })
   return succeed({ bytes, attachments })
+}
+
+/** A result accounts for the dispatches this call asked for; a keep-alive is Model's own and comes on its own. */
+function accountable(made: readonly DispatchRecord[], delivery: ModelDelivery) {
+  const ids = new Set(made.map(value => value.dispatch))
+  const asked = askedDispatches(made).length
+  if (
+    delivery.kind === 'result' &&
+    (delivery.accounts.length !== asked || delivery.accounts.some(item => !ids.has(item.dispatch)))
+  )
+    return invalid('accounts', 'dispatch-set-mismatch')
+  return delivery.kind === 'account' && !ids.has(delivery.key.dispatch)
+    ? invalid('key.dispatch', 'not-original')
+    : null
 }
 
 export function createAgentModelReceiver<P>(
@@ -316,16 +332,8 @@ export function createAgentModelReceiver<P>(
       return failed('dispatches', error, target)
     }
     if ('failure' in dispatches) return unavailable('dispatches')
-    const ids = new Set(dispatches.ok.map(value => value.dispatch))
-    if (
-      delivery.kind === 'result' &&
-      (delivery.accounts.length !== ids.size ||
-        delivery.accounts.some(item => !ids.has(item.dispatch)))
-    )
-      return invalid('accounts', 'dispatch-set-mismatch')
-    if (delivery.kind === 'account' && !ids.has(delivery.key.dispatch))
-      return invalid('key.dispatch', 'not-original')
-    return succeed(structuredClone(target))
+    const held = accountable(dispatches.ok, delivery)
+    return held === null ? succeed(structuredClone(target)) : held
   }
   async function push(
     original: Parameters<ModelResultReceiver<P>['push']>[0],

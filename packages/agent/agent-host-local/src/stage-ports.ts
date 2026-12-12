@@ -1,7 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { Failure } from '@omne-harness/agent-contract'
+import type { CacheWarmth, Failure } from '@omne-harness/agent-contract'
 import {
   agentActionAdmissionKey,
+  agentCacheWarmthKey,
   agentDecisionCardsKey,
   agentExtensionsKey,
   agentMaterialsKey,
@@ -12,6 +13,7 @@ import { toolRuntimeKey } from '@omne-harness/tool-cordis-contract/cordis'
 
 const STAGE_KEYS = [
   toolRuntimeKey,
+  agentCacheWarmthKey,
   agentExtensionsKey,
   agentDecisionCardsKey,
   agentActionAdmissionKey,
@@ -40,6 +42,11 @@ function memberOf(
   if (last === undefined) return undefined
   return { owner, member: Reflect.get(Object(owner), last) }
 }
+
+/** The warmth port of this stage, as a member a dependency set spreads in. */
+export const stageWarmth = (ctx: Context) => ({
+  warmth: stagePort<CacheWarmth<unknown>>(ctx, agentCacheWarmthKey),
+})
 
 export function stagePort<T extends object>(ctx: Context, key: StageKey): T {
   const at = (path: readonly string[]): unknown =>

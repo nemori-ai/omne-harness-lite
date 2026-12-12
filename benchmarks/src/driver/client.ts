@@ -18,6 +18,10 @@ export type UsageRecord = Readonly<{
   read: number
   written: number
   cache: Readonly<{ read: number; lost: Lost }> | null
+  /** Model sent it only to read the entry of the chain again: it is no request of the session's. */
+  keepAlive?: true
+  /** How the product says the request ended, and why when it failed; `pending` while it has not. */
+  outcome?: string
 }>
 
 type Item = Readonly<{ name: string; state: string; lexeme: string }>
@@ -27,6 +31,9 @@ type Entry = Readonly<{
   consumer: Readonly<{ purpose: string }>
   usage: readonly Item[]
   cache?: Readonly<{ kind: string; read?: string; lost?: Readonly<Record<keyof Lost, string>> }>
+  keepAlive?: boolean
+  outcome?: string
+  cause?: string | null
 }>
 
 function recordOf(entry: Entry): UsageRecord {
@@ -42,6 +49,10 @@ function recordOf(entry: Entry): UsageRecord {
     input: known('input'),
     read: known('cache-read'),
     written: known('cache-write'),
+    ...(entry.keepAlive === true ? { keepAlive: true as const } : {}),
+    ...(entry.outcome === undefined
+      ? {}
+      : { outcome: entry.cause == null ? entry.outcome : `${entry.outcome} (${entry.cause})` }),
     cache:
       cache?.kind !== 'measured' || lost === undefined
         ? null
@@ -112,15 +123,21 @@ export function loggedIn(home: string): string {
 // The revision of the wire contract a request names: the one the entry of the release takes.
 const CONTRACT_REVISION = '3'
 
-/** A goal as the goal protocol answers it: whether it settled, and the session that examines for it. */
-export type GoalRead = Readonly<{ settled: boolean; examiner: string | undefined }>
+/** A goal as the goal protocol answers it: the standing it is in, and the session that examines for it. */
+export type GoalRead = Readonly<{
+  settled: boolean
+  status: string
+  examiner: string | undefined
+}>
 
 export function goalOf(body: unknown): GoalRead {
   const goal = (
     body as { goal?: { state?: { status?: unknown }; examiner?: unknown } | null } | null
   )?.goal
+  const status = typeof goal?.state?.status === 'string' ? goal.state.status : 'no goal'
   return {
-    settled: goal?.state?.status === 'settled',
+    settled: status === 'settled',
+    status,
     examiner: typeof goal?.examiner === 'string' ? goal.examiner : undefined,
   }
 }

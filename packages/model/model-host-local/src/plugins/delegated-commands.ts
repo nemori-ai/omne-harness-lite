@@ -32,6 +32,8 @@ export function delegatedCommands(commands: ModelCommands<unknown>): ModelComman
     abandon: input => commands.abandon(input),
     confirmAccount: input => commands.confirmAccount(input),
     advanceCleanup: input => commands.advanceCleanup(input),
+    keepWarm: input => commands.keepWarm(input),
+    releaseWarmth: input => commands.releaseWarmth(input),
     query: input => commands.query(input),
     dispatches: input => commands.dispatches(input),
   }

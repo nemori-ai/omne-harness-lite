@@ -58,6 +58,7 @@ export type PiRequestSend = Readonly<{
   representation: Adoption
   replayFormat: string | null
   conversation?: true
+  kept?: string | null
   requestBytes?: number
   imageCount?: number
   references: readonly ContentReference[]
@@ -76,6 +77,7 @@ export type PiRequestSend = Readonly<{
     resent: TransportDispatch['resent'],
     omitted?: OmittedBlocks,
     continued?: ContinuedMarks,
+    keepAlive?: true,
   ): Outcome<
     Readonly<{
       body: JsonValue
@@ -149,13 +151,14 @@ function chatSend(
       representation: request.representation,
       replayFormat: binding.replayFormat,
       conversation: true,
+      ...(binding.kept === undefined ? {} : { kept: binding.kept }),
       ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
       ...(binding.imageCount === undefined ? {} : { imageCount: binding.imageCount }),
       references: uniqueReferences(mediaPlaces(request)),
       images: imagePlaces(request, binding.mediaLimits),
       media: (read, signal) => gatherMedia({ request, binding, read, signal }),
       readImage: (read, image, signal) => readOne(read, image.reference, image.limits, signal),
-      encode: (media, resent, omitted, continued) =>
+      encode: (media, resent, omitted, continued, keepAlive) =>
         binding.encode({
           request,
           media,
@@ -163,6 +166,7 @@ function chatSend(
           resent,
           ...(omitted === undefined ? {} : { omitted }),
           ...(continued === undefined ? {} : { continued }),
+          ...(keepAlive === undefined ? {} : { keepAlive }),
         }),
       createDecoder: accounting => binding.createDecoder({ request, accounting }),
       release: binding.release,

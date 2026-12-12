@@ -5,6 +5,7 @@ import {
   createModelRuntime,
   createNoResendRetryPolicy,
   routeRetryPolicies,
+  type ModelConfiguration,
 } from '@omne-harness/model'
 import type { DurableEvidence } from '@omne-harness/model-contract'
 import type { ModelSendBoundary } from '@omne-harness/model-contract/provider'
@@ -88,6 +89,14 @@ function lateBoundCostLookup(ctx: Context): NonNullable<ModelSendBoundary<unknow
     const lookup = (service as ModelSendBoundary<unknown>).lookupCost
     return lookup?.call(service, input, signal) ?? Promise.resolve({ kind: 'unsupported' })
   }
+}
+
+const runtimeOf = (
+  given: Omit<ModelConfiguration, 'keepAlive'> &
+    Readonly<{ keepAlive?: ModelConfiguration['keepAlive'] | undefined }>,
+): ModelConfiguration => {
+  const { keepAlive, ...rest } = given
+  return keepAlive === undefined ? rest : { ...rest, keepAlive }
 }
 
 type Drain = (signal: AbortSignal) => Promise<ModelHostDrain>
@@ -209,7 +218,7 @@ function hostPlugin(
                 handshake: () => ctx.get(modelLiveHandshakeKey),
               },
             },
-            config.runtime,
+            runtimeOf(config.runtime),
           ),
       })
       const instance = new Plugin(ctx, config.host)

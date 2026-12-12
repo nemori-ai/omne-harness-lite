@@ -1,0 +1,420 @@
+{
+  "measuredAt": "2026-12-10",
+  "what": "The least output the upstream takes for a request sent again only to read its entry, and whether reading renews it. ladder-N: the same request with a cap of N. gN-keep: the request sent again with the least cap, N minutes of lifetime; gN-next: a later request of that chain; chains cN sent no keep-alive.",
+  "request": "POST /api/v1/messages through OpenRouter, provider.order anthropic with allow_fallbacks false, thinking adaptive, a system prompt of about 400 sentences marked ephemeral",
+  "rows": [
+    {
+      "id": "ladder-write",
+      "at": "2026-12-10T18:23:51.680Z",
+      "sinceStartS": 0,
+      "ms": 2400,
+      "status": 200,
+      "cap": 64,
+      "stop": "max_tokens",
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 64,
+        "output_tokens_details": {
+          "thinking_tokens": 64
+        },
+        "cache_creation_input_tokens": 7515,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 7515,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard",
+        "cost": 0.000971775,
+        "is_byok": false,
+        "cost_details": {
+          "upstream_inference_cost": 0.000971775,
+          "upstream_inference_prompt_cost": 0.000939775,
+          "upstream_inference_completions_cost": 3.2e-05
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "ladder-1",
+      "at": "2026-12-10T18:23:57.083Z",
+      "sinceStartS": 5,
+      "ms": 1270,
+      "status": 200,
+      "cap": 1,
+      "stop": "max_tokens",
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 7515,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard",
+        "cost": 7.605e-05,
+        "is_byok": false,
+        "cost_details": {
+          "upstream_inference_cost": 7.605e-05,
+          "upstream_inference_prompt_cost": 7.555e-05,
+          "upstream_inference_completions_cost": 5e-07
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "c5-write",
+      "at": "2026-12-10T18:23:58.377Z",
+      "sinceStartS": 7,
+      "ms": 2366,
+      "status": 200,
+      "cap": 64,
+      "stop": "max_tokens",
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 64,
+        "output_tokens_details": {
+          "thinking_tokens": 64
+        },
+        "cache_creation_input_tokens": 7514,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 7514,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard",
+        "cost": 0.00097165,
+        "is_byok": false,
+        "cost_details": {
+          "upstream_inference_cost": 0.00097165,
+          "upstream_inference_prompt_cost": 0.00093965,
+          "upstream_inference_completions_cost": 3.2e-05
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "c60-write",
+      "at": "2026-12-10T18:23:58.380Z",
+      "sinceStartS": 7,
+      "ms": 2384,
+      "status": 200,
+      "cap": 64,
+      "stop": "max_tokens",
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 64,
+        "output_tokens_details": {
+          "thinking_tokens": 64
+        },
+        "cache_creation_input_tokens": 7509,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 7509
+        },
+        "inference_geo": "global",
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard",
+        "cost": 0.0015342,
+        "is_byok": false,
+        "cost_details": {
+          "upstream_inference_cost": 0.0015342,
+          "upstream_inference_prompt_cost": 0.0015022,
+          "upstream_inference_completions_cost": 3.2e-05
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "k5-write",
+      "at": "2026-12-10T18:23:58.377Z",
+      "sinceStartS": 7,
+      "ms": 3554,
+      "status": 200,
+      "cap": 64,
+      "stop": "max_tokens",
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 64,
+        "output_tokens_details": {
+          "thinking_tokens": 63
+        },
+        "cache_creation_input_tokens": 7522,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 7522,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard",
+        "cost": 0.00097265,
+        "is_byok": false,
+        "cost_details": {
+          "upstream_inference_cost": 0.00097265,
+          "upstream_inference_prompt_cost": 0.00094065,
+          "upstream_inference_completions_cost": 3.2e-05
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "k60-write",
+      "at": "2026-12-10T18:23:58.379Z",
+      "sinceStartS": 7,
+      "ms": 4590,
+      "status": 200,
+      "cap": 64,
+      "stop": "max_tokens",
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 64,
+        "output_tokens_details": {
+          "thinking_tokens": 63
+        },
+        "cache_creation_input_tokens": 7503,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 7503
+        },
+        "inference_geo": "global",
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard",
+        "cost": 0.001533,
+        "is_byok": false,
+        "cost_details": {
+          "upstream_inference_cost": 0.001533,
+          "upstream_inference_prompt_cost": 0.001501,
+          "upstream_inference_completions_cost": 3.2e-05
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "k5-keep",
+      "at": "2026-12-10T18:27:31.955Z",
+      "sinceStartS": 220,
+      "ms": 1250,
+      "status": 200,
+      "cap": 1,
+      "stop": "max_tokens",
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 7522,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard",
+        "cost": 7.612e-05,
+        "is_byok": false,
+        "cost_details": {
+          "upstream_inference_cost": 7.612e-05,
+          "upstream_inference_prompt_cost": 7.562e-05,
+          "upstream_inference_completions_cost": 5e-07
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "c5-next",
+      "at": "2026-12-10T18:30:30.751Z",
+      "sinceStartS": 399,
+      "ms": 2769,
+      "status": 200,
+      "cap": 64,
+      "stop": "max_tokens",
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 64,
+        "output_tokens_details": {
+          "thinking_tokens": 64
+        },
+        "cache_creation_input_tokens": 8209,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 8209,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard",
+        "cost": 0.001058525,
+        "is_byok": false,
+        "cost_details": {
+          "upstream_inference_cost": 0.001058525,
+          "upstream_inference_prompt_cost": 0.001026525,
+          "upstream_inference_completions_cost": 3.2e-05
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "k5-next",
+      "at": "2026-12-10T18:30:33.207Z",
+      "sinceStartS": 402,
+      "ms": 3323,
+      "status": 200,
+      "cap": 64,
+      "stop": "max_tokens",
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 64,
+        "output_tokens_details": {
+          "thinking_tokens": 64
+        },
+        "cache_creation_input_tokens": 695,
+        "cache_read_input_tokens": 7522,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 695,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard",
+        "cost": 0.000194495,
+        "is_byok": false,
+        "cost_details": {
+          "upstream_inference_cost": 0.000194495,
+          "upstream_inference_prompt_cost": 0.000162495,
+          "upstream_inference_completions_cost": 3.2e-05
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "k60-keep",
+      "at": "2026-12-10T19:14:02.978Z",
+      "sinceStartS": 3011,
+      "ms": 1597,
+      "status": 200,
+      "cap": 1,
+      "stop": "max_tokens",
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 7503,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard",
+        "cost": 7.593e-05,
+        "is_byok": false,
+        "cost_details": {
+          "upstream_inference_cost": 7.593e-05,
+          "upstream_inference_prompt_cost": 7.543e-05,
+          "upstream_inference_completions_cost": 5e-07
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "c60-next",
+      "at": "2026-12-10T19:34:00.645Z",
+      "sinceStartS": 4209,
+      "ms": 3300,
+      "status": 200,
+      "cap": 64,
+      "stop": "max_tokens",
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 64,
+        "output_tokens_details": {
+          "thinking_tokens": 64
+        },
+        "cache_creation_input_tokens": 8204,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 8204
+        },
+        "inference_geo": "global",
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard",
+        "cost": 0.0016732,
+        "is_byok": false,
+        "cost_details": {
+          "upstream_inference_cost": 0.0016732,
+          "upstream_inference_prompt_cost": 0.0016412,
+          "upstream_inference_completions_cost": 3.2e-05
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "k60-next",
+      "at": "2026-12-10T19:34:04.546Z",
+      "sinceStartS": 4213,
+      "ms": 2407,
+      "status": 200,
+      "cap": 64,
+      "stop": "max_tokens",
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 64,
+        "output_tokens_details": {
+          "thinking_tokens": 64
+        },
+        "cache_creation_input_tokens": 695,
+        "cache_read_input_tokens": 7503,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 695
+        },
+        "inference_geo": "global",
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard",
+        "cost": 0.00024643,
+        "is_byok": false,
+        "cost_details": {
+          "upstream_inference_cost": 0.00024643,
+          "upstream_inference_prompt_cost": 0.00021443,
+          "upstream_inference_completions_cost": 3.2e-05
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "done",
+      "least": 1,
+      "at": "2026-12-10T19:34:06.953Z"
+    }
+  ]
+}

@@ -31,11 +31,14 @@ export function withoutReplayOf(call: CallDocument): DispatchRecord['withoutRepl
   if (call.retry?.kind === 'resend-without-replay') return 'resend'
   return sentWithoutReplay(call) ? 'later' : undefined
 }
-/** The next dispatch of the call starts: its record, a cleared retry record, the running state. */
+type Plan = Readonly<{ dispatch: DispatchId; supplier: Supplier; operation: ModelOperationId }>
+
+/** The next dispatch of the call starts: its record, a cleared retry record, the running state. A keep-alive leaves the call as it stands. */
 export function beginDispatch(
   call: CallDocument,
-  input: Readonly<{ dispatch: DispatchId; supplier: Supplier; operation: ModelOperationId }>,
+  input: Plan,
   prepared: string | null,
+  keepAlive?: true,
 ): void {
   const withoutReplay = withoutReplayOf(call)
   const { request } = call
@@ -51,6 +54,7 @@ export function beginDispatch(
       materialization: null,
       messages: request?.kind === 'llm' ? request.witness : NO_MESSAGES,
       ...(withoutReplay === undefined ? {} : { withoutReplay }),
+      ...(keepAlive === undefined ? {} : { keepAlive }),
       instants: { ...NO_INSTANTS, prepared },
       connectRetries: [],
     },
@@ -64,6 +68,7 @@ export function beginDispatch(
     hadContent: new Set(),
     diagnostics: [],
   })
+  if (keepAlive === true) return
   beginAttempt(call)
   call.state = {
     ...call.state,

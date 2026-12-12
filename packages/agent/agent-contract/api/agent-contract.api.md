@@ -82,6 +82,7 @@
 - `Authority` · `identity.d.ts`
 - `BatchJudgment` · `judgment.d.ts`
 - `COMPACTION_FAILURES` · `compaction.d.ts`
+- `CacheWarmth` · `execution.d.ts`
 - `CallNo` · `loop-record-shape.d.ts`
 - `CallerCommit` · `journal.d.ts`
 - `CapabilityRef` · `definition.d.ts`
@@ -1808,6 +1809,12 @@ export interface AgentAccessCheck<P> {
         operation: AgentAccessOperation;
         target: AgentAccessTarget;
     }>): Promise<AgentAccessDecision>;
+}
+export interface CacheWarmth<P> {
+    wish(input: Access<P>): Reply<Readonly<{
+        runningMs: number;
+        idleMs: number;
+    }>>;
 }
 export interface AgentClock {
     now(): Reply<AgentInstant>;

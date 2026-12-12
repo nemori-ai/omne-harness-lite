@@ -219,6 +219,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
         families: releaseFamilies(sendStage.preparation, tokenizersIn(sendTokenizers)),
         coordinator,
         clock: given.modelClock,
+        ...(sendStage.warmFirst === undefined ? {} : { warmFirst: sendStage.warmFirst }),
         materialization: {
           maxRecords: sendStage.materialization.maxRecords,
           execution: qualification.authority.execution,

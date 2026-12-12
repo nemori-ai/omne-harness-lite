@@ -13,9 +13,9 @@ const [RECORD] = RECORDS
 if (RECORD === undefined) throw new Error('no Qwen record')
 
 describe('the one Qwen record', () => {
-  it('is qwen/qwen3.8-omni-flash at revision 2, current, routed through OpenRouter to the same name', () => {
+  it('is qwen/qwen3.8-omni-flash at revision 3, current, routed through OpenRouter to the same name', () => {
     expect(RECORDS.map(record => `${record.name}/${record.revision}`)).toEqual([
-      'qwen/qwen3.8-omni-flash/2',
+      'qwen/qwen3.8-omni-flash/3',
     ])
     expect(RECORD.status).toBe('current')
     expect(RECORD.route).toEqual({ provider: 'openrouter', model: 'qwen/qwen3.8-omni-flash' })
@@ -41,11 +41,11 @@ describe('the one Qwen record', () => {
     expect(RECORD.profile.evidence).toContain('observed 2026-11-21')
   })
 
-  it('writes WAV speech as input_audio and takes no image; caching is implicit, so the wire writes no breakpoint', () => {
+  it('writes WAV speech as input_audio and takes no image; the upstream caches by itself and keeps a prefix twenty seconds, so the wire writes no breakpoint', () => {
     expect(RECORD.wire).toEqual({
       roles: { instruction: 'system', reminder: 'system' },
       content: 'compact',
-      cache: { kind: 'none' },
+      cache: { kind: 'automatic', lifetime: '20' },
       image: null,
       voice: { formats: { 'audio/wav': 'wav' } },
       fixed: [],

@@ -10,15 +10,37 @@ export type Sent = Readonly<{
   best: number
 }>
 
+type Changed = 'rewritten' | 'tools-changed' | 'system-changed' | 'spliced'
+
 /** How a request stands to the one it continues, as the scenario makes it happen. */
 export type Event =
   | 'first'
+  | 'warm'
   | 'extends'
-  | 'rewritten'
   | 'expired'
-  | 'tools-changed'
-  | 'system-changed'
-  | 'spliced'
+  | Changed
+  | `expired+${Exclude<Changed, 'spliced'>}`
+
+/**
+ * The two things an event is made of, which vary apart: where the request first differs from the one it continues,
+ * and whether the entry that one left ran out. Midway past the lifetime is no cell: no live entry tells where.
+ */
+export type Standing = Readonly<{
+  differs: 'nowhere' | 'tools' | 'system' | 'history' | 'midway'
+  expired: boolean
+}>
+
+export const STANDINGS: Readonly<Record<Exclude<Event, 'first' | 'warm'>, Standing>> = {
+  extends: { differs: 'nowhere', expired: false },
+  expired: { differs: 'nowhere', expired: true },
+  'tools-changed': { differs: 'tools', expired: false },
+  'expired+tools-changed': { differs: 'tools', expired: true },
+  'system-changed': { differs: 'system', expired: false },
+  'expired+system-changed': { differs: 'system', expired: true },
+  rewritten: { differs: 'history', expired: false },
+  'expired+rewritten': { differs: 'history', expired: true },
+  spliced: { differs: 'midway', expired: false },
+}
 
 export type Expected = Readonly<{
   read: number
@@ -30,6 +52,16 @@ export type Expected = Readonly<{
 
 const FROM = 'the cost model of the cache: '
 const NOTHING = { read: 0, declared: 0, expired: 0, unexplained: 0 } as const
+const REST = ', and the rest of min(P, T) is lost for the reason given'
+const WHY: Readonly<Record<Standing['differs'], string>> = {
+  nowhere: 'a request that begins with the one it continues reads all that one left, P',
+  tools: `the tools come first, so once they change nothing is read${REST}`,
+  system: `once the system prompt changes only the tools are read${REST}`,
+  history: `after a rewrite of the history the tools and the system are read, S${REST}`,
+  midway: `once the history is rewritten midway the longest live entry the request still begins with is read${REST}`,
+}
+const RAN_OUT =
+  'past the lifetime nothing is read: what the request still begins with, up to min(P, T), is lost as expired'
 
 /**
  * What the cache account of one request holds when the product keeps the beginning of its requests:
@@ -39,45 +71,40 @@ export function expectedOf(
   request: Readonly<{ event: Event; sent: Sent; continued: Sent | null }>,
 ): Expected {
   const { event, sent, continued } = request
-  if (event === 'first') {
+  if (event === 'first' || event === 'warm') {
     if (continued !== null) throw new Error('a first request continues none')
-    return { ...NOTHING, from: `${FROM}the first request of a chain reads a cold upstream` }
+    return event === 'first'
+      ? { ...NOTHING, from: `${FROM}the first request of a chain reads a cold upstream` }
+      : {
+          ...NOTHING,
+          read: sent.fixed,
+          from: `${FROM}a first request whose tools and system another chain wrote reads them, S`,
+        }
   }
   if (continued === null) throw new Error(`a request that ${event} continues one`)
+  const { differs, expired } = STANDINGS[event]
   const readable = Math.min(continued.marked, sent.tokens)
-  const partly = (read: number, why: string): Expected => ({
+  // What the request still begins with: all the continued one left, or what comes before the place it differs.
+  const begins = {
+    nowhere: continued.marked,
+    tools: 0,
+    system: sent.tools,
+    history: sent.fixed,
+    midway: sent.best,
+  }[differs]
+  // No account holds more than could have been read: a request that differs somewhere keeps at most min(P, T).
+  const kept = differs === 'nowhere' ? begins : Math.min(begins, readable)
+  if (!expired) {
+    const declared = differs === 'nowhere' ? 0 : readable - kept
+    return { ...NOTHING, read: kept, declared, from: `${FROM}${WHY[differs]}` }
+  }
+  const ranOut = Math.min(begins, readable)
+  const rest = differs === 'nowhere' ? '' : ', and what differs after it for the reason given'
+  return {
     ...NOTHING,
-    read,
-    declared: readable - read,
-    from: `${FROM}${why}, and the rest of min(P, T) is lost for the reason given`,
-  })
-  switch (event) {
-    case 'extends':
-      return {
-        ...NOTHING,
-        read: continued.marked,
-        from: `${FROM}a request that begins with the one it continues reads all that one left, P`,
-      }
-    case 'expired':
-      return {
-        ...NOTHING,
-        expired: readable,
-        from: `${FROM}past the lifetime nothing is read, and what could have been, min(P, T), is lost as expired`,
-      }
-    case 'rewritten':
-      return partly(
-        sent.fixed,
-        'after a rewrite of the history the tools and the system are read, S',
-      )
-    case 'tools-changed':
-      return partly(0, 'the tools come first, so once they change nothing is read')
-    case 'system-changed':
-      return partly(sent.tools, 'once the system prompt changes only the tools are read')
-    case 'spliced':
-      return partly(
-        sent.best,
-        'once the history is rewritten midway the longest live entry the request still begins with is read',
-      )
+    expired: ranOut,
+    declared: readable - ranOut,
+    from: `${FROM}${RAN_OUT}${rest}`,
   }
 }
 

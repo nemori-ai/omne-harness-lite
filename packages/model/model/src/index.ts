@@ -15,7 +15,13 @@ export type { LiveHosting } from './live/hosting.ts'
 export type { LiveDeadlines, LiveEventPort } from './live/runner.ts'
 export type { LiveDeliveryAnswer } from './live/body.ts'
 export type { ModelLiveness } from './contact.ts'
-export { createModelSendBoundary } from './send.ts'
+export { createModelSendBoundary, createWarmFirstGate } from './send.ts'
+export { dueOf, judgeKeepAlive, kept } from './cache/keep-alive.ts'
+export type { KeepAlivePolicy, KeepAliveVerdict, KeptEntry } from './cache/keep-alive.ts'
+export { warmthOf } from './cache/warmth-call.ts'
+export { wantsWarmth } from './commands/custody.ts'
+export type { WarmthStanding } from './cache/warmth-call.ts'
+export type { WarmFirstGate, WarmFirstGateOptions } from './send.ts'
 export type {
   CredentialSelection,
   ModelSendBoundaryOptions,

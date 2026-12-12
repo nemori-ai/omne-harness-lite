@@ -178,6 +178,7 @@
 - `ModelStreamReferences` · `model-stream.d.ts`
 - `ModelStreamSelection` · `model-stream.d.ts`
 - `ModelStreamSnapshot` · `model-stream-values.d.ts`
+- `ModelWarmth` · `call-surface.d.ts`
 - `Mutation` · `root.d.ts`
 - `NamedCallEnd` · `named-call.d.ts`
 - `NamedCallOrigin` · `named-call.d.ts`
@@ -245,6 +246,7 @@
 - `WireRelation` · `cache-account.d.ts`
 - `accountUndelivered` · `cost-lookup.d.ts`
 - `applyModelStreamDelta` · `model-stream-values.d.ts`
+- `askedDispatches` · `cost-lookup.d.ts`
 - `assembledContent` · `profile.d.ts`
 - `chainOf` · `cache-account.d.ts`
 - `chatNeedOf` · `profile.d.ts`
@@ -611,6 +613,7 @@ export type WireRecord = Readonly<{
     prefix: WirePrefix;
     relation: WireRelation;
     own?: readonly OwnChange[];
+    kept?: string | null;
 }>;
 export type ContinuedCall = Readonly<{
     call: ModelCallId;
@@ -778,6 +781,7 @@ export type DispatchRecord = Readonly<{
     lateDelivered?: string;
     continued?: ContinuedCall;
     cache?: CacheAccount;
+    keepAlive?: true;
 }>;
 export interface ModelCalls<P> {
     admit(input: Admit<P>): Reply<Admission>;
@@ -803,10 +807,17 @@ export interface ModelConsumption<P> {
 export interface ModelDirectory<P> {
     connect(input: ModelReferenceAccess<P>): Reply<LiveRoute<P>>;
 }
+export interface ModelWarmth<P> {
+    keep(input: CallAccess<P> & Readonly<{
+        until: string;
+    }>): Reply<void>;
+    release(input: CallAccess<P>): Reply<void>;
+}
 export interface ModelRuntime<P> {
     readonly calls: ModelCalls<P>;
     readonly consumption: ModelConsumption<P>;
     readonly instances: ModelDirectory<P>;
+    readonly warmth?: ModelWarmth<P>;
 }
 ```
 
@@ -1417,6 +1428,9 @@ export type ModelConsumerOwnerDeclaration = Readonly<{
 ```ts
 import type { DispatchRecord } from './call-surface.ts';
 export type CostLookupState = 'not-needed' | 'pending' | 'found' | 'not-found' | 'no-request-id';
+export declare function askedDispatches<T extends Readonly<{
+    keepAlive?: true;
+}>>(records: readonly T[]): readonly T[];
 export declare function accountUndelivered(record: DispatchRecord): boolean;
 export declare function costLookupOf(record: DispatchRecord): CostLookupState;
 ```
@@ -1652,6 +1666,7 @@ export type ModelDispatchFact = Readonly<{
     costLookup: CostLookupState;
     effort?: DispatchEffort;
     cache?: CacheAccount;
+    keepAlive?: true;
 }>;
 export declare function dispatchSend(record: Pick<DispatchRecord, 'send' | 'materialization'>): ModelDispatchFact['send'];
 export type ModelDispatchFactsQuery = Readonly<{
@@ -1816,7 +1831,7 @@ export type * from './result.ts';
 export { faultIsTransient } from './result.ts';
 export { faultProblem } from './fault-shape.ts';
 export { profileProblems } from './profile-problems.ts';
-export { accountUndelivered, costLookupOf, type CostLookupState } from './cost-lookup.ts';
+export { accountUndelivered, askedDispatches, costLookupOf, type CostLookupState, } from './cost-lookup.ts';
 export { dispatchSend } from './dispatch-facts.ts';
 export type * from './result-delivery-values.ts';
 export type * from './result-delivery.ts';
@@ -1903,7 +1918,7 @@ export declare class InputTree {
     private record;
 }
 export declare function freezeTree<T>(value: T): T;
-export declare function captureRoot(value: object, keys: readonly string[]): Outcome<void, ModelInputRejection>;
+export declare function captureRoot(value: object, keys: readonly string[], optional?: readonly string[]): Outcome<readonly string[], ModelInputRejection>;
 export {};
 ```
 
@@ -1922,6 +1937,7 @@ export type ModelAdmitCandidate<P> = Access<P> & Readonly<{
     operation: unknown;
     request: unknown;
     consumer: unknown;
+    warmth?: unknown;
 }>;
 export declare const isJudgedModelRequest: (value: unknown) => value is FixedModelRequest;
 export declare function judgeFixedModelRequest(value: unknown): Outcome<FixedModelRequest, ModelInputRejection>;
@@ -3340,6 +3356,7 @@ export type TransportDispatch = Readonly<{
     resent: readonly MessageId[];
     continued?: ContinuedPrefix;
     device?: LiveDevice;
+    keepAlive?: true;
 }>;
 export type JobAnswer<F = TransportFact> = Readonly<{
     kind: 'running';
@@ -3380,6 +3397,7 @@ export type DispatchPlan = Readonly<{
     dispatch: DispatchId;
     supplier: Supplier;
     policyDecision: DurableEvidence | null;
+    keepAlive?: true;
 }>;
 export type RetryDecision = Readonly<{
     kind: 'stop';
@@ -3551,6 +3569,10 @@ export interface ModelCommands<P> {
     advanceCleanup(input: ExecutionRef & Readonly<{
         operation: ModelOperationId;
     }>): Reply<CustodyState>;
+    keepWarm(input: Mutation<P> & Readonly<{
+        until: string;
+    }>): Reply<void>;
+    releaseWarmth(input: Mutation<P>): Reply<void>;
     query(input: CallAccess<P> & Readonly<{
         operation: ModelOperationId;
     }>): Reply<CommitQuery<Readonly<{
@@ -3565,6 +3587,7 @@ export type SendDemand<P> = CallAccess<P> & Readonly<{
     supplier: Supplier;
     consumer: ConsumerRef;
     initiator: ActorRef;
+    keepAlive?: true;
 }>;
 export type SendResult = Readonly<{
     kind: 'started';
@@ -3623,6 +3646,10 @@ export interface ModelInstanceHost<P> {
     }>): Reply<Readonly<{
         queued: true;
     }>>;
+    unschedule?(input: Readonly<{
+        tenant: TenantId;
+        call: ModelCallId;
+    }>): void;
     publish(input: ExecutionRef, handle: ModelHandle<P>): Reply<Publication>;
     withdraw(input: Publication): Reply<Readonly<{
         removed: boolean;
@@ -4015,6 +4042,9 @@ export type CallState = Readonly<{
     control: ControlState;
     custody: CustodyState;
     attempts?: DispatchProgress;
+    warmth?: Readonly<{
+        until: string;
+    }>;
 }> & (Readonly<{
     phase: 'accepted';
 }> | Readonly<{
@@ -4290,6 +4320,9 @@ export type FixedRequestHead = LlmRequestHead | DecisionsRequestHead | LiveReque
 export type Admit<P> = Mutation<P> & Readonly<{
     request: FixedModelRequest;
     consumer: ConsumerRef;
+    warmth?: Readonly<{
+        until: string;
+    }>;
 }>;
 ```
 
