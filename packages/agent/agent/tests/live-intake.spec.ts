@@ -119,8 +119,6 @@ const NODE_ANSWERS: Readonly<Record<string, readonly [string, LoopData]>> = {
   live_say: ['taken', {}],
   live_end: ['requested', {}],
   select_loop: ['selected', {}],
-  // No decisions model: the sentence judge gives no answer, and what is handed is what the call's events say.
-  decide: ['failed', { ok: false, failed: true, text: 'no decisions model' }],
 }
 
 type Staging = Readonly<{
