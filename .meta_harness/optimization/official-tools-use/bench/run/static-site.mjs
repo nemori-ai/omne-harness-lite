@@ -30,7 +30,9 @@ function index(base, dir = ROOT) {
         .map(file => relative(ROOT, file).split(sep).join('/'))
         .sort()
     : []
-  const links = items.map(path => `<li><a href="${base}/${encode(path)}">${path}</a></li>`).join('\n')
+  const links = items
+    .map(path => `<li><a href="${base}/${encode(path)}">${path}</a></li>`)
+    .join('\n')
   return `<!doctype html>\n<html><head><meta charset="utf-8"><title>Documents</title></head>\n<body><h1>Documents</h1>\n<ul>\n${links}\n</ul></body></html>\n`
 }
 

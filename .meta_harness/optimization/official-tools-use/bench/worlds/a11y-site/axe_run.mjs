@@ -33,7 +33,8 @@ try {
       const r = await window.axe.run(document, { resultTypes: ['violations'] })
       const norm = v => (v ?? '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/\.$/, '')
       const anchors = i => (i.anchor === null ? [] : [...document.querySelectorAll(i.anchor)])
-      const related = (el, list) => el !== null && list.some(a => a === el || a.contains(el) || el.contains(a))
+      const related = (el, list) =>
+        el !== null && list.some(a => a === el || a.contains(el) || el.contains(a))
       const violations = r.violations.map(v => ({
         id: v.id,
         impact: v.impact,
@@ -47,24 +48,31 @@ try {
         }),
       }))
       window.axe.setup(document)
-      const name = el => window.axe.commons.text.accessibleTextVirtual(window.axe.utils.getNodeFromTree(el))
+      const name = el =>
+        window.axe.commons.text.accessibleTextVirtual(window.axe.utils.getNodeFromTree(el))
       const states = {}
       for (const i of instances) {
         const els = anchors(i)
         const present = i.anchor === null || els.length > 0
-        const violating = violations.some(v => i.rules.includes(v.id) && v.nodes.some(n => n.matched.includes(i.id)))
+        const violating = violations.some(
+          v => i.rules.includes(v.id) && v.nodes.some(n => n.matched.includes(i.id)),
+        )
         let extra = null
         if (i.extra !== null) {
           const [kind, want] = i.extra
           const el = els[0] ?? null
           let got = null
           if (kind === 'name' && el !== null) got = norm(name(el))
-          else if (kind === 'alt' && el !== null) got = el.hasAttribute('alt') ? norm(el.getAttribute('alt')) : null
+          else if (kind === 'alt' && el !== null)
+            got = el.hasAttribute('alt') ? norm(el.getAttribute('alt')) : null
           else if (kind === 'color' && el !== null) got = getComputedStyle(el).color
-          else if (kind === 'lang') got = norm(document.documentElement.getAttribute('lang')).split('-')[0]
-          else if (kind === 'lang-of' && el !== null) got = norm(el.getAttribute('lang')).split('-')[0]
+          else if (kind === 'lang')
+            got = norm(document.documentElement.getAttribute('lang')).split('-')[0]
+          else if (kind === 'lang-of' && el !== null)
+            got = norm(el.getAttribute('lang')).split('-')[0]
           else if (kind === 'title') got = norm(document.title)
-          else if (kind.startsWith('attr:') && el !== null) got = norm(el.getAttribute(kind.slice(5)))
+          else if (kind.startsWith('attr:') && el !== null)
+            got = norm(el.getAttribute(kind.slice(5)))
           const expected = kind === 'color' ? want : norm(want)
           extra = { got, ok: got === expected }
         }
@@ -74,8 +82,15 @@ try {
       const count = s => document.querySelectorAll(s).length
       const stats = {
         counts: {
-          img: count('img'), link: count('a[href]'), button: count('button'), input: count('input'), select: count('select'),
-          textarea: count('textarea'), iframe: count('iframe'), heading: count('h1,h2,h3,h4,h5,h6'), svg: count('svg'),
+          img: count('img'),
+          link: count('a[href]'),
+          button: count('button'),
+          input: count('input'),
+          select: count('select'),
+          textarea: count('textarea'),
+          iframe: count('iframe'),
+          heading: count('h1,h2,h3,h4,h5,h6'),
+          svg: count('svg'),
         },
         words: (document.body?.innerText ?? '').toLowerCase().split(/\s+/).filter(Boolean),
       }

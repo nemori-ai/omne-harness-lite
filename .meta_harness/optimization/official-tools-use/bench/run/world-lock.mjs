@@ -24,7 +24,7 @@ const pidIn = dir => {
 export async function exclusive(key, root = join(tmpdir(), 'otu-world-locks')) {
   const dir = join(root, createHash('sha256').update(key).digest('hex').slice(0, 16))
   mkdirSync(join(dir, '..'), { recursive: true })
-  for (let said = false; ; ) {
+  for (let said = false; ;) {
     try {
       mkdirSync(dir)
       writeFileSync(join(dir, 'pid'), `${process.pid}\n`)

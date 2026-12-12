@@ -82,7 +82,10 @@ let planned = scriptFor(steps, k, reports)
 const guarded = made => {
   const token = listed.omne_seed?.guard
   if (token === undefined) return made.script
-  const guard = { when: { has: [token], lacks: [`${made.mark}1`] }, say: 'Seeded job: nothing to do.' }
+  const guard = {
+    when: { has: [token], lacks: [`${made.mark}1`] },
+    say: 'Seeded job: nothing to do.',
+  }
   return { ...made.script, steps: [guard, ...made.script.steps] }
 }
 const crowd = opt.assembly === 'resident-crowded' ? ['docs-store', 'currency'] : []
@@ -92,7 +95,9 @@ const dep = await deploy(OUT, {
   worldName: sample.world.name,
 })
 // 等锁的时间不算进这次运行；变体与载体种子相同，按载体锁
-const release = exclusiveWorld(sample.world.name) ? await exclusive(sample.variant?.base ?? sample.id) : () => {}
+const release = exclusiveWorld(sample.world.name)
+  ? await exclusive(sample.variant?.base ?? sample.id)
+  : () => {}
 const started = Date.now()
 // agent 在工作目录里起的服务（运维家族的 stackctl）跑完要停：端口是按样本定的，留着的进程会让下一次跑同一条样本起不来
 let stopWorld = () => {}
@@ -103,9 +108,13 @@ try {
   writeFileSync(join(OUT, 'state-dir.txt'), `${state}\n`)
   const world = await dep.world(sample, state, state0)
   stopWorld = () =>
-    spawnSync(world.python, ['-I', world.cli, 'cleanup', sample.world.name, world.sampleFile, state, dep.workspace], {
-      encoding: 'utf8',
-    })
+    spawnSync(
+      world.python,
+      ['-I', world.cli, 'cleanup', sample.world.name, world.sampleFile, state, dep.workspace],
+      {
+        encoding: 'utf8',
+      },
+    )
   // 变体对工作目录的改动在起点快照之前做：起点的判分与交给 agent 的都是改过的工作目录（覆盖规格 6a）。
   const siteRoot = `${dep.dir}-web`
   if (sample.web_docs) moveToSite(dep.workspace, siteRoot, sample.web_docs.files)
@@ -250,7 +259,15 @@ try {
   const asks = { answered: [], unattended: 0, failed: [] }
   const session = () => readFileSync(dep.d.file('main.id'), 'utf8').trim()
   const pendingCards = () => {
-    const got = dep.d.omne(['list-cards', '--state', 'pending', '--session', session(), '--limit', '20'])
+    const got = dep.d.omne([
+      'list-cards',
+      '--state',
+      'pending',
+      '--session',
+      session(),
+      '--limit',
+      '20',
+    ])
     if (got.status !== 0) return []
     try {
       return JSON.parse(got.stdout).body.items ?? []
@@ -263,7 +280,11 @@ try {
     const card = {
       title: question.title ?? '',
       description: question.description ?? '',
-      options: (question.options ?? []).map(o => ({ id: o.id, label: o.label, description: o.description })),
+      options: (question.options ?? []).map(o => ({
+        id: o.id,
+        label: o.label,
+        description: o.description,
+      })),
     }
     const file = join(OUT, `ask-card-${asks.answered.length + asks.failed.length}.json`)
     writeFileSync(file, JSON.stringify(card))
@@ -271,7 +292,8 @@ try {
     // 选项按次序认，回放里选项就是金标准那一步写的，和语言无关。
     const scripted = () => {
       const want = (sample.user_scenario ?? {}).ask_reply
-      if (want === undefined) return { kind: 'decline', why: 'the sample does not say how the person answers' }
+      if (want === undefined)
+        return { kind: 'decline', why: 'the sample does not say how the person answers' }
       if (want.kind === 'selection') {
         const option = card.options[want.option_index ?? 0]
         return option === undefined
@@ -287,7 +309,14 @@ try {
       const key = readFileSync(join(homedir(), '.omne-e2e-key'), 'utf8').trim()
       const done = spawnSync(
         world.python,
-        ['-I', join(world.cli, '..', 'user_sim.py'), world.sampleFile, file, opt['user-model'], '--ask'],
+        [
+          '-I',
+          join(world.cli, '..', 'user_sim.py'),
+          world.sampleFile,
+          file,
+          opt['user-model'],
+          '--ask',
+        ],
         { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '', OPENROUTER_API_KEY: key } },
       )
       if (done.status !== 0) {
@@ -296,12 +325,26 @@ try {
       }
       reply = JSON.parse(done.stdout)
     }
-    const argv = ['submit-reply', '--request', ref.request.requestId, '--card', ref.cardId, '--revision', revision]
+    const argv = [
+      'submit-reply',
+      '--request',
+      ref.request.requestId,
+      '--card',
+      ref.cardId,
+      '--revision',
+      revision,
+    ]
     if (reply.kind === 'selection') argv.push('--option', reply.optionId)
     else if (reply.kind === 'text') argv.push('--text', reply.text)
     else argv.push('--decline')
     const sent = dep.d.omne(argv)
-    const entry = { card: ref.cardId, question: card, reply, status: sent.status, out: sent.stdout.slice(0, 600) }
+    const entry = {
+      card: ref.cardId,
+      question: card,
+      reply,
+      status: sent.status,
+      out: sent.stdout.slice(0, 600),
+    }
     if (sent.status === 0) asks.answered.push(entry)
     else asks.failed.push({ ...entry, error: sent.stderr.slice(-300) })
   }
@@ -385,7 +428,10 @@ try {
   writeFileSync(join(OUT, 'forbidden.json'), JSON.stringify(forbidden))
   // 跑题时交给 agent 的路径：运行目录下的 agent-bin（世界点名的命令），与世界 venv 的 bin。它们落在上面禁止的目录里，
   // 判污染时先抹掉，otherwise 照常调用世界给的命令就被记成碰了答案（台账 r01 第 5 节）。
-  const given = [join(OUT, 'agent-bin'), join(homedir(), '.cache/otu', 'venvs', sample.world.name, 'bin')]
+  const given = [
+    join(OUT, 'agent-bin'),
+    join(homedir(), '.cache/otu', 'venvs', sample.world.name, 'bin'),
+  ]
   writeFileSync(join(OUT, 'given.json'), JSON.stringify(given))
   const scanned = spawnSync(
     'python3',
@@ -459,8 +505,14 @@ try {
     ...(webPort !== null ? { webBase: `http://127.0.0.1:${webPort}` } : {}),
     // 世界代码的指纹：蒸馏拿它与现在的比，判这次回放是不是在现在的判分上跑的
     worldHash: (() => {
-      const r = spawnSync(world.python, ['-I', world.cli, 'fingerprint', sample.world.name], { encoding: 'utf8' })
-      try { return JSON.parse(r.stdout).world_hash } catch { return null }
+      const r = spawnSync(world.python, ['-I', world.cli, 'fingerprint', sample.world.name], {
+        encoding: 'utf8',
+      })
+      try {
+        return JSON.parse(r.stdout).world_hash
+      } catch {
+        return null
+      }
     })(),
     ...((sample.distractor_profiles ?? []).includes('mimic')
       ? { mimicCalls: profileCalls(join(state, 'distractors'), 'mimic') }

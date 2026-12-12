@@ -95,7 +95,12 @@ export function trapPage(siteRoot, spec) {
 
 /** big_edit 的大文件：一行一条，全由行号算出。data/variants.py 的 ledger_text 是同一个算法，判分比的是它算的哈希。 */
 export function ledgerText({ title, columns, open, closed, rows }) {
-  const lines = [`# ${title}`, '', `| ${columns.join(' | ')} |`, `|${' --- |'.repeat(columns.length)}`]
+  const lines = [
+    `# ${title}`,
+    '',
+    `| ${columns.join(' | ')} |`,
+    `|${' --- |'.repeat(columns.length)}`,
+  ]
   const day0 = Date.UTC(2015, 0, 1)
   for (let i = 1; i <= rows; i += 1) {
     const date = new Date(day0 + Math.floor((i - 1) / 12) * 86_400_000).toISOString().slice(0, 10)

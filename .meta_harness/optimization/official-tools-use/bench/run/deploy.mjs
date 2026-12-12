@@ -25,7 +25,9 @@ const VENVS = process.env.OTU_VENVS ?? join(homedir(), '.cache/otu/venvs')
 
 /** 世界有 cleanup，就是 agent 会在工作目录里起服务、服务的端口按种子定：同一个构建在这台机器上一次只能跑一份。 */
 export function exclusiveWorld(world) {
-  return /^def cleanup\(/mu.test(readFileSync(join(TOPIC, 'bench/worlds', world, 'world.py'), 'utf8'))
+  return /^def cleanup\(/mu.test(
+    readFileSync(join(TOPIC, 'bench/worlds', world, 'world.py'), 'utf8'),
+  )
 }
 
 /** 世界在 world.py 里用 AGENT_BIN = [...] 点名给 agent 的命令；没写就没有。 */
