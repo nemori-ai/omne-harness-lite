@@ -675,3 +675,51 @@ describe('a read call, decoded and then sent back, asks for the same read', () =
     )
   })
 })
+
+describe('a read made through the plain function and sent to the native reader', () => {
+  const seconds = fc.integer({ min: 0, max: 7_200_000 }).map(ms => ms / 1000)
+  const pixels = fc.integer({ min: 1, max: 4096 })
+  const made: fc.Arbitrary<Extract<VideoReadCall, { command: 'read' }>> = fc.record({
+    command: fc.constant('read' as const),
+    video: fc.constant(VIDEO),
+    startSeconds: seconds,
+    endSeconds: seconds,
+    modalities: fc.subarray(['frames', 'audio'] as const, { minLength: 1 }),
+    frames: fc.option(
+      fc.record({
+        fps: fc.integer({ min: 1, max: 600 }).map(tenths => tenths / 10),
+        size: fc.option(fc.record({ width: pixels, height: pixels }), { nil: null }),
+        crop: fc.option(
+          fc.record({ x: fc.nat(4096), y: fc.nat(4096), width: pixels, height: pixels }),
+          { nil: null },
+        ),
+      }),
+      { nil: null },
+    ),
+  })
+
+  it('is a native read the interface takes and that decodes to the same call, or else a plain call', () => {
+    fc.assert(
+      fc.property(made, call => {
+        const [sent] = input(encodeWith(answered(call, textBlock('h', WORDS)))).slice(1, 2)
+        if (sent === undefined) throw new Error('no call was sent')
+        if (sent['type'] === 'function_call') {
+          expect(call.modalities.includes('frames') && call.frames === null).toBe(true)
+          expect(sent['arguments']).toBe(writeJsonText(videoReadArguments(call)))
+          return
+        }
+        expect(sent['type']).toBe('video_read_call')
+        if (call.modalities.includes('frames')) expect(sent['frames']).toBeDefined()
+        const run = decode([
+          stream.created,
+          stream.added(0, { type: 'video_read_call', id: sent['id'], call_id: sent['call_id'] }),
+          stream.done(0, sent),
+        ])
+        expect(sealedOf(run)).toMatchObject([
+          { kind: 'tool_call', name: 'Video', arguments: videoReadArguments(call) },
+        ])
+      }),
+      { numRuns: 100 },
+    )
+  })
+})
