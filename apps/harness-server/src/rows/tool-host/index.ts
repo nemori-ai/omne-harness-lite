@@ -69,6 +69,7 @@ export const toolHostConfig = z
           .strictObject({
             resultMaxBytes: positive,
             openMaxBytes: positive,
+            openVideoMaxBytes: positive,
             imageMaxWidth: positive,
             imageMaxHeight: positive,
             imageMaxDecodedBytes: positive,

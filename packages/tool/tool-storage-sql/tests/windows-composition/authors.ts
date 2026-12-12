@@ -121,6 +121,7 @@ export function createAuthors(
     Files: tree({
       resultMaxBytes: maximum,
       openMaxBytes: 1_048_576,
+      openVideoMaxBytes: 1_048_576,
       imageMaxWidth: 4096,
       imageMaxHeight: 4096,
       imageMaxDecodedBytes: 67_108_864,

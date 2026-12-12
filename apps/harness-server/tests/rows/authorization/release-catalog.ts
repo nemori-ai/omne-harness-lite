@@ -15,6 +15,7 @@ const CONSTRUCTION: Readonly<Record<string, unknown>> = {
   Files: {
     resultMaxBytes: 1,
     openMaxBytes: 1,
+    openVideoMaxBytes: 1,
     imageMaxWidth: 1,
     imageMaxHeight: 1,
     imageMaxDecodedBytes: 1,

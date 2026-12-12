@@ -238,9 +238,61 @@ describe('Files open says what the store answered', () => {
   })
 })
 
+describe('Files open hands a video to the store of products, for the model to read', () => {
+  const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(52)])
+
+  it('opens a video by its name: one line of text and one file block the model sees, named after the file', async () => {
+    const { fixture, result } = await opened({ '/cut/final.mp4': MP4 }, '/cut/final.mp4')
+    expect(fixture.puts.map(put => put.mediaType)).toEqual(['video/mp4'])
+    expect(Buffer.from(fixture.puts[0]?.bytes ?? []).equals(MP4)).toBe(true)
+    expect(textOf(result)).toBe(
+      `done Files open path="/cut/final.mp4" media_type=video/mp4 bytes=${MP4.byteLength}|<file>`,
+    )
+    expect(result.content[1]).toEqual({
+      kind: 'file',
+      id: 'Files.open.video',
+      name: 'final.mp4',
+      visibility: { toHuman: true, toModel: true },
+      ref: productOf(fixture.puts[0]!).ref,
+      transcript: null,
+      facts: productOf(fixture.puts[0]!).facts,
+    })
+  })
+
+  it('reads a video up to its own limit, past the limit of the files it reads as pictures', async () => {
+    const { fixture } = await opened({ '/a.webm': MP4 }, '/a.webm', {
+      limits: { openMaxBytes: 10 },
+    })
+    expect(fixture.puts.map(put => put.mediaType)).toEqual(['video/webm'])
+  })
+
+  it('refuses a video over its limit, naming the limit, and stores nothing', async () => {
+    const limit = MP4.byteLength - 1
+    const { fixture, result } = await opened({ '/a.mp4': MP4 }, '/a.mp4', {
+      limits: { openVideoMaxBytes: limit },
+    })
+    expect(fixture.puts).toEqual([])
+    expect(textOf(result)).toBe(
+      `rejected reason=over-budget path="/a.mp4" the video is larger than ${limit} bytes`,
+    )
+  })
+
+  it('says so when the store refuses what it was given, and gives the model nothing to read', async () => {
+    const fixture = filesFixture({ '/a.mov': MP4 })
+    fixture.stored.answer = () =>
+      fail({ kind: 'too-large', reason: 'over the budget of the store' })
+    const author = value(createFilesAuthor(filesConstruction()))
+    const result = (await runRaw(author, 'open', { path: '/a.mov' }, fixture.environment)) as Result
+    expect(textOf(result)).toBe(
+      'rejected reason=too-large path="/a.mov" over the budget of the store',
+    )
+  })
+})
+
 describe('the construction of Files names the limits of open', () => {
   it.each([
     'openMaxBytes',
+    'openVideoMaxBytes',
     'imageMaxWidth',
     'imageMaxHeight',
     'imageMaxDecodedBytes',

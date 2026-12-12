@@ -129,6 +129,7 @@ describe('localServeInputs', () => {
     expect(Object.keys(construction['Files']!)).toEqual([
       'resultMaxBytes',
       'openMaxBytes',
+      'openVideoMaxBytes',
       'imageMaxWidth',
       'imageMaxHeight',
       'imageMaxDecodedBytes',

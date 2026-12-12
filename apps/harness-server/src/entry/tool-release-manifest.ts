@@ -83,6 +83,7 @@ export const RELEASE_TOOLS = Object.freeze([
       'resultMaxBytes',
       'cwd',
       'openMaxBytes',
+      'openVideoMaxBytes',
       'imageMaxWidth',
       'imageMaxHeight',
       'imageMaxDecodedBytes',

@@ -423,6 +423,7 @@ export const LOCAL_IMAGE_BUDGET = Object.freeze({
 })
 export const LOCAL_OPEN_LIMITS = Object.freeze({
   openMaxBytes: 20 * 1024 * 1024,
+  openVideoMaxBytes: 256 * 1024 * 1024,
   ...LOCAL_IMAGE_BUDGET,
 })
 export const LOCAL_SCREEN_LIMITS = Object.freeze({

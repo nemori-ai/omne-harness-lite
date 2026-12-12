@@ -171,6 +171,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
 
 export const OPEN_LIMITS = {
   openMaxBytes: 65_536,
+  openVideoMaxBytes: 131_072,
   imageMaxWidth: 64,
   imageMaxHeight: 64,
   imageMaxDecodedBytes: 64 * 64 * 4,
