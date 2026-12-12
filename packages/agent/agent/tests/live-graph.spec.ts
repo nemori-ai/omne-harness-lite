@@ -37,8 +37,6 @@ import {
   LETS_GO,
   LETS_GO_FROM,
   RESCUE_GUARD_CEIL,
-  WORK_INSTRUCTIONS,
-  WORK_OPTIONS,
 } from '../src/official-loop/prompts.ts'
 
 const kindsOf = (graph: LoopData) => {
@@ -383,8 +381,6 @@ describe('the official live loop: the person says goodbye (C503)', () => {
           launchedTags: '[]',
           failedTags: '[]',
           judgedTag: "''",
-          // The note of the call before is not this call's: the judge of a sentence must not read it.
-          noted: "''",
         })
     }
   })
@@ -401,8 +397,6 @@ type JudgeReply =
       queuedDuring?: readonly Vars[]
     }>
 
-type WorkReply = keyof typeof WORK_OPTIONS | 'refused' | 'failed' | 'blocked'
-
 let cachedLiveGraph: LoopGraph | null = null
 function parsedLiveGraph(): LoopGraph {
   if (cachedLiveGraph !== null) return cachedLiveGraph
@@ -418,7 +412,6 @@ function walkEngine(
   onJudge: (request: Readonly<Record<string, LoopData>>, n: number) => JudgeReply = () => ({
     kind: 'failed',
   }),
-  onWork: (request: Readonly<Record<string, LoopData>>) => WorkReply = () => 'failed',
 ) {
   const parsedLive = parsedLiveGraph()
   const queue: LoopEngineCall[] = []
@@ -431,7 +424,6 @@ function walkEngine(
   const endedAt: number[] = []
   let judges = 0
   const judgeRequests: Readonly<Record<string, LoopData>>[] = []
-  const workRequests: Readonly<Record<string, LoopData>>[] = []
   const messages: string[] = []
 
   for (let guard = 0; queue.length > 0 && guard < 10_000; guard += 1) {
@@ -464,13 +456,6 @@ function walkEngine(
       } else {
         reply = ['taken', { inputs: [], progression: 'continue' }]
       }
-    } else if (kind === 'decide' && call.place.node === 'judge_work') {
-      workRequests.push(call.ask.request)
-      const judged = onWork(call.ask.request)
-      reply =
-        judged === 'failed'
-          ? ['failed', { ok: false, failed: true, text: 'no decisions model' }]
-          : [judged, { ok: true, choice: judged }]
     } else if (kind === 'decide') {
       judgeRequests.push(call.ask.request)
       const judged = onJudge(call.ask.request, judges)
@@ -547,7 +532,7 @@ function walkEngine(
     state = fed.ok.state
     queue.push(...fed.ok.calls)
   }
-  return { vars: state.root.vars, ends, endedAt, judges, judgeRequests, workRequests, messages }
+  return { vars: state.root.vars, ends, endedAt, judges, judgeRequests, messages }
 }
 
 const live = (source: string, event: Vars) => ({ id: 'x', source, live: { call: 'c-1', event } })
@@ -1123,222 +1108,5 @@ describe('recorded calls through the shipped graph engine on fallback (C503)', (
               .at(-1)?.event['startMs'],
           }
     expect(hung).toEqual(hangsUp)
-  })
-})
-
-describe('the official live loop: whether a sentence needs the worker is asked of the sentence', () => {
-  const never = () => ({ kind: 'failed' }) as const
-  const note = (text: string) => ({
-    id: 'in-1',
-    source: 'live.intake',
-    text,
-    media: [],
-    said: { source: 'screen', text, carry: 1 },
-  })
-
-  it('asks a decisions model no graph names, with the sentence, the turns before it and the notes of the call', () => {
-    expect(NODES['judge_work']).toMatchObject({
-      kind: 'decide',
-      name: 'work',
-      options: WORK_OPTIONS,
-    })
-    expect(NODES['judge_work']?.['model']).toBeUndefined()
-    expect(evaluateLoopExpression(String(NODES['judge_work']?.['instructions']), {})).toEqual({
-      ok: WORK_INSTRUCTIONS,
-    })
-    const run = walkEngine(
-      [
-        person('你好', 0, 300),
-        model('你好,有什么事?', 400, 700),
-        note('[screen] Window "Editor": picture 1: screen #1'),
-        person('这个报错是什么意思', 1000, 1400),
-      ],
-      never,
-      () => 'talk_handles',
-    )
-    expect(run.workRequests.map(request => request['state'])).toEqual([
-      { prior_turns: [], caller_latest: '你好', notes: '' },
-      {
-        prior_turns: [
-          { who: 'caller', text: '你好' },
-          { who: 'model', text: '你好,有什么事?' },
-        ],
-        caller_latest: '这个报错是什么意思',
-        notes: '[screen] Window "Editor": picture 1: screen #1',
-      },
-    ])
-    expect(run.messages).toEqual([])
-  })
-
-  it('the turns before include what the call was still saying when the person began to answer it', () => {
-    // The call asks how many are going and the person answers over the end of the question: the question
-    // overlaps the answer, and without it the answer is two words about nothing.
-    const run = walkEngine(
-      [
-        person('帮我找个周末去的地方', 0, 400),
-        model('几个人去?', 500, 1200),
-        person('两个大人', 1000, 1500),
-      ],
-      never,
-      () => 'talk_handles',
-    )
-    expect(run.workRequests.at(-1)?.['state']).toEqual({
-      prior_turns: [
-        { who: 'caller', text: '帮我找个周末去的地方' },
-        { who: 'model', text: '几个人去?' },
-      ],
-      caller_latest: '两个大人',
-      notes: '',
-    })
-  })
-
-  it('is asked only where there is a worker to hand to and no work under way', () => {
-    const exits = [NODES['route']?.exits?.['evaluated']].flat() as readonly {
-      when?: string
-      to?: string
-    }[]
-    const route = exits.find(one => one.to === 'judge_work')
-    const said = {
-      id: 'x',
-      source: 'session.live-trace',
-      live: {
-        call: 'c-1',
-        event: { t: 'transcript', who: 'caller', text: '帮我查', startMs: 0, endMs: 1 },
-      },
-    }
-    const whether = (vars: Readonly<Record<string, LoopData>>) =>
-      evaluateLoopExpression(String(route?.when), {
-        batch: [said],
-        i: 0,
-        call: 'c-1',
-        back: 's-1',
-        deleg: null,
-        ...vars,
-      })
-    expect(whether({})).toEqual({ ok: true })
-    expect(whether({ back: null })).toEqual({ ok: false })
-    expect(whether({ deleg: 'd-1' })).toEqual({ ok: false })
-    expect(whether({ call: 'c-2' })).toEqual({ ok: false })
-  })
-
-  it('a sentence that needs the worker is handed over at once, before the call has said a word about it', () => {
-    const run = walkEngine(
-      [person('帮我查一下明天去杭州的高铁', 0, 400)],
-      never,
-      () => 'needs_worker',
-    )
-    expect(run.messages).toEqual(['said0\n帮我查一下明天去杭州的高铁'])
-    expect([run.vars['deleg'], run.vars['mine'], run.vars['count']]).toEqual(['said0', true, 1])
-  })
-
-  it('a sentence talking handles is handed to nobody, and so is one the judge gave no answer for', () => {
-    for (const answer of ['talk_handles', 'refused', 'failed', 'blocked'] as const) {
-      const run = walkEngine([person('今天真是累死了', 0, 400)], never, () => answer)
-      expect([answer, run.messages, run.vars['deleg']]).toEqual([answer, [], null])
-    }
-  })
-
-  it('is not asked while a delegation is under way: those words ride along with it', () => {
-    const run = walkEngine(
-      [errand('d1'), person('帮我查高铁', 0, 400), person('要靠窗的', 600, 900)],
-      never,
-      () => 'needs_worker',
-    )
-    expect(run.workRequests).toEqual([])
-    expect(run.messages).toEqual(['d1', 'd1\n帮我查高铁', 'd1\n要靠窗的'])
-  })
-
-  it('is asked again once the work is answered: the next sentence starts work of its own', () => {
-    const run = walkEngine(
-      [
-        person('帮我查高铁', 0, 400),
-        {
-          id: 'm-1',
-          source: 'dispatch.message',
-          said: { from: 's-1', text: 'speak said0\n九点零五有一班。' },
-        },
-        person('订吧,靠窗', 2000, 2400),
-      ],
-      never,
-      () => 'needs_worker',
-    )
-    expect(run.workRequests.map(request => (request['state'] as Vars)['caller_latest'])).toEqual([
-      '帮我查高铁',
-      '订吧,靠窗',
-    ])
-    expect(run.messages).toEqual(['said0\n帮我查高铁', 'said1\n订吧,靠窗'])
-  })
-
-  it('work the loop handed over ends when the worker speaks its result, as work the call handed over does', () => {
-    const back = (text: string) => ({
-      id: 'm-1',
-      source: 'dispatch.message',
-      said: { from: 's-1', text },
-    })
-    const asked: string[] = []
-    const judge = (request: Readonly<Record<string, LoopData>>) => {
-      const latest = String((request['state'] as Vars)['caller_latest'])
-      asked.push(latest)
-      return latest === '帮我查高铁' ? 'needs_worker' : 'talk_handles'
-    }
-    const spoken = walkEngine(
-      [
-        person('帮我查高铁', 0, 400),
-        back('speak said0\n九点零五有一班。'),
-        person('好的谢谢', 2000, 2300),
-      ],
-      never,
-      judge,
-    )
-    // Before, the loop's own delegation never ended: every later sentence went to the worker, thanks included.
-    expect(spoken.messages).toEqual(['said0\n帮我查高铁'])
-    expect(spoken.vars['deleg']).toBe(null)
-    expect(asked).toEqual(['帮我查高铁', '好的谢谢'])
-    // Progress is not the result: the work is still under way, and what is said next rides along with it.
-    const working = walkEngine(
-      [
-        person('帮我查高铁', 0, 400),
-        back('context said0\n在查了。'),
-        person('要靠窗的', 2000, 2300),
-      ],
-      never,
-      judge,
-    )
-    expect(working.messages).toEqual(['said0\n帮我查高铁', 'said0\n要靠窗的'])
-    // A result marked for other work ends nothing.
-    const other = walkEngine(
-      [person('帮我查高铁', 0, 400), back('speak said7\n别的事。'), person('要靠窗的', 2000, 2300)],
-      never,
-      judge,
-    )
-    expect(other.vars['deleg']).toBe('said0')
-  })
-
-  it('a goodbye the judge leaves to talking still ends the call', () => {
-    const run = walkEngine(
-      [
-        person('好的,就这样,挂了吧,再见。', 20600, 23000),
-        model('好,再见。', 21600, 22800),
-        letsGo(21600, 22800),
-        closes(20600, 23000),
-      ],
-      never,
-      () => 'talk_handles',
-    )
-    expect([run.ends, run.messages]).toEqual([1, []])
-  })
-
-  it('a goodbye the judge wrongly sends to the worker does not end the call: a missed hang-up, never a wrong one', () => {
-    const run = walkEngine(
-      [
-        person('好的,就这样,挂了吧,再见。', 20600, 23000),
-        model('好,再见。', 21600, 22800),
-        letsGo(21600, 22800),
-        closes(20600, 23000),
-      ],
-      never,
-      () => 'needs_worker',
-    )
-    expect(run.ends).toBe(0)
   })
 })
