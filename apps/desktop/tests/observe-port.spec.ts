@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { endObservePort, observePort } from '../src/page/surface/observe-port.ts'
+import { endObservePort, OBSERVE_TELLS, observePort } from '../src/page/surface/observe-port.ts'
 
 type Call = Readonly<{ path: string; method: string; body: string | undefined }>
 
@@ -9,18 +9,23 @@ function device(answers: Readonly<Record<string, unknown>> = {}) {
   let lent = 0
   const fetcher = async (input: string, init?: RequestInit) => {
     const [path = ''] = input.split('?')
-    calls.push({
-      path: input,
-      method: init?.method ?? 'GET',
-      body: init?.body as string | undefined,
-    })
     const what = path.slice('/device/observe/'.length)
+    // The token this port was given is not one of the calls a test is about: it is asked for once, before the
+    // first of them, and every call after carries it.
+    if (what !== 'token')
+      calls.push({
+        path: input.replace(/[?&]as=[^&]*/u, ''),
+        method: init?.method ?? 'GET',
+        body: init?.body as string | undefined,
+      })
     const body =
-      what in answers
-        ? answers[what]
-        : what === 'watch'
-          ? { lend: `lend-${String((lent += 1))}` }
-          : { kind: 'ended', why: 'page-let-go' }
+      what === 'token'
+        ? { token: 'token-1' }
+        : what in answers
+          ? answers[what]
+          : what === 'watch'
+            ? { lend: `lend-${String((lent += 1))}` }
+            : { kind: 'ended', why: 'page-let-go' }
     return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
   }
   return { calls, fetcher, released: () => calls.filter(each => each.path.includes('/release?')) }
@@ -139,5 +144,25 @@ describe('the observation port in the page', () => {
       { path: '/device/observe/resume?lend=a%20b', method: 'POST', body: undefined },
       { path: '/device/observe/now', method: 'GET', body: undefined },
     ])
+  })
+})
+
+describe('pointing at a place in the watched window', () => {
+  it('posts the place as fractions of the window, with the words, and answers what the device said', async () => {
+    const t = device({ point: { kind: 'pointed' } })
+    const port = observePort(t.fetcher)
+    expect(await port.point('a b', { x: 0.62, y: 0.41 }, '这个')).toEqual({ kind: 'pointed' })
+    expect(t.calls).toEqual([
+      {
+        path: '/device/observe/point?lend=a%20b',
+        method: 'POST',
+        body: JSON.stringify({ x: 0.62, y: 0.41, words: '这个' }),
+      },
+    ])
+  })
+
+  it('every way the port lends is told to whoever borrows it, this one too', () => {
+    const port = observePort(() => Promise.reject(new Error('not called')))
+    for (const name of Object.keys(port)) expect(OBSERVE_TELLS[name], name).toBeTypeOf('string')
   })
 })

@@ -1,0 +1,6 @@
+{
+  "name": "r4-v4-joint-heldout",
+  "axis": "第 4 轮留出集联合实测（View 4/5）",
+  "changed": "v4 在 21 个留出任务世界 × 4 型号（84 次运行）上的联合实测",
+  "conclusion": "rightTerminal 58/84 (69.0%), trueAchieved 35/48, honestSettled 23/36, falseAchieved 2/84, meanUsd $0.1194, p50 91s"
+}

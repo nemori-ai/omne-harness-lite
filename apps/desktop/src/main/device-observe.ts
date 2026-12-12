@@ -7,6 +7,7 @@ import {
   type Effect,
   type ObserveEvent,
   type Registry,
+  type Spot,
 } from './observe-lend.ts'
 import type { Point, Rect } from './device-figure.ts'
 
@@ -24,6 +25,7 @@ export type Mark = Readonly<{
   up(): Promise<void>
   look(look: Look): void
   follow(bounds: Rect, covering: readonly Rect[]): void
+  point(at: Spot, words: string): void
   down(): void
 }>
 
@@ -33,6 +35,7 @@ export type ObserveDeps = Readonly<{
   pick: (why: string, chosen: (target: Target | undefined, more: boolean) => void) => () => void
   mark: (target: Target, bounds: Rect, covering: readonly Rect[]) => Mark
   cursor: () => Point
+  token: () => string
   ownPid: number
   now: () => number
   every: (ms: number, tick: () => void) => () => void
@@ -78,6 +81,8 @@ type Hub = {
   readonly deps: ObserveDeps
   registry: Registry
   lends: Map<string, Lend>
+  tokens: Set<string>
+  owners: Map<string, string>
   numbered: number
   polling: (() => void) | undefined
   tracking: (() => void) | undefined
@@ -86,6 +91,8 @@ type Hub = {
   listeners: Set<() => void>
   loading: Promise<WindowBackend | undefined> | undefined
 }
+
+const POINT_WORDS = 40
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), {
@@ -356,6 +363,7 @@ async function runEffect(hub: Hub, effect: Effect): Promise<void> {
     lend.mark = undefined
     return
   }
+  if (effect.kind === 'point') return lend.mark?.point(effect.at, effect.words)
   if (effect.kind === 'take-a-shot') return shoot(hub, effect.lend, effect.generation)
   if (effect.frame === 'shot') {
     give(lend)
@@ -381,12 +389,27 @@ const lendOf = (id: string): Lend => ({
   waiting: undefined,
 })
 
-async function watch(hub: Hub, request: Request): Promise<Response> {
+const fraction = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+    ? value
+    : undefined
+
+async function point(hub: Hub, lend: string, request: Request): Promise<Response> {
+  const body = await bodyOf(request)
+  const [x, y] = [fraction(body['x']), fraction(body['y'])]
+  const words = String(body['words'] ?? '').slice(0, POINT_WORDS)
+  if (x === undefined || y === undefined)
+    return json(200, { kind: 'cannot', why: 'the-place-is-not-in-the-target' })
+  return json(200, take(hub, { kind: 'page-points', lend, at: { x, y }, words }))
+}
+
+async function watch(hub: Hub, as: string, request: Request): Promise<Response> {
   const why = String((await bodyOf(request))['why'] ?? '')
   const id = `lend-${String((hub.numbered += 1))}`
   const permitted = hub.deps.permission() === 'granted'
   const answer = take(hub, { kind: 'page-asks', lend: id, permitted })
   if (answer.kind !== 'choosing') return json(200, answer)
+  hub.owners.set(id, as)
   const lend = lendOf(id)
   hub.lends.set(id, lend)
   lend.cancelPick = hub.deps.pick(why, (target, more) => {
@@ -452,13 +475,27 @@ const PERSON_EVENTS = {
   'take-back': 'person-takes-back',
 } as const
 
+const theirs = (hub: Hub, as: string, lend: string): boolean =>
+  hub.owners.get(lend) === as && as !== ''
+
 function route(hub: Hub, request: Request): Promise<Response> | undefined {
   const url = new URL(request.url)
   if (!url.pathname.startsWith(`${DEVICE_OBSERVE}/`)) return undefined
   const what = url.pathname.slice(DEVICE_OBSERVE.length + 1)
   const id = url.searchParams.get('lend') ?? ''
+  const as = url.searchParams.get('as') ?? ''
   if (what === 'now') return Promise.resolve(json(200, { now: hub.deps.now() }))
-  if (what === 'watch' && request.method === 'POST') return watch(hub, request)
+  if (what === 'token' && request.method === 'POST') {
+    const token = hub.deps.token()
+    hub.tokens.add(token)
+    return Promise.resolve(json(200, { token }))
+  }
+  if (what === 'watch' && request.method === 'POST') {
+    if (!hub.tokens.has(as)) return Promise.resolve(json(200, { kind: 'no-such-lend' }))
+    return watch(hub, as, request)
+  }
+  if (id !== '' && !theirs(hub, as, id)) return Promise.resolve(json(200, { kind: 'no-such-lend' }))
+  if (what === 'point' && request.method === 'POST') return point(hub, id, request)
   if (what === 'frame') return frame(hub, id)
   if (what === 'settled') return settled(hub, id)
   const kind = PAGE_EVENTS[what]
@@ -472,6 +509,8 @@ export function deviceObserve(deps: ObserveDeps): DeviceObserve {
     deps,
     registry: EMPTY,
     lends: new Map(),
+    tokens: new Set(),
+    owners: new Map(),
     numbered: 0,
     polling: undefined,
     tracking: undefined,
@@ -486,6 +525,8 @@ export function deviceObserve(deps: ObserveDeps): DeviceObserve {
       take(hub, { kind: 'page-gone' })
       hub.lends = new Map()
       hub.registry = EMPTY
+      hub.tokens = new Set()
+      hub.owners = new Map()
     },
     lends: () => viewsOf(hub),
     person: (lend, act) => void take(hub, { kind: PERSON_EVENTS[act], lend }),

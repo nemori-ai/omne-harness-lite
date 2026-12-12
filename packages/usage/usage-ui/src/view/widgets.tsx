@@ -146,6 +146,21 @@ function efficiencyOf(total: QueryResult['total']): string | null {
 
 const withDetail = (detail: string | null) => (detail === null ? {} : { detail })
 
+function warmthFigures(total: QueryResult['total']): readonly Figure[] {
+  const kept = total.keepAlive
+  if (kept === undefined || kept.units === 0) return []
+  const spent = kept.cost.filter(sum => sum.known !== '0')
+  const read = `读回 ${formatNumber(Number(kept.read), { compact: true })} token`
+  const cost = spent.map(sum => formatAmount(sum.known, sum.unit)).join(' + ')
+  return [
+    {
+      label: '缓存保温',
+      value: formatNumber(kept.units),
+      detail: cost === '' ? read : `${read}，${cost}`,
+    },
+  ]
+}
+
 function figuresOf(result: QueryResult): readonly Figure[] {
   const model = result.groups.find(cell => cell.key[0] === 'model')?.measures
   const { tokens, rates, duration, cost } = result.total
@@ -172,6 +187,7 @@ function figuresOf(result: QueryResult): readonly Figure[] {
       value: rates.cacheHit.kind === 'known' ? formatPercent(Number(rates.cacheHit.value)) : null,
       ...withDetail(efficiencyOf(result.total)),
     },
+    ...warmthFigures(result.total),
     {
       label: '首字延迟（中位）',
       value:

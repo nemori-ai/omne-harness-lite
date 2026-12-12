@@ -55,6 +55,7 @@ export function dispatchFactOf(call: CallDocument, dispatch: DispatchDocument): 
     connectRetries: record.connectRetries?.length ?? 0,
     account: record.account,
     ...(record.cache === undefined ? {} : { cache: record.cache }),
+    ...(record.keepAlive === undefined ? {} : { keepAlive: record.keepAlive }),
     costLookup: costLookupOf(record),
     ...effortField(call.request),
   })

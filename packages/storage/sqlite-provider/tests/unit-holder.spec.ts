@@ -4,7 +4,7 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { DomainRef, StorageControl } from '@omne-harness/sql-contract'
+import type { DomainRef, StandDomain, StorageControl } from '@omne-harness/sql-contract'
 import { StorageHostService, type StorageService } from '@omne-harness/sql-contract/cordis'
 import { SqliteStorageServicePlugin, unitPeersOf, workerSlotsOf } from '../src/cordis.ts'
 import { noticesOf } from '../src/notices.ts'
@@ -60,7 +60,7 @@ afterEach(async () => {
 
 const portOf = (holder: string): string => join(workspace.root, `u-${holder}.sock`)
 
-async function worker(holder: string, workerLimit?: number): Promise<StorageService> {
+async function worker(holder: string, workerLimit?: number, port = true): Promise<StorageService> {
   class Host extends StorageHostService {
     readonly materials = built.catalog
     readonly closeLeases = leases
@@ -75,7 +75,7 @@ async function worker(holder: string, workerLimit?: number): Promise<StorageServ
     socket,
     holder,
     local: { ...defaultConfig(workspace.storageRoot), writeSetLingerMs: 60_000 },
-    unitPort: { prefix: join(workspace.root, 'u-'), suffix: '.sock' },
+    ...(port ? { unitPort: { prefix: join(workspace.root, 'u-'), suffix: '.sock' } } : {}),
     ...(workerLimit === undefined ? {} : { workerLimit }),
   })
   return ctx.get('storage') as StorageService
@@ -126,6 +126,12 @@ describe('the storage plugin of a worker that holds units', () => {
     expect(unitPeersOf(shared.storage)).toBeUndefined()
   })
 
+  it('holds its units without a port of its own when it is given none: it has no peers to ask', async () => {
+    const alone = await worker('w3', undefined, false)
+    expect(unitPeersOf(alone)).toBeUndefined()
+    expect(alone.hold).toBeDefined()
+  })
+
   it('hands the Worker slots of the storage it keeps to the plugins of its tree, starting at the limit it was given', async () => {
     const most = defaultConfig(workspace.storageRoot).maxWorkers
     expect(workerSlotsOf(await worker('w1'))?.state()).toEqual({ limit: most, used: 0, waiting: 0 })
@@ -154,6 +160,15 @@ describe('the storage plugin of a worker that holds units', () => {
     const b = await worker('w2')
     expect(await b.hold?.(unit)).toEqual({ kind: 'held', epoch: 1, owner: 'w1' })
     expect(b.holding?.(unit)).toBeUndefined()
+  })
+
+  it('stands on a domain the storage service keeps, through the storage service of the tree', async () => {
+    const a = await worker('w1')
+    const b = await worker('w2')
+    const kept = { scope: unit.scope, transactionDomain: 'unit/tenant' }
+    const standOf = (storage: object) => (storage as { stand?: StandDomain }).stand
+    expect(await standOf(a)?.(kept)).toMatchObject({ kind: 'opened', epoch: 1 })
+    expect(await standOf(b)?.(kept)).toMatchObject({ kind: 'held', epoch: 1, owner: 'w1' })
   })
 
   it('hears through the storage of its tree its own commit of a unit it holds', async () => {

@@ -174,8 +174,17 @@ describe('a system command does its own operation after it is written into the s
     expect(done.methods).toContain('reloadSession')
   })
 
+  it('/compact asks the session to compact, as the person who said it', async () => {
+    const done = await command('compact', '', { operation: 'compact-session', fields: {} })
+    expect(done.answer).toMatchObject({
+      outcome: 'succeeded',
+      body: { operation: { name: 'compact', outcome: 'succeeded' } },
+    })
+    expect(done.methods).toContain('compactSession')
+  })
+
   it('an operation the release does not do is refused by its name', async () => {
-    const { answer } = await command('compact', '', { operation: 'compact-session', fields: {} })
-    expect(answer).toEqual(refused('compact: unsupported: compact-session'))
+    const { answer } = await command('tidy', '', { operation: 'tidy-session', fields: {} })
+    expect(answer).toEqual(refused('tidy: unsupported: tidy-session'))
   })
 })

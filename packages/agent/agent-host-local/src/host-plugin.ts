@@ -44,6 +44,7 @@ import { modelRuntimeKey } from '@omne-harness/model-cordis-contract/cordis'
 import { createHaltLedger, DEFAULT_HALT_LIMIT, HALT_LEDGER_EXECUTIONS } from './halt-ledger.ts'
 import { agentHostConfig, type AgentHostConfig } from './host-config.ts'
 import type { HostSupplied } from './host-statics.ts'
+import { stageWarmth } from './stage-ports.ts'
 import {
   createHost,
   type AgentHostStopInput,
@@ -290,6 +291,7 @@ export function createAgentHostPlugin(
           selection: ctx.agentModelSelection,
           handoff: ctx.agentMessageHandoff,
           clock: ctx.agentClock,
+          ...stageWarmth(ctx),
           loops: {
             journal: ctx.agentLoopJournal,
             selection: ctx.agentLoopSelection,

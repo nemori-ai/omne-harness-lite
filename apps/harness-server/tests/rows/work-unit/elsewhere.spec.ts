@@ -1,0 +1,124 @@
+// The change feeds the access rows hand their observations: a write of this process, and a commit another process made
+// in the tenant, both tell an observer 'may have changed'.
+import { Context } from '@deepseek-ai/cordis'
+import { canvasChangesKey } from '@omne-harness/canvas-cordis-contract/cordis'
+import { drbChangesKey } from '@omne-harness/drb-cordis-contract/cordis'
+import { notificationChangesKey } from '@omne-harness/notification-cordis-contract/cordis'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import { describe, expect, it } from 'vitest'
+import { canvasChangesOf } from '../../../src/rows/canvas-access/index.ts'
+import { mcpStatusOf } from '../../../src/rows/mcp-access/index.ts'
+import { drbChangesOf } from '../../../src/rows/drb-access/index.ts'
+import { notificationChangesOf } from '../../../src/rows/notification-access/index.ts'
+import { tenantUnitsKey } from '../../../src/rows/work-unit/units.ts'
+import { fixtureTenant } from '../../entry/support.ts'
+
+const encoded = tenantCodec.encode(fixtureTenant('a'))
+if (!encoded.ok) throw new Error('fixture tenant')
+const TENANT_TEXT = encoded.value
+const A = JSON.stringify({ organization: 'org_a', account: 'acc_a' })
+const B = JSON.stringify({ organization: 'org_b', account: 'acc_b' })
+
+type Told = (tenant: string) => void
+
+/** A tree with one change feed of its own and, unless `alone`, tenant units that tell of other processes' commits. */
+function tree(key: string, feed: object, alone = false) {
+  const ctx = new Context()
+  const elsewhere = new Set<Told>()
+  ctx.provide(key)
+  ctx.set(key, feed as never)
+  if (!alone) {
+    ctx.provide(tenantUnitsKey)
+    ctx.set(tenantUnitsKey, {
+      elsewhere: (told: Told) => {
+        elsewhere.add(told)
+        return () => void elsewhere.delete(told)
+      },
+    } as never)
+  }
+  return {
+    ctx,
+    committedElsewhere: (tenant: string) => elsewhere.forEach(told => told(tenant)),
+    elsewhere,
+  }
+}
+
+/** A feed of one listener at a time, and whether it was ended. */
+function ownFeed<L>() {
+  const state: { listener: L | undefined; ended: boolean } = { listener: undefined, ended: false }
+  const subscribe = (...args: unknown[]) => {
+    state.listener = args[args.length - 1] as L
+    return () => void (state.ended = true)
+  }
+  return { state, subscribe }
+}
+
+describe('the change feeds of the access rows', () => {
+  it('tell an observer of canvases of a write here and of a commit of its tenant elsewhere, of no other tenant', () => {
+    const own = ownFeed<{ changed(): void }>()
+    const t = tree(canvasChangesKey, { subscribe: own.subscribe })
+    const heard: string[] = []
+    const stop = canvasChangesOf(t.ctx)?.subscribe(A as never, {
+      changed: () => heard.push('changed'),
+      closed: () => heard.push('closed'),
+    })
+    own.state.listener?.changed()
+    t.committedElsewhere(B)
+    t.committedElsewhere(A)
+    expect(heard).toEqual(['changed', 'changed'])
+    stop?.()
+    expect([own.state.ended, t.elsewhere.size]).toEqual([true, 0])
+  })
+
+  it('tell an observer of DRBs the tenant another process committed in', () => {
+    const own = ownFeed<(tenant: string) => void>()
+    const t = tree(drbChangesKey, { subscribe: own.subscribe })
+    const heard: string[] = []
+    const stop = drbChangesOf(t.ctx)?.subscribe(tenant => heard.push(tenant))
+    own.state.listener?.(B)
+    t.committedElsewhere(A)
+    expect(heard).toEqual([B, A])
+    stop?.()
+    expect([own.state.ended, t.elsewhere.size]).toEqual([true, 0])
+  })
+
+  it('tell an observer of notifications that the inbox of the tenant another process delivered to may have changed', () => {
+    const own = ownFeed<{ changed(change: unknown): void }>()
+    const t = tree(notificationChangesKey, { subscribe: own.subscribe })
+    const heard: unknown[] = []
+    notificationChangesOf(t.ctx)?.subscribe({
+      changed: change => heard.push(change),
+      closed: () => heard.push('closed'),
+    })
+    own.state.listener?.changed({ kind: 'catalog' })
+    t.committedElsewhere(A)
+    expect(heard).toEqual([{ kind: 'catalog' }, { kind: 'inbox', tenant: A }])
+  })
+
+  it('tell an observer of MCP endpoints that the endpoints and the events of the tenant may have changed', () => {
+    const own = ownFeed<{ changed(tenant: unknown, about: string): void }>()
+    const t = tree('unused', {})
+    const status = mcpStatusOf(
+      { inspect: async () => undefined as never, subscribe: own.subscribe },
+      t.ctx,
+    )
+    const heard: unknown[] = []
+    status.subscribe({
+      changed: (tenant, about) => heard.push([tenant, about]),
+      closed: () => undefined,
+    })
+    t.committedElsewhere('not a tenant')
+    t.committedElsewhere(TENANT_TEXT)
+    expect(heard.map(each => (each as unknown[])[1])).toEqual(['endpoints', 'events'])
+  })
+
+  it('pass only their own writes in a tree without tenant units, and nothing while the feed is absent', () => {
+    const own = ownFeed<(tenant: string) => void>()
+    const t = tree(drbChangesKey, { subscribe: own.subscribe }, true)
+    const heard: string[] = []
+    drbChangesOf(t.ctx)?.subscribe(tenant => heard.push(tenant))
+    own.state.listener?.(A)
+    expect(heard).toEqual([A])
+    expect(canvasChangesOf(new Context())).toBeUndefined()
+  })
+})

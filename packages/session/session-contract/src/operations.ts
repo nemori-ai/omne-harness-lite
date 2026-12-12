@@ -30,6 +30,7 @@ export type SessionOperationElements =
       request: string
     }>
   | Readonly<{ kind: 'startRun'; session: SessionId; first: InputId; predecessor: RunId | null }>
+  | Readonly<{ kind: 'compaction-start'; session: SessionId; request: SessionOperationId }>
   /** A run that waits for an adoption: the same reason for the same first input is one note. */
   | Readonly<{ kind: 'adoption-note'; session: SessionId; first: InputId; reason: string }>
   | Readonly<{

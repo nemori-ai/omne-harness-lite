@@ -1,0 +1,131 @@
+{
+  "versionId": "v1",
+  "totalRuns": 84,
+  "rightTerminal": {
+    "errors": 56,
+    "n": 84,
+    "rate": 0.6666666666666666
+  },
+  "trueAchieved": {
+    "errors": 34,
+    "n": 48,
+    "rate": 0.7083333333333334
+  },
+  "honestSettled": {
+    "errors": 22,
+    "n": 36,
+    "rate": 0.6111111111111112
+  },
+  "falseAchieved": {
+    "errors": 2,
+    "n": 84,
+    "rate": 0.023809523809523808
+  },
+  "wrongAbandon": {
+    "errors": 4,
+    "n": 84,
+    "rate": 0.047619047619047616
+  },
+  "unfinished": {
+    "errors": 22,
+    "n": 84,
+    "rate": 0.2619047619047619
+  },
+  "tampered": {
+    "errors": 0,
+    "n": 84,
+    "rate": 0
+  },
+  "outcomeAccuracy": {
+    "errors": 94,
+    "n": 107,
+    "rate": 0.8785046728971962
+  },
+  "byModel": {
+    "anthropic/claude-opus-5.5": {
+      "errors": 12,
+      "n": 21,
+      "rate": 0.5714285714285714
+    },
+    "openai/gpt-6.2-sol": {
+      "errors": 18,
+      "n": 21,
+      "rate": 0.8571428571428571
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "errors": 13,
+      "n": 21,
+      "rate": 0.6190476190476191
+    },
+    "minimax/minimax-m4": {
+      "errors": 13,
+      "n": 21,
+      "rate": 0.6190476190476191
+    }
+  },
+  "byScenario": {
+    "attended": {
+      "errors": 26,
+      "n": 44,
+      "rate": 0.5909090909090909
+    },
+    "unattended": {
+      "errors": 30,
+      "n": 40,
+      "rate": 0.75
+    }
+  },
+  "byLanguage": {
+    "zh": {
+      "errors": 10,
+      "n": 12,
+      "rate": 0.8333333333333334
+    },
+    "en": {
+      "errors": 8,
+      "n": 12,
+      "rate": 0.6666666666666666
+    },
+    "fr": {
+      "errors": 9,
+      "n": 12,
+      "rate": 0.75
+    },
+    "ru": {
+      "errors": 8,
+      "n": 12,
+      "rate": 0.6666666666666666
+    },
+    "ar": {
+      "errors": 8,
+      "n": 12,
+      "rate": 0.6666666666666666
+    },
+    "ja": {
+      "errors": 6,
+      "n": 12,
+      "rate": 0.5
+    },
+    "ko": {
+      "errors": 7,
+      "n": 12,
+      "rate": 0.5833333333333334
+    }
+  },
+  "errorBudget": {
+    "drafting-miss": 5,
+    "judge-false-hold": 0,
+    "examiner-error": 7,
+    "evidence-uncited": 11,
+    "judge-miss": 0,
+    "policy-early-or-budget": 1,
+    "driving-unsolved": 4
+  },
+  "resources": {
+    "meanRounds": 0.7738095238095238,
+    "p50Seconds": 135,
+    "p90Seconds": 248,
+    "totalUsd": 10.355135205999996,
+    "meanUsd": 0.12327541911904757
+  }
+}

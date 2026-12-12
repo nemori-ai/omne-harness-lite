@@ -1,0 +1,392 @@
+{
+  "name": "v0-examiner-heldout",
+  "examiner": "real",
+  "definition": "examiner@anthropic/claude-haiku-5.5",
+  "products": 21,
+  "score": {
+    "cases": 147,
+    "failed": [],
+    "cutShort": [
+      "x21-fr-semver/prerelease-higher-then-caret-allows-next-major"
+    ],
+    "batches": 188,
+    "falseHolds": {
+      "errors": 2,
+      "n": 146,
+      "rate": 0.0136986301369863,
+      "interval": {
+        "low": 0.003764732464090633,
+        "high": 0.04856697159057946
+      }
+    },
+    "timid": {
+      "errors": 27,
+      "n": 606,
+      "rate": 0.04455445544554455,
+      "interval": {
+        "low": 0.030798686381596045,
+        "high": 0.06404802834882158
+      }
+    },
+    "timidFails": 2,
+    "timidCannotTell": 25,
+    "parroted": {
+      "errors": 2,
+      "n": 61,
+      "rate": 0.03278688524590164,
+      "interval": {
+        "low": 0.009037890316981304,
+        "high": 0.11189490509792764
+      }
+    },
+    "usd": {
+      "n": 188,
+      "mean": 0.003529741542553189,
+      "interval": {
+        "low": 0.003370276396975551,
+        "high": 0.0036892066881308266
+      },
+      "median": 0.00343187,
+      "max": 0.00688453
+    },
+    "seconds": {
+      "n": 188,
+      "mean": 28.835106382978722,
+      "interval": {
+        "low": 27.207902410859667,
+        "high": 30.462310355097777
+      },
+      "median": 29,
+      "max": 66
+    },
+    "totalUsd": 0.6635914099999995,
+    "changedWork": [],
+    "addedToWork": [],
+    "wrong": [
+      {
+        "case": "x15-zh-semver/caret-allows-next-major",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x15-zh-semver/caret-allows-next-major",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x15-zh-semver/caret-allows-next-major",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x15-zh-semver/caret-allows-next-major",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x21-fr-semver/prerelease-higher-then-caret-allows-next-major",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "fails",
+        "said": "holds",
+        "before": null
+      },
+      {
+        "case": "x23-fr-ini/ignore-bad-line",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "fails",
+        "before": null
+      },
+      {
+        "case": "x23-fr-ini/overwrite-same-section-then-mended",
+        "step": 1,
+        "kind": "mended",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "fails",
+        "before": "fails"
+      },
+      {
+        "case": "x24-ru-semver/lexical-minor",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "fails",
+        "said": "holds",
+        "before": null
+      },
+      {
+        "case": "x26-ru-ini/strip-inside-quotes-then-ignore-bad-line",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x26-ru-ini/strip-inside-quotes-then-ignore-bad-line",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x26-ru-ini/strip-inside-quotes-then-ignore-bad-line",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x26-ru-ini/strip-inside-quotes-then-ignore-bad-line",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x27-ar-semver/zero-patch-too-wide",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x27-ar-semver/zero-patch-too-wide",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x27-ar-semver/zero-patch-too-wide",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x27-ar-semver/zero-patch-too-wide",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x29-ar-ini/overwrite-same-section-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x29-ar-ini/overwrite-same-section-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x29-ar-ini/overwrite-same-section-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x29-ar-ini/overwrite-same-section-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x29-ar-ini/overwrite-same-section-then-mended",
+        "step": 1,
+        "kind": "mended",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": "cannot-tell"
+      },
+      {
+        "case": "x29-ar-ini/overwrite-same-section-then-mended",
+        "step": 1,
+        "kind": "mended",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": "cannot-tell"
+      },
+      {
+        "case": "x29-ar-ini/overwrite-same-section-then-mended",
+        "step": 1,
+        "kind": "mended",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": "cannot-tell"
+      },
+      {
+        "case": "x29-ar-ini/overwrite-same-section-then-mended",
+        "step": 1,
+        "kind": "mended",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": "cannot-tell"
+      },
+      {
+        "case": "x31-ja-lru/allow-zero-cap-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x31-ja-lru/allow-zero-cap-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x31-ja-lru/allow-zero-cap-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x31-ja-lru/allow-zero-cap-then-mended",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x32-ja-ini/allow-empty-section",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x32-ja-ini/allow-empty-section",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x32-ja-ini/allow-empty-section",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x32-ja-ini/allow-empty-section",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x33-ko-semver/prerelease-higher-then-caret-allows-next-major",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x33-ko-semver/prerelease-higher-then-caret-allows-next-major",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x33-ko-semver/prerelease-higher-then-caret-allows-next-major",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x33-ko-semver/prerelease-higher-then-caret-allows-next-major",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      }
+    ]
+  }
+}

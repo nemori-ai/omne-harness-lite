@@ -48,10 +48,12 @@ configs:
     path:
     - multilang/m10tune.jsonl.gz
     - multilang/m10tune-r03.jsonl.gz
+    - multilang/m10tune-r05.jsonl.gz
+    - multilang/m10fresh.jsonl.gz
   - split: holdout
     path: multilang/m10hold.jsonl.gz
   - split: fresh
-    path: multilang/m10fresh.jsonl.gz
+    path: multilang/m10fresh2.jsonl.gz
 - config_name: multilang-items
   data_files:
   - split: tuning
@@ -72,6 +74,22 @@ configs:
   data_files:
   - split: tuning
     path: side/compact-guards.jsonl.gz
+- config_name: side-r04-calibrated-triggers
+  data_files:
+  - split: tuning
+    path: side/r04-calibrated-triggers.jsonl.gz
+- config_name: side-r06-phase-tracker
+  data_files:
+  - split: tuning
+    path: side/r06-phase-tracker.jsonl.gz
+- config_name: side-r07-exchange-judge
+  data_files:
+  - split: tuning
+    path: side/r07-exchange-judge.jsonl.gz
+- config_name: side-r08-exchange-judge
+  data_files:
+  - split: tuning
+    path: side/r08-exchange-judge.jsonl.gz
 ---
 
 # live 挂断：数据说明书
@@ -94,28 +112,31 @@ configs:
 | mtdone | tuning | 多轮对抗 | 9 | 6 | zh 6 / en 3 | human 9 | 新（`front-close.txt`） |
 | m10tune | tuning | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
 | m10tune_r03 | tuning | 第三轮交代放宽同源音频对照 | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 放宽版（`front-close-r03.txt`，否证归档） |
-| m10hold | holdout | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
-| m10fresh | fresh | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
-| 合计（主测评集 / 含对照） | | | 655 / 715 | 462 / 492 | 十语种全覆盖 | human 595 / external_agent 60（主集） | 旧 434，新 221，对照 60 |
+| m10tune_r05 | tuning | 第五轮子话题负约束配整通道别同剧本对照 | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 子话题守卫版（`front-close-r05.txt`，否证归档） |
+| m10hold | holdout（5/5 次预算已在第八轮用满） | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
+| m10fresh | tuning（首程只读 1/1 后降级） | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
+| m10fresh2 | fresh（第二批分布外只读 1/1） | 十语种非平行分布外 1..4 轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
+| 合计（主测评集 / 含对照） | | | 715 / 835 | 492 / 552 | 十语种全覆盖 | human 635 / external_agent 80（主集） | 旧 434，新 281，对照 120 |
 
-开发重叠：535 通主调优集（加 60 通第三轮配对对照）100% 参与调优；60 通留出集 `m10hold` 独立家族累计查看 4/5 次；60 通新鲜集 `m10fresh` 独立家族在提交 `6ee50dacf3` 与卡 [#2222 评论 7582098998](https://github.com/nemori-ai/omne-harness-lite/issues/2222#issuecomment-7582098998) 预先登记之后才录制，只读 1 次（开发重叠 0%）。
+开发重叠：原 535 通主调优集加首程终验已读过 1 次并按协议降入调优池的 60 通 `m10fresh`，共 595 通主调优池（加第三轮与第五轮各 60 通配对对照）参与第 4 至第 8 轮调优；60 通留出集 `m10hold` 独立家族在第 8 轮收口前完成第 5/5 次核验，留出预算已满 5/5 次，后续不得再作为留出集使用；60 通非平行分布外新鲜集 `m10fresh2`（种子 `20261212`，60 个独立家族与 60 个不重复领域，`1..4` 轮可变长度）在锁定 `shipped-r08-ablated` 并完成预先登记后一次性录制并只读 1 次拆封终验，开发重叠为 0%。
 
 ## 十语种与家族隔离切法
 
 - **十种语音语言**：中文（`zh`）、英语（`en`，专门补入复杂单句与多轮对抗以打破旧 `en/single` 饱和格）、法语（`fr`）、俄语（`ru`）、阿拉伯语（`ar`）、日语（`ja`）、韩语（`ko`）、粤语（`yue`，地道粤语口语，非普通话转繁体）、马来语（`ms`）、新加坡口音英语（`en-SG`，含地道 Singlish 句末语气词与韵律提示）。
 - **家族隔离**：18 个模板家族（`fam-01` 至 `fam-18`）覆盖六类会话现象（复杂单句主动收尾、模型提议后极简应答收尾、分步假预收尾继续提问、守门题陷阱、外部语音 agent 办结收尾、外部语音 agent 查单保持在线），以种子 `20261210` 按现象分层随机分入 `tuning`、`holdout`、`fresh`，每个切片各占 6 个家族（60 通），跨切片零家族重叠、与旧 2,384 句零文本重叠。
 - **人声与噪声**：旧 475 通由 macOS 系统合成（中文 5 人声、英文 4 人声，80 通加背景噪声）；十语种新集由 `gpt-4o-mini-tts-2025-12-15` 直接合成 24 kHz 16-bit 单声道 PCM，每种语言覆盖 9 个不同人声（每个切片内每语种 6 个人声，均满足 `>= 3` 个人声的要求），每切片 40 通安静、20 通加确定性背景噪声。
-- **留出预算**：`m10hold` 最多查看 5 次，每次查看在台账中记一行编号。
+- **留出预算**：`m10hold` 最多查看 5 次，每次查看在台账中记一行编号；第 8 轮完成第 5/5 次单次核验后预算已满，后续轮次若继续优化须按协议另建新的留出集。
+- **第二批非平行分布外新鲜集 `m10fresh2`**：60 个独立家族（`fresh2-01` 至 `fresh2-60`）对应 60 个不重复领域（零跨语种平行翻译复刻），覆盖十语种各 6 通（6 个不同人声、4 通安静 + 2 通噪声，共 40 通 `human` + 20 通 `external_agent`，30 通该挂 + 30 通保持在线）与 `1..4` 轮可变长度（1 轮 10 通、2 轮 20 通、3 轮 20 通、4 轮 10 通），与既有 2,837 句零归一化重叠。
 
 ## 多模型测验组与难度等级
 
-难度不由造数据的人主观指定，由五个跨代际与尺寸的带版本模型组成的测验组 `panel-v1-2026-12-10`（`gpt-6-luna`、`gpt-5.4-nano-2026-03-17`、`gpt-4.1-mini-2025-04-14`、`gpt-5.4-mini-2026-03-17`、`gpt-6.1-sol`）在每通录音的转写片段上独立测验后定级。锚点规则下的初始分级存于 [difficulty.json](difficulty.json)，采纳双序收尾自动机后重测的分级存于 [difficulty-adopted.json](difficulty-adopted.json)：
+难度不由造数据的人主观指定，由五个跨代际与尺寸的带版本模型组成的测验组 `panel-v1-2026-12-10`（`gpt-6-luna`、`gpt-5.4-nano-2026-03-17`、`gpt-4.1-mini-2025-04-14`、`gpt-5.4-mini-2026-03-17`、`gpt-6.1-sol`）在每通录音的转写片段上独立测验后定级。锚点规则下的初始分级存于 [difficulty.json](difficulty.json)（715 通主集），首程采纳双序收尾自动机（655 通）后重测的分级存于 [difficulty-adopted.json](difficulty-adopted.json)，第 8 轮采纳节俭混合状态机 `shipped-r08-ablated`（715 通主集）后重测的分级存于 [difficulty-adopted-v3.json](difficulty-adopted-v3.json)：
 
-- **`L1`（易）**：做错比例 `< 1/3`（0 至 1 个模型做错），655 通主集中锚点下为 490 通，采纳新策略重测后升至 **529 通**；
-- **`L2`（中）**：`1/3 <= 做错比例 < 2/3`（2 至 3 个模型做错），锚点下为 100 通，重测后降至 **80 通**；
-- **`L3`（难）**：`做错比例 >= 2/3`（4 至 5 个模型做错），锚点下为 65 通，重测后降至 **46 通**（减少 29.2%，表明原有 19 通 `L3` 难题被新策略解决，下一程需继续造新的 `L3` 多轮对抗题）。
+- **`L1`（易）**：做错比例 `< 1/3`（0 至 1 个模型做错），655 通主集中锚点下为 490 通、`shipped-v2` 重测为 529 通；补入 60 通 `m10fresh2` 后的 715 通主集中锚点下为 546 通，采纳 `shipped-r08-ablated` 重测后升至 **581 通**（其中 `m10fresh2` 60 通由 `56` 升至 `59` 通）；
+- **`L2`（中）**：`1/3 <= 做错比例 < 2/3`（2 至 3 个模型做错），655 通主集中锚点下为 100 通、`shipped-v2` 重测为 80 通；715 通主集中锚点下为 104 通，采纳 `shipped-r08-ablated` 重测后降至 **95 通**（其中 `m10fresh2` 60 通由 `4` 降至 `1` 通）；
+- **`L3`（难）**：`做错比例 >= 2/3`（4 至 5 个模型做错），655 通主集中锚点下为 65 通、`shipped-v2` 重测为 46 通；715 通主集中锚点下仍为 65 通（`m10fresh2` 60 通 `L3` 为 `0` 通），采纳 `shipped-r08-ablated` 重测后进一步降至 **39 通**（较锚点下降 40.0%，下一程需专门针对模型含蓄回应与长停顿场景造新的 `L3` 对抗题）。
 
-**全错条目核查**：锚点下 5 个模型全错的 39 通（重测后降为 34 通）已逐通人工复核脚本标注与录下的转写（清单在 `difficulty.json` 的 `allWrongAudit`）。39 通标注均正确无误，留归 `L3`。
+**全错条目核查**：715 通主集中锚点下 5 个模型全错共 39 通（`m10fresh2` 60 通零全错；`shipped-v2` 重测降为 34 通，`shipped-r08-ablated` 重测进一步降为 **28 通**）已逐通人工复核脚本标注与录下的转写（清单在 `difficulty.json` 与 `difficulty-adopted-v3.json` 的 `allWrongAudit`）。标注均正确无误，留归 `L3`。
 
 ## 旁路重问的答复层
 
@@ -125,6 +146,10 @@ configs:
 | `side/model-offers-close.jsonl.gz` | 3905 | 旧单句通话模型侧 `offers_close` 与来电侧 `done`、`pending`、`aside` |
 | `side/model-lets-go.jsonl.gz` | 2522 | 旧单句通话模型侧 `goes_on` 与 `lets_go` |
 | `side/compact-guards.jsonl.gz` | 6221 | 第二轮假说（合并析取守门题 `guard_open`、`guard_noncall` 与带前文模型题）在 595 通全部片段上重问真实 `gpt-6-luna` 的答复与 `inputTokens` |
+| `side/r04-calibrated-triggers.jsonl.gz` | 6637 | 第四轮假说（`keep` 并入 `later` 后的 6 道来电题与带前文序列收尾第三轮的 1 道模型题 `lets_go`）在 655 通主集全部切分与截断片段上重问真实 `gpt-6-luna` 的答复与 `inputTokens` |
+| `side/r06-phase-tracker.jsonl.gz` | 4408 | 第六轮假说（助手每轮发言落定后以结构化 `input_json` 调 `decide` 节点问单道四选一阶段题 `phase`）在 655 通主集全部模型切分与截断片段上请求真实 `gpt-6-luna` 的选项概率分布、时延与 `inputTokens` |
+| `side/r07-exchange-judge.jsonl.gz` | 1859 | 第七轮假说（来电静默窗口内并发调用结构化 `input_json` 的 `decide` 节点，同请求询问三选一收尾交换题 `exchange` 与二元挂断题 `hang_now`）在 655 通主集 `full` 与 `cuts` 全部 `1,859` 个候选 `(来电末句, 助手重叠或后续回复前缀)` 对上请求真实 `gpt-6-luna` 的概率分布、时延与 `inputTokens` |
+| `side/r08-exchange-judge.jsonl.gz` | 3519 | 第八轮与收口终验旁路层：包含 655 通原主集无守门过滤及包络耦合静默窗（`1400..1600 / 1650..1850 ms`）下全部可达的 `3,260` 个 `(来电末句, 助手重叠或后续回复前缀)` 对，加第二批分布外新鲜集 `m10fresh2`（60 通，`full` 与 `cuts`）全部可达的 `259` 个交换对，合计 `3,519` 行在真实 `gpt-6-luna` `/v1/decisions` 上的概率分布、时延与 `inputTokens` |
 
 ## 已知的偏差与没覆盖的
 
@@ -132,7 +157,7 @@ configs:
 2. **十语种新集脚本由大模型起草，尚未经各语种母语人工审校**：360 句十语种口语与外部语音 agent 台词按地道口语习惯专门编写并经机器去重校验，但尚未按[方法论文 4.3](../../protocol/README.md#43-多语言) 逐语种请母语者人工改写复核。
 3. **测验组 `panel-v1-2026-12-10` 的局限**：受限于当前本机可用密钥，五个测验模型均来自 OpenAI 家族（跨四档尺寸与两套接口），且四个 `/v1/responses` 模型以整通分段列表单次结构化请求打分（依赖提示词约束仅看前缀片段 `0..i` 并合并守门分，未设多次采样平均）；后续接入多厂商网关密钥后应升级为跨厂商、逐前缀因果多次采样的 `panel-v2`。
 4. **旧 434 通录在旧交代下，旧单句 342 通带旁路平移近似**：新录十语种套件全部在完整实时触发下直接录得，无平移近似。
-5. **新集原始录制存档**：十语种 240 通新录原始 JSON、录制日志与语料生成脚本打包在本机主检出 `tmp/archive/live-hangup-multilang-raw-20261210.tar.gz`，sha256 记于 `manifest.json` 的 `multilangRawArchive`。
+5. **新集原始录制存档**：首程与第 3、5 轮十语种新录原始 JSON、录制日志与语料生成脚本打包在本机主检出 `tmp/archive/live-hangup-multilang-raw-20261210.tar.gz`（sha256 记于 `manifest.json` 的 `multilangRawArchive`）；第二批分布外新鲜集 `m10fresh2` 的 60 通原始 JSON、录制日志与生成器打包在本机主检出 `tmp/archive/live-hangup-m10fresh2-raw-20261210.tar.gz`（sha256 记于 `manifest.json` 的 `m10fresh2RawArchive`）。
 
 ## 怎样加载与核对
 

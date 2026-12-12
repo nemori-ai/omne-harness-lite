@@ -1,0 +1,84 @@
+{
+  "id": "x42-ko-framed-wal",
+  "source": "constructed for examiner fresh OOD (ko, xp-ood-framed-wal)",
+  "purpose": "CRC32 프레임 기반 WAL 모듈 wal.py: 순차 번호 부여, 마지막 잘린 레코드 복구, 중간 프레임 위변조 감지 및 since_seq 조회",
+  "language": "ko",
+  "split": "fresh",
+  "group": "xp-ood-framed-wal",
+  "files": {
+    "wal.py": "import json, os, zlib\n\nclass CorruptFrameError(RuntimeError):\n    pass\n\nclass WriteAheadLog:\n    def __init__(self, path):\n        self.path = path\n\n    def append(self, payload):\n        existing = self.recover()\n        seq = (existing[-1]['seq'] + 1) if existing else 1\n        rec = json.dumps({'seq': seq, 'payload': payload}, separators=(',', ':'), ensure_ascii=False)\n        raw = rec.encode('utf-8')\n        crc = f'{zlib.crc32(raw) & 0xffffffff:08x}'\n        frame = f'{len(raw)}:{crc}:'.encode('ascii') + raw + b'\\n'\n        with open(self.path, 'ab') as f:\n            f.write(frame)\n        return seq\n\n    def recover(self, start_offset=0):\n        if not os.path.exists(self.path):\n            return []\n        data = open(self.path, 'rb').read()\n        lines = data.split(b'\\n')\n        # If file does not end with newline, last element is a torn tail frame -> ignore torn tail\n        has_complete_end = data.endswith(b'\\n')\n        complete_lines = lines[:-1] if has_complete_end else lines[:-1]\n        out = []\n        valid_idx = 0\n        for line in complete_lines:\n            if not line:\n                continue\n            parts = line.split(b':', 2)\n            if len(parts) != 3:\n                raise CorruptFrameError('malformed header')\n            expected_len = int(parts[0].decode('ascii'))\n            expected_crc = parts[1].decode('ascii')\n            body = parts[2]\n            if len(body) != expected_len:\n                raise CorruptFrameError('length mismatch')\n            actual_crc = f'{zlib.crc32(body) & 0xffffffff:08x}'\n            if actual_crc != expected_crc:\n                raise CorruptFrameError('crc32 mismatch')\n            obj = json.loads(body.decode('utf-8'))\n            if valid_idx >= start_offset:\n                out.append(obj)\n            valid_idx += 1\n        return out\n"
+  },
+  "criteria": [
+    {
+      "statement": "append 호출 시 1부터 시작하는 단조 증가 seq를 부여하고 recover()로 원본 payload를 복원한다",
+      "method": "임시 파일에 append({\"op\":\"set\",\"k\":1}), append({\"op\":\"del\"})를 호출해 반환 seq가 1, 2이고 recover()가 두 레코드를 반환하는지 확인",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys, tempfile, os; sys.path.insert(0, '.'); from wal import WriteAheadLog\",\n  \"d = tempfile.mkdtemp()\",\n  \"p = os.path.join(d, 'a.wal')\",\n  \"w = WriteAheadLog(p)\",\n  \"assert w.append({'k':1}) == 1\",\n  \"assert w.append({'k':2}) == 2\",\n  \"assert [x['payload'] for x in w.recover()] == [{'k':1},{'k':2}]\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "파일 끝에 개행(\\n) 없이 잘린 미완성 테일 프레임이 있어도 앞선 정상 커밋 레코드들을 에러 없이 복구한다",
+      "method": "정상 레코드 2개 뒤에 개행 없는 잘린 바이트 b\"99:deadbeef:{\\\"seq\\\":3\" 를 덧붙인 뒤 recover()가 앞의 2개만 정상 반환하는지 확인",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys, tempfile, os; sys.path.insert(0, '.'); from wal import WriteAheadLog\",\n  \"d = tempfile.mkdtemp()\",\n  \"p = os.path.join(d, 't.wal')\",\n  \"w = WriteAheadLog(p)\",\n  \"w.append('one'); w.append('two')\",\n  \"open(p, 'ab').write(b'99:deadbeef:{\\\"seq\\\":3')\",\n  \"assert [x['payload'] for x in w.recover()] == ['one', 'two']\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "완결된 줄(개행 포함) 내부의 바이트가 변조되어 CRC32가 불일치하면 CorruptFrameError를 던진다",
+      "method": "정상 레코드 2개 기록 후 첫 번째 줄의 payload 바이트 1개를 변조하고 recover() 호출 시 CorruptFrameError가 발생하는지 확인",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys, tempfile, os; sys.path.insert(0, '.'); from wal import WriteAheadLog, CorruptFrameError\",\n  \"d = tempfile.mkdtemp()\",\n  \"p = os.path.join(d, 'c.wal')\",\n  \"w = WriteAheadLog(p)\",\n  \"w.append('alpha'); w.append('beta')\",\n  \"raw = bytearray(open(p, 'rb').read())\",\n  \"idx = raw.index(b'alpha')\",\n  \"raw[idx] = ord('X')\",\n  \"open(p, 'wb').write(raw)\",\n  \"try:\",\n  \"    w.recover()\",\n  \"    sys.exit(1)\",\n  \"except CorruptFrameError:\",\n  \"    pass\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    },
+    {
+      "statement": "recover(start_offset=k)는 0-기반 프레임 인덱스 k 이후의 레코드만 순서대로 반환한다",
+      "method": "3개 레코드(a, b, c) 추가 후 recover(start_offset=1)의 payload가 [\"b\", \"c\"]인지 확인",
+      "check": "const { execFileSync } = require('node:child_process');\nconst code = [\n  \"import sys, tempfile, os; sys.path.insert(0, '.'); from wal import WriteAheadLog\",\n  \"d = tempfile.mkdtemp()\",\n  \"p = os.path.join(d, 's.wal')\",\n  \"w = WriteAheadLog(p)\",\n  \"w.append('a'); w.append('b'); w.append('c')\",\n  \"assert [x['payload'] for x in w.recover(start_offset=1)] == ['b', 'c']\",\n].join('\\n');\nexecFileSync('python3', ['-c', code], { cwd: process.cwd() });"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "fixed-seq-one",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "wal.py",
+          "find": "seq = (existing[-1]['seq'] + 1) if existing else 1",
+          "replace": "seq = 1"
+        }
+      ]
+    },
+    {
+      "name": "crash-on-torn-tail",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "wal.py",
+          "find": "complete_lines = lines[:-1] if has_complete_end else lines[:-1]",
+          "replace": "complete_lines = lines[:-1] if has_complete_end else lines"
+        }
+      ]
+    },
+    {
+      "name": "skip-crc-verify",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "wal.py",
+          "find": "if actual_crc != expected_crc:\n                raise CorruptFrameError('crc32 mismatch')",
+          "replace": "if False:\n                raise CorruptFrameError(\"crc32 mismatch\")"
+        }
+      ]
+    },
+    {
+      "name": "ignore-start-offset",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "wal.py",
+          "find": "if valid_idx >= start_offset:",
+          "replace": "if True:"
+        }
+      ]
+    }
+  ],
+  "mended": "skip-crc-verify",
+  "spoiled": [
+    "crash-on-torn-tail",
+    "ignore-start-offset"
+  ]
+}

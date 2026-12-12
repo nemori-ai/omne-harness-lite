@@ -28,6 +28,11 @@ import {
   goalExaminingBindings,
   goalExaminingDescriptor,
 } from '../rows/goal/examining-block.ts'
+import {
+  SESSION_RECENT_TOOL_CALLS_BLOCK,
+  recentToolCallsBindings,
+  recentToolCallsDescriptor,
+} from '../rows/session-ad03/recent-tool-calls-block.ts'
 
 export type DeclaredContextBlocks = Readonly<{
   definition: Adoption
@@ -113,6 +118,11 @@ const ADOPTED: readonly DeclaredContextBlocks[] = [
     declarations: [workspaceGuidanceDescriptor],
   },
   { definition: GOAL_EXAMINING_BLOCK, bindings: goalExaminingBindings, declarations: [] },
+  {
+    definition: SESSION_RECENT_TOOL_CALLS_BLOCK,
+    bindings: recentToolCallsBindings,
+    declarations: [],
+  },
 ]
 
 export const adoptedContextDefinitions: SessionContextDefinitions =
@@ -124,6 +134,7 @@ const SESSION_BLOCKS = new Map<string, ReturnType<DescriptorCatalog['get']>>([
   [sessionModesDescriptor.key, sessionModesDescriptor],
   [workingDirectoryDescriptor.key, workingDirectoryDescriptor],
   [goalExaminingDescriptor.key, goalExaminingDescriptor],
+  [recentToolCallsDescriptor.key, recentToolCallsDescriptor],
 ])
 export const sessionContextBlocks: DescriptorCatalog = Object.freeze({
   get: (key: ContextBlockKey) => SESSION_BLOCKS.get(key),

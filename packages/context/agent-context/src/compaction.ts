@@ -24,6 +24,13 @@ import {
   type RequestCandidate,
 } from '@omne-harness/request-context-contract'
 import { canonical, digest } from './records.ts'
+import {
+  carriesOn,
+  followedModel,
+  framedFor,
+  type FollowedModel,
+  type ModelLookup,
+} from './previous-model.ts'
 import { failureOfAssembly, selectedModel, unavailable } from './translate.ts'
 
 type Prepare<P> = Parameters<RequestPreparation<P>['prepare']>[0]
@@ -45,14 +52,16 @@ function representationOf(candidate: RequestCandidate) {
   }
 }
 
-export async function freezeCompaction<P>(
+async function freezeCompaction<P>(
   input: Prepare<P>,
   history: HistoryEvidence,
   need: Need,
   source: HistorySource<P>,
   store: CompactionInputStore<P>,
+  followed: FollowedModel | null = null,
 ) {
   const access = { principal: input.principal, tenant: input.tenant }
+  const model = modelFor(input, followed)
   const context = await source.compactionContext({ access, evidence: history, coverTo: null })
   if (context.kind !== 'context') {
     const failure: Failure =
@@ -120,20 +129,49 @@ export async function freezeCompaction<P>(
         barriers: window.open.filter(ref => !visible.has(ref)),
         protected: window.open.filter(ref => visible.has(ref)),
       },
-      frame: representation.frame,
-      ...continuesOf(need.candidate.assembled),
+      frame: frameOf(need) ?? representation.frame,
+      ...continuesOf(need.candidate.assembled, followed),
       target: {
-        profile: input.selection.resolution,
-        parameters: input.selection.parameters,
+        ...model,
         representation: candidate.continuation.projection,
-        measurement: input.selection.resolution.profile.definition.meter,
+        measurement: model.profile.profile.definition.meter,
         goals: need.goals,
       },
     },
   })
 }
 
-function continuesOf(assembled: M.AssembledModelInput) {
+/** Freezes the compaction a need calls for, for the model before where that is to be had; null: the request goes on as it is. */
+export async function freezeNeeded<P>(
+  lookup: ModelLookup<P> | undefined,
+  input: Prepare<P>,
+  history: HistoryEvidence,
+  need: Need,
+  source: HistorySource<P>,
+  store: CompactionInputStore<P>,
+) {
+  const access = { principal: input.principal, tenant: input.tenant }
+  const followed = await followedModel(lookup, access, need, input.history)
+  if (carriesOn(need, followed)) return null
+  return freezeCompaction(input, history, framedFor(need, followed), source, store, followed)
+}
+
+const modelFor = <P>(input: Prepare<P>, followed: FollowedModel | null) =>
+  followed === null
+    ? { profile: input.selection.resolution, parameters: input.selection.parameters }
+    : { profile: followed.resolution, parameters: followed.parameters }
+
+/** The frame of the call the request continues, where the assembly hands its two layers on. */
+function frameOf(need: Need) {
+  const kept = need.continued
+  return kept === undefined
+    ? undefined
+    : { system: kept.prompt.blocks, tools: kept.declarations.direct }
+}
+
+// A summary request sent to the model before continues the call before as it was: nothing of it changed.
+function continuesOf(assembled: M.AssembledModelInput, followed: FollowedModel | null) {
+  if (followed !== null) return { continues: { call: followed.call, change: 'none' as const } }
   return assembled.continues === null
     ? {}
     : { continues: { call: assembled.continues, change: assembled.change } }
@@ -244,6 +282,7 @@ export function createCompactionAssessment<P>(
       selection,
       { sources },
       assembled,
+      'unfinished',
     )
     if (budget.kind !== 'complete' && budget.kind !== 'deferred-media')
       return fail(failureOfAssembly(budget))

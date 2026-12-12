@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { perf } from '@omne-harness/perf-harness'
 import { cachePageCommand } from './cache-page.ts'
+import { cacheStatsCommand } from './cache-stats-command.ts'
 import { ROOT, settingOf } from './setting.ts'
 import { SUITES } from './suites.ts'
 
@@ -28,9 +29,13 @@ if (HEAVY.has(args[0] ?? '') && !process.env['OMNE_TEST_SLOT_HELD']) {
     out: (line: string) => void process.stdout.write(`${line}\n`),
     err: (line: string) => void process.stderr.write(`${line}\n`),
   }
-  // The page of two results of the cache suite is this package's own: the facility knows no suite.
+  const setting = settingOf(ROOT, SUITES)
+  const references = join(ROOT, 'benchmarks', 'references')
+  // The page and the statistics of the cache suite are this package's own: the facility knows no suite.
   process.exitCode =
     args[0] === 'cache-page'
       ? cachePageCommand(args.slice(1), io)
-      : await perf(args, settingOf(ROOT, SUITES), io)
+      : args[0] === 'cache-stats'
+        ? cacheStatsCommand(args.slice(1), io, references)
+        : await perf(args, setting, io)
 }

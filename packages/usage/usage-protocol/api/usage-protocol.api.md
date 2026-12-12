@@ -75,6 +75,14 @@ export declare const usageProtocol: {
                                     readonly count: number;
                                 }[];
                                 readonly interrupted: number;
+                                readonly keepAlive?: {
+                                    readonly cost: readonly {
+                                        readonly known: string;
+                                        readonly unit: string;
+                                    }[];
+                                    readonly read: string;
+                                    readonly units: number;
+                                };
                                 readonly rates: {
                                     readonly cacheEfficiency?: {
                                         readonly kind: "known";
@@ -182,6 +190,14 @@ export declare const usageProtocol: {
                                 readonly count: number;
                             }[];
                             readonly interrupted: number;
+                            readonly keepAlive?: {
+                                readonly cost: readonly {
+                                    readonly known: string;
+                                    readonly unit: string;
+                                }[];
+                                readonly read: string;
+                                readonly units: number;
+                            };
                             readonly rates: {
                                 readonly cacheEfficiency?: {
                                     readonly kind: "known";
@@ -302,6 +318,14 @@ export declare const usageProtocol: {
                                 readonly count: number;
                             }[];
                             readonly interrupted: number;
+                            readonly keepAlive?: {
+                                readonly cost: readonly {
+                                    readonly known: string;
+                                    readonly unit: string;
+                                }[];
+                                readonly read: string;
+                                readonly units: number;
+                            };
                             readonly rates: {
                                 readonly cacheEfficiency?: {
                                     readonly kind: "known";
@@ -408,6 +432,14 @@ export declare const usageProtocol: {
                             readonly count: number;
                         }[];
                         readonly interrupted: number;
+                        readonly keepAlive?: {
+                            readonly cost: readonly {
+                                readonly known: string;
+                                readonly unit: string;
+                            }[];
+                            readonly read: string;
+                            readonly units: number;
+                        };
                         readonly rates: {
                             readonly cacheEfficiency?: {
                                 readonly kind: "known";
@@ -554,6 +586,7 @@ export declare const usageProtocol: {
                             readonly toResponse: number | null;
                             readonly total: number | null;
                         };
+                        readonly keepAlive?: boolean;
                         readonly labels: {
                             readonly model: string | null;
                             readonly profile: string | null;

@@ -1,3 +1,4 @@
+import { decideCompactionEnd, decideCompactionStart } from './compaction-request.ts'
 import { initialLoopProblem, loopChoiceProblem } from './loop-selection.ts'
 import { declaredEntries } from './declared-entries.ts'
 import { decideModelProjection } from './model-projection.ts'
@@ -855,9 +856,14 @@ function decideCommand(
       return decideNamedControl(previous, command, reads)
     case 'freeze':
       return decideFreeze(previous, command, reads)
+    case 'endCompaction':
+      return decideCompactionEnd(previous, command)
+    case 'startCompaction':
+      return decideCompactionStart(previous, command, reads.intake)
     case 'control':
     case 'setResident':
     case 'recordCommand':
+    case 'requestCompaction':
     case 'configureAutoArchive':
     case 'considerAutoArchive':
     case 'recordIdle':

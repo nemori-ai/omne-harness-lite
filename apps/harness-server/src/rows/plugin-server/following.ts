@@ -11,6 +11,8 @@ export type FollowingPorts = Readonly<{
 export type Following = Readonly<{
   /** Takes a tenant up once: it is read now and again each time its assets change. */
   follow(tenant: string): Promise<void>
+  /** Takes a tenant up, or reads again what one already taken up holds; done once that read is. */
+  refresh(tenant: string): Promise<void>
   close(): void
 }>
 
@@ -48,6 +50,11 @@ export function followTenants(ports: FollowingPorts): Following {
       followed.set(tenant, state)
       state.stop = ports.subscribe(tenant, () => void reread(tenant, state))
       return reread(tenant, state)
+    },
+    refresh(tenant) {
+      const known = followed.get(tenant)
+      if (closed || known === undefined) return this.follow(tenant)
+      return reread(tenant, known)
     },
     close() {
       closed = true

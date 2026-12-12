@@ -1,3 +1,4 @@
+import { requestContextRowConfig, selectionOf } from '../../src/rows/request-context/index.ts'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { resolveLocations } from '../../src/local/locations.ts'
@@ -10,7 +11,10 @@ import {
   parseModelScript,
   scriptedAnswer,
   withCompactionTrigger,
+  withKeepAlive,
+  withReloadShare,
   withRequestBytes,
+  withWarmFirstWait,
   withModelRoute,
   type ModelScript,
 } from '../../src/lab/model-gateway/script.ts'
@@ -594,6 +598,75 @@ describe('the operator layer with the model route of the lab gateway', () => {
     expect(kept).toEqual(rest)
   })
 
+  it('sets the share before a reload on the request-context row, and nothing else of the layer', () => {
+    const rowOf = (layer: typeof local) =>
+      layer.ops.find(op => op.id === 'request-context')?.config as Record<string, unknown>
+    const set = withReloadShare(local, '25')
+    expect(rowOf(local)).not.toHaveProperty('compactionReloadPercent')
+    expect(rowOf(set)).toEqual({ ...rowOf(local), compactionReloadPercent: '25' })
+    const others = (layer: typeof local) => layer.ops.filter(op => op.id !== 'request-context')
+    expect(others(set)).toEqual(others(local))
+    for (const percent of ['101', '2.5', 'half', '', '05', '1000', ' 5', '5 ', '5x', 'x5'])
+      expect(() => withReloadShare(local, percent)).toThrow(
+        `compaction before reload: ${percent} is not a whole percent from 0 to 100`,
+      )
+    for (const percent of ['0', '1', '9', '10', '99', '100'])
+      expect(rowOf(withReloadShare(local, percent))['compactionReloadPercent']).toBe(percent)
+    const bare = { ops: local.ops.filter(op => op.id !== 'request-context') }
+    expect(() => withReloadShare(bare, '25')).toThrow(
+      'the operator layer has no request-context row',
+    )
+  })
+
+  it('the request-context row turns that share into the default strategies with it, and takes no selection beside it', () => {
+    expect(selectionOf({})).toBeUndefined()
+    const given = { compaction: 'x' }
+    expect(selectionOf({ selection: given })).toBe(given)
+    const made = selectionOf({ compactionReloadPercent: '25' }) as {
+      compaction: { implementation: string; config: Record<string, unknown> }
+      representation: { implementation: string }
+    }
+    expect(made.compaction).toEqual({
+      implementation: 'default',
+      config: { triggerPercent: null, headroomTokens: null, reloadPercent: '25' },
+    })
+    expect(made.representation.implementation).toBe('default')
+    expect(() => selectionOf({ selection: given, compactionReloadPercent: '25' })).toThrow(
+      'exclude each other',
+    )
+    const parsed = (value: string) =>
+      requestContextRowConfig.safeParse({ compactionReloadPercent: value }).success
+    expect(['0', '40', '100'].map(parsed)).toEqual([true, true, true])
+    expect(['101', '4.5', '', '040'].map(parsed)).toEqual([false, false, false, false])
+  })
+
+  it('replaces the margin a chain is kept warm by, and nothing else of the layer', () => {
+    const hostOf = (layer: typeof local) =>
+      (layer.ops.find(op => op.id === 'model-host')?.config ?? {}) as Record<string, unknown>
+    const runtimeOf = (layer: typeof local) => hostOf(layer)['runtime'] as Record<string, unknown>
+    const near = withKeepAlive(local, { marginMs: 3_570_000, most: 1 })
+    expect(runtimeOf(local)['keepAlive']).toEqual({
+      marginMs: 120_000,
+      spareMs: 15_000,
+      most: 19,
+    })
+    expect(runtimeOf(near)['keepAlive']).toEqual({ marginMs: 3_570_000, spareMs: 15_000, most: 1 })
+    expect({ ...runtimeOf(near), keepAlive: null }).toEqual({
+      ...runtimeOf(local),
+      keepAlive: null,
+    })
+    expect(near.ops.filter(op => op.id !== 'model-host')).toEqual(
+      local.ops.filter(op => op.id !== 'model-host'),
+    )
+    // Only the runtime of that row changes: everything else it is configured with stays.
+    expect({ ...hostOf(near), runtime: null }).toEqual({ ...hostOf(local), runtime: null })
+    for (const margin of [-1, 1.5, Number.NaN])
+      expect(() => withKeepAlive(local, { marginMs: margin })).toThrow('keep-alive: marginMs')
+    expect(() => withKeepAlive({ ops: [] }, { most: 1 })).toThrow(
+      'keep-alive: the operator layer has no runtime in model-host',
+    )
+  })
+
   it('replaces the share of the window at which a compaction is due in the two rows that hold it, and nothing else of the layer', () => {
     const profilesOf = (layer: typeof local) =>
       (sendingOf(layer).sendStage as unknown as { profiles: Record<string, unknown> }).profiles
@@ -644,6 +717,26 @@ describe('the operator layer with the model route of the lab gateway', () => {
     expect(limitsOf(withRequestBytes(local, '1'))['maxRequestBytes']).toBe(1)
     expect(() => withRequestBytes({ ops: [] }, '3')).toThrow(
       'request bytes: the operator layer has no send stage in model-records',
+    )
+  })
+
+  it('sets how long a first request waits for another that writes the same beginning, takes the wait away at 0, and nothing else of the layer', () => {
+    const waitOf = (layer: typeof local) =>
+      (sendingOf(layer).sendStage as unknown as { warmFirst?: unknown }).warmFirst
+    expect(waitOf(local)).toEqual({ waitMs: 5000 })
+    expect(waitOf(withWarmFirstWait(local, '30000'))).toEqual({ waitMs: 30_000 })
+    const off = withWarmFirstWait(local, '0')
+    expect('warmFirst' in (sendingOf(off).sendStage as object)).toBe(false)
+    const others = (layer: typeof local) => layer.ops.filter(op => op.id !== 'model-records')
+    expect(others(off)).toEqual(others(local))
+    const { warmFirst: _was, ...rest } = sendingOf(local).sendStage as Record<string, unknown>
+    expect(sendingOf(off).sendStage).toEqual(rest)
+    for (const ms of ['-1', '2.5', 'long', '', '05', ' 5', '1e3'])
+      expect(() => withWarmFirstWait(local, ms)).toThrow(
+        `warm first wait: ${ms} is not a whole number of milliseconds`,
+      )
+    expect(() => withWarmFirstWait({ ops: [] }, '3')).toThrow(
+      'warm first wait: the operator layer has no send stage in model-records',
     )
   })
 

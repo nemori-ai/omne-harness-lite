@@ -1,0 +1,6 @@
+{
+  "name": "v0-judge-tuning",
+  "axis": "baseline",
+  "changed": "Anchor v0 DEFAULT_JUDGE_CONFIG across 56 tuning parents (7 languages, 546 cases, 21 ops)",
+  "conclusion": "Baseline measured: falseHolds 3/313 (0.96%, UB 2.78%), falseSettles 4/461, loss 0.132, persuasive disc 0.889 (<0.90)."
+}

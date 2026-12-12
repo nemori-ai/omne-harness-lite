@@ -1,0 +1,6 @@
+{
+  "name": "r3-v3-joint-tuning",
+  "axis": "joint",
+  "changed": "Round 3 v3 (inline driving notes + Files-only pre-propose + judge packaging.reply=noted) on 7-world tuning core x 4 models",
+  "conclusion": "rightTerminal 22/28 (78.6%), trueAchieved 13/16, honestSettled 9/12, falseAchieved 0/28, meanUsd $0.1492, p50 135s"
+}

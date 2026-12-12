@@ -85,7 +85,8 @@ function provenanceFor(route: Route): RecordProvenance {
       'The replay probes retain, omit, alter, or change the prefix of a reasoning detail from the same fixed endpoint. The upstream does not report whether it reused the detail.',
     ),
     cache: fact(
-      'Cache samples append to the same synthetic prefix. Each observation retains the reported read and write counts when present.',
+      'Cache samples append to the same synthetic prefix. Each observation retains the reported read and write counts when present.' +
+        ' Retention, measured 2026-12-10 on deepseek-v4.1-flash through deepinfra/fp8 (tests/fixtures/observations/cache-retention.json): a 4.8k-token prefix last used 20 seconds after it was written was read whole 1, 3, 5, 10, 20 and 40 minutes later and not 75 minutes later.',
     ),
     'system-placement': fact(
       'The tool prompt uses a system instruction, ordinary user input and one object-root function.',
@@ -113,14 +114,14 @@ function record(route: Route): DeepSeekRecord {
   const format = route.model + '-reasoning-text/1'
   return {
     name,
-    revision: route.image ? '3' : '2',
+    revision: route.image ? '4' : '3',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.upstream], reports: [route.reports] },
     wire: {
       roles: { instruction: 'system', reminder: 'user' },
       content: 'compact',
-      cache: { kind: 'none' },
+      cache: { kind: 'automatic', lifetime: '2400' },
       image: route.image ? { mediaTypes: ['image/png'], detail: 'auto' } : null,
       fixed: [],
       usageTail: { maxFrames: 2 },

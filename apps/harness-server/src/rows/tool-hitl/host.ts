@@ -126,6 +126,8 @@ export type ToolHitlHost = Readonly<{
   destination: StandingDestinationResolver
   qualify(tenant: string, principal: ActingForTenantPrincipal): Promise<Qualification>
   changes: CardChanges
+  changed(tenant: string): void
+  changedAll(): void
   close(): Promise<void>
 }>
 
@@ -184,6 +186,7 @@ export function withChanges(application: HitlApplication, changed: () => void): 
 type CardSignals = Readonly<{
   changes: CardChanges
   changed(tenant: string): void
+  changedAll(): void
   close(): void
 }>
 
@@ -219,6 +222,12 @@ function createCardSignals(): CardSignals {
     changed(tenant) {
       const set = listeners.get(tenant)
       if (set !== undefined) tell(set, 'changed')
+    },
+    changedAll() {
+      tell(
+        [...listeners.values()].flatMap(set => [...set]),
+        'changed',
+      )
     },
     close() {
       closed = true
@@ -337,6 +346,8 @@ export function createToolHitlHost(input: ToolHitlHostInput): ToolHitlHost {
       },
     },
     changes: signals.changes,
+    changed: tenant => signals.changed(tenant),
+    changedAll: () => signals.changedAll(),
     async close() {
       closed = true
       signals.close()

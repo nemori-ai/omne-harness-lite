@@ -56,6 +56,7 @@ import {
 } from '../tenant-assets/turn.ts'
 import { plannedResidents, type PlannedResidents, type ResidentReport } from './residents.ts'
 import { TOOL_CATEGORY } from '../agent-adoptions/table.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { adoptForStartedRun, adoptWorkspace, type RunSourcesPorts } from './run-sources.ts'
 
 const OWNER = '@omne-harness/harness-server'
@@ -328,6 +329,8 @@ function runSourcesOf(
         session,
       ),
     readWork: access => coordinator.get(sessionKey)?.work.readWork(access),
+    caughtUp: async tenant =>
+      (ctx.get(tenantUnitsKey, false) as TenantUnits | undefined)?.caughtUp(tenant),
     sources: () => ctx.get(workspaceSourcesKey),
     categories: () => ctx.get(assetCategoriesKey)?.view,
     drb: () => ctx.get(drbKey) as DrbService | undefined,
@@ -350,6 +353,8 @@ async function definitionEvidence<P>(
 ): Promise<Prepared> {
   if (command.kind === 'startRun' && command.input.note?.kind === 'waiting')
     return succeed([noteMaterial(command.input.note)])
+  const tenant = tenantCodec.encode(command.input.tenant)
+  if (tenant.ok) await runSources.caughtUp(tenant.value)
   const given = access as SessionAccess<unknown> | undefined
   const key =
     command.kind === 'startRun' ? await adoptForStartedRun(runSources, command, given) : null

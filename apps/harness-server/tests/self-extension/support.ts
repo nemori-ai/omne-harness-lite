@@ -1,8 +1,10 @@
 import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 import { expect } from 'vitest'
 import { cliOk, files, planner, plannedModel, type PlannedCall } from '../support/planned-model.ts'
+import { nextCallOf } from '../support/tools-flow.ts'
 import type { GatewayScript } from '../fixtures/model-gateway.ts'
 import { runOmne } from '../r9/support.ts'
 import {
@@ -63,6 +65,26 @@ export function recordingModel(): Readonly<{
 }
 
 export type Ask = (...steps: readonly (readonly PlannedCall[])[]) => Promise<string>
+
+/** Asks once, then makes the calls Tools names while the call is not over, until it has ended; the answer it ended with. */
+export async function endedCall(ask: Ask, call: PlannedCall, withinMs = 120_000): Promise<string> {
+  const until = Date.now() + withinMs
+  let said = await ask([call])
+  for (let next = nextCallOf(said); next !== undefined; next = nextCallOf(said)) {
+    if (Date.now() > until) throw new Error(`still pending after ${withinMs} ms: ${said}`)
+    await pause(100)
+    said = await ask([{ tool: 'Tools', arguments: next }])
+  }
+  return said
+}
+
+/** What a tool answered as JSON: after `done <tool>`, from the first opening bracket to the last closing one. */
+export function doneJson(said: string, tool: string, open: '{' | '['): unknown {
+  const at = said.indexOf(`done ${tool}`)
+  if (at < 0) throw new Error(`${tool} did not answer done: ${said.slice(0, 4_000)}`)
+  const text = said.slice(at)
+  return JSON.parse(text.slice(text.indexOf(open), text.lastIndexOf(open === '{' ? '}' : ']') + 1))
+}
 
 type Body = (ask: Ask, tree: ReleaseTree, project: string, session: string) => Promise<void>
 

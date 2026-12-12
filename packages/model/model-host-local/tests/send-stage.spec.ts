@@ -192,6 +192,8 @@ function commandsServiceOver(commands: ModelCommands<unknown>) {
     declare readonly abandon: ModelCommands<unknown>['abandon']
     declare readonly confirmAccount: ModelCommands<unknown>['confirmAccount']
     declare readonly advanceCleanup: ModelCommands<unknown>['advanceCleanup']
+    declare readonly keepWarm: ModelCommands<unknown>['keepWarm']
+    declare readonly releaseWarmth: ModelCommands<unknown>['releaseWarmth']
     declare readonly query: ModelCommands<unknown>['query']
     declare readonly dispatches: ModelCommands<unknown>['dispatches']
     constructor(ctx: Context) {
@@ -463,7 +465,7 @@ it('captures the private channel and installs its materialization and receive re
       expect(config.materialization.execution).toBe(qualifyExecution)
       return {
         send: { send: vi.fn() },
-        preparation: { acquire: vi.fn() },
+        preparation: { acquire: vi.fn(), continued: vi.fn() },
         materialization: reader,
         receive,
         close: async () => {
@@ -493,7 +495,7 @@ async function stageWithReaders(
     options: optionsOf(scene, installers),
     assemble: () => ({
       send: { send: vi.fn() },
-      preparation: { acquire: vi.fn() },
+      preparation: { acquire: vi.fn(), continued: vi.fn() },
       materialization: { prove: vi.fn() },
       receive: { prove: vi.fn() },
       close: async () => {
@@ -623,7 +625,7 @@ describe('the plugin and its dependencies', () => {
       options: optionsOf(scene),
       assemble: () => ({
         send: { send: vi.fn(), follow, cancelJob },
-        preparation: { acquire: vi.fn() },
+        preparation: { acquire: vi.fn(), continued: vi.fn() },
         materialization: { prove: vi.fn() },
         receive: { prove: vi.fn() },
         close: async () => {},

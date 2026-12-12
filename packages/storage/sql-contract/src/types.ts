@@ -17,6 +17,17 @@ export type HoldAnswer =
 
 export type HoldDomain = (domain: DomainRef) => Promise<HoldAnswer>
 
+export type CommitPosition = Readonly<{ generation: number; seq: number }>
+
+type Stood = Readonly<{ epoch: number; committed: CommitPosition; lastByOthers: number }>
+
+export type StandAnswer =
+  | (Stood & Readonly<{ kind: 'opened' }>)
+  | (Stood & Readonly<{ kind: 'held'; owner: string }>)
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+export type StandDomain = (domain: DomainRef, moving?: boolean) => Promise<StandAnswer>
+
 /** The epoch this process holds the domain at now, or nothing: asking claims nothing. */
 export type HeldEpoch = (domain: DomainRef) => number | undefined
 
@@ -58,6 +69,7 @@ export type CommitOptions = Readonly<{
   share?: string
   /** The hold this write acts under: a commit whose epoch is no longer the lease answers unknown. */
   epoch?: number
+  origin?: string
 }>
 
 export type FailureCategory =
@@ -282,7 +294,7 @@ export interface SqlStorage {
 }
 
 export type CommitNotice =
-  | Readonly<{ domain: DomainRef; generation: number; seq: number }>
+  | Readonly<{ domain: DomainRef; generation: number; seq: number; own?: true; scopeSeq?: number }>
   | Readonly<{ kind: 'resubscribed' }>
 
 export interface StorageNotices {

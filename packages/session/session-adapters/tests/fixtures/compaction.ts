@@ -65,6 +65,7 @@ export async function retainedCompaction(
     state: { kind: 'null' },
     schema: SCHEMA,
     kind: 'needs-compaction',
+    calledFor: 'budget',
     input,
     original: { input: evidence('original'), alterations: [], beforeModelCall: null },
   } as NeededCompaction

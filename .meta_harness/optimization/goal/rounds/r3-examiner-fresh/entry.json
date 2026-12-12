@@ -1,0 +1,6 @@
+{
+  "name": "r3-examiner-fresh",
+  "axis": "fresh",
+  "changed": "One-shot confirmation of kept examiner@anthropic/claude-haiku-5.5 on 7 multilingual fresh products (42 negative criteria)",
+  "conclusion": "falseHolds 0/35, timid 1/161, mean $0.0036"
+}

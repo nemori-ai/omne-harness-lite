@@ -201,6 +201,8 @@ export abstract class ModelRuntimeService<P> extends Service implements ModelRun
   abstract readonly calls: ModelRuntime<P>['calls']
   abstract readonly consumption: ModelRuntime<P>['consumption']
   abstract readonly instances: ModelRuntime<P>['instances']
+  /** Absent where the runtime behind this service keeps no chain warm. */
+  declare readonly warmth?: NonNullable<ModelRuntime<P>['warmth']>
 }
 export const modelRuntimeKey = ModelRuntimeService.provide
 
@@ -238,6 +240,8 @@ export abstract class ModelCommandsService<P> extends Service implements ModelCo
   abstract readonly abandon: ModelCommands<P>['abandon']
   abstract readonly confirmAccount: ModelCommands<P>['confirmAccount']
   abstract readonly advanceCleanup: ModelCommands<P>['advanceCleanup']
+  abstract readonly keepWarm: ModelCommands<P>['keepWarm']
+  abstract readonly releaseWarmth: ModelCommands<P>['releaseWarmth']
   abstract readonly query: ModelCommands<P>['query']
   abstract readonly dispatches: ModelCommands<P>['dispatches']
 }
@@ -266,6 +270,7 @@ export abstract class ModelInstanceHostService<P> extends Service implements Mod
   }
 
   abstract readonly schedule: ModelInstanceHost<P>['schedule']
+  declare readonly unschedule?: NonNullable<ModelInstanceHost<P>['unschedule']>
   abstract readonly publish: ModelInstanceHost<P>['publish']
   abstract readonly withdraw: ModelInstanceHost<P>['withdraw']
   abstract readonly directory: ModelInstanceHost<P>['directory']
@@ -441,6 +446,9 @@ export abstract class ModelPreparationResourcesService<P>
   abstract acquire(
     ...args: Parameters<ModelPreparationResources<P>['acquire']>
   ): ReturnType<ModelPreparationResources<P>['acquire']>
+  abstract continued(
+    ...args: Parameters<ModelPreparationResources<P>['continued']>
+  ): ReturnType<ModelPreparationResources<P>['continued']>
 }
 export const modelPreparationResourcesKey = ModelPreparationResourcesService.provide
 

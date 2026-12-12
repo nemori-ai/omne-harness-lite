@@ -90,6 +90,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     }
     const selected = await this.host.deps.selection.select({ ...asking, scope: this.host.scope })
     if ('failure' in selected) return this.host.unless(selected.failure)
+    const entered = followsCompaction(this.host.folded(read), call)
     const prepare = (
       selection: typeof selected.ok,
       previous: Preparation | null,
@@ -102,6 +103,8 @@ export class ModelSteps<P, B extends ContentBlock> {
         definition: this.host.definition,
         selection,
         previous,
+        ...(entered ? { afterCompaction: true as const } : {}),
+        ...(onlyCompacts(read) ? { asksNothing: true as const } : {}),
         alterations: before?.alterations ?? [],
         beforeModelCall: before?.passages ?? null,
       })
@@ -128,6 +131,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       )
     const unprepared = await this.unready(read, asked, assembled.ok, resumed !== null)
     if (unprepared !== null) return unprepared
+    if (onlyCompacts(read)) return this.notAsked(read, asked)
     this.assembled.set(call, assembled)
     if (assembled.ok.kind === 'ready') return this.send(read, asked, open, assembled.ok)
     if (assembled.ok.kind !== 'assembled')
@@ -209,6 +213,23 @@ export class ModelSteps<P, B extends ContentBlock> {
       effects: [effect],
       events: [{ kind: 'waiting', waits }],
       ...('state' in ready ? { adopted: adoptedOf(pending.reference, ready) } : {}),
+    })
+  }
+
+  private notAsked(
+    read: LoopRecordRead,
+    {
+      call,
+      target,
+    }: AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>,
+  ): Promise<Step> {
+    const text = 'nothing to ask: this execution only compacts'
+    const value = { ok: false, text, actions: [] }
+    return this.host.commit(read, call, 'only-compacts', {
+      append: [
+        { kind: 'blocked', call, target, by: 'only-compacts', reason: text },
+        { kind: 'fed', call, answer: { kind: 'inline', value } },
+      ],
     })
   }
 
@@ -439,6 +460,7 @@ export class ModelSteps<P, B extends ContentBlock> {
   ): Promise<Step> {
     const { call: model, admission } = invocationParts(pending.reference, this.host.access.tenant)
     this.acceptance.set(pending.action, 'unknown')
+    const warmth = await this.host.warmth.wished()
     const admitted = await this.host.deps.models.calls
       .admit({
         ...this.host.access,
@@ -446,12 +468,15 @@ export class ModelSteps<P, B extends ContentBlock> {
         operation: admission,
         request,
         consumer: pending.position,
+        ...(warmth === undefined ? {} : { warmth }),
       })
       .catch(() => null)
     if (admitted === null) return 'progress'
     if ('ok' in admitted) {
-      if (admitted.ok.reference === pending.reference)
+      if (admitted.ok.reference === pending.reference) {
         this.acceptance.set(pending.action, 'accepted')
+        await this.host.warmth.admitted(pending.reference, warmth !== undefined)
+      }
       return 'progress'
     }
     const { failure } = admitted
@@ -630,7 +655,29 @@ function rejectedInARow(entries: readonly LoopRecordEntry[]): number {
   return replies.length - 1 - kept
 }
 
+function onlyCompacts(read: LoopRecordRead): boolean {
+  const fed = new Map<number, LoopData>()
+  for (const entry of read.entries)
+    if (entry.kind === 'fed' && entry.answer.kind === 'inline')
+      fed.set(entry.call, entry.answer.value)
+  let taken = 0
+  for (const entry of read.entries) {
+    if (entry.kind !== 'taken') continue
+    const answer = fed.get(entry.call)
+    const inputs = answer !== undefined && isRecord(answer) ? answer['inputs'] : undefined
+    if (!Array.isArray(inputs)) continue
+    if (inputs.some(input => !isRecord(input) || input['asks'] !== 'compaction')) return false
+    taken += inputs.length
+  }
+  return taken > 0
+}
+
 /** The compaction the history adopted for the compact call answered last before this model call, if it was one. */
+function followsCompaction(view: LoopRecordView, call: number): boolean {
+  const last = lastAnswered(view, call)
+  return view.compactions.some(item => item.compact !== null && item.compact === last)
+}
+
 function resumeOf(
   view: LoopRecordView,
   call: number,

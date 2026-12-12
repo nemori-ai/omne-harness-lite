@@ -1,4 +1,4 @@
-import { openGap } from './observe.ts'
+import { openGap, progressSummary } from './observe.ts'
 import type { GoalRecord } from './record.ts'
 import { renderReferences } from './render.ts'
 import { STALL_LIMIT } from './verdict.ts'
@@ -44,11 +44,42 @@ export function compactedNote(record: GoalRecord): string | null {
   if (record.state.status !== 'active') return null
   const references = renderReferences(record.body)
   const open = gapOf(record)
+  const summary = progressSummary(record.body, record.readings, record.state)
   return parts(
     'The context of this session was compacted. Its goal still stands, and your work is still checked against it each time you are about to stop.',
     `Purpose: ${record.body.purpose}`,
+    summary,
     references === '' ? null : `Where the material is:\n${references}`,
     open === '' ? null : `Still open:\n${open}`,
     'Goal show reads the whole goal, how far each entry is from done, and your progress list.',
+  )
+}
+
+function outcomeLabel(record: GoalRecord): string | null {
+  const { state } = record
+  if (state.status !== 'settled') return null
+  const { kind } = state.outcome
+  if (kind === 'achieved' || kind === 'cancelled') return null
+  const label = kind === 'exit' ? `exit ${state.outcome.exit}` : kind
+  return `Outcome of prior period: ${label} (${String(state.rounds)} rounds).`
+}
+
+function obstacleLabel(record: GoalRecord): string | null {
+  const { obstacle } = record.progress
+  if (obstacle === null) return null
+  const tried = obstacle.tried.length === 0 ? '' : ` (tried: ${obstacle.tried.join(', ')})`
+  return `Obstacle recorded in prior period: ${obstacle.what}${tried}`
+}
+
+export function priorPeriodNote(record: GoalRecord): string | null {
+  const outcome = outcomeLabel(record)
+  if (outcome === null) return null
+  const open = gapOf(record)
+  const deliverables = record.progress.deliverables
+  return parts(
+    outcome,
+    open === '' ? null : `Unclosed from prior period:\n${open}`,
+    obstacleLabel(record),
+    deliverables.length === 0 ? null : `Deliverables from prior period: ${deliverables.join(', ')}`,
   )
 }

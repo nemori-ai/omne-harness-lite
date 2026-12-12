@@ -552,6 +552,11 @@
               "pending": false
             },
             {
+              "name": "askedDispatches",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "dispatchSend",
               "kind": "value",
               "pending": false
@@ -784,6 +789,11 @@
             },
             {
               "name": "ModelRuntime",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ModelWarmth",
               "kind": "type",
               "pending": false
             }
@@ -1154,6 +1164,11 @@
             },
             {
               "name": "ModelPreparationResources",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ContinuedEntryFacts",
               "kind": "type",
               "pending": false
             },

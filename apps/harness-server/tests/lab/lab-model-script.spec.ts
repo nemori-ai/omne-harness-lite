@@ -4,7 +4,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
+import { freePort, killTree, runOmne, serverBin, testDistribution } from '../r9/support.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
 // Under /tmp: the state directory holds a socket, and its path has a platform limit.
@@ -86,7 +86,17 @@ describe('the lab assembly with a scripted model', () => {
       )
       expect(await setup.ended, setup.err()).toBe(0)
 
-      const serving = lab(['serve', '--stop-on-stdin-close', '--model-script', script], home)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          testDistribution(home),
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
       await until(() => serving.out().includes('"accepting":true'), 'the lab to accept', 120_000)
       const server = `http://127.0.0.1:${String(port)}`
       const omne = (args: readonly string[], credential?: string) =>
@@ -129,7 +139,18 @@ describe('the lab assembly with a scripted model', () => {
       expect(await setup.ended, setup.err()).toBe(0)
       const script = join(root, 'bad.json')
       writeFileSync(script, '{"steps":[{"when":{}}]}')
-      const serving = lab(['serve', '--stop-on-stdin-close', '--model-script', script], home, '')
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          testDistribution(home),
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+        '',
+      )
       expect(await serving.ended).toBe(2)
       expect(serving.err()).toContain('--model-script')
       expect(serving.err()).toContain('model script:')

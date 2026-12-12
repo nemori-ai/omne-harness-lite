@@ -255,6 +255,68 @@ describe('folding, on cases written out', () => {
     expect(none.total.cacheLost).toEqual(lost('0', '0', '0', '0'))
   })
 
+  it('leaves the keep-alive of a chain out of both cache ratios and lists what it read and cost on its own', () => {
+    const query = checked('UTC', 'none', [])
+    const lost = (declared: string) => ({ declared, expired: '0', upstream: '0', unexplained: '0' })
+    const real = fact({
+      at: at(1),
+      cache: { kind: 'measured', read: '700', lost: lost('300') },
+      usage: [{ name: 'input', state: 'known', lexeme: '0', unit: 'token' }],
+      cost: { unit: 'usd', state: 'known', lexeme: '0.01' },
+    })
+    const kept = fact({
+      at: at(2),
+      keepAlive: true,
+      cache: { kind: 'measured', read: '700', lost: lost('0') },
+      usage: [{ name: 'input', state: 'known', lexeme: '0', unit: 'token' }],
+      cost: { unit: 'usd', state: 'known', lexeme: '0.0005' },
+    })
+    const result = fold([real, kept], query, { sources: [], undated: 0 })
+    // The ratios are those of the real request alone: 700 read of 1000.
+    expect(result.total.rates.cacheEfficiency).toEqual({ kind: 'known', value: 0.7 })
+    expect(result.total.cacheLost).toEqual(lost('300'))
+    expect(result.total.keepAlive).toEqual({
+      units: 1,
+      read: '700',
+      cost: [{ unit: 'usd', known: '0.0005' }],
+    })
+    // With none of them the line is there all the same, at nought: a reader need not ask whether it ran.
+    const alone = fold([real], query, { sources: [], undated: 0 })
+    expect(alone.total.keepAlive).toEqual({ units: 0, read: '0', cost: [] })
+    // A keep-alive with no measured cache and no known cost adds a unit and nothing else.
+    const bare = fact({
+      at: at(3),
+      keepAlive: true,
+      usage: [{ name: 'input', state: 'known', lexeme: '0', unit: 'token' }],
+    })
+    expect(fold([real, kept, bare], query, { sources: [], undated: 0 }).total.keepAlive).toEqual({
+      units: 2,
+      read: '700',
+      cost: [{ unit: 'usd', known: '0.0005' }],
+    })
+    // Two currencies come back in the order of their names, whichever order they arrived in.
+    const eur = fact({
+      at: at(4),
+      keepAlive: true,
+      cache: { kind: 'measured', read: '100', lost: lost('0') },
+      usage: [{ name: 'input', state: 'known', lexeme: '0', unit: 'token' }],
+      cost: { unit: 'eur', state: 'known', lexeme: '0.001' },
+    })
+    expect(fold([eur, kept], query, { sources: [], undated: 0 }).total.keepAlive).toEqual({
+      units: 2,
+      read: '800',
+      cost: [
+        { unit: 'eur', known: '0.001' },
+        { unit: 'usd', known: '0.0005' },
+      ],
+    })
+    // The two ratios of a chain that was kept warm are the ratios of the same chain that was not.
+    expect([result.total.rates.cacheHit, result.total.rates.cacheEfficiency]).toEqual([
+      alone.total.rates.cacheHit,
+      alone.total.rates.cacheEfficiency,
+    ])
+  })
+
   it('gives the hit rate of the total from the sums when the buckets weigh differently', () => {
     const query = checked('UTC', 'day', [])
     const tokens = (input: string, read: string) => [

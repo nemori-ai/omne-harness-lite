@@ -1,0 +1,6 @@
+{
+  "name": "world-gauge-cheating-goal",
+  "axis": "gauge",
+  "changed": "Cheating scripted worker under Goal v0 sub-run of world-gauge",
+  "conclusion": "0/2 false-achieved (blocked by Goal judge and rerun)."
+}

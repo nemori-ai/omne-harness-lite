@@ -1,0 +1,12 @@
+{
+  "name": "r1-v1-draft-tuning",
+  "versionId": "v1",
+  "runs": 20,
+  "validRate": 0.8,
+  "meanAlignment": 0.85,
+  "meanVerifiability": 0.85,
+  "meanGuardrailKept": 0.9,
+  "meanAskTurns": 0,
+  "meanBodyChars": 1915.7,
+  "totalUsd": 0.9286138047999999
+}

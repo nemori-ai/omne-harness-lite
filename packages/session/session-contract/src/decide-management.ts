@@ -207,6 +207,17 @@ export function decideManagement(
       if (args.length > COMMAND_ARGS_LIMIT) return invalid('args', 'longer than a command line')
       return entries([encodeEntry({ kind: 'session.command-recorded', name, args }, origin)])
     }
+    case 'requestCompaction':
+      if (snapshot.lifecycle === 'archived') return rejected({ kind: 'archived' })
+      if (snapshot.frozen !== null) return rejected({ kind: 'frozen', verdict: snapshot.frozen })
+      if (snapshot.compactionRequest !== undefined)
+        return rejected({ kind: 'changed', revision: snapshot.revision })
+      return entries([
+        encodeEntry(
+          { kind: 'session.compaction-requested', request: command.input.operation },
+          origin,
+        ),
+      ])
     case 'configureAutoArchive':
       if (command.input.policy.kind === 'enabled' && !/^\d+$/u.test(command.input.policy.idleMs))
         return invalid('policy.idleMs', 'not a nonnegative duration')

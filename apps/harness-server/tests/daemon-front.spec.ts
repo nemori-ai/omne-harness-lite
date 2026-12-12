@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import type { Server } from 'node:http'
+import type { IncomingHttpHeaders, Server } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
@@ -25,15 +25,19 @@ let root = ''
 function workerAt(
   root: string,
   slot: number,
-  answer: (body: string) => { status: number; text: string; owner?: string },
+  answer: (
+    body: string,
+    headers: IncomingHttpHeaders,
+  ) => { status: number; text: string; owner?: string; unit?: string },
 ) {
   const server = createServer((incoming, outgoing) => {
     let body = ''
     incoming.setEncoding('utf8').on('data', chunk => (body += chunk))
     incoming.once('end', () => {
-      const said = answer(body)
+      const said = answer(body, incoming.headers)
       const headers: Record<string, string> = {}
       if (said.owner !== undefined) headers['x-omne-unit-owner'] = said.owner
+      if (said.unit !== undefined) headers['x-omne-unit'] = said.unit
       outgoing.writeHead(said.status, headers)
       outgoing.end(said.text)
     })
@@ -538,7 +542,13 @@ describe('the front door, case by case', () => {
     for (const { slot } of both)
       front.announced(
         { role: 'worker', slot },
-        { announce: 'routes', routes: withRetry, owner: `worker-${String(slot)}`, ...told },
+        {
+          announce: 'routes',
+          routes: withRetry,
+          starts: ['session/v1/create-session'],
+          owner: `worker-${String(slot)}`,
+          ...told,
+        },
       )
     const { url } = await door(front)
     return { front, url, seen, written, said, live }
@@ -733,6 +743,44 @@ describe('the front door, case by case', () => {
     expect(seen).toEqual(['worker-2', 'worker-1', 'worker-2', 'worker-1'])
   })
 
+  it('sends the requests of one tenant that name no session to one worker, so the tenant is read where it was just written', async () => {
+    const { url, seen } = await standing([1, 2])
+    const tenantText = JSON.stringify(TENANT)
+    for (let asked = 0; asked < 3; asked += 1) {
+      const headers = { 'omne-acting-tenant': tenantText }
+      const sent = await fetch(`${url}/api/other/v1/anything`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ any: asked }),
+      })
+      expect(sent.status).toBe(200)
+      expect((await post(url, 'other/v1/anything', { tenant: TENANT, any: asked })).status).toBe(
+        200,
+      )
+    }
+    expect(new Set(seen).size).toBe(1)
+    expect(seen).toHaveLength(6)
+  })
+
+  it('sends a call that starts a session to the workers in turn, tenant or not, so new sessions spread; another call of the same protocol goes to its tenant', async () => {
+    const { url, seen } = await standing([1, 2])
+    for (let asked = 0; asked < 4; asked += 1)
+      expect((await post(url, 'session/v1/create-session', { tenant: TENANT })).status).toBe(200)
+    expect(seen).toEqual(['worker-2', 'worker-1', 'worker-2', 'worker-1'])
+    for (let asked = 0; asked < 2; asked += 1)
+      expect((await post(url, 'session/v1/list-sessions', { tenant: TENANT })).status).toBe(200)
+    expect(seen[4]).toBe(seen[5])
+  })
+
+  it('sends the requests of a tenant whose worker is not running to one that runs', async () => {
+    const { url, seen } = await standing([2])
+    for (let asked = 0; asked < 2; asked += 1)
+      expect((await post(url, 'other/v1/anything', { tenant: TENANT, any: asked })).status).toBe(
+        200,
+      )
+    expect(seen).toEqual(['worker-2', 'worker-2'])
+  })
+
   it('sends a request that names no unit only to a worker that runs', async () => {
     const { url, seen } = await standing([2])
     for (let asked = 0; asked < 3; asked += 1)
@@ -788,5 +836,243 @@ describe('the front door, case by case', () => {
     expect(written[0]).toMatchObject({ kind: 'route', slot: 1, epoch: 1 })
     expect(String(written[0]?.['unit'])).toMatch(/\/ses_r$/)
     expect(String(written[0]?.['unit'])).not.toBe('/ses_r')
+  })
+})
+
+describe('the front door and the calls of a tenant that name no session', () => {
+  const three = [
+    { role: 'worker', slot: 1 },
+    { role: 'worker', slot: 2 },
+    { role: 'worker', slot: 3 },
+  ] as const
+  const tenantOf = (account: string) => ({
+    organization: 'org_1agv4vfym4e07zx6k6nt7md0nr',
+    account,
+  })
+  const T1 = tenantOf('acc_znvan1y6t8hz4rr91pmkan1cx4')
+  const T2 = tenantOf('acc_1agv4vfym4e07zx6k6nt7md0nr')
+  const routes = [{ address: 'session/v1/send-input', field: 'session' }]
+  const call = (url: string, tenant: object, headers: Record<string, string> = {}) =>
+    fetch(`${url}/api/settings/v1/read`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ tenant }),
+    })
+  const send = (url: string, session: string) =>
+    fetch(`${url}/api/session/v1/send-input`, { method: 'POST', body: JSON.stringify({ session }) })
+
+  /** Workers that gate tenant calls the way the unit gate does: the ledger names one holder per tenant, a worker that is
+   *  not it answers 409 with the holder, and takes the tenant only when nobody holds it, or when it is told the owner is
+   *  gone and the ledger sees no connection of that owner. */
+  async function gated(
+    up: readonly number[],
+    options: Readonly<{
+      poison?: Readonly<{ max: number; withinMs: number }>
+      returning?: Readonly<{ everyMs: number; withinMs: number }>
+    }> = {},
+    ring = false,
+  ) {
+    root = sharedRoot()
+    const seen: string[] = []
+    const said: string[] = []
+    const written: Record<string, unknown>[] = []
+    const ledger = new Map<string, string>()
+    const connected = new Set(three.map(({ slot }) => `worker-${String(slot)}`))
+    const away = { ledger: false, denied: false }
+    for (const { slot } of three)
+      await workerAt(root, slot, (body, headers) => {
+        const name = `worker-${String(slot)}`
+        const asked = JSON.parse(body) as { tenant?: { account: string }; session?: string }
+        const gone = headers['x-omne-unit-owner-gone'] === undefined ? '' : ':gone'
+        seen.push(`${name}:${asked.tenant?.account.slice(-4) ?? asked.session ?? ''}${gone}`)
+        if (asked.tenant === undefined) return { status: 200, text: `served by ${name}` }
+        if (away.denied) return { status: 403, text: '' }
+        if (away.ledger) return { status: 503, unit: 'storage_service_gone', text: '' }
+        if (ring) return { status: 409, owner: `worker-${String((slot % 3) + 1)}`, text: '' }
+        const kept = ledger.get(asked.tenant.account)
+        const takes = kept === undefined || (gone !== '' && !connected.has(kept))
+        const holder = takes ? name : kept
+        ledger.set(asked.tenant.account, holder)
+        return holder === name
+          ? { status: 200, text: `served by ${name}` }
+          : { status: 409, owner: holder, text: '' }
+      })
+    const live = new Set(up)
+    const front = new Front({
+      stateRoot: root,
+      slots: three,
+      live: slot => live.has(slot),
+      write: record => written.push(record as Record<string, unknown>),
+      stderr: line => said.push(line),
+      ...options,
+    })
+    const tell = (slot: number): void =>
+      front.announced(
+        { role: 'worker', slot },
+        { announce: 'routes', routes, starts: [], owner: `worker-${String(slot)}` },
+      )
+    for (const { slot } of three) tell(slot)
+    const { url } = await door(front)
+    return { front, url, seen, said, written, ledger, connected, away, live, tell }
+  }
+  const servedBy = async (answer: Promise<Response>): Promise<number> => {
+    const got = await answer
+    expect(got.status).toBe(200)
+    return Number((await got.text()).slice(-1))
+  }
+  const other = (...taken: number[]): number => [1, 2, 3].find(slot => !taken.includes(slot)) ?? 0
+
+  it('learns the holder from the worker that is not it, and sends the next call of the tenant straight there', async () => {
+    const { url, seen, ledger } = await gated([1, 2, 3])
+    const first = await servedBy(call(url, T1))
+    seen.length = 0
+    const holder = other(first)
+    ledger.set(T1.account, `worker-${String(holder)}`)
+    expect(await servedBy(call(url, T1))).toBe(holder)
+    expect(seen).toEqual([`worker-${String(first)}:1cx4`, `worker-${String(holder)}:1cx4`])
+    seen.length = 0
+    expect(await servedBy(call(url, T1))).toBe(holder)
+    expect(seen).toEqual([`worker-${String(holder)}:1cx4`])
+  })
+
+  it('sends the next call of a tenant straight to the worker that answered its last one', async () => {
+    const { url, seen } = await gated([1, 2, 3])
+    const holder = await servedBy(call(url, T1))
+    seen.length = 0
+    for (let asked = 0; asked < 4; asked += 1) expect(await servedBy(call(url, T1))).toBe(holder)
+    expect(seen).toEqual(Array.from({ length: 4 }, () => `worker-${String(holder)}:1cx4`))
+  })
+
+  it('sends the first call of each tenant to the workers in turn: where a tenant goes is learned, not worked out from its name', async () => {
+    const { url } = await gated([1, 2, 3])
+    const tenants = [1, 2, 3, 4, 5, 6].map(n => tenantOf(`acc_${'0'.repeat(25)}${String(n)}`))
+    const first: number[] = []
+    for (const tenant of tenants) first.push(await servedBy(call(url, tenant)))
+    expect(new Set(first.slice(0, 3)).size).toBe(3)
+    expect(first.slice(3)).toEqual(first.slice(0, 3))
+  })
+
+  it('forgets only the hints that name the slot that fell: the tenant of another slot goes on where it was', async () => {
+    const { front, url, seen, ledger, connected, live } = await gated([1, 2, 3])
+    ledger.set(T1.account, 'worker-1')
+    ledger.set(T2.account, 'worker-2')
+    expect(await servedBy(call(url, T1))).toBe(1)
+    expect(await servedBy(call(url, T2))).toBe(2)
+    live.delete(1)
+    front.fell(1)
+    connected.delete('worker-1')
+    seen.length = 0
+    expect(await servedBy(call(url, T2))).toBe(2)
+    expect(seen).toEqual(['worker-2:d0nr'])
+    expect([2, 3]).toContain(await servedBy(call(url, T1)))
+    expect(seen.filter(each => each.startsWith('worker-1'))).toEqual([])
+  })
+
+  it('never pauses a tenant, however often the slot that holds it falls, and still pauses the session that fell with it', async () => {
+    const { front, url, written, ledger, tell } = await gated([1, 2, 3], {
+      poison: { max: 3, withinMs: 600_000 },
+    })
+    expect((await send(url, 'ses_poison')).status).toBe(200)
+    const holder = Number(String(written.find(record => record['kind'] === 'route')?.['slot']))
+    ledger.set(T1.account, `worker-${String(holder)}`)
+    for (let fall = 0; fall < 3; fall += 1) {
+      expect(await servedBy(call(url, T1))).toBe(holder)
+      if (fall > 0) expect((await send(url, 'ses_poison')).status).toBe(200)
+      front.fell(holder)
+      tell(holder)
+    }
+    expect(written.filter(record => record['kind'] === 'unit-poisoned')).toEqual([
+      { kind: 'unit-poisoned', unit: '/ses_poison', falls: 3, withinMs: 600_000 },
+    ])
+    expect((await send(url, 'ses_poison')).status).toBe(503)
+    const again = await call(url, T1)
+    expect(again.status).toBe(200)
+    expect(await again.text()).not.toContain('paused')
+  })
+
+  it('does not wait for the slot that held a tenant to come back: a worker that runs is told the owner is gone, takes the tenant, and the next call goes straight to it', async () => {
+    const { front, url, seen, connected, live } = await gated([1, 2, 3], {
+      returning: { everyMs: 5000, withinMs: 30_000 },
+    })
+    const holder = await servedBy(call(url, T1))
+    live.delete(holder)
+    front.fell(holder)
+    connected.delete(`worker-${String(holder)}`)
+    seen.length = 0
+    const began = Date.now()
+    const next = await servedBy(call(url, T1))
+    expect(next).not.toBe(holder)
+    expect(Date.now() - began).toBeLessThan(1000)
+    expect(seen.filter(each => each.startsWith(`worker-${String(holder)}`))).toEqual([])
+    expect(seen.filter(each => each.endsWith(':gone'))).toEqual([
+      `worker-${String(next)}:1cx4:gone`,
+    ])
+    expect(seen.at(-1)).toBe(`worker-${String(next)}:1cx4:gone`)
+    seen.length = 0
+    expect(await servedBy(call(url, T1))).toBe(next)
+    expect(seen).toEqual([`worker-${String(next)}:1cx4`])
+  })
+
+  it('drops the word that an owner is gone when a client sends it: only the daemon says so', async () => {
+    const { url, seen, ledger, connected } = await gated([1, 2, 3])
+    ledger.set(T1.account, 'worker-3')
+    connected.delete('worker-3')
+    expect(await servedBy(call(url, T1, { 'x-omne-unit-owner-gone': '1' }))).toBe(3)
+    expect(seen.filter(each => each.endsWith(':gone'))).toEqual([])
+  })
+
+  it('asks again after a beat while the ledger still sees the owner that does not run, and serves once a worker could take the tenant', async () => {
+    const { url, seen, said, ledger, connected } = await gated([1, 2], {
+      returning: { everyMs: 20, withinMs: 2000 },
+    })
+    ledger.set(T1.account, 'worker-3')
+    const waiting = servedBy(call(url, T1))
+    await vi.waitFor(() => expect(seen.length).toBeGreaterThanOrEqual(4))
+    expect(seen.slice(1).every(each => each.endsWith(':gone'))).toBe(true)
+    connected.delete('worker-3')
+    expect([1, 2]).toContain(await waiting)
+    expect(said.some(line => line.includes('worker-3'))).toBe(true)
+    expect(seen.filter(each => each.startsWith('worker-3'))).toEqual([])
+  })
+
+  it('answers 503 when no worker that runs comes to hold the tenant within the wait', async () => {
+    const { url, seen, ledger } = await gated([1, 2], { returning: { everyMs: 10, withinMs: 60 } })
+    ledger.set(T1.account, 'worker-3')
+    expect((await call(url, T1)).status).toBe(503)
+    expect(seen).toHaveLength(8)
+    expect(seen.slice(1).every(each => each.endsWith(':gone'))).toBe(true)
+  })
+
+  it('follows the holder twice at most, then hands the answer of the last worker on', async () => {
+    const { url, seen } = await gated([1, 2, 3], {}, true)
+    const got = await call(url, T1)
+    expect(got.status).toBe(409)
+    expect(got.headers.get('x-omne-unit-owner')).toMatch(/^worker-[123]$/u)
+    expect(seen).toHaveLength(3)
+    expect(new Set(seen).size).toBe(3)
+    const last = seen.at(-1)
+    seen.length = 0
+    await call(url, T1)
+    expect(seen[0]).not.toBe(last)
+  })
+
+  it('learns nothing from a worker that could not ask the ledger: the next call of the tenant goes to the next worker in turn', async () => {
+    const { url, seen, away } = await gated([1, 2, 3])
+    away.ledger = true
+    const first = await call(url, T1)
+    expect([first.status, first.headers.get('x-omne-unit')]).toEqual([503, 'storage_service_gone'])
+    await call(url, T1)
+    expect(seen).toHaveLength(2)
+    expect(seen[1]).not.toBe(seen[0])
+  })
+
+  it('learns nothing from an answer that is no success: a call a worker refused teaches the door nothing of where the tenant is', async () => {
+    const { url, seen, away } = await gated([1, 2, 3])
+    away.denied = true
+    expect((await call(url, T1)).status).toBe(403)
+    away.denied = false
+    await call(url, T1)
+    expect(seen).toHaveLength(2)
+    expect(seen[1]).not.toBe(seen[0])
   })
 })

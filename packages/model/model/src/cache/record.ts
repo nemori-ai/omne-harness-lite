@@ -42,7 +42,8 @@ export function continuedOf(call: ModelCallId, record: DispatchRecord): Continue
     cached: cached === null ? null : String(cached),
     total: total === null ? null : String(total),
     bytes: wire.prefix.bytes,
-    lifetime: lifetimes.length === 0 ? null : String(Math.max(...lifetimes)),
+    // No mark: an upstream that caches by itself keeps the request as long as its record measured, if it did.
+    lifetime: lifetimes.length === 0 ? (wire.kept ?? null) : String(Math.max(...lifetimes)),
     at: record.instants?.sent ?? null,
   }
 }

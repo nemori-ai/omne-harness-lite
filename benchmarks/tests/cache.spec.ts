@@ -15,7 +15,10 @@ import type { StepLine } from '../src/driver/lab.ts'
 import type { Event } from '../src/suites/cache-model.ts'
 import {
   CACHE,
+  keptGates,
   labsOf,
+  bothOf,
+  madeOf,
   measuredOf,
   PLACE_LENGTH,
   placeIn,
@@ -73,7 +76,8 @@ function request(
 const main = (
   requests: readonly Request[],
   events: Readonly<Record<number, Event>> = {},
-): ChainRun => ({ name: 'main', requests, continues: null, events })
+  refusals: readonly number[] = [],
+): ChainRun => ({ name: 'main', requests, continues: null, events, refusals })
 
 const EXTENSION = [request(1000, 0), request(1300, 1000), request(1500, 1300)]
 const COMPACTION = [
@@ -143,6 +147,105 @@ const readGates = (given: CacheRun, scenario: string): string[] =>
   gatesOf(given)
     .map(item => item.gate.name)
     .filter(name => name.startsWith(`cache read, ${scenario}`))
+
+describe('the keep-alives of a scenario', () => {
+  const chain = [request(1000, 0), request(1400, 1000), request(1800, 1400)]
+  // A keep-alive of the second request: the same request again, with what it read and what it wrote.
+  const kept = (read: number, written = 0) => ({ ...request(1400, read, { written }), after: 1 })
+  const told = (keeps: number | undefined, warm: readonly ReturnType<typeof kept>[]) =>
+    keptGates({
+      name: 'held',
+      chains: [{ ...main(chain), ...(warm.length === 0 ? {} : { kept: warm }) }],
+      reaches: [],
+      ...(keeps === undefined ? {} : { keeps }),
+    }).map(gate => `${gate.name}: ${gate.state}`)
+
+  it('say nothing of a scenario that asks for none and made none', () => {
+    expect(told(undefined, [])).toEqual([])
+  })
+
+  it('pass where as many were made as it is there to make, each reading what its request left and writing nothing', () => {
+    expect(told(1, [kept(1400)])).toEqual([
+      'the chains of held were kept warm 1 times: pass',
+      'keep-alive 1 of held read what its request left and wrote nothing: pass',
+    ])
+  })
+
+  it('fail where one was made that the scenario asked for none of, or none where it asked for one', () => {
+    expect(told(undefined, [kept(1400)])[0]).toBe('the chains of held were kept warm 0 times: fail')
+    expect(told(1, [])).toEqual(['the chains of held were kept warm 1 times: fail'])
+  })
+
+  it('fail one that read less than its request left, and one that wrote', () => {
+    expect(told(1, [kept(1000)])[1]).toBe(
+      'keep-alive 1 of held read what its request left and wrote nothing: fail',
+    )
+    expect(told(1, [kept(1400, 400)])[1]).toBe(
+      'keep-alive 1 of held read what its request left and wrote nothing: fail',
+    )
+  })
+})
+
+describe('a chain in which the upstream refused a reasoning state', () => {
+  it('takes the request after the resend as reading what the request before the refusal left: it carries the state again', () => {
+    // The sizes are those the lab measures: the resend is the same round without one reasoning block, and the
+    // request after it carries the state again, so it begins once more with what the request before the refusal left.
+    const chain = [
+      request(19055, 0),
+      request(19156, 19055),
+      request(19190, 19156),
+      request(19156, 19055, { lost: { declared: 101 } }),
+      request(19189, 19156),
+      request(19290, 19190),
+    ]
+    const given: CacheRun = {
+      ...run(),
+      scenarios: [{ name: 'refused', chains: [main(chain, { 3: 'spliced' }, [3])], reaches: [] }],
+    }
+    expect(failing(given)).toEqual([])
+    expect(readGates(given, 'refused')).toEqual([
+      'cache read, refused, request 1 (the first of a chain)',
+      'cache read, refused, request 2 (extends)',
+      'cache read, refused, request 3 (extends)',
+      'cache read, refused, request 4 (the history was rewritten midway)',
+      'cache read, refused, request 5 (extends)',
+      'cache read, refused, request 6 (extends)',
+    ])
+    // Reading only what the resend left is a loss nobody gave a reason for: the gate says so.
+    const less = [...chain.slice(0, 5), request(19290, 19189)]
+    const lesser: CacheRun = {
+      ...given,
+      scenarios: [{ name: 'refused', chains: [main(less, { 3: 'spliced' }, [3])], reaches: [] }],
+    }
+    expect(failing(lesser)).toEqual(['cache read, refused, request 6 (extends): fail'])
+    // Only that one request: the ones after it read what the one before them left, as any request does.
+    const longer: CacheRun = {
+      ...given,
+      scenarios: [
+        {
+          name: 'refused',
+          chains: [main([...chain, request(19400, 19290)], { 3: 'spliced' }, [3])],
+          reaches: [],
+        },
+      ],
+    }
+    expect(failing(longer)).toEqual([])
+    // Where the resend and what followed already left more than the request before the refusal, that is what is read.
+    const past = [...chain.slice(0, 4), request(19195, 19156), request(19300, 19195)]
+    const beyond: CacheRun = {
+      ...given,
+      scenarios: [{ name: 'refused', chains: [main(past, { 3: 'spliced' }, [3])], reaches: [] }],
+    }
+    expect(failing(beyond)).toEqual([])
+    // A splice that is no refusal of a reasoning state takes nothing back: the request after it reads what the
+    // spliced one left, not what the request before the splice left.
+    const withdrawn: CacheRun = {
+      ...given,
+      scenarios: [{ name: 'refused', chains: [main(chain, { 3: 'spliced' }, [])], reaches: [] }],
+    }
+    expect(failing(withdrawn)).toEqual(['cache read, refused, request 6 (extends): fail'])
+  })
+})
 
 describe('the gates of the cache suite', () => {
   it('are four for every request of every scenario, and pass when each account is what the cost model expects', () => {
@@ -310,6 +413,53 @@ describe('the gates of the cache suite', () => {
     expect(gateOf(run({ extension: off }), ALIGNED)?.detail).toBe(
       'request 2 is 1301 tokens on the wire and 1300 in its account',
     )
+  })
+
+  it('ask of sessions dispatched together that the beginning they share is written once, or by each where no request waits', () => {
+    const SHARED = 'the sessions fork dispatched together wrote the beginning they share'
+    const led = (word: string): ChainRun => ({
+      name: word,
+      requests: [request(2000, 0)],
+      continues: null,
+      events: { 0: 'first' },
+      together: true,
+    })
+    // One that waited reads the tools and the system the first one wrote, 200 of its tokens, and loses nothing.
+    const waited = (word: string, read = 200): ChainRun => ({
+      name: word,
+      requests: [request(2000, read)],
+      continues: null,
+      events: { 0: 'warm' },
+      together: true,
+    })
+    const of = (chains: readonly ChainRun[], shared: 'once' | 'each'): CacheRun => {
+      const given = run({ fork: [main(FORK_MAIN), ...chains] })
+      return {
+        ...given,
+        scenarios: given.scenarios.map(each =>
+          each.name === 'fork' ? { ...each, reaches: [], shared } : each,
+        ),
+      }
+    }
+    const once = of([led('alpha'), waited('bravo'), waited('delta')], 'once')
+    expect(failing(once)).toEqual([])
+    expect(gateOf(once, `${SHARED} once`)).toMatchObject({
+      state: 'pass',
+      detail: '1 of 3 read nothing on its first request',
+    })
+    const thrice = [led('alpha'), led('bravo'), led('delta')]
+    expect(failing(of(thrice, 'once'))).toEqual([`${SHARED} once: fail`])
+    expect(failing(of(thrice, 'each'))).toEqual([])
+    expect(failing(of([led('alpha'), waited('bravo'), waited('delta')], 'each'))).toEqual([
+      `${SHARED} by each: fail`,
+    ])
+    // One that waited and read less than the two layers is wrong by the cost model, whatever the count says.
+    const partly = of([led('alpha'), waited('bravo', 120), waited('delta')], 'once')
+    expect(failing(partly)).toEqual([
+      'cache read, fork, bravo request 1 (the first of a chain, its beginning written by another): fail',
+    ])
+    // No session dispatched together: the scenario asked for something it did not walk through.
+    expect(failing(of([], 'once'))).toEqual([`${SHARED} once: blocked`])
   })
 
   it('are blocked for a scenario one of whose dispatched sessions does not agree, and say which', () => {
@@ -894,6 +1044,9 @@ describe('the cache suite', () => {
       children: [],
     })
     const LIST = '{"tool":"Files","arguments":{"command":"list","params":{"path":"."}}}'
+    const HOLD =
+      '{"tool":"Shell","arguments":{"command":"execute","intent":"wait to be let go","params":{"script":"n=0; while [ ! -f .released ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n+1)); done; echo held"}}}'
+    const WARMTH = ['setting', '--independent', 'agent/cache-warmth', 'while-running']
     const delegated = (word: string) =>
       `{"tool":"Agents","arguments":{"command":"dispatch","intent":"hand one piece of work to another agent","params":{"mode":"delegate","agent":"reviewer","model":"anthropic/claude-haiku-5.5","instruction":"Reply with the single word ${word}."}}}`
     // The definition a tenant holds, as a file and the command that makes it the one in force.
@@ -943,6 +1096,32 @@ describe('the cache suite', () => {
           round([]),
           { kind: 'wait', duration: '2h', makes: 'expired' },
           round([[LIST]]),
+        ],
+        reaches: ['past the lifetime'],
+        reasons: ['expired'],
+      },
+      {
+        name: 'a tool held past the lifetime',
+        acts: [round([]), { ...round([[HOLD]]), held: { skips: ['3485s', '30m'] } }, round([])],
+        keeps: 1,
+        reaches: [],
+        reasons: [],
+      },
+      {
+        name: 'a tool held past the lifetime, not kept warm',
+        setup: [
+          {
+            kind: 'command',
+            of: 'tenant',
+            args: [...WARMTH, '--value', 'false'].toSpliced(1, 0, 'set'),
+            makes: null,
+          },
+        ],
+        acts: [
+          round([]),
+          { ...round([[HOLD]]), held: { skips: ['3485s', '30m'], makes: 'expired' } },
+          round([]),
+          { kind: 'command', of: 'tenant', args: WARMTH.toSpliced(1, 0, 'unset'), makes: null },
         ],
         reaches: ['past the lifetime'],
         reasons: ['expired'],
@@ -1139,11 +1318,26 @@ describe('the cache suite', () => {
       {
         name: 'reload over a long history',
         definition: 'reviewer',
+        reloadShare: '10',
+        trigger: '60',
         setup: defined('first', ['Files', 'Tools'], null),
         acts: [
-          round([], 100_000),
-          round([], 100_000),
-          round([], 100_000),
+          ...Array.from({ length: 7 }, () => round([], 100_000)),
+          ...defined('second', ['Files', 'Tools'], null),
+          { kind: 'command', args: ['reload-session'], makes: 'system-changed' },
+          round([]),
+          round([]),
+        ],
+        reaches: ['the summary of a compaction', 'the system prompt changed'],
+        reasons: ['compaction'],
+      },
+      {
+        name: 'reload over a long history, under the share',
+        definition: 'reviewer',
+        trigger: '60',
+        setup: defined('first', ['Files', 'Tools'], null),
+        acts: [
+          ...Array.from({ length: 7 }, () => round([], 100_000)),
           ...defined('second', ['Files', 'Tools'], null),
           { kind: 'command', args: ['reload-session'], makes: 'system-changed' },
           round([]),
@@ -1152,8 +1346,16 @@ describe('the cache suite', () => {
         reaches: ['the system prompt changed'],
         reasons: ['system-prompt'],
       },
-      {
-        name: 'three dispatched at once',
+      // The lab lets a first request wait half a minute, longer than an answer takes to begin: the two layers are written once.
+      ...(
+        [
+          ['three dispatched at once', '30000', 'once'],
+          ['three dispatched at once, none waiting', '0', 'each'],
+        ] as const
+      ).map(([name, warmFirstMs, shared]) => ({
+        name,
+        warmFirstMs,
+        shared,
         setup: defined('first', ['Files', 'Tools'], null),
         acts: [
           {
@@ -1163,22 +1365,73 @@ describe('the cache suite', () => {
               event: 'first',
               marker: `the single word ${word}`,
               delayMs: 12_000 + 2000 * at,
+              together: true,
             })),
           },
         ],
         reaches: [],
         reasons: [],
-      },
+      })),
       {
         name: 'manual compaction',
+        reloadShare: '10',
+        trigger: '60',
         acts: [
-          round([], 100_000),
-          round([], 100_000),
-          round([], 100_000),
-          { kind: 'command', args: ['send-input', '--text', '/compact'], ends: 3, makes: null },
+          ...Array.from({ length: 7 }, () => round([], 100_000)),
+          { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
           round([]),
         ],
-        reaches: [],
+        reaches: ['the summary of a compaction'],
+        reasons: ['compaction'],
+      },
+      {
+        name: 'model switch over a long history',
+        reloadShare: '10',
+        trigger: '60',
+        acts: [
+          ...Array.from({ length: 7 }, () => round([], 100_000)),
+          {
+            kind: 'command',
+            args: ['select-model', '--model', 'anthropic/claude-sonnet-5.5'],
+            makes: 'first',
+          },
+          round([]),
+          round([]),
+        ],
+        reaches: ['the summary of a compaction'],
+        reasons: [],
+      },
+      {
+        name: 'reload past the lifetime',
+        definition: 'reviewer',
+        setup: defined('first', ['Files', 'Tools'], null),
+        acts: [
+          round([]),
+          round([]),
+          { kind: 'wait', duration: '2h', makes: 'expired' },
+          ...defined('second', ['Files', 'Tools'], null),
+          { kind: 'command', args: ['reload-session'], makes: 'system-changed' },
+          round([]),
+          round([]),
+        ],
+        reaches: ['past the lifetime, and the system prompt changed'],
+        reasons: [],
+      },
+      {
+        name: 'manual compaction past the lifetime',
+        reloadShare: '10',
+        trigger: '60',
+        acts: [
+          ...Array.from({ length: 7 }, () => round([], 100_000)),
+          { kind: 'wait', duration: '2h', makes: 'expired' },
+          { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
+          round([]),
+          round([]),
+        ],
+        reaches: [
+          'the summary of a compaction',
+          'past the lifetime, and the first after a compaction',
+        ],
         reasons: [],
       },
       {
@@ -1188,8 +1441,15 @@ describe('the cache suite', () => {
         reasons: [],
       },
     ]
-    // The short tier leaves two to the full one: with them it ran past four minutes.
-    const kept = ['reload over a long history', 'three dispatched at once']
+    // The short tier leaves three to the full one: with them it ran past four minutes.
+    const kept = [
+      'reload over a long history',
+      'reload over a long history, under the share',
+      'three dispatched at once',
+      'three dispatched at once, none waiting',
+      'reload past the lifetime',
+      'manual compaction past the lifetime',
+    ]
     expect(plan.workload).toEqual({
       suite: 'cache',
       generator: 2,
@@ -1214,7 +1474,28 @@ describe('the cache suite', () => {
     expect(plan.release).toBe(true)
     expect(() => CACHE.plan('huge')).toThrow('cache has no tier huge')
     // The other assembly: the default model of the release, whose upstream caches by itself.
-    expect(CACHE.tiers).toEqual(['short', 'full', 'automatic'])
+    expect(CACHE.tiers).toEqual([
+      'short',
+      'full',
+      'warmth',
+      'automatic',
+      'space',
+      'space-1',
+      'space-2',
+      'space-3',
+      'space-4',
+      'space-automatic',
+      'pilot',
+      'sample',
+    ])
+    // The four parts are the whole, each scenario in one of them.
+    const namesOf = (tier: string): string[] =>
+      (CACHE.plan(tier).workload as { scenarios: { name: string }[] }).scenarios.map(
+        each => each.name,
+      )
+    const parts = ['space-1', 'space-2', 'space-3', 'space-4'].flatMap(namesOf)
+    expect(parts.toSorted()).toEqual(namesOf('space').toSorted())
+    expect(new Set(parts).size).toBe(parts.length)
     const other = CACHE.plan('automatic')
     expect(other.assembly).toEqual({
       ...(plan.assembly as object),
@@ -1423,11 +1704,121 @@ describe('the labs a run of the cache suite starts', () => {
     expect(labsOf([])).toEqual([])
   })
 
-  it('are two for the short tier: the scenario that leaves an image out runs alone', () => {
+  it('are one more for each share before a reload and each trigger a scenario names: such a scenario does not run beside those of the default', () => {
+    const [a, b, c] = [scenario('a'), scenario('b'), scenario('c')]
+    const shared = { ...b!, reloadShare: '5' }
+    const due = { ...c!, trigger: '60' }
+    expect(labsOf([a!, shared, due])).toEqual([
+      { requestBytes: undefined, scenarios: [a] },
+      { requestBytes: undefined, reloadShare: '5', scenarios: [shared] },
+      { requestBytes: undefined, trigger: '60', scenarios: [due] },
+    ])
+    // The scenarios with a long history ask the same of their lab, and run in one.
+    const full = (CACHE.plan('full').workload as { scenarios: Scenario[] }).scenarios
+    expect(
+      labsOf(full)
+        .filter(lab => lab.reloadShare !== undefined || lab.trigger !== undefined)
+        .map(lab => [lab.reloadShare, lab.trigger, lab.scenarios.map(each => each.name)]),
+    ).toEqual([
+      [
+        '10',
+        '60',
+        [
+          'reload over a long history',
+          'manual compaction',
+          'model switch over a long history',
+          'manual compaction past the lifetime',
+        ],
+      ],
+      [undefined, '60', ['reload over a long history, under the share']],
+    ])
+  })
+
+  it('joins what two acts before one request make of it: past the lifetime with a change, and nothing the cost model has no cell for', () => {
+    expect(bothOf(undefined, 'expired')).toBe('expired')
+    expect(bothOf('expired', 'system-changed')).toBe('expired+system-changed')
+    expect(bothOf('system-changed', 'expired')).toBe('expired+system-changed')
+    expect(bothOf('expired', 'tools-changed')).toBe('expired+tools-changed')
+    expect(bothOf('expired', 'rewritten')).toBe('expired+rewritten')
+    expect(bothOf('expired', 'expired')).toBe('expired')
+    expect(() => bothOf('expired', 'spliced')).toThrow('no cell for expired and spliced')
+    expect(() => bothOf('system-changed', 'tools-changed')).toThrow('no cell for')
+    // The first request to another model continues none, whether or not an entry ran out before it.
+    expect(bothOf('expired', 'first')).toBe('first')
+    expect(bothOf('first', 'expired')).toBe('first')
+    expect(() => bothOf('first', 'system-changed')).toThrow('no cell for')
+  })
+
+  it('what a scenario made happen passes over a summary to the request after it, and stays where no summary is', () => {
+    const main = { account: { purpose: 'main' } } as never
+    const summary = { account: { purpose: 'summary' } } as never
+    expect(madeOf({ 1: 'system-changed' }, [main, summary, main, main])).toEqual({
+      2: 'system-changed',
+    })
+    expect(madeOf({ 1: 'system-changed' }, [main, main, main])).toEqual({ 1: 'system-changed' })
+    expect(madeOf({ 0: 'first', 2: 'expired' }, [main, main, summary, summary, main])).toEqual({
+      0: 'first',
+      2: 'expired',
+      3: 'expired',
+      4: 'expired',
+    })
+    expect(madeOf({ 3: 'spliced' }, [main, main])).toEqual({ 3: 'spliced' })
+    // A lifetime that ran out is of the upstream: the summary after it reads nothing either, and writes nothing.
+    expect(madeOf({ 2: 'expired' }, [main, main, summary, main, main])).toEqual({
+      2: 'expired',
+      3: 'expired',
+    })
+    expect(madeOf({ 1: 'expired', 2: 'system-changed' }, [main, main, main])).toEqual({
+      1: 'expired',
+      2: 'system-changed',
+    })
+    expect(madeOf({ 1: 'expired+system-changed' }, [main, summary, main])).toEqual({
+      1: 'expired',
+      2: 'expired+system-changed',
+    })
+  })
+
+  it('a change of the tools that waits shows in the first request whose two layers are worked out anew: the one after a summary, or the one a rewriting reload names', () => {
+    const main = { account: { purpose: 'main' } } as never
+    const summary = { account: { purpose: 'summary' } } as never
+    // It waits from request 1 on; the compaction comes later: the request after the summary holds the tools as they are now.
+    expect(madeOf({}, [main, main, main, summary, main, main], [1])).toEqual({ 4: 'tools-changed' })
+    // No compaction and no reload: it waits to the end, and no request shows it.
+    expect(madeOf({}, [main, main, main], [1])).toEqual({})
+    // The layers are worked out when the request is made: a compaction that ran alone before the resident came counts too.
+    expect(madeOf({}, [main, summary, main, main], [2])).toEqual({ 2: 'tools-changed' })
+    expect(madeOf({}, [main, summary, main, main], [3])).toEqual({})
+    expect(madeOf({}, [main, summary, main, summary, main], [3])).toEqual({ 4: 'tools-changed' })
+    // A reload that rewrites the definition works the layers out anew: the tools changed with the system.
+    expect(madeOf({ 2: 'system-changed' }, [main, main, main, main], [1])).toEqual({
+      2: 'tools-changed',
+    })
+    expect(madeOf({ 2: 'expired+system-changed' }, [main, main, summary, main], [1])).toEqual({
+      2: 'expired',
+      3: 'expired+tools-changed',
+    })
+    // Past the lifetime, then a compaction: both hold of the request after the summary.
+    expect(madeOf({ 2: 'expired' }, [main, main, summary, main], [1])).toEqual({
+      2: 'expired',
+      3: 'expired+tools-changed',
+    })
+    // The first request of another model reads nothing whatever changed, and the change waits no longer.
+    expect(madeOf({ 2: 'first' }, [main, main, summary, main, summary, main], [1])).toEqual({
+      3: 'first',
+    })
+    // It shows once: a later compaction rewrites the history only.
+    expect(madeOf({}, [main, summary, main, summary, main], [0])).toEqual({ 2: 'tools-changed' })
+    // A reload that changes nothing of what is there keeps the layers: the change waits on.
+    expect(madeOf({ 3: 'spliced' }, [main, main, main, main], [1])).toEqual({ 3: 'spliced' })
+  })
+
+  it('are three for the short tier: the scenario that leaves an image out and the one with a long history run alone', () => {
     const short = (CACHE.plan('short').workload as { scenarios: Scenario[] }).scenarios
+    const alone = ['image left out', 'manual compaction', 'model switch over a long history']
     expect(labsOf(short).map(lab => lab.scenarios.map(each => each.name))).toEqual([
-      short.map(each => each.name).filter(name => name !== 'image left out'),
+      short.map(each => each.name).filter(name => !alone.includes(name)),
       ['image left out'],
+      ['manual compaction', 'model switch over a long history'],
     ])
   })
 })
@@ -1476,19 +1867,26 @@ describe('the sessions a printed list holds', () => {
 })
 
 describe('a goal as the goal protocol answers it', () => {
-  it('is settled only where its state says so, and names the session that examines for it', () => {
+  it('gives the standing its state says, settled only where it says settled, and the session that examines for it', () => {
     expect(goalOf({ goal: { state: { status: 'settled' }, examiner: 'ses_x' } })).toEqual({
       settled: true,
+      status: 'settled',
       examiner: 'ses_x',
+    })
+    expect(goalOf({ goal: { state: { status: 'paused' }, examiner: 'ses_y' } })).toEqual({
+      settled: false,
+      status: 'paused',
+      examiner: 'ses_y',
     })
     expect(goalOf({ goal: { state: { status: 'active' }, examiner: 7 } })).toEqual({
       settled: false,
+      status: 'active',
       examiner: undefined,
     })
   })
 
-  it('is not settled, and names no session, where there is no goal, no state of one, or no answer', () => {
-    const none = { settled: false, examiner: undefined }
+  it('says there is no goal, and names no session, where there is none, no state of one, or no answer', () => {
+    const none = { settled: false, status: 'no goal', examiner: undefined }
     expect([goalOf(null), goalOf({ goal: null }), goalOf({ goal: {} })]).toEqual([none, none, none])
   })
 })
@@ -1524,6 +1922,9 @@ describe('walking one scenario of the cache suite', () => {
     chains: ['child'],
   } as const
   const TERMINAL = '#9 run.terminal: run-1 ended: completed\n'
+  // What the report of a dispatched session leaves in the one that dispatched it, once a run took it.
+  const REPORT =
+    '#8 message.delivered: This is background call b1 (Agents dispatch: hand work over)\n'
 
   // A lab and a client that keep what was asked of them: each input makes the requests `answers` names for it.
   function staged(
@@ -1548,6 +1949,7 @@ describe('walking one scenario of the cache suite', () => {
       log,
       lab: {
         steps: () => steps,
+        workspace: { directory: '/lab/workspace', laidOut: ['notes.md'] },
         skip: async (duration: string) => void log.push(`skip ${duration}`),
       },
       client: {
@@ -1591,6 +1993,8 @@ describe('walking one scenario of the cache suite', () => {
         write: (file: string, data: string | Uint8Array) =>
           void log.push(`write ${file} ${String(data.length)}`),
         exists: (file: string) => over.left?.includes(file) ?? false,
+        reset: (directory: string, laidOut: readonly string[]) =>
+          void log.push(`reset ${directory} ${laidOut.join(',')}`),
       },
       accountsMs: 1_000,
       settleMs: 1_000,
@@ -1606,6 +2010,7 @@ describe('walking one scenario of the cache suite', () => {
     ])
     const { run, history } = await runScenario({ ...stage, scenario })
     expect(stage.log).toEqual([
+      'reset /lab/workspace notes.md',
       'skip 2h',
       'enter',
       'open coding anthropic/claude-haiku-5.5',
@@ -1706,7 +2111,7 @@ describe('walking one scenario of the cache suite', () => {
     }
     const stage = staged(answers, session => accounts[session] ?? [], {
       children: ['c1'],
-      histories: { s1: TERMINAL.repeat(3), c1: TERMINAL },
+      histories: { s1: `${REPORT}${TERMINAL.repeat(3)}`, c1: TERMINAL },
     })
     const { run } = await runScenario({ ...stage, scenario: forking })
     expect(run.chains).toEqual([
@@ -1760,7 +2165,7 @@ describe('walking one scenario of the cache suite', () => {
     const stage = staged(answers, session => accounts[session] ?? [], {
       children: ['c1', 'c2'],
       histories: {
-        s1: TERMINAL.repeat(3),
+        s1: `${REPORT.repeat(2)}${TERMINAL.repeat(3)}`,
         c1: `Reply with the single word bravo.\n${TERMINAL}`,
         c2: `Reply with the single word alpha.\n${TERMINAL}`,
       },
@@ -1782,7 +2187,11 @@ describe('walking one scenario of the cache suite', () => {
     ])
     const lost = staged(answers, session => accounts[session] ?? [], {
       children: ['c1', 'c2'],
-      histories: { s1: TERMINAL.repeat(3), c1: TERMINAL, c2: `word alpha\n${TERMINAL}` },
+      histories: {
+        s1: `${REPORT.repeat(2)}${TERMINAL.repeat(3)}`,
+        c1: TERMINAL,
+        c2: `word alpha\n${TERMINAL}`,
+      },
     })
     const { run: partial } = await runScenario({
       ...lost,
@@ -1790,10 +2199,19 @@ describe('walking one scenario of the cache suite', () => {
       scenario: delegating,
       accountsMs: 0,
     })
-    expect(partial.chains[2]?.mismatch).toBe('two: 1 requests, 0 accounts')
+    expect(partial.chains[2]?.mismatch).toBe(
+      'two: 1 requests, and no session to read their accounts from: the wait of 1 s for it ran out, with no reason given',
+    )
   })
 
-  it('sets a goal on the session, waits until it settled and the session that examined it ended its run, and gives that session a chain of its own', async () => {
+  it('starts from the workspace the lab was laid out with, before anything of the scenario happens', async () => {
+    const stage = staged([[line(1, 1000)]], () => [account(1000)])
+    await runScenario({ ...stage, scenario: { ...scenario, acts: [round] } })
+    // A session that writes a file anew would be refused by a leftover of the same name from a scenario before.
+    expect(stage.log[0]).toBe('reset /lab/workspace notes.md')
+  })
+
+  it('sets a goal on the session, waits until the session that examines for it ended its run, and gives that session a chain of its own', async () => {
     const flipping: Scenario = {
       name: 'flip',
       acts: [
@@ -1819,8 +2237,9 @@ describe('walking one scenario of the cache suite', () => {
       s1: [900, 1000, 1100].map(account),
       x1: [300, 320, 330].map(account),
     }
-    const active = { goal: { state: { status: 'active' }, examiner: 'x1' } }
-    const settled = { goal: { state: { status: 'settled' }, examiner: 'x1' } }
+    const active = { goal: { state: { status: 'active' }, examiner: null } }
+    // The goal goes on by itself once the examiner hands in: a walk that waited for it to settle would wait in vain.
+    const settled = { goal: { state: { status: 'paused' }, examiner: 'x1' } }
     const stage = staged(answers, session => accounts[session] ?? [], {
       histories: { s1: TERMINAL.repeat(2), x1: TERMINAL },
       answers: { 'goal/v1/read-goal': [{ goal: null }, active, settled] },
@@ -1880,7 +2299,7 @@ describe('walking one scenario of the cache suite', () => {
     ])
   })
 
-  it('says so when the goal never settled, and goes on when the wait runs out', async () => {
+  it('says what the goal was doing when no examiner of it ended a run, and goes on when the wait runs out', async () => {
     const flipping: Scenario = {
       name: 'flip',
       acts: [{ kind: 'goal', examiner: { chain: 'examiner', event: 'first' } }],
@@ -1909,12 +2328,15 @@ describe('walking one scenario of the cache suite', () => {
       requests: [],
       continues: null,
       events: { 0: 'first' },
-      mismatch: 'examiner: 1 requests, 0 accounts',
+      mismatch:
+        'examiner: 1 requests, and no session to read their accounts from: the wait of 0 s for it ran out, the goal is no goal with no examiner, and the session ended 0 of 1',
     })
   })
 
-  it('waits for the dispatched session to end a run and for its report to wake the session that dispatched it', async () => {
-    const histories: Record<string, string> = { s1: TERMINAL.repeat(2), c1: '' }
+  it('waits for the dispatched session to end a run and for the session that dispatched it to take its report', async () => {
+    const STARTED = '#7 run.started: run-2\n'
+    const RAN = `${STARTED}${TERMINAL}`.repeat(2)
+    const histories: Record<string, string> = { s1: RAN, c1: '' }
     let listed = 0
     const stage = staged(
       [[line(2, 900)], [line(3, 1000), line(0, 1150), line(4, 1100)]],
@@ -1923,14 +2345,34 @@ describe('walking one scenario of the cache suite', () => {
     )
     stage.client.children = async () => {
       listed += 1
-      // The child shows at the second look, ends at the third, and its report wakes the parent at the fourth.
+      // The child shows at the second look and ends at the third; its report starts a run of the parent at the
+      // fourth, is delivered at the fifth, and that run ends at the sixth.
       if (listed >= 3) histories['c1'] = TERMINAL
-      if (listed >= 4) histories['s1'] = TERMINAL.repeat(3)
+      if (listed === 4) histories['s1'] = `${RAN}${STARTED}`
+      if (listed === 5) histories['s1'] = `${RAN}${STARTED}${REPORT}`
+      if (listed >= 6) histories['s1'] = `${RAN}${STARTED}${REPORT}${TERMINAL}`
       return listed >= 2 ? ['c1'] : []
     }
     const { run } = await runScenario({ ...stage, scenario: forking })
-    expect(listed).toBe(4)
+    expect(listed).toBe(6)
     expect(run.chains.map(chain => chain.requests.length)).toEqual([3, 1])
+  })
+
+  it('takes a report that came while a round ran as taken by that round: no run more is waited for', async () => {
+    // The report is delivered inside a run that was counted, and three reports may be taken by two runs.
+    const histories: Record<string, string> = { s1: `${REPORT}${TERMINAL.repeat(2)}`, c1: TERMINAL }
+    let listed = 0
+    const stage = staged(
+      [[line(2, 900)], [line(3, 1000), line(0, 1150), line(4, 1100)]],
+      session => (session === 's1' ? [900, 1000, 1100].map(account) : [account(1150)]),
+      { histories },
+    )
+    stage.client.children = async () => {
+      listed += 1
+      return ['c1']
+    }
+    await runScenario({ ...stage, scenario: forking })
+    expect(listed).toBe(1)
   })
 
   it('says so when a dispatched session never showed, and goes on when the wait runs out', async () => {
@@ -1943,7 +2385,8 @@ describe('walking one scenario of the cache suite', () => {
       requests: [],
       continues: 1,
       events: { 0: 'tools-changed' },
-      mismatch: 'child: 1 requests, 0 accounts',
+      mismatch:
+        'child: 1 requests, and no session to read their accounts from: the wait of 0 s for it ran out, with no reason given',
     })
   })
 
@@ -2046,7 +2489,8 @@ describe('walking one scenario of the cache suite', () => {
     }
     const stage = staged([[line(1, 1000)]], () => [account(1000)])
     await runScenario({ ...stage, scenario: prepared })
-    expect(stage.log.slice(0, 6)).toEqual([
+    expect(stage.log.slice(0, 7)).toEqual([
+      'reset /lab/workspace notes.md',
       'skip 2h',
       'enter',
       'write /lab/scene/reviewer/AGENT.md 11',
@@ -2165,5 +2609,38 @@ describe('walking one scenario of the cache suite', () => {
     ])
     expect(new Set(images.map(image => image.toString('base64'))).size).toBe(3)
     for (const image of images) expect(Math.abs(image.length - 30_000)).toBeLessThan(900)
+  })
+})
+
+describe('whether a session took the reports of those it dispatched', () => {
+  it('is that each was delivered to the model and no run goes on, however many runs took them', async () => {
+    const { reportsTaken } = await import('../src/trajectory.ts')
+    const report = (n: number) =>
+      `#${String(n)} message.delivered: This is background call b${String(n)} (Agents dispatch: x)`
+    const [started, ended] = ['#1 run.started: Run r', '#2 run.terminal: Run r ended']
+    const history = (...lines: string[]) => lines.join('\n')
+    // Three reports taken by two runs.
+    const taken = history(
+      started,
+      ended,
+      started,
+      report(1),
+      report(2),
+      ended,
+      started,
+      report(3),
+      ended,
+    )
+    expect(reportsTaken(taken, 3)).toBe(true)
+    expect(reportsTaken(taken, 4)).toBe(false)
+    // The last run still goes on.
+    expect(reportsTaken(history(started, ended, started, report(1), report(2), report(3)), 3)).toBe(
+      false,
+    )
+    // What a person said is delivered too, and is no report.
+    expect(reportsTaken(history(started, '#3 message.delivered: please work', ended), 1)).toBe(
+      false,
+    )
+    expect(reportsTaken('', 0)).toBe(true)
   })
 })

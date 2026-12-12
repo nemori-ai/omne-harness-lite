@@ -1,0 +1,6 @@
+{
+  "name": "r3-judge-vs-v0-fresh",
+  "axis": "fresh",
+  "changed": "One-shot OOD fresh judge comparison (14 non-JS/multi-round/dual-metric parents, 168 cases): v3 packaging.reply=noted vs anchor v0",
+  "conclusion": "Both v0 and v3 hold 0/98 falseHolds, 0/133 falseSettles, 0/28 missedViolations; v3 cuts over-abstention 17.5% -> 11.6% while v0 holds lower weighted loss (0.172 vs 0.198, delta +0.026 [-0.004, +0.060]) -> keep anchor v0 judge defaults"
+}

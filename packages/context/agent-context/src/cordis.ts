@@ -5,7 +5,10 @@ import {
   agentCompactionInputsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import type { ModelPreparationResources } from '@omne-harness/model-contract'
-import { modelRequestPreparationKey } from '@omne-harness/model-cordis-contract/cordis'
+import {
+  modelProfilesKey,
+  modelRequestPreparationKey,
+} from '@omne-harness/model-cordis-contract/cordis'
 import { fail } from '@omne-harness/operation-result'
 import { standardSchema, type Adoption, type Decoder } from '@omne-harness/request-context-contract'
 import {
@@ -14,6 +17,7 @@ import {
 } from '@omne-harness/request-context-cordis-contract/cordis'
 import { createContextMaterials } from './materials.ts'
 import type { ContextMeasure } from './measure.ts'
+import { profilesLookup } from './previous-model.ts'
 import { createAgentRequests, type AgentRequests } from './requests.ts'
 import { absentToolLookup, toolsSourceOf, type ToolLookup } from './tools.ts'
 import { definitionSourceOf, unavailable } from './translate.ts'
@@ -92,6 +96,7 @@ export class AgentContextProvider extends RequestPreparationService<unknown> {
         tools: toolsSourceOf(toolLookup),
         compactionInputs: ctx.agentCompactionInputs,
         definitions: definitionSourceOf(ctx.agentAdoptions),
+        models: profilesLookup(() => ctx.get(modelProfilesKey, false)),
         ...(measure === undefined ? {} : { measure }),
       })
     }

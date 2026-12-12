@@ -29,6 +29,7 @@ export type ObserveEvent =
   | Readonly<{ kind: 'person-cancels'; lend: string }>
   | Readonly<{ kind: 'mark-drawn'; lend: string }>
   | Readonly<{ kind: 'page-wants-frame'; lend: string }>
+  | Readonly<{ kind: 'page-points'; lend: string; at: Spot; words: string }>
   | Readonly<{ kind: 'shot-back'; lend: string; generation: number }>
   | Readonly<{ kind: 'shot-failed'; lend: string; generation: number; why: string }>
   | Readonly<{ kind: 'person-pauses'; lend: string }>
@@ -41,8 +42,11 @@ export type ObserveEvent =
   | Readonly<{ kind: 'permission-gone' }>
   | Readonly<{ kind: 'page-gone' }>
 
+export type Spot = Readonly<{ x: number; y: number }>
+
 export type Effect =
   | Readonly<{ kind: 'mark'; lend: string }>
+  | Readonly<{ kind: 'point'; lend: string; at: Spot; words: string }>
   | Readonly<{ kind: 'unmark'; lend: string }>
   | Readonly<{ kind: 'take-a-shot'; lend: string; generation: number }>
   | Readonly<{ kind: 'give-to-page'; lend: string; frame: 'shot' | Readonly<{ cannot: string }> }>
@@ -55,6 +59,7 @@ export type Answer =
   | Readonly<{ kind: 'nothing-happens' }>
   | Readonly<{ kind: 'no-such-lend' }>
   | Readonly<{ kind: 'not-started' }>
+  | Readonly<{ kind: 'pointed' }>
   | Readonly<{ kind: 'ended'; why: EndWhy }>
   | Readonly<{ kind: 'cannot'; why: 'no-permission' | 'the-person-paused-it' | 'already-here' }>
 
@@ -213,6 +218,15 @@ function wantsFrame(registry: Registry, lend: string, state: Held): Stepped {
   ])
 }
 
+function pointing(registry: Registry, state: Held, event: On<'page-points'>): Stepped {
+  if (!live(state)) return absent(registry, state)
+  if (state.kind === 'choosing') return answered(registry, { kind: 'not-started' })
+  if (state.kind === 'paused') return answered(registry, { kind: 'paused' })
+  return answered(registry, { kind: 'pointed' }, [
+    { kind: 'point', lend: event.lend, at: event.at, words: event.words },
+  ])
+}
+
 function framing(
   registry: Registry,
   state: Held,
@@ -270,6 +284,8 @@ export function stepped(registry: Registry, event: ObserveEvent): Stepped {
     case 'shot-back':
     case 'shot-failed':
       return framing(registry, state, event)
+    case 'page-points':
+      return pointing(registry, state, event)
     case 'person-pauses':
     case 'person-resumes':
     case 'person-takes-back':

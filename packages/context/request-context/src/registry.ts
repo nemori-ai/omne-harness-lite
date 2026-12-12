@@ -68,6 +68,42 @@ const opening =
   (operations: AssemblyOperations<P>, call: AssemblyCall<P>) =>
     operations.open(call, request)
 
+function preparationOf<P>(item: Generation<P>): M.ModelPreparationResources<P> {
+  const inner = item.sources.preparation
+  return {
+    continued: input => inner.continued(input),
+    async acquire(input) {
+      const acquired = await inner.acquire(input)
+      if ('failure' in acquired) return acquired
+      const lease = acquired.ok
+      item.leases++
+      let given: ReturnType<M.ModelPreparationLease['release']> | null = null
+      const release = async () => {
+        try {
+          const released = await lease.release()
+          if (released.failure !== undefined) item.leaked = true
+          return released
+        } catch (error) {
+          item.leaked = true
+          throw error
+        } finally {
+          item.leases--
+          item.settle()
+        }
+      }
+      return {
+        ok: {
+          bindings: lease.bindings,
+          release() {
+            given ??= release()
+            return given
+          },
+        },
+      }
+    },
+  }
+}
+
 export function createContextSourceRegistry<P>(
   options: ContextRegistryOptions<P>,
 ): ContextSourceRegistry<P> {
@@ -75,41 +111,6 @@ export function createContextSourceRegistry<P>(
   let count = 0
   const current = new Map<string, Generation<P>>()
   const tracked = new Set<Generation<P>>()
-
-  function preparationOf(item: Generation<P>): M.ModelPreparationResources<P> {
-    const inner = item.sources.preparation
-    return {
-      async acquire(input) {
-        const acquired = await inner.acquire(input)
-        if ('failure' in acquired) return acquired
-        const lease = acquired.ok
-        item.leases++
-        let given: ReturnType<M.ModelPreparationLease['release']> | null = null
-        const release = async () => {
-          try {
-            const released = await lease.release()
-            if (released.failure !== undefined) item.leaked = true
-            return released
-          } catch (error) {
-            item.leaked = true
-            throw error
-          } finally {
-            item.leases--
-            item.settle()
-          }
-        }
-        return {
-          ok: {
-            bindings: lease.bindings,
-            release() {
-              given ??= release()
-              return given
-            },
-          },
-        }
-      },
-    }
-  }
 
   function mint(target: ContextTarget, key: string, owner: Adoption, sources: ContextSources<P>) {
     count++

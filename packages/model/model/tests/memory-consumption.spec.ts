@@ -7,7 +7,7 @@ import {
 import { type TransportFact } from '@omne-harness/model-contract/provider'
 import { judgePart } from '@omne-harness/message'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
-import { fixture, instance, op, proof, unbox } from './memory-fixture.ts'
+import { callId, fixture, instance, op, proof, unbox } from './memory-fixture.ts'
 
 function blocks(): readonly ModelBlock[] {
   const text = judgePart({
@@ -150,6 +150,266 @@ it('keeps whole 4KiB blocks, stable pages and old reads after ACK while denying 
     [],
   )
 })
+it('keeps the material of a call whose caller wants its cache entry warm, and lets it go once the wish ends', async () => {
+  const f = await completed()
+  unbox(await f.commands.handoff(f.handoff()))
+  const cleanup = async (name: string) =>
+    unbox(await f.commands.advanceCleanup({ ...f.execution, operation: op(name) }))
+  const wish = { ...f.admit, operation: op('keep'), until: '2026-10-19T01:00:00.000Z' }
+  expect(await f.commands.keepWarm(wish)).toEqual({ ok: undefined })
+  expect(await cleanup('cleanup-wished')).toMatchObject({
+    cleanup: 'blocked',
+    diagnostic: 'warmth-wanted',
+  })
+  // The material is still there: a keep-alive sends the request of the call again.
+  expect(unbox(await f.commands.loadRecovery(f.admit)).state.call).toBe(f.admit.call)
+  // The wish stands up to its instant and ends after it.
+  f.advance('2026-10-19T01:00:00.000Z')
+  expect(await cleanup('cleanup-at')).toMatchObject({
+    cleanup: 'blocked',
+    diagnostic: 'warmth-wanted',
+  })
+  f.advance('2026-10-19T01:00:00.001Z')
+  expect(await cleanup('cleanup-past')).toMatchObject({ cleanup: 'released' })
+  expect(await f.commands.loadRecovery(f.admit)).toEqual({
+    failure: { kind: 'invalid', field: 'call', reason: 'recovery-material-released' },
+  })
+})
+
+it('lets the material go as soon as the caller takes its wish back', async () => {
+  const f = await completed()
+  unbox(await f.commands.handoff(f.handoff()))
+  unbox(
+    await f.commands.keepWarm({
+      ...f.admit,
+      operation: op('keep'),
+      until: '2026-10-19T01:00:00.000Z',
+    }),
+  )
+  expect(
+    unbox(await f.commands.advanceCleanup({ ...f.execution, operation: op('one') })),
+  ).toMatchObject({ cleanup: 'blocked', diagnostic: 'warmth-wanted' })
+  expect(await f.commands.releaseWarmth({ ...f.admit, operation: op('cool') })).toEqual({
+    ok: undefined,
+  })
+  // What was taken back is gone from the call, not merely passed over.
+  const found = unbox(await f.commands.recall({ ...f.admit, admission: f.admit.operation }))
+  expect(found.kind === 'found' && 'warmth' in found.state).toBe(false)
+  expect(await f.commands.loadRecovery(f.admit)).toEqual({
+    failure: { kind: 'invalid', field: 'call', reason: 'recovery-material-released' },
+  })
+  expect(
+    unbox(await f.commands.advanceCleanup({ ...f.execution, operation: op('two') })),
+  ).toMatchObject({ cleanup: 'released' })
+})
+
+it('lets the material go in the write that takes the wish back, with no cleanup asked before or after', async () => {
+  const f = await completed()
+  unbox(await f.commands.handoff(f.handoff()))
+  unbox(
+    await f.commands.keepWarm({
+      ...f.admit,
+      operation: op('keep'),
+      until: '2026-10-19T01:00:00.000Z',
+    }),
+  )
+  expect(unbox(await f.commands.loadRecovery(f.admit)).state.custody).toMatchObject({
+    cleanup: 'pending',
+  })
+  expect(await f.commands.releaseWarmth({ ...f.admit, operation: op('cool') })).toEqual({
+    ok: undefined,
+  })
+  expect(await f.commands.loadRecovery(f.admit)).toEqual({
+    failure: { kind: 'invalid', field: 'call', reason: 'recovery-material-released' },
+  })
+  expect(unbox(await f.commands.handoff(f.handoff())).custody).toMatchObject({
+    cleanup: 'released',
+    diagnostic: null,
+  })
+})
+
+it('keeps the material of a call nobody took over yet when the wish is taken back', async () => {
+  const f = await completed()
+  unbox(
+    await f.commands.keepWarm({
+      ...f.admit,
+      operation: op('keep'),
+      until: '2026-10-19T01:00:00.000Z',
+    }),
+  )
+  unbox(await f.commands.releaseWarmth({ ...f.admit, operation: op('cool') }))
+  const { state } = unbox(await f.commands.loadRecovery(f.admit))
+  expect(state.custody.kind).toBe('producer')
+  expect('warmth' in state).toBe(false)
+})
+
+it('holds the material for a keep-alive that is prepared and not yet read, whenever the wish is let go', async () => {
+  const f = await completed()
+  unbox(await f.commands.handoff(f.handoff()))
+  const until = '2026-10-19T01:00:00.000Z'
+  unbox(await f.commands.keepWarm({ ...f.admit, operation: op('keep'), until }))
+  const kept = unbox(decodeDispatchId('mdisp_kept'))
+  const supplier = f.admit.request.suppliers[0]
+  unbox(
+    await f.commands.prepareDispatch({
+      ...(await f.write()),
+      dispatch: kept,
+      supplier,
+      policyDecision: null,
+      keepAlive: true,
+    }),
+  )
+  // No window is open yet: the request is on its way out. Its answer is still to be written here.
+  unbox(await f.commands.releaseWarmth({ ...f.admit, operation: op('cool') }))
+  expect(unbox(await f.commands.loadRecovery(f.admit)).state.custody).toMatchObject({
+    cleanup: 'blocked',
+    diagnostic: 'unresolved-write-or-receive',
+  })
+  unbox(await f.commands.openReceiveWindow({ ...(await f.write()), dispatch: kept, window: 'w' }))
+  const ended: TransportFact = {
+    kind: 'ended',
+    termination: { kind: 'completed', reason: 'limit' },
+  }
+  unbox(
+    await f.commands.preserve({
+      ...(await f.write()),
+      dispatch: kept,
+      window: 'w',
+      facts: [ended],
+    }),
+  )
+  expect(
+    unbox(await f.commands.advanceCleanup({ ...f.execution, operation: op('cleanup-after') })),
+  ).toMatchObject({ cleanup: 'released' })
+})
+
+it('ends a keep-alive the execution before left unended as lost, and lets the material go after it', async () => {
+  const f = await completed()
+  unbox(await f.commands.handoff(f.handoff()))
+  const until = '2026-10-19T01:00:00.000Z'
+  unbox(await f.commands.keepWarm({ ...f.admit, operation: op('keep'), until }))
+  const kept = unbox(decodeDispatchId('mdisp_kept'))
+  const supplier = f.admit.request.suppliers[0]
+  unbox(
+    await f.commands.prepareDispatch({
+      ...(await f.write()),
+      dispatch: kept,
+      supplier,
+      policyDecision: null,
+      keepAlive: true,
+    }),
+  )
+  unbox(await f.commands.openReceiveWindow({ ...(await f.write()), dispatch: kept, window: 'w' }))
+  const unended = unbox(await f.commands.dispatches(f.admit))
+  expect(unended.map(record => record.terminal?.kind ?? null)).toEqual(['completed', null])
+  // The wish is let go while that keep-alive is open: its window still holds the material.
+  unbox(await f.commands.releaseWarmth({ ...f.admit, operation: op('cool') }))
+  expect(unbox(await f.commands.loadRecovery(f.admit)).state.custody).toMatchObject({
+    cleanup: 'blocked',
+    diagnostic: 'unresolved-write-or-receive',
+  })
+  const next = unbox(
+    await f.commands.claim({
+      ...f.admit,
+      operation: op('claim-next'),
+      instance: instance('next'),
+      continuity: proof(f.admit.call),
+    }),
+  )
+  expect(unbox(await f.commands.dispatches(f.admit))[1]?.terminal).toEqual({
+    kind: 'failed',
+    fault: { cause: 'stream-lost', diagnostic: 'keep-alive-unended', upstreamStatus: null },
+  })
+  expect(
+    unbox(await f.commands.advanceCleanup({ ...next, operation: op('cleanup-next') })),
+  ).toMatchObject({ cleanup: 'released' })
+})
+
+it('holds the material no longer for a keep-alive whose sending stayed unknown, once it is ended as lost', async () => {
+  const f = await completed()
+  unbox(await f.commands.handoff(f.handoff()))
+  const until = '2026-10-19T01:00:00.000Z'
+  unbox(await f.commands.keepWarm({ ...f.admit, operation: op('keep'), until }))
+  const kept = unbox(decodeDispatchId('mdisp_kept'))
+  const supplier = f.admit.request.suppliers[0]
+  unbox(
+    await f.commands.prepareDispatch({
+      ...(await f.write()),
+      dispatch: kept,
+      supplier,
+      policyDecision: null,
+      keepAlive: true,
+    }),
+  )
+  unbox(await f.commands.recordSend({ ...(await f.write()), dispatch: kept, state: 'unknown' }))
+  unbox(await f.commands.releaseWarmth({ ...f.admit, operation: op('cool') }))
+  expect(unbox(await f.commands.loadRecovery(f.admit)).state.custody).toMatchObject({
+    cleanup: 'blocked',
+    diagnostic: 'unresolved-write-or-receive',
+  })
+  const next = unbox(
+    await f.commands.claim({
+      ...f.admit,
+      operation: op('claim-next'),
+      instance: instance('next'),
+      continuity: proof(f.admit.call),
+    }),
+  )
+  expect(unbox(await f.commands.dispatches(f.admit))[1]).toMatchObject({
+    send: 'unknown',
+    terminal: { kind: 'failed' },
+  })
+  expect(
+    unbox(await f.commands.advanceCleanup({ ...next, operation: op('cleanup-next') })),
+  ).toMatchObject({ cleanup: 'released' })
+})
+
+it('leaves the dispatch of a call still running alone when another execution takes the call', async () => {
+  const f = fixture()
+  const { commands } = createMemoryModelCommands(f.options)
+  unbox(await commands.admit(f.admit))
+  const claim = (name: string) =>
+    commands.claim({
+      ...f.admit,
+      operation: op(name),
+      instance: instance(name),
+      continuity: proof(f.admit.call),
+    })
+  const first = unbox(await claim('one'))
+  unbox(
+    await commands.prepareDispatch({
+      ...first,
+      operation: op('prepare'),
+      expected: unbox(await commands.loadRecovery(f.admit)).state.revision,
+      dispatch: unbox(decodeDispatchId('mdisp_one')),
+      supplier: f.admit.request.suppliers[0],
+      policyDecision: null,
+    }),
+  )
+  unbox(await claim('two'))
+  expect(unbox(await commands.dispatches(f.admit)).map(record => record.terminal)).toEqual([null])
+})
+
+it('refuses a wish for a call that is not there, and takes a wish back that was never made', async () => {
+  const f = await completed()
+  const other = { ...f.admit, call: callId('other') }
+  expect(
+    await f.commands.keepWarm({
+      ...other,
+      operation: op('keep'),
+      until: '2026-10-19T01:00:00.000Z',
+    }),
+  ).toEqual({
+    failure: { kind: 'invalid', field: 'call', reason: 'not-found' },
+  })
+  expect(await f.commands.keepWarm({ ...f.admit, operation: op('bad'), until: 'soon' })).toEqual({
+    failure: { kind: 'invalid', field: 'until', reason: 'instant' },
+  })
+  expect(await f.commands.releaseWarmth({ ...f.admit, operation: op('none') })).toEqual({
+    ok: undefined,
+  })
+})
+
 it('rejects reuse of the original cleanup operation with a new execution generation', async () => {
   const f = await completed()
   const started = unbox(await f.commands.acquireRead(f.readInput))

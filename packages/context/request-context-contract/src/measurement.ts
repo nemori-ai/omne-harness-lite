@@ -62,11 +62,14 @@ function frozenTree<T>(value: T): T {
   return value
 }
 
+/** `unfinished`: measured only; no request is made of the input as it ends. */
+export type MeasuredAs = 'request' | 'unfinished'
 export async function measureCandidate<P>(
   context: MeasureContext<P>,
   selection: SelectedModel,
   lineage: M.PreparationLineage,
   assembled: M.AssembledModelInput,
+  how: MeasuredAs = 'request',
 ): Promise<M.RequestBudget | Failure> {
   const snapshot = {
     ...structuredClone({ profile: selection.profile, lineage }),
@@ -82,7 +85,7 @@ export async function measureCandidate<P>(
   const lease = acquired.ok
   let outcome: M.RequestBudget | Failure | undefined
   try {
-    outcome = await measureWithLease(lease, profile, snapshot.assembled)
+    outcome = await measureWithLease(lease, profile, snapshot.assembled, how)
   } finally {
     const released = await lease.release()
     if (released.failure !== undefined && outcome !== undefined && !isFailure(outcome))
@@ -101,8 +104,10 @@ export async function measureWithLease(
   lease: M.ModelPreparationLease,
   profile: M.ModelProfile<'llm'>,
   assembled: M.AssembledModelInput,
+  how: MeasuredAs = 'request',
 ): Promise<M.RequestBudget | Failure> {
   const definition = profile.definition
+  const ends = how === 'unfinished' ? { unfinished: true as const } : {}
   const reports: M.RequestBudget[] = []
   for (const binding of lease.bindings) {
     const supplier = definition.suppliers.find(s => sameSupplier(binding.supplier, s))
@@ -112,7 +117,7 @@ export async function measureWithLease(
         owner: 'preparation',
         diagnostic: 'Lease supplier is not in the profile',
       }
-    const plan = binding.rules.plan({ profile, supplier: binding.supplier, assembled })
+    const plan = binding.rules.plan({ profile, supplier: binding.supplier, assembled, ...ends })
     if ('failure' in plan) return supplierFailure(plan.failure, 'preparation')
     const result = await binding.meter.measure({
       profile: profile.adoption,

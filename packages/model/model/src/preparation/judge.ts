@@ -1,3 +1,4 @@
+import { askedDispatches } from '@omne-harness/model-contract'
 import type { CallAccount } from '@omne-harness/call-account'
 import { messageIdEquals, type Message, type MessageId } from '@omne-harness/message'
 import type {
@@ -39,7 +40,7 @@ function hasAccount(record: DispatchRecord): record is Accounted {
 }
 
 function settledOf(records: readonly DispatchRecord[]): Settled {
-  const accounted = records.filter(hasAccount)
+  const accounted = askedDispatches(records).filter(hasAccount)
   const [only, second] = accounted
   if (only === undefined) return { kind: 'none' }
   if (second !== undefined) return { kind: 'ambiguous' }

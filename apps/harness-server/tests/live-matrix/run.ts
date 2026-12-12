@@ -197,11 +197,8 @@ async function main(): Promise<number> {
   const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as Baseline
   const models = currentModels()
   const allCells = matrixCells(models)
-  const required = chosen(allCells, { ...options, only: [] }, baseline)
   const cells = chosen(allCells, options, baseline)
   if (cells.length === 0) throw new Error('no cells selected; no execution or baseline update')
-  if (options.record && required.some(cell => !cells.some(selected => selected.id === cell.id)))
-    throw new Error('--only omits required cells; cannot record this change')
   mkdirSync(options.out, { recursive: true })
   const spend = join(options.out, 'spend.tsv')
   writeFileSync(spend, 'time\tevent\tkey_usage_usd\n')
@@ -220,7 +217,7 @@ async function main(): Promise<number> {
   writeFileSync(
     join(options.out, 'required.json'),
     `${JSON.stringify(
-      required.map(cell => cell.id),
+      requiredCells(allCells, models, baseline).map(cell => cell.id),
       null,
       2,
     )}\n`,
@@ -265,10 +262,15 @@ async function main(): Promise<number> {
     if (Date.now() - Date.parse(entry.measuredOn) > STALE_DAYS * 86_400_000)
       console.log(`${id}: measured ${entry.measuredOn}, more than ${String(STALE_DAYS)} days ago`)
   if (options.record) {
-    const next = recordBaseline(allCells, models, baseline, cells, rows, today)
+    const next = recordBaseline(allCells, models, baseline, rows, today)
     const staged = `${baselinePath}.${String(process.pid)}.tmp`
     writeFileSync(staged, `${JSON.stringify(next, null, 2)}\n`)
     renameSync(staged, baselinePath)
+    const left = requiredCells(allCells, models, next)
+    if (left.length > 0)
+      console.log(
+        `recorded what came out green; ${String(left.length)} cell(s) still to measure: ${left.map(cell => cell.id).join(' ')}`,
+      )
   }
   return rows.length !== cells.length || rows.some(row => row.state !== 'green') ? 1 : 0
 }

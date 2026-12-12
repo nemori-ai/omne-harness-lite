@@ -8,6 +8,7 @@ import { datasetIssues, parentIssues } from './check.ts'
 import { fileCache, openRouterDecide } from './client.ts'
 import { DATA, digestOf, loadParents, loadSignOffs, unsigned, type SignOff } from './data.ts'
 import { EXAMINE_USAGE, examineMain } from './examine/cli.ts'
+import { WORLD_USAGE, worldMain } from './world/cli.ts'
 import { pairedLoss, renderComparison, spreadOf, talliesOf } from './compare.ts'
 import { configOf } from './config.ts'
 import { graded, pairs } from './grade.ts'
@@ -42,7 +43,7 @@ const USAGE = `goal-bench: the bench of the goal judge
       replay two configurations over the same cases and set them side by side;
       keeps ../rounds/<name>/compare.json and writes the page <out>/<name>/compare.md
       --base     the configuration compared against (default: the baseline scheme)
-${EXAMINE_USAGE}`
+${EXAMINE_USAGE}${WORLD_USAGE}`
 const EXPERIMENTS = join(DATA, '..', 'rounds')
 const PRICE_GUESS = 0.0002
 
@@ -97,7 +98,9 @@ function sign(by: string | undefined, at: string): number {
 function casesIn(split: string): readonly Case[] {
   const cases = loadParents().flatMap(casesOf)
   if (split === 'all') return cases
-  const wanted = split.split(',')
+  const wanted = split
+    .split(',')
+    .flatMap(name => (name === 'tuning' ? ['tune', 'verify', 'canary'] : [name]))
   for (const name of wanted)
     if (!SPLITS.includes(name as Split)) throw new Error(`no split ${name}`)
   return cases.filter(entry => wanted.includes(entry.split))
@@ -305,6 +308,7 @@ async function compare(flags: CompareFlags): Promise<number> {
 
 async function main(): Promise<number> {
   if (process.argv[2] === 'examine') return examineMain(process.argv.slice(3))
+  if (process.argv[2] === 'world') return worldMain(process.argv.slice(3))
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {

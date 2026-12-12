@@ -14,7 +14,9 @@ import {
   type TransportTermination,
 } from '@omne-harness/model-contract/provider'
 import { chainBasisOf, chainedOf, dispatchFactOf } from '@omne-harness/model/commands'
+import { ownPrefixOf } from '../src/cache/continued.ts'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
+import { createModelPreparationResources } from '../src/preparation/resources.ts'
 import { withCache } from '../src/cache/record.ts'
 import { callId, fixture, instance, op, proof, request, unbox } from './memory-fixture.ts'
 
@@ -291,6 +293,58 @@ describe('what a request carries of the call it continues', () => {
     })
   })
 
+  const unmarked = (kept?: string | null): DispatchRecord =>
+    settled({
+      materialization: {
+        receipt: {
+          supplier: supplier.adoption,
+          representation: request.representation,
+          payloadDigest: 'a'.repeat(64),
+          wire: {
+            ...WIRE,
+            prefix: { ...WIRE.prefix, marks: [] },
+            ...(kept === undefined ? {} : { kept }),
+          },
+        },
+      },
+    } as never)
+
+  it('takes the time an upstream that caches by itself keeps what the call left, where no mark tells a lifetime', async () => {
+    const lifetimeOf = async (record: DispatchRecord) => {
+      const basis = await chainBasisOf(reading({ ok: [record] }), access, PREVIOUS)
+      return basis.kind === 'known' ? basis.continued.lifetime : basis.kind
+    }
+    expect(await lifetimeOf(unmarked('600'))).toBe('600')
+    // Not measured, and a record that does not cache so: neither tells a lifetime.
+    expect(await lifetimeOf(unmarked(null))).toBeNull()
+    expect(await lifetimeOf(unmarked())).toBeNull()
+    // A request with marks is kept as long as its marks say.
+    expect(await lifetimeOf(settled())).toBe('300')
+  })
+
+  it('lets a dispatch that read less call it expired past that time, and the upstream within it or where the time was not measured', async () => {
+    const causeAfter = async (kept: string | null, at: string | null) => {
+      const basis = await chainBasisOf(reading({ ok: [unmarked(kept)] }), access, PREVIOUS)
+      if (basis.kind !== 'known') throw new Error('fixture basis')
+      const record = await sent({
+        wire: {
+          ...WIRE,
+          prefix: { ...WIRE.prefix, marks: [] },
+          relation: { kind: 'extends' },
+          kept,
+        },
+        continued: { ...basis.continued, at: at ?? basis.continued.at },
+        facts: [account({ input: '700', 'cache-read': '300' }), ...ended(DONE)],
+      })
+      return record.cache?.kind === 'measured' ? record.cache.lost.map(part => part.cause) : null
+    }
+    // The clock of the fixture stands at the first second of 2026-10-19.
+    const [hourBefore, justBefore] = ['2026-10-18T23:00:00.000Z', CONTINUED.at]
+    expect(await causeAfter('600', hourBefore)).toEqual(['expired'])
+    expect(await causeAfter('600', justBefore)).toEqual(['upstream'])
+    expect(await causeAfter(null, hourBefore)).toEqual(['upstream'])
+  })
+
   it('leaves as null what the call did not report: amounts the upstream did not give, a lifetime no mark had', async () => {
     const silent = settled({
       account: { usage: usage({ output: '7' }).usage },
@@ -327,6 +381,54 @@ describe('what a request carries of the call it continues', () => {
     } as never)
     expect(await chainBasisOf(reading({ ok: [longest] }), access, PREVIOUS)).toMatchObject({
       continued: { lifetime: '3600' },
+    })
+  })
+
+  it('is the last real dispatch, not a keep-alive after it: a keep-alive changes what the chain left, not what it continues', async () => {
+    const kept = settled({ keepAlive: true } as never)
+    const basis = await chainBasisOf(reading({ ok: [settled(), kept] }), access, PREVIOUS)
+    expect(basis).toEqual(KNOWN)
+    // A chain of keep-alives alone is no chain to continue.
+    expect(await chainBasisOf(reading({ ok: [kept] }), access, PREVIOUS)).toEqual({
+      kind: 'unreadable',
+    })
+  })
+
+  it('counts the life of what the chain left from the last keep-alive that reported: reading an entry renews it', async () => {
+    const LATER = '2026-10-19T00:58:05.000Z'
+    const kept = settled({ keepAlive: true, instants: { sent: LATER } } as never)
+    const read = await chainBasisOf(reading({ ok: [settled(), kept] }), access, PREVIOUS)
+    expect(read).toEqual({ ...KNOWN, continued: { ...KNOWN.continued, at: LATER } })
+    // One that went out and reported nothing proves no read: the life is counted from where it was.
+    const silent = settled({ keepAlive: true, account: null, instants: { sent: LATER } } as never)
+    expect(await chainBasisOf(reading({ ok: [settled(), silent] }), access, PREVIOUS)).toEqual(
+      KNOWN,
+    )
+  })
+
+  it('gives a keep-alive the entry its own call left: the marks of the last dispatch before it, aged from when that went', () => {
+    const own = settled({ dispatch: 'mdisp_real' } as never)
+    const self = settled({ dispatch: 'mdisp_kept', keepAlive: true } as never)
+    expect(ownPrefixOf([own, self], self)).toEqual({
+      kind: 'known',
+      prefix: WIRE.prefix,
+      sentAt: '2026-10-19T00:00:01.000Z',
+    })
+    // The second keep-alive reads what the first one touched.
+    const first = settled({
+      dispatch: 'mdisp_first',
+      keepAlive: true,
+      instants: { sent: '2026-10-19T00:58:05.000Z' },
+    } as never)
+    expect(ownPrefixOf([own, first, self], self)).toMatchObject({
+      sentAt: '2026-10-19T00:58:05.000Z',
+    })
+    // Nothing went before it with a shape on the wire: what it would read cannot be told.
+    expect(ownPrefixOf([self], self)).toEqual({ kind: 'unreadable' })
+    expect(
+      ownPrefixOf([settled({ dispatch: 'x', materialization: null } as never), self], self),
+    ).toEqual({
+      kind: 'unreadable',
     })
   })
 
@@ -405,6 +507,56 @@ describe('what a request carries of the call it continues', () => {
   it('tells a dispatch the continued call was unreadable when the request says so', () => {
     expect(chainedOf(fixedWith({ ...CHAIN, basis: { kind: 'unreadable' } }), supplier)).toEqual({
       prefix: { kind: 'unreadable' },
+    })
+  })
+
+  describe('what the entry it left can still give', () => {
+    const unused = () => {
+      throw new Error('not asked in these tests')
+    }
+    const resources = (answer: unknown, now?: () => number) =>
+      createModelPreparationResources({
+        commands: reading(answer),
+        bindings: { acquire: unused } as never,
+        supplierOf: unused as never,
+        maxCitedCalls: 8,
+        ...(now === undefined ? {} : { now }),
+      })
+    const asked = { ...access, call: PREVIOUS }
+    const SENT = Date.parse('2026-10-19T00:00:01.000Z')
+
+    it('lives for the longest lifetime of its marks from the moment its request was sent, and tells the input that call reported', async () => {
+      const at = (after: number) =>
+        resources({ ok: [settled()] }, () => SENT + after).continued(asked)
+      expect(await at(0)).toEqual({ ok: { alive: true, inputTokens: '1000', window: null } })
+      expect(await at(299_999)).toEqual({ ok: { alive: true, inputTokens: '1000', window: null } })
+      expect(await at(300_000)).toEqual({ ok: { alive: false, inputTokens: '1000', window: null } })
+    })
+
+    it('cannot tell whether it lives without a clock, a lifetime or the moment it was sent', async () => {
+      const unknown = { ok: { alive: null, inputTokens: '1000', window: null } }
+      expect(await resources({ ok: [settled()] }).continued(asked)).toEqual(unknown)
+      expect(await resources({ ok: [settled()] }, () => Number.NaN).continued(asked)).toEqual(
+        unknown,
+      )
+      const unsent = settled({ instants: { sent: null } } as never)
+      expect(await resources({ ok: [unsent] }, () => SENT).continued(asked)).toEqual(unknown)
+      const unmarked = {
+        ...WIRE,
+        prefix: { ...WIRE.prefix, marks: [{ at: 9, digest: 'b'.repeat(64), lifetime: null }] },
+      }
+      const receipt = { supplier: supplier.adoption, wire: unmarked }
+      const implicit = settled({ materialization: { receipt } } as never)
+      expect(await resources({ ok: [implicit] }, () => SENT).continued(asked)).toEqual(unknown)
+    })
+
+    it('answers nothing for a call that left no record that reads', async () => {
+      for (const answer of [
+        { ok: [] },
+        { failure: { kind: 'denied', action: 'read' } },
+        new Error('down'),
+      ])
+        expect(await resources(answer, () => SENT).continued(asked)).toEqual({ ok: null })
     })
   })
 })

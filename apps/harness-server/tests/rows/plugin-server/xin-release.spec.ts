@@ -12,7 +12,14 @@ import { describe, expect, it } from 'vitest'
 import { tenantPermissionDeclarations } from '../../../src/entry/permission-declarations.ts'
 import { entrySourceScope } from '../../../src/entry/tool-entry-sources.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { inWorkspace, points, write, type Ask } from '../../self-extension/support.ts'
+import {
+  doneJson,
+  endedCall,
+  inWorkspace,
+  points,
+  write,
+  type Ask,
+} from '../../self-extension/support.ts'
 import { extensions } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
@@ -116,20 +123,7 @@ const reading = (name: string) => ({
 
 /** Asks once, then reads on while Tools answers pending; the answer the port gave, as the JSON after the tool's name. */
 async function answered(ask: Ask, name: string): Promise<unknown> {
-  let said = await ask([reading(name)])
-  for (let reads = 0; reads < 20; reads += 1) {
-    let next: unknown
-    try {
-      const read = JSON.parse(said) as { state?: string; next?: unknown }
-      next = read.state === 'pending' ? read.next : undefined
-    } catch {
-      next = undefined
-    }
-    if (next === undefined) break
-    said = await ask([{ tool: 'Tools', arguments: next as Record<string, unknown> }])
-  }
-  const text = said.slice(said.indexOf('done tuned__read'))
-  return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as unknown
+  return doneJson(await endedCall(ask, reading(name)), 'tuned__read', '{')
 }
 
 const textOf = (who: TenantId): string => {

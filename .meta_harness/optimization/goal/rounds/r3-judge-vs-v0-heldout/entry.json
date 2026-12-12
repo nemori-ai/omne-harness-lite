@@ -1,0 +1,6 @@
+{
+  "name": "r3-judge-vs-v0-heldout",
+  "axis": "heldout",
+  "changed": "Pre-registered v3 Judge (packaging.reply=noted) vs v0 on 28 multilingual heldout parents (336 cases, View 1/5)",
+  "conclusion": "Both pass hard gates on heldout: falseHolds 0/224 (0.0%, 95% UB 1.7% <= 3%), falseSettles 0/280, missedViolations 0/28; paired loss diff +0.008 (-0.006 to +0.023, within +-0.02 TOST)."
+}

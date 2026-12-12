@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { expectedOf, relativeCost, PRICES, type Sent } from '../src/suites/cache-model.ts'
+import {
+  expectedOf,
+  relativeCost,
+  PRICES,
+  STANDINGS,
+  type Event,
+  type Sent,
+} from '../src/suites/cache-model.ts'
 
 // A request whose tools are 120 tokens and whose tools and system are 200, marked at its end.
 const sent = (tokens: number, marked = tokens, best = 0): Sent => ({
@@ -18,6 +25,18 @@ describe('what the cost model expects of the cache account of one request', () =
       expired: 0,
       unexplained: 0,
     })
+  })
+
+  it('is the tools and the system read, and nothing lost, for a first request whose beginning another chain wrote', () => {
+    expect(expectedOf({ event: 'warm', sent: sent(1000), continued: null })).toMatchObject({
+      read: 200,
+      declared: 0,
+      expired: 0,
+      unexplained: 0,
+    })
+    expect(() => expectedOf({ event: 'warm', sent: sent(1000), continued: sent(900) })).toThrow(
+      'a first request continues none',
+    )
   })
 
   it('is all the continued request left, and nothing lost, for a request that begins with it', () => {
@@ -72,6 +91,72 @@ describe('what the cost model expects of the cache account of one request', () =
     ).toMatchObject({ read: 1000, declared: 0 })
   })
 
+  // Past the lifetime nothing is read. What the request still began with is a continuation and is lost as expired;
+  // what differs from there on is lost for the reason given (the cache accounting of packages/model/docs/specs/cache.md).
+  it('past the lifetime reads nothing, and divides what could have been read at the place the request first differs', () => {
+    const continued = sent(1000)
+    const of = (event: Event) => {
+      const { read, declared, expired, unexplained } = expectedOf({
+        event,
+        sent: sent(1400),
+        continued,
+      })
+      return { read, declared, expired, unexplained }
+    }
+    expect(of('expired+system-changed')).toEqual({
+      read: 0,
+      declared: 880,
+      expired: 120,
+      unexplained: 0,
+    })
+    expect(of('expired+rewritten')).toEqual({
+      read: 0,
+      declared: 800,
+      expired: 200,
+      unexplained: 0,
+    })
+    expect(of('expired+tools-changed')).toEqual({
+      read: 0,
+      declared: 1000,
+      expired: 0,
+      unexplained: 0,
+    })
+    // A request shorter than what the continued one left can lose no more than itself.
+    const short = expectedOf({ event: 'expired+rewritten', sent: sent(150), continued })
+    expect([short.read, short.declared, short.expired]).toEqual([0, 0, 150])
+  })
+
+  it('holds every event as one cell of two things that vary apart: where the request first differs, and whether the entry ran out', () => {
+    expect(STANDINGS).toEqual({
+      extends: { differs: 'nowhere', expired: false },
+      expired: { differs: 'nowhere', expired: true },
+      'tools-changed': { differs: 'tools', expired: false },
+      'expired+tools-changed': { differs: 'tools', expired: true },
+      'system-changed': { differs: 'system', expired: false },
+      'expired+system-changed': { differs: 'system', expired: true },
+      rewritten: { differs: 'history', expired: false },
+      'expired+rewritten': { differs: 'history', expired: true },
+      spliced: { differs: 'midway', expired: false },
+    })
+    // Whatever the cell, what is read and what is lost never pass what could have been read.
+    for (const event of Object.keys(STANDINGS) as Exclude<Event, 'first' | 'warm'>[])
+      for (const tokens of [150, 700, 1400]) {
+        const { read, declared, expired } = expectedOf({
+          event,
+          sent: sent(tokens, tokens, 100),
+          continued: sent(1000),
+        })
+        expect([event, tokens, read >= 0, declared >= 0, expired >= 0]).toEqual([
+          event,
+          tokens,
+          true,
+          true,
+          true,
+        ])
+        if (STANDINGS[event].expired) expect(read).toBe(0)
+      }
+  })
+
   it('says where each expectation comes from', () => {
     expect(expectedOf({ event: 'first', sent: sent(1000), continued: null }).from).toBe(
       'the cost model of the cache: the first request of a chain reads a cold upstream',
@@ -83,6 +168,9 @@ describe('what the cost model expects of the cache account of one request', () =
       'tools-changed',
       'system-changed',
       'spliced',
+      'expired+rewritten',
+      'expired+tools-changed',
+      'expired+system-changed',
     ] as const)
       expect(expectedOf({ event, sent: sent(1400), continued: sent(1000) }).from).toMatch(
         /^the cost model of the cache: /u,

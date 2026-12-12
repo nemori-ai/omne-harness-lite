@@ -11,12 +11,14 @@ export type JourneyOptions = Readonly<{
   model: string
   /** The share of the window a compaction is due at: the release's own would take a journey many times as dear. */
   triggerPercent: string
+  /** How a chain is kept warm; absent: the release's own. */
+  keepAlive?: Readonly<{ marginMs?: number; most?: number }>
   /** How many files the session may read before the journey gives up on a compaction. */
   files: number
 }>
 
 export const JOURNEY_USAGE =
-  'usage: OPENROUTER_API_KEY=<key> pnpm run live-journey --budget-usd <dollars> --out <directory> [--model <route>] [--trigger-percent <1-100>] [--files <count>]'
+  'usage: OPENROUTER_API_KEY=<key> pnpm run live-journey --budget-usd <dollars> --out <directory> [--model <route>] [--trigger-percent <1-100>] [--files <count>] [--keep-alive-margin-ms <ms>] [--keep-alive-most <count>]'
 
 /** The options of a run; a run without a budget or a place for what it captures is refused. */
 export function journeyOptions(args: readonly string[], model: string): JourneyOptions {
@@ -24,6 +26,7 @@ export function journeyOptions(args: readonly string[], model: string): JourneyO
   let out: string | undefined
   let route = model
   let triggerPercent = '30'
+  let keepAlive: { marginMs?: number; most?: number } | undefined
   let files = 24
   for (let index = 0; index < args.length; index += 1) {
     const flag = args[index]
@@ -36,6 +39,9 @@ export function journeyOptions(args: readonly string[], model: string): JourneyO
     else if (flag === '--out') out = value()
     else if (flag === '--model') route = value()
     else if (flag === '--trigger-percent') triggerPercent = value()
+    else if (flag === '--keep-alive-margin-ms')
+      keepAlive = { ...keepAlive, marginMs: Number(value()) }
+    else if (flag === '--keep-alive-most') keepAlive = { ...keepAlive, most: Number(value()) }
     else if (flag === '--files') files = Number(value())
     else throw new Error(`unknown argument ${String(flag)}`)
   }
@@ -43,7 +49,14 @@ export function journeyOptions(args: readonly string[], model: string): JourneyO
     throw new Error('--budget-usd <dollars> is required and must be positive')
   if (out === undefined) throw new Error('--out <directory> is required')
   if (!Number.isInteger(files) || files < 1) throw new Error('--files must be a whole number')
-  return { budgetUsd, out, model: route, triggerPercent, files }
+  return {
+    budgetUsd,
+    out,
+    model: route,
+    triggerPercent,
+    files,
+    ...(keepAlive === undefined ? {} : { keepAlive }),
+  }
 }
 
 /** One model request of the journey, as the usage records of the product give it. */
@@ -57,6 +70,8 @@ export type JourneyRequest = Readonly<{
   /** What the cache account says was lost; null when the request has no measured account. */
   lost: Lost | null
   costUsd: number | null
+  /** Model sent it only to read the entry of the chain again: it is no request of the consumer's. */
+  keepAlive?: true
 }>
 
 /** One call a session answered by refusing it: the command is closed to the session where it called it. */
@@ -124,11 +139,16 @@ export function journeyFiles(count: number): Readonly<Record<string, string>> {
   return files
 }
 
+/**
+ * What the walk has spent. A keep-alive that has not answered yet has no cost of its own to add: it is Model's
+ * own request, bounded by what it reads, and the walk is not held up by one. A request of the walk's own without
+ * a cost leaves the spend unknown, and the walk stops rather than go on blind.
+ */
 function spentOf(requests: readonly JourneyRequest[]): number | null {
   let sum = 0
   for (const request of requests) {
-    if (request.costUsd === null) return null
-    sum += request.costUsd
+    if (request.costUsd !== null) sum += request.costUsd
+    else if (request.keepAlive !== true) return null
   }
   return sum
 }
@@ -254,8 +274,9 @@ function efficiencyOf(
 
 /** The readings of a journey, in the names the offline suite gives them. */
 export function readingsOf(walked: Walked): readonly Reading[] {
+  // A keep-alive is no request of the consumer's: it is counted on its own and enters neither ratio.
   const measured = walked.requests.flatMap(request =>
-    request.lost === null ? [] : [{ ...request, lost: request.lost }],
+    request.lost === null || request.keepAlive === true ? [] : [{ ...request, lost: request.lost }],
   )
   const sum = (of: (request: (typeof measured)[number]) => number): number =>
     measured.reduce((total, request) => total + of(request), 0)
@@ -263,16 +284,28 @@ export function readingsOf(walked: Walked): readonly Reading[] {
   const lost = LOSSES.map(([cause, name]) => ({ name, value: sum(request => request.lost[cause]) }))
   const all = lost.reduce((total, each) => total + each.value, 0)
   const fork = forkOf(walked.requests)
+  const kept = walked.requests.filter(request => request.keepAlive === true)
+  const keptCost = kept.reduce((all, each) => all + (each.costUsd ?? 0), 0)
   return [
     { name: 'hit efficiency', value: read + all === 0 ? null : read / (read + all) },
     { name: 'hit efficiency, the session itself', value: efficiencyOf(measured, 'main') },
     { name: 'cache read', value: read },
     ...lost,
     { name: 'cache written', value: sum(request => request.written) },
-    { name: 'requests', value: walked.requests.length },
-    { name: 'requests with no measured account', value: walked.requests.length - measured.length },
+    { name: 'requests', value: walked.requests.length - kept.length },
+    {
+      name: 'requests with no measured account',
+      value: walked.requests.length - kept.length - measured.length,
+    },
     { name: 'read by the first request of the forked session', value: fork?.read ?? null },
     { name: 'left to it by the call it continues', value: fork?.left ?? null },
+    { name: 'keep-alives sent', value: kept.length },
+    { name: 'keep-alives, cache read', value: kept.reduce((all, each) => all + each.read, 0) },
+    { name: 'keep-alives, cost USD, those answered', value: keptCost },
+    {
+      name: 'keep-alives the upstream has not answered',
+      value: kept.filter(each => each.costUsd === null).length,
+    },
     { name: 'calls of a refused command', value: walked.refused.length },
     {
       name: 'commands refused more than once in one session',
@@ -290,9 +323,16 @@ function outcomeLine(walked: Walked, budgetUsd: number): string {
   if (walked.outcome === 'walked') return `walked to a compaction and a fork; spent ${spent}`
   if (walked.outcome === 'not-reached')
     return `not reached: ${walked.missing.join(' and ')}, after ${String(walked.turns)} turns; spent ${spent}. A report short of a scenario is none: no readings are given.`
-  return walked.spentUsd === null
-    ? `stopped after ${String(walked.turns)} turns: a request reported no cost, so what was spent is not known. No readings are given.`
-    : `stopped at the budget after ${String(walked.turns)} turns: spent ${spent}, and the dearest turn so far would pass it. No readings are given.`
+  if (walked.spentUsd !== null)
+    return `stopped at the budget after ${String(walked.turns)} turns: spent ${spent}, and the dearest turn so far would pass it. No readings are given.`
+  const without = walked.requests.flatMap((request, at) =>
+    request.costUsd === null
+      ? [
+          `#${String(at + 1)} ${request.chain}/${request.purpose}${request.keepAlive === true ? ' (keep-alive)' : ''}`,
+        ]
+      : [],
+  )
+  return `stopped after ${String(walked.turns)} turns: ${String(without.length)} of ${String(walked.requests.length)} requests reported no cost (${without.join(', ')}), so what was spent is not known. No readings are given.`
 }
 
 function refusedLines(refused: readonly Refused[]): readonly string[] {

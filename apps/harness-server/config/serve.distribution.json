@@ -1,4 +1,5 @@
 {
+  "profile": "daemon",
   "rows": [
     {
       "id": "telemetry",
@@ -472,7 +473,7 @@
       "id": "session-handoff",
       "plugin": "sessionHandoffRow",
       "config": {
-        "combinationVersion": "session-composite/45"
+        "combinationVersion": "session-composite/46"
       }
     },
     {
@@ -484,7 +485,7 @@
       "id": "agent-journal",
       "plugin": "agentJournalRow",
       "config": {
-        "combinationVersion": "session-composite/45"
+        "combinationVersion": "session-composite/46"
       }
     },
     {
@@ -867,7 +868,7 @@
               "owner": "harness-server-release",
               "name": "examiner",
               "revision": "1",
-              "digest": "sha256:b456fb8e89020acb2441c36c9231ba50e37f48df5eac20ba0c10561e81e6f6eb"
+              "digest": "sha256:19f7035b9be50a3bccc25de7c9f93ab8ffd6100e3a03168ad0a241173eafe7d4"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -941,7 +942,7 @@
                 },
                 {
                   "id": "method",
-                  "text": "# How to examine\n\n- Do what the method of each criterion says, yourself, with your tools: run the command, load the module, read the file. When the method says to run something, do not judge from reading the code what a run would show.\n- Report what you saw. `holds`: you saw the criterion hold. `fails`: you saw it not hold. `cannot-tell`: the method does not cover what you met, something you need is missing, or a run did not come to an end. Do not guess. Do not look for faults the criterion does not name.\n- For each reading cite the ids of your own tool calls that show it, and say in one sentence what you saw. No tool result shows the id of its call: when `Goal submit` answers that a reference is no call of this examination, it lists the ids you can cite, and you hand in again with those.\n- Hand in one reading for each criterion of the batch with `Goal submit`, naming the batch. `Goal brief` reads the brief again. Once your readings are taken, stop."
+                  "text": "# How to examine\n\n- Do what the method of each criterion says, yourself, with your tools: run the command, load the module, read the file. When the method says to run something, do not judge from reading the code what a run would show.\n- Report what you saw. `holds`: you saw the criterion hold. `fails`: you saw it not hold. `cannot-tell`: the method does not cover what you met, something you need is missing, or a run did not come to an end. Do not guess. Do not look for faults the criterion does not name.\n- For each reading cite the ids of your own tool calls that show it, and say in one sentence what you saw. Read your recent tool call ids from `<block key=\"session.recent-tool-calls\">` in `<runtime-context>` (and if `Goal submit` refuses an unknown reference, it also lists the ids you can cite).\n- Hand in one reading for each criterion of the batch with `Goal submit`, naming the batch. `Goal brief` reads the brief again. Once your readings are taken, stop."
                 },
                 {
                   "id": "boundaries",

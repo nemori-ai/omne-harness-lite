@@ -144,7 +144,7 @@ describe('the goal rows on the release tree', () => {
             .map(entry => textsOf(entry.payload).join('\n'))
             .filter(body => body.includes('THE-GOAL'))
           expect(reminders).toHaveLength(1)
-          expect(reminders[0]).toContain('A goal was set for this session')
+          expect(reminders[0]).toContain('A goal was set')
         },
       )
     },

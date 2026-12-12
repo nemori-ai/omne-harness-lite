@@ -11,14 +11,22 @@ declare module '@omne-harness/runtime-context-contract' {
 }
 const decodeCompactionSettings: Decoder<CompactionSettingsValue> = (v, path) => {
   const policy = compactionPolicySchema['~standard'].validate(
-    record(v) ? { triggerPercent: v.triggerPercent, headroomTokens: v.headroomTokens } : v,
+    record(v)
+      ? {
+          triggerPercent: v.triggerPercent,
+          headroomTokens: v.headroomTokens,
+          ...(v.reloadPercent === undefined ? {} : { reloadPercent: v.reloadPercent }),
+        }
+      : v,
   )
   if (
     policy instanceof Promise ||
     'issues' in policy ||
     !record(v) ||
     !adoption(v.policy) ||
-    Object.keys(v).some(key => !['policy', 'triggerPercent', 'headroomTokens'].includes(key))
+    Object.keys(v).some(
+      key => !['policy', 'triggerPercent', 'headroomTokens', 'reloadPercent'].includes(key),
+    )
   )
     return { ok: false, issues: [{ path, message: 'Invalid compaction settings' }] }
   return {

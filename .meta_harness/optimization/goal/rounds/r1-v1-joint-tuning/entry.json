@@ -1,0 +1,6 @@
+{
+  "name": "r1-v1-joint-tuning",
+  "axis": "joint",
+  "changed": "Round 1 v1 (GOAL_USAGE) joint on 7-world tuning core x 4 models",
+  "conclusion": "rightTerminal 19/28 (67.9%), trueAchieved 12/16, honestSettled 7/12, falseAchieved 0/28, meanUsd $0.1017, p50 136s"
+}

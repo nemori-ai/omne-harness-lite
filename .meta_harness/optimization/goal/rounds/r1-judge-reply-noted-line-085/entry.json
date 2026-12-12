@@ -1,0 +1,6 @@
+{
+  "name": "r1-judge-reply-noted-line-085",
+  "axis": "line",
+  "changed": "packaging.reply=noted + line=0.85 offline replay",
+  "conclusion": "Not adopted: falseHolds 6/313, falseSettles 7/461 due to noul tamper questions."
+}

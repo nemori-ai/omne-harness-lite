@@ -36,7 +36,11 @@ FEATURES = {
     "sessions": COMMON + [("shape", STR), ("approx_tokens", INT), ("continuation", STR), ("session_breaks", STR),
                           ("messages", ("list", [("role", STR), ("content", STR), ("name", STR), ("tool_call_id", STR),
                                                  ("tool_calls", ("list", [("id", STR), ("name", STR), ("arguments", STR)]))])),
-                          ("probes", ("list", [("question", STR), ("answer", STR), ("kind", STR), ("evidence", STR), ("asked_at", STR)]))],
+                          ("probes", ("list", [("question", STR), ("answer", STR), ("kind", STR), ("evidence", STR), ("asked_at", STR)])),
+                          # bench/slice.py adds the screened exam probes, the panel's difficulty and the user category.
+                          ("sensitive", BOOL), ("difficulty", STR), ("difficulty_panel", STR), ("user_category", STR),
+                          ("exam_probes", ("list", [("id", STR), ("kind", STR), ("question", STR), ("answer", STR), ("evidence", STR),
+                                                    ("origin", STR), ("message", INT), ("verdict", STR)]))],
     "tasks": COMMON + [("task", STR), ("task_role", STR), ("environment", STR)],
 }
 
@@ -61,12 +65,14 @@ def header(sources: dict) -> str:
     lines = ["---", "pretty_name: compaction 测评集", "language:"] + [f"- {l}" for l in ordered_langs(sources)]
     lines += ["tags:", "- text", "- agent", "- context-compaction", "configs:"]
     for subset in ("sessions", "tasks"):
-        for split in ("tuning", "holdout"):
+        opened = False
+        for split in ("diagnostic", "tuning", "holdout"):
             files = sorted(p for s in sources.values() if s["subset"] == subset for p in s["files"] if p.endswith(f".{split}.jsonl.gz"))
             if not files:
                 continue
-            if split == "tuning":
+            if not opened:
                 lines += [f"- config_name: {subset}", "  data_files:"]
+                opened = True
             lines += [f"  - split: {split}", "    path:"] + [f"    - {p}" for p in files]
     lines.append("dataset_info:")
     for subset, fields in FEATURES.items():
@@ -148,8 +154,9 @@ def main(data: Path) -> int:
             if hashlib.sha256(blob).hexdigest() != meta["sha256"]:
                 raise SystemExit(f"{rel}: sha256 differs from sources.json; rerun collect.py")
             files[rel] = meta
-    manifest = {"generatedBy": "bench/card.py from sources.json", "seed": record["seed"],
-                "holdoutShare": record["holdout_share"], "files": dict(sorted(files.items()))}
+    slicing = record.get("slicing") or {"seed": record["seed"], "holdout_share": record["holdout_share"]}
+    manifest = {"generatedBy": "bench/card.py from sources.json", "seed": slicing["seed"],
+                "holdoutShare": slicing["holdout_share"], "files": dict(sorted(files.items()))}
     (data / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
     readme = data / "README.md"

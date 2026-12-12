@@ -237,6 +237,7 @@ export type TransportDispatch = Readonly<{
   resent: readonly MessageId[]
   continued?: ContinuedPrefix
   device?: LiveDevice
+  keepAlive?: true
 }>
 export type JobAnswer<F = TransportFact> =
   | Readonly<{ kind: 'running' }>
@@ -272,6 +273,7 @@ export type DispatchPlan = Readonly<{
   dispatch: DispatchId
   supplier: Supplier
   policyDecision: DurableEvidence | null
+  keepAlive?: true
 }>
 export type RetryDecision =
   | Readonly<{ kind: 'stop'; fault: ModelFault }>
@@ -408,6 +410,8 @@ export interface ModelCommands<P> {
   advanceCleanup(
     input: ExecutionRef & Readonly<{ operation: ModelOperationId }>,
   ): Reply<CustodyState>
+  keepWarm(input: Mutation<P> & Readonly<{ until: string }>): Reply<void>
+  releaseWarmth(input: Mutation<P>): Reply<void>
   query(
     input: CallAccess<P> & Readonly<{ operation: ModelOperationId }>,
   ): Reply<CommitQuery<Readonly<{ revision: Revision }>>>
@@ -421,6 +425,7 @@ export type SendDemand<P> = CallAccess<P> &
     supplier: Supplier
     consumer: ConsumerRef
     initiator: ActorRef
+    keepAlive?: true
   }>
 export type SendResult =
   | Readonly<{ kind: 'started'; window: string; facts: AsyncIterable<TransportFact> }>
@@ -467,6 +472,7 @@ export interface ModelInstanceHost<P> {
   schedule(
     input: Readonly<{ tenant: TenantId; call: ModelCallId; notBefore?: string }>,
   ): Reply<Readonly<{ queued: true }>>
+  unschedule?(input: Readonly<{ tenant: TenantId; call: ModelCallId }>): void
   publish(input: ExecutionRef, handle: ModelHandle<P>): Reply<Publication>
   withdraw(input: Publication): Reply<Readonly<{ removed: boolean }>>
   directory: ModelInstanceDirectory<P>

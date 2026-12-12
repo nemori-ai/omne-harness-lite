@@ -38,6 +38,7 @@ import { createDomainBindings, type Combination } from '../storage/tenant-bindin
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { heldTenants } from '../work-unit/held-tenants.ts'
 import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
+import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { createGoalChangePublisher } from './changes.ts'
 import { goalHolder } from './holder.ts'
 import { createGoalCards } from './cards.ts'
@@ -90,6 +91,11 @@ export const goalRow = defineRow({
     const holder = goalHolder(ctx)
     const changes = createGoalChangePublisher()
     holder.changes = changes
+    // A goal of a tenant another process wrote: whoever watches one of its sessions here reads again.
+    ctx.inject([tenantUnitsKey], function goalElsewhere(child) {
+      const units = child.get(tenantUnitsKey) as TenantUnits
+      child.effect(() => units.elsewhere(tenant => changes.changedTenant(tenant)), 'goal.elsewhere')
+    })
     const settings = () => ctx.get(tenantIndependentSettingsKey)
     holder.examination = tenant => examinationSettingsFor(settings, tenant)
     const bindings = createDomainBindings<string>(

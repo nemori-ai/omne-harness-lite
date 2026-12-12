@@ -50,6 +50,7 @@ export type WriteInput = Readonly<{
   words: string | null
   asked: Asked | null
   at: string
+  priorContext?: string | null | undefined
 }>
 
 export type Decided =
@@ -189,7 +190,11 @@ export function decideWrite(current: GoalRecord | null, input: WriteInput): Deci
   const before = input.proposal.kind === 'revise' ? current : null
   const version = (current?.version ?? 0) + 1
   const request = `start/${String(state.generation)}/${String(version)}`
-  const wake = stood.wakes ? ({ kind: 'start', request } as const) : null
+  const prior =
+    typeof input.priorContext === 'string' && input.priorContext.trim() !== ''
+      ? { priorContext: input.priorContext }
+      : {}
+  const wake = stood.wakes ? ({ kind: 'start', request, ...prior } as const) : null
   const kept = before === null ? fresh(input.moment) : carried(before, body)
   const history = [...kept.history, provenanceOf(input, state.revision, kept.history)]
   return {

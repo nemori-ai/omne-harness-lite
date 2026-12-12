@@ -1,0 +1,6 @@
+{
+  "name": "v0-joint-diagnostic",
+  "axis": "joint",
+  "changed": "Anchor v0 joint end-to-end across 7 diagnostic worlds x 4 panel models (high effort, 28 runs)",
+  "conclusion": "Diagnostic baseline: rightTerminal 21/28 (75.0%), falseAchieved 0/28; surfaced DeepSeek drafting-miss (0/4 on attended) and MiniMax M4 HTTP 400 on reminder-only unattended jobs."
+}

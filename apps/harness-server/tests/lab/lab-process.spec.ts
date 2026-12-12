@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { freePort, killTree, serverBin } from '../r9/support.ts'
+import { freePort, killTree, serverBin, testDistribution } from '../r9/support.ts'
 
 const DAY = 86_400_000
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
@@ -49,7 +49,16 @@ const key = () => ['sk', 'or', 'v1', 'sentinel', randomBytes(12).toString('hex')
 /** Starts a lab serve, sends each control line once it is accepting and reads the reply, then closes its input. */
 function labServe(env: NodeJS.ProcessEnv, args: readonly string[], lines: readonly string[]) {
   return new Promise<Outcome & { replies: Record[]; start: Record | undefined }>(resolve => {
-    const child = spawn(process.execPath, [labBin, 'serve', '--stop-on-stdin-close', ...args], {
+    const distribution = testDistribution(String(env['OMNE_SERVER_HOME']))
+    const serving = [
+      labBin,
+      'serve',
+      '--distribution',
+      distribution,
+      '--stop-on-stdin-close',
+      ...args,
+    ]
+    const child = spawn(process.execPath, serving, {
       cwd: root,
       env,
       stdio: ['pipe', 'pipe', 'pipe'],

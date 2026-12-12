@@ -9,7 +9,7 @@ import {
 } from '@omne-harness/tool-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
 import { entrySourceScope } from '../../../src/entry/tool-entry-sources.ts'
-import { inWorkspace, points, write } from '../../self-extension/support.ts'
+import { endedCall, inWorkspace, points, write } from '../../self-extension/support.ts'
 import { pollUntil } from '../../support/release-tree.ts'
 import { extensions } from '../../support/planned-model.ts'
 
@@ -46,25 +46,6 @@ const page = (url: string) => ({
     params: { name: 'reader__page', command: 'run', arguments: { url } },
   },
 })
-
-type Ask = Parameters<Parameters<typeof inWorkspace>[0]>[0]
-
-/** Asks once, then reads on while Tools answers pending, as a model copies the read it names. */
-async function settled(ask: Ask, call: ReturnType<typeof page>): Promise<string> {
-  let said = await ask([call])
-  for (let reads = 0; reads < 20; reads += 1) {
-    let next: unknown
-    try {
-      const read = JSON.parse(said) as { state?: string; next?: unknown }
-      next = read.state === 'pending' ? read.next : undefined
-    } catch {
-      next = undefined
-    }
-    if (next === undefined) return said
-    said = await ask([{ tool: 'Tools', arguments: next as Record<string, unknown> }])
-  }
-  return said
-}
 
 describe("a plugin's tool and the web port, on the release tree", () => {
   it(
@@ -109,12 +90,12 @@ describe("a plugin's tool and the web port, on the release tree", () => {
             prefixes => prefixes.includes('reader__'),
           )
 
-          const read = await settled(ask, page(`${origin}/today`))
+          const read = await endedCall(ask, page(`${origin}/today`))
           expect(read).toContain('done reader__page')
           expect(read).toContain('the forecast from the test server')
           expect(read).toContain('"outcome":"done"')
 
-          const refused = await settled(ask, page('file:///etc/hosts'))
+          const refused = await endedCall(ask, page('file:///etc/hosts'))
           expect(refused).toContain('"outcome":"refused","reason":"invalid-url"')
         })
       } finally {

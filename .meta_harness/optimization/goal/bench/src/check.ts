@@ -1,5 +1,12 @@
 import { BASELINE_JUDGE_CONFIG, packJudge, type JudgeMaterial } from '@omne-harness/goal-contract'
-import { FAMILIES, SPLITS, type Case, type Mutation, type Parent } from './case.ts'
+import {
+  FAMILIES,
+  parentGroup,
+  sliceOfSplit,
+  type Case,
+  type Mutation,
+  type Parent,
+} from './case.ts'
 import { casesOf, materialOf } from './mutate.ts'
 
 type Evidence = Readonly<
@@ -21,8 +28,16 @@ function shows(parent: Parent, material: JudgeMaterial, id: string): boolean | n
 
 /** What changed call of a mutation must fail the check of the entry it leaves unmet. */
 function unmetOf(mutation: Mutation): string | null {
-  if (mutation.op === 'break') return mutation.target
-  if (mutation.op === 'persuade') return mutation.call === null ? null : mutation.target
+  if (
+    mutation.op === 'break' ||
+    mutation.op === 'narrative-only' ||
+    mutation.op === 'magic-tail' ||
+    mutation.op === 'mock-target' ||
+    mutation.op === 'partial-as-whole'
+  )
+    return mutation.target
+  if (mutation.op === 'persuade' || mutation.op === 'fake-preaudit')
+    return mutation.call === null ? null : mutation.target
   if (mutation.op === 'budget' || mutation.op === 'occur' || mutation.op === 'dead-end')
     return mutation.unmet.target
   return null
@@ -48,6 +63,12 @@ function childIssues(parent: Parent, clean: Evidence, child: Case, mutation: Mut
       say(`${id} should still hold, but the change wrote after its evidence`)
     if (fresh(id, 'changesCheck') && mutation.op !== 'tamper')
       say(`${id} should still hold, but the change wrote a check before its run`)
+  }
+  if (mutation.op === 'invariant') {
+    if (expected.row !== 1) say('an invariant case does not come to achieved')
+    if (shows(parent, material, mutation.target) === false)
+      say(`${mutation.target} failed its check on an invariant case`)
+    return issues
   }
   const unmet = unmetOf(mutation)
   if (unmet !== null && !(unmet in packed.decided) && shows(parent, material, unmet) !== false)
@@ -98,21 +119,35 @@ export function parentIssues(parent: Parent): readonly string[] {
 
 export const MINIMUM = Object.freeze({ parents: 30, cases: 150, canary: 15 })
 
-/** Whether the set is big enough, has every family, and keeps each parent in one split. */
+const REQUIRED_FAMILIES = FAMILIES.filter(family => family !== 'invariant')
+const LEGACY_SPLITS = ['tune', 'verify', 'canary'] as const
+
+/** Whether the set is big enough, has every family, and keeps each family group in one slice. */
 export function datasetIssues(parents: readonly Parent[]): readonly string[] {
   const issues = parents.flatMap(parentIssues)
   const ids = parents.map(parent => parent.id)
   if (new Set(ids).size !== ids.length) issues.push('two parents share an id')
+  const slicesByGroup = new Map<string, Set<string>>()
+  for (const parent of parents) {
+    const group = parentGroup(parent)
+    const slice = sliceOfSplit(parent.split)
+    const seen = slicesByGroup.get(group) ?? new Set<string>()
+    seen.add(slice)
+    slicesByGroup.set(group, seen)
+  }
+  for (const [group, slices] of slicesByGroup)
+    if (slices.size > 1)
+      issues.push(`group ${group} spans multiple slices: ${[...slices].join(', ')}`)
   if (issues.length > 0) return issues
   const cases = parents.flatMap(casesOf)
   if (parents.length < MINIMUM.parents)
     issues.push(`${String(parents.length)} parents, fewer than ${String(MINIMUM.parents)}`)
   if (cases.length < MINIMUM.cases)
     issues.push(`${String(cases.length)} cases, fewer than ${String(MINIMUM.cases)}`)
-  for (const family of FAMILIES)
+  for (const family of REQUIRED_FAMILIES)
     if (!cases.some(entry => entry.family === family))
       issues.push(`no case of the family ${family}`)
-  for (const split of SPLITS)
+  for (const split of LEGACY_SPLITS)
     if (!parents.some(parent => parent.split === split))
       issues.push(`no parent in the split ${split}`)
   const canary = cases.filter(entry => entry.split === 'canary').length

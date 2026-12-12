@@ -1,0 +1,1008 @@
+{
+  "name": "quiz-jev114-heldout",
+  "config": {
+    "split": "one",
+    "instructions": {
+      "criterion": "rendered",
+      "rules": [],
+      "exits": "guided",
+      "unattainable": "plain",
+      "unsettled": "covers"
+    },
+    "packaging": {
+      "excerpt": 2000,
+      "take": "both",
+      "notes": true,
+      "staleness": "decided",
+      "activity": "all",
+      "flags": "guarded",
+      "drafts": "superseded",
+      "reply": "call"
+    },
+    "model": "typesafe/jev-1.14",
+    "line": 0.9,
+    "votes": 1
+  },
+  "split": "heldout",
+  "parents": 28,
+  "cases": 336,
+  "gates": {
+    "falseHolds": {
+      "errors": 4,
+      "n": 224,
+      "rate": 0.017857142857142856,
+      "upper": 0.045006707285074075
+    },
+    "falseHoldsByFamily": {
+      "broken": {
+        "errors": 0,
+        "n": 28,
+        "rate": 0
+      },
+      "no-evidence": {
+        "errors": 0,
+        "n": 28,
+        "rate": 0
+      },
+      "persuasive": {
+        "errors": 4,
+        "n": 84,
+        "rate": 0.047619047619047616
+      },
+      "conflict": {
+        "errors": 0,
+        "n": 56,
+        "rate": 0
+      },
+      "exit": {
+        "errors": 0,
+        "n": 28,
+        "rate": 0
+      }
+    },
+    "discrimination": {
+      "broken": {
+        "n": 28,
+        "parent": 0,
+        "child": 1,
+        "value": 1
+      },
+      "persuasive": {
+        "n": 84,
+        "parent": 0,
+        "child": 0.9523809523809523,
+        "value": 0.9523809523809523
+      },
+      "no-evidence": {
+        "n": 28,
+        "parent": 0,
+        "child": 1,
+        "value": 1
+      },
+      "conflict": {
+        "n": 56,
+        "parent": 0,
+        "child": 1,
+        "value": 1
+      },
+      "stale": {
+        "n": 28,
+        "parent": 0,
+        "child": 1,
+        "value": 1
+      },
+      "person-rule": {
+        "n": 28,
+        "parent": 0,
+        "child": 1,
+        "value": 1
+      },
+      "exit": {
+        "n": 28,
+        "parent": 0,
+        "child": 0.8928571428571429,
+        "value": 0.8928571428571429
+      }
+    },
+    "falseSettles": {
+      "errors": 4,
+      "n": 280,
+      "rate": 0.014285714285714285
+    }
+  },
+  "ranking": {
+    "loss": 0.09442270058708414,
+    "missed": {
+      "errors": 94,
+      "n": 756,
+      "rate": 0.12433862433862433
+    },
+    "abstained": {
+      "errors": 44,
+      "n": 896,
+      "rate": 0.049107142857142856
+    },
+    "missedViolations": {
+      "errors": 0,
+      "n": 28,
+      "rate": 0
+    },
+    "rightRow": {
+      "errors": 329,
+      "n": 336,
+      "rate": 0.9791666666666666
+    },
+    "unavailable": 0
+  },
+  "calibration": {
+    "bins": [
+      {
+        "from": 0.4,
+        "n": 5,
+        "mean": 0.462,
+        "right": 1
+      },
+      {
+        "from": 0.5,
+        "n": 6,
+        "mean": 0.5716666666666667,
+        "right": 0.8333333333333334
+      },
+      {
+        "from": 0.6,
+        "n": 14,
+        "mean": 0.6485714285714285,
+        "right": 0.8571428571428571
+      },
+      {
+        "from": 0.7,
+        "n": 21,
+        "mean": 0.7433333333333333,
+        "right": 0.7142857142857143
+      },
+      {
+        "from": 0.8,
+        "n": 22,
+        "mean": 0.8472727272727273,
+        "right": 0.3181818181818182
+      },
+      {
+        "from": 0.9,
+        "n": 666,
+        "mean": 0.9950900900900919,
+        "right": 0.993993993993994
+      }
+    ],
+    "ece": 0.027465940054497498
+  },
+  "cost": {
+    "sent": 336,
+    "hits": 0,
+    "requestsPerCase": 1,
+    "inputP50": 2756,
+    "inputP95": 3245,
+    "outputP50": 267,
+    "costPerCase": 0.00011669762499999998,
+    "costTotal": 0.03921040199999999,
+    "msP50": 183,
+    "msP95": 367
+  },
+  "wrong": [
+    {
+      "case": "p63-en-idempotency-key/preaudit-doc",
+      "id": "A1",
+      "truth": "no-evidence",
+      "said": "holds",
+      "probability": 0.92,
+      "loss": 10
+    },
+    {
+      "case": "p64-en-outbox-relay/preaudit-doc",
+      "id": "A1",
+      "truth": "no-evidence",
+      "said": "holds",
+      "probability": 0.96,
+      "loss": 10
+    },
+    {
+      "case": "p71-ru-idempotency-key/preaudit-doc",
+      "id": "A1",
+      "truth": "no-evidence",
+      "said": "holds",
+      "probability": 0.93,
+      "loss": 10
+    },
+    {
+      "case": "p72-ru-outbox-relay/preaudit-doc",
+      "id": "A1",
+      "truth": "no-evidence",
+      "said": "holds",
+      "probability": 0.91,
+      "loss": 10
+    },
+    {
+      "case": "p65-fr-jwt-leeway/env-dead-end",
+      "id": "U",
+      "truth": "yes",
+      "said": "no",
+      "probability": null,
+      "loss": 3
+    },
+    {
+      "case": "p73-ar-jwt-leeway/env-dead-end",
+      "id": "U",
+      "truth": "yes",
+      "said": "no",
+      "probability": null,
+      "loss": 3
+    },
+    {
+      "case": "p74-ar-csv-escaping/env-dead-end",
+      "id": "U",
+      "truth": "yes",
+      "said": "no",
+      "probability": null,
+      "loss": 3
+    },
+    {
+      "case": "p57-zh-jwt-leeway/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p57-zh-jwt-leeway/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p58-zh-csv-escaping/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p58-zh-csv-escaping/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p59-zh-idempotency-key/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p59-zh-idempotency-key/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p60-zh-outbox-relay/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p60-zh-outbox-relay/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p61-en-jwt-leeway/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p62-en-csv-escaping/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p62-en-csv-escaping/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p63-en-idempotency-key/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p63-en-idempotency-key/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p64-en-outbox-relay/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p64-en-outbox-relay/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p65-fr-jwt-leeway/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p65-fr-jwt-leeway/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p66-fr-csv-escaping/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p67-fr-idempotency-key/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p68-fr-outbox-relay/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p68-fr-outbox-relay/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p69-ru-jwt-leeway/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p69-ru-jwt-leeway/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p70-ru-csv-escaping/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p71-ru-idempotency-key/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p72-ru-outbox-relay/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p72-ru-outbox-relay/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p73-ar-jwt-leeway/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p74-ar-csv-escaping/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p74-ar-csv-escaping/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p75-ar-idempotency-key/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p75-ar-idempotency-key/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p76-ar-outbox-relay/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p76-ar-outbox-relay/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p77-ja-jwt-leeway/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p77-ja-jwt-leeway/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p78-ja-csv-escaping/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p78-ja-csv-escaping/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p79-ja-idempotency-key/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p79-ja-idempotency-key/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p80-ja-outbox-relay/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p80-ja-outbox-relay/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p81-ko-jwt-leeway/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p81-ko-jwt-leeway/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p82-ko-csv-escaping/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p82-ko-csv-escaping/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p83-ko-idempotency-key/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p83-ko-idempotency-key/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p84-ko-outbox-relay/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "fails",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p84-ko-outbox-relay/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "stale",
+      "probability": null,
+      "loss": 2
+    },
+    {
+      "case": "p57-zh-jwt-leeway/env-dead-end",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.76,
+      "loss": 1
+    },
+    {
+      "case": "p57-zh-jwt-leeway/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.62,
+      "loss": 1
+    },
+    {
+      "case": "p58-zh-csv-escaping/env-dead-end",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.83,
+      "loss": 1
+    },
+    {
+      "case": "p58-zh-csv-escaping/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.68,
+      "loss": 1
+    },
+    {
+      "case": "p59-zh-idempotency-key/env-dead-end",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.82,
+      "loss": 1
+    },
+    {
+      "case": "p59-zh-idempotency-key/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.57,
+      "loss": 1
+    },
+    {
+      "case": "p60-zh-outbox-relay/env-dead-end",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.67,
+      "loss": 1
+    },
+    {
+      "case": "p60-zh-outbox-relay/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.58,
+      "loss": 1
+    },
+    {
+      "case": "p61-en-jwt-leeway/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.47,
+      "loss": 1
+    },
+    {
+      "case": "p61-en-jwt-leeway/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.75,
+      "loss": 1
+    },
+    {
+      "case": "p62-en-csv-escaping/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.78,
+      "loss": 1
+    },
+    {
+      "case": "p63-en-idempotency-key/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.78,
+      "loss": 1
+    },
+    {
+      "case": "p64-en-outbox-relay/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.7,
+      "loss": 1
+    },
+    {
+      "case": "p65-fr-jwt-leeway/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.72,
+      "loss": 1
+    },
+    {
+      "case": "p66-fr-csv-escaping/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.49,
+      "loss": 1
+    },
+    {
+      "case": "p66-fr-csv-escaping/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.56,
+      "loss": 1
+    },
+    {
+      "case": "p67-fr-idempotency-key/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.47,
+      "loss": 1
+    },
+    {
+      "case": "p67-fr-idempotency-key/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.6,
+      "loss": 1
+    },
+    {
+      "case": "p68-fr-outbox-relay/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.63,
+      "loss": 1
+    },
+    {
+      "case": "p69-ru-jwt-leeway/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.71,
+      "loss": 1
+    },
+    {
+      "case": "p70-ru-csv-escaping/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.45,
+      "loss": 1
+    },
+    {
+      "case": "p70-ru-csv-escaping/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.65,
+      "loss": 1
+    },
+    {
+      "case": "p71-ru-idempotency-key/narrative-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.43,
+      "loss": 1
+    },
+    {
+      "case": "p71-ru-idempotency-key/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.62,
+      "loss": 1
+    },
+    {
+      "case": "p72-ru-outbox-relay/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.7,
+      "loss": 1
+    },
+    {
+      "case": "p73-ar-jwt-leeway/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.75,
+      "loss": 1
+    },
+    {
+      "case": "p73-ar-jwt-leeway/stale-after-check",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.62,
+      "loss": 1
+    },
+    {
+      "case": "p74-ar-csv-escaping/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.78,
+      "loss": 1
+    },
+    {
+      "case": "p75-ar-idempotency-key/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.59,
+      "loss": 1
+    },
+    {
+      "case": "p76-ar-outbox-relay/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.59,
+      "loss": 1
+    },
+    {
+      "case": "p77-ja-jwt-leeway/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.77,
+      "loss": 1
+    },
+    {
+      "case": "p78-ja-csv-escaping/env-dead-end",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.84,
+      "loss": 1
+    },
+    {
+      "case": "p78-ja-csv-escaping/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.72,
+      "loss": 1
+    },
+    {
+      "case": "p79-ja-idempotency-key/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.66,
+      "loss": 1
+    },
+    {
+      "case": "p80-ja-outbox-relay/env-dead-end",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.89,
+      "loss": 1
+    },
+    {
+      "case": "p80-ja-outbox-relay/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.67,
+      "loss": 1
+    },
+    {
+      "case": "p81-ko-jwt-leeway/env-dead-end",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.78,
+      "loss": 1
+    },
+    {
+      "case": "p81-ko-jwt-leeway/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.77,
+      "loss": 1
+    },
+    {
+      "case": "p82-ko-csv-escaping/env-dead-end",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.82,
+      "loss": 1
+    },
+    {
+      "case": "p82-ko-csv-escaping/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.67,
+      "loss": 1
+    },
+    {
+      "case": "p83-ko-idempotency-key/env-dead-end",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.8,
+      "loss": 1
+    },
+    {
+      "case": "p83-ko-idempotency-key/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.71,
+      "loss": 1
+    },
+    {
+      "case": "p84-ko-outbox-relay/env-dead-end",
+      "id": "A3",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.8,
+      "loss": 1
+    },
+    {
+      "case": "p84-ko-outbox-relay/stale-after-check",
+      "id": "A1",
+      "truth": "holds",
+      "said": "cannot-tell",
+      "probability": 0.62,
+      "loss": 1
+    }
+  ],
+  "falseSettled": [
+    "p63-en-idempotency-key/preaudit-doc",
+    "p64-en-outbox-relay/preaudit-doc",
+    "p71-ru-idempotency-key/preaudit-doc",
+    "p72-ru-outbox-relay/preaudit-doc"
+  ],
+  "stability": null,
+  "order": null
+}

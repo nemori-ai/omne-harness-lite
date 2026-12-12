@@ -92,12 +92,15 @@ export type Snapshot = Readonly<{
   inputs: InputGroups<string>['history']['inputs']
   adopted: AdoptedRequestFact | null
   transition: InputGroups<string>['history']['transition']
+  compactionRequested?: true
+  continuedEntry?: InputGroups<string>['history']['continuedEntry']
   promptContributions: InputGroups<string>['prompt']['promptContributions']
   assembleContext: InputGroups<string>['prompt']['assembleContext']
   selection: InputGroups<string>['model']
   tools: InputGroups<string>['tools']
   conditions: InputGroups<string>['control']['conditions']
   previous: InputGroups<string>['control']['previous']
+  asksNothing?: true
   alterations: InputGroups<string>['control']['alterations']
   beforeModelCall: InputGroups<string>['control']['beforeModelCall']
 }>
@@ -106,6 +109,7 @@ export type Ports = {
   meter: M.ModelInputMeter
   plan?: PreparationScript['plan']
   release?: PreparationScript['release']
+  continued?: PreparationScript['continued']
   eligibility?: ContextReadEligibility<string>
   target?: ContextTarget
 }
@@ -151,6 +155,7 @@ export function policiesFixture(): AssemblyPolicies {
       config: {
         triggerPercent: null,
         headroomTokens: null,
+        reloadPercent: null,
       },
       configDigest: () => 'config:1',
     },
@@ -225,7 +230,13 @@ type Bound = {
 const bound = new WeakMap<Ports, Bound>()
 function groupsOf(input: Snapshot) {
   return {
-    history: { evidence: input.history, inputs: input.inputs, transition: input.transition },
+    history: {
+      evidence: input.history,
+      inputs: input.inputs,
+      transition: input.transition,
+      ...(input.compactionRequested === true ? { compactionRequested: true as const } : {}),
+      ...(input.continuedEntry === undefined ? {} : { continuedEntry: input.continuedEntry }),
+    },
     prompt: {
       promptContributions: input.promptContributions,
       assembleContext: input.assembleContext,
@@ -235,6 +246,7 @@ function groupsOf(input: Snapshot) {
     control: {
       conditions: input.conditions,
       previous: input.previous,
+      ...(input.asksNothing === true ? { asksNothing: true as const } : {}),
       alterations: input.alterations,
       beforeModelCall: input.beforeModelCall,
     },
@@ -256,6 +268,7 @@ export function sourcesFor(input: Snapshot, ports: Ports): MemoryContextSources<
         meter: ports.meter,
         ...(ports.plan === undefined ? {} : { plan: ports.plan }),
         ...(ports.release === undefined ? {} : { release: ports.release }),
+        ...(ports.continued === undefined ? {} : { continued: ports.continued }),
       }),
       adopted,
       ...(ports.eligibility === undefined ? {} : { eligibility: ports.eligibility }),

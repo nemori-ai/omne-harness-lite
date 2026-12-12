@@ -26,6 +26,12 @@ import { answered, capturedOf, reconcileCaptured, reconcileChecks } from './reco
 import { EXCHANGES_FILE, keyUsage, startServer, until } from './server.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
+// What makes two walks the same journey: `perf cache-stats --journeys` compares no walks that differ in these.
+const optionsOf = (options: ReturnType<typeof journeyOptions>) => ({
+  triggerPercent: options.triggerPercent,
+  files: options.files,
+  keepAlive: options.keepAlive ?? null,
+})
 const TURN_BOUND_MS = 1_200_000
 const ACCOUNTS_BOUND_MS = 60_000
 const instant = (at: number): string => new Date(at).toISOString().replace(/\.\d{3}Z$/u, 'Z')
@@ -57,6 +63,7 @@ function requestOf(chain: JourneyRequest['chain'], record: UsageRecord): Journey
           }
         : null,
     costUsd: record.cost?.state === 'known' ? number(record.cost.lexeme) : null,
+    ...(record.keepAlive === true ? { keepAlive: true as const } : {}),
   }
 }
 
@@ -73,7 +80,10 @@ async function main(): Promise<number> {
     appendFileSync(spend, `${new Date().toISOString()}\t${event}\t${String(await keyUsage(key))}\n`)
   await usage('before')
   const from = instant(Date.now() - 1_000)
-  const server = await startServer(key, out, { compactionTriggerPercent: options.triggerPercent })
+  const server = await startServer(key, out, {
+    compactionTriggerPercent: options.triggerPercent,
+    ...(options.keepAlive === undefined ? {} : { keepAlive: options.keepAlive }),
+  })
   try {
     for (const [name, text] of Object.entries(journeyFiles(options.files)))
       writeFileSync(join(server.workspace, name), text)
@@ -126,18 +136,30 @@ async function main(): Promise<number> {
         console.log(`turn ${String(turns)} ended: ${text.slice(0, 40)}`)
       },
       // The accounts of a turn come after its Run ends: wait for more of them than before, each with its cost,
-      // and give what there is when the wait runs out. A cost that never came then stops the walk.
+      // and give what there is when the wait runs out. A cost that never came then stops the walk. A keep-alive
+      // goes out after the turn it belongs to ended, so it is waited for again on its own: one of them still in
+      // flight is no reason to give up what the turn did.
       requests: async () => {
         const mapped = async (): Promise<readonly JourneyRequest[]> =>
           (await records()).map(([chain, record]) => requestOf(chain, record))
+        const costed = (requests: readonly JourneyRequest[], kept: boolean): boolean =>
+          requests.every(each => each.costUsd !== null || (!kept && each.keepAlive === true))
         const settled = (requests: readonly JourneyRequest[]): boolean =>
-          requests.length > seen && requests.every(each => each.costUsd !== null)
-        const requests = await until(
+          requests.length > seen && costed(requests, false)
+        const first = await until(
           'the accounts of the turn',
           mapped,
           settled,
           ACCOUNTS_BOUND_MS,
         ).catch(mapped)
+        const requests = costed(first, true)
+          ? first
+          : await until(
+              'the accounts of the keep-alives of the turn',
+              mapped,
+              made => costed(made, true),
+              ACCOUNTS_BOUND_MS,
+            ).catch(mapped)
         seen = requests.length
         return requests
       },
@@ -166,7 +188,7 @@ async function main(): Promise<number> {
     writeFileSync(join(out, 'report.md'), journeyReport(walked, facts))
     writeFileSync(
       join(out, 'journey.json'),
-      `${JSON.stringify({ ...facts, ...walked, readings: walked.outcome === 'walked' ? readingsOf(walked) : [] }, null, 2)}\n`,
+      `${JSON.stringify({ ...facts, options: optionsOf(options), ...walked, readings: walked.outcome === 'walked' ? readingsOf(walked) : [] }, null, 2)}\n`,
     )
     const exchanges = join(out, EXCHANGES_FILE)
     const captured = existsSync(exchanges) ? capturedOf(readFileSync(exchanges, 'utf8')) : []

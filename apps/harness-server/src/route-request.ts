@@ -56,6 +56,33 @@ function tenantJsonText(value: unknown): string | undefined {
   return read === undefined ? undefined : encodeTenantText(read)
 }
 
+type Headers = Readonly<Record<string, string | string[] | undefined>>
+
+export const OWNER_GONE_HEADER = 'x-omne-unit-owner-gone'
+
+function jsonOf(bytes: Buffer): unknown {
+  try {
+    return JSON.parse(bytes.toString('utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+const fieldOf = (body: unknown, name: string): unknown =>
+  typeof body === 'object' && body !== null ? Reflect.get(body, name) : undefined
+
+export function tenantCallOf(
+  route: Readonly<{ unit: unknown; starts: boolean }>,
+  headers: Headers,
+  body: unknown,
+): string | undefined {
+  if (route.unit !== undefined || route.starts) return undefined
+  const named = Buffer.isBuffer(body)
+    ? tenantJsonText(fieldOf(jsonOf(body), 'tenant'))
+    : tenantText(fieldOf(body, 'tenant'))
+  return named ?? tenantJsonText(headers['omne-acting-tenant'])
+}
+
 export function unitOf(
   declaration: RouteDeclaration,
   headers: Readonly<Record<string, string | string[] | undefined>>,
@@ -122,6 +149,24 @@ function routeOf(rule: unknown): Readonly<{ field: string; tenantField?: string 
   return fieldNamesText(fields, 'tenant')
     ? { field: 'session', tenantField: 'tenant' }
     : { field: 'session' }
+}
+
+export function startsOf(contract: ProtocolContract): readonly string[] {
+  const base = `${contract.name}/v${String(contract.major)}`
+  return Object.entries(contract.operations).flatMap(([name, operation]) => {
+    const said = operation as {
+      effect?: unknown
+      body?: { rule: unknown }
+      outcomes?: Readonly<Record<string, unknown>>
+    }
+    if (said.effect !== 'commit' || routeOf(said.body?.rule) !== undefined) return []
+    const succeeded: unknown = said.outcomes?.['succeeded']
+    const rule: unknown =
+      typeof succeeded === 'object' && succeeded !== null
+        ? Reflect.get(succeeded, 'rule')
+        : undefined
+    return routeOf(rule) === undefined ? [] : [`${base}/${name}`]
+  })
 }
 
 /** The declarations one mounted protocol gives: a body or open that names a session is routed by it, an observation under its own name as an operation is. */

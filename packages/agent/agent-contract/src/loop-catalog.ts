@@ -17,7 +17,7 @@ export type LoopPersonVariant = LoopNodeVariant & Readonly<{ unattended: string 
 export type LoopNodeUse =
   | Readonly<{ of: 'tool'; name: string }>
   | Readonly<{ of: 'tool' | 'definition' | 'workflow'; field: string }>
-  | Readonly<{ of: 'model'; kind: ModelKind }>
+  | Readonly<{ of: 'model'; kind: ModelKind; field?: string }>
 
 /** One kind of node that issues a call: what it asks with, what it may be answered (each key of its literal field `named` is one more outcome), where it may stand, what it uses. */
 export type LoopNodeEntry = Readonly<{
@@ -85,10 +85,14 @@ export function loopNodeOutcomes(
 }
 
 const DECIDE_ENDS = ['refused', 'failed', 'blocked']
+const QUESTION_NAME = /^[a-z][a-z0-9_]{0,63}$/u
 const OPTIONS = z
-  .record(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/u), z.string().min(1).nullable())
+  .record(z.string().regex(QUESTION_NAME), z.string().min(1).nullable())
   .refine(options => Object.keys(options).length >= 2)
   .refine(options => !Object.keys(options).some(name => DECIDE_ENDS.includes(name)))
+const CHECKS = z
+  .record(z.string().regex(QUESTION_NAME), z.string().min(1))
+  .refine(checks => Object.keys(checks).length >= 1)
 
 const SOURCES = z.array(z.string().min(1)).min(1)
 const DETACHED = { field: 'detach', equals: true, outcomes: ['backgrounded', 'failed', 'blocked'] }
@@ -204,14 +208,16 @@ export const LOOP_DEFINITION_CATALOG = {
   decide: {
     where: 'anywhere',
     fields: {
-      model: expression(true),
+      model: expression(false),
+      name: literal(z.string().regex(QUESTION_NAME)),
       state: expression(true),
       instructions: expression(true),
       options: literal(OPTIONS, true),
+      checks: literal(CHECKS),
     },
     outcomes: DECIDE_ENDS,
     named: 'options',
-    uses: [{ of: 'model', kind: 'decisions' }],
+    uses: [{ of: 'model', kind: 'decisions', field: 'model' }],
     variants: [],
   },
   generate: {

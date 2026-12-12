@@ -45,6 +45,7 @@ export async function measureDefaultInput<P>(
   access: Access<P>,
   input: CompactionInput,
   assembled: M.AssembledModelInput,
+  how: 'request' | 'unfinished' = 'request',
 ): CompactionReply<readonly M.BudgetCheck[]> {
   const profile = input.target.profile.profile
   const present = new Set(assembled.messages.map(message => message.id))
@@ -63,7 +64,7 @@ export async function measureDefaultInput<P>(
     'measurement did not finish',
   )
   try {
-    outcome = await measureLease(lease, profile, assembled)
+    outcome = await measureLease(lease, profile, assembled, how === 'unfinished')
   } finally {
     const released = await lease.release()
     if (released.failure !== undefined && 'ok' in outcome)
@@ -76,8 +77,10 @@ async function measureLease(
   lease: M.ModelPreparationLease,
   profile: M.ModelProfile<'llm'>,
   assembled: M.AssembledModelInput,
+  unfinished: boolean,
 ): CompactionReply<readonly M.BudgetCheck[]> {
   const suppliers = profile.definition.suppliers
+  const ends = unfinished ? { unfinished: true as const } : {}
   if (lease.bindings.length !== suppliers.length)
     return refused('lease', 'incomplete supplier lease')
   const checked = new Set<string>()
@@ -92,7 +95,7 @@ async function measureLease(
     if (supplier === undefined || checked.has(canonical(supplier.adoption)))
       return refused('lease', 'unknown or duplicate supplier lease')
     checked.add(canonical(supplier.adoption))
-    const planned = binding.rules.plan({ profile, supplier: binding.supplier, assembled })
+    const planned = binding.rules.plan({ profile, supplier: binding.supplier, assembled, ...ends })
     if ('failure' in planned) return preparationFailure(planned.failure)
     const measured = await binding.meter.measure({
       profile: profile.adoption,

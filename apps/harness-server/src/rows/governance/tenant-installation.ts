@@ -205,7 +205,8 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
       if (result.kind === 'closed') await targetsOwner.close()
       return result
     }
-    // A reader installs nothing: the tenant-wide work stays with the process that holds the tenant unit.
+    // A reader installs nothing and declares all the same: admission is judged in the process a session runs in.
+    if (mode === 'reader') await capabilities.follow()
     const fault = mode === 'provider' ? await installRelease(runtime) : undefined
     if (fault !== undefined) await close()
     return fault === undefined

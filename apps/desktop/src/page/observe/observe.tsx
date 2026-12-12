@@ -10,7 +10,14 @@ type Hover =
   | Readonly<{ kind: 'window'; name: string; rect: Rect; covered: readonly Rect[] }>
   | Readonly<{ kind: 'own' }>
   | Readonly<{ kind: 'none' }>
-type Marked = Readonly<{ lend: string; rect: Rect; covered: readonly Rect[]; look: Look }>
+type Pointed = Readonly<{ x: number; y: number; words: string }>
+type Marked = Readonly<{
+  lend: string
+  rect: Rect
+  covered: readonly Rect[]
+  look: Look
+  point: Pointed | null
+}>
 type View = Readonly<{
   app: string
   pick: Readonly<{ why: string; at: At | null; hover: Hover | null }> | null
@@ -25,6 +32,7 @@ const POINTER = 14
 const TAG_INSET = 12
 /** The room a tag needs over its window to sit on the frame's top edge; with less it sits just inside. */
 const TAG_ROOM = 40
+const RING = 22
 
 const post = (what: string, body?: unknown) =>
   fetch(`${HOST}/${what}?ticket=${encodeURIComponent(ticket)}`, {
@@ -83,6 +91,28 @@ function Picking({ app, pick }: Readonly<{ app: string; pick: NonNullable<View['
   )
 }
 
+function Pointing({ at }: Readonly<{ at: Pointed }>) {
+  const rect = useMemo(
+    () => ({ x: at.x - RING, y: at.y - RING, width: RING * 2, height: RING * 2 }),
+    [at.x, at.y],
+  )
+  const corner = useMemo(() => ({ x: rect.x, y: rect.y, width: 0, height: 0 }), [rect.x, rect.y])
+  return (
+    <>
+      <ObservationFrame data-observe="point" rect={rect} covered={[]} figure={corner} closed />
+      {at.words === '' ? null : (
+        <p
+          className="omne-figure-label observe-point-words"
+          data-observe="point-words"
+          style={{ left: at.x, top: rect.y + rect.height }}
+        >
+          <span className="omne-figure-label-line">{at.words}</span>
+        </p>
+      )}
+    </>
+  )
+}
+
 /** One lent window: the frame shut around it while it is watched, open and faint while it is paused. */
 function Mark({ app, mark }: Readonly<{ app: string; mark: Marked }>) {
   const { lend, rect, covered, look } = mark
@@ -118,6 +148,7 @@ function Mark({ app, mark }: Readonly<{ app: string; mark: Marked }>) {
         figure={corner}
         closed={look === 'watching'}
       />
+      {mark.point === null ? null : <Pointing at={mark.point} />}
       <p
         className="omne-figure-label observe-tag"
         data-observe="tag"

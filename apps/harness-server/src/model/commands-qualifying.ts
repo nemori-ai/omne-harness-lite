@@ -29,6 +29,8 @@ const METHODS = [
   'abandon',
   'confirmAccount',
   'advanceCleanup',
+  'keepWarm',
+  'releaseWarmth',
   'query',
 ] as const satisfies readonly (keyof ModelCommands<unknown>)[]
 

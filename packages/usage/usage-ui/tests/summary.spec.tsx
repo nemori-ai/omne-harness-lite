@@ -100,6 +100,22 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
     expect((await summaryOf({ ...base, rates: unknown }))[3]).toBe('缓存命中率25%')
   })
 
+  it('writes the warmth Model paid for only where it ran, with what it read and what it cost', async () => {
+    const base = measures(1)
+    const none = await summaryOf({ ...base, keepAlive: { units: 0, read: '0', cost: [] } })
+    cleanup()
+    expect(none).toEqual(await summaryOf(base))
+    cleanup()
+    const kept = {
+      units: 3,
+      read: '21000',
+      cost: [{ unit: 'USD', known: '0.0015' }],
+    }
+    expect((await summaryOf({ ...base, keepAlive: kept }))[4]).toBe(
+      '缓存保温3读回 2.1万 token，0.0015 USD',
+    )
+  })
+
   it('writes unknown for a cost with no known sum, tokens all unknown, an unknown ratio and no latency', async () => {
     const base = measures(1)
     const figures = await summaryOf({

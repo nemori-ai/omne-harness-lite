@@ -86,6 +86,11 @@ describe('a system command, on the release tree', () => {
             takesEffect: 'next-request',
           }),
           expect.objectContaining({
+            full: 'omne-official:compact',
+            whileRunning: 'now',
+            takesEffect: 'next-request',
+          }),
+          expect.objectContaining({
             full: 'omne-official:archive',
             whileRunning: 'now',
             takesEffect: 'now',

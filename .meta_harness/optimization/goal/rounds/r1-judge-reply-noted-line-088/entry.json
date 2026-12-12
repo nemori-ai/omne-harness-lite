@@ -1,0 +1,6 @@
+{
+  "name": "r1-judge-reply-noted-line-088",
+  "axis": "line",
+  "changed": "packaging.reply=noted + line=0.88 offline replay",
+  "conclusion": "Not adopted: missed drops 235 -> 215, but noul tamper items slip past 0.88 raising falseHolds 2 -> 4 and falseSettles 4 -> 6."
+}

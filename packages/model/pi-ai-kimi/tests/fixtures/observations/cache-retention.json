@@ -1,0 +1,217 @@
+{
+  "measuredAt": "2026-12-10",
+  "what": "How long an upstream that caches by itself keeps a prefix after its last use. Each chain has a prefix of its own: g<minutes>-write sends it, g<minutes>-confirm sends it again 20 seconds later with one more turn (the last use), g<minutes>-read sends it once more that many minutes after the confirmation. read is the cached input the upstream reported.",
+  "request": "POST /api/v1/chat/completions (openai: /api/v1/responses with a prompt_cache_key), provider.order pinned to the upstream of the record with allow_fallbacks false, a system prompt of about 400 sentences, max_tokens 16",
+  "rows": [
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g1-write",
+      "at": "2026-12-10T18:38:16.803Z",
+      "status": 200,
+      "input": 4813,
+      "read": 0,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g3-write",
+      "at": "2026-12-10T18:38:18.303Z",
+      "status": 200,
+      "input": 4819,
+      "read": 0,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g5-write",
+      "at": "2026-12-10T18:38:19.805Z",
+      "status": 200,
+      "input": 4822,
+      "read": 0,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g10-write",
+      "at": "2026-12-10T18:38:21.304Z",
+      "status": 200,
+      "input": 4817,
+      "read": 0,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g20-write",
+      "at": "2026-12-10T18:38:22.805Z",
+      "status": 200,
+      "input": 4809,
+      "read": 0,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g75-write",
+      "at": "2026-12-10T18:38:25.804Z",
+      "status": 200,
+      "input": 4816,
+      "read": 0,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g40-write",
+      "at": "2026-12-10T18:38:24.305Z",
+      "status": 200,
+      "input": 4810,
+      "read": 0,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g1-confirm",
+      "at": "2026-12-10T18:38:38.618Z",
+      "status": 200,
+      "input": 4830,
+      "read": 4608,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g3-confirm",
+      "at": "2026-12-10T18:38:40.066Z",
+      "status": 200,
+      "input": 4836,
+      "read": 4608,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g5-confirm",
+      "at": "2026-12-10T18:38:41.545Z",
+      "status": 200,
+      "input": 4839,
+      "read": 4608,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g10-confirm",
+      "at": "2026-12-10T18:38:43.387Z",
+      "status": 200,
+      "input": 4834,
+      "read": 4608,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g20-confirm",
+      "at": "2026-12-10T18:38:44.787Z",
+      "status": 200,
+      "input": 4826,
+      "read": 4608,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g40-confirm",
+      "at": "2026-12-10T18:38:47.622Z",
+      "status": 200,
+      "input": 4827,
+      "read": 4608,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g75-confirm",
+      "at": "2026-12-10T18:38:47.558Z",
+      "status": 200,
+      "input": 4833,
+      "read": 4608,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g1-read",
+      "at": "2026-12-10T18:39:39.818Z",
+      "status": 200,
+      "input": 4847,
+      "read": 4608,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g3-read",
+      "at": "2026-12-10T18:41:41.147Z",
+      "status": 200,
+      "input": 4853,
+      "read": 4608,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g5-read",
+      "at": "2026-12-10T18:43:43.162Z",
+      "status": 200,
+      "input": 4856,
+      "read": 4608,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g10-read",
+      "at": "2026-12-10T18:48:44.392Z",
+      "status": 200,
+      "input": 4851,
+      "read": 0,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g20-read",
+      "at": "2026-12-10T18:58:45.911Z",
+      "status": 200,
+      "input": 4843,
+      "read": 0,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g40-read",
+      "at": "2026-12-10T19:18:48.660Z",
+      "status": 200,
+      "input": 4844,
+      "read": 0,
+      "written": 0,
+      "served": "Moonshot AI"
+    },
+    {
+      "model": "moonshotai/kimi-k2.7-code",
+      "id": "g75-read",
+      "at": "2026-12-10T19:53:48.529Z",
+      "status": 200,
+      "input": 4850,
+      "read": 0,
+      "written": 0,
+      "served": "Moonshot AI"
+    }
+  ]
+}

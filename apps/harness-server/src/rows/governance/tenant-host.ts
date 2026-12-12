@@ -45,6 +45,7 @@ export class TenantGovernanceHost {
   private readonly failures = new Map<string, number>()
   private readonly preparePauses = new Map<string, number>()
   private readonly renewals = new WeakMap<Entry, Promise<Entry | undefined>>()
+  private readonly claims = new Set<string>()
   private closing = false
   private stopping: Promise<StopResult> | undefined
   readonly destination: StandingDestinationResolver
@@ -180,14 +181,40 @@ export class TenantGovernanceHost {
     entry.opening ??= this.open(tenantRef, entry)
     const result = await entry.opening
     if (result?.kind !== 'created') return undefined
-    // A reader the provider left behind is opened anew at once: it is no failure of this process.
-    if ('superseded' in result && (await result.superseded())) {
+    // A reader the provider left behind, or whose tenant unit came here, is opened anew at once: it is no failure of this process.
+    if (await this.outlived(tenantRef, result)) {
       entry.spent = { retryAt: this.now() }
       return this.runtime(tenantRef)
     }
     if (!this.closing) return result
     await result.close()
     return undefined
+  }
+
+  private async outlived(tenantRef: string, result: Runtime): Promise<boolean> {
+    const claimed = this.claims.delete(tenantRef) && result.mode === 'reader'
+    return claimed || ('superseded' in result && (await result.superseded()))
+  }
+
+  /** The tenant unit came to this process: what it keeps of the tenant as a reader opens anew, as the provider. */
+  claimed(tenantRef: string): void {
+    this.claims.add(tenantRef)
+  }
+
+  async refresh(tenantRef: string): Promise<void> {
+    const pending = this.entries.get(tenantRef)
+    const entry = pending === undefined ? undefined : await pending
+    if (entry === undefined || this.closing) return
+    if (entry.spent !== undefined) entry.spent.retryAt = this.now()
+    else {
+      const opened = entry.opening === undefined ? undefined : await entry.opening
+      if (opened?.kind === 'created' && 'suspect' in opened) opened.suspect()
+    }
+    await this.runtime(tenantRef)
+  }
+
+  async refreshAll(): Promise<void> {
+    await Promise.all([...this.entries.keys()].map(tenantRef => this.refresh(tenantRef)))
   }
 
   private async registered(tenantRef: string): Promise<boolean> {

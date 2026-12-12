@@ -1,0 +1,217 @@
+{
+  "measuredAt": "2026-12-10",
+  "what": "How long an upstream that caches by itself keeps a prefix after its last use. Each chain has a prefix of its own: g<minutes>-write sends it, g<minutes>-confirm sends it again 20 seconds later with one more turn (the last use), g<minutes>-read sends it once more that many minutes after the confirmation. read is the cached input the upstream reported.",
+  "request": "POST /api/v1/chat/completions (openai: /api/v1/responses with a prompt_cache_key), provider.order pinned to the upstream of the record with allow_fallbacks false, a system prompt of about 400 sentences, max_tokens 16",
+  "rows": [
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g1-write",
+      "at": "2026-12-10T18:37:34.804Z",
+      "status": 200,
+      "input": 4825,
+      "read": 0,
+      "written": 4822,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g3-write",
+      "at": "2026-12-10T18:37:36.305Z",
+      "status": 200,
+      "input": 4808,
+      "read": 0,
+      "written": 4805,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g5-write",
+      "at": "2026-12-10T18:37:37.804Z",
+      "status": 200,
+      "input": 4814,
+      "read": 0,
+      "written": 4811,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g10-write",
+      "at": "2026-12-10T18:37:39.305Z",
+      "status": 200,
+      "input": 4812,
+      "read": 0,
+      "written": 4809,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g20-write",
+      "at": "2026-12-10T18:37:40.803Z",
+      "status": 200,
+      "input": 4803,
+      "read": 0,
+      "written": 4800,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g40-write",
+      "at": "2026-12-10T18:37:42.304Z",
+      "status": 200,
+      "input": 4808,
+      "read": 0,
+      "written": 4805,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g75-write",
+      "at": "2026-12-10T18:37:43.816Z",
+      "status": 200,
+      "input": 4814,
+      "read": 0,
+      "written": 4811,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g1-confirm",
+      "at": "2026-12-10T18:37:55.519Z",
+      "status": 200,
+      "input": 4842,
+      "read": 4822,
+      "written": 17,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g3-confirm",
+      "at": "2026-12-10T18:37:56.798Z",
+      "status": 200,
+      "input": 4825,
+      "read": 4805,
+      "written": 17,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g5-confirm",
+      "at": "2026-12-10T18:37:58.284Z",
+      "status": 200,
+      "input": 4831,
+      "read": 4811,
+      "written": 17,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g10-confirm",
+      "at": "2026-12-10T18:37:59.888Z",
+      "status": 200,
+      "input": 4829,
+      "read": 4809,
+      "written": 17,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g20-confirm",
+      "at": "2026-12-10T18:38:01.362Z",
+      "status": 200,
+      "input": 4820,
+      "read": 4800,
+      "written": 17,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g40-confirm",
+      "at": "2026-12-10T18:38:04.845Z",
+      "status": 200,
+      "input": 4825,
+      "read": 4805,
+      "written": 17,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g75-confirm",
+      "at": "2026-12-10T18:38:05.560Z",
+      "status": 200,
+      "input": 4831,
+      "read": 4811,
+      "written": 17,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g1-read",
+      "at": "2026-12-10T18:38:56.392Z",
+      "status": 200,
+      "input": 4859,
+      "read": 4839,
+      "written": 17,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g3-read",
+      "at": "2026-12-10T18:40:57.830Z",
+      "status": 200,
+      "input": 4842,
+      "read": 4822,
+      "written": 17,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g5-read",
+      "at": "2026-12-10T18:42:59.057Z",
+      "status": 200,
+      "input": 4848,
+      "read": 4828,
+      "written": 17,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g10-read",
+      "at": "2026-12-10T18:48:00.436Z",
+      "status": 200,
+      "input": 4846,
+      "read": 4826,
+      "written": 17,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g20-read",
+      "at": "2026-12-10T18:58:04.283Z",
+      "status": 200,
+      "input": 4837,
+      "read": 4817,
+      "written": 17,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g40-read",
+      "at": "2026-12-10T19:18:06.673Z",
+      "status": 200,
+      "input": 4842,
+      "read": 0,
+      "written": 4839,
+      "served": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "id": "g75-read",
+      "at": "2026-12-10T19:53:06.867Z",
+      "status": 200,
+      "input": 4848,
+      "read": 0,
+      "written": 4845,
+      "served": null
+    }
+  ]
+}

@@ -335,3 +335,79 @@ it('answers unavailable, and counts no failure of its own, while a superseded re
   expect(reports).toEqual([1])
   expect(await host.runtime(TENANT)).toMatchObject({ kind: 'created' })
 })
+
+it('opens a tenant whose scope was absent again at once when it is refreshed: its writer may have opened it since', async () => {
+  let now = 1000
+  const { host, opens } = hostOver([failedStartup(), created()], {
+    retryPauseMs: () => 60_000,
+    now: () => now,
+  })
+  expect(await host.runtime(TENANT)).toBeUndefined()
+  now += 10
+  expect(await host.runtime(TENANT)).toBeUndefined()
+  expect(opens).toHaveBeenCalledTimes(1)
+  await host.refresh(TENANT)
+  expect(opens).toHaveBeenCalledTimes(2)
+  expect(await host.runtime(TENANT)).toMatchObject({ kind: 'created' })
+})
+
+it('has a reader that was left behind looked at again when the tenant is refreshed, and opens it anew', async () => {
+  let left = true
+  const suspected = vi.fn()
+  const reader = (() => {
+    let suspicious = false
+    return {
+      kind: 'created',
+      mode: 'reader',
+      close: vi.fn(async () => ({ kind: 'closed' as const })),
+      suspect: () => {
+        suspected()
+        suspicious = true
+      },
+      superseded: async () => suspicious && left,
+    }
+  })() as unknown as Opened
+  const { host, opens } = hostOver([reader, created()])
+  expect(await host.runtime(TENANT)).toMatchObject({ mode: 'reader' })
+  await host.refresh(TENANT)
+  expect(suspected).toHaveBeenCalledTimes(1)
+  expect(opens).toHaveBeenCalledTimes(2)
+  left = false
+  expect(await host.runtime(TENANT)).toMatchObject({ kind: 'created' })
+})
+
+it('opens nothing when it refreshes a tenant this process never asked for', async () => {
+  const { host, opens } = hostOver([created()])
+  await host.refresh(TENANT)
+  await host.refreshAll()
+  expect(opens).not.toHaveBeenCalled()
+})
+
+it('opens anew, as the provider, what it keeps as a reader of a tenant whose unit came to this process; a provider stays', async () => {
+  const closed = vi.fn(async () => ({ kind: 'closed' as const }))
+  const as = (mode: string, close = vi.fn(async () => ({ kind: 'closed' as const }))) =>
+    ({ kind: 'created', mode, close, permissionBasis: undefined }) as unknown as Opened
+  const { host, opens, prepared } = hostOver([as('reader', closed), as('provider')])
+  expect(await host.runtime(TENANT)).toMatchObject({ mode: 'reader' })
+  host.claimed(TENANT)
+  expect(await host.runtime(TENANT)).toMatchObject({ mode: 'provider' })
+  expect(closed).toHaveBeenCalledTimes(1)
+  host.claimed(TENANT)
+  expect(await host.runtime(TENANT)).toMatchObject({ mode: 'provider' })
+  expect([opens.mock.calls.length, prepared()]).toEqual([2, 2])
+})
+
+it('opens a tenant whose unit came to this process while it was being opened as a reader anew at once', async () => {
+  const as = (mode: string) =>
+    ({
+      kind: 'created',
+      mode,
+      close: async () => ({ kind: 'closed' as const }),
+      permissionBasis: undefined,
+    }) as unknown as Opened
+  const { host, prepared } = hostOver([as('reader'), as('provider')])
+  const opening = host.runtime(TENANT)
+  host.claimed(TENANT)
+  expect(await opening).toMatchObject({ mode: 'provider' })
+  expect(prepared()).toBe(2)
+})

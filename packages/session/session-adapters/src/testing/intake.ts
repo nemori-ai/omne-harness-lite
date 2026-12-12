@@ -41,6 +41,7 @@ const DOUBLE_SOURCES: readonly InputSourceDeclaration[] = [
   source('test.background-stop', 'Background stop', SYSTEM, 'never'),
   source('test.live-call', 'Live call', SYSTEM, 'as-requested'),
   source('test.live-trace', 'Live call trace', SYSTEM, 'never'),
+  source('test.compaction-request', 'Compaction', SYSTEM, 'always'),
 ]
 
 const registry = createInputSourceRegistry()
@@ -51,6 +52,7 @@ const DERIVED: Readonly<Record<DerivedInputKind, string>> = {
   'background-stop': 'test.background-stop',
   'live-call': 'test.live-call',
   'live-trace': 'test.live-trace',
+  'compaction-request': 'test.compaction-request',
 }
 const derived: SessionDerivedInputs = {
   admission(kind) {
@@ -100,7 +102,13 @@ export function memorySessionReads(held: () => SessionState | null): JournalSess
           said === undefined ? { source: source.name } : { source: source.name, said },
         ]),
       )
-      return provenanceOf(inputs, admitted, state.snapshot.backgroundCalls, live)
+      return provenanceOf(
+        inputs,
+        admitted,
+        state.snapshot.backgroundCalls,
+        live,
+        DERIVED['compaction-request'],
+      )
     },
     reach: async question => reachOf(held()?.snapshot ?? null, question, { background, live }),
   }

@@ -1,0 +1,6 @@
+{
+  "name": "quiz-jev114-heldout",
+  "axis": "model",
+  "changed": "Quiz panel model typesafe/jev-1.14 on 28 heldout parents",
+  "conclusion": "Used for 5-model empirical L1/L2/L3 difficulty grading on heldout."
+}

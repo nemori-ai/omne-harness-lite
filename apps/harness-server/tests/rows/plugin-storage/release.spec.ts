@@ -13,7 +13,7 @@ import {
 import { expect, it } from 'vitest'
 import { entrySourceScope } from '../../../src/entry/tool-entry-sources.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { points, write } from '../../self-extension/support.ts'
+import { doneJson, endedCall, points, write } from '../../self-extension/support.ts'
 import { cliOk, extensions, planner, plannedModel } from '../../support/planned-model.ts'
 import {
   originOf,
@@ -88,22 +88,9 @@ const call = (name: string, calls: readonly (readonly [string, unknown])[]) => (
   },
 })
 
-/** Asks once, then reads on while Tools answers pending; the answers the tool gave, as the JSON after its name. */
+/** The answers the tool gave, as the JSON after its name, once its call has ended. */
 async function answers(ask: Ask, name: string, calls: readonly (readonly [string, unknown])[]) {
-  let said = await ask([call(name, calls)])
-  for (let reads = 0; reads < 20; reads += 1) {
-    let next: unknown
-    try {
-      const read = JSON.parse(said) as { state?: string; next?: unknown }
-      next = read.state === 'pending' ? read.next : undefined
-    } catch {
-      next = undefined
-    }
-    if (next === undefined) break
-    said = await ask([{ tool: 'Tools', arguments: next as Record<string, unknown> }])
-  }
-  const text = said.slice(said.indexOf(`done ${name}__do`))
-  return JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1)) as unknown
+  return doneJson(await endedCall(ask, call(name, calls)), `${name}__do`, '[')
 }
 
 it(

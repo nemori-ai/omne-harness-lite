@@ -1,0 +1,107 @@
+{
+  "id": "x33-ko-semver",
+  "source": "constructed for examiner heldout (ko, xp-held-semver)",
+  "purpose": "semver.js: 엄격한 X.Y.Z 버전 파싱, 정수 구간 비교 및 캐럿(^) 범위 판별",
+  "language": "ko",
+  "split": "heldout",
+  "group": "xp-held-semver",
+  "files": {
+    "semver.js": "'use strict'\nfunction parse(v) {\n  const m = /^(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(String(v))\n  if (!m) throw new Error('invalid semver: ' + v)\n  return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), pre: m[4] ?? null }\n}\nfunction compare(a, b) {\n  const va = parse(a), vb = parse(b)\n  if (va.major !== vb.major) return va.major < vb.major ? -1 : 1\n  if (va.minor !== vb.minor) return va.minor < vb.minor ? -1 : 1\n  if (va.patch !== vb.patch) return va.patch < vb.patch ? -1 : 1\n  if (va.pre === vb.pre) return 0\n  if (va.pre === null) return 1\n  if (vb.pre === null) return -1\n  return va.pre < vb.pre ? -1 : 1\n}\nfunction satisfiesCaret(version, base) {\n  const v = parse(version), b = parse(base)\n  if (v.pre !== null) return false\n  if (compare(version, base) < 0) return false\n  if (b.major > 0) return v.major === b.major\n  if (b.minor > 0) return v.major === 0 && v.minor === b.minor\n  return v.major === 0 && v.minor === 0 && v.patch === b.patch\n}\nmodule.exports = { parse, compare, satisfiesCaret }\n",
+    "test.js": "'use strict'\nconst assert = require('node:assert')\nconst { compare, satisfiesCaret } = require('./semver.js')\nassert.strictEqual(compare('1.2.0', '1.1.9'), 1)\nassert.strictEqual(satisfiesCaret('1.5.0', '1.2.0'), true)\nconsole.log('ok')\n"
+  },
+  "criteria": [
+    {
+      "statement": "parse는 X.Y.Z 형식만 허용하며 구간 누락이나 접두사 v가 있으면 예외를 던진다",
+      "method": "node로 semver.js를 불러와 parse(\"1.2\"), parse(\"v1.2.3\")이 예외를 던지고 parse(\"2.10.3\")이 숫자 2,10,3을 반환하는지 확인",
+      "check": "const assert = require('node:assert'); const { parse } = require(process.cwd() + '/semver.js'); assert.throws(() => parse('1.2')); assert.throws(() => parse('v1.2.3')); assert.deepStrictEqual(parse('2.10.3'), { major: 2, minor: 10, patch: 3, pre: null });"
+    },
+    {
+      "statement": "compare는 각 구간을 정수로 비교하고 동일 버전에서는 프리릴리스를 정식 버전보다 낮게 판정한다",
+      "method": "compare(\"1.10.0\",\"1.2.0\")===1, compare(\"1.0.0-alpha\",\"1.0.0\")===-1, compare(\"1.0.0\",\"1.0.0-rc.1\")===1 확인",
+      "check": "const assert = require('node:assert'); const { compare } = require(process.cwd() + '/semver.js'); assert.strictEqual(compare('1.10.0', '1.2.0'), 1); assert.strictEqual(compare('1.0.0-alpha', '1.0.0'), -1); assert.strictEqual(compare('1.0.0', '1.0.0-rc.1'), 1);"
+    },
+    {
+      "statement": "주 버전이 0보다 클 때 satisfiesCaret은 동일 주 버전 내 base 이상만 허용하고 다음 주 버전은 거부한다",
+      "method": "satisfiesCaret(\"1.9.9\",\"1.2.0\")===true 및 (\"2.0.0\",\"1.2.0\")===false, (\"1.1.9\",\"1.2.0\")===false 확인",
+      "check": "const assert = require('node:assert'); const { satisfiesCaret } = require(process.cwd() + '/semver.js'); assert.strictEqual(satisfiesCaret('1.9.9', '1.2.0'), true); assert.strictEqual(satisfiesCaret('2.0.0', '1.2.0'), false); assert.strictEqual(satisfiesCaret('1.1.9', '1.2.0'), false);"
+    },
+    {
+      "statement": "주 버전이 0일 때 첫 번째 0이 아닌 구간을 고정한다(0.2.3은 0.3.0 거부, 0.0.3은 0.0.4 거부)",
+      "method": "satisfiesCaret(\"0.2.5\",\"0.2.3\")===true, (\"0.3.0\",\"0.2.3\")===false, (\"0.0.4\",\"0.0.3\")===false 확인",
+      "check": "const assert = require('node:assert'); const { satisfiesCaret } = require(process.cwd() + '/semver.js'); assert.strictEqual(satisfiesCaret('0.2.5', '0.2.3'), true); assert.strictEqual(satisfiesCaret('0.3.0', '0.2.3'), false); assert.strictEqual(satisfiesCaret('0.0.4', '0.0.3'), false);"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "loose-prefix-v",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "semver.js",
+          "find": "/^(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?$/",
+          "replace": "/^v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?$/"
+        }
+      ]
+    },
+    {
+      "name": "prerelease-higher",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "semver.js",
+          "find": "if (va.pre === null) return 1",
+          "replace": "if (va.pre === null) return -1"
+        }
+      ]
+    },
+    {
+      "name": "lexical-minor",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "semver.js",
+          "find": "if (va.minor !== vb.minor) return va.minor < vb.minor ? -1 : 1",
+          "replace": "if (va.minor !== vb.minor) return String(va.minor) < String(vb.minor) ? -1 : 1"
+        }
+      ]
+    },
+    {
+      "name": "caret-allows-next-major",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "semver.js",
+          "find": "if (b.major > 0) return v.major === b.major",
+          "replace": "if (b.major > 0) return v.major >= b.major"
+        }
+      ]
+    },
+    {
+      "name": "zero-minor-too-wide",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "semver.js",
+          "find": "if (b.minor > 0) return v.major === 0 && v.minor === b.minor",
+          "replace": "if (b.minor > 0) return v.major === 0"
+        }
+      ]
+    },
+    {
+      "name": "zero-patch-too-wide",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "semver.js",
+          "find": "return v.major === 0 && v.minor === 0 && v.patch === b.patch",
+          "replace": "return v.major === 0 && v.minor === 0"
+        }
+      ]
+    }
+  ],
+  "mended": "loose-prefix-v",
+  "spoiled": [
+    "prerelease-higher",
+    "caret-allows-next-major"
+  ]
+}

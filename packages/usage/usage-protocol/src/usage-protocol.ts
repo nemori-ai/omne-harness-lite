@@ -77,6 +77,15 @@ const measures = object({
     }),
   },
   cacheLost: { rule: lost, optional: true, since: 2 },
+  keepAlive: {
+    optional: true,
+    since: 3,
+    rule: object({
+      units: { rule: count },
+      read: { rule: decimal },
+      cost: { rule: array(object({ unit: { rule: text }, known: { rule: decimal } })) },
+    }),
+  },
   rates: {
     rule: object({
       cacheHit: { rule: ratio },
@@ -182,6 +191,7 @@ const fact = object({
     ),
   },
   accounted: { rule: flag },
+  keepAlive: { rule: flag, optional: true, since: 4 },
   cache: {
     optional: true,
     since: 2,

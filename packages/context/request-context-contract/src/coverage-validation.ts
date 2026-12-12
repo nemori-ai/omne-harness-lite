@@ -1,5 +1,5 @@
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
-import { decodeRevision } from '@omne-harness/model-contract'
+import { decodeRevision, judgeModelParameters } from '@omne-harness/model-contract'
 import { parseRecordEntryRef, parseMessageId } from '@omne-harness/message'
 import { decodeEpochId, decodeBatchRef, decodeHistorySequence } from './refs.js'
 import { PREFIX_BREAK_REASONS, type Coverage } from './values.js'
@@ -101,9 +101,20 @@ function prompt(value: unknown): boolean {
     (value.generation === null || typeof value.generation === 'string')
   )
 }
+function sent(value: unknown): boolean {
+  return (
+    record(value) &&
+    typeof value.route === 'string' &&
+    value.route.length > 0 &&
+    'ok' in judgeModelParameters(value.parameters) &&
+    typeof value.window === 'string' &&
+    /^[1-9][0-9]*$/u.test(value.window)
+  )
+}
 function model(value: unknown): boolean {
   return (
     record(value) &&
+    (value.sent === undefined || sent(value.sent)) &&
     adoption(value.profile) &&
     !('failure' in decodeRevision(value.revision)) &&
     typeof value.recipient === 'string' &&

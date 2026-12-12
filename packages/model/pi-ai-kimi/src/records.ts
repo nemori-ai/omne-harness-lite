@@ -76,7 +76,8 @@ function record(route: Route): KimiRecord {
       'Changing the system prefix and resending the detail allowed a reply. Upstream consumption of each detail is unobservable on this interface.',
     ),
     cache: fact(
-      'The cache-1 prompt was extended twice. Both continuations reported 3584 cached input tokens.',
+      'The cache-1 prompt was extended twice. Both continuations reported 3584 cached input tokens.' +
+        ' Retention, measured 2026-12-10 on kimi-k2.7-code through moonshotai (tests/fixtures/observations/cache-retention.json): a 4.6k-token prefix last used 20 seconds after it was written was read whole 1, 3 and 5 minutes later and not 10 minutes later. Another tag was not measured.',
     ),
     'system-placement': fact(
       'The initial system instructions and user message produced a tool call. Neither an explicit cache control block nor a provider-specific credential was required.',
@@ -99,14 +100,14 @@ function record(route: Route): KimiRecord {
   })
   return {
     name,
-    revision: route.model === 'kimi-k2.7-code' ? '3' : '4',
+    revision: route.model === 'kimi-k2.7-code' ? '4' : '5',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.tag], reports: ['Moonshot AI'] },
     wire: {
       roles: { instruction: 'system', reminder: 'user' },
       content: 'compact',
-      cache: { kind: 'none' },
+      cache: { kind: 'automatic', lifetime: route.tag === 'moonshotai' ? '300' : null },
       image: { mediaTypes: ['image/png'], detail: 'auto' },
       fixed: [],
       usageTail: { maxFrames: 2 },

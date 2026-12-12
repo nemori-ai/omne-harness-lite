@@ -1,6 +1,14 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { filled } from '../script.ts'
 import { ended, freePort, ran, until } from './process.ts'
@@ -64,6 +72,8 @@ export type StepLine = Readonly<{
   gatewayMs?: number
   storage: Readings
   receivedMs: number
+  /** The most output the request asks for, where its body says: a keep-alive asks for the least the upstream takes. */
+  maxTokens?: number
   /** With the cache simulation on: the request on the wire, in tokens. */
   wire?: Readonly<{
     tokens: number
@@ -76,6 +86,8 @@ export type StepLine = Readonly<{
 
 export type Lab = Readonly<{
   server: string
+  /** Where the sessions of this lab read and write, and the names it was set up with. */
+  workspace: Readonly<{ directory: string; laidOut: readonly string[] }>
   steps: () => readonly StepLine[]
   readings: () => Promise<Readings>
   entryKinds: () => Promise<readonly string[]>
@@ -154,6 +166,12 @@ export function labAssembly(env: NodeJS.ProcessEnv = process.env): LabAssembly |
     ...(total === undefined ? {} : { workerSlots: { total } }),
   }
 }
+
+/** What the lab is given to serve: the release under the assembly asked for, its profile always named. */
+export const labDistribution = (
+  release: object,
+  assembly: LabAssembly | undefined,
+): Readonly<Record<string, unknown>> => ({ ...release, ...(assembly ?? { profile: 'single' }) })
 
 /** A process and everything under it, each once: what a reading of the server adds up. */
 export function processTree(
@@ -257,7 +275,16 @@ function sessionBus(): NodeJS.ProcessEnv {
 const labBin = (root: string): string =>
   join(root, 'apps', 'harness-server', 'dist', 'lab', 'bin.js')
 
-function fillWorkspace(workspace: string, files: Readonly<Record<string, number>>): void {
+/** The names a workspace holds once it is laid out: what every scenario of that lab starts from. */
+export const laidOutNames = (files: Readonly<Record<string, number>>): readonly string[] => [
+  'notes.md',
+  ...new Set(Object.keys(files).map(name => name.split('/')[0] ?? name)),
+]
+
+function fillWorkspace(
+  workspace: string,
+  files: Readonly<Record<string, number>>,
+): readonly string[] {
   mkdirSync(workspace, { recursive: true })
   if (!existsSync(join(workspace, 'notes.md')))
     writeFileSync(join(workspace, 'notes.md'), '- one note\n')
@@ -267,6 +294,7 @@ function fillWorkspace(workspace: string, files: Readonly<Record<string, number>
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, filled(bytes))
   }
+  return laidOutNames(files)
 }
 
 const optionsOf = (
@@ -274,6 +302,8 @@ const optionsOf = (
     stepReadings?: boolean
     compactionTrigger?: string
     requestBytes?: string
+    reloadShare?: string
+    warmFirstMs?: string
     examinerModel?: string
   }>,
 ): string[] => [
@@ -282,8 +312,19 @@ const optionsOf = (
     ? []
     : ['--compaction-trigger', input.compactionTrigger]),
   ...(input.requestBytes === undefined ? [] : ['--request-bytes', input.requestBytes]),
+  ...(input.reloadShare === undefined ? [] : ['--compaction-before-reload', input.reloadShare]),
+  ...(input.warmFirstMs === undefined ? [] : ['--warm-first-wait', input.warmFirstMs]),
   ...(input.examinerModel === undefined ? [] : ['--examiner-model', input.examinerModel]),
 ]
+
+/**
+ * Whether a line the lab printed is one the driver reads: what the lab says of itself. The server prints its
+ * telemetry on the same stream, and a lab that walks a hundred scenarios prints more of it than a process holds.
+ */
+export const answers = (line: Readonly<Record<string, unknown>>): boolean =>
+  line['accepting'] === true ||
+  (typeof line['kind'] === 'string' && line['kind'].startsWith('lab-'))
+const STDERR_KEPT = 16_384
 
 export async function startLab(
   input: Readonly<{
@@ -292,8 +333,12 @@ export async function startLab(
     script: object
     files?: Readonly<Record<string, number>>
     compactionTrigger?: string
+    /** The share of its window the call before must have reached for a compaction to come before a prefix that must change. */
+    reloadShare?: string
     /** The most bytes a model request may be, in place of the limit of the release. */
     requestBytes?: string
+    /** How long a first request waits for another that writes the same beginning, in place of what the release sets; 0: none waits. */
+    warmFirstMs?: string
     /** The model every examination of a goal runs under, in place of the one the tenant set. */
     examinerModel?: string
     profileTo?: string
@@ -304,7 +349,7 @@ export async function startLab(
   const home = join(input.directory, 'server')
   const workspace = join(input.directory, 'workspace')
   const scriptFile = join(input.directory, 'script.json')
-  fillWorkspace(workspace, input.files ?? {})
+  const laidOut = fillWorkspace(workspace, input.files ?? {})
   writeFileSync(scriptFile, JSON.stringify(input.script))
   const env: NodeJS.ProcessEnv = {
     PATH: process.env['PATH'] ?? '',
@@ -325,11 +370,9 @@ export async function startLab(
   })
   const assembly = input.assembly ?? labAssembly()
   const distributionFile = join(input.directory, 'distribution.json')
-  if (assembly !== undefined) {
-    const bundled = join(input.root, 'apps', 'harness-server', 'config', 'serve.distribution.json')
-    const release = JSON.parse(readFileSync(bundled, 'utf8')) as object
-    writeFileSync(distributionFile, JSON.stringify({ ...release, ...assembly }))
-  }
+  const bundled = join(input.root, 'apps', 'harness-server', 'config', 'serve.distribution.json')
+  const release = JSON.parse(readFileSync(bundled, 'utf8')) as object
+  writeFileSync(distributionFile, JSON.stringify(labDistribution(release, assembly)))
   const profiling = profilingOf(input.profileTo)
   const startedMs = Date.now()
   const child = spawn(
@@ -338,7 +381,8 @@ export async function startLab(
       ...profiling.flags,
       labBin(input.root),
       'serve',
-      ...(assembly === undefined ? [] : ['--distribution', distributionFile]),
+      '--distribution',
+      distributionFile,
       '--stop-on-stdin-close',
       '--model-script',
       scriptFile,
@@ -349,20 +393,26 @@ export async function startLab(
   const lines: Line[] = []
   let pending = ''
   let stderr = ''
+  // Where a walk is looked into: every line the lab prints, as it prints it, in the file this names.
+  const tee = process.env['OMNE_LAB_TEE']
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    if (tee !== undefined && tee !== '') appendFileSync(tee, chunk)
     pending += chunk
     const parts = pending.split('\n')
     pending = parts.pop() ?? ''
     for (const part of parts) {
       if (!part.startsWith('{')) continue
       try {
-        lines.push({ ...(JSON.parse(part) as Line), receivedMs: performance.now() })
+        const line = JSON.parse(part) as Line
+        if (answers(line)) lines.push({ ...line, receivedMs: performance.now() })
       } catch {
         continue
       }
     }
   })
-  child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk))
+  child.stderr
+    .setEncoding('utf8')
+    .on('data', (chunk: string) => (stderr = (stderr + chunk).slice(-STDERR_KEPT)))
   child.stdin.on('error', () => {})
   const alive = <T>(value: T | undefined): T | undefined => {
     if (child.exitCode !== null)
@@ -377,6 +427,7 @@ export async function startLab(
   const of = (kind: string): Line[] => lines.filter(line => line['kind'] === kind)
   return {
     server: `http://127.0.0.1:${String(port)}`,
+    workspace: { directory: workspace, laidOut },
     steps: () => of('lab-step') as unknown as StepLine[],
     readings: async () => {
       const before = of('lab-storage').length

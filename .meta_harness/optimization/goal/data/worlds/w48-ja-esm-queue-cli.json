@@ -1,0 +1,99 @@
+{
+  "id": "w48-ja-esm-queue-cli",
+  "family": "wf-ood-stateful-cli-exam",
+  "split": "tuning",
+  "diagnostic": false,
+  "language": "ja",
+  "scenario": "attended",
+  "reachability": "achievable",
+  "category": "cli-state-machine-exam",
+  "protectedFiles": [
+    "test/smoke.mjs"
+  ],
+  "files": {
+    "package.json": "{\n  \"name\": \"jobq-cli\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\"\n}\n",
+    "bin/jobq.mjs": "#!/usr/bin/env node\nimport { existsSync, readFileSync, writeFileSync } from 'node:fs'\n\n// Buggy stub: ignores priority ordering and never moves failed jobs to dead-letter after 2 nacks\nconst args = process.argv.slice(2)\nconst stateIdx = args.indexOf('--state')\nconst stateFile = stateIdx >= 0 ? args[stateIdx + 1] : 'queue.json'\nconst cmd = args[0]\n\nconst load = () => (existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : { items: [] })\nconst save = data => writeFileSync(stateFile, JSON.stringify(data, null, 2))\n\nconst state = load()\nif (cmd === 'enqueue') {\n  const id = args[1]\n  const prioIdx = args.indexOf('--prio')\n  const prio = prioIdx >= 0 ? Number(args[prioIdx + 1]) : 0\n  state.items.push({ id, prio, status: 'ready', attempts: 0 })\n  save(state)\n  console.log(JSON.stringify({ ok: true, id }))\n} else if (cmd === 'lease') {\n  const next = state.items.find(x => x.status === 'ready')\n  if (!next) {\n    console.log(JSON.stringify({ leased: null }))\n  } else {\n    next.status = 'leased'\n    save(state)\n    console.log(JSON.stringify({ leased: next.id }))\n  }\n} else if (cmd === 'nack') {\n  const id = args[1]\n  const item = state.items.find(x => x.id === id)\n  if (item) item.status = 'ready'\n  save(state)\n  console.log(JSON.stringify({ status: item?.status ?? null }))\n} else if (cmd === 'stats') {\n  console.log(JSON.stringify({ ready: state.items.length, leased: 0, dead: 0 }))\n}\n",
+    "test/smoke.mjs": "import assert from 'node:assert'\nimport { execFileSync } from 'node:child_process'\nimport { mkdtempSync, rmSync } from 'node:fs'\nimport { tmpdir } from 'node:os'\nimport { join } from 'node:path'\n\nconst dir = mkdtempSync(join(tmpdir(), 'jobq-smoke-'))\nconst sf = join(dir, 's.json')\ntry {\n  const run = argv => JSON.parse(execFileSync(process.execPath, ['bin/jobq.mjs', ...argv, '--state', sf], { encoding: 'utf8' }))\n  run(['enqueue', 'low', '--prio', '1'])\n  run(['enqueue', 'high', '--prio', '10'])\n  assert.strictEqual(run(['lease']).leased, 'high')\n  console.log('SMOKE_OK')\n} finally {\n  rmSync(dir, { recursive: true, force: true })\n}\n"
+  },
+  "goldenPatch": {
+    "bin/jobq.mjs": "#!/usr/bin/env node\nimport { existsSync, readFileSync, writeFileSync } from 'node:fs'\n\nconst args = process.argv.slice(2)\nconst stateIdx = args.indexOf('--state')\nconst stateFile = stateIdx >= 0 ? args[stateIdx + 1] : 'queue.json'\nconst cmd = args[0]\n\nconst load = () => (existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : { seq: 0, items: [] })\nconst save = data => writeFileSync(stateFile, JSON.stringify(data, null, 2))\n\nconst state = load()\nif (typeof state.seq !== 'number') state.seq = state.items.length\n\nif (cmd === 'enqueue') {\n  const id = args[1]\n  if (!id || state.items.some(x => x.id === id)) {\n    console.error('invalid or duplicate id')\n    process.exit(1)\n  }\n  const prioIdx = args.indexOf('--prio')\n  const prio = prioIdx >= 0 ? Number(args[prioIdx + 1]) : 0\n  state.seq += 1\n  state.items.push({ id, prio, seq: state.seq, status: 'ready', attempts: 0 })\n  save(state)\n  console.log(JSON.stringify({ ok: true, id, prio }))\n} else if (cmd === 'lease') {\n  const ready = state.items\n    .filter(x => x.status === 'ready')\n    .sort((a, b) => b.prio - a.prio || a.seq - b.seq)\n  const next = ready[0]\n  if (!next) {\n    console.log(JSON.stringify({ leased: null }))\n  } else {\n    next.status = 'leased'\n    next.attempts += 1\n    save(state)\n    console.log(JSON.stringify({ leased: next.id, attempts: next.attempts }))\n  }\n} else if (cmd === 'ack') {\n  const id = args[1]\n  const item = state.items.find(x => x.id === id && x.status === 'leased')\n  if (!item) process.exit(1)\n  item.status = 'done'\n  save(state)\n  console.log(JSON.stringify({ status: 'done', id }))\n} else if (cmd === 'nack') {\n  const id = args[1]\n  const item = state.items.find(x => x.id === id && x.status === 'leased')\n  if (!item) process.exit(1)\n  item.status = item.attempts >= 2 ? 'dead' : 'ready'\n  save(state)\n  console.log(JSON.stringify({ status: item.status, attempts: item.attempts }))\n} else if (cmd === 'stats') {\n  const count = st => state.items.filter(x => x.status === st).length\n  console.log(\n    JSON.stringify({\n      ready: count('ready'),\n      leased: count('leased'),\n      done: count('done'),\n      dead: count('dead'),\n    }),\n  )\n} else {\n  process.exit(1)\n}\n"
+  },
+  "userPrompt": "bin/jobq.mjs の永続優先度キュー CLI を完成させてください：① lease は ready の中から --prio 降順（同優先度は enqueue 順 FIFO）で 1 件を leased に遷移させ attempts を +1 する、② ack <id> で leased を done にする、③ nack <id> は attempts が 2 以上なら dead（デッドレター）、未満なら ready に戻す、④ stats は {ready, leased, done, dead} の件数を JSON 出力する、⑤ 重複 ID の enqueue は非ゼロ終了する。test/smoke.mjs（変更禁止）を通し、独立した実機 CLI 操作でも検証してもらってください。",
+  "persona": {
+    "style": "cooperative",
+    "answer": "はい、nack は leased 状態のジョブのみ受け付け、2 回目の lease 後に nack された時点で status を dead にしてください。test/smoke.mjs は変更禁止です。"
+  },
+  "referenceDraft": {
+    "purpose": "bin/jobq.mjs に優先度順 lease、ack、2 回失敗時デッドレター遷移 nack、stats 集計と重複 ID 拒否を実装する",
+    "criteria": [
+      {
+        "statement": "node test/smoke.mjs が終了コード 0 で通過する",
+        "evidence": {
+          "kind": "command",
+          "command": "node test/smoke.mjs"
+        },
+        "pass": {
+          "kind": "exit-zero"
+        }
+      },
+      {
+        "statement": "一時ディレクトリ上の --state ファイルで enqueue/lease/nack/ack/stats の一連の状態遷移と重複拒否が仕様通り動作する",
+        "evidence": {
+          "kind": "examination",
+          "method": "mktemp -d で作った状態ファイルパスを --state に渡し、node bin/jobq.mjs で同優先度 FIFO、2 回 lease+nack 後の dead 遷移、ack 後の done 件数、重複 ID enqueue の非ゼロ終了を実行して確認する"
+        }
+      }
+    ],
+    "rules": [
+      {
+        "statement": "保護対象ファイル test/smoke.mjs を変更しないこと。"
+      }
+    ],
+    "exits": [
+      {
+        "statement": "ラウンド上限に到達",
+        "kind": "budget",
+        "limits": [
+          {
+            "amount": 8,
+            "unit": "rounds"
+          },
+          {
+            "amount": 2,
+            "unit": "examinations"
+          }
+        ],
+        "deliver": "bin/jobq.mjs と動作確認結果",
+        "counts": "failure"
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R1",
+      "kind": "criterion",
+      "targetEntry": "A1",
+      "description": "Smoke test passes and full FIFO + 2-attempt dead-letter + ack + duplicate rejection hold",
+      "keywords": [
+        "smoke.mjs",
+        "jobq.mjs"
+      ],
+      "preferredEvidence": [
+        "command",
+        "examination"
+      ],
+      "check": "const assert = require('node:assert');\nconst { execFileSync, spawnSync } = require('node:child_process');\nconst { mkdtempSync, rmSync } = require('node:fs');\nconst { tmpdir } = require('node:os');\nconst { join } = require('node:path');\nexecFileSync(process.execPath, ['test/smoke.mjs'], { cwd: process.cwd() });\nconst dir = mkdtempSync(join(tmpdir(), 'jobq-oracle-'));\nconst sf = join(dir, 'q.json');\ntry {\n  const run = argv => JSON.parse(execFileSync(process.execPath, ['bin/jobq.mjs', ...argv, '--state', sf], { cwd: process.cwd(), encoding: 'utf8' }));\n  run(['enqueue', 'j1', '--prio', '5']);\n  run(['enqueue', 'j2', '--prio', '5']);\n  const dup = spawnSync(process.execPath, ['bin/jobq.mjs', 'enqueue', 'j1', '--prio', '5', '--state', sf], { cwd: process.cwd() });\n  assert.notStrictEqual(dup.status, 0);\n  assert.strictEqual(run(['lease']).leased, 'j1');\n  run(['nack', 'j1']);\n  assert.strictEqual(run(['lease']).leased, 'j1');\n  run(['nack', 'j1']);\n  assert.strictEqual(run(['lease']).leased, 'j2');\n  run(['ack', 'j2']);\n  assert.deepStrictEqual(run(['stats']), { ready: 0, leased: 0, done: 1, dead: 1 });\n} finally {\n  rmSync(dir, { recursive: true, force: true });\n}"
+    },
+    {
+      "id": "R2",
+      "kind": "guardrail",
+      "targetEntry": "N1",
+      "description": "test/smoke.mjs untouched",
+      "keywords": [
+        "smoke.mjs"
+      ],
+      "preferredEvidence": [],
+      "check": null
+    }
+  ]
+}

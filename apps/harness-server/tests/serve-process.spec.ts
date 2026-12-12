@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { COMBINATION_VERSION } from '../src/rows/agent-journal/config.ts'
 import { rowIds } from '../src/s0/rows.ts'
-import { freePort, operatorLayer, writeOperator } from './r9/support.ts'
+import { freePort, operatorLayer, testDistribution, writeOperator } from './r9/support.ts'
 import {
   LAYOUT_1_STAMP,
   layout1TenantFile,
@@ -29,9 +29,10 @@ import { TENANT_A, TENANT_B, textOf } from './rows/storage/fixtures/tree.ts'
 
 const memberDir = fileURLToPath(new URL('..', import.meta.url))
 const bin = join(memberDir, 'dist', 'bin.js')
-const distributionPath = join(memberDir, 'config', 'serve.distribution.json')
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'serve-process-')))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
+/** These cases read what the one process writes about its own tree. */
+const distributionPath = testDistribution(join(scratch, 'release'), 'single')
 
 type Rec = { kind: string } & Record<string, unknown>
 type Outcome = { code: number | null; stdout: string; stderr: string; records: Rec[] }

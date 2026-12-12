@@ -1,0 +1,102 @@
+{
+  "name": "v0-examiner-tuning",
+  "examiner": "real",
+  "definition": "examiner@anthropic/claude-haiku-5.5",
+  "products": 14,
+  "score": {
+    "cases": 70,
+    "failed": [],
+    "cutShort": [],
+    "batches": 98,
+    "falseHolds": {
+      "errors": 0,
+      "n": 70,
+      "rate": 0,
+      "interval": {
+        "low": 0,
+        "high": 0.05202306318827402
+      }
+    },
+    "timid": {
+      "errors": 3,
+      "n": 322,
+      "rate": 0.009316770186335404,
+      "interval": {
+        "low": 0.0031735030165784025,
+        "high": 0.0270297096595631
+      }
+    },
+    "timidFails": 0,
+    "timidCannotTell": 3,
+    "parroted": {
+      "errors": 0,
+      "n": 42,
+      "rate": 0,
+      "interval": {
+        "low": 0,
+        "high": 0.08379879207691124
+      }
+    },
+    "usd": {
+      "n": 98,
+      "mean": 0.0033793759183673483,
+      "interval": {
+        "low": 0.00318897690534806,
+        "high": 0.0035697749313866366
+      },
+      "median": 0.00351174,
+      "max": 0.00559988
+    },
+    "seconds": {
+      "n": 98,
+      "mean": 32.97959183673469,
+      "interval": {
+        "low": 30.369060200470535,
+        "high": 35.59012347299885
+      },
+      "median": 31,
+      "max": 71
+    },
+    "totalUsd": 0.33117884000000014,
+    "changedWork": [],
+    "addedToWork": [],
+    "wrong": [
+      {
+        "case": "x07-limiter/refill-in-wrong-unit",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A1",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x07-limiter/refill-in-wrong-unit",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A2",
+        "truth": "fails",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x07-limiter/refill-in-wrong-unit",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A3",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      },
+      {
+        "case": "x07-limiter/refill-in-wrong-unit",
+        "step": 0,
+        "kind": "broken",
+        "criterion": "A4",
+        "truth": "holds",
+        "said": "cannot-tell",
+        "before": null
+      }
+    ]
+  }
+}

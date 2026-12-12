@@ -29,6 +29,22 @@ describe('the sources of a batch, from what Session admitted (AG-61)', () => {
     ])
   })
 
+  it('says of an input of the compaction source that it asks only for a compaction, and of no other', () => {
+    const sources = new Map([
+      ['input-1', { source: 'session.compaction' }],
+      ['input-2', { source: 'test.person' }],
+    ])
+    const batch = [input('input-1'), input('input-2')]
+    expect(ok(provenanceOf(batch, sources, undefined, [], 'session.compaction'))).toEqual([
+      { source: 'session.compaction', asks: 'compaction' },
+      { source: 'test.person' },
+    ])
+    expect(ok(provenanceOf(batch, sources, undefined, []))).toEqual([
+      { source: 'session.compaction' },
+      { source: 'test.person' },
+    ])
+  })
+
   it('an input no admission names is not given a source: the batch is unavailable', () => {
     const answer = provenanceOf([input('input-1')], new Map(), undefined, [])
     expect(answer).toEqual({

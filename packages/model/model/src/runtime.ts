@@ -11,6 +11,7 @@ import type {
   ControlState,
   ModelCallId,
   ModelLiveCalls,
+  ModelRuntime,
   Mutation,
   Reply,
 } from '@omne-harness/model-contract'
@@ -24,6 +25,7 @@ import type {
   ModelProvider,
   ModelDriver,
 } from '@omne-harness/model-contract/provider'
+import type { KeepAlivePolicy } from './cache/keep-alive.ts'
 
 export type ModelConfiguration = Readonly<{
   outputBatchBytes: number
@@ -32,6 +34,8 @@ export type ModelConfiguration = Readonly<{
   observerCheckIntervalMs: number
   /** How long a submitted job is left alone before the next look at it; absent: one second. */
   jobFollowIntervalMs?: number
+  /** How a chain is kept warm; absent: this assembly keeps none. */
+  keepAlive?: KeepAlivePolicy
   readIdleMs: number
   resultPageTargetBytes: number
 }>
@@ -81,6 +85,8 @@ const METHODS = {
     'abandon',
     'confirmAccount',
     'advanceCleanup',
+    'keepWarm',
+    'releaseWarmth',
     'query',
     'dispatches',
   ],
@@ -152,6 +158,19 @@ function unavailable(operation: string, stage: string): Reply<never> {
     },
   })
 }
+/** A wish let go takes its wake with it: a call nobody wants warm is not woken to be looked at. */
+const warmthOver = <P>(
+  commands: ModelCommands<P>,
+  instances: Pick<ModelInstanceHost<P>, 'unschedule'>,
+): NonNullable<ModelRuntime<P>['warmth']> => ({
+  keep: input => commands.keepWarm({ ...input, operation: newOperation() }),
+  release: async input => {
+    const released = await commands.releaseWarmth({ ...input, operation: newOperation() })
+    if ('ok' in released) instances.unschedule?.({ tenant: input.tenant, call: input.call })
+    return released
+  },
+})
+
 export function createModelRuntime<P>(
   dependencies: ModelDependencies<P>,
   configuration: ModelConfiguration,
@@ -275,6 +294,7 @@ export function createModelRuntime<P>(
           return outcome
         },
       },
+      warmth: warmthOver(commands, instances),
       instances: {
         connect: async ({ principal, tenant, reference }) => {
           const resolved = resolveModelInvocationRef(reference, tenant)

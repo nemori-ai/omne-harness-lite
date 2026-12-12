@@ -10,6 +10,7 @@ import { requestRepresentation } from '@omne-harness/model-contract/provider'
 import { createScriptedTransport } from '@omne-harness/model-contract/testing'
 import {
   type LlmModelRequest,
+  type MaterializationReceipt,
   type ModelCallId,
   type ModelInstanceId,
 } from '@omne-harness/model-contract'
@@ -102,6 +103,7 @@ export function runtimeFixture(
     iterable: AsyncIterable<TransportFact>
   }
   let disposing = false
+  let wire: MaterializationReceipt['wire']
   const channels = new Map<ModelCallId, Channel>()
   function channel(call: ModelCallId): Channel {
     let value = channels.get(call)
@@ -208,6 +210,7 @@ export function runtimeFixture(
           supplier: demand.supplier.adoption,
           representation: requestRepresentation(demand.request),
           payloadDigest: 'a'.repeat(64),
+          ...(wire === undefined ? {} : { wire }),
         },
         facts: [],
         ending: { kind: 'terminated', termination: { kind: 'completed', reason: 'stop' } },
@@ -245,8 +248,12 @@ export function runtimeFixture(
   const drives: Promise<unknown>[] = []
   const scheduled: Parameters<typeof assembly.dependencies.instances.schedule>[0][] = []
   const results = new Map<ModelCallId, unknown>()
+  const unscheduled: ModelCallId[] = []
   const instances = {
     ...assembly.dependencies.instances,
+    unschedule(input: Readonly<{ call: ModelCallId }>) {
+      unscheduled.push(input.call)
+    },
     async publish(...args: Parameters<typeof assembly.dependencies.instances.publish>) {
       const result = await assembly.dependencies.instances.publish(...args)
       if ('ok' in result) {
@@ -325,11 +332,16 @@ export function runtimeFixture(
     setCancelAnswer(answer: JobCancelAnswer) {
       cancelAnswer = answer
     },
+    /** What the fixture's transport reports it wrote upstream; absent by default. */
+    setWire(value: MaterializationReceipt['wire']) {
+      wire = value
+    },
     preserveInputs,
     openInputs,
     publications,
     results,
     scheduled,
+    unscheduled,
     drive(call: ModelCallId = f.admit.call, signal: AbortSignal = new AbortController().signal) {
       return provider.driver.drive(
         {

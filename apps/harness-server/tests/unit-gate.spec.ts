@@ -8,6 +8,7 @@ import {
   type DomainRef,
   type HoldAnswer,
   type SqlStorage,
+  type StandAnswer,
 } from '@omne-harness/sql-contract'
 import {
   gateOf,
@@ -16,6 +17,7 @@ import {
   SYSTEM_UNIT_DOMAIN,
   systemUnitOf,
   TENANT_UNIT_DOMAIN,
+  tenantStandOf,
   tenantUnitOf,
 } from '../src/unit-gate.ts'
 import { UNIT_OWNERS_FILE, unitLeases } from '../src/unit-leases.ts'
@@ -79,6 +81,42 @@ describe('the gate of a tenant unit', () => {
       owner: 'worker-2',
     })
     expect(await tenantUnitOf(holding(away).storage)?.hold('t')).toEqual(away)
+  })
+})
+
+describe('where the tenant unit stands', () => {
+  it('is asked of the ledger for the one domain of the tenant, and may take the unit only when told its owner is gone', async () => {
+    const asked: unknown[] = []
+    const answer: StandAnswer = {
+      kind: 'held',
+      epoch: 2,
+      owner: 'worker-2',
+      committed: { generation: 7, seq: 4 },
+      lastByOthers: 3,
+    }
+    const storage = {
+      stand: async (domain: DomainRef, moving?: boolean) => {
+        asked.push([domain, moving])
+        return answer
+      },
+    } as unknown as SqlStorage
+    const stand = tenantStandOf(storage)
+    expect([await stand?.('tenant-a', false), await stand?.('tenant-a', true)]).toEqual([
+      answer,
+      answer,
+    ])
+    const domain = {
+      scope: { kind: 'tenant', tenant: 'tenant-a' },
+      transactionDomain: TENANT_UNIT_DOMAIN,
+    }
+    expect(asked).toEqual([
+      [domain, false],
+      [domain, true],
+    ])
+  })
+
+  it('cannot be asked of a storage that keeps no ledger', () => {
+    expect(tenantStandOf(holding(away).storage)).toBeUndefined()
   })
 })
 

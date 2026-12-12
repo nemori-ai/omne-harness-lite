@@ -1,7 +1,8 @@
-import type {
-  CompactionInput,
-  CompactionOutcome,
-  CompactionReply,
+import {
+  coverablePrefix,
+  type CompactionInput,
+  type CompactionOutcome,
+  type CompactionReply,
 } from '@omne-harness/agent-contract'
 import {
   judgeMessage,
@@ -34,27 +35,6 @@ const floor = (diagnostic: string): CannotFit => ({
   reason: 'protected-floor',
   diagnostic,
 })
-
-// The covered prefix ends before the first work barrier and never between a call and its result:
-// a pair the barrier splits pulls the end back before the call, again until no pair is split.
-function coverageLimit(history: CompactionInput['history']): number {
-  const at = new Map(history.logOrder.map((ref, index) => [ref, index]))
-  const barrier = new Set(history.barriers)
-  const first = history.logOrder.findIndex(ref => barrier.has(ref))
-  let limit = first < 0 ? history.logOrder.length : first
-  for (let moved = true; moved;) {
-    moved = false
-    for (const { result, call } of history.base.pairings) {
-      const callAt = call === null ? undefined : at.get(call)
-      const resultAt = at.get(result)
-      if (callAt !== undefined && callAt < limit && (resultAt === undefined || resultAt >= limit)) {
-        limit = callAt
-        moved = true
-      }
-    }
-  }
-  return limit
-}
 
 // Migrated from the default Request Context policy: calls and results form one retention unit.
 function unitsOf(context: CompactionContext): Unit[] {
@@ -133,8 +113,8 @@ export async function planDefaultCompaction(
   configuration: DefaultCompactionConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
 ): CompactionReply<DefaultCompactionPlan | CannotFit> {
   const history = input.history
-  const limitAt = coverageLimit(history)
-  const refs = history.logOrder.slice(0, limitAt)
+  const refs = coverablePrefix(history)
+  const limitAt = refs.length
   const last = refs.at(-1)
   if (
     last === undefined ||

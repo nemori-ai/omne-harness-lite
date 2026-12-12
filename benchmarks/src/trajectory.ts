@@ -270,6 +270,23 @@ export const othersIn = (lines: readonly StepLine[], placing: Placing): number =
 const ENTRY = /^#\d+ ([a-z_.-]+): (.*)$/u
 const CALL = /^\[tool (?:call \S+|result) (\S+?)\]/u
 
+const REPORT = /^This is background call /u
+
+/**
+ * Whether a session took the report of every session it dispatched: each was delivered to the model, and no run
+ * is going on. Several reports may be taken by one run, and one that comes while a round runs by that round.
+ */
+export function reportsTaken(history: string, dispatched: number): boolean {
+  let [delivered, started, ended] = [0, 0, 0]
+  for (const line of history.split('\n')) {
+    const [, kind = '', rest = ''] = ENTRY.exec(line) ?? []
+    if (kind === 'message.delivered' && REPORT.test(rest)) delivered += 1
+    if (kind === 'run.started') started += 1
+    if (kind === 'run.terminal') ended += 1
+  }
+  return delivered >= dispatched && started <= ended
+}
+
 export function digestsOf(
   history: string,
 ): Readonly<{ digests: string[]; kinds: Record<string, number> }> {

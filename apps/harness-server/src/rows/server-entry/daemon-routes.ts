@@ -1,23 +1,31 @@
 import type { RegistryForPipeline } from '@omne-harness/server-entry'
 import type { ProtocolContract } from '@omne-harness/public-contract'
 import type { Announcement } from '../../parent-channel.ts'
-import { routesOf, type RouteDeclaration } from '../../route-request.ts'
+import { routesOf, startsOf, type RouteDeclaration } from '../../route-request.ts'
 
-export type Declarations = Readonly<{ at(address: string): RouteDeclaration | undefined }>
+export type Declarations = Readonly<{
+  at(address: string): RouteDeclaration | undefined
+  starts(address: string): boolean
+}>
 
-export const NOTHING: Declarations = { at: () => undefined }
+export const NOTHING: Declarations = { at: () => undefined, starts: () => false }
 
-/** Says which mounted operations are routed by a session, now and again at each mount and unmount. */
+/** Says which mounted operations are routed by a session and which start one, now and again at each mount and unmount. */
 export function reportRoutes(
   subscribe: RegistryForPipeline['subscribe'],
   announce: (message: Announcement) => void,
   limits: Readonly<{ caps: readonly number[]; owner: string | undefined }>,
 ): Declarations & Readonly<{ close(): void }> {
   const mounted = new Map<string, ProtocolContract>()
+  let routes: readonly RouteDeclaration[] = []
+  let starts: readonly string[] = []
   const tell = (): void => {
+    routes = [...mounted.values()].flatMap(contract => routesOf(contract))
+    starts = [...mounted.values()].flatMap(contract => startsOf(contract))
     announce({
       announce: 'routes',
-      routes: [...mounted.values()].flatMap(contract => routesOf(contract)),
+      routes,
+      starts,
       maxBytes: Math.max(...limits.caps),
       ...(limits.owner === undefined ? {} : { owner: limits.owner }),
     })
@@ -34,10 +42,7 @@ export function reportRoutes(
   tell()
   return {
     close: () => subscription.unsubscribe(),
-    at(address) {
-      for (const contract of mounted.values())
-        for (const route of routesOf(contract)) if (route.address === address) return route
-      return undefined
-    },
+    at: address => routes.find(route => route.address === address),
+    starts: address => starts.includes(address),
   }
 }

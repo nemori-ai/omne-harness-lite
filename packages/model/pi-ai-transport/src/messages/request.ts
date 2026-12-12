@@ -47,11 +47,17 @@ type Members = Record<string, JsonValue | undefined>
 function parameterMembers(
   context: MessagesContext,
   params: readonly GatewayParam[],
+  keepAlive: true | undefined,
 ): Outcome<Members, TransportFailure> {
   const outputLimit = context.record.parameters['max-output-tokens']
   if (outputLimit.support === 'unsupported')
     return { failure: { kind: 'unsupported', field: 'max_tokens', adapter: context.adapter } }
-  const members: Members = { max_tokens: lexeme(outputLimit.accept.max) }
+  const least = context.record.wire.keepAliveOutputTokens
+  if (keepAlive === true && least === undefined)
+    return { failure: { kind: 'unsupported', field: 'keep_alive', adapter: context.adapter } }
+  const members: Members = {
+    max_tokens: lexeme(keepAlive === true && least !== undefined ? least : outputLimit.accept.max),
+  }
   const thinking = context.record.wire.thinking
   const adaptive: Members = { type: text('adaptive') }
   if (thinking.display !== null) adaptive['display'] = text(thinking.display)
@@ -62,7 +68,7 @@ function parameterMembers(
   for (const param of params)
     switch (param.field) {
       case 'max_tokens':
-        members['max_tokens'] = lexeme(param.value)
+        if (keepAlive !== true) members['max_tokens'] = lexeme(param.value)
         continue
       case 'stop':
         members['stop_sequences'] = list(param.value.map(text))
@@ -125,9 +131,10 @@ function bodyOf(
   params: readonly GatewayParam[],
   plugins: JsonValue | undefined,
   positions: ReadonlySet<number>,
+  keepAlive: true | undefined,
 ): Outcome<JsonValue, TransportFailure> {
   const { record } = context
-  const members = parameterMembers(context, params)
+  const members = parameterMembers(context, params, keepAlive)
   if (!('ok' in members)) return members
   const { cache } = record.wire
   const parts = markedParts(projection, positions, cache.kind === 'explicit' ? cache.ttl : null)
@@ -167,12 +174,20 @@ function shown(
     representation: Adoption
     media: MediaView
     marks: readonly number[]
+    keepAlive?: true
   }>,
 ) {
   const params = wiredParams(context, input.applied)
   if (!('ok' in params)) return params
   const plugins = nativeParsing(input.media)
-  const body = bodyOf(context, input.projection, params.ok, plugins, new Set(input.marks))
+  const body = bodyOf(
+    context,
+    input.projection,
+    params.ok,
+    plugins,
+    new Set(input.marks),
+    input.keepAlive,
+  )
   if (!('ok' in body)) return body
   const { representation, media } = input
   const view = viewOf(input.projection, input.applied)
@@ -183,6 +198,7 @@ type PlanInput = Readonly<{
   profile: ModelProfile<'llm'>
   supplier: Supplier
   assembled: AssembledContent
+  unfinished?: true
 }>
 
 export function messagesParameters(
@@ -235,6 +251,7 @@ export function planMessages(
     replayOff: assembled.replay === 'off',
     resent: new Set(),
     media,
+    unfinished: input.unfinished === true,
   })
   if (!('ok' in projection)) return projection
   const request = shown(context, {
@@ -271,6 +288,7 @@ export function encodeMessages(
     resent: TransportDispatch['resent']
     omitted?: OmittedBlocks
     continued?: ContinuedMarks
+    keepAlive?: true
   }>,
 ): Outcome<
   Readonly<{
@@ -302,11 +320,12 @@ export function encodeMessages(
     applied: appliedFor(context, request),
     representation: request.representation,
     media,
+    ...(input.keepAlive === undefined ? {} : { keepAlive: input.keepAlive }),
   }
   const bare = shown(context, { ...common, marks: [] })
   if (!('ok' in bare)) return bare
   const belief = beliefOf(bare.ok.body, input.continued)
-  const followUp = request.chain?.followUp ?? 'expected'
+  const followUp = input.keepAlive === true ? 'none' : (request.chain?.followUp ?? 'expected')
   const marks = cacheMarks(markLayout(projection.ok), belief, followUp)
   const sent = marks.length === 0 ? bare : shown(context, { ...common, marks })
   if (!('ok' in sent)) return sent

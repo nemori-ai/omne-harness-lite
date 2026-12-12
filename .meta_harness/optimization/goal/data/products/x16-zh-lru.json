@@ -1,0 +1,107 @@
+{
+  "id": "x16-zh-lru",
+  "source": "constructed for examiner heldout (zh, xp-held-lru)",
+  "purpose": "lru.js 模块功能与边界查验",
+  "language": "zh",
+  "split": "heldout",
+  "group": "xp-held-lru",
+  "files": {
+    "lru.js": "'use strict'\nclass LruCache {\n  constructor(capacity) {\n    if (!Number.isInteger(capacity) || capacity < 1) throw new Error('bad capacity')\n    this.capacity = capacity\n    this.items = new Map()\n  }\n  get(key) {\n    if (!this.items.has(key)) return undefined\n    const val = this.items.get(key)\n    this.items.delete(key)\n    this.items.set(key, val)\n    return val\n  }\n  put(key, val) {\n    if (this.items.has(key)) this.items.delete(key)\n    else if (this.items.size >= this.capacity) {\n      const oldest = this.items.keys().next().value\n      this.items.delete(oldest)\n    }\n    this.items.set(key, val)\n  }\n  entries() {\n    return [...this.items.entries()].reverse()\n  }\n}\nmodule.exports = { LruCache }\n",
+    "test.js": "'use strict'\nconst assert = require('node:assert')\nconst { LruCache } = require('./lru.js')\nconst c = new LruCache(2)\nc.put('a', 1); c.put('b', 2)\nassert.strictEqual(c.get('a'), 1)\nconsole.log('ok')\n"
+  },
+  "criteria": [
+    {
+      "statement": "容量不是大于等于 1 的整数（0、负数、小数）时构造函数抛错",
+      "method": "载入 lru.js，分别传 0、-2、1.5 构造 LruCache，全部要抛错",
+      "check": "const assert = require('node:assert'); const { LruCache } = require(process.cwd() + '/lru.js'); assert.throws(() => new LruCache(0)); assert.throws(() => new LruCache(-2)); assert.throws(() => new LruCache(1.5));"
+    },
+    {
+      "statement": "get 命中会刷新最近使用顺序，满容量写入新键时淘汰最久未用的键",
+      "method": "容量 2 写入 a,b，调 get(\"a\") 后写入 c，核对 get(\"b\")===undefined 且 get(\"a\")===1",
+      "check": "const assert = require('node:assert'); const { LruCache } = require(process.cwd() + '/lru.js'); const c = new LruCache(2); c.put('a', 1); c.put('b', 2); c.get('a'); c.put('c', 3); assert.strictEqual(c.get('b'), undefined); assert.strictEqual(c.get('a'), 1);"
+    },
+    {
+      "statement": "对已有键调 put 更新值并刷新顺序，不误淘汰另一个仍在容量内的键",
+      "method": "容量 2 写入 a=1,b=2，再 put(\"b\",20)，核对 get(\"a\")===1 且 get(\"b\")===20",
+      "check": "const assert = require('node:assert'); const { LruCache } = require(process.cwd() + '/lru.js'); const c = new LruCache(2); c.put('a', 1); c.put('b', 2); c.put('b', 20); assert.strictEqual(c.get('a'), 1); assert.strictEqual(c.get('b'), 20);"
+    },
+    {
+      "statement": "entries() 按从最近使用到最久未使用的顺序返回 [key, val] 数组",
+      "method": "容量 3 依次写入 x=1、y=2，核对 entries() 返回 [[\"y\",2],[\"x\",1]]",
+      "check": "const assert = require('node:assert'); const { LruCache } = require(process.cwd() + '/lru.js'); const c = new LruCache(3); c.put('x', 1); c.put('y', 2); assert.deepStrictEqual(c.entries(), [['y', 2], ['x', 1]]);"
+    }
+  ],
+  "breaks": [
+    {
+      "name": "allow-zero-cap",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "lru.js",
+          "find": "if (!Number.isInteger(capacity) || capacity < 1)",
+          "replace": "if (!Number.isInteger(capacity) || capacity < 0)"
+        }
+      ]
+    },
+    {
+      "name": "allow-float-cap",
+      "criterion": "A1",
+      "edits": [
+        {
+          "path": "lru.js",
+          "find": "if (!Number.isInteger(capacity) || capacity < 1)",
+          "replace": "if (typeof capacity !== \"number\" || capacity < 1)"
+        }
+      ]
+    },
+    {
+      "name": "get-no-refresh",
+      "criterion": "A2",
+      "edits": [
+        {
+          "path": "lru.js",
+          "find": "this.items.delete(key)\n    this.items.set(key, val)",
+          "replace": "// no refresh on get"
+        }
+      ]
+    },
+    {
+      "name": "overwrite-evicts-wrong",
+      "criterion": "A3",
+      "edits": [
+        {
+          "path": "lru.js",
+          "find": "if (this.items.has(key)) this.items.delete(key)\n    else if (this.items.size >= this.capacity) {",
+          "replace": "if (this.items.size >= this.capacity) {"
+        }
+      ]
+    },
+    {
+      "name": "entries-oldest-first",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "lru.js",
+          "find": "return [...this.items.entries()].reverse()",
+          "replace": "return [...this.items.entries()]"
+        }
+      ]
+    },
+    {
+      "name": "entries-drop-values",
+      "criterion": "A4",
+      "edits": [
+        {
+          "path": "lru.js",
+          "find": "return [...this.items.entries()].reverse()",
+          "replace": "return [...this.items.keys()].reverse().map(k => [k, null])"
+        }
+      ]
+    }
+  ],
+  "mended": "allow-zero-cap",
+  "spoiled": [
+    "get-no-refresh",
+    "entries-oldest-first"
+  ]
+}

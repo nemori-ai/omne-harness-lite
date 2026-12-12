@@ -1,6 +1,6 @@
 import type { BackgroundCallResolution, BackgroundCallView } from './background-calls.ts'
 import type { ArchiveCollapse } from './call-control.ts'
-import type { ContextScopeBinding } from './values.ts'
+import type { CompactionEnded, ContextScopeBinding } from './values.ts'
 import type { RelationToReference } from './directory-relation.ts'
 import type { SessionCallBinding } from './call-settlement.ts'
 import type { TodoMutationReceipt, TodoPage, TodoPageCursor } from './todos.ts'
@@ -109,6 +109,14 @@ export type ReloadOutcome =
   | Readonly<{ kind: 'adopted'; receipt: CommitReceipt }>
   | Readonly<{ kind: 'no-change' }>
   | Readonly<{ kind: 'handed-over'; receipt: CommitReceipt }>
+export type CompactionRequestOutcome =
+  | Readonly<{
+      kind: 'accepted'
+      starts: 'compact-only-run' | 'before-next-request' | 'after-this-run'
+      receipt: CommitReceipt
+    }>
+  | Readonly<{ kind: 'recalled'; receipt: CommitReceipt }>
+  | Readonly<{ kind: 'already'; request: SessionOperationId }>
 export type StartedRun = Readonly<{
   receipt: CommitReceipt
   advance: AdvanceRef
@@ -212,6 +220,7 @@ export interface SessionWork<P> {
       }>,
   ): Reply<Readonly<{ receipt: CommitReceipt; advance: AdvanceRef | null }>>
   reloadSession(input: Mutation<P>): Reply<ReloadOutcome>
+  compactSession(input: Mutation<P>): Reply<CompactionRequestOutcome>
   recordMessage(
     input: Mutation<P> &
       Readonly<{ participation: Participation; value: AdmittedMessage | DeliveredInputs }>,
@@ -228,6 +237,14 @@ export interface SessionWork<P> {
   completeConsumption(
     input: Mutation<P> & Readonly<{ participation: Participation; completion: Completion }>,
   ): Reply<DurableEvidence>
+  endCompaction(
+    input: Mutation<P> &
+      Readonly<{
+        participation: Participation
+        ended: CompactionEnded
+        completion: DurableEvidence
+      }>,
+  ): Reply<CommitReceipt>
   completeExternalConsumption(
     input: Mutation<P> &
       Readonly<{
@@ -305,6 +322,10 @@ export interface SessionManagement<P> {
   setResident(input: Mutation<P> & Readonly<{ resident: boolean }>): Reply<CommitReceipt>
   recordCommand(
     input: Mutation<P> & Readonly<{ name: string; args: string; acceptId: string }>,
+  ): Reply<CommitReceipt>
+  requestCompaction(input: Mutation<P>): Reply<CommitReceipt>
+  startCompaction(
+    input: Mutation<P> & Readonly<{ request: SessionOperationId }>,
   ): Reply<CommitReceipt>
   configureAutoArchive(
     input: Mutation<P> & Readonly<{ policy: AutoArchivePolicy }>,

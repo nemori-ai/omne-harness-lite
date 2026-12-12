@@ -16,10 +16,10 @@ import {
   entryAccess,
 } from '../../../src/rows/server-entry/access.ts'
 import {
-  distributionPath,
   freePort,
   operatorLayer,
   serverBin,
+  testDistribution,
   writeOperator,
 } from '../../r9/support.ts'
 import { startTree, waitListening } from './support.ts'
@@ -281,7 +281,7 @@ describe('the serve process with the release', () => {
           serverBin,
           'serve',
           '--distribution',
-          distributionPath,
+          testDistribution(stateRoot),
           '--operator',
           operatorPath,
           '--readiness-timeout-ms',

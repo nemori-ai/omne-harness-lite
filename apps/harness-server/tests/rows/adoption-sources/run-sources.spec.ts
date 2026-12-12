@@ -95,6 +95,7 @@ function world(read: RunSourcesPorts['readWork'], adopt?: WorkspaceSources<unkno
     categories: () => categories,
     drb: () => undefined,
     report: reason => void reported.push(reason),
+    caughtUp: async () => undefined,
   }
   return { ports, adopted, reported }
 }

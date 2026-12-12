@@ -9,6 +9,8 @@ import {
   observedReadings,
   openGap,
   pausedNote,
+  priorPeriodNote,
+  progressSummary,
   STALL_LIMIT,
   validateDraft,
   type Attendance,
@@ -235,10 +237,113 @@ describe('what a goal says when a round does not simply end', () => {
   it('after a compaction tells the agent the purpose, where the material is and what is open; nothing when no goal is in progress', () => {
     const note = compactedNote(going.record)
     expect(note).toContain('Purpose: 把首页的加载时间降下来')
+    expect(note).toContain(
+      'Progress: criteria 2/3 holding (A1, A2 — keep holding); metrics 1/1 at target; open now 1 (best so far: 1); round 4/30.',
+    )
     expect(note).toContain('- [R1] 首页的渲染路径与已知的慢点')
     expect(note).toContain('Still open:\n- [A3]')
     const settled = seen(recordOf(active('attended')), DONE)
     if (settled.kind !== 'next') throw new Error(settled.kind)
     expect(compactedNote(settled.record)).toBeNull()
+  })
+
+  it('progressSummary reports held criteria, metric status, best gap, budget rounds, and standalone-command guidance when command or metric evidence is missing', () => {
+    const fresh = recordOf(active('attended'))
+    expect(progressSummary(fresh.body, NO_READINGS, fresh.state)).toBe(
+      'Progress: criteria 0/3 holding; metrics 0/1 at target; open now 4; round 3/30. Run each declared command or metric command standalone (not chained with && or ;) so its output and exit code are recorded.',
+    )
+    expect(progressSummary(going.record.body, going.record.readings, going.record.state)).toBe(
+      'Progress: criteria 2/3 holding (A1, A2 — keep holding); metrics 1/1 at target; open now 1 (best so far: 1); round 4/30.',
+    )
+    const noMetricOrBudgetBody = {
+      ...fresh.body,
+      criteria: [
+        {
+          id: 'A1' as const,
+          statement: '写说明',
+          evidence: { kind: 'file' as const, path: 'README.md' },
+          pass: null,
+        },
+        {
+          id: 'A2' as const,
+          statement: '跑测试',
+          evidence: { kind: 'command' as const, command: 'npm test' },
+          pass: { kind: 'exit-zero' as const },
+        },
+      ],
+      metrics: [],
+      exits: [],
+    }
+    expect(
+      progressSummary(
+        noMetricOrBudgetBody,
+        {
+          criteria: {
+            A1: { value: 'holds', source: 'judge', ref: null },
+            A2: { value: 'no-evidence', source: 'system', ref: null },
+          },
+          metrics: {},
+          rules: {},
+        },
+        fresh.state,
+      ),
+    ).toBe(
+      'Progress: criteria 1/2 holding (A1 — keep holding); open now 1; round 3. Run each declared command or metric command standalone (not chained with && or ;) so its output and exit code are recorded.',
+    )
+  })
+
+  it('priorPeriodNote summarizes open rows, obstacles, and deliverables only for settled unachieved goals', () => {
+    expect(priorPeriodNote(going.record)).toBeNull()
+    const achieved = seen(recordOf(active('unattended')), DONE)
+    if (achieved.kind !== 'next') throw new Error(achieved.kind)
+    expect(priorPeriodNote(achieved.record)).toBeNull()
+
+    const stalledState = {
+      status: 'settled',
+      attendance: 'unattended',
+      generation: 1,
+      revision: 1,
+      rounds: 4,
+      outcome: { kind: 'stalled' },
+    } as const satisfies Extract<SetGoalState, { status: 'settled' }>
+    const stalledRecord: GoalRecord = {
+      ...going.record,
+      state: stalledState,
+      progress: {
+        ...NO_PROGRESS,
+        obstacle: { what: 'CHANGELOG 权限只读', tried: ['call-write-1'], exit: null },
+        deliverables: ['dist/home.js'],
+      },
+    }
+    const note = priorPeriodNote(stalledRecord)
+    expect(note).toBe(
+      [
+        'Outcome of prior period: stalled (4 rounds).',
+        'Unclosed from prior period:\n- [A3] 改动说明写进了 CHANGELOG：证据显示没做到（判定）',
+        'Obstacle recorded in prior period: CHANGELOG 权限只读 (tried: call-write-1)',
+        'Deliverables from prior period: dist/home.js',
+      ].join('\n\n'),
+    )
+    expect(
+      priorPeriodNote({
+        ...stalledRecord,
+        state: { ...stalledState, outcome: { kind: 'cancelled' } },
+      }),
+    ).toBeNull()
+    expect(
+      priorPeriodNote({
+        ...stalledRecord,
+        state: {
+          ...stalledState,
+          outcome: { kind: 'exit', exit: 'X1', counts: 'failure' },
+        },
+        progress: NO_PROGRESS,
+      }),
+    ).toBe(
+      [
+        'Outcome of prior period: exit X1 (4 rounds).',
+        'Unclosed from prior period:\n- [A3] 改动说明写进了 CHANGELOG：证据显示没做到（判定）',
+      ].join('\n\n'),
+    )
   })
 })

@@ -179,6 +179,9 @@ export async function createEnvironment(options: {
     throw new Error('the operator layer has no single model endpoint table')
   const operatorPath = join(base, 'operator.json')
   writeFileSync(operatorPath, JSON.stringify(layer, null, 2), { mode: 0o600 })
+  // The cuts are loaded into the process that serves, so a start that names no assembly serves in one.
+  const singlePath = join(base, 'single-distribution.json')
+  writeFileSync(singlePath, JSON.stringify({ ...(distribution as object), profile: 'single' }))
   const stateDir = join(home, 'state')
 
   let child: ChildProcessByStdio<null, Readable, Readable> | undefined
@@ -204,7 +207,15 @@ export async function createEnvironment(options: {
     const from = output.length
     const spawned = spawn(
       process.execPath,
-      [...(launch.nodeArgs ?? []), serverBin, 'serve', '--operator', operatorPath, ...extraArgs],
+      [
+        ...(launch.nodeArgs ?? []),
+        serverBin,
+        'serve',
+        '--operator',
+        operatorPath,
+        ...(extraArgs.includes('--distribution') ? [] : ['--distribution', singlePath]),
+        ...extraArgs,
+      ],
       {
         cwd: base,
         env: { ...env, ...launch.env, NODE_EXTRA_CA_CERTS: options.certPath },

@@ -140,7 +140,12 @@ export function createInputSourceRegistry(): InputSourceRegistry {
   })
 }
 
-export type DerivedInputKind = 'background-outcome' | 'background-stop' | 'live-call' | 'live-trace'
+export type DerivedInputKind =
+  | 'background-outcome'
+  | 'background-stop'
+  | 'live-call'
+  | 'live-trace'
+  | 'compaction-request'
 
 export type DerivedAdmission = Readonly<{
   declaration: InputSourceDeclaration
@@ -248,6 +253,11 @@ export async function commitWithinBudget<R>(
   return required ? attempt(await budgetTermsOf(budget, command)) : first
 }
 
+const DERIVED_BY_COMMAND: Readonly<Partial<Record<SessionCommand['kind'], DerivedInputKind>>> = {
+  stopCall: 'background-stop',
+  startCompaction: 'compaction-request',
+}
+
 /** Computes the terms of a command where it is committed. It never fails: `decide` answers. */
 export function prepareIntakeTerms(
   command: SessionCommand,
@@ -258,9 +268,9 @@ export function prepareIntakeTerms(
     const source = sourceTerms(input, basis.subject, basis.sources, command.input.tenant)
     return basis.budget === undefined ? { source } : { source, budget: basis.budget }
   }
-  if (command.kind !== 'stopCall') return null
-  const stop = basis.derived?.admission('background-stop') ?? null
-  return stop === null ? null : { derived: { 'background-stop': stop } }
+  const kind = DERIVED_BY_COMMAND[command.kind]
+  const derived = kind === undefined ? null : (basis.derived?.admission(kind) ?? null)
+  return derived === null || kind === undefined ? null : { derived: { [kind]: derived } }
 }
 
 export function prepareEntriesTerms(derived: SessionDerivedInputs | null): IntakeTerms['derived'] {

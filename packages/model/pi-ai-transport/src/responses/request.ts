@@ -124,6 +124,9 @@ function bodyOf(
   const { record } = context
   const members = parameterMembers(context, params)
   if (!('ok' in members)) return members
+  // This interface has no mark that is read again: a record that asks for marks cannot be written on it.
+  if (record.wire.cache.kind === 'explicit')
+    return { failure: { kind: 'unsupported', field: 'cache-marks', adapter: context.adapter } }
   return {
     ok: object({
       model: text(record.route.model),
@@ -180,6 +183,7 @@ type PlanInput = Readonly<{
   profile: ModelProfile<'llm'>
   supplier: Supplier
   assembled: AssembledContent
+  unfinished?: true
 }>
 
 export function responsesParameters(
@@ -232,6 +236,7 @@ export function planResponses(
     replayOff: assembled.replay === 'off',
     resent: new Set(),
     media,
+    unfinished: input.unfinished === true,
   })
   if (!('ok' in projection)) return projection
   const request = shown(context, {

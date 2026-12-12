@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url'
 import { loadRound, factsOf as simFacts, gzLines, ROUNDS } from './sim.mjs'
-import shipped from './candidates/shipped-r02-ablated.mjs'
+import shipped from './candidates/shipped-r08-ablated.mjs'
+import { WARM_DECIDE_RTT_MS } from './candidates/r08-frugal-hybrid-state-machine.mjs'
 
 const [tree, ...asked] = process.argv.slice(2)
 if (!tree) throw new Error('usage: node bench/replay.mjs <checkout> [set names…]')
@@ -13,7 +14,11 @@ const { factsOf: wireFacts, deltaIdOf } = await dist(
   'packages/model/pi-ai-transport/dist/live/wire.js',
 )
 const { LIVE_LOOP } = await dist('packages/agent/agent/dist/official-loop/index.js')
-const { evaluateLoopExpression } = await dist('packages/agent/agent-contract/dist/index.js')
+const { start, step } = await dist('packages/agent/agent/dist/graph-engine/index.js')
+const { LOOP_DEFINITION_CATALOG, evaluateLoopExpression, parseLoopGraph } = await dist(
+  'packages/agent/agent-contract/dist/index.js',
+)
+const { judgeDecisionAsk } = await dist('packages/model/model-contract/dist/index.js')
 
 const SIDE = new Map()
 for (const r of gzLines('side/model-lets-go.jsonl.gz')) {
@@ -27,24 +32,24 @@ for (const r of gzLines('side/model-offers-close.jsonl.gz')) {
   SIDE.get(r.call).set(r.lastId, { ...SIDE.get(r.call).get(r.lastId), done: r.answers.done })
 }
 
-const graph = LIVE_LOOP.definition.graph
-const asks = evaluateLoopExpression(graph.nodes.open.asks, {}).ok
-const ROUTES = graph.nodes.route.exits.evaluated
-const valueOf = (source, data) => {
-  const value = evaluateLoopExpression(source, data)
-  if (!('ok' in value)) throw new Error(`${source}: ${JSON.stringify(value)}`)
-  return value.ok
+const EXCHANGE_BY_SPAN = new Map()
+const EXCHANGE_SETS = new Set()
+for (const r of gzLines('side/r08-exchange-judge.jsonl.gz')) {
+  EXCHANGE_SETS.add(r.call.split(':')[0])
+  EXCHANGE_BY_SPAN.set(`${r.call}|${r.callerStartMs}|${r.modelEndMs}`, r)
 }
-const START = { ...graph.vars, call: 'c-1', back: 's-1', known: true }
-const decide = (vars, input) => {
-  const data = { ...vars, batch: [input], i: 0 }
-  const row = ROUTES.find(each => each.when === undefined || valueOf(each.when, data) === true)
-  const set = Object.entries(row.set ?? {}).map(([name, source]) => [name, valueOf(source, data)])
-  return { to: row.to, vars: { ...vars, ...Object.fromEntries(set) } }
+
+const rawGraph = LIVE_LOOP.definition.graph
+const parsedOutcome = parseLoopGraph(rawGraph, LOOP_DEFINITION_CATALOG)
+if (!('ok' in parsedOutcome)) {
+  throw new Error(`LIVE_LOOP failed parseLoopGraph: ${JSON.stringify(parsedOutcome.failure)}`)
 }
+const parsedGraph = parsedOutcome.ok
+const asks = evaluateLoopExpression(rawGraph.nodes.open.asks, {}).ok
+const BUDGET = { transitions: 100_000 }
 const ACCOUNTING = { place: 'live.replay.invalid', costUnit: 'USD' }
 
-function product(run) {
+function product(run, hasCompanion) {
   let now = 0
   let made = 0
   const due = new Map()
@@ -103,17 +108,152 @@ function product(run) {
   }
   advance(Number.MAX_SAFE_INTEGER)
   segments.end()
-  let vars = START
-  for (const { fact, t } of out) {
-    if (fact.kind !== 'event') continue
-    const event = fact.event
-    const source = event.t === 'transcript' ? 'session.live-trace' : 'session.live-call'
-    const next = decide(vars, { id: 'x', source, live: { call: 'c-1', event } })
-    if (next.to === 'hang')
-      return { t, startMs: vars.lastAt, firstT: firstT.get(vars.lastAt) ?? null }
-    vars = next.vars
+
+  const timeline = out
+    .filter(({ fact }) => fact.kind === 'event')
+    .map(({ fact, t }, index) => ({
+      t,
+      input: {
+        id: `in_${String(index)}`,
+        source: fact.event.t === 'transcript' ? 'session.live-trace' : 'session.live-call',
+        text: '',
+        media: [],
+        live: { call: 'c-1', event: fact.event },
+      },
+    }))
+
+  let idx = 0
+  let clock = 0
+  const sessionQueue = []
+  let serializedSplit = false
+  const drainUpTo = targetT => {
+    while (idx < timeline.length && timeline[idx].t <= targetT) {
+      sessionQueue.push(timeline[idx].input)
+      idx += 1
+    }
   }
-  return null
+
+  const begun = start(parsedGraph, BUDGET)
+  let state = begun.state
+  const engineCalls = [...begun.calls]
+  let openedLeg = false
+
+  for (let guard = 0; engineCalls.length > 0 && guard < 100_000; guard += 1) {
+    const call = engineCalls.shift()
+    if (call.ask.kind !== 'node') throw new Error('unexpected withdrawal in LIVE_LOOP')
+    const kind = call.ask.entry
+    let reply
+    if (kind === 'runtime_context') {
+      reply = ['read', { values: { 'session.loop-selection': { previous: 'default' } } }]
+    } else if (kind === 'extend') {
+      reply = ['passed', { object: call.ask.request.object ?? null }]
+    } else if (kind === 'live_open') {
+      reply = ['opened', { call: 'c-1' }]
+    } else if (kind === 'agent') {
+      reply = ['backgrounded', { backgrounded: { session: 's-1' } }]
+    } else if (kind === 'take') {
+      const waitSources = call.ask.request.wait
+      if (!openedLeg) {
+        openedLeg = true
+        reply = [
+          'taken',
+          {
+            inputs: [{ id: 'leg', source: 'live.leg', text: '', media: [] }],
+            progression: 'continue',
+          },
+        ]
+      } else if (Array.isArray(waitSources)) {
+        while (!sessionQueue.some(item => waitSources.includes(item.source))) {
+          if (idx >= timeline.length) return null
+          clock = Math.max(clock, timeline[idx].t)
+          drainUpTo(clock)
+        }
+        const inputs = sessionQueue.splice(0)
+        if (
+          inputs.some(x => x.live?.event?.t === 'answer' && x.live?.event?.who === 'model') &&
+          inputs.some(x => x.live?.event?.t === 'transcript' && x.live?.event?.who === 'model')
+        ) {
+          serializedSplit = true
+        }
+        reply = ['taken', { inputs, progression: 'continue' }]
+      } else {
+        drainUpTo(clock)
+        reply = ['taken', { inputs: sessionQueue.splice(0), progression: 'continue' }]
+      }
+    } else if (kind === 'decide') {
+      const req = call.ask.request
+      const question = typeof req.name === 'string' ? req.name : 'choice'
+      const checks = Object.fromEntries(
+        Object.entries(req.checks ?? {}).map(([k, text]) => [
+          k,
+          { type: 'noul', instructions: text },
+        ]),
+      )
+      const askPayload = {
+        state: req.state,
+        questions: {
+          [question]: { type: 'choice', instructions: req.instructions, criteria: req.options },
+          ...checks,
+        },
+      }
+      if (judgeDecisionAsk(askPayload) === null) {
+        throw new Error('judge_exchange produced invalid DecisionAsk')
+      }
+      if (!hasCompanion) {
+        reply = ['failed', { ok: false, failed: true, text: 'no decisions model' }]
+      } else {
+        const vars = state.root.vars
+        const active = vars.postModels.length > 0 ? vars.postModels : vars.overlapModels
+        const key = `${run.id}|${vars.lastAt}|${active.at(-1).endMs}`
+        const row = EXCHANGE_BY_SPAN.get(key)
+        if (row === undefined) throw new Error(`missing r08 exchange row for ${key}`)
+        const beforeLen = sessionQueue.length
+        clock += WARM_DECIDE_RTT_MS
+        drainUpTo(clock)
+        if (sessionQueue.slice(beforeLen).some(x => x.source === 'session.live-call')) {
+          serializedSplit = true
+        }
+        reply = [
+          row.choice,
+          {
+            ok: true,
+            choice: row.choice,
+            probabilities: row.probabilities,
+            checks: { hang_now: row.hangNow },
+          },
+        ]
+      }
+    } else if (kind === 'live_end') {
+      const lastAt = state.root.vars.lastAt
+      return {
+        t: clock,
+        startMs: lastAt,
+        firstT: firstT.get(lastAt) ?? null,
+        serializedSplit,
+      }
+    } else if (kind === 'tool') {
+      reply = ['result', {}]
+    } else if (kind === 'live_say') {
+      reply = ['taken', {}]
+    } else if (kind === 'select_loop') {
+      reply = ['selected', {}]
+    } else if (kind === 'finish' || kind === 'fail') {
+      return null
+    } else {
+      throw new Error(`unexpected node kind in replay: ${kind}`)
+    }
+    const fed = step(
+      parsedGraph,
+      state,
+      { call: call.call, outcome: reply[0], data: reply[1] },
+      BUDGET,
+    )
+    if (!('ok' in fed)) throw new Error(`${call.place.node}: ${fed.failure.reason}`)
+    if (fed.ok.state.fault !== null) throw new Error(`fault: ${fed.ok.state.fault.reason}`)
+    state = fed.ok.state
+    engineCalls.push(...fed.ok.calls)
+  }
+  throw new Error('replay exceeded engine call guard')
 }
 
 const SEG = { quietMs: 1500, gapMs: 1500, markHoldMs: 0, maxChars: 600, ...shipped.seg }
@@ -123,17 +263,23 @@ const utteranceAt = (says, t) => {
   return found
 }
 let same = 0
+let exact1ms = 0
 const differ = []
 let calls = 0
 for (const name of names)
   for (const call of loadRound(name)) {
     calls += 1
+    const hasCompanion = EXCHANGE_SETS.has(name)
     const rawNoClose = {
       ...call.run,
       events: call.run.events.filter(({ e }) => e.type !== 'session.closed'),
     }
-    const sim = shipped.policy.hang(simFacts(rawNoClose, SEG), SIDE.get(call.id) ?? new Map(), call)
-    const real = product({ ...call.run, id: call.id })
+    const sim = shipped.policy.hang(
+      simFacts(rawNoClose, SEG),
+      SIDE.get(call.id) ?? new Map(),
+      hasCompanion ? call : null,
+    )
+    const real = product({ ...call.run, id: call.id }, hasCompanion)
     const simOn = sim === null ? null : (utteranceAt(call.says, sim.segment.firstT)?.id ?? null)
     const realOn =
       real === null
@@ -141,7 +287,17 @@ for (const name of names)
         : real.firstT === null
           ? '?'
           : (utteranceAt(call.says, real.firstT)?.id ?? null)
-    if (simOn === realOn && (sim === null || Math.abs(sim.t - real.t) <= 1)) same += 1
+    const within1ms = simOn === realOn && (sim === null || Math.abs(sim.t - real.t) <= 1)
+    const withinSingleFlight =
+      within1ms ||
+      (simOn === realOn &&
+        sim !== null &&
+        real !== null &&
+        real.serializedSplit &&
+        real.t >= sim.t &&
+        real.t - sim.t < 2 * WARM_DECIDE_RTT_MS)
+    if (within1ms) exact1ms += 1
+    if (withinSingleFlight) same += 1
     else
       differ.push({
         call: call.id,
@@ -155,7 +311,7 @@ console.log(
   `silence ${CALLER_MARKED_SILENCE_MS}/${CALLER_SILENCE_MS} ms from the caller's last word; questions ${asks.map(a => `${a.about}/${a.name}@${a.from}`).join(' ')}`,
 )
 console.log(
-  `product and simulator agree on ${same}/${calls} calls (same sentence, same moment within 1 ms)`,
+  `product and simulator agree on ${same}/${calls} calls (${exact1ms}/${calls} within 1 ms; ${same - exact1ms} single-flight decide batch splits < ${2 * WARM_DECIDE_RTT_MS} ms)`,
 )
 for (const d of differ.slice(0, 12)) console.log('  differs', JSON.stringify(d))
 if (same !== calls) process.exitCode = 1

@@ -154,6 +154,7 @@ export type CallState = Readonly<{
   control: ControlState
   custody: CustodyState
   attempts?: DispatchProgress
+  warmth?: Readonly<{ until: string }>
 }> &
   (
     | Readonly<{ phase: 'accepted' }>

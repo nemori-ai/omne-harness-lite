@@ -12,9 +12,14 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { connectStorage } from '@omne-harness/sqlite-provider'
+import { interfaceProtocol } from '@omne-harness/interface-protocol'
+import { createClient } from '@omne-harness/sdk/core'
+import { sessionDomainOf } from '@omne-harness/sql-contract'
+import { connectStorage, leaseKeyOf } from '@omne-harness/sqlite-provider'
 import { afterAll, describe, expect, it } from 'vitest'
 import { socketDirectory } from '../../src/control-path.ts'
+import { socketOf } from '../../src/daemon-supervision.ts'
+import { TENANT_UNIT_DOMAIN } from '../../src/unit-gate.ts'
 import {
   bodyOf,
   distributionPath,
@@ -25,6 +30,8 @@ import {
   savedTenant,
   serverBin,
 } from '../r9/support.ts'
+import { protocolTransport, savedCredentials, tenantOf } from '../support/protocol-clients.ts'
+import { doorTo } from '../support/worker-door.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
 const root = realpathSync(mkdtempSync(join('/tmp', 'lab-daemon-')))
@@ -106,6 +113,12 @@ function owedPileEvents(under: string): Readonly<{ tables: number; owed: number 
 }
 
 const WORDS = '把待办整理一下'
+const ONE_PIXEL = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  ),
+  each => each.charCodeAt(0),
+)
 const SCRIPT = {
   steps: [
     {
@@ -852,6 +865,128 @@ describe('the lab assembly under the daemon profile', () => {
       for (const history of histories) {
         expect(history).toContain('列好了。')
         expect(history).toContain('todo.md')
+      }
+
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
+
+  it(
+    'has the worker that holds the tenant ask its clients when an agent on the other worker looks at the app',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const home = join(root, 'home-look')
+      const workspace = join(root, 'workspace-look')
+      mkdirSync(workspace, { recursive: true })
+      const GLANCE = '看一眼窗口'
+      const look = { command: 'look', params: { page: 'notes', theme: 'dark' } }
+      const LOOKS = {
+        steps: [
+          {
+            when: { has: [GLANCE], lacks: ['call_lab_look'] },
+            call: [{ id: 'call_lab_look', tool: 'AppView', arguments: look }],
+          },
+          { when: { has: [GLANCE, 'call_lab_look'] }, say: '看到了。' },
+        ],
+      }
+      const script = join(root, 'script-look.json')
+      writeFileSync(script, JSON.stringify(LOOKS))
+      const distribution = join(root, 'look.distribution.json')
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 2 }))
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
+      await until(
+        () => linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true),
+        'the lab daemon to accept',
+        120_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const cli = join(root, 'omne-look')
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[], at = server) =>
+        runOmne({ args, home: cli, server: at, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'looker'])).status).toBe(0)
+      const tenant = savedTenant(cli)
+      const stateRoot = join(home, 'state')
+      const storage = await connectStorage(socketOf(stateRoot, { role: 'storage' }))
+      const scope = { kind: 'tenant', tenant } as const
+      const holderOf = (domain: string) => storage.ownerOf(leaseKeyOf(scope, domain))
+
+      // A client of the tenant observes through the front door: its call lands on the worker that holds the tenant.
+      const client = createClient(
+        interfaceProtocol,
+        protocolTransport(server, savedCredentials(cli)),
+      )
+      const stop = new AbortController()
+      const asked: string[] = []
+      const frames = client.observe['observe-requests'](
+        { tenant: tenantOf(tenant), client: 'stand-in' },
+        { signal: stop.signal },
+      )
+      const answering = (async () => {
+        for (;;) {
+          const next = await frames.next()
+          if (next.done === true) return
+          asked.push(`${next.value.page} ${next.value.mode.theme}`)
+          await client.deliver({
+            tenant: tenantOf(tenant),
+            client: 'stand-in',
+            request: next.value.request,
+            result: { kind: 'image', bytes: ONE_PIXEL, width: 1, height: 1 },
+          })
+        }
+      })()
+      try {
+        let holder = ''
+        await until(async () => {
+          const held = await holderOf(TENANT_UNIT_DOMAIN)
+          holder = held?.live === true ? held.owner : ''
+          return holder !== ''
+        }, 'a worker to hold the tenant')
+        const other = holder === 'worker-1' ? 2 : 1
+        const door = await doorTo(socketOf(stateRoot, { role: 'worker', slot: other }))
+        const created = await omne(['create-session', '--definition', 'coding'], door.origin)
+        door.close()
+        const session =
+          (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+        expect(session, created.stdout + created.stderr).not.toBe('')
+        expect(await holderOf(sessionDomainOf(tenant, session))).toEqual({
+          owner: `worker-${String(other)}`,
+          live: true,
+        })
+
+        expect((await omne(['send-input', '--session', session, '--text', GLANCE])).status).toBe(0)
+        let history = ''
+        await until(async () => {
+          history = (await omne(['read-history', '--session', session])).stdout
+          return /run\.terminal: .* ended: completed/u.test(history)
+        }, 'the run that looks to end')
+        expect(history).toContain('done AppView look page="notes" theme=dark')
+        expect(asked).toEqual(['notes dark'])
+        expect(await holderOf(TENANT_UNIT_DOMAIN)).toEqual({ owner: holder, live: true })
+      } finally {
+        stop.abort()
+        await answering.catch(() => undefined)
+        storage.close()
       }
 
       serving.child.stdin?.end()

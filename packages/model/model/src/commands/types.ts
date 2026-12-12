@@ -179,6 +179,8 @@ export const MODEL_WRITE_METHODS = [
   'abandon',
   'confirmAccount',
   'advanceCleanup',
+  'keepWarm',
+  'releaseWarmth',
 ] as const
 export type ModelWriteMethod = (typeof MODEL_WRITE_METHODS)[number]
 
@@ -201,7 +203,7 @@ export type Receipt =
   | Readonly<{ kind: 'preserve'; cursor: OutputCursor }>
   | Readonly<{ kind: 'late'; revision: Revision }>
   | Readonly<{ kind: 'read'; read: ReadId | null }>
-  | Readonly<{ kind: 'control' | 'handoff' | 'abandon' | 'cleanup' }>
+  | Readonly<{ kind: 'control' | 'handoff' | 'abandon' | 'cleanup' | 'warmth' }>
 export type BindingBase = Readonly<{
   call: ModelCallId
   method: ModelWriteMethod

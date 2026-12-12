@@ -876,6 +876,27 @@ export const sessionProtocol = defineProtocol({
       countsAsAccess: true,
       since: 4,
     },
+    'compact-session': {
+      identity: 'login',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(object({ ...target, controlId: { rule: text } })),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            kind: { rule: literal('accepted', 'already', 'recalled') },
+            starts: {
+              rule: nullable(literal('compact-only-run', 'before-next-request', 'after-this-run')),
+            },
+          }),
+        ),
+        archived: empty,
+        frozen: ruleCodec(object({ capability: { rule: nullable(text) } })),
+        conflict: ruleCodec(object({ reason: { rule: literal('changed') } })),
+      },
+      countsAsAccess: true,
+      since: 13,
+    },
     'read-model-selection': {
       identity: 'login',
       effect: 'read',

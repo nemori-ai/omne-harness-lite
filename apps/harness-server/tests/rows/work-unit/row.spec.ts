@@ -5,6 +5,7 @@ import {
   noticesToHolder,
   tenantHold,
   tenantsOf,
+  withClaimed,
   workUnitConfig,
 } from '../../../src/rows/work-unit/index.ts'
 
@@ -47,6 +48,14 @@ describe('the tenants the work-unit row runs jobs for', () => {
     expect(await tenantsOf(directory({ kind: 'unavailable' }), 's')).toEqual([])
     expect(await tenantsOf(directory(undefined), 's')).toEqual([])
     expect(await tenantsOf(directory(new Error('the directory is away')), 's')).toEqual([])
+  })
+})
+
+describe('the tenants a beat runs for', () => {
+  it('add a tenant this process claimed that the directory does not list yet, once, and nothing that is no tenant', () => {
+    expect(withClaimed([], [TEXT_A])).toEqual([tenantA])
+    expect(withClaimed([tenantA], [TEXT_A])).toEqual([tenantA])
+    expect(withClaimed([tenantA], ['not a tenant'])).toEqual([tenantA])
   })
 })
 

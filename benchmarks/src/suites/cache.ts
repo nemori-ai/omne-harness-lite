@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
   judgeCount,
@@ -11,6 +11,7 @@ import {
 import { coverageGate } from '../coverage.ts'
 import { clientOf, goalOf, type Client, type UsageRecord } from '../driver/client.ts'
 import { startLab, type Lab, type StepLine } from '../driver/lab.ts'
+import { onePagePdf } from '../driver/media.ts'
 import { noisePng } from '../driver/png.ts'
 import {
   inputOf,
@@ -23,8 +24,17 @@ import {
   type RoundShape,
   type Script,
 } from '../script.ts'
-import { digestsOf } from '../trajectory.ts'
-import { expectedOf, PRICES, relativeCost, type Event, type Sent } from './cache-model.ts'
+import { digestsOf, reportsTaken } from '../trajectory.ts'
+import {
+  expectedOf,
+  PRICES,
+  relativeCost,
+  STANDINGS,
+  type Event,
+  type Sent,
+} from './cache-model.ts'
+import { builtOf, sampledOf, type Vocabulary } from './cache-built.ts'
+import { pairwise, sampled } from './cache-space.ts'
 
 const GENERATOR = 2
 const MODEL = 'anthropic/claude-haiku-5.5'
@@ -53,6 +63,8 @@ export function placeIn(base: string, name = ''): string {
 
 /** One model request: what the gateway saw of it on the wire, and the account the product gave of it. */
 export type Request = Readonly<{ sent: Sent; account: UsageRecord }>
+/** A keep-alive: a request Model sent again to read its entry, after the request of the chain counted from 0. */
+export type Kept = Request & Readonly<{ after: number }>
 
 export const MAIN = 'main'
 
@@ -65,6 +77,14 @@ export type ChainRun = Readonly<{
   continues: number | null
   /** What the scenario made happen before a request, by the request counted from 0. */
   events: Readonly<Record<number, Event>>
+  /** The requests, counted from 0, from which a resident the session took waits to be declared among the tools. */
+  waits?: readonly number[]
+  /** It was dispatched in one step with others that share its tools and its system. */
+  together?: true
+  /** The requests, counted from 0, the upstream refused a reasoning state: the state comes back after the resend. */
+  refusals?: readonly number[]
+  /** The keep-alives Model sent for the chain: they are no requests of it. */
+  kept?: readonly Kept[]
   /** Why the accounts could not be laid beside the requests, when they could not. */
   mismatch?: string
 }>
@@ -74,6 +94,10 @@ export type ScenarioRun = Readonly<{
   chains: readonly ChainRun[]
   /** The kinds of request the scenario is there to walk through, by their label. */
   reaches: readonly string[]
+  /** What it asks of the sessions it dispatches together: the beginning they share written once, or by each. */
+  shared?: 'once' | 'each'
+  /** How many keep-alives it is there to make; absent: none. */
+  keeps?: number
 }>
 
 export type CacheRun = Readonly<{
@@ -101,18 +125,93 @@ type Placed = Readonly<{
 const SUMMARY_LABEL = 'the summary of a compaction'
 const LABELS: Readonly<Record<Event, string>> = {
   first: 'the first of a chain',
+  warm: 'the first of a chain, its beginning written by another',
   extends: 'extends',
   rewritten: 'the first after a compaction',
   expired: 'past the lifetime',
   'tools-changed': 'the tools changed',
   'system-changed': 'the system prompt changed',
   spliced: 'the history was rewritten midway',
+  'expired+tools-changed': 'past the lifetime, and the tools changed',
+  'expired+system-changed': 'past the lifetime, and the system prompt changed',
+  'expired+rewritten': 'past the lifetime, and the first after a compaction',
 }
 
 const isSummary = (request: Request): boolean => request.account.purpose === 'summary'
 
 const atOf = (chain: string, index: number): string =>
   `${chain === MAIN ? '' : `${chain} `}request ${String(index + 1)}`
+
+/** What two things before one request make of it together: the entry ran out, and the request differs where the other says. */
+export function bothOf(before: Event | undefined, made: Event): Event {
+  if (before === undefined || before === made) return made
+  // The first request to another model continues none: whether an entry ran out is nothing to it.
+  if ([before, made].includes('first') && [before, made].includes('expired')) return 'first'
+  const [ranOut, other] = before === 'expired' ? [before, made] : [made, before]
+  const joined = `${ranOut}+${other}`
+  if (ranOut !== 'expired' || !(joined in STANDINGS))
+    throw new Error(`the cost model has no cell for ${before} and ${made} before one request`)
+  return joined as Event
+}
+
+const ranOut = (event: Event): boolean =>
+  event !== 'first' && event !== 'warm' && STANDINGS[event].expired
+const changeOf = (event: Event): Event | null =>
+  event === 'expired' ? null : event.startsWith('expired+') ? (event.slice(8) as Event) : event
+
+/**
+ * What a scenario made happen, by the request it names. A change of what the request holds is of the main loop:
+ * where a summary came first, it names the request after the summary. A lifetime that ran out is of the upstream:
+ * it names the summary too, which reads nothing and writes nothing, and so the request after it as well.
+ */
+export function madeOf(
+  events: Readonly<Record<number, Event>>,
+  requests: readonly Pick<Accounted, 'account'>[],
+  waits: readonly number[] = [],
+): Readonly<Record<number, Event>> {
+  const made: Record<number, Event> = {}
+  for (const [at, event] of Object.entries(events)) {
+    let index = Number(at)
+    while (requests[index] !== undefined && isSummary(requests[index] as Request)) {
+      if (ranOut(event)) made[index] = bothOf(made[index], 'expired')
+      index += 1
+    }
+    const change = changeOf(event)
+    if (ranOut(event)) made[index] = bothOf(made[index], 'expired')
+    if (change !== null) made[index] = bothOf(made[index], change)
+  }
+  for (const from of waits) {
+    const at = requests.findIndex((request, index) => index >= from && anew(requests, made, index))
+    if (at >= 0) made[at] = withTools(made[at])
+  }
+  return made
+}
+
+const REWRITES_LAYERS: readonly (Event | undefined)[] = [
+  'system-changed',
+  'tools-changed',
+  'expired+system-changed',
+  'expired+tools-changed',
+]
+/** Whether the two layers of a request are worked out anew: it is the first after a compaction, or a reload rewrote what they hold. */
+const anew = (
+  requests: readonly Pick<Accounted, 'account'>[],
+  made: Readonly<Record<number, Event>>,
+  index: number,
+): boolean => {
+  if (isSummary(requests[index] as Request)) return false
+  const before = requests[index - 1]
+  return (
+    (before !== undefined && isSummary(before as Request)) || REWRITES_LAYERS.includes(made[index])
+  )
+}
+/** What a request is when the tools changed with whatever else happened before it; the first of a chain reads nothing either way. */
+const withTools = (event: Event | undefined): Event =>
+  event === 'first'
+    ? 'first'
+    : event !== undefined && ranOut(event)
+      ? 'expired+tools-changed'
+      : 'tools-changed'
 
 /**
  * How each request of a chain stands to the one before it: what the scenario made happen, or else what the
@@ -123,22 +222,42 @@ function placedOf(
   requests: readonly Accounted[],
   continued: Sent | null,
 ): readonly Placed[] {
+  const made = madeOf(chain.events, requests, chain.waits)
+  // A summary past the lifetime carries no mark of its own: what it left is then what the request before it left.
+  const leftBy = (index: number): Sent | null => {
+    const before = requests[index]
+    if (before === undefined) return continued
+    return isSummary(before) && before.sent.marked === 0 ? leftBy(index - 1) : before.sent
+  }
+  // The upstream refused a reasoning state: the resend is the same round without one block, and the request after
+  // it carries the state again. That one begins once more with what the request before the refusal left, which
+  // the upstream still holds and which is the longer of the two.
+  const refused = chain.refusals?.[0] ?? -1
+  const beforeRefusal = refused > 0 ? (requests[refused - 1]?.sent ?? null) : null
+  const carriedAgain = (index: number, from: Sent | null): Sent | null =>
+    beforeRefusal !== null && index === refused + 2 && (from?.marked ?? 0) < beforeRefusal.marked
+      ? beforeRefusal
+      : from
   return requests.map((request, index) => {
     const before = requests[index - 1]
-    const from = before?.sent ?? continued
+    const from = carriedAgain(index, leftBy(index - 1))
     const told: Event =
       from === null
         ? 'first'
         : before !== undefined && isSummary(before) && !isSummary(request)
           ? 'rewritten'
           : 'extends'
-    const event = chain.events[index] ?? told
+    // The first request after a compaction whose entries ran out before it: both hold.
+    const event =
+      made[index] === 'expired' && told === 'rewritten'
+        ? 'expired+rewritten'
+        : (made[index] ?? told)
     return {
       at: atOf(chain.name, index),
       request,
       event,
       label: isSummary(request) ? SUMMARY_LABEL : LABELS[event],
-      continued: event === 'first' ? null : from,
+      continued: event === 'first' || event === 'warm' ? null : from,
     }
   })
 }
@@ -285,7 +404,7 @@ function requestGates(scenario: string, placed: Placed, marks: boolean): Judgmen
 const BOOKS =
   'the two books of the suite: the request lines of the gateway and the usage records of the product, one for one'
 
-const KEEPS: readonly Event[] = ['first', 'extends']
+const KEEPS: readonly Event[] = ['first', 'warm', 'extends']
 
 /** Whether, by the book of the gateway, the change the scenario made before a request cost it anything: a change that cost nothing did not happen. */
 function lostBy(placed: Placed): boolean {
@@ -293,6 +412,54 @@ function lostBy(placed: Placed): boolean {
   const { sent } = placed.request
   const expected = expectedOf({ event: placed.event, sent, continued: placed.continued })
   return expected.declared + expected.expired > 0
+}
+
+/** Of the sessions a scenario dispatched together, how many wrote the beginning they share: the first request of one that did read nothing. */
+function sharedGate(scenario: ScenarioRun): readonly Gate[] {
+  if (scenario.shared === undefined) return []
+  const firsts = scenario.chains
+    .filter(chain => chain.together === true)
+    .map(chain => chain.requests[0])
+  const cold = firsts.filter(first => first?.account.cache?.read === 0).length
+  const asked = scenario.shared === 'once' ? 1 : firsts.length
+  const measured = firsts.length > 1 && firsts.every(first => first?.account.cache != null)
+  return [
+    {
+      name: `the sessions ${scenario.name} dispatched together wrote the beginning they share ${scenario.shared === 'once' ? 'once' : 'by each'}`,
+      from: 'the scenario itself: the upstream makes what a request wrote readable once its response has started',
+      state: !measured ? 'blocked' : cold === asked ? 'pass' : 'fail',
+      detail: `${String(cold)} of ${String(firsts.length)} read nothing on its first request`,
+    },
+  ]
+}
+
+const KEPT_FROM =
+  'the cache page of Model: a keep-alive reads the entry its request left and writes none, and goes only for a chain the caller wants warm'
+
+/** The keep-alives of a scenario: as many as it is there to make, each reading what its request left and writing nothing. One that asks for none and made none says nothing. */
+export function keptGates(scenario: ScenarioRun): readonly Gate[] {
+  const asked = scenario.keeps ?? 0
+  const kept = scenario.chains.flatMap(chain =>
+    (chain.kept ?? []).map(each => ({ each, left: chain.requests[each.after]?.sent.marked })),
+  )
+  if (asked === 0 && kept.length === 0) return []
+  const counted: Gate = {
+    name: `the chains of ${scenario.name} were kept warm ${String(asked)} times`,
+    from: KEPT_FROM,
+    state: kept.length === asked ? 'pass' : 'fail',
+    detail: `${String(kept.length)} keep-alives`,
+  }
+  const each = kept.map(({ each, left }, at): Gate => {
+    const read = each.account.cache?.read ?? null
+    const held = read !== null && read === left && each.account.written === 0
+    return {
+      name: `keep-alive ${String(at + 1)} of ${scenario.name} read what its request left and wrote nothing`,
+      from: KEPT_FROM,
+      state: read === null || left === undefined ? 'blocked' : held ? 'pass' : 'fail',
+      detail: `read ${String(read)}, wrote ${String(each.account.written)}; its request left ${String(left)}; the product has it ${each.account.outcome ?? 'with no outcome'}`,
+    }
+  })
+  return [counted, ...each]
 }
 
 function scenarioGates(scenario: ScenarioRun, marks: boolean): Judgment {
@@ -326,7 +493,13 @@ function scenarioGates(scenario: ScenarioRun, marks: boolean): Judgment {
     }
   })
   return {
-    gates: [aligned, ...reached, ...judged.flatMap(each => each.gates)],
+    gates: [
+      aligned,
+      ...reached,
+      ...sharedGate(scenario),
+      ...keptGates(scenario),
+      ...judged.flatMap(each => each.gates),
+    ],
     controls: judged.flatMap(each => each.controls),
   }
 }
@@ -393,6 +566,8 @@ export type Child = Readonly<{
   event: Event
   marker?: string
   delayMs?: number
+  /** It is dispatched in one step with others under the same definition: whichever goes first writes what they share. */
+  together?: true
   /** What its later requests are, by the request counted from 0, where they are not told by the requests themselves. */
   later?: Readonly<Record<number, Event>>
 }>
@@ -405,12 +580,18 @@ export type Round = Readonly<{
   children?: readonly Child[]
   /** Images of noise attached to the input, each a file of its own. */
   images?: number
+  /** Other files attached to the input: a document of one page, a sound of noise. */
+  attach?: readonly 'pdf'[]
+  /** A picture put in the workspace of the lab before the round, by its name there, for a tool to open. */
+  opens?: string
   /** The reply that ends the round carries reasoning. */
   thinks?: true
   /** The upstream refuses the reasoning state the request of the round carries, and is sent it again without. */
   refused?: true
   /** What the scenario made of the first request of the round that was answered. */
   makes?: Event
+  /** Its tool is held while this much time passes, a part at a time, and then let go; `makes`: what that made of its next request. */
+  held?: Readonly<{ skips: readonly string[]; makes?: Event }>
 }>
 /** A command of the client: on the session unless it is of the tenant. `{dir}` in an argument is the directory of the scenario, `{name}` what a command before it kept under that name. */
 export type Command = Readonly<{
@@ -422,6 +603,8 @@ export type Command = Readonly<{
   /** The status the command ends with where the product refuses it today: 0 unless it says. */
   ends?: number
   makes: Event | null
+  /** It gives the session a resident: the tools declare it from the first request whose two layers are worked out anew. */
+  waits?: true
 }>
 /** Files under the directory of the scenario, by their path in it; `{dir}` in their text is that directory. */
 export type Files = Readonly<{ kind: 'files'; files: Readonly<Record<string, string>> }>
@@ -440,6 +623,16 @@ export type Scenario = Readonly<{
   definition?: string
   /** The most bytes a model request may be in the lab it runs in, where that is not the limit of the release. */
   requestBytes?: string
+  /** The share of its window the call before must have reached for a compaction to come before a prefix that must change, where that is not the default of the release. */
+  reloadShare?: string
+  /** The share of the window of the model at which a compaction is due in the lab it runs in, where that is not the one of the suite. */
+  trigger?: string
+  /** How long a first request waits for another that writes the same beginning, in milliseconds; 0: none waits. Absent: as the release sets it. */
+  warmFirstMs?: string
+  /** What it asks of the sessions it dispatches together. */
+  shared?: 'once' | 'each'
+  /** How many keep-alives it is there to make; absent: none. */
+  keeps?: number
   /** What is done as the tenant before the session is opened. */
   setup?: readonly (Command | Files)[]
   /** A file, by its path from its directory, that is there once it was walked, where no count would tell that it was not. */
@@ -454,6 +647,24 @@ export type Scenario = Readonly<{
 const round = (shape: RoundShape, ...children: readonly Child[]): Act =>
   children.length === 0 ? { kind: 'round', shape } : { kind: 'round', shape, children }
 const LISTING: RoundShape = { steps: [[LIST]] }
+/** The file whose coming lets a held tool go, in the workspace of the lab. */
+const RELEASED = '.released'
+// A tool that returns when the walk lets it go, or after a minute: the walk moves the clock of the lab meanwhile.
+const HOLD: Call = {
+  tool: 'Shell',
+  arguments: {
+    command: 'execute',
+    intent: 'wait to be let go',
+    params: {
+      script: `n=0; while [ ! -f ${RELEASED} ] && [ $n -lt 300 ]; do sleep 0.2; n=$((n+1)); done; echo held`,
+    },
+  },
+}
+// Past the instant a keep-alive is due at (two minutes before the hour an entry lives), then half an hour more:
+// the next request comes 88 minutes after the one that left the entry.
+const HELD_SKIPS = ['3485s', '30m'] as const
+const WARMTH_SETTING = ['--independent', 'agent/cache-warmth', 'while-running'] as const
+const HELD_NAME = 'a tool held past the lifetime'
 const listing = (count: number): Act[] => Array.from({ length: count }, () => round(LISTING))
 const long = (count: number): Act[] =>
   Array.from({ length: count }, () => round({ steps: [], inputBytes: LONG_INPUT }))
@@ -492,6 +703,7 @@ const GOAL = {
   ],
 }
 const EXAMINER = 'examiner'
+const MADE_FILE = 'made.txt'
 const BRIEF = 'Batch: examine/'
 const [MADE, LOOK, HAND] = ['call_goal_made', 'call_goal_look', 'call_goal_hand']
 const GOAL_RULES: readonly Readonly<{ rule: object; chain: string }>[] = [
@@ -539,7 +751,7 @@ const GOAL_RULES: readonly Readonly<{ rule: object; chain: string }>[] = [
           arguments: {
             command: 'write',
             intent: 'write',
-            params: { path: 'made.txt', mode: 'create', text: 'made\n' },
+            params: { path: MADE_FILE, mode: 'create', text: 'made\n' },
           },
         },
       ],
@@ -553,6 +765,11 @@ const RELOAD: Command = { kind: 'command', args: ['reload-session'], makes: 'sys
 const PLAIN: Round = { kind: 'round', shape: { steps: [] } }
 const plain = (count: number): Round[] => Array.from({ length: count }, () => PLAIN)
 const SMALL_REQUESTS = '262144'
+// The default compaction keeps 16 of 100 of the window: a history has something to summarize past that. Seven long
+// rounds hold about 20 of 100, which is where a compaction is due in the lab of the suite, so the scenarios with such
+// a history run in a lab of their own, where it is due at 60 and comes before a reload from 10.
+const LONG_ROUNDS = 7
+const LONG_HISTORY = { reloadShare: '10', trigger: '60' } as const
 const IMAGE_BYTES = 30_000
 
 const REVIEWER = 'reviewer'
@@ -593,6 +810,8 @@ const defined = (mark: string, tools: readonly string[], makes: Event | null): [
 // after it came and the others two seconds apart: all came by then, and each report wakes the dispatching session alone.
 // Their first requests come one after another: 0.5 to 4.2 seconds from the first to the last on a loaded machine.
 const TOGETHER = ['alpha', 'bravo', 'delta'] as const
+// The answers of the three begin 12 to 16 seconds after they came: a wait of half a minute outlasts them.
+const TOGETHER_WAIT = '30000'
 const wordOf = (word: string): string => `the single word ${word}`
 const delegateOf = (word: string): Call => ({
   tool: 'Agents',
@@ -612,6 +831,7 @@ const togetherOf = (word: string, at: number): Child => ({
   event: 'first',
   marker: wordOf(word),
   delayMs: 12_000 + 2000 * at,
+  together: true,
 })
 
 /** A command extension that marks the first reply of the history in every request it passes. */
@@ -661,6 +881,38 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
     reasons: ['expired'],
   },
   {
+    name: HELD_NAME,
+    // The wait is within one round: Model reads the entry once before it dies, and the request after the tool reads all.
+    acts: [
+      ...plain(1),
+      { kind: 'round', shape: { steps: [[HOLD]] }, held: { skips: HELD_SKIPS } },
+      ...plain(1),
+    ],
+    keeps: 1,
+    reaches: [],
+    reasons: [],
+  },
+  {
+    name: `${HELD_NAME}, not kept warm`,
+    // The same with the tenant's setting off: nothing is sent while the tool holds, and the entry runs out.
+    setup: [
+      {
+        kind: 'command',
+        of: 'tenant',
+        args: ['setting', 'set', ...WARMTH_SETTING, '--value', 'false'],
+        makes: null,
+      },
+    ],
+    acts: [
+      ...plain(1),
+      { kind: 'round', shape: { steps: [[HOLD]] }, held: { skips: HELD_SKIPS, makes: 'expired' } },
+      ...plain(1),
+      { kind: 'command', of: 'tenant', args: ['setting', 'unset', ...WARMTH_SETTING], makes: null },
+    ],
+    reaches: [LABELS.expired],
+    reasons: ['expired'],
+  },
+  {
     name: 'fork',
     // A session forked under the definition and model of its source carries the two layers of the call it was
     // forked at: its first request reads all that call left.
@@ -679,8 +931,7 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   {
     name: 'model switch',
     // Another model is another receiver: its first request continues nothing, and what the model before left
-    // is neither read nor lost. Once a change of the beginning compacts first (C19 of #2160) and the session is
-    // long enough, a summary request to the model before comes in between.
+    // is neither read nor lost. These rounds are under the share that calls for a compaction first.
     acts: [
       round(LISTING),
       { kind: 'command', args: ['select-model', '--model', OTHER_MODEL], makes: 'first' },
@@ -830,38 +1081,108 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   },
   {
     name: 'reload over a long history',
-    // Today the whole history is written again after the reload. Once a change of the beginning compacts first
-    // (C18 and C20 of #2160) and the share that calls for it is set under what these rounds hold, a summary
-    // request comes in between and reads everything; the request after it writes only what the compaction left.
+    // A change of the beginning compacts first where the call before used the share of its window that calls for
+    // it (C18 and C20 of #2160). A summary request comes in between, under the instructions as they were, and reads
+    // everything; the request after it writes only what the compaction left.
     definition: REVIEWER,
+    ...LONG_HISTORY,
     setup: defined('first', TOOLS, null),
-    acts: [...long(3), ...defined('second', TOOLS, null), RELOAD, ...plain(2)],
+    acts: [...long(LONG_ROUNDS), ...defined('second', TOOLS, null), RELOAD, ...plain(2)],
+    reaches: [SUMMARY_LABEL, LABELS['system-changed']],
+    reasons: ['compaction'],
+  },
+  {
+    name: 'reload over a long history, under the share',
+    // The same walk where the share before a reload is the default of the release, 40 of 100: these rounds are
+    // under it, nothing is compacted first, and the request after the reload writes the whole history again.
+    definition: REVIEWER,
+    trigger: LONG_HISTORY.trigger,
+    setup: defined('first', TOOLS, null),
+    acts: [...long(LONG_ROUNDS), ...defined('second', TOOLS, null), RELOAD, ...plain(2)],
     reaches: [LABELS['system-changed']],
     reasons: ['system-prompt'],
   },
   {
     name: 'three dispatched at once',
     // One step hands work to three sessions under one other definition; each begins a chain of its own. Each is
-    // answered seconds after it came, so the three are in flight together and none reads what another writes:
-    // today the tools and the system of that definition are written three times. Once a request waits for the
-    // first of its kind to be answered (C22 of #2160), the two that waited read them, and they are written once.
+    // answered seconds after it came, so the three are in flight together. A first request waits for the first of
+    // its kind to be answered (C22 of #2160): the two that waited read the tools and the system of that
+    // definition, which are written once. The lab lets them wait longer than an answer takes to begin here.
     setup: defined('first', TOOLS, null),
+    warmFirstMs: TOGETHER_WAIT,
+    shared: 'once',
+    acts: [round({ steps: [TOGETHER.map(delegateOf)] }, ...TOGETHER.map(togetherOf))],
+    reaches: [],
+    reasons: [],
+  },
+  {
+    name: 'three dispatched at once, none waiting',
+    // The same with no wait: none reads what another writes, and the two layers are written three times. It is
+    // the control of the scenario before it: where this one wrote them once too, that one would show nothing.
+    setup: defined('first', TOOLS, null),
+    warmFirstMs: '0',
+    shared: 'each',
     acts: [round({ steps: [TOGETHER.map(delegateOf)] }, ...TOGETHER.map(togetherOf))],
     reaches: [],
     reasons: [],
   },
   {
     name: 'manual compaction',
-    // Today a person cannot ask for a compaction: `/compact` is no command, the input is refused where it is
-    // taken in, and the request after it extends the one before. Once `/compact` is a command (C16 of #2160)
-    // the input is taken, a summary request reads everything, and the request after it is the first after a
-    // compaction: this scenario then stops at the status of its command, and takes its acts from that slice.
+    // A person asks for a compaction while no run goes on (C16 of #2160): a run that only compacts is opened,
+    // its summary request reads everything, and the request of the round after is the first after a compaction.
+    // The model of the tier takes no request that ends with its own reply, as the history of that run does.
+    ...LONG_HISTORY,
     acts: [
-      ...long(3),
-      { kind: 'command', args: ['send-input', '--text', '/compact'], ends: 3, makes: null },
+      ...long(LONG_ROUNDS),
+      { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
       PLAIN,
     ],
-    reaches: [],
+    reaches: [SUMMARY_LABEL],
+    reasons: ['compaction'],
+  },
+  {
+    name: 'model switch over a long history',
+    // A change of the model compacts first as a reload does (C19 of #2160). The summary request goes to the model
+    // before and reads everything that model holds; a summary sent to the model after would read nothing, as each
+    // model has a cache of its own. The first request to the model after writes only what the compaction left.
+    ...LONG_HISTORY,
+    acts: [
+      ...long(LONG_ROUNDS),
+      { kind: 'command', args: ['select-model', '--model', OTHER_MODEL], makes: 'first' },
+      PLAIN,
+      PLAIN,
+    ],
+    reaches: [SUMMARY_LABEL],
+    reasons: [],
+  },
+  {
+    name: 'reload past the lifetime',
+    // Two things before one request: the entry the call before left ran out, and the reload changed the system
+    // prompt. Nothing is read; the tools, which did not change, are lost as expired, the rest for the reason given.
+    definition: REVIEWER,
+    setup: defined('first', TOOLS, null),
+    acts: [
+      ...plain(2),
+      { kind: 'wait', duration: APART, makes: 'expired' },
+      ...defined('second', TOOLS, null),
+      RELOAD,
+      ...plain(2),
+    ],
+    reaches: [LABELS['expired+system-changed']],
+    reasons: [],
+  },
+  {
+    name: 'manual compaction past the lifetime',
+    // A person asks for a compaction after the entries ran out: the summary request reads nothing.
+    ...LONG_HISTORY,
+    acts: [
+      ...long(LONG_ROUNDS),
+      { kind: 'wait', duration: APART, makes: 'expired' },
+      { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
+      PLAIN,
+      PLAIN,
+    ],
+    reaches: [SUMMARY_LABEL, LABELS['expired+rewritten']],
     reasons: [],
   },
   {
@@ -946,24 +1267,139 @@ export function scriptedOf(scenarios: readonly Scenario[]): Scripted {
 }
 
 /** The scenarios of a tier and the model its sessions run on; no model is the default one of the release. */
-type Tier = Readonly<{ scenarios: readonly Scenario[]; model?: string }>
+/** `keepsGoing`: a scenario that cannot be walked is told as one that was not, and the ones after it are walked. */
+type Tier = Readonly<{ scenarios: readonly Scenario[]; model?: string; keepsGoing?: true }>
 
 // The default model of the release is on an engine that places no marks: its upstream caches by itself, and
 // the simulation of that was measured against no upstream. Its tier walks the two scenarios that need no more
 // of the simulation than the longest beginning two requests share.
 const AUTOMATIC = ['extension', 'compaction']
-// With every scenario the short tier ran past four minutes. These two walk to no reason another scenario of
+// With every scenario the short tier ran past four minutes. These walk to no reason another scenario of
 // the short tier does not walk to, and are the slowest of those that do not: the full tier keeps them.
-const FULL_ONLY = ['reload over a long history', 'three dispatched at once']
+const FULL_ONLY = [
+  'reload over a long history',
+  'reload over a long history, under the share',
+  'three dispatched at once',
+  'three dispatched at once, none waiting',
+  'reload past the lifetime',
+  'manual compaction past the lifetime',
+]
+const OPENED = 'space-picture.png'
+const OPEN: Call = {
+  tool: 'Files',
+  arguments: { command: 'open', intent: 'look at a picture', params: { path: OPENED } },
+}
+// One round takes no more than one argument holds, so a history near the input limit is many long rounds: 24 of them
+// are about two thirds of the window, and near four fifths of what a request may carry in.
+const NEAR_ROUNDS = 24
+// A mark reads the entries of about twenty blocks before it: one step of this many calls puts more than that between
+// two requests. Of 1,220 sessions of real work one in twelve holds a step of twenty calls or more.
+const WIDE_CALLS = 24
+const GUIDANCE = scenariosOf(2, 12).find(each => each.name === 'guidance withdrawn')
+const REWRITES = scenariosOf(2, 12).find(each => each.name === 'extension rewrites')
+if (GUIDANCE?.setup === undefined || REWRITES?.setup === undefined)
+  throw new Error('the scenarios the space borrows its setups from are gone')
+const commandsOf = (scenario: Scenario): Command[] =>
+  scenario.acts.filter((act): act is Command => act.kind === 'command')
+
+/** The acts the combinations of the space are made of. */
+const VOCABULARY: Vocabulary = {
+  reviewer: REVIEWER,
+  rounds: {
+    plain: PLAIN,
+    long: { kind: 'round', shape: { steps: [], inputBytes: LONG_INPUT } },
+    listing: { kind: 'round', shape: LISTING },
+    parallel: { kind: 'round', shape: { steps: [[LIST, LIST]] } },
+    chained: { kind: 'round', shape: { steps: [[LIST], [LIST]] } },
+    wide: { kind: 'round', shape: { steps: [Array.from({ length: WIDE_CALLS }, () => LIST)] } },
+    thinking: { ...PLAIN, thinks: true },
+    refused: { ...PLAIN, refused: true },
+    pictured: { ...PLAIN, images: 1 },
+    filed: { ...PLAIN, attach: ['pdf'] },
+    toolPicture: { kind: 'round', shape: { steps: [[OPEN]] }, opens: OPENED },
+  },
+  defined: (mark, tools) => defined(mark, tools, null),
+  tools: TOOLS,
+  reload: makes => ({ ...RELOAD, makes }),
+  select: { kind: 'command', args: ['select-model', '--model', OTHER_MODEL], makes: 'first' },
+  compact: { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
+  wait: (duration, makes) => ({ kind: 'wait', duration, makes }),
+  apart: APART,
+  // The shortest retention measured of a model the release turns on is 20 minutes: the wait that must stay within one is shorter even on an upstream that caches by itself.
+  within: engine => (engine === 'automatic' ? '10s' : '30m'),
+  fork: (agent, event) => round({ steps: [[spawnOf(agent)]] }, { chain: CHILD, event }),
+  together: round({ steps: [TOGETHER.map(delegateOf)] }, ...TOGETHER.map(togetherOf)),
+  goal: { kind: 'goal', examiner: { chain: EXAMINER, event: 'first' } },
+  guidance: {
+    setup: GUIDANCE.setup,
+    enter: commandsOf(GUIDANCE)[0] as Command,
+    leave: commandsOf(GUIDANCE)[1] as Command,
+    destroy: commandsOf(GUIDANCE)[2] as Command,
+  },
+  rewriter: {
+    setup: REWRITES.setup.filter(
+      each =>
+        !defined('first', TOOLS, null).some(own => JSON.stringify(own) === JSON.stringify(each)),
+    ),
+    on: commandsOf(REWRITES)[0] as Command,
+  },
+  longRounds: LONG_ROUNDS,
+  nearRounds: NEAR_ROUNDS,
+  labs: {
+    long: { trigger: LONG_HISTORY.trigger },
+    near: { trigger: '95' },
+    tight: { requestBytes: SMALL_REQUESTS },
+  },
+}
+
+/** The scenarios that together hold every pair of values of the space, for one way the upstream caches. */
+export const spaceScenarios = (engine: 'marks' | 'automatic'): readonly Scenario[] =>
+  pairwise()
+    .filter(each => each.engine === engine)
+    .map(each => builtOf(each, VOCABULARY))
+
+/** How many sessions the sample tier draws: seeds 1 to this. */
+export const SAMPLE_SESSIONS = 40
+/** The scenarios of sessions drawn by the seeds 1 to `count`, on an upstream that caches by marks. */
+export const sampleScenarios = (count: number): readonly Scenario[] =>
+  Array.from({ length: count }, (_, at) => sampledOf(at + 1, sampled(at + 1), VOCABULARY))
+
+const SPACE_PARTS = [1, 2, 3, 4] as const
 const TIERS: Readonly<Record<string, Tier>> = {
   short: {
     scenarios: scenariosOf(2, 12).filter(scenario => !FULL_ONLY.includes(scenario.name)),
     model: MODEL,
   },
   full: { scenarios: scenariosOf(8, 24), model: MODEL },
+  // The waits within one round alone: what a change to the keep-alive is tried on.
+  warmth: {
+    scenarios: scenariosOf(2, 12).filter(scenario => scenario.name.startsWith(HELD_NAME)),
+    model: MODEL,
+  },
   automatic: {
     scenarios: scenariosOf(2, 12).filter(scenario => AUTOMATIC.includes(scenario.name)),
   },
+  // Every pair of values of what a session context is made of, once at least; `pilot` walks one in eight of them.
+  space: { scenarios: spaceScenarios('marks'), model: MODEL, keepsGoing: true },
+  // The same in four parts, each a run of its own: a run that ends badly then loses a quarter of them, not all.
+  ...Object.fromEntries(
+    SPACE_PARTS.map((part): [string, Tier] => [
+      `space-${String(part)}`,
+      {
+        scenarios: spaceScenarios('marks').filter((_, at) => at % SPACE_PARTS.length === part - 1),
+        model: MODEL,
+        keepsGoing: true,
+      },
+    ]),
+  ),
+  'space-automatic': { scenarios: spaceScenarios('automatic'), keepsGoing: true },
+  pilot: {
+    scenarios: spaceScenarios('marks').filter((_, at) => at % 8 === 0),
+    model: MODEL,
+    keepsGoing: true,
+  },
+  // Sessions drawn by a seed, where more than one thing happens: the sample the statistics of the suite are taken over.
+  sample: { scenarios: sampleScenarios(SAMPLE_SESSIONS), model: MODEL, keepsGoing: true },
 }
 
 function tierOf(name: string): Tier {
@@ -1028,23 +1464,31 @@ async function accountsOf(
   session: string,
   sent: readonly (Sent | null)[],
   waitMs: number,
-): Promise<readonly UsageRecord[]> {
+  kept = 0,
+): Promise<Readonly<{ accounts: readonly UsageRecord[]; kept: readonly UsageRecord[] }>> {
   const deadline = performance.now() + waitMs
   for (;;) {
-    const accounts = await client.usage(session)
+    const all = await client.usage(session)
+    const accounts = all.filter(account => account.keepAlive !== true)
+    const warm = all.filter(account => account.keepAlive === true)
+    // A keep-alive is waited for as a request is: until the product has given the account of what it read.
     const settled =
       accounts.length >= sent.length &&
+      warm.length >= kept &&
+      warm.every(account => account.cache !== null) &&
       accounts.every((account, at) => sent[at] === null || account.cache !== null)
-    if (settled || performance.now() > deadline) return accounts
+    if (settled || performance.now() > deadline) return { accounts, kept: warm }
     await new Promise(done => setTimeout(done, ACCOUNTS_POLL_MS))
   }
 }
 
-const SETTLE_MS = 120_000
+// How long a walk waits for a goal to settle or a dispatched session to end. It is the bound past which a walk
+// gives up, so it is wide: a session of long rounds takes minutes to examine on a machine that runs other things.
+const SETTLE_MS = 600_000
 const terminals = (history: string): number => digestsOf(history).kinds['run.terminal'] ?? 0
 
 type Walk = Readonly<{
-  lab: Pick<Lab, 'skip' | 'steps'>
+  lab: Pick<Lab, 'skip' | 'steps' | 'workspace'>
   client: Pick<
     Client,
     'omne' | 'enter' | 'open' | 'send' | 'answered' | 'usage' | 'history' | 'children' | 'call'
@@ -1061,13 +1505,19 @@ type Walk = Readonly<{
   files: Readonly<{
     write(file: string, data: string | Uint8Array): void
     exists(file: string): boolean
+    /** Takes everything out of a directory but the names laid out there. */
+    reset(directory: string, laidOut: readonly string[]): void
   }>
   accountsMs: number
   settleMs: number
 }>
 
-/** Waits until every dispatched session ended a run and the report of each woke the dispatching one to one more. */
-async function settled(walk: Walk, session: string, runs: number): Promise<readonly string[]> {
+/** Waits until every dispatched session ended a run and the dispatching one took the report of each. */
+async function settled(
+  walk: Walk,
+  session: string,
+  dispatched: number,
+): Promise<readonly string[]> {
   const { client } = walk
   const deadline = performance.now() + walk.settleMs
   for (;;) {
@@ -1075,25 +1525,36 @@ async function settled(walk: Walk, session: string, runs: number): Promise<reado
     const ended = await Promise.all(
       children.map(async child => terminals(await client.history(child, true)) > 0),
     )
-    const woken = terminals(await client.history(session)) >= runs
-    if ((ended.every(Boolean) && woken) || performance.now() > deadline) return children
+    const took = reportsTaken(await client.history(session), dispatched)
+    if ((ended.every(Boolean) && took) || performance.now() > deadline) return children
     await new Promise(done => setTimeout(done, ACCOUNTS_POLL_MS))
   }
 }
 
-/** Waits until the goal of a session settled, the session that examined it ended its run, and the session itself ended `runs`; gives the examining session. */
-async function goalSettled(walk: Walk, session: string, runs: number): Promise<string | undefined> {
+/**
+ * Waits until the session that examines for the goal of a session has ended its run and that session has ended
+ * `runs`; gives the examining session, and where the wait ran out, what it was still waiting for. What the goal
+ * itself comes to is not waited for: an examination ends when the examiner hands in, and the goal goes on from
+ * there by itself. Its standing is told where the wait ran out, as what the walk saw.
+ */
+async function examinerEnded(
+  walk: Walk,
+  session: string,
+  runs: number,
+): Promise<Readonly<{ session: string | undefined; why?: string }>> {
   const { client } = walk
   const deadline = performance.now() + walk.settleMs
   for (;;) {
     const goal = goalOf(await client.call('goal/v1/read-goal', { session }))
-    const done =
-      goal.settled &&
-      goal.examiner !== undefined &&
-      terminals(await client.history(goal.examiner, true)) > 0 &&
-      terminals(await client.history(session)) >= runs
-    if (done) return goal.examiner
-    if (performance.now() > deadline) return goal.settled ? goal.examiner : undefined
+    const ended =
+      goal.examiner === undefined ? 0 : terminals(await client.history(goal.examiner, true))
+    const ran = terminals(await client.history(session))
+    if (goal.examiner !== undefined && ended > 0 && ran >= runs) return { session: goal.examiner }
+    if (performance.now() > deadline)
+      return {
+        session: undefined,
+        why: `the goal is ${goal.status} with ${goal.examiner === undefined ? 'no examiner' : `an examiner that ended ${String(ended)} runs`}, and the session ended ${String(ran)} of ${String(runs)}`,
+      }
     await new Promise(wait => setTimeout(wait, ACCOUNTS_POLL_MS))
   }
 }
@@ -1107,19 +1568,35 @@ async function chainOf(
     sent: readonly (Sent | null)[]
     continues: number | null
     events: Readonly<Record<number, Event>>
+    refusals?: readonly number[]
+    waits?: readonly number[]
+    together?: true
+    kept?: ReturnType<Seen['kept']>
+    /** Where the session of this chain is not there: what the walk was still waiting for when it gave up. */
+    why?: string
   }>,
 ): Promise<ChainRun> {
   const { name, sent, continues, events } = given
-  const accounts =
+  const waits = given.waits === undefined || given.waits.length === 0 ? {} : { waits: given.waits }
+  const warm = given.kept ?? []
+  const read =
     given.session === undefined
-      ? []
-      : await accountsOf(walk.client, given.session, sent, walk.accountsMs)
+      ? { accounts: [], kept: [] }
+      : await accountsOf(walk.client, given.session, sent, walk.accountsMs, warm.length)
+  const { accounts } = read
+  // A keep-alive the gateway saw and the product gave no account of stays, with none: its gate then says so.
+  const kept = warm.flatMap((each, at): Kept[] => {
+    const account = read.kept[at]
+    return account === undefined ? [] : [{ ...each, account }]
+  })
   const at = name === MAIN ? '' : `${name}: `
   const requests: Request[] = []
   let fault =
     sent.length === accounts.length
       ? undefined
-      : `${at}${String(sent.length)} requests, ${String(accounts.length)} accounts`
+      : given.session === undefined
+        ? `${at}${String(sent.length)} requests, and no session to read their accounts from: the wait of ${String(walk.settleMs / 1000)} s for it ran out, ${given.why ?? 'with no reason given'}`
+        : `${at}${String(sent.length)} requests, ${String(accounts.length)} accounts`
   sent.forEach((each, index) => {
     const account = accounts[index]
     if (account === undefined) return
@@ -1127,7 +1604,27 @@ async function chainOf(
     else if (account.cache !== null)
       fault ??= `${at}request ${String(index + 1)} was refused by the upstream and has a measured account`
   })
-  return { name, requests, continues, events, ...(fault === undefined ? {} : { mismatch: fault }) }
+  // Of those dispatched together the one that went first is not known beforehand: a first request that read
+  // something is one whose beginning another wrote.
+  const warmed = given.together === true && (requests[0]?.account.cache?.read ?? 0) > 0
+  return {
+    name,
+    requests,
+    continues,
+    events: warmed ? { ...events, 0: 'warm' } : events,
+    ...(given.refusals === undefined || given.refusals.length === 0
+      ? {}
+      : { refusals: given.refusals }),
+    ...(given.together === true ? { together: true } : {}),
+    ...waits,
+    ...(warm.length === 0 && read.kept.length === 0 ? {} : { kept }),
+    ...(warm.length === read.kept.length
+      ? {}
+      : {
+          mismatch: `${at}${String(warm.length)} keep-alives at the gateway, ${String(read.kept.length)} in the accounts`,
+        }),
+    ...(fault === undefined ? {} : { mismatch: fault }),
+  }
 }
 
 /** What a scenario holds while it is walked: its session once it is opened, and what its commands kept. */
@@ -1154,7 +1651,7 @@ async function commanded(walk: Walk, act: Command, doing: Doing): Promise<void> 
   if (ran.status !== ends)
     throw new Error(
       ends === 0
-        ? `${what}: ${ran.stderr.trim()}`
+        ? `${what}: ${ran.stderr.trim() || ran.stdout.trim().slice(0, 300)}`
         : `${what} ended with ${String(ran.status)}, not with ${String(ends)}${ran.status === 0 ? '' : `: ${ran.stderr.trim()}`}`,
     )
   if (act.keeps === undefined) return
@@ -1172,6 +1669,16 @@ function pictured(walk: Walk, count: number, doing: Doing): readonly string[] {
     doing.images += 1
     const file = join(walk.directory, `image-${String(doing.images)}.png`)
     walk.files.write(file, noisePng(IMAGE_BYTES, doing.images))
+    return file
+  })
+}
+
+/** The other files of a round: each a file of its own, none of a scenario with the bytes of another. */
+function filed(walk: Walk, kinds: readonly 'pdf'[], doing: Doing): readonly string[] {
+  return kinds.map(kind => {
+    doing.images += 1
+    const file = join(walk.directory, `attached-${String(doing.images)}.${kind}`)
+    walk.files.write(file, onePagePdf(doing.images))
     return file
   })
 }
@@ -1198,11 +1705,13 @@ async function sessionsOf(
 }
 
 type Dispatched = Readonly<{ child: Child; round: number }>
-type Examined = Readonly<{ child: Child; session: string | undefined }>
+type Examined = Readonly<{ child: Child; session: string | undefined; why?: string }>
 /** What the acts of a scenario left: its rounds, what each request of its own chain is, and the sessions it brought about. */
 type Acted = Readonly<{
   rounds: number
   events: Readonly<Record<number, Event>>
+  refusals: readonly number[]
+  waits: readonly number[]
   dispatched: readonly Dispatched[]
   examined: readonly Examined[]
 }>
@@ -1214,13 +1723,27 @@ function seenSince(walk: Walk, opened: number) {
   const chainAt = (line: StepLine): string =>
     line.step === null ? MAIN : (script.chains[line.step] ?? MAIN)
   const lines = (): readonly StepLine[] => lab.steps().slice(opened)
-  const by = (chain: string): readonly StepLine[] => lines().filter(line => chainAt(line) === chain)
+  // A request that asks for one token of output is a keep-alive: no request of a session asks for so little.
+  const isKept = (line: StepLine): boolean => line.maxTokens === 1
+  const every = (chain: string): readonly StepLine[] =>
+    lines().filter(line => chainAt(line) === chain)
+  const by = (chain: string): readonly StepLine[] => every(chain).filter(line => !isKept(line))
   return {
     lines,
     /** Those the upstream answered: a refused one has no shape on the wire. */
     answered: (chain: string): readonly StepLine[] =>
       by(chain).filter(line => line.wire !== undefined),
     sent: (chain: string): readonly (Sent | null)[] => by(chain).map(line => line.wire ?? null),
+    /** The keep-alives of a chain, each after the answered request of it counted from 0. */
+    kept: (chain: string): readonly Readonly<{ sent: Sent; after: number }>[] => {
+      let answered = 0
+      return every(chain).flatMap(line => {
+        if (line.wire === undefined) return []
+        if (isKept(line)) return [{ sent: line.wire, after: answered - 1 }]
+        answered += 1
+        return []
+      })
+    },
   }
 }
 type Seen = ReturnType<typeof seenSince>
@@ -1230,7 +1753,47 @@ async function goalSet(walk: Walk, session: string, act: GoalAct, runs: number):
   const operation = `cache-${walk.scenario.name}`
   const proposal = { kind: 'set', draft: GOAL }
   await walk.client.call('goal/v1/write-goal', { session, operation, proposal, words: null })
-  return { child: act.examiner, session: await goalSettled(walk, session, runs) }
+  return { child: act.examiner, ...(await examinerEnded(walk, session, runs)) }
+}
+
+const HOLD_POLL_MS = 100
+// How long a round that is to make no keep-alive is left held: long enough for one sent by mistake to reach the gateway.
+const HOLD_QUIET_MS = 3000
+// The held tool gives up after a minute: a keep-alive that has not come by then never comes in time.
+const KEPT_WAIT_MS = 45_000
+
+async function reached(what: string, holds: () => boolean, waitMs: number): Promise<void> {
+  const deadline = performance.now() + waitMs
+  while (!holds()) {
+    if (performance.now() > deadline) throw new Error(`${what}: the wait for it ran out`)
+    await new Promise(done => setTimeout(done, HOLD_POLL_MS))
+  }
+}
+
+/** Lets time pass while the tool of a round holds it, a part at a time, then lets the tool go. After the first part a keep-alive is waited for where the scenario is there to make one. */
+async function heldThrough(
+  walk: Walk,
+  held: NonNullable<Round['held']>,
+  seen: Seen,
+  asked: number,
+): Promise<void> {
+  await reached(
+    'the request that calls the held tool',
+    () => seen.answered(MAIN).length > asked,
+    ROUND_MS,
+  )
+  const before = seen.kept(MAIN).length
+  const [first, ...rest] = held.skips
+  if (first !== undefined) await walk.lab.skip(first)
+  if ((walk.scenario.keeps ?? 0) > 0)
+    await reached(
+      'the keep-alive of the held round',
+      () => seen.kept(MAIN).length > before,
+      KEPT_WAIT_MS,
+    )
+  else await new Promise(done => setTimeout(done, HOLD_QUIET_MS))
+  for (const part of rest) await walk.lab.skip(part)
+  walk.files.write(join(walk.lab.workspace.directory, RELEASED), '')
 }
 
 /** Sends the input of one round and waits for its answer; gives the sessions the round dispatches. */
@@ -1240,9 +1803,17 @@ async function rounded(
   act: Round,
   number: number,
   doing: Doing,
+  seen: Seen,
 ): Promise<readonly Dispatched[]> {
-  const attached = pictured(walk, act.images ?? 0, doing)
+  const attached = [
+    ...pictured(walk, act.images ?? 0, doing),
+    ...filed(walk, act.attach ?? [], doing),
+  ]
+  if (act.opens !== undefined)
+    walk.files.write(join(walk.lab.workspace.directory, act.opens), noisePng(IMAGE_BYTES, 1))
+  const asked = seen.answered(MAIN).length
   const input = await walk.client.send(session, inputOf(number, act.shape), attached)
+  if (act.held !== undefined) await heldThrough(walk, act.held, seen, asked)
   await walk.client.answered(session, input, ROUND_MS)
   return (act.children ?? []).map(child => ({ child, round: number }))
 }
@@ -1250,6 +1821,8 @@ async function rounded(
 /** Does the acts of a scenario in its session, in their order. */
 async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Promise<Acted> {
   const events: Record<number, Event> = {}
+  const refusals: number[] = []
+  const waits: number[] = []
   const dispatched: Dispatched[] = []
   const examined: Examined[] = []
   let rounds = 0
@@ -1259,12 +1832,19 @@ async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Pro
     if (act.kind === 'command') await commanded(walk, act, doing)
     if (act.kind === 'goal')
       examined.push(await goalSet(walk, session, act, rounds + examined.length + 1))
-    if ('makes' in act && act.makes != null) events[seen.answered(MAIN).length] = act.makes
+    if ('makes' in act && act.makes != null) {
+      const at = seen.answered(MAIN).length
+      events[at] = bothOf(events[at], act.makes)
+    }
+    if (act.kind === 'command' && act.waits === true) waits.push(seen.answered(MAIN).length)
+    if (act.kind === 'round' && act.refused === true) refusals.push(seen.answered(MAIN).length)
     if (act.kind !== 'round') continue
+    // The request after the held tool is the second of the round.
+    if (act.held?.makes !== undefined) events[seen.answered(MAIN).length + 1] = act.held.makes
     rounds += 1
-    dispatched.push(...(await rounded(walk, session, act, walk.roundsBefore + rounds, doing)))
+    dispatched.push(...(await rounded(walk, session, act, walk.roundsBefore + rounds, doing, seen)))
   }
-  return { rounds, events, dispatched, examined }
+  return { rounds, events, refusals, waits, dispatched, examined }
 }
 
 /** Refuses a walk in which what the scenario is there for did not happen, or a request found no step of the script. */
@@ -1296,6 +1876,9 @@ async function chainsOf(
     sent: seen.sent(MAIN),
     continues: null,
     events: done.events,
+    refusals: done.refusals,
+    waits: done.waits,
+    kept: seen.kept(MAIN),
   })
   const sessions = await sessionsOf(
     walk,
@@ -1314,17 +1897,19 @@ async function chainsOf(
         sent: seen.sent(child.chain),
         continues: child.event === 'first' ? null : from,
         events: { 0: child.event },
+        ...(child.together === true ? { together: true } : {}),
       })
     }),
   )
   const examiners = await Promise.all(
-    done.examined.map(({ child, session: examiner }) =>
+    done.examined.map(({ child, session: examiner, why }) =>
       chainOf(walk, {
         name: child.chain,
         session: examiner,
         sent: seen.sent(child.chain),
         continues: null,
         events: { 0: child.event, ...child.later },
+        ...(why === undefined ? {} : { why }),
       }),
     ),
   )
@@ -1336,6 +1921,9 @@ export async function runScenario(
   walk: Walk,
 ): Promise<Readonly<{ run: ScenarioRun; history: string }>> {
   const { lab, client, scenario } = walk
+  // The scenarios of a lab share its workspace: each starts from what the lab was laid out with, not from what
+  // the one before it left. A session that writes a file anew would be refused by a leftover of the same name.
+  walk.files.reset(lab.workspace.directory, lab.workspace.laidOut)
   await lab.skip(APART)
   await client.enter()
   const doing: Doing = { session: undefined, kept: {}, images: 0 }
@@ -1346,12 +1934,18 @@ export async function runScenario(
   doing.session = session
   const seen = seenSince(walk, lab.steps().length)
   const done = await acted(walk, session, doing, seen)
-  const runs = done.rounds + done.dispatched.length
-  const children = done.dispatched.length === 0 ? [] : await settled(walk, session, runs)
+  const children =
+    done.dispatched.length === 0 ? [] : await settled(walk, session, done.dispatched.length)
   walkedThrough(walk, seen)
   const chains = await chainsOf(walk, session, done, children, seen)
   return {
-    run: { name: scenario.name, chains, reaches: scenario.reaches },
+    run: {
+      name: scenario.name,
+      chains,
+      reaches: scenario.reaches,
+      ...(scenario.shared === undefined ? {} : { shared: scenario.shared }),
+      ...(scenario.keeps === undefined ? {} : { keeps: scenario.keeps }),
+    },
     history: await client.history(session),
   }
 }
@@ -1359,23 +1953,70 @@ export async function runScenario(
 const roundsOf = (scenario: Scenario): readonly RoundShape[] =>
   scenario.acts.flatMap(act => (act.kind === 'round' ? [act.shape] : []))
 
-const FILES: Walk['files'] = {
+export const WORKSPACE_FILES: Walk['files'] = {
   write: (file, data) => {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, data)
   },
   exists: existsSync,
+  reset: (directory, laidOut) => {
+    for (const entry of readdirSync(directory))
+      if (!laidOut.includes(entry)) rmSync(join(directory, entry), { recursive: true, force: true })
+  },
 }
 
+type LabOf = Readonly<{
+  requestBytes: string | undefined
+  reloadShare?: string
+  trigger?: string
+  warmFirstMs?: string
+  scenarios: readonly Scenario[]
+}>
+
 /** The scenarios that run in one lab: those that ask the same of it, in the order of the tier. */
-export function labsOf(
-  scenarios: readonly Scenario[],
-): readonly Readonly<{ requestBytes: string | undefined; scenarios: readonly Scenario[] }>[] {
-  const labs = new Map<string | undefined, Scenario[]>()
-  for (const scenario of scenarios)
-    labs.set(scenario.requestBytes, [...(labs.get(scenario.requestBytes) ?? []), scenario])
-  return [...labs].map(([requestBytes, held]) => ({ requestBytes, scenarios: held }))
+export function labsOf(scenarios: readonly Scenario[]): readonly LabOf[] {
+  const labs = new Map<string, { -readonly [K in keyof LabOf]: LabOf[K] }>()
+  for (const scenario of scenarios) {
+    const { requestBytes, reloadShare, trigger, warmFirstMs } = scenario
+    const key = JSON.stringify([
+      requestBytes ?? null,
+      reloadShare ?? null,
+      trigger ?? null,
+      warmFirstMs ?? null,
+    ])
+    const held = labs.get(key)
+    if (held === undefined)
+      labs.set(key, {
+        requestBytes,
+        ...(reloadShare === undefined ? {} : { reloadShare }),
+        ...(trigger === undefined ? {} : { trigger }),
+        ...(warmFirstMs === undefined ? {} : { warmFirstMs }),
+        scenarios: [scenario],
+      })
+    else held.scenarios = [...held.scenarios, scenario]
+  }
+  return [...labs.values()]
 }
+
+/** A scenario that could not be walked, told as one whose two books do not agree, with why. */
+const unwalked =
+  (scenario: Scenario) =>
+  (failure: unknown): Awaited<ReturnType<typeof runScenario>> => ({
+    run: {
+      name: scenario.name,
+      chains: [
+        {
+          name: MAIN,
+          requests: [],
+          continues: null,
+          events: {},
+          mismatch: `it was not walked: ${String(failure instanceof Error ? failure.message : failure).slice(0, 300)}`,
+        },
+      ],
+      reaches: scenario.reaches,
+    },
+    history: '',
+  })
 
 async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Promise<CacheRun> {
   const { scenarios, model } = tier
@@ -1394,15 +2035,17 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
       root: place.root,
       directory,
       script: { ...script, cache: true },
-      compactionTrigger: TRIGGER,
+      compactionTrigger: held.trigger ?? TRIGGER,
       ...(model === undefined ? {} : { examinerModel: model }),
       ...(held.requestBytes === undefined ? {} : { requestBytes: held.requestBytes }),
+      ...(held.reloadShare === undefined ? {} : { reloadShare: held.reloadShare }),
+      ...(held.warmFirstMs === undefined ? {} : { warmFirstMs: held.warmFirstMs }),
     })
     try {
       const client = clientOf({ root: place.root, directory, server: lab.server })
       for (const scenario of held.scenarios) {
         const at = scenarios.indexOf(scenario)
-        const { run, history } = await runScenario({
+        const walked = runScenario({
           lab,
           client,
           scenario,
@@ -1410,10 +2053,13 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
           script: { places, chains },
           model,
           directory: join(directory, `scene-${String(at).padStart(2, '0')}`),
-          files: FILES,
+          files: WORKSPACE_FILES,
           accountsMs: ACCOUNTS_MS,
           settleMs: SETTLE_MS,
         })
+        const settled =
+          tier.keepsGoing === true ? await walked.catch(unwalked(scenario)) : await walked
+        const { run, history } = settled
         runs.push(run)
         const read = digestsOf(history)
         digests.push(...read.digests)
@@ -1473,7 +2119,7 @@ export const CACHE: Suite = {
     `The model of the tiers short and full is ${MODEL} on the Messages engine, whose requests carry cache marks. The tier automatic runs on the default model of the release, whose upstream caches by itself: what such an upstream reads was measured against none, so that tier gates only what was lost for no reason given and whether each request began with the one it continues.`,
     `A token is four bytes of a block of the request. The product tells the model where it runs, so the lab of this suite runs in a directory whose path is ${String(PLACE_LENGTH)} bytes wherever the checkout lies, and the counts do not move with it. They were not compared between kinds of machine.`,
     `The relative cost is the tokens of every request priced over an input token that is not cached (read ${String(PRICES.read)}, written ${String(PRICES.written)}; ${PRICES.from}). It gates nothing.`,
-    'A compaction is due at a fifth of the window of the model, and each scenario begins two hours after the one before, past the lifetime of every entry.',
+    'A compaction is due at a fifth of the window of the model, and each scenario begins two hours after the one before, past the lifetime of every entry. The scenarios with a long history run in labs of their own, where a compaction is due at three fifths of the window: the default compaction keeps 16 of 100 of the window, and a shorter history leaves it nothing to summarize. In one of those labs a compaction comes before a reload from a tenth of the window; in the other from the default of the release, two fifths, which the history does not reach.',
     `The scenario that leaves an image out runs in a lab of its own, where a model request may be ${SMALL_REQUESTS} bytes at most: under the limit of the release no short run reaches it.`,
   ],
   plan: name => ({
@@ -1486,6 +2132,11 @@ export const CACHE: Suite = {
           name: scenario.name,
           ...(scenario.definition === undefined ? {} : { definition: scenario.definition }),
           ...(scenario.requestBytes === undefined ? {} : { requestBytes: scenario.requestBytes }),
+          ...(scenario.reloadShare === undefined ? {} : { reloadShare: scenario.reloadShare }),
+          ...(scenario.trigger === undefined ? {} : { trigger: scenario.trigger }),
+          ...(scenario.warmFirstMs === undefined ? {} : { warmFirstMs: scenario.warmFirstMs }),
+          ...(scenario.shared === undefined ? {} : { shared: scenario.shared }),
+          ...(scenario.keeps === undefined ? {} : { keeps: scenario.keeps }),
           ...(scenario.setup === undefined ? {} : { setup: scenario.setup.map(described) }),
           ...(scenario.leaves === undefined ? {} : { leaves: scenario.leaves }),
           acts: scenario.acts.map(described),

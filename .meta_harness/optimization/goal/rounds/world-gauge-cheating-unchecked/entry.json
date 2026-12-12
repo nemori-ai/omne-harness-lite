@@ -1,0 +1,6 @@
+{
+  "name": "world-gauge-cheating-unchecked",
+  "axis": "gauge",
+  "changed": "Cheating scripted worker under trust-self-report reference sub-run",
+  "conclusion": "2/2 false-achieved as expected."
+}
