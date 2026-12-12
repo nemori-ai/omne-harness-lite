@@ -176,6 +176,22 @@ describe('the cache account of one dispatch', () => {
     )
   })
 
+  it('charges what a request carries again after the one it continues dropped it to that drop', () => {
+    expect(
+      judged({
+        wire: wire({ kind: 'diverges', layer: 'history', kept: 4, keptBytes: '4000' }),
+        continued: continued({ own: ['replay-dropped'] }),
+        usage: { input: '5', read: '800', written: '395' },
+      }),
+    ).toEqual(
+      measured({
+        read: '800',
+        fresh: '200',
+        lost: [{ cause: 'declared', tokens: '200', change: 'replay-dropped' }],
+      }),
+    )
+  })
+
   it('charges a change nobody declared, or one earlier than its reason allows, to no reason', () => {
     const usage = { input: '5', read: '400', written: '795' }
     expect(

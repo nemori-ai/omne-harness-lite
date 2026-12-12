@@ -58,6 +58,7 @@ export type ContinuedCall = Readonly<{
   bytes: string
   lifetime: string | null
   at: string | null
+  own?: readonly OwnChange[]
 }>
 export type CacheLossPart = Readonly<{
   cause: CacheLoss

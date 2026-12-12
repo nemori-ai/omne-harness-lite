@@ -230,23 +230,27 @@ function placedOf(
     return isSummary(before) && before.sent.marked === 0 ? leftBy(index - 1) : before.sent
   }
   // The upstream refused a reasoning state: the resend is the same round without one block, and the request after
-  // it carries the state again. That one begins once more with what the request before the refusal left, which
-  // the upstream still holds and which is the longer of the two.
+  // it carries the state again. That one reads what the request before the refusal left, which the upstream still
+  // holds, and no more: where the resend left more, it differs midway from the one it continues.
   const refused = chain.refusals?.[0] ?? -1
   const beforeRefusal = refused > 0 ? (requests[refused - 1]?.sent ?? null) : null
-  const carriedAgain = (index: number, from: Sent | null): Sent | null =>
-    beforeRefusal !== null && index === refused + 2 && (from?.marked ?? 0) < beforeRefusal.marked
-      ? beforeRefusal
-      : from
+  const carriedAgain = (index: number, from: Sent | null): Readonly<{ from: Sent | null; spliced: boolean }> =>
+    beforeRefusal === null || index !== refused + 2
+      ? { from, spliced: false }
+      : (from?.marked ?? 0) <= beforeRefusal.marked
+        ? { from: beforeRefusal, spliced: false }
+        : { from, spliced: true }
   return requests.map((request, index) => {
     const before = requests[index - 1]
-    const from = carriedAgain(index, leftBy(index - 1))
+    const { from, spliced } = carriedAgain(index, leftBy(index - 1))
     const told: Event =
       from === null
         ? 'first'
         : before !== undefined && isSummary(before) && !isSummary(request)
           ? 'rewritten'
-          : 'extends'
+          : spliced
+            ? 'spliced'
+            : 'extends'
     // The first request after a compaction whose entries ran out before it: both hold.
     const event =
       made[index] === 'expired' && told === 'rewritten'

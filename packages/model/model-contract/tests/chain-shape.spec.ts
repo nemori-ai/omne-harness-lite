@@ -150,8 +150,26 @@ describe('what a fixed request says of the call it continues', () => {
       { ...CHAIN, basis: { ...KNOWN, continued: { ...CONTINUED, at: '' } } },
       'chain/basis/continued',
     ],
+    [
+      'a continued call that tells a change of its own nobody declared',
+      { ...CHAIN, basis: { ...KNOWN, continued: { ...CONTINUED, own: ['rewritten'] } } },
+      'chain/basis/continued/own',
+    ],
+    [
+      'a continued call whose changes of its own are no list',
+      { ...CHAIN, basis: { ...KNOWN, continued: { ...CONTINUED, own: 'replay-dropped' } } },
+      'chain/basis/continued/own',
+    ],
   ])('refuses %s', (_case, chain, field) => {
     expect(judged(chain)).toMatchObject({ failure: { field: `/${field}` } })
+  })
+
+  it('carries what the continued call changed of its own history', () => {
+    const dropped = {
+      ...CHAIN,
+      basis: { ...KNOWN, continued: { ...CONTINUED, own: ['media-omitted', 'replay-dropped'] } },
+    }
+    expect(chainOf(dropped)).toEqual(dropped)
   })
 
   it('carries sixteen marks, the most a record may', () => {
