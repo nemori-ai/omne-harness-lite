@@ -457,7 +457,7 @@ live 调用的固定请求与判定题、直连的握手与旁路、事件与命
 
 | 发行路由 | low | medium | high | xhigh | 依据 |
 | --- | --- | --- | --- | --- | --- |
-| OpenAI 的 Responses 路由，GPT-5.6 Terra、Luna；GPT-6 Astra、Sol、Luna；GPT-6.1 Sol、Terra；GPT-6.2 Astra、Sol | low | medium | high | xhigh | [型号与原生档位](https://developers.openai.com/api/docs/models)、家族记录的 Responses 参数探针 |
+| OpenAI 的 Responses 路由，GPT-5.6 Terra、Luna；GPT-6 Sol、Luna；GPT-6.1 Sol、Terra；GPT-6.2 Astra、Sol；GPT-6.3 Astra（OpenRouter 与直连） | low | medium | high | xhigh | [型号与原生档位](https://developers.openai.com/api/docs/models)、家族记录的 Responses 参数探针 |
 | 早期 OpenAI Chat 路由，GPT-5.6 Sol 及其 Pro、5.6 Terra Pro、5.6 Luna Pro、6 Astra Pro、6 Sol Pro、6 Luna Pro | low | medium | high | 禁用 | 沿用这些网关记录已有的三档，缺少该 Chat 路由独立的 xhigh 探针 |
 | Claude Fable 5.1、5.2，Opus 5、5.5，Sonnet 5、5.5，Haiku 5.5 | low | medium | high | xhigh | [Messages 的分型号档位](https://platform.claude.com/docs/en/build-with-claude/effort)、家族记录的 Messages 参数探针 |
 | Kimi K3、K3.1 Pro | low | high | max | 禁用 | [K3 原生三档](https://huggingface.co/moonshotai/Kimi-K3#6-model-usage)、[K3.1 Pro 原生三档](https://huggingface.co/moonshotai/Kimi-K3.1-Pro#5-model-usage) |

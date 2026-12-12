@@ -192,7 +192,7 @@ export async function readOne(
 export async function gatherMedia(
   input: Readonly<{
     request: LlmModelRequest
-    binding: Pick<PiChatBinding, 'mediaLimits' | 'adoption'>
+    binding: Pick<PiChatBinding, 'mediaLimits' | 'adoption' | 'byReference'>
     read: PiMediaReader | undefined
     signal: AbortSignal
   }>,
@@ -201,6 +201,7 @@ export async function gatherMedia(
   const media = new Map<string, PiMaterializedMedia>()
   for (const place of mediaPlaces(request)) {
     const { path, reference } = place
+    if (binding.byReference?.(reference) === true) continue
     const accepted = binding.mediaLimits(reference)
     if (accepted === null)
       return { failure: { kind: 'unsupported', field: path, adapter: binding.adoption } }

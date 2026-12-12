@@ -414,10 +414,13 @@ describe('the models OpenAI serves itself', () => {
     for (const record of DIRECT) if ('engine' in record) expect(record.serving).toBeNull()
   })
 
-  it('gives gpt-6.3-astra the wire, the prefix binding and the parameters of its gateway record, its facts measured at OpenAI on 2026-12-12', () => {
+  it('gives gpt-6.3-astra the wire of its gateway record and video read through the client, the prefix binding and the parameters, its facts measured at OpenAI on 2026-12-12', () => {
     const astra = directRecord('gpt-6.3-astra')
     const gateway = RESPONSES_RECORDS.find(record => record.name === 'openai/gpt-6.3-astra')
-    expect(astra.wire).toEqual(gateway?.wire)
+    expect(astra.wire).toEqual({ ...gateway?.wire, video: { read: 'client' } })
+    expect(gateway?.wire.video).toBeUndefined()
+    expect(astra.profile.input).toEqual(['text', 'image', 'voice', 'video'])
+    expect(astra.profile.evidence).toContain('input_video_reference')
     expect(astra.parameters).toEqual(gateway?.parameters)
     expect(astra.replay.binding).toBe('prefix')
     const evidence = 'packages/model/pi-ai-openai/tests/fixtures/records/gpt-6.3-astra/1/stream.sse'

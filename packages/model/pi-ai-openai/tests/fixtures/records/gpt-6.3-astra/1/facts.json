@@ -8,32 +8,7 @@
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": "{\""
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "city"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "\":\""
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "Os"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "lo"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "\"}"
+    "delta": "{\"command\":\"metadata\",\"params\":{\"video\":{\"storage\":\"tests\",\"key\":\"four-colours\",\"mediaType\":\"video/mp4\",\"bytes\":\"20480\",\"digest\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}}}"
   },
   {
     "kind": "block-seal",
@@ -45,16 +20,67 @@
         "toHuman": true,
         "toModel": true
       },
-      "callId": "call_69b9719814054bea8ac8598f7019b1ff",
-      "name": "get_weather",
+      "callId": "call_769a0e4213c54dd4887abafb3065585d",
+      "name": "Video",
       "arguments": {
         "kind": "object",
         "entries": [
           {
-            "key": "city",
+            "key": "command",
             "value": {
               "kind": "string",
-              "value": "Oslo"
+              "value": "metadata"
+            }
+          },
+          {
+            "key": "params",
+            "value": {
+              "kind": "object",
+              "entries": [
+                {
+                  "key": "video",
+                  "value": {
+                    "kind": "object",
+                    "entries": [
+                      {
+                        "key": "storage",
+                        "value": {
+                          "kind": "string",
+                          "value": "tests"
+                        }
+                      },
+                      {
+                        "key": "key",
+                        "value": {
+                          "kind": "string",
+                          "value": "four-colours"
+                        }
+                      },
+                      {
+                        "key": "mediaType",
+                        "value": {
+                          "kind": "string",
+                          "value": "video/mp4"
+                        }
+                      },
+                      {
+                        "key": "bytes",
+                        "value": {
+                          "kind": "string",
+                          "value": "20480"
+                        }
+                      },
+                      {
+                        "key": "digest",
+                        "value": {
+                          "kind": "string",
+                          "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           }
         ]
@@ -69,13 +95,13 @@
         {
           "name": "input",
           "state": "known",
-          "lexeme": "176",
+          "lexeme": "614",
           "unit": "token"
         },
         {
           "name": "output",
           "state": "known",
-          "lexeme": "19",
+          "lexeme": "39",
           "unit": "token"
         },
         {

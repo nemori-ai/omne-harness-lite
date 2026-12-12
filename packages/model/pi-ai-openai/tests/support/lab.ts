@@ -138,14 +138,31 @@ export const LAB_RESPONSES = {
   provenance: LAB_PROVENANCE,
 } as const satisfies OpenAiResponsesRecord
 
-export const LAB_RECORDS: readonly OpenAiRecord[] = [LAB_CHAT, LAB_RESPONSES]
+/** A Responses record that takes a recording by its URL. */
+export const LAB_HEARING = {
+  ...LAB_RESPONSES,
+  name: 'lab/openai-hearing',
+  route: { provider: 'openrouter', model: 'lab/openai-hearing' },
+  wire: { ...LAB_RESPONSES.wire, voice: { mediaTypes: ['audio/wav', 'audio/mpeg'] } },
+  profile: {
+    ...LAB_CHAT.profile,
+    input: ['text', 'image', 'voice'],
+    limits: [
+      ...LAB_CHAT.profile.limits,
+      { metric: 'voice-bytes', provided: '37748736', upstream: { kind: 'unknown' } },
+      { metric: 'voice-duration-ms', provided: '1200000', upstream: { kind: 'unknown' } },
+    ],
+  },
+} as const satisfies OpenAiResponsesRecord
+
+export const LAB_RECORDS: readonly OpenAiRecord[] = [LAB_CHAT, LAB_RESPONSES, LAB_HEARING]
 
 const THREE: ReasoningEffortMapping = { low: 'low', medium: 'medium', high: 'high' }
 const FOUR: ReasoningEffortMapping = { ...THREE, xhigh: 'xhigh' }
 
-/** The efforts of a lab record: three on the chat record, four on the Responses record. */
+/** The efforts of a lab record: three on the chat record, four on the Responses records. */
 export function labEfforts(record: OpenAiRecord): ReasoningEffortMapping {
-  return record.name === LAB_RESPONSES.name ? FOUR : THREE
+  return 'engine' in record ? FOUR : THREE
 }
 
 /** The replay scope of a message the lab chat record produced. */

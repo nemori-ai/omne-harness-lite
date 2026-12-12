@@ -67,6 +67,7 @@ export const CONFIG: OpenAiFamilyConfig = {
     maxReasoningText: 65_536,
   },
   margin: { percent: '10', source: MARGIN_SOURCE },
+  videoReader: 'Video',
 }
 
 export const FAMILY = createOpenAiFamily(CONFIG)

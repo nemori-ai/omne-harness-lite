@@ -13,7 +13,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "gpt-6.3-astra",
           "revision": "1",
-          "digest": "4a2f241b67d5d871575db3afceb8d7b77f3af704cb6d4e040bf53b150d496cfc"
+          "digest": "7cc9506606f048129f508cb3f36ee75a806de354d3dbc540bfd02a43e870eefc"
         },
         "provider": "openai",
         "model": "gpt-6.3-astra",
@@ -78,13 +78,29 @@
             }
           },
           {
+            "kind": "file",
+            "id": "b2",
+            "visibility": {
+              "toHuman": true,
+              "toModel": true
+            },
+            "ref": {
+              "storage": "tests",
+              "key": "four-colours",
+              "mediaType": "video/mp4",
+              "bytes": "20480",
+              "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            },
+            "transcript": null
+          },
+          {
             "kind": "text",
             "id": "b1",
             "visibility": {
               "toHuman": true,
               "toModel": true
             },
-            "text": "Listen to the recording. If it has exactly three beeps, get the weather of Oslo, otherwise of Lima. Use the tool."
+            "text": "Listen to the recording and read the video. If the recording has exactly three beeps and the video opens on a red screen, get the weather of Oslo, otherwise of Lima. Use the tools."
           }
         ]
       }
@@ -140,6 +156,22 @@
             }
           ]
         }
+      },
+      {
+        "name": "Video",
+        "description": "Read a video.",
+        "argumentsSchema": {
+          "kind": "object",
+          "entries": [
+            {
+              "key": "type",
+              "value": {
+                "kind": "string",
+                "value": "object"
+              }
+            }
+          ]
+        }
       }
     ],
     "toolChoice": "auto",
@@ -156,7 +188,7 @@
       "owner": "@omne-harness/pi-ai-openai",
       "name": "gpt-6.3-astra#representation",
       "revision": "1",
-      "digest": "4a2f241b67d5d871575db3afceb8d7b77f3af704cb6d4e040bf53b150d496cfc"
+      "digest": "7cc9506606f048129f508cb3f36ee75a806de354d3dbc540bfd02a43e870eefc"
     },
     "parameterAdoptions": [
       {
@@ -164,7 +196,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "gpt-6.3-astra",
           "revision": "1",
-          "digest": "4a2f241b67d5d871575db3afceb8d7b77f3af704cb6d4e040bf53b150d496cfc"
+          "digest": "7cc9506606f048129f508cb3f36ee75a806de354d3dbc540bfd02a43e870eefc"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -189,7 +221,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "gpt-6.3-astra",
           "revision": "1",
-          "digest": "4a2f241b67d5d871575db3afceb8d7b77f3af704cb6d4e040bf53b150d496cfc"
+          "digest": "7cc9506606f048129f508cb3f36ee75a806de354d3dbc540bfd02a43e870eefc"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -239,7 +271,12 @@
             "type": "input_audio"
           },
           {
-            "text": "Listen to the recording. If it has exactly three beeps, get the weather of Oslo, otherwise of Lima. Use the tool.",
+            "execution": "client",
+            "type": "input_video_reference",
+            "video_id": "vce4e706d1f0a7da1f4fddc14ac039697"
+          },
+          {
+            "text": "Listen to the recording and read the video. If the recording has exactly three beeps and the video opens on a red screen, get the weather of Oslo, otherwise of Lima. Use the tools.",
             "type": "input_text"
           }
         ],
@@ -249,7 +286,7 @@
     ],
     "max_output_tokens": 1024,
     "model": "gpt-6.3-astra",
-    "prompt_cache_key": "820d3ec8d63c931f350b2e8288dfb31295d504d10ee9a70ccc69ec33e2ee8431",
+    "prompt_cache_key": "820d3ec8d63c931f350b2e8288dfb3127cea2a2bf4738f5be80871ff3bfb2f12",
     "reasoning": {
       "effort": "high",
       "summary": "auto"
@@ -273,6 +310,10 @@
           "type": "object"
         },
         "type": "function"
+      },
+      {
+        "execution": "client",
+        "type": "video_read"
       }
     ]
   }

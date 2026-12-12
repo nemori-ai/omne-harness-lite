@@ -38,7 +38,8 @@ import type { GatewayParam, ProjectedRequest } from '../chat-completions/vocabul
 import { projectResponses, type ResponsesItem, type ResponsesProjection } from './projection.ts'
 import type { ResponsesRecord } from './vocabulary.ts'
 
-export type ResponsesContext = EngineBinding & Readonly<{ record: ResponsesRecord }>
+export type ResponsesContext = EngineBinding &
+  Readonly<{ record: ResponsesRecord; videoReader: string | null }>
 
 type Members = Record<string, JsonValue | undefined>
 
@@ -236,6 +237,7 @@ export function planResponses(
     replayOff: assembled.replay === 'off',
     resent: new Set(),
     media,
+    videoReader: context.videoReader,
     unfinished: input.unfinished === true,
   })
   if (!('ok' in projection)) return projection
@@ -283,6 +285,7 @@ export function encodeResponses(
     replayOff: request.replay === 'off',
     resent: new Set(input.resent),
     media,
+    videoReader: context.videoReader,
   })
   if (!('ok' in projection)) return projection
   const sent = shown(context, {

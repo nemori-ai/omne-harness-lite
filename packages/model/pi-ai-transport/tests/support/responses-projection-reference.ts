@@ -450,6 +450,19 @@ function rebuiltItem(
       })
       return { kind: 'item', json }
     }
+    case 'video_read_call':
+    case 'video_metadata_call': {
+      const call = parts.calls[taken.calls]
+      if (call?.callId !== entry.callId) return null
+      taken.calls += 1
+      const json = object({
+        type: text('function_call'),
+        call_id: text(call.id),
+        name: text(call.name),
+        arguments: text(call.arguments),
+      })
+      return { kind: 'item', json }
+    }
     default: {
       const _exhaustive: never = entry
       return _exhaustive

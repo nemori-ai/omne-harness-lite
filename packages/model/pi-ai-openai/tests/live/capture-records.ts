@@ -24,7 +24,7 @@ import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
 import { OPENAI_OWNER } from '../../src/owner.ts'
 import type { OpenAiRecord, OpenAiResponsesRecord } from '../../src/record.ts'
 import { OPENAI_RECORDS } from '../../src/records.ts'
-import { BEEPS, BEEPS_FACTS, BEEPS_REF } from '../support/beeps.ts'
+import { BEEPS, BEEPS_FACTS, BEEPS_REF, CLIP_REF } from '../support/beeps.ts'
 
 const ROOT = fileURLToPath(new URL('../fixtures/records/', import.meta.url))
 const ALL: readonly OpenAiRecord[] = OPENAI_RECORDS
@@ -74,9 +74,33 @@ const TOOL_TASK =
   'Work out how many positive integers below 100 are divisible by 3 or by 7 but not by both. If the count is even, get the weather of Oslo, otherwise of Lima. Use the tool.'
 const VOICE_TASK =
   'Listen to the recording. If it has exactly three beeps, get the weather of Oslo, otherwise of Lima. Use the tool.'
+// A record that reads video is also sent a clip, and the city depends on what it shows.
+const VIDEO_TASK =
+  'Listen to the recording and read the video. If the recording has exactly three beeps and the video opens on a red screen, get the weather of Oslo, otherwise of Lima. Use the tools.'
+const OBJECT_SCHEMA = { kind: 'object', entries: [{ key: 'type', value: text('object') }] }
 
 function takesVoice(record: OpenAiResponsesRecord): boolean {
   return record.wire.voice !== undefined
+}
+
+function readsVideo(record: OpenAiResponsesRecord): boolean {
+  return record.wire.video !== undefined
+}
+
+function userBlocks(record: OpenAiResponsesRecord): readonly unknown[] {
+  if (!takesVoice(record)) return [{ kind: 'text', id: 'b1', visibility: shown, text: TOOL_TASK }]
+  const voice = {
+    kind: 'voice',
+    id: 'b0',
+    visibility: shown,
+    ref: BEEPS_REF,
+    transcript: null,
+    facts: BEEPS_FACTS,
+  }
+  if (!readsVideo(record))
+    return [voice, { kind: 'text', id: 'b1', visibility: shown, text: VOICE_TASK }]
+  const clip = { kind: 'file', id: 'b2', visibility: shown, ref: CLIP_REF, transcript: null }
+  return [voice, clip, { kind: 'text', id: 'b1', visibility: shown, text: VIDEO_TASK }]
 }
 
 function mediaOf(record: OpenAiResponsesRecord): readonly PiMaterializedMedia[] {
@@ -122,19 +146,7 @@ function requestOf(record: OpenAiResponsesRecord): Readonly<{
       {
         id: 'msg_u100000000000000000000',
         role: 'user',
-        blocks: takesVoice(record)
-          ? [
-              {
-                kind: 'voice',
-                id: 'b0',
-                visibility: shown,
-                ref: BEEPS_REF,
-                transcript: null,
-                facts: BEEPS_FACTS,
-              },
-              { kind: 'text', id: 'b1', visibility: shown, text: VOICE_TASK },
-            ]
-          : [{ kind: 'text', id: 'b1', visibility: shown, text: TOOL_TASK }],
+        blocks: userBlocks(record),
       },
     ],
     tools: [
@@ -143,6 +155,9 @@ function requestOf(record: OpenAiResponsesRecord): Readonly<{
         description: 'Read the current weather of one city.',
         argumentsSchema: WEATHER_SCHEMA,
       },
+      ...(readsVideo(record)
+        ? [{ name: 'Video', description: 'Read a video.', argumentsSchema: OBJECT_SCHEMA }]
+        : []),
     ],
     toolChoice: 'auto',
     declarations: [declared.ok],
@@ -179,6 +194,7 @@ function bindingOf(record: OpenAiResponsesRecord, request: LlmModelRequest) {
       }),
     },
     limits: LIMITS,
+    ...(readsVideo(record) ? { videoReader: 'Video' } : {}),
     release: async () => {},
   })
 }

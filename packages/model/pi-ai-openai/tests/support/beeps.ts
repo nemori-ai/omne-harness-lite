@@ -35,6 +35,16 @@ export const BEEPS: PiMaterializedMedia = {
   },
 }
 
+// A clip the record streams of the models that read video refer to: the model reads it through the
+// client, so the stream ends with its read and its bytes are never sent.
+export const CLIP_REF = {
+  storage: 'tests',
+  key: 'four-colours',
+  mediaType: 'video/mp4',
+  bytes: '20480',
+  digest: 'c'.repeat(64),
+}
+
 /** The media a fixture's request refers to: the beeps where it carries them, nothing else. */
 export function fixtureMedia(request: LlmModelRequest): readonly PiMaterializedMedia[] {
   return JSON.stringify(request.messages).includes(`"digest":"${BEEPS_REF.digest}"`) ? [BEEPS] : []

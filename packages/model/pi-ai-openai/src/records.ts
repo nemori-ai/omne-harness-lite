@@ -268,6 +268,14 @@ const GPT63_PROFILE = {
     'The OpenAI model page of gpt-6.3-astra and the OpenRouter endpoint metadata of openai/gpt-6.3-astra, read 2026-12-12: a 1050000-token window, a 922000-token max input and a 128000-token max output on the OpenAI endpoint; not measured, since a request that fills the window costs dollars. The image rule sol-luna-auto-proxy/1 is an inference: the OpenAI site gives no image rule for GPT-6.3, so the rule of GPT-6.2 Astra stands in. The 4194304-byte image limit is the offering of this project; no upstream per-image byte limit is established. Speech in: a WAV and an MP3 of one doorbell sent as input_audio with an audio_url data URL, one request each on 2026-12-12 on both routes, each answered that a doorbell rang at about 4 seconds; the OpenRouter form input_audio.data with a format was refused at OpenAI with 400 "Missing required parameter". The record stream sends three beeps and the tool call it made follows them. The 37748736-byte and 1200000-ms limits of one recording are the offering of this project, taken from the 50 MiB inline data URL (base64 and prefix counted) and the 20 minutes the OpenAI audio understanding guide states; neither upstream bound was measured.',
 } as const
 
+const GPT63_DIRECT_WIRE = { ...GPT63_WIRE, video: { read: 'client' } } as const
+
+const GPT63_DIRECT_PROFILE = {
+  ...GPT63_PROFILE,
+  input: ['text', 'image', 'voice', 'video'],
+  evidence: `${GPT63_PROFILE.evidence} Video in, on 2026-12-12: a 28-second MP4 sent as input_video_reference with execution client next to the video_read tool; the model asked the metadata, then read 0 to 28 s at 2 frames a second and 1.2 to 24.8 s at 4, each read answered with JPEG frames as data URLs, and it described the rally. Streamed, a read call comes as output_item.added and output_item.done only. An item id the client makes up that begins with vrc, and no compression, are accepted; an id of another prefix is refused. A read answered in words with status completed is accepted; a metadata answer must be metadata, so a metadata call that could not be read goes back as a plain function call and its words, which is accepted. OpenRouter answers 404 "No endpoints found that support input video" for this model, so only this record takes video.`,
+} as const
+
 const GPT63_COMMON: Readonly<Partial<Record<RecordFact, string>>> = {
   'forced-tool-choice': 'tool_choice required and a named function, one request each: accepted',
   'ends-with-assistant': 'a request ending with an assistant message, one request: accepted',
@@ -329,10 +337,10 @@ export const OPENAI_RECORDS = [
     route: { provider: 'openai', model: 'gpt-6.3-astra' },
     status: 'current',
     ...RESPONSES,
-    wire: GPT63_WIRE,
+    wire: GPT63_DIRECT_WIRE,
     serving: null,
     replay: replayOf('prefix'),
-    profile: GPT63_PROFILE,
+    profile: GPT63_DIRECT_PROFILE,
     meter: { ...METER, image: 'sol-luna-auto-proxy/1' },
     provenance: provenanceOf(
       'gpt-6.3-astra',
