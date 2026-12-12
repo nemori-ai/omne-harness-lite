@@ -257,6 +257,60 @@ it('ends the keep-alive it could not send as lost, in the drive that made it', a
   }
 })
 
+type Commands = Fixture['dependencies']['commands']
+/** The rule an assembly's execution channel keeps: an instance claims a call again only with the operation it was bound with. */
+const channelled = (commands: Commands): Commands => {
+  const bound = new Map<string, string>()
+  return {
+    ...commands,
+    claim: async input => {
+      const first = bound.get(input.instance) ?? input.operation
+      bound.set(input.instance, first)
+      return first === input.operation
+        ? commands.claim(input)
+        : { failure: { kind: 'denied', action: 'execution-channel' } }
+    },
+  }
+}
+
+it('ends a keep-alive it gives up as lost in the drive that gave it up, where an execution cannot be claimed anew', async () => {
+  const unavailable = { kind: 'unavailable', dependency: 'store', diagnostic: 'busy' } as const
+  for (const at of ['loadRequest', 'recordSend'] as const) {
+    const kept = new Set<string>()
+    const f = runtimeFixture({ keepAlive: POLICY }, given => {
+      const commands = channelled(given)
+      return {
+        ...commands,
+        prepareDispatch: async input => {
+          if (input.keepAlive === true) kept.add(input.dispatch)
+          return commands.prepareDispatch(input)
+        },
+        loadRequest: async input =>
+          at === 'loadRequest' && kept.size > 0
+            ? { failure: unavailable }
+            : commands.loadRequest(input),
+        recordSend: async input =>
+          at === 'recordSend' && kept.has(input.dispatch)
+            ? { failure: unavailable }
+            : commands.recordSend(input),
+      }
+    })
+    try {
+      await settled(f, wireFor('3600'), WISH)
+      f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
+      f.channel(f.admit.call).push(answer('kept'))
+      unbox(await f.drive())
+      const made = await dispatches(f)
+      const lost = made.map(({ terminal }) =>
+        terminal?.kind === 'failed' ? terminal.fault.diagnostic : null,
+      )
+      expect([at, lost]).toEqual([at, [null, 'keep-alive-unended']])
+    } finally {
+      await f.provider.quiesce()
+    }
+  }
+})
+
 it('stops the answer of a keep-alive whose send record went unconfirmed and gives back what it held, in the drive that sent it', async () => {
   const kept = new Set<string>()
   const f = runtimeFixture({ keepAlive: POLICY }, commands => ({

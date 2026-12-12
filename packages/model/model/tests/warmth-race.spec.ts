@@ -89,11 +89,15 @@ async function raced(at: number | null, other: Other = 'let-go') {
       await f.dependencies.commands.handoff({ ...f.admit, operation: op('ack'), result, evidence }),
     )
     f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
-    f.channel(f.admit.call).push(said('kept'))
+    const stream = f.channel(f.admit.call)
+    stream.push(said('kept'))
+    const before = stream.starts
     armed = true
     // A wish let go before the keep-alive began leaves nothing to wake for: that drive finds the call cleaned.
     await f.drive()
     armed = false
+    // What went out is what the transport started, whatever the records came to say of it.
+    const went = stream.starts - before
     const { commands } = f.dependencies
     const made = unbox(await commands.dispatches(f.admit))
     const kept = made.filter(record => record.keepAlive === true)
@@ -102,14 +106,14 @@ async function raced(at: number | null, other: Other = 'let-go') {
     const found = unbox(await commands.recall({ ...f.admit, admission: f.admit.operation }))
     if (found.kind !== 'found' || found.state.custody.kind === 'producer')
       throw new Error('the call is not there, or was not taken over')
-    if (found.state.custody.cleanup === 'released') return { seen, kept, cleanup: 'released' }
+    if (found.state.custody.cleanup === 'released') return { seen, kept, went, cleanup: 'released' }
     // What still holds the material is asked once more, as the host does when it comes back to the call.
     const claim = { operation: op('claim-after'), instance: instance('after') }
     const next = unbox(
       await commands.claim({ ...f.admit, ...claim, continuity: proof(f.admit.call) }),
     )
     const cleaned = unbox(await commands.advanceCleanup({ ...next, operation: op('clean') }))
-    return { seen, kept, cleanup: cleaned.kind === 'producer' ? 'producer' : cleaned.cleanup }
+    return { seen, kept, went, cleanup: cleaned.kind === 'producer' ? 'producer' : cleaned.cleanup }
   } finally {
     await f.provider.quiesce()
   }
@@ -124,9 +128,8 @@ async function walked(other: Other): Promise<readonly string[]> {
   for (let at = 0; at < plain.seen.length; at += 1) {
     const walk = await raced(at, other)
     const unended = walk.kept.filter(record => record.terminal === null).length
-    const lost = walk.kept.filter(
-      record => record.send === 'started' && record.terminal?.kind !== 'completed',
-    ).length
+    const lost =
+      walk.went - walk.kept.filter(record => record.terminal?.kind === 'completed').length
     walks.push(
       `${String(at)} ${plain.seen[at] ?? '?'}: ${String(unended)} unended, ${String(lost)} sent and lost, cleanup ${walk.cleanup}`,
     )

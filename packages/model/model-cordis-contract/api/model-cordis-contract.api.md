@@ -194,6 +194,7 @@ export declare abstract class ModelCommandsService<P> extends Service implements
     abstract readonly advanceCleanup: ModelCommands<P>['advanceCleanup'];
     abstract readonly keepWarm: ModelCommands<P>['keepWarm'];
     abstract readonly releaseWarmth: ModelCommands<P>['releaseWarmth'];
+    abstract readonly endKeepAlive: ModelCommands<P>['endKeepAlive'];
     abstract readonly query: ModelCommands<P>['query'];
     abstract readonly dispatches: ModelCommands<P>['dispatches'];
 }

@@ -91,6 +91,10 @@ function stepOf(
       return options.prepare === 'failure' ? failure : { ok: 'r2' }
     },
     loadRequest: async () => (options.request === 'failure' ? failure : { ok: { kind: 'llm' } }),
+    endKeepAlive: async () => {
+      told.push('end')
+      return { ok: undefined }
+    },
   }
   const instances = {
     schedule: async (input: { notBefore?: string }) => {
@@ -178,13 +182,13 @@ describe('what one look at the warmth of a call does', () => {
     }
   })
 
-  it('stops where the dispatch cannot be prepared, or the request cannot be read', async () => {
+  it('stops where the dispatch cannot be prepared, or the request cannot be read, and ends what it may have begun', async () => {
     const prepared = stepOf({ wish: WISH, prepare: 'failure' })
     expect(await prepared.run()).toEqual({ ok: undefined })
-    expect(prepared.told).toEqual(['prepare'])
+    expect(prepared.told).toEqual(['prepare', 'end'])
     const asked = stepOf({ wish: WISH, request: 'failure' })
     expect(await asked.run()).toEqual({ ok: undefined })
-    expect(asked.told).toEqual(['prepare'])
+    expect(asked.told).toEqual(['prepare', 'end'])
   })
 
   it('stops where the upstream refused to start, and does not send a second time', async () => {
@@ -197,7 +201,8 @@ describe('what one look at the warmth of a call does', () => {
   it('looks again after one that went out, and waits for the instant the fresh entry is due at', async () => {
     const { run, told } = stepOf({ wish: WISH })
     await run()
-    expect(told).toEqual(['prepare', 'send', 'schedule 2026-10-19T01:57:00.000Z'])
+    // The stub keeps no answer, so reading it fails: the keep-alive is ended as lost before the next look.
+    expect(told).toEqual(['prepare', 'send', 'end', 'schedule 2026-10-19T01:57:00.000Z'])
   })
 
   it('leaves a chain whose entry is already spent', async () => {

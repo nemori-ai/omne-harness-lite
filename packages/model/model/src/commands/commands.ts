@@ -66,6 +66,7 @@ import {
   lateTerminal,
   costMiss,
   closeForSettlement,
+  endKeepAlive,
   takeOver,
   mergeReceiveWindow,
   reduceFacts,
@@ -454,6 +455,7 @@ export function dispatchCommands<P>(
   | 'decideRetry'
   | 'openReceiveWindow'
   | 'preserve'
+  | 'endKeepAlive'
 > {
   function revisionWrite(
     input: WriteContext,
@@ -663,6 +665,34 @@ export function dispatchCommands<P>(
           if ('kind' in dispatch) return dispatch
           return openWindow(call, dispatch, input.window)
         },
+      ),
+    endKeepAlive: input =>
+      core.runWrite(input, () =>
+        core.write<void>({
+          input,
+          method: 'endKeepAlive',
+          fields: {
+            instance: input.instance,
+            generation: input.generation,
+            dispatch: input.dispatch,
+          },
+          check: call => core.execution(input, call, bound),
+          apply: draft => {
+            const call = draft.call
+            if (!call) return { failure: invalid('call', 'not-found') }
+            const dispatch = dispatchOf(call, input.dispatch)
+            if ('kind' in dispatch) return { failure: dispatch }
+            if (dispatch.record.keepAlive !== true)
+              return { failure: invalid('dispatch', 'not-keep-alive') }
+            if (dispatch.record.terminal === null) {
+              endKeepAlive(call, dispatch)
+              bump(call)
+            }
+            const { revision } = call.state
+            return { ok: { value: undefined, receipt: { kind: 'revision', revision } } }
+          },
+          replay: () => ({ ok: undefined }),
+        }),
       ),
     preserve: input =>
       core.runWrite(input, () =>

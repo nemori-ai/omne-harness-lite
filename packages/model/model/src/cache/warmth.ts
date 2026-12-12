@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto'
 import {
   decodeDispatchId,
   type CallState,
+  type DispatchId,
   type DispatchRecord,
+  type ModelFailure,
   type Reply,
 } from '@omne-harness/model-contract'
 import type {
@@ -38,6 +40,9 @@ export type WarmthPorts<P> = Readonly<{
 
 const READ_TRIES = 8
 
+/** What one keep-alive came to: another may follow, none follows, or ending it could not be written. */
+type Went = 'again' | 'stop' | Readonly<{ failure: ModelFailure }>
+
 const dispatchId = (): ReturnType<typeof decodeDispatchId> =>
   decodeDispatchId(`mdisp_${randomUUID()}`)
 
@@ -50,7 +55,7 @@ export function createWarmth<P>(ports: WarmthPorts<P>) {
     execution: ExecutionRef,
     carries: DispatchRecord,
     signal: AbortSignal,
-  ): Promise<'again' | 'stop'> {
+  ): Promise<Went> {
     const dispatch = dispatchId()
     if ('failure' in dispatch) return 'stop'
     const supplier = structuredClone(carries.supplier)
@@ -63,12 +68,11 @@ export function createWarmth<P>(ports: WarmthPorts<P>) {
       policyDecision: null,
       keepAlive: true,
     })
-    if ('failure' in prepared) return 'stop'
+    const giveUp = async (): Promise<Went> => (await leave(execution, dispatch.ok)) ?? 'stop'
+    if ('failure' in prepared)
+      return verdictOf(prepared.failure) === 'unconfirmed' ? giveUp() : 'stop'
     const request = await commands.loadRequest(input)
-    if ('failure' in request) {
-      await leave(input)
-      return 'stop'
-    }
+    if ('failure' in request) return giveUp()
     const demand: SendDemand<P> = {
       principal: input.principal,
       tenant: input.tenant,
@@ -82,10 +86,7 @@ export function createWarmth<P>(ports: WarmthPorts<P>) {
       keepAlive: true,
     }
     const result = await send.send(demand, signal)
-    if (result.kind !== 'started') {
-      await leave(input)
-      return 'stop'
-    }
+    if (result.kind !== 'started') return giveUp()
     const receiver = createReceiver({
       commands,
       clock,
@@ -100,7 +101,10 @@ export function createWarmth<P>(ports: WarmthPorts<P>) {
       refresh: () => {},
     })
     try {
-      if (!(await read(receiver, signal))) await leave(input)
+      if (!(await read(receiver, signal))) {
+        const left = await leave(execution, dispatch.ok)
+        if (left !== null) return left
+      }
     } finally {
       await receiver.release()
     }
@@ -118,9 +122,18 @@ export function createWarmth<P>(ports: WarmthPorts<P>) {
     }
     return false
   }
-  /** A keep-alive this execution could not bring to its end is given up with it: the next execution ends it as lost. */
-  async function leave(input: ModelDriveInput<P>): Promise<void> {
-    await commands.claim({ ...input, operation: newOperation() })
+  /**
+   * A keep-alive this execution cannot bring to its end it ends as lost itself. One that is not there, or is no longer
+   * this execution's to end, is left as it is: the execution that took the call over ends it.
+   */
+  async function leave(
+    execution: ExecutionRef,
+    dispatch: DispatchId,
+  ): Promise<Readonly<{ failure: ModelFailure }> | null> {
+    const ended = await commands.endKeepAlive({ ...execution, operation: newOperation(), dispatch })
+    if ('ok' in ended) return null
+    const verdict = verdictOf(ended.failure)
+    return verdict === 'superseded' || verdict === 'refused' ? null : ended
   }
   /** Looks at the warmth of one settled call and acts once: waits for its instant, sends one, or leaves it. */
   return async function step(
@@ -153,8 +166,9 @@ export function createWarmth<P>(ports: WarmthPorts<P>) {
       }
       if (standing.kind !== 'send') return { ok: undefined }
       if (signal.aborted) return { ok: undefined }
-      if ((await sendOnce(input, recovery, execution, standing.carries, signal)) === 'stop')
-        return { ok: undefined }
+      const went = await sendOnce(input, recovery, execution, standing.carries, signal)
+      if (went === 'stop') return { ok: undefined }
+      if (went !== 'again') return went
     }
     return { ok: undefined }
   }

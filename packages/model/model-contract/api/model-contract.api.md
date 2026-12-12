@@ -3584,6 +3584,10 @@ export interface ModelCommands<P> {
         until: string;
     }>): Reply<void>;
     releaseWarmth(input: Mutation<P>): Reply<void>;
+    endKeepAlive(input: ExecutionRef & Readonly<{
+        operation: ModelOperationId;
+        dispatch: DispatchId;
+    }>): Reply<void>;
     query(input: CallAccess<P> & Readonly<{
         operation: ModelOperationId;
     }>): Reply<CommitQuery<Readonly<{

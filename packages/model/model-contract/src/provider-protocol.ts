@@ -412,6 +412,10 @@ export interface ModelCommands<P> {
   ): Reply<CustodyState>
   keepWarm(input: Mutation<P> & Readonly<{ until: string }>): Reply<void>
   releaseWarmth(input: Mutation<P>): Reply<void>
+  /** The execution gives up a keep-alive of its call: it ends as lost, and no longer holds the material. */
+  endKeepAlive(
+    input: ExecutionRef & Readonly<{ operation: ModelOperationId; dispatch: DispatchId }>,
+  ): Reply<void>
   query(
     input: CallAccess<P> & Readonly<{ operation: ModelOperationId }>,
   ): Reply<CommitQuery<Readonly<{ revision: Revision }>>>

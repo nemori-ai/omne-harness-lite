@@ -181,6 +181,7 @@ export const MODEL_WRITE_METHODS = [
   'advanceCleanup',
   'keepWarm',
   'releaseWarmth',
+  'endKeepAlive',
 ] as const
 export type ModelWriteMethod = (typeof MODEL_WRITE_METHODS)[number]
 
