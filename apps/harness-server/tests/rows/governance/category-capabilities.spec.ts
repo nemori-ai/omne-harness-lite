@@ -117,6 +117,7 @@ function world(tools: readonly GovernanceCollectionMember[] = [], templates = [T
   const settled: string[] = []
   let settling: 'done' | 'throws' = 'done'
   let sourcesReadable = true
+  let onRead = () => {}
 
   const service = {
     async contribute(
@@ -218,6 +219,7 @@ function world(tools: readonly GovernanceCollectionMember[] = [], templates = [T
     domain,
     storage: {
       async read() {
+        onRead()
         running += 1
         if (running > 1) overlapped = true
         await new Promise(resolve => setImmediate(resolve))
@@ -287,6 +289,9 @@ function world(tools: readonly GovernanceCollectionMember[] = [], templates = [T
     },
     sourcesUnreadable() {
       sourcesReadable = false
+    },
+    whenReading(then: () => void) {
+      onRead = then
     },
     take() {
       return calls.splice(0).map(call => call.replace(/:sha256:.*/, ''))
@@ -795,6 +800,82 @@ describe('bounds', () => {
     w.hold([])
     await w.changed()
     expect(w.take()).toEqual([])
+    expect(w.declaredNames()).toEqual([])
+  })
+})
+
+describe('in a process that does not hold the tenant unit', () => {
+  it('declares what the tenant holds and installs nothing: admission is judged where the session runs', async () => {
+    const w = world()
+    w.hold([held('alpha'), held('beta', { enabled: false }), held('gamma', { template: OTHER })])
+    await w.capabilities.follow()
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+    // Registering, adopting and settling are the holder's: this process asks the service for nothing.
+    expect(w.take()).toEqual([])
+    expect(w.activeLeases()).toBe(0)
+    expect(w.selectedCount()).toBe(0)
+    expect(w.settled()).toEqual([])
+  })
+
+  it('follows a change: a holding that appears is declared, one that goes is taken back', async () => {
+    const w = world()
+    await w.capabilities.follow()
+    expect(w.declaredNames()).toEqual([])
+    w.hold([held('alpha'), held('beta')])
+    await w.changed()
+    expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
+    w.hold([held('beta')])
+    await w.changed()
+    expect(w.declaredNames()).toEqual(['probe.beta'])
+    expect(w.take()).toEqual([])
+    expect(w.overlapped()).toBe(false)
+  })
+
+  it('resolves the definition of what it declared, as the holder does', async () => {
+    const w = world()
+    const alpha = held('alpha')
+    w.hold([alpha])
+    await w.capabilities.follow()
+    const { ownerId, definitionId, version } = alpha.declaration.reference
+    expect(await w.capabilities.definitions.resolve({ ownerId, definitionId, version })).toEqual({
+      kind: 'definition',
+      declaration: alpha.declaration,
+    })
+  })
+
+  it('holdings it cannot read leave what it declared standing, and say so', async () => {
+    const w = world()
+    w.hold([held('alpha')])
+    await w.capabilities.follow()
+    w.hold('unreadable')
+    await w.changed()
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+    expect(w.take()).toEqual(['warn:the held capabilities of gated categories could not be read'])
+  })
+
+  it('closed while it was reading the holdings, it declares nothing when the read comes back', async () => {
+    const w = world()
+    w.hold([held('alpha')])
+    w.whenReading(() => w.capabilities.close())
+    await w.capabilities.follow()
+    expect(w.declaredNames()).toEqual([])
+  })
+
+  it('asked to follow after it closed, it declares nothing', async () => {
+    const w = world()
+    w.hold([held('alpha')])
+    w.capabilities.close()
+    await w.capabilities.follow()
+    expect(w.declaredNames()).toEqual([])
+  })
+
+  it('declares nothing after it closed', async () => {
+    const w = world()
+    w.hold([held('alpha')])
+    await w.capabilities.follow()
+    w.capabilities.close()
+    expect(w.declaredNames()).toEqual([])
+    await w.changed()
     expect(w.declaredNames()).toEqual([])
   })
 })
