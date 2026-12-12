@@ -447,6 +447,11 @@ try {
     ...(opt['answer-asks'] ? { asks: asks.answered.length, askedUnattended: asks.unattended } : {}),
     ...(sample.variant ? { variant: sample.variant } : {}),
     ...(webPort !== null ? { webBase: `http://127.0.0.1:${webPort}` } : {}),
+    // 世界代码的指纹：蒸馏拿它与现在的比，判这次回放是不是在现在的判分上跑的
+    worldHash: (() => {
+      const r = spawnSync(world.python, ['-I', world.cli, 'fingerprint', sample.world.name], { encoding: 'utf8' })
+      try { return JSON.parse(r.stdout).world_hash } catch { return null }
+    })(),
     ...((sample.distractor_profiles ?? []).includes('mimic')
       ? { mimicCalls: profileCalls(join(state, 'distractors'), 'mimic') }
       : {}),

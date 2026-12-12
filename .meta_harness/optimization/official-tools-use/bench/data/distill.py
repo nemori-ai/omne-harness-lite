@@ -141,6 +141,19 @@ def version_of(sample):
     return str(params.get("generator") or sample["source"].get("version"))
 
 
+_CLI = None
+
+
+def world_hash(name):
+    """现在这个世界的代码指纹，与回放记下的 worldHash 同一个算法（worlds/cli.py 的 world_fingerprint）。"""
+    global _CLI
+    if _CLI is None:
+        spec = importlib.util.spec_from_file_location("otu_worlds_cli", HERE.parent / "worlds" / "cli.py")
+        _CLI = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_CLI)
+    return _CLI.world_fingerprint(name)
+
+
 def replay_block(sample, gold, inputs):
     """回放结论：优先取内容与金标准都和本条相同的最新一次回放；没有时取组装件里的结论；再没有时取更早版本的回放并标明。"""
     key, runs = content_key(sample), inputs["runs"][sample["id"]]
@@ -149,17 +162,19 @@ def replay_block(sample, gold, inputs):
     if chosen is None and sample["id"] in inputs["final"]:
         row, path = inputs["final"][sample["id"]]
         rep = row["replay"]
-        return {"verdict": "pass", "current": True, "version": version_of(sample),
+        return {"verdict": "pass", "current": True, "world_code": "unknown", "version": version_of(sample),
                 "run": f"{path.parent.name}/{path.name}（组装件，只收回放通过的；运行目录没有留下）",
                 "replayed_on": utc_date(path), "d0": float(rep["d0"]), "d_end": 0.0, "steps": rep["steps"],
                 "seconds": rep["seconds"], "broke": [], "unmet": [], "model_requests": 0}
     if chosen is None:
-        return {"verdict": "not-run", "current": False, "version": None, "run": None, "replayed_on": None, "d0": None,
+        return {"verdict": "not-run", "current": False, "world_code": "unknown", "version": None, "run": None, "replayed_on": None, "d0": None,
                 "d_end": None, "steps": None, "seconds": None, "broke": [], "unmet": [], "model_requests": None}
     _, run, run_sample, result, result_path = chosen
     ok = result.get("dN") == 0 and not result.get("broke") and result.get("valid", True)
     current = content_key(run_sample) == key and canonical(run_sample.get("gold")) == canonical(gold)
-    return {"verdict": "pass" if ok else "fail", "current": current, "version": version_of(run_sample),
+    recorded = result.get("worldHash")
+    code = "unknown" if recorded is None else ("same" if recorded == world_hash(sample["world"]["name"]) else "changed")
+    return {"verdict": "pass" if ok else "fail", "current": current, "world_code": code, "version": version_of(run_sample),
             "run": run, "replayed_on": utc_date(result_path), "d0": float(result["d0"]), "d_end": float(result["dN"]),
             "steps": result.get("k"), "seconds": result.get("seconds"), "broke": [str(b) for b in result.get("broke") or []],
             "unmet": [str(u) for u in result.get("unmet") or []], "model_requests": result.get("requests")}
@@ -474,7 +489,7 @@ def dedicated_record(sample, verdict, candidates, verdicts):
             "selected_in": candidates.name.replace(".candidates.jsonl", ""), "selected_on": utc_date(candidates),
             "need_labeled_by": "生成器（覆盖规格 3e：按家族与 N 机械定）", "cells_labeled_by": None,
         },
-        "replay": {"verdict": "pass" if verdict.get("ok") else "fail", "current": current,
+        "replay": {"verdict": "pass" if verdict.get("ok") else "fail", "current": current, "world_code": "unknown",
                    "version": str(params.get("generator")),
                    "run": f"world-level: {verdicts.name}（validate.py 在世界里回放业务层金标准，不是部署回放）",
                    "replayed_on": utc_date(verdicts), "d0": float(verdict["d0"]),
@@ -628,6 +643,8 @@ FEATURES = """  features:
       dtype: string
     - name: current
       dtype: bool
+    - name: world_code
+      dtype: string
     - name: version
       dtype: string
     - name: run
@@ -1025,7 +1042,7 @@ def card(s, sources, merged, pairs, withheld_pairs, files, configs, rounds):
  "provenance": {{"origin": "constructed|collected", "source": {{"name": "", "dataset": "", "version": "", "license": "", "terms": "", "real_people": false, "row": ""}},
    "request_provenance": "", "construction": {{}}, "built_by": "", "labeled_by": "", "labeler_model": null, "labeled_on": "YYYY-MM-DD",
    "selected_in": "all-r13", "selected_on": "YYYY-MM-DD"}},
- "replay": {{"verdict": "pass|fail|not-run", "current": true, "version": "", "run": "", "replayed_on": "YYYY-MM-DD",
+ "replay": {{"verdict": "pass|fail|not-run", "current": true, "world_code": "same|changed|unknown", "version": "", "run": "", "replayed_on": "YYYY-MM-DD",
    "d0": 0.0, "d_end": 0.0, "steps": 0, "seconds": 0, "broke": [], "unmet": [], "model_requests": 0}}}}
 ```
 

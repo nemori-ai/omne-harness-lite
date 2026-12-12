@@ -35,7 +35,25 @@ def checks(world, sample, state, workspace, state0):
     return result
 
 
+def world_fingerprint(name):
+    """一个世界的代码指纹：世界目录下的文件（不含缓存）加上各世界共用的判分代码，按路径排好后的内容哈希。
+    回放记下它，蒸馏拿现在的比：世界的判分改了，旧回放就看得出来（台账 r01 第 5 节）。"""
+    import hashlib
+    here = pathlib.Path(__file__).resolve().parent
+    files = sorted(p for p in (here / name).rglob("*") if p.is_file() and "__pycache__" not in p.parts)
+    files += [here / f for f in ("cli.py", "host.py", "variant_checks.py") if (here / f).exists()]
+    digest = hashlib.sha256()
+    for p in files:
+        digest.update(str(p.relative_to(here)).encode())
+        digest.update(b"\0")
+        digest.update(p.read_bytes())
+    return digest.hexdigest()[:16]
+
+
 def main():
+    if sys.argv[1] == "fingerprint":  # 不要样本：python cli.py fingerprint <世界>
+        print(json.dumps({"world_hash": world_fingerprint(sys.argv[2])}))
+        return
     verb, world_name, sample_path = sys.argv[1:4]
     world = load_world(world_name)
     sample = json.loads(pathlib.Path(sample_path).read_text(encoding="utf-8"))
