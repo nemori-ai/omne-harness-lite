@@ -15,6 +15,7 @@ import {
 import {
   MODEL_SEND,
   requestRepresentation,
+  type ExecutionRef,
   type LiveDevice,
   type MaterializeFailure,
   type MaterializedLiveTransport,
@@ -26,6 +27,7 @@ import {
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import { continuedField, ownPrefixOf, prepareContinuing } from '../cache/continued.ts'
+import { verdictOf } from '../commands/execution-write.ts'
 import { offerOf } from '../live/handshake.ts'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
 import { passWarmFirst } from './warm-first-entry.ts'
@@ -184,6 +186,57 @@ function transportRefusal(failure: MaterializeFailure): RefusalReason {
     },
   }
 }
+const RECORD_TRIES = 8
+
+const outdatedAfterStart = <T>(
+  entry: Readonly<{ result: SendStart }>,
+  recorded: WriteResult<T>,
+): boolean =>
+  entry.result.kind !== 'refused' &&
+  recorded.kind === 'rejected' &&
+  verdictOf(recorded.failure) === 'outdated'
+
+const holds = (current: ExecutionRef | null, own: ExecutionRef): boolean =>
+  current?.instance === own.instance && current.generation === own.generation
+
+type WriteOf<P> = <A extends { operation: ModelOperationId }, T>(
+  attempt: SendAttempt<P>,
+  entry: Write<A, T>,
+) => Promise<WriteResult<T>>
+
+async function writeSendRecord<P>(
+  write: WriteOf<P>,
+  commands: Pick<ModelCommands<P>, 'loadRecovery'>,
+  attempt: SendAttempt<P>,
+  entry: Extract<Stage, { kind: 'record' }>,
+): Promise<WriteResult<RecordSend['expected']>> {
+  let recorded = await write(attempt, entry.write)
+  for (let tries = 1; tries < RECORD_TRIES && outdatedAfterStart(entry, recorded); tries += 1) {
+    const current = await commands.loadRecovery(attempt.input)
+    if ('failure' in current || !holds(current.ok.execution, attempt.input.execution))
+      return recorded
+    const { input } = entry.write
+    entry.write = {
+      ...entry.write,
+      input: { ...input, operation: operation(), expected: current.ok.state.revision },
+      confirmation: 'new',
+    }
+    recorded = await write(attempt, entry.write)
+  }
+  return recorded
+}
+
+export async function letGo<P>(attempt: SendAttempt<P>): Promise<void> {
+  const { stage, lifetime } = attempt
+  try {
+    if (stage.kind === 'record' && stage.result.kind === 'started')
+      await ownedFacts(stage.result.facts, lifetime, () => {})
+        [Symbol.asyncIterator]()
+        .return?.()
+    else await lifetime.close()
+  } catch {}
+}
+
 function operation(): ModelOperationId {
   const decoded = decodeModelOperationId(`mop_${randomBytes(16).toString('hex')}`)
   if ('ok' in decoded) return decoded.ok
@@ -537,8 +590,8 @@ export function createAttemptRunner<P>(
     attempt: SendAttempt<P>,
     entry: Extract<Stage, { kind: 'record' }>,
   ): Promise<Completion> {
-    const { result: decision, write: original } = entry
-    const recorded = await write(attempt, original)
+    const { result: decision } = entry
+    const recorded = await writeSendRecord(write, commands, attempt, entry)
     if (recorded.kind === 'rejected' && decision.kind === 'refused')
       return rejectedRefusal(id, attempt, decision, recorded.failure)
     if (recorded.kind !== 'confirmed')

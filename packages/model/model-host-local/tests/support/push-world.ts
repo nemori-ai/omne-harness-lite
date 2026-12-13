@@ -432,6 +432,7 @@ export function world(
     declare readonly advanceCleanup: ModelCommands<unknown>['advanceCleanup']
     declare readonly keepWarm: ModelCommands<unknown>['keepWarm']
     declare readonly releaseWarmth: ModelCommands<unknown>['releaseWarmth']
+    declare readonly endKeepAlive: ModelCommands<unknown>['endKeepAlive']
     declare readonly query: ModelCommands<unknown>['query']
     declare readonly dispatches: ModelCommands<unknown>['dispatches']
     constructor(ctx: Context) {

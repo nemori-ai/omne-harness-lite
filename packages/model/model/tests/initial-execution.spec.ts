@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { decodeDispatchId } from '@omne-harness/model-contract'
 import {
   createModelCommandsCore,
   createModelInitialExecution,
@@ -199,6 +200,25 @@ it('a confirmed new admit supplies a narrow origin and one stable private claim,
   expect(channel.qualifyExecution(execution)).toEqual({
     failure: { kind: 'denied', action: 'execution-channel' },
   })
+})
+
+it('ends a keep-alive through the channel the execution holds, where a claim under another operation is refused', async () => {
+  const { f, initial, commands } = assembly()
+  const channel = unbox(initial.openHost({ instance: instance() }))
+  const access = { tenant: f.tenant, principal: f.principal, call: f.admit.call }
+  unbox(await commands.admit(f.admit))
+  const prepared = unbox(await channel.prepare(access))
+  const execution = unbox(await channel.commands.claim(prepared))
+  expect(await channel.commands.claim({ ...prepared, operation: op('claim-anew') })).toEqual({
+    failure: { kind: 'denied', action: 'execution-channel' },
+  })
+  const dispatch = unbox(decodeDispatchId('mdisp_left'))
+  expect(
+    await channel.commands.endKeepAlive({ ...execution, operation: op('end'), dispatch }),
+  ).toEqual({ failure: { kind: 'invalid', field: 'dispatch', reason: 'not-found' } })
+  expect(
+    await commands.endKeepAlive({ ...execution, operation: op('end-unbound'), dispatch }),
+  ).toEqual({ failure: { kind: 'denied', action: 'execution-channel' } })
 })
 
 it('unknown admission is not first-run authority until the original operation really confirms', async () => {

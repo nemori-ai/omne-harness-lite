@@ -293,6 +293,23 @@ describe('what a request carries of the call it continues', () => {
     })
   })
 
+  it('tells what the call changed of its own history, where it changed something', async () => {
+    const dropped = settled({
+      materialization: {
+        receipt: {
+          supplier: supplier.adoption,
+          representation: request.representation,
+          payloadDigest: 'a'.repeat(64),
+          wire: { ...WIRE, own: ['replay-dropped'] },
+        },
+      },
+    } as never)
+    expect(await chainBasisOf(reading({ ok: [dropped] }), access, PREVIOUS)).toEqual({
+      ...KNOWN,
+      continued: { ...KNOWN.continued, own: ['replay-dropped'] },
+    })
+  })
+
   const unmarked = (kept?: string | null): DispatchRecord =>
     settled({
       materialization: {

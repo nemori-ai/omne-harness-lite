@@ -630,6 +630,7 @@ export type ContinuedCall = Readonly<{
     bytes: string;
     lifetime: string | null;
     at: string | null;
+    own?: readonly OwnChange[];
 }>;
 export type CacheLossPart = Readonly<{
     cause: CacheLoss;
@@ -657,7 +658,7 @@ export declare function chainOf(assembled: Readonly<{
 
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
-import type { ChainBasis } from './cache-account.ts';
+import { type ChainBasis } from './cache-account.ts';
 import type { ModelInputRejection } from './judge-request.ts';
 import type { Adoption } from './root.ts';
 type Checked<T> = Outcome<T, ModelInputRejection>;
@@ -3582,6 +3583,10 @@ export interface ModelCommands<P> {
         until: string;
     }>): Reply<void>;
     releaseWarmth(input: Mutation<P>): Reply<void>;
+    endKeepAlive(input: ExecutionRef & Readonly<{
+        operation: ModelOperationId;
+        dispatch: DispatchId;
+    }>): Reply<void>;
     query(input: CallAccess<P> & Readonly<{
         operation: ModelOperationId;
     }>): Reply<CommitQuery<Readonly<{

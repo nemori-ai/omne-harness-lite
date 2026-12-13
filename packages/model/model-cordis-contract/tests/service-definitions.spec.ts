@@ -106,6 +106,7 @@ class Commands extends ModelCommandsService<unknown> {
   readonly advanceCleanup = unused
   readonly keepWarm = unused
   readonly releaseWarmth = unused
+  readonly endKeepAlive = unused
   readonly query = unused
   readonly dispatches = unused
 }
