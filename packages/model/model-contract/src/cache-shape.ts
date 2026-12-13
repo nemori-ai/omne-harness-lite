@@ -74,10 +74,11 @@ function prefix(closed: Closed, value: unknown, field: string): Checked<WirePref
   return succeed({ blocks, whole, tools: tools.ok, system: system.ok, marks, bytes })
 }
 
+const KNOWN_OWN_CHANGES: ReadonlySet<unknown> = new Set(OWN_CHANGES)
 const ownChanges = (value: unknown): value is readonly OwnChange[] =>
   Array.isArray(value) &&
   value.length <= OWN_CHANGES.length &&
-  value.every(change => (OWN_CHANGES as readonly unknown[]).includes(change))
+  value.every(change => KNOWN_OWN_CHANGES.has(change))
 
 function continuedCall(closed: Closed, value: unknown, field: string): Checked<ContinuedCall> {
   const keys = ['call', 'cached', 'total', 'bytes', 'lifetime', 'at']
