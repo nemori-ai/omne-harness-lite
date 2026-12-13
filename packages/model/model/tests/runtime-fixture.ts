@@ -59,6 +59,7 @@ export function runtimeFixture(
   liveness?: ModelLiveness,
   retry?: ModelRetryPolicy<ReturnType<typeof fixture>['principal']>,
   fallbacks: readonly LlmModelRequest['suppliers'][number][] = [],
+  maxRetainedAttempts = 100,
 ) {
   const f = fixture()
   const assembly = createTestModelDependencies({
@@ -69,7 +70,7 @@ export function runtimeFixture(
     maxQueued: 100,
     sends: [],
     sending: {
-      maxRetainedAttempts: 100,
+      maxRetainedAttempts,
       credentials: {
         layerOf: () => fail({ kind: 'unavailable' }),
         resolve: () => succeed(new Map([['apiKey', 'synthetic']])),

@@ -54,10 +54,11 @@ function stepOf(
     recovery?: 'failure'
     claim?: 'failure'
     dispatches?: 'failure' | readonly DispatchRecord[]
-    prepare?: 'failure'
+    prepare?: 'failure' | 'refused'
     request?: 'failure'
     send?: SendResult
     policy?: KeepAlivePolicy | null
+    end?: object
   }> = {},
 ) {
   const told: string[] = []
@@ -88,12 +89,14 @@ function stepOf(
         : { ok: [...(options.dispatches ?? [went()]), ...sent] },
     prepareDispatch: async () => {
       told.push('prepare')
+      if (options.prepare === 'refused')
+        return { failure: { kind: 'invalid', field: 'call', reason: 'warmth-not-wanted' } }
       return options.prepare === 'failure' ? failure : { ok: 'r2' }
     },
     loadRequest: async () => (options.request === 'failure' ? failure : { ok: { kind: 'llm' } }),
     endKeepAlive: async () => {
       told.push('end')
-      return { ok: undefined }
+      return options.end === undefined ? { ok: undefined } : { failure: options.end }
     },
   }
   const instances = {
@@ -189,6 +192,33 @@ describe('what one look at the warmth of a call does', () => {
     const asked = stepOf({ wish: WISH, request: 'failure' })
     expect(await asked.run()).toEqual({ ok: undefined })
     expect(asked.told).toEqual(['prepare', 'end'])
+  })
+
+  it('stops without ending anything where the dispatch was refused outright', async () => {
+    const one = stepOf({ wish: WISH, prepare: 'refused' })
+    expect(await one.run()).toEqual({ ok: undefined })
+    expect(one.told).toEqual(['prepare'])
+  })
+
+  it('takes a keep-alive that another execution ended, or that is no longer there to end, as ended', async () => {
+    const ended = [
+      { kind: 'denied', action: 'execution-channel' },
+      { kind: 'invalid', field: 'dispatch', reason: 'not-keep-alive' },
+    ]
+    for (const end of ended) {
+      const one = stepOf({ wish: WISH, request: 'failure', end })
+      expect(await one.run()).toEqual({ ok: undefined })
+      expect(one.told).toEqual(['prepare', 'end'])
+    }
+  })
+
+  it('answers with the failure to end a keep-alive it gave up, before or after sending it', async () => {
+    const busy = { kind: 'unavailable', dependency: 'store', diagnostic: 'busy' }
+    const before = stepOf({ wish: WISH, request: 'failure', end: busy })
+    expect(await before.run()).toEqual({ failure: busy })
+    const after = stepOf({ wish: WISH, end: busy })
+    expect(await after.run()).toEqual({ failure: busy })
+    expect(after.told).toEqual(['prepare', 'send', 'end'])
   })
 
   it('stops where the upstream refused to start, and does not send a second time', async () => {

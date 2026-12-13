@@ -164,6 +164,24 @@ describe('what a fixed request says of the call it continues', () => {
     expect(judged(chain)).toMatchObject({ failure: { field: `/${field}` } })
   })
 
+  it.each([
+    ['one letter', 'r'],
+    ['more changes than there are', ['replay-dropped', 'replay-dropped', 'media-omitted']],
+    ['a known change beside one nobody declared', ['replay-dropped', 'rewritten']],
+  ])('refuses the value of changes of its own told as %s', (_case, own) => {
+    const chain = { ...CHAIN, basis: { ...KNOWN, continued: { ...CONTINUED, own } } }
+    expect(judged(chain)).toMatchObject({
+      failure: { field: '/chain/basis/continued/own', reason: 'value' },
+    })
+  })
+
+  it('refuses the value of a continued call with no bytes', () => {
+    const chain = { ...CHAIN, basis: { ...KNOWN, continued: { ...CONTINUED, bytes: null } } }
+    expect(judged(chain)).toMatchObject({
+      failure: { field: '/chain/basis/continued', reason: 'value' },
+    })
+  })
+
   it('carries what the continued call changed of its own history', () => {
     const dropped = {
       ...CHAIN,

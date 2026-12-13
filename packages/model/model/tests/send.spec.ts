@@ -1212,6 +1212,93 @@ it('does not write a send record again once another execution took the call it w
   })
   expect(seen.writes).toBe(1)
 })
+it('does not write a send record again once the same instance took the call anew', async () => {
+  const f = await sendFixture()
+  const { sender, seen } = recordRaced(
+    f,
+    async n => {
+      if (n === 1)
+        unbox(
+          await f.dependencies.commands.claim({
+            ...f.admit,
+            operation: op('same-instance-anew'),
+            instance: instance(),
+            continuity: proof(f.admit.call),
+          }),
+        )
+    },
+    input =>
+      seen.writes === 1
+        ? { kind: 'conflict', operation: input.operation, revision: input.expected }
+        : null,
+  )
+  expect(await sender.send(f.demand, signal())).toMatchObject({
+    kind: 'unknown',
+    diagnostic: 'send-record-unconfirmed',
+  })
+  expect(seen.writes).toBe(1)
+})
+it('writes a send record a store refused after the start only once', async () => {
+  const f = await sendFixture()
+  const { sender, seen } = recordRaced(
+    f,
+    async () => {},
+    () => ({ kind: 'denied', action: 'record-refused' }),
+  )
+  expect(await sender.send(f.demand, signal())).toMatchObject({
+    kind: 'unknown',
+    diagnostic: 'send-record-unconfirmed',
+  })
+  expect(seen.writes).toBe(1)
+})
+it('gives an outdated send record up as unknown where the call cannot be read again', async () => {
+  const f = await sendFixture()
+  const { recordSend, loadRecovery } = f.dependencies.commands
+  let writes = 0
+  const sender = f.makeSender({
+    commands: {
+      ...f.dependencies.commands,
+      loadRecovery: async input =>
+        writes > 0
+          ? { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'busy' } }
+          : loadRecovery(input),
+      async recordSend(input) {
+        writes += 1
+        return writes === 1
+          ? { failure: { kind: 'conflict', operation: input.operation, revision: input.expected } }
+          : recordSend(input)
+      },
+    },
+  })
+  expect(await sender.send(f.demand, signal())).toMatchObject({
+    kind: 'unknown',
+    diagnostic: 'send-record-unconfirmed',
+  })
+  expect(writes).toBe(1)
+})
+it('hands a refused start whose record another write outdated back without writing it again', async () => {
+  const f = await sendFixture({
+    tenant: true,
+    credentials: credentialPort(fail({ kind: 'missing' })),
+  })
+  let writes = 0
+  const sender = f.makeSender({
+    commands: {
+      ...f.dependencies.commands,
+      async recordSend(input) {
+        writes += 1
+        return {
+          failure: { kind: 'conflict', operation: input.operation, revision: input.expected },
+        }
+      },
+    },
+  })
+  expect(await sender.send(f.demand, signal())).toMatchObject({
+    kind: 'not-started',
+    failure: { kind: 'conflict' },
+  })
+  expect(writes).toBe(1)
+})
 it('a mismatched materialization never reaches a commit or start', async () => {
   const f = await sendFixture()
   const original = f.resources.acquire

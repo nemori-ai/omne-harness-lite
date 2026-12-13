@@ -8,7 +8,7 @@ import {
 } from '@omne-harness/model-contract'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { eventually, runtimeFixture } from './runtime-fixture.ts'
-import { instance, op, proof, unbox } from './memory-fixture.ts'
+import { callId, instance, op, proof, unbox } from './memory-fixture.ts'
 
 const MINUTE = 60_000
 const POLICY = { marginMs: 2 * MINUTE, spareMs: 15_000, most: 19 }
@@ -187,6 +187,58 @@ it('refuses a keep-alive of a call still running, and of one nobody asked to kee
   }
 })
 
+it('ends a keep-alive by its own command once, and refuses a dispatch that is none or no keep-alive', async () => {
+  const f = runtimeFixture({ keepAlive: POLICY })
+  try {
+    await settled(f, wireFor('3600'), WISH)
+    const execution = await claimOf(f)
+    const revision = async () =>
+      unbox(await f.dependencies.commands.loadRecovery(f.admit)).state.revision
+    const warm = unbox(decodeDispatchId('mdisp_warm'))
+    unbox(
+      await f.dependencies.commands.prepareDispatch({
+        ...execution,
+        expected: await revision(),
+        operation: op('warm-own'),
+        dispatch: warm,
+        supplier: f.admit.request.suppliers[0],
+        policyDecision: null,
+        keepAlive: true,
+      }),
+    )
+    const first = (await dispatches(f))[0]?.dispatch
+    if (first === undefined) throw new Error('fixture')
+    const end = (operation: string, dispatch: typeof warm) =>
+      f.dependencies.commands.endKeepAlive({ ...execution, operation: op(operation), dispatch })
+    expect(await end('end-first', first)).toEqual({
+      failure: { kind: 'invalid', field: 'dispatch', reason: 'not-keep-alive' },
+    })
+    expect(await end('end-none', unbox(decodeDispatchId('mdisp_none')))).toEqual({
+      failure: { kind: 'invalid', field: 'dispatch', reason: 'not-found' },
+    })
+    const before = await revision()
+    expect(await end('end-warm', warm)).toEqual({ ok: undefined })
+    const ended = await revision()
+    expect(ended).not.toBe(before)
+    const lost = (await dispatches(f)).map(({ terminal }) =>
+      terminal?.kind === 'failed' ? terminal.fault.diagnostic : (terminal?.kind ?? null),
+    )
+    expect(lost).toEqual(['completed', 'keep-alive-unended'])
+    expect(await end('end-warm', warm)).toEqual({ ok: undefined })
+    expect(await end('end-again', warm)).toEqual({ ok: undefined })
+    expect(await revision()).toBe(ended)
+    // One operation names one write: another dispatch, or another command, under it is a conflict.
+    expect(await end('end-warm', first)).toMatchObject({
+      failure: { kind: 'conflict', operation: op('end-warm') },
+    })
+    expect(
+      await f.dependencies.commands.releaseWarmth({ ...f.admit, operation: op('end-again') }),
+    ).toMatchObject({ failure: { kind: 'conflict', operation: op('end-again') } })
+  } finally {
+    await f.provider.quiesce()
+  }
+})
+
 it('keeps no chain warm where the assembly declares no policy', async () => {
   const f = runtimeFixture()
   try {
@@ -337,6 +389,44 @@ it('stops the answer of a keep-alive whose send record went unconfirmed and give
       returns: stream.returns - before.returns,
       closes: stream.closes - before.closes,
     }).toEqual({ starts: 1, returns: 1, closes: 1 })
+  } finally {
+    await f.provider.quiesce()
+  }
+})
+
+it('gives back the place a keep-alive held once its send record went unconfirmed: the next call still goes out', async () => {
+  const kept = new Set<string>()
+  const f = runtimeFixture(
+    { keepAlive: POLICY },
+    commands => ({
+      ...commands,
+      prepareDispatch: async input => {
+        if (input.keepAlive === true) kept.add(input.dispatch)
+        return commands.prepareDispatch(input)
+      },
+      recordSend: async input =>
+        kept.has(input.dispatch)
+          ? { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'busy' } }
+          : commands.recordSend(input),
+    }),
+    undefined,
+    undefined,
+    undefined,
+    [],
+    1,
+  )
+  try {
+    await settled(f, wireFor('3600'), WISH)
+    f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
+    f.channel(f.admit.call).push(answer('kept'))
+    await f.drive()
+    expect(kept.size).toBe(1)
+    const two = callId('two')
+    unbox(
+      await f.provider.runtime.calls.admit({ ...f.admit, call: two, operation: op('admit-two') }),
+    )
+    await f.start(two)
+    expect(f.channel(two).starts).toBe(1)
   } finally {
     await f.provider.quiesce()
   }
