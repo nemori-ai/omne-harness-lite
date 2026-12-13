@@ -31,7 +31,7 @@ import { heldDefinitionOf } from '../tool-host/held-definitions.ts'
 import { isHeldNow } from '../tool-host/held-now.ts'
 import { canonicalDigest } from '@omne-harness/tool'
 import type { ToolConsumerProfile, ToolDefinition } from '@omne-harness/tool-contract'
-import { commandAddedModalities } from '@omne-harness/tool-contract/provider'
+import { commandAddedModalities, commandCutsSlices } from '@omne-harness/tool-contract/provider'
 import { toolEnvironmentsKey, toolMediaStoreKey } from '@omne-harness/tool-cordis-contract/cordis'
 import type { SessionWork } from '@omne-harness/session-contract'
 import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
@@ -249,9 +249,11 @@ async function productsOf(
   reads: ModelReads,
   access: SessionAccessOf,
   beyond: readonly Modality[],
+  slices: boolean,
 ): Promise<Products | Unreadable> {
   if (beyond.length === 0) return NO_PRODUCTS
   if (ctx.get(toolMediaStoreKey) === undefined) return { storable: false, taken: true }
+  if (slices) return NO_PRODUCTS
   const answer = await reads(access, beyond)
   return typeof answer === 'string' ? { storable: true, taken: answer === 'taken' } : answer
 }
@@ -299,7 +301,9 @@ async function judgeRelease(ctx: Context, reads: ModelReads, input: JudgeInput):
     return unavailable('consumer material is not a confirmed text consumer')
   const beyond = commandAddedModalities(input.definition, input.command)
   const access = 'person' in work ? null : { ...principalAndTenant(input), session: work.session }
-  const products = access === null ? NO_PRODUCTS : await productsOf(ctx, reads, access, beyond)
+  const slices = commandCutsSlices(input.definition, input.command)
+  const products =
+    access === null ? NO_PRODUCTS : await productsOf(ctx, reads, access, beyond, slices)
   if ('unreadable' in products) return unavailable(products.unreadable)
   return allowedFacts(
     input.definition,

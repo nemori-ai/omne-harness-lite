@@ -72,9 +72,16 @@ function block(value: unknown): ToolMessageContentBlock {
   return judged.ok as ToolMessageContentBlock
 }
 
-export type PictureAnswer = Readonly<{ text: string; product?: ToolMediaProduct }>
+export type PictureAnswer = Readonly<{ text: string; product?: ToolMediaProduct; video?: string }>
 
-/** One line of text and, when a picture was stored, a reference to it: the bytes are never here. */
+function mediaBlock(id: string, product: ToolMediaProduct, video: string | undefined) {
+  const shared = { visibility: VISIBLE, ref: product.ref, transcript: null, facts: product.facts }
+  return video === undefined
+    ? block({ kind: 'image', id: `${id}.image`, ...shared })
+    : block({ kind: 'file', id: `${id}.video`, name: video, ...shared })
+}
+
+/** One line of text and, when a picture or a video was stored, a reference to it: the bytes are never here. */
 export function pictureResult(
   id: string,
   answer: PictureAnswer,
@@ -82,19 +89,7 @@ export function pictureResult(
 ): ToolResult<ToolMessageContentBlock> {
   const text = block({ kind: 'text', id: `${id}.text`, visibility: VISIBLE, text: answer.text })
   const { product } = answer
-  const image =
-    product === undefined
-      ? []
-      : [
-          block({
-            kind: 'image',
-            id: `${id}.image`,
-            visibility: VISIBLE,
-            ref: product.ref,
-            transcript: null,
-            facts: product.facts,
-          }),
-        ]
+  const image = product === undefined ? [] : [mediaBlock(id, product, answer.video)]
   const content = first === 'text' ? [text, ...image] : [...image, text]
   return { content, data: { kind: 'none' }, original: { kind: 'none' }, attachments: [] }
 }

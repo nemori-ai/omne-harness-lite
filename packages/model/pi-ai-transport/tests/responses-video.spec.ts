@@ -140,11 +140,13 @@ function encodeWith(
   options: Readonly<{
     record?: ResponsesRecord
     videoReader?: string | null
+    tools?: typeof TOOLS
     media?: Parameters<PiChatBinding['encode']>[0]['media']
   }> = {},
 ) {
   const record = options.record ?? WATCHING
-  const request: LlmModelRequest = fixedRequest(record, { messages, tools: TOOLS })
+  const tools = options.tools ?? TOOLS
+  const request: LlmModelRequest = fixedRequest(record, { messages, tools })
   return bind(record, options.videoReader === undefined ? 'Video' : options.videoReader).encode({
     request,
     media: options.media ?? [frameRead(), soundRead()],
@@ -196,21 +198,48 @@ describe('encode: a video by reference', () => {
     ])
   })
 
-  it('is unsupported where the record reads no video or the binding names no reader', () => {
+  it('is a handle in words where the record has no native video item, and the reader a plain function', () => {
     const blind = BLIND
-    for (const outcome of [
-      encodeWith([asked], { record: blind }),
-      encodeWith([asked], { videoReader: null }),
-    ])
-      expect(outcome).toMatchObject({
-        failure: { kind: 'unsupported', field: '/messages/0/blocks/0' },
-      })
+    const outcome = encodeWith([asked], { record: blind })
+    expect(firstPart(outcome)).toEqual({
+      type: 'input_text',
+      text: expect.stringMatching(
+        /^A video is here\. .*call the tool Video with the command metadata/u,
+      ),
+    })
     expect(
       bodyOf(encodeWith([message('u1', 'user', [textBlock('t1', 'hi')])], { record: blind })).tools,
     ).toEqual([
       expect.objectContaining({ type: 'function', name: 'Video' }),
       expect.objectContaining({ type: 'function', name: 'lookup' }),
     ])
+  })
+
+  it('goes as a native item also from the result of a tool that opened it', () => {
+    const opened = [
+      message('u1', 'user', [textBlock('t1', 'open it')]),
+      message('a1', 'assistant', [callBlock('c1', 'call-open')]),
+      message('r1', 'tool', [
+        resultBlock('r1', 'call-open'),
+        textBlock('d1', 'done'),
+        videoBlock('v2'),
+      ]),
+    ]
+    const items = input(encodeWith(opened))
+    const output = items.findIndex(item => item['type'] === 'function_call_output')
+    const after = items.slice(output + 1)
+    expect(JSON.stringify(after)).toContain('"type":"input_video_reference"')
+  })
+
+  it('is unsupported where the binding names no reader, or the request declares none', () => {
+    for (const outcome of [
+      encodeWith([asked], { videoReader: null }),
+      encodeWith([asked], { record: BLIND, videoReader: null }),
+      encodeWith([asked], { tools: [tool('lookup')] }),
+    ])
+      expect(outcome).toMatchObject({
+        failure: { kind: 'unsupported', field: '/messages/0/blocks/0' },
+      })
   })
 
   it('is never read: gathering media skips it, and reads the frames and sound around it', async () => {
@@ -230,15 +259,19 @@ describe('encode: a video by reference', () => {
     })
     expect(reads.map(each => each.key)).toEqual(['sound-1'])
     expect(gathered).toMatchObject({ failure: { kind: 'unavailable' } })
-    const blind = BLIND
+    const blindReads: ContentReference[] = []
     expect(
       await gatherMedia({
-        request: fixedRequest(blind, { messages: [asked] }),
-        binding: bind(blind),
-        read: async () => ({ failure: { kind: 'unavailable', diagnostic: 'test' } }),
+        request: fixedRequest(BLIND, { messages: [asked] }),
+        binding: bind(BLIND),
+        read: async reference => {
+          blindReads.push(reference)
+          return { failure: { kind: 'unavailable', diagnostic: 'test' } }
+        },
         signal: new AbortController().signal,
       }),
-    ).toMatchObject({ failure: { kind: 'unsupported', field: '/messages/0/blocks/0' } })
+    ).toEqual({ ok: [] })
+    expect(blindReads).toEqual([])
   })
 })
 
@@ -339,6 +372,24 @@ describe('encode: a call of the reader and its result', () => {
         call_id: 'call-1',
         name: 'Video',
         arguments: writeJsonText(videoReadArguments(METADATA)),
+      },
+      { type: 'function_call_output', call_id: 'call-1', output: WORDS },
+    ])
+  })
+
+  it('a read the reader refused for asking frames without their options goes as a plain call and its words', () => {
+    const refused = videoReadArguments({ ...READ, frames: null })
+    const messages = [
+      asked,
+      message('a1', 'assistant', [{ ...call('c1', 'call-1', READ), arguments: refused }]),
+      message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h', WORDS)]),
+    ]
+    expect(input(encodeWith(messages)).slice(1)).toEqual([
+      {
+        type: 'function_call',
+        call_id: 'call-1',
+        name: 'Video',
+        arguments: writeJsonText(refused),
       },
       { type: 'function_call_output', call_id: 'call-1', output: WORDS },
     ])
@@ -621,6 +672,54 @@ describe('a read call, decoded and then sent back, asks for the same read', () =
         expect(back).toEqual({ ...derived, id: 'vrc_call9' })
       }),
       { numRuns: 50 },
+    )
+  })
+})
+
+describe('a read made through the plain function and sent to the native reader', () => {
+  const seconds = fc.integer({ min: 0, max: 7_200_000 }).map(ms => ms / 1000)
+  const pixels = fc.integer({ min: 1, max: 4096 })
+  const made: fc.Arbitrary<Extract<VideoReadCall, { command: 'read' }>> = fc.record({
+    command: fc.constant('read' as const),
+    video: fc.constant(VIDEO),
+    startSeconds: seconds,
+    endSeconds: seconds,
+    modalities: fc.subarray(['frames', 'audio'] as const, { minLength: 1 }),
+    frames: fc.option(
+      fc.record({
+        fps: fc.integer({ min: 1, max: 600 }).map(tenths => tenths / 10),
+        size: fc.option(fc.record({ width: pixels, height: pixels }), { nil: null }),
+        crop: fc.option(
+          fc.record({ x: fc.nat(4096), y: fc.nat(4096), width: pixels, height: pixels }),
+          { nil: null },
+        ),
+      }),
+      { nil: null },
+    ),
+  })
+
+  it('is a native read the interface takes and that decodes to the same call, or else a plain call', () => {
+    fc.assert(
+      fc.property(made, call => {
+        const [sent] = input(encodeWith(answered(call, textBlock('h', WORDS)))).slice(1, 2)
+        if (sent === undefined) throw new Error('no call was sent')
+        if (sent['type'] === 'function_call') {
+          expect(call.modalities.includes('frames') && call.frames === null).toBe(true)
+          expect(sent['arguments']).toBe(writeJsonText(videoReadArguments(call)))
+          return
+        }
+        expect(sent['type']).toBe('video_read_call')
+        if (call.modalities.includes('frames')) expect(sent['frames']).toBeDefined()
+        const run = decode([
+          stream.created,
+          stream.added(0, { type: 'video_read_call', id: sent['id'], call_id: sent['call_id'] }),
+          stream.done(0, sent),
+        ])
+        expect(sealedOf(run)).toMatchObject([
+          { kind: 'tool_call', name: 'Video', arguments: videoReadArguments(call) },
+        ])
+      }),
+      { numRuns: 100 },
     )
   })
 })

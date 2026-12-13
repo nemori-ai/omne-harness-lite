@@ -13,7 +13,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-5.6-sol-pro",
           "revision": "2",
-          "digest": "a608efd8a0ca63053cb41a8a11fa5504194354a9745cce32be127679a48732d6"
+          "digest": "757ad3a3c3959817222f865fc4dca36ed6bf955cd258addae0f1947569965d0e"
         },
         "provider": "openrouter",
         "model": "openai/gpt-5.6-sol-pro",
@@ -93,7 +93,7 @@
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-sol-pro#representation",
       "revision": "2",
-      "digest": "a608efd8a0ca63053cb41a8a11fa5504194354a9745cce32be127679a48732d6"
+      "digest": "757ad3a3c3959817222f865fc4dca36ed6bf955cd258addae0f1947569965d0e"
     },
     "parameterAdoptions": [
       {
@@ -101,7 +101,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-5.6-sol-pro",
           "revision": "2",
-          "digest": "a608efd8a0ca63053cb41a8a11fa5504194354a9745cce32be127679a48732d6"
+          "digest": "757ad3a3c3959817222f865fc4dca36ed6bf955cd258addae0f1947569965d0e"
         },
         "applied": {
           "kind": "max-output-tokens",

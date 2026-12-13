@@ -398,7 +398,7 @@ function preferencesAndCredentials(provider: ModelProviderBody) {
 }
 
 const WINDOW = /^[1-9][0-9]{0,15}$/u
-const MODEL_MODALITIES: ReadonlySet<string> = new Set(['text', 'image', 'voice', 'video'])
+const MODEL_MODALITIES: ReadonlySet<string> = new Set(['text', 'image', 'voice'])
 
 function textsOf(value: JsonValue | undefined): string[] | undefined {
   if (value?.kind !== 'array') return undefined

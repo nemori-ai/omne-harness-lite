@@ -132,7 +132,8 @@ export const filesCommands: readonly Command[] = withHelp([
   {
     name: 'open',
     readOnly: true,
-    summary: 'Open one static PNG, JPEG or WebP picture so the model sees it.',
+    summary:
+      'Open one static PNG, JPEG or WebP picture so the model sees it, or one MP4, MOV or WebM video so the model can read it.',
     program: CLOSED,
     fields: [path],
   },

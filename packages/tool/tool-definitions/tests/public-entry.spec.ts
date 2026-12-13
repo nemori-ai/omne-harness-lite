@@ -46,7 +46,7 @@ it('publishes declared commands and the same complete help table', async () => {
   expect(menu.startsWith('done Files help\nCall with ')).toBe(true)
   for (const command of commands) expect(menu).toContain(`\n${command} {`)
   expect(menu).toContain(
-    '\nopen {path} - Open one static PNG, JPEG or WebP picture so the model sees it. Returns ToolResult',
+    '\nopen {path} - Open one static PNG, JPEG or WebP picture so the model sees it, or one MP4, MOV or WebM video so the model can read it. Returns ToolResult',
   )
   expect(author.facts.implements.commands.find(item => item.name === 'open')?.modalities).toEqual([
     'image',

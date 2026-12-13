@@ -74,7 +74,7 @@ const supplier = z
     replay: replay.optional(),
   })
   .transform(({ replay, ...value }) => ({ ...value, ...(replay === undefined ? {} : { replay }) }))
-const modality = z.enum(['text', 'image', 'voice', 'video'])
+const modality = z.enum(['text', 'image', 'voice'])
 const metric = z.enum(LIMIT_METRICS)
 const parameters = z.array(checked(value => parameter(value, '')))
 const tools = z.array(checked(value => tool(value, '')))

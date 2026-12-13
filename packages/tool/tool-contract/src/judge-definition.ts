@@ -320,6 +320,7 @@ const command = record(commandFields, {
   program: programAccess,
   release: commandRelease,
   modalities: commandModalities,
+  slices: bool,
   conditions: callConditions,
   readOnly: bool,
 })

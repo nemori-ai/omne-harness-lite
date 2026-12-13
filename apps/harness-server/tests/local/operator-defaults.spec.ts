@@ -603,6 +603,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(construction['Files']).toEqual({
       resultMaxBytes: 1_048_576,
       openMaxBytes: 20_971_520,
+      openVideoMaxBytes: 268_435_456,
       imageMaxWidth: 16384,
       imageMaxHeight: 16384,
       imageMaxDecodedBytes: 134_217_728,

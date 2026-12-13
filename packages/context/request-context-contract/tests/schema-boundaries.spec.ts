@@ -49,16 +49,11 @@ it('the compaction settings schema composes policy validation and keeps its own 
     })
 })
 it('representation preferences accept ordered duplicates and reject an unknown choice in every modality', () => {
-  const preferences = {
-    text: ['original', 'original'],
-    image: ['derived'],
-    voice: ['transcript'],
-    video: ['original', 'transcript'],
-  }
+  const preferences = { text: ['original', 'original'], image: ['derived'], voice: ['transcript'] }
   const value = representationPolicyConfigSchema['~standard'].validate({ preferences })
   expect(value).toEqual({ value: { preferences } })
   if ('value' in value) expect(value.value.preferences.text).not.toBe(preferences.text)
-  for (const key of ['text', 'image', 'voice', 'video'])
+  for (const key of ['text', 'image', 'voice'])
     expect(
       representationPolicyConfigSchema['~standard'].validate({
         preferences: { ...preferences, [key]: ['unknown'] },

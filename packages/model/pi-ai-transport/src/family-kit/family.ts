@@ -27,12 +27,15 @@ export type GatewayFamilyConfig = Readonly<{
   }>
   limits: ChatCompletionsLimits
   margin: MeterMargin
+  /** The tool that reads a video; absent, a request with a video is unsupported. */
+  videoReader?: string
 }>
 
 export type GatewayBindingInput = Readonly<{
   supplier: Supplier
   tokenizer: ModelTextTokenizer
   release(): Promise<void>
+  videoReader?: string
 }>
 
 export type GatewayFamilySpec<R extends GatewayRecord> = Readonly<{
@@ -149,6 +152,7 @@ export function defineGatewayFamily<R extends GatewayRecord>(
         return {
           ok: spec.bind(record, {
             supplier,
+            ...(config.videoReader === undefined ? {} : { videoReader: config.videoReader }),
             tokenizer: tokenizer.ok.tokenizer,
             release: async () => {
               const released = await tokenizer.ok.release()

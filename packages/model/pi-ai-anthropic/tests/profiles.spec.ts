@@ -50,6 +50,11 @@ describe('officialAnthropicProfiles', () => {
             provided: '4194304',
             upstream: [{ supplier, limit: { kind: 'unknown' } }],
           },
+          {
+            metric: 'image-count',
+            provided: '600',
+            upstream: [{ supplier, limit: { kind: 'finite', amount: '600', source: evidence } }],
+          },
           ...(file !== undefined
             ? [
                 {

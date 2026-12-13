@@ -39,6 +39,8 @@ export type ChatCompletionsBindingInput = Readonly<{
   imageCount?: number
   /** The byte limit of one voice of this profile; absent, voices have none. */
   voiceBytes?: number
+  /** The tool that reads a video; absent, a request with a video is unsupported. */
+  videoReader?: string
   release(): Promise<void>
 }>
 
@@ -174,6 +176,7 @@ export function bindChatCompletions(input: ChatCompletionsBindingInput): PiChatB
     meter,
     supplier,
     adapter: adoption,
+    videoReader: input.videoReader ?? null,
   }
   let released: Promise<void> | undefined
   return Object.freeze({

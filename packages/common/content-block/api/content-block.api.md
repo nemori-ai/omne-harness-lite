@@ -24,6 +24,7 @@
 - `Provenance` · `index.d.ts`
 - `ReferenceContentBlock` · `index.d.ts`
 - `RepresentationSnapshot` · `index.d.ts`
+- `SliceOrigin` · `index.d.ts`
 - `TextContentBlock` · `index.d.ts`
 - `TextOrigin` · `index.d.ts`
 - `ThinkingContentBlock` · `index.d.ts`
@@ -94,6 +95,13 @@ export type ContentReference = Readonly<{
     bytes: string;
     digest: string;
 }>;
+export type SliceOrigin = Readonly<{
+    of: ContentReference;
+    at: Readonly<{
+        start: number;
+        end: number;
+    }>;
+}>;
 export type MediaFacts = Readonly<{
     kind: 'image';
     widthPixels: number;
@@ -136,6 +144,7 @@ export type ReferenceContentBlock = Readonly<{
     transcript: string | null;
     facts?: MediaFacts;
     snapshot?: RepresentationSnapshot;
+    slice?: SliceOrigin;
 }> & (Readonly<{
     name?: never;
     presentation?: never;
@@ -145,7 +154,7 @@ export type ReferenceContentBlock = Readonly<{
     presentation?: 'preview';
 }>);
 export type ContentBlock = TextContentBlock | ThinkingContentBlock | MediaContentBlock | FileContentBlock | ReferenceContentBlock;
-export type ContentBlockRejection = 'kind' | 'extra' | 'id' | 'visibility' | 'text' | 'media' | 'file' | 'ref' | 'storage' | 'key' | 'mediaType' | 'bytes' | 'digest' | 'transcript' | 'facts' | 'snapshot' | 'origin' | 'name' | 'presentation';
+export type ContentBlockRejection = 'kind' | 'extra' | 'id' | 'visibility' | 'text' | 'media' | 'file' | 'ref' | 'storage' | 'key' | 'mediaType' | 'bytes' | 'digest' | 'transcript' | 'facts' | 'snapshot' | 'slice' | 'origin' | 'name' | 'presentation';
 export type ContentBlockJudgment = {
     readonly ok: ContentBlock;
 } | {

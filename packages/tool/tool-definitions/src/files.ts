@@ -10,7 +10,14 @@ import { createAuthor, type CommandGates } from './author.ts'
 import { filesCommands } from './commands.ts'
 import type { FilesAuthorEnvironment } from './environment.ts'
 import { editFiles } from './files-edits.ts'
-import { openLimitFields, openLimits, openPicture, type OpenLimits } from './files-open.ts'
+import {
+  openLimitFields,
+  openLimits,
+  openPicture,
+  openVideo,
+  videoTypeOf,
+  type OpenLimits,
+} from './files-open.ts'
 import { explainedRefusal } from './files-refusal.ts'
 import { publishFile } from './files-publish.ts'
 import { pictureResult } from './pictures.ts'
@@ -50,7 +57,7 @@ export function createFilesAuthor(
       filesCommands,
       ['files'],
       maximum,
-      'Paths are absolute or relative to the working directory of the session, the same directory where Shell starts. A call with no working directory takes absolute paths only. Resolution grants no access: a path outside the authorized files is still refused. open reads one static PNG, JPEG or WebP picture within the configured limits and returns it for the model to see; an animated, damaged or oversized picture is refused. publish stores the current complete file as an immutable downloadable version. Use publish for deliverables, then copy the returned link into the final response. preview also requests that the current session open the published version; it does not confirm a client displayed it. save writes the original bytes of a content reference this tenant keeps, such as a generated image, video or audio, to a file so programs can work on it; publish the result to hand it back. A path in prose does not publish a file. Text is UTF-8 with original line endings. Patch preflight changes nothing. Unknown batches must be recovered by their original identity, never resubmitted. A version is an observation, not authorization. Every final text has resultMaxBytes as its byte bound. Truncation preserves head and tail when the bound can hold its marker.',
+      'Paths are absolute or relative to the working directory of the session, the same directory where Shell starts. A call with no working directory takes absolute paths only. Resolution grants no access: a path outside the authorized files is still refused. open reads one static PNG, JPEG or WebP picture within the configured limits and returns it for the model to see; an animated, damaged or oversized picture is refused. open also reads one MP4, MOV or WebM video as it is at that moment and returns it for the model to read through the tool that reads videos; a later change of the file does not change it. publish stores the current complete file as an immutable downloadable version. Use publish for deliverables, then copy the returned link into the final response. preview also requests that the current session open the published version; it does not confirm a client displayed it. save writes the original bytes of a content reference this tenant keeps, such as a generated image, video or audio, to a file so programs can work on it; publish the result to hand it back. A path in prose does not publish a file. Text is UTF-8 with original line endings. Patch preflight changes nothing. Unknown batches must be recovered by their original identity, never resubmitted. A version is an observation, not authorization. Every final text has resultMaxBytes as its byte bound. Truncation preserves head and tail when the bound can hold its marker.',
       (command, args, environment) => executeFiles(command, args, environment, maximum),
       {
         gates: FILES_GATES,
@@ -159,7 +166,12 @@ async function openFile(args: Arguments, environment: FilesAuthorEnvironment, li
   const path = args.text('path')
   const { value: opened, note } = await placed(environment, async (files, directory) => {
     const header = headerOf(path, directory)
-    const done = await openPicture(path, header, { files, media: environment.media }, limits)
+    const video = videoTypeOf(path)
+    const reach = { files, media: environment.media }
+    const done =
+      video === undefined
+        ? await openPicture(path, header, reach, limits)
+        : await openVideo(path, header, reach, limits, video)
     const said = { command: 'open', args, scope: environment.scope, directory }
     return { ...done, text: explainedRefusal(done.text, said) }
   })

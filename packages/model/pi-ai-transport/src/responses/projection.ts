@@ -37,9 +37,9 @@ import {
   outputItem,
   readWords,
   videoIdOf,
-  videoOfBlock,
   type VideoCommand,
 } from './video.ts'
+import { declaredReader, videoHandle, videoOfBlock } from '../video-handle.ts'
 import type { ItemEntry, ResponsesRecord, VideoItemType } from './vocabulary.ts'
 
 type Members = Readonly<Record<string, JsonValue>>
@@ -125,7 +125,10 @@ function contentJson(
     return { ok: object({ type: text('input_text'), text: text(block.text) }) }
   const video = videoOfBlock(block)
   if (video !== null) {
-    if ((input.videoReader ?? null) === null) return unsupported(path, input.adapter)
+    const reader = declaredReader(input.videoReader, input.tools)
+    if (reader === null) return unsupported(path, input.adapter)
+    if (nativeReader(input) === null)
+      return { ok: object({ type: text('input_text'), text: text(videoHandle(reader)) }) }
     const id = text(videoIdOf(video))
     return {
       ok: object({ type: text('input_video_reference'), execution: text('client'), video_id: id }),
@@ -239,7 +242,7 @@ function conversation(
     built.items.push(
       messageItem('developer', [object({ type: text('input_text'), text: text(system) })]),
     )
-  const reader = input.videoReader ?? null
+  const reader = nativeReader(input)
   const answers = reader === null ? NO_ANSWERS : answersOf(input.messages)
   for (const [index, message] of input.messages.entries()) {
     const path = `/messages/${index}`
@@ -840,13 +843,17 @@ function toolsJson(
     if (tool.argumentsSchema.kind !== 'object')
       return unsupported(`/tools/${index}/argumentsSchema`, input.adapter)
     const name = names.wire(tool.name)
-    json.push(tool.name === input.videoReader ? NATIVE_READER : toolJson(name, tool))
+    json.push(tool.name === nativeReader(input) ? NATIVE_READER : toolJson(name, tool))
     declared.push({ ...tool, name })
   }
   return { ok: { json, declared } }
 }
 
 const NATIVE_READER = object({ type: text('video_read'), execution: text('client') })
+
+function nativeReader(input: ResponsesProjectionInput): string | null {
+  return input.record.wire.video === undefined ? null : (input.videoReader ?? null)
+}
 
 function toolChoiceOf(
   input: ResponsesProjectionInput,
@@ -864,7 +871,7 @@ function toolChoiceOf(
   if (!input.record.accepts.forcedToolChoice) return unsupported('toolChoice', input.adapter)
   if (choice === 'required') return { ok: { json: text('required'), choice } }
   if (!tools.some(tool => tool.name === choice.name)) return invalid('toolChoice', 'unknown-tool')
-  if (choice.name === input.videoReader) return unsupported('toolChoice', input.adapter)
+  if (choice.name === nativeReader(input)) return unsupported('toolChoice', input.adapter)
   const name = names.wire(choice.name)
   return {
     ok: { json: object({ type: text('function'), name: text(name) }), choice: { name } },

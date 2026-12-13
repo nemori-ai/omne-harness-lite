@@ -40,6 +40,8 @@ export type MessagesBindingInput = Readonly<{
   /** What the profile declares of one whole request; absent, the deployment default or no limit applies. */
   requestBytes?: number
   imageCount?: number
+  /** The tool that reads a video; absent, a request with a video is unsupported. */
+  videoReader?: string
   release(): Promise<void>
 }>
 
@@ -121,6 +123,7 @@ export function bindMessages(input: MessagesBindingInput): PiChatBinding {
     supplier,
     adapter: adoption,
     bindingEfforts: input.bindingEfforts,
+    videoReader: input.videoReader ?? null,
   }
   let released: Promise<void> | undefined
   return Object.freeze({

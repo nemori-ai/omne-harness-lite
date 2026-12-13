@@ -55,6 +55,11 @@ export type ContentReference = Readonly<{
   digest: string
 }>
 
+export type SliceOrigin = Readonly<{
+  of: ContentReference
+  at: Readonly<{ start: number; end: number }>
+}>
+
 /** What the bytes of a referenced medium are, measured when it was taken into custody. */
 export type MediaFacts =
   | Readonly<{ kind: 'image'; widthPixels: number; heightPixels: number }>
@@ -88,6 +93,7 @@ export type ReferenceContentBlock = Readonly<{
   /** Given by whoever took the medium into custody; a block from a caller does not bring its own. */
   facts?: MediaFacts
   snapshot?: RepresentationSnapshot
+  slice?: SliceOrigin
 }> &
   (
     | Readonly<{ name?: never; presentation?: never }>
@@ -118,6 +124,7 @@ export type ContentBlockRejection =
   | 'transcript'
   | 'facts'
   | 'snapshot'
+  | 'slice'
   | 'origin'
   | 'name'
   | 'presentation'
@@ -306,7 +313,10 @@ const REFERENCE_BLOCK_KEYS = [
   'transcript',
   'facts',
   'snapshot',
+  'slice',
 ] as const
+const SLICE_KEYS = ['of', 'at'] as const
+const INTERVAL_KEYS = ['start', 'end'] as const
 const SOURCE_KEYS = ['definition', 'engine'] as const
 const CONVERTED_KEYS = ['outcome', ...SOURCE_KEYS, 'text', 'others'] as const
 const INCONVERTIBLE_KEYS = ['outcome', ...SOURCE_KEYS, 'reason'] as const
@@ -380,6 +390,17 @@ function referenceOf(
   return { ok: { storage, key, mediaType, bytes, digest } }
 }
 
+function sliceOf(value: unknown): SliceOrigin | undefined {
+  if (!isRecord(value) || hasUnknownKey(value, SLICE_KEYS)) return undefined
+  const of = referenceOf(value.of)
+  const at = value.at
+  if (!('ok' in of) || !isRecord(at) || hasUnknownKey(at, INTERVAL_KEYS)) return undefined
+  const { start, end } = at
+  if (typeof start !== 'number' || typeof end !== 'number') return undefined
+  if (!Number.isFinite(end) || start < 0 || start > end) return undefined
+  return { of: of.ok, at: { start, end } }
+}
+
 /** The facts of a medium: its kind and, for that kind, each measure as a whole number not below zero. */
 function factsOf(value: unknown): MediaFacts | undefined {
   if (!isRecord(value) || typeof value.kind !== 'string' || !Object.hasOwn(FACT_KEYS, value.kind))
@@ -445,6 +466,8 @@ function admitReference(
   if (facts === undefined) return { rejected: 'facts' }
   const snapshot = Object.hasOwn(value, 'snapshot') ? snapshotOf(value.snapshot) : null
   if (snapshot === undefined) return { rejected: 'snapshot' }
+  const slice = Object.hasOwn(value, 'slice') ? sliceOf(value.slice) : null
+  if (slice === undefined) return { rejected: 'slice' }
   const block = {
     kind,
     id,
@@ -453,6 +476,7 @@ function admitReference(
     transcript,
     ...(facts === null ? {} : { facts }),
     ...(snapshot === null ? {} : { snapshot }),
+    ...(slice === null ? {} : { slice }),
   }
   return {
     ok:

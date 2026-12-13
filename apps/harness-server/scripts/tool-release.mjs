@@ -12,6 +12,7 @@ const PROBES = [
     Files: {
       resultMaxBytes: 1,
       openMaxBytes: 1,
+      openVideoMaxBytes: 1,
       imageMaxWidth: 1,
       imageMaxHeight: 1,
       imageMaxDecodedBytes: 1,
@@ -74,6 +75,7 @@ const PROBES = [
     Files: {
       resultMaxBytes: 65536,
       openMaxBytes: 1048576,
+      openVideoMaxBytes: 1048576,
       imageMaxWidth: 4096,
       imageMaxHeight: 4096,
       imageMaxDecodedBytes: 67108864,

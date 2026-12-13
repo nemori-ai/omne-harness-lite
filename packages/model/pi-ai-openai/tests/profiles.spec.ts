@@ -36,7 +36,6 @@ describe('officialOpenAiProfiles', () => {
       const evidence = componentAdoption(OPENAI_OWNER, record, 'evidence')
       const file = 'file' in record.wire ? record.wire.file : undefined
       const voice = 'voice' in record.wire && record.wire.voice !== undefined
-      const video = 'video' in record.wire && record.wire.video !== undefined
       const finite = (amount: string) => [
         { supplier, limit: { kind: 'finite', amount, source: evidence } },
       ]
@@ -56,7 +55,7 @@ describe('officialOpenAiProfiles', () => {
           },
         ],
         fallback: false,
-        input: ['text', 'image', ...(voice ? ['voice'] : []), ...(video ? ['video'] : [])],
+        input: ['text', 'image', ...(voice ? ['voice'] : [])],
         ...(file === undefined ? {} : { fileTypes: file.mediaTypes }),
         output: ['text'],
         context: {
@@ -67,6 +66,7 @@ describe('officialOpenAiProfiles', () => {
         },
         limits: [
           unknown('image-bytes', '4194304'),
+          { metric: 'image-count', provided: '1500', upstream: finite('1500') },
           ...(voice
             ? [unknown('voice-bytes', '37748736'), unknown('voice-duration-ms', '1200000')]
             : []),

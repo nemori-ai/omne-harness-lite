@@ -13,7 +13,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-5.6-luna-pro",
           "revision": "2",
-          "digest": "be15254c06c620af6661bbebe92340ce487737be55344ca60a0d72965b1406c3"
+          "digest": "c75e54b9375425c5ed28a825d1ae162d99b787d8fc6ef947e734a62cfb62fc53"
         },
         "provider": "openrouter",
         "model": "openai/gpt-5.6-luna-pro",
@@ -93,7 +93,7 @@
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-luna-pro#representation",
       "revision": "2",
-      "digest": "be15254c06c620af6661bbebe92340ce487737be55344ca60a0d72965b1406c3"
+      "digest": "c75e54b9375425c5ed28a825d1ae162d99b787d8fc6ef947e734a62cfb62fc53"
     },
     "parameterAdoptions": [
       {
@@ -101,7 +101,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-5.6-luna-pro",
           "revision": "2",
-          "digest": "be15254c06c620af6661bbebe92340ce487737be55344ca60a0d72965b1406c3"
+          "digest": "c75e54b9375425c5ed28a825d1ae162d99b787d8fc6ef947e734a62cfb62fc53"
         },
         "applied": {
           "kind": "max-output-tokens",

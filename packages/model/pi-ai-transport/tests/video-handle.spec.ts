@@ -1,0 +1,143 @@
+import { writeJsonText } from '@omne-harness/json-text'
+import type { LlmModelRequest } from '@omne-harness/model-contract'
+import { describe, expect, it } from 'vitest'
+import type { PiChatBinding } from '../src/index.ts'
+import { bindChatCompletions } from '../src/chat-completions/index.ts'
+import { bindMessages } from '../src/messages/index.ts'
+import {
+  LIMITS,
+  callBlock,
+  engineProbe,
+  fixedRequest,
+  message,
+  resultBlock,
+  supplierOf,
+  testHooks,
+  testMeter,
+  testRecord,
+  textBlock,
+  tool,
+  type RequestParts,
+} from './support/chat-record.ts'
+import { messagesRecord } from './support/messages-record.ts'
+
+const SHOWN = { toHuman: true, toModel: true }
+const VIDEO = {
+  storage: 'tests',
+  key: 'clip-1',
+  mediaType: 'video/mp4',
+  bytes: '1000',
+  digest: 'f'.repeat(64),
+}
+const clip = (id: string) => ({
+  kind: 'file',
+  id,
+  visibility: SHOWN,
+  ref: VIDEO,
+  transcript: null,
+})
+const HANDLE =
+  /^A video is here\. You watch it by reading it: call the tool Video with the command metadata/u
+const asked = [message('u1', 'user', [textBlock('t1', 'who wins?'), clip('v1')])]
+const opened = [
+  message('u1', 'user', [textBlock('t1', 'open it')]),
+  message('a1', 'assistant', [callBlock('c1', 'call-1', 'Files')]),
+  message('r1', 'tool', [resultBlock('r1', 'call-1'), textBlock('d1', 'done'), clip('v2')]),
+]
+const WITH_READER: RequestParts = { tools: [tool('Video'), tool('Files')] }
+const WITHOUT_READER: RequestParts = { tools: [tool('Files')] }
+
+type Engine = Readonly<{
+  name: string
+  bind(videoReader: string | undefined): PiChatBinding
+  record: Parameters<typeof fixedRequest>[0]
+}>
+
+const ENGINES: readonly Engine[] = [
+  {
+    name: 'Chat Completions',
+    record: testRecord(),
+    bind(videoReader) {
+      const record = testRecord()
+      const probe = engineProbe()
+      return bindChatCompletions({
+        record,
+        supplier: supplierOf(record),
+        hooks: testHooks(probe),
+        meter: testMeter(record, probe),
+        limits: LIMITS,
+        ...(videoReader === undefined ? {} : { videoReader }),
+        release: async () => {},
+      })
+    },
+  },
+  {
+    name: 'Messages',
+    record: messagesRecord(),
+    bind(videoReader) {
+      const record = messagesRecord()
+      return bindMessages({
+        record,
+        supplier: supplierOf(record),
+        meter: testMeter(record, engineProbe()),
+        limits: LIMITS,
+        ...(videoReader === undefined ? {} : { videoReader }),
+        release: async () => {},
+      })
+    },
+  },
+]
+
+function encode(
+  engine: Engine,
+  messages: readonly unknown[],
+  parts: RequestParts,
+  reader?: string,
+) {
+  const request: LlmModelRequest = fixedRequest(engine.record, { ...parts, messages })
+  return engine.bind(reader).encode({
+    request,
+    media: [],
+    declaration: request.declarations[0],
+    resent: [],
+  })
+}
+
+function texts(outcome: ReturnType<typeof encode>): readonly string[] {
+  if (!('ok' in outcome)) throw new Error(`encode failed: ${JSON.stringify(outcome.failure)}`)
+  const found: string[] = []
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) value.forEach(walk)
+    else if (typeof value === 'object' && value !== null)
+      for (const [key, item] of Object.entries(value)) {
+        if (key === 'text' && typeof item === 'string') found.push(item)
+        else walk(item)
+      }
+  }
+  walk(JSON.parse(writeJsonText(outcome.ok.body)))
+  return found
+}
+
+describe.each(ENGINES)('the $name interface writes a video as words on how to watch it', engine => {
+  it('where the request declares the reading tool, in a message of the person', () => {
+    expect(texts(encode(engine, asked, WITH_READER, 'Video')).some(each => HANDLE.test(each))).toBe(
+      true,
+    )
+  })
+
+  it('and in the result of a tool that opened one', () => {
+    expect(
+      texts(encode(engine, opened, WITH_READER, 'Video')).some(each => HANDLE.test(each)),
+    ).toBe(true)
+  })
+
+  it('and as unsupported, naming the block, where no reading tool is named or declared', () => {
+    for (const outcome of [
+      encode(engine, asked, WITH_READER),
+      encode(engine, asked, WITHOUT_READER, 'Video'),
+    ])
+      expect(outcome).toMatchObject({
+        failure: { kind: 'unsupported', field: '/messages/0/blocks/1' },
+      })
+  })
+})

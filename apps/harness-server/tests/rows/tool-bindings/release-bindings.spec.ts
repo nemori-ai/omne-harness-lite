@@ -16,6 +16,7 @@ import {
 import { filesToolModule, screenToolModule, shellToolModule } from '@omne-harness/tool-definitions'
 import { notificationsToolModule } from '@omne-harness/notification-tools'
 import { canvasToolModule } from '@omne-harness/canvas-tools'
+import { createVideoAuthor } from '@omne-harness/media-tools'
 import { principalIssuer, sessionWorkIssuerOf } from '../../../src/entry/principals.ts'
 import { createToolReleaseEntries } from '../../../src/entry/tool-release.ts'
 import { governanceOf } from '../../../src/entry/tool-release-manifest.ts'
@@ -234,6 +235,23 @@ describe('tool-bindings: availability from verified sources only', () => {
         diagnostic: 'the saved model selection cannot be read',
       },
     })
+  })
+
+  it('a command whose products are media slices is not kept from a model that cannot take them, but still needs the store', async () => {
+    const { fixture, judge, reads, store } = await judged()
+    const video = okOf(createVideoAuthor(tree({ resultMaxBytes: 131_072 })), 'author')
+    const definition = okOf(
+      judgeToolDefinition(
+        deriveDefinition(governanceOf(entryOf(fixture.manifest, 'Video')), video.facts),
+      ),
+      'definition',
+    )
+    const read = () => judge({ definition, command: 'read' })
+    expect(await read()).toMatchObject({ ok: { productsStorable: false } })
+    await store()
+    reads.answer = 'not-taken'
+    expect(await read()).toMatchObject({ ok: { outputCompatible: true, productsStorable: true } })
+    expect(reads.asked).toEqual([])
   })
 
   it('the store leaving makes the command unstorable again, at the next question', async () => {

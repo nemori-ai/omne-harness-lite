@@ -24,8 +24,7 @@ import type { CommitQuery, TransportFailure } from './provider-protocol.ts'
 import type { ModelCountingBasis } from './tokenizer.ts'
 import type { DeclaredChange, FollowUp } from './cache-account.ts'
 
-export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice' | 'video'>
-export type LiveModality = Exclude<ModelModality, 'video'>
+export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice'>
 export type ProfileScope =
   | Readonly<{ kind: 'factory' }>
   | Readonly<{ kind: 'organization'; organization: OrganizationId }>

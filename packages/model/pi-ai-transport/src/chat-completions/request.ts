@@ -55,6 +55,7 @@ export type RequestContext = Readonly<{
   meter: FamilyMeter
   supplier: Supplier
   adapter: Adoption
+  videoReader: string | null
 }>
 
 function diagnosticsOf(projection: Projection): readonly ProviderDiagnostic[] {

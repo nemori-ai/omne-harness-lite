@@ -22,7 +22,7 @@ export function createQwenFamily(config: QwenFamilyConfig): PiFamily<PiChatBindi
     title: 'Qwen',
     records: QWEN_RECORDS,
     config,
-    bind(record, { supplier, tokenizer, release }) {
+    bind(record, { supplier, tokenizer, release, videoReader }) {
       const voiceBytes = byteLimitOf(record, 'voice-bytes')
       if (voiceBytes === undefined)
         throw new RangeError(`record ${record.name} has no voice-bytes limit`)
@@ -36,6 +36,7 @@ export function createQwenFamily(config: QwenFamilyConfig): PiFamily<PiChatBindi
         voiceBytes,
         ...requestLimitsOf(record),
         release,
+        ...(videoReader === undefined ? {} : { videoReader }),
       })
     },
   })

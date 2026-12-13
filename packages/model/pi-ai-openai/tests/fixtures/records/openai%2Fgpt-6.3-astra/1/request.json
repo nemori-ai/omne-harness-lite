@@ -13,7 +13,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.3-astra",
           "revision": "1",
-          "digest": "68615f4b074ad56117e22470b239a7175fb5523257575327201a57a5afcea23a"
+          "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
         },
         "provider": "openrouter",
         "model": "openai/gpt-6.3-astra",
@@ -156,7 +156,7 @@
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.3-astra#representation",
       "revision": "1",
-      "digest": "68615f4b074ad56117e22470b239a7175fb5523257575327201a57a5afcea23a"
+      "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
     },
     "parameterAdoptions": [
       {
@@ -164,7 +164,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.3-astra",
           "revision": "1",
-          "digest": "68615f4b074ad56117e22470b239a7175fb5523257575327201a57a5afcea23a"
+          "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -189,7 +189,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.3-astra",
           "revision": "1",
-          "digest": "68615f4b074ad56117e22470b239a7175fb5523257575327201a57a5afcea23a"
+          "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
         },
         "applied": {
           "kind": "reasoning-effort",

@@ -29,7 +29,7 @@ export function defineAnthropicFamily(
     title: 'Anthropic',
     records,
     config,
-    bind(record, { supplier, tokenizer, release }) {
+    bind(record, { supplier, tokenizer, release, videoReader }) {
       const imageBytes = byteLimitOf(record, 'image-bytes')
       return bindMessages({
         record,
@@ -40,6 +40,7 @@ export function defineAnthropicFamily(
         ...(imageBytes === undefined ? {} : { imageBytes }),
         ...requestLimitsOf(record),
         release,
+        ...(videoReader === undefined ? {} : { videoReader }),
       })
     },
   })

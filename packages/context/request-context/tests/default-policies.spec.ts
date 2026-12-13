@@ -82,7 +82,6 @@ describe('default representation policy', () => {
       text: ['original', 'derived', 'transcript'],
       image: ['original', 'derived', 'transcript'],
       voice: ['original', 'derived', 'transcript'],
-      video: ['original', 'derived', 'transcript'],
     })
   })
   it('passes the shared representation policy obligations', async () => {

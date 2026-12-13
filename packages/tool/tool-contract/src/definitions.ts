@@ -110,6 +110,7 @@ export type ToolCommandDeclaration = Readonly<{
   program?: ToolProgramAccess
   release?: ToolCommandRelease
   modalities?: readonly Modality[]
+  slices?: boolean
   conditions?: ToolCallConditions
   readOnly?: boolean
 }>

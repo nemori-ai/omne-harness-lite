@@ -273,7 +273,7 @@ export type FitVerdict =
       unknown: readonly [M.BudgetCheck, ...M.BudgetCheck[]]
     }>
 
-export type RepresentationOption = 'original' | 'derived' | 'transcript'
+export type RepresentationOption = 'original' | 'derived' | 'transcript' | 'slice-note'
 export type RepresentationSource = Pick<RepresentationSnapshot, 'definition' | 'engine'>
 export type RepresentationChoice = Readonly<{
   message: import('@omne-harness/message').MessageId
@@ -426,4 +426,5 @@ export type ProjectedHistory = Readonly<{
   epoch: EpochId
   messages: readonly ProjectedMessage[]
   compaction: Readonly<{ seq: HistorySequence; entry: RecordEntryRef }> | null
+  seen: readonly import('@omne-harness/message').MessageId[]
 }>

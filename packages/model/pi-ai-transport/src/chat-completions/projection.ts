@@ -2,6 +2,7 @@
 // convertTools, addCacheControlToTextContent; the source file is named in provenance.json).
 // Copyright (c) 2025 Mario Zechner. MIT: ../../LICENSE.pi. See provenance.json.
 import { sentFile, sentImage, sentVoice, sentWords, type MediaView } from '../media.ts'
+import { declaredReader, videoHandle, videoOfBlock } from '../video-handle.ts'
 import { createHash } from 'node:crypto'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
@@ -47,6 +48,7 @@ type Senses = Readonly<{
   image: WireProfile['image']
   voice?: WireProfile['voice']
   file?: WireProfile['file']
+  video?: string | null
 }>
 const WORDS_ONLY: Senses = { image: null }
 
@@ -84,6 +86,7 @@ export type ProjectionInput = Readonly<{
   replayOff: boolean
   resent: ReadonlySet<ChatMessageId>
   media: MediaView
+  videoReader?: string | null
 }>
 
 const TOOL_CALL_ID = /^[A-Za-z0-9_-]{1,64}$/
@@ -148,6 +151,12 @@ function contentPart(
   if (block.kind === 'voice') {
     const heard = sentVoice(block, senses.voice?.formats, media)
     return heard === null ? unsupported(path, adapter) : { ok: { type: 'audio', ...heard } }
+  }
+  if (videoOfBlock(block) !== null) {
+    const reader = senses.video ?? null
+    return reader === null
+      ? unsupported(path, adapter)
+      : { ok: { type: 'text', text: videoHandle(reader) } }
   }
   if (block.kind === 'file') return filePart(block, path, senses, adapter, media)
   if (block.kind === 'image' && 'ref' in block) {
@@ -312,7 +321,7 @@ function contentMessage(
     const part = contentPart(
       block,
       `${path}/blocks/${index}`,
-      input.record.wire,
+      { ...input.record.wire, video: declaredReader(input.videoReader, input.tools) },
       input.adapter,
       input.media,
     )
@@ -471,7 +480,7 @@ function toolMessage(
     const part = contentPart(
       block,
       `${path}/blocks/${offset + 1}`,
-      { image: input.record.wire.image },
+      { image: input.record.wire.image, video: declaredReader(input.videoReader, input.tools) },
       input.adapter,
       input.media,
     )

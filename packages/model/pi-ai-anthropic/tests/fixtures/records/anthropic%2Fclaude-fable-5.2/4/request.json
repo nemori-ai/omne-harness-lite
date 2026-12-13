@@ -13,7 +13,7 @@
           "owner": "@omne-harness/pi-ai-anthropic",
           "name": "anthropic/claude-fable-5.2",
           "revision": "4",
-          "digest": "c79946cf1d711e6e0097dc5f24a5a1f969c1dce30c38b7ecf4c9d76aa463ba90"
+          "digest": "273addad2c3e9722ba33849ef1b6d26ba506c9e7f63da2cadcf912cbadb10bb8"
         },
         "provider": "openrouter",
         "model": "anthropic/claude-fable-5.2",
@@ -134,7 +134,7 @@
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-fable-5.2#representation",
       "revision": "4",
-      "digest": "c79946cf1d711e6e0097dc5f24a5a1f969c1dce30c38b7ecf4c9d76aa463ba90"
+      "digest": "273addad2c3e9722ba33849ef1b6d26ba506c9e7f63da2cadcf912cbadb10bb8"
     },
     "parameterAdoptions": [
       {
@@ -142,7 +142,7 @@
           "owner": "@omne-harness/pi-ai-anthropic",
           "name": "anthropic/claude-fable-5.2",
           "revision": "4",
-          "digest": "c79946cf1d711e6e0097dc5f24a5a1f969c1dce30c38b7ecf4c9d76aa463ba90"
+          "digest": "273addad2c3e9722ba33849ef1b6d26ba506c9e7f63da2cadcf912cbadb10bb8"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -167,7 +167,7 @@
           "owner": "@omne-harness/pi-ai-anthropic",
           "name": "anthropic/claude-fable-5.2",
           "revision": "4",
-          "digest": "c79946cf1d711e6e0097dc5f24a5a1f969c1dce30c38b7ecf4c9d76aa463ba90"
+          "digest": "273addad2c3e9722ba33849ef1b6d26ba506c9e7f63da2cadcf912cbadb10bb8"
         },
         "applied": {
           "kind": "reasoning-effort",

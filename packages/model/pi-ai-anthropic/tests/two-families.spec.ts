@@ -1,5 +1,6 @@
 import { testExecutor } from './support/executor.ts'
 // @module-tag slow — starts an openssl child process and a real local HTTPS server, and sends the
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +21,7 @@ import {
   createPiTransport,
   type NetworkResources,
   type PiTransport,
+  type PiTransportConfig,
 } from '@omne-harness/pi-ai-transport'
 import {
   fixtureDirectory,
@@ -40,6 +42,34 @@ const OPENAI_FIXTURES = fileURLToPath(
   new URL('../node_modules/@omne-harness/pi-ai-openai/tests/fixtures/records/', import.meta.url),
 )
 const ANTHROPIC_FIXTURES = join(fileURLToPath(FIXTURES_ROOT), RECORDS_DIRECTORY)
+const BEEPS = new Uint8Array(
+  readFileSync(
+    new URL(
+      '../node_modules/@omne-harness/pi-ai-openai/tests/fixtures/media/three-beeps.mp3',
+      import.meta.url,
+    ),
+  ),
+)
+const BEEPS_DIGEST = createHash('sha256').update(BEEPS).digest('hex')
+
+const readMedia: NonNullable<PiTransportConfig['media']> = async reference =>
+  reference.digest === BEEPS_DIGEST
+    ? {
+        ok: {
+          mediaType: 'audio/mpeg',
+          bytes: BEEPS,
+          measurement: {
+            reference,
+            bytes: String(BEEPS.byteLength),
+            mediaType: 'audio/mpeg',
+            kind: 'voice',
+            durationMs: '4100',
+            sampleRate: '16000',
+            channels: '1',
+          },
+        },
+      }
+    : { failure: { kind: 'material-unavailable' } }
 
 const executor = await testExecutor([openAiTokenizerResources()])
 const OPENAI_FAMILY = createOpenAiFamily({
@@ -47,6 +77,7 @@ const OPENAI_FAMILY = createOpenAiFamily({
   tokenizer: openAiTokenizerResources(),
   limits: CONFIG.limits,
   margin: { percent: '10', source: MARGIN_SOURCE },
+  videoReader: 'Video',
 })
 const FAMILIES = composeFamilies([OPENAI_FAMILY, ANTHROPIC_FAMILY])
 
@@ -172,6 +203,7 @@ function buildTransport(): Built {
       },
     },
     limits: LIMITS,
+    media: readMedia,
   })
   return { transport, network, sends: () => reads }
 }

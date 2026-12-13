@@ -853,11 +853,6 @@
               "pending": false
             },
             {
-              "name": "LiveModality",
-              "kind": "type",
-              "pending": false
-            },
-            {
               "name": "ProfileScope",
               "kind": "type",
               "pending": false

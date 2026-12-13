@@ -13,7 +13,6 @@ export const DEFAULT_REPRESENTATION_CONFIG: RepresentationPolicyConfig = Object.
     text: Object.freeze(['original', 'derived', 'transcript'] as const),
     image: Object.freeze(['original', 'derived', 'transcript'] as const),
     voice: Object.freeze(['original', 'derived', 'transcript'] as const),
-    video: Object.freeze(['original', 'derived', 'transcript'] as const),
   }),
 })
 

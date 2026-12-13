@@ -1,4 +1,8 @@
-import { judgeContentBlock, type ReferenceContentBlock } from '@omne-harness/content-block'
+import {
+  judgeContentBlock,
+  type ReferenceContentBlock,
+  type SliceOrigin,
+} from '@omne-harness/content-block'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { videoReadHeader } from '@omne-harness/model-contract'
 import { fail } from '@omne-harness/operation-result'
@@ -33,7 +37,7 @@ export const VIDEO = 'Video'
 const GATES: readonly ToolGate[] = [{ id: 'read', title: '看视频', default: 'auto' }]
 
 const GUIDE = [
-  'Video reads a video the person attached, named by the content reference written after it in the conversation. Nothing is changed and nothing leaves this server.',
+  'Video reads a video of this conversation (one the person attached, one opened from the workspace, or one a tool made), named by the content reference written after it. Nothing is changed and nothing leaves this server.',
   'Video metadata gives its length in seconds, its width and height, its frame rate and whether it has sound. Ask it first when you do not know how long the video is.',
   'Video read takes one interval [start_seconds, end_seconds): frames at frames.fps (with an optional size and crop), its sound as one recording, or both. The answer is a line of JSON with the time of each frame and the start of the sound, then the frames in that order, then the sound.',
   'Read a long video in steps: a few frames a second over all of it first, then a closer look at the seconds that matter.',
@@ -51,6 +55,7 @@ function media(
   kind: 'image' | 'voice',
   id: string,
   product: ToolMediaProduct,
+  slice: SliceOrigin,
 ): ReferenceContentBlock {
   const made = block({
     kind,
@@ -59,6 +64,7 @@ function media(
     ref: product.ref,
     transcript: null,
     facts: product.facts,
+    slice,
   })
   if (!('ref' in made)) throw new TypeError('a product block names its reference')
   return made
@@ -171,9 +177,13 @@ async function read(
         'read',
         `unavailable reason=unstored a frame was not kept: ${stored.failure.kind}`,
       )
+    const at = { start: frame.timestampSeconds, end: frame.timestampSeconds }
     kept.push({
       timestampSeconds: frame.timestampSeconds,
-      block: media('image', `Video.read.frame.${String(index)}`, stored.ok),
+      block: media('image', `Video.read.frame.${String(index)}`, stored.ok, {
+        of: params.video,
+        at,
+      }),
     })
   }
   let sound: { startSeconds: number; block: ReferenceContentBlock } | null = null
@@ -184,9 +194,17 @@ async function read(
         'read',
         `unavailable reason=unstored the sound was not kept: ${stored.failure.kind}`,
       )
+    const { facts } = stored.ok
+    const end =
+      facts.kind === 'voice'
+        ? audio.startSeconds + facts.durationMs / 1000
+        : Math.max(audio.startSeconds, params.end_seconds)
     sound = {
       startSeconds: audio.startSeconds,
-      block: media('voice', 'Video.read.audio', stored.ok),
+      block: media('voice', 'Video.read.audio', stored.ok, {
+        of: params.video,
+        at: { start: audio.startSeconds, end },
+      }),
     }
   }
   const header = videoReadHeader({ kind: 'read', frames: kept, audio: sound })
@@ -285,6 +303,7 @@ export function createVideoAuthor(
         release: { gate: 'read' },
         readOnly: true,
         modalities: ['image', 'voice'],
+        slices: true,
       },
     },
   })

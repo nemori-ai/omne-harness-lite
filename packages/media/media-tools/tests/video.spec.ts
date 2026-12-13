@@ -3,7 +3,11 @@ import { readVideoReadBlocks } from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
-import { commandArguments, deriveDefinition } from '@omne-harness/tool-contract/provider'
+import {
+  commandArguments,
+  commandCutsSlices,
+  deriveDefinition,
+} from '@omne-harness/tool-contract/provider'
 import type { ReadRequest, VideoAnswer, VideoRead, VideoReader } from '@omne-harness/video'
 import { describe, expect, it } from 'vitest'
 import {
@@ -161,6 +165,24 @@ describe('Video read', () => {
     })
     for (const block of contentOf(result) as Record<string, unknown>[])
       expect(Object.keys(block).some(key => key === 'inline' || key === 'bytes')).toBe(false)
+  })
+
+  it('marks each frame and the sound as a media slice of the video read, with its time', async () => {
+    const { result } = await call('read', READ_PARAMS)
+    const slices = (contentOf(result) as Record<string, unknown>[]).flatMap(each =>
+      'ref' in each ? [[each.kind, each.slice]] : [],
+    )
+    expect(slices).toEqual([
+      ['image', { of: VIDEO, at: { start: 1, end: 1 } }],
+      ['image', { of: VIDEO, at: { start: 1.5, end: 1.5 } }],
+      ['voice', { of: VIDEO, at: { start: 1, end: 1.5 } }],
+    ])
+  })
+
+  it('declares that read cuts media slices, so a model that cannot take one is not kept from reading', () => {
+    const { definition } = tool()
+    expect(commandCutsSlices(definition, 'read')).toBe(true)
+    expect(commandCutsSlices(definition, 'metadata')).toBe(false)
   })
 
   it('asks for no frames when only the sound is asked for, and says so when the video is silent', async () => {

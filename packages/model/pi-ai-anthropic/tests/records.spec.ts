@@ -90,6 +90,7 @@ describe('the migrated models', () => {
       expect(record.profile.evidence).toContain('2026-11-03')
       expect(record.profile.limits).toEqual([
         { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } },
+        { metric: 'image-count', provided: '600', upstream: { kind: 'finite', amount: '600' } },
       ])
     }
   })

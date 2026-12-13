@@ -291,11 +291,11 @@ export declare function assemblyOutcome(input: AssemblyInput<unknown>, candidate
 ## 声明文件 `assembly-representation.d.ts`
 
 ```ts
-import type { Message } from '@omne-harness/message';
+import type { Message, MessageId } from '@omne-harness/message';
 import type { AssemblyInput, AssemblyFailure } from './values.js';
 import type { OperationContext } from './operation-context.js';
 import { type RepresentationResult } from './representation.js';
-export declare function representLayers<P>(input: AssemblyInput<P>, context: OperationContext<P>, messages: readonly Message[]): Extract<RepresentationResult, {
+export declare function representLayers<P>(input: AssemblyInput<P>, context: OperationContext<P>, messages: readonly Message[], seen: readonly MessageId[]): Extract<RepresentationResult, {
     kind: 'chosen';
 }> | AssemblyFailure;
 ```
@@ -1202,6 +1202,7 @@ type RepresentationInput = Readonly<{
     messages: readonly Message[];
     capability: NativeCapability;
     policy: RepresentationPolicyPort;
+    seen?: readonly MessageId[];
 }>;
 export declare function chooseRepresentations(input: RepresentationInput): RepresentationResult;
 export declare function nativeRequirement(messages: readonly Message[]): NativeRequirement;
@@ -2128,7 +2129,7 @@ export type FitVerdict = Readonly<{
         ...M.BudgetCheck[]
     ];
 }>;
-export type RepresentationOption = 'original' | 'derived' | 'transcript';
+export type RepresentationOption = 'original' | 'derived' | 'transcript' | 'slice-note';
 export type RepresentationSource = Pick<RepresentationSnapshot, 'definition' | 'engine'>;
 export type RepresentationChoice = Readonly<{
     message: import('@omne-harness/message').MessageId;
@@ -2261,5 +2262,6 @@ export type ProjectedHistory = Readonly<{
         seq: HistorySequence;
         entry: RecordEntryRef;
     }> | null;
+    seen: readonly import('@omne-harness/message').MessageId[];
 }>;
 ```

@@ -48,9 +48,6 @@ function liveProblems(definition: ModelProfileDefinition<'live'>): readonly stri
   const { maxSessionSeconds, limits, media } = definition
   const problems =
     maxSessionSeconds === null || POSITIVE.test(maxSessionSeconds) ? [] : ['maxSessionSeconds']
-  const input: readonly string[] = definition.input
-  if (input.includes('video')) problems.push('input')
-  if (producesVideo(definition)) problems.push('output')
   const ways: readonly unknown[] = Array.isArray(media) ? media : []
   if (ways.length === 0 || new Set(ways).size !== ways.length || !ways.every(way => VIAS.has(way)))
     problems.push('media')
@@ -114,15 +111,10 @@ export function profileProblems(definition: ModelProfileDefinition): readonly st
   }
 }
 
-function producesVideo(definition: Readonly<{ output: readonly string[] }>): boolean {
-  return definition.output.includes('video')
-}
-
 function llmProblems(definition: ModelProfileDefinition<'llm'>): readonly string[] {
   const problems = tokenProblems(definition.context)
   const input: readonly string[] = definition.input
   if (!input.includes('text')) problems.push('input')
-  if (producesVideo(definition)) problems.push('output')
   const metrics = new Set(definition.limits.map(limit => limit.metric))
   const required = [
     ...(input.includes('image') ? (['image-bytes'] as const) : []),

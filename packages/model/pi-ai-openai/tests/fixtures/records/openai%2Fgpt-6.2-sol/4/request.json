@@ -13,7 +13,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.2-sol",
           "revision": "4",
-          "digest": "64a183e3e550e148ea766efea9ba0738dc5393bffae28bae63e385363eaea45b"
+          "digest": "bc5152de6036ce1a57503e1c9ba1f8652390269684e72c35fc7d1d6756cb58e3"
         },
         "provider": "openrouter",
         "model": "openai/gpt-6.2-sol",
@@ -134,7 +134,7 @@
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.2-sol#representation",
       "revision": "4",
-      "digest": "64a183e3e550e148ea766efea9ba0738dc5393bffae28bae63e385363eaea45b"
+      "digest": "bc5152de6036ce1a57503e1c9ba1f8652390269684e72c35fc7d1d6756cb58e3"
     },
     "parameterAdoptions": [
       {
@@ -142,7 +142,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.2-sol",
           "revision": "4",
-          "digest": "64a183e3e550e148ea766efea9ba0738dc5393bffae28bae63e385363eaea45b"
+          "digest": "bc5152de6036ce1a57503e1c9ba1f8652390269684e72c35fc7d1d6756cb58e3"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -167,7 +167,7 @@
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.2-sol",
           "revision": "4",
-          "digest": "64a183e3e550e148ea766efea9ba0738dc5393bffae28bae63e385363eaea45b"
+          "digest": "bc5152de6036ce1a57503e1c9ba1f8652390269684e72c35fc7d1d6756cb58e3"
         },
         "applied": {
           "kind": "reasoning-effort",

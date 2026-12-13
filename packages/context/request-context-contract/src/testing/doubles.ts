@@ -134,7 +134,6 @@ export const FIXTURE_REPRESENTATION_CONFIG: RepresentationPolicyConfig = Object.
     text: ['original', 'derived', 'transcript'],
     image: ['original', 'derived', 'transcript'],
     voice: ['original', 'derived', 'transcript'],
-    video: ['original', 'derived', 'transcript'],
   },
 } as const)
 const identity = {

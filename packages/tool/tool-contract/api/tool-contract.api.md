@@ -457,6 +457,7 @@
 - `checkScriptArguments` · `script-tool.d.ts`
 - `commandAddedModalities` · `catalog.d.ts`
 - `commandArguments` · `command-call.d.ts`
+- `commandCutsSlices` · `catalog.d.ts`
 - `commandExample` · `command-call.d.ts`
 - `commandGuide` · `command-call.d.ts`
 - `commandSignature` · `command-call.d.ts`
@@ -1528,6 +1529,7 @@ import type { Modality } from '@omne-harness/modality';
 import type { ToolAvailability, ToolDefinition } from './definitions.ts';
 export declare function presentTool(definition: ToolDefinition): ToolPresentation;
 export declare function commandAddedModalities(definition: ToolDefinition, command: string | null): readonly Modality[];
+export declare function commandCutsSlices(definition: ToolDefinition, command: string | null): boolean;
 export declare function evaluateToolAvailability(facts: AvailabilityFacts): ToolAvailability;
 ```
 
@@ -1997,6 +1999,7 @@ export type ToolCommandDeclaration = Readonly<{
     program?: ToolProgramAccess;
     release?: ToolCommandRelease;
     modalities?: readonly Modality[];
+    slices?: boolean;
     conditions?: ToolCallConditions;
     readOnly?: boolean;
 }>;
@@ -3635,7 +3638,7 @@ export { fixToolRequest, fixedRequestReference, namesDefinition, toolAvailabilit
 export { judgePreparationFact } from './judge-preparation.ts';
 export { judgeConsumerRef, judgeHandoff } from './judge-release.ts';
 export { judgeToolState } from './judge-state.ts';
-export { commandAddedModalities, evaluateToolAvailability, presentTool } from './catalog.ts';
+export { commandAddedModalities, commandCutsSlices, evaluateToolAvailability, presentTool, } from './catalog.ts';
 export { TOOL_REFERENCE_MAX_LENGTH, decodeToolInvocationRef, decodeToolOperationRef, readToolInvocationRef, toolStreamCallCodec, } from './reference.ts';
 export { defineCommandTool, defineFunctionTool, defineToolOperation } from './registration.ts';
 export { defineToolWaitContract, WAIT_REQUEST_MAX_BYTES, WAIT_RESPONSE_MAX_BYTES, } from './wait-contract.ts';
@@ -4227,6 +4230,7 @@ export declare function defineCommandTool<E, B extends ContentBlock>(input: Read
         program?: ToolProgramAccess;
         release?: ToolCommandRelease;
         modalities?: readonly Modality[];
+        slices?: boolean;
         conditions?: ToolCallConditions;
         readOnly?: boolean;
     }>>>;
