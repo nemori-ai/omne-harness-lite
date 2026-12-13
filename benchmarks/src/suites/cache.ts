@@ -234,7 +234,10 @@ function placedOf(
   // holds, and no more: where the resend left more, it differs midway from the one it continues.
   const refused = chain.refusals?.[0] ?? -1
   const beforeRefusal = refused > 0 ? (requests[refused - 1]?.sent ?? null) : null
-  const carriedAgain = (index: number, from: Sent | null): Readonly<{ from: Sent | null; spliced: boolean }> =>
+  const carriedAgain = (
+    index: number,
+    from: Sent | null,
+  ): Readonly<{ from: Sent | null; spliced: boolean }> =>
     beforeRefusal === null || index !== refused + 2
       ? { from, spliced: false }
       : (from?.marked ?? 0) <= beforeRefusal.marked
