@@ -224,8 +224,8 @@ it('ends a keep-alive by its own command once, and refuses a dispatch that is no
       terminal?.kind === 'failed' ? terminal.fault.diagnostic : (terminal?.kind ?? null),
     )
     expect(lost).toEqual(['completed', 'keep-alive-unended'])
-    expect(await end('end-warm', warm)).toEqual({ ok: undefined })
-    expect(await end('end-again', warm)).toEqual({ ok: undefined })
+    expect(await end('end-warm', warm)).toStrictEqual({ ok: undefined })
+    expect(await end('end-again', warm)).toStrictEqual({ ok: undefined })
     expect(await revision()).toBe(ended)
     // One operation names one write: another dispatch, or another command, under it is a conflict.
     expect(await end('end-warm', first)).toMatchObject({
@@ -279,6 +279,24 @@ it('brings a keep-alive to its end when the wish is let go while its answer is b
     expect(race).toBe(null)
     const made = await dispatches(f)
     expect(made.map(record => [record.keepAlive ?? false, record.terminal?.kind ?? null])).toEqual([
+      [false, 'completed'],
+      [true, 'completed'],
+    ])
+    // Another execution taking the call ends the keep-alives left without an end, and none other.
+    unbox(
+      await f.dependencies.commands.claim({
+        ...f.admit,
+        operation: op('take-over'),
+        instance: instance('next'),
+        continuity: proof(f.admit.call),
+      }),
+    )
+    expect(
+      (await dispatches(f)).map(record => [
+        record.keepAlive ?? false,
+        record.terminal?.kind ?? null,
+      ]),
+    ).toEqual([
       [false, 'completed'],
       [true, 'completed'],
     ])
