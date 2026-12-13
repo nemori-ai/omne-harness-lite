@@ -288,7 +288,7 @@
 
 - **形态**：对象
 - **出处**：[PF-009 §4 消息的内容是一串块](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-009-context-message-types/design.md#消息的内容是一串块不是一段文本)（rev 9） ·
-  [模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 13）
+  [模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 14）
 - **别混**：**裸写「块」不作数**——那个词到处都是
 - **注意**：**为什么不能是一段文本**——一条消息里可能既有文字又有图；
   **模型的思考与它的回答是两回事，混在一起就再也分不开**；
@@ -311,7 +311,7 @@
 > The readable text of the same reasoning sits in a thinking block, apart from it.
 
 - **形态**：变体（父：[内容块](#ul-content-block--内容块--content-block)）
-- **出处**：[模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 13）
+- **出处**：[模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 14）
 - **别混**：**不是思考块**——思考块装可读的推理文字，可以给人看；推理续接状态装的是读不懂的状态，只给能消费它的模型
 - **注意**：哪些模型能消费它，看它所在回复的[推理回放范围](#ul-reasoning-replay-scope--推理回放范围--reasoning-replay-scope)；形状与受理规则归 [message 成员](../../../../packages/common/SPEC.md#消息)
 
@@ -326,7 +326,7 @@
 > states are carried again.
 
 - **形态**：过程
-- **出处**：[模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 13）
+- **出处**：[模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 14）
 - **别混**：**不是 Agent 接续时的[回放](agent-runtime-loop.md#ul-replay--回放--replay)**——那是把挂起中的拓展件按日志重跑到停处；推理回放只决定一次请求带上哪些推理状态。两者都可能简称「回放」，跨 topic 时写全名
 - **注意**：被上游拒绝时略去这次带上的全部推理状态再发一次；原消费者可以对一次请求关闭推理回放。精确规则归 [Model 规格的推理回放](../../../../packages/model/SPEC.md#推理回放)
 
@@ -342,7 +342,7 @@
 > same model at the same recipient.
 
 - **形态**：属性
-- **出处**：[模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 13）
+- **出处**：[模型调用：推理状态的续接](../../product/model-invocation/design.md#推理状态的续接)（rev 14）
 - **别混**：**不是[租户](subjects-and-ownership.md#ul-tenant--租户--tenant)或账户的范围**——它只说哪些模型认得这段状态，不授予任何访问资格；凭据换了账户，状态仍可能被上游拒绝
 - **注意**：消息上的键名是 `replay.scope`；档案上的声明归 [Model 规格](../../../../packages/model/SPEC.md#推理回放)
 
@@ -367,8 +367,8 @@
 
 - **形态**：属性
 - **出处**：[媒体：为它准备别的表示](../../product/media/design.md#为它准备别的表示) ·
-  [agent 拿到的图片](../../product/media/design.md#agent-拿到的图片)（rev 4） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 13）
+  [agent 拿到的媒体](../../product/media/design.md#agent-拿到的媒体)（rev 5） ·
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 14）
 - **别混**：**不是[结果卸载](execution-and-outcome.md#ul-result-offloading--结果卸载--result-offloading)的占位**——占位替换了原件，派生表示与原件并存；**也不是[请求版本](#ul-request-version--请求版本--request-version)**——请求版本与原件同一种模态，仍算原件这一级
 - **注意**：**取哪一份不需要选择规则**——看模型收得下什么、直接取对应的那份
 
@@ -393,8 +393,8 @@
 
 - **形态**：属性
 - **出处**：[媒体：为它准备别的表示](../../product/media/design.md#为它准备别的表示) ·
-  [agent 拿到的图片](../../product/media/design.md#agent-拿到的图片)（rev 4） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 13） ·
+  [agent 拿到的媒体](../../product/media/design.md#agent-拿到的媒体)（rev 5） ·
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 14） ·
   [PF-013 §5.11](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#511-有-transcript-的块不再把任何模型挡在外面)（rev 17）
 - **别混**：**不专指语音转写**——图、视频、文件的兜底文本都叫它
 - **弃用说法**：~~文本那一份~~ ~~块上的文本字段~~
@@ -420,31 +420,32 @@
 
 - **形态**：属性
 - **出处**：[PF-013 §4 模态](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#模态)（rev 17） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 13）
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 14）
 - **⚠️ 别混**：**八类块 ≠ 四种模态**——块的类型归 [PF-009](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-009-context-message-types/design.md#消息的内容是一串块不是一段文本)，模态归 PF-013
 - **注意 ①**：两处对不上时**挡在算合法目标那一刻**，不是挡在出门那一刻
-- **注意 ②**：**档案的「收得下」里没有视频**——模型看视频靠[视频读取](#ul-video-read--视频读取--video-read)，读出的帧是图、声音是语音，所以收图的模型都能看视频；供应商接口有没有原生的视频读取写法，只决定线上怎样写，见[模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 13）
+- **注意 ②**：**档案的「收得下」里没有视频**——模型看视频靠[视频读取](#ul-video-read--视频读取--video-read)，读出的帧是图、声音是语音，所以收图的模型都能看视频；供应商接口有没有原生的视频读取写法，只决定线上怎样写，见[模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 14）
 
 ### UL-video-read · 视频读取 · Video Read
 
 > **中**：**模型为看一份视频而发出的一次请求：要这份视频的元数据，或要某一段的帧与声音。**
-> 一次视频读取是一次普通的工具调用：调用方照常执行它，读出来的帧与声音存成[媒体切片](#ul-media-slice--媒体切片--media-slice)，作为工具结果记进历史。
+> 一次视频读取是用 Files 打开这份视频的一次普通工具调用：不给时间段时要元数据，给一段时间时要这一段的帧与声音。读出来的帧与声音存成[媒体切片](#ul-media-slice--媒体切片--media-slice)，作为工具结果记进历史。
 > 请求里只交出视频是哪一份，不交出视频的字节。所有模型发出的视频读取是同一种调用；供应商接口的原生视频读取写法只是它在那家接口上的写法。
 >
 > **EN**: **A request that a model makes to look at a video: for the video's metadata, or for
-> the frames and sound of one interval.** A video read is an ordinary tool call: the caller runs it
-> as usual, and the frames and sound it reads are stored as media slices and recorded in the
-> history as the tool result. The request names which video it is and does not carry the video's
-> bytes. Every model makes the same kind of video read. A provider's native video-read format is
-> only how one interface writes it.
+> the frames and sound of one interval.** A video read is an ordinary tool call that opens the
+> video with Files. Without an interval it asks for the metadata. With an interval it asks for the
+> frames and sound of that interval. The frames and sound it reads are stored as media slices and
+> recorded in the history as the tool result. The request names which video it is and does not
+> carry the video's bytes. Every model makes the same kind of video read. A provider's native
+> video-read format is only how one interface writes it.
 
 - **形态**：对象
-- **出处**：[模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 13） ·
-  [媒体：看视频](../../product/media/design.md#看视频)（rev 4）
+- **出处**：[模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 14） ·
+  [媒体：看视频](../../product/media/design.md#看视频)（rev 5）
 - **别混**：**不是[派生表示](#ul-derived-rendering--派生表示--derived-rendering)**——派生表示在消息接纳前由转换件做好、挂在原块上；视频读取是模型在回复途中按需发出的，结果是一条工具结果
 - **注意**：读出的帧与声音只受图与语音的限额管；视频原件不进模型请求
 
-- **弃用说法**：~~原生读视频的模型发出的读取~~
+- **弃用说法**：~~原生读视频的模型发出的读取~~、~~`Video` 工具的调用~~
 
 ### UL-media-type · 媒体类型 · Media Type
 
@@ -464,22 +465,22 @@
 
 - **形态**：属性
 - **出处**：[PF-009 §4 消息的内容是一串块](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-009-context-message-types/design.md#消息的内容是一串块不是一段文本)（rev 9） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 13） ·
-  [媒体：模型读哪一份](../../product/media/design.md#模型读哪一份)（rev 4）
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 14） ·
+  [媒体：模型读哪一份](../../product/media/design.md#模型读哪一份)（rev 5）
 - **别混**：**不是块的类型**——块的类型是载体（八类），媒体类型是载体里那样东西的格式；**视频没有自己的块类型，靠媒体类型认出来**
 - **注意**：一个文件**同时命中「模态」与「具体媒体类型」两份转换件定义时，具体媒体类型那一份生效**——更具体的压过更一般的
 
 ### UL-modality-projection · 模态投影 · Modality Projection
 
-> **中**：**这个会话的历史里，[标着给模型看](#ul-block-annotation--块标注--block-annotation)的块中，出现过哪几种「只有原件、没有 [transcript](#ul-transcript--transcript--transcript)」的[模态](#ul-modality--模态--modality)，以及哪几种这样的、不属于任何模态的文件的[媒体类型](#ul-media-type--媒体类型--media-type)。**
+> **中**：**这个会话的历史里，人发来的、[标着给模型看](#ul-block-annotation--块标注--block-annotation)的块中，出现过哪几种「只有原件、没有 [transcript](#ul-transcript--transcript--transcript)」的[模态](#ul-modality--模态--modality)，以及哪几种这样的、不属于任何模态的文件的[媒体类型](#ul-media-type--媒体类型--media-type)。**
 > **只给人看的块不算**。它从[会话日志](#ul-session-log--会话日志--session-log)派生，**重算一遍必得同一个答案**；
 > **只增不减**；是[合法目标集合](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#510-合法目标集合与展示列表是两件事)的一个输入，
 > **不是模型档案的属性**。
 > **它不是「历史里出现过哪几种模态」**——那是它的上界，差的正是只给人看的块，与[转换件](capabilities-and-composition.md#ul-modality-converter--模态转换件--modality-converter)转出了 transcript 的那些。
 >
 > **EN**: **Which modalities, and which media types of files outside every modality, have
-> appeared among the blocks in this session's history marked for the model, with only their
-> original and no transcript.** Blocks marked only for people do not count. Derived from the
+> appeared among the blocks that a person sent in this session's history and that are marked for
+> the model, with only their original and no transcript.** Blocks marked only for people do not count. Derived from the
 > session log — **recomputing yields the same answer**. It **only grows**. It is one input to the
 > legal-target set, **not a property of any profile**. **Not "every modality that ever appeared"**:
 > that is its upper bound, and the gap is the people-only blocks plus the blocks that a converter
@@ -488,10 +489,10 @@
 - **形态**：视图
 - **出处**：[PF-013 §4 模态投影](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#模态投影) ·
   [§6.18](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#618-模态投影要答得快而且是增量维护出来的)（rev 17） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 13）
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 14）
 - **别混 ①**：**不是「这一次请求里带了哪些模态」**——那随压缩与筛选变；投影说的是整个会话曾经有过什么
 - **别混 ②**：**不是「当前模型收得下哪些模态」**——那是档案说的能力；投影说的是历史
-- **注意 ①**：**一段视频对模型的要求是收图**；[媒体切片](#ul-media-slice--媒体切片--media-slice)**不进投影**，它总有[媒体切片说明](#ul-media-slice-note--媒体切片说明--media-slice-note)
+- **注意 ①**：**一段视频对模型的要求是收图**；工具交回的媒体**不进投影**，[媒体切片](#ul-media-slice--媒体切片--media-slice)也是，它们取不到表示时总有[媒体说明](#ul-media-note--媒体说明--media-note)
 - **注意 ②**：它是[会话要维护的一项状态，却不是 runtime context](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#55-哪些算-meta-runtime-context)——会话内三个角色都不消费它
 
 ### UL-media-object · 媒体对象 · Media Object
@@ -510,7 +511,7 @@
 - **形态**：对象
 - **出处**：[媒体：发出去](../../product/media/design.md#发出去) ·
   [为它准备别的表示](../../product/media/design.md#为它准备别的表示) ·
-  [能力定义](../../product/media/design.md#能力定义)（rev 4）
+  [能力定义](../../product/media/design.md#能力定义)（rev 5）
 - **别混 ①**：**不是[附件](execution-and-outcome.md#ul-attachment--附件--attachment)**——附件在消息里只成为地址文本，不进媒体读取与模态约束；媒体对象经内容块里的引用交给模型读
 - **别混 ②**：**不是[内容块](#ul-content-block--内容块--content-block)**——块是消息里的一项，引用式的块指向一个媒体对象
 - **注意**：它的两个状态见[媒体暂存](#ul-media-staging--媒体暂存--media-staging)与[媒体持有](#ul-media-hold--媒体持有--media-hold)；字节存在哪里由部署决定，换存放的地方不改变已有的引用
@@ -526,7 +527,7 @@
 
 - **形态**：状态
 - **出处**：[媒体：存在哪里](../../product/media/design.md#存在哪里) ·
-  [能力定义](../../product/media/design.md#能力定义)（rev 4）
+  [能力定义](../../product/media/design.md#能力定义)（rev 5）
 - **别混**：**不是[资产上传](capabilities-and-composition.md#ul-asset-upload--资产上传--asset-upload)**——那是目录型资产发布之前分段送到服务端的内容
 
 ### UL-media-hold · 媒体持有 · Media Hold
@@ -540,7 +541,7 @@
 
 - **形态**：属性
 - **出处**：[媒体：存在哪里](../../product/media/design.md#存在哪里) ·
-  [能力定义](../../product/media/design.md#能力定义)（rev 4）
+  [能力定义](../../product/media/design.md#能力定义)（rev 5）
 - **别混 ①**：**不是[资产持有](circulation-and-entitlement.md#ul-asset-holding--资产持有--asset-holding)**——那是一个范围与一份资产之间的关系，是配值资格的来源；媒体持有只决定这份内容留不留
 - **别混 ②**：**不改变归属**——媒体对象始终属于它的租户，谁持有它都一样
 - **注意 ①**：引用方先持有，再把引用写进自己的事实，见[媒体领域的协作](../../../../docs/domains/media/README.md#协作)
@@ -558,30 +559,35 @@
 > media slices. Because it records its source and interval, it can be cut again in the same way.
 
 - **形态**：变体（父：[媒体对象](#ul-media-object--媒体对象--media-object)）
-- **出处**：[媒体：读出来的切片](../../product/media/design.md#读出来的切片)（rev 4） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 13）
+- **出处**：[媒体：读出来的切片](../../product/media/design.md#读出来的切片)（rev 5） ·
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 14）
 - **别混 ①**：**不是[派生表示](#ul-derived-rendering--派生表示--derived-rendering)**——派生表示是转换件为同一份内容做的另一种模态，挂在原块上；媒体切片是切出来的一部分，是一个独立的媒体对象
 - **别混 ②**：**不是[请求版本](#ul-request-version--请求版本--request-version)**——请求版本是整份图片缩小的一版；媒体切片是原内容的一段
 - **注意**：区间是它的属性，由切它的一方写下；人发来的内容不是媒体切片
 
-### UL-media-slice-note · 媒体切片说明 · Media Slice Note
+### UL-media-note · 媒体说明 · Media Note
 
-> **中**：**一次模型请求里代替一份[媒体切片](#ul-media-slice--媒体切片--media-slice)的一行文字：指出它切自哪一个媒体对象、哪一段，说明它为什么没放进来，并说明可以再读。**
-> 没放进来的原因只有两种：这个模型收不了它的[模态](#ul-modality--模态--modality)、它也没有别的表示；或者会话压缩之后，模型已经回应过它。
+> **中**：**一次模型请求里代替一块工具交回的媒体的一行文字：指出它是什么，说明这个模型为什么没拿到它。**
+> 原因只有两种：这个模型收不了它的[模态](#ul-modality--模态--modality)、它也没有这个模型收得了的表示；或者它是一份[媒体切片](#ul-media-slice--媒体切片--media-slice)，会话压缩之后模型已经回应过它。是媒体切片时，这行文字还指出它切自哪个媒体对象、哪一段，并说明可以再读。
 > 每次组装时从块现算，不另存，不进会话日志。
 >
-> **EN**: **One line of text that stands for a media slice in one model request: it names the
-> media object and the interval the slice was cut from, says why the slice is not in the request,
-> and says that it can be read again.** There are only two reasons. The model does not take the
-> slice's modality and the slice has no other representation. Or the session was compacted and
-> the model already answered after the slice. Assembly computes the line from the block each
-> time. It is not stored and does not go into the session log.
+> **EN**: **One line of text that stands for one piece of tool-returned media in one model request:
+> it says what the media is and why this model did not get it.** There are only two reasons. The
+> model does not take the media's modality and the media has no representation that the model
+> takes. Or the media is a media slice, the session was compacted, and the model already answered
+> after the slice. For a media slice, the line also names the media object and the interval the
+> slice was cut from, and says that it can be read again. Assembly computes the line from the block
+> each time. It is not stored and does not go into the session log.
 
 - **形态**：视图
-- **出处**：[媒体：读出来的切片](../../product/media/design.md#读出来的切片)（rev 4） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 13）
-- **别混**：**不是[结果卸载](execution-and-outcome.md#ul-result-offloading--结果卸载--result-offloading)的占位**——卸载的占位写进日志、代替原件；媒体切片说明只在一次请求里，日志里的切片不动，人在历史里仍看得到它
-- **注意**：模型刚读完、还没回应的切片不换成说明
+- **出处**：[媒体：agent 拿到的媒体](../../product/media/design.md#agent-拿到的媒体) ·
+  [读出来的切片](../../product/media/design.md#读出来的切片)（rev 5） ·
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 14）
+- **别混 ①**：**不是[结果卸载](execution-and-outcome.md#ul-result-offloading--结果卸载--result-offloading)的占位**——卸载的占位写进日志、代替原件；媒体说明只在一次请求里，日志里的媒体不动，人在历史里仍看得到它
+- **别混 ②**：**人发来的内容不用它**——人发的内容取不到表示时，这次请求如实失败并点名
+- **注意 ①**：「工具交回的媒体」包括模型自己产出的媒体：凡不是人发来的，都按它处理
+- **注意 ②**：模型刚读完、还没回应的切片不换成说明
+- **弃用说法**：~~媒体切片说明~~
 
 ### UL-representation-snapshot · 表示快照 · Representation Snapshot
 
@@ -599,7 +605,7 @@
 
 - **形态**：属性
 - **出处**：[运行感知与一次模型请求 §6](../../product/runtime-context/design.md#6-一次模型请求采用合法完整输入)（rev 14） ·
-  [媒体：为它准备别的表示](../../product/media/design.md#为它准备别的表示)（rev 4）
+  [媒体：为它准备别的表示](../../product/media/design.md#为它准备别的表示)（rev 5）
 - **别混**：**不是[上下文快照提醒](#ul-context-snapshot-reminder--上下文快照提醒--context-snapshot-reminder)**——那是 runtime context 块的完整值，写成一条提醒
 - **注意**：它的形状归 [Common 规格的内容块](../../../../packages/common/SPEC.md#内容块)
 
@@ -614,7 +620,7 @@
 > for the same limits, and it is not a separate fact.
 
 - **形态**：视图
-- **出处**：[媒体：模型读哪一份](../../product/media/design.md#模型读哪一份)（rev 4）
+- **出处**：[媒体：模型读哪一份](../../product/media/design.md#模型读哪一份)（rev 5）
 - **别混**：**不是[资产版本](capabilities-and-composition.md#ul-asset-version--资产版本--asset-version)**——那是资产一次发布定下的内容
 - **注意**：消息上标出模型这一次读的是哪一份时，读请求版本标为「缩小的图」
 
@@ -764,7 +770,7 @@
 > go and do it.**
 
 - **形态**：对象
-- **出处**：[元能力：`TodoItems()`](../../product/meta-capabilities/design.md#meta-todo)（rev 26）·
+- **出处**：[元能力：`TodoItems()`](../../product/meta-capabilities/design.md#meta-todo)（rev 27）·
   [PF-015 §5.6 第 13 项](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#56-十四项-meta-runtime-context)（rev 21）
 - **别混**：**与「目标」不是一回事**——那是**跨会话**的东西，
   [元能力：明写它不装在这扇门后面，而设计链里还没有它的家](../../product/meta-capabilities/design.md#meta-todo)
@@ -925,27 +931,28 @@
 
 > **中**：对候选里每个内容块，按实际收件模型的能力做出的选择，依次试：用原件，用[派生表示](#ul-derived-rendering--派生表示--derived-rendering)，用 [transcript](#ul-transcript--transcript--transcript)。
 > 模型的能力是档案的输入模态加原生读得了的文件类型；原件可以是一份[请求版本](#ul-request-version--请求版本--request-version)。
-> 带内容引用的块有哪些表示，读自块上的[表示快照](#ul-representation-snapshot--表示快照--representation-snapshot)，组装时不另外去问媒体；工具消息里的这种块与别的消息里的一样选。
-> [媒体切片](#ul-media-slice--媒体切片--media-slice)多一样：前三样都取不到，或会话压缩之后模型已经回应过它时，用[媒体切片说明](#ul-media-slice-note--媒体切片说明--media-slice-note)，所以媒体切片总取得到。
-> 别的块三样都取不到时，这份候选不能用，并点名是哪一块，不跳过它。它带证据，随候选存在，不读字节。
+> 带内容引用的块有哪些表示，读自块上的[表示快照](#ul-representation-snapshot--表示快照--representation-snapshot)，组装时不另外去问媒体。
+> 工具交回的块多一样：前三样都取不到时用[媒体说明](#ul-media-note--媒体说明--media-note)，所以工具交回的块总取得到；[媒体切片](#ul-media-slice--媒体切片--media-slice)在会话压缩之后模型已经回应过它时，也用媒体说明。
+> 人发来的块三样都取不到时，这份候选不能用，并点名是哪一块，不跳过它。它带证据，随候选存在，不读字节。
 >
 > **EN**: The choice made for each content block in a candidate from the receiving model's
 > capability, tried in order: the original, a derived rendering, the transcript. The model's
 > capability is the profile's input modalities plus the file types it reads natively. The original
 > can be a request version. For a block that carries a content reference, the available
 > representations come from the representation snapshot on the block. Assembly does not ask Media
-> again. Such a block in a tool message is chosen like any other. A media slice has a fourth
-> option: when none of the three fits, or when the session was compacted and the model already
-> answered after the slice, the media slice note is used. So a media slice always has a choice.
-> When none of the three fits another block, the candidate cannot be used, and the choice names
-> the block instead of skipping it. The choice carries evidence, lives with the candidate, and
+> again. A block that a tool returned has a fourth option: when none of the three fits, the media
+> note is used, so such a block always has a choice. A media slice also gets the media note when
+> the session was compacted and the model already answered after it. When none of the three fits a
+> block that a person sent, the candidate cannot be used, and the choice names the block instead
+> of skipping it. The choice carries evidence, lives with the candidate, and
 > reads no bytes.
 
 - **形态**：属性
 - **出处**：[运行感知与一次模型请求 §6](../../product/runtime-context/design.md#6-一次模型请求采用合法完整输入) ·
   [§6.1](../../product/runtime-context/design.md#61-request-context-的派生计算)（rev 14） ·
   [媒体：模型读哪一份](../../product/media/design.md#模型读哪一份) ·
-  [读出来的切片](../../product/media/design.md#读出来的切片)（rev 4）
+  [agent 拿到的媒体](../../product/media/design.md#agent-拿到的媒体) ·
+  [读出来的切片](../../product/media/design.md#读出来的切片)（rev 5）
 - **别混**：不是[块标注](#ul-block-annotation--块标注--block-annotation)。标注说能不能给模型看；表示决定说给模型看哪一种表示
 
 ### UL-prompt-contribution · 提示词贡献 · Prompt Contribution

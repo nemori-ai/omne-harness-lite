@@ -633,6 +633,7 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 - **处置**：[Tool 规格的执行事实、收场与结果](../../../packages/tool/SPEC.md#执行事实收场与结果)写明作者在声明里写结果带哪些模态，`open` 的结果是一行文字说明加一个图片的引用块；模型原生读不了而又没有可用的转换时，工具在原位不可用。
 - **留意**：[元能力 Files](../product/meta-capabilities/design.md#meta-files)（rev 16）与规格一致：`open` 返回一行文字说明加一个引用图片的图片块，不叫附件（[UL-attachment](terms/execution-and-outcome.md#ul-attachment--附件--attachment) 指只给地址、不进模态约束的产出）。
 - **状态**：已闭合（Tool 规格）。
+- **后续**：「模型读不了时工具在原位不可用」已被取代：[媒体：agent 拿到的媒体](../product/media/design.md#agent-拿到的媒体)（rev 5）定为工具交回的媒体读不了时换成一行[媒体说明](terms/record-and-context.md#ul-media-note--媒体说明--media-note)，命令照常可调；`open` 现在打开图片、录音与视频，见[元能力 Files](../product/meta-capabilities/design.md#meta-files)（rev 27）。
 
 ### C-96：表示决定还有没有留到发送时再加载
 
