@@ -100,7 +100,7 @@ function authorOf<P>(
   request: EnvPreparationInput<P>,
   plan: EnvironmentPlan<P>,
   lease: EnvironmentLease,
-  ports: Pick<AuthorEnvironmentInput<P>, 'naming' | 'media'>,
+  ports: Pick<AuthorEnvironmentInput<P>, 'naming' | 'media' | 'reader'>,
 ) {
   const directory = request.request.directory
   return createAuthorEnvironment({
@@ -178,12 +178,14 @@ export type LocalExecutionEnvironmentInput<P> = Readonly<{
   plans: EnvironmentPlanResolver<P>
   naming: FileObjectNaming<P>
   media?: AuthorEnvironmentInput<P>['media']
+  reader?: AuthorEnvironmentInput<P>['reader']
   cleanup: OriginalCleanup<P>
   storage?: Omit<EnvironmentStorageOptions, 'store'>
 }>
 const authorPorts = <P>(input: LocalExecutionEnvironmentInput<P>) => ({
   naming: input.naming,
   media: input.media ?? (() => undefined),
+  ...(input.reader === undefined ? {} : { reader: input.reader }),
 })
 type Live<P> = {
   readonly plan: EnvironmentPlan<P>
