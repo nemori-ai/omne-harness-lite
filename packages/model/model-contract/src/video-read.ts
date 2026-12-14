@@ -400,16 +400,25 @@ export function videoReadingArguments(
 const onlyKeys = (members: Members, keys: ReadonlySet<string>) =>
   [...members.keys()].every(key => keys.has(key))
 
-/** A member that holds exactly the numbers named: null when it is absent, false when it is there in another shape. */
-function numbersIn<K extends string>(
-  members: Members,
-  key: string,
-  names: readonly K[],
-): Readonly<Record<K, number>> | null | false {
-  if (!members.has(key)) return null
-  const inner = membersOf(members.get(key))
-  const picked = pairOf(inner, names)
-  return inner?.size === names.length && picked !== null ? (picked as Record<K, number>) : false
+/** The frame size an options member names: null when it names none, false when it names one in another shape. */
+function sizeIn(options: Members): Size | null | false {
+  if (!options.has('size')) return null
+  const inner = membersOf(options.get('size'))
+  const width = numberOf(inner, 'width')
+  const height = numberOf(inner, 'height')
+  return inner?.size === 2 && width !== null && height !== null ? { width, height } : false
+}
+
+/** The crop an options member names: null when it names none, false when it names one in another shape. */
+function cropIn(options: Members): Crop | null | false {
+  if (!options.has('crop')) return null
+  const inner = membersOf(options.get('crop'))
+  const x = numberOf(inner, 'x')
+  const y = numberOf(inner, 'y')
+  const width = numberOf(inner, 'width')
+  const height = numberOf(inner, 'height')
+  if (inner?.size !== 4 || x === null || y === null) return false
+  return width === null || height === null ? false : { x, y, width, height }
 }
 
 function framesRequestOf(value: Json | undefined): GivenFrames | undefined | false {
@@ -417,8 +426,8 @@ function framesRequestOf(value: Json | undefined): GivenFrames | undefined | fal
   const options = membersOf(value)
   const fps = numberOf(options, 'fps')
   if (options === null || fps === null || !onlyKeys(options, FRAME_KEYS)) return false
-  const size = numbersIn(options, 'size', ['width', 'height'])
-  const crop = numbersIn(options, 'crop', ['x', 'y', 'width', 'height'])
+  const size = sizeIn(options)
+  const crop = cropIn(options)
   return size === false || crop === false ? false : { fps, size, crop }
 }
 
