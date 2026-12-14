@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { gzipSync } from 'node:zlib'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { loadSplitScripts } from '../lib/data.mjs'
 import { loadProduct } from '../lib/product.mjs'
 import { ARMS, startFor, writeMessage } from './arms.mjs'
@@ -76,11 +76,21 @@ function recordOne({ product, script, arm, rep, audioDir, start }) {
       start: start.digest, turns: [], client: [], upstream: [], seconds: null, error: null,
     }
     let closed = false
+    let resolved = false
+    let closeTimer = null
     let lastOut = -1
     let current = -1
     let worked = new Set()
     const ws = new WebSocket(URL, { headers: { authorization: `Bearer ${process.env.GPT_LIVE_API_KEY}` } })
     const raw = message => ws.send(JSON.stringify(message))
+    const settle = () => {
+      if (resolved) return
+      resolved = true
+      clearTimeout(closeTimer)
+      clearTimeout(hard)
+      try { ws.close() } catch {}
+      resolve(rec)
+    }
     const writer = new Writer(arm.writes, (write, how) => {
       if (how === 'withheld') return void rec.client.push({ t: at(), kind: 'withheld', turn: write.turn, id: write.id })
       if (closed) return
@@ -93,7 +103,7 @@ function recordOne({ product, script, arm, rep, audioDir, start }) {
       closed = true
       if (error) rec.error = error
       try { raw({ type: 'session.close', event_id: 'close' }) } catch {}
-      setTimeout(() => { try { ws.close() } catch {}; resolve(rec) }, 1500)
+      closeTimer = setTimeout(settle, 1500)
     }
     const hard = setTimeout(() => finish('timeout'), 60000 + script.turns.length * 45000)
     ws.addEventListener('error', event => finish(`socket: ${event.message ?? 'error'}`))
@@ -129,6 +139,7 @@ function recordOne({ product, script, arm, rep, audioDir, start }) {
         }
       } else if (m.type === 'session.closed') {
         rec.seconds = m.usage?.seconds ?? null
+        settle()
         return
       } else if (m.type === 'session.started') {
         void play()
@@ -141,7 +152,7 @@ function recordOne({ product, script, arm, rep, audioDir, start }) {
     })
 
     async function play() {
-      for (let k = 0; k < 10 && !closed; k++) { raw({ type: 'session.input_audio.append', audio: SILENCE.toString('base64') }); await sleep(100) }
+      for (let k = 0; k < 5 && !closed; k++) { raw({ type: 'session.input_audio.append', audio: SILENCE.toString('base64') }); await sleep(100) }
       for (current = 0; current < script.turns.length && !closed; current++) {
         const turn = script.turns[current]
         const pcm = samplesOf(join(audioDir, turn.audio))
@@ -190,7 +201,8 @@ async function main() {
     options: {
       product: { type: 'string' }, plugin: { type: 'string' }, split: { type: 'string' }, scripts: { type: 'string' },
       audio: { type: 'string' }, out: { type: 'string' }, arms: { type: 'string', default: 'current' },
-      reps: { type: 'string', default: '3' }, jobs: { type: 'string', default: '8' }, only: { type: 'string' }, world: { type: 'string' },
+      reps: { type: 'string', default: '3' }, jobs: { type: 'string', default: '8' }, only: { type: 'string' },
+      world: { type: 'string' }, 'retry-errors': { type: 'boolean', default: false },
     },
   })
   for (const need of ['product', 'out']) if (!values[need]) throw new Error(`--${need} is required`)
@@ -210,11 +222,17 @@ async function main() {
       for (const script of scripts) {
         const file = join(values.out, arm.name, `${script.id}.${rep}.json.gz`)
         if (!existsSync(file)) jobs.push({ arm, script, rep, file })
+        else if (values['retry-errors']) {
+          try {
+            if (JSON.parse(gunzipSync(readFileSync(file)).toString('utf8')).error !== null) jobs.push({ arm, script, rep, file })
+          } catch { jobs.push({ arm, script, rep, file }) }
+        }
       }
   console.log(`${jobs.length} calls to record (product ${product.commit.slice(0, 10)}, plugin ${product.plugin?.commit.slice(0, 7) ?? '-'}${loaded.pin ? `, data ${loaded.pin.commit.slice(0, 10)}` : ''})`)
   const starts = new Map()
   let next = 0
   let done = 0
+  let errors = 0
   await Promise.all(Array.from({ length: Number(values.jobs) }, async () => {
     for (;;) {
       const job = jobs[next++]
@@ -222,13 +240,19 @@ async function main() {
       const key = `${job.arm.name}|${job.script.world.k}|${job.script.world.definition}`
       if (!starts.has(key)) starts.set(key, startFor(product, job.arm, job.script.world))
       const start = await starts.get(key)
-      const rec = await recordOne({ product, script: job.script, arm: job.arm, rep: job.rep, audioDir, start })
+      let rec = null
+      for (let attempt = 0; attempt < 3; attempt++) {
+        rec = await recordOne({ product, script: job.script, arm: job.arm, rep: job.rep, audioDir, start })
+        if (rec.error === null) break
+        await sleep(2000 * (attempt + 1))
+      }
+      if (rec.error !== null) errors += 1
       mkdirSync(join(values.out, job.arm.name), { recursive: true })
       const tmp = `${job.file}.${process.pid}.tmp`
       writeFileSync(tmp, gzipSync(JSON.stringify(rec)))
       renameSync(tmp, job.file)
       done += 1
-      if (done % 10 === 0 || rec.error) console.log(`${done}/${jobs.length} ${rec.error ? `error ${job.script.id}: ${rec.error}` : ''}`)
+      if (done % 50 === 0 || rec.error) console.log(`${done}/${jobs.length} (errors ${errors}) ${rec.error ? `error ${job.arm.name}/${job.script.id}.${job.rep}: ${rec.error}` : ''}`)
     }
   }))
 }

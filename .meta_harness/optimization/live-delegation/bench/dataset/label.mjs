@@ -97,6 +97,7 @@ async function runVote(values) {
   const cases = scripts.flatMap(script => script.turns.map((turn, index) => ({ script, index, turn })))
   const rows = new Array(cases.length)
   let next = 0
+  let done = 0
   await Promise.all(Array.from({ length: Number(values.jobs) }, async () => {
     for (;;) {
       const at = next++
@@ -105,6 +106,8 @@ async function runVote(values) {
       const user = JSON.stringify(caseOf(script, index))
       const votes = await Promise.all(LABELERS.map(model => vote(model, SYSTEM(script.world.k), user, cacheDir)))
       rows[at] = { turn: turn.id, script: script.id, rVersion: R_VERSION, votes: votes.map((v, i) => ({ model: LABELERS[i], rule: v?.rule ?? null, reason: v?.reason ?? null })) }
+      done += 1
+      if (done % 100 === 0) console.log(`voted ${done}/${cases.length} turns`)
     }
   }))
   writeFileSync(values.out, rows.map(row => JSON.stringify(row)).join('\n') + '\n')

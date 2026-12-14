@@ -166,7 +166,7 @@ function main() {
   const { values } = parseArgs({
     options: {
       scripts: { type: 'string' }, diagnostic: { type: 'string' }, votes: { type: 'string' }, decisions: { type: 'string' },
-      'gate-report': { type: 'string' }, sources: { type: 'string' }, audio: { type: 'string' }, out: { type: 'string' },
+      'gate-report': { type: 'string' }, hear: { type: 'string' }, audit: { type: 'string' }, sources: { type: 'string' }, audio: { type: 'string' }, out: { type: 'string' },
     },
   })
   for (const need of ['scripts', 'diagnostic', 'votes', 'decisions', 'gate-report', 'sources', 'audio', 'out']) {
@@ -206,6 +206,8 @@ function main() {
   writeJson('labels/decisions.json', decisions)
   writeJson('gate-report.json', report)
   writeJson('sources.json', rawSources)
+  if (values.audit) writeJson('labels/naturalness-audit.json', JSON.parse(readFileSync(values.audit, 'utf8')))
+  if (values.hear) writeGzJsonl(values.out, 'labels/hear.jsonl.gz', readLines(values.hear), files)
 
   // Copy referenced FLAC files and write AudioFolder metadata.csv.
   const metaCsv = ['file_name,turn_id,script_id,split,lang,voice,noisy,synthetic,speech_end_ms']

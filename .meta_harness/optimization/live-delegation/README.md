@@ -35,7 +35,13 @@ anchor: integration/mainline@082018d15b
 
 ## 数据
 
-还没有。数据集计划在 [problem.md](problem.md#数据计划)，放在私有数据仓库 `omne-harness-benchmarks` 的 `live-delegation/`，课题目录里只放 `data-pin.json`。
+第一版测评集已落在私有数据仓库 `omne-harness-benchmarks` 的 `live-delegation/`，由 [data-pin.json](data-pin.json) 钉住提交 `cf32894595`：
+
+| 子集 / 切片 | 剧本数 | 家族数 | 轮数 | 用途 | 留出预算 |
+| --- | --- | --- | --- | --- | --- |
+| `scripts / tuning` | 539 | 142 | 1,079 | 十语种调优池（15 条细则全覆盖，15/15 孪生最小对立对） | — |
+| `scripts / holdout` | 175 | 45 | 392 | 十语种留出集 | 0 / 5 |
+| `diagnostic / diagnostic` | 240 | 120 对 | 240 | 五语种 MInDS-14 真人电话录音 vs 同文本合成语音配对诊断 | 诊断片 |
 
 ## 目录
 
@@ -44,16 +50,16 @@ anchor: integration/mainline@082018d15b
 | [problem.md](problem.md) | 问题定义 |
 | [rubric.md](rubric.md) | 能力清单 K 与标注细则 R |
 | [knobs.md](knobs.md) | 可调件清单、系统的本质与理论对照 |
-| `bench/` | 量具与数据流水线（在建） |
+| [data-pin.json](data-pin.json) | 钉住私有数据仓库 `omne-harness-benchmarks` 的提交 |
+| `bench/` | 量具、数据流水线、统计评分与报告生成器 |
 | [sources.md](sources.md) | 来源登记 |
 | [rounds/](rounds/README.md) | 台账 |
 
-`prereg/`、`papers/`、`report/`、`data-pin.json` 还没有。
+`prereg/`、`papers/`、`report/` 待全量调优集基线跑完后生成。
 
 ## 还没做的
 
-- 数据集、量具、基线读数、难度定级都还没有。
-- 合成语音与真人语音的读数一不一样，还没量。
+- 全量调优集三处理基线读数、难度定级与误差预算正在录制运行。
 - 只有一个通话模型（`gpt-live-1.1`）可量。
 
 返回 [优化区](../README.md)。

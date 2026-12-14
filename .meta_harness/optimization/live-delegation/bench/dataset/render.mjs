@@ -120,6 +120,7 @@ async function speak(values) {
   mkdirSync(asrDir, { recursive: true })
   const rows = new Array(turns.length)
   let next = 0
+  let done = 0
   await Promise.all(Array.from({ length: Number(values.jobs) }, async () => {
     for (;;) {
       const at = next++
@@ -149,6 +150,8 @@ async function speak(values) {
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, readFileSync(best.probe))
       rows[at] = { turn: turn.id, script: script.id, file: rel, sha256: sha(readFileSync(file)), speechEndMs: made.speechEndMs, durationMs: made.durationMs, voice, attempt, noisy, synthetic: true, model: TTS_MODEL, heard: best.heard, errorRate: best.h?.rate ?? null, edits: best.h?.edits ?? null, misheard: misheard(best.h) }
+      done += 1
+      if (done % 100 === 0) console.log(`voiced ${done}/${turns.length} turns`)
     }
   }))
   writeFileSync(values.out, rows.map(row => JSON.stringify(row)).join('\n') + '\n')

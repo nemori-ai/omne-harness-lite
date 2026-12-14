@@ -148,7 +148,7 @@ function pickSeed(pool, family, random, used, hasFocal) {
     return take('D27', row => half(row) && ['vs_code', 'os', 'libreoffice_calc', 'multi_apps'].includes(row.meta.domain) && row.text.length < 260)
   if (!hasFocal && family.rule === 'R-12')
     return take('D23', row => half(row) && row.text.length < 160 && !/time|now|current|today|weather/i.test(row.text))
-  if (!hasFocal && family.rule === 'R-15')
+  if (!hasFocal && family.rule === 'R-15' && family.id < 't139')
     return take('D30', row => half(row) && row.meta.ambiguous === true && row.text.length < 120)
   return null
 }

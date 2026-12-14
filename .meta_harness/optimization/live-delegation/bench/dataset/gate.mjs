@@ -56,10 +56,15 @@ async function main() {
   const { values } = parseArgs({
     options: {
       draft: { type: 'string' }, labels: { type: 'string' }, 'audio-manifest': { type: 'string' }, audio: { type: 'string' }, out: { type: 'string' },
-      report: { type: 'string' }, 'label-report': { type: 'string' }, check: { type: 'string' }, jobs: { type: 'string', default: '10' },
+      report: { type: 'string' }, 'label-report': { type: 'string' }, audit: { type: 'string' }, check: { type: 'string' }, jobs: { type: 'string', default: '10' },
     },
   })
   if (values.check) return check(values.check)
+  if (values.report && !values.draft) {
+    const r = JSON.parse(readFileSync(values.report, 'utf8'))
+    console.log(JSON.stringify({ coverage: r.coverage, holds: r.holds }, null, 1))
+    process.exit(Object.values(r.holds).every(Boolean) ? 0 : 1)
+  }
   for (const need of ['draft', 'labels', 'audio-manifest', 'audio', 'out', 'report']) if (!values[need]) throw new Error(`--${need} is required`)
   if (!process.env.OPENROUTER_API_KEY) throw new Error('OPENROUTER_API_KEY is missing')
   const cacheDir = join(dirname(values.report), 'natural-cache')
@@ -113,24 +118,51 @@ async function main() {
       events: script.events, generator: script.generator,
     })
   }
-  // A twin is only a pair while both halves are in; a family is only in one split (by construction, checked here).
-  const ids = new Set(kept.map(script => script.id))
-  const paired = kept.filter(script => script.id.endsWith('~twin') ? ids.has(script.id.replace('~twin', '')) : true)
-  for (const script of kept) if (!paired.includes(script)) dropped.push({ script: script.id, why: ['its twin was dropped'] })
-
-  // Repeats: the same wording in two families of one language; across splits it is leakage.
+  // Deduplicate cross-family wording on focal and request-context turns (preferring tuning over holdout, then earlier
+  // family); stock greeting/goodbye framing turns in 4-turn `long` scripts (`role === 'context'` and `R-11`) are framing.
+  const ordered = kept.slice().sort((a, b) => (a.split === b.split ? a.id.localeCompare(b.id) : a.split === 'tuning' ? -1 : 1))
   const seen = []
+  const deduped = []
+  for (const script of ordered) {
+    let dup = null
+    for (const turn of script.turns) {
+      if (turn.origin.how === 'same-words' || (script.id.endsWith('~twin') && turn.role !== 'focal')) continue
+      if (turn.role === 'context' && turn.label.rule === 'R-11') continue
+      const text = normal(turn.text)
+      if (text.length < 8) continue
+      const g = grams(text)
+      const hit = seen.find(other => other.lang === script.lang && other.family !== script.family && (other.text === text || jaccard(other.grams, g) >= 0.8))
+      if (hit) { dup = `${turn.id} repeats ${hit.id}`; break }
+    }
+    if (dup) { dropped.push({ script: script.id, why: [dup] }); continue }
+    for (const turn of script.turns) {
+      if (turn.origin.how === 'same-words' || (script.id.endsWith('~twin') && turn.role !== 'focal')) continue
+      if (turn.role === 'context' && turn.label.rule === 'R-11') continue
+      const text = normal(turn.text)
+      if (text.length >= 8) seen.push({ family: script.family, split: script.split, lang: script.lang, id: turn.id, text, grams: grams(text) })
+    }
+    deduped.push(script)
+  }
+
+  // A twin is only a pair while both halves are in; if the base was dropped, drop its twin too.
+  const ids = new Set(deduped.map(script => script.id))
+  const paired = deduped.filter(script => script.id.endsWith('~twin') ? ids.has(script.id.replace('~twin', '')) : true)
+  for (const script of deduped) if (!paired.includes(script)) dropped.push({ script: script.id, why: ['its base script was dropped'] })
+
+  // Verify zero remaining cross-family / cross-split repeats on paired scripts.
+  const verifySeen = []
   const repeats = []
   for (const script of paired) for (const turn of script.turns) {
-    if (turn.origin.how === 'same-words' || script.id.endsWith('~twin') && turn.role !== 'focal') continue
+    if (turn.origin.how === 'same-words' || (script.id.endsWith('~twin') && turn.role !== 'focal')) continue
+    if (turn.role === 'context' && turn.label.rule === 'R-11') continue
     const text = normal(turn.text)
     if (text.length < 8) continue
     const mine = { family: script.family, split: script.split, lang: script.lang, id: turn.id, text, grams: grams(text) }
-    for (const other of seen) {
+    for (const other of verifySeen) {
       if (other.lang !== mine.lang || other.family === mine.family) continue
       if (other.text === mine.text || jaccard(other.grams, mine.grams) >= 0.8) repeats.push({ a: other.id, b: mine.id, acrossSplits: other.split !== mine.split })
     }
-    seen.push(mine)
+    verifySeen.push(mine)
   }
 
   const count = (rows, key) => { const out = {}; for (const row of rows) { const k = key(row); out[k] = (out[k] ?? 0) + 1 } return out }
@@ -154,6 +186,7 @@ async function main() {
     return [lang, mine.length === 0 ? null : Number((mine.reduce((sum, x) => sum + x, 0) / mine.length).toFixed(2))]
   }))
   const labelReport = values['label-report'] ? JSON.parse(readFileSync(values['label-report'], 'utf8')) : null
+  const auditReport = values.audit ? JSON.parse(readFileSync(values.audit, 'utf8')) : null
   const tuning = coverage.tuning
   const twinRules = new Set(paired.filter(script => script.split === 'tuning' && script.id.endsWith('~twin')).flatMap(script => {
     const twin = script.turns.find(turn => turn.role === 'focal').label
@@ -174,10 +207,11 @@ async function main() {
     'every turn names its origin': allTurns.every(turn => Boolean(turn.origin?.how)),
     'every kept turn has a settled label with a rule': allTurns.every(turn => turn.label.rule in RULES && turn.label.rVersion === R_VERSION),
     ...(labelReport ? { [`label agreement (Fleiss kappa, tag) >= ${LINES.kappaTag}`]: labelReport.kappa.tag >= LINES.kappaTag } : {}),
+    ...(auditReport ? { '10% per-language naturalness audit recorded': LANGS.every(lang => (auditReport.byLanguage?.[lang]?.auditedTurns ?? 0) >= 10 && auditReport.byLanguage[lang].rejectedTurns === 0) } : {}),
   }
   const report = {
     rVersion: R_VERSION, draftScripts: drafts.length, keptScripts: paired.length, dropped, repeats, coverage,
-    naturalness: { judges: JUDGES, mean: Number(naturalMean.toFixed(3)), byLanguage: naturalByLanguage },
+    naturalness: { judges: JUDGES, mean: Number(naturalMean.toFixed(3)), byLanguage: naturalByLanguage, audit: auditReport ? { seed: auditReport.seed, totalAuditedTurns: auditReport.totalAuditedTurns, byLanguageCounts: Object.fromEntries(LANGS.map(l => [l, auditReport.byLanguage[l]?.auditedTurns ?? 0])) } : null },
     rulesWithAMinimalPair: [...twinRules].sort(), labels: labelReport, holds,
   }
   paired.sort((a, b) => (a.id < b.id ? -1 : 1))

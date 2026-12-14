@@ -137,6 +137,29 @@ export function plan() {
       }
     }
   }
+  // Targeted top-up (rubric.md "自检"): coding-world R-06 (not preempted by R-02) and authored grey-zone R-15 so every
+  // rule clears >= 20 settled tuning turns after blind 3-model relabelling. Placed at the end so all 180 base families
+  // keep their exact seeds and MASSIVE draws.
+  const extras = ['R-06', 'R-06', 'R-15', 'R-15', 'R-15', 'R-15', 'R-15']
+  extras.forEach((rule, k) => {
+    const spec = RULES[rule]
+    families.push({
+      id: `t${String(136 + k).padStart(3, '0')}`,
+      split: 'tuning',
+      rule,
+      label: { tag: spec.tag },
+      shape: 'single',
+      world: 'coding',
+      write: k % 2 === 0 ? null : WRITES[1],
+      wording: ['imperative', 'question', 'indirect'][k % 3],
+      langs: blocks[(serial + k) % blocks.length].map(i => LANGS[i]),
+      twin: null,
+      source: 'authored',
+      intents: null,
+      generator: random() < 0.5 ? 'moonshotai/kimi-k3.1-pro' : 'qwen/qwen4-max',
+      seed: Math.floor(random() * 2 ** 31),
+    })
+  })
   return families
 }
 
