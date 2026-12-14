@@ -68,6 +68,8 @@ const run = {
         { message: 'msg-1', block: 'b-2', read: 'fitted' },
         { message: 'msg-2', block: 'b-1', read: 'derived' },
         { message: 'msg-2', block: 'b-2', read: 'transcript' },
+        { message: 'msg-3', block: 'b-1', read: 'slice-note' },
+        { message: 'msg-3', block: 'b-2', read: 'media-note' },
       ],
       facts: counted,
     },

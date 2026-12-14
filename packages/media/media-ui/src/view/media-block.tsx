@@ -167,6 +167,8 @@ const READ: Readonly<Record<string, string>> = {
   original: '原件',
   fitted: '缩小的图',
   derived: '另一种表示',
+  'slice-note': '一行说明',
+  'media-note': '一行说明',
 }
 
 /** What the model read of a block, in words; null when it is not known. */

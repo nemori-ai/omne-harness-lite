@@ -661,7 +661,7 @@ export type SessionAdoptedRequestRead = Readonly<{
 export type SessionRequestChoice = Readonly<{
     message: string;
     block: string;
-    choice: 'original' | 'derived' | 'transcript';
+    choice: 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note';
     mediaType: string | null;
 }>;
 export type SessionRequestChoicesRead = Readonly<{

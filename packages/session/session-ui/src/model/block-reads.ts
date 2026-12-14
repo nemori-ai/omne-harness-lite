@@ -2,7 +2,13 @@ import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionDiagnosticsProtocol } from '@omne-harness/session-diagnostics-protocol'
 
-export type BlockRead = 'original' | 'fitted' | 'derived' | 'transcript'
+export type BlockRead =
+  | 'original'
+  | 'fitted'
+  | 'derived'
+  | 'transcript'
+  | 'slice-note'
+  | 'media-note'
 
 /** One run: where it started, whether it is open, its reply line, its block reads in call order (a later one wins). */
 export type RunReads = Readonly<{
