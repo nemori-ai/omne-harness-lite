@@ -230,23 +230,30 @@ function placedOf(
     return isSummary(before) && before.sent.marked === 0 ? leftBy(index - 1) : before.sent
   }
   // The upstream refused a reasoning state: the resend is the same round without one block, and the request after
-  // it carries the state again. That one begins once more with what the request before the refusal left, which
-  // the upstream still holds and which is the longer of the two.
+  // it carries the state again. That one reads what the request before the refusal left, which the upstream still
+  // holds, and no more: where the resend left more, it differs midway from the one it continues.
   const refused = chain.refusals?.[0] ?? -1
   const beforeRefusal = refused > 0 ? (requests[refused - 1]?.sent ?? null) : null
-  const carriedAgain = (index: number, from: Sent | null): Sent | null =>
-    beforeRefusal !== null && index === refused + 2 && (from?.marked ?? 0) < beforeRefusal.marked
-      ? beforeRefusal
-      : from
+  const carriedAgain = (
+    index: number,
+    from: Sent | null,
+  ): Readonly<{ from: Sent | null; spliced: boolean }> =>
+    beforeRefusal === null || index !== refused + 2
+      ? { from, spliced: false }
+      : (from?.marked ?? 0) <= beforeRefusal.marked
+        ? { from: beforeRefusal, spliced: false }
+        : { from, spliced: true }
   return requests.map((request, index) => {
     const before = requests[index - 1]
-    const from = carriedAgain(index, leftBy(index - 1))
+    const { from, spliced } = carriedAgain(index, leftBy(index - 1))
     const told: Event =
       from === null
         ? 'first'
         : before !== undefined && isSummary(before) && !isSummary(request)
           ? 'rewritten'
-          : 'extends'
+          : spliced
+            ? 'spliced'
+            : 'extends'
     // The first request after a compaction whose entries ran out before it: both hold.
     const event =
       made[index] === 'expired' && told === 'rewritten'
@@ -1532,10 +1539,11 @@ async function settled(
 }
 
 /**
- * Waits until the session that examines for the goal of a session has ended its run and that session has ended
- * `runs`; gives the examining session, and where the wait ran out, what it was still waiting for. What the goal
- * itself comes to is not waited for: an examination ends when the examiner hands in, and the goal goes on from
- * there by itself. Its standing is told where the wait ran out, as what the walk saw.
+ * Waits until the goal of a session no longer drives it: the session that examines for it ended its run, the session
+ * ended `runs` at least, the goal is no longer active and no run of the session is going on. A goal goes on after its
+ * examination by itself, and what it makes the session do then is this scenario's: the next one moves the clock, and
+ * a request of this session after that would find its entries gone and write them anew. Gives the examining session,
+ * and where the wait ran out, what it was still waiting for.
  */
 async function examinerEnded(
   walk: Walk,
@@ -1548,12 +1556,16 @@ async function examinerEnded(
     const goal = goalOf(await client.call('goal/v1/read-goal', { session }))
     const ended =
       goal.examiner === undefined ? 0 : terminals(await client.history(goal.examiner, true))
-    const ran = terminals(await client.history(session))
-    if (goal.examiner !== undefined && ended > 0 && ran >= runs) return { session: goal.examiner }
+    const { kinds } = digestsOf(await client.history(session))
+    const ran = kinds['run.terminal'] ?? 0
+    const going = Math.max(0, (kinds['run.started'] ?? 0) - ran)
+    const quiet = goal.status !== 'active' && going === 0
+    if (goal.examiner !== undefined && ended > 0 && ran >= runs && quiet)
+      return { session: goal.examiner }
     if (performance.now() > deadline)
       return {
         session: undefined,
-        why: `the goal is ${goal.status} with ${goal.examiner === undefined ? 'no examiner' : `an examiner that ended ${String(ended)} runs`}, and the session ended ${String(ran)} of ${String(runs)}`,
+        why: `the goal is ${goal.status} with ${goal.examiner === undefined ? 'no examiner' : `an examiner that ended ${String(ended)} runs`}, and the session ended ${String(ran)} of ${String(runs)} with ${String(going)} going on`,
       }
     await new Promise(wait => setTimeout(wait, ACCOUNTS_POLL_MS))
   }

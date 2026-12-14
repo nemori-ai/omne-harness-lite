@@ -1,6 +1,11 @@
 import { Service, type Context, type Plugin } from '@deepseek-ai/cordis'
 import type { SecretCustodyManagement, SecretCustodyUse } from '@omne-harness/settings'
-import { openSecretVault, type SecretVault } from '@omne-harness/settings-local/secrets'
+import {
+  UNPROTECTED,
+  openSecretVault,
+  platformVaultKeys,
+  type SecretVault,
+} from '@omne-harness/settings-local/secrets'
 import { z } from 'zod'
 import { defineRow } from '../../row.ts'
 
@@ -31,6 +36,8 @@ export const SERVICE_LOCK_WAIT_MS = 2000
 
 export const secretCustodyConfig = z.strictObject({
   path: z.string().min(1),
+  /** Where the master key of the vault lives: the key store of this platform, or none. The assembly states it. */
+  keys: z.enum(['platform', 'none']),
   lockWaitMs: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
 })
 export type SecretCustodyConfig = z.output<typeof secretCustodyConfig>
@@ -65,6 +72,7 @@ const plugin: Plugin.Object = {
   apply(ctx: Context, config: SecretCustodyConfig) {
     const opened = openSecretVault({
       path: config.path,
+      keys: config.keys === 'platform' ? platformVaultKeys() : UNPROTECTED,
       lockWaitMs: config.lockWaitMs ?? SERVICE_LOCK_WAIT_MS,
     })
     const vault: SecretVault | undefined = opened.kind === 'open' ? opened.vault : undefined

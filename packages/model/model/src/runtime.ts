@@ -87,6 +87,7 @@ const METHODS = {
     'advanceCleanup',
     'keepWarm',
     'releaseWarmth',
+    'endKeepAlive',
     'query',
     'dispatches',
   ],

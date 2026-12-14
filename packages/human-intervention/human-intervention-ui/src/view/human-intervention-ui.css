@@ -328,6 +328,102 @@
   overflow-wrap: anywhere;
 }
 
+/* A form's fields on the section's edge, one under another: a label line with its 加密 mark at the end, the
+   control, a quiet hint. A form that is not the chosen answer stays, in the muted ink. */
+.hitl-form {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 3);
+  margin: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5) 0;
+}
+
+.hitl-form[data-chosen='false'] :is(input, .hitl-form-select) {
+  color: var(--omne-ink-muted);
+}
+
+.hitl-form-destination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--spacing) * 1.5);
+  margin: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  line-height: var(--omne-leading-wrapped);
+  overflow-wrap: anywhere;
+}
+
+.hitl-form-destination > svg {
+  width: var(--omne-icon-compact);
+  height: var(--omne-icon-compact);
+  flex-shrink: 0;
+}
+
+.hitl-form-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--spacing) * 1.5);
+  min-width: 0;
+}
+
+.hitl-form-head {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.hitl-form-head > .hitl-form-mark {
+  margin-left: auto;
+}
+
+.hitl-form-required {
+  color: var(--omne-ink-faint);
+  font-size: var(--omne-text-caption);
+  white-space: nowrap;
+}
+
+.hitl-form-select {
+  width: 100%;
+}
+
+.hitl-form-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 1.5);
+  color: var(--omne-ink-muted);
+}
+
+.hitl-form-mark > label {
+  font-weight: var(--omne-weight-regular);
+  white-space: nowrap;
+}
+
+.hitl-form-choices,
+.hitl-form-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 1.5) calc(var(--spacing) * 4);
+}
+
+.hitl-form-choices > .hitl-form-mark {
+  color: var(--omne-ink-primary);
+}
+
+.hitl-form-hint {
+  margin: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  line-height: var(--omne-leading-wrapped);
+  overflow-wrap: anywhere;
+}
+
+.hitl-form-hint[data-tone='danger'] {
+  color: var(--omne-danger-ink);
+}
+
 .hitl-outcome {
   margin: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5) 0;
 }

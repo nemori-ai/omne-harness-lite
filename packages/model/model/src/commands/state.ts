@@ -462,15 +462,20 @@ const UNENDED = {
   kind: 'failed',
   fault: { cause: 'stream-lost', diagnostic: 'keep-alive-unended', upstreamStatus: null },
 } as const
+export function loseKeepAlive(
+  call: CallDocument,
+  dispatch: CallDocument['dispatches'][number],
+): void {
+  dispatch.logicalTerminal = structuredClone(UNENDED)
+  dispatch.record = { ...dispatch.record, terminal: structuredClone(UNENDED) }
+  for (const [window, state] of dispatch.windows)
+    if (state === 'open') mergeReceiveWindow(call, dispatch, window, false)
+}
 function endLeftKeepAlives(call: CallDocument): void {
   if (call.state.phase !== 'settled') return
-  for (const dispatch of call.dispatches) {
-    if (dispatch.record.keepAlive !== true || dispatch.record.terminal !== null) continue
-    dispatch.logicalTerminal = structuredClone(UNENDED)
-    dispatch.record = { ...dispatch.record, terminal: structuredClone(UNENDED) }
-    for (const [window, state] of dispatch.windows)
-      if (state === 'open') mergeReceiveWindow(call, dispatch, window, false)
-  }
+  for (const dispatch of call.dispatches)
+    if (dispatch.record.keepAlive === true && dispatch.record.terminal === null)
+      loseKeepAlive(call, dispatch)
 }
 export function takeOver(
   call: CallDocument,

@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import type { DomainRef, FactCommandV2, SqlStorage } from '@omne-harness/sql-contract'
-import { LEDGER_READ_HANDLER, PROTOCOL } from './worker/schema.ts'
+import { readCallRecords } from './call-records.ts'
 
 export const TOOL_WAIT_OPEN_GUARD = 'tool.wait-open'
 export const TOOL_WAIT_OPEN_FACT = { key: 'tool.wait-open', protocol: '1' } as const
@@ -21,21 +20,12 @@ export async function readToolWaitOpen(
   domain: DomainRef,
   request: WaitOpen,
 ): Promise<'open' | 'closed' | 'absent' | 'unknown'> {
-  const answer = await storage.read({
-    domain,
-    handler: LEDGER_READ_HANDLER,
-    protocol: PROTOCOL,
-    requestKey: randomUUID(),
-    input: {
-      tenant: request.tenant,
-      kind: 'call',
-      name: request.call,
-      key: `wait:${request.wait}`,
-    },
+  const records = await readCallRecords(storage, domain, {
+    tenant: request.tenant,
+    call: request.call,
+    key: `wait:${request.wait}`,
   })
-  if (answer.kind !== 'read') return 'unknown'
-  const records = (answer.output as { records?: unknown } | null)?.records
-  if (!Array.isArray(records)) return 'unknown'
+  if (records === undefined) return 'unknown'
   if (records.length === 0) return 'absent'
   const stored = (records[0] as { record?: { wait?: { record?: { phase?: unknown } } } }).record
   return OPEN.has(stored?.wait?.record?.phase) ? 'open' : 'closed'

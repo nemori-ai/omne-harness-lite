@@ -5,7 +5,7 @@ import { inspect } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import { parseSecretText, type SecretBindingKey, type SecretText } from '@omne-harness/settings'
-import { createSecretVault } from '@omne-harness/settings-local/secrets'
+import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
 import { afterEach, describe, expect, it } from 'vitest'
 import { localOperatorLayer } from '../../../src/local/operator-defaults.ts'
 import { resolveLocations } from '../../../src/local/locations.ts'
@@ -44,6 +44,7 @@ const tenantKey = (): SecretBindingKey => apiKey({ layer: 'tenant', tenant: TENA
 
 function writeVault(path: string): void {
   const created = createSecretVault({
+    keys: UNPROTECTED,
     path,
     seed: [
       { key: officialKey(), secret: text(OFFICIAL), configuredAt: null },
@@ -83,6 +84,7 @@ async function withRow<T>(
   path: string,
   visibility: ReadonlyMap<RowId, readonly string[]>,
   use: (service: SettingsSecretCustodyService) => T,
+  keys: 'platform' | 'none' = 'none',
 ) {
   const stop = new AbortController()
   let ready: (ctx: Context) => void = () => {}
@@ -92,7 +94,7 @@ async function withRow<T>(
   const running = serveOnce({
     distribution: {
       rows: [
-        { id: 'secret-custody', plugin: 'secretCustodyRow', config: { path } },
+        { id: 'secret-custody', plugin: 'secretCustodyRow', config: { path, keys } },
         { id: PROBE, plugin: 'probe', config: {} },
       ],
     },
@@ -197,7 +199,7 @@ describe('the secret-custody row', () => {
       version: number
       bindings: unknown[]
     }
-    expect(stored.version).toBe(2)
+    expect(stored.version).toBe(3)
     expect(stored.bindings).toHaveLength(2)
   })
 
@@ -226,21 +228,48 @@ describe('the secret-custody row', () => {
     expect(readFileSync(path, 'utf8')).toBe('{not json')
   })
 
-  it('refuses a configuration without a path, with an unknown key, or with a lock wait that is not a count', () => {
+  it.runIf(process.platform === 'darwin')(
+    'with the keys of a platform that has a key store, a vault without protection is unavailable and stays as it was',
+    async () => {
+      const path = vaultPath()
+      writeVault(path)
+      const before = readFileSync(path, 'utf8')
+      const { value, run } = await withRow(
+        path,
+        SEES_KEY,
+        service => ({
+          used: service.use(officialKey()),
+          written: service.bind(officialKey(), text('synth-new-sentinel-9c4b'), null),
+        }),
+        'platform',
+      )
+      expect(run.state('secret-custody')).toMatchObject({ state: 'ACTIVE' })
+      expect(value).toEqual({ used: 'unavailable', written: 'not-written' })
+      expect(readFileSync(path, 'utf8')).toBe(before)
+    },
+  )
+
+  it('refuses a configuration without a path, without its keys, with an unknown key, or with a lock wait that is not a count', () => {
     const validate = (value: unknown) => secretCustodyConfig['~standard'].validate(value)
-    expect(validate({})).toMatchObject({ issues: [{ path: ['path'] }] })
-    expect(validate({ path: '' })).toMatchObject({ issues: [{ path: ['path'] }] })
-    expect(validate({ path: '/v', lockWaitMs: -1 })).toMatchObject({
+    expect(validate({ keys: 'none' })).toMatchObject({ issues: [{ path: ['path'] }] })
+    expect(validate({ path: '', keys: 'none' })).toMatchObject({ issues: [{ path: ['path'] }] })
+    expect(validate({ path: '/v' })).toMatchObject({ issues: [{ path: ['keys'] }] })
+    expect(validate({ path: '/v', keys: 'keychain' })).toMatchObject({
+      issues: [{ path: ['keys'] }],
+    })
+    expect(validate({ path: '/v', keys: 'none', lockWaitMs: -1 })).toMatchObject({
       issues: [{ path: ['lockWaitMs'] }],
     })
-    expect(validate({ path: '/v', lockWaitMs: 1.5 })).toMatchObject({
+    expect(validate({ path: '/v', keys: 'none', lockWaitMs: 1.5 })).toMatchObject({
       issues: [{ path: ['lockWaitMs'] }],
     })
-    expect(validate({ path: '/v', other: 1 })).toHaveProperty('issues')
-    expect(validate({ path: '/v', lockWaitMs: 2000 })).toStrictEqual({
-      value: { path: '/v', lockWaitMs: 2000 },
+    expect(validate({ path: '/v', keys: 'none', other: 1 })).toHaveProperty('issues')
+    expect(validate({ path: '/v', keys: 'platform', lockWaitMs: 2000 })).toStrictEqual({
+      value: { path: '/v', keys: 'platform', lockWaitMs: 2000 },
     })
-    expect(validate({ path: '/v' })).toStrictEqual({ value: { path: '/v' } })
+    expect(validate({ path: '/v', keys: 'none' })).toStrictEqual({
+      value: { path: '/v', keys: 'none' },
+    })
   })
 })
 
@@ -279,6 +308,7 @@ describe('the operator layer of the local profile', () => {
     ])
     expect(withRow.ops.find(op => op.id === 'secret-custody')?.config).toEqual({
       path: '/h/state/model-vault.json',
+      keys: 'platform',
     })
     expect(withRow.ops.find(op => op.id === 'model-credential')).toBeUndefined()
   })

@@ -33,7 +33,7 @@ function valueSchema<T>(
   const id = `${OWNER}/decision-${name}`
   const digest = `sha256:${createHash('sha256').update(JSON.stringify(document)).digest('hex')}`
   return {
-    identity: { id, revision: '1', digest },
+    identity: { id, revision: '2', digest },
     maxBytes,
     ref: defineSchema<T>({
       id,
@@ -47,9 +47,9 @@ const defined = defineToolWaitContract<DecisionResponse, 'ask'>({
   adoption: describedAdoption({
     owner: OWNER,
     name: 'decision-wait',
-    revision: '2',
+    revision: '3',
     changes:
-      'A tool waits for one batch of human-intervention inquiry cards and reads one answer per card.',
+      'A batch may hold a form card. Its answer gives each field a value, a token in place of a secret value, or nothing.',
   }),
   expiry: 'forbidden',
   request: valueSchema<DecisionRequest>(

@@ -43,6 +43,7 @@ import {
   type Cli,
   type ScenarioGateway,
 } from './support.ts'
+import { prepareKeychain } from '../../support/temp-keychain.ts'
 
 const CREDENTIAL_A = 'alice-pw-DIAG-9a1c'
 const CREDENTIAL_B = 'bob-pw-DIAG-2e7f'
@@ -321,6 +322,7 @@ describe('the local single-user profile', () => {
     { timeout: 180_000 },
     async () => {
       const scratch = newScratch('diagnostics-local-')
+      prepareKeychain(scratch.base)
       const home = join(scratch.base, 'server-home')
       const cliHome = join(scratch.base, 'cli-home')
       mkdirSync(cliHome)

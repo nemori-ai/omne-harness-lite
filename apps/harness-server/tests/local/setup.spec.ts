@@ -14,9 +14,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  UNPROTECTED,
   createPosixGuard,
   openSecretVault,
   type PermissionGuard,
+  type VaultKeys,
 } from '@omne-harness/settings-local/secrets'
 import { isSecretName } from '../../src/local/settings.ts'
 import { runSetup, type SetupDeps } from '../../src/local/setup.ts'
@@ -76,6 +78,7 @@ function host(modes: Modes = 'host') {
     cwd: root,
     readSecret,
     isFile: path => existsSync(path) && statSync(path).isFile(),
+    vaultKeys: UNPROTECTED,
     ...(modes === 'posix'
       ? {
           chmod: (path: string, mode: number) => void chmods.push([path, mode.toString(8)]),
@@ -83,13 +86,17 @@ function host(modes: Modes = 'host') {
         }
       : {}),
   })
-  const run = async (argv: string[], readSecret: () => Promise<string>) => {
+  const run = async (
+    argv: string[],
+    readSecret: () => Promise<string>,
+    over: Partial<SetupDeps> = {},
+  ) => {
     let stdout = ''
     let stderr = ''
     const code = await runSetup(
       ['setup', ...argv],
       { stdout: text => void (stdout += text), stderr: text => void (stderr += text) },
-      deps(readSecret),
+      { ...deps(readSecret), ...over },
     )
     return { code, stdout, stderr } satisfies Run
   }
@@ -109,7 +116,10 @@ function host(modes: Modes = 'host') {
         unknown
       >,
     factorySecret: () => {
-      const opened = openSecretVault({ path: join(home, 'state', 'model-vault.json') })
+      const opened = openSecretVault({
+        keys: UNPROTECTED,
+        path: join(home, 'state', 'model-vault.json'),
+      })
       if (opened.kind !== 'open') throw new Error(`vault ${opened.cause}`)
       const taken = opened.vault.use(officialApiKey())
       return typeof taken === 'string' ? taken : taken.value
@@ -154,7 +164,52 @@ describe('first run', () => {
     expect(h.factorySecret()).toBe(key)
     expect(out.stdout).toContain(`settings     ${h.settingsFile} (created)`)
     expect(out.stdout).toContain('credential   ')
+    expect(out.stdout).toContain('protection   none: no credential store is wired on this platform')
     expect(out.stdout).toContain('harness-server serve')
+  })
+
+  it('with a key store it keeps the credential out of the vault file and says what protects it', async () => {
+    const h = host()
+    const key = sentinel()
+    const held = new Map<string, Uint8Array>()
+    const vaultKeys: VaultKeys = {
+      protection: 'os-keychain',
+      store: {
+        read: id => {
+          const found = held.get(id)
+          return found === undefined ? 'absent' : { kind: 'key', key: found }
+        },
+        create: (id, made) => (held.set(id, made), 'created'),
+        remove: id => (held.delete(id) ? 'removed' : 'absent'),
+      },
+    }
+    const out = await h.run([], async () => key, { vaultKeys })
+    expect(out.code, out.stderr).toBe(0)
+    expect(readFileSync(h.vaultFile, 'utf8')).not.toContain(key)
+    expect(held.size).toBe(1)
+    expect(out.stdout).toContain(
+      'protection   the credential store of this system keeps the master key of the vault',
+    )
+    const opened = openSecretVault({ keys: vaultKeys, path: h.vaultFile })
+    if (opened.kind !== 'open') throw new Error(`vault ${opened.cause}`)
+    expect(opened.vault.use(officialApiKey())).toEqual({ kind: 'secret', value: key })
+  })
+
+  it('builds no vault when the key store does not take the master key, and says so', async () => {
+    const h = host()
+    const vaultKeys: VaultKeys = {
+      protection: 'os-keychain',
+      store: {
+        read: () => 'unavailable',
+        create: () => 'unavailable',
+        remove: () => 'unavailable',
+      },
+    }
+    const out = await h.run([], async () => sentinel(), { vaultKeys })
+    expect(out.code).toBe(1)
+    expect(out.stdout).toBe('')
+    expect(out.stderr).toContain('model credential not stored: the credential store of this system')
+    expect(existsSync(h.vaultFile)).toBe(false)
   })
 
   it('takes --port, --workspace and --shell, and resolves a relative workspace', async () => {

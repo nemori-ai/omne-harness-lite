@@ -218,7 +218,7 @@ function walk(efficiency: number, lost: number, more: Readonly<Record<string, un
       { name: 'requests', value: 33 },
       { name: 'read by the first request of the forked session', value: 200_000 },
       { name: 'left to it by the call it continues', value: 200_000 },
-      { name: 'keep-alives, cost USD, those answered', value: 0.25 },
+      { name: 'keep-alives, cost USD, those with an account', value: 0.25 },
       { name: 'cost reported by the upstream, USD', value: 0.95 },
     ],
     ...more,

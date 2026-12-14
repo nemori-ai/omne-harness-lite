@@ -230,13 +230,31 @@ describe('a chain in which the upstream refused a reasoning state', () => {
       ],
     }
     expect(failing(longer)).toEqual([])
-    // Where the resend and what followed already left more than the request before the refusal, that is what is read.
-    const past = [...chain.slice(0, 4), request(19195, 19156), request(19300, 19195)]
+    // Where the resend and what followed left more than the request before the refusal, the request that carries the
+    // state again still reads only what that one left: it differs midway from the one it continues, for the reason given.
+    const past = [
+      ...chain.slice(0, 4),
+      request(19195, 19156),
+      request(19300, 19190, { best: 19190, lost: { declared: 5 } }),
+    ]
     const beyond: CacheRun = {
       ...given,
       scenarios: [{ name: 'refused', chains: [main(past, { 3: 'spliced' }, [3])], reaches: [] }],
     }
     expect(failing(beyond)).toEqual([])
+    expect(readGates(beyond, 'refused').at(-1)).toBe(
+      'cache read, refused, request 6 (the history was rewritten midway)',
+    )
+    // It cannot read what only the resend left: the gateway book shows where it differs.
+    const unlike = [...past.slice(0, 5), request(19300, 19195, { best: 19190 })]
+    const read: CacheRun = {
+      ...given,
+      scenarios: [{ name: 'refused', chains: [main(unlike, { 3: 'spliced' }, [3])], reaches: [] }],
+    }
+    expect(failing(read)).toEqual([
+      'cache read, refused, request 6 (the history was rewritten midway): fail',
+      'cache lost for a reason given, refused, request 6 (the history was rewritten midway): fail',
+    ])
     // A splice that is no refusal of a reasoning state takes nothing back: the request after it reads what the
     // spliced one left, not what the request before the splice left.
     const withdrawn: CacheRun = {
@@ -244,6 +262,26 @@ describe('a chain in which the upstream refused a reasoning state', () => {
       scenarios: [{ name: 'refused', chains: [main(chain, { 3: 'spliced' }, [])], reaches: [] }],
     }
     expect(failing(withdrawn)).toEqual(['cache read, refused, request 6 (extends): fail'])
+  })
+
+  it('takes a goal that ran on before the refusal as leaving the resend more than the request before it', () => {
+    // The sizes the lab measured: two rounds, three the goal ran, two refused, and a fifth round that carries the
+    // state again and reads what the request before the refusal left.
+    const chain = [
+      request(19260, 0),
+      request(19360, 19260),
+      request(19672, 19360),
+      request(19930, 19672),
+      request(20188, 19930),
+      request(20353, 19260, { lost: { declared: 928 } }),
+      request(20387, 20353),
+      request(20487, 20188, { best: 20188, lost: { declared: 199 } }),
+    ]
+    const given: CacheRun = {
+      ...run(),
+      scenarios: [{ name: 'goal', chains: [main(chain, { 5: 'spliced' }, [5])], reaches: [] }],
+    }
+    expect(failing(given)).toEqual([])
   })
 })
 
@@ -2299,6 +2337,45 @@ describe('walking one scenario of the cache suite', () => {
     ])
   })
 
+  it('ends a scenario that sets a goal only once the goal drives its session no more, not when the examiner hands in', async () => {
+    const flipping: Scenario = {
+      name: 'flip',
+      acts: [round, { kind: 'goal', examiner: { chain: 'examiner', event: 'first' } }],
+      reaches: [],
+      reasons: [],
+    }
+    const script = {
+      places: [...SCRIPT.places, null, null],
+      chains: ['child', 'main', 'main', 'main', 'main', 'examiner', 'main'],
+    }
+    const stage = staged([[line(2, 900)], [line(6, 1000), line(5, 300)]], session =>
+      session === 's1' ? [900, 1000].map(account) : [account(300)],
+    )
+    const STARTED = '#3 run.started: run-1 began\n'
+    // Each read of the goal finds it a step further: handed in while still active; stopped with a round of its own
+    // going on; quiet. A walk that took the hand-in for the end would go on at the first.
+    const steps = [
+      { status: 'active', session: STARTED.repeat(2) + TERMINAL.repeat(2) },
+      { status: 'paused', session: STARTED.repeat(3) + TERMINAL.repeat(2) },
+      { status: 'paused', session: STARTED.repeat(3) + TERMINAL.repeat(3) },
+    ]
+    let reads = 0
+    const send = stage.client.send
+    stage.client.call = async (path: string) => {
+      if (path === 'goal/v1/write-goal') {
+        await send('s1', 'the goal')
+        return {}
+      }
+      const at = steps[Math.min(reads, steps.length - 1)]
+      reads += 1
+      return { goal: { state: { status: at?.status }, examiner: 'x1' } }
+    }
+    stage.client.history = async (session: string) =>
+      session === 'x1' ? TERMINAL : (steps[Math.min(reads, steps.length) - 1]?.session ?? '')
+    await runScenario({ ...stage, script, scenario: flipping })
+    expect(reads).toBe(3)
+  })
+
   it('says what the goal was doing when no examiner of it ended a run, and goes on when the wait runs out', async () => {
     const flipping: Scenario = {
       name: 'flip',
@@ -2329,7 +2406,7 @@ describe('walking one scenario of the cache suite', () => {
       continues: null,
       events: { 0: 'first' },
       mismatch:
-        'examiner: 1 requests, and no session to read their accounts from: the wait of 0 s for it ran out, the goal is no goal with no examiner, and the session ended 0 of 1',
+        'examiner: 1 requests, and no session to read their accounts from: the wait of 0 s for it ran out, the goal is no goal with no examiner, and the session ended 0 of 1 with 0 going on',
     })
   })
 

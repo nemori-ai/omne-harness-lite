@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { SubmitReply } from './commands.ts'
+import { checkFormReply, type FormRejection } from './form.ts'
 import {
   CardRefSchema,
   DecisionRefSchema,
@@ -65,12 +66,23 @@ export type ReplyPlan =
   | Readonly<{ kind: 'invalidated'; reason: InvalidationReason }>
   | Readonly<{ kind: 'conflict'; reason: 'card-mismatch' | 'revision-changed' }>
   | Readonly<{ kind: 'denied'; reason: 'tenant-mismatch' }>
-  | Readonly<{ kind: 'invalid-input'; reason: 'unknown-option' }>
+  | Readonly<{ kind: 'invalid-input'; reason: 'unknown-option' | FormRejection }>
   | Readonly<{ kind: 'unavailable'; reason: 'wait-unavailable' }>
 
 // Only a release card marks options it shows but does not offer now.
 const answerable = (option: Readonly<{ id: string; offered?: boolean }>): boolean =>
   option.offered !== false
+
+function replyRejection(
+  question: Card['question'],
+  reply: SubmitReply['reply'],
+): 'unknown-option' | FormRejection | undefined {
+  if (reply.kind === 'form') return checkFormReply(question, reply)
+  if (reply.kind !== 'selection') return undefined
+  return question.options.some(option => option.id === reply.optionId && answerable(option))
+    ? undefined
+    : 'unknown-option'
+}
 
 export function decideReply({
   card,
@@ -90,19 +102,14 @@ export function decideReply({
   if (wait === 'terminal') return { kind: 'invalidated', reason: 'origin-terminal' }
   if (card.revision !== command.expectedRevision)
     return { kind: 'conflict', reason: 'revision-changed' }
-  const reply = command.reply
-  if (
-    reply.kind === 'selection' &&
-    !card.question.options.some(option => option.id === reply.optionId && answerable(option))
-  ) {
-    return { kind: 'invalid-input', reason: 'unknown-option' }
-  }
+  const rejection = replyRejection(card.question, command.reply)
+  if (rejection !== undefined) return { kind: 'invalid-input', reason: rejection }
   return {
     kind: 'ready',
     cardRef: card.ref,
     expectedRevision: card.revision,
     nextRevision: nextRevision(card.revision),
-    reply,
+    reply: command.reply,
   }
 }
 

@@ -1,5 +1,10 @@
 import { mkdirSync, realpathSync, statSync } from 'node:fs'
-import { openSecretVault } from '@omne-harness/settings-local/secrets'
+import {
+  openSecretVault,
+  platformVaultKeys,
+  type UnavailableCause,
+  type VaultKeys,
+} from '@omne-harness/settings-local/secrets'
 import {
   LocalProfileError,
   externalRowInserts,
@@ -15,6 +20,7 @@ export type LocalServeInput = LocationInput &
     needStateRoot: boolean
     distribution: unknown
     shutdownDeadlineMs: number
+    vaultKeys?: VaultKeys
   }>
 
 export type LocalServe =
@@ -52,20 +58,32 @@ function isFile(path: string): boolean {
   }
 }
 
-function vaultProblem(path: string): LocalServe | undefined {
-  const opened = openSecretVault({ path })
+const REBUILD =
+  'Run `harness-server setup --replace-credential` to build a new vault with a new credential.'
+
+function vaultFix(path: string, cause: Exclude<UnavailableCause, 'missing'>): string {
+  if (cause === 'key')
+    return (
+      'Its master key is not in the credential store of this system, or this process cannot read the store. ' +
+      'On macOS the login keychain of this user must be reachable; allow the access when the system asks.\n' +
+      REBUILD
+    )
+  if (cause === 'unprotected')
+    return `It holds its secrets as they are, and this system has a credential store.\n${REBUILD}`
+  return isFile(path) ? REBUILD : 'It is not a file. Remove it, then run `harness-server setup`.'
+}
+
+function vaultProblem(path: string, keys: VaultKeys): LocalServe | undefined {
+  const opened = openSecretVault({ path, keys })
   if (opened.kind === 'open') {
     opened.vault.close()
     return undefined
   }
   if (opened.cause === 'missing')
     return { kind: 'not-set-up', detail: `no model credential vault at ${path}` }
-  const fix = isFile(path)
-    ? 'Run `harness-server setup --replace-credential` to build a new vault with a new credential.'
-    : 'It is not a file. Remove it, then run `harness-server setup`.'
   return {
     kind: 'refused',
-    message: `the model credential vault ${path} cannot be read (${opened.cause})\n${fix}`,
+    message: `the model credential vault ${path} cannot be read (${opened.cause})\n${vaultFix(path, opened.cause)}`,
   }
 }
 
@@ -101,7 +119,10 @@ export function localServeInputs(input: LocalServeInput): LocalServe {
         'Edit the file to fix it. `harness-server setup --reset` replaces it with default values.',
     }
   const { settings } = read
-  const vault = vaultProblem(locations.vaultFile)
+  const vault = vaultProblem(
+    locations.vaultFile,
+    input.vaultKeys ?? platformVaultKeys(input.platform),
+  )
   if (vault !== undefined) return vault
   const workspace = realWorkspace(settings.workspace)
   if (workspace === undefined)

@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { withCompactionTrigger, withKeepAlive } from '../../src/lab/model-gateway/script.ts'
 import { localServeInputs } from '../../src/local/serve-local.ts'
+import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const member = join(here, '..', '..')
@@ -80,6 +81,7 @@ export async function startServer(
 ): Promise<Server> {
   if (!existsSync(serverBin)) throw new Error(`build the member first: ${serverBin} is missing`)
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'live-matrix-home-')))
+  prepareKeychain(base)
   const home = join(base, 'home')
   const workspace = join(base, 'workspace')
   mkdirSync(home)

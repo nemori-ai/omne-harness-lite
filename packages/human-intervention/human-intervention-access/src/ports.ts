@@ -1,5 +1,6 @@
 import type { LoginIdentity } from '@omne-harness/access-cordis-contract'
 import type {
+  FormSecrets,
   HumanInterventionCommands,
   HumanInterventionQueries,
   OperationRef,
@@ -14,6 +15,7 @@ export type HitlFaces = Readonly<{
     'listPool' | 'getCard' | 'getOperation'
   >
   commands: Pick<HumanInterventionCommands<ActingForTenantPrincipal>, 'submitReply'>
+  forms: Pick<FormSecrets<ActingForTenantPrincipal>, 'submitForm'>
   bindSubmitReply(
     command: SubmitReply,
   ): Readonly<{ operationRef: OperationRef; inputDigest: string }>

@@ -1,10 +1,12 @@
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import type {
-  ChainBasis,
-  ContinuedCall,
-  LayerMark,
-  PlacedMark,
-  WirePrefix,
+import {
+  OWN_CHANGES,
+  type ChainBasis,
+  type ContinuedCall,
+  type LayerMark,
+  type OwnChange,
+  type PlacedMark,
+  type WirePrefix,
 } from './cache-account.ts'
 import { decodeModelCallId } from './identity-values.ts'
 import { rejected } from './input-tree.ts'
@@ -72,12 +74,18 @@ function prefix(closed: Closed, value: unknown, field: string): Checked<WirePref
   return succeed({ blocks, whole, tools: tools.ok, system: system.ok, marks, bytes })
 }
 
+const KNOWN_OWN_CHANGES: ReadonlySet<unknown> = new Set(OWN_CHANGES)
+const ownChanges = (value: unknown): value is readonly OwnChange[] =>
+  Array.isArray(value) &&
+  value.length <= OWN_CHANGES.length &&
+  value.every(change => KNOWN_OWN_CHANGES.has(change))
+
 function continuedCall(closed: Closed, value: unknown, field: string): Checked<ContinuedCall> {
   const keys = ['call', 'cached', 'total', 'bytes', 'lifetime', 'at']
-  const record = closed(value, keys, field)
+  const record = closed(value, keys, field, ['own'])
   if ('failure' in record) return record
   const call = decodeModelCallId(record.ok.call)
-  const { cached, total, bytes, lifetime, at } = record.ok
+  const { cached, total, bytes, lifetime, at, own } = record.ok
   const sound =
     optional(cached, decimal) &&
     optional(total, decimal) &&
@@ -85,7 +93,16 @@ function continuedCall(closed: Closed, value: unknown, field: string): Checked<C
     optional(lifetime, decimal) &&
     optional(at, text)
   if (!('ok' in call) || !sound) return rejected(field, 'value')
-  return succeed({ call: call.ok, cached, total, bytes, lifetime, at })
+  if (own !== undefined && !ownChanges(own)) return rejected(`${field}/own`, 'value')
+  return succeed({
+    call: call.ok,
+    cached,
+    total,
+    bytes,
+    lifetime,
+    at,
+    ...(own === undefined ? {} : { own: [...own] }),
+  })
 }
 
 /** What a fixed request carries of the call it continues: read once, by its caller, when it was fixed. */

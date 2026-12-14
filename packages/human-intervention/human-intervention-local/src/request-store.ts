@@ -120,8 +120,8 @@ function insertDecision(
   decision: Parameters<typeof decisionColumns>[0],
 ) {
   port.execute(
-    `INSERT INTO hi_decisions_v2(tenant_ref,request_sequence,card_ordinal,decision_id,submission_actor,submission_operation_id,reply_kind,option_id,reply_text,basis_ref,commit_receipt)
- VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO hi_decisions_v2(tenant_ref,request_sequence,card_ordinal,decision_id,submission_actor,submission_operation_id,reply_kind,option_id,reply_text,reply_form,basis_ref,commit_receipt)
+ VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     [...key, ...decisionColumns(decision)],
   )
 }

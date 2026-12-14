@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseSecretText } from '@omne-harness/settings'
-import { createSecretVault } from '@omne-harness/settings-local/secrets'
+import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
 import { providerCredentialKey, releaseProvider } from '../../src/assets/model-providers.ts'
 import { CURSOR_KEY_FILE } from '../../src/entry/cursor-signing.ts'
 import { COMBINATION_VERSION } from '../../src/rows/agent-journal/config.ts'
@@ -286,7 +286,7 @@ export function seedTestVault(path: string): string {
     }
   })
   mkdirSync(dirname(path), { recursive: true })
-  const created = createSecretVault({ path, seed })
+  const created = createSecretVault({ path, keys: UNPROTECTED, seed })
   if (created.kind !== 'open') throw new Error(`the test vault: ${created.kind}`)
   created.vault.close()
   return path
@@ -495,7 +495,11 @@ export function operatorLayer(options: {
           domainRule: 'organization-account/1',
         },
       },
-      { kind: 'replace', id: 'secret-custody', config: { path: seedTestVault(model.vault) } },
+      {
+        kind: 'replace',
+        id: 'secret-custody',
+        config: { path: seedTestVault(model.vault), keys: 'none' },
+      },
       { kind: 'replace', id: 'calendar', config: { sourceTestOrigins: CLOSED_CALENDAR_SOURCES } },
       { kind: 'replace', id: 'model-tokenizers', config: model.tokenizers },
       { kind: 'replace', id: 'model-profiles', config: model.profiles },

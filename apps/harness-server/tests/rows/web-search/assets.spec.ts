@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readBodyText } from '@omne-harness/assets'
 import { parseSecretText, type SettingView } from '@omne-harness/settings'
-import { createSecretVault } from '@omne-harness/settings-local/secrets'
+import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
 import { realpathSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -119,7 +119,7 @@ describe('search configuration assets', () => {
   it('never reuses a credential at another address', () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'web-search-credentials-')))
     try {
-      const opened = createSecretVault({ path: join(base, 'vault') })
+      const opened = createSecretVault({ keys: UNPROTECTED, path: join(base, 'vault') })
       if (opened.kind !== 'open') throw new Error('vault did not open')
       const key = holdingKey(
         { layer: 'official' },

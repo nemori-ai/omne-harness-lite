@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { UNPROTECTED } from '@omne-harness/settings-local/secrets'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { LocalLayer, ReplaceOperation } from '../../src/local/operator-defaults.ts'
 import { localServeInputs, type LocalServeInput } from '../../src/local/serve-local.ts'
@@ -42,6 +43,7 @@ function serverHome() {
     needStateRoot: true,
     distribution,
     shutdownDeadlineMs: 10_000,
+    vaultKeys: UNPROTECTED,
     ...over,
   })
   const setup = async (argv: string[] = []) => {
@@ -56,6 +58,7 @@ function serverHome() {
         cwd: root,
         readSecret: async () => key,
         isFile: () => true,
+        vaultKeys: UNPROTECTED,
       },
     )
     if (code !== 0) throw new Error(`setup exited ${String(code)}`)
@@ -100,6 +103,7 @@ describe('localServeInputs', () => {
     expect(configOf(result.operator, 'model-credential')).toBeUndefined()
     expect(configOf(result.operator, 'secret-custody')).toEqual({
       path: join(h.home, 'state', 'model-vault.json'),
+      keys: 'platform',
     })
     expect(configOf(result.operator, 'telemetry')).toMatchObject({
       implementation: 'node',

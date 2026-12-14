@@ -6,6 +6,7 @@ import { request, type IncomingMessage } from 'node:http'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { distributionPath, freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
+import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
 const root = realpathSync(mkdtempSync(join('/tmp', 'lab-wire-')))
@@ -186,6 +187,7 @@ async function journey(profile: Profile): Promise<Seen> {
   const base = join(root, profile)
   const workspace = join(base, 'workspace')
   mkdirSync(workspace, { recursive: true })
+  prepareKeychain(base)
   const env: NodeJS.ProcessEnv = {
     PATH: process.env['PATH'] ?? '',
     HOME: base,

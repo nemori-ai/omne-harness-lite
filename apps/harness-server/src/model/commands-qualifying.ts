@@ -31,6 +31,7 @@ const METHODS = [
   'advanceCleanup',
   'keepWarm',
   'releaseWarmth',
+  'endKeepAlive',
   'query',
 ] as const satisfies readonly (keyof ModelCommands<unknown>)[]
 

@@ -1,0 +1,162 @@
+{
+  "parentSummary": {
+    "early": 0,
+    "missed": 2,
+    "right": 28,
+    "quiet": 30,
+    "cost": 2,
+    "costPerCall": 0.03333333333333333,
+    "precision": 1,
+    "recall": 0.9333333333333333,
+    "replyCutRate": 0.03571428571428571,
+    "deadAirP50": 2705,
+    "deadAirP90": 3503,
+    "preHangTokensMean": 56536
+  },
+  "candidateSummary": {
+    "early": 0,
+    "missed": 0,
+    "right": 30,
+    "quiet": 30,
+    "cost": 0,
+    "costPerCall": 0,
+    "precision": 1,
+    "recall": 1,
+    "replyCutRate": 0.23333333333333334,
+    "deadAirP50": 2772,
+    "deadAirP90": 4069,
+    "preHangTokensMean": 55520
+  },
+  "paired": {
+    "quality": {
+      "mean": -0.03333333333333333,
+      "ci90": [
+        -0.08938625252492474,
+        -0.0019144360139821913
+      ],
+      "ci95": [
+        -0.10530282011391802,
+        -0.000983545827054772
+      ],
+      "pWorse": 0,
+      "pNotWorse": 1,
+      "changed": 2,
+      "n": 60,
+      "clusters": 6
+    },
+    "replyCutPctPoints": {
+      "mean": 10,
+      "ci90": [
+        3.50798180621522,
+        17.706162101444708
+      ],
+      "ci95": [
+        2.660921629266466,
+        19.256797366934457
+      ],
+      "pWorse": 1,
+      "pNotWorse": 0,
+      "changed": 8,
+      "n": 60,
+      "clusters": 6
+    },
+    "latencyMs": {
+      "mean": 224.32142857142858,
+      "ci90": [
+        121.70891185557606,
+        304.32861481264257
+      ],
+      "ci95": [
+        108.2448453604252,
+        312.00789754291947
+      ],
+      "pWorse": 1,
+      "pNotWorse": 0,
+      "changed": 28,
+      "n": 28,
+      "clusters": 3
+    },
+    "decisionTokensPerCall": {
+      "mean": -1015.3666666666667,
+      "ci90": [
+        -4327.1377110274,
+        1895.3018653087597
+      ],
+      "ci95": [
+        -5137.034710707108,
+        2341.3144468007927
+      ],
+      "pWorse": 0.2961,
+      "pNotWorse": 0.7039,
+      "changed": 60,
+      "n": 60,
+      "clusters": 6
+    },
+    "holmWorseCells": []
+  },
+  "changedCalls": [
+    {
+      "call": "m10tune:m10tune-fam-01-en-SG",
+      "parentKind": "right",
+      "candKind": "right",
+      "parentCut": false,
+      "candCut": true
+    },
+    {
+      "call": "m10tune:m10tune-fam-01-ja",
+      "parentKind": "right",
+      "candKind": "right",
+      "parentCut": true,
+      "candCut": false
+    },
+    {
+      "call": "m10tune:m10tune-fam-01-ko",
+      "parentKind": "right",
+      "candKind": "right",
+      "parentCut": false,
+      "candCut": true
+    },
+    {
+      "call": "m10tune:m10tune-fam-01-ms",
+      "parentKind": "right",
+      "candKind": "right",
+      "parentCut": false,
+      "candCut": true
+    },
+    {
+      "call": "m10tune:m10tune-fam-06-ar",
+      "parentKind": "missed",
+      "candKind": "right",
+      "parentCut": false,
+      "candCut": false
+    },
+    {
+      "call": "m10tune:m10tune-fam-06-en-SG",
+      "parentKind": "missed",
+      "candKind": "right",
+      "parentCut": false,
+      "candCut": true
+    },
+    {
+      "call": "m10tune:m10tune-fam-06-en",
+      "parentKind": "right",
+      "candKind": "right",
+      "parentCut": false,
+      "candCut": true
+    },
+    {
+      "call": "m10tune:m10tune-fam-06-ja",
+      "parentKind": "right",
+      "candKind": "right",
+      "parentCut": false,
+      "candCut": true
+    },
+    {
+      "call": "m10tune:m10tune-fam-15-ja",
+      "parentKind": "right",
+      "candKind": "right",
+      "parentCut": false,
+      "candCut": true
+    }
+  ]
+}

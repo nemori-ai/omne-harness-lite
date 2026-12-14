@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  
+  <style>
+    svg {
+      --surface-1: #fcfcfb;
+      --surface-2: #f4f3ef;
+      --border: #d9d8d2;
+      --grid: #e8e7e2;
+      --text-primary: #0b0b0b;
+      --text-secondary: #52514e;
+      --text-muted: #787771;
+      --s1: #2a78d6;
+      --s2: #eb6834;
+      --s3: #1baf7a;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --surface-1: #1a1a19;
+        --surface-2: #242422;
+        --border: #3a3a36;
+        --grid: #2d2d2a;
+        --text-primary: #f0efec;
+        --text-secondary: #c3c2b7;
+        --text-muted: #939288;
+        --s1: #3987e5;
+        --s2: #d95926;
+        --s3: #199e70;
+      }
+    }
+  </style>
+  <rect width="960" height="330" fill="var(--surface-1)" rx="8" />
+  <text x="20" y="28" font-size="14" font-weight="700" fill="var(--text-primary)">A. 委托准确率与双因素消融</text>
+  <text x="455" y="28" font-size="14" font-weight="700" fill="var(--text-primary)">B. 十语种准确率（橙=现行，青=推迟）</text>
+  <text x="720" y="28" font-size="14" font-weight="700" fill="var(--text-primary)">C. 现行错轮五环归因（共 771 轮）</text>
+  <line x1="438" y1="16" x2="438" y2="314" stroke="var(--border)" stroke-dasharray="3,3" />
+  <line x1="704" y1="16" x2="704" y2="314" stroke="var(--border)" stroke-dasharray="3,3" />
+  
+    <g>
+      <rect x="155" y="56" width="167.6" height="16" rx="3" fill="var(--s2)" />
+      <text x="147" y="67.52" text-anchor="end" font-size="11" fill="var(--text-secondary)">现行（全集）</text>
+      <text x="328.6" y="67.52" font-size="11" font-weight="600" fill="var(--text-primary)">76.2%</text>
+    </g>
+    <g>
+      <rect x="155" y="84" width="182.3" height="16" rx="3" fill="var(--s3)" />
+      <text x="147" y="95.52" text-anchor="end" font-size="11" fill="var(--text-secondary)">推迟写入（全集）</text>
+      <text x="343.3" y="95.52" font-size="11" font-weight="600" fill="var(--text-primary)">82.9%</text>
+    </g>
+    <g>
+      <rect x="155" y="112" width="181.7" height="16" rx="3" fill="var(--s1)" />
+      <text x="147" y="123.52" text-anchor="end" font-size="11" fill="var(--text-secondary)">上界无写入（全集）</text>
+      <text x="342.7" y="123.52" font-size="11" font-weight="600" fill="var(--text-primary)">82.6%</text>
+    </g>
+    <g>
+      <rect x="155" y="140" width="137.4" height="16" rx="3" fill="var(--s2)" />
+      <text x="147" y="151.52" text-anchor="end" font-size="11" fill="var(--text-secondary)">现行（带写入轮）</text>
+      <text x="298.4" y="151.52" font-size="11" font-weight="600" fill="var(--text-primary)">62.4%</text>
+    </g>
+    <g>
+      <rect x="155" y="168" width="188.0" height="16" rx="3" fill="var(--s3)" />
+      <text x="147" y="179.52" text-anchor="end" font-size="11" fill="var(--text-secondary)">推迟写入（带写入轮）</text>
+      <text x="349.0" y="179.52" font-size="11" font-weight="600" fill="var(--text-primary)">85.4%</text>
+    </g>
+    <g>
+      <rect x="155" y="196" width="185.0" height="16" rx="3" fill="var(--s1)" />
+      <text x="147" y="207.52" text-anchor="end" font-size="11" fill="var(--text-secondary)">上界（带写入轮）</text>
+      <text x="346.0" y="207.52" font-size="11" font-weight="600" fill="var(--text-primary)">84.1%</text>
+    </g>
+    <g>
+      <rect x="155" y="224" width="170.5" height="16" rx="3" fill="var(--s2)" />
+      <text x="147" y="235.52" text-anchor="end" font-size="11" fill="var(--text-secondary)">屏幕轮：无开场交代</text>
+      <text x="331.5" y="235.52" font-size="11" font-weight="600" fill="var(--text-primary)">77.5%</text>
+    </g>
+    <g>
+      <rect x="155" y="252" width="184.1" height="16" rx="3" fill="var(--s1)" />
+      <text x="147" y="263.52" text-anchor="end" font-size="11" fill="var(--text-secondary)">屏幕轮：有开场交代</text>
+      <text x="345.1" y="263.52" font-size="11" font-weight="600" fill="var(--text-primary)">83.7%</text>
+    </g>
+  
+      <text x="485" y="69" text-anchor="end" font-size="11" font-family="monospace" fill="var(--text-secondary)">ar</text>
+      <rect x="492" y="56" width="118.5" height="7" rx="2" fill="var(--s2)" />
+      <rect x="492" y="65" width="130.9" height="7" rx="2" fill="var(--s3)" />
+      <text x="628.9" y="69" font-size="10" fill="var(--text-secondary)">74% → 82%</text>
+      <text x="485" y="95" text-anchor="end" font-size="11" font-family="monospace" fill="var(--text-secondary)">en</text>
+      <rect x="492" y="82" width="137.9" height="7" rx="2" fill="var(--s2)" />
+      <rect x="492" y="91" width="137.4" height="7" rx="2" fill="var(--s3)" />
+      <text x="635.9" y="95" font-size="10" fill="var(--text-secondary)">86% → 86%</text>
+      <text x="485" y="121" text-anchor="end" font-size="11" font-family="monospace" fill="var(--text-secondary)">en-SG</text>
+      <rect x="492" y="108" width="127.6" height="7" rx="2" fill="var(--s2)" />
+      <rect x="492" y="117" width="135.3" height="7" rx="2" fill="var(--s3)" />
+      <text x="633.3" y="121" font-size="10" fill="var(--text-secondary)">80% → 85%</text>
+      <text x="485" y="147" text-anchor="end" font-size="11" font-family="monospace" fill="var(--text-secondary)">fr</text>
+      <rect x="492" y="134" width="127.0" height="7" rx="2" fill="var(--s2)" />
+      <rect x="492" y="143" width="133.6" height="7" rx="2" fill="var(--s3)" />
+      <text x="631.6" y="147" font-size="10" fill="var(--text-secondary)">79% → 84%</text>
+      <text x="485" y="173" text-anchor="end" font-size="11" font-family="monospace" fill="var(--text-secondary)">ja</text>
+      <rect x="492" y="160" width="119.0" height="7" rx="2" fill="var(--s2)" />
+      <rect x="492" y="169" width="130.9" height="7" rx="2" fill="var(--s3)" />
+      <text x="628.9" y="173" font-size="10" fill="var(--text-secondary)">74% → 82%</text>
+      <text x="485" y="199" text-anchor="end" font-size="11" font-family="monospace" fill="var(--text-secondary)">ko</text>
+      <rect x="492" y="186" width="107.1" height="7" rx="2" fill="var(--s2)" />
+      <rect x="492" y="195" width="121.3" height="7" rx="2" fill="var(--s3)" />
+      <text x="619.3" y="199" font-size="10" fill="var(--text-secondary)">67% → 76%</text>
+      <text x="485" y="225" text-anchor="end" font-size="11" font-family="monospace" fill="var(--text-secondary)">ms</text>
+      <rect x="492" y="212" width="119.0" height="7" rx="2" fill="var(--s2)" />
+      <rect x="492" y="221" width="125.4" height="7" rx="2" fill="var(--s3)" />
+      <text x="623.4" y="225" font-size="10" fill="var(--text-secondary)">74% → 78%</text>
+      <text x="485" y="251" text-anchor="end" font-size="11" font-family="monospace" fill="var(--text-secondary)">ru</text>
+      <rect x="492" y="238" width="121.8" height="7" rx="2" fill="var(--s2)" />
+      <rect x="492" y="247" width="135.9" height="7" rx="2" fill="var(--s3)" />
+      <text x="633.9" y="251" font-size="10" fill="var(--text-secondary)">76% → 85%</text>
+      <text x="485" y="277" text-anchor="end" font-size="11" font-family="monospace" fill="var(--text-secondary)">yue</text>
+      <rect x="492" y="264" width="119.9" height="7" rx="2" fill="var(--s2)" />
+      <rect x="492" y="273" width="135.2" height="7" rx="2" fill="var(--s3)" />
+      <text x="633.2" y="277" font-size="10" fill="var(--text-secondary)">75% → 84%</text>
+      <text x="485" y="303" text-anchor="end" font-size="11" font-family="monospace" fill="var(--text-secondary)">zh</text>
+      <rect x="492" y="290" width="122.7" height="7" rx="2" fill="var(--s2)" />
+      <rect x="492" y="299" width="142.4" height="7" rx="2" fill="var(--s3)" />
+      <text x="640.4" y="303" font-size="10" fill="var(--text-secondary)">77% → 89%</text>
+  
+      <text x="720" y="58" font-size="11" fill="var(--text-secondary)">听清</text>
+      <rect x="720" y="64" width="17.4" height="16" rx="3" fill="var(--s1)" />
+      <text x="743.4" y="76" font-size="11" font-weight="600" fill="var(--text-primary)">42 轮 (5%)</text>
+      <text x="720" y="102" font-size="11" fill="var(--text-secondary)">决定（harness）·写入重叠</text>
+      <rect x="720" y="108" width="96.5" height="16" rx="3" fill="var(--s2)" />
+      <text x="822.5" y="120" font-size="11" font-weight="600" fill="var(--text-primary)">233 轮 (30%)</text>
+      <text x="720" y="146" font-size="11" fill="var(--text-secondary)">决定（harness）·写入重叠</text>
+      <rect x="720" y="152" width="50.6" height="16" rx="3" fill="var(--s1)" />
+      <text x="776.6" y="164" font-size="11" font-weight="600" fill="var(--text-primary)">122 轮 (16%)</text>
+      <text x="720" y="190" font-size="11" fill="var(--text-secondary)">决定（模型自身）·模型自身</text>
+      <rect x="720" y="196" width="150.0" height="16" rx="3" fill="var(--s1)" />
+      <text x="876.0" y="208" font-size="11" font-weight="600" fill="var(--text-primary)">362 轮 (47%)</text>
+      <text x="720" y="234" font-size="11" fill="var(--text-secondary)">交出/办成/说出</text>
+      <rect x="720" y="240" width="5.0" height="16" rx="3" fill="var(--s1)" />
+      <text x="731.0" y="252" font-size="11" font-weight="600" fill="var(--text-primary)">12 轮 (2%)</text>
+</svg>

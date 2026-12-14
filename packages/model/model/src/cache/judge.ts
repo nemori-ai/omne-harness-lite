@@ -85,7 +85,11 @@ export function judgeCache(input: CacheJudgeInput): CacheAccount {
     const changed = readable - max(read, kept)
     if (changed > 0n)
       lost.push({
-        ...changeLoss(input.declared, wire.own ?? [], relation.layer),
+        ...changeLoss(
+          input.declared,
+          [...(wire.own ?? []), ...(input.continued?.own ?? [])],
+          relation.layer,
+        ),
         tokens: String(changed),
       })
   }

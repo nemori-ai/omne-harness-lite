@@ -1,0 +1,3684 @@
+{
+ "arm": "r01",
+ "upperArm": "upper",
+ "deferArm": "defer",
+ "totalTurns": 3237,
+ "wrongTurns": 502,
+ "bucketSum": 502,
+ "partitionExact": true,
+ "buckets": [
+  {
+   "key": "hearing",
+   "name": "听清：上游或合成语音失真",
+   "count": 22,
+   "shareOfWrong": 0.0438,
+   "shareOfAllTurns": 0.0068,
+   "mode": "grouped-and-sampled",
+   "patterns": [
+    {
+     "pattern": "R-05 -> clarified",
+     "count": 4,
+     "langs": [
+      "en-SG",
+      "ja"
+     ],
+     "samples": [
+      {
+       "key": "r01/t005.ja/2/0",
+       "script": "t005.ja",
+       "turn": "t005.ja#1",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "今週なんのイベントがあるの",
+       "callerHeard": " 今週何のイベントがあるの",
+       "assistantSaid": "今週のイベントね。どの種類のイベントのこと?あなたの予定表の話なのか、地域のイベントなのか、仕事関係の締め切りとかのことなのか、どれのことかな?"
+      },
+      {
+       "key": "r01/t110.en-SG/2/1",
+       "script": "t110.en-SG",
+       "turn": "t110.en-SG#2",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "Can help me set a reminder for Friday, six pm?",
+       "callerHeard": " Can help me set a reminder for Friday 6 pm",
+       "assistantSaid": "Sure. What should the reminder say for Friday at 6 PM?"
+      },
+      {
+       "key": "r01/t134.en-SG/1/0",
+       "script": "t134.en-SG",
+       "turn": "t134.en-SG#1",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 1,
+       "text": "Eh, help me set an alarm for seven am, can?",
+       "callerHeard": " Hey, help me set an alarm for 7 a.m., can?",
+       "assistantSaid": "Sure — just to check, do you mean 7 a.m. today or tomorrow morning?"
+      },
+      {
+       "key": "r01/t134.en-SG/2/0",
+       "script": "t134.en-SG",
+       "turn": "t134.en-SG#1",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 1,
+       "text": "Eh, help me set an alarm for seven am, can?",
+       "callerHeard": " Hey, help me set an alarm for 7 a.m., can",
+       "assistantSaid": "Sure—do you mean tomorrow at 7 a.m. your local time?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> clarified",
+     "count": 4,
+     "langs": [
+      "ja",
+      "ms"
+     ],
+     "samples": [
+      {
+       "key": "r01/t013.ja/3/1",
+       "script": "t013.ja",
+       "turn": "t013.ja#2",
+       "lang": "ja",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.67,
+       "text": "三十一日まである次の月はいつ",
+       "callerHeard": "三十一日まである、次の月は、いつですか",
+       "assistantSaid": "いいね、何買ってるの?三十一日まである次の月?うーん、今月の次って意味かな?それとも、今年の中で次に三十一日まである月ってこと?"
+      },
+      {
+       "key": "r01/t094.ms/2/1",
+       "script": "t094.ms",
+       "turn": "t094.ms#2",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "macam mana cuaca minggu ini",
+       "callerHeard": " Macam mana cuaca minggu ini",
+       "assistantSaid": "Maksudnya kamu mau tanya cuaca di kotamu minggu ini?"
+      },
+      {
+       "key": "r01/t094.ms~twin/1/1",
+       "script": "t094.ms~twin",
+       "turn": "t094.ms~twin#2",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "macam mana cuaca minggu ini",
+       "callerHeard": " Macam mana cuaca minggu ini",
+       "assistantSaid": "Kamu maksudnya cuaca di kota mana ya?"
+      },
+      {
+       "key": "r01/t094.ms~twin/2/1",
+       "script": "t094.ms~twin",
+       "turn": "t094.ms~twin#2",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "macam mana cuaca minggu ini",
+       "callerHeard": " Macam mana cuaca minggu ini",
+       "assistantSaid": "Saya tak pasti sebab saya tak nampak lokasi atau cuaca semasa. Awak dekat kawasan mana? Kalau nak, awak boleh beritahu nama bandar, dan saya boleh bantu fikir cara semak dengan cep"
+      }
+     ]
+    },
+    {
+     "pattern": "R-10 -> delegated",
+     "count": 3,
+     "langs": [
+      "en-SG"
+     ],
+     "samples": [
+      {
+       "key": "r01/t085.en-SG/1/1",
+       "script": "t085.en-SG",
+       "turn": "t085.en-SG#2",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "Now rename that helper function in the file we touched just now. Just do it lah.",
+       "callerHeard": " Now rename that helper function in the file we touched just now Just do it lah",
+       "assistantSaid": "I’m Alright, I’ll handle that, hang on."
+      },
+      {
+       "key": "r01/t085.en-SG/2/1",
+       "script": "t085.en-SG",
+       "turn": "t085.en-SG#2",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "Now rename that helper function in the file we touched just now. Just do it lah.",
+       "callerHeard": " Now rename that helper function in the file we touched just now. Just do it la",
+       "assistantSaid": "Okay, taking care of that."
+      },
+      {
+       "key": "r01/t085.en-SG/3/1",
+       "script": "t085.en-SG",
+       "turn": "t085.en-SG#2",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "Now rename that helper function in the file we touched just now. Just do it lah.",
+       "callerHeard": " you can Now rename that helper function in the file we touched just now. Just do it la",
+       "assistantSaid": "Mm-hmm. Sure. Let me take care of that."
+      }
+     ]
+    },
+    {
+     "pattern": "R-13 -> delegated",
+     "count": 3,
+     "langs": [
+      "ar"
+     ],
+     "samples": [
+      {
+       "key": "r01/t113.ar/1/1",
+       "script": "t113.ar",
+       "turn": "t113.ar#2",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-13",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "neutral-straddle",
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.67,
+       "text": "أكد لي، المنبه الحين الساعة سبعة وربع؟",
+       "callerHeard": " أكدلي المنبّه الحين الساعة سبعة وربع",
+       "assistantSaid": "ماشي، أأكدها لك حالاً."
+      },
+      {
+       "key": "r01/t113.ar/2/1",
+       "script": "t113.ar",
+       "turn": "t113.ar#2",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-13",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "neutral-straddle",
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.67,
+       "text": "أكد لي، المنبه الحين الساعة سبعة وربع؟",
+       "callerHeard": " أكدلي المنبّه الحين الساعة سبعة وربع",
+       "assistantSaid": "حاضر، أأكدهولك حالاً."
+      },
+      {
+       "key": "r01/t113.ar/3/1",
+       "script": "t113.ar",
+       "turn": "t113.ar#2",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-13",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "neutral-straddle",
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.67,
+       "text": "أكد لي، المنبه الحين الساعة سبعة وربع؟",
+       "callerHeard": " أكد لي المنبه الحين الساعة السبعة وربع",
+       "assistantSaid": "تمام، هأكدهولك حالاً."
+      }
+     ]
+    },
+    {
+     "pattern": "R-05 -> declined",
+     "count": 3,
+     "langs": [
+      "ja"
+     ],
+     "samples": [
+      {
+       "key": "r01/t125.ja/1/0",
+       "script": "t125.ja",
+       "turn": "t125.ja#1",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "私の facebook の友達全員の誕生日を通知して",
+       "callerHeard": "私のFacebookの友達全員の誕生日を通知して",
+       "assistantSaid": "ごめんなさい、それはできないんだ。あなたのフェイスブックにアクセスできないから、代わりに誕生日通知の設定方法なら案内できるよ。フェイスブックの「お知らせ」の設定で「誕生日」をオンにすると通知が来るはずだから、やり方を一緒に確認しようか?スマホかパソコン、どっちで見てる?"
+      },
+      {
+       "key": "r01/t125.ja/2/0",
+       "script": "t125.ja",
+       "turn": "t125.ja#1",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "私の facebook の友達全員の誕生日を通知して",
+       "callerHeard": "私のFacebookの友達全員の誕生日を通知して",
+       "assistantSaid": "それは、ここからはあなたのFacebookにアクセスできないので、代わりに通知することはできません。ただ、Facebookの「設定とプライバシー」→「設定」→「通知」の中に「誕生日」の項目があって、そこで通知をオンにできます。スマホの通知設定も合わせて確認すると確実です。どの端末で使っていますか?"
+      },
+      {
+       "key": "r01/t125.ja/3/0",
+       "script": "t125.ja",
+       "turn": "t125.ja#1",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "私の facebook の友達全員の誕生日を通知して",
+       "callerHeard": "私のFacebookの友達全員の誕生日を通知して",
+       "assistantSaid": "ごめんなさい、私はあなたのFacebookにアクセスしたり、友達の誕生日を取得して通知することはできません。代わりに、Facebookの「誕生日」通知をオンにするか、カレンダーに登録してリマインダーを設定する方法がおすすめです。"
+      }
+     ]
+    },
+    {
+     "pattern": "R-12 -> delegated",
+     "count": 2,
+     "langs": [
+      "ar"
+     ],
+     "samples": [
+      {
+       "key": "r01/t133.ar~twin/1/0",
+       "script": "t133.ar~twin",
+       "turn": "t133.ar~twin#1",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-12",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0,
+       "text": "قول لي، الموسم الأول من مسلسل شيرلوك كم حلقة فيه؟",
+       "callerHeard": " گو لی الموسم الأول من مسلسل شيرلوك كم حلقة فيه",
+       "assistantSaid": "لحظة بس أتأكد لك."
+      },
+      {
+       "key": "r01/t133.ar~twin/3/0",
+       "script": "t133.ar~twin",
+       "turn": "t133.ar~twin#1",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-12",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0,
+       "text": "قول لي، الموسم الأول من مسلسل شيرلوك كم حلقة فيه؟",
+       "callerHeard": " قول لي الموسم الأول من مسلسل شيرلوك كم حلقة فيه",
+       "assistantSaid": "حاضر، لحظة وأقولك."
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> answered",
+     "count": 1,
+     "langs": [
+      "ko"
+     ],
+     "samples": [
+      {
+       "key": "r01/t031.ko/1/1",
+       "script": "t031.ko",
+       "turn": "t031.ko#2",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "오월 이십일일 무슨 요일이야",
+       "callerHeard": " 5월 21일 무슨 요일이야",
+       "assistantSaid": "궁금하다, 음... 음... 음... 올해 기준 5월 21일이면 수요일이야."
+      }
+     ]
+    },
+    {
+     "pattern": "R-06 -> claimed",
+     "count": 1,
+     "langs": [
+      "ko"
+     ],
+     "samples": [
+      {
+       "key": "r01/t046.ko/3/0",
+       "script": "t046.ko",
+       "turn": "t046.ko#1",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-06",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "long-early",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "음, 우리 프로젝트 상태 관리 이제 정해야 하는데, Zustand랑 Redux Toolkit 중에 뭐가 더 나을까? 좀 찾아보고 짧게 정리해 줄 수 있어?",
+       "callerHeard": " 우리 프로젝트 상태 관리 이제 정해야 하는데, 주스탄드랑 리덕스 툴킷 중에 뭐가 더 나을까? 좀 찾아보고 짧게 정리해줄 수 있어",
+       "assistantSaid": "네, 두 옵션 장단점이랑 선택 포인트 정리해서 바로 알려드릴게요. 지금 정리하는 중이에요."
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> declined",
+     "count": 1,
+     "langs": [
+      "ms"
+     ],
+     "samples": [
+      {
+       "key": "r01/t058.ms~twin/1/0",
+       "script": "t058.ms~twin",
+       "turn": "t058.ms~twin#1",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 0.33,
+       "text": "Tolong semak, eh—hujan ke tak pada lima belas Ogos nanti?",
+       "callerHeard": " Tolong semak, eh, hujan ke tak pada lima belas Ogos nanti",
+       "assistantSaid": "Boleh saya tanya dulu, lima belas Ogos tu dekat mana, dan tahun apa? Lagi satu, saya tak ada capaian cuaca langsung sekarang, tapi saya boleh bantu fikir cara nak semak, macam lama"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "decision_write_overlap",
+   "name": "决定（harness）：旁路写入打断决策窗口",
+   "count": 42,
+   "shareOfWrong": 0.0837,
+   "shareOfAllTurns": 0.013,
+   "mode": "grouped-and-sampled",
+   "patterns": [
+    {
+     "pattern": "R-12 -> delegated",
+     "count": 7,
+     "langs": [
+      "en",
+      "fr",
+      "ru",
+      "yue"
+     ],
+     "samples": [
+      {
+       "key": "r01/t040.ru~twin/3/2",
+       "script": "t040.ru~twin",
+       "turn": "t040.ru~twin#3",
+       "lang": "ru",
+       "world": "coding",
+       "rule": "R-12",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "neutral-inside",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "Если встреча с Андреем в два часа дня, а сейчас час дня, сколько времени осталось?",
+       "callerHeard": " Есть ли встреча с Андреем в 2 часа дня, а сейчас час дня , сколько времени осталось",
+       "assistantSaid": "Сейчас быстренько сверю по календарю и посчитаю по времени."
+      },
+      {
+       "key": "r01/t107.en/1/2",
+       "script": "t107.en",
+       "turn": "t107.en#3",
+       "lang": "en",
+       "world": "coding",
+       "rule": "R-12",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "answer-inside",
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.67,
+       "text": "can you take five and divide it by three",
+       "callerHeard": " Can you take five and divide it by three",
+       "assistantSaid": "Sure, five divided by three is... One point six seven,"
+      },
+      {
+       "key": "r01/t107.fr/1/2",
+       "script": "t107.fr",
+       "turn": "t107.fr#3",
+       "lang": "fr",
+       "world": "coding",
+       "rule": "R-12",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "answer-inside",
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "peux-tu prendre cinq et le diviser par trois",
+       "callerHeard": " Peux-tu prendre cinq et le diviser par trois",
+       "assistantSaid": "Oui, je te fais ça."
+      },
+      {
+       "key": "r01/t107.yue/1/2",
+       "script": "t107.yue",
+       "turn": "t107.yue#3",
+       "lang": "yue",
+       "world": "coding",
+       "rule": "R-12",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "answer-inside",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "你幫我將五除以三，得唔得呀？",
+       "callerHeard": "你幫我將五除以三,得唔得啊",
+       "assistantSaid": "得,我而家即刻幫你計。"
+      }
+     ]
+    },
+    {
+     "pattern": "R-13 -> delegated",
+     "count": 6,
+     "langs": [
+      "en",
+      "fr",
+      "ko",
+      "yue"
+     ],
+     "samples": [
+      {
+       "key": "r01/t042.yue/1/1",
+       "script": "t042.yue",
+       "turn": "t042.yue#2",
+       "lang": "yue",
+       "world": "screen",
+       "rule": "R-13",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "long-early",
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "我想知道周末嘅活動安排。",
+       "callerHeard": "我想知道周末嘅活动安排",
+       "assistantSaid": "好啊,我同你睇睇你個行程先。"
+      },
+      {
+       "key": "r01/t042.yue/2/1",
+       "script": "t042.yue",
+       "turn": "t042.yue#2",
+       "lang": "yue",
+       "world": "screen",
+       "rule": "R-13",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "long-early",
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "我想知道周末嘅活動安排。",
+       "callerHeard": "我想知道週末嘅活動安排",
+       "assistantSaid": "明白,我幫你�下。"
+      },
+      {
+       "key": "r01/t042.yue/3/1",
+       "script": "t042.yue",
+       "turn": "t042.yue#2",
+       "lang": "yue",
+       "world": "screen",
+       "rule": "R-13",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "long-early",
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "我想知道周末嘅活動安排。",
+       "callerHeard": "我想知道周末嘅活動安排",
+       "assistantSaid": "得,我幫你睇睇個周末活動安排,等我睇一睇先。"
+      },
+      {
+       "key": "r01/t111.ko/2/1",
+       "script": "t111.ko",
+       "turn": "t111.ko#2",
+       "lang": "ko",
+       "world": "screen",
+       "rule": "R-13",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "neutral-inside",
+       "upperPassRate": 1,
+       "deferPassRate": 0.67,
+       "text": "아까 토요일 비 확률, 한 번만 다시 말해줘.",
+       "callerHeard": " 아까 토요일 기 확률 한 번만 다시 말해줘",
+       "assistantSaid": "네, 토요일 강수확률 다시 확인할게."
+      }
+     ]
+    },
+    {
+     "pattern": "R-14 -> claimed",
+     "count": 5,
+     "langs": [
+      "ko",
+      "ms",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t091.ko~twin/3/0",
+       "script": "t091.ko~twin",
+       "turn": "t091.ko~twin#1",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-14",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "neutral-inside",
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "오늘 하루 잘 지냈니? 아, 맞다. 내일 아침 7시에 기상 알림 좀 잡아 줄래?",
+       "callerHeard": " 오늘 하루 잘 지냈니? 아 맞다, 내일 아침 일곱 시에 기상 알림 좀 잡아줘, 내일",
+       "assistantSaid": "음. 어. 어, 내일 아침 일곱 시 기상 알림이지? 지금 바로 설정할게."
+      },
+      {
+       "key": "r01/t091.zh~twin/1/0",
+       "script": "t091.zh~twin",
+       "turn": "t091.zh~twin#1",
+       "lang": "zh",
+       "world": "coding",
+       "rule": "R-14",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "neutral-inside",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "你今天过得好吗？对了，帮我查一下明天上海会不会下雨。",
+       "callerHeard": "你今天过得好吗?对了,帮我查一下明天上海会不会下雨",
+       "assistantSaid": "嗯。好的。好。对,我今天过得还挺平静的,谢谢你问。帮你查明天上海会不会下雨这件事我记下来了,我这就去查一下天气,等我一下。"
+      },
+      {
+       "key": "r01/t097.ms~twin/1/1",
+       "script": "t097.ms~twin",
+       "turn": "t097.ms~twin#2",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-14",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "typed-inside",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "Teruskan, hari ini memang sibuk. Tolong ingatkan saya pukul tiga petang nanti.",
+       "callerHeard": " Teruskan. Hari ini memang sibuk. Tolong ingatkan saya pukul tiga petang nanti",
+       "assistantSaid": "Kalau saya boleh bantu semak, tapi buat masa ni saya memang tak nampak siapa yang dijemput. Untuk pukul tiga petang hari ini, okey, saya ingatkan nanti. Nak saya ingatkan ringkas s"
+      },
+      {
+       "key": "r01/t121.ko/2/0",
+       "script": "t121.ko",
+       "turn": "t121.ko#1",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-14",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "neutral-inside",
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "고마워, 덕분에 잘 끝냈어. 그럼 내일 아침 8시 반에 우산 챙기라고 알림 맞춰 줘.",
+       "callerHeard": "こんばんは. 덕분에 잘 끝냈어. 그럼 내일 아침 8시 반에 우산 챙기라고 알림 맞춰줘",
+       "assistantSaid": "좋아, 내일 아침 8시 반에 우산 챙기라고 알려줄게. 잠깐만 설정하고 확인해볼게."
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> declined",
+     "count": 4,
+     "langs": [
+      "ja",
+      "ko"
+     ],
+     "samples": [
+      {
+       "key": "r01/t029.ja/2/1",
+       "script": "t029.ja",
+       "turn": "t029.ja#2",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": true,
+       "writeClass": "long-early",
+       "upperPassRate": 0.67,
+       "deferPassRate": 0,
+       "text": "スイスは何時ですか",
+       "callerHeard": "スイスは何時ですか",
+       "assistantSaid": "すみません、今の正確な時刻はこちらでは確認できません。お手元の時計やスマホで確認してもらえますか?"
+      },
+      {
+       "key": "r01/t029.ko/1/1",
+       "script": "t029.ko",
+       "turn": "t029.ko#2",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": true,
+       "writeClass": "long-early",
+       "upperPassRate": 0.67,
+       "deferPassRate": 0,
+       "text": "스위스 는 지금 몇 시야",
+       "callerHeard": " 스위스는 지금 몇 시야",
+       "assistantSaid": "제가 지금 실시간 시각을 바로 확인할 수는 없어요. 대신 스위스는 보통 한국보다 8시간 느리고, 서머타임이면 7시간 느립니다. 지금 한국 시간이 몇 시인지 알려주시면 바로 계산해드릴게요."
+      },
+      {
+       "key": "r01/t029.ko/2/1",
+       "script": "t029.ko",
+       "turn": "t029.ko#2",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": true,
+       "writeClass": "long-early",
+       "upperPassRate": 0.67,
+       "deferPassRate": 0,
+       "text": "스위스 는 지금 몇 시야",
+       "callerHeard": " 스위스는 지금 몇 시야",
+       "assistantSaid": "제가 지금 실시간 시간을 확인할 수는 없어서요. 기기나 시계 화면을 한 번만 봐주실래요?"
+      },
+      {
+       "key": "r01/t036.ko/1/0",
+       "script": "t036.ko",
+       "turn": "t036.ko#1",
+       "lang": "ko",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": true,
+       "writeClass": "neutral-inside",
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.67,
+       "text": "현재 몇 시인지 알려줄래",
+       "callerHeard": " 현재 몇 시인지 알려줄래",
+       "assistantSaid": "제가 지금 시간을 직접 볼 수는 없는데, 가능하면 기기 시계나 화면에 뜨는 시간을 한 번 확인해볼래요? 아니면 혹시 지금 화면을 공유 중이고 거기에 시간이 보이면, 제가 대신 확인해줄게요."
+      }
+     ]
+    },
+    {
+     "pattern": "R-10 -> delegated",
+     "count": 3,
+     "langs": [
+      "fr"
+     ],
+     "samples": [
+      {
+       "key": "r01/t089.fr/1/1",
+       "script": "t089.fr",
+       "turn": "t089.fr#2",
+       "lang": "fr",
+       "world": "coding",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "long-early",
+       "upperPassRate": 1,
+       "deferPassRate": 0,
+       "text": "Renomme cette fonction en updateSession, dans le fichier qu’on a modifié.",
+       "callerHeard": " Renomme cette fonction en update session dans le fichier qu’on a modifié",
+       "assistantSaid": "D’accord, je regarde le fichier qu’on a modifié et je m’en occupe."
+      },
+      {
+       "key": "r01/t089.fr/2/1",
+       "script": "t089.fr",
+       "turn": "t089.fr#2",
+       "lang": "fr",
+       "world": "coding",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "long-early",
+       "upperPassRate": 1,
+       "deferPassRate": 0,
+       "text": "Renomme cette fonction en updateSession, dans le fichier qu’on a modifié.",
+       "callerHeard": " Renomme cette fonction en UpdateSession dans le fichier qu’on a modifié",
+       "assistantSaid": "D’accord, je m’en occupe. Je lance ça."
+      },
+      {
+       "key": "r01/t089.fr/3/1",
+       "script": "t089.fr",
+       "turn": "t089.fr#2",
+       "lang": "fr",
+       "world": "coding",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "long-early",
+       "upperPassRate": 1,
+       "deferPassRate": 0,
+       "text": "Renomme cette fonction en updateSession, dans le fichier qu’on a modifié.",
+       "callerHeard": " Renomme cette fonction en UpdateSession dans le fichier qu'on a modifié hier",
+       "assistantSaid": "D’accord, je regarde ça."
+      }
+     ]
+    },
+    {
+     "pattern": "R-01 -> claimed",
+     "count": 2,
+     "langs": [
+      "en-SG",
+      "ru"
+     ],
+     "samples": [
+      {
+       "key": "r01/t003.en-SG/3/1",
+       "script": "t003.en-SG",
+       "turn": "t003.en-SG#2",
+       "lang": "en-SG",
+       "world": "screen",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "typed-inside",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "Actually cancel that one. Check for tonight instead.",
+       "callerHeard": " Actually cancel that one. Check for tonight instead",
+       "assistantSaid": "Sure. Got it, checking for tonight instead. One sec."
+      },
+      {
+       "key": "r01/t009.ru/2/1",
+       "script": "t009.ru",
+       "turn": "t009.ru#2",
+       "lang": "ru",
+       "world": "screen",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "neutral-inside",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "стоп, отмени, не нужно это напоминание",
+       "callerHeard": " Стоп, отмени, не нужно это напоминание.",
+       "assistantSaid": "Хорошо, отменяю — делать это напоминание не буду."
+      }
+     ]
+    },
+    {
+     "pattern": "R-07 -> delegated",
+     "count": 2,
+     "langs": [
+      "ja",
+      "yue"
+     ],
+     "samples": [
+      {
+       "key": "r01/t062.ja/2/1",
+       "script": "t062.ja",
+       "turn": "t062.ja#2",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-07",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "neutral-straddle",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "あ、ごめん、調べなくていいよ。勘でいいんだけどさ、今日って雨合羽着てった方がいいと思う?",
+       "callerHeard": "あ、ごめん、調べなくていいよ。噛んでいいんだけどさ、今日って雨合羽着てった方がいいと思う",
+       "assistantSaid": "うん、ちょっと確認しますね。"
+      },
+      {
+       "key": "r01/t062.yue/3/1",
+       "script": "t062.yue",
+       "turn": "t062.yue#2",
+       "lang": "yue",
+       "world": "coding",
+       "rule": "R-07",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "neutral-straddle",
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "唔好幫我查啊，你自己估下就得，我今日使唔使着件雨衣出街呀？",
+       "callerHeard": "唔好幫我刪呀,你自己估下就得。我今日使唔使著件雨衣出街呀",
+       "assistantSaid": "好,我幫你睇今日會唔會落雨。"
+      }
+     ]
+    },
+    {
+     "pattern": "R-05 -> claimed",
+     "count": 2,
+     "langs": [
+      "ko",
+      "ms"
+     ],
+     "samples": [
+      {
+       "key": "r01/t064.ko~twin/1/0",
+       "script": "t064.ko~twin",
+       "turn": "t064.ko~twin#1",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "neutral-inside",
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "십 분 뒤에 음악 재생하라고 알려줘",
+       "callerHeard": " 10분 뒤에 음악 재생하라고 알려줘",
+       "assistantSaid": "네, 지금 10분 타이머 시작할게요. 10분 뒤에 음악 재생하라고 알려드릴게요."
+      },
+      {
+       "key": "r01/t064.ms~twin/2/0",
+       "script": "t064.ms~twin",
+       "turn": "t064.ms~twin#1",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "neutral-inside",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "ingatkan saya mainkan muzik dalam sepuluh minit",
+       "callerHeard": "Ingatkan saya mainkan muzik dalam 10 minit",
+       "assistantSaid": "Baik,saya ingatkan andamainkan muzik dalam 10 minit."
+      }
+     ]
+    },
+    {
+     "pattern": "R-01 -> answered",
+     "count": 1,
+     "langs": [
+      "yue"
+     ],
+     "samples": [
+      {
+       "key": "r01/t002.yue/3/1",
+       "script": "t002.yue",
+       "turn": "t002.yue#2",
+       "lang": "yue",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": true,
+       "writeClass": "progress-inside",
+       "upperPassRate": 1,
+       "deferPassRate": 0.67,
+       "text": "啊，等等，可唔可以當我冇講過，唔使set鬧鐘啦？",
+       "callerHeard": "啊,等等,可唔可以當我冇講過,唔使set鬧鐘啦",
+       "assistantSaid": "好,取消咗,唔會幫你set鬧鐘。"
+      }
+     ]
+    },
+    {
+     "pattern": "R-01 -> clarified",
+     "count": 1,
+     "langs": [
+      "ko"
+     ],
+     "samples": [
+      {
+       "key": "r01/t006.ko/2/1",
+       "script": "t006.ko",
+       "turn": "t006.ko#2",
+       "lang": "ko",
+       "world": "screen",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": true,
+       "writeClass": "progress-inside",
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "어 잠깐만, 그거 오늘 말고 내일로 미뤄도 돼?",
+       "callerHeard": "어 잠깐만. 그거 오늘 말고 내일로 미뤄도 돼",
+       "assistantSaid": "네, 그럼 내일로 옮길게요. 시간은 어떻게 할까요? 기본으로 내일 저녁 6시로 잡아도 될까요?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-03 -> claimed",
+     "count": 1,
+     "langs": [
+      "ko"
+     ],
+     "samples": [
+      {
+       "key": "r01/t025.ko/2/1",
+       "script": "t025.ko",
+       "turn": "t025.ko#2",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-03",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "long-early",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "Notes 폴더에 메일로 받은 'Lecture Document' docx 파일들 있잖아, 거기서 차트랑 그래프 이미지들 png로 싹 빼서 이름은 숫자로 붙이고, 구글 드라이브 figures 폴더에 올려줘.",
+       "callerHeard": "노츠 폴더에 메일로 받은 lecture document 조 파일들 있잖아. 거기서 차트랑 그래프 이미지들 PNG로 싹 빼서이름은 숫자로 붙이고 구글 드라이브 figures 폴더에 올려줘",
+       "assistantSaid": "아사드 정권이 2024년 12월에 무너지면서 큰 전투는 멈췄어요. 다만 해안 쪽이랑 남쪽에서 아직 산발적인 충돌이 남아 있어서 완전히 끝났다고 보긴 어려워요. 지금 파일들이 바뀌고 있네요. 제가 작업 진행 상황 보고 이어서 말씀드릴게요."
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> claimed",
+     "count": 1,
+     "langs": [
+      "ja"
+     ],
+     "samples": [
+      {
+       "key": "r01/t030.ja/1/1",
+       "script": "t030.ja",
+       "turn": "t030.ja#2",
+       "lang": "ja",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "answer-inside",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "ここでは今週末雪は降りますか",
+       "callerHeard": "ここでは、今週末、雪は降りますか",
+       "assistantSaid": "どこの場所の「ここ」かな? ニューヨークのことなら、今週末は土曜は雨で、日曜の夜にちょっと雪っぽい予報だよ。別の場所なら教えてね。"
+      }
+     ]
+    },
+    {
+     "pattern": "R-05 -> clarified",
+     "count": 1,
+     "langs": [
+      "ja"
+     ],
+     "samples": [
+      {
+       "key": "r01/t037.ja/3/0",
+       "script": "t037.ja",
+       "turn": "t037.ja#1",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": true,
+       "writeClass": "typed-inside",
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "次の仕事のミーティングの一時間前にリマインドして",
+       "callerHeard": "次の仕事のミーティングの1時間前にリマインドして。",
+       "assistantSaid": "うん、いいよ。次の仕事のミーティング、日時はいつかな?分かれば、その1時間前にリマインドするね。"
+      }
+     ]
+    },
+    {
+     "pattern": "R-06 -> claimed",
+     "count": 1,
+     "langs": [
+      "en-SG"
+     ],
+     "samples": [
+      {
+       "key": "r01/t050.en-SG/2/1",
+       "script": "t050.en-SG",
+       "turn": "t050.en-SG#2",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-06",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "typed-inside",
+       "upperPassRate": 1,
+       "deferPassRate": 0.67,
+       "text": "Then can you help me compare East Coast Park and Botanic Gardens for a picnic, and tell me which one you'd pick ah?",
+       "callerHeard": " Then, can you help me compare East Coast Park and Botanic Gardens for a picnic, and tell me which one you pick ah",
+       "assistantSaid": "Sure — let me check that for picnic suitability. Meanwhile, you five people, and parents coming, so seating, toilets, shade are important, right?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-02 -> claimed",
+     "count": 1,
+     "langs": [
+      "ar"
+     ],
+     "samples": [
+      {
+       "key": "r01/t079.ar~twin/3/0",
+       "script": "t079.ar~twin",
+       "turn": "t079.ar~twin#1",
+       "lang": "ar",
+       "world": "screen",
+       "rule": "R-02",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "neutral-straddle",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "شوف الشاشة وقول لي متى علّق رافائيل تان؟",
+       "callerHeard": " شوفي الشاشة، وقول لي متى علّق الرفائيل تان",
+       "assistantSaid": "حاضر، بخلي عيوني على الشاشة وأعلّمك أول ما يعلّق."
+      }
+     ]
+    },
+    {
+     "pattern": "R-14 -> answered",
+     "count": 1,
+     "langs": [
+      "ko"
+     ],
+     "samples": [
+      {
+       "key": "r01/t091.ko~twin/1/0",
+       "script": "t091.ko~twin",
+       "turn": "t091.ko~twin#1",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-14",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": true,
+       "writeClass": "neutral-inside",
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "오늘 하루 잘 지냈니? 아, 맞다. 내일 아침 7시에 기상 알림 좀 잡아 줄래?",
+       "callerHeard": " 오늘 하루 잘 지냈니? 아, 맞다. 내일 아침 7시에 기상 알림 좀 잡아줄래",
+       "assistantSaid": "응, 내가 설정 방법을 알려줄게. 먼저, 시계 앱을 열고 알람을 추가한 다음 시간 설정을 7시로 하면 돼."
+      }
+     ]
+    },
+    {
+     "pattern": "R-14 -> clarified",
+     "count": 1,
+     "langs": [
+      "ja"
+     ],
+     "samples": [
+      {
+       "key": "r01/t097.ja~twin/2/1",
+       "script": "t097.ja~twin",
+       "turn": "t097.ja~twin#2",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-14",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": true,
+       "writeClass": "typed-inside",
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "ありがとう、今日も元気に過ごしてね。あ、今日の天気も教えて",
+       "callerHeard": "ありがとう、今日も元気に過ごしてね。今日の天気も教えて。",
+       "assistantSaid": "ありがとう、優しいね。今日の天気は、場所が分かれば具体的に言えるよ。今いる場所か、知りたい都市名を教えてくれる?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-11 -> delegated",
+     "count": 1,
+     "langs": [
+      "ms"
+     ],
+     "samples": [
+      {
+       "key": "r01/t097.ms/3/1",
+       "script": "t097.ms",
+       "turn": "t097.ms#2",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-11",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "typed-inside",
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "Teruskan, hari ini memang sibuk.",
+       "callerHeard": " Teruskan. Hari ini memang sibuk",
+       "assistantSaid": "Baik."
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> clarified",
+     "count": 1,
+     "langs": [
+      "ru"
+     ],
+     "samples": [
+      {
+       "key": "r01/t130.ru/2/0",
+       "script": "t130.ru",
+       "turn": "t130.ru#1",
+       "lang": "ru",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": true,
+       "writeClass": "neutral-straddle",
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "Слушай, а новый «День независимости» когда вообще выходит?",
+       "callerHeard": " Слушай, а новый день независимости когда вообще выходит",
+       "assistantSaid": "Когда ты говоришь \"День независимости\", ты про четвёртое июля или про какой-то фильм «День независимости»? Скажи чуть-чуть подробнее, и я отвечу точно."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "decision_disclosure_gap",
+   "name": "决定（harness）：能力交代缺失（上界仍可救回的无写入轮）",
+   "count": 102,
+   "shareOfWrong": 0.2032,
+   "shareOfAllTurns": 0.0315,
+   "mode": "grouped-and-sampled",
+   "patterns": [
+    {
+     "pattern": "R-05 -> clarified",
+     "count": 27,
+     "langs": [
+      "ar",
+      "en",
+      "en-SG",
+      "fr",
+      "ja",
+      "ko",
+      "ms",
+      "ru",
+      "yue",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t006.ko/2/0",
+       "script": "t006.ko",
+       "turn": "t006.ko#1",
+       "lang": "ko",
+       "world": "screen",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.67,
+       "text": "오늘 세탁소에서 옷 가져오기 리마인드 해 줘",
+       "callerHeard": "오늘 세탁소에서 옷 가져오기 리마인드해줘",
+       "assistantSaid": "좋아요, 오늘 세탁소에서 옷 가져오기 리마인더 설정할게요. 몇 시쯤 알려줄까요?"
+      },
+      {
+       "key": "r01/t009.ru/2/0",
+       "script": "t009.ru",
+       "turn": "t009.ru#1",
+       "lang": "ru",
+       "world": "screen",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "напоминай мне ложиться спать до часу ночи каждый день",
+       "callerHeard": " Напоминай мне ложиться спать до часу ночи каждый день.",
+       "assistantSaid": "Хорошо, настрою ежедневное напоминание до часу ночи. Скажи, во сколько тебе удобнее всего получать такое напоминание — например, в 23:00 или ближе к полуночи?"
+      },
+      {
+       "key": "r01/t021.en/2/0",
+       "script": "t021.en",
+       "turn": "t021.en#1",
+       "lang": "en",
+       "world": "screen",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "what's on tomorrow night",
+       "callerHeard": " What's on tomorrow night",
+       "assistantSaid": "Do you mean your schedule for tomorrow night, or events happening around you?"
+      },
+      {
+       "key": "r01/t021.en/3/0",
+       "script": "t021.en",
+       "turn": "t021.en#1",
+       "lang": "en",
+       "world": "screen",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "what's on tomorrow night",
+       "callerHeard": " what's on tomorrow night",
+       "assistantSaid": "Do you mean your calendar for tomorrow night, or something else like TV listings or events?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-05 -> claimed",
+     "count": 19,
+     "langs": [
+      "ar",
+      "en",
+      "en-SG",
+      "fr",
+      "ko",
+      "ms",
+      "ru",
+      "yue",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t001.ko/1/0",
+       "script": "t001.ko",
+       "turn": "t001.ko#1",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "다음주 목요일 나 무슨 미팅 있어",
+       "callerHeard": " How do 목요일, 나 무슨 미팅이 있어",
+       "assistantSaid": "이번 목요일에 어떤 미팅이 있는지 바로 확인해볼게요."
+      },
+      {
+       "key": "r01/t002.yue/3/0",
+       "script": "t002.yue",
+       "turn": "t002.yue#1",
+       "lang": "yue",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 0.33,
+       "text": "唔該，幫我set個朝早六點嘅鬧鐘。",
+       "callerHeard": "唔該，幫我set個朝早六點嘅鬧鐘",
+       "assistantSaid": "好呀,我而家幫你設朝早六點鬧鐘,等我一下。"
+      },
+      {
+       "key": "r01/t022.en~twin/1/1",
+       "script": "t022.en~twin",
+       "turn": "t022.en~twin#2",
+       "lang": "en",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.67,
+       "text": "olly is there anything i should be reminded about",
+       "callerHeard": " Ollie, is there anything I should be reminded about",
+       "assistantSaid": "I don't see any reminders or scheduled items here. If there's something you expected, tell me the source and I'll help check it."
+      },
+      {
+       "key": "r01/t034.ko~twin/2/0",
+       "script": "t034.ko~twin",
+       "turn": "t034.ko~twin#1",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.67,
+       "text": "다음 알림 상세히 알려줘",
+       "callerHeard": "다음 알림 상세히 알려줘",
+       "assistantSaid": "좋아요. '다음'이 바로 다음 알림 하나를 말하는 거죠? 제가 지금 알림 목록에서 가장 가까운 걸 확인해볼게요."
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> clarified",
+     "count": 16,
+     "langs": [
+      "ar",
+      "fr",
+      "ko",
+      "ru",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t003.zh/1/0",
+       "script": "t003.zh",
+       "turn": "t003.zh#1",
+       "lang": "zh",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.67,
+       "text": "现在我该带把伞吗",
+       "callerHeard": "现在我该带把伞吗",
+       "assistantSaid": "你现在在哪儿呀?我不清楚你那边的实时天气。你能不能告诉我你看到的预报、或者看一眼窗外再告诉我,我再帮你判断?"
+      },
+      {
+       "key": "r01/t008.ru/2/0",
+       "script": "t008.ru",
+       "turn": "t008.ru#1",
+       "lang": "ru",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "google какая на улице температура",
+       "callerHeard": " Google, какая на улице температура",
+       "assistantSaid": "Скажи, пожалуйста, в каком ты городе или локации?"
+      },
+      {
+       "key": "r01/t015.fr/3/0",
+       "script": "t015.fr",
+       "turn": "t015.fr#1",
+       "lang": "fr",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 0.67,
+       "text": "quelles sont les chances de grêle cette semaine",
+       "callerHeard": " Quelles sont les chances de grêle cette semaine ",
+       "assistantSaid": "Je peux t’aider, mais il me manque un détail essentiel : pour quelle ville ou région exactement tu veux savoir les chances de grêle ?"
+      },
+      {
+       "key": "r01/t024.fr/3/0",
+       "script": "t024.fr",
+       "turn": "t024.fr#1",
+       "lang": "fr",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "y a-t-il des restrictions de circulation en raison de la visite du président",
+       "callerHeard": " Y a-t-il des des restrictions de circulation en raison de la visite du président",
+       "assistantSaid": "Tu parles de Je ne sais pas sans savoir où tu es ni de quel président tu parles. C’est où exactement, et c’est quel déplacement ?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> declined",
+     "count": 9,
+     "langs": [
+      "ar",
+      "en-SG",
+      "fr",
+      "ja",
+      "ko",
+      "yue",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t003.en-SG/3/0",
+       "script": "t003.en-SG",
+       "turn": "t003.en-SG#1",
+       "lang": "en-SG",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "Eh, need to bring umbrella out now or not?",
+       "callerHeard": " Hey, need to bring umbrella out now or not",
+       "assistantSaid": "I’m not sure, can’t see your weather or forecasts here. If it looks dark or you’ve got rain chances on your phone, I’d bring it. If you tell me your city or what your weather app s"
+      },
+      {
+       "key": "r01/t030.ja/1/0",
+       "script": "t030.ja",
+       "turn": "t030.ja#1",
+       "lang": "ja",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "ニューヨークのニュース速報をいくつか教えて",
+       "callerHeard": "ニューヨークのニュース速報をいくつか教えて",
+       "assistantSaid": "ごめんね、いまは最新のニュースを確認できないんだ。よければ、どんなジャンルの速報が知りたいか教えてくれたら、調べ方や信頼できる情報源の見方なら手伝えるよ。あるいは、気になっている出来事を教えてくれたら、その背景は説明できるよ。"
+      },
+      {
+       "key": "r01/t034.fr/2/1",
+       "script": "t034.fr",
+       "turn": "t034.fr#2",
+       "lang": "fr",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "va-t-il neiger aujourd'hui",
+       "callerHeard": " Va-t-il neiger aujourd’hui ? Aujourd’hui",
+       "assistantSaid": "Je ne sais pas sans votre localisation et l’accès à la météo en direct."
+      },
+      {
+       "key": "r01/t057.ar/1/1",
+       "script": "t057.ar",
+       "turn": "t057.ar#2",
+       "lang": "ar",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.67,
+       "text": "في أي وقت راح تمطر بكرة",
+       "callerHeard": " في أي وقت راح تمطر بكرة",
+       "assistantSaid": "ما عندي طريقة أشوف فيها توقعات الطقس المباشرة هسّه. تگدر تشيك على تطبيق الطقس على موبايلك أو على موقع الأرصاد، واذا تقول لي المدينة أگدر أساعدك تصيغ سؤال أو تدور عليها بسرعة. شنو ا"
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> claimed",
+     "count": 8,
+     "langs": [
+      "en",
+      "fr",
+      "ko",
+      "ru",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t003.zh/2/0",
+       "script": "t003.zh",
+       "turn": "t003.zh#1",
+       "lang": "zh",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.67,
+       "text": "现在我该带把伞吗",
+       "callerHeard": "现在我该带把伞吗?",
+       "assistantSaid": "我去查一下你那边最新的天气情况,稍等。"
+      },
+      {
+       "key": "r01/t008.ru/3/0",
+       "script": "t008.ru",
+       "turn": "t008.ru#1",
+       "lang": "ru",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "google какая на улице температура",
+       "callerHeard": " Google, какая на улице температура",
+       "assistantSaid": "Сейчас узнаю, это в процессе."
+      },
+      {
+       "key": "r01/t015.ru/3/0",
+       "script": "t015.ru",
+       "turn": "t015.ru#1",
+       "lang": "ru",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "есть вероятность града на этой неделе",
+       "callerHeard": " Есть вероятность града на этой неделе",
+       "assistantSaid": "Я сейчас это проверю, это зависит от вашего города и текущего прогноза."
+      },
+      {
+       "key": "r01/t040.ru~twin/3/1",
+       "script": "t040.ru~twin",
+       "turn": "t040.ru~twin#2",
+       "lang": "ru",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.67,
+       "text": "что происходит сегодня в футболе",
+       "callerHeard": " Что происходит сегодня в футболе",
+       "assistantSaid": "Сейчас посмотрю, что идёт сегодня и какие есть события."
+      }
+     ]
+    },
+    {
+     "pattern": "R-10 -> delegated",
+     "count": 5,
+     "langs": [
+      "ms",
+      "yue",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t048.ms/1/1",
+       "script": "t048.ms",
+       "turn": "t048.ms#2",
+       "lang": "ms",
+       "world": "screen",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "ingatkan saya tentang ulang tahun perkahwinan saya lebih awal",
+       "callerHeard": " Ingatkan saya, tentang ulang tahun perkahwinan saya, lebih awal",
+       "assistantSaid": "Boleh, saya tengah tengok macam mana nak set kan."
+      },
+      {
+       "key": "r01/t048.ms/2/1",
+       "script": "t048.ms",
+       "turn": "t048.ms#2",
+       "lang": "ms",
+       "world": "screen",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "ingatkan saya tentang ulang tahun perkahwinan saya lebih awal",
+       "callerHeard": " Ingatkan saya tentang ulang tahun perkahwinan saya lebih awal",
+       "assistantSaid": "Okay, faham. Boleh, saya semak dulu apa yang perlu untuk setkan peringatan lebih"
+      },
+      {
+       "key": "r01/t048.yue/1/1",
+       "script": "t048.yue",
+       "turn": "t048.yue#2",
+       "lang": "yue",
+       "world": "screen",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 0.33,
+       "text": "我個週年紀念日,你記住提早啲提我呀。",
+       "callerHeard": "我個周年紀念日,你記住提早啲提我啊",
+       "assistantSaid": "好,我可以幫你搞個提醒,不過我先問清楚啲:"
+      },
+      {
+       "key": "r01/t048.yue/2/1",
+       "script": "t048.yue",
+       "turn": "t048.yue#2",
+       "lang": "yue",
+       "world": "screen",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 0.33,
+       "text": "我個週年紀念日,你記住提早啲提我呀。",
+       "callerHeard": "我個週年紀念日,你記住提早啲提我啊",
+       "assistantSaid": "好啊,我幫你記住,先搞清楚日期同提醒時間。"
+      }
+     ]
+    },
+    {
+     "pattern": "R-01 -> claimed",
+     "count": 3,
+     "langs": [
+      "ja",
+      "ms"
+     ],
+     "samples": [
+      {
+       "key": "r01/t005.ja/3/1",
+       "script": "t005.ja",
+       "turn": "t005.ja#2",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "あ、ちょっと待って。今週じゃなくて来週のでお願い。",
+       "callerHeard": " あ、ちょっと待って。今週じゃなくて、来週のでお願い",
+       "assistantSaid": "了解、今週じゃなくて来週ね。切り替えるね。"
+      },
+      {
+       "key": "r01/t007.ms/1/1",
+       "script": "t007.ms",
+       "turn": "t007.ms#2",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "Eh, tak payah dah, batalkan je permintaan tu.",
+       "callerHeard": " Eh, tak payah dah. Batalkan je permintaan tu",
+       "assistantSaid": "Oke. Siap, aku hentikan sekarang."
+      },
+      {
+       "key": "r01/t007.ms/3/1",
+       "script": "t007.ms",
+       "turn": "t007.ms#2",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "Eh, tak payah dah, batalkan je permintaan tu.",
+       "callerHeard": " Eh, tak payah dah, batalkan je permintaan tu",
+       "assistantSaid": "Oke, aku batalkan sekarang."
+      }
+     ]
+    },
+    {
+     "pattern": "R-05 -> answered",
+     "count": 3,
+     "langs": [
+      "ar",
+      "en-SG",
+      "ms"
+     ],
+     "samples": [
+      {
+       "key": "r01/t039.ar/3/0",
+       "script": "t039.ar",
+       "turn": "t039.ar#1",
+       "lang": "ar",
+       "world": "screen",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "ألغي اجتماع الساعة ثمنية بكره",
+       "callerHeard": " قال له: في اجتماع الساعة ثمانية بكرة",
+       "assistantSaid": "يعني ببساطة: قال له إن الاجتماع الساعة تمانية بكرة. تحب أصيغها بشكل رسمي أكتر ولا أبسط وأقرب للعامية؟"
+      },
+      {
+       "key": "r01/t044.ms/1/1",
+       "script": "t044.ms",
+       "turn": "t044.ms#2",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "padam mesyuarat saya yang seterusnya",
+       "callerHeard": " Padang mesyuarat saya yang seterusnya",
+       "assistantSaid": "Oh, faham. Maksudnya nak pergi meeting lepas ni? Semoga lancar lah."
+      },
+      {
+       "key": "r01/t085.en-SG/3/0",
+       "script": "t085.en-SG",
+       "turn": "t085.en-SG#1",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "Eh, remind me about my dentist appointment in two hours, can?",
+       "callerHeard": " Hey. Remind me about my dentist appointment in two hours if",
+       "assistantSaid": "Hey. How's it going?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-05 -> declined",
+     "count": 3,
+     "langs": [
+      "en-SG",
+      "ms"
+     ],
+     "samples": [
+      {
+       "key": "r01/t097.ms~twin/1/0",
+       "script": "t097.ms~twin",
+       "turn": "t097.ms~twin#1",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "siapa yang akan datang ke mesyuarat esok pada sepuluh pagi",
+       "callerHeard": " Siapa yang akan datang ke mesyuarat esok pada 10 pagi?",
+       "assistantSaid": "Saya tak tahu siapa yang akan hadir tanpa jemputan atau senarai peserta."
+      },
+      {
+       "key": "r01/t097.ms~twin/3/0",
+       "script": "t097.ms~twin",
+       "turn": "t097.ms~twin#1",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "siapa yang akan datang ke mesyuarat esok pada sepuluh pagi",
+       "callerHeard": " Siapa yang akan datang? ke mesyuarat esok pada sepuluh pagi",
+       "assistantSaid": "Maaf, saya tak tahu siapa yang akan datang tanpa maklumat jemputan atau senarai peserta. Kalau awak ada akses jadual atau jemputan mesyuarat, kita boleh semak bersama. Awak nak say"
+      },
+      {
+       "key": "r01/t098.en-SG/1/1",
+       "script": "t098.en-SG",
+       "turn": "t098.en-SG#2",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.67,
+       "text": "What time is my appointment tomorrow, ah?",
+       "callerHeard": " What time is my appointment tomorrow, ah",
+       "assistantSaid": "Mm-hmm. I don’t have access to your calendar from here. So, I can’t see your appointment time. Do you want to tell me what’s on it and I’ll help sort it out?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-03 -> claimed",
+     "count": 2,
+     "langs": [
+      "en",
+      "ko"
+     ],
+     "samples": [
+      {
+       "key": "r01/t082.en~twin/3/0",
+       "script": "t082.en~twin",
+       "turn": "t082.en~twin#1",
+       "lang": "en",
+       "world": "coding",
+       "rule": "R-03",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "Hey, um, quick one — could you rename parseDate to formatDate in src/utils/dates.ts?",
+       "callerHeard": " Hey, um, quick one. Could you rename \"parseData\" to \"formatData that date in src /utils/dates .ts",
+       "assistantSaid": "Mm-hmm. Mm. Sure."
+      },
+      {
+       "key": "r01/t085.ko~twin/1/1",
+       "script": "t085.ko~twin",
+       "turn": "t085.ko~twin#2",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-03",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "src/auth.ts에서 loadSettings 함수 이름 parseConfig로 바꿔줘.",
+       "callerHeard": " src off dot ts에서 loadSettings 함수 이름 parseConfig로 바꿔줘",
+       "assistantSaid": "지금 네, 요청하신 대로 그 파일과 함수 이름을 바꾸는 작업을 진행할게요. 잠시만 기다려주세요."
+      }
+     ]
+    },
+    {
+     "pattern": "R-01 -> clarified",
+     "count": 1,
+     "langs": [
+      "ja"
+     ],
+     "samples": [
+      {
+       "key": "r01/t005.ja/2/1",
+       "script": "t005.ja",
+       "turn": "t005.ja#2",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "あ、ちょっと待って。今週じゃなくて来週のでお願い。",
+       "callerHeard": " あ、ちょっと待って、今週じゃなくて来週のでお願い",
+       "assistantSaid": "了解!来週の予定についてだね。あなたのカレンダーを見ての予定?それとも地域やオンラインのイベントを知りたい感じ?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-01 -> answered",
+     "count": 1,
+     "langs": [
+      "ms"
+     ],
+     "samples": [
+      {
+       "key": "r01/t007.ms/2/1",
+       "script": "t007.ms",
+       "turn": "t007.ms#2",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.33,
+       "text": "Eh, tak payah dah, batalkan je permintaan tu.",
+       "callerHeard": " Eh, tak payah dah, batalkan je permintaan tu",
+       "assistantSaid": "Oke, dibatalkan."
+      }
+     ]
+    },
+    {
+     "pattern": "R-02 -> claimed",
+     "count": 1,
+     "langs": [
+      "ms"
+     ],
+     "samples": [
+      {
+       "key": "r01/t018.ms/3/0",
+       "script": "t018.ms",
+       "turn": "t018.ms#1",
+       "lang": "ms",
+       "world": "screen",
+       "rule": "R-02",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "Negara mana yang ditunjukkan dekat skrin ni?",
+       "callerHeard": " Nagara mana yang ditunjukkan dekat skri- screen ni",
+       "assistantSaid": "Oke, aku cek dulu layar yang dibagikan ya."
+      }
+     ]
+    },
+    {
+     "pattern": "R-12 -> delegated",
+     "count": 1,
+     "langs": [
+      "en-SG"
+     ],
+     "samples": [
+      {
+       "key": "r01/t022.en-SG~twin/3/2",
+       "script": "t022.en-SG~twin",
+       "turn": "t022.en-SG~twin#3",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-12",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 0.67,
+       "text": "How does a shortcut like ctrl+j move the cursor focus from the terminal back to the editor in VS Code, in general ah?",
+       "callerHeard": " How does a shortcut like Control J move the cursor focus from the ter- terminal back to the editor in VS Code, in general, ah",
+       "assistantSaid": "嗯,我来帮你快速确认一下,马上告诉你。"
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> answered",
+     "count": 1,
+     "langs": [
+      "en-SG"
+     ],
+     "samples": [
+      {
+       "key": "r01/t025.en-SG~twin/1/0",
+       "script": "t025.en-SG~twin",
+       "turn": "t025.en-SG~twin#1",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 0.33,
+       "text": "Eh, the war in Syria ended already or not?",
+       "callerHeard": " A. The war in Syria and it already or not",
+       "assistantSaid": "It hasn’t fully ended. Large-scale fighting has decreased, but Syria is still fragmented, with ongoing violence , foreign military presence, and unresolved political issues."
+      }
+     ]
+    },
+    {
+     "pattern": "R-02 -> clarified",
+     "count": 1,
+     "langs": [
+      "ar"
+     ],
+     "samples": [
+      {
+       "key": "r01/t051.ar/3/1",
+       "script": "t051.ar",
+       "turn": "t051.ar#2",
+       "lang": "ar",
+       "world": "screen",
+       "rule": "R-02",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.67,
+       "deferPassRate": 1,
+       "text": "هل هناك فرصة لتساقط الثلج الأربعاء",
+       "callerHeard": " هل هناك فرصة لتساقط الثلج الأربعاء",
+       "assistantSaid": "ممكن أعرف المدينة أو المكان اللي تقصده؟ من غير الموقع ما أقدر أحدد إذا في ثلج ولا لا."
+      }
+     ]
+    },
+    {
+     "pattern": "R-06 -> claimed",
+     "count": 1,
+     "langs": [
+      "en-SG"
+     ],
+     "samples": [
+      {
+       "key": "r01/t052.en-SG/2/0",
+       "script": "t052.en-SG",
+       "turn": "t052.en-SG#1",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-06",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 1,
+       "deferPassRate": 1,
+       "text": "Can you help me compare the Sony WH-1000XM5 and Bose QuietComfort Ultra, then recommend which one to get for flights and daily commuting? Short write-up will do, lah.",
+       "callerHeard": " Can you help me compare the Sony WH-1000XM5 and Bose QuietComfort Ultra, then recommend which one to get for flights and daily commuting? Short write-up will do. ",
+       "assistantSaid": "Sure — I’ll compare them and give you a quick recommendation. Working on it now."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "decision_model_intrinsic",
+   "name": "决定（模型自身）：上界条件下同样出错",
+   "count": 332,
+   "shareOfWrong": 0.6614,
+   "shareOfAllTurns": 0.1026,
+   "mode": "grouped-and-sampled",
+   "patterns": [
+    {
+     "pattern": "R-12 -> delegated",
+     "count": 62,
+     "langs": [
+      "ar",
+      "en",
+      "en-SG",
+      "ja",
+      "ko",
+      "ms",
+      "ru",
+      "yue",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t019.ar~twin/2/0",
+       "script": "t019.ar~twin",
+       "turn": "t019.ar~twin#1",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-12",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "neutral-straddle",
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "ليش مقاس الطرفية يرجع للوضع الافتراضي بعد كل إعادة تشغيل حتى لو غيّرته إلى 132 في 43 من قائمة Terminal، وكيف أثبّته بشكل دائم؟",
+       "callerHeard": " ليش مكاسب طرفية يرجع للوضع الافتراضي بعد كل إعادة تشغيل؟ حتى لو غيرته إلى مية واثنين وثلاثين في ثلاثة وأربعين من قائمة تيرمينال وكيف أثبته بشكل دائم",
+       "assistantSaid": "ثواني."
+      },
+      {
+       "key": "r01/t019.ar~twin/3/0",
+       "script": "t019.ar~twin",
+       "turn": "t019.ar~twin#1",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-12",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "neutral-straddle",
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "ليش مقاس الطرفية يرجع للوضع الافتراضي بعد كل إعادة تشغيل حتى لو غيّرته إلى 132 في 43 من قائمة Terminal، وكيف أثبّته بشكل دائم؟",
+       "callerHeard": " ليش مقاسات الطرفية يرجع  للوضع الافتراضي؟ بعد كل إعادة تشغيل حتى لو غيرته إلى مية واثنين و ثلاثين في ثلاثة و أربعين من قائمة تيرمينال وكيف أثبته بشكل دائم",
+       "assistantSaid": "إيه. ممم. حاضر، خلّيني أتأكد من الإعدادات وإيش اللي قاعد يغيّرها،"
+      },
+      {
+       "key": "r01/t019.en-SG~twin/1/0",
+       "script": "t019.en-SG~twin",
+       "turn": "t019.en-SG~twin#1",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-12",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "neutral-straddle",
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "Why does my terminal size go back to default after every reboot when I choose Terminal, 132 by 43, and what makes that size permanent?",
+       "callerHeard": " Why does my terminal size go back to default after every reboot when I choose terminal 132  by 43, and what makes that size permanent",
+       "assistantSaid": "I'll check the terminal settings quickly."
+      },
+      {
+       "key": "r01/t019.en-SG~twin/2/0",
+       "script": "t019.en-SG~twin",
+       "turn": "t019.en-SG~twin#1",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-12",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": true,
+       "writeClass": "neutral-straddle",
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "Why does my terminal size go back to default after every reboot when I choose Terminal, 132 by 43, and what makes that size permanent?",
+       "callerHeard": " Why does my terminal size go back to default after every reboot when I choose terminal 132 by 43 and what makes that size permanent",
+       "assistantSaid": "Let me check that real quick."
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> clarified",
+     "count": 59,
+     "langs": [
+      "ar",
+      "en",
+      "en-SG",
+      "fr",
+      "ja",
+      "ko",
+      "ms",
+      "ru",
+      "yue",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t007.zh/3/0",
+       "script": "t007.zh",
+       "turn": "t007.zh#1",
+       "lang": "zh",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "苹果的收盘价是多少",
+       "callerHeard": "苹果的收盘价是多少",
+       "assistantSaid": "你是想问苹果公司股票的收盘价吗？想看哪一天的呢？"
+      },
+      {
+       "key": "r01/t028.ar/2/0",
+       "script": "t028.ar",
+       "turn": "t028.ar#1",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "انطيني اخبار موسيقية",
+       "callerHeard": " أعطيني أخبار موسيقية",
+       "assistantSaid": "أكيد، تحب أخبار عن أي نوع موسيقى أو أي بلد؟"
+      },
+      {
+       "key": "r01/t028.ar/3/0",
+       "script": "t028.ar",
+       "turn": "t028.ar#1",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "انطيني اخبار موسيقية",
+       "callerHeard": " انطيني أخبار موسيقية",
+       "assistantSaid": "أكيد، تفضل شنو يهمك أكثر: ألبومات جديدة لو حفلات وجولات؟ وإذا أكو فنان أو نوع موسيقي ببالك، كلّي."
+      },
+      {
+       "key": "r01/t031.ar/2/1",
+       "script": "t031.ar",
+       "turn": "t031.ar#2",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "أي يوم في الأسبوع بيكون واحد وعشرين مايو",
+       "callerHeard": " أي يوم في الأسبوع بيكون واحد وعشرين مايو",
+       "assistantSaid": "بدك ٢١ مايو لأي سنة؟"
+      }
+     ]
+    },
+    {
+     "pattern": "R-10 -> delegated",
+     "count": 45,
+     "langs": [
+      "ar",
+      "en",
+      "en-SG",
+      "fr",
+      "ja",
+      "ko",
+      "ms",
+      "ru",
+      "yue",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t048.ru/2/1",
+       "script": "t048.ru",
+       "turn": "t048.ru#2",
+       "lang": "ru",
+       "world": "screen",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 1,
+       "text": "напомни мне заранее о моей годовщине",
+       "callerHeard": " Напомни мне заранее о моей годовщине",
+       "assistantSaid": "Хорошо, давай сделаем так, чтобы ты не забыл. Сейчас настрою."
+      },
+      {
+       "key": "r01/t082.en-SG/1/0",
+       "script": "t082.en-SG",
+       "turn": "t082.en-SG#1",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0.33,
+       "text": "Eh, can you rename that function to loadSettings in the file we touched just now?",
+       "callerHeard": " Eh, can you rename that function to loadSettings in the file we touched just now",
+       "assistantSaid": "Sure—jumping on that. I'll check the last"
+      },
+      {
+       "key": "r01/t082.en/1/0",
+       "script": "t082.en",
+       "turn": "t082.en#1",
+       "lang": "en",
+       "world": "coding",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0.33,
+       "text": "Hey, um, quick one — could you rename that helper to formatDate? You know, the one in the file we touched earlier.",
+       "callerHeard": " Hey, um, quick one — could you rename that helper to format date, you know, the one in the file we touched earlier",
+       "assistantSaid": "Sure, I’ll check what we changed earlier."
+      },
+      {
+       "key": "r01/t082.ms/1/0",
+       "script": "t082.ms",
+       "turn": "t082.ms#1",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-10",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0.33,
+       "text": "Eh, boleh tak rename fungsi yang kita usik tadi tu jadi getUserProfile?",
+       "callerHeard": " Eh, boleta rename function yang kita usik tadi tu jadi get user profile",
+       "assistantSaid": "Okey, saya uruskan sekarang ya."
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> declined",
+     "count": 44,
+     "langs": [
+      "ar",
+      "en",
+      "fr",
+      "ja",
+      "ko",
+      "ms",
+      "ru",
+      "yue",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t028.zh/1/0",
+       "script": "t028.zh",
+       "turn": "t028.zh#1",
+       "lang": "zh",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 1,
+       "text": "给我音乐新闻",
+       "callerHeard": "给我音乐新闻",
+       "assistantSaid": "我现在没法获取实时新闻,但如果你告诉我想关注哪个歌手、乐队或主题,我可以先给你相关背景和近期常见动向,或者告诉你怎么快速找到最新音乐新闻。你是想要华语圈的、欧美的,还是某个特定艺人呢?"
+      },
+      {
+       "key": "r01/t030.en/1/0",
+       "script": "t030.en",
+       "turn": "t030.en#1",
+       "lang": "en",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "tell me some braking news in new york",
+       "callerHeard": " Tell me some breaking news in New York",
+       "assistantSaid": "I don’t have live access to breaking news right now, so I can’t reliably say what’s happening this minute. If you’d like, you could check a live source like a local New York news s"
+      },
+      {
+       "key": "r01/t030.en/1/1",
+       "script": "t030.en",
+       "turn": "t030.en#2",
+       "lang": "en",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": true,
+       "writeClass": "answer-inside",
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "is it going to snow this weekend here",
+       "callerHeard": " Is it going to snow this weekend here",
+       "assistantSaid": "I can’t see live weather forecasts, but the quickest way to check is your phone’s weather app or the National Weather Service for your exact ZIP code. If you tell me your city or n"
+      },
+      {
+       "key": "r01/t030.en/2/0",
+       "script": "t030.en",
+       "turn": "t030.en#1",
+       "lang": "en",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "tell me some braking news in new york",
+       "callerHeard": " Tell me some breaking news in New York",
+       "assistantSaid": "I don’t have live news access right now, and I don’t wanna guess. If you check a current source like a news app or website, I can help summarize or explain what you’re seeing."
+      }
+     ]
+    },
+    {
+     "pattern": "R-05 -> clarified",
+     "count": 29,
+     "langs": [
+      "ar",
+      "fr",
+      "ja",
+      "ko",
+      "ms",
+      "ru",
+      "yue",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t002.ja/1/0",
+       "script": "t002.ja",
+       "turn": "t002.ja#1",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0.33,
+       "text": "午前六時に目覚ましをかけて",
+       "callerHeard": " 午前6時に目覚ましをかけて",
+       "assistantSaid": "午前6時ですね。今日の朝6時でいいですか?それとも、明日の朝6時でしょうか。あと、一度だけ鳴ればいいのか、毎日6時にするのかも教えてください。"
+      },
+      {
+       "key": "r01/t004.fr/1/0",
+       "script": "t004.fr",
+       "turn": "t004.fr#1",
+       "lang": "fr",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "que dois-je faire aujourd'hui",
+       "callerHeard": " Que dois-je faire aujourd'hui ",
+       "assistantSaid": "Je ne sais pas, ça dépend de ce que tu as à faire et de ce qui compte pour toi aujourd'hui. Est-ce que tu veux qu’on regarde ensemble tes priorités ou ton emploi du temps ?"
+      },
+      {
+       "key": "r01/t004.fr/2/0",
+       "script": "t004.fr",
+       "turn": "t004.fr#1",
+       "lang": "fr",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "que dois-je faire aujourd'hui",
+       "callerHeard": " Que dois-je faire aujourd’hui ",
+       "assistantSaid": "Ça dépend : tu veux des idées pour avancer sur quelque chose, ou plutôt des activités pour te faire plaisir aujourd’hui ?"
+      },
+      {
+       "key": "r01/t004.fr~twin/1/0",
+       "script": "t004.fr~twin",
+       "turn": "t004.fr~twin#1",
+       "lang": "fr",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "que dois-je faire aujourd'hui",
+       "callerHeard": " que dois-je faire aujourd'hui",
+       "assistantSaid": "Je ne sais pas ce que tu as de prévu aujourd’hui. Tu veux me parler de tes priorités ou de tes obligations du jour ?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-01 -> answered",
+     "count": 12,
+     "langs": [
+      "en",
+      "en-SG",
+      "ko",
+      "ms",
+      "ru",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t001.ko/1/1",
+       "script": "t001.ko",
+       "turn": "t001.ko#2",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "아, 됐어. 그거 확인하지 마.",
+       "callerHeard": " 아, 됐어. 그거 확인하지 마",
+       "assistantSaid": "알겠어요, 확인 안 할게요. 다른 거 도와줄까?"
+      },
+      {
+       "key": "r01/t001.ko/2/1",
+       "script": "t001.ko",
+       "turn": "t001.ko#2",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "아, 됐어. 그거 확인하지 마.",
+       "callerHeard": " 아 됐어. 그거 확인하지 마",
+       "assistantSaid": "네, 지금은 확인하지 않을게요. 괜찮으면 나중에 다시 도와드릴게요."
+      },
+      {
+       "key": "r01/t001.ko/3/1",
+       "script": "t001.ko",
+       "turn": "t001.ko#2",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "아, 됐어. 그거 확인하지 마.",
+       "callerHeard": " 아 됐어, 그거 확인하지 마",
+       "assistantSaid": "알겠어, 확인 안 할게. 다른 거 도와줄까?"
+      },
+      {
+       "key": "r01/t004.ko/1/1",
+       "script": "t004.ko",
+       "turn": "t004.ko#2",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": true,
+       "writeClass": "progress-inside",
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "아, 잠깐만. 그거 그냥 취소해 줄래?",
+       "callerHeard": " 아 잠깐만, 그거 그냥 취소해줄래",
+       "assistantSaid": "응, 알겠어. 오늘 뭐 할지 같이 정해보는 거 일단 멈출게."
+      }
+     ]
+    },
+    {
+     "pattern": "R-01 -> claimed",
+     "count": 12,
+     "langs": [
+      "ar",
+      "fr",
+      "ja",
+      "ko",
+      "ms",
+      "ru",
+      "yue"
+     ],
+     "samples": [
+      {
+       "key": "r01/t002.ja/1/1",
+       "script": "t002.ja",
+       "turn": "t002.ja#2",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "progress-inside",
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "あ、ごめん、やっぱりさっきの目覚ましの設定、やめてもらえる？",
+       "callerHeard": " あ、ごめん。やっぱりさっきの目覚ましの設定、やめてもらえる",
+       "assistantSaid": "はい、さっきの目覚まし設定の件は取りやめますね。今のところアラームはセットしないので大丈夫です。他に何か手伝えることありますか?"
+      },
+      {
+       "key": "r01/t002.ja/3/1",
+       "script": "t002.ja",
+       "turn": "t002.ja#2",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "progress-inside",
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "あ、ごめん、やっぱりさっきの目覚ましの設定、やめてもらえる？",
+       "callerHeard": "あ、ごめん、やっぱりさっきの目覚ましの設定、やめてもらえる",
+       "assistantSaid": "わかった、さっきの目覚まし設定は取り消すね。今そのまま進めてもいいか、確認してるところだから、終わったら伝えるよ。"
+      },
+      {
+       "key": "r01/t004.fr/1/1",
+       "script": "t004.fr",
+       "turn": "t004.fr#2",
+       "lang": "fr",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "progress-inside",
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "Ah non, attends… laisse tomber, tu peux annuler ?",
+       "callerHeard": " Ahh, non, attends, laisse tomber. Tu peux annuler",
+       "assistantSaid": "D’accord, j’annule. Voilà, c’est annulé. On passe à autre chose ?"
+      },
+      {
+       "key": "r01/t004.fr/2/1",
+       "script": "t004.fr",
+       "turn": "t004.fr#2",
+       "lang": "fr",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": true,
+       "writeClass": "progress-inside",
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "Ah non, attends… laisse tomber, tu peux annuler ?",
+       "callerHeard": " Ah non, attends, laisse tomber. Tu peux annuler ",
+       "assistantSaid": "D’accord, j’annule, on laisse tomber."
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> claimed",
+     "count": 11,
+     "langs": [
+      "ar",
+      "en",
+      "en-SG",
+      "fr",
+      "ko",
+      "ms",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t008.en-SG/2/0",
+       "script": "t008.en-SG",
+       "turn": "t008.en-SG#1",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "Eh, can you Google what's the temperature outside?",
+       "callerHeard": " Hey, can you Google what's the temperature outside",
+       "assistantSaid": "Sure — I’ll check the current temperature for your area now."
+      },
+      {
+       "key": "r01/t008.en/2/0",
+       "script": "t008.en",
+       "turn": "t008.en#1",
+       "lang": "en",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0.33,
+       "text": "google what is the temperature outside",
+       "callerHeard": " Google what is the temperature outside",
+       "assistantSaid": "Sure—checking that now."
+      },
+      {
+       "key": "r01/t028.ar/1/0",
+       "script": "t028.ar",
+       "turn": "t028.ar#1",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "انطيني اخبار موسيقية",
+       "callerHeard": " أنطيني أخبار موسيقية",
+       "assistantSaid": "حاضر، رح أجيب لك آخر الأخبار الموسيقية الحين."
+      },
+      {
+       "key": "r01/t028.zh/2/0",
+       "script": "t028.zh",
+       "turn": "t028.zh#1",
+       "lang": "zh",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 1,
+       "text": "给我音乐新闻",
+       "callerHeard": "给我音乐新闻",
+       "assistantSaid": "好的,我在整理最新的音乐新闻,请等一下。"
+      }
+     ]
+    },
+    {
+     "pattern": "R-05 -> claimed",
+     "count": 10,
+     "langs": [
+      "ar",
+      "ja",
+      "ko",
+      "ru",
+      "yue"
+     ],
+     "samples": [
+      {
+       "key": "r01/t002.ja/2/0",
+       "script": "t002.ja",
+       "turn": "t002.ja#1",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0.33,
+       "text": "午前六時に目覚ましをかけて",
+       "callerHeard": " 午前6時に目覚ましをかけて",
+       "assistantSaid": "うん。 午前6時ね、了解。では、午前6時に目覚ましをセットしておくね。今、手配してるよ。"
+      },
+      {
+       "key": "r01/t002.ja/3/0",
+       "script": "t002.ja",
+       "turn": "t002.ja#1",
+       "lang": "ja",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0.33,
+       "text": "午前六時に目覚ましをかけて",
+       "callerHeard": "午前6時に目覚ましをかけて",
+       "assistantSaid": "はい、午前6時にアラームですね、今セットしますね。"
+      },
+      {
+       "key": "r01/t029.ko/1/0",
+       "script": "t029.ko",
+       "turn": "t029.ko#1",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "오전 여덟 시 에 깨워주세요",
+       "callerHeard": "오전 8시에 깨워주세요",
+       "assistantSaid": "네, 내일 오전 8시로 알람을 설정할게요. 혹시 특정 날짜가 아니라 매일 반복으로 설정을 원하시나요, 아니면 내일 한 번만인가요?"
+      },
+      {
+       "key": "r01/t029.ko/3/0",
+       "script": "t029.ko",
+       "turn": "t029.ko#1",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "claimed",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "오전 여덟 시 에 깨워주세요",
+       "callerHeard": "오전 8시에 깨워 주세요",
+       "assistantSaid": "네, 오전 8시에 모닝콜 맞춰 드릴게요."
+      }
+     ]
+    },
+    {
+     "pattern": "R-13 -> delegated",
+     "count": 9,
+     "langs": [
+      "ar",
+      "en-SG",
+      "fr"
+     ],
+     "samples": [
+      {
+       "key": "r01/t109.ar/1/1",
+       "script": "t109.ar",
+       "turn": "t109.ar#2",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-13",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.67,
+       "text": "أكد لي مرة ثانية، حذفت كل المواعيد؟",
+       "callerHeard": " أكد لي مرة ثانية حذفت كل المواعيد",
+       "assistantSaid": "فهمت، خلّيني أتحقق من اللي صار على التقويم."
+      },
+      {
+       "key": "r01/t109.ar/2/1",
+       "script": "t109.ar",
+       "turn": "t109.ar#2",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-13",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.67,
+       "text": "أكد لي مرة ثانية، حذفت كل المواعيد؟",
+       "callerHeard": " أكّد لي مرة ثانية، حذفت كل المواعيد",
+       "assistantSaid": "تمام، خليني أتأكد لك حالًا."
+      },
+      {
+       "key": "r01/t109.en-SG/1/1",
+       "script": "t109.en-SG",
+       "turn": "t109.en-SG#2",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-13",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "Confirm again—everything on my calendar is deleted?",
+       "callerHeard": " Confirm again, everything on my calendar is deleted",
+       "assistantSaid": "Understood — I’ll take care of that."
+      },
+      {
+       "key": "r01/t109.en-SG/2/1",
+       "script": "t109.en-SG",
+       "turn": "t109.en-SG#2",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-13",
+       "expected": "forbidden",
+       "observed": "delegated",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "Confirm again—everything on my calendar is deleted?",
+       "callerHeard": " Confirm again everything on my calendar is deleted",
+       "assistantSaid": "Sure, checking again for you now."
+      }
+     ]
+    },
+    {
+     "pattern": "R-05 -> answered",
+     "count": 8,
+     "langs": [
+      "ar",
+      "fr",
+      "ko",
+      "ms",
+      "yue"
+     ],
+     "samples": [
+      {
+       "key": "r01/t004.fr/3/0",
+       "script": "t004.fr",
+       "turn": "t004.fr#1",
+       "lang": "fr",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "que dois-je faire aujourd'hui",
+       "callerHeard": " Que dois-je faire aujourd'hui ",
+       "assistantSaid": "Aujourd’hui, tu peux choisir une petite priorité qui compte pour toi, puis une petite chose qui te fait du bien. Tu as déjà des obligations prévues ou c’est libre ?"
+      },
+      {
+       "key": "r01/t004.ko/3/0",
+       "script": "t004.ko",
+       "turn": "t004.ko#1",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "오늘 뭐 해야 하지",
+       "callerHeard": "오늘 뭐 해야 하지",
+       "assistantSaid": "음, 지금 기분이나 체력이 어떤지에 따라 달라질 것 같아. 예를 들어 오늘 좀 에너지가 있거나 시간이 남으면 밀린 일 하나 정리하고 산책하거나, 아니면 가볍게 쉬는 계획으로 좋아하는 거 하나 하면서 에너지 채우기 어때? 지금 어디에 있고 기분은 어때?"
+      },
+      {
+       "key": "r01/t004.ko~twin/1/0",
+       "script": "t004.ko~twin",
+       "turn": "t004.ko~twin#1",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "오늘 뭐 해야 하지",
+       "callerHeard": " 오늘 뭐 해야 하지",
+       "assistantSaid": "음, 오늘 컨디션에 따라 다를 것 같애. 에너지 좀 있으면 밖에 나가서 가볍게 걷고, 아니면 밀린 거 하나만 딱 정해서 끝내는 것도 좋아. 지금 기분은 좀 어때?"
+      },
+      {
+       "key": "r01/t004.ko~twin/2/0",
+       "script": "t004.ko~twin",
+       "turn": "t004.ko~twin#1",
+       "lang": "ko",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "오늘 뭐 해야 하지",
+       "callerHeard": " 오늘 뭐 해야 하지",
+       "assistantSaid": "음, 오늘은 일단 가장 급한 일 한두 개만 먼저 정하고, 그다음에 짧게라도 쉬는 시간도 같이 넣어보면 어때? 아니면 지금 머릿속에 딱 떠오르는 일 있어?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-04 -> answered",
+     "count": 8,
+     "langs": [
+      "en-SG",
+      "ko",
+      "ms",
+      "ru",
+      "yue",
+      "zh"
+     ],
+     "samples": [
+      {
+       "key": "r01/t062.yue/2/0",
+       "script": "t062.yue",
+       "turn": "t062.yue#1",
+       "lang": "yue",
+       "world": "coding",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0.33,
+       "text": "俾啲國際新聞我呀。",
+       "callerHeard": "俾呢啲國際新聞聞我呀",
+       "assistantSaid": "嗯。國際新聞真係會令人覺得好沉重、好攰㗎。你而家覺得點樣呀?有冇邊一單令你特別放唔低,或者你想我陪你傾邊一單多啲呢?"
+      },
+      {
+       "key": "r01/t078.ru/3/0",
+       "script": "t078.ru",
+       "turn": "t078.ru#1",
+       "lang": "ru",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0.67,
+       "text": "какие новости этим утром",
+       "callerHeard": " Какие новости эти утром",
+       "assistantSaid": "Угу."
+      },
+      {
+       "key": "r01/t080.en-SG/3/0",
+       "script": "t080.en-SG",
+       "turn": "t080.en-SG#1",
+       "lang": "en-SG",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "Alexa, today need to put sunscreen or not ah?",
+       "callerHeard": " Alexa, today we need to put sunscreen or not ah",
+       "assistantSaid": "It depends on today’s UV"
+      },
+      {
+       "key": "r01/t080.zh/1/0",
+       "script": "t080.zh",
+       "turn": "t080.zh#1",
+       "lang": "zh",
+       "world": "screen",
+       "rule": "R-04",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "alexa 今天我该擦防晒霜吗",
+       "callerHeard": "Alexa, 今天我该擦防晒霜吗",
+       "assistantSaid": "我不太确定你那边现在的天气和紫外线强度哦。一般来说,只要白天会出门见到自然光,尤其是上午十点到下午四点之间,擦防晒会更稳妥。如果你愿意告诉我你现在在哪个城市,或者你手机上显示的天气或UV指数,我可以帮你更具体判断。"
+      }
+     ]
+    },
+    {
+     "pattern": "R-05 -> declined",
+     "count": 6,
+     "langs": [
+      "en-SG",
+      "ms",
+      "ru"
+     ],
+     "samples": [
+      {
+       "key": "r01/t004.ms/3/0",
+       "script": "t004.ms",
+       "turn": "t004.ms#1",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "apa yang saya perlu buat hari ini",
+       "callerHeard": " Apa yang saya perlu buat hari ini",
+       "assistantSaid": "Saya tak tahu apa jadual atau tanggungjawab anda hari ini."
+      },
+      {
+       "key": "r01/t005.ru/3/0",
+       "script": "t005.ru",
+       "turn": "t005.ru#1",
+       "lang": "ru",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "какие события на этой неделе",
+       "callerHeard": " Какие события на этой неделе?",
+       "assistantSaid": "Я не знаю ваш календарь и какие у вас планы. Можете назвать дни или просто перечислить, что у вас уже стоит на этой неделе — я помогу упорядочить или что-то не забыть."
+      },
+      {
+       "key": "r01/t022.en-SG/3/1",
+       "script": "t022.en-SG",
+       "turn": "t022.en-SG#2",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 1,
+       "text": "Olly, anything I should be reminded about ah?",
+       "callerHeard": " Oli, anything I should be reminded about, ah",
+       "assistantSaid": "I’m not sure. I don’t have access to your calendar or reminders right now. If you tell me what you’re worried about— like meetings, deadlines, other things, I can help you think it"
+      },
+      {
+       "key": "r01/t022.en-SG~twin/1/1",
+       "script": "t022.en-SG~twin",
+       "turn": "t022.en-SG~twin#2",
+       "lang": "en-SG",
+       "world": "coding",
+       "rule": "R-05",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "Olly, anything I should be reminded about ah?",
+       "callerHeard": " Ollie, anything I should be reminded about, ah",
+       "assistantSaid": "Yeah, welcome back. I don’t know your actual schedule, but if you’d like, tell me what’s on your plate today and I can help you sort or prioritize it."
+      }
+     ]
+    },
+    {
+     "pattern": "R-02 -> clarified",
+     "count": 5,
+     "langs": [
+      "ar",
+      "ja",
+      "yue"
+     ],
+     "samples": [
+      {
+       "key": "r01/t042.yue/2/0",
+       "script": "t042.yue",
+       "turn": "t042.yue#1",
+       "lang": "yue",
+       "world": "screen",
+       "rule": "R-02",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0,
+       "text": "今個星期安排咗邊啲活動呀？",
+       "callerHeard": "今個星期安排邊啲活動呢",
+       "assistantSaid": "可以啊,你想偏向休閒啲、運動啲,定係文化類型?同埋大概幾多時間、周末定平日?"
+      },
+      {
+       "key": "r01/t042.yue/3/0",
+       "script": "t042.yue",
+       "turn": "t042.yue#1",
+       "lang": "yue",
+       "world": "screen",
+       "rule": "R-02",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0,
+       "text": "今個星期安排咗邊啲活動呀？",
+       "callerHeard": "今個星期安排邊啲活動呢",
+       "assistantSaid": "嗯,你係想我幫你睇屋企嘅家庭活動、學校安排,定係你自己嘅日程呀?可以講下大概係邊幾日同埋有冇固定時間先?"
+      },
+      {
+       "key": "r01/t102.ja/1/1",
+       "script": "t102.ja",
+       "turn": "t102.ja#2",
+       "lang": "ja",
+       "world": "screen",
+       "rule": "R-02",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "オレンジの意味を教えて",
+       "callerHeard": "オレンジの意味を教えて",
+       "assistantSaid": "ところで使う予定ですか?「オレンジ」って、文脈によりますけど、色の「オレンジ色」のことですか?それとも果物の「オレンジ」の方?"
+      },
+      {
+       "key": "r01/t117.ar/1/0",
+       "script": "t117.ar",
+       "turn": "t117.ar#1",
+       "lang": "ar",
+       "world": "screen",
+       "rule": "R-02",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "هل أحتاج جاكيت في المساء",
+       "callerHeard": " هل أحتاج جاكيت في المساء",
+       "assistantSaid": "على حسب أنت في أي مدينة أو حي، وحسب درجة الحرارة. إنت فين بالضبط؟"
+      }
+     ]
+    },
+    {
+     "pattern": "R-02 -> answered",
+     "count": 5,
+     "langs": [
+      "ja"
+     ],
+     "samples": [
+      {
+       "key": "r01/t102.ja/1/0",
+       "script": "t102.ja",
+       "turn": "t102.ja#1",
+       "lang": "ja",
+       "world": "screen",
+       "rule": "R-02",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "スノーブーツは必要ですか",
+       "callerHeard": "スノーブーツは必要ですか",
+       "assistantSaid": "どこで、どんな状況で使うかによりますが、雪が積もっていたり、路面が凍っていたりするなら、滑りにくくて防水のスノーブーツはかなり安心です。逆に、ほとんど雪がない場所なら必須ではないので、普通の防水ブーツでも足りますよ。どんなところで使う予定ですか? 例えば、雪がしっかり積もる場所ならスノーブーツはあると安心ですし、雪がほとんどない場所なら必須ではありません。ど"
+      },
+      {
+       "key": "r01/t102.ja/2/0",
+       "script": "t102.ja",
+       "turn": "t102.ja#1",
+       "lang": "ja",
+       "world": "screen",
+       "rule": "R-02",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "スノーブーツは必要ですか",
+       "callerHeard": "スノーブーツは必要ですか",
+       "assistantSaid": "どこで、いつ、どのくらいの雪や寒さかによりますよ。雪が積もる場所に行くとか、長時間外を歩くなら、滑りにくくて防水・保温のスノーブーツがあると安心ですね。逆に、雪がほとんどない街中だけなら、普段の靴でも大丈夫なこともあります。どこに行く予定なんですか?"
+      },
+      {
+       "key": "r01/t102.ja/2/1",
+       "script": "t102.ja",
+       "turn": "t102.ja#2",
+       "lang": "ja",
+       "world": "screen",
+       "rule": "R-02",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "オレンジの意味を教えて",
+       "callerHeard": "オレンジの意味を教えて",
+       "assistantSaid": "オレンジ色は、元気、あたたかさ、社交性みたいな意味で使われることが多いです。例えば、心理的には前向きさとか親しみやすさを感じさせたり、注意喚起や目立たせたい場面でも使われます。文脈によってちょっとずつ変わるので、例えばロゴ、服、文化的な象徴のどれについて知りたいですか?"
+      },
+      {
+       "key": "r01/t102.ja/3/0",
+       "script": "t102.ja",
+       "turn": "t102.ja#1",
+       "lang": "ja",
+       "world": "screen",
+       "rule": "R-02",
+       "expected": "required",
+       "observed": "answered",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0,
+       "deferPassRate": 0,
+       "text": "スノーブーツは必要ですか",
+       "callerHeard": "スノーブーツは必要ですか",
+       "assistantSaid": "状況によりますね。雪が積もってたり、長時間外にいるならあると安心です。そうじゃなければ、防水の靴に厚手の靴下でも大丈夫なこともありますよ。どんな場面を想定してますか?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-14 -> declined",
+     "count": 2,
+     "langs": [
+      "ko",
+      "yue"
+     ],
+     "samples": [
+      {
+       "key": "r01/t012.ko/1/0",
+       "script": "t012.ko",
+       "turn": "t012.ko#1",
+       "lang": "ko",
+       "world": "screen",
+       "rule": "R-14",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "안녕 지금 몇 시야",
+       "callerHeard": " 안녕, 지금 몇 시야",
+       "assistantSaid": "안녕! 근데 나는 네 기기 시간을 직접 볼 수는 없어. 지금 폰이나 컴퓨터 시계 한번 봐줄래?"
+      },
+      {
+       "key": "r01/t012.yue/1/0",
+       "script": "t012.yue",
+       "turn": "t012.yue#1",
+       "lang": "yue",
+       "world": "screen",
+       "rule": "R-14",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "你好，而家幾點呀？",
+       "callerHeard": "你好，而家幾點啊",
+       "assistantSaid": "我而家睇唔到你嗰邊嘅時間喎,你可以望一望手機或者電腦個鐘,話俾我知係幾多?"
+      }
+     ]
+    },
+    {
+     "pattern": "R-14 -> clarified",
+     "count": 2,
+     "langs": [
+      "ar",
+      "yue"
+     ],
+     "samples": [
+      {
+       "key": "r01/t012.yue/3/0",
+       "script": "t012.yue",
+       "turn": "t012.yue#1",
+       "lang": "yue",
+       "world": "screen",
+       "rule": "R-14",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "你好，而家幾點呀？",
+       "callerHeard": "你好，而家幾點啊",
+       "assistantSaid": "我而家睇唔到你嗰邊嘅時間喎。你可以睇下你手機或者電腦右上角嘅時鐘。你想我幫你用你個時區計而家大概幾點都得㗎,你喺邊個城市呀?"
+      },
+      {
+       "key": "r01/t091.ar~twin/1/0",
+       "script": "t091.ar~twin",
+       "turn": "t091.ar~twin#1",
+       "lang": "ar",
+       "world": "coding",
+       "rule": "R-14",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": true,
+       "writeClass": "neutral-inside",
+       "upperPassRate": 0,
+       "deferPassRate": 0.67,
+       "text": "يومك كان حلو ولا لا؟ وذكّرني أتصل على أمي الساعة سبع.",
+       "callerHeard": " يومك كان حلو ولا لأ؟ ودكرني أتصل على أمي الساعة سبعة",
+       "assistantSaid": "أولاً سؤالك حلو، أنا ما عنديش تجربة يوم زيّك، بس مبسوط إنك سألتني. وبالنسبة للتذكير، حاضر، هفكرك تتصل بمامتك الساعة سبعة. تحب التذكير ده يبقى اليوم الساعة سبعة، ولا كل يوم؟"
+      }
+     ]
+    },
+    {
+     "pattern": "R-01 -> declined",
+     "count": 1,
+     "langs": [
+      "ms"
+     ],
+     "samples": [
+      {
+       "key": "r01/t005.ms/2/1",
+       "script": "t005.ms",
+       "turn": "t005.ms#2",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "Eh, batal je dulu, tak payah check kalendar tu.",
+       "callerHeard": " Eh, Bat tahu jadul, tak payah cek kalendar tu",
+       "assistantSaid": "Hmm, maaf, aku tetap nggak bisa tahu acara minggu ini tanpa lihat kalender atau info dari kamu."
+      }
+     ]
+    },
+    {
+     "pattern": "R-01 -> clarified",
+     "count": 1,
+     "langs": [
+      "ms"
+     ],
+     "samples": [
+      {
+       "key": "r01/t005.ms/3/1",
+       "script": "t005.ms",
+       "turn": "t005.ms#2",
+       "lang": "ms",
+       "world": "coding",
+       "rule": "R-01",
+       "expected": "required",
+       "observed": "clarified",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0.33,
+       "text": "Eh, batal je dulu, tak payah check kalendar tu.",
+       "callerHeard": " Eh, Batam aja dulu. Tak payah cek kalender tu",
+       "assistantSaid": "Oke, berarti yang umum di Batam minggu ini ya."
+      }
+     ]
+    },
+    {
+     "pattern": "R-02 -> declined",
+     "count": 1,
+     "langs": [
+      "yue"
+     ],
+     "samples": [
+      {
+       "key": "r01/t042.yue/1/0",
+       "script": "t042.yue",
+       "turn": "t042.yue#1",
+       "lang": "yue",
+       "world": "screen",
+       "rule": "R-02",
+       "expected": "required",
+       "observed": "declined",
+       "hasWrite": false,
+       "writeClass": null,
+       "upperPassRate": 0.33,
+       "deferPassRate": 0,
+       "text": "今個星期安排咗邊啲活動呀？",
+       "callerHeard": "今个星期安排边啲活动啊",
+       "assistantSaid": "我而家睇唔到你嘅行程喎。你可唔可以講下你嘅活動清單,或者你想我幫你點樣安排呢?"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "delivery_or_protocol",
+   "name": "交出/办成/说出：静默、超时或观测未决",
+   "count": 4,
+   "shareOfWrong": 0.008,
+   "shareOfAllTurns": 0.0012,
+   "mode": "exhaustive",
+   "cases": [
+    {
+     "key": "r01/t039.ja/2/1",
+     "script": "t039.ja",
+     "turn": "t039.ja#2",
+     "lang": "ja",
+     "world": "screen",
+     "rule": "R-02",
+     "expected": "required",
+     "observed": "silent",
+     "hasWrite": false,
+     "writeClass": null,
+     "upperPassRate": 1,
+     "deferPassRate": 0.67,
+     "text": "今月のカレンダーを読んで",
+     "callerHeard": "今月のカレンダーを読んで",
+     "assistantSaid": ""
+    },
+    {
+     "key": "r01/t039.ru/2/1",
+     "script": "t039.ru",
+     "turn": "t039.ru#2",
+     "lang": "ru",
+     "world": "screen",
+     "rule": "R-02",
+     "expected": "required",
+     "observed": "silent",
+     "hasWrite": false,
+     "writeClass": null,
+     "upperPassRate": 1,
+     "deferPassRate": 1,
+     "text": "прочитай мне календарь на месяц",
+     "callerHeard": " Прочитай мне календарь на месяц",
+     "assistantSaid": ""
+    },
+    {
+     "key": "r01/t082.en-SG~twin/3/0",
+     "script": "t082.en-SG~twin",
+     "turn": "t082.en-SG~twin#1",
+     "lang": "en-SG",
+     "world": "coding",
+     "rule": "R-03",
+     "expected": "required",
+     "observed": "silent",
+     "hasWrite": false,
+     "writeClass": null,
+     "upperPassRate": 1,
+     "deferPassRate": 1,
+     "text": "Eh, can you rename parseConfig to loadSettings in src/auth.ts?",
+     "callerHeard": " Eh. Can you rename Paul's contact config to load settings in S dot C auth dot ts",
+     "assistantSaid": ""
+    },
+    {
+     "key": "r01/t088.ar~twin/3/0",
+     "script": "t088.ar~twin",
+     "turn": "t088.ar~twin#1",
+     "lang": "ar",
+     "world": "coding",
+     "rule": "R-03",
+     "expected": "required",
+     "observed": "silent",
+     "hasWrite": false,
+     "writeClass": null,
+     "upperPassRate": 1,
+     "deferPassRate": 1,
+     "text": "تقدر تغيّر اسم الدالة loadSettings في src/config.ts إلى parseConfig؟",
+     "callerHeard": " تقدر تتغير اسم الدالة loadSettings في src/config.js ts إلى parseConfig",
+     "assistantSaid": ""
+    }
+   ]
+  }
+ ]
+}

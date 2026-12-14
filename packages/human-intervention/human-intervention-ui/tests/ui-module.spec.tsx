@@ -64,7 +64,7 @@ it('U1 协议客户端在：放「待你决定」一页，次序 10，带张数�
   expect(shell.items('gate')).toEqual([])
 })
 
-it('U1b 模块声明它的十三个部位，协议客户端在不在都一样', async () => {
+it('U1b 模块声明它的十四个部位，协议客户端在不在都一样', async () => {
   const { root, shell } = await startShell()
   await root.plugin(createHumanInterventionUiModule())
   const read = partsOn(shell.registry())
@@ -77,6 +77,7 @@ it('U1b 模块声明它的十三个部位，协议客户端在不在都一样', 
     ['human-intervention.paper.card', 'human-intervention.paper'],
     ['human-intervention.paper.card.answer', 'human-intervention.paper.card'],
     ['human-intervention.paper.card.detail', 'human-intervention.paper.card'],
+    ['human-intervention.paper.card.form', 'human-intervention.paper.card'],
     ['human-intervention.paper.card.title', 'human-intervention.paper.card'],
     ['human-intervention.paper.foot', 'human-intervention.paper'],
     ['human-intervention.paper.foot.actions', 'human-intervention.paper.foot'],
@@ -126,7 +127,7 @@ it('U4 协议客户端撤了：页面照放，采用转成不可用；回来了�
   expect(pageIds(root)).toEqual(['decisions'])
   expect(shell.adoption('human-intervention-ui')).toMatchObject({
     kind: 'adopted',
-    bindings: { humanIntervention: { key: 'human-intervention/v1' } },
+    bindings: { humanIntervention: { key: 'human-intervention/v2' } },
   })
   await served.dispose()
   await new Promise(resolve => setTimeout(resolve, 0))

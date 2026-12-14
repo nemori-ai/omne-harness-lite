@@ -283,6 +283,22 @@ describe('a reply is submitted and found again', () => {
     })
   })
 
+  it('a reply to a card whose wait has closed is succeeded with the reason, and is found again as that', async () => {
+    const { world, answer } = await withCard()
+    world.hitl.invalidate('c1', 'cancelled')
+    const closed = { outcome: 'succeeded', body: { kind: 'invalidated', reason: 'cancelled' } }
+    expect(await answer('submit-reply', ALICE)).toEqual(closed)
+    expect(await answer('query-submit-reply', ALICE)).toEqual(closed)
+  })
+
+  it('finding a reply again for the tenant of another account is denied before the holder or HITL is asked', async () => {
+    const { world, answer } = await withCard()
+    world.hitl.calls.length = 0
+    expect(await answer('query-submit-reply', BOB)).toEqual({ outcome: 'denied' })
+    expect(world.holder.inputs).toEqual([])
+    expect(world.hitl.calls).toEqual([])
+  })
+
   it('the identity of a reply is the one the old location derived', () => {
     const tenantText = ALICE.tenantText
     expect(hitlReplyIdentity(tenantText, 'reply-1')).toBe(

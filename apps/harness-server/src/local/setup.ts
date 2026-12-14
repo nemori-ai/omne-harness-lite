@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, statSync, unlinkSync } from 'node:fs'
+import { lstatSync, mkdirSync, statSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import {
   SECRET_TEXT_MAX_LENGTH,
@@ -8,15 +8,19 @@ import {
 } from '@omne-harness/settings'
 import {
   defaultGuard,
+  discardSecretVault,
   holdsSecret,
   initSecretVault,
   inspectSecretVault,
   narrowAndVerify,
   openSecretVault,
+  platformVaultKeys,
   readTypedSecret,
   type PermissionGuard,
+  type SecretProtection,
   type SecretVault,
   type SecretVaultInitFailure,
+  type VaultKeys,
 } from '@omne-harness/settings-local/secrets'
 import { providerCredentialKey, releaseProvider } from '../assets/model-providers.ts'
 import { pathsOf, resolveLocations, type ServerLocations } from './locations.ts'
@@ -76,6 +80,7 @@ export type SetupDeps = Readonly<{
   chmod?: (path: string, mode: number) => void
   isFile: (path: string) => boolean
   vaultGuard?: PermissionGuard
+  vaultKeys?: VaultKeys
 }>
 
 class SetupRefused extends Error {
@@ -263,6 +268,8 @@ const VAULT_REASONS: Readonly<
   'path-occupied': 'something is already on the vault path',
   'vault-unavailable': 'the vault cannot be read',
   'lock-timeout': 'the vault is locked by another process',
+  'key-unavailable':
+    'the credential store of this system did not take the master key of the vault (on macOS the login keychain of this user must be reachable)',
   'write-failed': 'the vault could not be written',
   'write-unconfirmed': 'the vault does not hold the new credential after the write; check the file',
   'permission-failed': 'the vault file could not be made private to this user',
@@ -304,6 +311,7 @@ type ReplaceDeps = Readonly<{
   readSecret: () => Promise<string>
   guard: PermissionGuard
   home: () => string
+  keys: VaultKeys
 }>
 
 type ReplaceResult =
@@ -322,7 +330,7 @@ function replaceTyped(
   vault: SecretVault,
   path: string,
   secret: SecretText,
-  guard: PermissionGuard,
+  { guard, keys }: ReplaceDeps,
 ): ReplaceResult {
   let written: SecretWriteResult
   try {
@@ -332,7 +340,8 @@ function replaceTyped(
   }
   if (written === 'not-written' || written === 'denied')
     return { ok: false, reason: 'write-failed' }
-  if (!holdsSecret(path, deploymentKey(), secret)) return { ok: false, reason: 'write-unconfirmed' }
+  if (!holdsSecret({ path, keys, key: deploymentKey(), secret }))
+    return { ok: false, reason: 'write-unconfirmed' }
   try {
     narrowAndVerify(guard, path, 'file')
   } catch {
@@ -346,13 +355,14 @@ async function rebuild(path: string, deps: ReplaceDeps): Promise<ReplaceResult> 
   const typed = await readTypedSecret(deps.readSecret)
   if (!typed.ok) return { ok: false, reason: typed.reason }
   try {
-    unlinkSync(path)
+    discardSecretVault({ path, keys: deps.keys })
   } catch {
     return { ok: false, reason: 'write-failed' }
   }
   const built = await initSecretVault(path, {
     readSecret: () => typed.secret,
     key: deploymentKey(),
+    keys: deps.keys,
     guard: deps.guard,
     home: deps.home,
   })
@@ -360,12 +370,12 @@ async function rebuild(path: string, deps: ReplaceDeps): Promise<ReplaceResult> 
 }
 
 async function replaceDeploymentKey(path: string, deps: ReplaceDeps): Promise<ReplaceResult> {
-  const opened = openSecretVault({ path })
+  const opened = openSecretVault({ path, keys: deps.keys })
   if (opened.kind !== 'open') return rebuild(path, deps)
   try {
     const typed = await readTypedSecret(deps.readSecret)
     if (!typed.ok) return { ok: false, reason: typed.reason }
-    return replaceTyped(opened.vault, path, typed.secret, deps.guard)
+    return replaceTyped(opened.vault, path, typed.secret, deps)
   } finally {
     opened.vault.close()
   }
@@ -375,6 +385,7 @@ async function storeCredential(
   locations: ServerLocations,
   flags: Flags,
   deps: SetupDeps,
+  keys: VaultKeys,
 ): Promise<CredentialStep> {
   const path = locations.vaultFile
   const guard = deps.vaultGuard ?? defaultGuard()
@@ -384,6 +395,7 @@ async function storeCredential(
     const built = await initSecretVault(path, {
       readSecret: deps.readSecret,
       key: deploymentKey(),
+      keys,
       guard,
       home,
     })
@@ -391,7 +403,7 @@ async function storeCredential(
     return 'created'
   }
   if (kind !== 'file') throw notAFile(path)
-  const inspected = inspectSecretVault({ path })
+  const inspected = inspectSecretVault({ path, keys })
   if (inspected.kind === 'unavailable' && inspected.cause === 'locked')
     throw new SetupRefused(`model credential not checked: ${VAULT_REASONS['lock-timeout']}`, 1)
   if (!flags.replaceCredential) {
@@ -402,7 +414,12 @@ async function storeCredential(
       1,
     )
   }
-  const result = await replaceDeploymentKey(path, { readSecret: deps.readSecret, guard, home })
+  const result = await replaceDeploymentKey(path, {
+    readSecret: deps.readSecret,
+    guard,
+    home,
+    keys,
+  })
   if (!result.ok) throw storeFailure(path, result.reason)
   return result.rebuilt ? 'rebuilt' : 'replaced'
 }
@@ -417,11 +434,17 @@ function checkShell(settings: ServerSettings, deps: SetupDeps): void {
 
 type SettingsStep = 'created' | 'updated' | 'kept' | 'reset'
 
+const PROTECTIONS: Readonly<Record<SecretProtection, string>> = {
+  'os-keychain': 'the credential store of this system keeps the master key of the vault',
+  none: 'none: no credential store is wired on this platform, the vault holds its secrets as they are',
+}
+
 function summary(input: {
   locations: ServerLocations
   settings: ServerSettings
   settingsStep: SettingsStep
   credential: CredentialStep
+  protection: SecretProtection
 }): string {
   const { locations, settings } = input
   const credential =
@@ -435,6 +458,7 @@ function summary(input: {
     `  settings     ${locations.settingsFile} (${input.settingsStep})`,
     `  state        ${locations.stateDir}`,
     `  credential   ${locations.vaultFile} (${credential})`,
+    `  protection   ${PROTECTIONS[input.protection]}`,
     ...(input.credential === 'rebuilt'
       ? [
           '  warning      the tenant secret settings of the old vault are gone. Each tenant sets them',
@@ -474,7 +498,8 @@ export async function runSetup(
     ownDirectory(locations.stateDir, deps)
     ownDirectory(locations.hostFilesDir, deps)
     prepareWorkspace(settings.workspace, deps)
-    const credential = await storeCredential(locations, flags, deps)
+    const keys = deps.vaultKeys ?? platformVaultKeys(deps.platform)
+    const credential = await storeCredential(locations, flags, deps, keys)
 
     const changed =
       existing.kind === 'none' || JSON.stringify(existing.settings) !== JSON.stringify(settings)
@@ -498,7 +523,9 @@ export async function runSetup(
         : changed
           ? 'updated'
           : 'kept'
-    output.stdout(summary({ locations, settings, settingsStep, credential }))
+    output.stdout(
+      summary({ locations, settings, settingsStep, credential, protection: keys.protection }),
+    )
     return 0
   } catch (error: unknown) {
     if (!(error instanceof SetupRefused)) throw error

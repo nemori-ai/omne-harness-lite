@@ -59,7 +59,7 @@ export const QUANTITIES: readonly Quantity[] = [
     kind: 'usd',
     of: readings => {
       const cost = readings['cost reported by the upstream, USD']
-      const kept = readings['keep-alives, cost USD, those answered'] ?? 0
+      const kept = readings['keep-alives, cost USD, those with an account'] ?? 0
       return typeof cost !== 'number' ? null : cost - kept
     },
   },

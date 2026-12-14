@@ -409,16 +409,16 @@ describe('the Ask command tool', () => {
     return new Map(registration.operations)
   }
 
-  it('runs its one command in segments with the Ask executor and wait protocol', () => {
+  it('runs each command in segments with the Ask executor and wait protocol', () => {
     const operations = slots({ resultMaxBytes: 64 })
-    expect([...operations.keys()]).toEqual(['ask'])
+    expect([...operations.keys()]).toEqual(['ask', 'form'])
     for (const [, slot] of operations) {
       expect(slot.segments).toBe(askExecutor)
       expect(slot.author.waits).toEqual([hitlDecisionWait])
     }
   })
 
-  it('says why it exists and that it is no way to ask for permission, and declares ask ungated', () => {
+  it('says why it exists and that it is no way to ask for permission, and declares no command gated', () => {
     const author = askToolModule.createAuthor(json({ resultMaxBytes: 64 }))
     if ('failure' in author) throw new Error(JSON.stringify(author.failure))
     const { description, implements: shape } = author.ok.facts
@@ -433,6 +433,7 @@ describe('the Ask command tool', () => {
     expect(shape.gates).toBeUndefined()
     expect(shape.commands.map(command => [command.name, command.release])).toEqual([
       ['ask', { gate: null }],
+      ['form', { gate: null }],
     ])
   })
 
