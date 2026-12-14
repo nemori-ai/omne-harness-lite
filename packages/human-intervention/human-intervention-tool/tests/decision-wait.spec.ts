@@ -39,6 +39,32 @@ const card = (kind: string, extra: object = {}) => ({
   ...extra,
 })
 
+const field = (name: string, extra: object = {}) => ({
+  name,
+  label: `字段 ${name}`,
+  description: '',
+  kind: 'text',
+  values: [],
+  required: false,
+  secret: false,
+  ...extra,
+})
+const form = (extra: object = {}) => ({
+  cardId: 'f1',
+  kind: 'form',
+  title: '请填这张表',
+  description: '要这几样。',
+  declineConsequence: '不填这张表。',
+  fields: [field('account')],
+  destination: null,
+  remember: false,
+  options: [],
+  ...extra,
+})
+const formAnswer = (fields: readonly object[], extra: object = {}) => ({
+  answers: [{ cardId: 'f1', kind: 'form', fields, ...extra }],
+})
+
 describe('the wait contract of a decision a tool waits for', () => {
   it('is an ask wait that never expires', () => {
     expect(hitlDecisionWait.kind).toBe('ask')
@@ -56,6 +82,57 @@ describe('the wait contract of a decision a tool waits for', () => {
     ],
     ['an extra field', { questions: [card('question', { x: 1 })] }],
     ['no card', { questions: [] }],
+    ['a form card', { questions: [form()] }],
+    [
+      'a form card with a secret field, a destination and another way out',
+      {
+        questions: [
+          form({
+            fields: [field('password', { secret: true, required: true })],
+            destination: { kind: 'browser-origin', origin: 'https://example.com' },
+            options: [option('a')],
+          }),
+        ],
+      },
+    ],
+    [
+      'a form card with a choice field',
+      {
+        questions: [
+          form({
+            fields: [field('plan', { kind: 'choices', values: [{ id: 'v1', label: '甲' }] })],
+          }),
+        ],
+      },
+    ],
+    ['a form card that offers to remember', { questions: [form({ remember: true })] }],
+    ['a form card without the remember mark', { questions: [{ ...form(), remember: undefined }] }],
+    ['a form card with no field', { questions: [form({ fields: [] })] }],
+    [
+      'a form card with thirty-three fields',
+      { questions: [form({ fields: Array.from({ length: 33 }, (_, i) => field(`f${i}`)) })] },
+    ],
+    [
+      'a form field of another kind',
+      { questions: [form({ fields: [field('a', { kind: 'date' })] })] },
+    ],
+    ['a form field named with a capital', { questions: [form({ fields: [field('Account')] })] }],
+    [
+      'a form field with an extra member',
+      { questions: [form({ fields: [field('a', { x: 1 })] })] },
+    ],
+    [
+      'a destination of another kind with an origin',
+      { questions: [form({ destination: { kind: 'file', origin: 'https://example.com' } })] },
+    ],
+    [
+      'a destination of another kind',
+      { questions: [form({ destination: { kind: 'file', path: '/x' } })] },
+    ],
+    [
+      'a form option with a role',
+      { questions: [form({ options: [{ ...option('a'), role: 'approve' }] })] },
+    ],
   ])('judges %s the same in the JSON Schema and the decision schema', async (_name, value) => {
     const valid = DecisionRequestSchema.safeParse(value).success
     expect(await judge('request', value)).toBe(valid ? 'valid' : 'invalid')
@@ -75,6 +152,44 @@ describe('the wait contract of a decision a tool waits for', () => {
     ['a decline', { answers: [{ cardId: 'a', kind: 'decline' }] }],
     ['an empty batch', { answers: [] }],
     ['an extra field', { answers: [{ cardId: 'a', kind: 'no-answer', x: 1 }] }],
+    [
+      'a form answer of every kind of value',
+      formAnswer([
+        { name: 'a', value: { kind: 'text', text: 't' } },
+        { name: 'b', value: { kind: 'number', decimal: '-0.5' } },
+        { name: 'c', value: { kind: 'boolean', value: true } },
+        { name: 'd', value: { kind: 'choice', id: 'v1' } },
+        { name: 'e', value: { kind: 'choices', ids: ['v1', 'v2'] } },
+        { name: 'f', value: { kind: 'secret', reference: 'secret-ref:keeper:Ym9keQ' } },
+        { name: 'g', value: { kind: 'empty' } },
+      ]),
+    ],
+    ['a form answer with no field', formAnswer([])],
+    ['a secret value with no token', formAnswer([{ name: 'p', value: { kind: 'secret' } }])],
+    [
+      'a number that is not a decimal',
+      formAnswer([{ name: 'n', value: { kind: 'number', decimal: '1e3' } }]),
+    ],
+    [
+      'a number with a leading zero',
+      formAnswer([{ name: 'n', value: { kind: 'number', decimal: '01' } }]),
+    ],
+    [
+      'a boolean given as text',
+      formAnswer([{ name: 'b', value: { kind: 'boolean', value: 'yes' } }]),
+    ],
+    [
+      'a field value of another kind',
+      formAnswer([{ name: 'a', value: { kind: 'date', day: '1' } }]),
+    ],
+    ['a form answer with the list of secret fields', formAnswer([], { secretFields: [] })],
+    ['a form answer with the remember mark', formAnswer([], { remember: false })],
+    [
+      'a form answer with thirty-three fields',
+      formAnswer(
+        Array.from({ length: 33 }, (_, i) => ({ name: `f${i}`, value: { kind: 'empty' } })),
+      ),
+    ],
   ])('judges the response %s the same in both', async (_name, value) => {
     const valid = DecisionResponseSchema.safeParse(value).success
     expect(await judge('response', value)).toBe(valid ? 'valid' : 'invalid')

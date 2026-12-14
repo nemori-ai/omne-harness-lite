@@ -5,10 +5,9 @@ import type { ToolCommandRelease } from '@omne-harness/tool-contract'
 import {
   ASK_STATE_MAX_BYTES,
   askAdoption,
-  askCards,
+  askBatch,
   askCommand,
   askCommandNames,
-  askState,
   askStateAdoption,
   askStateSchema,
   type AskArguments,
@@ -24,7 +23,7 @@ import {
   type ToolOperation,
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
-import { askClosedResult, askResult, readAskState } from './ask-result.ts'
+import { askClosedResult, askResult, formClosedResult, readAskState } from './ask-result.ts'
 import { parseConstruction, tree } from './protocol.ts'
 import { textReturns } from './returns.ts'
 
@@ -38,10 +37,11 @@ export const askGuide = [
   'Do not use Ask to ask for permission, such as "May I delete these files?" or "Can I run this command?". You do not decide whether an action needs the approval of the person; the system does. When an action needs approval, the system asks the person itself before the action starts. An answer to Ask grants no permission for any action.',
   'Put all questions that you need now into one call, at most 7. Each question must stand on its own: the person may see only the card, without the conversation. Name the items that you ask about. Give 2 to 4 options. Each option has a short label and one sentence about its effect. If you recommend an option, put it first and add "(Recommended)" to its label. Do not add an "Other" option. The person can always write a free answer or skip the question.',
   'The call returns when the person has handled all questions. There is no timeout and no default answer. When a question has no answer, continue with the safest choice and say which choice you made, or stop that part of the work. Do not ask the same question again right away.',
+  'Use form when the answer is several values to fill in, such as an address or the account of a website. Use ask when the answer is a choice. List only the fields that you will use. Mark as required the fields that you cannot continue without. Mark a field secret when you must not read its value, such as a password: you get a token in place of the value, and you give the token to a command that takes a secret reference. A form with a secret field must name the website where the values will be typed in. The person can make any field secret, write a free answer in place of the form, or not answer.',
 ].join('\n\n')
 
 export const askDescription =
-  'Ask the person questions with options they can pick, and wait for the answers. Not for asking permission: the system asks the person itself when an action needs approval.'
+  'Ask the person questions with options they can pick, or ask them to fill in a form, and wait for the answers. Not for asking permission: the system asks the person itself when an action needs approval.'
 
 export const askCommands: readonly AskCommandEntry[] = askCommandNames.map(askCommand)
 
@@ -53,20 +53,20 @@ export const askExecutor: CheckpointedToolExecutor<AskArguments, string, null> =
   },
   async initial(args) {
     // 参数编解码已经校验过一次。这里再核一次，因为执行者不能假定调用方用了同一个编解码器。
-    const cards = askCards(args)
-    if ('failure' in cards) return fail({ kind: 'invalid', reason: cards.failure })
-    const state = encoder.encode(JSON.stringify(askState(cards.ok)))
+    const batch = askBatch(args)
+    if ('failure' in batch) return fail({ kind: 'invalid', reason: batch.failure })
+    const state = encoder.encode(JSON.stringify(batch.ok.state))
     if (state.byteLength > ASK_STATE_MAX_BYTES)
       return fail({ kind: 'too-large', reason: 'ask-state-too-large' })
     return succeed({
       kind: 'suspended',
       state,
-      closedResult: askClosedResult,
+      closedResult: args.command === 'form' ? formClosedResult : askClosedResult,
       wait: {
         kind: 'ask',
         key: args.command,
         contract: hitlDecisionWait,
-        request: tree({ questions: cards.ok }),
+        request: tree({ questions: batch.ok.cards }),
       },
     })
   },
@@ -181,8 +181,8 @@ export const askToolModule: ToolImplementationModule<null, ToolMessageContentBlo
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Ask',
-    revision: '2',
-    changes: 'ask as one checkpointed executor that suspends on one Ask wait.',
+    revision: '3',
+    changes: 'ask and form as one checkpointed executor that suspends on one Ask wait.',
   }),
   createAuthor: createAskAuthor,
 }

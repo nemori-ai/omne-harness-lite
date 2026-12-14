@@ -80,6 +80,14 @@ const fieldsOf = <S extends z.ZodType>(value: S) =>
     .max(FORM_FIELD_LIMIT)
     .readonly()
 const secretFields = z.array(FormFieldNameSchema).max(FORM_FIELD_LIMIT).readonly()
+export const DecisionFormFieldsSchema = fieldsOf(
+  z
+    .discriminatedUnion('kind', [
+      ...plainValues,
+      z.strictObject({ kind: z.literal('secret'), reference: z.string().min(1).max(16_640) }),
+    ])
+    .readonly(),
+)
 export const ReplySchema = z
   .discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('selection'), optionId: HitlIdentifierSchema }),
@@ -185,6 +193,12 @@ function formShape({
     (destination !== null || fields.every(field => !field.secret))
   )
 }
+const formParts = {
+  fields: z.array(formField.readonly()).min(1).max(FORM_FIELD_LIMIT).readonly(),
+  destination: SecretDestinationSchema.nullable(),
+}
+const FORM_SHAPE =
+  'A form needs distinct field names, values on choices only, and a destination for its secret fields'
 export const QuestionSchema = z
   .discriminatedUnion('kind', [
     z.strictObject({
@@ -225,16 +239,12 @@ export const QuestionSchema = z
     z
       .strictObject({
         ...questionFields,
+        ...formParts,
         kind: z.literal('form'),
-        fields: z.array(formField.readonly()).min(1).max(FORM_FIELD_LIMIT).readonly(),
-        destination: SecretDestinationSchema.nullable(),
         remember: z.boolean(),
         options: z.array(cardOption.readonly()).max(64).readonly(),
       })
-      .refine(formShape, {
-        message:
-          'A form needs distinct field names, values on choices only, and a destination for its secret fields',
-      }),
+      .refine(formShape, { message: FORM_SHAPE }),
   ])
   .refine(uniqueOptions, { message: 'Option identities must be unique within a card' })
   .readonly()
@@ -246,6 +256,15 @@ export const DecisionQuestionSchema = z
       kind: z.literal('question'),
       options: z.array(option.readonly()).min(1).max(64).readonly(),
     }),
+    z
+      .strictObject({
+        ...decisionFields,
+        ...formParts,
+        kind: z.literal('form'),
+        remember: z.literal(false),
+        options: z.array(option.readonly()).max(64).readonly(),
+      })
+      .refine(formShape, { message: FORM_SHAPE }),
   ])
   .refine(uniqueOptions, { message: 'Option identities must be unique within a card' })
   .readonly()

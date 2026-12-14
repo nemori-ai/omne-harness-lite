@@ -292,7 +292,7 @@ export type ReleaseToolName = (typeof RELEASE_TOOLS)[number]['name']
 export type ReleaseToolExport = (typeof RELEASE_TOOLS)[number]['export']
 
 export const RELEASE_UNGATED: Readonly<Partial<Record<string, readonly string[]>>> = Object.freeze({
-  Ask: ['ask'],
+  Ask: ['ask', 'form'],
   // DRB asks only before it ends one: work through it is judged by the gate of the tool it calls.
   DRB: [
     'show',

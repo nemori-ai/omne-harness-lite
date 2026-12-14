@@ -6,6 +6,7 @@ import {
   ReceiverGenerationSchema,
   RegisterRequestSchema,
   byReplyKind,
+  encodeFormSecretRef,
   type CommandResult,
   type Decision,
   type DecisionRequest,
@@ -27,14 +28,15 @@ import type { SessionId, WorkSnapshot } from '@omne-harness/session-contract'
 import { canonicalDigest } from '@omne-harness/tool'
 import { TOOL_FORWARDING_OWNER } from '@omne-harness/tool-host-local'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
-import type {
-  DecisionValue,
-  DurableEvidence,
-  Reply,
-  ToolCallId,
-  ToolFailure,
-  ToolOperationId,
-  ToolWaitId,
+import {
+  secretReference,
+  type DecisionValue,
+  type DurableEvidence,
+  type Reply,
+  type ToolCallId,
+  type ToolFailure,
+  type ToolOperationId,
+  type ToolWaitId,
 } from '@omne-harness/tool-contract'
 import type {
   ExternalOperationResolution,
@@ -134,20 +136,31 @@ function batchEvidence(registered: Registered, batch: readonly Decided[]): Durab
   }
 }
 
+/** The name under which a token of a form's secret value says who resolves it. */
+const FORM_SECRET_KEEPER = 'human-intervention'
+
+// The tool gets the token here, where the card and the submission that made the decision are both known.
+function secretToken({ card, submission }: Decision['ref'], field: string) {
+  const body = encodeFormSecretRef({ card, field, submission: submission.operationId })
+  return secretReference({ keeper: FORM_SECRET_KEEPER, body })
+}
+
 function decisionOf(batch: readonly Decided[]): Outcome<DecisionValue, ToolFailure> {
   if (batch.every(item => item.decision.reply.kind === 'decline'))
     return succeed({ kind: 'no-answer' })
-  const answers = batch.map(({ cardId, decision: { reply } }) =>
+  const answers = batch.map(({ cardId, decision: { ref, reply } }) =>
     byReplyKind<Readonly<Record<string, unknown>>>(reply, {
       selection: chosen => ({ cardId, kind: 'selection', optionId: chosen.optionId }),
       text: written => ({ cardId, kind: 'text', text: written.text }),
       decline: () => ({ cardId, kind: 'no-answer' }),
-      form: ({ fields, secretFields, remember }) => ({
+      form: ({ fields }) => ({
         cardId,
         kind: 'form',
-        fields,
-        secretFields,
-        remember,
+        fields: fields.map(({ name, value }) => ({
+          name,
+          value:
+            value.kind === 'secret' ? { kind: 'secret', reference: secretToken(ref, name) } : value,
+        })),
       }),
     }),
   )
