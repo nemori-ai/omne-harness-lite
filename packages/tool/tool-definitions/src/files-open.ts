@@ -149,112 +149,94 @@ export function openedResult(opened: Opened, note: string): ToolResult<ToolMessa
   ])
 }
 
-async function wholeFile(
-  path: string,
-  header: string,
-  files: Reach['files'],
-  maxBytes: number,
-  what: string,
-): Promise<Uint8Array | Opened> {
-  const read = await files.read({ path, limitBytes: maxBytes + 1 })
+/** One open of a path: where it reads, how it names the path in its answer, and its limits. */
+export type PathOpening = Readonly<{
+  path: string
+  header: string
+  reach: Reach
+  limits: OpenLimits
+  signal: AbortSignal
+}>
+type Kept = Readonly<{ bytes: Uint8Array; product: ToolMediaProduct }>
+
+async function wholeFile(o: PathOpening, maxBytes: number, what: string) {
+  const read = await o.reach.files.read({ path: o.path, limitBytes: maxBytes + 1 })
   if (read.kind !== 'done') return said(confirmation(read, () => ''))
   const { bytes } = read.value
   return bytes.byteLength > maxBytes
-    ? said(`rejected reason=over-budget ${header} the ${what} is larger than ${maxBytes} bytes`)
+    ? said(`rejected reason=over-budget ${o.header} the ${what} is larger than ${maxBytes} bytes`)
     : bytes
 }
 
-async function kept(
-  media: Reach['media'],
-  input: Readonly<{ mediaType: string; bytes: Uint8Array }>,
-  header: string,
-  what: string,
-): Promise<ToolMediaProduct | Opened> {
-  const stored = await media.put(input)
-  return 'failure' in stored ? said(unstored(stored.failure, header, what)) : stored.ok
+async function kept(o: PathOpening, mediaType: string, bytes: Uint8Array, what: string) {
+  const stored = await o.reach.media.put({ mediaType, bytes })
+  return 'failure' in stored ? said(unstored(stored.failure, o.header, what)) : stored.ok
 }
+
+async function keptFile(o: PathOpening, mediaType: string, maxBytes: number, what: string) {
+  const bytes = await wholeFile(o, maxBytes, what)
+  if (!(bytes instanceof Uint8Array)) return bytes
+  const product = await kept(o, mediaType, bytes, what)
+  return 'line' in product ? product : { bytes, product }
+}
+
+const doneLine = (o: PathOpening, { bytes, product }: Kept) =>
+  `done Files open ${o.header} media_type=${product.ref.mediaType} bytes=${bytes.byteLength}`
 
 /** Reads the whole file, passes it through the image budget, then hands it to the store. */
-async function openPicture(path: string, header: string, reach: Reach, limits: OpenLimits) {
-  const bytes = await wholeFile(path, header, reach.files, limits.maxBytes, 'file')
+async function openPicture(o: PathOpening): Promise<Opened> {
+  const bytes = await wholeFile(o, o.limits.maxBytes, 'file')
   if (!(bytes instanceof Uint8Array)) return bytes
-  const picture = await open({ bytes, budget: limits.budget })
+  const picture = await open({ bytes, budget: o.limits.budget })
   if (picture.kind !== 'opened')
-    return said(`rejected reason=${PICTURE_REFUSALS[picture.reason]} ${header}`)
+    return said(`rejected reason=${PICTURE_REFUSALS[picture.reason]} ${o.header}`)
   const { mediaType, orientedWidth, orientedHeight } = picture.declaration
   await picture.handle.close()
-  const product = await kept(
-    reach.media,
-    { mediaType, bytes: picture.verifiedBytes },
-    header,
-    'picture',
-  )
+  const product = await kept(o, mediaType, picture.verifiedBytes, 'picture')
   if ('line' in product) return product
   return {
-    line: `done Files open ${header} media_type=${mediaType} width=${orientedWidth} height=${orientedHeight} bytes=${bytes.byteLength}`,
+    line: `done Files open ${o.header} media_type=${mediaType} width=${orientedWidth} height=${orientedHeight} bytes=${bytes.byteLength}`,
     blocks: [productBlock(ID, product)],
   }
 }
 
-async function openRecording(
-  path: string,
-  header: string,
-  reach: Reach,
-  limits: OpenLimits,
-  mediaType: string,
-) {
-  const bytes = await wholeFile(path, header, reach.files, limits.maxBytes, 'recording')
-  if (!(bytes instanceof Uint8Array)) return bytes
-  const product = await kept(reach.media, { mediaType, bytes }, header, 'recording')
-  if ('line' in product) return product
-  return {
-    line: `done Files open ${header} media_type=${product.ref.mediaType} bytes=${bytes.byteLength}`,
-    blocks: [productBlock(ID, product)],
-  }
+async function openRecording(o: PathOpening, mediaType: string): Promise<Opened> {
+  const file = await keptFile(o, mediaType, o.limits.maxBytes, 'recording')
+  return 'line' in file
+    ? file
+    : { line: doneLine(o, file), blocks: [productBlock(ID, file.product)] }
 }
 
 async function openVideo(
-  path: string,
-  header: string,
-  reach: Reach,
-  limits: OpenLimits,
+  o: PathOpening,
   mediaType: string,
   fragment: ToolMediaFragment | null,
-  signal: AbortSignal,
 ): Promise<Opened> {
-  const { reader } = reach
+  const { reader } = o.reach
   if (fragment !== null && reader === undefined) return said(NO_DECODER)
-  const bytes = await wholeFile(path, header, reach.files, limits.videoMaxBytes, 'video')
-  if (!(bytes instanceof Uint8Array)) return bytes
-  const product = await kept(reach.media, { mediaType, bytes }, header, 'video')
-  if ('line' in product) return product
-  const file = productBlock(ID, product, path.slice(path.lastIndexOf('/') + 1))
+  const file = await keptFile(o, mediaType, o.limits.videoMaxBytes, 'video')
+  if ('line' in file) return file
+  const { ref } = file.product
+  const block = productBlock(ID, file.product, o.path.slice(o.path.lastIndexOf('/') + 1))
   if (reader === undefined)
     return {
-      line: `done Files open ${header} media_type=${product.ref.mediaType} bytes=${bytes.byteLength}; this server reads no video, so its length and size are not known`,
-      blocks: [file],
+      line: `${doneLine(o, file)}; this server reads no video, so its length and size are not known`,
+      blocks: [block],
     }
   return fragment === null
-    ? fromReader(await reader.describe({ ref: product.ref }, signal), [file])
-    : fromReader(await reader.read({ ref: product.ref, fragment }, signal))
+    ? fromReader(await reader.describe({ ref }, o.signal), [block])
+    : fromReader(await reader.read({ ref, fragment }, o.signal))
 }
 
 export async function openPath(
-  path: string,
-  header: string,
-  reach: Reach,
-  limits: OpenLimits,
+  o: PathOpening,
   fragment: ToolMediaFragment | null,
-  signal: AbortSignal,
 ): Promise<Opened> {
-  const typed = kindOfPath(path)
-  if (typed === undefined) return said(`rejected reason=not-media ${header} ${TAKES}`)
-  if (typed.kind === 'video')
-    return openVideo(path, header, reach, limits, typed.mediaType, fragment, signal)
-  if (fragment !== null) return said(`rejected reason=invalid ${header} ${ONLY_VIDEO}`)
-  return typed.kind === 'picture'
-    ? openPicture(path, header, reach, limits)
-    : openRecording(path, header, reach, limits, typed.mediaType)
+  const typed = kindOfPath(o.path)
+  if (typed === undefined) return said(`rejected reason=not-media ${o.header} ${TAKES}`)
+  if (typed.kind === 'video') return openVideo(o, typed.mediaType, fragment)
+  if (fragment !== null) return said(`rejected reason=invalid ${o.header} ${ONLY_VIDEO}`)
+  return typed.kind === 'picture' ? openPicture(o) : openRecording(o, typed.mediaType)
 }
 
 /** Another tenant's medium, one that is not there and one being deleted all answer the same. */

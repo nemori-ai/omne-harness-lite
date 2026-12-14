@@ -184,13 +184,10 @@ async function openFile(
     )
   const { path, fragment } = request
   const { value, note } = await placed(environment, async (files, directory) => {
+    const reach = { files, media, reader }
     const done = await openPath(
-      path,
-      headerOf(path, directory),
-      { files, media, reader },
-      limits,
+      { path, header: headerOf(path, directory), reach, limits, signal },
       fragment,
-      signal,
     )
     if (done.line === null) return done
     const said = { command: 'open', args, scope: environment.scope, directory }
