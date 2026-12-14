@@ -10,20 +10,31 @@ import type {
   SecretLife,
   SecretScope,
   SecretTarget,
-  SecretText,
 } from '@omne-harness/settings'
 import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-instant'
+import type { SecretProtection } from './master-key.ts'
+
+declare const STORED_SECRET: unique symbol
+
+/** What the file holds for one binding: the secret itself in an unprotected vault, its sealed text in a protected one. */
+export type StoredSecret = string & { readonly [STORED_SECRET]: true }
 
 export type SecretRecord = Readonly<{
   key: SecretBindingKey
-  secret: SecretText
+  secret: StoredSecret
   life: SecretLife
   configuredAt: Instant | null
 }>
 
-export type SecretState = Readonly<{ bindings: readonly SecretRecord[] }>
+export type SecretState = Readonly<{
+  vaultId: string
+  protection: SecretProtection
+  bindings: readonly SecretRecord[]
+}>
 
-export const FILE_VERSION = 2
+export const FILE_VERSION = 3
+export const VAULT_ID_BYTES = 16
+const VAULT_ID = /^[A-Za-z0-9_-]{22}$/
 
 type StoredScope =
   | Readonly<{ layer: 'official' }>
@@ -40,6 +51,8 @@ type StoredBinding = Readonly<{
 
 export type StoredVault = Readonly<{
   version: typeof FILE_VERSION
+  vaultId: string
+  protection: SecretProtection
   bindings: readonly StoredBinding[]
 }>
 
@@ -59,12 +72,12 @@ function life(value: unknown): SecretLife | undefined {
   return value === 'active' || value === 'revoked' || value === 'unreadable' ? value : undefined
 }
 
-function storedSecretText(raw: string): SecretText | undefined {
-  return raw === '' ? undefined : (raw as SecretText)
+function protection(value: unknown): SecretProtection | undefined {
+  return value === 'os-keychain' || value === 'none' ? value : undefined
 }
 
-function secret(value: unknown): SecretText | undefined {
-  return typeof value === 'string' ? storedSecretText(value) : undefined
+function secret(value: unknown): StoredSecret | undefined {
+  return typeof value === 'string' && value !== '' ? (value as StoredSecret) : undefined
 }
 
 function time(value: unknown): Instant | null | undefined {
@@ -99,7 +112,7 @@ function targetOf(row: unknown): SecretTarget | undefined {
   return { owner, key }
 }
 
-function loadV2Binding(row: unknown): SecretRecord | undefined {
+function loadBinding(row: unknown): SecretRecord | undefined {
   const scope = scopeOf(fieldOf(row, 'scope'))
   const target = targetOf(fieldOf(row, 'target'))
   const purpose = text(fieldOf(row, 'purpose'))
@@ -111,31 +124,26 @@ function loadV2Binding(row: unknown): SecretRecord | undefined {
   return { key: { scope, target, purpose }, secret: value, life: state, configuredAt }
 }
 
-function loadV2(raw: unknown): SecretState | undefined {
-  const rows = fieldOf(raw, 'bindings')
-  if (!Array.isArray(rows)) return undefined
-  return collect([], rows, loadV2Binding)
-}
-
-function collect(
-  bindings: SecretRecord[],
-  rows: readonly unknown[],
-  load: (row: unknown) => SecretRecord | undefined,
-): SecretState | undefined {
+function loadBindings(rows: readonly unknown[]): readonly SecretRecord[] | undefined {
+  const bindings: SecretRecord[] = []
   for (const row of rows) {
-    const parsed = load(row)
+    const parsed = loadBinding(row)
     if (!parsed) return undefined
     if (bindings.some(item => sameKey(item.key, parsed.key))) return undefined
     bindings.push(parsed)
   }
-  return { bindings }
+  return bindings
 }
 
 export function loadState(raw: unknown): SecretState | undefined {
-  if (!isRecord(raw)) return undefined
-  const version = fieldOf(raw, 'version')
-  if (version === FILE_VERSION) return loadV2(raw)
-  return undefined
+  if (fieldOf(raw, 'version') !== FILE_VERSION) return undefined
+  const vaultId = text(fieldOf(raw, 'vaultId'))
+  const guard = protection(fieldOf(raw, 'protection'))
+  const rows = fieldOf(raw, 'bindings')
+  if (vaultId === undefined || !VAULT_ID.test(vaultId) || !guard || !Array.isArray(rows))
+    return undefined
+  const bindings = loadBindings(rows)
+  return bindings && { vaultId, protection: guard, bindings }
 }
 
 function storeScope(scope: SecretScope): StoredScope {
@@ -153,6 +161,8 @@ function storeScope(scope: SecretScope): StoredScope {
 export function storeState(state: SecretState): StoredVault {
   return {
     version: FILE_VERSION,
+    vaultId: state.vaultId,
+    protection: state.protection,
     bindings: state.bindings.map(item => ({
       scope: storeScope(item.key.scope),
       target: { owner: item.key.target.owner, key: item.key.target.key },
@@ -162,6 +172,15 @@ export function storeState(state: SecretState): StoredVault {
       ...(item.configuredAt === null ? {} : { configuredAt: encodeInstant(item.configuredAt) }),
     })),
   }
+}
+
+/** The one place a sealed secret belongs to: this vault and this binding. Two places never give the same text. */
+export function bindingContext(vaultId: string, key: SecretBindingKey): string {
+  const scope =
+    key.scope.layer === 'official'
+      ? ['official']
+      : ['tenant', key.scope.tenant.organization.text, key.scope.tenant.account.text]
+  return JSON.stringify([vaultId, scope, key.target.owner, key.target.key, key.purpose])
 }
 
 export function sameScope(left: SecretScope, right: SecretScope): boolean {

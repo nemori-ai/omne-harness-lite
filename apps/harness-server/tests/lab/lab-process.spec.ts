@@ -6,10 +6,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { freePort, killTree, serverBin, testDistribution } from '../r9/support.ts'
+import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const DAY = 86_400_000
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'lab-process-')))
+prepareKeychain(root)
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 type Outcome = { code: number | null; stdout: string; stderr: string }

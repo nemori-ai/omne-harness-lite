@@ -67,6 +67,8 @@
 - `ResultPage` · `results.d.ts`
 - `SearchArguments` · `tools-protocol.d.ts`
 - `SearchPage` · `tools-protocol.d.ts`
+- `SecretReference` · `secret-reference.d.ts`
+- `SecretReferenceParts` · `secret-reference.d.ts`
 - `SourceLayer` · `definitions.d.ts`
 - `ToolActionGate` · `gates.d.ts`
 - `ToolActionResolution` · `forwarding.d.ts`
@@ -209,10 +211,12 @@
 - `pinnedFiles` · `call-directory.d.ts`
 - `programToolsOf` · `program.d.ts`
 - `projectResidentReferences` · `resident-key.d.ts`
+- `readSecretReference` · `secret-reference.d.ts`
 - `readToolOperationRef` · `reference.d.ts`
 - `residentToolFacts` · `resident-key.d.ts`
 - `resolveToolInvocationRef` · `reference.d.ts`
 - `resolveToolOperationRef` · `reference.d.ts`
+- `secretReference` · `secret-reference.d.ts`
 - `selectCommandText` · `command-call.d.ts`
 - `toolAssetBody` · `asset-body.d.ts`
 - `toolBodyContract` · `contract.d.ts`
@@ -2756,6 +2760,7 @@ export type { ToolActionResolution, ToolActionTarget, ToolCallAction, ToolForwar
 export type { SearchArguments, SearchPage, InspectArguments, ToolUsageView, ToolFixedReadArguments, ToolsReadArguments, } from './tools-protocol.ts';
 export { declaredReturn } from './return-description.ts';
 export { unmetConditions } from './conditions.ts';
+export { readSecretReference, secretReference, type SecretReference, type SecretReferenceParts, } from './secret-reference.ts';
 ```
 
 ## 声明文件 `json-tree.d.ts`
@@ -4889,6 +4894,22 @@ export declare function scriptParametersSchema(parameters: ScriptParameters): Pl
 export declare const scriptToolLayout: PackageLayout;
 export declare function scriptConstructionOf(body: JsonValue): Read<ScriptConstruction> | undefined;
 export declare const scriptToolAuthoring: string;
+export {};
+```
+
+## 声明文件 `secret-reference.d.ts`
+
+```ts
+declare const secretReferenceBrand: unique symbol;
+export type SecretReference = string & {
+    readonly [secretReferenceBrand]: true;
+};
+export type SecretReferenceParts = Readonly<{
+    keeper: string;
+    body: string;
+}>;
+export declare function secretReference({ keeper, body }: SecretReferenceParts): SecretReference;
+export declare function readSecretReference(text: string): SecretReferenceParts | undefined;
 export {};
 ```
 

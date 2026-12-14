@@ -15,8 +15,8 @@ import type { CardsDriver } from '../model/cards-driver.ts'
 import {
   EMPTY_DRAFT,
   busy,
-  replyOf,
   sheetOf,
+  toldOf,
   type Draft,
   type Entry,
   type Sheet,
@@ -69,7 +69,7 @@ function dotOf(card: Shown): Readonly<{ mark: DotMark; word: string }> {
   if (submit.kind === 'submitting') return { mark: 'filled', word: '正在提交' }
   if (submit.kind === 'unknown') return { mark: 'quiet', word: STATE_LABELS.unknown }
   if (submit.kind === 'refused') return { mark: 'failed', word: '没有记上' }
-  return replyOf(card.draft) === null
+  return toldOf(card.entry.item, card.draft) === null
     ? { mark: 'waiting', word: '还没答' }
     : { mark: 'filled', word: '答好了，还没提交' }
 }
@@ -358,14 +358,11 @@ export function CardArea({ driver, state, group }: Props): JSX.Element | null {
           entry: only,
           draft,
           pick: option => {
-            driver.draft(only.key, {
-              choice: { kind: 'option', optionId: option.id },
-              text: draft.text,
-            })
+            driver.draft(only.key, { ...draft, choice: { kind: 'option', optionId: option.id } })
             driver.submitGroup(group)
           },
           cancel: () => {
-            driver.draft(only.key, { choice: { kind: 'none' }, text: draft.text })
+            driver.draft(only.key, { ...draft, choice: { kind: 'none' } })
             setCancels(count => count + 1)
           },
         }

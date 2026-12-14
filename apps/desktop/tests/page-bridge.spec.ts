@@ -91,10 +91,10 @@ describe('页面的桥对着真的宿主', () => {
     ).toEqual([])
     expect(
       missingAtForwarding(
-        [sessionProtocol, { name: 'human-intervention', major: 1 }],
+        [sessionProtocol, { name: 'human-intervention', major: 2 }],
         bridge.forwardingProtocols(),
       ),
-    ).toEqual([{ name: 'human-intervention', major: 1 }])
+    ).toEqual([{ name: 'human-intervention', major: 2 }])
   })
 
   it('登录、调用、观察与登录状态都经桥走通，登录证明不进页面', async () => {

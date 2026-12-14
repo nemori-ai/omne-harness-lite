@@ -13,6 +13,8 @@ import type { ClientOf } from '@omne-harness/sdk/core'
  * them, says the question was already decided elsewhere when it is submitted, and lists the release card after.
  * `?decision=release` lists the release card alone (R7b): one section with two short one-time options answers with
  * them as buttons, each with the glyph of the role its asker gave it, and the kind line ends with when it was asked.
+ * `?decision=form` lists a form card alone (R7c): its fields, where its secret values go and its marks. Its client
+ * never says what came of a submit, so the paper stays in 结果不明 with the secret values gone from it.
  */
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -100,10 +102,75 @@ const RELEASE: HumanInterventionCardItem = {
   askedAt: ASKED_AT,
 }
 
+const field = (name: string, label: string, kind: 'text' | 'number' | 'boolean', extra = {}) => ({
+  name,
+  label,
+  description: '',
+  kind,
+  values: [],
+  required: false,
+  secret: false,
+  ...extra,
+})
+
+const FORM: HumanInterventionCardItem = {
+  card: {
+    kind: 'pending',
+    ref: ref('form'),
+    revision: '1',
+    question: {
+      kind: 'form',
+      cardId: 'form',
+      title: '登录纸品店，订搬家用的纸箱',
+      description: '下单要用你在纸品店的账号。',
+      declineConsequence: '不填的话这一轮不下单，先把清单留着。',
+      fields: [
+        field('account', '账号', 'text', { required: true }),
+        field('password', '密码', 'text', {
+          required: true,
+          secret: true,
+          description: '只填进纸品店的登录页。',
+        }),
+        {
+          ...field('size', '纸箱大小', 'text'),
+          kind: 'choice',
+          values: [
+            { id: 'v1', label: '小号' },
+            { id: 'v2', label: '中号' },
+            { id: 'v3', label: '大号' },
+          ],
+        },
+        {
+          ...field('extras', '一起买', 'text'),
+          kind: 'choices',
+          values: [
+            { id: 'v1', label: '胶带' },
+            { id: 'v2', label: '气泡膜' },
+            { id: 'v3', label: '记号笔' },
+          ],
+        },
+        field('count', '数量', 'number'),
+        field('invoice', '要发票', 'boolean'),
+      ],
+      destination: { kind: 'browser-origin', origin: 'https://paper.example.com' },
+      remember: true,
+      options: [{ id: 'later', label: '这次先不买', description: '清单留着，以后再说。' }],
+    },
+  },
+  origin: { kind: 'tool', sessionRef: SESSION, toolCallRef: 'call-form' },
+  displayContext: 'Ask',
+  askedAt: ASKED_AT,
+}
+
 type Client = ClientOf<HumanInterventionProtocol>
 
-function specimenClient(alone: boolean): Client {
-  let pending: HumanInterventionCardItem[] = alone ? [RELEASE] : [QUESTION, RELEASE]
+const PAPERS: Readonly<Record<string, readonly HumanInterventionCardItem[]>> = {
+  release: [RELEASE],
+  form: [FORM],
+}
+
+function specimenClient(which: string): Client {
+  let pending = [...(PAPERS[which] ?? [QUESTION, RELEASE])]
   const wakers = new Set<() => void>()
   const changed = () => {
     for (const wake of wakers) wake()
@@ -136,6 +203,8 @@ function specimenClient(alone: boolean): Client {
       }
     },
     'query-submit-reply': async () => ({ outcome: 'unknown' }),
+    'submit-form': async () => ({ outcome: 'unknown' }),
+    'query-submit-form': async () => ({ outcome: 'unknown' }),
     observe: {
       'observe-cards': (_open: unknown, options: { signal: AbortSignal }) =>
         (async function* frames() {
@@ -157,7 +226,7 @@ export function DecisionSpecimen() {
   const hub = useMemo(
     () =>
       new CardsHub({
-        client: specimenClient(new URLSearchParams(location.search).get('decision') === 'release'),
+        client: specimenClient(new URLSearchParams(location.search).get('decision') ?? ''),
       }),
     [],
   )

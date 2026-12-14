@@ -32,9 +32,11 @@ import {
 } from '../r9/support.ts'
 import { protocolTransport, savedCredentials, tenantOf } from '../support/protocol-clients.ts'
 import { doorTo } from '../support/worker-door.ts'
+import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
 const root = realpathSync(mkdtempSync(join('/tmp', 'lab-daemon-')))
+prepareKeychain(root)
 const started: ChildProcess[] = []
 afterAll(() => {
   for (const child of started) killTree(child)

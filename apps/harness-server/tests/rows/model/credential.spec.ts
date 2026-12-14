@@ -6,7 +6,7 @@ import { decodeProviderName } from '@omne-harness/model-contract'
 import { MODEL_SEND } from '@omne-harness/model-contract/provider'
 import { ModelCredentialService } from '@omne-harness/model-cordis-contract/cordis'
 import { parseSecretText, type SecretBindingKey, type SecretScope } from '@omne-harness/settings'
-import { createSecretVault } from '@omne-harness/settings-local/secrets'
+import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
 import { providerCredentialKey, releaseProvider } from '../../../src/assets/model-providers.ts'
 import { rowDeclarationOf } from '../../../src/row.ts'
 import { modelCredentialRow } from '../../../src/rows/model-credential/index.ts'
@@ -46,6 +46,7 @@ function vaultWith(input: Readonly<{ tenant: boolean }>): string {
     return parsed.value
   }
   const created = createSecretVault({
+    keys: UNPROTECTED,
     path,
     seed: [
       { key: apiKey({ layer: 'official' }), secret: secret(OFFICIAL), configuredAt: null },
@@ -67,7 +68,7 @@ function vaultWith(input: Readonly<{ tenant: boolean }>): string {
 
 const rowsOver = (path: string) => [
   { id: 'model-credential', plugin: 'modelCredentialRow' },
-  { id: 'secret-custody', plugin: 'secretCustodyRow', config: { path } },
+  { id: 'secret-custody', plugin: 'secretCustodyRow', config: { path, keys: 'none' } },
 ]
 
 function answer(service: ModelCredentialService, official: boolean) {

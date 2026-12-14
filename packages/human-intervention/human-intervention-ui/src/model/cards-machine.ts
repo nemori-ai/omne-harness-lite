@@ -3,11 +3,24 @@ import type {
   HumanInterventionProtocol,
 } from '@omne-harness/human-intervention-protocol'
 import type { BodyOf, ClientOf, ObservationEnd } from '@omne-harness/sdk/core'
+import {
+  EMPTY_FORM,
+  filledOf,
+  keptOf,
+  withoutSecrets,
+  type FormDraft,
+  type FormFilled,
+  type FormKept,
+} from './form-draft.ts'
 
 type Client = ClientOf<HumanInterventionProtocol>
 type Answer<K extends Exclude<keyof Client, 'observe'>> = Awaited<ReturnType<Client[K]>>
 export type ListAnswer = Answer<'list-cards'>
-export type ReplyAnswer = Answer<'submit-reply'> | Answer<'query-submit-reply'>
+export type ReplyAnswer =
+  | Answer<'submit-reply'>
+  | Answer<'query-submit-reply'>
+  | Answer<'submit-form'>
+  | Answer<'query-submit-form'>
 export type CardAnswer = Answer<'read-card'>
 export type Reply = BodyOf<HumanInterventionProtocol['operations']['submit-reply']>['reply']
 export type CardRef = HumanInterventionCardItem['card']['ref']
@@ -27,12 +40,14 @@ export type Live =
   | Readonly<{ kind: 'retrying'; generation: number; attempt: number }>
   | Readonly<{ kind: 'denied' }>
 
-export type Sent = Readonly<{
-  card: CardRef
-  expectedRevision: string
-  reply: Reply
-  replyId: string
-}>
+type Addressed = Readonly<{ card: CardRef; expectedRevision: string; replyId: string }>
+export type Outgoing =
+  | (Addressed & Readonly<{ reply: Reply }>)
+  | (Addressed & Readonly<{ form: FormFilled }>)
+/** What stays of an outgoing answer while its result is awaited or unknown: a form without its secret values. */
+export type Sent =
+  | (Addressed & Readonly<{ reply: Reply }>)
+  | (Addressed & Readonly<{ form: FormKept }>)
 
 export type Submit =
   | Readonly<{ kind: 'none' }>
@@ -47,14 +62,16 @@ export type Choice =
   | Readonly<{ kind: 'option'; optionId: string }>
   | Readonly<{ kind: 'words' }>
   | Readonly<{ kind: 'decline' }>
+  | Readonly<{ kind: 'form' }>
 
-export type Draft = Readonly<{ choice: Choice; text: string }>
+export type Draft = Readonly<{ choice: Choice; text: string; form?: FormDraft }>
 
 export type Planned = Readonly<{ key: string; replyId: string }>
 
-export type Queued = Readonly<{ key: string; sent: Sent }>
+export type Queued = Readonly<{ key: string; sent: Outgoing }>
 
-export type Batch = Readonly<{ queue: readonly Queued[] }>
+/** One paper being sent card by card: the card whose answer is awaited, and those still to go with what they send. */
+export type Batch = Readonly<{ sending: string; queue: readonly Queued[] }>
 
 export type Closed = Readonly<{
   key: string
@@ -110,7 +127,7 @@ export type Event =
 
 export type Effect =
   | Readonly<{ kind: 'list'; token: number; cursor: string | null }>
-  | Readonly<{ kind: 'submit'; key: string; sent: Sent }>
+  | Readonly<{ kind: 'submit'; key: string; sent: Outgoing }>
   | Readonly<{ kind: 'query'; key: string; sent: Sent }>
   | Readonly<{ kind: 'read-card'; key: string; card: CardRef }>
   | Readonly<{ kind: 'observe'; generation: number }>
@@ -143,8 +160,20 @@ export function replyOf(draft: Draft | undefined): Reply | null {
   if (draft === undefined) return null
   if (draft.choice.kind === 'option') return { kind: 'selection', optionId: draft.choice.optionId }
   if (draft.choice.kind === 'decline') return { kind: 'decline' }
-  if (draft.choice.kind === 'none' || draft.text.trim() === '') return null
+  if (draft.choice.kind !== 'words' || draft.text.trim() === '') return null
   return { kind: 'text', text: draft.text }
+}
+
+type Told = Readonly<{ reply: Reply }> | Readonly<{ form: FormFilled }>
+
+export function toldOf(item: HumanInterventionCardItem, draft: Draft | undefined): Told | null {
+  const question = item.card.question
+  if (draft?.choice.kind === 'form') {
+    const form = question.kind === 'form' ? filledOf(question, draft.form ?? EMPTY_FORM) : null
+    return form === null ? null : { form }
+  }
+  const reply = replyOf(draft)
+  return reply === null ? null : { reply }
 }
 
 export const busy = (submit: Submit): boolean =>
@@ -160,21 +189,23 @@ export type Sheet = Readonly<{
   ready: boolean
 }>
 
-type Sendable = Readonly<{ entry: Entry; reply: Reply | null }>
+type Sendable = Readonly<{ entry: Entry; told: Told | null }>
 
 function sendableOf(state: State, group: string): readonly Sendable[] {
   return state.entries
     .filter(entry => groupOf(entry.item) === group && !busy(entry.submit))
-    .map(entry => ({ entry, reply: replyOf(state.drafts[entry.key]) }))
+    .map(entry => ({ entry, told: toldOf(entry.item, state.drafts[entry.key]) }))
 }
 
 const leavable = (entry: Entry): boolean => entry.item.card.question.kind === 'release'
 
-const answeredOf = (state: State, group: string): readonly Sendable[] =>
-  sendableOf(state, group).filter(item => item.reply !== null)
+type Answered = Readonly<{ entry: Entry; told: Told }>
+
+const answeredOf = (state: State, group: string): readonly Answered[] =>
+  sendableOf(state, group).flatMap(({ entry, told }) => (told === null ? [] : [{ entry, told }]))
 
 export function sheetOf(state: State, group: string): Sheet {
-  const unanswered = sendableOf(state, group).filter(item => item.reply === null)
+  const unanswered = sendableOf(state, group).filter(item => item.told === null)
   const keysOf = (items: readonly Sendable[]) => items.map(item => item.entry.key)
   const missing = keysOf(unanswered.filter(item => !leavable(item.entry)))
   const running = state.batches[group] !== undefined
@@ -220,6 +251,14 @@ const SUBMIT_SENTENCES: Readonly<Record<Refusal, string>> = {
   'protocol-rejected': '服务端不认这个请求的格式，这一题没有记上。',
   unavailable: '没有发出去，这一题没有记上。',
   uncertain: '没有收到可信的答复。',
+}
+
+const FORM_INVALID: Readonly<Record<string, string>> = {
+  'missing-required': '有必填的字段没有填，这张表没有记上。',
+  'wrong-kind': '有字段填的不是它要的那一种值，这张表没有记上。',
+  'unknown-field': '这张表的字段在别处变了，没有记上。看一眼再提交。',
+  'secret-removed': '出卡方要求加密的字段不能改成不加密，这张表没有记上。',
+  'remember-not-offered': '这张表没有给「记住」，没有记上。',
 }
 
 const INVALIDATED: Readonly<Record<string, string>> = {
@@ -272,7 +311,10 @@ const queued = (state: State, key: string): boolean =>
   Object.values(state.batches).some(batch => batch.queue.some(item => item.key === key))
 
 const filledIn = (draft: Draft | undefined): draft is Draft =>
-  draft !== undefined && (replyOf(draft) !== null || draft.text.trim() !== '')
+  draft !== undefined &&
+  (replyOf(draft) !== null ||
+    draft.text.trim() !== '' ||
+    Object.keys(draft.form?.values ?? {}).length > 0)
 
 function merge(state: State, items: readonly HumanInterventionCardItem[], partial: boolean): Step {
   const known = new Map(state.entries.map(entry => [entry.key, entry]))
@@ -296,7 +338,7 @@ function merge(state: State, items: readonly HumanInterventionCardItem[], partia
     ...closing.map(({ key, item }) => ({
       key,
       item,
-      draft: state.drafts[key] ?? EMPTY_DRAFT,
+      draft: keptDraft(item, state.drafts[key] ?? EMPTY_DRAFT),
       notice: CLOSED_ELSEWHERE,
     })),
   ]
@@ -372,14 +414,33 @@ function withoutBatch(state: State, group: string): State {
   return { ...state, batches: rest, recorded }
 }
 
+const keptSent = (sent: Outgoing): Sent =>
+  'form' in sent ? { ...sent, form: keptOf(sent.form) } : sent
+
+/** A draft once its card is sent or can no longer be sent: a form without its secret values. */
+function keptDraft(item: HumanInterventionCardItem, draft: Draft): Draft {
+  const question = item.card.question
+  return question.kind === 'form' && draft.form !== undefined
+    ? { ...draft, form: withoutSecrets(question, draft.form) }
+    : draft
+}
+
+function withoutSecretDrafts(state: State, keys: ReadonlySet<string>): State['drafts'] {
+  const cleared = state.entries.flatMap(({ key, item }) => {
+    const draft = state.drafts[key]
+    return keys.has(key) && draft !== undefined ? [[key, keptDraft(item, draft)] as const] : []
+  })
+  return { ...state.drafts, ...Object.fromEntries(cleared) }
+}
+
 function proceed(state: State, group: string, queue: readonly Queued[]): Step {
-  const [head] = queue
+  const [head, ...rest] = queue
   if (head === undefined) return same(withoutBatch(state, group))
-  const submit: Submit = { kind: 'submitting', sent: head.sent }
+  const submit: Submit = { kind: 'submitting', sent: keptSent(head.sent) }
   return {
     state: {
       ...state,
-      batches: { ...state.batches, [group]: { queue } },
+      batches: { ...state.batches, [group]: { sending: head.key, queue: rest } },
       entries: state.entries.map(entry => (entry.key === head.key ? { ...entry, submit } : entry)),
     },
     effects: [{ kind: 'submit', key: head.key, sent: head.sent }],
@@ -389,27 +450,28 @@ function proceed(state: State, group: string, queue: readonly Queued[]): Step {
 function submitGroup(state: State, group: string, plan: readonly Planned[]): Step {
   if (!sheetOf(state, group).ready) return same(state)
   const sendable = answeredOf(state, group)
-  const queue = sendable.flatMap(({ entry, reply }, at) => {
+  const queue = sendable.flatMap(({ entry, told }, at) => {
     const planned = plan[at]
-    if (reply === null || planned?.key !== entry.key) return []
-    const sent: Sent = {
+    if (planned?.key !== entry.key) return []
+    const sent: Outgoing = {
       card: entry.item.card.ref,
       expectedRevision: entry.item.card.revision,
-      reply,
       replyId: planned.replyId,
+      ...told,
     }
     return [{ key: entry.key, sent }]
   })
   const distinct = new Set(plan.map(item => item.replyId)).size === plan.length
   const exact = queue.length === sendable.length && plan.length === sendable.length
   if (!exact || !distinct) return same(state)
-  return proceed(state, group, queue)
+  const drafts = withoutSecretDrafts(state, new Set(queue.map(item => item.key)))
+  return proceed({ ...state, drafts }, group, queue)
 }
 
 function advance(step: Step, group: string, key: string): Step {
-  const queue = step.state.batches[group]?.queue
-  if (queue === undefined || queue[0]?.key !== key) return step
-  const next = proceed(step.state, group, queue.slice(1))
+  const batch = step.state.batches[group]
+  if (batch?.sending !== key) return step
+  const next = proceed(step.state, group, batch.queue)
   return { state: next.state, effects: [...step.effects, ...next.effects] }
 }
 
@@ -468,7 +530,12 @@ function outcomeOf(state: State, entry: Entry, flight: InFlight, answer: ReplyAn
     return into({ kind: 'unknown', sent, confirming: true, notice: CONFIRMING }, [
       { kind: 'query', key: entry.key, sent },
     ])
-  const refused = into({ kind: 'refused', notice: refusal(answer.outcome, SUBMIT_SENTENCES) })
+  const said =
+    answer.outcome === 'invalid' && 'reason' in answer.body
+      ? FORM_INVALID[answer.body.reason]
+      : undefined
+  const notice = refusal(answer.outcome, SUBMIT_SENTENCES)
+  const refused = into({ kind: 'refused', notice: { ...notice, text: said ?? notice.text } })
   return answer.outcome === 'conflict' ? readList(refused.state) : refused
 }
 

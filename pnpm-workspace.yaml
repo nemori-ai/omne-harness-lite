@@ -58,6 +58,8 @@ catalog:
   node-screenshots: 0.2.8
   diff: 9.0.0
   node-pty: 1.1.0
+  # 系统凭据保管（macOS 钥匙串）的原生绑定，只由 settings-local 的秘密保管用。平台的预编译包随可选依赖安装，不跑构建脚本。
+  '@napi-rs/keyring': 2.1.2
   '@types/node': 24.13.6
   ajv: 8.20.0
   kysely: 0.29.6

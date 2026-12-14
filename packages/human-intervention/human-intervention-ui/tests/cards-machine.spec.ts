@@ -19,7 +19,7 @@ import {
   type ReplyAnswer,
   type State,
 } from '../src/model/cards-machine.ts'
-import { extensionItem, page, questionItem, releaseItem } from './fixtures/cards.ts'
+import { extensionItem, formItem, page, questionItem, releaseItem } from './fixtures/cards.ts'
 
 const run = (state: State, ...events: Event[]) =>
   events.reduce<{ state: State; effects: readonly Effect[] }>(
@@ -945,7 +945,7 @@ describe('一组的作答', () => {
     const texts = (['invalid', 'limited', 'protocol-rejected', 'basis-unavailable'] as const).map(
       outcome =>
         (
-          submitOf(answered(submitted(), { outcome } as ReplyAnswer).state) as {
+          submitOf(answered(submitted(), { outcome, body: {} } as ReplyAnswer).state) as {
             notice: { text: string }
           }
         ).notice.text,
@@ -989,6 +989,25 @@ describe('一组的作答', () => {
     )
   })
 
+  it('G13a 草稿里什么都没留下的卡随卡去掉；写了字没选它、只有空白，各算填了与没填', () => {
+    const blank: Draft = { choice: { kind: 'none' }, text: '' }
+    const spaces: Draft = { choice: { kind: 'none' }, text: '   ' }
+    const words: Draft = { choice: { kind: 'none' }, text: '写了一半' }
+    const state = run(
+      listed([A, B, C]),
+      { kind: 'draft', key: KA, draft: blank },
+      { kind: 'draft', key: KB, draft: words },
+      { kind: 'draft', key: KC, draft: spaces },
+    ).state
+    const gone = run(
+      state,
+      { kind: 'read-list' },
+      { kind: 'list-answered', token: 2, answer: page([]) },
+    ).state
+    expect(gone.closed.map(closed => [closed.key, closed.draft])).toEqual([[KB, words]])
+    expect(gone.drafts).toEqual({})
+  })
+
   it('G13b 读回这张卡：已决定写「已在别处答了」，已失效按原因翻译，读不到留通用的一句', () => {
     const state = run(
       step(listed([B]), { kind: 'draft', key: KB, draft: PICK_MAIN }).state,
@@ -1028,3 +1047,298 @@ function watchingWith(items: Parameters<typeof page>[0]): State {
   return run(INITIAL, { kind: 'watch' }, { kind: 'list-answered', token: 1, answer: page(items) })
     .state
 }
+
+describe('a form card', () => {
+  const FORM = formItem()
+  const FORM_KEY = keyOf(FORM.card.ref)
+  const SECRET = 'secret-of-the-shop'
+  const account = { kind: 'text', text: 'ada' } as const
+  const password = { kind: 'text', text: SECRET } as const
+  const formDraft = (values: object, extra: object = {}): Draft => ({
+    choice: { kind: 'form' },
+    text: '',
+    form: { values: values as never, secret: [], remember: false, ...extra },
+  })
+  const FILLED = formDraft({ account, password })
+  const KEPT = {
+    card: FORM.card.ref,
+    expectedRevision: '1',
+    replyId: 'r-1',
+    form: {
+      fields: [
+        { name: 'account', value: account },
+        { name: 'password', value: { kind: 'secret' } },
+      ],
+      secretFields: ['password'],
+      remember: false,
+    },
+  }
+  const planned = [{ key: FORM_KEY, replyId: 'r-1' }]
+  const sentOnce = (draft: Draft = FILLED) =>
+    run(
+      listed([FORM]),
+      { kind: 'draft', key: FORM_KEY, draft },
+      { kind: 'submit-group', group: SESSION, planned },
+    )
+  const told = (state: State, answer: ReplyAnswer) =>
+    step(state, { kind: 'reply-answered', key: FORM_KEY, replyId: 'r-1', answer })
+
+  it.each([
+    ['nothing is filled', formDraft({})],
+    ['the required field is empty', formDraft({ password })],
+    [
+      'a number is not a decimal',
+      formDraft({ account, count: { kind: 'number', decimal: 'two' } }),
+    ],
+    ['the fields are filled and another choice is none', { ...FILLED, choice: { kind: 'none' } }],
+  ] as const)(
+    'is not answered while %s: the sheet waits and submit sends nothing',
+    (_name, draft) => {
+      const drafted = step(listed([FORM]), { kind: 'draft', key: FORM_KEY, draft: draft as Draft })
+      expect(sheetOf(drafted.state, SESSION)).toMatchObject({ ready: false, missing: [FORM_KEY] })
+      expect(submittable(drafted.state, SESSION)).toEqual([])
+      const sent = step(drafted.state, { kind: 'submit-group', group: SESSION, planned })
+      expect(sent.effects).toEqual([])
+      expect(sent.state).toBe(drafted.state)
+    },
+  )
+
+  it('sends the values once and keeps none of the secret ones: not in the submit it holds, not in the draft', () => {
+    const { state, effects } = sentOnce()
+    expect(effects.filter(effect => effect.kind === 'submit')).toEqual([
+      {
+        kind: 'submit',
+        key: FORM_KEY,
+        sent: {
+          ...KEPT,
+          form: {
+            ...KEPT.form,
+            fields: [KEPT.form.fields[0], { name: 'password', value: password }],
+          },
+        },
+      },
+    ])
+    expect(submitOf(state, FORM_KEY)).toEqual({ kind: 'submitting', sent: KEPT })
+    expect(state.drafts[FORM_KEY]).toEqual(formDraft({ account }))
+    expect(JSON.stringify(state)).not.toContain(SECRET)
+  })
+
+  it('a form typed but never sent, whose card is gone from the list, closes without its secret values: the card can no longer take them', () => {
+    const typed = step(listed([FORM]), { kind: 'draft', key: FORM_KEY, draft: FILLED }).state
+    const gone = run(
+      typed,
+      { kind: 'read-list' },
+      { kind: 'list-answered', token: 2, answer: page([]) },
+    ).state
+    expect(gone.closed.map(closed => [closed.key, closed.draft])).toEqual([
+      [FORM_KEY, formDraft({ account })],
+    ])
+    expect(JSON.stringify(gone)).not.toContain(SECRET)
+  })
+
+  it('a form begun and then left for no choice still counts as filled in: its card closes as a section, without its secret values', () => {
+    const begun: Draft = { ...FILLED, choice: { kind: 'none' } }
+    const gone = run(
+      step(listed([FORM]), { kind: 'draft', key: FORM_KEY, draft: begun }).state,
+      { kind: 'read-list' },
+      { kind: 'list-answered', token: 2, answer: page([]) },
+    ).state
+    expect(gone.closed.map(closed => [closed.key, closed.draft])).toEqual([
+      [FORM_KEY, { ...formDraft({ account }), choice: { kind: 'none' } }],
+    ])
+  })
+
+  it('answered by one of its other ways out, its fields never touched, a form card goes out as that reply', () => {
+    const guest: Draft = { choice: { kind: 'option', optionId: 'guest' }, text: '' }
+    const { state, effects } = sentOnce(guest)
+    expect(effects.filter(effect => effect.kind === 'submit')).toEqual([
+      {
+        kind: 'submit',
+        key: FORM_KEY,
+        sent: {
+          card: FORM.card.ref,
+          expectedRevision: '1',
+          replyId: 'r-1',
+          reply: { kind: 'selection', optionId: 'guest' },
+        },
+      },
+    ])
+    expect(state.drafts[FORM_KEY]).toEqual(guest)
+  })
+
+  it('sending one paper leaves the secret values typed on another paper where they are', () => {
+    const base = questionItem('card-9')
+    const elsewhere = { ...base, origin: { ...base.origin, sessionRef: 'ses_fedcba9876543210' } }
+    const key = keyOf(elsewhere.card.ref)
+    const typed = run(
+      listed([FORM, elsewhere]),
+      { kind: 'draft', key: FORM_KEY, draft: FILLED },
+      { kind: 'draft', key, draft: PICK_MAIN },
+      {
+        kind: 'submit-group',
+        group: 'ses_fedcba9876543210',
+        planned: [{ key, replyId: 'r-9' }],
+      },
+    )
+    expect(typed.effects.filter(effect => effect.kind === 'submit')).toHaveLength(1)
+    expect(typed.state.drafts[FORM_KEY]).toEqual(FILLED)
+  })
+
+  it('a field the person marks secret is sent with its value and kept as a mark, in card order with the one the card marks', () => {
+    const { state, effects } = sentOnce(
+      formDraft({ account, password }, { secret: ['account'], remember: true }),
+    )
+    const [submit] = effects.filter(effect => effect.kind === 'submit')
+    expect(submit).toMatchObject({
+      sent: { form: { secretFields: ['account', 'password'], remember: true } },
+    })
+    expect(submitOf(state, FORM_KEY)).toMatchObject({
+      sent: {
+        form: {
+          fields: [
+            { name: 'account', value: { kind: 'secret' } },
+            { name: 'password', value: { kind: 'secret' } },
+          ],
+        },
+      },
+    })
+    expect(state.drafts[FORM_KEY]).toEqual(formDraft({}, { secret: ['account'], remember: true }))
+  })
+
+  it('a result that is not known is asked about with what is kept, never with the values', () => {
+    const unknown = told(sentOnce().state, { outcome: 'unknown' })
+    expect(unknown.effects).toEqual([{ kind: 'query', key: FORM_KEY, sent: KEPT }])
+    expect(submitOf(unknown.state, FORM_KEY)).toEqual({
+      kind: 'unknown',
+      sent: KEPT,
+      confirming: true,
+      notice: CONFIRMING,
+    })
+    const still = told(unknown.state, { outcome: 'unknown' })
+    const again = step(still.state, { kind: 'confirm', key: FORM_KEY })
+    expect(again.effects).toEqual([{ kind: 'query', key: FORM_KEY, sent: KEPT }])
+    expect(JSON.stringify([unknown, still, again])).not.toContain(SECRET)
+  })
+
+  it.each([
+    ['missing-required', '有必填的字段没有填，这张表没有记上。'],
+    ['wrong-kind', '有字段填的不是它要的那一种值，这张表没有记上。'],
+    ['unknown-field', '这张表的字段在别处变了，没有记上。看一眼再提交。'],
+    ['secret-removed', '出卡方要求加密的字段不能改成不加密，这张表没有记上。'],
+    ['remember-not-offered', '这张表没有给「记住」，没有记上。'],
+    ['command', '服务端认为这份答复不合这张卡的规定，这一题没有记上。'],
+  ])(
+    'a form refused as invalid for %s says so, and the plain values stay to be sent again',
+    (reason, text) => {
+      const refused = told(sentOnce().state, { outcome: 'invalid', body: { reason } })
+      expect(submitOf(refused.state, FORM_KEY)).toEqual({
+        kind: 'refused',
+        notice: { kind: 'refused', text },
+      })
+      expect(refused.state.drafts[FORM_KEY]).toEqual(formDraft({ account }))
+      expect(submittable(refused.state, SESSION)).toEqual([FORM_KEY])
+    },
+  )
+
+  it('a decided form leaves the paper, and what is recorded of it has no secret value', () => {
+    const other = questionItem('card-9')
+    const otherKey = keyOf(other.card.ref)
+    const both = run(
+      listed([FORM, other]),
+      { kind: 'draft', key: FORM_KEY, draft: FILLED },
+      { kind: 'draft', key: otherKey, draft: PICK_MAIN },
+      {
+        kind: 'submit-group',
+        group: SESSION,
+        planned: [
+          { key: FORM_KEY, replyId: 'r-1' },
+          { key: otherKey, replyId: 'r-2' },
+        ],
+      },
+    )
+    const decided = told(both.state, {
+      outcome: 'succeeded',
+      body: {
+        kind: 'decided',
+        decisionRef: {
+          card: FORM.card.ref,
+          decisionId: 'd-1',
+          submission: { tenantRef: 't', actorRef: 'a', operationId: 'o' },
+        },
+        revision: '2',
+        delivery: 'pending',
+      },
+    })
+    expect(decided.state.entries.map(entry => entry.key)).toEqual([otherKey])
+    expect(decided.state.recorded).toEqual([
+      { key: FORM_KEY, item: FORM, draft: formDraft({ account }) },
+    ])
+    expect(decided.state.drafts[FORM_KEY]).toBeUndefined()
+    expect(JSON.stringify(decided.state)).not.toContain(SECRET)
+  })
+
+  it('a form queued behind another card keeps its values only in the queue, and none once it is sent', () => {
+    const first = questionItem('card-1')
+    const firstKey = keyOf(first.card.ref)
+    const both = run(
+      listed([first, FORM]),
+      { kind: 'draft', key: firstKey, draft: PICK_MAIN },
+      { kind: 'draft', key: FORM_KEY, draft: FILLED },
+      {
+        kind: 'submit-group',
+        group: SESSION,
+        planned: [
+          { key: firstKey, replyId: 'r-0' },
+          { key: FORM_KEY, replyId: 'r-1' },
+        ],
+      },
+    )
+    expect(both.state.drafts[FORM_KEY]).toEqual(formDraft({ account }))
+    const { batches, ...rest } = both.state
+    expect(JSON.stringify(rest)).not.toContain(SECRET)
+    expect(JSON.stringify(batches)).toContain(SECRET)
+    const next = step(both.state, {
+      kind: 'reply-answered',
+      key: firstKey,
+      replyId: 'r-0',
+      answer: { outcome: 'succeeded', body: { kind: 'invalidated', reason: 'cancelled' } },
+    })
+    expect(next.effects.filter(effect => effect.kind === 'submit')).toHaveLength(1)
+    expect(JSON.stringify(next.effects)).toContain(SECRET)
+    expect(JSON.stringify(next.state)).not.toContain(SECRET)
+  })
+
+  it('taking another way out, own words or no answer sends a reply, and the form stays as it was typed', () => {
+    const cases: readonly (readonly [Draft['choice'], string, object])[] = [
+      [{ kind: 'option', optionId: 'guest' }, '', { kind: 'selection', optionId: 'guest' }],
+      [{ kind: 'words' }, '我明天再填', { kind: 'text', text: '我明天再填' }],
+      [{ kind: 'decline' }, '', { kind: 'decline' }],
+    ]
+    for (const [choice, text, reply] of cases) {
+      const { state, effects } = sentOnce({ ...FILLED, choice, text })
+      expect(effects.filter(effect => effect.kind === 'submit')).toEqual([
+        {
+          kind: 'submit',
+          key: FORM_KEY,
+          sent: { card: FORM.card.ref, expectedRevision: '1', replyId: 'r-1', reply },
+        },
+      ])
+      expect(JSON.stringify(state)).not.toContain(SECRET)
+    }
+  })
+
+  it('a form with typed fields that leaves the list is kept as closed, like a card with typed words', () => {
+    const drafted = step(listed([FORM]), {
+      kind: 'draft',
+      key: FORM_KEY,
+      draft: formDraft({ password }),
+    })
+    const gone = run(
+      drafted.state,
+      { kind: 'read-list' },
+      { kind: 'list-answered', token: 2, answer: page([]) },
+    )
+    expect(gone.state.closed.map(closed => closed.key)).toEqual([FORM_KEY])
+    expect(gone.effects).toContainEqual({ kind: 'read-card', key: FORM_KEY, card: FORM.card.ref })
+  })
+})

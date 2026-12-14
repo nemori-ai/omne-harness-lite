@@ -685,7 +685,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       ? ([['session-history-index', { root: locations.historyIndexRoot }]] as const)
       : []),
     ...(rows.has('secret-custody')
-      ? ([['secret-custody', { path: locations.vaultFile }]] as const)
+      ? ([['secret-custody', { path: locations.vaultFile, keys: 'platform' }]] as const)
       : []),
     ['model-tokenizers', LOCAL_TOKENIZERS],
     ['model-profiles', PROFILES],

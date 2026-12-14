@@ -38,6 +38,7 @@ Commands
   omne list-cards                                                                                                         List the cards that wait for a person.
   omne read-card --request <id> --card <id>                                                                               Read one card.
   omne submit-reply --request <id> --card <id> --revision <name>                                                          Reply to a card with an option, a text or a decline.
+  omne submit-form --request <id> --card <id> --revision <name> [--field <name>=<value>]... [--secret <name>]...          Fill in a form card. A secret value is typed at a prompt, not given as an argument.
   omne create-organization --name <name> --governance-model-id <id>                                                       Create an organization.
   omne query-create-organization --target-create-call-id <id> --name <name> --governance-model-id <id>                    Ask what an earlier create-organization call did.
   omne issue-member-invitation --invited-login-identifier <id>                                                            Invite an account to the organization of the acting tenant.

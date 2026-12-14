@@ -6,9 +6,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { freePort, killTree, runOmne, serverBin, testDistribution } from '../r9/support.ts'
+import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'lab-quiet-')))
+prepareKeychain(root)
 const started: ChildProcess[] = []
 afterAll(() => {
   for (const child of started) killTree(child)

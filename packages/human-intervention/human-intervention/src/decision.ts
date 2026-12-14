@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { DecisionQuestionSchema, HitlIdentifierSchema, HitlTextSchema } from './values.ts'
+import {
+  DecisionFormFieldsSchema,
+  DecisionQuestionSchema,
+  FORM_FIELD_LIMIT,
+  HitlIdentifierSchema,
+  HitlTextSchema,
+} from './values.ts'
 
 export const DECISION_CARD_LIMIT = 64
 
@@ -15,6 +21,7 @@ export const DecisionAnswerSchema = z
     answerOf({ kind: z.literal('selection'), optionId: HitlIdentifierSchema }),
     answerOf({ kind: z.literal('text'), text: HitlTextSchema }),
     answerOf({ kind: z.literal('no-answer') }),
+    answerOf({ kind: z.literal('form'), fields: DecisionFormFieldsSchema }),
   ])
   .readonly()
 export const DecisionResponseSchema = z
@@ -49,6 +56,70 @@ const cardDocument = <K extends string>(kind: K) =>
       declineConsequence: textOf(4096),
     },
   }) as const
+const closed = <P extends Readonly<Record<string, unknown>>>(properties: P) =>
+  ({
+    type: 'object',
+    additionalProperties: false,
+    required: Object.keys(properties),
+    properties,
+  }) as const
+const fieldName = { type: 'string', pattern: '^[a-z][a-z0-9_]{0,63}$' } as const
+const formCardDocument = closed({
+  cardId: identifier,
+  kind: { const: 'form' },
+  title: textOf(256),
+  description: textOf(4096),
+  fields: {
+    type: 'array',
+    minItems: 1,
+    maxItems: FORM_FIELD_LIMIT,
+    items: closed({
+      name: fieldName,
+      label: textOf(256),
+      description: { type: 'string', maxLength: 1024 },
+      kind: { enum: ['text', 'number', 'boolean', 'choice', 'choices'] },
+      values: {
+        type: 'array',
+        maxItems: 64,
+        items: closed({ id: identifier, label: textOf(256) }),
+      },
+      required: { type: 'boolean' },
+      secret: { type: 'boolean' },
+    }),
+  },
+  destination: {
+    oneOf: [{ type: 'null' }, closed({ kind: { const: 'browser-origin' }, origin: textOf(2048) })],
+  },
+  remember: { const: false },
+  options: { type: 'array', maxItems: 64, items: optionDocument },
+  declineConsequence: textOf(4096),
+})
+const fieldValue = <K extends string, P extends object>(kind: K, extra: P) =>
+  closed({ kind: { const: kind }, ...extra })
+const formFieldsDocument = {
+  type: 'array',
+  maxItems: FORM_FIELD_LIMIT,
+  items: closed({
+    name: fieldName,
+    value: {
+      oneOf: [
+        fieldValue('text', { text: textOf(8192) }),
+        fieldValue('number', {
+          decimal: {
+            type: 'string',
+            maxLength: 64,
+            pattern: '^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$',
+          },
+        }),
+        fieldValue('boolean', { value: { type: 'boolean' } }),
+        fieldValue('choice', { id: identifier }),
+        fieldValue('choices', { ids: { type: 'array', maxItems: 64, items: identifier } }),
+        fieldValue('secret', { reference: textOf(16_640) }),
+        fieldValue('empty', {}),
+      ],
+    },
+  }),
+} as const
 const answerDocument = <K extends string, P extends object>(kind: K, extra: P) =>
   ({
     type: 'object',
@@ -67,7 +138,7 @@ export const decisionRequestDocument = {
       type: 'array',
       minItems: 1,
       maxItems: DECISION_CARD_LIMIT,
-      items: cardDocument('question'),
+      items: { oneOf: [cardDocument('question'), formCardDocument] },
     },
   },
 } as const
@@ -87,6 +158,7 @@ export const decisionResponseDocument = {
           answerDocument('selection', { optionId: identifier }),
           answerDocument('text', { text: textOf(8192) }),
           answerDocument('no-answer', {}),
+          answerDocument('form', { fields: formFieldsDocument }),
         ],
       },
     },

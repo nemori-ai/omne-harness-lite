@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { decodeProviderName, type ProviderName } from '@omne-harness/model-contract'
 import type { CredentialPort } from '@omne-harness/model-contract/provider'
 import { parseSecretText, type SecretBindingKey, type SecretScope } from '@omne-harness/settings'
-import { createSecretVault } from '@omne-harness/settings-local/secrets'
+import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
 import { serveModelCredential } from '../../src/cordis.ts'
 import { createSecretCredentialPort } from '../../src/index.ts'
 
@@ -30,6 +30,7 @@ export function createTestCredentials<P = unknown>(
   const parsed = parseSecretText(input.secret)
   if (!parsed.ok) throw new Error('invalid test secret')
   const created = createSecretVault({
+    keys: UNPROTECTED,
     path: input.path,
     seed: input.providers.map(provider => ({
       key: testKeyOf(provider)({ layer: 'official' }, CREDENTIAL_ITEM),

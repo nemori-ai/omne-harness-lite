@@ -34,11 +34,34 @@
 | `WriteOk`、`WriteLost`、`WriteFail` | 保管答已写；不答（可能写了，也可能没写）；答没写 |
 | `Lookup`、`ConfirmUnknown` | 结果不知道时，同一次提交按原身份查，查到才去成立决定 |
 | `Commit` | 成立决定：一张卡只有一次，后到的得知已处理 |
-| `work`、`Consume`、`Use`、`UseNeedsDecision` | 卡片所属的工作；它消费决定；工作还在时，保管只按已成立的决定所带的引用交值 |
+| `work`、`Consume`、`Use`、`UseNeedsDecision` | 卡片所属的工作；它消费决定；工作还在时，保管只按已成立的决定所带的引用交值。取值不问决定有没有被消费：消费方是从决定里得到引用的 |
 | `Remember`、`remembered` | 人勾了记住：值另记在租户名下 |
 | `End` | 工作结束：做完、被取消或归档；待答的卡片作废 |
 | `SweepOne`、`Live`、`Sweep` | 没有待答的卡片、也没有还在的工作指到的条目被删除 |
 | `Crash` | 服务端倒下：在途的提交不再知道自己做到哪，两处存储保留原样 |
+
+## 模型与实现
+
+实现在 `packages/human-intervention/human-intervention-local/src/form-secrets.ts`，保管方端口与三个入口的类型在 `packages/human-intervention/human-intervention/src/form-secret.ts`。下表是性质测试 `human-intervention-local/tests/form-secrets.model.spec.ts` 用的对应：每一步之后把两处存储读回成模型的状态，再核性质。
+
+| 模型 | 实现里的一步 |
+| --- | --- |
+| `Submit` | `submitForm` 读到卡片还接得下这次提交（`decideReply` 答可以），开始写值 |
+| `WriteOk`、`WriteLost`、`WriteFail` | 保管方端口 `put` 答已写、不知道、没写 |
+| `Lookup` | `put` 答不知道之后在同一个键上再写一次；或者同一次提交带原操作身份再进一次 `submitForm` |
+| `Commit` | 用同一个操作身份调原有的 `submitReply`；成立，或被告知已处理、已失效 |
+| `Crash` | 提交在写值之后、决定之前或之后停下，调用方只得到未知 |
+| `Use` | `takeFormSecret`：五条都过才调 `take`，键取自卡片的决定 |
+| `End` | 工作的拥有者答已结束；待答的卡片由 `invalidateWait` 作废 |
+| `SweepOne`、`Live` | `sweepFormSecrets` 对保管方 `held` 列出的每个键判一次，不该留的调 `remove` |
+| `Key`、`KeyByOp` | `FormSecretKey`：卡、字段与提交的完整操作身份 |
+| `card`、`chosen` | `getCard` 读到的卡片状态与决定里的提交身份 |
+| `vault` | 保管方名下的键与值 |
+| `work` | 装配给的「卡片所属的工作还在不在」的答案 |
+
+实现比模型多三处，都只让它更保守。实现问不出工作还在不在时不取值、不删值，模型里没有问不出。实现的清扫读不到卡片时留着值。实现的 `End` 分两步：工作先结束，待答的卡片后作废，中间这张卡的值留着。
+
+`Remember` 不归人工介入：人勾了记住，这一项随表单答复交给消费这份值的能力，把值另记到租户名下是那项能力的事。
 
 ## 配置
 
@@ -62,7 +85,7 @@
 
 ## 没有说明的事
 
-- 源码是否精化这个模型。提交的次序与清扫由以本模型为判据的性质测试守，每个提交点各倒下一次。
+- 源码是否精化这个模型。提交的次序与清扫由以本模型为判据的性质测试守：两次提交交错、写入结果不知道、决定前后各倒下一次，都由测试随机抽取。
 - 多个加密字段：各字段各有一个键，提交在全部写好之后才成立，模型只放一个字段。
 - 秘密去处的核对：模型里的 `Use` 不看去处。去处对不上时取用被拒绝，状态不变。
 - 记住的值之后的替换与删除：归秘密保管的管理面，不在这个模型里。

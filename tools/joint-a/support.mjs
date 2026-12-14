@@ -204,7 +204,7 @@ export function operatorLayer(options) {
       {
         kind: 'replace',
         id: 'secret-custody',
-        config: { path: join(options.storageRoot, 'model-vault.json') },
+        config: { path: join(options.storageRoot, 'model-vault.json'), keys: 'none' },
       },
       {
         kind: 'replace',

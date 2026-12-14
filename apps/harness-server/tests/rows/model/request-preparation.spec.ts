@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { parseSecretText, type SecretScope } from '@omne-harness/settings'
-import { createSecretVault } from '@omne-harness/settings-local/secrets'
+import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
 import { providerCredentialKey, releaseProvider } from '../../../src/assets/model-providers.ts'
 import { modelCredentialRow } from '../../../src/rows/model-credential/index.ts'
 import { everyModelOnRow, everyModelSwitchedOnRow } from '../../support/model-preferences.ts'
@@ -99,6 +99,7 @@ function vaultPath(tenant?: 'active' | 'unreadable'): string {
   const path = join(directory, `vault-${vaults}.json`)
   const tenantKey = apiKey({ layer: 'tenant', tenant: TENANT })
   const created = createSecretVault({
+    keys: UNPROTECTED,
     path,
     seed: [
       { key: apiKey({ layer: 'official' }), secret: secret(OFFICIAL_SECRET), configuredAt: null },
@@ -128,7 +129,7 @@ function vaultPath(tenant?: 'active' | 'unreadable'): string {
 function credentialRows(path: string) {
   return [
     { id: 'model-credential', plugin: 'modelCredentialRow', config: {} },
-    { id: 'secret-custody', plugin: 'secretCustodyRow', config: { path } },
+    { id: 'secret-custody', plugin: 'secretCustodyRow', config: { path, keys: 'none' } },
     { id: 'every-model-switched-on', plugin: 'everyModelSwitchedOnRow', config: {} },
   ]
 }

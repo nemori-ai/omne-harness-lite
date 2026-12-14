@@ -81,7 +81,13 @@ vi.mock('node:fs', async importOriginal => {
   }
 })
 
-import { createSecretVault, inspectSecretVault, openSecretVault } from '../../src/secrets/index.ts'
+import {
+  UNPROTECTED,
+  createSecretVault,
+  inspectSecretVault,
+  openSecretVault,
+  type VaultKeys,
+} from '../../src/secrets/index.ts'
 
 const FIRST = 'synth-first-secret'
 const SECOND = 'synth-second-secret'
@@ -117,12 +123,12 @@ function scratch(): { directory: string; path: string } {
   return { directory, path: join(directory, 'vault.json') }
 }
 function created(path: string) {
-  const result = createSecretVault({ path })
+  const result = createSecretVault({ keys: UNPROTECTED, path })
   if (result.kind !== 'open') throw new Error(`vault not created: ${result.kind}`)
   return result.vault
 }
 function valueAt(path: string, of: SecretBindingKey = key()): string | undefined {
-  const opened = openSecretVault({ path })
+  const opened = openSecretVault({ keys: UNPROTECTED, path })
   if (opened.kind !== 'open') return undefined
   const taken = opened.vault.use(of)
   return typeof taken === 'string' ? undefined : taken.value
@@ -211,13 +217,44 @@ describe('a publish that fails before the rename', () => {
     expect(new Map(fdFlags)).toEqual(openBefore)
   })
 
+  it('a protected creation that is not written leaves no master key behind', () => {
+    const { path } = scratch()
+    const held = new Map<string, Uint8Array>()
+    const keys: VaultKeys = {
+      protection: 'os-keychain',
+      store: {
+        read: id => {
+          const found = held.get(id)
+          return found === undefined ? 'absent' : { kind: 'key', key: found }
+        },
+        create: (id, made) => (held.set(id, made), 'created'),
+        remove: id => (held.delete(id) ? 'removed' : 'absent'),
+      },
+    }
+    injectedRename = (from, to) => {
+      if (to === path) throw new Error('injected rename failure')
+      return globalThis.__publishActualFs.renameSync(from, to)
+    }
+    expect(createSecretVault({ keys, path })).toEqual({ kind: 'not-written' })
+    expect(held.size).toBe(0)
+
+    injectedRename = (from, to) => {
+      globalThis.__publishActualFs.renameSync(from, to)
+      throw new Error('injected failure after the rename')
+    }
+    expect(createSecretVault({ keys, path })).toEqual({ kind: 'unconfirmed' })
+    injectedRename = undefined
+    expect(held.size).toBe(1)
+    expect(openSecretVault({ keys, path })).toMatchObject({ kind: 'open' })
+  })
+
   it('a creation whose first snapshot cannot be published is not-written and leaves no file', () => {
     const { path, directory } = scratch()
     injectedRename = (from, to) => {
       if (to === path) throw new Error('injected rename failure')
       return globalThis.__publishActualFs.renameSync(from, to)
     }
-    expect(createSecretVault({ path })).toEqual({ kind: 'not-written' })
+    expect(createSecretVault({ keys: UNPROTECTED, path })).toEqual({ kind: 'not-written' })
     injectedRename = undefined
     expect(readdirSync(directory)).toEqual([])
   })
@@ -250,9 +287,14 @@ describe('a publish whose confirmation fails after the rename', () => {
         if (flags === 'r') throw new Error('injected dir fsync failure')
         return globalThis.__publishActualFs.fsyncSync(fd)
       }
-      expect(createSecretVault({ path })).toEqual({ kind: 'unconfirmed' })
+      expect(createSecretVault({ keys: UNPROTECTED, path })).toEqual({ kind: 'unconfirmed' })
       injectedFsyncSync = undefined
-      expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ version: 2, bindings: [] })
+      expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
+        version: 3,
+        vaultId: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/),
+        protection: 'none',
+        bindings: [],
+      })
     },
   )
 
@@ -295,17 +337,23 @@ describe('leftover temporary files of a crashed publish', () => {
     const { path } = scratch()
     created(path)
     const { own, others } = planted(path)
-    expect(inspectSecretVault({ path })).toEqual({ kind: 'readable' })
+    expect(inspectSecretVault({ keys: UNPROTECTED, path })).toEqual({
+      kind: 'readable',
+      protection: 'none',
+    })
     expect(existsSync(own)).toBe(false)
     for (const other of others) expect(existsSync(other), other).toBe(true)
     const corrupt = scratch().path
     writeFileSync(corrupt, 'nope')
-    expect(inspectSecretVault({ path: corrupt })).toEqual({ kind: 'unavailable', cause: 'corrupt' })
-    expect(inspectSecretVault({ path: scratch().directory })).toEqual({
+    expect(inspectSecretVault({ keys: UNPROTECTED, path: corrupt })).toEqual({
+      kind: 'unavailable',
+      cause: 'corrupt',
+    })
+    expect(inspectSecretVault({ keys: UNPROTECTED, path: scratch().directory })).toEqual({
       kind: 'unavailable',
       cause: 'io',
     })
-    expect(inspectSecretVault({ path: scratch().path })).toEqual({
+    expect(inspectSecretVault({ keys: UNPROTECTED, path: scratch().path })).toEqual({
       kind: 'unavailable',
       cause: 'missing',
     })
@@ -316,7 +364,9 @@ describe('leftover temporary files of a crashed publish', () => {
     created(path)
     const release = lockSync(path, { realpath: false })
     try {
-      expect(inspectSecretVault({ path, lockWaitMs: 50, lockBackoffMs: 10 })).toEqual({
+      expect(
+        inspectSecretVault({ keys: UNPROTECTED, path, lockWaitMs: 50, lockBackoffMs: 10 }),
+      ).toEqual({
         kind: 'unavailable',
         cause: 'locked',
       })
@@ -329,7 +379,7 @@ describe('leftover temporary files of a crashed publish', () => {
     const { path } = scratch()
     created(path)
     const { own } = planted(path)
-    const opened = openSecretVault({ path })
+    const opened = openSecretVault({ keys: UNPROTECTED, path })
     if (opened.kind === 'open') opened.vault.close()
     expect(existsSync(own)).toBe(true)
   })
@@ -341,17 +391,24 @@ describe('the file lock', () => {
     created(path)
     const release = lockSync(path, { realpath: false })
     try {
-      const zero = openSecretVault({ path, lockWaitMs: 0 })
+      const zero = openSecretVault({ keys: UNPROTECTED, path, lockWaitMs: 0 })
       if (zero.kind !== 'open') throw new Error('vault missing')
       let started = performance.now()
       expect(zero.vault.bind(key(), text(FIRST), null)).toBe('not-written')
       expect(performance.now() - started).toBeLessThan(1_000)
-      const longBackoff = openSecretVault({ path, lockWaitMs: 100, lockBackoffMs: 3_000 })
+      const longBackoff = openSecretVault({
+        keys: UNPROTECTED,
+        path,
+        lockWaitMs: 100,
+        lockBackoffMs: 3_000,
+      })
       if (longBackoff.kind !== 'open') throw new Error('vault missing')
       started = performance.now()
       expect(longBackoff.vault.unbind(key())).toBe('not-written')
       expect(performance.now() - started).toBeLessThan(1_000)
-      expect(createSecretVault({ path, lockWaitMs: 0 })).toEqual({ kind: 'locked' })
+      expect(createSecretVault({ keys: UNPROTECTED, path, lockWaitMs: 0 })).toEqual({
+        kind: 'locked',
+      })
     } finally {
       release()
     }
@@ -413,13 +470,13 @@ describe('the file lock', () => {
       [
         '--input-type=module',
         '-e',
-        `import { openSecretVault } from './dist/secrets/index.js'
+        `import { UNPROTECTED, openSecretVault } from './dist/secrets/index.js'
          import { parseSecretText } from '@omne-harness/settings'
          import { accountCodec, organizationCodec, tenant } from '@omne-harness/legal-identity'
          const account = accountCodec.parse('acc_abcdefghjkmnpqrstvwxyz2345')
          const organization = organizationCodec.parse('org_abcdefghjkmnpqrstvwxyz2345')
          const who = tenant(organization.value, account.value)
-         const opened = openSecretVault({ path: ${JSON.stringify(path)} })
+         const opened = openSecretVault({ keys: UNPROTECTED, path: ${JSON.stringify(path)} })
          if (opened.kind !== 'open') { process.stderr.write('child: vault missing'); process.exit(1) }
          for (let i = 0; i < 5; i++) {
            const secret = parseSecretText('child-secret-' + i)
@@ -467,7 +524,7 @@ describe('the file lock', () => {
           '--input-type=module',
           '-e',
           `import { existsSync, writeFileSync } from 'node:fs'
-           import { openSecretVault } from './dist/secrets/index.js'
+           import { UNPROTECTED, openSecretVault } from './dist/secrets/index.js'
            import { parseSecretText } from '@omne-harness/settings'
            import { accountCodec, organizationCodec, tenant } from '@omne-harness/legal-identity'
            const account = accountCodec.parse('acc_abcdefghjkmnpqrstvwxyz2345')
@@ -477,7 +534,7 @@ describe('the file lock', () => {
            while (!existsSync(${JSON.stringify(goPath)})) {
              Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
            }
-           const opened = openSecretVault({ path: ${JSON.stringify(path)} })
+           const opened = openSecretVault({ keys: UNPROTECTED, path: ${JSON.stringify(path)} })
            if (opened.kind !== 'open') { process.stderr.write('child: vault missing'); process.exit(1) }
            const keyOf = item => ({ scope: { layer: 'tenant', tenant: who }, target: { owner: 'tool', key: item }, purpose: 'setting' })
            if (opened.vault.unbind(keyOf('a')) !== 'removed') { process.stderr.write('child: unbind'); process.exit(1) }

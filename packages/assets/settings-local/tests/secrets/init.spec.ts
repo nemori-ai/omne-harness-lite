@@ -21,6 +21,7 @@ import { lockSync } from 'proper-lockfile'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   SecretInputError,
+  UNPROTECTED,
   createPosixGuard,
   createSecretVault,
   initSecretVault,
@@ -29,6 +30,7 @@ import {
   type PermissionGuard,
   type SecretVaultInitDeps,
   type SecretVaultInitFailure,
+  type VaultKeys,
 } from '../../src/secrets/index.ts'
 
 const SECRET = `${'sk-'}or-v1-SYNTHETIC-${'Q7'.repeat(24)}`
@@ -58,7 +60,7 @@ function text(raw: string): SecretText {
 }
 
 function valueAt(path: string): string | undefined {
-  const opened = openSecretVault({ path })
+  const opened = openSecretVault({ keys: UNPROTECTED, path })
   if (opened.kind !== 'open') return undefined
   const taken = opened.vault.use(KEY)
   return typeof taken === 'string' ? undefined : taken.value
@@ -66,6 +68,7 @@ function valueAt(path: string): string | undefined {
 
 function otherVault(path: string): void {
   const built = createSecretVault({
+    keys: UNPROTECTED,
     path,
     seed: [{ key: KEY, secret: text(OTHER), configuredAt: null }],
   })
@@ -82,7 +85,7 @@ function depsFor(
   const reader = vi.fn(typeof secret === 'function' ? secret : () => secret)
   const create = vi.fn(createSecretVault)
   return {
-    deps: { readSecret: reader, key: KEY, home: () => home, create, ...over },
+    deps: { readSecret: reader, key: KEY, keys: UNPROTECTED, home: () => home, create, ...over },
     reader,
     create,
   }
@@ -123,7 +126,7 @@ describe('building the vault', () => {
       version: number
       bindings: unknown[]
     }
-    expect(stored.version).toBe(2)
+    expect(stored.version).toBe(3)
     expect(stored.bindings).toHaveLength(1)
     expect(readdirSync(join(home, 'omne', 'state'))).toEqual(['vault.json'])
     expect(readdirSync(home)).toEqual(['omne'])
@@ -581,6 +584,52 @@ describe('the permissions of what the command creates', () => {
         }),
     ],
   ]
+
+  it('builds nothing and says so when the key store does not take the master key', async () => {
+    const home = newHome()
+    const path = join(home, 'new', 'vault.json')
+    const keys: VaultKeys = {
+      protection: 'os-keychain',
+      store: {
+        read: () => 'unavailable',
+        create: () => 'unavailable',
+        remove: () => 'unavailable',
+      },
+    }
+    expect(await initSecretVault(path, depsFor(home, { keys }).deps)).toEqual({
+      ok: false,
+      reason: 'key-unavailable',
+    })
+    expect(readdirSync(home)).toEqual([])
+  })
+
+  it('removes the master key with the file when it removes what it built', async () => {
+    const home = newHome()
+    const path = join(home, 'vault.json')
+    const held = new Map<string, Uint8Array>()
+    const keys: VaultKeys = {
+      protection: 'os-keychain',
+      store: {
+        read: id => {
+          const found = held.get(id)
+          return found === undefined ? 'absent' : { kind: 'key', key: found }
+        },
+        create: (id, made) => (held.set(id, made), 'created'),
+        remove: id => (held.delete(id) ? 'removed' : 'absent'),
+      },
+    }
+    const guard = spyGuard([], {
+      verify: (_path, kind) => {
+        if (kind === 'file') throw new Error('mode is not private')
+      },
+    })
+    expect(await initSecretVault(path, depsFor(home, { keys, guard }).deps)).toEqual({
+      ok: false,
+      reason: 'permission-failed',
+    })
+    expect(readdirSync(home)).toEqual([])
+    expect(held.size).toBe(0)
+  })
 
   it.each(refusals)('removes what it built and fails when %s', async (_name, guardOf) => {
     const home = newHome()

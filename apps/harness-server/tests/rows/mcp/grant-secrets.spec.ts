@@ -10,7 +10,7 @@ import {
 } from '@omne-harness/legal-identity'
 import type { EndpointHolding } from '@omne-harness/mcp-contract'
 import { parseSecretText } from '@omne-harness/settings'
-import { createSecretVault } from '@omne-harness/settings-local/secrets'
+import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
 import { credentialKey } from '../../../src/rows/mcp/credential.ts'
 import { createGrantSecrets, grantSecretKey } from '../../../src/rows/mcp/grant-secrets.ts'
 
@@ -23,6 +23,7 @@ function tenantOf(last: string): TenantId {
 
 function vault() {
   const created = createSecretVault({
+    keys: UNPROTECTED,
     path: join(realpathSync(mkdtempSync(join(tmpdir(), 'grant-secrets-'))), 'vault.json'),
   })
   if (created.kind !== 'open') throw new Error(`vault: ${created.kind}`)

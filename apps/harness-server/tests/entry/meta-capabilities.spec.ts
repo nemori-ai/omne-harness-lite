@@ -9,6 +9,8 @@ import {
   type SessionCommandReads,
   type SessionFacts,
 } from '../../src/entry/meta-capabilities.ts'
+import { loadProductionRelease } from '../../src/entry/tool-release.ts'
+import { releaseCatalog } from '../rows/authorization/release-catalog.ts'
 
 const access = { principal: 'p', tenant: 't', session: 's' } as never
 
@@ -54,6 +56,26 @@ function reads(facts: SessionFacts | 'unreadable') {
 
 const verdict = async (facts: SessionFacts, command: string) =>
   (await judgeCallConditions(reads(facts).read, access, tool, command)).kind
+
+describe('the commands of the released Ask', () => {
+  it.each(['ask', 'form'])(
+    '%s is open where a person answers, and closed with the reason where none can be asked',
+    async command => {
+      const release = await loadProductionRelease()
+      if (release.kind !== 'trusted') throw new Error('Production release unavailable')
+      const inspected = await releaseCatalog(release).inspect({ name: 'Ask' } as never)
+      if (!('ok' in inspected) || inspected.ok.kind !== 'available') throw new Error('catalog')
+      const { definition } = inspected.ok
+      expect(await judgeCallConditions(reads(ATTENDED).read, access, definition, command)).toEqual({
+        kind: 'open',
+      })
+      expect(await judgeCallConditions(reads(QUIET).read, access, definition, command)).toEqual({
+        kind: 'closed',
+        answer: `Ask: the command "${command}" is not available here: no person can be asked for an answer in this session now. Continue without it, or stop and report what you need.`,
+      })
+    },
+  )
+})
 
 describe('the facts a session publishes, under the names a command may declare', () => {
   it.each([

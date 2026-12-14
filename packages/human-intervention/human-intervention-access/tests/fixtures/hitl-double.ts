@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import {
   CardSchema,
   OriginSchema,
+  planForm,
   type CommandResult,
   type Decision,
   type HitlConflict,
@@ -48,8 +49,16 @@ export type HitlDouble = Readonly<{
       askedAt?: string
     }>,
   ): PoolItem
+  /** From now on a submission to this card finds its wait closed for this reason. */
+  invalidate(cardId: string, reason: string): void
   failNext(
-    method: 'listPool' | 'getCard' | 'submitReply' | 'getOperation' | 'bindSubmitReply',
+    method:
+      | 'listPool'
+      | 'getCard'
+      | 'submitReply'
+      | 'submitForm'
+      | 'getOperation'
+      | 'bindSubmitReply',
     failure: Injected | 'throw',
   ): void
 }>
@@ -68,6 +77,7 @@ export function createHitlDouble(): HitlDouble {
   const failures = new Map<string, Injected | 'throw'>()
   const submitted = new Map<string, Submitted>()
   const decisions = new Map<string, Decision>()
+  const invalidated = new Map<string, string>()
   const readable = (principal: ActingForTenantPrincipal, readers: readonly string[]) =>
     readers.includes(standingPrincipalRef(principal))
   const injected = (method: string): Injected | undefined => {
@@ -78,6 +88,58 @@ export function createHitlDouble(): HitlDouble {
   }
   const keyOf = (ref: SubmitReply['cardRef']) =>
     `${ref.request.tenantRef}/${ref.request.requestId}/${ref.cardId}`
+  const cardOf = (principal: ActingForTenantPrincipal, ref: SubmitReply['cardRef']) =>
+    cards.find(
+      entry => keyOf(entry.item.card.ref) === keyOf(ref) && readable(principal, entry.readers),
+    )
+  // One decision per card and one result per operation, as the application keeps them.
+  function decide(principal: ActingForTenantPrincipal, command: SubmitReply): Submitted['result'] {
+    const operationRef = command.operation
+    const digest = digestOf(command)
+    const earlier = submitted.get(operationRef.operationId)
+    if (earlier !== undefined)
+      return earlier.digest === digest
+        ? earlier.result
+        : { kind: 'conflict', reason: 'input-digest', operationRef }
+    if (cardOf(principal, command.cardRef) === undefined)
+      return { kind: 'denied', reason: 'request-access', operationRef }
+    const key = keyOf(command.cardRef)
+    const before = decisions.get(key)
+    const closed = invalidated.get(command.cardRef.cardId)
+    let result: Submitted['result']
+    if (before !== undefined) result = { kind: 'already-decided', decision: before, operationRef }
+    else if (closed !== undefined) result = { kind: 'invalidated', reason: closed, operationRef }
+    else {
+      const decision = {
+        ref: { card: command.cardRef, decisionId: `decision-${key}`, submission: operationRef },
+        reply: command.reply,
+        basisRef: 'basis-1',
+        commitReceipt: 'commit-1',
+      } as Decision
+      decisions.set(key, decision)
+      const found = cards.find(entry => keyOf(entry.item.card.ref) === key)
+      if (found !== undefined)
+        found.item = {
+          ...found.item,
+          card: CardSchema.parse({
+            ...found.item.card,
+            kind: 'decided',
+            revision: '1',
+            decision,
+            delivery: { kind: 'pending' },
+          }),
+        }
+      result = {
+        kind: 'decided',
+        decisionRef: decision.ref,
+        revision: '1',
+        delivery: 'pending',
+        operationRef,
+      } as Submitted['result']
+    }
+    submitted.set(operationRef.operationId, { digest, result })
+    return result
+  }
   const faces: HitlFaces = {
     queries: {
       async listPool(principal, query: ListPool) {
@@ -152,38 +214,23 @@ export function createHitlDouble(): HitlDouble {
         const failure = injected('submitReply')
         if (failure !== undefined)
           return { ...failure, operationRef } as CommandResult<'submitReply'>
-        const digest = digestOf(command)
-        const earlier = submitted.get(operationRef.operationId)
-        if (earlier !== undefined)
-          return earlier.digest === digest
-            ? earlier.result
-            : { kind: 'conflict', reason: 'input-digest', operationRef }
-        const card = cards.find(entry => keyOf(entry.item.card.ref) === keyOf(command.cardRef))
-        if (card === undefined || !readable(principal, card.readers))
-          return { kind: 'denied', reason: 'request-access', operationRef }
-        const key = keyOf(command.cardRef)
-        const before = decisions.get(key)
-        let result: Submitted['result']
-        if (before !== undefined)
-          result = { kind: 'already-decided', decision: before, operationRef }
-        else {
-          const decision = {
-            ref: { card: command.cardRef, decisionId: `decision-${key}`, submission: operationRef },
-            reply: command.reply,
-            basisRef: 'basis-1',
-            commitReceipt: 'commit-1',
-          } as Decision
-          decisions.set(key, decision)
-          result = {
-            kind: 'decided',
-            decisionRef: decision.ref,
-            revision: '1',
-            delivery: 'pending',
-            operationRef,
-          } as Submitted['result']
-        }
-        submitted.set(operationRef.operationId, { digest, result })
-        return result
+        return decide(principal, command)
+      },
+    },
+    forms: {
+      async submitForm(principal, command) {
+        calls.push({ method: 'submitForm', principal, input: command })
+        const { fields, secretFields, remember, ...head } = command
+        const failure = injected('submitForm')
+        if (failure !== undefined)
+          return { ...failure, operationRef: head.operation } as CommandResult<'submitReply'>
+        const card = cardOf(principal, head.cardRef)
+        if (card === undefined)
+          return { kind: 'denied', reason: 'request-access', operationRef: head.operation }
+        const plan = planForm(card.item.card.question, { fields, secretFields, remember })
+        return plan.kind === 'planned'
+          ? decide(principal, { ...head, reply: plan.reply })
+          : { kind: 'invalid-input', reason: plan.reason, operationRef: head.operation }
       },
     },
     bindSubmitReply(command) {
@@ -226,6 +273,9 @@ export function createHitlDouble(): HitlDouble {
       }
       cards.push({ item, readers })
       return item
+    },
+    invalidate(cardId, reason) {
+      invalidated.set(cardId, reason)
     },
     failNext(method, failure) {
       failures.set(method, failure)

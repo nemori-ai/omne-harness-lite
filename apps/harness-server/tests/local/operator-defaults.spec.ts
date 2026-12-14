@@ -136,7 +136,10 @@ describe('localOperatorLayer over the bundled distribution', () => {
 
   it('names only the vault path for the secret custody, and no secret anywhere', () => {
     expect(configOf(layer, 'model-credential')).toBeUndefined()
-    expect(configOf(layer, 'secret-custody')).toEqual({ path: '/h/state/model-vault.json' })
+    expect(configOf(layer, 'secret-custody')).toEqual({
+      path: '/h/state/model-vault.json',
+      keys: 'platform',
+    })
     expect(configOf(layer, 'settings')).toBeUndefined()
     expect(JSON.stringify(layer)).not.toMatch(/factorySecret|must-not-leak/)
   })

@@ -154,7 +154,7 @@ function rowsOf(storageRoot: string, options: { credential: boolean }) {
           {
             id: 'secret-custody',
             plugin: 'secretCustodyRow',
-            config: { path: seedTestVault(model.vault) },
+            config: { path: seedTestVault(model.vault), keys: 'none' },
           },
           { id: 'every-model-switched-on', plugin: 'everyModelSwitchedOnRow', config: {} },
         ]

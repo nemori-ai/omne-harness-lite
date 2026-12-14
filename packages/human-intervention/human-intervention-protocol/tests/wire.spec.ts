@@ -72,6 +72,60 @@ const largest = {
   })),
   typed: { kind: 'test.release@1', value: `[${'1,'.repeat(1999)}1]` },
 }
+const formField = (name: string, extra: object = {}) => ({
+  name,
+  label: `Field ${name}`,
+  description: '',
+  kind: 'text',
+  values: [],
+  required: false,
+  secret: false,
+  ...extra,
+})
+const form = {
+  ...question,
+  kind: 'form',
+  fields: [
+    formField('account', { required: true }),
+    formField('password', { secret: true, description: 'Of the shop.' }),
+    formField('plan', { kind: 'choice', values: [{ id: 'v1', label: 'Free' }] }),
+  ],
+  destination: { kind: 'browser-origin', origin: 'https://shop.example.com' },
+  remember: false,
+  options: [{ id: 'o1', label: 'No account', description: 'Order as a guest' }],
+}
+const plainForm = {
+  ...form,
+  fields: [formField('note')],
+  destination: null,
+  remember: true,
+  options: [],
+}
+const everyValue = [
+  { name: 'a', value: { kind: 'text', text: 'ada' } },
+  { name: 'b', value: { kind: 'number', decimal: '-1.5' } },
+  { name: 'c', value: { kind: 'boolean', value: false } },
+  { name: 'd', value: { kind: 'choice', id: 'v1' } },
+  { name: 'e', value: { kind: 'choices', ids: ['v1', 'v2'] } },
+  { name: 'f', value: { kind: 'empty' } },
+]
+const secretMark = { name: 'g', value: { kind: 'secret' } }
+const formReply = {
+  kind: 'form',
+  fields: [...everyValue, secretMark],
+  secretFields: ['g'],
+  remember: false,
+}
+const formSubmission = {
+  tenant,
+  card: cardRef,
+  expectedRevision: '0',
+  replyId: 'reply-1',
+  fields: everyValue,
+  secretFields: ['a'],
+  remember: true,
+}
+const formRecall = { ...formSubmission, fields: [...everyValue, secretMark] }
 const submissionRef = { tenantRef: tenant, actorRef: 'actor-1', operationId: 'operation-1' }
 const decisionRef = { card: cardRef, decisionId: 'decision-1', submission: submissionRef }
 const decision = { ref: decisionRef, reply: pick, basisRef: 'basis-1', commitReceipt: 'receipt-1' }
@@ -123,6 +177,8 @@ const validBodies: Readonly<Record<Name, readonly object[]>> = {
   'read-card': [{ tenant, card: cardRef }],
   'submit-reply': [submission, { ...submission, reply: text }, { ...submission, reply: decline }],
   'query-submit-reply': [submission],
+  'submit-form': [formSubmission, { ...formSubmission, fields: [], secretFields: [] }],
+  'query-submit-form': [formRecall, formSubmission],
 }
 
 const invalidBodies: Readonly<Record<Name, readonly object[]>> = {
@@ -152,8 +208,28 @@ const invalidBodies: Readonly<Record<Name, readonly object[]>> = {
     { ...submission, reply: { kind: 'shrug' } },
     { ...submission, operationId: 'forged' },
     { tenant, card: cardRef, expectedRevision: '0', reply: pick },
+    { ...submission, reply: formReply },
+    { ...submission, reply: { kind: 'form', fields: [], secretFields: [], remember: false } },
   ],
-  'query-submit-reply': [{ ...submission, replyId: undefined }],
+  'query-submit-reply': [
+    { ...submission, replyId: undefined },
+    { ...submission, reply: formReply },
+  ],
+  'submit-form': [
+    { ...formSubmission, fields: [secretMark] },
+    { ...formSubmission, fields: [{ name: 'a', value: { kind: 'date', day: '1' } }] },
+    { ...formSubmission, fields: [{ name: 'a', value: { kind: 'boolean', value: 'yes' } }] },
+    { ...formSubmission, fields: Array.from({ length: 33 }, () => everyValue[5]) },
+    { ...formSubmission, secretFields: Array.from({ length: 33 }, () => 'a') },
+    { ...formSubmission, remember: undefined },
+    { ...formSubmission, replyId: undefined },
+    { ...formSubmission, reply: pick },
+    { ...formSubmission, expectedRevision: '01' },
+  ],
+  'query-submit-form': [
+    { ...formRecall, replyId: undefined },
+    { ...formRecall, fields: [{ name: 'g', value: { kind: 'secret', text: 'hunter2' } }] },
+  ],
 }
 
 const successBodies: Readonly<Record<Name, readonly object[]>> = {
@@ -183,9 +259,17 @@ const successBodies: Readonly<Record<Name, readonly object[]>> = {
     },
     { item: item({ ...pending, question: { ...release, detail: largest } }) },
     { item: item({ ...pending, question: { ...release, detail: { state: 'unavailable' } } }) },
+    { item: item({ ...pending, question: form }) },
+    { item: item({ ...pending, question: plainForm }) },
+    { item: item({ ...decided, question: form, decision: { ...decision, reply: formReply } }) },
   ],
   'submit-reply': replyResults,
   'query-submit-reply': replyResults,
+  'submit-form': [
+    ...replyResults,
+    { kind: 'already-decided', decision: { ...decision, reply: formReply } },
+  ],
+  'query-submit-form': replyResults,
 }
 
 const invalidSuccess: Readonly<Record<Name, readonly object[]>> = {
@@ -223,6 +307,34 @@ const invalidSuccess: Readonly<Record<Name, readonly object[]>> = {
         question: { ...release, detail: { state: 'given', rows: [{ label: 'l', value: [] }] } },
       }),
     },
+    { item: item({ ...pending, question: { ...form, fields: [] } }) },
+    {
+      item: item({ ...pending, question: { ...form, fields: [formField('a', { kind: 'date' })] } }),
+    },
+    {
+      item: item({
+        ...pending,
+        question: { ...form, fields: [formField('a', { secret: 'yes' })] },
+      }),
+    },
+    {
+      item: item({ ...pending, question: { ...form, destination: { kind: 'file', origin: 'x' } } }),
+    },
+    { item: item({ ...pending, question: { ...form, remember: undefined } }) },
+    { item: item({ ...pending, question: { ...asking, fields: form.fields } }) },
+    {
+      item: item({
+        ...decided,
+        question: form,
+        decision: {
+          ...decision,
+          reply: {
+            ...formReply,
+            fields: [{ name: 'g', value: { kind: 'secret', text: 'hunter2' } }],
+          },
+        },
+      }),
+    },
   ],
   'submit-reply': [
     { kind: 'decided', decisionRef, revision: '4', delivery: 'superseded' },
@@ -230,6 +342,8 @@ const invalidSuccess: Readonly<Record<Name, readonly object[]>> = {
     { kind: 'invalidated' },
   ],
   'query-submit-reply': [{ kind: 'decided', decisionRef, delivery: 'pending' }],
+  'submit-form': [{ kind: 'decided', decisionRef, revision: '4', delivery: 'superseded' }],
+  'query-submit-form': [{ kind: 'decided', decisionRef, delivery: 'pending' }],
 }
 
 const names = Object.keys(operations) as Name[]
@@ -273,10 +387,18 @@ describe('outcome bodies', () => {
     },
   )
 
+  it('a form that is refused as invalid says why in one word', () => {
+    const codec = operations['submit-form'].outcomes.invalid
+    expectRoundTrip(codec, { reason: 'missing-required' })
+    expect(readSample(codec, {}).ok).toBe(false)
+    expect(readSample(codec, { reason: 'missing-required', field: 'password' }).ok).toBe(false)
+  })
+
   it('every other outcome with a codec has an empty body', () => {
     for (const name of names)
       for (const [outcome, codec] of Object.entries(operations[name].outcomes)) {
         if (outcome === 'succeeded' || outcome === 'limited' || codec === true) continue
+        if (name === 'submit-form' && outcome === 'invalid') continue
         expect(expectRoundTrip(codec, {})).toEqual({})
         expect(readSample(codec, { reason: 'x' }).ok).toBe(false)
       }

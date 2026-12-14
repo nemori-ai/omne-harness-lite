@@ -11,6 +11,7 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { filled } from '../script.ts'
+import { prepareKeychain } from './keychain.ts'
 import { ended, freePort, ran, until } from './process.ts'
 
 export type ReadCount = Readonly<{
@@ -351,6 +352,7 @@ export async function startLab(
   const scriptFile = join(input.directory, 'script.json')
   const laidOut = fillWorkspace(workspace, input.files ?? {})
   writeFileSync(scriptFile, JSON.stringify(input.script))
+  prepareKeychain(input.directory)
   const env: NodeJS.ProcessEnv = {
     PATH: process.env['PATH'] ?? '',
     HOME: input.directory,

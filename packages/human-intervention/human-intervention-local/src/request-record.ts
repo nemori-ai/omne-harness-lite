@@ -94,7 +94,7 @@ export function readRequestRoute(port: ReadPort, ref: RequestRef, actor: string)
 export type RequestIdentity = NonNullable<ReturnType<typeof readRequestIdentity>>
 const cardColumns = `q.card_id,q.card_ordinal,q.question_json,c.revision,c.state,c.delivery,c.delivery_receipt_ref,
  c.invalidation_reason,c.terminal_evidence_ref,d.decision_id,d.submission_actor,d.submission_operation_id,
- d.reply_kind,d.option_id,d.reply_text,d.basis_ref,d.commit_receipt`
+ d.reply_kind,d.option_id,d.reply_text,d.reply_form,d.basis_ref,d.commit_receipt`
 const cardJoin = `FROM hi_questions_v2 q JOIN hi_card_states_v2 c USING(tenant_ref,request_sequence,card_ordinal)
  LEFT JOIN hi_decisions_v2 d USING(tenant_ref,request_sequence,card_ordinal)`
 function card(ref: RequestRef, row: readonly SqlCell[]) {
