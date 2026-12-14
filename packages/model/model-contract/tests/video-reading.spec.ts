@@ -132,6 +132,123 @@ describe('a reading of a video in the arguments of the reader (I-1, I-7)', () =>
   })
 })
 
+describe('the shape of an interval the reader takes, on both sides of every bound', () => {
+  const span = { startSeconds: 0, endSeconds: 8 }
+  const at = (frames: Record<string, unknown>) => ({ ...span, modalities: ['frames'], frames })
+  const refused: Record<string, Parameters<typeof videoFragmentOf>[0]> = {
+    'a start that is not finite': { startSeconds: Number.NaN, endSeconds: 8 },
+    'an end that is not finite': { startSeconds: 0, endSeconds: Number.POSITIVE_INFINITY },
+    'a negative start': { startSeconds: -0.5, endSeconds: 8 },
+    'an end at the start': { startSeconds: 3, endSeconds: 3 },
+    'no modality': { ...span, modalities: [] },
+    'three modalities': { ...span, modalities: ['frames', 'audio', 'frames'] },
+    'one unknown modality among known ones': { ...span, modalities: ['frames', 'smell'] },
+    'no frames a second': at({ fps: 0 }),
+    'a negative rate': at({ fps: -1 }),
+    'a rate past thirty': at({ fps: 30.5 }),
+    'a rate that is no number': at({ fps: Number.NaN }),
+    'a width of none': at({ fps: 1, size: { width: 0, height: 4 } }),
+    'a height of a fraction': at({ fps: 1, size: { width: 4, height: 1.5 } }),
+    'a crop left of the frame': at({ fps: 1, crop: { x: -1, y: 0, width: 4, height: 4 } }),
+    'a crop above the frame': at({ fps: 1, crop: { x: 0, y: -1, width: 4, height: 4 } }),
+    'a crop half a pixel in': at({ fps: 1, crop: { x: 0, y: 0.5, width: 4, height: 4 } }),
+    'a crop of no width': at({ fps: 1, crop: { x: 0, y: 0, width: 0, height: 4 } }),
+    'a crop of no height': at({ fps: 1, crop: { x: 0, y: 0, width: 4, height: 0 } }),
+  }
+  it.each(Object.entries(refused))('refuses %s', (_what, request) => {
+    expect(videoFragmentOf(request)).toBeNull()
+  })
+
+  it('takes the least and the most of every bound', () => {
+    const least = { x: 0, y: 0, width: 1, height: 1 }
+    expect(videoFragmentOf(at({ fps: 30, size: { width: 1, height: 1 }, crop: least }))).toEqual({
+      ...span,
+      modalities: ['frames'],
+      frames: { fps: 30, size: { width: 1, height: 1 }, crop: least },
+    })
+    expect(videoFragmentOf({ startSeconds: 0, endSeconds: 0.001 })?.endSeconds).toBe(0.001)
+  })
+
+  it('lists each modality once, frames first', () => {
+    expect(videoFragmentOf({ ...span, modalities: ['audio', 'frames'] })?.modalities).toEqual([
+      'frames',
+      'audio',
+    ])
+    expect(videoFragmentOf({ ...span, modalities: ['audio', 'audio'] })?.modalities).toEqual([
+      'audio',
+    ])
+  })
+})
+
+describe('arguments in a shape the reader does not take are no reading', () => {
+  const interval = { ref: refJson, start_seconds: num(0), end_seconds: num(8) }
+  const withFrames = (frames: JsonValue) => open({ ...interval, frames })
+  const pair = (members: Record<string, JsonValue>) => obj(members)
+  const refused: Record<string, JsonValue> = {
+    'no params': obj({ command: str('open') }),
+    'params that are no object': obj({ command: str('open'), params: str('x') }),
+    'no command': obj({ params: obj({ ref: refJson }) }),
+    'no ref': open({ start_seconds: num(0), end_seconds: num(8) }),
+    'a ref with a sixth field': open({
+      ref: obj({
+        ...Object.fromEntries(Object.entries(VIDEO).map(([k, v]) => [k, str(v)])),
+        x: str('y'),
+      }),
+    }),
+    'an end without a start': open({ ref: refJson, end_seconds: num(8) }),
+    'a start that is words': open({ ref: refJson, start_seconds: str('0'), end_seconds: num(8) }),
+    'modalities that are no list': open({ ...interval, modalities: str('frames') }),
+    'a modality that is a number': open({
+      ...interval,
+      modalities: { kind: 'array', items: [num(1)] },
+    }),
+    'frame options that are no object': withFrames(str('fast')),
+    'frame options without a rate': withFrames(obj({})),
+    'a rate that is words': withFrames(obj({ fps: str('2') })),
+    'a frame option nobody knows': withFrames(obj({ fps: num(1), quality: num(3) })),
+    'a size with a third side': withFrames(
+      obj({ fps: num(1), size: pair({ width: num(2), height: num(2), depth: num(2) }) }),
+    ),
+    'a size without a height': withFrames(
+      obj({ fps: num(1), size: pair({ width: num(2), d: num(2) }) }),
+    ),
+    'a width that is words': withFrames(
+      obj({ fps: num(1), size: pair({ width: str('2'), height: num(2) }) }),
+    ),
+    'a size that is no object': withFrames(obj({ fps: num(1), size: num(2) })),
+    'a crop with three sides': withFrames(
+      obj({ fps: num(1), crop: pair({ x: num(0), y: num(0), width: num(2) }) }),
+    ),
+    'a crop whose x is words': withFrames(
+      obj({ fps: num(1), crop: pair({ x: str('0'), y: num(0), width: num(2), height: num(2) }) }),
+    ),
+    'a crop whose y is missing': withFrames(
+      obj({ fps: num(1), crop: pair({ x: num(0), z: num(0), width: num(2), height: num(2) }) }),
+    ),
+    'a crop whose width is words': withFrames(
+      obj({ fps: num(1), crop: pair({ x: num(0), y: num(0), width: str('2'), height: num(2) }) }),
+    ),
+    'a crop whose height is missing': withFrames(
+      obj({ fps: num(1), crop: pair({ x: num(0), y: num(0), width: num(2), h: num(2) }) }),
+    ),
+    'frame options without an interval': open({ ref: refJson, frames: obj({ fps: num(1) }) }),
+  }
+  it.each(Object.entries(refused))('%s', (_what, args) => {
+    expect(videoReadingOf(FILES, args)).toBeNull()
+  })
+
+  it('reads a full set of frame options', () => {
+    const crop = pair({ x: num(1), y: num(2), width: num(3), height: num(4) })
+    const size = pair({ width: num(5), height: num(6) })
+    const reading = videoReadingOf(FILES, withFrames(obj({ fps: num(2), size, crop })))
+    expect(reading?.kind === 'read' ? reading.fragment.frames : null).toEqual({
+      fps: 2,
+      size: { width: 5, height: 6 },
+      crop: { x: 1, y: 2, width: 3, height: 4 },
+    })
+  })
+})
+
 describe('the frame options of an interval that names none', () => {
   it('take about sixteen frames, at most two a second', () => {
     expect(defaultFrames(0, 4).fps).toBe(2)
