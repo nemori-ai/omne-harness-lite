@@ -64,6 +64,19 @@ export function factQueue(gone: () => boolean, stop: () => void) {
   }
 }
 
+function syncTurnWriteGate(
+  fact: ReturnType<typeof factsOf>[number],
+  writeGate: ReturnType<typeof createTurnWriteGate>,
+): void {
+  if (fact.kind !== 'event') return
+  if (fact.event.t === 'transcript' && fact.event.who === 'caller') writeGate.onCallerDelta()
+  else if (
+    fact.event.t === 'delegation' ||
+    (fact.event.t === 'transcript' && fact.event.who === 'model')
+  )
+    writeGate.onModelCommitted()
+}
+
 /** One live session over one socket: its messages read as facts, commands and media said as messages. */
 export function openLiveSession(input: LiveSessionInput): LiveSession {
   let phase: Phase = 'connecting'
@@ -101,16 +114,7 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
       }
       const id = deltaIdOf(message)
       for (const fact of factsOf(message, input.accounting)) {
-        if (fact.kind === 'event') {
-          if (fact.event.t === 'transcript' && fact.event.who === 'caller') {
-            writeGate.onCallerDelta()
-          } else if (
-            fact.event.t === 'delegation' ||
-            (fact.event.t === 'transcript' && fact.event.who === 'model')
-          ) {
-            writeGate.onModelCommitted()
-          }
-        }
+        syncTurnWriteGate(fact, writeGate)
         segments.take(fact, id)
       }
     })

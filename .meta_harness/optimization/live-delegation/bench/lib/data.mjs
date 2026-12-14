@@ -18,15 +18,29 @@ export function resolveBenchmarksRepo(topicDir = defaultTopicDir) {
   // Walk up from topicDir (works both in the main checkout and inside `.worktrees/<name>`).
   const candidate = resolve(topicDir, '..', '..', '..', '..', 'omne-harness-benchmarks')
   if (existsSync(join(candidate, '.git'))) return candidate
-  const worktreeCandidate = resolve(topicDir, '..', '..', '..', '..', '..', '..', 'omne-harness-benchmarks')
+  const worktreeCandidate = resolve(
+    topicDir,
+    '..',
+    '..',
+    '..',
+    '..',
+    '..',
+    '..',
+    'omne-harness-benchmarks',
+  )
   if (existsSync(join(worktreeCandidate, '.git'))) return worktreeCandidate
   throw new Error('cannot locate omne-harness-benchmarks; set OMNE_BENCHMARKS_DIR')
 }
 
-export function verifyPinnedDataset(topicDir = defaultTopicDir, benchmarksDir = resolveBenchmarksRepo(topicDir)) {
+export function verifyPinnedDataset(
+  topicDir = defaultTopicDir,
+  benchmarksDir = resolveBenchmarksRepo(topicDir),
+) {
   const pinFile = join(topicDir, 'data-pin.json')
   const pin = JSON.parse(readFileSync(pinFile, 'utf8'))
-  const head = execFileSync('git', ['-C', benchmarksDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  const head = execFileSync('git', ['-C', benchmarksDir, 'rev-parse', 'HEAD'], {
+    encoding: 'utf8',
+  }).trim()
   if (head !== pin.commit) {
     throw new Error(`benchmarks HEAD ${head} !== pinned commit ${pin.commit} in ${pinFile}`)
   }
@@ -51,11 +65,18 @@ export function loadSplitScripts(split, topicDir = defaultTopicDir, benchmarksDi
   const { dataDir, audioDir, pin } = verifyPinnedDataset(topicDir, benchmarksDir)
   const rel = `scripts/${split}.jsonl.gz`
   const text = gunzipSync(readFileSync(join(dataDir, rel))).toString('utf8')
-  const scripts = text.split('\n').filter(Boolean).map(l => JSON.parse(l))
+  const scripts = text
+    .split('\n')
+    .filter(Boolean)
+    .map(l => JSON.parse(l))
   return { scripts, audioDir, dataDir, pin }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { pin, manifest } = verifyPinnedDataset(process.argv[2] ? resolve(process.argv[2]) : defaultTopicDir)
-  console.log(`verified ${pin.repo}@${pin.commit.slice(0, 10)} (${Object.keys(manifest.files).length} files match sha256)`)
+  const { pin, manifest } = verifyPinnedDataset(
+    process.argv[2] ? resolve(process.argv[2]) : defaultTopicDir,
+  )
+  console.log(
+    `verified ${pin.repo}@${pin.commit.slice(0, 10)} (${Object.keys(manifest.files).length} files match sha256)`,
+  )
 }

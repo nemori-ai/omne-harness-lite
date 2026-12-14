@@ -407,7 +407,6 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
     }
     const before = previousOf(input.previous)
     if (before !== null && 'failure' in before) return { failure: before.failure }
-    const previous = before
     const taken = { batch: batch.ok, entries, saved: input.inputs.watermark }
     return {
       ok: {
@@ -432,7 +431,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
           kind: 'value',
           value: {
             conditions: { evidence: input.conditions.source, revision: digest(input.conditions) },
-            previous,
+            previous: before,
             ...(input.afterCompaction === true ? { compactionEntered: true as const } : {}),
             ...nothingOf(input),
             alterations: input.alterations.map(evidence => ({

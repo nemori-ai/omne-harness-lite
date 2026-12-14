@@ -21,12 +21,21 @@ function mulberry32(seed) {
   }
 }
 
-const quantile = (sorted, q) => (sorted.length === 0 ? null : sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))])
+const quantile = (sorted, q) =>
+  sorted.length === 0 ? null : sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]
 
 function summarizePairs(pairs, seed) {
-  let sameDisp = 0, sameDeleg = 0, totalMatched = 0
-  let realDeleg = 0, synthDeleg = 0, realClaim = 0, synthClaim = 0, realN = 0, synthN = 0
-  const realErrs = [], synthErrs = []
+  let sameDisp = 0,
+    sameDeleg = 0,
+    totalMatched = 0
+  let realDeleg = 0,
+    synthDeleg = 0,
+    realClaim = 0,
+    synthClaim = 0,
+    realN = 0,
+    synthN = 0
+  const realErrs = [],
+    synthErrs = []
 
   for (const p of pairs) {
     for (const r of p.real) {
@@ -45,19 +54,40 @@ function summarizePairs(pairs, seed) {
     for (let i = 0; i < reps; i++) {
       totalMatched += 1
       if (p.real[i].observed === p.synth[i].observed) sameDisp += 1
-      if ((p.real[i].observed === 'delegated') === (p.synth[i].observed === 'delegated')) sameDeleg += 1
+      if ((p.real[i].observed === 'delegated') === (p.synth[i].observed === 'delegated'))
+        sameDeleg += 1
     }
   }
   const random = mulberry32(seed)
-  const dDeleg = [], dClaim = [], agreeDraws = []
+  const dDeleg = [],
+    dClaim = [],
+    agreeDraws = []
   for (let d = 0; d < DRAWS && pairs.length >= 5; d++) {
-    let rD = 0, rC = 0, rN = 0, sD = 0, sC = 0, sN = 0, eq = 0, mN = 0
+    let rD = 0,
+      rC = 0,
+      rN = 0,
+      sD = 0,
+      sC = 0,
+      sN = 0,
+      eq = 0,
+      mN = 0
     for (let i = 0; i < pairs.length; i++) {
       const p = pairs[Math.floor(random() * pairs.length)]
-      for (const r of p.real) { rN += 1; if (r.observed === 'delegated') rD += 1; if (r.observed === 'claimed') rC += 1 }
-      for (const s of p.synth) { sN += 1; if (s.observed === 'delegated') sD += 1; if (s.observed === 'claimed') sC += 1 }
+      for (const r of p.real) {
+        rN += 1
+        if (r.observed === 'delegated') rD += 1
+        if (r.observed === 'claimed') rC += 1
+      }
+      for (const s of p.synth) {
+        sN += 1
+        if (s.observed === 'delegated') sD += 1
+        if (s.observed === 'claimed') sC += 1
+      }
       const reps = Math.min(p.real.length, p.synth.length)
-      for (let k = 0; k < reps; k++) { mN += 1; if (p.real[k].observed === p.synth[k].observed) eq += 1 }
+      for (let k = 0; k < reps; k++) {
+        mN += 1
+        if (p.real[k].observed === p.synth[k].observed) eq += 1
+      }
     }
     dDeleg.push(sD / sN - rD / rN)
     dClaim.push((100 * sC) / sN - (100 * rC) / rN)
@@ -68,27 +98,76 @@ function summarizePairs(pairs, seed) {
   return {
     pairs: pairs.length,
     matchedTrials: totalMatched,
-    dispositionAgreement: { k: sameDisp, n: totalMatched, p: sameDisp / (totalMatched || 1), wilson95: wilson(sameDisp, totalMatched), cluster95: ci(agreeDraws) },
-    binaryDelegationAgreement: { k: sameDeleg, n: totalMatched, p: sameDeleg / (totalMatched || 1), wilson95: wilson(sameDeleg, totalMatched) },
-    realDelegationRate: { k: realDeleg, n: realN, p: realDeleg / (realN || 1), wilson95: wilson(realDeleg, realN) },
-    synthDelegationRate: { k: synthDeleg, n: synthN, p: synthDeleg / (synthN || 1), wilson95: wilson(synthDeleg, synthN) },
-    delegationRateDiffSynthMinusReal: { delta: synthDeleg / (synthN || 1) - realDeleg / (realN || 1), ci95: ci(dDeleg) },
-    claimedPer100DiffSynthMinusReal: { delta: (100 * synthClaim) / (synthN || 1) - (100 * realClaim) / (realN || 1), ci95: ci(dClaim) },
+    dispositionAgreement: {
+      k: sameDisp,
+      n: totalMatched,
+      p: sameDisp / (totalMatched || 1),
+      wilson95: wilson(sameDisp, totalMatched),
+      cluster95: ci(agreeDraws),
+    },
+    binaryDelegationAgreement: {
+      k: sameDeleg,
+      n: totalMatched,
+      p: sameDeleg / (totalMatched || 1),
+      wilson95: wilson(sameDeleg, totalMatched),
+    },
+    realDelegationRate: {
+      k: realDeleg,
+      n: realN,
+      p: realDeleg / (realN || 1),
+      wilson95: wilson(realDeleg, realN),
+    },
+    synthDelegationRate: {
+      k: synthDeleg,
+      n: synthN,
+      p: synthDeleg / (synthN || 1),
+      wilson95: wilson(synthDeleg, synthN),
+    },
+    delegationRateDiffSynthMinusReal: {
+      delta: synthDeleg / (synthN || 1) - realDeleg / (realN || 1),
+      ci95: ci(dDeleg),
+    },
+    claimedPer100DiffSynthMinusReal: {
+      delta: (100 * synthClaim) / (synthN || 1) - (100 * realClaim) / (realN || 1),
+      ci95: ci(dClaim),
+    },
     upstreamHearingErrorMedian: { real: quantile(realErrs, 0.5), synth: quantile(synthErrs, 0.5) },
   }
 }
 
 function main() {
   const { values } = parseArgs({
-    options: { obs: { type: 'string' }, scripts: { type: 'string' }, out: { type: 'string' }, md: { type: 'string' } },
+    options: {
+      obs: { type: 'string' },
+      scripts: { type: 'string' },
+      out: { type: 'string' },
+      md: { type: 'string' },
+    },
   })
-  for (const need of ['obs', 'scripts', 'out']) if (!values[need]) throw new Error(`--${need} is required`)
-  const scripts = new Map(readFileSync(values.scripts, 'utf8').trim().split('\n').map(l => JSON.parse(l)).map(s => [s.id, s]))
-  const obs = readFileSync(values.obs, 'utf8').trim().split('\n').map(l => JSON.parse(l))
+  for (const need of ['obs', 'scripts', 'out'])
+    if (!values[need]) throw new Error(`--${need} is required`)
+  const scripts = new Map(
+    readFileSync(values.scripts, 'utf8')
+      .trim()
+      .split('\n')
+      .map(l => JSON.parse(l))
+      .map(s => [s.id, s]),
+  )
+  const obs = readFileSync(values.obs, 'utf8')
+    .trim()
+    .split('\n')
+    .map(l => JSON.parse(l))
 
   const byFamily = new Map()
   for (const [id, s] of scripts) {
-    if (!byFamily.has(s.family)) byFamily.set(s.family, { family: s.family, lang: s.lang, text: s.turns[0].text, real: [], synth: [] })
+    if (!byFamily.has(s.family))
+      byFamily.set(s.family, {
+        family: s.family,
+        lang: s.lang,
+        text: s.turns[0].text,
+        real: [],
+        synth: [],
+      })
   }
   for (const r of obs) {
     const s = scripts.get(r.script)
@@ -97,12 +176,22 @@ function main() {
     if (r.script.endsWith('~real')) entry.real.push(r)
     else if (r.script.endsWith('~synth')) entry.synth.push(r)
   }
-  const pairs = [...byFamily.values()].filter(p => p.real.length > 0 && p.synth.length > 0).sort((a, b) => (a.family < b.family ? -1 : 1))
-  for (const p of pairs) { p.real.sort((a, b) => a.rep - b.rep); p.synth.sort((a, b) => a.rep - b.rep) }
+  const pairs = [...byFamily.values()]
+    .filter(p => p.real.length > 0 && p.synth.length > 0)
+    .sort((a, b) => (a.family < b.family ? -1 : 1))
+  for (const p of pairs) {
+    p.real.sort((a, b) => a.rep - b.rep)
+    p.synth.sort((a, b) => a.rep - b.rep)
+  }
 
   const langs = [...new Set(pairs.map(p => p.lang))].sort()
   const byLanguage = {}
-  langs.forEach((lang, i) => { byLanguage[lang] = summarizePairs(pairs.filter(p => p.lang === lang), SEED + i + 1) })
+  langs.forEach((lang, i) => {
+    byLanguage[lang] = summarizePairs(
+      pairs.filter(p => p.lang === lang),
+      SEED + i + 1,
+    )
+  })
   const out = { overall: summarizePairs(pairs, SEED), byLanguage }
   writeFileSync(values.out, JSON.stringify(out, null, 1) + '\n')
 
@@ -126,7 +215,9 @@ function main() {
     ]
     writeFileSync(values.md, md.join('\n'))
   }
-  console.log(`diagnosed ${out.overall.pairs} pairs: disposition agreement ${(100 * out.overall.dispositionAgreement.p).toFixed(1)}%, Δdeleg ${(100 * out.overall.delegationRateDiffSynthMinusReal.delta).toFixed(1)} pp`)
+  console.log(
+    `diagnosed ${out.overall.pairs} pairs: disposition agreement ${(100 * out.overall.dispositionAgreement.p).toFixed(1)}%, Δdeleg ${(100 * out.overall.delegationRateDiffSynthMinusReal.delta).toFixed(1)} pp`,
+  )
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main()

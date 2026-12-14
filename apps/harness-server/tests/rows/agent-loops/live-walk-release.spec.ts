@@ -197,13 +197,20 @@ describe('a call on the release tree, through the official loop live (C206)', ()
         )
         const link = upstream.links[0]!
 
-        // 3. The opening: the definition's instructions then the loop's own; the text run in its history.
+        // 3. The opening: the definition's instructions, the dynamically projected bound worker tools, then the loop's own; the text run in its history.
         const start = link.heard[0] as {
           type: string
           session: { instructions: string; input: unknown }
         }
         expect(start.type).toEqual('session.start')
-        expect(start.session.instructions).toEqual(`${textOf(system?.content)}\n\n${FRONT}`)
+        expect(
+          start.session.instructions.startsWith(
+            `${textOf(system?.content)}\n\nBackend worker tools bound on this session:\n`,
+          ),
+        ).toBe(true)
+        expect(start.session.instructions).toContain('- Files (')
+        expect(start.session.instructions).toContain('- Shell (')
+        expect(start.session.instructions.endsWith(`\n\n${FRONT}`)).toBe(true)
         // The runtime context the session's view begins with goes first, as the developer's words.
         const [context, ...said] = start.session.input as readonly Readonly<{ role: string }>[]
         expect(context?.role).toEqual('developer')

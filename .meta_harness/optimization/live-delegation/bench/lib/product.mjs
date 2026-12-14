@@ -6,7 +6,8 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const load = (dir, rel) => import(pathToFileURL(join(dir, rel)).href)
-const commitOf = dir => execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+const commitOf = dir =>
+  execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 
 async function loadReleaseToolCatalog(productDir) {
   const serverDir = resolve(productDir, 'apps/harness-server')
@@ -33,12 +34,21 @@ export async function loadProduct(productDir, pluginDir = null) {
   const prompts = await load(productDir, 'packages/agent/agent/dist/official-loop/prompts.js')
   const contract = await load(productDir, 'packages/agent/agent-contract/dist/request.js')
   const contextOpening = await load(productDir, 'packages/context/agent-context/dist/opening.js')
-  const dist = JSON.parse(readFileSync(join(productDir, 'apps/harness-server/config/serve.distribution.json'), 'utf8'))
+  const dist = JSON.parse(
+    readFileSync(join(productDir, 'apps/harness-server/config/serve.distribution.json'), 'utf8'),
+  )
   const mappings = dist.rows
     .flatMap(row => row.config?.mappings ?? [])
-    .filter(mapping => typeof mapping?.definition?.name === 'string' && Array.isArray(mapping.definition.instructions))
+    .filter(
+      mapping =>
+        typeof mapping?.definition?.name === 'string' &&
+        Array.isArray(mapping.definition.instructions),
+    )
   const definitions = new Map(
-    mappings.map(mapping => [mapping.definition.name, mapping.definition.instructions.map(part => part.text).join('\n\n')]),
+    mappings.map(mapping => [
+      mapping.definition.name,
+      mapping.definition.instructions.map(part => part.text).join('\n\n'),
+    ]),
   )
   const summaries = new Map(
     mappings.map(mapping => [mapping.definition.name, String(mapping.definition.summary ?? '')]),
@@ -59,17 +69,20 @@ export async function loadProduct(productDir, pluginDir = null) {
     front: prompts.FRONT_INSTRUCTIONS,
     definition(name) {
       const text = definitions.get(name)
-      if (text === undefined) throw new Error(`no definition named ${name} in the distribution config`)
+      if (text === undefined)
+        throw new Error(`no definition named ${name} in the distribution config`)
       return text
     },
     definitionSummary(name) {
       const text = summaries.get(name)
-      if (text === undefined) throw new Error(`no definition named ${name} in the distribution config`)
+      if (text === undefined)
+        throw new Error(`no definition named ${name} in the distribution config`)
       return text
     },
     async boundToolsText(name) {
       const refs = references.get(name)
-      if (refs === undefined) throw new Error(`no definition named ${name} in the distribution config`)
+      if (refs === undefined)
+        throw new Error(`no definition named ${name} in the distribution config`)
       const catalog = await getCatalog()
       const bound = refs
         .filter(r => r.capability?.category === 'tool' && r.resident === true)
@@ -92,7 +105,8 @@ async function screenPlugin(pluginDir) {
     commit: commitOf(pluginDir),
     async rewrite(instructions) {
       const out = await builtin.invoke({ subject: { voice: null, instructions } })
-      if (out?.kind !== 'output' || out.value?.kind !== 'rewrite') throw new Error('the plugin did not rewrite the opening')
+      if (out?.kind !== 'output' || out.value?.kind !== 'rewrite')
+        throw new Error('the plugin did not rewrite the opening')
       return out.value.subject.instructions
     },
   }

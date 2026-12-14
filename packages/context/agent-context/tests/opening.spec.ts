@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { OPENING_INSTRUCTIONS_JOINT, type RequestPreparation } from '@omne-harness/agent-contract'
+import { describeBoundTools } from '../src/opening.ts'
 import { toolsSourceOf } from '../src/tools.ts'
 import { estimateLiveTokens, type LiveLimits } from '@omne-harness/model-contract'
 import {
@@ -164,11 +165,11 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
         conditions: { ...base.conditions, bindings: [binding('Shell'), binding('Files')] },
       }),
     )
-    expect(both.instructions).toContain('Backend worker tools bound on this session:')
-    expect(both.instructions).toContain(`- Files (`)
-    expect(both.instructions).toContain(FILES.description.split('\n')[0]!)
-    expect(both.instructions).toContain(`- Shell (`)
-    expect(both.instructions).toContain(SHELL.description.split('\n')[0]!)
+    const filesFirstLine = FILES.description.split('\n')[0]!
+    const shellFirstLine = SHELL.description.split('\n')[0]!
+    expect(both.instructions).toBe(
+      `# Role\n# Trust\n\nBackend worker tools bound on this session:\n- Files (read, write): ${filesFirstLine}\n- Shell (execute): ${shellFirstLine}`,
+    )
 
     const filesOnly = readyOf(
       await w.requests.prepareOpening({
@@ -176,7 +177,39 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
         conditions: { ...base.conditions, bindings: [binding('Files')] },
       }),
     )
-    expect(filesOnly.instructions).toContain('- Files (')
-    expect(filesOnly.instructions).not.toContain('- Shell (')
+    expect(filesOnly.instructions).toBe(
+      `# Role\n# Trust\n\nBackend worker tools bound on this session:\n- Files (read, write): ${filesFirstLine}`,
+    )
+
+    const deniedTools = await world({
+      tools: async () => ({ kind: 'denied' }),
+    })
+    expect(await deniedTools.requests.prepareOpening(openingInput(deniedTools))).toEqual({
+      failure: { kind: 'denied', action: 'prepare-opening' },
+    })
+
+    const noCommands = {
+      ...available(SHELL),
+      definition: {
+        ...SHELL,
+        name: 'Switch',
+        description: '\n  Switch workspace. Extra details ignored.\nSecond line.',
+        commands: [],
+      },
+    }
+    expect(
+      describeBoundTools([
+        { resident: false, availability: available(FILES), binding: binding('Files') },
+        { resident: true, availability: noCommands, binding: binding('Switch') },
+        { resident: true, availability: available(FILES), binding: binding('Files') },
+      ]),
+    ).toBe(
+      `Backend worker tools bound on this session:\n- Files (read, write): ${filesFirstLine}\n- Switch: Switch workspace.`,
+    )
+    expect(
+      describeBoundTools([
+        { resident: false, availability: available(FILES), binding: binding('Files') },
+      ]),
+    ).toBe('')
   })
 })

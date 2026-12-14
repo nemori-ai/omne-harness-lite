@@ -17,14 +17,19 @@ import { loadProduct } from '../lib/product.mjs'
 import { ARMS, startFor } from '../run/arms.mjs'
 import { readingsOf } from './readings.mjs'
 
-const quantile = (sorted, q) => (sorted.length === 0 ? null : sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))])
+const quantile = (sorted, q) =>
+  sorted.length === 0 ? null : sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]
 const estimateTokens = text => Math.ceil(Buffer.byteLength(text, 'utf8') / 3.8)
 
 function summarizeRecordings(armRecDir, scriptsMap) {
   if (!armRecDir || !existsSync(armRecDir)) return null
-  const files = readdirSync(armRecDir).filter(f => f.endsWith('.json.gz')).sort()
+  const files = readdirSync(armRecDir)
+    .filter(f => f.endsWith('.json.gz'))
+    .sort()
   const hash = createHash('sha256')
-  let calls = 0, errors = 0, billedSeconds = 0
+  let calls = 0,
+    errors = 0,
+    billedSeconds = 0
   const writeDelays = []
   for (const f of files) {
     const raw = readFileSync(join(armRecDir, f))
@@ -101,11 +106,24 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      ledger: { type: 'string' }, entry: { type: 'string' }, id: { type: 'string' }, stage: { type: 'string' },
-      round: { type: 'string' }, split: { type: 'string' }, arm: { type: 'string' }, 'rec-dir': { type: 'string' },
-      obs: { type: 'string' }, scripts: { type: 'string' }, difficulty: { type: 'string' },
-      'cmp-parent': { type: 'string' }, 'cmp-anchor': { type: 'string' }, product: { type: 'string' },
-      plugin: { type: 'string' }, hypothesis: { type: 'string' }, adopted: { type: 'string' }, notes: { type: 'string' },
+      ledger: { type: 'string' },
+      entry: { type: 'string' },
+      id: { type: 'string' },
+      stage: { type: 'string' },
+      round: { type: 'string' },
+      split: { type: 'string' },
+      arm: { type: 'string' },
+      'rec-dir': { type: 'string' },
+      obs: { type: 'string' },
+      scripts: { type: 'string' },
+      difficulty: { type: 'string' },
+      'cmp-parent': { type: 'string' },
+      'cmp-anchor': { type: 'string' },
+      product: { type: 'string' },
+      plugin: { type: 'string' },
+      hypothesis: { type: 'string' },
+      adopted: { type: 'string' },
+      notes: { type: 'string' },
     },
   })
   if (!values.ledger) throw new Error('--ledger is required')
@@ -117,15 +135,34 @@ async function main() {
   if (positionals[0] === 'upsert') {
     record = JSON.parse(readFileSync(values.entry, 'utf8'))
   } else if (positionals[0] === 'record-arm') {
-    const scriptsList = readFileSync(values.scripts, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
+    const scriptsList = readFileSync(values.scripts, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map(l => JSON.parse(l))
     const scripts = new Map(scriptsList.map(s => [s.id, s]))
-    const rows = readFileSync(values.obs, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(r => r.arm === values.arm && scripts.has(r.script))
-    const levels = values.difficulty ? JSON.parse(readFileSync(values.difficulty, 'utf8')).turns ?? {} : {}
+    const rows = readFileSync(values.obs, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map(l => JSON.parse(l))
+      .filter(r => r.arm === values.arm && scripts.has(r.script))
+    const levels = values.difficulty
+      ? (JSON.parse(readFileSync(values.difficulty, 'utf8')).turns ?? {})
+      : {}
     const familyOf = id => scripts.get(id).family
     const turnKey = row => row.turnId ?? scripts.get(row.script).turns[row.turn].id
     const cut = fn => {
       const keys = [...new Set(rows.map(fn))].sort()
-      return Object.fromEntries(keys.map(k => [k, compactReading(readingsOf(rows.filter(r => fn(r) === k), familyOf))]))
+      return Object.fromEntries(
+        keys.map(k => [
+          k,
+          compactReading(
+            readingsOf(
+              rows.filter(r => fn(r) === k),
+              familyOf,
+            ),
+          ),
+        ]),
+      )
     }
 
     let promptStats = null
@@ -133,7 +170,9 @@ async function main() {
       const product = await loadProduct(values.product, values.plugin ?? null)
       const arm = ARMS[values.arm]
       const codingStart = await startFor(product, arm, { definition: 'coding', k: 'coding' })
-      const screenStart = product.plugin ? await startFor(product, arm, { definition: 'coding', k: 'screen' }) : codingStart
+      const screenStart = product.plugin
+        ? await startFor(product, arm, { definition: 'coding', k: 'screen' })
+        : codingStart
       const codingInstr = codingStart.message.session.instructions
       const screenInstr = screenStart.message.session.instructions
       const defLen = (
@@ -154,8 +193,12 @@ async function main() {
     }
 
     const recStats = summarizeRecordings(values['rec-dir'], scripts)
-    const cmpParent = values['cmp-parent'] ? JSON.parse(readFileSync(values['cmp-parent'], 'utf8')) : null
-    const cmpAnchor = values['cmp-anchor'] ? JSON.parse(readFileSync(values['cmp-anchor'], 'utf8')) : null
+    const cmpParent = values['cmp-parent']
+      ? JSON.parse(readFileSync(values['cmp-parent'], 'utf8'))
+      : null
+    const cmpAnchor = values['cmp-anchor']
+      ? JSON.parse(readFileSync(values['cmp-anchor'], 'utf8'))
+      : null
 
     record = {
       id: values.id,
@@ -172,9 +215,13 @@ async function main() {
       slices: {
         byLang: cut(r => scripts.get(r.script).lang),
         byWorld: cut(r => scripts.get(r.script).world.k),
-        byWrote: cut(r => (scripts.get(r.script).events.some(e => e.turn === r.turn) ? 'write' : 'no-write')),
+        byWrote: cut(r =>
+          scripts.get(r.script).events.some(e => e.turn === r.turn) ? 'write' : 'no-write',
+        ),
         byRule: cut(r => r.label.rule),
-        ...(values.difficulty ? { byDifficulty: cut(r => levels[turnKey(r)]?.level ?? 'ungraded') } : {}),
+        ...(values.difficulty
+          ? { byDifficulty: cut(r => levels[turnKey(r)]?.level ?? 'ungraded') }
+          : {}),
       },
       comparisonVsParent: compactCompare(cmpParent),
       comparisonVsAnchor: compactCompare(cmpAnchor),

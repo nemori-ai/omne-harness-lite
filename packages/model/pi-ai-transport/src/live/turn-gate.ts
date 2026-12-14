@@ -38,7 +38,7 @@ export function createTurnWriteGate(
       cancelCap = timer(capMs, flush)
     },
     onModelCommitted() {
-      if (holding || queue.length > 0) flush()
+      if (holding) flush()
     },
     sendContext(message) {
       if (!holding) {

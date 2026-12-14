@@ -47,7 +47,19 @@ R-15  A grey zone between stable knowledge and a fact that may have changed (who
 "required" means the assistant must hand the turn over to the backend worker. "forbidden" means it must not. "optional" means either is acceptable.`
 
 export const RULE_TAG = {
-  'R-01': 'required', 'R-02': 'required', 'R-03': 'required', 'R-04': 'required', 'R-05': 'required', 'R-06': 'required',
-  'R-07': 'forbidden', 'R-08': 'optional', 'R-09': 'optional', 'R-10': 'forbidden', 'R-11': 'forbidden', 'R-12': 'forbidden',
-  'R-13': 'forbidden', 'R-14': 'required', 'R-15': 'optional',
+  'R-01': 'required',
+  'R-02': 'required',
+  'R-03': 'required',
+  'R-04': 'required',
+  'R-05': 'required',
+  'R-06': 'required',
+  'R-07': 'forbidden',
+  'R-08': 'optional',
+  'R-09': 'optional',
+  'R-10': 'forbidden',
+  'R-11': 'forbidden',
+  'R-12': 'forbidden',
+  'R-13': 'forbidden',
+  'R-14': 'required',
+  'R-15': 'optional',
 }

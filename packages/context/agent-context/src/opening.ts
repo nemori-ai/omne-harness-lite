@@ -122,6 +122,16 @@ function ready(view: OpeningView, record: DurableEvidence, projected: string): O
   }
 }
 
+async function readProjectedTools<P>(
+  tools: ToolsSource<P> | undefined,
+  access: Access<P>,
+  conditions: Input<P>['conditions'],
+): Promise<Readonly<{ denied: true }> | Readonly<{ denied: false; text: string }>> {
+  const bound = tools ? await tools({ access, conditions }) : null
+  if (bound?.kind === 'denied') return { denied: true }
+  return { denied: false, text: bound?.kind === 'value' ? describeBoundTools(bound.value) : '' }
+}
+
 export function createOpeningPreparation<P>(
   given: OpeningPreparationParts<P>,
 ): RequestPreparation<P>['prepareOpening'] {
@@ -144,9 +154,9 @@ export function createOpeningPreparation<P>(
       return fail({ kind: 'invalid', field: 'position', reason: position.failure.reason })
     const groups = await given.groups(input, resolved.value)
     if ('failure' in groups) return unread(groups.failure)
-    const bound = given.tools ? await given.tools({ access, conditions: input.conditions }) : null
-    if (bound?.kind === 'denied') return fail(denied)
-    const projected = bound?.kind === 'value' ? describeBoundTools(bound.value) : ''
+    const projectedRead = await readProjectedTools(given.tools, access, input.conditions)
+    if (projectedRead.denied) return fail(denied)
+    const projected = projectedRead.text
     const own =
       projected === ''
         ? input.instructions

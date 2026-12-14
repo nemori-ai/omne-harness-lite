@@ -12,14 +12,26 @@ import { correct } from './readings.mjs'
 export const BUCKETS = [
   { key: 'hearing', name: '听清：上游或合成语音失真' },
   { key: 'decision_write_overlap', name: '决定（harness）：旁路写入打断决策窗口' },
-  { key: 'decision_disclosure_gap', name: '决定（harness）：能力交代缺失（上界仍可救回的无写入轮）' },
+  {
+    key: 'decision_disclosure_gap',
+    name: '决定（harness）：能力交代缺失（上界仍可救回的无写入轮）',
+  },
   { key: 'decision_model_intrinsic', name: '决定（模型自身）：上界条件下同样出错' },
   { key: 'delivery_or_protocol', name: '交出/办成/说出：静默、超时或观测未决' },
 ]
 
 export function buildBudget(values) {
-  const scripts = new Map(readFileSync(values.scripts, 'utf8').trim().split('\n').map(l => JSON.parse(l)).map(s => [s.id, s]))
-  const obs = readFileSync(values.obs, 'utf8').trim().split('\n').map(l => JSON.parse(l))
+  const scripts = new Map(
+    readFileSync(values.scripts, 'utf8')
+      .trim()
+      .split('\n')
+      .map(l => JSON.parse(l))
+      .map(s => [s.id, s]),
+  )
+  const obs = readFileSync(values.obs, 'utf8')
+    .trim()
+    .split('\n')
+    .map(l => JSON.parse(l))
   const armRows = obs.filter(r => r.arm === values.arm)
   const upperByTurn = new Map()
   for (const r of obs.filter(x => x.arm === values.upper)) {
@@ -78,12 +90,21 @@ export function buildBudget(values) {
   }
 
   const sumBuckets = Object.values(grouped).reduce((s, list) => s + list.length, 0)
-  if (sumBuckets !== wrong.length) throw new Error(`bucket sum ${sumBuckets} !== wrong ${wrong.length}`)
+  if (sumBuckets !== wrong.length)
+    throw new Error(`bucket sum ${sumBuckets} !== wrong ${wrong.length}`)
 
   const summary = BUCKETS.map(({ key, name }) => {
     const items = grouped[key]
     if (items.length <= 15) {
-      return { key, name, count: items.length, shareOfWrong: wrong.length === 0 ? 0 : Number((items.length / wrong.length).toFixed(4)), shareOfAllTurns: Number((items.length / armRows.length).toFixed(4)), mode: 'exhaustive', cases: items }
+      return {
+        key,
+        name,
+        count: items.length,
+        shareOfWrong: wrong.length === 0 ? 0 : Number((items.length / wrong.length).toFixed(4)),
+        shareOfAllTurns: Number((items.length / armRows.length).toFixed(4)),
+        mode: 'exhaustive',
+        cases: items,
+      }
     }
     const byPattern = new Map()
     for (const item of items) {
@@ -93,8 +114,21 @@ export function buildBudget(values) {
     }
     const patterns = [...byPattern.entries()]
       .sort((a, b) => b[1].length - a[1].length)
-      .map(([pattern, list]) => ({ pattern, count: list.length, langs: [...new Set(list.map(x => x.lang))].sort(), samples: list.slice(0, 4) }))
-    return { key, name, count: items.length, shareOfWrong: Number((items.length / wrong.length).toFixed(4)), shareOfAllTurns: Number((items.length / armRows.length).toFixed(4)), mode: 'grouped-and-sampled', patterns }
+      .map(([pattern, list]) => ({
+        pattern,
+        count: list.length,
+        langs: [...new Set(list.map(x => x.lang))].sort(),
+        samples: list.slice(0, 4),
+      }))
+    return {
+      key,
+      name,
+      count: items.length,
+      shareOfWrong: Number((items.length / wrong.length).toFixed(4)),
+      shareOfAllTurns: Number((items.length / armRows.length).toFixed(4)),
+      mode: 'grouped-and-sampled',
+      patterns,
+    }
   })
 
   return {
@@ -119,20 +153,26 @@ export function renderMarkdown(budget) {
     '| --- | --- | --- | --- | --- |',
   ]
   for (const b of budget.buckets) {
-    lines.push(`| ${b.name} | ${b.count} | ${(100 * b.shareOfWrong).toFixed(1)}% | ${(100 * b.shareOfAllTurns).toFixed(2)}% | ${b.mode === 'exhaustive' ? '逐例全列' : '按模式归纳并抽样'} |`)
+    lines.push(
+      `| ${b.name} | ${b.count} | ${(100 * b.shareOfWrong).toFixed(1)}% | ${(100 * b.shareOfAllTurns).toFixed(2)}% | ${b.mode === 'exhaustive' ? '逐例全列' : '按模式归纳并抽样'} |`,
+    )
   }
   for (const b of budget.buckets) {
     if (b.count === 0) continue
     lines.push('', `## ${b.name}（${b.count} 轮）`, '')
     if (b.mode === 'exhaustive') {
       for (const c of b.cases) {
-        lines.push(`- \`${c.key}\`（${c.lang}，${c.rule} 期望 \`${c.expected}\` → 实测 \`${c.observed}\`，上界通过率 ${c.upperPassRate}）：「${c.text}」→ 助手：「${c.assistantSaid}」`)
+        lines.push(
+          `- \`${c.key}\`（${c.lang}，${c.rule} 期望 \`${c.expected}\` → 实测 \`${c.observed}\`，上界通过率 ${c.upperPassRate}）：「${c.text}」→ 助手：「${c.assistantSaid}」`,
+        )
       }
     } else {
       for (const p of b.patterns) {
         lines.push(`### 模式 \`${p.pattern}\`：${p.count} 轮（语种：${p.langs.join(', ')}）`, '')
         for (const c of p.samples) {
-          lines.push(`- \`${c.key}\`（${c.lang}${c.writeClass ? `，写入 \`${c.writeClass}\`` : ''}，上界通过率 ${c.upperPassRate}${c.deferPassRate != null ? `，推迟通过率 ${c.deferPassRate}` : ''}）：「${c.text}」→ 助手：「${c.assistantSaid}」`)
+          lines.push(
+            `- \`${c.key}\`（${c.lang}${c.writeClass ? `，写入 \`${c.writeClass}\`` : ''}，上界通过率 ${c.upperPassRate}${c.deferPassRate != null ? `，推迟通过率 ${c.deferPassRate}` : ''}）：「${c.text}」→ 助手：「${c.assistantSaid}」`,
+          )
         }
         lines.push('')
       }
@@ -144,9 +184,14 @@ export function renderMarkdown(budget) {
 function main() {
   const { values } = parseArgs({
     options: {
-      obs: { type: 'string' }, scripts: { type: 'string' }, arm: { type: 'string', default: 'current' },
-      upper: { type: 'string', default: 'upper' }, defer: { type: 'string', default: 'defer' },
-      out: { type: 'string' }, md: { type: 'string' }, verify: { type: 'string' },
+      obs: { type: 'string' },
+      scripts: { type: 'string' },
+      arm: { type: 'string', default: 'current' },
+      upper: { type: 'string', default: 'upper' },
+      defer: { type: 'string', default: 'defer' },
+      out: { type: 'string' },
+      md: { type: 'string' },
+      verify: { type: 'string' },
     },
   })
   for (const need of ['obs', 'scripts']) if (!values[need]) throw new Error(`--${need} is required`)
@@ -154,13 +199,19 @@ function main() {
   const text = JSON.stringify(budget, null, 1) + '\n'
   if (values.verify) {
     const same = readFileSync(values.verify, 'utf8') === text && budget.partitionExact
-    console.log(same ? `budget verified (${budget.wrongTurns}/${budget.totalTurns} wrong, 5 buckets sum to ${budget.bucketSum})` : 'budget DIFFERS')
+    console.log(
+      same
+        ? `budget verified (${budget.wrongTurns}/${budget.totalTurns} wrong, 5 buckets sum to ${budget.bucketSum})`
+        : 'budget DIFFERS',
+    )
     process.exit(same ? 0 : 1)
   }
   if (!values.out) throw new Error('--out or --verify is required')
   writeFileSync(values.out, text)
   if (values.md) writeFileSync(values.md, renderMarkdown(budget))
-  console.log(`budget written: ${budget.wrongTurns}/${budget.totalTurns} wrong -> ${budget.buckets.map(b => `${b.key}:${b.count}`).join(', ')}`)
+  console.log(
+    `budget written: ${budget.wrongTurns}/${budget.totalTurns} wrong -> ${budget.buckets.map(b => `${b.key}:${b.count}`).join(', ')}`,
+  )
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main()

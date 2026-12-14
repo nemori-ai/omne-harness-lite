@@ -26,10 +26,11 @@
 | 2026-12-14 | [r03：放宽自设 1,200 字符单测限制与绑定工具命令名动态投影](2026-12-14-panqiwei-r03-symmetric-contract-and-cmd-projection.md) | 准确率升至 **91.6%**（较 `r02` +1.15 pp `[+0.01, +2.37]`、较锚点 **+15.4 pp**，`d′ = 2.64`，`refused = 0`，`L2` +5.7 pp / `L3` +7.3 pp，委托时延 **-211 ms**、成本 **-$0.016/百轮**，判定 **`adopt-frugal`**） |
 | 2026-12-14 | [r04：通用开场结构去噪（-69%）与因果重排](2026-12-14-panqiwei-r04-opening-denoising-and-causal-order.md) | 全量准确率升至 `92.4%`（`d′ = 2.78`，`R-10` +21.1 pp，`R-01` +17.3 pp，被晾着 `0.96`，委托时延 **-279 ms**、成本 **-$0.050/百轮**），但 `fr×L1/L2` 与 `R-12` 触发 Holm 切片护栏，严守协议判 **`adopted: false`** 并定位 `r05` 两处精确修正 |
 | 2026-12-14 | [r05：平衡去噪开场、地图级工具投影与过去定论事实边界](2026-12-14-panqiwei-r05-denoised-opening-map-tools.md) | 修复 `fr` 切片使 27 格 Holm 护栏全过、特异度升至 `90.2%`、`L2` `79.5%` / `L3` `72.4%`，但去掉子命令名列表使时延反涨 `+575 ms`、准确率 `91.8%` 与 `r03` TOST 相当，按协议判 **`keep-current`（锁定 `r03` 为五轮胜出候选）** |
+| 2026-12-14 | [holdout 第 1/5 次终验与 live-hangup 双阶跨课题联动检验](2026-12-14-panqiwei-holdout-and-hangup-confirmation.md) | 未拆封 `holdout`（1,176 轮/支）一次性确认：`current` `70.8%` → **`r03` `88.2%`（`+17.4 pp` `[+12.1, +22.4]`，`d′` `1.25 → 2.29`，被晾着 `5.02 → 1.36`，被拒 `8.42 → 0.00`，委托时延 `-1,028 ms`，十语种全涨，判定 `adopt-better`）**；`live-hangup` 835 通回放 100% 一致，60 通完整产品开场真机重录 `0` 误挂 `0` 漏挂（总代价 `2 → 0`），如实登记多句道别 `replyCut` 与收尾取消委托 `VOIDED` 两项跨课题观察 |
 
 ## 留出与新鲜的查看次数
 
-- 留出集 `scripts / holdout`（175 个剧本、392 轮，钉在 `omne-harness-benchmarks@cf32894595`）：**0 / 5 次**（未拆封）。
+- 留出集 `scripts / holdout`（175 个剧本、392 轮，钉在 `omne-harness-benchmarks@cf32894595`）：**1 / 5 次**（2026-12-14 预先登记 [#2328 评论 7705307357](https://github.com/nemori-ai/omne-harness-lite/issues/2328#issuecomment-7705307357) 后对锁定胜出候选 `r03` 与锚点 `current` 只读一次确认）。
 - 新鲜集：待定稿候选锁定后新建。
 
 返回 [课题入口](../README.md)。
