@@ -1621,6 +1621,51 @@
               "name": "VideoReadResult",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "defaultFrames",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "videoFragmentOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "videoReadingArguments",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "videoReadingOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "MediaReaderBinding",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "VideoFragment",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "VideoFragmentRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "VideoModality",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "VideoReading",
+              "kind": "type",
+              "pending": false
             }
           ]
         }

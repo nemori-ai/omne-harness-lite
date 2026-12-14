@@ -6,9 +6,14 @@ import type { LoopNamedCall } from './loop-named.ts'
 import type { LoopData } from './loop-record.ts'
 import type { ActionId } from './identity.ts'
 import type { OpeningRecipient } from './request.ts'
-import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract'
+import type {
+  FixedModelRequest,
+  ModelModality,
+  ResultPart,
+  Termination,
+} from '@omne-harness/model-contract'
 import type { ToolCallId } from '@omne-harness/tool-contract'
-import type { ContentReference } from '@omne-harness/content-block'
+import type { ContentBlock, ContentReference } from '@omne-harness/content-block'
 
 /** The loop the coordinator of an execution has selected now; none goes by the current loop. */
 export type LoopChoice =
@@ -109,4 +114,15 @@ export interface LoopMedia<P> {
   represent(
     input: Access<P> & Readonly<{ ref: ContentReference; as: 'original' | 'text' }>,
   ): Reply<LoopMediaAnswer>
+}
+
+/** The other end that writes, on the media of a tool result, the representations the model of the step needs, before the result is committed. */
+export interface ResultRepresentations<P> {
+  prepare(
+    input: Access<P> &
+      Readonly<{
+        blocks: readonly ContentBlock[]
+        capability: Readonly<{ input: readonly ModelModality[]; fileTypes: readonly string[] }>
+      }>,
+  ): Reply<readonly ContentBlock[]>
 }

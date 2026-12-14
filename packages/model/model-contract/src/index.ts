@@ -46,6 +46,15 @@ export { faultProblem } from './fault-shape.ts'
 export { profileProblems } from './profile-problems.ts'
 export {
   readVideoReadArguments,
+  defaultFrames,
+  videoFragmentOf,
+  videoReadingArguments,
+  videoReadingOf,
+  type MediaReaderBinding,
+  type VideoFragment,
+  type VideoFragmentRequest,
+  type VideoModality,
+  type VideoReading,
   readVideoReadBlocks,
   videoReadArguments,
   videoReadHeader,

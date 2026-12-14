@@ -49,6 +49,33 @@ export interface ToolMediaSink {
     input: Readonly<{ ref: ContentReference }>,
   ): Promise<Outcome<ToolMediaOriginal, ToolPrimitiveFailure>>
 }
+/** One interval of a video as an author asks for it; what it leaves out the reader fills in. */
+export type ToolMediaFragment = Readonly<{
+  startSeconds: number
+  endSeconds: number
+  modalities?: readonly string[]
+  frames?: Readonly<{
+    fps: number
+    size?: Readonly<{ width: number; height: number }>
+    crop?: Readonly<{ x: number; y: number; width: number; height: number }>
+  }>
+}>
+export type ToolMediaReadRefusal = Readonly<{
+  status: 'rejected' | 'unavailable' | 'cancelled'
+  reason: string
+  detail: string
+}>
+/** Where an author reads a video this tenant keeps: its description, or one interval of it as media slices this call holds. */
+export interface ToolMediaReader {
+  describe(
+    input: Readonly<{ ref: ContentReference }>,
+    signal?: AbortSignal,
+  ): Promise<Outcome<readonly ContentBlock[], ToolMediaReadRefusal>>
+  read(
+    input: Readonly<{ ref: ContentReference; fragment: ToolMediaFragment }>,
+    signal?: AbortSignal,
+  ): Promise<Outcome<readonly ContentBlock[], ToolMediaReadRefusal>>
+}
 declare const toolWaitContract: unique symbol
 export type ToolWaitProtocolDefinition<A, K extends 'ask' | 'resource'> = Readonly<{
   kind: K

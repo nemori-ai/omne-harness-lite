@@ -272,3 +272,171 @@ export function readVideoReadBlocks(blocks: readonly ContentBlock[]): VideoReadR
         : { startSeconds: header.audio, block: voices[0] },
   }
 }
+
+/** Which tool, and which of its commands, reads a medium for the model: the assembly names it for each family. */
+export type MediaReaderBinding = Readonly<{ tool: string; command: string }>
+
+export type VideoModality = 'frames' | 'audio'
+
+/** One interval of a video as it is read: the modalities are listed once each, frames first; frame options are set exactly when frames are asked for. */
+export type VideoFragment = Readonly<{
+  startSeconds: number
+  endSeconds: number
+  modalities: readonly VideoModality[]
+  frames: VideoFrameOptions | null
+}>
+
+/** An interval as a caller writes it: the modalities and the frame options may be left out. */
+export type VideoFragmentRequest = Readonly<{
+  startSeconds: number
+  endSeconds: number
+  modalities?: readonly string[] | undefined
+  frames?:
+    | Readonly<{
+        fps: number
+        size?: Readonly<{ width: number; height: number }> | null | undefined
+        crop?: Readonly<{ x: number; y: number; width: number; height: number }> | null | undefined
+      }>
+    | null
+    | undefined
+}>
+
+/** What the reader is asked: the description of a video, or one interval of it. */
+export type VideoReading =
+  | Readonly<{ kind: 'describe'; ref: ContentReference }>
+  | Readonly<{ kind: 'read'; ref: ContentReference; fragment: VideoFragment }>
+
+const DEFAULT_FRAMES_PER_READ = 16
+const MOST_DEFAULT_FPS = 2
+const MOST_FPS = 30
+const MODALITIES: readonly VideoModality[] = ['frames', 'audio']
+const FRAGMENT_KEYS = new Set(['ref', 'start_seconds', 'end_seconds', 'modalities', 'frames'])
+
+/** The frame options of an interval that names none: about sixteen frames, at most two a second. */
+export function defaultFrames(startSeconds: number, endSeconds: number): VideoFrameOptions {
+  return {
+    fps: Math.min(MOST_DEFAULT_FPS, DEFAULT_FRAMES_PER_READ / (endSeconds - startSeconds)),
+    size: null,
+    crop: null,
+  }
+}
+
+const whole = (value: number, least: number) => Number.isInteger(value) && value >= least
+
+/** The interval a request names, with what it left out filled in, or null when the reader would refuse its shape. */
+export function videoFragmentOf(request: VideoFragmentRequest): VideoFragment | null {
+  const { startSeconds, endSeconds } = request
+  if (!Number.isFinite(startSeconds) || !Number.isFinite(endSeconds)) return null
+  if (startSeconds < 0 || endSeconds <= startSeconds) return null
+  const asked = request.modalities ?? MODALITIES
+  if (asked.length === 0 || asked.length > 2) return null
+  if (asked.some(item => item !== 'frames' && item !== 'audio')) return null
+  const modalities = MODALITIES.filter(item => asked.includes(item))
+  if (!modalities.includes('frames')) return { startSeconds, endSeconds, modalities, frames: null }
+  const given = request.frames
+  if (given === null || given === undefined)
+    return { startSeconds, endSeconds, modalities, frames: defaultFrames(startSeconds, endSeconds) }
+  if (!Number.isFinite(given.fps) || given.fps <= 0 || given.fps > MOST_FPS) return null
+  const size = given.size ?? null
+  const crop = given.crop ?? null
+  if (size !== null && !(whole(size.width, 1) && whole(size.height, 1))) return null
+  if (crop !== null && !(whole(crop.x, 0) && whole(crop.y, 0))) return null
+  if (crop !== null && !(whole(crop.width, 1) && whole(crop.height, 1))) return null
+  return { startSeconds, endSeconds, modalities, frames: { fps: given.fps, size, crop } }
+}
+
+function framesJson(frames: VideoFrameOptions): Json {
+  return obj({
+    fps: num(frames.fps),
+    ...(frames.size === null
+      ? {}
+      : { size: obj({ width: num(frames.size.width), height: num(frames.size.height) }) }),
+    ...(frames.crop === null
+      ? {}
+      : {
+          crop: obj({
+            x: num(frames.crop.x),
+            y: num(frames.crop.y),
+            width: num(frames.crop.width),
+            height: num(frames.crop.height),
+          }),
+        }),
+  })
+}
+
+/** The arguments of a reading as the reader's command takes them. */
+export function videoReadingArguments(
+  binding: MediaReaderBinding,
+  reading: VideoReading,
+): JsonValue {
+  const params: Record<string, Json> = { ref: referenceJson(reading.ref) }
+  if (reading.kind === 'read') {
+    const { fragment } = reading
+    params['start_seconds'] = num(fragment.startSeconds)
+    params['end_seconds'] = num(fragment.endSeconds)
+    params['modalities'] = { kind: 'array', items: fragment.modalities.map(str) }
+    if (fragment.frames !== null) params['frames'] = framesJson(fragment.frames)
+  }
+  return obj({ command: str(binding.command), params: obj(params) })
+}
+
+function framesRequestOf(value: Json | undefined): VideoFragmentRequest['frames'] | false {
+  if (value === undefined) return undefined
+  const options = membersOf(value)
+  const fps = numberOf(options, 'fps')
+  if (options === null || fps === null) return false
+  for (const key of options.keys())
+    if (key !== 'fps' && key !== 'size' && key !== 'crop') return false
+  const size = options.has('size')
+    ? pairOf(membersOf(options.get('size')), ['width', 'height'])
+    : null
+  const crop = options.has('crop')
+    ? pairOf(membersOf(options.get('crop')), ['x', 'y', 'width', 'height'])
+    : null
+  if ((options.has('size') && size === null) || (options.has('crop') && crop === null)) return false
+  return {
+    fps,
+    size: size === null ? null : { width: size['width'] ?? 0, height: size['height'] ?? 0 },
+    crop:
+      crop === null
+        ? null
+        : {
+            x: crop['x'] ?? 0,
+            y: crop['y'] ?? 0,
+            width: crop['width'] ?? 0,
+            height: crop['height'] ?? 0,
+          },
+  }
+}
+
+/** The reading written in the arguments of a call of the reader's command, or null when the reader would not take them as one. */
+export function videoReadingOf(binding: MediaReaderBinding, value: JsonValue): VideoReading | null {
+  const top = membersOf(value)
+  if (textOf(top, 'command') !== binding.command) return null
+  const params = membersOf(top?.get('params'))
+  if (params === null) return null
+  for (const key of params.keys()) if (!FRAGMENT_KEYS.has(key)) return null
+  const ref = referenceOf(params.get('ref'))
+  if (ref === null) return null
+  const start = params.get('start_seconds')
+  const end = params.get('end_seconds')
+  if (start === undefined && end === undefined)
+    return params.size === 1 ? { kind: 'describe', ref } : null
+  const startSeconds = numberOf(params, 'start_seconds')
+  const endSeconds = numberOf(params, 'end_seconds')
+  if (startSeconds === null || endSeconds === null) return null
+  const listed = params.get('modalities')
+  let modalities: string[] | undefined
+  if (listed !== undefined) {
+    if (listed.kind !== 'array') return null
+    modalities = []
+    for (const item of listed.items) {
+      if (item.kind !== 'string') return null
+      modalities.push(item.value)
+    }
+  }
+  const frames = framesRequestOf(params.get('frames'))
+  if (frames === false) return null
+  const fragment = videoFragmentOf({ startSeconds, endSeconds, modalities, frames })
+  return fragment === null ? null : { kind: 'read', ref, fragment }
+}
