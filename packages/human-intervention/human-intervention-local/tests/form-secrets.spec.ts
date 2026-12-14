@@ -202,6 +202,18 @@ it('says what it could not read or reach, and removes nothing on a failed read',
   expect(await s.sweep()).toEqual({ kind: 'unavailable', reason: 'secret-custody' })
 })
 
+it('removes at the next sweep the value a removal left behind', async () => {
+  const s = await scene()
+  await s.submit({ op: 'a' })
+  await s.end()
+  s.broken.remove = 'unconfirmed'
+  expect(await s.sweep()).toEqual({ kind: 'swept', removed: 0, kept: 1 })
+  expect(s.valueAt('a')).toBe(s.secretOf('a'))
+  delete s.broken.remove
+  expect(await s.sweep()).toEqual({ kind: 'swept', removed: 1, kept: 0 })
+  expect(s.heldKeys()).toEqual([])
+})
+
 it('answers invalid input to what is not a form submission or a reference, before any read', async () => {
   const unreached = () => {
     throw new Error('not reached')

@@ -102,6 +102,17 @@ describe('a form card on the release tree', () => {
           )
           expect(sent.status, sent.stderr).toBe(0)
           expect(`${sent.stdout}\n${sent.stderr}`).not.toContain(SECRET)
+          const shown = await world.cli([
+            'read-card',
+            '--request',
+            item.card.ref.request.requestId,
+            '--card',
+            item.card.ref.cardId,
+          ])
+          expect(shown.status, shown.stderr).toBe(0)
+          expect(shown.stdout).toContain('Sign in to the shop')
+          expect(shown.stdout).not.toContain(SECRET)
+          expect(JSON.stringify(await world.cards({ sessionRef: session }))).not.toContain(SECRET)
 
           const receipt = await pollUntil(
             'the receipt of the form',
@@ -154,12 +165,13 @@ describe('a form card on the release tree', () => {
             text => !text.includes(SECRET),
           )
           expect(JSON.stringify(await historyOf(world, session))).not.toContain(SECRET)
-          await pollUntil(
+          const diagnostics = await pollUntil(
             'the cancelled execution to end',
             async () =>
               (await world.cli(['read-session-diagnostics', '--session', session])).stdout,
             text => text.includes('reason: no-failure cancelled'),
           )
+          expect(diagnostics).not.toContain(SECRET)
           await pollUntil(
             'the cancelled execution to settle',
             () => unsettledExecutions(world.storageRoot, session),

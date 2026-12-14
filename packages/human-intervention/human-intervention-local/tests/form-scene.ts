@@ -7,7 +7,9 @@ import { afterAll, beforeAll, expect } from 'vitest'
 import {
   CardSchema,
   GetCardSchema,
+  GetRequestSchema,
   InvalidateWaitSchema,
+  ListPoolSchema,
   QuestionSchema,
   RegisterRequestSchema,
   SubmitFormSchema,
@@ -266,7 +268,22 @@ export function useForms() {
         GetCardSchema.parse({ protocol: 'hitl/1', cardRef: form.card }),
       )
       if (read.kind !== 'found') throw new Error(JSON.stringify(read))
-      expect(JSON.stringify(read)).not.toContain('secret-of-')
+      const request = await app.getRequest(
+        w.principal,
+        GetRequestSchema.parse({ protocol: 'hitl/1', requestRef: form.card.request }),
+      )
+      const pool = await app.listPool(
+        w.principal,
+        ListPoolSchema.parse({
+          protocol: 'hitl/1',
+          tenantRef: form.card.request.tenantRef,
+          locationRef: 'local',
+          filter: { states: ['pending', 'decided', 'invalidated'] },
+          limit: 100,
+        }),
+      )
+      expect([request.kind, pool.kind]).toEqual(['found', 'page'])
+      expect(JSON.stringify([read, request, pool])).not.toContain('secret-of-')
       return read.item.card
     }
     return {
