@@ -158,8 +158,8 @@
         }
       },
       {
-        "name": "Video",
-        "description": "Read a video.",
+        "name": "Files",
+        "description": "Read files and media.",
         "argumentsSchema": {
           "kind": "object",
           "entries": [
@@ -286,7 +286,7 @@
     ],
     "max_output_tokens": 1024,
     "model": "gpt-6.3-astra",
-    "prompt_cache_key": "820d3ec8d63c931f350b2e8288dfb3127cea2a2bf4738f5be80871ff3bfb2f12",
+    "prompt_cache_key": "820d3ec8d63c931f350b2e8288dfb3127737a233b7236bbdfd91e54ab1d8bbd0",
     "reasoning": {
       "effort": "high",
       "summary": "auto"
@@ -307,6 +307,14 @@
           "required": [
             "city"
           ],
+          "type": "object"
+        },
+        "type": "function"
+      },
+      {
+        "description": "Read files and media.",
+        "name": "Files",
+        "parameters": {
           "type": "object"
         },
         "type": "function"

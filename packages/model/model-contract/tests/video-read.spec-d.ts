@@ -6,7 +6,6 @@ import type {
   VideoFrameOptions,
   VideoMetadataAnswer,
   VideoModality,
-  VideoReadCall,
   VideoReading,
   VideoReadResult,
 } from '@omne-harness/model-contract'
@@ -24,17 +23,10 @@ it('a reading describes a video or reads one interval, whose frame options are s
   void bare
 })
 
-it('a call is metadata or a read of an interval, its frames with their rate and an optional size and crop', () => {
-  expectTypeOf<VideoReadCall['command']>().toEqualTypeOf<'metadata' | 'read'>()
-  expectTypeOf<
-    Extract<VideoReadCall, { command: 'read' }>['frames']
-  >().toEqualTypeOf<VideoFrameOptions | null>()
+it('frame options carry their rate, and an optional size and crop', () => {
   expectTypeOf<VideoFrameOptions['fps']>().toEqualTypeOf<number>()
   // @ts-expect-error a read names its interval
-  const open: VideoReadCall = {
-    command: 'read',
-    video: { storage: 's', key: 'k', mediaType: 'video/mp4', bytes: '1', digest: 'd' },
-  }
+  const open: VideoFragment = { modalities: ['frames'], frames: null }
   void open
 })
 

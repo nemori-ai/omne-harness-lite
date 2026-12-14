@@ -4,7 +4,7 @@ import {
   type ContentReference,
 } from '@omne-harness/content-block'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
-import type { ModelBlock, ModelFault } from '@omne-harness/model-contract'
+import type { MediaReaderBinding, ModelBlock, ModelFault } from '@omne-harness/model-contract'
 import type {
   CallAccountReport,
   ProviderDiagnostic,
@@ -35,7 +35,11 @@ export type ResponsesDecoderInput = Readonly<{
   accounting: RouteAccounting
   limits: ResponsesLimits
   names: ToolNames
-  video?: Readonly<{ reader: string; table: ReadonlyMap<string, ContentReference> }> | null
+  video?: Readonly<{
+    name: string
+    reader: MediaReaderBinding
+    table: ReadonlyMap<string, ContentReference>
+  }> | null
 }>
 
 const REASONING_STATE_PAYLOAD_MAX_LENGTH = 1048576
@@ -325,10 +329,10 @@ function wholeVideoCall(
 ): ToolUse | null {
   const video = input.video ?? null
   if (video === null) return null
-  const json = writeJsonText(callArguments(item.command, item.item, video.table))
+  const json = writeJsonText(callArguments(item.command, item.item, video.table, video.reader))
   const index = openBlock(work, 'tool-arguments')
   work.facts.push({ kind: 'block-delta', index, delta: json })
-  return { kind: 'tool', index, id: item.callId, name: video.reader, json }
+  return { kind: 'tool', index, id: item.callId, name: video.name, json }
 }
 
 function itemDone(

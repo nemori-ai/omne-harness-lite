@@ -2,14 +2,15 @@ import { sentFile, sentImage, sentVoiceUrl, sentWords, type MediaView } from '..
 import { sealJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
-  readVideoReadArguments,
   readVideoReadBlocks,
+  videoReadingOf,
   type Adoption,
   type LlmModelRequest,
+  type MediaReaderBinding,
   type ReplayDeclaration,
   type ToolDeclaration,
   type TransportFailure,
-  type VideoReadCall,
+  type VideoReading,
   type VideoReadResult,
 } from '@omne-harness/model-contract'
 import {
@@ -31,6 +32,7 @@ import type {
 import { freezeThrough } from '../frozen.ts'
 import { readItems } from './reasoning.ts'
 import {
+  commandOf,
   derivedItem,
   ITEM_TYPES,
   metadataJson,
@@ -74,7 +76,7 @@ export type ResponsesProjectionInput = Readonly<{
   replayOff: boolean
   resent: ReadonlySet<ChatMessageId>
   media: MediaView
-  videoReader?: string | null
+  reader?: MediaReaderBinding | null
   unfinished?: boolean
 }>
 
@@ -125,7 +127,7 @@ function contentJson(
     return { ok: object({ type: text('input_text'), text: text(block.text) }) }
   const video = videoOfBlock(block)
   if (video !== null) {
-    const reader = declaredReader(input.videoReader, input.tools)
+    const reader = declaredReader(input.reader, input.tools)
     if (reader === null) return unsupported(path, input.adapter)
     if (nativeReader(input) === null)
       return { ok: object({ type: text('input_text'), text: text(videoHandle(reader)) }) }
@@ -290,7 +292,7 @@ type MessageContext = Readonly<{
   input: ResponsesProjectionInput
   names: ToolNames
   treatment: ReplayTreatment | undefined
-  reader: string | null
+  reader: MediaReaderBinding | null
   answers: Answers
   reads: ReadonlyMap<string, VideoCommand>
 }>
@@ -359,7 +361,7 @@ function touchesReader(message: ChatMessage, context: MessageContext): boolean {
     message.blocks.some(
       block =>
         (block.kind === 'tool_call' || block.kind === 'tool_call_unparsed') &&
-        block.name === context.reader,
+        block.name === context.reader?.tool,
     )
   )
 }
@@ -375,7 +377,8 @@ function contributionOf(
     kept = new WeakMap()
     remembered.set(record, kept)
   }
-  const treatment = `${treatmentKey(context.treatment) ?? ''}|${context.reader ?? ''}`
+  const reader = context.reader === null ? '' : `${context.reader.tool} ${context.reader.command}`
+  const treatment = `${treatmentKey(context.treatment) ?? ''}|${reader}`
   const known = kept.get(message)
   if (known?.treatment === treatment) return { ok: known.contribution }
   const made = contributionAnew(message, path, context)
@@ -444,7 +447,7 @@ type Call = Readonly<{
   id: string
   name: string
   arguments: string
-  read: VideoReadCall | null
+  read: VideoReading | null
 }>
 
 type AssistantParts = {
@@ -456,18 +459,18 @@ type AssistantParts = {
   blocks: ProjectedPart[]
 }
 
-// A call of the reader goes natively when it reads a video and, for metadata, was answered with metadata.
+// A call of the reader goes natively when the reader would take it and, for a description, was answered with one.
 function nativeRead(
   block: Extract<AssistantBlock, { kind: 'tool_call' | 'tool_call_unparsed' }>,
   id: string,
   context: MessageContext,
-): VideoReadCall | null {
-  if (context.reader === null || block.kind !== 'tool_call' || block.name !== context.reader)
-    return null
-  const read = readVideoReadArguments(block.arguments)
-  if (read?.command !== 'metadata') return read
+): VideoReading | null {
+  const { reader } = context
+  if (reader === null || block.kind !== 'tool_call' || block.name !== reader.tool) return null
+  const reading = videoReadingOf(reader, block.arguments)
+  if (reading?.kind !== 'describe') return reading
   const answer = context.answers.get(id)
-  return answer === undefined || readVideoReadBlocks(answer).kind === 'metadata' ? read : null
+  return answer === undefined || readVideoReadBlocks(answer).kind === 'metadata' ? reading : null
 }
 
 type AssistantContext = MessageContext &
@@ -507,7 +510,7 @@ function assistantPart(
       const args = block.kind === 'tool_call' ? writeJsonText(block.arguments) : block.raw
       const read = nativeRead(block, id, context)
       parts.calls.push({ callId: block.callId, id, name, arguments: args, read })
-      parts.pending.push({ id, block: at.index, read: read?.command ?? null })
+      parts.pending.push({ id, block: at.index, read: read === null ? null : commandOf(read) })
       parts.blocks.push({ ...block, name })
       return { ok: undefined }
     }
@@ -659,7 +662,7 @@ function carriedCall(
   call: Call,
 ): JsonValue {
   if (entry.type !== 'function_call')
-    return call.read !== null && ITEM_TYPES[call.read.command] === entry.type
+    return call.read !== null && ITEM_TYPES[commandOf(call.read)] === entry.type
       ? entry.item
       : callJson(call)
   if (call.read !== null) return callJson(call)
@@ -843,16 +846,17 @@ function toolsJson(
     if (tool.argumentsSchema.kind !== 'object')
       return unsupported(`/tools/${index}/argumentsSchema`, input.adapter)
     const name = names.wire(tool.name)
-    json.push(tool.name === nativeReader(input) ? NATIVE_READER : toolJson(name, tool))
+    json.push(toolJson(name, tool))
     declared.push({ ...tool, name })
   }
+  if (nativeReader(input) !== null) json.push(NATIVE_READER)
   return { ok: { json, declared } }
 }
 
 const NATIVE_READER = object({ type: text('video_read'), execution: text('client') })
 
-function nativeReader(input: ResponsesProjectionInput): string | null {
-  return input.record.wire.video === undefined ? null : (input.videoReader ?? null)
+function nativeReader(input: ResponsesProjectionInput): MediaReaderBinding | null {
+  return input.record.wire.video === undefined ? null : declaredReader(input.reader, input.tools)
 }
 
 function toolChoiceOf(
@@ -871,7 +875,6 @@ function toolChoiceOf(
   if (!input.record.accepts.forcedToolChoice) return unsupported('toolChoice', input.adapter)
   if (choice === 'required') return { ok: { json: text('required'), choice } }
   if (!tools.some(tool => tool.name === choice.name)) return invalid('toolChoice', 'unknown-tool')
-  if (choice.name === nativeReader(input)) return unsupported('toolChoice', input.adapter)
   const name = names.wire(choice.name)
   return {
     ok: { json: object({ type: text('function'), name: text(name) }), choice: { name } },

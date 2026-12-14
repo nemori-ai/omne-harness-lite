@@ -21,10 +21,13 @@ import { createKimiFamily } from '@omne-harness/pi-ai-kimi'
 import { createMiniMaxFamily } from '@omne-harness/pi-ai-minimax'
 import { createQwenFamily } from '@omne-harness/pi-ai-qwen'
 import { createXaiFamily } from '@omne-harness/pi-ai-xai'
-import { VIDEO } from '@omne-harness/media-tools'
+import type { MediaReaderBinding } from '@omne-harness/model-contract'
 import { composeFamilies, type PiFamilyBinding } from '@omne-harness/pi-ai-transport'
 import type { TiktokenExecutor } from '@omne-harness/tokenizer-tiktoken'
 import type { ModelRequestPreparationConfig } from '../rows/model-request-preparation/config.ts'
+
+/** The command every family names for reading a medium: Files open, by content reference. */
+export const MEDIA_READER: MediaReaderBinding = { tool: 'Files', command: 'open' }
 
 /** The official families of the release, each with its own operator limits and margin.
  * The OpenAI family supplies the shared o200k vocabulary. */
@@ -35,7 +38,7 @@ export function releaseFamilies(
   >,
   executor: Pick<TiktokenExecutor, 'acquire'>,
 ): ReturnType<typeof composeFamilies> {
-  const reading = { videoReader: VIDEO }
+  const reading = { reader: MEDIA_READER }
   return composeFamilies<PiFamilyBinding>([
     createOpenAiFamily({
       tokenizer: openAiTokenizerResources(),

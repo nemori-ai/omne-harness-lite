@@ -3,6 +3,7 @@ import type {
   Supplier,
   TokenizerDefinition,
   TransportFailure,
+  MediaReaderBinding,
 } from '@omne-harness/model-contract'
 import type { ModelTextTokenizer, TokenizationFailure } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
@@ -28,14 +29,14 @@ export type GatewayFamilyConfig = Readonly<{
   limits: ChatCompletionsLimits
   margin: MeterMargin
   /** The tool that reads a video; absent, a request with a video is unsupported. */
-  videoReader?: string
+  reader?: MediaReaderBinding
 }>
 
 export type GatewayBindingInput = Readonly<{
   supplier: Supplier
   tokenizer: ModelTextTokenizer
   release(): Promise<void>
-  videoReader?: string
+  reader?: MediaReaderBinding
 }>
 
 export type GatewayFamilySpec<R extends GatewayRecord> = Readonly<{
@@ -152,7 +153,7 @@ export function defineGatewayFamily<R extends GatewayRecord>(
         return {
           ok: spec.bind(record, {
             supplier,
-            ...(config.videoReader === undefined ? {} : { videoReader: config.videoReader }),
+            ...(config.reader === undefined ? {} : { reader: config.reader }),
             tokenizer: tokenizer.ok.tokenizer,
             release: async () => {
               const released = await tokenizer.ok.release()

@@ -1,11 +1,13 @@
 import type { ContentReference } from '@omne-harness/content-block'
-import { writeJsonText } from '@omne-harness/json-text'
+import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import {
-  videoReadArguments,
   videoReadHeader,
+  videoReadingArguments,
+  videoReadingOf,
   type LlmModelRequest,
+  type MediaReaderBinding,
   type ModelFault,
-  type VideoReadCall,
+  type VideoReading,
 } from '@omne-harness/model-contract'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
 import fc from 'fast-check'
@@ -72,15 +74,18 @@ const soundBlock = (id: string) => speechBlock(id, SOUND)
 const frameRead = () => pictureRead(FRAME, 'image/jpeg', JPEG)
 const soundRead = () => speechRead(SOUND)
 
-const READ: VideoReadCall = {
-  command: 'read',
-  video: VIDEO,
-  startSeconds: 1,
-  endSeconds: 3,
-  modalities: ['frames', 'audio'],
-  frames: { fps: 2, size: { width: 320, height: 240 }, crop: null },
+const READER: MediaReaderBinding = { tool: 'Files', command: 'open' }
+const READ: Extract<VideoReading, { kind: 'read' }> = {
+  kind: 'read',
+  ref: VIDEO,
+  fragment: {
+    startSeconds: 1,
+    endSeconds: 3,
+    modalities: ['frames', 'audio'],
+    frames: { fps: 2, size: { width: 320, height: 240 }, crop: null },
+  },
 }
-const METADATA: VideoReadCall = { command: 'metadata', video: VIDEO }
+const METADATA: VideoReading = { kind: 'describe', ref: VIDEO }
 const READ_HEADER = videoReadHeader({
   kind: 'read',
   frames: [{ timestampSeconds: 1, block: frameBlock('f1') as never }],
@@ -107,29 +112,29 @@ const BLIND = responsesRecord({
     voice: { mediaTypes: ['audio/wav'] },
   },
 })
-const TOOLS = [tool('Video'), tool('lookup')]
+const TOOLS = [tool('Files'), tool('lookup')]
 
-function bind(record: ResponsesRecord = WATCHING, videoReader: string | null = 'Video') {
+function bind(record: ResponsesRecord = WATCHING, reader: MediaReaderBinding | null = READER) {
   return bindResponses({
     record,
     supplier: supplierOf(record),
     meter: testMeter(record, engineProbe()),
     limits: LIMITS,
-    ...(videoReader === null ? {} : { videoReader }),
+    ...(reader === null ? {} : { reader }),
     release: async () => {},
   })
 }
 
-const call = (id: string, callId: string, made: VideoReadCall) => ({
+const call = (id: string, callId: string, made: VideoReading) => ({
   kind: 'tool_call',
   id,
   visibility: SHOWN,
   callId,
-  name: 'Video',
-  arguments: videoReadArguments(made),
+  name: 'Files',
+  arguments: videoReadingArguments(READER, made),
 })
 const asked = message('u1', 'user', [videoBlock('v1'), textBlock('t1', 'what happens?')])
-const answered = (made: VideoReadCall, ...body: unknown[]) => [
+const answered = (made: VideoReading, ...body: unknown[]) => [
   asked,
   message('a1', 'assistant', [call('c1', 'call-1', made)]),
   message('r1', 'tool', [resultBlock('x1', 'call-1'), ...body]),
@@ -139,7 +144,7 @@ function encodeWith(
   messages: readonly unknown[],
   options: Readonly<{
     record?: ResponsesRecord
-    videoReader?: string | null
+    reader?: MediaReaderBinding | null
     tools?: typeof TOOLS
     media?: Parameters<PiChatBinding['encode']>[0]['media']
   }> = {},
@@ -147,7 +152,7 @@ function encodeWith(
   const record = options.record ?? WATCHING
   const tools = options.tools ?? TOOLS
   const request: LlmModelRequest = fixedRequest(record, { messages, tools })
-  return bind(record, options.videoReader === undefined ? 'Video' : options.videoReader).encode({
+  return bind(record, options.reader === undefined ? READER : options.reader).encode({
     request,
     media: options.media ?? [frameRead(), soundRead()],
     declaration: request.declarations[0],
@@ -191,11 +196,20 @@ describe('encode: a video by reference', () => {
     expect(firstPart(encodeWith([other]))['video_id']).not.toBe(reference['video_id'])
   })
 
-  it('declares the reader tool as the native video reader and the other tools as functions', () => {
+  it('declares the native video reader beside the reading tool, which stays a function like the others', () => {
     expect(bodyOf(encodeWith([asked])).tools).toEqual([
-      { type: 'video_read', execution: 'client' },
+      expect.objectContaining({ type: 'function', name: 'Files' }),
       expect.objectContaining({ type: 'function', name: 'lookup' }),
+      { type: 'video_read', execution: 'client' },
     ])
+  })
+
+  it('declares no native video reader when the request does not declare the reading tool', () => {
+    expect(
+      bodyOf(
+        encodeWith([message('u1', 'user', [textBlock('t1', 'hi')])], { tools: [tool('lookup')] }),
+      ).tools,
+    ).toEqual([expect.objectContaining({ type: 'function', name: 'lookup' })])
   })
 
   it('is a handle in words where the record has no native video item, and the reader a plain function', () => {
@@ -204,13 +218,13 @@ describe('encode: a video by reference', () => {
     expect(firstPart(outcome)).toEqual({
       type: 'input_text',
       text: expect.stringMatching(
-        /^A video is here\. .*call the tool Video with the command metadata/u,
+        /^A video is here\. Watch it with Files open and the content reference/u,
       ),
     })
     expect(
       bodyOf(encodeWith([message('u1', 'user', [textBlock('t1', 'hi')])], { record: blind })).tools,
     ).toEqual([
-      expect.objectContaining({ type: 'function', name: 'Video' }),
+      expect.objectContaining({ type: 'function', name: 'Files' }),
       expect.objectContaining({ type: 'function', name: 'lookup' }),
     ])
   })
@@ -233,8 +247,8 @@ describe('encode: a video by reference', () => {
 
   it('is unsupported where the binding names no reader, or the request declares none', () => {
     for (const outcome of [
-      encodeWith([asked], { videoReader: null }),
-      encodeWith([asked], { record: BLIND, videoReader: null }),
+      encodeWith([asked], { reader: null }),
+      encodeWith([asked], { record: BLIND, reader: null }),
       encodeWith([asked], { tools: [tool('lookup')] }),
     ])
       expect(outcome).toMatchObject({
@@ -370,15 +384,16 @@ describe('encode: a call of the reader and its result', () => {
       {
         type: 'function_call',
         call_id: 'call-1',
-        name: 'Video',
-        arguments: writeJsonText(videoReadArguments(METADATA)),
+        name: 'Files',
+        arguments: writeJsonText(videoReadingArguments(READER, METADATA)),
       },
       { type: 'function_call_output', call_id: 'call-1', output: WORDS },
     ])
   })
 
-  it('a read the reader refused for asking frames without their options goes as a plain call and its words', () => {
-    const refused = videoReadArguments({ ...READ, frames: null })
+  it('a read the reader refuses, a rate past thirty, goes as a plain call and its words', () => {
+    const fragment = { ...READ.fragment, frames: { fps: 40, size: null, crop: null } }
+    const refused = videoReadingArguments(READER, { ...READ, fragment })
     const messages = [
       asked,
       message('a1', 'assistant', [{ ...call('c1', 'call-1', READ), arguments: refused }]),
@@ -388,7 +403,7 @@ describe('encode: a call of the reader and its result', () => {
       {
         type: 'function_call',
         call_id: 'call-1',
-        name: 'Video',
+        name: 'Files',
         arguments: writeJsonText(refused),
       },
       { type: 'function_call_output', call_id: 'call-1', output: WORDS },
@@ -399,7 +414,7 @@ describe('encode: a call of the reader and its result', () => {
     const messages = [
       asked,
       message('a1', 'assistant', [
-        callBlock('c1', 'call-1', 'Video'),
+        callBlock('c1', 'call-1', 'Files'),
         callBlock('c2', 'call-2', 'lookup'),
       ]),
       message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h1', 'bad arguments')]),
@@ -544,14 +559,16 @@ describe('decode: a call of the native reader', () => {
       expect.objectContaining({
         kind: 'tool_call',
         callId: 'call_9',
-        name: 'Video',
-        arguments: videoReadArguments({
-          command: 'read',
-          video: VIDEO,
-          startSeconds: 0,
-          endSeconds: 2,
-          modalities: ['frames'],
-          frames: { fps: 3, size: null, crop: null },
+        name: 'Files',
+        arguments: videoReadingArguments(READER, {
+          kind: 'read',
+          ref: VIDEO,
+          fragment: {
+            startSeconds: 0,
+            endSeconds: 2,
+            modalities: ['frames'],
+            frames: { fps: 3, size: null, crop: null },
+          },
         }),
       }),
     ])
@@ -574,7 +591,10 @@ describe('decode: a call of the native reader', () => {
       }),
     ])
     expect(sealedOf(run)).toEqual([
-      expect.objectContaining({ name: 'Video', arguments: videoReadArguments(METADATA) }),
+      expect.objectContaining({
+        name: 'Files',
+        arguments: videoReadingArguments(READER, METADATA),
+      }),
     ])
   })
 
@@ -584,24 +604,31 @@ describe('decode: a call of the native reader', () => {
       stream.added(0, { type: 'video_read_call', id: 'vrc_up', call_id: 'call_9' }),
       stream.done(0, readItem('unknown')),
     ])
-    expect(sealedOf(run)).toEqual([
-      expect.objectContaining({
-        name: 'Video',
-        arguments: {
-          kind: 'object',
-          entries: [
-            { key: 'command', value: { kind: 'string', value: 'read' } },
-            {
-              key: 'params',
-              value: {
-                kind: 'object',
-                entries: [{ key: 'video_id', value: { kind: 'string', value: 'unknown' } }],
-              },
-            },
-          ],
-        },
-      }),
+    const [made] = sealedOf(run)
+    if (made?.kind !== 'tool_call') throw new Error('no call')
+    expect(JSON.parse(writeJsonText(made.arguments))).toEqual({
+      command: 'open',
+      params: {
+        video_id: 'unknown',
+        start_seconds: 0,
+        end_seconds: 2,
+        modalities: ['frames'],
+        frames: { fps: 3 },
+      },
+    })
+  })
+
+  it('passes the interval on as the model wrote it, for the reader to judge', () => {
+    const run = decode([
+      stream.created,
+      stream.added(0, { type: 'video_read_call', id: 'vrc_up', call_id: 'call_9' }),
+      stream.done(0, readItem(videoIdSent(), { frames: { fps: 99, quality: 1 } })),
     ])
+    const [made] = sealedOf(run)
+    if (made?.kind !== 'tool_call') throw new Error('no call')
+    expect(JSON.parse(writeJsonText(made.arguments))).toMatchObject({
+      params: { frames: { fps: 99, quality: 1 } },
+    })
   })
 
   it('keeps the item in the reasoning state after its reasoning', () => {
@@ -631,11 +658,16 @@ describe('decode: a call of the native reader', () => {
 
 describe('a read call, decoded and then sent back, asks for the same read', () => {
   const seconds = fc.integer({ min: 0, max: 7_200_000 }).map(ms => ms / 1000)
+  const lengths = fc.integer({ min: 1, max: 600_000 }).map(ms => ms / 1000)
   const reads = fc.record({
     start: seconds,
-    end: seconds,
-    modalities: fc.subarray(['frames', 'audio'] as const, { minLength: 1 }),
-    fps: fc.integer({ min: 1, max: 600 }).map(tenths => tenths / 10),
+    length: lengths,
+    modalities: fc.constantFrom(
+      ['frames'] as const,
+      ['audio'] as const,
+      ['frames', 'audio'] as const,
+    ),
+    fps: fc.integer({ min: 1, max: 300 }).map(tenths => tenths / 10),
     size: fc.option(
       fc.record({
         width: fc.integer({ min: 1, max: 4096 }),
@@ -644,32 +676,59 @@ describe('a read call, decoded and then sent back, asks for the same read', () =
       { nil: undefined },
     ),
   })
+  type Read = Readonly<{
+    start: number
+    length: number
+    modalities: readonly ('frames' | 'audio')[]
+    fps: number
+    size: Readonly<{ width: number; height: number }> | undefined
+  }>
+  const itemOf = (videoId: string, read: Read, extra: object = {}) =>
+    readItem(videoId, {
+      start_seconds: read.start,
+      end_seconds: read.start + read.length,
+      modalities: read.modalities,
+      frames: read.modalities.includes('frames')
+        ? { fps: read.fps, ...(read.size === undefined ? {} : { size: read.size }) }
+        : undefined,
+      ...extra,
+    })
+  const roundTrip = (item: object) => {
+    const run = decode([
+      stream.created,
+      stream.added(0, { type: 'video_read_call', id: 'vrc_up', call_id: 'call_9' }),
+      stream.done(0, item),
+    ])
+    const [made] = sealedOf(run)
+    return input(
+      encodeWith([
+        asked,
+        message('a1', 'assistant', [made]),
+        message('r1', 'tool', [resultBlock('x1', 'call_9'), textBlock('h', WORDS)]),
+      ]),
+    )[1]
+  }
 
-  it('holds for any interval, modalities, rate and size', () => {
+  it('holds for any interval, modalities, rate and size the reader takes', () => {
     const videoId = videoIdSent()
     fc.assert(
       fc.property(reads, read => {
-        const item = readItem(videoId, {
-          start_seconds: read.start,
-          end_seconds: read.end,
-          modalities: read.modalities,
-          frames: { fps: read.fps, ...(read.size === undefined ? {} : { size: read.size }) },
-        })
-        const run = decode([
-          stream.created,
-          stream.added(0, { type: 'video_read_call', id: 'vrc_up', call_id: 'call_9' }),
-          stream.done(0, item),
-        ])
-        const [made] = sealedOf(run)
-        const back = input(
-          encodeWith([
-            asked,
-            message('a1', 'assistant', [made]),
-            message('r1', 'tool', [resultBlock('x1', 'call_9'), textBlock('h', WORDS)]),
-          ]),
-        )[1]
+        const item = JSON.parse(JSON.stringify(itemOf(videoId, read))) as Record<string, unknown>
         const { id: _id, compression: _compression, ...derived } = item
-        expect(back).toEqual({ ...derived, id: 'vrc_call9' })
+        expect(roundTrip(item)).toEqual({ ...derived, id: 'vrc_call9' })
+      }),
+      { numRuns: 50 },
+    )
+  })
+
+  it('goes back as a plain call when the reader would refuse what the model asked', () => {
+    const videoId = videoIdSent()
+    fc.assert(
+      fc.property(reads, fc.boolean(), (read, backwards) => {
+        const refused = backwards
+          ? { start_seconds: read.start + read.length, end_seconds: read.start }
+          : { modalities: ['frames'], frames: { fps: 30 + read.fps } }
+        expect(roundTrip(itemOf(videoId, read, refused))).toMatchObject({ type: 'function_call' })
       }),
       { numRuns: 50 },
     )
@@ -679,47 +738,73 @@ describe('a read call, decoded and then sent back, asks for the same read', () =
 describe('a read made through the plain function and sent to the native reader', () => {
   const seconds = fc.integer({ min: 0, max: 7_200_000 }).map(ms => ms / 1000)
   const pixels = fc.integer({ min: 1, max: 4096 })
-  const made: fc.Arbitrary<Extract<VideoReadCall, { command: 'read' }>> = fc.record({
-    command: fc.constant('read' as const),
-    video: fc.constant(VIDEO),
-    startSeconds: seconds,
-    endSeconds: seconds,
-    modalities: fc.subarray(['frames', 'audio'] as const, { minLength: 1 }),
-    frames: fc.option(
-      fc.record({
-        fps: fc.integer({ min: 1, max: 600 }).map(tenths => tenths / 10),
-        size: fc.option(fc.record({ width: pixels, height: pixels }), { nil: null }),
-        crop: fc.option(
-          fc.record({ x: fc.nat(4096), y: fc.nat(4096), width: pixels, height: pixels }),
-          { nil: null },
-        ),
-      }),
-      { nil: null },
-    ),
-  })
+  const asking = fc.record(
+    {
+      start_seconds: seconds,
+      end_seconds: seconds,
+      modalities: fc.subarray(['frames', 'audio'] as const),
+      frames: fc.record(
+        {
+          fps: fc.integer({ min: 1, max: 600 }).map(tenths => tenths / 10),
+          size: fc.record({ width: pixels, height: pixels }),
+          crop: fc.record({ x: fc.nat(4096), y: fc.nat(4096), width: pixels, height: pixels }),
+        },
+        { requiredKeys: ['fps'] },
+      ),
+    },
+    { requiredKeys: ['start_seconds', 'end_seconds'] },
+  )
 
-  it('is a native read the interface takes and that decodes to the same call, or else a plain call', () => {
+  it('is a native read exactly when the reader would take it, and decodes back to the same reading', () => {
     fc.assert(
-      fc.property(made, call => {
-        const [sent] = input(encodeWith(answered(call, textBlock('h', WORDS)))).slice(1, 2)
+      fc.property(asking, params => {
+        const read = readJsonText(
+          JSON.stringify({ command: 'open', params: { ref: VIDEO, ...params } }),
+          {
+            maxBytes: 65_536,
+            maxDepth: 16,
+            maxItems: 256,
+            maxMembers: 64,
+            maxStringLength: 4096,
+            maxNumberLength: 32,
+          },
+        )
+        if (read.kind !== 'ok') throw new Error('json')
+        const reading = videoReadingOf(READER, read.value)
+        const made = {
+          kind: 'tool_call',
+          id: 'c1',
+          visibility: SHOWN,
+          callId: 'call-1',
+          name: 'Files',
+          arguments: read.value,
+        }
+        const [sent] = input(
+          encodeWith([
+            asked,
+            message('a1', 'assistant', [made]),
+            message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h', WORDS)]),
+          ]),
+        ).slice(1, 2)
         if (sent === undefined) throw new Error('no call was sent')
-        if (sent['type'] === 'function_call') {
-          expect(call.modalities.includes('frames') && call.frames === null).toBe(true)
-          expect(sent['arguments']).toBe(writeJsonText(videoReadArguments(call)))
+        if (reading === null) {
+          expect(sent).toMatchObject({
+            type: 'function_call',
+            arguments: writeJsonText(read.value),
+          })
           return
         }
         expect(sent['type']).toBe('video_read_call')
-        if (call.modalities.includes('frames')) expect(sent['frames']).toBeDefined()
         const run = decode([
           stream.created,
           stream.added(0, { type: 'video_read_call', id: sent['id'], call_id: sent['call_id'] }),
           stream.done(0, sent),
         ])
-        expect(sealedOf(run)).toMatchObject([
-          { kind: 'tool_call', name: 'Video', arguments: videoReadArguments(call) },
-        ])
+        const [back] = sealedOf(run)
+        if (back?.kind !== 'tool_call') throw new Error('no call')
+        expect(videoReadingOf(READER, back.arguments)).toEqual(reading)
       }),
-      { numRuns: 100 },
+      { numRuns: 200 },
     )
   })
 })

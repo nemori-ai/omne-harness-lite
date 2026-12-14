@@ -77,7 +77,7 @@ const OPENAI_FAMILY = createOpenAiFamily({
   tokenizer: openAiTokenizerResources(),
   limits: CONFIG.limits,
   margin: { percent: '10', source: MARGIN_SOURCE },
-  videoReader: 'Video',
+  reader: { tool: 'Files', command: 'open' },
 })
 const FAMILIES = composeFamilies([OPENAI_FAMILY, ANTHROPIC_FAMILY])
 

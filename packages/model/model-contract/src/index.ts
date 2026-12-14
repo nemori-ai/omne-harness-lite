@@ -45,7 +45,6 @@ export { faultIsTransient } from './result.ts'
 export { faultProblem } from './fault-shape.ts'
 export { profileProblems } from './profile-problems.ts'
 export {
-  readVideoReadArguments,
   defaultFrames,
   videoFragmentOf,
   videoReadingArguments,
@@ -56,11 +55,9 @@ export {
   type VideoModality,
   type VideoReading,
   readVideoReadBlocks,
-  videoReadArguments,
   videoReadHeader,
   type VideoFrameOptions,
   type VideoMetadataAnswer,
-  type VideoReadCall,
   type VideoReadResult,
 } from './video-read.ts'
 export {

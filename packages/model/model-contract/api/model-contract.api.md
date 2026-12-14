@@ -244,7 +244,6 @@
 - `VideoFrameOptions` · `video-read.d.ts`
 - `VideoMetadataAnswer` · `video-read.d.ts`
 - `VideoModality` · `video-read.d.ts`
-- `VideoReadCall` · `video-read.d.ts`
 - `VideoReadResult` · `video-read.d.ts`
 - `VideoReading` · `video-read.d.ts`
 - `VisibleBlock` · `call-surface.d.ts`
@@ -312,13 +311,11 @@
 - `projectModelOutputV1` · `model-output-v1.d.ts`
 - `readOutputSchema` · `output-schema.d.ts`
 - `readProfileResolution` · `profile-codec.d.ts`
-- `readVideoReadArguments` · `video-read.d.ts`
 - `readVideoReadBlocks` · `video-read.d.ts`
 - `replaySourceCall` · `replay-values.d.ts`
 - `resolveModelInvocationRef` · `reference.d.ts`
 - `supportedReasoningEfforts` · `profile.d.ts`
 - `videoFragmentOf` · `video-read.d.ts`
-- `videoReadArguments` · `video-read.d.ts`
 - `videoReadHeader` · `video-read.d.ts`
 - `videoReadingArguments` · `video-read.d.ts`
 - `videoReadingOf` · `video-read.d.ts`
@@ -1848,7 +1845,7 @@ export type * from './result.ts';
 export { faultIsTransient } from './result.ts';
 export { faultProblem } from './fault-shape.ts';
 export { profileProblems } from './profile-problems.ts';
-export { readVideoReadArguments, defaultFrames, videoFragmentOf, videoReadingArguments, videoReadingOf, type MediaReaderBinding, type VideoFragment, type VideoFragmentRequest, type VideoModality, type VideoReading, readVideoReadBlocks, videoReadArguments, videoReadHeader, type VideoFrameOptions, type VideoMetadataAnswer, type VideoReadCall, type VideoReadResult, } from './video-read.ts';
+export { defaultFrames, videoFragmentOf, videoReadingArguments, videoReadingOf, type MediaReaderBinding, type VideoFragment, type VideoFragmentRequest, type VideoModality, type VideoReading, readVideoReadBlocks, videoReadHeader, type VideoFrameOptions, type VideoMetadataAnswer, type VideoReadResult, } from './video-read.ts';
 export { accountUndelivered, askedDispatches, costLookupOf, type CostLookupState, } from './cost-lookup.ts';
 export { dispatchSend } from './dispatch-facts.ts';
 export type * from './result-delivery-values.ts';
@@ -5173,17 +5170,6 @@ export type VideoFrameOptions = Readonly<{
         height: number;
     }> | null;
 }>;
-export type VideoReadCall = Readonly<{
-    command: 'metadata';
-    video: ContentReference;
-}> | Readonly<{
-    command: 'read';
-    video: ContentReference;
-    startSeconds: number;
-    endSeconds: number;
-    modalities: readonly ('frames' | 'audio')[];
-    frames: VideoFrameOptions | null;
-}>;
 export type VideoMetadataAnswer = Readonly<{
     durationSeconds: number;
     width: number;
@@ -5208,8 +5194,6 @@ export type VideoReadResult = Readonly<{
     kind: 'unread';
     text: string;
 }>;
-export declare function videoReadArguments(call: VideoReadCall): JsonValue;
-export declare function readVideoReadArguments(value: JsonValue): VideoReadCall | null;
 export declare function videoReadHeader(result: Exclude<VideoReadResult, {
     kind: 'unread';
 }>): string;

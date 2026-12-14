@@ -4,6 +4,7 @@ import { videoTable } from './video.ts'
 import type {
   Adoption,
   LlmModelRequest,
+  MediaReaderBinding,
   ReasoningEffortMapping,
   Supplier,
 } from '@omne-harness/model-contract'
@@ -43,8 +44,8 @@ export type ResponsesBindingInput = Readonly<{
   /** What the profile declares of one whole request; absent, the deployment default or no limit applies. */
   requestBytes?: number
   imageCount?: number
-  /** The tool that reads a video; absent, a request with a video is unsupported. */
-  videoReader?: string
+  /** The command of a tool that reads a medium; absent, a request with a video is unsupported. */
+  reader?: MediaReaderBinding
   release(): Promise<void>
 }>
 
@@ -126,8 +127,8 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
     maxReasoningText: input.limits.maxReasoningText,
   })
   const mediaLimits = wireLimits(record.wire, { image: input.imageBytes, voice: input.voiceBytes })
-  const videoReader = input.videoReader ?? null
-  const nativeReader = record.wire.video === undefined ? null : videoReader
+  const reader = input.reader ?? null
+  const nativeReader = record.wire.video === undefined ? null : reader
   const context: ResponsesContext = {
     images: { limits: mediaLimits, most: input.imageCount },
     record,
@@ -135,7 +136,7 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
     supplier,
     adapter: adoption,
     bindingEfforts: input.bindingEfforts,
-    videoReader,
+    reader,
   }
   let released: Promise<void> | undefined
   return Object.freeze({
@@ -177,7 +178,11 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
       const video =
         nativeReader === null
           ? null
-          : { reader: names.ok.wire(nativeReader), table: videoTable(request) }
+          : {
+              name: names.ok.wire(nativeReader.tool),
+              reader: nativeReader,
+              table: videoTable(request),
+            }
       return createResponsesDecoder({ record, accounting, limits, names: names.ok, video })
     },
     release(): Promise<void> {

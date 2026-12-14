@@ -46,7 +46,7 @@ export function defineOpenAiFamily(
     title: 'OpenAI',
     records,
     config,
-    bind(record, { supplier, tokenizer, release, videoReader }) {
+    bind(record, { supplier, tokenizer, release, reader }) {
       const imageBytes = byteLimitOf(record, 'image-bytes')
       const voiceBytes = voiceBytesOf(record)
       const input = {
@@ -57,7 +57,7 @@ export function defineOpenAiFamily(
         ...(imageBytes === undefined ? {} : { imageBytes }),
         ...(voiceBytes === undefined ? {} : { voiceBytes }),
         ...requestLimitsOf(record),
-        ...(videoReader === undefined ? {} : { videoReader }),
+        ...(reader === undefined ? {} : { reader }),
         release,
       }
       return 'engine' in record

@@ -1583,17 +1583,7 @@
           "title": "视频读取：调用的参数与结果在消息里的布局",
           "names": [
             {
-              "name": "readVideoReadArguments",
-              "kind": "value",
-              "pending": false
-            },
-            {
               "name": "readVideoReadBlocks",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "videoReadArguments",
               "kind": "value",
               "pending": false
             },
@@ -1609,11 +1599,6 @@
             },
             {
               "name": "VideoMetadataAnswer",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "VideoReadCall",
               "kind": "type",
               "pending": false
             },
