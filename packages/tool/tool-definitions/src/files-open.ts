@@ -46,29 +46,29 @@ export function openLimits(number: (name: string, minimum: number) => number): O
   }
 }
 
-export type MediaKind = 'picture' | 'recording' | 'video'
-type Typed = Readonly<{ kind: MediaKind; mediaType: string }>
+/** A picture's type comes from its bytes; a recording or a video is kept as the type its name says. */
+type Typed =
+  | Readonly<{ kind: 'picture' }>
+  | Readonly<{ kind: 'recording' | 'video'; mediaType: string }>
 
-const BY_EXTENSION: Readonly<Record<string, Typed>> = {
-  png: { kind: 'picture', mediaType: 'image/png' },
-  jpg: { kind: 'picture', mediaType: 'image/jpeg' },
-  jpeg: { kind: 'picture', mediaType: 'image/jpeg' },
-  webp: { kind: 'picture', mediaType: 'image/webp' },
-  wav: { kind: 'recording', mediaType: 'audio/wav' },
-  mp3: { kind: 'recording', mediaType: 'audio/mpeg' },
-  mp4: { kind: 'video', mediaType: 'video/mp4' },
-  m4v: { kind: 'video', mediaType: 'video/mp4' },
-  mov: { kind: 'video', mediaType: 'video/quicktime' },
-  webm: { kind: 'video', mediaType: 'video/webm' },
+const PICTURES = new Set(['png', 'jpg', 'jpeg', 'webp'])
+const TYPED: Readonly<Record<string, string>> = {
+  wav: 'audio/wav',
+  mp3: 'audio/mpeg',
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
 }
-const BY_MEDIA_TYPE: Readonly<Record<string, MediaKind>> = {
-  'image/png': 'picture',
-  'image/jpeg': 'picture',
-  'image/webp': 'picture',
-  'audio/wav': 'recording',
-  'audio/x-wav': 'recording',
-  'audio/mpeg': 'recording',
-}
+const HELD = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/mpeg',
+])
+const isVideo = (mediaType: string) => mediaType.toLowerCase().startsWith('video/')
 const ID = 'Files.open'
 const TAKES =
   'open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, and MP4, M4V, MOV or WebM videos'
@@ -76,16 +76,14 @@ const NO_DECODER =
   'unavailable reason=no-decoder this server reads no video; the operator sets OMNE_FFMPEG and OMNE_FFPROBE'
 const ONLY_VIDEO = 'an interval is read only from a video'
 
-export function kindOfPath(path: string): Typed | undefined {
+function kindOfPath(path: string): Typed | undefined {
   const name = path.slice(path.lastIndexOf('/') + 1)
   const dot = name.lastIndexOf('.')
-  return dot <= 0 ? undefined : BY_EXTENSION[name.slice(dot + 1).toLowerCase()]
-}
-
-/** Any video type is read as a video: the reader, not the name, says whether it decodes. */
-export function kindOfReference(ref: ContentReference): MediaKind | undefined {
-  const type = ref.mediaType.toLowerCase()
-  return type.startsWith('video/') ? 'video' : BY_MEDIA_TYPE[type]
+  const extension = dot <= 0 ? '' : name.slice(dot + 1).toLowerCase()
+  if (PICTURES.has(extension)) return { kind: 'picture' }
+  const mediaType = TYPED[extension]
+  if (mediaType === undefined) return undefined
+  return { kind: isVideo(mediaType) ? 'video' : 'recording', mediaType }
 }
 
 export type OpenRequest = Readonly<{ fragment: ToolMediaFragment | null }> &
@@ -256,10 +254,7 @@ export async function openReference(
   fragment: ToolMediaFragment | null,
   signal: AbortSignal,
 ): Promise<Opened> {
-  const kind = kindOfReference(ref)
-  if (kind === undefined)
-    return said(`rejected reason=not-media the medium is ${ref.mediaType}; ${TAKES}`)
-  if (kind === 'video') {
+  if (isVideo(ref.mediaType)) {
     if (reach.reader === undefined) return said(NO_DECODER)
     return fromReader(
       fragment === null
@@ -267,6 +262,8 @@ export async function openReference(
         : await reach.reader.read({ ref, fragment }, signal),
     )
   }
+  if (!HELD.has(ref.mediaType.toLowerCase()))
+    return said(`rejected reason=not-media the medium is ${ref.mediaType}; ${TAKES}`)
   if (fragment !== null) return said(`rejected reason=invalid ${ONLY_VIDEO}`)
   const held = await reach.media.hold({ ref })
   if ('failure' in held) return said(unheld(held.failure))

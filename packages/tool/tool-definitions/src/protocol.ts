@@ -82,14 +82,19 @@ function validNumber(value: JsonValue, field: Field): boolean {
 function validBoolean(value: JsonValue): boolean {
   return value.kind === 'boolean'
 }
-function validStrings(value: JsonValue, field: Field): boolean {
-  if (value.kind !== 'array') return false
-  const { choices } = field
-  if (choices === undefined) return value.items.every(item => item.kind === 'string')
+function chosen(items: readonly JsonValue[], choices: readonly string[] | undefined): boolean {
   return (
-    value.items.length >= 1 &&
-    value.items.length <= choices.length &&
-    value.items.every(item => item.kind === 'string' && choices.includes(item.value))
+    choices === undefined ||
+    (items.length >= 1 &&
+      items.length <= choices.length &&
+      items.every(item => choices.includes(textValue(item))))
+  )
+}
+function validStrings(value: JsonValue, field: Field): boolean {
+  return (
+    value.kind === 'array' &&
+    value.items.every(item => item.kind === 'string') &&
+    chosen(value.items, field.choices)
   )
 }
 const isNumber = (value: JsonValue | undefined) => value?.kind === 'number'
@@ -342,14 +347,14 @@ function fieldSchema(field: Field): unknown {
     case 'json':
       return {}
     case 'strings':
-      return field.choices === undefined
-        ? { type: 'array', items: { type: 'string' } }
-        : {
-            type: 'array',
-            minItems: 1,
-            maxItems: field.choices.length,
-            items: { type: 'string', enum: field.choices },
-          }
+      if (field.choices !== undefined)
+        return {
+          type: 'array',
+          minItems: 1,
+          maxItems: field.choices.length,
+          items: { type: 'string', enum: field.choices },
+        }
+      return { type: 'array', items: { type: 'string' } }
     case 'seconds':
       return { type: 'number', minimum: 0 }
     case 'frames':

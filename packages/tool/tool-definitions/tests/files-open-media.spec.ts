@@ -308,6 +308,13 @@ describe('the arguments open parses, as structure only', () => {
     ['a height that is words', { frames: { fps: 1, size: { width: 2, height: '2' } } }],
     ['a crop with three sides', { frames: { fps: 1, crop: { x: 0, y: 0, width: 2 } } }],
     ['a start that is words', { start_seconds: '1', end_seconds: 3 }],
+    ['modalities that are no list', { modalities: 'frames' }],
+    ['a known modality beside a number', { modalities: ['frames', 1] }],
+    ['a size that is no object', { frames: { fps: 1, size: 2 } }],
+    [
+      'an unknown frame option shaped like a crop',
+      { frames: { fps: 1, area: { x: 0, y: 0, width: 1, height: 1 } } },
+    ],
   ])('refuses %s before it runs', async (what, args) => {
     const { double, open } = await setup()
     await expect(open({ ref, ...INTERVAL, ...args }), what).rejects.toThrow(/invalid-field/u)
@@ -324,6 +331,14 @@ describe('the arguments open parses, as structure only', () => {
     await open({ ref, ...INTERVAL, modalities: ['audio', 'audio'], frames })
     expect(double.asked).toStrictEqual([
       { ref, fragment: { startSeconds: 1, endSeconds: 3, modalities: ['audio', 'audio'], frames } },
+    ])
+  })
+
+  it('hands on only what the call gave: no frame options when it named none', async () => {
+    const { double, open } = await setup()
+    await open({ ref, ...INTERVAL, modalities: ['frames'] })
+    expect(double.asked).toStrictEqual([
+      { ref, fragment: { startSeconds: 1, endSeconds: 3, modalities: ['frames'] } },
     ])
   })
 
