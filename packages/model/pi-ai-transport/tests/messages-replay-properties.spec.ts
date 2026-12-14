@@ -81,7 +81,7 @@ function send(world: World, model: Model): Sent {
     request: fixed,
     media: [],
     declaration: fixed.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in encoded)) throw new Error(`encode failed: ${JSON.stringify(encoded.failure)}`)
   // P3: sending leaves the log as it was, byte for byte.

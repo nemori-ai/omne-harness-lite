@@ -234,7 +234,7 @@ export type LiveDevice = Readonly<{
   notOpened(reason: LiveNotOpened): void
 }>
 export type TransportDispatch = Readonly<{
-  resent: readonly MessageId[]
+  unaccepted: readonly MessageId[]
   continued?: ContinuedPrefix
   device?: LiveDevice
   keepAlive?: true

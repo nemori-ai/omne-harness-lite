@@ -198,7 +198,7 @@ function setup(
     reads,
     encodes: () => probe.encoded,
     async prepare(request = PICTURES) {
-      const prepared = await built.transport.prepare(request, SUPPLIER, { resent: [] })
+      const prepared = await built.transport.prepare(request, SUPPLIER, { unaccepted: [] })
       if (!('ok' in prepared)) throw new Error(`prepare failed: ${JSON.stringify(prepared)}`)
       return prepared.ok
     },

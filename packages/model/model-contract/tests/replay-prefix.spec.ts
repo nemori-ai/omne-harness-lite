@@ -51,7 +51,7 @@ function project(messages: readonly Message[], overrides: Partial<ReplayProjecti
     declaration: { produces: 'A', accepts: ['A'], foreignThinking: 'omit' },
     formats: new Set(['f1']),
     off: false,
-    resent: new Set(),
+    unaccepted: new Set(),
     system: SYSTEM,
     tools: TOOLS,
     binding: 'prefix',
@@ -105,8 +105,8 @@ describe('T1 rules 6 to 9: a receiver that binds the prefix', () => {
     const earlier = [user('a')]
     const first = produced(earlier, 'b')
     const second = produced([...earlier, first, user('c')], 'd')
-    expect(changed([...earlier, first, user('c'), second], { resent: new Set([id('b')]) })).toEqual(
-      ['resent', 'prefix-projection'],
+    expect(changed([...earlier, first, user('c'), second], { unaccepted: new Set([id('b')]) })).toEqual(
+      ['unaccepted', 'prefix-projection'],
     )
   })
 
@@ -122,7 +122,7 @@ describe('T1 rules 6 to 9: a receiver that binds the prefix', () => {
       reasons({ declaration: { produces: 'B', accepts: ['B'], foreignThinking: 'omit' } }),
     ).toEqual(['scope'])
     expect(reasons({ formats: new Set(['f2']) })).toEqual(['format'])
-    expect(reasons({ resent: new Set([id('b')]) })).toEqual(['resent'])
+    expect(reasons({ unaccepted: new Set([id('b')]) })).toEqual(['unaccepted'])
   })
 
   it('names the prefix of the whole request, and never the payload in a diagnostic or a prefix', () => {

@@ -136,7 +136,7 @@ function run(seed: number, broken: (marks: readonly number[], shape: Shape) => r
       request,
       media: [],
       declaration: request.declarations[0],
-      resent: [],
+      unaccepted: [],
       ...(carried === undefined ? {} : { continued: carried }),
     })
     if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded.failure))

@@ -60,7 +60,7 @@ it.each(GLM_RECORDS)(
           request,
           declaration: request.declarations[0],
           media: [],
-          resent: [],
+          unaccepted: [],
         })
         if (!supported) {
           for (const result of [plan, sent])

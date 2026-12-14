@@ -255,6 +255,8 @@ export type ReferredMedium = Readonly<{ mime: string | null; data: string }>
 export type MediaView = Readonly<{
   read(block: Referring): ReferredMedium | null
   omitted(block: Referring): string | null
+  /** Whether this dispatch leaves the block out: the replay prefix counts what went on the wire. */
+  leaves(block: unknown): boolean
   facts: MediaMeasurementFact[]
   pending: ContentReference[]
   files: ContentReference[]
@@ -267,6 +269,7 @@ export function mediaRead(
   omitted: OmittedBlocks = new Set(),
 ): MediaView {
   const facts: MediaMeasurementFact[] = []
+  const left: ReadonlySet<unknown> = omitted
   return {
     facts,
     pending: [],
@@ -274,6 +277,7 @@ export function mediaRead(
     omitted(block) {
       return omitted.has(block) ? MEDIA_OMITTED_TEXT : null
     },
+    leaves: block => left.has(block),
     read(block) {
       const read = media.find(each => sameReference(each.reference, block.ref))
       if (read === undefined) return null
@@ -318,6 +322,7 @@ export function mediaPlanned(
 export function mediaPending(over: OmittedBlocks = new Set()): MediaView {
   const facts: MediaMeasurementFact[] = []
   const pending: ContentReference[] = []
+  const left: ReadonlySet<unknown> = over
   return {
     facts,
     pending,
@@ -325,6 +330,7 @@ export function mediaPending(over: OmittedBlocks = new Set()): MediaView {
     omitted(block) {
       return over.has(block) ? MEDIA_OMITTED_TEXT : null
     },
+    leaves: block => left.has(block),
     read(block) {
       if (!pending.some(each => sameReference(each, block.ref))) pending.push(block.ref)
       const fact = plannedFact(block)

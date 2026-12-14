@@ -260,7 +260,7 @@ export function createScriptedModelRequestPreparation<P>(
       const prepared = await transport.prepare(
         request,
         request.suppliers[0],
-        Object.freeze({ resent: Object.freeze([]) }),
+        Object.freeze({ unaccepted: Object.freeze([]) }),
       )
       if (!('ok' in prepared)) return Object.freeze(fail(frozenCopy(prepared.failure)))
       await prepared.ok.close()

@@ -235,7 +235,7 @@ export function planResponses(
     tools: assembled.tools,
     toolChoice: assembled.toolChoice,
     replayOff: assembled.replay === 'off',
-    resent: new Set(),
+    unaccepted: new Set(),
     media,
     videoReader: context.videoReader,
     unfinished: input.unfinished === true,
@@ -259,7 +259,7 @@ export function encodeResponses(
     request: LlmModelRequest
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
-    resent: TransportDispatch['resent']
+    unaccepted: TransportDispatch['unaccepted']
     omitted?: OmittedBlocks
   }>,
 ): Outcome<
@@ -283,7 +283,7 @@ export function encodeResponses(
     tools: request.tools,
     toolChoice: request.toolChoice,
     replayOff: request.replay === 'off',
-    resent: new Set(input.resent),
+    unaccepted: new Set(input.unaccepted),
     media,
     videoReader: context.videoReader,
   })

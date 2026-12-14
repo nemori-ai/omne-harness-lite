@@ -615,7 +615,7 @@ const DIAGNOSTIC_FIELDS: Readonly<Record<ProviderDiagnostic['kind'], readonly st
 const REPLAY_OMISSIONS: ReadonlySet<string> = new Set([
   'scope',
   'format',
-  'resent',
+  'unaccepted',
   'no-prefix',
   'prefix-history',
   'prefix-system',

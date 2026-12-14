@@ -113,7 +113,7 @@ describe('an Anthropic message in an OpenAI request', () => {
       declaration: declared.ok,
       formats: new Set(LAB.replay.formats.accepts),
       off: false,
-      resent: new Set(),
+      unaccepted: new Set(),
       system: request.system,
       tools: request.tools,
       binding: 'none',

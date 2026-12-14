@@ -69,7 +69,7 @@ function bodyOf(engine: (typeof ENGINES)[number], parts: RequestParts): JsonValu
     request,
     media: [],
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in encoded)) throw new Error(`encode failed: ${JSON.stringify(encoded.failure)}`)
   return encoded.ok.body

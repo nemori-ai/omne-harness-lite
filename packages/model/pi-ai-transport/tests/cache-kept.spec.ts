@@ -113,7 +113,7 @@ async function receiptOf(engine: string, cache: CacheMode): Promise<Materializat
     system: [textBlock('sys', 'be careful')],
     messages: [message('u1', 'user', [textBlock('t1', 'hello')])],
   })
-  const prepared = await built.transport.prepare(request, binding.supplier, { resent: [] })
+  const prepared = await built.transport.prepare(request, binding.supplier, { unaccepted: [] })
   if (!('ok' in prepared)) throw new Error(`prepare failed: ${JSON.stringify(prepared)}`)
   const sent = await prepared.ok.materialize(new AbortController().signal)
   if (!('ok' in sent)) throw new Error(`materialize failed: ${JSON.stringify(sent.failure)}`)

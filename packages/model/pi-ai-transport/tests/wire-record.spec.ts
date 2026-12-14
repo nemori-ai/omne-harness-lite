@@ -111,7 +111,7 @@ function sender(limit?: number, now: () => number = () => Date.now()) {
     request: LlmModelRequest,
     continued?: TransportDispatch['continued'],
   ): Promise<MaterializationReceipt> => {
-    const dispatch = { resent: [], ...(continued === undefined ? {} : { continued }) }
+    const dispatch = { unaccepted: [], ...(continued === undefined ? {} : { continued }) }
     const prepared = await built.transport.prepare(request, SUPPLIER, dispatch)
     if (!('ok' in prepared)) throw new Error(`prepare failed: ${JSON.stringify(prepared)}`)
     const sent = await prepared.ok.materialize(new AbortController().signal)

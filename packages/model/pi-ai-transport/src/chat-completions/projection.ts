@@ -84,7 +84,7 @@ export type ProjectionInput = Readonly<{
   tools: readonly ToolDeclaration[]
   toolChoice: LlmModelRequest['toolChoice']
   replayOff: boolean
-  resent: ReadonlySet<ChatMessageId>
+  unaccepted: ReadonlySet<ChatMessageId>
   media: MediaView
   videoReader?: string | null
 }>
@@ -188,7 +188,8 @@ export function project(input: ProjectionInput): Outcome<Projection, TransportFa
     declaration: input.declaration,
     formats: new Set(record.replay.formats.accepts),
     off: input.replayOff,
-    resent: input.resent,
+    unaccepted: input.unaccepted,
+    omitted: input.media.leaves,
     system: input.system,
     tools: input.tools,
     binding: 'none',

@@ -142,7 +142,7 @@ function harness(maxRecords = 2) {
     async prepare(input = demand) {
       const resource = take(await resources.acquire(input))
       const prepared = take(
-        await resource.transport.prepare(input.request, input.supplier, { resent: [] }),
+        await resource.transport.prepare(input.request, input.supplier, { unaccepted: [] }),
       )
       return { resource, prepared }
     },
@@ -200,7 +200,7 @@ describe('real materialization provenance', () => {
       expect(h.counts().created).toBe(2)
       expect(
         await first.resource.transport.prepare({ ...request, messages: [] }, demand.supplier, {
-          resent: [],
+          unaccepted: [],
         }),
       ).toEqual({ failure: { kind: 'invalid', field: 'demand', reason: 'binding' } })
       expect(h.counts().prepares).toBe(1)

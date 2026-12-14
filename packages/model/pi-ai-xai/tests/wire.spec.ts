@@ -10,7 +10,7 @@ function encode(binding: PiChatBinding, request: LlmModelRequest) {
     request,
     declaration: request.declarations[0],
     media: [],
-    resent: [],
+    unaccepted: [],
   })
   return 'ok' in result
     ? { ok: JSON.parse(writeJsonText(result.ok.body)) as Record<string, unknown> }

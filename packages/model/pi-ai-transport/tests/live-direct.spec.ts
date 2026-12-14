@@ -118,7 +118,7 @@ function world(answer: () => Promise<LiveCreateAnswer>) {
     given: LiveDevice | undefined = device(),
   ): Promise<MaterializedLiveTransport> {
     const prepared = await built.transport.prepare(request, SUPPLIER, {
-      resent: [],
+      unaccepted: [],
       ...(given === undefined ? {} : { device: given }),
     })
     if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared))
@@ -334,11 +334,11 @@ describe('a direct live session through the transport (C301)', () => {
   it('refuses a direct request without a device, and a device on a request over the link', async () => {
     const w = world(async () => MADE)
     const refusal = { failure: { kind: 'invalid', field: 'request.media', reason: 'device' } }
-    const prepared = await w.built.transport.prepare(direct(), SUPPLIER, { resent: [] })
+    const prepared = await w.built.transport.prepare(direct(), SUPPLIER, { unaccepted: [] })
     if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared))
     expect(await prepared.ok.materialize(new AbortController().signal)).toEqual(refusal)
     const link = judgedLive({ suppliers: [SUPPLIER] })
-    const over = await w.built.transport.prepare(link, SUPPLIER, { resent: [], device: w.device() })
+    const over = await w.built.transport.prepare(link, SUPPLIER, { unaccepted: [], device: w.device() })
     if (!('ok' in over)) throw new Error(JSON.stringify(over))
     expect(await over.ok.materialize(new AbortController().signal)).toEqual(refusal)
     expect(w.steps).toEqual([])
@@ -379,7 +379,7 @@ describe('the start of a session over the link', () => {
     const prepared = await built.transport.prepare(
       judgedLive({ suppliers: [SUPPLIER], history: OPENING }),
       SUPPLIER,
-      { resent: [] },
+      { unaccepted: [] },
     )
     if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared))
     const live = await prepared.ok.materialize(new AbortController().signal)

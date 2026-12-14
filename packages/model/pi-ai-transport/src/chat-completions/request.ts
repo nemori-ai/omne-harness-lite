@@ -200,7 +200,7 @@ export function planRequest(
     toolChoice: assembled.toolChoice,
     declaration,
     replayOff: assembled.replay === 'off',
-    resent: new Set(),
+    unaccepted: new Set(),
     media,
   })
   if (!('ok' in projection)) return projection
@@ -229,7 +229,7 @@ export function encodeRequest(
     request: LlmModelRequest
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
-    resent: TransportDispatch['resent']
+    unaccepted: TransportDispatch['unaccepted']
     omitted?: OmittedBlocks
   }>,
 ): Outcome<
@@ -252,7 +252,7 @@ export function encodeRequest(
     toolChoice: request.toolChoice,
     declaration: input.declaration,
     replayOff: request.replay === 'off',
-    resent: new Set(input.resent),
+    unaccepted: new Set(input.unaccepted),
     media,
   })
   if (!('ok' in projection)) return projection

@@ -56,7 +56,7 @@ function encode(record: ResponsesRecord, parts: RequestParts = {}) {
     request,
     media: [],
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
 }
 
@@ -219,7 +219,7 @@ describe('encode: what the projection leaves out or moves', () => {
         request,
         media,
         declaration: request.declarations[0],
-        resent: [],
+        unaccepted: [],
       })
     }
 
@@ -259,7 +259,7 @@ describe('encode: what the projection leaves out or moves', () => {
         request,
         media,
         declaration: request.declarations[0],
-        resent: [],
+        unaccepted: [],
       })
     }
 
@@ -309,7 +309,7 @@ describe('encode: what the projection leaves out or moves', () => {
         request,
         media: [],
         declaration: request.declarations[0],
-        resent: [],
+        unaccepted: [],
         omitted: new Set(request.messages.flatMap(each => each.blocks as readonly ContentBlock[])),
       })
       expect((body(outcome).input as { content?: unknown }[]).at(-1)?.content).toEqual([
@@ -322,7 +322,7 @@ describe('encode: what the projection leaves out or moves', () => {
       const encodeBlind = (block: unknown, media: Parameters<typeof encodeWith>[1]) => {
         const request = fixedRequest(blind, { messages: [message('u1', 'user', [block])] })
         const [declaration] = request.declarations
-        return bind(blind).encode({ request, media, declaration, resent: [] })
+        return bind(blind).encode({ request, media, declaration, unaccepted: [] })
       }
       const unsupported = { failure: { kind: 'unsupported', field: '/messages/0/blocks/0' } }
       expect(encodeBlind(imageBlock('i1'), [])).toMatchObject(unsupported)
@@ -751,7 +751,7 @@ describe('encode: a file by reference, and words kept apart (Responses)', () => 
       request,
       media,
       declaration: request.declarations[0],
-      resent: [],
+      unaccepted: [],
     })
     return outcome
   }

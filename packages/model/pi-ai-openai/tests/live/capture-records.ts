@@ -221,7 +221,7 @@ async function rewrite(record: OpenAiResponsesRecord) {
     request,
     media: mediaOf(record),
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in encoded)) throw new Error(`${record.name}: ${JSON.stringify(encoded.failure)}`)
   const directory = join(ROOT, fixtureDirectory(record))
@@ -249,7 +249,7 @@ async function capture(origin: string, record: OpenAiResponsesRecord) {
     request,
     media: mediaOf(record),
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in encoded)) throw new Error(`${record.name}: ${JSON.stringify(encoded.failure)}`)
   const body = writeJsonText(encoded.ok.body)

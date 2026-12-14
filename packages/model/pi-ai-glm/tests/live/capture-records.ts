@@ -109,7 +109,7 @@ try {
         request,
         media: [],
         declaration: request.declarations[0],
-        resent: [],
+        unaccepted: [],
       })
       if ('failure' in result) throw Error(JSON.stringify(result.failure))
       const directory = join(root, fixtureDirectory(record))

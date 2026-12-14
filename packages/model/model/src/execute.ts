@@ -177,7 +177,7 @@ async function* execute(
       return fail({ kind: 'not-started', reason: 'cancelled' })
     }
     const preparationResult = await preparation(
-      () => transport.prepare(request, supplier, { resent: [] }),
+      () => transport.prepare(request, supplier, { unaccepted: [] }),
       'prepare',
     )
     if ('ok' in preparationResult) prepared = preparationResult.ok

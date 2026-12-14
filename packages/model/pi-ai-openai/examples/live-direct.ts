@@ -202,7 +202,7 @@ const judged = judgeModelRequest('live', {
 if (!('ok' in judged)) throw new Error(JSON.stringify(judged.failure))
 const request: LiveModelRequest = judged.ok
 const [supplier] = request.suppliers
-const prepared = await transport.transport.prepare(request, supplier, { resent: [], device })
+const prepared = await transport.transport.prepare(request, supplier, { unaccepted: [], device })
 if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared.failure))
 const materialized = await prepared.ok.materialize(new AbortController().signal)
 if (!('ok' in materialized) || !('open' in materialized.ok)) throw new Error('not a live session')

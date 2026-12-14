@@ -96,7 +96,7 @@ function world(route: Partial<PiRoute> = {}) {
     },
   })
   async function materialized(request = requestOf()): Promise<MaterializedLiveTransport> {
-    const prepared = await built.transport.prepare(request, SUPPLIER, { resent: [] })
+    const prepared = await built.transport.prepare(request, SUPPLIER, { unaccepted: [] })
     if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared))
     const done = await prepared.ok.materialize(new AbortController().signal)
     if (!('ok' in done) || !('open' in done.ok)) throw new Error(JSON.stringify(done))
@@ -114,7 +114,7 @@ function world(route: Partial<PiRoute> = {}) {
   const pending = <T>(promise: Promise<T>) =>
     Promise.race([promise.then(() => false), new Promise(resolve => setTimeout(resolve, 20, true))])
   async function prepared(request = requestOf()) {
-    const answer = await built.transport.prepare(request, SUPPLIER, { resent: [] })
+    const answer = await built.transport.prepare(request, SUPPLIER, { unaccepted: [] })
     if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
     return answer.ok
   }
@@ -343,7 +343,7 @@ describe('a live session through the transport', () => {
   ] as const)('refuses %s before anything is sent', async (_case, overrides, field) => {
     const w = world()
     const request = requestOf(overrides as Partial<LiveModelRequest>)
-    expect(await w.built.transport.prepare(request, SUPPLIER, { resent: [] })).toEqual({
+    expect(await w.built.transport.prepare(request, SUPPLIER, { unaccepted: [] })).toEqual({
       failure: { kind: 'unsupported', field, adapter: SUPPLIER.adoption },
     })
     await w.built.close()

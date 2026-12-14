@@ -296,7 +296,7 @@ describe('rules.plan: parameters', () => {
       request: fixed,
       media: [],
       declaration: fixed.declarations[0],
-      resent: [],
+      unaccepted: [],
     })
     if (!('ok' in encoded)) throw new Error('encode failed')
     const body: unknown = JSON.parse(new TextDecoder().decode(serializeBody(encoded.ok.body)))
@@ -393,7 +393,7 @@ describe('rules.plan: the family check and the representation', () => {
       request,
       media: [],
       declaration: request.declarations[0],
-      resent: [],
+      unaccepted: [],
     })
     if (!('ok' in encoded)) throw new Error('encode failed')
     expect(outcome.ok.representation).toEqual(encoded.ok.representation)

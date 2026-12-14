@@ -74,7 +74,7 @@ export type PiRequestSend = Readonly<{
   ): Promise<Outcome<PiMaterializedMedia, MaterializeFailure>>
   encode(
     media: readonly PiMaterializedMedia[],
-    resent: TransportDispatch['resent'],
+    unaccepted: TransportDispatch['unaccepted'],
     omitted?: OmittedBlocks,
     continued?: ContinuedMarks,
     keepAlive?: true,
@@ -158,12 +158,12 @@ function chatSend(
       images: imagePlaces(request, binding.mediaLimits),
       media: (read, signal) => gatherMedia({ request, binding, read, signal }),
       readImage: (read, image, signal) => readOne(read, image.reference, image.limits, signal),
-      encode: (media, resent, omitted, continued, keepAlive) =>
+      encode: (media, unaccepted, omitted, continued, keepAlive) =>
         binding.encode({
           request,
           media,
           declaration,
-          resent,
+          unaccepted,
           ...(omitted === undefined ? {} : { omitted }),
           ...(continued === undefined ? {} : { continued }),
           ...(keepAlive === undefined ? {} : { keepAlive }),

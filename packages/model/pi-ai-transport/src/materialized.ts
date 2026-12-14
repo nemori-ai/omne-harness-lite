@@ -51,7 +51,7 @@ export type MaterializeInput = Readonly<{
   config: CheckedConfig
   route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' | 'job' | 'media' }>
   supplier: Supplier
-  resent: TransportDispatch['resent']
+  unaccepted: TransportDispatch['unaccepted']
   continued?: TransportDispatch['continued']
   keepAlive?: TransportDispatch['keepAlive']
   send: PiRequestSend
@@ -69,7 +69,7 @@ function wireOf(
     const blocks = wireBlocks(fitted.encoded.body)
     if (blocks === null) return undefined
     const dropped =
-      input.resent.length > 0 ||
+      input.unaccepted.length > 0 ||
       fitted.encoded.diagnostics.some(diagnostic => diagnostic.kind === 'replay-omitted')
     const own: readonly OwnChange[] = [
       ...(fitted.omitted.length > 0 ? (['media-omitted'] as const) : []),
@@ -94,7 +94,7 @@ type MaterializedPhase =
 export async function materialize(
   input: MaterializeInput,
 ): Promise<Outcome<MaterializedHandle, MaterializeFailure>> {
-  const { config, supplier, resent, send, signal } = input
+  const { config, supplier, unaccepted, send, signal } = input
   const reservation = await config.network.capacity.reserve(signal)
   if (reservation === undefined)
     return { failure: capacityUnavailable(signal.aborted ? 'cancelled' : 'network-closed') }
@@ -109,7 +109,7 @@ export async function materialize(
       send,
       read: config.media,
       others: others.ok,
-      resent,
+      unaccepted,
       continued,
       keepAlive: input.keepAlive,
       signal,
@@ -202,13 +202,13 @@ async function fittingFrom(
   input: Readonly<{
     send: PiRequestSend
     others: readonly PiMaterializedMedia[]
-    resent: TransportDispatch['resent']
+    unaccepted: TransportDispatch['unaccepted']
     readImage: ImageRead
   }>,
 ): Promise<Outcome<number, MaterializeFailure>> {
-  const { send, others, resent, readImage } = input
+  const { send, others, unaccepted, readImage } = input
   const { images } = send
-  const bare = send.encode(others, resent, new Set(images.map(image => image.block)))
+  const bare = send.encode(others, unaccepted, new Set(images.map(image => image.block)))
   if ('failure' in bare) return { failure: bare.failure }
   const budget = imageBudget(limit, serializeBody(bare.ok.body).byteLength)
   let kept = 0
@@ -260,18 +260,18 @@ async function fitImages(
     send: PiRequestSend
     read: CheckedConfig['media']
     others: readonly PiMaterializedMedia[]
-    resent: TransportDispatch['resent']
+    unaccepted: TransportDispatch['unaccepted']
     continued: ContinuedMarks | undefined
     keepAlive: true | undefined
     signal: AbortSignal
     limit: number | undefined
   }>,
 ): Promise<Outcome<Fitted, MaterializeFailure>> {
-  const { send, others, resent, limit, continued } = input
+  const { send, others, unaccepted, limit, continued } = input
   const { images } = send
   const readImage = imageReader(send, input.read, input.signal)
   const cut =
-    images.length === 0 ? { ok: 0 } : await cutFor(limit, { send, others, resent, readImage })
+    images.length === 0 ? { ok: 0 } : await cutFor(limit, { send, others, unaccepted, readImage })
   if (!('ok' in cut)) return cut
   const sent = new Map(others.map(each => [referenceKey(each.reference), each]))
   for (const image of images.slice(cut.ok)) {
@@ -283,7 +283,7 @@ async function fitImages(
   const media = send.references.flatMap(reference => sent.get(referenceKey(reference)) ?? [])
   const encoded = send.encode(
     media,
-    resent,
+    unaccepted,
     left.length === 0 ? undefined : new Set(left.map(image => image.block)),
     continued,
     input.keepAlive,

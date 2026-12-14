@@ -292,7 +292,7 @@ describe('the request comes from the assembled input of each call (M10)', () => 
     expect(recorded.seen.map(item => item.request)).toEqual([before, after])
     expect(recorded.seen[0]?.request).toBe(before)
     expect(recorded.seen[1]?.supplier).toEqual(after.suppliers[0])
-    expect(recorded.seen[1]?.dispatch).toEqual({ resent: [] })
+    expect(recorded.seen[1]?.dispatch).toEqual({ unaccepted: [] })
     expect(Object.isFrozen(after)).toBe(true)
     const calls = scripted.calls()
     expect(calls.map(call => call.sequence)).toEqual([1, 2])

@@ -809,7 +809,7 @@ it('keeps a replay omission for each reason the projection can give', async () =
   const diagnostics: readonly ProviderDiagnostic[] = [
     'scope',
     'format',
-    'resent',
+    'unaccepted',
     'no-prefix',
     'prefix-history',
     'prefix-system',

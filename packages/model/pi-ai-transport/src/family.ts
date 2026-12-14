@@ -76,7 +76,7 @@ export type PiChatBinding = Readonly<{
       request: LlmModelRequest
       media: readonly PiMaterializedMedia[]
       declaration: ReplayDeclaration
-      resent: TransportDispatch['resent']
+      unaccepted: TransportDispatch['unaccepted']
       omitted?: ReadonlySet<ContentBlock>
       continued?: ContinuedMarks
       keepAlive?: true

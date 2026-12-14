@@ -174,7 +174,7 @@ function checkEncode(
     request: request.ok,
     media: media(request.ok),
     declaration,
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in encoded))
     return {

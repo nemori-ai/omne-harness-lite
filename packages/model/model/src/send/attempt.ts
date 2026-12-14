@@ -123,10 +123,10 @@ function handed(
   }
 }
 const dispatchOf = (
-  resent: readonly MessageId[],
+  unaccepted: readonly MessageId[],
   device: LiveDevice | undefined,
   keepAlive: true | undefined,
-) => ({ resent, ...(device === undefined ? {} : { device }), ...(keepAlive ? { keepAlive } : {}) })
+) => ({ unaccepted, ...(device === undefined ? {} : { device }), ...(keepAlive ? { keepAlive } : {}) })
 function credentialFault(diagnostic: string): ModelFault {
   return { cause: 'credential', diagnostic, upstreamStatus: null }
 }

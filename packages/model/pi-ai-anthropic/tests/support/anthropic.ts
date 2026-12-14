@@ -239,7 +239,7 @@ export function prefixBefore(record: AnthropicRecord, parts: RequestParts, index
     declaration: request.declarations[0],
     formats: new Set(record.replay.formats.accepts),
     off: false,
-    resent: new Set(),
+    unaccepted: new Set(),
     system: request.system,
     tools: request.tools,
     binding: record.replay.binding,
@@ -248,9 +248,9 @@ export function prefixBefore(record: AnthropicRecord, parts: RequestParts, index
 
 export function encodeInput(
   request: LlmModelRequest,
-  resent: TransportDispatch['resent'] = [],
+  unaccepted: TransportDispatch['unaccepted'] = [],
 ): Parameters<PiChatBinding['encode']>[0] {
-  return { request, media: [], declaration: request.declarations[0], resent }
+  return { request, media: [], declaration: request.declarations[0], unaccepted }
 }
 
 export function assembledOf(request: LlmModelRequest): AssembledModelInput {

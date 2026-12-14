@@ -20,7 +20,7 @@ function bodyOf(binding: PiChatBinding, request: LlmModelRequest) {
     request,
     declaration: request.declarations[0],
     media: [],
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded.failure))
   return { replayPrefix: encoded.ok.replayPrefix, body: JSON.parse(writeJsonText(encoded.ok.body)) }

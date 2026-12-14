@@ -210,7 +210,7 @@ function buildTransport(): Built {
 
 async function send(built: Built, request: LlmModelRequest): Promise<readonly SentFact[]> {
   const prepared = await built.transport.transport.prepare(request, request.suppliers[0], {
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in prepared)) throw new Error(`prepare: ${JSON.stringify(prepared.failure)}`)
   try {

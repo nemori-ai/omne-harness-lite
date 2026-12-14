@@ -358,7 +358,7 @@ it('a replay projection is made of treatments and diagnostics that carry no payl
     'message' | 'scope' | 'format' | 'omittedParts' | 'reason'
   >()
   expectTypeOf<ReplayTreatment['thinking']>().toEqualTypeOf<'native' | ForeignThinking>()
-  expectTypeOf<ReplayProjectionInput['resent']>().toEqualTypeOf<
+  expectTypeOf<ReplayProjectionInput['unaccepted']>().toEqualTypeOf<
     ReadonlySet<ReplayTreatment['message']>
   >()
 })

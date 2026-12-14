@@ -58,7 +58,7 @@ function encode(record: MessagesRecord, parts: RequestParts = {}) {
     request,
     media: [],
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
 }
 
@@ -504,7 +504,7 @@ describe('encode: an image by reference', () => {
     media: Parameters<PiChatBinding['encode']>[0]['media'],
   ) => {
     const request: LlmModelRequest = fixedRequest(record, parts)
-    return bind(record).encode({ request, media, declaration: request.declarations[0], resent: [] })
+    return bind(record).encode({ request, media, declaration: request.declarations[0], unaccepted: [] })
   }
   const messagesOf = (outcome: ReturnType<typeof encodeWith>) => {
     if (!('ok' in outcome)) throw new Error(`encode failed: ${JSON.stringify(outcome.failure)}`)
@@ -554,7 +554,7 @@ describe('encode: an image by reference', () => {
       request,
       media: [],
       declaration: request.declarations[0],
-      resent: [],
+      unaccepted: [],
       omitted: new Set(request.messages.flatMap(each => each.blocks as readonly ContentBlock[])),
     })
     expect(messagesOf(outcome)).toEqual([
@@ -567,7 +567,7 @@ describe('encode: an image by reference', () => {
     const encodeBlind = (block: unknown, media: Parameters<typeof encodeWith>[1]) => {
       const request = fixedRequest(blind, { messages: [message('u1', 'user', [block])] })
       const [declaration] = request.declarations
-      return bind(blind).encode({ request, media, declaration, resent: [] })
+      return bind(blind).encode({ request, media, declaration, unaccepted: [] })
     }
     const unsupported = { failure: { kind: 'unsupported', field: '/messages/0/blocks/0' } }
     expect(encodeBlind(imageBlock('i1'), [])).toMatchObject(unsupported)
@@ -588,7 +588,7 @@ describe('encode: a file by reference, and words kept apart (Messages)', () => {
       request,
       media,
       declaration: request.declarations[0],
-      resent: [],
+      unaccepted: [],
     })
     return outcome
   }
@@ -629,5 +629,46 @@ describe('encode: a file by reference, and words kept apart (Messages)', () => {
     expect(partsOf(body)).toContainEqual({ type: 'text', text: WORDS_TEXT })
     expect(body.plugins).toBeUndefined()
     expect(sent(plain, { messages }, [])).toMatchObject({ failure: { kind: 'unsupported' } })
+  })
+})
+
+describe('encode: a reasoning state after a picture this dispatch leaves out', () => {
+  const record = messagesRecord()
+  const encodeIt = (messages: readonly unknown[], leave: boolean) => {
+    const request: LlmModelRequest = fixedRequest(record, { messages })
+    const pictures = request.messages.flatMap(each =>
+      (each.blocks as readonly ContentBlock[]).filter(block => block.kind === 'image'),
+    )
+    const outcome = bind(record).encode({
+      request,
+      media: leave ? [] : [pictureRead()],
+      declaration: request.declarations[0],
+      unaccepted: [],
+      ...(leave ? { omitted: new Set(pictures) } : {}),
+    })
+    if (!('ok' in outcome)) throw new Error(`encode failed: ${JSON.stringify(outcome.failure)}`)
+    return outcome.ok
+  }
+  const asked = message('u1', 'user', [pictureBlock('p1'), textBlock('b1', 'what is in it?')])
+  const produced = encodeIt([asked], false).replayPrefix
+  const reply = message(
+    'a1',
+    'assistant',
+    [thinkingBlock('k1', 'a red square'), stateBlock('s1', SIGNED), textBlock('t1', 'red')],
+    { replay: { scope: SCOPE, format: record.replay.formats.produces, at: [1], prefix: produced } },
+  )
+  const history = [asked, reply, message('u2', 'user', [textBlock('b2', 'and now?')])]
+
+  it('carries it while the picture before it still goes out', () => {
+    const sent = encodeIt(history, false)
+    expect(sent.replayCarried).toBe(true)
+    expect(writeJsonText(sent.body)).toContain('sig-1')
+  })
+
+  it('leaves it out once the picture before it is left out, and says the history before it changed', () => {
+    const sent = encodeIt(history, true)
+    expect(sent.replayCarried).toBe(false)
+    expect(writeJsonText(sent.body)).not.toContain('sig-1')
+    expect(sent.diagnostics).toMatchObject([{ kind: 'replay-omitted', reason: 'prefix-history' }])
   })
 })

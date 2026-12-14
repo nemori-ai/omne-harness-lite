@@ -780,7 +780,7 @@ describe('a refusal of the reasoning state the dispatch carried', () => {
     const { f, admit } = resending()
     try {
       const channel = await settled(f, admit, [refusal, ...answer])
-      expect(channel.resent).toEqual([[], [reply.id]])
+      expect(channel.unaccepted).toEqual([[], [reply.id]])
       expect(channel.suppliers).toEqual(['test', 'test'])
       expect((await dispatches(f)).map(d => d.withoutReplay)).toEqual([undefined, 'resend'])
       expect(await termination(f)).toEqual({ kind: 'completed', reason: 'stop' })
@@ -856,7 +856,7 @@ describe('a refusal of the reasoning state the dispatch carried', () => {
     const { f, admit } = resending()
     try {
       const channel = await settled(f, admit, [refusal, failed503, ...answer])
-      expect(channel.resent).toEqual([[], [reply.id], [reply.id]])
+      expect(channel.unaccepted).toEqual([[], [reply.id], [reply.id]])
       expect((await dispatches(f)).map(d => d.withoutReplay)).toEqual([
         undefined,
         'resend',
