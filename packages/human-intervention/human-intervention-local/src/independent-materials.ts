@@ -4,7 +4,13 @@ import { DELIVERY_HANDLER } from './delivery-schema.ts'
 import { TERMINAL_FACT } from './terminal-schema.ts'
 import { PLAN_FACT, WAIT_ACCEPTED_FACT, WAIT_BASIS_FACT } from './request-schema.ts'
 import { WAIT_HANDLER, WAIT_PROTOCOL } from './independent-schema.ts'
-import { WAIT_PLANNER, WAIT_WRITER, WAIT_MIGRATION } from './wait-schema.ts'
+import {
+  WAIT_FORM_REPLY_MIGRATION,
+  WAIT_MIGRATION,
+  WAIT_MIGRATIONS,
+  WAIT_PLANNER,
+  WAIT_WRITER,
+} from './wait-schema.ts'
 import { waitTables } from './relational-ddl.ts'
 export function independentWaitSqlMaterials(): Pick<
   SqlMaterialCatalog,
@@ -12,7 +18,8 @@ export function independentWaitSqlMaterials(): Pick<
 > {
   const planner = material('wait-plan'),
     writer = material('wait-write'),
-    migration = material('wait-tables')
+    migration = material('wait-tables'),
+    formReply = material('wait-form-reply')
   const reader = material('independent-read'),
     delivery = material('delivery-read')
   return {
@@ -49,6 +56,12 @@ export function independentWaitSqlMaterials(): Pick<
         checksum: migration.digest,
         requires: [],
       },
+      {
+        ...WAIT_FORM_REPLY_MIGRATION,
+        moduleUrl: formReply.moduleUrl,
+        checksum: formReply.digest,
+        requires: [WAIT_MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -64,7 +77,7 @@ export function independentWaitSqlMaterials(): Pick<
           'hi_wait_cards_v2',
           'hi_wait_preparations_v2',
         ],
-        requiresMigrations: [WAIT_MIGRATION],
+        requiresMigrations: WAIT_MIGRATIONS,
         maxRowsRead: 201,
         maxOutputBytes: 8388608,
       },
@@ -75,7 +88,7 @@ export function independentWaitSqlMaterials(): Pick<
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: [...waitTables],
-        requiresMigrations: [WAIT_MIGRATION],
+        requiresMigrations: WAIT_MIGRATIONS,
         maxRowsRead: 130,
         maxOutputBytes: 8388608,
       },

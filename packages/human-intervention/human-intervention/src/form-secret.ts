@@ -1,5 +1,13 @@
 import { z } from 'zod'
-import { CardRefSchema, FormFieldNameSchema, OperationIdSchema } from './values.ts'
+import type { SubmitForm } from './form.ts'
+import type { CommandResult, HitlReadFailure } from './services.ts'
+import {
+  CardRefSchema,
+  FormFieldNameSchema,
+  OperationIdSchema,
+  type CardRef,
+  type OperationRef,
+} from './values.ts'
 
 /** One secret field of one submission of one form card: what a secret reference of a form points to. */
 export const FormSecretRefSchema = z
@@ -31,4 +39,43 @@ export function decodeFormSecretRef(body: string): FormSecretRef | undefined {
     submission,
   })
   return parsed.success ? parsed.data : undefined
+}
+
+/** Where the custody keeps one secret field of one submission. It carries the whole identity of the submission: two submissions never share a place. */
+export type FormSecretKey = Readonly<{ card: CardRef; field: string; submission: OperationRef }>
+
+/** The custody of the secret values of forms, as human intervention needs it. An assembly adapts a secret custody to it for one tenant. */
+export interface FormSecretKeeper {
+  /** Keeps the value at the key, over a value already there: a submission that comes again writes its one value again. */
+  put(key: FormSecretKey, text: string): Promise<'written' | 'not-written' | 'unconfirmed'>
+  take(
+    key: FormSecretKey,
+  ): Promise<Readonly<{ kind: 'secret'; text: string }> | 'absent' | 'unavailable'>
+  remove(key: FormSecretKey): Promise<'removed' | 'absent' | 'unconfirmed'>
+  held(): Promise<readonly FormSecretKey[] | 'unavailable'>
+}
+
+export type FormSecretRefusal =
+  | 'undecided'
+  | 'other-submission'
+  | 'not-secret'
+  | 'other-session'
+  | 'work-ended'
+export type FormSecretTaken =
+  | Readonly<{ kind: 'secret'; text: string }>
+  | Readonly<{ kind: 'refused'; reason: FormSecretRefusal }>
+  | HitlReadFailure
+export type FormSecretSweep =
+  | Readonly<{ kind: 'swept'; removed: number; kept: number }>
+  | Readonly<{ kind: 'unavailable'; reason: string }>
+
+/** Form cards with secret fields: the values go to the custody before the decision stands, and come out one way. */
+export interface FormSecrets<Access> {
+  submitForm(access: Access, command: SubmitForm): Promise<CommandResult<'submitReply'>>
+  /** For a consumer the assembly trusts: the value the decided card refers to, while the work the card belongs to goes on. */
+  takeFormSecret(
+    access: Access,
+    request: Readonly<{ ref: FormSecretRef; sessionRef: string }>,
+  ): Promise<FormSecretTaken>
+  sweepFormSecrets(access: Access): Promise<FormSecretSweep>
 }

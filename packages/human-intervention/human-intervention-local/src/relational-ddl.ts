@@ -275,6 +275,51 @@ export const requestTables = [
   'hi_pool_scoped_buckets_v2',
 ] as const
 
+const replyColumnsWithForm = `reply_kind TEXT NOT NULL CHECK(reply_kind IN ('selection','text','decline','form')),
+  option_id TEXT CHECK(${stringCheck('option_id', 1538)}),
+  reply_text TEXT CHECK(${stringCheck('reply_text', 49154)}),
+  reply_form TEXT CHECK(reply_form IS NULL OR (json_valid(reply_form) AND json_type(reply_form)='object' AND length(CAST(reply_form AS BLOB))<=262144)),`
+const replyShapeWithForm = `CHECK((reply_kind='selection' AND option_id IS NOT NULL AND reply_text IS NULL AND reply_form IS NULL) OR (reply_kind='text' AND option_id IS NULL AND reply_text IS NOT NULL AND reply_form IS NULL) OR (reply_kind='decline' AND option_id IS NULL AND reply_text IS NULL AND reply_form IS NULL) OR (reply_kind='form' AND option_id IS NULL AND reply_text IS NULL AND reply_form IS NOT NULL))`
+/** The decisions again, with one change: a decision may hold a form reply. */
+export const formDecisionsDdl = [
+  `CREATE TABLE hi_decisions_v2 (
+  tenant_ref TEXT NOT NULL CHECK(${stringCheck('tenant_ref', 1538)}),
+  request_sequence INTEGER NOT NULL,
+  card_ordinal INTEGER NOT NULL,
+  decision_id TEXT NOT NULL CHECK(${stringCheck('decision_id', 1538)}),
+  submission_actor TEXT NOT NULL CHECK(${stringCheck('submission_actor', 1538)}),
+  submission_operation_id TEXT NOT NULL CHECK(${stringCheck('submission_operation_id', 1538)}),
+  ${replyColumnsWithForm}
+  basis_ref TEXT NOT NULL CHECK(${stringCheck('basis_ref', 1538)}),
+  commit_receipt TEXT NOT NULL CHECK(${stringCheck('commit_receipt', 1538)}),
+  PRIMARY KEY(tenant_ref,request_sequence,card_ordinal),
+  UNIQUE(tenant_ref,decision_id),
+  FOREIGN KEY(tenant_ref,request_sequence,card_ordinal) REFERENCES hi_card_states_v2(tenant_ref,request_sequence,card_ordinal),
+  ${replyShapeWithForm}
+) STRICT, WITHOUT ROWID;`,
+] as const
+/** The inbox of a wait again, with the same change. */
+export const formInboxDdl = [
+  `CREATE TABLE hi_wait_inbox_v2 (
+  sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_ref TEXT NOT NULL CHECK(${stringCheck('tenant_ref', 1538)}),
+  wait_key TEXT NOT NULL,
+  card_ordinal INTEGER NOT NULL,
+  decision_id TEXT NOT NULL CHECK(${stringCheck('decision_id', 1538)}),
+  submission_actor TEXT NOT NULL CHECK(${stringCheck('submission_actor', 1538)}),
+  submission_operation_id TEXT NOT NULL CHECK(${stringCheck('submission_operation_id', 1538)}),
+  ${replyColumnsWithForm}
+  basis_ref TEXT NOT NULL CHECK(${stringCheck('basis_ref', 1538)}),
+  commit_receipt TEXT NOT NULL CHECK(${stringCheck('commit_receipt', 1538)}),
+  UNIQUE(tenant_ref,wait_key,card_ordinal),
+  UNIQUE(tenant_ref,wait_key,decision_id),
+  UNIQUE(tenant_ref,sequence),
+  FOREIGN KEY(tenant_ref,wait_key,card_ordinal) REFERENCES hi_wait_cards_v2(tenant_ref,wait_key,card_ordinal),
+  ${replyShapeWithForm}
+) STRICT;`,
+  `CREATE INDEX hi_wait_inbox_order_v2 ON hi_wait_inbox_v2(tenant_ref,wait_key,sequence);`,
+] as const
+
 export function createTables(
   ddl: readonly string[],
   tables: readonly string[],

@@ -16,6 +16,11 @@ import { StoredOperationSchema } from './operation-schema.ts'
 export const WAIT_PLANNER = 'hitl.wait-plan'
 export const WAIT_WRITER = 'hitl.independent-state'
 export const WAIT_MIGRATION = { owner: WAIT_WRITER, id: 'independent-state-1' }
+export const WAIT_FORM_REPLY_MIGRATION = {
+  owner: WAIT_WRITER,
+  id: 'independent-state-form-reply-1',
+}
+export const WAIT_MIGRATIONS = [WAIT_MIGRATION, WAIT_FORM_REPLY_MIGRATION]
 export const PreparationRecordSchema = z
   .strictObject({
     tenantRef: TenantRefSchema,

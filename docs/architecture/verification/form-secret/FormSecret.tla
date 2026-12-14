@@ -86,8 +86,9 @@ Consume == /\ card = "decided" /\ work = "waiting"
            /\ work' = "consumed"
            /\ UNCHANGED <<card, chosen, phase, vault, remembered, used, crashes>>
 
-(* The consumer takes a value by a reference. *)
-Use == /\ work = "consumed"
+(* The consumer takes a value by a reference while the work goes on. It learns the reference from the decision,
+   so the custody does not ask whether the decision was consumed. *)
+Use == /\ card = "decided" /\ work # "ended"
        /\ \E k \in Keys :
             /\ vault[k] # None
             /\ (UseNeedsDecision => k = Key(chosen))

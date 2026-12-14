@@ -455,7 +455,8 @@
       "names": [
         "storage",
         "tenantDomainLookup",
-        "tenantDomainScannerPrincipal"
+        "tenantDomainScannerPrincipal",
+        "settingsSecretCustody"
       ]
     },
     {

@@ -80,6 +80,12 @@ const corruptions = [
     sql: "UPDATE hi_decisions_v2 SET reply_text='\"altered answer\"' WHERE reply_kind='text'",
   },
   {
+    name: 'form reply whose inbox copy holds another form',
+    invariant: 'DecisionInboxExact',
+    sql: `UPDATE hi_decisions_v2 SET reply_kind='form',reply_text=NULL,reply_form='{"remember":false}' WHERE reply_kind='text';
+ UPDATE hi_wait_inbox_v2 SET reply_kind='form',reply_text=NULL,reply_form='{"remember":true}' WHERE reply_kind='text'`,
+  },
+  {
     name: 'different active card identity',
     invariant: 'JointRegistration',
     sql: 'UPDATE hi_wait_cards_v2 SET card_id=\'"different-card"\' WHERE card_ordinal=0',
@@ -128,7 +134,7 @@ const constraintFailures = [
   },
   {
     name: 'second inbox for a card',
-    sql: 'INSERT INTO hi_wait_inbox_v2 SELECT NULL,tenant_ref,wait_key,card_ordinal,decision_id,submission_actor,submission_operation_id,reply_kind,option_id,reply_text,basis_ref,commit_receipt FROM hi_wait_inbox_v2 LIMIT 1',
+    sql: 'INSERT INTO hi_wait_inbox_v2 SELECT NULL,tenant_ref,wait_key,card_ordinal,decision_id,submission_actor,submission_operation_id,reply_kind,option_id,reply_text,reply_form,basis_ref,commit_receipt FROM hi_wait_inbox_v2 LIMIT 1',
   },
   {
     name: 'second receipt for a card',
@@ -146,6 +152,10 @@ const constraintFailures = [
   {
     name: 'text reply with option',
     sql: "UPDATE hi_decisions_v2 SET option_id='\"yes\"' WHERE reply_kind='text'",
+  },
+  {
+    name: 'text reply with a form',
+    sql: "UPDATE hi_wait_inbox_v2 SET reply_form='{}' WHERE reply_kind='text'",
   },
   { name: 'out of range ordinal', sql: 'UPDATE hi_questions_v2 SET card_ordinal=64' },
   {

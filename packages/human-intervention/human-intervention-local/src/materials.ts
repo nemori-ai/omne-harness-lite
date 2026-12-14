@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs'
 import type { SqlMaterialCatalog } from '@omne-harness/sql-contract'
 import {
   ASKED_AT_MIGRATION,
+  FORM_REPLY_MIGRATION,
   REQUEST_HANDLER,
   REQUEST_MIGRATION,
+  REQUEST_MIGRATIONS,
   REQUEST_PLANNER,
   REQUEST_PROTOCOL,
   REQUEST_WRITER,
@@ -39,7 +41,8 @@ export function hitlSqlMaterials(): Pick<
     writer = material('request-write')
   const terminalMigration = material('terminal-tables'),
     requestMigration = material('request-tables'),
-    askedAtMigration = material('request-asked-at')
+    askedAtMigration = material('request-asked-at'),
+    formReplyMigration = material('request-form-reply')
   const reader = material('terminal-read'),
     requestReader = material('request-read'),
     poolReader = material('pool-read')
@@ -102,6 +105,12 @@ export function hitlSqlMaterials(): Pick<
         requires: [REQUEST_MIGRATION],
       },
       {
+        ...FORM_REPLY_MIGRATION,
+        moduleUrl: formReplyMigration.moduleUrl,
+        checksum: formReplyMigration.digest,
+        requires: [REQUEST_MIGRATION],
+      },
+      {
         ...TERMINAL_MIGRATION,
         moduleUrl: terminalMigration.moduleUrl,
         checksum: terminalMigration.digest,
@@ -116,7 +125,7 @@ export function hitlSqlMaterials(): Pick<
         codeDigest: poolReader.digest,
         ordering: 'snapshot',
         readTables: [...requestTables],
-        requiresMigrations: [REQUEST_MIGRATION, ASKED_AT_MIGRATION],
+        requiresMigrations: REQUEST_MIGRATIONS,
         maxRowsRead: 1117,
         maxOutputBytes: 8388608,
       },
@@ -127,7 +136,7 @@ export function hitlSqlMaterials(): Pick<
         codeDigest: requestReader.digest,
         ordering: 'snapshot',
         readTables: [...requestTables],
-        requiresMigrations: [REQUEST_MIGRATION, ASKED_AT_MIGRATION],
+        requiresMigrations: REQUEST_MIGRATIONS,
         maxRowsRead: 65,
         maxOutputBytes: 8388608,
       },

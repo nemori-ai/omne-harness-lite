@@ -193,7 +193,7 @@ export function readReceipts(port: ReadPort, tenant: string, wait: WaitRef) {
 export function readInboxEntry(port: ReadPort, tenant: string, sequence: string) {
   const row = port.execute(
     `SELECT i.wait_key,i.card_ordinal,a.request_id,c.card_id,i.decision_id,i.submission_actor,i.submission_operation_id,
- i.reply_kind,i.option_id,i.reply_text,i.basis_ref,i.commit_receipt,
+ i.reply_kind,i.option_id,i.reply_text,i.reply_form,i.basis_ref,i.commit_receipt,
  p.wait_owner,p.wait_id,p.incarnation,p.destination,p.position_ref,p.adoption_ref ${inboxJoin}
  JOIN hi_wait_preparations_v2 p USING(tenant_ref,wait_key) WHERE i.tenant_ref=? AND i.sequence=? LIMIT 1`,
     [stringCell(tenant), BigInt(sequence)],
@@ -204,15 +204,15 @@ export function readInboxEntry(port: ReadPort, tenant: string, sequence: string)
     key: z.string().parse(row[0]),
     ordinal: countSchema.parse(row[1]),
     entry: InboxEntrySchema.parse({
-      decision: decodeDecision(request, readStringCell(row[3]), row.slice(4, 12)),
+      decision: decodeDecision(request, readStringCell(row[3]), row.slice(4, 13)),
       wait: {
-        owner: readStringCell(row[12]),
-        waitId: readStringCell(row[13]),
-        incarnation: readStringCell(row[14]),
-        destination: readStringCell(row[15]),
+        owner: readStringCell(row[13]),
+        waitId: readStringCell(row[14]),
+        incarnation: readStringCell(row[15]),
+        destination: readStringCell(row[16]),
       },
-      positionRef: readStringCell(row[16]),
-      adoptionRef: readStringCell(row[17]),
+      positionRef: readStringCell(row[17]),
+      adoptionRef: readStringCell(row[18]),
     }),
   }
 }
