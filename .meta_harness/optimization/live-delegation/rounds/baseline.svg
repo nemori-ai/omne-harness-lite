@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <rect width="960" height="330" fill="#f8fafc" rx="8" />
+  <text x="20" y="28" font-size="14" font-weight="700" fill="#0f172a">A. 委托准确率与双因素消融</text>
+  <text x="455" y="28" font-size="14" font-weight="700" fill="#0f172a">B. 十语种准确率（红=现行，绿=推迟）</text>
+  <text x="720" y="28" font-size="14" font-weight="700" fill="#0f172a">C. 现行错轮五环归因（共 771 轮）</text>
+  <line x1="438" y1="16" x2="438" y2="314" stroke="#cbd5e1" stroke-dasharray="3,3" />
+  <line x1="704" y1="16" x2="704" y2="314" stroke="#cbd5e1" stroke-dasharray="3,3" />
+  
+    <g>
+      <rect x="155" y="56" width="167.6" height="18" rx="3" fill="#dc2626" />
+      <text x="147" y="68.96" text-anchor="end" font-size="11" fill="#334155">现行（全集）</text>
+      <text x="328.6" y="68.96" font-size="11" font-weight="600" fill="#0f172a">76.2%</text>
+    </g>
+    <g>
+      <rect x="155" y="84" width="182.3" height="18" rx="3" fill="#16a34a" />
+      <text x="147" y="96.96" text-anchor="end" font-size="11" fill="#334155">推迟写入（全集）</text>
+      <text x="343.3" y="96.96" font-size="11" font-weight="600" fill="#0f172a">82.9%</text>
+    </g>
+    <g>
+      <rect x="155" y="112" width="181.7" height="18" rx="3" fill="#2563eb" />
+      <text x="147" y="124.96" text-anchor="end" font-size="11" fill="#334155">上界无写入（全集）</text>
+      <text x="342.7" y="124.96" font-size="11" font-weight="600" fill="#0f172a">82.6%</text>
+    </g>
+    <g>
+      <rect x="155" y="140" width="137.4" height="18" rx="3" fill="#ef4444" />
+      <text x="147" y="152.96" text-anchor="end" font-size="11" fill="#334155">现行（带写入轮）</text>
+      <text x="298.4" y="152.96" font-size="11" font-weight="600" fill="#0f172a">62.4%</text>
+    </g>
+    <g>
+      <rect x="155" y="168" width="188.0" height="18" rx="3" fill="#15803d" />
+      <text x="147" y="180.96" text-anchor="end" font-size="11" fill="#334155">推迟写入（带写入轮）</text>
+      <text x="349.0" y="180.96" font-size="11" font-weight="600" fill="#0f172a">85.4%</text>
+    </g>
+    <g>
+      <rect x="155" y="196" width="185.0" height="18" rx="3" fill="#1d4ed8" />
+      <text x="147" y="208.96" text-anchor="end" font-size="11" fill="#334155">上界（带写入轮）</text>
+      <text x="346.0" y="208.96" font-size="11" font-weight="600" fill="#0f172a">84.1%</text>
+    </g>
+    <g>
+      <rect x="155" y="224" width="170.5" height="18" rx="3" fill="#d97706" />
+      <text x="147" y="236.96" text-anchor="end" font-size="11" fill="#334155">屏幕轮：无开场交代</text>
+      <text x="331.5" y="236.96" font-size="11" font-weight="600" fill="#0f172a">77.5%</text>
+    </g>
+    <g>
+      <rect x="155" y="252" width="184.1" height="18" rx="3" fill="#2563eb" />
+      <text x="147" y="264.96" text-anchor="end" font-size="11" fill="#334155">屏幕轮：有开场交代</text>
+      <text x="345.1" y="264.96" font-size="11" font-weight="600" fill="#0f172a">83.7%</text>
+    </g>
+  
+      <text x="485" y="68" text-anchor="end" font-size="11" font-family="monospace" fill="#334155">ar</text>
+      <rect x="492" y="56" width="118.5" height="8" rx="2" fill="#dc2626" opacity="0.85" />
+      <rect x="492" y="65" width="130.9" height="8" rx="2" fill="#16a34a" opacity="0.9" />
+      <text x="626.9" y="69" font-size="10" fill="#334155">74% → 82%</text>
+      <text x="485" y="94" text-anchor="end" font-size="11" font-family="monospace" fill="#334155">en</text>
+      <rect x="492" y="82" width="137.9" height="8" rx="2" fill="#dc2626" opacity="0.85" />
+      <rect x="492" y="91" width="137.4" height="8" rx="2" fill="#16a34a" opacity="0.9" />
+      <text x="633.9" y="95" font-size="10" fill="#334155">86% → 86%</text>
+      <text x="485" y="120" text-anchor="end" font-size="11" font-family="monospace" fill="#334155">en-SG</text>
+      <rect x="492" y="108" width="127.6" height="8" rx="2" fill="#dc2626" opacity="0.85" />
+      <rect x="492" y="117" width="135.3" height="8" rx="2" fill="#16a34a" opacity="0.9" />
+      <text x="631.3" y="121" font-size="10" fill="#334155">80% → 85%</text>
+      <text x="485" y="146" text-anchor="end" font-size="11" font-family="monospace" fill="#334155">fr</text>
+      <rect x="492" y="134" width="127.0" height="8" rx="2" fill="#dc2626" opacity="0.85" />
+      <rect x="492" y="143" width="133.6" height="8" rx="2" fill="#16a34a" opacity="0.9" />
+      <text x="629.6" y="147" font-size="10" fill="#334155">79% → 84%</text>
+      <text x="485" y="172" text-anchor="end" font-size="11" font-family="monospace" fill="#334155">ja</text>
+      <rect x="492" y="160" width="119.0" height="8" rx="2" fill="#dc2626" opacity="0.85" />
+      <rect x="492" y="169" width="130.9" height="8" rx="2" fill="#16a34a" opacity="0.9" />
+      <text x="626.9" y="173" font-size="10" fill="#334155">74% → 82%</text>
+      <text x="485" y="198" text-anchor="end" font-size="11" font-family="monospace" fill="#334155">ko</text>
+      <rect x="492" y="186" width="107.1" height="8" rx="2" fill="#dc2626" opacity="0.85" />
+      <rect x="492" y="195" width="121.3" height="8" rx="2" fill="#16a34a" opacity="0.9" />
+      <text x="617.3" y="199" font-size="10" fill="#334155">67% → 76%</text>
+      <text x="485" y="224" text-anchor="end" font-size="11" font-family="monospace" fill="#334155">ms</text>
+      <rect x="492" y="212" width="119.0" height="8" rx="2" fill="#dc2626" opacity="0.85" />
+      <rect x="492" y="221" width="125.4" height="8" rx="2" fill="#16a34a" opacity="0.9" />
+      <text x="621.4" y="225" font-size="10" fill="#334155">74% → 78%</text>
+      <text x="485" y="250" text-anchor="end" font-size="11" font-family="monospace" fill="#334155">ru</text>
+      <rect x="492" y="238" width="121.8" height="8" rx="2" fill="#dc2626" opacity="0.85" />
+      <rect x="492" y="247" width="135.9" height="8" rx="2" fill="#16a34a" opacity="0.9" />
+      <text x="631.9" y="251" font-size="10" fill="#334155">76% → 85%</text>
+      <text x="485" y="276" text-anchor="end" font-size="11" font-family="monospace" fill="#334155">yue</text>
+      <rect x="492" y="264" width="119.9" height="8" rx="2" fill="#dc2626" opacity="0.85" />
+      <rect x="492" y="273" width="135.2" height="8" rx="2" fill="#16a34a" opacity="0.9" />
+      <text x="631.2" y="277" font-size="10" fill="#334155">75% → 84%</text>
+      <text x="485" y="302" text-anchor="end" font-size="11" font-family="monospace" fill="#334155">zh</text>
+      <rect x="492" y="290" width="122.7" height="8" rx="2" fill="#dc2626" opacity="0.85" />
+      <rect x="492" y="299" width="142.4" height="8" rx="2" fill="#16a34a" opacity="0.9" />
+      <text x="638.4" y="303" font-size="10" fill="#334155">77% → 89%</text>
+  
+      <text x="720" y="58" font-size="11" fill="#334155">听清</text>
+      <rect x="720" y="64" width="17.4" height="16" rx="3" fill="#64748b" />
+      <text x="743.4" y="76" font-size="11" font-weight="600" fill="#0f172a">42 轮 (5%)</text>
+      <text x="720" y="102" font-size="11" fill="#334155">决定（harness）·写入重叠</text>
+      <rect x="720" y="108" width="96.5" height="16" rx="3" fill="#dc2626" />
+      <text x="822.5" y="120" font-size="11" font-weight="600" fill="#0f172a">233 轮 (30%)</text>
+      <text x="720" y="146" font-size="11" fill="#334155">决定（harness）·写入重叠</text>
+      <rect x="720" y="152" width="50.6" height="16" rx="3" fill="#64748b" />
+      <text x="776.6" y="164" font-size="11" font-weight="600" fill="#0f172a">122 轮 (16%)</text>
+      <text x="720" y="190" font-size="11" fill="#334155">决定（模型自身）·模型自身</text>
+      <rect x="720" y="196" width="150.0" height="16" rx="3" fill="#64748b" />
+      <text x="876.0" y="208" font-size="11" font-weight="600" fill="#0f172a">362 轮 (47%)</text>
+      <text x="720" y="234" font-size="11" fill="#334155">交出/办成/说出</text>
+      <rect x="720" y="240" width="5.0" height="16" rx="3" fill="#64748b" />
+      <text x="731.0" y="252" font-size="11" font-weight="600" fill="#0f172a">12 轮 (2%)</text>
+</svg>
