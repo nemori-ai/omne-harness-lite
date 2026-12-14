@@ -34,12 +34,14 @@ import {
 } from '../r9/support.ts'
 import { modernPeer } from '../rows/mcp/peer.ts'
 import { doorTo } from '../support/worker-door.ts'
+import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const memberDir = new URL('../..', import.meta.url).pathname
 const bundled = JSON.parse(
   readFileSync(join(memberDir, 'config', 'serve.distribution.json'), 'utf8'),
 ) as { profile?: string; workers?: number; rows: unknown[] }
 const root = realpathSync(mkdtempSync(join('/tmp', 'daemon-workers-')))
+prepareKeychain(root)
 const daemons: ReturnType<typeof spawn>[] = []
 afterAll(() => {
   // A daemon a failed test left running takes its children with it when it is killed.

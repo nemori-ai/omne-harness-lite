@@ -41,13 +41,14 @@ vi.mock('node:fs', async importOriginal => {
   }
 })
 
-import { createSecretVault, openSecretVault } from '../../src/secrets/index.ts'
+import { UNPROTECTED, createSecretVault, openSecretVault } from '../../src/secrets/index.ts'
 
 const FACTORY = 'sk-sentinel-factory-55d0'
 const SECRET_A = 'sk-sentinel-tenant-a-7f3a'
 const SECRET_B = 'sk-sentinel-tenant-b-91c2'
 const SECRET_SETTING = 'sk-sentinel-setting-2c8e'
 const SENTINELS = [FACTORY, SECRET_A, SECRET_B, SECRET_SETTING]
+const VAULT_ID = 'A'.repeat(22)
 
 function identity(suffix: string): TenantId {
   const account = accountCodec.parse(`acc_abcdefghjkmnpqrstvwxyz234${suffix}`)
@@ -102,12 +103,12 @@ function scratch(): string {
 }
 
 function opened(path: string) {
-  const result = openSecretVault({ path })
+  const result = openSecretVault({ keys: UNPROTECTED, path })
   if (result.kind !== 'open') throw new Error(`vault ${result.kind}: ${result.cause}`)
   return result.vault
 }
 function created(path: string) {
-  const result = createSecretVault({ path })
+  const result = createSecretVault({ keys: UNPROTECTED, path })
   if (result.kind !== 'open') throw new Error(`vault not created: ${result.kind}`)
   return result.vault
 }
@@ -123,7 +124,10 @@ describe('the one file format', () => {
     const path = scratch()
     const raw = JSON.stringify({ closed: false, factorySecret: FACTORY, bindings: [] })
     writeFileSync(path, raw)
-    expect(openSecretVault({ path })).toEqual({ kind: 'unavailable', cause: 'corrupt' })
+    expect(openSecretVault({ keys: UNPROTECTED, path })).toEqual({
+      kind: 'unavailable',
+      cause: 'corrupt',
+    })
     expect(readFileSync(path, 'utf8')).toBe(raw)
   })
 })
@@ -136,12 +140,14 @@ describe('a stored secret is read as the file holds it', () => {
     ['more characters than the length limit', 'k'.repeat(4097)],
   ] as const
 
-  it.each(stored)('the version 2 file: %s', (_name, raw) => {
+  it.each(stored)('the file: %s', (_name, raw) => {
     const path = scratch()
     writeFileSync(
       path,
       JSON.stringify({
-        version: 2,
+        version: 3,
+        vaultId: VAULT_ID,
+        protection: 'none',
         bindings: [
           {
             scope: { layer: 'official' },
@@ -174,7 +180,9 @@ describe('a stored secret is read as the file holds it', () => {
     writeFileSync(
       path,
       JSON.stringify({
-        version: 2,
+        version: 3,
+        vaultId: VAULT_ID,
+        protection: 'none',
         bindings: [
           {
             scope: { layer: 'official' },
@@ -186,7 +194,10 @@ describe('a stored secret is read as the file holds it', () => {
         ],
       }),
     )
-    expect(openSecretVault({ path })).toEqual({ kind: 'unavailable', cause: 'corrupt' })
+    expect(openSecretVault({ keys: UNPROTECTED, path })).toEqual({
+      kind: 'unavailable',
+      cause: 'corrupt',
+    })
     for (const [, raw] of stored) {
       const parsed = parseSecretText(raw)
       expect(parsed.ok && parsed.value === raw, JSON.stringify(raw.slice(0, 40))).toBe(false)
@@ -215,7 +226,12 @@ describe('the four results of a write', () => {
     try {
       const vault = opened(path)
       const started = performance.now()
-      const result = openSecretVault({ path, lockWaitMs: 100, lockBackoffMs: 10 })
+      const result = openSecretVault({
+        keys: UNPROTECTED,
+        path,
+        lockWaitMs: 100,
+        lockBackoffMs: 10,
+      })
       if (result.kind !== 'open') throw new Error('vault missing')
       expect(result.vault.bind(key, text(SECRET_SETTING), AT)).toBe('not-written')
       expect(performance.now() - started).toBeLessThan(2_000)
@@ -406,7 +422,9 @@ describe('what the read faces show', () => {
 
 describe('an unavailable file', () => {
   it('missing', () => {
-    expect(openSecretVault({ path: join(tmpdir(), 'no-such-dir', 'vault.json') })).toEqual({
+    expect(
+      openSecretVault({ keys: UNPROTECTED, path: join(tmpdir(), 'no-such-dir', 'vault.json') }),
+    ).toEqual({
       kind: 'unavailable',
       cause: 'missing',
     })
@@ -415,13 +433,16 @@ describe('an unavailable file', () => {
   it('corrupt: not JSON, not a vault shape, or a version this code does not know', () => {
     for (const body of [
       'not-json',
-      JSON.stringify({ version: 2, bindings: 'none' }),
-      JSON.stringify({ version: 3, bindings: [] }),
+      JSON.stringify({ version: 3, vaultId: VAULT_ID, protection: 'none', bindings: 'none' }),
+      JSON.stringify({ version: 4, vaultId: VAULT_ID, protection: 'none', bindings: [] }),
       '',
     ]) {
       const path = scratch()
       writeFileSync(path, body)
-      expect(openSecretVault({ path }), body).toEqual({ kind: 'unavailable', cause: 'corrupt' })
+      expect(openSecretVault({ keys: UNPROTECTED, path }), body).toEqual({
+        kind: 'unavailable',
+        cause: 'corrupt',
+      })
       expect(readFileSync(path, 'utf8')).toBe(body)
     }
   })
@@ -429,7 +450,10 @@ describe('an unavailable file', () => {
   it('io: a directory on the path', () => {
     const path = scratch()
     mkdirSync(path)
-    expect(openSecretVault({ path })).toEqual({ kind: 'unavailable', cause: 'io' })
+    expect(openSecretVault({ keys: UNPROTECTED, path })).toEqual({
+      kind: 'unavailable',
+      cause: 'io',
+    })
   })
 
   it('a live handle answers unavailable and not-written once the file is unreadable, and keeps its bytes', () => {
@@ -451,7 +475,9 @@ describe('an unavailable file', () => {
     writeFileSync(
       path,
       JSON.stringify({
-        version: 2,
+        version: 3,
+        vaultId: VAULT_ID,
+        protection: 'none',
         bindings: [
           {
             scope: { layer: 'official' },
@@ -463,13 +489,16 @@ describe('an unavailable file', () => {
         ],
       }),
     )
-    const adopted = createSecretVault({ path })
+    const adopted = createSecretVault({ keys: UNPROTECTED, path })
     expect(adopted).toMatchObject({ kind: 'open', created: false })
     if (adopted.kind !== 'open') throw new Error('adopt')
     expect(adopted.vault.use(FACTORY_KEY)).toEqual({ kind: 'secret', value: FACTORY })
     const corrupt = scratch()
     writeFileSync(corrupt, 'not-json')
-    expect(createSecretVault({ path: corrupt })).toEqual({ kind: 'unavailable', cause: 'corrupt' })
+    expect(createSecretVault({ keys: UNPROTECTED, path: corrupt })).toEqual({
+      kind: 'unavailable',
+      cause: 'corrupt',
+    })
     expect(readFileSync(corrupt, 'utf8')).toBe('not-json')
     expect(existsSync(`${corrupt}.lock`)).toBe(false)
   })
@@ -477,6 +506,7 @@ describe('an unavailable file', () => {
   it('creation seeds the bindings it is given only when it builds the file', () => {
     const path = scratch()
     const built = createSecretVault({
+      keys: UNPROTECTED,
       path,
       seed: [{ key: FACTORY_KEY, secret: text(FACTORY), configuredAt: null }],
     })
@@ -484,6 +514,7 @@ describe('an unavailable file', () => {
     if (built.kind !== 'open') throw new Error('build')
     expect(built.vault.use(FACTORY_KEY)).toEqual({ kind: 'secret', value: FACTORY })
     const again = createSecretVault({
+      keys: UNPROTECTED,
       path,
       seed: [{ key: FACTORY_KEY, secret: text(SECRET_B), configuredAt: null }],
     })
@@ -516,10 +547,14 @@ describe('options', () => {
   it('rejects a lock wait or backoff that is not a non-negative safe integer, before the file is read', () => {
     const path = join(tmpdir(), 'no-such-dir', 'vault.json')
     for (const bad of [Number.NaN, Infinity, -1, 1.5, '100', null]) {
-      expect(() => openSecretVault({ path, lockWaitMs: bad as number })).toThrow(TypeError)
-      expect(() => openSecretVault({ path, lockBackoffMs: bad as number })).toThrow(TypeError)
+      expect(() => openSecretVault({ keys: UNPROTECTED, path, lockWaitMs: bad as number })).toThrow(
+        TypeError,
+      )
+      expect(() =>
+        openSecretVault({ keys: UNPROTECTED, path, lockBackoffMs: bad as number }),
+      ).toThrow(TypeError)
     }
-    expect(() => openSecretVault({ path: '' })).toThrow(TypeError)
+    expect(() => openSecretVault({ keys: UNPROTECTED, path: '' })).toThrow(TypeError)
   })
 })
 

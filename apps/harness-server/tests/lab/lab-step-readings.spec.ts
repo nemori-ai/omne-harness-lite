@@ -6,10 +6,12 @@ import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { generatedText } from '../../src/lab/model-gateway/script.ts'
 import { freePort, killTree, runOmne, serverBin, testDistribution } from '../r9/support.ts'
+import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
 // Under /tmp: the state directory holds a socket, and its path has a platform limit.
 const root = realpathSync(mkdtempSync(join('/tmp', 'lab-steps-')))
+prepareKeychain(root)
 const started: ChildProcess[] = []
 afterAll(() => {
   for (const child of started) killTree(child)

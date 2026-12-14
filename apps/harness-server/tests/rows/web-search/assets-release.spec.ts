@@ -1,6 +1,6 @@
 import { destinationOf } from '../../../src/rows/web-search/target.ts'
 import { expect, it } from 'vitest'
-import { openSecretVault } from '@omne-harness/settings-local/secrets'
+import { UNPROTECTED, openSecretVault } from '@omne-harness/settings-local/secrets'
 import { runOmne, savedTenant, testVaultPath } from '../../r9/support.ts'
 import { dirname, join } from 'node:path'
 import { savedClients, tenantOf } from '../../support/protocol-clients.ts'
@@ -204,7 +204,7 @@ it(
       const before = await service.resolve({ tenant, selection: keySelection })
       if (before.kind !== 'resolved' || before.binding.credential === null)
         throw new Error('keyed binding missing')
-      const opened = openSecretVault({ path: testVaultPath(tree.storageRoot) })
+      const opened = openSecretVault({ keys: UNPROTECTED, path: testVaultPath(tree.storageRoot) })
       if (opened.kind !== 'open') throw new Error('custody unavailable')
       const custody = opened.vault
       expect(custody.use(before.binding.credential.key)).toMatchObject({ kind: 'secret' })

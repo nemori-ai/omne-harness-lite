@@ -5,7 +5,11 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { SecretText, SettingsHolding } from '@omne-harness/settings'
-import { openSecretVault, type SecretVault } from '@omne-harness/settings-local/secrets'
+import {
+  UNPROTECTED,
+  openSecretVault,
+  type SecretVault,
+} from '@omne-harness/settings-local/secrets'
 import { describe, expect, it } from 'vitest'
 import * as cordis from '../../../src/cordis.ts'
 import { providerCredentialKey, releaseProvider } from '../../../src/assets/model-providers.ts'
@@ -307,7 +311,7 @@ async function withTree<T>(
       return { entries: appended, results }
     }
     const vault = (): SecretVault => {
-      const opened = openSecretVault({ path: vaultPath, lockWaitMs: 2000 })
+      const opened = openSecretVault({ keys: UNPROTECTED, path: vaultPath, lockWaitMs: 2000 })
       if (opened.kind !== 'open') throw new Error(`vault ${opened.cause}`)
       return opened.vault
     }

@@ -17,7 +17,11 @@ import {
   parseSecretText,
   type SettingsHolding,
 } from '@omne-harness/settings'
-import { createSecretVault, type SecretVault } from '@omne-harness/settings-local/secrets'
+import {
+  UNPROTECTED,
+  createSecretVault,
+  type SecretVault,
+} from '@omne-harness/settings-local/secrets'
 import { canonicalDigest } from '@omne-harness/tool'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
 import { deriveDefinition, judgeToolDefinition } from '@omne-harness/tool-contract/provider'
@@ -113,7 +117,7 @@ function openVault(): { path: string; vault: SecretVault } {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'settings-row-')))
   directories.push(directory)
   const path = join(directory, 'model-vault.json')
-  const created = createSecretVault({ path })
+  const created = createSecretVault({ keys: UNPROTECTED, path })
   if (created.kind !== 'open') throw new Error(`fixture vault ${created.kind}`)
   return { path, vault: created.vault }
 }
@@ -544,7 +548,7 @@ describe('the settings row in a serve tree', () => {
     const running = serveOnce({
       distribution: {
         rows: [
-          { id: 'secret-custody', plugin: 'secretCustodyRow', config: { path } },
+          { id: 'secret-custody', plugin: 'secretCustodyRow', config: { path, keys: 'none' } },
           { id: 'settings', plugin: 'settingsRow', config: {} },
           { id: PROBE, plugin: 'probe', config: {} },
         ],

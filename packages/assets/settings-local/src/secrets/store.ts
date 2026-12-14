@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import {
   closeSync,
   fsyncSync,
@@ -24,7 +25,10 @@ import type {
   SecretWriteResult,
 } from '@omne-harness/settings'
 import type { Instant } from '@omne-harness/utc-instant'
+import type { SecretProtection, VaultKeys } from './master-key.ts'
 import {
+  VAULT_ID_BYTES,
+  bindingContext,
   isMintedScope,
   loadState,
   sameKey,
@@ -32,12 +36,15 @@ import {
   storeState,
   type SecretRecord,
   type SecretState,
+  type StoredSecret,
 } from './records.ts'
+import { MASTER_KEY_BYTES, openSecret, sealSecret } from './sealing.ts'
 
-export type UnavailableCause = 'missing' | 'corrupt' | 'io'
+export type UnavailableCause = 'missing' | 'corrupt' | 'io' | 'key' | 'unprotected'
 
 export type SecretVaultOptions = Readonly<{
   path: string
+  keys: VaultKeys
   lockWaitMs?: number
   lockBackoffMs?: number
 }>
@@ -48,6 +55,7 @@ export type SecretVault = SecretCustodyManagement &
   SecretCustodyUse &
   Readonly<{
     path: string
+    protection: SecretProtection
     snapshot(): SecretVaultSnapshot | 'unavailable'
     revise(
       change: (bindings: readonly SecretRecord[]) => readonly SecretRecord[] | undefined,
@@ -76,7 +84,7 @@ export type CreateSecretVaultResult =
   | Readonly<{ kind: 'unconfirmed' }>
 
 type Lock = Readonly<{ waitMs: number; backoffMs: number }>
-type Settings = Readonly<{ path: string; lock: Lock }>
+type Settings = Readonly<{ path: string; keys: VaultKeys; lock: Lock }>
 
 const DEFAULT_LOCK: Lock = { waitMs: 30_000, backoffMs: 50 }
 
@@ -97,6 +105,7 @@ function settle(options: SecretVaultOptions): Settings {
     value === undefined ? fallback : value
   return {
     path: options.path,
+    keys: options.keys,
     lock: {
       waitMs: requireIntegerAtLeast(
         orDefault(options.lockWaitMs, DEFAULT_LOCK.waitMs),
@@ -178,11 +187,37 @@ function lockAndSweep(path: string, lock: Lock): () => void {
   return release
 }
 
-type Refreshed =
-  | Readonly<{ kind: 'state'; state: SecretState }>
-  | Readonly<{ kind: 'unavailable'; cause: UnavailableCause }>
+type Seals = Readonly<{
+  seal(key: SecretBindingKey, secret: SecretText): StoredSecret
+  open(key: SecretBindingKey, stored: StoredSecret): SecretText | undefined
+}>
 
-function refresh(path: string): Refreshed {
+const AS_IT_IS: Seals = {
+  seal: (_key, secret) => secret as string as StoredSecret,
+  open: (_key, stored) => stored as string as SecretText,
+}
+
+function sealsUnder(masterKey: Uint8Array, vaultId: string): Seals {
+  return {
+    seal: (key, secret) =>
+      sealSecret(masterKey, bindingContext(vaultId, key), secret) as StoredSecret,
+    open: (key, stored) =>
+      openSecret(masterKey, bindingContext(vaultId, key), stored) as SecretText | undefined,
+  }
+}
+
+function sealsOf(state: SecretState, keys: VaultKeys): Seals | 'key' | 'unprotected' {
+  if (state.protection === 'none') return keys.protection === 'none' ? AS_IT_IS : 'unprotected'
+  if (keys.protection === 'none') return 'key'
+  const read = keys.store.read(state.vaultId)
+  return typeof read === 'string' ? 'key' : sealsUnder(read.key, state.vaultId)
+}
+
+type FileRead =
+  | Readonly<{ kind: 'state'; state: SecretState }>
+  | Readonly<{ kind: 'unavailable'; cause: 'missing' | 'corrupt' | 'io' }>
+
+function readVaultFile(path: string): FileRead {
   let text: string
   try {
     text = readFileSync(path, 'utf8')
@@ -197,6 +232,19 @@ function refresh(path: string): Refreshed {
   }
   const loaded = loadState(parsed)
   return loaded ? { kind: 'state', state: loaded } : { kind: 'unavailable', cause: 'corrupt' }
+}
+
+type Refreshed =
+  | Readonly<{ kind: 'state'; state: SecretState; seals: Seals }>
+  | Readonly<{ kind: 'unavailable'; cause: UnavailableCause }>
+
+function refresh({ path, keys }: Pick<Settings, 'path' | 'keys'>): Refreshed {
+  const read = readVaultFile(path)
+  if (read.kind === 'unavailable') return read
+  const seals = sealsOf(read.state, keys)
+  return typeof seals === 'string'
+    ? { kind: 'unavailable', cause: seals }
+    : { kind: 'state', state: read.state, seals }
 }
 
 type Saved =
@@ -264,11 +312,9 @@ function atomicSave(path: string, state: SecretState): Saved {
 }
 
 type Mutation = 'written' | 'not-written' | 'unconfirmed' | 'locked'
+type Change = (state: SecretState, seals: Seals) => SecretState | undefined
 
-function attemptMutation(
-  settings: Settings,
-  change: (state: SecretState) => SecretState | undefined,
-): Mutation {
+function attemptMutation(settings: Settings, change: Change): Mutation {
   let release: () => void
   try {
     release = lockAndSweep(settings.path, settings.lock)
@@ -276,9 +322,9 @@ function attemptMutation(
     return error instanceof LockTimeout ? 'locked' : 'not-written'
   }
   try {
-    const refreshed = refresh(settings.path)
+    const refreshed = refresh(settings)
     if (refreshed.kind === 'unavailable') return 'not-written'
-    const next = change(refreshed.state)
+    const next = change(refreshed.state, refreshed.seals)
     if (next === undefined) return 'written'
     const saved = atomicSave(settings.path, next)
     if (saved.ok) return 'written'
@@ -340,29 +386,31 @@ function decodeCursor(cursor: SecretListCursor): SortKey {
 function live(settings: Settings): SecretVault {
   const { path } = settings
   let closed = false
-  const current = (): SecretState | 'unavailable' => {
-    const refreshed = refresh(path)
-    return refreshed.kind === 'state' ? refreshed.state : 'unavailable'
+  const current = () => {
+    const refreshed = refresh(settings)
+    return refreshed.kind === 'state' ? refreshed : 'unavailable'
   }
   const find = (bindings: readonly SecretRecord[], key: SecretBindingKey) =>
     bindings.find(item => sameKey(item.key, key))
-  const revise: SecretVault['revise'] = change => {
-    if (closed) return 'denied'
-    return asWrite(
-      attemptMutation(settings, state => {
-        const next = change(state.bindings)
-        return next === undefined ? undefined : { bindings: next }
-      }),
-    )
-  }
+  const mutate = (change: Change): SecretWriteResult =>
+    closed ? 'denied' : asWrite(attemptMutation(settings, change))
+  const revise: SecretVault['revise'] = change =>
+    mutate(state => {
+      const next = change(state.bindings)
+      return next === undefined ? undefined : { ...state, bindings: next }
+    })
   return {
     path,
+    protection: settings.keys.protection,
     bind(key, secret, configuredAt) {
       if (!isMintedScope(key.scope) || closed) return 'denied'
-      return revise(bindings => [
-        ...bindings.filter(item => !sameKey(item.key, key)),
-        { key, secret, life: 'active', configuredAt },
-      ])
+      return mutate((state, seals) => ({
+        ...state,
+        bindings: [
+          ...state.bindings.filter(item => !sameKey(item.key, key)),
+          { key, secret: seals.seal(key, secret), life: 'active', configuredAt },
+        ],
+      }))
     },
     unbind(key) {
       if (!isMintedScope(key.scope) || closed) return 'denied'
@@ -379,16 +427,16 @@ function live(settings: Settings): SecretVault {
     },
     describe(key) {
       if (!isMintedScope(key.scope) || closed) return 'denied'
-      const state = current()
-      return state === 'unavailable' ? state : presenceOf(find(state.bindings, key))
+      const now = current()
+      return now === 'unavailable' ? now : presenceOf(find(now.state.bindings, key))
     },
     list(scope, after, limit) {
       requireIntegerAtLeast(limit, 'limit', 1)
       const start = after === null ? undefined : decodeCursor(after)
       if (!isMintedScope(scope) || closed) return 'denied'
-      const state = current()
-      if (state === 'unavailable') return state
-      const entries: SecretListEntry[] = state.bindings
+      const now = current()
+      if (now === 'unavailable') return now
+      const entries: SecretListEntry[] = now.state.bindings
         .filter(item => sameScope(item.key.scope, scope))
         .sort((left, right) => compareSortKeys(sortKeyOf(left.key), sortKeyOf(right.key)))
         .filter(item => start === undefined || compareSortKeys(sortKeyOf(item.key), start) > 0)
@@ -408,13 +456,15 @@ function live(settings: Settings): SecretVault {
     },
     use(key) {
       if (!isMintedScope(key.scope) || closed) return 'denied'
-      const state = current()
-      if (state === 'unavailable') return state
-      const record = find(state.bindings, key)
+      const now = current()
+      if (now === 'unavailable') return now
+      const record = find(now.state.bindings, key)
       if (record === undefined) return 'missing'
       switch (record.life) {
-        case 'active':
-          return { kind: 'secret', value: record.secret }
+        case 'active': {
+          const value = now.seals.open(key, record.secret)
+          return value === undefined ? 'unavailable' : { kind: 'secret', value }
+        }
         case 'revoked':
           return 'denied'
         case 'unreadable':
@@ -427,8 +477,8 @@ function live(settings: Settings): SecretVault {
     },
     snapshot() {
       if (closed) return 'unavailable'
-      const state = current()
-      return state === 'unavailable' ? state : { bindings: state.bindings }
+      const now = current()
+      return now === 'unavailable' ? now : { bindings: now.state.bindings }
     },
     revise,
     close() {
@@ -439,14 +489,29 @@ function live(settings: Settings): SecretVault {
 
 export function openSecretVault(options: SecretVaultOptions): OpenSecretVaultResult {
   const settings = settle(options)
-  const refreshed = refresh(settings.path)
+  const refreshed = refresh(settings)
   if (refreshed.kind === 'unavailable') return { kind: 'unavailable', cause: refreshed.cause }
   return { kind: 'open', vault: live(settings) }
 }
 
+type NewVault = Readonly<{ vaultId: string; seals: Seals; forgetKey(): void }>
+
+/** The master key is made before the file: a key without a file harms nothing, a file without its key is a lost vault. */
+function newVault(keys: VaultKeys): NewVault | 'key' {
+  const vaultId = randomBytes(VAULT_ID_BYTES).toString('base64url')
+  if (keys.protection === 'none') return { vaultId, seals: AS_IT_IS, forgetKey: () => undefined }
+  const masterKey = randomBytes(MASTER_KEY_BYTES)
+  if (keys.store.create(vaultId, masterKey) !== 'created') return 'key'
+  return {
+    vaultId,
+    seals: sealsUnder(masterKey, vaultId),
+    forgetKey: () => void keys.store.remove(vaultId),
+  }
+}
+
 export function createSecretVault(options: CreateSecretVaultOptions): CreateSecretVaultResult {
   const settings = settle(options)
-  const { path } = settings
+  const { path, keys } = settings
   try {
     mkdirSync(dirname(path), { recursive: true })
   } catch {
@@ -459,27 +524,48 @@ export function createSecretVault(options: CreateSecretVaultOptions): CreateSecr
     return error instanceof LockTimeout ? { kind: 'locked' } : { kind: 'unavailable', cause: 'io' }
   }
   try {
-    const existing = refresh(path)
+    const existing = refresh(settings)
     if (existing.kind === 'state') return { kind: 'open', vault: live(settings), created: false }
     if (existing.cause !== 'missing') return { kind: 'unavailable', cause: existing.cause }
+    const made = newVault(keys)
+    if (made === 'key') return { kind: 'unavailable', cause: 'key' }
     const state: SecretState = {
+      vaultId: made.vaultId,
+      protection: keys.protection,
       bindings: (options.seed ?? []).map(seed => ({
         key: seed.key,
-        secret: seed.secret,
+        secret: made.seals.seal(seed.key, seed.secret),
         life: 'active',
         configuredAt: seed.configuredAt,
       })),
     }
     const saved = atomicSave(path, state)
-    if (!saved.ok) return { kind: saved.phase === 'published' ? 'unconfirmed' : 'not-written' }
-    return { kind: 'open', vault: live(settings), created: true }
+    if (saved.ok) return { kind: 'open', vault: live(settings), created: true }
+    if (saved.phase === 'published') return { kind: 'unconfirmed' }
+    made.forgetKey()
+    return { kind: 'not-written' }
   } finally {
     release()
   }
 }
 
+/** The file goes first, and a failure to remove it is thrown: a vault that is still there keeps its key. */
+export function discardSecretVault({
+  path,
+  keys,
+}: Pick<SecretVaultOptions, 'path' | 'keys'>): void {
+  const read = readVaultFile(path)
+  unlinkSync(path)
+  if (
+    read.kind === 'state' &&
+    read.state.protection === 'os-keychain' &&
+    keys.protection === 'os-keychain'
+  )
+    keys.store.remove(read.state.vaultId)
+}
+
 export type SecretVaultInspection =
-  | Readonly<{ kind: 'readable' }>
+  | Readonly<{ kind: 'readable'; protection: SecretProtection }>
   | Readonly<{ kind: 'unavailable'; cause: UnavailableCause | 'locked' }>
 
 export function inspectSecretVault(options: SecretVaultOptions): SecretVaultInspection {
@@ -497,9 +583,9 @@ export function inspectSecretVault(options: SecretVaultOptions): SecretVaultInsp
     return { kind: 'unavailable', cause: error instanceof LockTimeout ? 'locked' : 'io' }
   }
   try {
-    const refreshed = refresh(path)
+    const refreshed = refresh(settings)
     return refreshed.kind === 'state'
-      ? { kind: 'readable' }
+      ? { kind: 'readable', protection: refreshed.state.protection }
       : { kind: 'unavailable', cause: refreshed.cause }
   } finally {
     release()

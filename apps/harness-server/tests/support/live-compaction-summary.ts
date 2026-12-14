@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { openSecretVault } from '@omne-harness/settings-local/secrets'
+import { openSecretVault, platformVaultKeys } from '@omne-harness/settings-local/secrets'
 import { resolveLocations } from '../../src/local/locations.ts'
 import type { GatewayAnswer } from '../fixtures/model-gateway.ts'
 
@@ -16,7 +16,10 @@ export function liveCompactionSummary() {
   })
   if (located.kind !== 'located')
     throw new Error('the local Model credential location is unavailable')
-  const opened = openSecretVault({ path: located.locations.vaultFile })
+  const opened = openSecretVault({
+    path: located.locations.vaultFile,
+    keys: platformVaultKeys(),
+  })
   if (opened.kind !== 'open') throw new Error(`the local Model vault is ${opened.cause}`)
   const credential = opened.vault.use({
     scope: { layer: 'official' },
