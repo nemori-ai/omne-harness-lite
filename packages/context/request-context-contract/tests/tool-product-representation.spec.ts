@@ -3,6 +3,7 @@ import { judgeMessage, type Message } from '@omne-harness/message'
 import {
   chooseRepresentations,
   nativeRequirement,
+  takesNatively,
   type NativeCapability,
   type RepresentationResult,
 } from '@omne-harness/request-context-contract'
@@ -111,6 +112,45 @@ describe('media a tool returned never stops a model (I-8)', () => {
     ).toBe(true)
   })
 
+  it.each([
+    ['image', 'image', 'images', 'image/png'],
+    ['voice', 'voice recording', 'sound', 'audio/wav'],
+    ['video', 'video', 'images', 'video/mp4'],
+    ['pdf', 'file', 'application/pdf files', 'application/pdf'],
+  ] as const)(
+    'writes the note of a returned %s as one text block, needing words only and deferring nothing',
+    (kind, noun, takes, mediaType) => {
+      const answer = chosen(choose(TEXT, [returned(kind)]))
+      const ref = JSON.stringify(refTo('k-m', mediaType))
+      expect(answer.messages[0]?.blocks.slice(2)).toEqual([
+        {
+          kind: 'text',
+          id: 'rq_v63nMHkS1e5YLr9RkuZoCOuOgzBeOSEnTtcFescGTFU',
+          visibility,
+          text: `[The ${noun} ${ref} that came back here is left out: this model does not take ${takes}; a model that does sees it.]`,
+        },
+      ])
+      expect(answer.choices.find(each => each.block === 'm')).toEqual({
+        message: `${ID}001`,
+        block: 'm',
+        choice: 'media-note',
+        source: null,
+        mediaType,
+      })
+      expect(answer.modality?.modalities).toEqual(['text'])
+      expect(answer.deferred).toEqual([])
+    },
+  )
+
+  it('names each note by its message and block, so the same note keeps its place in the prefix', () => {
+    const idOf = (n: number) =>
+      chosen(choose(TEXT, [message([result('r'), media.image('m')], n, 'tool')])).messages[0]
+        ?.blocks[1]
+    const [one, again, other] = [idOf(1), idOf(1), idOf(2)]
+    expect(one).toEqual(again)
+    expect((one as { id: string }).id).not.toBe((other as { id: string }).id)
+  })
+
   it('gives a model that takes more never a worse choice', () => {
     for (const kind of KINDS)
       for (const [narrow, wide] of WIDER) {
@@ -123,6 +163,21 @@ describe('media a tool returned never stops a model (I-8)', () => {
   it('adds nothing to the native requirement of a history', () => {
     const history = [message([words('b')], 0), returned('image'), returned('voice')]
     expect(nativeRequirement(history).modalities).toEqual([])
+  })
+})
+
+describe('whether a model takes a block as it is', () => {
+  it('reads the modality of its media type, a video by its frames, and any other type from the file types listed', () => {
+    const asIs = (capability: NativeCapability, block: unknown) =>
+      takesNatively(capability, block as Parameters<typeof takesNatively>[1])
+    expect(asIs(TEXT, words('w'))).toBe(true)
+    expect(asIs(TEXT, media.image('m'))).toBe(false)
+    expect(asIs(VISION, media.image('m'))).toBe(true)
+    expect(asIs(HEARING, media.voice('m'))).toBe(true)
+    expect(asIs(VISION, media.video('m'))).toBe(true)
+    expect(asIs(HEARING, media.video('m'))).toBe(false)
+    expect(asIs(TEXT, media.pdf('m'))).toBe(false)
+    expect(asIs({ input: ['text'], fileTypes: ['application/pdf'] }, media.pdf('m'))).toBe(true)
   })
 })
 

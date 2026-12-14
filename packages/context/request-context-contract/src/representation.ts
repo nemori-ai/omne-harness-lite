@@ -257,9 +257,9 @@ function choosePart(
   return taken === undefined ? untaken(message, block) : selected(message, block, taken)
 }
 
-/** A block with no row this model takes: a slice or what a tool gave becomes a note; what a person sent stops the request. */
+/** A block with no row this model takes: a slice or what a tool gave becomes a note; what a person sent stops the request (it carries no slice: intake drops one a caller claims). */
 function untaken(message: Message, block: ContentBlock): ChosenPart | Unavailable {
-  if (!('ref' in block) || (message.role === 'user' && block.slice === undefined))
+  if (!('ref' in block) || fromPerson(message))
     return { kind: 'unavailable', reason: 'modality', message: message.id, block: block.id }
   return block.slice === undefined ? mediaNoted(message, block) : noted(message, block, block.slice)
 }
@@ -384,6 +384,9 @@ export function chooseRepresentations(input: RepresentationInput): Representatio
   }
 }
 
+/** Whose media the history must carry as it is: a person's; what a tool or an agent gave can be noted instead. */
+const fromPerson = (message: Message): boolean => message.role === 'user'
+
 function standsAlone(block: ContentBlock): boolean {
   if (block.kind === 'text' || block.kind === 'thinking' || !block.visibility.toModel) return false
   if (!('ref' in block)) return true
@@ -394,7 +397,7 @@ function standsAlone(block: ContentBlock): boolean {
 /** What a history asks of a model natively: the blocks a person sent that have no other representation and no words; what a tool returned is noted when unread, never required. */
 export function nativeRequirement(messages: readonly Message[]): NativeRequirement {
   const blocks: BlockPosition[] = []
-  for (const message of messages.filter(each => each.role === 'user'))
+  for (const message of messages.filter(fromPerson))
     for (const part of message.blocks) {
       const parsed = judgeContentBlock(part)
       if ('ok' in parsed && standsAlone(parsed.ok))
