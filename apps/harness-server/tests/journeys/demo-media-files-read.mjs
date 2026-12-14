@@ -231,7 +231,12 @@ if (process.argv[1] === import.meta.filename)
         d.file('film'),
         d.file('demo-media-files-read.mp4'),
       ],
-      { encoding: 'utf8' },
+      {
+        encoding: 'utf8',
+        env: process.env.OMNE_FFMPEG
+          ? { ...process.env, FFMPEG: process.env.OMNE_FFMPEG }
+          : process.env,
+      },
     )
     d.step(`剪片：退出 ${String(cut.status)} ${`${cut.stdout}${cut.stderr}`.slice(-300)}`)
     await desk.close?.()
