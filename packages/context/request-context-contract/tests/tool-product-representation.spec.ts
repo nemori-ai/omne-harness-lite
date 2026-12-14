@@ -151,6 +151,11 @@ describe('media a tool returned never stops a model (I-8)', () => {
     expect((one as { id: string }).id).not.toBe((other as { id: string }).id)
   })
 
+  it('asks the model for words when the note is the only thing in the result it reads', () => {
+    const answer = chosen(choose(TEXT, [message([result('r'), media.voice('m')], 1, 'tool')]))
+    expect(answer.modality?.modalities).toEqual(['text'])
+  })
+
   it('gives a model that takes more never a worse choice', () => {
     for (const kind of KINDS)
       for (const [narrow, wide] of WIDER) {
