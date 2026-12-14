@@ -32,21 +32,36 @@ const samplesOf = file => (file.endsWith('.flac')
 
 /** Holds the writes of one call and says when each goes out, by the arm's rule. */
 class Writer {
-  constructor(rule, send) {
+  constructor(rule, send, product = null) {
     this.rule = rule
     this.send = send
     this.open = false
     this.queue = []
     this.capTimer = null
+    this.gate = rule === 'transport-gate' && product?.createTurnWriteGate
+      ? product.createTurnWriteGate(
+          entry => this.send(entry.write, entry.deferred ? 'flushed' : 'now'),
+          (ms, fire) => {
+            const t = setTimeout(fire, ms)
+            return () => clearTimeout(t)
+          },
+          DEFER_CAP_MS,
+        )
+      : null
   }
   /** The caller began a turn the model has not answered yet. */
   hearing() {
     this.open = true
+    this.gate?.onCallerDelta()
   }
   /** The model answered the turn: it delegated or began to speak. */
   committed() {
     this.open = false
     clearTimeout(this.capTimer)
+    if (this.gate) {
+      this.gate.onModelCommitted()
+      return
+    }
     for (const write of this.queue.splice(0)) this.send(write, 'flushed')
   }
   /** The caller's speech ended: a deferred write may not wait longer than the cap. */
@@ -62,8 +77,16 @@ class Writer {
   }
   write(write) {
     if (this.rule === 'none') return this.send(write, 'withheld')
+    if (this.gate) {
+      this.gate.sendContext({ delegation_id: write.about, content: write.content, write, deferred: this.open })
+      return
+    }
     if (this.rule === 'defer-until-commit' && this.open) return void this.queue.push(write)
     this.send(write, 'now')
+  }
+  close() {
+    clearTimeout(this.capTimer)
+    this.gate?.end()
   }
 }
 
@@ -97,10 +120,11 @@ function recordOne({ product, script, arm, rep, audioDir, start }) {
       const message = writeMessage(product, write, write.id)
       raw(message)
       rec.client.push({ t: at(), kind: 'write', how, turn: write.turn, id: write.id, type: message.type, about: write.about, sha: sha(write.content) })
-    })
+    }, product)
     const finish = error => {
       if (closed) return
       closed = true
+      writer.close()
       if (error) rec.error = error
       try { raw({ type: 'session.close', event_id: 'close' }) } catch {}
       closeTimer = setTimeout(settle, 1500)
@@ -116,7 +140,7 @@ function recordOne({ product, script, arm, rep, audioDir, start }) {
       const kept = { t, type: m.type, turn: current }
       if (m.type === 'session.input_transcript.delta') {
         kept.delta = m.delta
-        if (!writer.open && current >= 0) writer.hearing()
+        if (current >= 0) writer.hearing()
       } else if (m.type === 'session.output_transcript.delta') {
         kept.delta = m.delta
         lastOut = t

@@ -1,7 +1,8 @@
 import type { LiveAsk } from '@omne-harness/model-contract'
 import type { LiveFact, LiveSession } from '@omne-harness/model-contract/provider'
 import type { RouteAccounting } from '../config.ts'
-import { transcriptSegments, unrefTimer } from './segments.ts'
+import { transcriptSegments, unrefTimer, type LiveTimer } from './segments.ts'
+import { createTurnWriteGate, TURN_WRITE_CAP_MS } from './turn-gate.ts'
 import { commandMessage, deltaIdOf, factsOf, LIVE_CLOSE, mediaMessage } from './wire.ts'
 
 /** The part of a WebSocket a session uses; Node's own `WebSocket` is one. */
@@ -26,6 +27,8 @@ export type LiveSessionInput = Readonly<{
   signal: AbortSignal
   /** The socket is gone: its connection seat is free again. Called once. */
   ended(): void
+  timer?: LiveTimer
+  turnWriteCapMs?: number
 }>
 
 type Phase = 'connecting' | 'open' | 'gone'
@@ -69,14 +72,17 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
     if (phase === 'gone') return
     phase = 'gone'
     input.signal.removeEventListener('abort', finish)
+    writeGate.end()
     socket?.close()
     segments.end()
     end()
     input.ended()
   }
   const { facts, push, end } = factQueue(() => phase === 'gone', finish)
-  const segments = transcriptSegments({ emit: push, timer: unrefTimer, asks: input.asks ?? [] })
+  const timer = input.timer ?? unrefTimer
+  const segments = transcriptSegments({ emit: push, timer, asks: input.asks ?? [] })
   const say = (message: Readonly<Record<string, unknown>>) => socket?.send(JSON.stringify(message))
+  const writeGate = createTurnWriteGate(say, timer, input.turnWriteCapMs ?? TURN_WRITE_CAP_MS)
 
   try {
     socket = input.socket(input.url, input.headers)
@@ -94,7 +100,19 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
         return
       }
       const id = deltaIdOf(message)
-      for (const fact of factsOf(message, input.accounting)) segments.take(fact, id)
+      for (const fact of factsOf(message, input.accounting)) {
+        if (fact.kind === 'event') {
+          if (fact.event.t === 'transcript' && fact.event.who === 'caller') {
+            writeGate.onCallerDelta()
+          } else if (
+            fact.event.t === 'delegation' ||
+            (fact.event.t === 'transcript' && fact.event.who === 'model')
+          ) {
+            writeGate.onModelCommitted()
+          }
+        }
+        segments.take(fact, id)
+      }
     })
     socket.addEventListener('close', finish)
     socket.addEventListener('error', finish)
@@ -116,6 +134,7 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
             id,
             outcome: { rejected: { code: null, message: 'content-not-text' } },
           })
+        else if (command.use === 'context') writeGate.sendContext(message)
         else say(message)
         return 'sent'
       },
@@ -126,7 +145,10 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
         return 'sent'
       },
       close() {
-        if (phase === 'open') say(LIVE_CLOSE)
+        if (phase === 'open') {
+          writeGate.flush()
+          say(LIVE_CLOSE)
+        }
       },
     },
   }

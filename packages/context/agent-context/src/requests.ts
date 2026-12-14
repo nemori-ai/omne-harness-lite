@@ -583,6 +583,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
     closed: () => closed,
     parts,
     materials,
+    tools: options.tools,
     groups: (input, history) =>
       groupsOf({ ...input, previous: null, alterations: [], beforeModelCall: null }, history, null),
     staged,

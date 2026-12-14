@@ -15,14 +15,46 @@ import {
   type DurableEvidence,
   type HistoryEvidence,
   type OpeningView,
+  type ToolAdoption,
 } from '@omne-harness/request-context-contract'
 import type { ContextHolderParts } from '@omne-harness/request-context-cordis-contract'
 import { placeOf, type ContextMaterials } from './materials.ts'
 import { digest, tenantText } from './records.ts'
 import type { StagedGroups } from './staging.ts'
-import { failureOfAssembly, failureOfRead, unavailable, type Answer } from './translate.ts'
+import {
+  failureOfAssembly,
+  failureOfRead,
+  unavailable,
+  type Answer,
+  type ToolsSource,
+} from './translate.ts'
 
 type Input<P> = Parameters<RequestPreparation<P>['prepareOpening']>[0]
+
+function firstSentenceOf(description: string): string {
+  const line =
+    description
+      .split('\n')
+      .map(part => part.trim())
+      .find(Boolean) ?? ''
+  const dot = /\.\s/.exec(line)
+  return dot === null ? line : line.slice(0, dot.index + 1)
+}
+
+/** Projects a concise capability summary from the tools actually bound on this session. */
+export function describeBoundTools(tools: readonly ToolAdoption[]): string {
+  const resident = tools
+    .filter(tool => tool.resident)
+    .sort((a, b) =>
+      a.availability.definition.name.localeCompare(b.availability.definition.name, 'en'),
+    )
+  if (resident.length === 0) return ''
+  const lines = resident.map(tool => {
+    const def = tool.availability.definition
+    return `- ${def.name}: ${firstSentenceOf(def.description)}`
+  })
+  return `Backend worker tools bound on this session:\n${lines.join('\n')}`
+}
 
 /** An opening names no model of the session and declares no tool: those groups are not read. */
 export const OPENING_ENDS: Pick<StagedGroups<unknown>, 'model' | 'tools'> = Object.freeze({
@@ -34,6 +66,7 @@ export type OpeningPreparationParts<P> = Readonly<{
   closed(): boolean
   parts: ContextHolderParts<P>
   materials: ContextMaterials
+  tools?: ToolsSource<P>
   groups(input: Input<P>, history: HistoryEvidence): Promise<Answer<StagedGroups<P>>>
   staged<T>(
     tenant: string,
@@ -57,11 +90,17 @@ function unread(failure: Failure) {
   return succeed<Opening>({ kind: 'unavailable', reason })
 }
 
-function ready(view: OpeningView, record: DurableEvidence): Opening {
+function ready(view: OpeningView, record: DurableEvidence, projected: string): Opening {
   const { history, measurement, instructions, placeholders } = view.coverage
+  const combined =
+    projected === ''
+      ? view.instructions
+      : view.instructions === ''
+        ? projected
+        : `${view.instructions}${OPENING_INSTRUCTIONS_JOINT}${projected}`
   return {
     kind: 'ready',
-    instructions: view.instructions,
+    instructions: combined,
     history: view.history.map(({ role, text }) => ({ role, text })),
     coverage: {
       history: {
@@ -101,6 +140,13 @@ export function createOpeningPreparation<P>(
       return fail({ kind: 'invalid', field: 'position', reason: position.failure.reason })
     const groups = await given.groups(input, resolved.value)
     if ('failure' in groups) return unread(groups.failure)
+    const bound = given.tools ? await given.tools({ access, conditions: input.conditions }) : null
+    if (bound?.kind === 'denied') return fail(denied)
+    const projected = bound?.kind === 'value' ? describeBoundTools(bound.value) : ''
+    const own =
+      projected === ''
+        ? input.instructions
+        : `${projected}${OPENING_INSTRUCTIONS_JOINT}${input.instructions}`
     const call = {
       access,
       candidate: candidate.ok,
@@ -110,12 +156,12 @@ export function createOpeningPreparation<P>(
     const place = placeOf(tenant, target, input.advance)
     const request = {
       recipient: input.recipient,
-      instructions: { own: input.instructions, joint: OPENING_INSTRUCTIONS_JOINT },
+      instructions: { own, joint: OPENING_INSTRUCTIONS_JOINT },
     }
     const answer = await given.staged(tenant, access, target, call, groups.ok, async operations => {
       const view = await operations.open(call, request)
       if ('kind' in view) return { failure: failureOfAssembly(view) }
-      return { ok: ready(view, given.materials.mint('coverage', place, view.coverage)) }
+      return { ok: ready(view, given.materials.mint('coverage', place, view.coverage), projected) }
     })
     return 'ok' in answer ? succeed(answer.ok) : unread(answer.failure)
   }

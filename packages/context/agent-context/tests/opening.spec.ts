@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { OPENING_INSTRUCTIONS_JOINT, type RequestPreparation } from '@omne-harness/agent-contract'
+import { toolsSourceOf } from '../src/tools.ts'
 import { estimateLiveTokens, type LiveLimits } from '@omne-harness/model-contract'
 import {
   createWorld,
@@ -10,6 +11,7 @@ import {
   type World,
   type WorldOptions,
 } from './fixtures/context-world.ts'
+import { FILES, SHELL, available, binding } from './fixtures/tools.ts'
 
 const LIMITS: LiveLimits = {
   instructionsTokens: '16384',
@@ -145,5 +147,34 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
     const w = await world()
     const other = await w.requests.prepareOpening({ ...openingInput(w), tenant: tenantOf('2') })
     expect(other).toEqual({ failure: { kind: 'denied', action: 'prepare-opening' } })
+  })
+
+  it('dynamically projects only the tools bound on the session, changing whenever the session bindings change', async () => {
+    const table = { Files: available(FILES), Shell: available(SHELL) } as const
+    const w = await world({
+      tools: toolsSourceOf(async ({ bindings }) => ({
+        kind: 'value',
+        value: bindings.map(b => table[b.name as keyof typeof table]),
+      })),
+    })
+    const base = openingInput(w)
+    const both = readyOf(
+      await w.requests.prepareOpening({
+        ...base,
+        conditions: { ...base.conditions, bindings: [binding('Shell'), binding('Files')] },
+      }),
+    )
+    expect(both.instructions).toContain('Backend worker tools bound on this session:')
+    expect(both.instructions).toContain(`- Files: ${FILES.description.split('\n')[0]}`)
+    expect(both.instructions).toContain(`- Shell: ${SHELL.description.split('\n')[0]}`)
+
+    const filesOnly = readyOf(
+      await w.requests.prepareOpening({
+        ...base,
+        conditions: { ...base.conditions, bindings: [binding('Files')] },
+      }),
+    )
+    expect(filesOnly.instructions).toContain('- Files:')
+    expect(filesOnly.instructions).not.toContain('- Shell:')
   })
 })

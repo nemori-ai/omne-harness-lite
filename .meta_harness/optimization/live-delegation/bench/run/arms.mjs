@@ -2,8 +2,8 @@
 // every byte of the opening comes from the product (lib/product.mjs).
 import { createHash } from 'node:crypto'
 
-/** @typedef {'immediate' | 'none' | 'defer-until-commit'} Writes */
-/** @typedef {{ name: string, disclosure: 'plugin' | 'none', writes: Writes }} Arm */
+/** @typedef {'immediate' | 'none' | 'defer-until-commit' | 'transport-gate'} Writes */
+/** @typedef {{ name: string, disclosure: 'plugin' | 'none', boundTools?: boolean, compactSystem?: boolean, writes: Writes }} Arm */
 
 /** @type {Readonly<Record<string, Arm>>} */
 export const ARMS = Object.freeze({
@@ -11,6 +11,8 @@ export const ARMS = Object.freeze({
   upper: { name: 'upper', disclosure: 'plugin', writes: 'none' },
   defer: { name: 'defer', disclosure: 'plugin', writes: 'defer-until-commit' },
   no_disclosure: { name: 'no_disclosure', disclosure: 'none', writes: 'none' },
+  r01: { name: 'r01', disclosure: 'plugin', boundTools: true, writes: 'transport-gate' },
+  r02: { name: 'r02', disclosure: 'plugin', boundTools: true, writes: 'transport-gate' },
 })
 
 /** The history a fresh coding session's call opens on. Replace with a captured product opening when one is taken. */
@@ -18,17 +20,24 @@ export const FRESH_HISTORY = Object.freeze([{ role: 'user', blocks: [{ kind: 'te
 
 /**
  * The session.start message for one script under one arm.
- * @param {import('../lib/product.mjs').Product} product
+ * @param {object} product
  * @param {Arm} arm
  * @param {{ definition: string, k: 'coding' | 'screen' }} world
  */
 export async function startFor(product, arm, world) {
+  let prepared = arm.compactSystem
+    ? product.definitionSummary(world.definition)
+    : product.definition(world.definition)
+  if (arm.boundTools) {
+    const projected = await product.boundToolsText(world.definition)
+    if (projected !== '') prepared = product.opening(prepared, projected)
+  }
   let own = product.front
   if (world.k === 'screen' && arm.disclosure === 'plugin') {
     if (product.plugin === null) throw new Error('a screen world needs the plugin checkout (--plugin)')
     own = await product.plugin.rewrite(own)
   }
-  const instructions = product.opening(product.definition(world.definition), own)
+  const instructions = product.opening(prepared, own)
   const made = product.startMessage({
     model: 'gpt-live-1.1',
     instructions,

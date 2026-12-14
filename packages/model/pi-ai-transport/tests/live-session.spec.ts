@@ -199,4 +199,62 @@ describe('a live session over one socket', () => {
     expect(w.seen.ends).toBe(1)
     expect(w.session.input.media({ modality: 'voice', bytes: new Uint8Array([1]) })).toBe('dropped')
   })
+
+  it('holds context writes during an active caller turn until delegation or model output commits, while directives pass straight through', () => {
+    const w = world()
+    w.open()
+    w.say({ type: 'session.input_transcript.delta', start_ms: 0, end_ms: 200, delta: 'check ' })
+    const ctx1 = { type: 'say', use: 'context', about: null, content: [text('note-a')] } as const
+    const ctx1Dup = { type: 'say', use: 'context', about: null, content: [text('note-a')] } as const
+    const ctx2 = { type: 'say', use: 'context', about: null, content: [text('note-b')] } as const
+    const dir = { type: 'say', use: 'directive', about: null, content: [text('stop')] } as const
+
+    expect(w.session.input.send(ctx1, op('c1'))).toBe('sent')
+    expect(w.session.input.send(ctx1Dup, op('c1dup'))).toBe('sent')
+    expect(w.session.input.send(ctx2, op('c2'))).toBe('sent')
+    expect(w.sent).toEqual([START])
+
+    expect(w.session.input.send(dir, op('d1'))).toBe('sent')
+    expect(w.sent.at(-1)).toEqual({
+      type: 'session.instructions.append',
+      event_id: op('d1'),
+      delegation_id: null,
+      content: 'stop',
+    })
+
+    w.say({
+      type: 'session.delegation.created',
+      offset_ms: 350,
+      delegation: { id: 'del_1', type: 'delegation', target: 'client' },
+    })
+    expect(w.sent.slice(2)).toEqual([
+      {
+        type: 'session.thinking.append',
+        event_id: op('c1dup'),
+        delegation_id: null,
+        content: 'note-a',
+      },
+      {
+        type: 'session.thinking.append',
+        event_id: op('c2'),
+        delegation_id: null,
+        content: 'note-b',
+      },
+    ])
+
+    w.say({ type: 'session.input_transcript.delta', start_ms: 500, end_ms: 700, delta: 'thanks' })
+    const ctx3 = { type: 'say', use: 'context', about: null, content: [text('note-c')] } as const
+    expect(w.session.input.send(ctx3, op('c3'))).toBe('sent')
+    expect(w.sent).toHaveLength(4)
+    w.session.input.close()
+    expect(w.sent.slice(4)).toEqual([
+      {
+        type: 'session.thinking.append',
+        event_id: op('c3'),
+        delegation_id: null,
+        content: 'note-c',
+      },
+      { type: 'session.close', event_id: 'close' },
+    ])
+  })
 })
