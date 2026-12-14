@@ -285,7 +285,7 @@ handoff 是前台等待，没有超时和默认答案。工作被取消、完成
 
 1. 这个网站已有记住的账号时，signin 取用它，填入并提交。agent 与模型都读不到密码。
 2. 没有时，signin 出一张[表单卡](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-form-card--表单卡--form-card)向人要。密码是[加密字段](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-secret-field--加密字段--secret-field)，卡上写明这些值只会填进哪个网站。人填写并提交后，signin 把值填进页面并提交。
-3. 人在卡上勾了「记住」，这组账号记在租户名下，同一网站之后的 signin 走第 1 条。没勾时值只用这一次，原调用终局后删除。
+3. 人在卡上勾了「记住」，这组账号记在租户名下，同一网站之后的 signin 走第 1 条。没勾时值只在这一轮工作里用，这一轮结束时删除。
 
 signin 填入之前核对页面的网站与[秘密去处](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-secret-destination--秘密去处--secret-destination)一致，不一致时拒绝，不填。登录之后还有只能人做的一步时，例如短信验证码，signin 的回执说需要人，agent 接着用 handoff，或再出一张表单卡。协作模式关闭人交互时，要出卡的 signin 明确不可用，有记住的账号时照常可用。
 
@@ -417,7 +417,7 @@ form 一次向人要几个值：agent 列出字段，人在一张[表单卡](../
 
 每个字段有名字、给人看的说明和种类：文字、数字、是或否、单选、多选。字段可以标成必填。表单只有一层，不嵌套。
 
-字段可以标成[加密字段](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-secret-field--加密字段--secret-field)。加密字段的值不进对话，不进会话历史，也不交给模型，agent 得到的是一个[秘密引用](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-secret-reference--秘密引用--secret-reference)。有加密字段的表单必须写明[秘密去处](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-secret-destination--秘密去处--secret-destination)，卡上显示给人看。去处的种类只有一种：浏览器里的一个网站。agent 把引用交给 Browser 的填写步骤，值只在那个网站的页面上被填进去。
+字段可以标成[加密字段](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-secret-field--加密字段--secret-field)。加密字段的值不进对话，不进会话历史，也不交给模型，agent 得到的是一个[秘密引用](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-secret-reference--秘密引用--secret-reference)。有加密字段的表单必须写明[秘密去处](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-secret-destination--秘密去处--secret-destination)，卡上显示给人看。去处的种类只有一种：浏览器里的一个网站。agent 把引用交给 Browser 的填写步骤，值只在那个网站的页面上被填进去。引用只在出卡的这一轮工作里有效，这一轮结束时值被删除。
 
 人可以把 agent 没标的字段也标成加密，或把整张表都标成加密。agent 标了的，人不能去掉。
 
@@ -726,7 +726,7 @@ run 发起即在后台，调用方这一轮当场接着走。工作流有了结�
 | MX-J12 用程序组合工具 | Code 可用，目标工具合法且许可编程调用 | 顺序、条件、并行组合后返回所需输出，子调用有独立事实和结果 | 逐项覆盖 [CODE-A01 至 CODE-A12](#meta-code-acceptance)，包括撤权、等待、部分失败、停止、超限和故障对账 |
 | MX-J13 用一张图铺开一件活 | DynamicWorkflow 可用，派发资格成立 | 一次调用交一张图，后台跑完，结局回到对话；人点进承载会话看图与每个节点；跑通的图可以发布成工作流定义按名字再跑 | 逐项覆盖 [WF-A01 至 WF-A14](#meta-workflow-acceptance)，包括不合规的图整张不跑、问不到人、两种中断、级联停下、重启接续与层数 |
 | MX-J14 把页面交给人再接回来 | Browser 可用，协作模式允许人交互，人在浏览器所在的机器前 | agent 用 handoff 写明要人做什么；人从卡片点开窗口，做完答交回；Browser 重读页面，原调用带着新状态继续 | 标签归人期间 agent 的命令被拒；窗口不由 agent 显示；人不在那台机器前时卡片写明；没有超时与默认答案；人机校验不绕过 |
-| MX-J15 在会话里把账号或资料给 agent | Ask 或 Browser 可用，协作模式允许人交互 | agent 用 form 或 signin 出表单卡；人填写，可以把字段标成加密，可以勾记住；加密的值只以引用流转，只填进卡上写明的去处；记住之后同一去处不再问 | 模型、会话历史与日志里没有加密的值；agent 标的加密人去不掉；去处对不上拒绝填入；没勾记住的值在原调用终局后删除；答复不产生许可 |
+| MX-J15 在会话里把账号或资料给 agent | Ask 或 Browser 可用，协作模式允许人交互 | agent 用 form 或 signin 出表单卡；人填写，可以把字段标成加密，可以勾记住；加密的值只以引用流转，只填进卡上写明的去处；记住之后同一去处不再问 | 模型、会话历史与日志里没有加密的值；agent 标的加密人去不掉；去处对不上拒绝填入；没勾记住的值在这一轮工作结束时删除；答复不产生许可 |
 
 ## 能力定义
 
