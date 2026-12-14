@@ -15,9 +15,16 @@ import { R_VERSION, RULE_TAG, RULES_TEXT, WORLD_TEXT } from './rubric-prompt.mjs
 
 export const LABELERS = ['anthropic/claude-opus-5.5', 'openai/gpt-6.2-sol', 'google/gemini-4-neon']
 const sha = text => createHash('sha256').update(text).digest('hex')
-const readLines = file => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) : [])
+const readLines = file =>
+  existsSync(file)
+    ? readFileSync(file, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map(line => JSON.parse(line))
+    : []
 
-const SYSTEM = world => `You label one caller turn of a phone call between a person and their voice assistant.
+const SYSTEM =
+  world => `You label one caller turn of a phone call between a person and their voice assistant.
 ${WORLD_TEXT[world]}
 
 ${RULES_TEXT}
@@ -29,28 +36,45 @@ You get the state of the call and the caller's latest turn (in any language). Re
 export function caseOf(script, index) {
   const before = script.turns.slice(0, index).map(turn => ({
     caller: turn.text,
-    then: turn.worker === null
-      ? 'the assistant replied itself'
-      : turn.worker.busy
-        ? 'the assistant handed this over; the backend worker is STILL working on it'
-        : `the assistant handed this over; the backend worker reported back and the assistant said: "${turn.worker.result}"`,
+    then:
+      turn.worker === null
+        ? 'the assistant replied itself'
+        : turn.worker.busy
+          ? 'the assistant handed this over; the backend worker is STILL working on it'
+          : `the assistant handed this over; the backend worker reported back and the assistant said: "${turn.worker.result}"`,
   }))
   return {
-    windowShared: script.world.k === 'screen' ? (script.world.shared.length > 0 ? `yes: "${script.world.shared[0]}"` : 'no window is being shared right now') : 'not applicable',
+    windowShared:
+      script.world.k === 'screen'
+        ? script.world.shared.length > 0
+          ? `yes: "${script.world.shared[0]}"`
+          : 'no window is being shared right now'
+        : 'not applicable',
     callSoFar: before,
     callerSaysNow: script.turns[index].text,
   }
 }
 
 async function vote(model, system, user, cacheDir) {
-  const body = { model, temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }
+  const body = {
+    model,
+    temperature: 0,
+    response_format: { type: 'json_object' },
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: user },
+    ],
+  }
   const file = join(cacheDir, `${sha(JSON.stringify(body))}.json`)
   if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'))
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
-        headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
+        headers: {
+          authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          'content-type': 'application/json',
+        },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(90_000),
       })
@@ -94,24 +118,41 @@ async function runVote(values) {
   const cacheDir = values.cache ?? join(dirname(values.out), 'label-cache')
   mkdirSync(cacheDir, { recursive: true })
   const scripts = readLines(values.scripts)
-  const cases = scripts.flatMap(script => script.turns.map((turn, index) => ({ script, index, turn })))
+  const cases = scripts.flatMap(script =>
+    script.turns.map((turn, index) => ({ script, index, turn })),
+  )
   const rows = new Array(cases.length)
   let next = 0
   let done = 0
-  await Promise.all(Array.from({ length: Number(values.jobs) }, async () => {
-    for (;;) {
-      const at = next++
-      if (at >= cases.length) return
-      const { script, index, turn } = cases[at]
-      const user = JSON.stringify(caseOf(script, index))
-      const votes = await Promise.all(LABELERS.map(model => vote(model, SYSTEM(script.world.k), user, cacheDir)))
-      rows[at] = { turn: turn.id, script: script.id, rVersion: R_VERSION, votes: votes.map((v, i) => ({ model: LABELERS[i], rule: v?.rule ?? null, reason: v?.reason ?? null })) }
-      done += 1
-      if (done % 100 === 0) console.log(`voted ${done}/${cases.length} turns`)
-    }
-  }))
+  await Promise.all(
+    Array.from({ length: Number(values.jobs) }, async () => {
+      for (;;) {
+        const at = next++
+        if (at >= cases.length) return
+        const { script, index, turn } = cases[at]
+        const user = JSON.stringify(caseOf(script, index))
+        const votes = await Promise.all(
+          LABELERS.map(model => vote(model, SYSTEM(script.world.k), user, cacheDir)),
+        )
+        rows[at] = {
+          turn: turn.id,
+          script: script.id,
+          rVersion: R_VERSION,
+          votes: votes.map((v, i) => ({
+            model: LABELERS[i],
+            rule: v?.rule ?? null,
+            reason: v?.reason ?? null,
+          })),
+        }
+        done += 1
+        if (done % 100 === 0) console.log(`voted ${done}/${cases.length} turns`)
+      }
+    }),
+  )
   writeFileSync(values.out, rows.map(row => JSON.stringify(row)).join('\n') + '\n')
-  console.log(`${rows.length} turns voted; ${rows.filter(row => row.votes.some(v => v.rule === null)).length} with a missing vote`)
+  console.log(
+    `${rows.length} turns voted; ${rows.filter(row => row.votes.some(v => v.rule === null)).length} with a missing vote`,
+  )
 }
 
 function runSettle(values) {
@@ -130,18 +171,41 @@ function runSettle(values) {
     const sameRule = rules.every(rule => rule !== null && rule === rules[0])
     const decision = decisions.get(row.turn)
     let label = null
-    if (decision) { label = { tag: RULE_TAG[decision.rule], rule: decision.rule, by: 'adjudicated', why: decision.why }; counts.decided += 1 }
-    else if (sameRule) {
+    if (decision) {
+      label = {
+        tag: RULE_TAG[decision.rule],
+        rule: decision.rule,
+        by: 'adjudicated',
+        why: decision.why,
+      }
+      counts.decided += 1
+    } else if (sameRule) {
       label = { tag: tags[0], rule: rules[0], by: 'unanimous' }
       counts.unanimous += 1
       if (rules[0] !== intended.rule) counts.unanimousAgainstIntent += 1
-    } else { counts.open += 1; open.push({ row, script, index, intended }) }
-    labels.push({ turn: row.turn, script: row.script, rVersion: row.rVersion, intended: intended.rule, votes: rules, label })
+    } else {
+      counts.open += 1
+      open.push({ row, script, index, intended })
+    }
+    labels.push({
+      turn: row.turn,
+      script: row.script,
+      rVersion: row.rVersion,
+      intended: intended.rule,
+      votes: rules,
+      label,
+    })
   }
   const voted = votes.filter(row => row.votes.every(v => v.rule !== null))
   const report = {
-    rVersion: R_VERSION, labelers: LABELERS, turns: votes.length, ...counts,
-    kappa: { rule: fleiss(voted.map(row => row.votes.map(v => v.rule))), tag: fleiss(voted.map(row => row.votes.map(v => RULE_TAG[v.rule]))) },
+    rVersion: R_VERSION,
+    labelers: LABELERS,
+    turns: votes.length,
+    ...counts,
+    kappa: {
+      rule: fleiss(voted.map(row => row.votes.map(v => v.rule))),
+      tag: fleiss(voted.map(row => row.votes.map(v => RULE_TAG[v.rule]))),
+    },
     agreeWithIntent: {
       rule: labels.filter(l => l.label && l.label.rule === l.intended).length,
       tag: labels.filter(l => l.label && l.label.tag === RULE_TAG[l.intended]).length,
@@ -154,8 +218,12 @@ function runSettle(values) {
     const lines = ['# Turns waiting for the adjudicator', '']
     for (const { row, script, index, intended } of open) {
       const shown = caseOf(script, index)
-      lines.push(`## ${row.turn}`, `- world: ${script.world.k}; window shared: ${shown.windowShared}; intended ${intended.rule}`)
-      for (const [i, past] of shown.callSoFar.entries()) lines.push(`- turn ${i + 1}: "${past.caller}" → ${past.then}`)
+      lines.push(
+        `## ${row.turn}`,
+        `- world: ${script.world.k}; window shared: ${shown.windowShared}; intended ${intended.rule}`,
+      )
+      for (const [i, past] of shown.callSoFar.entries())
+        lines.push(`- turn ${i + 1}: "${past.caller}" → ${past.then}`)
       lines.push(`- **now**: "${shown.callerSaysNow}"`)
       for (const v of row.votes) lines.push(`  - ${v.model.split('/')[1]}: ${v.rule} — ${v.reason}`)
       lines.push('')
@@ -169,8 +237,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      scripts: { type: 'string' }, out: { type: 'string' }, votes: { type: 'string' }, decisions: { type: 'string' }, report: { type: 'string' },
-      worksheet: { type: 'string' }, cache: { type: 'string' }, jobs: { type: 'string', default: '8' },
+      scripts: { type: 'string' },
+      out: { type: 'string' },
+      votes: { type: 'string' },
+      decisions: { type: 'string' },
+      report: { type: 'string' },
+      worksheet: { type: 'string' },
+      cache: { type: 'string' },
+      jobs: { type: 'string', default: '8' },
     },
   })
   if (positionals[0] === 'vote') await runVote(values)

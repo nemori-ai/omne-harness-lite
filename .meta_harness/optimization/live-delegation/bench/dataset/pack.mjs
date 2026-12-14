@@ -12,7 +12,13 @@ import { parseArgs } from 'node:util'
 import { gzipSync } from 'node:zlib'
 
 const sha = buf => createHash('sha256').update(buf).digest('hex')
-const readLines = file => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [])
+const readLines = file =>
+  existsSync(file)
+    ? readFileSync(file, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map(l => JSON.parse(l))
+    : []
 
 /** Uniform schema for PyArrow JSON loading across tuning, holdout and diagnostic splits. */
 function normalizeScript(s) {
@@ -55,7 +61,11 @@ function normalizeScript(s) {
       misheard: Boolean(t.misheard),
       heardErrorRate: t.heardErrorRate == null ? 0 : Number(t.heardErrorRate),
       worker: t.worker
-        ? { result: String(t.worker.result), delayMs: Number(t.worker.delayMs ?? 4000), busy: Boolean(t.worker.busy) }
+        ? {
+            result: String(t.worker.result),
+            delayMs: Number(t.worker.delayMs ?? 4000),
+            busy: Boolean(t.worker.busy),
+          }
         : null,
     })),
     events: (s.events ?? []).map(e => ({
@@ -137,9 +147,16 @@ configs:
 
 ## 语言与规则覆盖（调优集 \`tuning\`）
 
-- **按语言轮数**：${Object.entries(t.byLanguage).map(([k, v]) => `\`${k}\`: ${v}`).join('，')}。
-- **按标签轮数**：${Object.entries(t.byTag).map(([k, v]) => `\`${k}\`: ${v}`).join('，')}。
-- **按规则轮数（R-01 至 R-15）**：${Object.entries(t.byRule).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `\`${k}\`: ${v}`).join('，')}。
+- **按语言轮数**：${Object.entries(t.byLanguage)
+    .map(([k, v]) => `\`${k}\`: ${v}`)
+    .join('，')}。
+- **按标签轮数**：${Object.entries(t.byTag)
+    .map(([k, v]) => `\`${k}\`: ${v}`)
+    .join('，')}。
+- **按规则轮数（R-01 至 R-15）**：${Object.entries(t.byRule)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `\`${k}\`: ${v}`)
+    .join('，')}。
 - **最小对立对覆盖的规则（${report.rulesWithAMinimalPair.length} / 15）**：${report.rulesWithAMinimalPair.map(r => `\`${r}\``).join('、')}。
 
 ## 生成、筛选与切分办法
@@ -165,11 +182,28 @@ uv run --no-project --with datasets==5.2.0 python -I <omne-harness-lite>/.meta_h
 function main() {
   const { values } = parseArgs({
     options: {
-      scripts: { type: 'string' }, diagnostic: { type: 'string' }, votes: { type: 'string' }, decisions: { type: 'string' },
-      'gate-report': { type: 'string' }, hear: { type: 'string' }, audit: { type: 'string' }, sources: { type: 'string' }, audio: { type: 'string' }, out: { type: 'string' },
+      scripts: { type: 'string' },
+      diagnostic: { type: 'string' },
+      votes: { type: 'string' },
+      decisions: { type: 'string' },
+      'gate-report': { type: 'string' },
+      hear: { type: 'string' },
+      audit: { type: 'string' },
+      sources: { type: 'string' },
+      audio: { type: 'string' },
+      out: { type: 'string' },
     },
   })
-  for (const need of ['scripts', 'diagnostic', 'votes', 'decisions', 'gate-report', 'sources', 'audio', 'out']) {
+  for (const need of [
+    'scripts',
+    'diagnostic',
+    'votes',
+    'decisions',
+    'gate-report',
+    'sources',
+    'audio',
+    'out',
+  ]) {
     if (!values[need]) throw new Error(`--${need} is required`)
   }
   mkdirSync(values.out, { recursive: true })
@@ -181,7 +215,11 @@ function main() {
     turn: String(v.turn),
     script: String(v.script),
     rVersion: Number(v.rVersion),
-    votes: v.votes.map(x => ({ model: String(x.model), rule: x.rule ? String(x.rule) : '', reason: x.reason ? String(x.reason) : '' })),
+    votes: v.votes.map(x => ({
+      model: String(x.model),
+      rule: x.rule ? String(x.rule) : '',
+      reason: x.reason ? String(x.reason) : '',
+    })),
   }))
   const decisions = readLines(values.decisions)
   const report = JSON.parse(readFileSync(values['gate-report'], 'utf8'))
@@ -206,7 +244,8 @@ function main() {
   writeJson('labels/decisions.json', decisions)
   writeJson('gate-report.json', report)
   writeJson('sources.json', rawSources)
-  if (values.audit) writeJson('labels/naturalness-audit.json', JSON.parse(readFileSync(values.audit, 'utf8')))
+  if (values.audit)
+    writeJson('labels/naturalness-audit.json', JSON.parse(readFileSync(values.audit, 'utf8')))
   if (values.hear) writeGzJsonl(values.out, 'labels/hear.jsonl.gz', readLines(values.hear), files)
 
   // Copy referenced FLAC files and write AudioFolder metadata.csv.
@@ -221,14 +260,19 @@ function main() {
       const buf = readFileSync(dest)
       files[rel] = { sha256: sha(buf), bytes: buf.length }
       const relFromAudio = t.audio.replace(/\\/g, '/')
-      metaCsv.push(`${relFromAudio},${t.id},${s.id},${s.split},${s.lang},${t.voice},${t.noisy},${t.synthetic},${t.speechEndMs}`)
+      metaCsv.push(
+        `${relFromAudio},${t.id},${s.id},${s.split},${s.lang},${t.voice},${t.noisy},${t.synthetic},${t.speechEndMs}`,
+      )
     }
   }
   const csvBuf = Buffer.from(metaCsv.join('\n') + '\n', 'utf8')
   writeFileSync(join(values.out, 'audio', 'metadata.csv'), csvBuf)
   files['audio/metadata.csv'] = { sha256: sha(csvBuf), bytes: csvBuf.length }
 
-  const readmeBuf = Buffer.from(cardMarkdown(report, diagnostic.length, votes.length, decisions.length), 'utf8')
+  const readmeBuf = Buffer.from(
+    cardMarkdown(report, diagnostic.length, votes.length, decisions.length),
+    'utf8',
+  )
   writeFileSync(join(values.out, 'README.md'), readmeBuf)
 
   const manifest = {
@@ -238,7 +282,9 @@ function main() {
     files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))),
   }
   writeFileSync(join(values.out, 'manifest.json'), JSON.stringify(manifest, null, 1) + '\n')
-  console.log(`packed into ${values.out}: tuning=${tuning.length}, holdout=${holdout.length}, diagnostic=${diagnostic.length}, files=${Object.keys(files).length}`)
+  console.log(
+    `packed into ${values.out}: tuning=${tuning.length}, holdout=${holdout.length}, diagnostic=${diagnostic.length}, files=${Object.keys(files).length}`,
+  )
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main()

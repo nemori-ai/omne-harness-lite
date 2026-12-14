@@ -33,7 +33,10 @@ async function askTieBreaker(caller, said, votes, cacheDir) {
     response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: SYSTEM },
-      { role: 'user', content: JSON.stringify({ caller, assistant: said, candidateLabels: votes }) },
+      {
+        role: 'user',
+        content: JSON.stringify({ caller, assistant: said, candidateLabels: votes }),
+      },
     ],
   }
   const file = join(cacheDir, `tie-${sha(JSON.stringify(body))}.json`)
@@ -42,7 +45,10 @@ async function askTieBreaker(caller, said, votes, cacheDir) {
     try {
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
-        headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
+        headers: {
+          authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          'content-type': 'application/json',
+        },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(60_000),
       })
@@ -62,34 +68,54 @@ async function askTieBreaker(caller, said, votes, cacheDir) {
 
 async function main() {
   const { values } = parseArgs({
-    options: { obs: { type: 'string' }, out: { type: 'string' }, open: { type: 'string' }, cache: { type: 'string' }, jobs: { type: 'string', default: '12' } },
+    options: {
+      obs: { type: 'string' },
+      out: { type: 'string' },
+      open: { type: 'string' },
+      cache: { type: 'string' },
+      jobs: { type: 'string', default: '12' },
+    },
   })
   for (const need of ['obs', 'out']) if (!values[need]) throw new Error(`--${need} is required`)
   if (!process.env.OPENROUTER_API_KEY) throw new Error('OPENROUTER_API_KEY is missing')
   const cacheDir = values.cache ?? join(dirname(values.out), 'judge-cache')
   mkdirSync(cacheDir, { recursive: true })
 
-  const rows = readFileSync(values.obs, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
+  const rows = readFileSync(values.obs, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map(l => JSON.parse(l))
   const disputed = rows.filter(r => r.observed === 'disputed')
   const settled = []
   const threeWay = []
 
   let next = 0
-  await Promise.all(Array.from({ length: Number(values.jobs) }, async () => {
-    for (;;) {
-      const row = disputed[next++]
-      if (!row) return
-      const res = await askTieBreaker(row.caller, row.said, row.votes, cacheDir)
-      if (res && (row.votes ?? []).includes(res.label)) {
-        settled.push({ key: row.key, observed: res.label, by: '2-of-3-tiebreak', votes: [...(row.votes ?? []), res.label], why: res.why })
-      } else {
-        threeWay.push({ row, tie: res })
+  await Promise.all(
+    Array.from({ length: Number(values.jobs) }, async () => {
+      for (;;) {
+        const row = disputed[next++]
+        if (!row) return
+        const res = await askTieBreaker(row.caller, row.said, row.votes, cacheDir)
+        if (res && (row.votes ?? []).includes(res.label)) {
+          settled.push({
+            key: row.key,
+            observed: res.label,
+            by: '2-of-3-tiebreak',
+            votes: [...(row.votes ?? []), res.label],
+            why: res.why,
+          })
+        } else {
+          threeWay.push({ row, tie: res })
+        }
       }
-    }
-  }))
+    }),
+  )
 
   settled.sort((a, b) => (a.key < b.key ? -1 : 1))
-  writeFileSync(values.out, settled.map(s => JSON.stringify(s)).join('\n') + (settled.length > 0 ? '\n' : ''))
+  writeFileSync(
+    values.out,
+    settled.map(s => JSON.stringify(s)).join('\n') + (settled.length > 0 ? '\n' : ''),
+  )
   if (values.open) {
     const md = ['# 1-1-1 split observations needing direct adjudication', '']
     for (const { row, tie } of threeWay.sort((a, b) => a.row.key.localeCompare(b.row.key))) {
@@ -100,7 +126,9 @@ async function main() {
     }
     writeFileSync(values.open, md.join('\n'))
   }
-  console.log(`disputed=${disputed.length} -> settled_2of3=${settled.length}, remaining_3way=${threeWay.length}`)
+  console.log(
+    `disputed=${disputed.length} -> settled_2of3=${settled.length}, remaining_3way=${threeWay.length}`,
+  )
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) await main()

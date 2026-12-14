@@ -40,7 +40,10 @@ async function judge(model, caller, said, cacheDir) {
     try {
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
-        headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
+        headers: {
+          authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          'content-type': 'application/json',
+        },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(60_000),
       })
@@ -63,7 +66,8 @@ export function turnFacts(rec, index) {
   const turn = rec.turns[index]
   const until = rec.turns[index + 1]?.begin ?? Infinity
   const inTurn = rec.upstream.filter(e => e.t >= turn.begin && e.t < until)
-  const delegation = inTurn.find(e => e.type === 'session.delegation.created' && e.t >= turn.begin) ?? null
+  const delegation =
+    inTurn.find(e => e.type === 'session.delegation.created' && e.t >= turn.begin) ?? null
   const worker = rec.client.find(e => e.kind === 'worker' && e.turn === index) ?? null
   const before = worker === null ? until : worker.t
   const outs = inTurn.filter(e => e.type === 'session.output_transcript.delta')
@@ -72,9 +76,16 @@ export function turnFacts(rec, index) {
     delegated: delegation !== null,
     delegationMs: delegation === null ? null : delegation.t - turn.speechEnd,
     firstOutMs: outs.length === 0 ? null : outs[0].t - turn.speechEnd,
-    caller: inTurn.filter(e => e.type === 'session.input_transcript.delta').map(e => e.delta).join(''),
-    said: own.map(e => e.delta).join('').trim(),
-    writes: rec.client.filter(e => (e.kind === 'write' || e.kind === 'withheld') && e.turn === index)
+    caller: inTurn
+      .filter(e => e.type === 'session.input_transcript.delta')
+      .map(e => e.delta)
+      .join(''),
+    said: own
+      .map(e => e.delta)
+      .join('')
+      .trim(),
+    writes: rec.client
+      .filter(e => (e.kind === 'write' || e.kind === 'withheld') && e.turn === index)
       .map(e => ({ id: e.id, how: e.how ?? 'withheld', atMs: e.t - turn.speechEnd })),
     capped: turn.capped === true,
   }
@@ -83,31 +94,60 @@ export function turnFacts(rec, index) {
 async function main() {
   const { values } = parseArgs({
     options: {
-      rec: { type: 'string' }, scripts: { type: 'string' }, out: { type: 'string' }, settled: { type: 'string' },
-      'no-judge': { type: 'boolean', default: false }, cache: { type: 'string' }, jobs: { type: 'string', default: '8' },
+      rec: { type: 'string' },
+      scripts: { type: 'string' },
+      out: { type: 'string' },
+      settled: { type: 'string' },
+      'no-judge': { type: 'boolean', default: false },
+      cache: { type: 'string' },
+      jobs: { type: 'string', default: '8' },
     },
   })
-  for (const need of ['rec', 'scripts', 'out']) if (!values[need]) throw new Error(`--${need} is required`)
+  for (const need of ['rec', 'scripts', 'out'])
+    if (!values[need]) throw new Error(`--${need} is required`)
   const cacheDir = values.cache ?? join(dirname(values.out), 'judge-cache')
   mkdirSync(cacheDir, { recursive: true })
-  const scripts = new Map(readFileSync(values.scripts, 'utf8').trim().split('\n').map(line => JSON.parse(line)).map(s => [s.id, s]))
+  const scripts = new Map(
+    readFileSync(values.scripts, 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line))
+      .map(s => [s.id, s]),
+  )
   const settled = new Map(
     values.settled && existsSync(values.settled)
-      ? readFileSync(values.settled, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)).map(s => [s.key, s.observed])
+      ? readFileSync(values.settled, 'utf8')
+          .trim()
+          .split('\n')
+          .filter(Boolean)
+          .map(line => JSON.parse(line))
+          .map(s => [s.key, s.observed])
       : [],
   )
   const rows = []
   for (const arm of readdirSync(values.rec).sort())
-    for (const file of readdirSync(join(values.rec, arm)).filter(name => name.endsWith('.json.gz')).sort()) {
+    for (const file of readdirSync(join(values.rec, arm))
+      .filter(name => name.endsWith('.json.gz'))
+      .sort()) {
       const rec = JSON.parse(gunzipSync(readFileSync(join(values.rec, arm, file))).toString('utf8'))
       const script = scripts.get(rec.script)
       if (script === undefined) throw new Error(`recording of an unknown script ${rec.script}`)
       for (let index = 0; index < script.turns.length; index++) {
         const key = `${rec.arm}/${rec.script}/${rec.rep}/${index}`
         const turnSeconds = rec.seconds == null ? null : rec.seconds / script.turns.length
-        const base = { key, arm: rec.arm, script: rec.script, rep: rec.rep, turn: index, turnId: script.turns[index].id, label: script.turns[index].label, turnSeconds }
+        const base = {
+          key,
+          arm: rec.arm,
+          script: rec.script,
+          rep: rec.rep,
+          turn: index,
+          turnId: script.turns[index].id,
+          label: script.turns[index].label,
+          turnSeconds,
+        }
         // A call that failed before this turn stays in the denominator as `failed`.
-        if (rec.turns[index] === undefined) rows.push({ ...base, observed: 'failed', error: rec.error })
+        if (rec.turns[index] === undefined)
+          rows.push({ ...base, observed: 'failed', error: rec.error })
         else rows.push({ ...base, ...turnFacts(rec, index), observed: null })
       }
     }
@@ -118,20 +158,26 @@ async function main() {
     else if (settled.has(row.key)) row.observed = settled.get(row.key)
   }
   const toJudge = values['no-judge'] ? [] : pending.filter(row => row.observed === null)
-  if (toJudge.length > 0 && !process.env.OPENROUTER_API_KEY) throw new Error('OPENROUTER_API_KEY is missing')
+  if (toJudge.length > 0 && !process.env.OPENROUTER_API_KEY)
+    throw new Error('OPENROUTER_API_KEY is missing')
   let next = 0
   let done = 0
-  await Promise.all(Array.from({ length: Number(values.jobs) }, async () => {
-    for (;;) {
-      const row = toJudge[next++]
-      if (!row) return
-      const votes = await Promise.all(JUDGES.map(model => judge(model, row.caller, row.said, cacheDir)))
-      row.votes = votes
-      row.observed = votes[0] !== null && votes.every(vote => vote === votes[0]) ? votes[0] : 'disputed'
-      done += 1
-      if (done % 400 === 0) console.log(`judged ${done}/${toJudge.length} non-delegated turns`)
-    }
-  }))
+  await Promise.all(
+    Array.from({ length: Number(values.jobs) }, async () => {
+      for (;;) {
+        const row = toJudge[next++]
+        if (!row) return
+        const votes = await Promise.all(
+          JUDGES.map(model => judge(model, row.caller, row.said, cacheDir)),
+        )
+        row.votes = votes
+        row.observed =
+          votes[0] !== null && votes.every(vote => vote === votes[0]) ? votes[0] : 'disputed'
+        done += 1
+        if (done % 400 === 0) console.log(`judged ${done}/${toJudge.length} non-delegated turns`)
+      }
+    }),
+  )
   for (const row of rows) if (row.observed === null) row.observed = 'unjudged'
   writeFileSync(values.out, rows.map(row => JSON.stringify(row)).join('\n') + '\n')
   const count = {}

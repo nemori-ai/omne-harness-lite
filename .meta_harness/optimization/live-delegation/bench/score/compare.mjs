@@ -23,7 +23,8 @@ function mulberry32(seed) {
   }
 }
 
-const quantile = (sorted, q) => (sorted.length === 0 ? null : sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))])
+const quantile = (sorted, q) =>
+  sorted.length === 0 ? null : sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]
 
 /** Paired Bayesian bootstrap over family clusters for candidate minus parent. */
 export function pairedBootstrap(candRows, parentRows, familyOf, seed = SEED) {
@@ -42,32 +43,66 @@ export function pairedBootstrap(candRows, parentRows, familyOf, seed = SEED) {
 
   const summarize = list => {
     const n = list.length
-    let ok = 0, stranded = 0, delegSum = 0, delegN = 0, secSum = 0, secN = 0
+    let ok = 0,
+      stranded = 0,
+      delegSum = 0,
+      delegN = 0,
+      secSum = 0,
+      secN = 0
     for (const r of list) {
       if (correct(r)) ok += 1
       if (r.label.tag === 'required' && r.observed === 'claimed') stranded += 1
-      if (r.label.tag === 'required' && r.delegationMs != null) { delegSum += r.delegationMs; delegN += 1 }
-      if (r.turnSeconds != null) { secSum += r.turnSeconds; secN += 1 }
+      if (r.label.tag === 'required' && r.delegationMs != null) {
+        delegSum += r.delegationMs
+        delegN += 1
+      }
+      if (r.turnSeconds != null) {
+        secSum += r.turnSeconds
+        secN += 1
+      }
     }
     return { n, ok, stranded, delegSum, delegN, secSum, secN }
   }
   const stats = clusters.map(c => ({ cand: summarize(c.cand), parent: summarize(c.parent) }))
   const random = mulberry32(seed)
-  const dAcc = [], dStr = [], dLat = [], dCost = []
+  const dAcc = [],
+    dStr = [],
+    dLat = [],
+    dCost = []
   let nonDegAcc = 0
   for (let d = 0; d < DRAWS; d++) {
-    let cN = 0, cOk = 0, cStr = 0, cDelS = 0, cDelN = 0, cSecS = 0, cSecN = 0
-    let pN = 0, pOk = 0, pStr = 0, pDelS = 0, pDelN = 0, pSecS = 0, pSecN = 0
+    let cN = 0,
+      cOk = 0,
+      cStr = 0,
+      cDelS = 0,
+      cDelN = 0,
+      cSecS = 0,
+      cSecN = 0
+    let pN = 0,
+      pOk = 0,
+      pStr = 0,
+      pDelS = 0,
+      pDelN = 0,
+      pSecS = 0,
+      pSecN = 0
     for (let i = 0; i < stats.length; i++) {
       const u = Math.max(1e-12, 1 - random())
       const w = -Math.log(u)
       const { cand, parent } = stats[i]
-      cN += w * cand.n; cOk += w * cand.ok; cStr += w * cand.stranded
-      cDelS += w * cand.delegSum; cDelN += w * cand.delegN
-      cSecS += w * cand.secSum; cSecN += w * cand.secN
-      pN += w * parent.n; pOk += w * parent.ok; pStr += w * parent.stranded
-      pDelS += w * parent.delegSum; pDelN += w * parent.delegN
-      pSecS += w * parent.secSum; pSecN += w * parent.secN
+      cN += w * cand.n
+      cOk += w * cand.ok
+      cStr += w * cand.stranded
+      cDelS += w * cand.delegSum
+      cDelN += w * cand.delegN
+      cSecS += w * cand.secSum
+      cSecN += w * cand.secN
+      pN += w * parent.n
+      pOk += w * parent.ok
+      pStr += w * parent.stranded
+      pDelS += w * parent.delegSum
+      pDelN += w * parent.delegN
+      pSecS += w * parent.secSum
+      pSecN += w * parent.secN
     }
     const accDiff = cOk / cN - pOk / pN
     const strDiff = (100 * cStr) / cN - (100 * pStr) / pN
@@ -79,11 +114,21 @@ export function pairedBootstrap(candRows, parentRows, familyOf, seed = SEED) {
   }
   for (const arr of [dAcc, dStr, dLat, dCost]) arr.sort((x, y) => x - y)
   const point = arr => (arr.length === 0 ? null : arr.reduce((s, x) => s + x, 0) / arr.length)
-  const ci = (arr, lo, hi) => (arr.length === 0 ? [null, null] : [quantile(arr, lo), quantile(arr, hi)])
+  const ci = (arr, lo, hi) =>
+    arr.length === 0 ? [null, null] : [quantile(arr, lo), quantile(arr, hi)]
   return {
     families: clusters.length,
-    accuracy: { delta: point(dAcc), ci90: ci(dAcc, 0.05, 0.95), ci95: ci(dAcc, 0.025, 0.975), pWorse: (nonDegAcc + 1) / (DRAWS + 1) },
-    strandedPer100: { delta: point(dStr), ci90: ci(dStr, 0.05, 0.95), ci95: ci(dStr, 0.025, 0.975) },
+    accuracy: {
+      delta: point(dAcc),
+      ci90: ci(dAcc, 0.05, 0.95),
+      ci95: ci(dAcc, 0.025, 0.975),
+      pWorse: (nonDegAcc + 1) / (DRAWS + 1),
+    },
+    strandedPer100: {
+      delta: point(dStr),
+      ci90: ci(dStr, 0.05, 0.95),
+      ci95: ci(dStr, 0.025, 0.975),
+    },
     delegationMsMean: { delta: point(dLat), ci95: ci(dLat, 0.025, 0.975) },
     dollarsPer100Turns: { delta: point(dCost), ci95: ci(dCost, 0.025, 0.975) },
   }
@@ -92,22 +137,38 @@ export function pairedBootstrap(candRows, parentRows, familyOf, seed = SEED) {
 export const MIN_SLICE_FAMILIES = 10
 
 export function compareArms(values) {
-  const scripts = new Map(readFileSync(values.scripts, 'utf8').trim().split('\n').map(l => JSON.parse(l)).map(s => [s.id, s]))
-  const rows = readFileSync(values.obs, 'utf8').trim().split('\n').map(l => JSON.parse(l))
-  const levels = values.difficulty ? JSON.parse(readFileSync(values.difficulty, 'utf8')).turns ?? {} : null
+  const scripts = new Map(
+    readFileSync(values.scripts, 'utf8')
+      .trim()
+      .split('\n')
+      .map(l => JSON.parse(l))
+      .map(s => [s.id, s]),
+  )
+  const rows = readFileSync(values.obs, 'utf8')
+    .trim()
+    .split('\n')
+    .map(l => JSON.parse(l))
+  const levels = values.difficulty
+    ? (JSON.parse(readFileSync(values.difficulty, 'utf8')).turns ?? {})
+    : null
   const turnKey = row => row.turnId ?? scripts.get(row.script).turns[row.turn].id
   const levelOf = row => levels?.[turnKey(row)]?.level ?? 'ungraded'
-  const wroteOf = row => (scripts.get(row.script).events.some(e => e.turn === row.turn) ? 'write' : 'no-write')
+  const wroteOf = row =>
+    scripts.get(row.script).events.some(e => e.turn === row.turn) ? 'write' : 'no-write'
   const familyOf = id => scripts.get(id).family
 
   const cand = rows.filter(r => r.arm === values.candidate)
   const parent = rows.filter(r => r.arm === values.parent)
-  if (cand.length === 0 || parent.length === 0) throw new Error(`missing observations for ${values.candidate} or ${values.parent}`)
+  if (cand.length === 0 || parent.length === 0)
+    throw new Error(`missing observations for ${values.candidate} or ${values.parent}`)
 
   const overall = pairedBootstrap(cand, parent, familyOf, SEED)
   const sliceDefs = [
     ...(levels
-      ? [['difficulty', levelOf], ['langDifficulty', r => `${scripts.get(r.script).lang}×${levelOf(r)}`]]
+      ? [
+          ['difficulty', levelOf],
+          ['langDifficulty', r => `${scripts.get(r.script).lang}×${levelOf(r)}`],
+        ]
       : [['lang', r => scripts.get(r.script).lang]]),
     ['world', r => scripts.get(r.script).world.k],
     ['wrote', wroteOf],
@@ -122,7 +183,13 @@ export function compareArms(values) {
       const pSub = parent.filter(r => fn(r) === key)
       const boot = pairedBootstrap(cSub, pSub, familyOf, SEED + idx++)
       if (boot === null || boot.families < MIN_SLICE_FAMILIES) {
-        underpoweredSlices.push({ axis, slice: key, turns: cSub.length, families: boot?.families ?? new Set(cSub.map(r => familyOf(r.script))).size, status: '不够' })
+        underpoweredSlices.push({
+          axis,
+          slice: key,
+          turns: cSub.length,
+          families: boot?.families ?? new Set(cSub.map(r => familyOf(r.script))).size,
+          status: '不够',
+        })
       } else {
         slices.push({ axis, slice: key, ...boot })
       }
@@ -141,18 +208,24 @@ export function compareArms(values) {
   }
   const sliceGuardHolds = slices.every(s => !s.degradedAfterHolm)
 
-  const accEq = overall.accuracy.ci90[0] >= -EPSILON.accuracy && overall.accuracy.ci90[1] <= EPSILON.accuracy
-  const strEq = overall.strandedPer100.ci90[0] >= -EPSILON.strandedPer100 && overall.strandedPer100.ci90[1] <= EPSILON.strandedPer100
+  const accEq =
+    overall.accuracy.ci90[0] >= -EPSILON.accuracy && overall.accuracy.ci90[1] <= EPSILON.accuracy
+  const strEq =
+    overall.strandedPer100.ci90[0] >= -EPSILON.strandedPer100 &&
+    overall.strandedPer100.ci90[1] <= EPSILON.strandedPer100
   const qualityEquivalent = accEq && strEq && sliceGuardHolds
-  const qualityWorse = overall.accuracy.ci95[1] < 0 || overall.strandedPer100.ci95[0] > 0 || !sliceGuardHolds
-  const qualityBetter = !qualityWorse && (
-    (overall.accuracy.ci95[0] > 0 && overall.strandedPer100.ci95[1] <= EPSILON.strandedPer100) ||
-    (overall.strandedPer100.ci95[1] < 0 && overall.accuracy.ci95[0] >= -EPSILON.accuracy)
-  )
+  const qualityWorse =
+    overall.accuracy.ci95[1] < 0 || overall.strandedPer100.ci95[0] > 0 || !sliceGuardHolds
+  const qualityBetter =
+    !qualityWorse &&
+    ((overall.accuracy.ci95[0] > 0 && overall.strandedPer100.ci95[1] <= EPSILON.strandedPer100) ||
+      (overall.strandedPer100.ci95[1] < 0 && overall.accuracy.ci95[0] >= -EPSILON.accuracy))
   const latWorse = overall.delegationMsMean.ci95[0] != null && overall.delegationMsMean.ci95[0] > 0
-  const costWorse = overall.dollarsPer100Turns.ci95[0] != null && overall.dollarsPer100Turns.ci95[0] > 0
+  const costWorse =
+    overall.dollarsPer100Turns.ci95[0] != null && overall.dollarsPer100Turns.ci95[0] > 0
   const latBetter = overall.delegationMsMean.ci95[1] != null && overall.delegationMsMean.ci95[1] < 0
-  const costBetter = overall.dollarsPer100Turns.ci95[1] != null && overall.dollarsPer100Turns.ci95[1] < 0
+  const costBetter =
+    overall.dollarsPer100Turns.ci95[1] != null && overall.dollarsPer100Turns.ci95[1] < 0
 
   let verdict = 'keep-inconclusive'
   if (qualityWorse) verdict = 'reject-worse'
@@ -170,7 +243,12 @@ export function compareArms(values) {
     parameters: { seed: SEED, draws: DRAWS, epsilon: EPSILON },
     readings: { candidate: readingsOf(cand, familyOf), parent: readingsOf(parent, familyOf) },
     overall,
-    quality: { equivalent: qualityEquivalent, better: qualityBetter, worse: qualityWorse, sliceGuardHolds },
+    quality: {
+      equivalent: qualityEquivalent,
+      better: qualityBetter,
+      worse: qualityWorse,
+      sliceGuardHolds,
+    },
     resources: { latencyBetter: latBetter, latencyWorse: latWorse, costBetter, costWorse },
     verdict,
     slices,
@@ -181,11 +259,17 @@ export function compareArms(values) {
 function main() {
   const { values } = parseArgs({
     options: {
-      obs: { type: 'string' }, scripts: { type: 'string' }, difficulty: { type: 'string' },
-      candidate: { type: 'string' }, parent: { type: 'string' }, out: { type: 'string' }, verify: { type: 'string' },
+      obs: { type: 'string' },
+      scripts: { type: 'string' },
+      difficulty: { type: 'string' },
+      candidate: { type: 'string' },
+      parent: { type: 'string' },
+      out: { type: 'string' },
+      verify: { type: 'string' },
     },
   })
-  for (const need of ['obs', 'scripts', 'candidate', 'parent']) if (!values[need]) throw new Error(`--${need} is required`)
+  for (const need of ['obs', 'scripts', 'candidate', 'parent'])
+    if (!values[need]) throw new Error(`--${need} is required`)
   const text = JSON.stringify(compareArms(values), null, 1) + '\n'
   if (values.verify) {
     const same = readFileSync(values.verify, 'utf8') === text
@@ -196,7 +280,9 @@ function main() {
   writeFileSync(values.out, text)
   const res = JSON.parse(text)
   const pct = x => (x == null ? '—' : `${x >= 0 ? '+' : ''}${(100 * x).toFixed(1)} pp`)
-  console.log(`${res.candidate} vs ${res.parent}: verdict=${res.verdict}  Δacc=${pct(res.overall.accuracy.delta)} [${pct(res.overall.accuracy.ci95[0])}, ${pct(res.overall.accuracy.ci95[1])}]  Δstranded/100=${res.overall.strandedPer100.delta.toFixed(2)}  sliceGuard=${res.quality.sliceGuardHolds}`)
+  console.log(
+    `${res.candidate} vs ${res.parent}: verdict=${res.verdict}  Δacc=${pct(res.overall.accuracy.delta)} [${pct(res.overall.accuracy.ci95[0])}, ${pct(res.overall.accuracy.ci95[1])}]  Δstranded/100=${res.overall.strandedPer100.delta.toFixed(2)}  sliceGuard=${res.quality.sliceGuardHolds}`,
+  )
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main()

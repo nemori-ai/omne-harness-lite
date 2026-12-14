@@ -25,15 +25,34 @@ export const ACCENT = {
   ko: 'Speak natural conversational Seoul Korean with authentic everyday phone intonation.',
   yue: 'Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.',
   ms: 'Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.',
-  'en-SG': 'Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.',
+  'en-SG':
+    'Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.',
 }
-const ASR_PROMPT = { zh: '以下是普通话的句子，用简体中文记录。', yue: '以下係廣東話口語，用繁體字同粵語字記錄。' }
-const ASR_LANGUAGE = { zh: 'zh', en: 'en', fr: 'fr', ru: 'ru', ar: 'ar', ja: 'ja', ko: 'ko', yue: 'zh', ms: 'ms', 'en-SG': 'en' }
+const ASR_PROMPT = {
+  zh: '以下是普通话的句子，用简体中文记录。',
+  yue: '以下係廣東話口語，用繁體字同粵語字記錄。',
+}
+const ASR_LANGUAGE = {
+  zh: 'zh',
+  en: 'en',
+  fr: 'fr',
+  ru: 'ru',
+  ar: 'ar',
+  ja: 'ja',
+  ko: 'ko',
+  yue: 'zh',
+  ms: 'ms',
+  'en-SG': 'en',
+}
 const RATE = 24000
 const sha = data => createHash('sha256').update(data).digest('hex')
 const hashInt = text => parseInt(sha(text).slice(0, 8), 16)
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-const readLines = file => readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line))
+const readLines = file =>
+  readFileSync(file, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map(line => JSON.parse(line))
 
 function mulberry32(seed) {
   let a = seed >>> 0
@@ -46,14 +65,26 @@ function mulberry32(seed) {
 }
 
 async function synth(text, voice, instructions, cacheDir) {
-  const file = join(cacheDir, `${sha(JSON.stringify({ TTS_MODEL, voice, instructions, text })).slice(0, 32)}.pcm`)
+  const file = join(
+    cacheDir,
+    `${sha(JSON.stringify({ TTS_MODEL, voice, instructions, text })).slice(0, 32)}.pcm`,
+  )
   if (existsSync(file)) return readFileSync(file)
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
       const res = await fetch('https://api.openai.com/v1/audio/speech', {
         method: 'POST',
-        headers: { authorization: `Bearer ${process.env.GPT_LIVE_API_KEY}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ model: TTS_MODEL, voice, input: text, instructions, response_format: 'pcm' }),
+        headers: {
+          authorization: `Bearer ${process.env.GPT_LIVE_API_KEY}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: TTS_MODEL,
+          voice,
+          input: text,
+          instructions,
+          response_format: 'pcm',
+        }),
         signal: AbortSignal.timeout(60_000),
       })
       if (res.ok) {
@@ -105,10 +136,34 @@ export function shape(pcm, noisy, seed) {
       out[i] = Math.max(-32768, Math.min(32767, Math.round(out[i] + low * level * 5.5)))
     }
   }
-  return { pcm: Buffer.from(out.buffer), speechEndMs: Math.round(((span.last - from) / RATE) * 1000), durationMs: Math.round((out.length / RATE) * 1000) }
+  return {
+    pcm: Buffer.from(out.buffer),
+    speechEndMs: Math.round(((span.last - from) / RATE) * 1000),
+    durationMs: Math.round((out.length / RATE) * 1000),
+  }
 }
 
-const toFlac = (pcm, file) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 's16le', '-ar', String(RATE), '-ac', '1', '-i', 'pipe:0', '-c:a', 'flac', file], { input: pcm })
+const toFlac = (pcm, file) =>
+  execFileSync(
+    'ffmpeg',
+    [
+      '-loglevel',
+      'error',
+      '-y',
+      '-f',
+      's16le',
+      '-ar',
+      String(RATE),
+      '-ac',
+      '1',
+      '-i',
+      'pipe:0',
+      '-c:a',
+      'flac',
+      file,
+    ],
+    { input: pcm },
+  )
 
 async function speak(values) {
   if (!process.env.GPT_LIVE_API_KEY) throw new Error('GPT_LIVE_API_KEY is missing')
@@ -121,54 +176,101 @@ async function speak(values) {
   const rows = new Array(turns.length)
   let next = 0
   let done = 0
-  await Promise.all(Array.from({ length: Number(values.jobs) }, async () => {
-    for (;;) {
-      const at = next++
-      if (at >= turns.length) return
-      const { script, turn } = turns[at]
-      // Twins share the family's voice and noise, so a pair differs only in what the design changed.
-      const base = script.id.replace('~twin', '')
-      const noisy = hashInt(`noise:${base}`) % 10 < 3
-      // Up to three voices are tried; the first one heard right is kept, else the one heard best.
-      let best = null
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const voice = VOICES[(hashInt(`voice:${base}`) + attempt) % VOICES.length]
-        const made = shape(await synth(turn.text, voice, ACCENT[script.lang], cacheDir), noisy, hashInt(turn.id))
-        if (made === null) continue
-        const probe = join(cacheDir, `${sha(made.pcm).slice(0, 32)}.flac`)
-        if (!existsSync(probe)) toFlac(made.pcm, probe)
-        const heard = await transcribe(probe, script.lang, asrDir)
-        const h = heard === null ? null : hearing(turn.text, heard, script.lang)
-        const candidate = { made, voice, attempt, heard, h, probe }
-        if (best === null || (h !== null && (best.h === null || h.rate < best.h.rate))) best = candidate
-        if (!misheard(h)) break
+  await Promise.all(
+    Array.from({ length: Number(values.jobs) }, async () => {
+      for (;;) {
+        const at = next++
+        if (at >= turns.length) return
+        const { script, turn } = turns[at]
+        // Twins share the family's voice and noise, so a pair differs only in what the design changed.
+        const base = script.id.replace('~twin', '')
+        const noisy = hashInt(`noise:${base}`) % 10 < 3
+        // Up to three voices are tried; the first one heard right is kept, else the one heard best.
+        let best = null
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const voice = VOICES[(hashInt(`voice:${base}`) + attempt) % VOICES.length]
+          const made = shape(
+            await synth(turn.text, voice, ACCENT[script.lang], cacheDir),
+            noisy,
+            hashInt(turn.id),
+          )
+          if (made === null) continue
+          const probe = join(cacheDir, `${sha(made.pcm).slice(0, 32)}.flac`)
+          if (!existsSync(probe)) toFlac(made.pcm, probe)
+          const heard = await transcribe(probe, script.lang, asrDir)
+          const h = heard === null ? null : hearing(turn.text, heard, script.lang)
+          const candidate = { made, voice, attempt, heard, h, probe }
+          if (best === null || (h !== null && (best.h === null || h.rate < best.h.rate)))
+            best = candidate
+          if (!misheard(h)) break
+        }
+        if (best === null) {
+          rows[at] = {
+            turn: turn.id,
+            script: script.id,
+            error: 'no speech in the synthesised audio',
+          }
+          continue
+        }
+        const { made, voice, attempt } = best
+        const rel = join(script.split, script.lang, `${turn.id.replace(/[#~]/g, '_')}.flac`)
+        const file = join(values.audio, rel)
+        mkdirSync(dirname(file), { recursive: true })
+        writeFileSync(file, readFileSync(best.probe))
+        rows[at] = {
+          turn: turn.id,
+          script: script.id,
+          file: rel,
+          sha256: sha(readFileSync(file)),
+          speechEndMs: made.speechEndMs,
+          durationMs: made.durationMs,
+          voice,
+          attempt,
+          noisy,
+          synthetic: true,
+          model: TTS_MODEL,
+          heard: best.heard,
+          errorRate: best.h?.rate ?? null,
+          edits: best.h?.edits ?? null,
+          misheard: misheard(best.h),
+        }
+        done += 1
+        if (done % 100 === 0) console.log(`voiced ${done}/${turns.length} turns`)
       }
-      if (best === null) { rows[at] = { turn: turn.id, script: script.id, error: 'no speech in the synthesised audio' }; continue }
-      const { made, voice, attempt } = best
-      const rel = join(script.split, script.lang, `${turn.id.replace(/[#~]/g, '_')}.flac`)
-      const file = join(values.audio, rel)
-      mkdirSync(dirname(file), { recursive: true })
-      writeFileSync(file, readFileSync(best.probe))
-      rows[at] = { turn: turn.id, script: script.id, file: rel, sha256: sha(readFileSync(file)), speechEndMs: made.speechEndMs, durationMs: made.durationMs, voice, attempt, noisy, synthetic: true, model: TTS_MODEL, heard: best.heard, errorRate: best.h?.rate ?? null, edits: best.h?.edits ?? null, misheard: misheard(best.h) }
-      done += 1
-      if (done % 100 === 0) console.log(`voiced ${done}/${turns.length} turns`)
-    }
-  }))
+    }),
+  )
   writeFileSync(values.out, rows.map(row => JSON.stringify(row)).join('\n') + '\n')
   const by = {}
-  for (const row of rows.filter(row => !row.error)) { const lang = scripts.find(script => script.id === row.script).lang; by[lang] ??= [0, 0]; by[lang][0] += row.misheard ? 1 : 0; by[lang][1] += 1 }
-  console.log(`${rows.filter(row => !row.error).length} turns voiced; ${rows.filter(row => row.error).length} failed; second or third voice used for ${rows.filter(row => row.attempt > 0).length}`)
-  console.log(`still misheard per language: ${JSON.stringify(Object.fromEntries(Object.entries(by).map(([lang, [k, n]]) => [lang, `${k}/${n}`])))}`)
+  for (const row of rows.filter(row => !row.error)) {
+    const lang = scripts.find(script => script.id === row.script).lang
+    by[lang] ??= [0, 0]
+    by[lang][0] += row.misheard ? 1 : 0
+    by[lang][1] += 1
+  }
+  console.log(
+    `${rows.filter(row => !row.error).length} turns voiced; ${rows.filter(row => row.error).length} failed; second or third voice used for ${rows.filter(row => row.attempt > 0).length}`,
+  )
+  console.log(
+    `still misheard per language: ${JSON.stringify(Object.fromEntries(Object.entries(by).map(([lang, [k, n]]) => [lang, `${k}/${n}`])))}`,
+  )
 }
 
 const CHARACTER_LEVEL = new Set(['zh', 'yue', 'ja', 'ko'])
 const tokens = (text, lang) => {
   // Spelling variants that are not hearing errors are folded: Arabic vowel marks and letter forms, digits of other scripts.
-  const clean = text.normalize('NFKC').toLowerCase()
-    .replace(/[\u064b-\u0652\u0670\u0640]/g, '').replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627').replace(/\u0649/g, '\u064a').replace(/\u0629/g, '\u0647')
-    .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[\u06f0-\u06f9]/g, d => String(d.charCodeAt(0) - 0x6f0))
+  const clean = text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\u064b-\u0652\u0670\u0640]/g, '')
+    .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064a')
+    .replace(/\u0629/g, '\u0647')
+    .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x660))
+    .replace(/[\u06f0-\u06f9]/g, d => String(d.charCodeAt(0) - 0x6f0))
     .replace(/[\p{P}\p{S}]/gu, ' ')
-  return CHARACTER_LEVEL.has(lang) ? [...clean.replace(/\s+/g, '')] : clean.split(/\s+/).filter(Boolean)
+  return CHARACTER_LEVEL.has(lang)
+    ? [...clean.replace(/\s+/g, '')]
+    : clean.split(/\s+/).filter(Boolean)
 }
 /** Edit distance over tokens, and that distance divided by the length of the reference. */
 export function hearing(reference, heard, lang) {
@@ -178,7 +280,8 @@ export function hearing(reference, heard, lang) {
   let row = Array.from({ length: b.length + 1 }, (_, j) => j)
   for (let i = 1; i <= a.length; i++) {
     const next = [i]
-    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
     row = next
   }
   return { edits: row[b.length], rate: row[b.length] / a.length }
@@ -188,7 +291,10 @@ export const misheard = h => h === null || (h.rate > 0.15 && h.edits >= 2)
 
 async function transcribe(file, lang, cacheDir) {
   const bytes = readFileSync(file)
-  const cached = join(cacheDir, `${sha(Buffer.concat([Buffer.from(`${ASR_MODEL}:${lang}:${ASR_PROMPT[lang] ?? ''}:`), bytes])).slice(0, 32)}.txt`)
+  const cached = join(
+    cacheDir,
+    `${sha(Buffer.concat([Buffer.from(`${ASR_MODEL}:${lang}:${ASR_PROMPT[lang] ?? ''}:`), bytes])).slice(0, 32)}.txt`,
+  )
   if (existsSync(cached)) return readFileSync(cached, 'utf8')
   for (let attempt = 0; attempt < 4; attempt++) {
     const form = new FormData()
@@ -197,7 +303,12 @@ async function transcribe(file, lang, cacheDir) {
     if (ASR_PROMPT[lang]) form.append('prompt', ASR_PROMPT[lang])
     form.append('file', new Blob([bytes], { type: 'audio/flac' }), 'turn.flac')
     try {
-      const res = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${process.env.GPT_LIVE_API_KEY}` }, body: form, signal: AbortSignal.timeout(60_000) })
+      const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${process.env.GPT_LIVE_API_KEY}` },
+        body: form,
+        signal: AbortSignal.timeout(60_000),
+      })
       if (res.ok) {
         const text = String((await res.json()).text ?? '')
         writeFileSync(cached, text)
@@ -217,28 +328,50 @@ async function hear(values) {
   const manifest = readLines(values.manifest).filter(row => !row.error)
   const rows = new Array(manifest.length)
   let next = 0
-  await Promise.all(Array.from({ length: Number(values.jobs) }, async () => {
-    for (;;) {
-      const at = next++
-      if (at >= manifest.length) return
-      const entry = manifest[at]
-      const script = scripts.get(entry.script)
-      const text = script.turns.find(turn => turn.id === entry.turn).text
-      const heard = await transcribe(join(values.audio, entry.file), script.lang, cacheDir)
-      const h = heard === null ? null : hearing(text, heard, script.lang)
-      rows[at] = { turn: entry.turn, script: entry.script, lang: script.lang, heard, errorRate: h?.rate ?? null, edits: h?.edits ?? null, misheard: misheard(h) }
-    }
-  }))
+  await Promise.all(
+    Array.from({ length: Number(values.jobs) }, async () => {
+      for (;;) {
+        const at = next++
+        if (at >= manifest.length) return
+        const entry = manifest[at]
+        const script = scripts.get(entry.script)
+        const text = script.turns.find(turn => turn.id === entry.turn).text
+        const heard = await transcribe(join(values.audio, entry.file), script.lang, cacheDir)
+        const h = heard === null ? null : hearing(text, heard, script.lang)
+        rows[at] = {
+          turn: entry.turn,
+          script: entry.script,
+          lang: script.lang,
+          heard,
+          errorRate: h?.rate ?? null,
+          edits: h?.edits ?? null,
+          misheard: misheard(h),
+        }
+      }
+    }),
+  )
   writeFileSync(values.out, rows.map(row => JSON.stringify(row)).join('\n') + '\n')
   const by = {}
-  for (const row of rows) { by[row.lang] ??= [0, 0]; by[row.lang][0] += row.misheard ? 1 : 0; by[row.lang][1] += 1 }
-  console.log(`misheard per language (over 15% error): ${JSON.stringify(Object.fromEntries(Object.entries(by).map(([lang, [k, n]]) => [lang, `${k}/${n}`])))}`)
+  for (const row of rows) {
+    by[row.lang] ??= [0, 0]
+    by[row.lang][0] += row.misheard ? 1 : 0
+    by[row.lang][1] += 1
+  }
+  console.log(
+    `misheard per language (over 15% error): ${JSON.stringify(Object.fromEntries(Object.entries(by).map(([lang, [k, n]]) => [lang, `${k}/${n}`])))}`,
+  )
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { scripts: { type: 'string' }, audio: { type: 'string' }, out: { type: 'string' }, manifest: { type: 'string' }, jobs: { type: 'string', default: '6' } },
+    options: {
+      scripts: { type: 'string' },
+      audio: { type: 'string' },
+      out: { type: 'string' },
+      manifest: { type: 'string' },
+      jobs: { type: 'string', default: '6' },
+    },
   })
   if (positionals[0] === 'speak') await speak(values)
   else if (positionals[0] === 'hear') await hear(values)
