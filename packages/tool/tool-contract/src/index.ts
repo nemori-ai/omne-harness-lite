@@ -239,3 +239,9 @@ export type {
 } from './tools-protocol.ts'
 export { declaredReturn } from './return-description.ts'
 export { unmetConditions } from './conditions.ts'
+export {
+  readSecretReference,
+  secretReference,
+  type SecretReference,
+  type SecretReferenceParts,
+} from './secret-reference.ts'

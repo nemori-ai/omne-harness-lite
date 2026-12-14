@@ -28,11 +28,12 @@ export const CardRefSchema = z
     cardId: CardIdSchema,
   })
   .readonly()
+export const OperationIdSchema = HitlIdentifierSchema.brand<'HitlOperationId'>()
 export const OperationRefSchema = z
   .strictObject({
     tenantRef: TenantRefSchema,
     actorRef: HitlIdentifierSchema.brand<'HitlActorRef'>(),
-    operationId: HitlIdentifierSchema.brand<'HitlOperationId'>(),
+    operationId: OperationIdSchema,
   })
   .readonly()
 export const WaitRefSchema = z
@@ -50,13 +51,53 @@ export const DecisionRefSchema = z
     submission: OperationRefSchema,
   })
   .readonly()
+export const FORM_FIELD_LIMIT = 32
+export const FormFieldNameSchema = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/)
+const plainValues = [
+  z.strictObject({ kind: z.literal('text'), text: HitlTextSchema }),
+  z.strictObject({
+    kind: z.literal('number'),
+    decimal: z
+      .string()
+      .max(64)
+      .regex(/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/),
+  }),
+  z.strictObject({ kind: z.literal('boolean'), value: z.boolean() }),
+  z.strictObject({ kind: z.literal('choice'), id: HitlIdentifierSchema }),
+  z.strictObject({
+    kind: z.literal('choices'),
+    ids: z.array(HitlIdentifierSchema).max(64).readonly(),
+  }),
+  z.strictObject({ kind: z.literal('empty') }),
+] as const
+export const FormInputSchema = z.discriminatedUnion('kind', plainValues).readonly()
+export const FormAnswerSchema = z
+  .discriminatedUnion('kind', [...plainValues, z.strictObject({ kind: z.literal('secret') })])
+  .readonly()
+const fieldsOf = <S extends z.ZodType>(value: S) =>
+  z
+    .array(z.strictObject({ name: FormFieldNameSchema, value }).readonly())
+    .max(FORM_FIELD_LIMIT)
+    .readonly()
+const secretFields = z.array(FormFieldNameSchema).max(FORM_FIELD_LIMIT).readonly()
 export const ReplySchema = z
   .discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('selection'), optionId: HitlIdentifierSchema }),
     z.strictObject({ kind: z.literal('text'), text: HitlTextSchema }),
     z.strictObject({ kind: z.literal('decline') }),
+    z.strictObject({
+      kind: z.literal('form'),
+      fields: fieldsOf(FormAnswerSchema),
+      secretFields,
+      remember: z.boolean(),
+    }),
   ])
   .readonly()
+export const FormSubmissionSchema = z.strictObject({
+  fields: fieldsOf(FormInputSchema),
+  secretFields,
+  remember: z.boolean(),
+})
 const option = z.strictObject({
   id: HitlIdentifierSchema,
   label: text(256),
@@ -110,6 +151,40 @@ const questionFields = {
 function uniqueOptions(question: Readonly<{ options: readonly Readonly<{ id: string }>[] }>) {
   return new Set(question.options.map(item => item.id)).size === question.options.length
 }
+const formField = z.strictObject({
+  name: FormFieldNameSchema,
+  label: text(256),
+  description: bounded(1024),
+  kind: z.enum(['text', 'number', 'boolean', 'choice', 'choices']),
+  values: z
+    .array(z.strictObject({ id: HitlIdentifierSchema, label: text(256) }).readonly())
+    .max(64)
+    .readonly(),
+  required: z.boolean(),
+  secret: z.boolean(),
+})
+export const SecretDestinationSchema = z
+  .discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('browser-origin'), origin: text(2048) }),
+  ])
+  .readonly()
+type FormField = z.infer<typeof formField>
+const distinct = (items: readonly string[]) => new Set(items).size === items.length
+const offersValues = (field: FormField) => field.kind === 'choice' || field.kind === 'choices'
+function formShape({
+  fields,
+  destination,
+}: Readonly<{ fields: readonly FormField[]; destination: unknown }>) {
+  return (
+    distinct(fields.map(field => field.name)) &&
+    fields.every(
+      field =>
+        offersValues(field) === field.values.length > 0 &&
+        distinct(field.values.map(value => value.id)),
+    ) &&
+    (destination !== null || fields.every(field => !field.secret))
+  )
+}
 export const QuestionSchema = z
   .discriminatedUnion('kind', [
     z.strictObject({
@@ -147,6 +222,19 @@ export const QuestionSchema = z
       detail: ReleaseDetailSchema.optional(),
       options: z.array(releaseOption.readonly()).min(1).max(64).readonly(),
     }),
+    z
+      .strictObject({
+        ...questionFields,
+        kind: z.literal('form'),
+        fields: z.array(formField.readonly()).min(1).max(FORM_FIELD_LIMIT).readonly(),
+        destination: SecretDestinationSchema.nullable(),
+        remember: z.boolean(),
+        options: z.array(cardOption.readonly()).max(64).readonly(),
+      })
+      .refine(formShape, {
+        message:
+          'A form needs distinct field names, values on choices only, and a destination for its secret fields',
+      }),
   ])
   .refine(uniqueOptions, { message: 'Option identities must be unique within a card' })
   .readonly()
@@ -217,6 +305,12 @@ export type WaitRef = z.infer<typeof WaitRefSchema>
 export type DecisionRef = z.infer<typeof DecisionRefSchema>
 export type Reply = z.infer<typeof ReplySchema>
 export type Question = z.infer<typeof QuestionSchema>
+export type FormQuestion = Extract<Question, { kind: 'form' }>
+export type FormReply = Extract<Reply, { kind: 'form' }>
+export type FormInput = z.infer<typeof FormInputSchema>
+export type FormAnswer = z.infer<typeof FormAnswerSchema>
+export type FormSubmission = z.infer<typeof FormSubmissionSchema>
+export type SecretDestination = z.infer<typeof SecretDestinationSchema>
 export type DecisionQuestion = z.infer<typeof DecisionQuestionSchema>
 export type Origin = z.infer<typeof OriginSchema>
 export type ActionBasis = z.infer<typeof ActionBasisSchema>

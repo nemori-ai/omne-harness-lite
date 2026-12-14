@@ -5,6 +5,7 @@ import {
   OriginSchema,
   ReceiverGenerationSchema,
   RegisterRequestSchema,
+  byReplyKind,
   type CommandResult,
   type Decision,
   type DecisionRequest,
@@ -137,11 +138,18 @@ function decisionOf(batch: readonly Decided[]): Outcome<DecisionValue, ToolFailu
   if (batch.every(item => item.decision.reply.kind === 'decline'))
     return succeed({ kind: 'no-answer' })
   const answers = batch.map(({ cardId, decision: { reply } }) =>
-    reply.kind === 'selection'
-      ? { cardId, kind: 'selection', optionId: reply.optionId }
-      : reply.kind === 'text'
-        ? { cardId, kind: 'text', text: reply.text }
-        : { cardId, kind: 'no-answer' },
+    byReplyKind<Readonly<Record<string, unknown>>>(reply, {
+      selection: chosen => ({ cardId, kind: 'selection', optionId: chosen.optionId }),
+      text: written => ({ cardId, kind: 'text', text: written.text }),
+      decline: () => ({ cardId, kind: 'no-answer' }),
+      form: ({ fields, secretFields, remember }) => ({
+        cardId,
+        kind: 'form',
+        fields,
+        secretFields,
+        remember,
+      }),
+    }),
   )
   const tree = readJsonText(JSON.stringify({ answers }), ANSWER_LIMITS)
   if (tree.kind !== 'ok')

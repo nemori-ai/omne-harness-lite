@@ -10,7 +10,7 @@ import {
   type DurableEvidence,
   type PassageId,
 } from '@omne-harness/agent-contract'
-import type { Card, CardRef } from '@omne-harness/human-intervention'
+import { byReplyKind, type Card, type CardRef } from '@omne-harness/human-intervention'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 
@@ -171,12 +171,17 @@ export function replyOf(card: Card): CardReply {
     revision: '1',
     digest: `sha256:${digestOf([JSON.stringify(ref)])}`,
   }
-  switch (reply.kind) {
-    case 'selection':
-      return { kind: 'chosen', option: reply.optionId, value: gateOf(card.question), evidence }
-    case 'text':
-      return { kind: 'remark', text: reply.text, evidence }
-    case 'decline':
-      return { kind: 'declined', evidence }
-  }
+  return byReplyKind<CardReply>(reply, {
+    selection: chosen => ({
+      kind: 'chosen',
+      option: chosen.optionId,
+      value: gateOf(card.question),
+      evidence,
+    }),
+    text: remark => ({ kind: 'remark', text: remark.text, evidence }),
+    decline: () => ({ kind: 'declined', evidence }),
+    form: () => {
+      throw new Error('A form reply decides only a form card, and no card of a round is one')
+    },
+  })
 }
