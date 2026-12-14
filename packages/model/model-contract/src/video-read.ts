@@ -312,6 +312,8 @@ const MOST_FPS = 30
 const MODALITIES: readonly VideoModality[] = ['frames', 'audio']
 const FRAGMENT_KEYS = new Set(['ref', 'start_seconds', 'end_seconds', 'modalities', 'frames'])
 const FRAME_KEYS = new Set(['fps', 'size', 'crop'])
+const SIZE_KEYS = new Set(['width', 'height'])
+const CROP_KEYS = new Set(['x', 'y', 'width', 'height'])
 
 /** The frame options of an interval that names none: about sixteen frames, at most two a second. */
 export function defaultFrames(startSeconds: number, endSeconds: number): VideoFrameOptions {
@@ -351,15 +353,19 @@ function framesOf(given: GivenFrames): VideoFrameOptions | null {
   return fits ? { fps: given.fps, size, crop } : null
 }
 
-/** The interval a request names, with what it left out filled in, or null when the reader would refuse its shape. */
+/** The interval a request names, with what it left out filled in, or null when the reader would refuse it: frame options that are given are judged even when frames are not asked for. */
 export function videoFragmentOf(request: VideoFragmentRequest): VideoFragment | null {
   const { startSeconds, endSeconds } = request
   const modalities = modalitiesOf(request.modalities)
-  if (!spans(startSeconds, endSeconds) || modalities === null) return null
-  if (!modalities.includes('frames')) return { startSeconds, endSeconds, modalities, frames: null }
   const given = request.frames ?? null
   const frames = given === null ? defaultFrames(startSeconds, endSeconds) : framesOf(given)
-  return frames === null ? null : { startSeconds, endSeconds, modalities, frames }
+  if (!spans(startSeconds, endSeconds) || modalities === null || frames === null) return null
+  return {
+    startSeconds,
+    endSeconds,
+    modalities,
+    frames: modalities.includes('frames') ? frames : null,
+  }
 }
 
 function framesJson(frames: VideoFrameOptions): Json {
@@ -397,70 +403,68 @@ export function videoReadingArguments(
   return obj({ command: str(binding.command), params: obj(params) })
 }
 
-const onlyKeys = (members: Members, keys: ReadonlySet<string>) =>
-  [...members.keys()].every(key => keys.has(key))
-/** A number the arguments give, NaN when they give none: videoFragmentOf is the one place that judges values. */
-const numberIn = (members: Members, key: string) => numberOf(members, key) ?? Number.NaN
+/** What a member of another shape reads as: each number it should give is NaN, so videoFragmentOf, the one judge, refuses it. */
+const NOTHING: Members = new Map()
+const NO_MODALITY = ''
 
-/** The object a member holds with exactly the keys named: null when the member is absent, false when it has another shape. */
-function sidesIn(members: Members, key: string, sides: number): Members | null | false {
-  if (!members.has(key)) return null
-  const inner = membersOf(members.get(key))
-  return inner !== null && inner.size === sides ? inner : false
+const numberIn = (members: Members, key: string) => numberOf(members, key) ?? Number.NaN
+function shaped(value: Json | undefined, keys: ReadonlySet<string>): Members {
+  const members = membersOf(value)
+  return members !== null && [...members.keys()].every(key => keys.has(key)) ? members : NOTHING
 }
 
-function framesRequestOf(value: Json | undefined): GivenFrames | undefined | false {
-  if (value === undefined) return undefined
-  const options = membersOf(value)
-  if (options === null || !onlyKeys(options, FRAME_KEYS)) return false
-  const size = sidesIn(options, 'size', 2)
-  const crop = sidesIn(options, 'crop', 4)
-  if (size === false || crop === false) return false
+function sizeIn(value: Json | undefined): Size | null {
+  if (value === undefined) return null
+  const size = shaped(value, SIZE_KEYS)
+  return { width: numberIn(size, 'width'), height: numberIn(size, 'height') }
+}
+
+function cropIn(value: Json | undefined): Crop | null {
+  if (value === undefined) return null
+  const crop = shaped(value, CROP_KEYS)
   return {
-    fps: numberIn(options, 'fps'),
-    size:
-      size === null ? null : { width: numberIn(size, 'width'), height: numberIn(size, 'height') },
-    crop:
-      crop === null
-        ? null
-        : {
-            x: numberIn(crop, 'x'),
-            y: numberIn(crop, 'y'),
-            width: numberIn(crop, 'width'),
-            height: numberIn(crop, 'height'),
-          },
+    x: numberIn(crop, 'x'),
+    y: numberIn(crop, 'y'),
+    width: numberIn(crop, 'width'),
+    height: numberIn(crop, 'height'),
   }
 }
 
-function modalitiesIn(params: Members): string[] | undefined | false {
-  const listed = params.get('modalities')
-  if (listed === undefined) return undefined
-  return listed.kind === 'array'
-    ? listed.items.map(item => (item.kind === 'string' ? item.value : ''))
-    : false
+function framesIn(value: Json | undefined): GivenFrames | undefined {
+  if (value === undefined) return undefined
+  const options = shaped(value, FRAME_KEYS)
+  return {
+    fps: numberIn(options, 'fps'),
+    size: sizeIn(options.get('size')),
+    crop: cropIn(options.get('crop')),
+  }
 }
 
-function readerParams(binding: MediaReaderBinding, value: JsonValue): Members | null {
-  const top = membersOf(value)
-  if (top === null || textOf(top, 'command') !== binding.command) return null
-  const params = membersOf(top.get('params'))
-  return params !== null && onlyKeys(params, FRAGMENT_KEYS) ? params : null
+function modalitiesIn(listed: Json | undefined): readonly string[] | undefined {
+  if (listed === undefined) return undefined
+  return listed.kind === 'array'
+    ? listed.items.map(item => (item.kind === 'string' ? item.value : NO_MODALITY))
+    : [NO_MODALITY]
+}
+
+function readerParams(binding: MediaReaderBinding, value: JsonValue): Members {
+  const top = membersOf(value) ?? NOTHING
+  return textOf(top, 'command') === binding.command
+    ? shaped(top.get('params'), FRAGMENT_KEYS)
+    : NOTHING
 }
 
 /** The reading written in the arguments of a call of the reader's command, or null when the reader would not take them as one. */
 export function videoReadingOf(binding: MediaReaderBinding, value: JsonValue): VideoReading | null {
   const params = readerParams(binding, value)
-  const ref = params === null ? null : referenceOf(params.get('ref'))
-  if (params === null || ref === null) return null
+  const ref = referenceOf(params.get('ref'))
+  if (ref === null) return null
   if (params.size === 1) return { kind: 'describe', ref }
-  const modalities = modalitiesIn(params)
-  const frames = framesRequestOf(params.get('frames'))
-  if (modalities === false || frames === false) return null
   const fragment = videoFragmentOf({
     startSeconds: numberIn(params, 'start_seconds'),
     endSeconds: numberIn(params, 'end_seconds'),
-    modalities,
-    frames,
+    modalities: modalitiesIn(params.get('modalities')),
+    frames: framesIn(params.get('frames')),
   })
   return fragment === null ? null : { kind: 'read', ref, fragment }
 }

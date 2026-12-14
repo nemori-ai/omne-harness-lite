@@ -159,6 +159,11 @@ describe('the shape of an interval the reader takes, on both sides of every boun
     'a crop half a pixel in': at({ fps: 1, crop: { x: 0, y: 0.5, width: 4, height: 4 } }),
     'a crop of no width': at({ fps: 1, crop: { x: 0, y: 0, width: 0, height: 4 } }),
     'a crop of no height': at({ fps: 1, crop: { x: 0, y: 0, width: 4, height: 0 } }),
+    'frame options it refuses beside the sound alone': {
+      ...span,
+      modalities: ['audio'],
+      frames: { fps: 30.5 },
+    },
   }
   it.each(Object.entries(refused))('refuses %s', (_what, request) => {
     expect(videoFragmentOf(request)).toBeNull()
@@ -237,6 +242,12 @@ describe('arguments in a shape the reader does not take are no reading', () => {
       obj({ fps: num(1), crop: pair({ x: num(0), y: num(0), width: num(2), h: num(2) }) }),
     ),
     'frame options without an interval': open({ ref: refJson, frames: obj({ fps: num(1) }) }),
+    'frame options of another shape beside the sound alone': open({
+      ...interval,
+      modalities: { kind: 'array', items: [str('audio')] },
+      frames: obj({ fps: num(1), size: pair({ width: num(2) }) }),
+    }),
+    'arguments that are no object': str('open'),
   }
   it.each(Object.entries(refused))('%s', (_what, args) => {
     expect(videoReadingOf(FILES, args)).toBeNull()
@@ -261,12 +272,10 @@ describe('the frame options of an interval that names none', () => {
     expect(defaultFrames(10, 26).fps).toBe(1)
   })
 
-  it('are left out when only the sound is asked for', () => {
-    expect(videoFragmentOf({ startSeconds: 0, endSeconds: 8, modalities: ['audio'] })).toEqual({
-      startSeconds: 0,
-      endSeconds: 8,
-      modalities: ['audio'],
-      frames: null,
-    })
+  it('are left out when only the sound is asked for, even when the request gives some', () => {
+    const sound = { startSeconds: 0, endSeconds: 8, modalities: ['audio'] }
+    const expected = { ...sound, frames: null }
+    expect(videoFragmentOf(sound)).toEqual(expected)
+    expect(videoFragmentOf({ ...sound, frames: { fps: 1 } })).toEqual(expected)
   })
 })
