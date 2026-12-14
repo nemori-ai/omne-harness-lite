@@ -67,7 +67,7 @@ VARIABLES phase,     \* "accepted", "prepared", "receiving", "deciding", "ending
           dispatches, \* real dispatches prepared so far
           retry,      \* "none", "positioned", "stop", "again", "omit": the retry record of the call
           due,        \* whether the instant of a decided dispatch has come
-          carried,    \* whether the dispatch carries reasoning state
+          carried,    \* whether the dispatch carries the reasoning state the upstream refused
           rejected,   \* whether the supplier said it refused the dispatch for reasoning state
           resends,    \* sends again without reasoning state so far
           crashes,    \* crashes so far
@@ -291,8 +291,8 @@ NothingAfterSettle == phase = "settled" => outcome # "none"
 CompletedWasSent == outcome = "completed" => sent
 (* The request bounds the real dispatches of a call, and the resends have their own bound. *)
 DispatchesBounded == dispatches <= MaxDispatches + MaxResends
-(* Once the call sent again without reasoning state, no dispatch of it carries any. *)
-ResendCarriesNone == resends > 0 => ~carried
+(* Once the call sent again after a refusal, no dispatch of it carries the refused reasoning state. *)
+ResendCarriesNoUnaccepted == resends > 0 => ~carried
 (* Reachability witness, not a property: the resend-reachable configuration expects it to fail. *)
 NeverResends == resends = 0
 (* After the transport of a dispatch was lost, no further dispatch of the call goes out. *)
