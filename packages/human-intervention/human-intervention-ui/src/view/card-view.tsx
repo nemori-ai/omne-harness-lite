@@ -23,8 +23,10 @@ import {
 import { useId, useState, type JSX, type ReactNode } from 'react'
 import type { CardsDriver } from '../model/cards-driver.ts'
 import type { Choice, Closed, Draft, Entry, Recorded } from '../model/cards-machine.ts'
+import { EMPTY_FORM } from '../model/form-draft.ts'
 import { givenRows } from '../model/given-rows.ts'
 import { exposedOf, type Exposed } from '../model/verdict.ts'
+import { FormFields } from './form-fields.tsx'
 import { ReleaseDetailView } from './release-detail.tsx'
 import {
   humanInterventionPaperCard,
@@ -53,6 +55,7 @@ type ReleaseOption = ReleaseQuestion['options'][number]
 const WHO: Readonly<Record<string, string>> = {
   question: 'Agent 在问你',
   extension: '拓展件在问你',
+  form: 'Agent 请你填一张表',
 }
 
 const OPTION = 'option:'
@@ -167,6 +170,11 @@ const choiceOf = (value: string): Choice => ({
   optionId: value.slice(OPTION.length),
 })
 
+function restOf(draft: Draft): Choice {
+  if (draft.form !== undefined) return { kind: 'form' }
+  return draft.text.trim() === '' ? { kind: 'none' } : { kind: 'words' }
+}
+
 /** The line for one's own words, always there under the options, and 不回答这一题 beside it: typing in it chooses the words. */
 function OwnWords({
   question,
@@ -182,7 +190,6 @@ function OwnWords({
   const words = draft.choice.kind === 'words'
   const declined = draft.choice.kind === 'decline'
   const written = draft.text.trim() !== ''
-  const unchosen: Choice = written ? { kind: 'words' } : { kind: 'none' }
   return (
     <div className="hitl-own">
       <div className="hitl-own-line">
@@ -194,9 +201,11 @@ function OwnWords({
             value={draft.text}
             disabled={disabled}
             onPointerDown={() => {
-              if (written && !words) onDraft({ choice: { kind: 'words' }, text: draft.text })
+              if (written && !words) onDraft({ ...draft, choice: { kind: 'words' } })
             }}
-            onChange={event => onDraft({ choice: { kind: 'words' }, text: event.target.value })}
+            onChange={event =>
+              onDraft({ ...draft, choice: { kind: 'words' }, text: event.target.value })
+            }
           />
         </div>
         <Button
@@ -205,7 +214,7 @@ function OwnWords({
           aria-pressed={declined}
           disabled={disabled}
           onClick={() =>
-            onDraft({ choice: declined ? unchosen : { kind: 'decline' }, text: draft.text })
+            onDraft({ ...draft, choice: declined ? restOf(draft) : { kind: 'decline' } })
           }
         >
           不回答这一题
@@ -236,9 +245,25 @@ function Answer({
 }>): JSX.Element {
   const question = item.card.question
   const own = <OwnWords question={question} draft={draft} disabled={disabled} onDraft={onDraft} />
+  const kind = draft.choice.kind
+  const form =
+    question.kind === 'form' ? (
+      <FormFields
+        question={question}
+        form={draft.form ?? EMPTY_FORM}
+        chosen={kind === 'form' || kind === 'none'}
+        disabled={disabled}
+        onForm={next => onDraft({ ...draft, choice: { kind: 'form' }, form: next })}
+        onReturn={() => {
+          if (draft.form !== undefined && kind !== 'form')
+            onDraft({ ...draft, choice: { kind: 'form' } })
+        }}
+      />
+    ) : null
   if (question.options.length === 0)
     return (
       <div className="hitl-answer" {...humanInterventionPaperCardAnswer.props}>
+        {form}
         {own}
       </div>
     )
@@ -252,11 +277,12 @@ function Answer({
       {...humanInterventionPaperCardAnswer.props}
       data-verdict={buttons ? 'buttons' : 'rows'}
     >
+      {form}
       {rows.length === 0 && lasting.length === 0 ? null : (
         <ChoiceList
           label="作答"
           value={chosen}
-          onValueChange={value => onDraft({ choice: choiceOf(value), text: draft.text })}
+          onValueChange={value => onDraft({ ...draft, choice: choiceOf(value) })}
           disabled={disabled}
           className="hitl-options"
         >

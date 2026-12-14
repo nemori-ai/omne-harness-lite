@@ -7,6 +7,8 @@ const table = {
   'read-card': { identity: 'login', effect: 'read', limit: 'small' },
   'submit-reply': { identity: 'login', effect: 'commit', limit: 'small' },
   'query-submit-reply': { identity: 'login', effect: 'read', limit: 'small' },
+  'submit-form': { identity: 'login', effect: 'commit', limit: 'input' },
+  'query-submit-form': { identity: 'login', effect: 'read', limit: 'input' },
 } as const
 
 const outcomes = {
@@ -14,15 +16,17 @@ const outcomes = {
   'read-card': ['invalid', 'limited'],
   'submit-reply': ['invalid', 'limited', 'conflict'],
   'query-submit-reply': ['not-committed', 'invalid', 'limited', 'conflict', 'unknown'],
+  'submit-form': ['invalid', 'limited', 'conflict'],
+  'query-submit-form': ['not-committed', 'invalid', 'limited', 'conflict', 'unknown'],
 } as const
 const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 
 const operations = humanInterventionProtocol.operations
 
-describe('human-intervention/v1', () => {
-  it('is human-intervention major 1 with exactly the four operations and one observation', () => {
+describe('human-intervention/v2', () => {
+  it('is human-intervention major 2 with exactly the six operations and one observation', () => {
     expect(humanInterventionProtocol.name).toBe('human-intervention')
-    expect(humanInterventionProtocol.major).toBe(1)
+    expect(humanInterventionProtocol.major).toBe(2)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())
     expect(Object.keys(humanInterventionProtocol.observations)).toEqual(['observe-cards'])
   })
@@ -68,11 +72,14 @@ describe('human-intervention/v1', () => {
       expect('stage-not-provided' in operation.outcomes).toBe(false)
   })
 
-  it('only the query still answers unknown among the reads, and only submit-reply commits', () => {
-    expect(operations['query-submit-reply'].outcomes.unknown).toBe(true)
+  it('only the two queries still answer unknown among the reads, and only the two submits commit', () => {
+    const reads = Object.entries(operations).filter(([, operation]) => operation.effect === 'read')
+    expect(
+      reads.filter(([, operation]) => 'unknown' in operation.outcomes).map(([name]) => name),
+    ).toEqual(['query-submit-reply', 'query-submit-form'])
     const commits = Object.entries(operations).filter(
       ([, operation]) => operation.effect === 'commit',
     )
-    expect(commits.map(([name]) => name)).toEqual(['submit-reply'])
+    expect(commits.map(([name]) => name)).toEqual(['submit-reply', 'submit-form'])
   })
 })

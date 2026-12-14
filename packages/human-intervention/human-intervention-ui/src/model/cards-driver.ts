@@ -9,6 +9,7 @@ import {
   type Draft,
   type Effect,
   type Event,
+  type ReplyAnswer,
   type State,
 } from './cards-machine.ts'
 
@@ -139,12 +140,7 @@ export class CardsDriver {
       case 'submit':
       case 'query': {
         const { key, sent } = effect
-        const body = { tenant, ...sent }
-        void notSent(() =>
-          effect.kind === 'submit'
-            ? client['submit-reply'](body)
-            : client['query-submit-reply'](body),
-        ).then(answer =>
+        void notSent(() => this.#tell(effect)).then(answer =>
           this.dispatch({ kind: 'reply-answered', key, replyId: sent.replyId, answer }),
         )
         return
@@ -166,6 +162,20 @@ export class CardsDriver {
         this.#reconnectLater(effect.generation, effect.attempt)
         return
     }
+  }
+
+  // A form goes out by its own two operations: its values once, and what is kept of it when it is asked about.
+  #tell(effect: Extract<Effect, { kind: 'submit' | 'query' }>): Promise<ReplyAnswer> {
+    const client = this.#client
+    const { card, expectedRevision, replyId } = effect.sent
+    const head = { tenant: this.#tenant, card, expectedRevision, replyId }
+    if (effect.kind === 'submit')
+      return 'form' in effect.sent
+        ? client['submit-form']({ ...head, ...effect.sent.form })
+        : client['submit-reply']({ ...head, reply: effect.sent.reply })
+    return 'form' in effect.sent
+      ? client['query-submit-form']({ ...head, ...effect.sent.form })
+      : client['query-submit-reply']({ ...head, reply: effect.sent.reply })
   }
 
   #reconnectLater(generation: number, attempt: number): void {

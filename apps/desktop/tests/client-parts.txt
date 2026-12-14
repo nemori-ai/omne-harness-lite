@@ -53,6 +53,7 @@ human-intervention.paper | 一张纸 | 一组卡的一张纸，一次摆一张 |
 human-intervention.paper.card | 一张卡 | 一个问题，或一次要放行的动作 | human-intervention.paper | tokens style | 有卡时 | human-intervention-ui
 human-intervention.paper.card.answer | 作答的地方 | 选一项，或自己写 | human-intervention.paper.card | tokens style | 有卡时 | human-intervention-ui
 human-intervention.paper.card.detail | 动作的详情 | 要放行的动作具体是什么 | human-intervention.paper.card | tokens style | 放行卡且工具给了详情时 | human-intervention-ui
+human-intervention.paper.card.form | 表单的字段 | 一张表要填的字段，与加密、记住的勾 | human-intervention.paper.card | tokens style | 这张卡是表单卡时 | human-intervention-ui
 human-intervention.paper.card.title | 卡的标题 | 这张卡问的是什么 | human-intervention.paper.card | tokens style | 有卡时 | human-intervention-ui
 human-intervention.paper.foot | 纸的底栏 | 一张纸一个，放提交 | human-intervention.paper | tokens style | 纸上有没答的卡时 | human-intervention-ui
 human-intervention.paper.foot.actions | 底栏的按钮 | 提交与取消，或画成按钮的选项 | human-intervention.paper.foot | tokens style | 纸上有没答的卡时 | human-intervention-ui

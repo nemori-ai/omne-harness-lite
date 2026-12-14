@@ -5,6 +5,7 @@ type Fields = Readonly<
 >
 
 const text = { kind: 'text' } as const
+const flag = { kind: 'boolean' } as const
 const tenant = { kind: 'tenant' } as const
 const session = { kind: 'session' } as const
 const revision = { kind: 'revision' } as const
@@ -15,6 +16,8 @@ const literal = <const V extends readonly string[]>(...values: V) =>
   ({ kind: 'literal', values }) as const
 const nullable = <const R extends Rule>(rule: R) =>
   ({ kind: 'one-of', rules: [rule, nothing] }) as const
+
+const some = <const R extends Rule>(item: R, max: number) => ({ kind: 'array', item, max }) as const
 
 const empty = ruleCodec(object({}))
 const limited = ruleCodec(
@@ -34,6 +37,32 @@ const reply = {
     object({ kind: { rule: literal('decline') } }),
   ],
 } as const
+
+const FORM_FIELDS = 32
+const FORM_VALUES = 64
+const plainValues = [
+  object({ kind: { rule: literal('text') }, text: { rule: text } }),
+  object({ kind: { rule: literal('number') }, decimal: { rule: text } }),
+  object({ kind: { rule: literal('boolean') }, value: { rule: flag } }),
+  object({ kind: { rule: literal('choice') }, id: { rule: text } }),
+  object({ kind: { rule: literal('choices') }, ids: { rule: some(text, FORM_VALUES) } }),
+  object({ kind: { rule: literal('empty') } }),
+] as const
+const valuesOf = <const R extends Rule>(value: R) =>
+  some(object({ name: { rule: text }, value: { rule: value } }), FORM_FIELDS)
+const formInputs = valuesOf({ kind: 'one-of', rules: plainValues })
+const formAnswers = valuesOf({
+  kind: 'one-of',
+  rules: [...plainValues, object({ kind: { rule: literal('secret') } })],
+})
+const secretFields = some(text, FORM_FIELDS)
+const formReply = object({
+  kind: { rule: literal('form') },
+  fields: { rule: formAnswers },
+  secretFields: { rule: secretFields },
+  remember: { rule: flag },
+})
+const kept = { kind: 'one-of', rules: [...reply.rules, formReply] } as const
 
 const originKinds = literal('tool', 'agent-extension', 'admission')
 
@@ -67,6 +96,17 @@ const submission = object({
   reply: { rule: reply },
   replyId: { rule: text },
 })
+
+const formHead = {
+  tenant: { rule: tenant },
+  card: { rule: cardRef },
+  expectedRevision: { rule: revision },
+  replyId: { rule: text },
+  secretFields: { rule: secretFields },
+  remember: { rule: flag },
+} as const
+const formSubmission = object({ ...formHead, fields: { rule: formInputs } })
+const formRecall = object({ ...formHead, fields: { rule: formAnswers } })
 
 const option = {
   id: { rule: text },
@@ -124,7 +164,7 @@ const question = {
         rule: object({
           session: { rule: text },
           agent: { rule: text },
-          program: { rule: { kind: 'literal', values: [true] }, optional: true, since: 2 },
+          program: { rule: { kind: 'literal', values: [true] }, optional: true },
         }),
       },
       gateTitle: { rule: text },
@@ -148,6 +188,35 @@ const question = {
         },
       },
     }),
+    object({
+      ...questionFields,
+      kind: { rule: literal('form') },
+      fields: {
+        rule: {
+          kind: 'array',
+          item: object({
+            name: { rule: text },
+            label: { rule: text },
+            description: { rule: { kind: 'string' } },
+            kind: { rule: literal('text', 'number', 'boolean', 'choice', 'choices') },
+            values: {
+              rule: some(object({ id: { rule: text }, label: { rule: text } }), FORM_VALUES),
+            },
+            required: { rule: flag },
+            secret: { rule: flag },
+          }),
+          nonempty: true,
+          max: FORM_FIELDS,
+        },
+      },
+      destination: {
+        rule: nullable(
+          object({ kind: { rule: literal('browser-origin') }, origin: { rule: text } }),
+        ),
+      },
+      remember: { rule: flag },
+      options: { rule: { kind: 'array', item: object(option) } },
+    }),
   ],
 } as const
 
@@ -163,7 +232,7 @@ const decisionRef = object({
 })
 const decision = object({
   ref: { rule: decisionRef },
-  reply: { rule: reply },
+  reply: { rule: kept },
   basisRef: { rule: text },
   commitReceipt: { rule: text },
 })
@@ -238,7 +307,7 @@ const observeCardsFrame = object({ kind: { rule: literal('changed') } })
 
 export const humanInterventionProtocol = defineProtocol({
   name: 'human-intervention',
-  major: 1,
+  major: 2,
   operations: {
     'list-cards': {
       identity: 'login',
@@ -280,6 +349,32 @@ export const humanInterventionProtocol = defineProtocol({
       effect: 'read',
       limit: 'small',
       body: ruleCodec(submission),
+      outcomes: {
+        succeeded: ruleCodec(replyResult),
+        'not-committed': empty,
+        invalid: empty,
+        limited,
+        conflict: empty,
+        unknown: true,
+      },
+    },
+    'submit-form': {
+      identity: 'login',
+      effect: 'commit',
+      limit: 'input',
+      body: ruleCodec(formSubmission),
+      outcomes: {
+        succeeded: ruleCodec(replyResult),
+        invalid: ruleCodec(object({ reason: { rule: text } })),
+        limited,
+        conflict: empty,
+      },
+    },
+    'query-submit-form': {
+      identity: 'login',
+      effect: 'read',
+      limit: 'input',
+      body: ruleCodec(formRecall),
       outcomes: {
         succeeded: ruleCodec(replyResult),
         'not-committed': empty,

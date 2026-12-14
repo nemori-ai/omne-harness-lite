@@ -4,11 +4,11 @@ import type { ActingForTenantPrincipal } from '@omne-harness/identity'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { HitlFaces } from '@omne-harness/human-intervention-access'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
-import type { HitlApplication, Qualification } from '../tool-hitl/host.ts'
+import type { HitlApplication, HitlForms, Qualification } from '../tool-hitl/host.ts'
 
 type Faces = HitlFaces
 type Selected =
-  | Readonly<{ kind: 'ready'; application: HitlApplication }>
+  | Readonly<{ kind: 'ready'; application: HitlApplication; forms: HitlForms }>
   | Readonly<{ kind: 'unregistered'; qualify: () => Promise<Qualification> }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
@@ -29,7 +29,10 @@ export function hitlFacesOfCall(ctx: Context): Faces {
     const tenant = tenantCodec.encode(principal.tenant)
     if (!tenant.ok) return { kind: 'unavailable', reason: 'the principal names no tenant' }
     const at = await host.tenant(tenant.value)
-    if (at.kind === 'ready') return { kind: 'ready', application: at.tenant.application }
+    if (at.kind === 'ready') {
+      const { application, forms } = at.tenant
+      return { kind: 'ready', application, forms }
+    }
     return at.kind === 'unregistered'
       ? { kind: 'unregistered', qualify: () => host.qualify(tenant.value, principal) }
       : { kind: 'unavailable', reason: at.diagnostic }
@@ -69,6 +72,15 @@ export function hitlFacesOfCall(ctx: Context): Faces {
         if (at.kind === 'unregistered') return { ...NO_CARD, operationRef: command.operation }
         return at.kind === 'ready'
           ? at.application.submitReply(principal, command)
+          : { ...at, operationRef: command.operation }
+      },
+    }),
+    forms: Object.freeze({
+      async submitForm(principal, command) {
+        const at = await select(principal)
+        if (at.kind === 'unregistered') return { ...NO_CARD, operationRef: command.operation }
+        return at.kind === 'ready'
+          ? at.forms.submitForm(principal, command)
           : { ...at, operationRef: command.operation }
       },
     }),

@@ -59,6 +59,7 @@ export function useReceipts(state: State): readonly Recorded[] {
 function answerOf({ item, draft }: Recorded): Readonly<{ text: string; declined: boolean }> {
   const choice = draft.choice
   if (choice.kind === 'decline') return { text: '不回答这一题', declined: true }
+  if (choice.kind === 'form') return { text: '填了这张表', declined: false }
   if (choice.kind !== 'option') return { text: draft.text.trim(), declined: false }
   const question = item.card.question
   const option = question.options.find(each => each.id === choice.optionId)

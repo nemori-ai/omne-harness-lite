@@ -105,6 +105,61 @@ export function releaseItem(cardId = 'card-3'): HumanInterventionCardItem {
   }
 }
 
+const field = (name: string, label: string, extra: object = {}) => ({
+  name,
+  label,
+  description: '',
+  kind: 'text' as const,
+  values: [],
+  required: false,
+  secret: false,
+  ...extra,
+})
+
+/** A form of the shop: a required account, a secret password, one choice, several choices, a number and a switch. */
+export function formItem(cardId = 'card-4', extra: object = {}): HumanInterventionCardItem {
+  return {
+    card: {
+      kind: 'pending',
+      ref: { request: { tenantRef: TENANT_REF, requestId: `request-${cardId}` }, cardId },
+      revision: '1',
+      question: {
+        kind: 'form',
+        cardId,
+        title: '登录商店',
+        description: '下单要用你在商店的账号。',
+        declineConsequence: '不填这张表',
+        fields: [
+          field('account', '账号', { required: true }),
+          field('password', '密码', { secret: true, description: '只用在商店的登录页。' }),
+          field('plan', '套餐', {
+            kind: 'choice',
+            values: [
+              { id: 'v1', label: '免费' },
+              { id: 'v2', label: '专业' },
+            ],
+          }),
+          field('extras', '加购', {
+            kind: 'choices',
+            values: [
+              { id: 'v1', label: '贺卡' },
+              { id: 'v2', label: '袋子' },
+            ],
+          }),
+          field('count', '数量', { kind: 'number' }),
+          field('gift', '礼品包装', { kind: 'boolean' }),
+        ],
+        destination: { kind: 'browser-origin', origin: 'https://shop.example.com' },
+        remember: false,
+        options: [{ id: 'guest', label: '我没有账号', description: '按游客下单。' }],
+        ...extra,
+      },
+    },
+    origin: { kind: 'tool', sessionRef: 'ses_0123456789abcdef', toolCallRef: 'call-4' },
+    displayContext: 'Ask',
+  }
+}
+
 export const page = (
   items: readonly HumanInterventionCardItem[],
   next: string | null = null,

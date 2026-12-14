@@ -33,7 +33,9 @@ shown elements with data-control, and besides them a segmented control's track a
 which has no data-control); a candidate is raised when a border, an inset line or an outer shadow draws.
 raised-edges.json in the shots folder lists, per shot, the cuts and every raised control with its box, the last line
 of the log counts the cuts, and any cut fails the walk. The scenes that end the login (A2-expired) or stop the walk's
-own server (A7-disconnected) run after the other signed-in scenes, the server one last. Two scenes start their own
+own server (A7-disconnected) run after the other signed-in scenes, the server one last. A scene drawn on the
+specimen page from card data needs no acceptance data: when only such scenes are asked for, the walk neither signs in
+nor seeds. Two scenes start their own
 conversation: B2-working, where the scripted model holds its reply halfway until the scene ends, and B9-background,
 whose call runs in the background until the walk's server stops. The line map's scenes (B10 to B17) measure every
 line map on each shot and print FIT <shot> <problems>; B17 reads its two motions frame by frame and prints MOTION
@@ -1133,7 +1135,7 @@ function onDecisionSpecimen(query, ...steps) {
 const LEAVE_SPECIMEN = [
   pointerAt(1, 1),
   walk => navigate(walk.browser, walk.stack.origin),
-  `await wait('the sidebar', () => document.querySelector('.shell-sidebar'))`,
+  `await wait('the app', () => document.querySelector('.shell-sidebar, input[name=loginIdentifier]'))`,
 ]
 
 /** The row of the specimen's release section the pointer rests on, for C2-decision-rows. */
@@ -1202,6 +1204,89 @@ function releaseVerdictScenes() {
       ],
       leave: LEAVE_SPECIMEN,
     },
+  ]
+}
+
+/** A value no real secret looks like: the walk types it into the form's secret field and then looks for it. */
+const FORM_SECRET = 'walk-form-secret-value'
+
+const FORM_HELPERS = `
+  const fieldOf = label => [...document.querySelectorAll('.hitl-form-field')].find(item =>
+    item.querySelector('.hitl-form-head > label')?.textContent.trim() === label)
+  // One thing at a time, as a person does it: the page draws what was done before the next thing is done.
+  const drawn = () => new Promise(resolve => setTimeout(resolve, 50))
+  const write = async (label, text) => {
+    fill(fieldOf(label).querySelector('input'), text)
+    await drawn()
+  }
+  const mark = async label => {
+    ;[...document.querySelectorAll('.hitl-form [role=checkbox]')].find(item =>
+      (item.getAttribute('aria-label') ?? item.parentElement.querySelector('label')?.textContent.trim()) === label).click()
+    await drawn()
+  }
+  const choose = async (label, option) => {
+    const trigger = fieldOf(label).querySelector('[role=combobox]')
+    trigger.focus()
+    keyOn(trigger, 'Enter')
+    const item = await wait('the option ' + option, () =>
+      [...document.querySelectorAll('[role=option]')].find(each => each.textContent.includes(option)))
+    item.focus()
+    keyOn(item, 'Enter')
+    await wait('the option chosen', () => trigger.textContent.includes(option))
+    await drawn()
+  }
+  const fillForm = async count => {
+    await write('账号', 'ada@example.com')
+    await write('密码', '${FORM_SECRET}')
+    await mark('加密「账号」')
+    await choose('纸箱大小', '中号')
+    await mark('胶带')
+    await mark('气泡膜')
+    await write('数量', count)
+    fieldOf('要发票').querySelector('[role=switch]').click()
+    await drawn()
+    await mark('记住这次填的值')
+    await wait('the form filled', () =>
+      fieldOf('数量').querySelector('input').value === count &&
+      fieldOf('要发票').querySelector('[role=switch]').getAttribute('aria-checked') === 'true' &&
+      document.querySelectorAll('.hitl-form-choices [role=checkbox][aria-checked=true]').length === 2)
+  }
+`
+
+/**
+ * R7c W1, a form card, drawn on the specimen page from card data (`?decision=form`): no scripted model of the walk
+ * calls Ask's form. C2-decision-form is the card at rest: where its secret values go, a row a field, the asker's own
+ * 加密 mark held, the marks for the whole form. C2-decision-form-filled is the card filled in, one more field marked
+ * secret by the person and a count that is not a number, so 提交 is held. C2-decision-form-sent is the card after
+ * 提交, its result unknown: the walk fails when the secret value is still anywhere on the page.
+ */
+function formCardScenes() {
+  const scene = (id, title, ...steps) => ({
+    id,
+    title,
+    tiers: true,
+    onSpecimen: true,
+    act: onDecisionSpecimen('decision=form', ...steps.map(step => `${FORM_HELPERS}\n${step}`)),
+    each: 'await settle()',
+    leave: LEAVE_SPECIMEN,
+  })
+  return [
+    scene('C2-decision-form', '样张：一张表单卡，字段、去处、出卡方标的加密与整张表的两个勾'),
+    scene(
+      'C2-decision-form-filled',
+      '样张：表单卡填了一半，人多勾了一个加密，数量填的不是数，「提交」按不了',
+      `await fillForm('十二')
+      await wait('the count marked', () => fieldOf('数量').querySelector('input[aria-invalid=true]'))`,
+    ),
+    scene(
+      'C2-decision-form-sent',
+      '样张：表单卡交出去之后结果不明，加密的值已经不在页面上',
+      `await fillForm('12')
+      await press('.hitl-paper button', '提交')
+      await wait('the result unknown', () => document.querySelector('.hitl-paper article[data-state=unknown]'))
+      if (document.documentElement.innerHTML.includes('${FORM_SECRET}'))
+        throw new Error('the secret value is still on the page after the form was sent')`,
+    ),
   ]
 }
 
@@ -1289,6 +1374,7 @@ const DECISION_SCENES = [
     ],
   },
   ...releaseVerdictScenes(),
+  ...formCardScenes(),
 ]
 
 const SCENES = [
@@ -2245,7 +2331,7 @@ async function main() {
     const signedIn = SCENES.filter(
       item => !item.before && !item.specimen && wanted.has(item.id),
     ).sort((a, b) => BREAKS.indexOf(a.breaks) - BREAKS.indexOf(b.breaks))
-    if (signedIn.length > 0) await enterApp(walk)
+    if (signedIn.some(scene => !scene.onSpecimen)) await enterApp(walk)
     for (const [at, scene] of signedIn.entries()) {
       await attempt(walk, scene, done)
       if (scene.breaks === 'login' && at < signedIn.length - 1) {

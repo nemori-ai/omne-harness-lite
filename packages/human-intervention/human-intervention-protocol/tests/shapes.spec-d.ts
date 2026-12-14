@@ -12,12 +12,28 @@ type ValueOf<C> = C extends Codec<infer T> ? T : never
 type BodyOf<N extends Name> = Operations[N] extends { readonly body: infer B } ? ValueOf<B> : never
 type Outcomes<N extends Name> = Operations[N]['outcomes']
 
-test('the operations are exactly the four of human-intervention/v1', () => {
+test('the operations are exactly the six of human-intervention/v2', () => {
   expectTypeOf<Name>().toEqualTypeOf<
-    'list-cards' | 'read-card' | 'submit-reply' | 'query-submit-reply'
+    | 'list-cards'
+    | 'read-card'
+    | 'submit-reply'
+    | 'query-submit-reply'
+    | 'submit-form'
+    | 'query-submit-form'
   >()
   expectTypeOf(humanInterventionProtocol.name).toEqualTypeOf<'human-intervention'>()
-  expectTypeOf(humanInterventionProtocol.major).toEqualTypeOf<1>()
+  expectTypeOf(humanInterventionProtocol.major).toEqualTypeOf<2>()
+})
+
+test('a form is submitted with its values and asked about without its secret values', () => {
+  type Sent = BodyOf<'submit-form'>['fields'][number]['value']['kind']
+  type Asked = BodyOf<'query-submit-form'>['fields'][number]['value']['kind']
+  expectTypeOf<Sent>().toEqualTypeOf<
+    'text' | 'number' | 'boolean' | 'choice' | 'choices' | 'empty'
+  >()
+  expectTypeOf<Asked>().toEqualTypeOf<Sent | 'secret'>()
+  expectTypeOf<BodyOf<'submit-form'>['secretFields']>().toEqualTypeOf<readonly string[]>()
+  expectTypeOf<BodyOf<'submit-form'>['remember']>().toEqualTypeOf<boolean>()
 })
 
 test('the bodies carry the tenant, and a submission carries a reply and its id', () => {
@@ -31,7 +47,13 @@ test('the bodies carry the tenant, and a submission carries a reply and its id',
   >()
 })
 
-test('both submit operations succeed with the same reply result', () => {
+test('the submit and query operations succeed with the same reply result', () => {
+  expectTypeOf<
+    ValueOf<Outcomes<'submit-form'>['succeeded']>
+  >().toEqualTypeOf<HumanInterventionReplyResult>()
+  expectTypeOf<
+    ValueOf<Outcomes<'query-submit-form'>['succeeded']>
+  >().toEqualTypeOf<HumanInterventionReplyResult>()
   expectTypeOf<
     ValueOf<Outcomes<'submit-reply'>['succeeded']>
   >().toEqualTypeOf<HumanInterventionReplyResult>()

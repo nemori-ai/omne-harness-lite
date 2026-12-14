@@ -95,6 +95,7 @@ describe('command catalog', () => {
       'list-cards',
       'read-card',
       'submit-reply',
+      'submit-form',
       'create-organization',
       'query-create-organization',
       'issue-member-invitation',

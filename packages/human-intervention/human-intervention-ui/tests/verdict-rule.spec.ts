@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HumanInterventionCardItem } from '@omne-harness/human-intervention-protocol'
 import { lengthOf, verdictOf } from '../src/model/verdict.ts'
-import { extensionItem, questionItem, releaseItem } from './fixtures/cards.ts'
+import { extensionItem, formItem, questionItem, releaseItem } from './fixtures/cards.ts'
 
 type Options = Extract<
   HumanInterventionCardItem['card']['question'],
@@ -44,6 +44,11 @@ describe('定夺规则：只看卡的数据', () => {
       [true, 'reject'],
       [false, 'approve'],
     ])
+  })
+
+  it('a form is never answered with buttons: its fields go out under 提交, however few and short its other ways out', () => {
+    expect(formItem().card.question.options).toHaveLength(1)
+    expect(ids([formItem()])).toBeNull()
   })
 
   it('a label over 8 字 or a description over 16 字 makes rows', () => {

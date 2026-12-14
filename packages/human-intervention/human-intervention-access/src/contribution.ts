@@ -8,6 +8,7 @@ import type {
   ListPool,
   OperationInspection,
   PoolItem,
+  SubmitForm,
   SubmitReply,
 } from '@omne-harness/human-intervention'
 import type {
@@ -39,6 +40,7 @@ type Name = keyof Operations & string
 type Answer<K extends Name> = AnswerOf<Operations[K]>
 type Body<K extends Name> = BodyOf<Operations[K]>
 type Submission = Body<'submit-reply'>
+type Addressed = Pick<Submission, 'card' | 'expectedRevision' | 'replyId'>
 
 const PROTOCOL = 'hitl/1'
 const ENTRY_COMPONENT = 'server-entry'
@@ -69,12 +71,10 @@ function isEntryPrincipal(principal: ActingForTenantPrincipal, tenant: TenantId)
   )
 }
 
-function readFailure(failure: HitlReadFailure) {
+function definite(failure: Exclude<HitlReadFailure, { kind: 'invalid-input' }>) {
   switch (failure.kind) {
     case 'denied':
       return DENIED
-    case 'invalid-input':
-      return INVALID
     case 'limited':
       return {
         outcome: 'limited',
@@ -84,6 +84,9 @@ function readFailure(failure: HitlReadFailure) {
       return UNAVAILABLE
   }
 }
+
+const readFailure = (failure: HitlReadFailure) =>
+  failure.kind === 'invalid-input' ? INVALID : definite(failure)
 
 function failure(refused: HitlReadFailure | HitlConflict) {
   return refused.kind === 'conflict' ? CONFLICT : readFailure(refused)
@@ -106,7 +109,10 @@ function viewOf(item: PoolItem): HumanInterventionCardItem {
   }
 }
 
-function replyAnswer(result: SubmitResult): Answer<'submit-reply'> {
+type Settled = Extract<SubmitResult, { kind: 'decided' | 'already-decided' | 'invalidated' }>
+type SettledAnswer = Extract<Answer<'submit-reply'>, { outcome: 'succeeded' }>
+
+function settledAnswer(result: Settled): SettledAnswer {
   switch (result.kind) {
     case 'decided':
       return {
@@ -117,17 +123,29 @@ function replyAnswer(result: SubmitResult): Answer<'submit-reply'> {
           revision: result.revision,
           delivery: result.delivery,
         },
-      } as Answer<'submit-reply'>
+      } as SettledAnswer
     case 'already-decided':
       return {
         outcome: 'succeeded',
         body: { kind: 'already-decided', decision: result.decision },
-      } as Answer<'submit-reply'>
+      } as SettledAnswer
     case 'invalidated':
       return { outcome: 'succeeded', body: { kind: 'invalidated', reason: result.reason } }
-    default:
-      return failure(result)
   }
+}
+
+const settled = (result: SubmitResult): result is Settled =>
+  result.kind === 'decided' || result.kind === 'already-decided' || result.kind === 'invalidated'
+
+const replyAnswer = (result: SubmitResult): Answer<'submit-reply'> =>
+  settled(result) ? settledAnswer(result) : failure(result)
+
+function formAnswer(result: CommandResult<'submitReply'>): Answer<'submit-form'> {
+  if (result.kind === 'unknown') return UNKNOWN
+  if (settled(result)) return settledAnswer(result)
+  if (result.kind === 'invalid-input')
+    return { outcome: 'invalid', body: { reason: result.reason } }
+  return result.kind === 'conflict' ? CONFLICT : definite(result)
 }
 
 function inspectionAnswer(found: OperationInspection): Answer<'query-submit-reply'> {
@@ -173,10 +191,10 @@ export function createHitlContribution(
     }
   }
 
-  function commandOf(
-    body: Submission,
+  function addressed(
+    body: Addressed,
     { principal, tenantText }: Pick<Admitted, 'principal' | 'tenantText'>,
-  ): SubmitReply {
+  ) {
     return {
       protocol: PROTOCOL,
       operation: {
@@ -186,8 +204,28 @@ export function createHitlContribution(
       },
       cardRef: body.card,
       expectedRevision: body.expectedRevision,
-      reply: body.reply,
-    } as unknown as SubmitReply
+    }
+  }
+  const commandOf = (body: Submission, admitted: Admitted) =>
+    ({ ...addressed(body, admitted), reply: body.reply }) as unknown as SubmitReply
+  // What the card keeps of a form has no secret value, so a submitted form is found again by it.
+  const keptFormOf = (body: Body<'query-submit-form'>, admitted: Admitted) => {
+    const { fields, secretFields, remember } = body
+    const reply = { kind: 'form', fields, secretFields, remember }
+    return { ...addressed(body, admitted), reply } as unknown as SubmitReply
+  }
+
+  async function found(admitted: Admitted, command: () => SubmitReply) {
+    const { principal, faces } = admitted
+    const inspected = await read(() => {
+      const binding = faces.bindSubmitReply(command())
+      return faces.queries.getOperation(principal, {
+        protocol: PROTOCOL,
+        operationRef: binding.operationRef,
+        inputDigest: binding.inputDigest,
+      } as unknown as GetOperation)
+    })
+    return 'outcome' in inspected ? inspected : inspectionAnswer(inspected)
   }
 
   return {
@@ -241,17 +279,27 @@ export function createHitlContribution(
       },
       async 'query-submit-reply'(call, body) {
         const admitted = await admit(call.principal, body.tenant)
+        return 'outcome' in admitted ? admitted : found(admitted, () => commandOf(body, admitted))
+      },
+      async 'submit-form'(call, body) {
+        const admitted = await admit(call.principal, body.tenant)
         if ('outcome' in admitted) return admitted
-        const { principal, faces } = admitted
-        const found = await read(() => {
-          const binding = faces.bindSubmitReply(commandOf(body, admitted))
-          return faces.queries.getOperation(principal, {
-            protocol: PROTOCOL,
-            operationRef: binding.operationRef,
-            inputDigest: binding.inputDigest,
-          } as unknown as GetOperation)
-        })
-        return 'outcome' in found ? found : inspectionAnswer(found)
+        const { fields, secretFields, remember } = body
+        const command = { ...addressed(body, admitted), fields, secretFields, remember }
+        try {
+          return formAnswer(
+            await admitted.faces.forms.submitForm(
+              admitted.principal,
+              command as unknown as SubmitForm,
+            ),
+          )
+        } catch {
+          return UNKNOWN
+        }
+      },
+      async 'query-submit-form'(call, body) {
+        const admitted = await admit(call.principal, body.tenant)
+        return 'outcome' in admitted ? admitted : found(admitted, () => keptFormOf(body, admitted))
       },
     },
     observations: {
