@@ -15,6 +15,7 @@ anchor: integration/mainline@082018d15b
 | --- | --- |
 | 知道这一轮怎样算对、怎样量 | [problem.md](problem.md) |
 | 知道一条标签怎样定 | [rubric.md](rubric.md)：能力清单 K 与标注细则 R |
+| 知道能调什么、在优化什么系统、借了哪些理论 | [knobs.md](knobs.md) |
 | 看已经量过什么 | [rounds/README.md](rounds/README.md) |
 | 找外部做法与数据来源 | [sources.md](sources.md) |
 | 改或写一篇方法论文 | 还没有 |
@@ -42,10 +43,12 @@ anchor: integration/mainline@082018d15b
 | --- | --- |
 | [problem.md](problem.md) | 问题定义 |
 | [rubric.md](rubric.md) | 能力清单 K 与标注细则 R |
+| [knobs.md](knobs.md) | 可调件清单、系统的本质与理论对照 |
+| `bench/` | 量具与数据流水线（在建） |
 | [sources.md](sources.md) | 来源登记 |
 | [rounds/](rounds/README.md) | 台账 |
 
-`bench/`、`prereg/`、`papers/`、`report/`、`data-pin.json` 还没有。
+`prereg/`、`papers/`、`report/`、`data-pin.json` 还没有。
 
 ## 还没做的
 
