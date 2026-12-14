@@ -23,7 +23,7 @@ const SIGNATURE_REFUSAL = JSON.stringify({
   },
 })
 
-it('C16: a refusal names the reasoning state it does not accept; the resend leaves out that one, and the call completes', async () => {
+it('a refusal names the reasoning state it does not accept; the resend leaves out that one, and the call completes (C3, C4)', async () => {
   const first = firstRoundRequest(RECORD_CASES['anthropic-reasoning'])
   const vault = realpathSync(mkdtempSync(join(tmpdir(), 'model-host-local-resend-')))
   const certificate = createCertificate()
@@ -98,7 +98,7 @@ it('C16: a refusal names the reasoning state it does not accept; the resend leav
 const DROPPED =
   '"input_transformations":[{"type":"thinking_dropped","path":"messages.1.content.0","reason":"prefix_binding_mismatch"}],'
 
-it('C5: a reasoning state the upstream reports it dropped is one the call records as not accepted', async () => {
+it('a reasoning state the upstream reports it dropped is one the call records as not accepted (C5)', async () => {
   const first = firstRoundRequest(RECORD_CASES['anthropic-reasoning'])
   const vault = realpathSync(mkdtempSync(join(tmpdir(), 'model-host-local-dropped-')))
   const certificate = createCertificate()
