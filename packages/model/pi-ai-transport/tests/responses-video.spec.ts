@@ -9,7 +9,7 @@ import {
   type ModelFault,
   type VideoReading,
 } from '@omne-harness/model-contract'
-import type { TransportFact } from '@omne-harness/model-contract/provider'
+import { judgeModelMessage, type TransportFact } from '@omne-harness/model-contract/provider'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type { PiChatBinding, PiProtocolFrame } from '../src/index.ts'
@@ -526,8 +526,13 @@ describe('encode: a reply that carries its video call back', () => {
 })
 
 describe('encode: whether a call of the reader goes natively', () => {
-  const described = message('a1', 'assistant', [call('c1', 'call-1', METADATA)])
-  const plainly = [message('u1', 'user', [textBlock('t1', 'how long is it?')])]
+  const judged = (each: unknown) => {
+    const done = judgeModelMessage(each)
+    if (!('ok' in done)) throw new Error(`the fixture is no model message: ${JSON.stringify(done)}`)
+    return done.ok
+  }
+  const described = judged(message('a1', 'assistant', [call('c1', 'call-1', METADATA)]))
+  const plainly = [judged(message('u1', 'user', [textBlock('t1', 'how long is it?')]))]
   const second = (messages: readonly unknown[], reader?: MediaReaderBinding | null) =>
     input(encodeWith(messages, reader === undefined ? {} : { reader }))[1]
 
@@ -536,14 +541,16 @@ describe('encode: whether a call of the reader goes natively', () => {
       second([
         ...plainly,
         described,
-        message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h', WORDS)]),
+        judged(message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h', WORDS)])),
       ]),
     ).toMatchObject({ type: 'function_call' })
     expect(
       second([
         ...plainly,
         described,
-        message('r2', 'tool', [resultBlock('x2', 'call-1'), textBlock('h', METADATA_HEADER)]),
+        judged(
+          message('r2', 'tool', [resultBlock('x2', 'call-1'), textBlock('h', METADATA_HEADER)]),
+        ),
       ]),
     ).toMatchObject({ type: 'video_metadata_call' })
   })
@@ -552,7 +559,7 @@ describe('encode: whether a call of the reader goes natively', () => {
     const messages = [
       ...plainly,
       described,
-      message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h', METADATA_HEADER)]),
+      judged(message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h', METADATA_HEADER)])),
     ]
     expect(second(messages, null)).toMatchObject({ type: 'function_call' })
     expect(second(messages)).toMatchObject({ type: 'video_metadata_call' })
