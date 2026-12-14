@@ -72,11 +72,7 @@ export function describeBoundTools(tools: readonly ToolAdoption[]): string {
   if (resident.length === 0) return ''
   const lines = resident.map(tool => {
     const def = tool.availability.definition
-    const cmds =
-      'commands' in def && Array.isArray(def.commands) && def.commands.length > 0
-        ? ` (${def.commands.map(cmd => cmd.name).join(', ')})`
-        : ''
-    return `- ${def.name}${cmds}: ${firstSentenceOf(def.description)}`
+    return `- ${def.name}: ${firstSentenceOf(def.description)}`
   })
   return `Backend worker tools bound on this session:\n${lines.join('\n')}`
 }

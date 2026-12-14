@@ -165,10 +165,8 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
       }),
     )
     expect(both.instructions).toContain('Backend worker tools bound on this session:')
-    expect(both.instructions).toContain(`- Files (`)
-    expect(both.instructions).toContain(FILES.description.split('\n')[0]!)
-    expect(both.instructions).toContain(`- Shell (`)
-    expect(both.instructions).toContain(SHELL.description.split('\n')[0]!)
+    expect(both.instructions).toContain(`- Files: ${FILES.description.split('\n')[0]}`)
+    expect(both.instructions).toContain(`- Shell: ${SHELL.description.split('\n')[0]}`)
 
     const filesOnly = readyOf(
       await w.requests.prepareOpening({
@@ -176,8 +174,8 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
         conditions: { ...base.conditions, bindings: [binding('Files')] },
       }),
     )
-    expect(filesOnly.instructions).toContain('- Files (')
-    expect(filesOnly.instructions).not.toContain('- Shell (')
+    expect(filesOnly.instructions).toContain('- Files:')
+    expect(filesOnly.instructions).not.toContain('- Shell:')
   })
 
   it('keeps role, trust, safety and custom sections on a live opening while omitting worker-only mechanics sections', async () => {

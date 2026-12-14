@@ -131,11 +131,18 @@ async function main() {
     let promptStats = null
     if (values.product && ARMS[values.arm]) {
       const product = await loadProduct(values.product, values.plugin ?? null)
-      const codingStart = await startFor(product, ARMS[values.arm], { definition: 'coding', k: 'coding' })
-      const screenStart = product.plugin ? await startFor(product, ARMS[values.arm], { definition: 'coding', k: 'screen' }) : codingStart
+      const arm = ARMS[values.arm]
+      const codingStart = await startFor(product, arm, { definition: 'coding', k: 'coding' })
+      const screenStart = product.plugin ? await startFor(product, arm, { definition: 'coding', k: 'screen' }) : codingStart
       const codingInstr = codingStart.message.session.instructions
       const screenInstr = screenStart.message.session.instructions
-      const defLen = product.definition('coding').length
+      const defLen = (
+        arm.compactSystem
+          ? product.definitionSummary('coding')
+          : arm.openingSections
+            ? product.openingDefinition('coding')
+            : product.definition('coding')
+      ).length
       promptStats = {
         codingInstructionsChars: codingInstr.length,
         screenInstructionsChars: screenInstr.length,

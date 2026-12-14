@@ -15,6 +15,7 @@ export const ARMS = Object.freeze({
   r02: { name: 'r02', disclosure: 'plugin', boundTools: true, writes: 'transport-gate' },
   r03: { name: 'r03', disclosure: 'plugin', boundTools: true, writes: 'transport-gate' },
   r04: { name: 'r04', disclosure: 'plugin', boundTools: true, openingSections: true, writes: 'transport-gate' },
+  r05: { name: 'r05', disclosure: 'plugin', boundTools: true, openingSections: true, writes: 'transport-gate' },
 })
 
 /** The history a fresh coding session's call opens on. Replace with a captured product opening when one is taken. */
