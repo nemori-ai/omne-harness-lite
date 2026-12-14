@@ -13,9 +13,9 @@ import { judgeMediaType, type Modality } from '@omne-harness/modality'
 import type { RepresentationChoice, RepresentationOption } from './values.js'
 import type { RepresentationPolicyPort } from './ports.js'
 import { blockIdentity, textBlock, nonEmpty } from './internal.js'
+import { needOf, needOfBlock, takes, WORDS, type Need } from './native.js'
 import { isFrozenMessage } from './frozen-messages.js'
 
-/** What a model takes as it is: the input modalities of its profile and the file types it lists. */
 export type NativeCapability = Pick<M.ModelProfileDefinition<'llm'>, 'input' | 'fileTypes'>
 export type RepresentationResult =
   | Readonly<{
@@ -27,7 +27,6 @@ export type RepresentationResult =
     }>
   | Readonly<{ kind: 'unavailable'; reason: 'modality'; block: BlockId; message: MessageId }>
 
-type Need = Readonly<{ modality: Modality }> | Readonly<{ fileType: string }>
 export type BlockPosition = Readonly<{ message: MessageId; block: BlockId; needs: Need }>
 export type NativeRequirement = Readonly<{
   modalities: readonly Modality[]
@@ -35,27 +34,9 @@ export type NativeRequirement = Readonly<{
   blocks: readonly BlockPosition[]
 }>
 
-const WORDS: Need = { modality: 'text' }
-
 function modalityOf(mediaType: string): Modality | null {
   const judged = judgeMediaType(mediaType)
   return 'rejected' in judged ? null : judged.ok.modality
-}
-function needOf(mediaType: string): Need {
-  const judged = judgeMediaType(mediaType)
-  if ('rejected' in judged) return { fileType: mediaType }
-  const { modality } = judged.ok
-  if (modality === null) return { fileType: judged.ok.mediaType }
-  return { modality: modality === 'video' ? 'image' : modality }
-}
-function needOfBlock(block: ContentBlock): Need {
-  if (block.kind === 'text' || block.kind === 'thinking') return WORDS
-  return needOf('ref' in block ? block.ref.mediaType : block.mediaType)
-}
-function takes(capability: NativeCapability, need: Need): boolean {
-  if ('fileType' in need) return capability.fileTypes?.includes(need.fileType) ?? false
-  const input: readonly Modality[] = capability.input
-  return input.includes(need.modality)
 }
 
 export function modalityOfBlock(block: ContentBlock): Modality | null {
@@ -231,6 +212,33 @@ function noted(message: Message, block: Referring, slice: SliceOrigin): ChosenPa
   }
 }
 
+const MEDIA_WORDS: Readonly<Partial<Record<Modality, string>>> = {
+  image: 'images',
+  voice: 'sound',
+  video: 'images',
+}
+function mediaNoted(message: Message, block: Referring): ChosenPart {
+  const modality = modalityOf(block.ref.mediaType)
+  const takes =
+    (modality === null ? undefined : MEDIA_WORDS[modality]) ?? `${block.ref.mediaType} files`
+  const text = `[The ${nounOf(block)} ${written(block.ref)} that came back here is left out: this model does not take ${takes}; a model that does sees it.]`
+  return {
+    kind: 'selected',
+    parts: [
+      textBlock(text, { message: message.id, block: block.id, representation: 'media-note' }),
+    ],
+    needs: [WORDS],
+    deferred: [],
+    choice: {
+      message: message.id,
+      block: block.id,
+      choice: 'media-note',
+      source: null,
+      mediaType: block.ref.mediaType,
+    },
+  }
+}
+
 function choosePart(
   message: Message,
   part: MessagePart,
@@ -241,19 +249,27 @@ function choosePart(
   if ('rejected' in parsed)
     return { kind: 'selected', parts: [part], choice: null, needs: [], deferred: [] }
   const block = parsed.ok
-  const cut = 'ref' in block && block.slice !== undefined ? { block, slice: block.slice } : null
-  if (cut !== null && seen) return noted(message, cut.block, cut.slice)
+  if ('ref' in block && block.slice !== undefined && seen) return noted(message, block, block.slice)
   const candidates = block.visibility.toModel ? candidatesOf(message, block, input.capability) : []
   const option = input.policy.choose({ block, available: candidates.map(each => each.option) })
   const taken = candidates.find(each => each.option === option)
-  if (taken === undefined && cut !== null) return noted(message, cut.block, cut.slice)
-  if (taken === undefined)
+  return taken === undefined ? untaken(message, block) : selected(message, block, taken)
+}
+
+/** A block with no row this model takes: a slice or what a tool gave becomes a note; what a person sent stops the request (it carries no slice: intake drops one a caller claims). */
+function untaken(message: Message, block: ContentBlock): ChosenPart | Unavailable {
+  if (!('ref' in block) || fromPerson(message))
     return { kind: 'unavailable', reason: 'modality', message: message.id, block: block.id }
-  const snapshot = 'ref' in block ? block.snapshot : undefined
+  return block.slice === undefined ? mediaNoted(message, block) : noted(message, block, block.slice)
+}
+
+function selected(message: Message, block: ContentBlock, taken: Candidate): ChosenPart {
+  const referring = 'ref' in block
+  const snapshot = referring ? block.snapshot : undefined
   const converted = taken.option !== 'original' && snapshot !== undefined
   return {
     kind: 'selected',
-    parts: 'ref' in block ? [...taken.parts, referenceLine(block)] : taken.parts,
+    parts: referring ? [...taken.parts, referenceLine(block)] : taken.parts,
     needs: taken.needs,
     deferred: taken.deferred,
     choice: {
@@ -261,8 +277,7 @@ function choosePart(
       block: block.id,
       choice: taken.option,
       source: converted ? { definition: snapshot.definition, engine: snapshot.engine } : null,
-      mediaType:
-        'ref' in block ? block.ref.mediaType : 'mediaType' in block ? block.mediaType : null,
+      mediaType: referring ? block.ref.mediaType : 'mediaType' in block ? block.mediaType : null,
     },
   }
 }
@@ -368,18 +383,19 @@ export function chooseRepresentations(input: RepresentationInput): Representatio
   }
 }
 
+const fromPerson = (message: Message): boolean => message.role === 'user'
+
 function standsAlone(block: ContentBlock): boolean {
   if (block.kind === 'text' || block.kind === 'thinking' || !block.visibility.toModel) return false
   if (!('ref' in block)) return true
-  if (block.slice !== undefined) return false
   const { others, inline, kept } = fallbacksOf(block)
   return others.length === 0 && inline === null && kept === null
 }
 
-/** What a history asks of a model natively: its blocks that have no other representation and no words. */
+/** What a history asks of a model natively: the blocks a person sent that have no other representation and no words; what a tool returned is noted when unread, never required. */
 export function nativeRequirement(messages: readonly Message[]): NativeRequirement {
   const blocks: BlockPosition[] = []
-  for (const message of messages)
+  for (const message of messages.filter(fromPerson))
     for (const part of message.blocks) {
       const parsed = judgeContentBlock(part)
       if ('ok' in parsed && standsAlone(parsed.ok))

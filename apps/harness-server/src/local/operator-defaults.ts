@@ -440,9 +440,10 @@ export const LOCAL_PROGRAM_LIMITS = Object.freeze({
   sourceBytes: 65_536,
 })
 
-function toolRecords(combinationVersion: string) {
+function toolRecords(combinationVersion: string, decoder: VideoDecoder | null) {
   return {
     combinationVersion,
+    ...(decoder === null ? {} : { video: decoder }),
     configuration: {
       authorBufferBytes: 65_536,
       authorBufferItems: 256,
@@ -601,6 +602,8 @@ export type LocalOperatorInput = Readonly<{
   video?: Readonly<{ ffmpeg: string; ffprobe: string }> | null
 }>
 
+type VideoDecoder = Readonly<{ ffmpeg: string; ffprobe: string; budget: typeof VIDEO_BUDGET }>
+
 const VIDEO_BUDGET = {
   maxConcurrent: 2,
   maxVideoBytes: 268_435_456,
@@ -652,7 +655,6 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Agents: { resultMaxBytes: 1_048_576 },
   DynamicWorkflow: { resultMaxBytes: 1_048_576 },
   Models: { resultMaxBytes: 131_072 },
-  Video: { resultMaxBytes: 131_072 },
   Goal: { resultMaxBytes: 1_048_576 },
   SwitchWorkspace: { resultMaxBytes: 65_536 },
   Loops: { resultMaxBytes: 65_536 },
@@ -667,6 +669,10 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
   const combinationVersion = combinationVersionOf(rows)
   const { locations, settings, platform } = input
   const path = pathsOf(platform)
+  const decoder =
+    input.video === undefined || input.video === null
+      ? null
+      : { ...input.video, budget: VIDEO_BUDGET }
   const local: ReadonlyArray<readonly [string, Readonly<Record<string, unknown>>]> = [
     ['telemetry', { budgets: TELEMETRY_BUDGETS }],
     ['storage', storage(locations.storageRoot, input.shutdownDeadlineMs, settings.storage)],
@@ -706,7 +712,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
         },
       },
     ],
-    ['tool-records', toolRecords(combinationVersion)],
+    ['tool-records', toolRecords(combinationVersion, decoder)],
     [
       'tool-body-sweep',
       {
@@ -733,9 +739,6 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
           fetch: { maxRedirects: 5, timeoutMs: 30_000, maxBodyBytes: 5 * 1024 * 1024 },
         },
         sources: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, listTimeoutMs: 5000 },
-        ...(input.video === undefined || input.video === null
-          ? {}
-          : { video: { ...input.video, budget: VIDEO_BUDGET } }),
       },
     ],
     ...(rows.has('tenant-assets')
@@ -746,6 +749,12 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       : []),
     ...(rows.has('media-storage-local')
       ? ([['media-storage-local', { root: locations.mediaRoot }]] as const)
+      : []),
+    ...(rows.has('media-converters') && decoder !== null
+      ? ([['media-converters', { decoder: true }]] as const)
+      : []),
+    ...(rows.has('media-engine-transcribe') && decoder !== null
+      ? ([['media-engine-transcribe', { video: decoder }]] as const)
       : []),
     ...(rows.has('skills') ? ([['skills', { ranking: SEARCH_RANKING }]] as const) : []),
     ...(rows.has('notification')

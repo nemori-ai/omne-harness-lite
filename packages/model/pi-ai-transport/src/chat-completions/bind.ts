@@ -6,6 +6,7 @@ import type {
   LlmModelRequest,
   ReasoningEffortMapping,
   Supplier,
+  MediaReaderBinding,
 } from '@omne-harness/model-contract'
 import { recordAdoption } from '../family-table.ts'
 import { isPositiveInteger } from '../limits.ts'
@@ -40,7 +41,7 @@ export type ChatCompletionsBindingInput = Readonly<{
   /** The byte limit of one voice of this profile; absent, voices have none. */
   voiceBytes?: number
   /** The tool that reads a video; absent, a request with a video is unsupported. */
-  videoReader?: string
+  reader?: MediaReaderBinding
   release(): Promise<void>
 }>
 
@@ -176,7 +177,7 @@ export function bindChatCompletions(input: ChatCompletionsBindingInput): PiChatB
     meter,
     supplier,
     adapter: adoption,
-    videoReader: input.videoReader ?? null,
+    reader: input.reader ?? null,
   }
   let released: Promise<void> | undefined
   return Object.freeze({

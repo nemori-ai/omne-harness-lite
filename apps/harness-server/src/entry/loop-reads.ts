@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { createLoopMedia } from '@omne-harness/media-adapters'
+import { createLoopMedia, createResultRepresentations } from '@omne-harness/media-adapters'
 import { mediaKey } from '@omne-harness/media-cordis-contract/cordis'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
@@ -40,3 +40,7 @@ export function releaseLoopContextReadsOf(ctx: Context) {
 /** What a `media` node of a loop reads with: the media of this tree, taken at each call. */
 export const releaseLoopMediaOf = (ctx: Context) =>
   createLoopMedia<unknown>(() => ctx.get(mediaKey))
+
+/** What a tool result's media is made into before Agent adopts it: the media of this tree, taken at each call. */
+export const releaseResultRepresentationsOf = (ctx: Context) =>
+  createResultRepresentations<unknown>(() => ctx.get(mediaKey))

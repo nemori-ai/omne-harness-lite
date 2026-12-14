@@ -23,7 +23,7 @@ export function createGlmFamily(config: GlmFamilyConfig): PiFamily<PiChatBinding
     title: 'GLM',
     records: GLM_RECORDS,
     config,
-    bind(record, { supplier, tokenizer, release, videoReader }) {
+    bind(record, { supplier, tokenizer, release, reader }) {
       const imageBytes = optionalImageBytes(record)
       const binding = bindChatCompletions({
         record,
@@ -35,7 +35,7 @@ export function createGlmFamily(config: GlmFamilyConfig): PiFamily<PiChatBinding
         ...imageBytes,
         ...requestLimitsOf(record),
         release,
-        ...(videoReader === undefined ? {} : { videoReader }),
+        ...(reader === undefined ? {} : { reader }),
       })
       return withToolChoiceRule(binding, record.rules.check)
     },

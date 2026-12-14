@@ -5,6 +5,7 @@ import {
   type PointCodec,
   type RenderPoint,
 } from '@omne-harness/shell-contract'
+import type { BlockRead } from './model/block-reads.ts'
 
 export type SessionSubject = Readonly<{ session: string }>
 
@@ -86,7 +87,7 @@ export type SessionBlockSubject = Readonly<{
   block: string
   content: unknown
   /** Which representation the model read of this block in its latest request, when known. */
-  read?: 'original' | 'fitted' | 'derived' | 'transcript'
+  read?: BlockRead
   preview?: true
   delivered?: true
   openPreview?: () => void

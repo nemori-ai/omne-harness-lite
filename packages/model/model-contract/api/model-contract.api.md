@@ -114,6 +114,7 @@
 - `Measurement` · `profile.d.ts`
 - `MediaFrame` · `live-call.d.ts`
 - `MediaMeasurementFact` · `profile.d.ts`
+- `MediaReaderBinding` · `video-read.d.ts`
 - `MediaWrite` · `live-call.d.ts`
 - `MessagesWitness` · `messages-witness.d.ts`
 - `MeterRepresentation` · `profile.d.ts`
@@ -238,10 +239,13 @@
 - `ToolSuggestion` · `result.d.ts`
 - `TransportFailure` · `provider-protocol.d.ts`
 - `UpstreamLimit` · `profile.d.ts`
+- `VideoFragment` · `video-read.d.ts`
+- `VideoFragmentRequest` · `video-read.d.ts`
 - `VideoFrameOptions` · `video-read.d.ts`
 - `VideoMetadataAnswer` · `video-read.d.ts`
-- `VideoReadCall` · `video-read.d.ts`
+- `VideoModality` · `video-read.d.ts`
 - `VideoReadResult` · `video-read.d.ts`
+- `VideoReading` · `video-read.d.ts`
 - `VisibleBlock` · `call-surface.d.ts`
 - `WIRE_LAYERS` · `cache-account.d.ts`
 - `WireLayer` · `cache-account.d.ts`
@@ -270,6 +274,7 @@
 - `decodeProviderName` · `provider-name.d.ts`
 - `decodeResultVersion` · `identity-values.d.ts`
 - `decodeRevision` · `identity-values.d.ts`
+- `defaultFrames` · `video-read.d.ts`
 - `deriveGuardControlOperation` · `guard-control.d.ts`
 - `diffModelStream` · `model-stream-values.d.ts`
 - `dispatchSend` · `dispatch-facts.d.ts`
@@ -306,13 +311,14 @@
 - `projectModelOutputV1` · `model-output-v1.d.ts`
 - `readOutputSchema` · `output-schema.d.ts`
 - `readProfileResolution` · `profile-codec.d.ts`
-- `readVideoReadArguments` · `video-read.d.ts`
 - `readVideoReadBlocks` · `video-read.d.ts`
 - `replaySourceCall` · `replay-values.d.ts`
 - `resolveModelInvocationRef` · `reference.d.ts`
 - `supportedReasoningEfforts` · `profile.d.ts`
-- `videoReadArguments` · `video-read.d.ts`
+- `videoFragmentOf` · `video-read.d.ts`
 - `videoReadHeader` · `video-read.d.ts`
+- `videoReadingArguments` · `video-read.d.ts`
+- `videoReadingOf` · `video-read.d.ts`
 
 ## 入口 `./conformance` · `conformance/index.d.ts`
 
@@ -1840,7 +1846,7 @@ export type * from './result.ts';
 export { faultIsTransient } from './result.ts';
 export { faultProblem } from './fault-shape.ts';
 export { profileProblems } from './profile-problems.ts';
-export { readVideoReadArguments, readVideoReadBlocks, videoReadArguments, videoReadHeader, type VideoFrameOptions, type VideoMetadataAnswer, type VideoReadCall, type VideoReadResult, } from './video-read.ts';
+export { defaultFrames, videoFragmentOf, videoReadingArguments, videoReadingOf, type MediaReaderBinding, type VideoFragment, type VideoFragmentRequest, type VideoModality, type VideoReading, readVideoReadBlocks, videoReadHeader, type VideoFrameOptions, type VideoMetadataAnswer, type VideoReadResult, } from './video-read.ts';
 export { accountUndelivered, askedDispatches, costLookupOf, type CostLookupState, } from './cost-lookup.ts';
 export { dispatchSend } from './dispatch-facts.ts';
 export type * from './result-delivery-values.ts';
@@ -5169,17 +5175,6 @@ export type VideoFrameOptions = Readonly<{
         height: number;
     }> | null;
 }>;
-export type VideoReadCall = Readonly<{
-    command: 'metadata';
-    video: ContentReference;
-}> | Readonly<{
-    command: 'read';
-    video: ContentReference;
-    startSeconds: number;
-    endSeconds: number;
-    modalities: readonly ('frames' | 'audio')[];
-    frames: VideoFrameOptions | null;
-}>;
 export type VideoMetadataAnswer = Readonly<{
     durationSeconds: number;
     width: number;
@@ -5204,10 +5199,49 @@ export type VideoReadResult = Readonly<{
     kind: 'unread';
     text: string;
 }>;
-export declare function videoReadArguments(call: VideoReadCall): JsonValue;
-export declare function readVideoReadArguments(value: JsonValue): VideoReadCall | null;
 export declare function videoReadHeader(result: Exclude<VideoReadResult, {
     kind: 'unread';
 }>): string;
 export declare function readVideoReadBlocks(blocks: readonly ContentBlock[]): VideoReadResult;
+export type MediaReaderBinding = Readonly<{
+    tool: string;
+    command: string;
+}>;
+export type VideoModality = 'frames' | 'audio';
+export type VideoFragment = Readonly<{
+    startSeconds: number;
+    endSeconds: number;
+    modalities: readonly VideoModality[];
+    frames: VideoFrameOptions | null;
+}>;
+export type VideoFragmentRequest = Readonly<{
+    startSeconds: number;
+    endSeconds: number;
+    modalities?: readonly string[] | undefined;
+    frames?: Readonly<{
+        fps: number;
+        size?: Readonly<{
+            width: number;
+            height: number;
+        }> | null | undefined;
+        crop?: Readonly<{
+            x: number;
+            y: number;
+            width: number;
+            height: number;
+        }> | null | undefined;
+    }> | null | undefined;
+}>;
+export type VideoReading = Readonly<{
+    kind: 'describe';
+    ref: ContentReference;
+}> | Readonly<{
+    kind: 'read';
+    ref: ContentReference;
+    fragment: VideoFragment;
+}>;
+export declare function defaultFrames(startSeconds: number, endSeconds: number): VideoFrameOptions;
+export declare function videoFragmentOf(request: VideoFragmentRequest): VideoFragment | null;
+export declare function videoReadingArguments(binding: MediaReaderBinding, reading: VideoReading): JsonValue;
+export declare function videoReadingOf(binding: MediaReaderBinding, value: JsonValue): VideoReading | null;
 ```

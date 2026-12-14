@@ -1583,17 +1583,7 @@
           "title": "视频读取：调用的参数与结果在消息里的布局",
           "names": [
             {
-              "name": "readVideoReadArguments",
-              "kind": "value",
-              "pending": false
-            },
-            {
               "name": "readVideoReadBlocks",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "videoReadArguments",
               "kind": "value",
               "pending": false
             },
@@ -1613,12 +1603,52 @@
               "pending": false
             },
             {
-              "name": "VideoReadCall",
+              "name": "VideoReadResult",
               "kind": "type",
               "pending": false
             },
             {
-              "name": "VideoReadResult",
+              "name": "defaultFrames",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "videoFragmentOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "videoReadingArguments",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "videoReadingOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "MediaReaderBinding",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "VideoFragment",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "VideoFragmentRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "VideoModality",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "VideoReading",
               "kind": "type",
               "pending": false
             }

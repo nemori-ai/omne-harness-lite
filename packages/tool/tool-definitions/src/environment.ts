@@ -10,7 +10,7 @@ import type {
   TerminalFacility,
   TerminalRetention,
 } from '@omne-harness/execution-environment-contract'
-import type { ToolMediaSink } from '@omne-harness/tool-contract/provider'
+import type { ToolMediaReader, ToolMediaSink } from '@omne-harness/tool-contract/provider'
 
 type BoundRequest<T> = Omit<T, keyof FacilityRequest<unknown> | 'named'>
 type BoundMethod<T> = T extends (request: infer R) => infer Answer
@@ -37,6 +37,7 @@ export type FilesAuthorEnvironment = Readonly<{
   directory?: string
   /** Where a command hands over a product for the model to perceive. */
   media: ToolMediaSink
+  reader?: ToolMediaReader
   /** The files this call may read and write, pinned with its directory; names a refusal outside it. */
   scope?: FilesScope
   files: FileOperations & {

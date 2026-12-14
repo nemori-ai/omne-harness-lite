@@ -42,7 +42,7 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
   'execution/screen/src/platforms.ts':
     'gated: the screen facility is used by a tool call after its start authority answered started',
   'execution/video/src/index.ts':
-    'gated: ffprobe and ffmpeg run for the Video tool after its start authority answered started; they read a private copy of the bytes and reach no network',
+    'gated for Files: ffprobe and ffmpeg run for Files open after its start authority answered started, and for video.transcribe inside the conversion of a medium the byte store already holds; either way they read a private copy of the bytes and reach no network',
   'mcp/mcp-host-local/src/':
     'gated for tool calls by the start authority; discovery and token traffic carry what the vault holds, and the vault is written before the facts',
   'storage/sqlite-provider/src/service.ts':

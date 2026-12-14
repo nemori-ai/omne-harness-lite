@@ -8,7 +8,7 @@
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": "{\"command\":\"metadata\",\"params\":{\"video\":{\"storage\":\"tests\",\"key\":\"four-colours\",\"mediaType\":\"video/mp4\",\"bytes\":\"20480\",\"digest\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}}}"
+    "delta": "{\"command\":\"open\",\"params\":{\"ref\":{\"storage\":\"tests\",\"key\":\"four-colours\",\"mediaType\":\"video/mp4\",\"bytes\":\"20480\",\"digest\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"},\"start_seconds\":0.0,\"end_seconds\":0.1,\"modalities\":[\"frames\"],\"frames\":{\"fps\":1.0,\"size\":{\"height\":90,\"width\":160}}}}"
   },
   {
     "kind": "block-seal",
@@ -20,8 +20,8 @@
         "toHuman": true,
         "toModel": true
       },
-      "callId": "call_769a0e4213c54dd4887abafb3065585d",
-      "name": "Video",
+      "callId": "call_8746651a0be84efaa2d15922d8a80d74",
+      "name": "Files",
       "arguments": {
         "kind": "object",
         "entries": [
@@ -29,7 +29,7 @@
             "key": "command",
             "value": {
               "kind": "string",
-              "value": "metadata"
+              "value": "open"
             }
           },
           {
@@ -38,7 +38,7 @@
               "kind": "object",
               "entries": [
                 {
-                  "key": "video",
+                  "key": "ref",
                   "value": {
                     "kind": "object",
                     "entries": [
@@ -79,6 +79,69 @@
                       }
                     ]
                   }
+                },
+                {
+                  "key": "start_seconds",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "0.0"
+                  }
+                },
+                {
+                  "key": "end_seconds",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "0.1"
+                  }
+                },
+                {
+                  "key": "modalities",
+                  "value": {
+                    "kind": "array",
+                    "items": [
+                      {
+                        "kind": "string",
+                        "value": "frames"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "key": "frames",
+                  "value": {
+                    "kind": "object",
+                    "entries": [
+                      {
+                        "key": "fps",
+                        "value": {
+                          "kind": "number",
+                          "lexeme": "1.0"
+                        }
+                      },
+                      {
+                        "key": "size",
+                        "value": {
+                          "kind": "object",
+                          "entries": [
+                            {
+                              "key": "height",
+                              "value": {
+                                "kind": "number",
+                                "lexeme": "90"
+                              }
+                            },
+                            {
+                              "key": "width",
+                              "value": {
+                                "kind": "number",
+                                "lexeme": "160"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
                 }
               ]
             }
@@ -95,13 +158,13 @@
         {
           "name": "input",
           "state": "known",
-          "lexeme": "614",
+          "lexeme": "626",
           "unit": "token"
         },
         {
           "name": "output",
           "state": "known",
-          "lexeme": "39",
+          "lexeme": "68",
           "unit": "token"
         },
         {

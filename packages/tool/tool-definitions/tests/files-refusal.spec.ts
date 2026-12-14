@@ -68,11 +68,11 @@ describe('a refusal of the fence, said by the files this call may reach', () => 
 
   it('names the path of an open outside the scope: opening a picture reads it', async () => {
     const both = fenced({ read: '/work', write: '/work' })
-    const opened = (await runRaw(author, 'open', { path: '/etc/passwd' }, both)) as Readonly<{
+    const opened = (await runRaw(author, 'open', { path: '/etc/shot.png' }, both)) as Readonly<{
       content: readonly Readonly<{ kind: string; text?: string }>[]
     }>
     expect(opened.content.map(block => block.text).join('')).toContain(
-      `rejected request="host" reason=outsideScope path="/etc/passwd" effect=read ${SETTING} reading there`,
+      `rejected request="host" reason=outsideScope path="/etc/shot.png" effect=read ${SETTING} reading there`,
     )
   })
 

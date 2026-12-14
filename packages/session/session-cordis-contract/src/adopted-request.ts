@@ -16,11 +16,12 @@ export type SessionAdoptedRequestRead =
   | Readonly<{ kind: 'denied' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** The form the request adopted for a model call took for one block of one of its messages. */
+/** The form the request adopted for a model call took for one block of one of its messages: the medium, another
+ * form of it, its words, or a note in its place. */
 export type SessionRequestChoice = Readonly<{
   message: string
   block: string
-  choice: 'original' | 'derived' | 'transcript'
+  choice: 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note'
   mediaType: string | null
 }>
 

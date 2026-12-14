@@ -663,6 +663,27 @@ describe('消息里一块非文字内容', () => {
     ).toBe(true)
   })
 
+  it('块上写着模型读到的是一行说明：媒体与读出的片段都一样', async () => {
+    const media = fakeMedia(4)
+    stored(media)
+    const { shell } = await mounted(media)
+    const told = (read: string, id: string) =>
+      block.draw(
+        shell,
+        kindOf(picture),
+        { session: 'ses_a', message: 'msg_1', block: id, content: picture, read },
+        () => null,
+      )
+    render(
+      <>
+        {told('media-note', 'b1')}
+        {told('slice-note', 'b2')}
+      </>,
+    )
+    await settle()
+    expect(screen.getAllByText('模型读的是一行说明')).toHaveLength(2)
+  })
+
   it('转不出且有原因的文件，模型读到的是一句说明，块上照实这样写', async () => {
     const media = fakeMedia(4)
     const engine = { name: 'pdf.extract-text', revision: '2' }

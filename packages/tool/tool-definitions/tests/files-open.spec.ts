@@ -71,7 +71,7 @@ describe('Files open hands a static picture to the store of products', () => {
     'opens a %s: one line of text and one image block that refers to what was stored',
     async format => {
       const bytes = await picture(format)
-      const { fixture, result } = await opened({ '/shot': bytes }, '/shot')
+      const { fixture, result } = await opened({ [`/shot.${format}`]: bytes }, `/shot.${format}`)
       expect(fixture.puts).toHaveLength(1)
       const [put] = fixture.puts
       expect(put?.mediaType).toBe(`image/${format}`)
@@ -83,7 +83,7 @@ describe('Files open hands a static picture to the store of products', () => {
             kind: 'text',
             id: 'Files.open.text',
             visibility: { toHuman: true, toModel: true },
-            text: `done Files open path="/shot" media_type=image/${format} width=12 height=8 bytes=${bytes.byteLength}`,
+            text: `done Files open path="/shot.${format}" media_type=image/${format} width=12 height=8 bytes=${bytes.byteLength}`,
           },
           {
             kind: 'image',
@@ -112,9 +112,12 @@ describe('Files open hands a static picture to the store of products', () => {
 
   it('releases its place in the image budget after each open, stored or refused', async () => {
     const good = await picture('png')
-    const { fixture, open } = await opened({ '/a': good, '/b': good, '/bad': 'text' }, '/bad')
-    expect(textOf(await open('/a'))).toContain('|<image>')
-    expect(textOf(await open('/b'))).toContain('|<image>')
+    const { fixture, open } = await opened(
+      { '/a.png': good, '/b.png': good, '/bad.png': 'text' },
+      '/bad.png',
+    )
+    expect(textOf(await open('/a.png'))).toContain('|<image>')
+    expect(textOf(await open('/b.png'))).toContain('|<image>')
     expect(fixture.puts).toHaveLength(2)
   })
 })
@@ -158,39 +161,45 @@ describe('Files open refuses, stores nothing, and answers one line of text', () 
     ['a picture wider than the budget', (): Made => picture('png', 65, 8), 'over-budget'],
     ['a picture taller than the budget', (): Made => picture('jpeg', 8, 65), 'over-budget'],
   ] as const)('%s', async (_, make, reason) => {
-    expect(await refused({ '/x': await make() }, '/x')).toBe(`rejected reason=${reason} path="/x"`)
+    expect(await refused({ '/x.png': await make() }, '/x.png')).toBe(
+      `rejected reason=${reason} path="/x.png"`,
+    )
   })
 
   it('a picture whose decoded size is over the budget', async () => {
     const bytes = await picture('webp', 60, 60)
-    expect(await refused({ '/x': bytes }, '/x', { imageMaxDecodedBytes: 60 * 60 * 4 - 1 })).toBe(
-      'rejected reason=over-budget path="/x"',
-    )
+    expect(
+      await refused({ '/x.png': bytes }, '/x.png', { imageMaxDecodedBytes: 60 * 60 * 4 - 1 }),
+    ).toBe('rejected reason=over-budget path="/x.png"')
   })
 })
 
 describe('Files open decodes no more pictures at once than its construction says', () => {
   const together = async (imageConcurrency: number) => {
     const good = await picture('png')
-    const fixture = filesFixture({ '/a': good, '/b': good })
+    const fixture = filesFixture({ '/a.png': good, '/b.png': good })
     const author = value(createFilesAuthor(filesConstruction({ imageConcurrency })))
     const open = (path: string) => runRaw(author, 'open', { path }, fixture.environment)
-    const results = (await Promise.all([open('/a'), open('/b')])) as Result[]
+    const results = (await Promise.all([open('/a.png'), open('/b.png')])) as Result[]
     return { texts: results.map(textOf), puts: fixture.puts.length }
   }
 
   it('one at a time: the second of two opens together is refused as busy, and may be asked again', async () => {
     const { texts, puts } = await together(1)
-    expect(texts.filter(text => text === 'rejected reason=busy path="/b"')).toHaveLength(1)
+    expect(texts.filter(text => text === 'rejected reason=busy path="/b.png"')).toHaveLength(1)
     expect(texts.filter(text => text.endsWith('|<image>'))).toHaveLength(1)
     expect(puts).toBe(1)
   })
 
   it('two at a time: both are stored, and each may be as large as the budget of one picture', async () => {
     expect(await together(2)).toMatchObject({ puts: 2 })
-    const { fixture, result } = await opened({ '/large': await picture('png', 60, 60) }, '/large', {
-      limits: { imageConcurrency: 2 },
-    })
+    const { fixture, result } = await opened(
+      { '/large.png': await picture('png', 60, 60) },
+      '/large.png',
+      {
+        limits: { imageConcurrency: 2 },
+      },
+    )
     expect(textOf(result)).toContain('|<image>')
     expect(fixture.puts).toHaveLength(1)
   })
@@ -227,7 +236,7 @@ describe('Files open says what the store answered', () => {
     }
     const author = value(createFilesAuthor(fixture.config))
     await expect(runRaw(author, 'open', { path: '/a.png' }, fixture.environment)).rejects.toThrow(
-      /Invalid picture block/u,
+      /Invalid media block/u,
     )
   })
 
@@ -241,12 +250,12 @@ describe('Files open says what the store answered', () => {
 describe('Files open hands a video to the store of products, for the model to read', () => {
   const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(52)])
 
-  it('opens a video by its name: one line of text and one file block the model sees, named after the file', async () => {
+  it('opens a video by its name on a server that reads no video: one line that says so, and one file block named after the file', async () => {
     const { fixture, result } = await opened({ '/cut/final.mp4': MP4 }, '/cut/final.mp4')
     expect(fixture.puts.map(put => put.mediaType)).toEqual(['video/mp4'])
     expect(Buffer.from(fixture.puts[0]?.bytes ?? []).equals(MP4)).toBe(true)
     expect(textOf(result)).toBe(
-      `done Files open path="/cut/final.mp4" media_type=video/mp4 bytes=${MP4.byteLength}|<file>`,
+      `done Files open path="/cut/final.mp4" media_type=video/mp4 bytes=${MP4.byteLength}; this server reads no video, so its length and size are not known|<file>`,
     )
     expect(result.content[1]).toEqual({
       kind: 'file',
@@ -269,10 +278,10 @@ describe('Files open hands a video to the store of products, for the model to re
     expect(fixture.puts.map(put => put.mediaType)).toEqual([mediaType])
   })
 
-  it('reads no video type from a file whose name only starts with a dot, and opens it as a picture', async () => {
+  it('reads no type from a file whose name only starts with a dot, and refuses it as no medium', async () => {
     const { fixture, result } = await opened({ '/cut/.mp4': MP4 }, '/cut/.mp4')
     expect(fixture.puts).toEqual([])
-    expect(textOf(result)).toBe('rejected reason=not-image path="/cut/.mp4"')
+    expect(textOf(result)).toMatch(/^rejected reason=not-media path="\/cut\/\.mp4" open takes /u)
   })
 
   it('opens a video exactly as large as its limit', async () => {

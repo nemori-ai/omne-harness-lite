@@ -22,7 +22,7 @@ export function createXaiFamily(config: XaiFamilyConfig): PiFamily<PiChatBinding
     title: 'xAI',
     records: XAI_RECORDS,
     config,
-    bind(record, { supplier, tokenizer, release, videoReader }) {
+    bind(record, { supplier, tokenizer, release, reader }) {
       const imageBytes = byteLimitOf(record, 'image-bytes')
       if (imageBytes === undefined)
         throw new RangeError(`record ${record.name} has no image-bytes limit`)
@@ -36,7 +36,7 @@ export function createXaiFamily(config: XaiFamilyConfig): PiFamily<PiChatBinding
         imageBytes,
         ...requestLimitsOf(record),
         release,
-        ...(videoReader === undefined ? {} : { videoReader }),
+        ...(reader === undefined ? {} : { reader }),
       })
     },
   })

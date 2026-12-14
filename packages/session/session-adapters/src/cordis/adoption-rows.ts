@@ -1,6 +1,10 @@
 import type { AgentExecutionId, Failure } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { decodeFixedRequestRecord } from '@omne-harness/request-context-contract'
+import {
+  decodeFixedRequestRecord,
+  type RepresentationOption,
+} from '@omne-harness/request-context-contract'
+import type { SessionRequestChoice } from '@omne-harness/session-cordis-contract'
 import type { ExecutionRecordWrite } from '@omne-harness/session-storage-sql/participants'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { CommonRoot } from '../testing/root.ts'
@@ -9,13 +13,22 @@ import { unavailable, type Prepared } from './journal-publication.ts'
 
 type Choices = NonNullable<ExecutionRecordWrite['choices']>[number]
 
+/** The form the Session records for each form Request Context can choose: a form it adds fails to compile here. */
+export const SESSION_FORM = {
+  original: 'original',
+  derived: 'derived',
+  transcript: 'transcript',
+  'slice-note': 'slice-note',
+  'media-note': 'media-note',
+} as const satisfies Record<RepresentationOption, SessionRequestChoice['choice']>
+
 function choicesOf(record: unknown): JsonValue[] | null {
   const decoded = decodeFixedRequestRecord(record)
   if ('failure' in decoded) return null
   return decoded.ok.coverage.representations.map(({ message, block, choice, mediaType }) => ({
     message,
     block,
-    choice,
+    choice: SESSION_FORM[choice],
     mediaType,
   }))
 }

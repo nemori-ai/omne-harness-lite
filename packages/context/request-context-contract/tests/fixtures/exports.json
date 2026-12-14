@@ -121,6 +121,16 @@
               "pending": false
             },
             {
+              "name": "TakenAsItIs",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "takesNatively",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "ProjectedMessage",
               "kind": "type",
               "pending": false

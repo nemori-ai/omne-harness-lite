@@ -1225,6 +1225,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     receivedProvider,
     access,
     admission: admission.admit,
+    selection: selection.select,
     handoff,
     cards,
     extensions: extensions.resolve,

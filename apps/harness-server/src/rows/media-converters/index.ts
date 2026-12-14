@@ -11,6 +11,10 @@ import { converterLayersOf, officialConverterItems } from '../../assets/converte
 import { defineRow } from '../../row.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
+import { z } from 'zod'
+
+/** Whether the release reads videos: a decoder is configured, so the video definition comes with the others. */
+export const mediaConvertersConfig = z.strictObject({ decoder: z.boolean().default(false) })
 
 class ConverterDefinitions extends MediaConverterDefinitionsService {
   readonly resolve: MediaConverterDefinitionsService['resolve']
@@ -21,7 +25,7 @@ class ConverterDefinitions extends MediaConverterDefinitionsService {
   }
 }
 
-/** Converter definitions are assets: the category, the release's two, and which one is in force. */
+/** Converter definitions are assets: the category, the release's own, and which one is in force. */
 export const mediaConvertersRow = defineRow({
   row: 'media-converters',
   implementation: 'real',
@@ -35,9 +39,11 @@ export const mediaConvertersRow = defineRow({
   plugin: {
     name: 'media-converters',
     inject: [tenantAssetsKey, assetCategoriesKey],
-    apply(ctx: Context) {
+    Config: mediaConvertersConfig,
+    apply(ctx: Context, raw: unknown) {
+      const { decoder } = mediaConvertersConfig.parse(raw ?? {})
       ctx.plugin(converterCategoryPlugin)
-      ctx.assetCategories.bring(mediaConvertersPoint.name, officialConverterItems())
+      ctx.assetCategories.bring(mediaConvertersPoint.name, officialConverterItems(decoder))
       new ConverterDefinitions(ctx)
     },
   },

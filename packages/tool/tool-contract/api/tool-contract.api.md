@@ -393,8 +393,11 @@
 - `ToolLiveExecution` · `ports.d.ts`
 - `ToolLoadedRegistration` · `authoring.d.ts`
 - `ToolLoader` · `authoring.d.ts`
+- `ToolMediaFragment` · `author-context.d.ts`
 - `ToolMediaOriginal` · `author-context.d.ts`
 - `ToolMediaProduct` · `author-context.d.ts`
+- `ToolMediaReadRefusal` · `author-context.d.ts`
+- `ToolMediaReader` · `author-context.d.ts`
 - `ToolMediaSink` · `author-context.d.ts`
 - `ToolMediaStore` · `ports.d.ts`
 - `ToolMessageContentBlock` · `results.d.ts`
@@ -721,6 +724,38 @@ export interface ToolMediaSink {
     read(input: Readonly<{
         ref: ContentReference;
     }>): Promise<Outcome<ToolMediaOriginal, ToolPrimitiveFailure>>;
+}
+export type ToolMediaFragment = Readonly<{
+    startSeconds: number;
+    endSeconds: number;
+    modalities?: readonly string[];
+    frames?: Readonly<{
+        fps: number;
+        size?: Readonly<{
+            width: number;
+            height: number;
+        }>;
+        crop?: Readonly<{
+            x: number;
+            y: number;
+            width: number;
+            height: number;
+        }>;
+    }>;
+}>;
+export type ToolMediaReadRefusal = Readonly<{
+    status: 'rejected' | 'unavailable' | 'cancelled';
+    reason: string;
+    detail: string;
+}>;
+export interface ToolMediaReader {
+    describe(input: Readonly<{
+        ref: ContentReference;
+    }>, signal?: AbortSignal): Promise<Outcome<readonly ContentBlock[], ToolMediaReadRefusal>>;
+    read(input: Readonly<{
+        ref: ContentReference;
+        fragment: ToolMediaFragment;
+    }>, signal?: AbortSignal): Promise<Outcome<readonly ContentBlock[], ToolMediaReadRefusal>>;
 }
 declare const toolWaitContract: unique symbol;
 export type ToolWaitProtocolDefinition<A, K extends 'ask' | 'resource'> = Readonly<{
@@ -3654,7 +3689,7 @@ export { projectToolResult } from './result-projection.ts';
 export type { ToolAssetVersion, ToolGovernance, ToolImplementationFacts, ToolValueSchema, } from './definitions.ts';
 export type { ToolMessageContentBlock } from './results.ts';
 export type { ToolDirectory, ToolHandle } from './operations.ts';
-export type { IndependentToolScopeInput, ToolAskRequest, ToolAuthorLimits, ToolEmitReceipt, ToolExecutionContext, ToolExecutionScope, ToolMediaOriginal, ToolMediaProduct, ToolMediaSink, ToolPrimitiveFailure, ToolProcessEmitter, ToolProcessReceiver, ToolProcessUpdate, ToolResourceReply, ToolResourceWaitRequest, ToolResponseCandidate, ToolWaitContract, ToolWaitProtocolDefinition, ToolWaitResponseValidator, ToolWaitValidation, ToolWaiter, } from './author-context.ts';
+export type { IndependentToolScopeInput, ToolAskRequest, ToolAuthorLimits, ToolEmitReceipt, ToolExecutionContext, ToolExecutionScope, ToolMediaFragment, ToolMediaOriginal, ToolMediaProduct, ToolMediaReader, ToolMediaReadRefusal, ToolMediaSink, ToolPrimitiveFailure, ToolProcessEmitter, ToolProcessReceiver, ToolProcessUpdate, ToolResourceReply, ToolResourceWaitRequest, ToolResponseCandidate, ToolWaitContract, ToolWaitProtocolDefinition, ToolWaitResponseValidator, ToolWaitValidation, ToolWaiter, } from './author-context.ts';
 export type { AuthorSegment, AuthorWait, CheckpointedToolExecutor, ToolCheckpointDeclaration, ToolSegmentContext, } from './checkpointed-author.ts';
 export { authorDecision, CHECKPOINT_STATE_MAX_BYTES, CLOSED_RESULT_MAX_BYTES, } from './checkpointed-author.ts';
 export type { ResultPolicy, TextRenderer, ToolCommands, ToolExecutor, ToolRecovery, WriteContext, } from './execution.ts';

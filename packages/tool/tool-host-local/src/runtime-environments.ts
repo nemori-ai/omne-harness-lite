@@ -47,6 +47,7 @@ export function publishRuntimeEnvironment(
     plans,
     naming: input.environment.naming,
     media: () => ctx.get(toolMediaStoreKey),
+    ...(input.environment.reader === undefined ? {} : { reader: input.environment.reader }),
     cleanup: input.environment.cleanup,
     storage: {
       mode: 'production',

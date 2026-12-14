@@ -187,3 +187,26 @@ describe('the author hands a product over through the environment (TL-60)', () =
     })
   })
 })
+
+describe('the reader of a call is made over the products of that call', () => {
+  const reader = { describe: unasked, read: unasked }
+
+  it('is in the environment when the host has a way to read, made from the environment own sink', () => {
+    const made = vi.fn(() => reader)
+    const value = createAuthorEnvironment({
+      access: { principal: principalA, tenant: tenantA, call: callId('call') },
+      origin: originRef('original'),
+      lease,
+      naming: { name: vi.fn() },
+      facts: { system: 'fixture', release: '1', architecture: 'fixture', facilities: [] },
+      media: () => storeOf({}),
+      reader: made,
+    })
+    expect(value.reader).toBe(reader)
+    expect(made.mock.calls).toEqual([[value.media]])
+  })
+
+  it('is absent when the host reads no video', () => {
+    expect(environment(() => storeOf({}))).not.toHaveProperty('reader')
+  })
+})

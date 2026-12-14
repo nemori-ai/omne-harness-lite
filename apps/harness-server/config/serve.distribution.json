@@ -110,11 +110,6 @@
               "tool": "AppView"
             },
             {
-              "id": "video",
-              "effect": "allow",
-              "tool": "Video"
-            },
-            {
               "id": "sessions",
               "effect": "allow",
               "tool": "Sessions"
@@ -554,7 +549,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:88bbbe6d4c8d59d639161985fec13aa6217e0d4f75e63b1d358ee81b74ce4520"
+              "digest": "sha256:b49c227a2144bb30caf0efef8f684316081a0fa9eb0ccb6aaa0c83744dbeadb1"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -745,13 +740,6 @@
                   "capability": {
                     "category": "tool",
                     "name": "AppView"
-                  },
-                  "resident": true
-                },
-                {
-                  "capability": {
-                    "category": "tool",
-                    "name": "Video"
                   },
                   "resident": true
                 },

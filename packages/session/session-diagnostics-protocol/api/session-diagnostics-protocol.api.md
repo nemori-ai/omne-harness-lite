@@ -217,7 +217,7 @@ export declare const sessionDiagnosticsProtocol: {
                             readonly reads: readonly {
                                 readonly block: string;
                                 readonly message: string;
-                                readonly read: "derived" | "fitted" | "original" | "transcript";
+                                readonly read: "derived" | "fitted" | "media-note" | "original" | "slice-note" | "transcript";
                             }[];
                             readonly reference: string;
                         }[];
@@ -360,7 +360,7 @@ export declare const sessionDiagnosticsProtocol: {
         };
     };
     readonly name: "session-diagnostics";
-    readonly major: 1;
+    readonly major: 2;
     readonly observations: {};
 };
 export type SessionDiagnosticsProtocol = typeof sessionDiagnosticsProtocol;

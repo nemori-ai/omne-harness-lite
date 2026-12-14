@@ -56,7 +56,7 @@ it.each([
   [{ of: video, at: { start: '1', end: 2 } }],
   [{ of: video, at: { start: 1, end: 2, fps: 1 } }],
   [{ of: { ...video, digest: '' }, at: { start: 1, end: 2 } }],
-  [{ of: video, at: { start: 1, end: 2 }, by: 'Video' }],
+  [{ of: video, at: { start: 1, end: 2 }, by: 'Files' }],
 ])('refuses a slice that is not a source and an interval: %j', slice => {
   expect(judgeContentBlock(cut({ slice }))).toEqual({ rejected: 'slice' })
 })

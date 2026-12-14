@@ -52,6 +52,7 @@ import { BatchJudging } from './batch-judging.ts'
 import { isSaid, type MessageAt } from './message-steps.ts'
 import { toolAnswer } from './reading.ts'
 import { toolResultOf } from './result-steps.ts'
+import { adoptedContent } from './adopted-content.ts'
 
 // A batch is the actions of one model reply: each is judged on its own, then the denied take their slots and the
 // allowed go out in the order named. The batch is fed by its slots.
@@ -219,8 +220,10 @@ export class BatchSteps<P, B extends ContentBlock> {
     const result = toolResultOf(host.access.tenant, pending.reference, delivery)
     const proposed = await this.proposed(batch, index, act.verdict)
     if ('failure' in proposed) return this.host.unless(proposed.failure)
+    const content = await adoptedContent(host, read, batch.call, delivery.value.content)
+    if ('failure' in content) return host.unless(content.failure)
     const candidate = toolResultCandidate(host.execution, proposed.ok.act, {
-      content: delivery.value.content,
+      content: content.ok,
       terminal: delivery.terminal,
     })
     const id = act.action
@@ -297,7 +300,8 @@ export class BatchSteps<P, B extends ContentBlock> {
     }
     const proposed = await this.proposed(batch, index, verdict)
     if ('failure' in proposed) return proposed
-    if (slot?.kind === 'received') return this.resultTold(act, slot.consumption, proposed.ok.act)
+    if (slot?.kind === 'received')
+      return this.resultTold(read, batch.call, act, slot.consumption, proposed.ok.act)
     const refused = slot?.kind === 'refused'
     const evidence = agentEvidence(
       `${host.execution}/${action}/${refused ? 'refused' : 'denied'}`,
@@ -309,6 +313,8 @@ export class BatchSteps<P, B extends ContentBlock> {
   }
 
   private async resultTold(
+    read: LoopRecordRead,
+    call: number,
     act: LoopAct,
     consumption: ConsumptionId,
     action: Action,
@@ -329,8 +335,10 @@ export class BatchSteps<P, B extends ContentBlock> {
       throw new TypeError(`the result of ${act.action} is not readable`)
     const result = toolResultOf(host.access.tenant, received.key.reference, delivery)
     if (result.producer.kind !== 'tool') throw new TypeError(`${act.action} has no tool call`)
+    const content = await adoptedContent(host, read, call, delivery.value.content)
+    if ('failure' in content) return content
     const message = toolResultCandidate(host.execution, action, {
-      content: delivery.value.content,
+      content: content.ok,
       terminal: delivery.terminal,
     })
     const outcome = { kind: 'executed', result, terminal: delivery.terminal } as const

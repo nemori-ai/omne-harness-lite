@@ -51,7 +51,7 @@ const call = (id: string, callId = 'c1') => ({
   id,
   visibility,
   callId,
-  name: 'Video',
+  name: 'Files',
   arguments: { kind: 'null' },
 })
 
@@ -348,6 +348,28 @@ describe('the modality of a block', () => {
   })
 })
 
+const SNAPSHOT = {
+  outcome: 'converted',
+  definition: { name: 'voice', revision: '1' },
+  engine: { name: 'voice.transcribe', revision: '1' },
+  text: null,
+  others: [],
+}
+const GIVEN = [
+  ['image', 'image/png'],
+  ['voice', 'audio/wav'],
+  ['file', 'video/mp4'],
+] as const
+/** A medium a tool gave back; with its adoption snapshot when it was made before the result went in. */
+const returned = (id: string, [kind, mediaType]: (typeof GIVEN)[number], adopted: boolean) => ({
+  kind,
+  id,
+  visibility,
+  ref: refTo(`k-${id}`, mediaType),
+  transcript: adopted ? 'heard' : null,
+  ...(adopted ? { snapshot: SNAPSHOT } : {}),
+})
+
 describe('within one epoch a request starts with the one before it (CX-48)', () => {
   function generator(seed: number) {
     let a = seed >>> 0
@@ -372,7 +394,8 @@ describe('within one epoch a request starts with the one before it (CX-48)', () 
     const cut = Array.from({ length: g.below(4) }, (_, k) =>
       g.below(3) === 0 ? sound(id(k + 2), k, k + 1) : frame(id(k + 2), k, g.pick([VIDEO, OTHER])),
     )
-    return message([result(id(0), `c${String(n)}`), words(id(1), '{}'), ...cut], n, role)
+    const gave = g.below(2) === 0 ? [returned(id(9), g.pick(GIVEN), g.below(2) === 0)] : []
+    return message([result(id(0), `c${String(n)}`), words(id(1), '{}'), ...cut, ...gave], n, role)
   }
   function historyOf(seed: number) {
     const g = generator(seed)
@@ -403,6 +426,17 @@ describe('within one epoch a request starts with the one before it (CX-48)', () 
       view.seen,
     )
   }
+
+  it('breaks when a snapshot is put on a result after it went in: snapshots are made before the commit (negative control)', () => {
+    const given = (adopted: boolean) =>
+      message([result('r', 'c1'), words('w', '{}'), returned('g', GIVEN[1], adopted)], 1, 'tool')
+    const asked = message([words('a')], 0, 'user')
+    const later = message([words('b')], 2, 'user')
+    const before = render([rowWith(0, asked), rowWith(1, given(false))], TEXT)
+    const after = render([rowWith(0, asked), rowWith(1, given(true)), rowWith(2, later)], TEXT)
+    if (before.kind !== 'chosen' || after.kind !== 'chosen') throw new Error('not chosen')
+    expect(after.messages.slice(0, before.messages.length)).not.toEqual(before.messages)
+  })
 
   it('for any history of videos, frames and sounds, any model, and any compaction before', () => {
     let compared = 0

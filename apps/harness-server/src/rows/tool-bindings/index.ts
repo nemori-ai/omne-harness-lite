@@ -57,8 +57,6 @@ import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
 import { attachReleaseExtensions, bindReleaseExtensions } from './extensions.ts'
 import { attachReleaseDrb, bindReleaseDrb } from './drb.ts'
-import { bindReleaseVideo, releaseVideoReader, videoBindingConfig } from './video.ts'
-import type { VideoReader } from '@omne-harness/video'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { ToolBindingKey } from '@omne-harness/tool-contract/provider'
 import { attachScriptHost } from '@omne-harness/tool-definitions'
@@ -70,7 +68,6 @@ export const toolBindingsConfig = z
     tools: toolsCapabilityConfig.optional(),
     web: webBindingConfig.optional(),
     sources: z.strictObject({ resultMaxBytes: positive, listTimeoutMs: positive }).optional(),
-    video: videoBindingConfig.optional(),
   })
   .default({})
 
@@ -98,7 +95,6 @@ const DOMAIN_TOOLS = [
 type Attachments = Readonly<{
   tools: ReturnType<typeof createReleaseToolsCapability> | null
   web: WebBindingConfig | null
-  video?: VideoReader | null
   programs?: ReturnType<typeof createReleaseProgramCalls>
 }>
 
@@ -151,8 +147,6 @@ export function releaseCapability(
       attachments.web !== null && isReleaseToolRequest(release, input.request, 'Web')
         ? bindReleaseWeb(ctx, input, withSkills, attachments.web)
         : withSkills
-    if (isReleaseToolRequest(release, input.request, 'Video'))
-      return bindReleaseVideo(ctx, input, withWeb, attachments.video ?? null)
     const domain = DOMAIN_TOOLS.find(([name]) => isReleaseToolRequest(release, input.request, name))
     if (domain !== undefined) return domain[1](ctx, input, withWeb)
     const held = heldKeyOfRequest(input.request)
@@ -261,7 +255,6 @@ const bindingsPlugin: Plugin.Object = {
       capability: releaseCapability(ctx, {
         tools,
         web: config.web ?? null,
-        video: releaseVideoReader(config.video),
         programs: createReleaseProgramCalls(ctx),
       }),
       releaseDetails: {

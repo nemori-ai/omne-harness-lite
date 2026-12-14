@@ -107,7 +107,6 @@ const EXPECTED: Readonly<
     ['inspect', 'auto', ['inspect']],
     ['shot', 'auto', ['shot']],
   ],
-  Video: [['read', 'auto', ['metadata', 'read']]],
 }
 const sorted = (names: readonly string[]) => [...names].sort()
 
