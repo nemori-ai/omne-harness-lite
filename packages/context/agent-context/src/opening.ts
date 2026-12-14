@@ -1,7 +1,6 @@
 import {
   OPENING_INSTRUCTIONS_JOINT,
   type Failure,
-  type InstructionSection,
   type Opening,
   type RequestPreparation,
 } from '@omne-harness/agent-contract'
@@ -42,26 +41,6 @@ function firstSentenceOf(description: string): string {
   return dot === null ? line : line.slice(0, dot.index + 1)
 }
 
-const WORKER_MECHANICS_SECTIONS: ReadonlySet<string> = new Set([
-  'autonomy',
-  'method',
-  'tools',
-  'file-delivery',
-  'extensions',
-  'agents',
-  'reporting',
-  'git',
-  'communication',
-  'environment',
-])
-
-/** Keeps identity, trust, safety, boundaries, and custom tenant sections while omitting worker-loop mechanics on a live opening. */
-export function openingDefinitionSections(
-  sections: readonly InstructionSection[],
-): readonly InstructionSection[] {
-  return sections.filter(section => !WORKER_MECHANICS_SECTIONS.has(section.id))
-}
-
 /** Projects a concise capability summary from the tools actually bound on this session. */
 export function describeBoundTools(tools: readonly ToolAdoption[]): string {
   const resident = tools
@@ -72,7 +51,11 @@ export function describeBoundTools(tools: readonly ToolAdoption[]): string {
   if (resident.length === 0) return ''
   const lines = resident.map(tool => {
     const def = tool.availability.definition
-    return `- ${def.name}: ${firstSentenceOf(def.description)}`
+    const cmds =
+      'commands' in def && Array.isArray(def.commands) && def.commands.length > 0
+        ? ` (${def.commands.map(cmd => cmd.name).join(', ')})`
+        : ''
+    return `- ${def.name}${cmds}: ${firstSentenceOf(def.description)}`
   })
   return `Backend worker tools bound on this session:\n${lines.join('\n')}`
 }
