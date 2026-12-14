@@ -222,7 +222,6 @@ export class BatchSteps<P, B extends ContentBlock> {
     if ('failure' in proposed) return this.host.unless(proposed.failure)
     const content = await adoptedContent(host, read, batch.call, delivery.value.content)
     if ('failure' in content) return host.unless(content.failure)
-    if (host.signal.aborted) return 'idle'
     const candidate = toolResultCandidate(host.execution, proposed.ok.act, {
       content: content.ok,
       terminal: delivery.terminal,
@@ -251,7 +250,6 @@ export class BatchSteps<P, B extends ContentBlock> {
     const { call } = batch
     const told = await this.told(read, batch, act, index)
     if ('failure' in told) return this.host.unless(told.failure)
-    if (this.host.signal.aborted) return 'idle'
     const { message, source, outcome } = told.ok
     const id = act.action
     const each = {
