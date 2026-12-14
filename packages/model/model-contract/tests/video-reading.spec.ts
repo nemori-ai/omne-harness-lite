@@ -248,6 +248,12 @@ describe('arguments in a shape the reader does not take are no reading', () => {
       frames: obj({ fps: num(1), size: pair({ width: num(2) }) }),
     }),
     'arguments that are no object': str('open'),
+    'a reference to a picture': open({
+      ref: obj({
+        ...Object.fromEntries(Object.entries(VIDEO).map(([k, v]) => [k, str(v)])),
+        mediaType: str('image/png'),
+      }),
+    }),
   }
   it.each(Object.entries(refused))('%s', (_what, args) => {
     expect(videoReadingOf(FILES, args)).toBeNull()

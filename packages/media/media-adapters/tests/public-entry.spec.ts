@@ -13,6 +13,7 @@ it('the root entry exports the processor, its name, the media source of Model an
     'createModelProductStore',
     'createReferencesProcessor',
     'createToolMediaStore',
+    'createVideoReader',
     'parseConverterBody',
   ])
 })

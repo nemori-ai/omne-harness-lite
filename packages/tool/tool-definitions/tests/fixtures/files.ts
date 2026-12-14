@@ -5,9 +5,17 @@ import type {
 } from '@omne-harness/execution-environment-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import {
+  judgeContentBlock,
+  type ContentBlock,
+  type ContentReference,
+} from '@omne-harness/content-block'
 import type {
+  ToolMediaFragment,
   ToolMediaOriginal,
   ToolMediaProduct,
+  ToolMediaReader,
+  ToolMediaReadRefusal,
   ToolMediaSink,
   ToolPrimitiveFailure,
 } from '@omne-harness/tool-contract/provider'
@@ -23,8 +31,44 @@ export const productOf = (put: Put): ToolMediaProduct => ({
     bytes: String(put.bytes.byteLength),
     digest: `sha256:${'d'.repeat(64)}`,
   },
-  facts: { kind: 'image', widthPixels: 0, heightPixels: 0 },
+  facts: put.mediaType.startsWith('audio/')
+    ? { kind: 'voice', durationMs: 1000, sampleRate: 16_000, channels: 1 }
+    : put.mediaType.startsWith('video/')
+      ? { kind: 'file' }
+      : { kind: 'image', widthPixels: 0, heightPixels: 0 },
 })
+
+type ReaderAnswer = Outcome<readonly ContentBlock[], ToolMediaReadRefusal>
+function said(id: string, text: string): ContentBlock {
+  const judged = judgeContentBlock({
+    kind: 'text',
+    id,
+    visibility: { toHuman: true, toModel: true },
+    text,
+  })
+  if ('rejected' in judged) throw new Error(judged.rejected)
+  return judged.ok
+}
+
+/** A reader that answers a fixed description and a fixed interval, and keeps what it was asked. */
+export function readerDouble() {
+  const asked: (Readonly<{ ref: ContentReference }> & { fragment?: ToolMediaFragment })[] = []
+  const answers: { describe: ReaderAnswer; read: ReaderAnswer } = {
+    describe: succeed([said('Files.open.header', '{"length":12}')]),
+    read: succeed([said('Files.open.header', '{"frames":[]}')]),
+  }
+  const reader: ToolMediaReader = {
+    describe: async input => {
+      asked.push(input)
+      return answers.describe
+    },
+    read: async input => {
+      asked.push(input)
+      return answers.read
+    },
+  }
+  return { reader, asked, answers }
+}
 
 export function filesFixture(initial: Record<string, string | Uint8Array> = {}) {
   const encoder = new TextEncoder()
@@ -39,6 +83,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
     answer: (put: Put): Outcome<ToolMediaProduct, ToolPrimitiveFailure> => succeed(productOf(put)),
   }
   const originals = new Map<string, Outcome<ToolMediaOriginal, ToolPrimitiveFailure>>()
+  const held = new Map<string, Outcome<ToolMediaProduct, ToolPrimitiveFailure>>()
   const writes: { path: string; expectedVersion?: string }[] = []
   const mkdirs: { path: string; parents: boolean }[] = []
   const batches: unknown[] = []
@@ -64,9 +109,9 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
         puts.push(put)
         return stored.answer(put)
       },
-      hold: async () => {
-        throw new Error('not asked')
-      },
+      hold: async ({ ref }) =>
+        held.get(ref.key) ??
+        fail({ kind: 'invalid' as const, reason: 'the reference is not a medium of this tenant' }),
       read: async ({ ref }) =>
         originals.get(ref.digest) ??
         fail({ kind: 'invalid' as const, reason: 'the reference is not a medium of this tenant' }),
@@ -158,6 +203,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
     puts,
     stored,
     originals,
+    held,
     config: filesConstruction(),
     text: (path: string) =>
       new TextDecoder('utf-8', { ignoreBOM: true }).decode(files.get(path)?.bytes),

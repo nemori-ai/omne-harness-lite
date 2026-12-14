@@ -448,7 +448,7 @@ function readerParams(binding: MediaReaderBinding, value: JsonValue): Members {
 export function videoReadingOf(binding: MediaReaderBinding, value: JsonValue): VideoReading | null {
   const params = readerParams(binding, value)
   const ref = referenceOf(params.get('ref'))
-  if (ref === null) return null
+  if (ref === null || !ref.mediaType.toLowerCase().startsWith('video/')) return null
   if (params.size === 1) return { kind: 'describe', ref }
   const fragment = videoFragmentOf({
     startSeconds: numberIn(params, 'start_seconds'),

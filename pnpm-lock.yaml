@@ -6422,6 +6422,9 @@ importers:
       '@omne-harness/assets-cordis-contract':
         specifier: workspace:*
         version: link:../../assets/assets-cordis-contract
+      '@omne-harness/content-block':
+        specifier: workspace:*
+        version: link:../../common/content-block
       '@omne-harness/json-text':
         specifier: workspace:*
         version: link:../../common/json-text
@@ -6452,6 +6455,9 @@ importers:
       '@omne-harness/tool-cordis-contract':
         specifier: workspace:*
         version: link:../../tool/tool-cordis-contract
+      '@omne-harness/video':
+        specifier: workspace:*
+        version: link:../../execution/video
     devDependencies:
       '@omne-harness/dynamis-cordis':
         specifier: workspace:*

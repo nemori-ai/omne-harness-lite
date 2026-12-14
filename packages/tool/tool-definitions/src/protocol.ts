@@ -6,6 +6,7 @@ import {
   createDefaultParameterCodec,
   describedAdoption,
   type ParameterCodec,
+  type ToolMediaFragment,
 } from '@omne-harness/tool-contract/provider'
 
 export const adoption = describedAdoption({
@@ -38,6 +39,8 @@ export type Field = Readonly<{
     | 'strings'
     | 'json'
     | 'region'
+    | 'seconds'
+    | 'frames'
   required?: boolean
   choices?: readonly string[]
   description: string
@@ -79,8 +82,33 @@ function validNumber(value: JsonValue, field: Field): boolean {
 function validBoolean(value: JsonValue): boolean {
   return value.kind === 'boolean'
 }
-function validStrings(value: JsonValue): boolean {
-  return value.kind === 'array' && value.items.every(item => item.kind === 'string')
+function validStrings(value: JsonValue, field: Field): boolean {
+  if (value.kind !== 'array') return false
+  const { choices } = field
+  if (choices === undefined) return value.items.every(item => item.kind === 'string')
+  return (
+    value.items.length >= 1 &&
+    value.items.length <= choices.length &&
+    value.items.every(item => item.kind === 'string' && choices.includes(item.value))
+  )
+}
+const isNumber = (value: JsonValue | undefined) => value?.kind === 'number'
+const MOST_FRAMES_PER_SECOND = 30
+const SIZE_SIDES = ['width', 'height'] as const
+function numbersOnly(value: JsonValue, keys: readonly string[]): boolean {
+  const fields = entries(value)
+  return (
+    fields !== null && fields.size === keys.length && keys.every(key => isNumber(fields.get(key)))
+  )
+}
+function validFrames(value: JsonValue): boolean {
+  const fields = entries(value)
+  if (fields === null || !isNumber(fields.get('fps'))) return false
+  return [...fields].every(([key, part]) => {
+    if (key === 'fps') return true
+    const sides = key === 'size' ? SIZE_SIDES : key === 'crop' ? REGION_SIDES : null
+    return sides !== null && numbersOnly(part, sides)
+  })
 }
 function validEnv(value: JsonValue): boolean {
   return value.kind === 'object' && value.entries.every(entry => entry.value.kind === 'string')
@@ -147,10 +175,17 @@ const validators: Record<Field['kind'], (value: JsonValue, field: Field) => bool
   edits: validEdits,
   json: () => true,
   region: validRegion,
+  seconds: isNumber,
+  frames: validFrames,
 }
 function textValue(value: JsonValue | undefined): string {
   return value?.kind === 'string' ? value.value : ''
 }
+function numberIn(fields: ReadonlyMap<string, JsonValue>, key: string): number {
+  const value = fields.get(key)
+  return value?.kind === 'number' ? Number(value.lexeme) : 0
+}
+export type FrameOptions = NonNullable<ToolMediaFragment['frames']>
 
 export class Arguments {
   readonly fields: ReadonlyMap<string, JsonValue>
@@ -171,6 +206,37 @@ export class Arguments {
   flag(name: string): boolean {
     const value = this.fields.get(name)
     return value?.kind === 'boolean' && value.value
+  }
+  seconds(name: string): number | undefined {
+    const value = this.fields.get(name)
+    return value?.kind === 'number' ? Number(value.lexeme) : undefined
+  }
+  frames(): FrameOptions | undefined {
+    const value = this.fields.get('frames')
+    const fields = value === undefined ? null : entries(value)
+    if (fields === null) return undefined
+    const partOf = (name: string) => {
+      const part = fields.get(name)
+      return part === undefined ? null : entries(part)
+    }
+    const size = partOf('size')
+    const crop = partOf('crop')
+    return {
+      fps: numberIn(fields, 'fps'),
+      ...(size === null
+        ? {}
+        : { size: { width: numberIn(size, 'width'), height: numberIn(size, 'height') } }),
+      ...(crop === null
+        ? {}
+        : {
+            crop: {
+              x: numberIn(crop, 'x'),
+              y: numberIn(crop, 'y'),
+              width: numberIn(crop, 'width'),
+              height: numberIn(crop, 'height'),
+            },
+          }),
+    }
   }
   has(name: string): boolean {
     return this.fields.has(name)
@@ -276,7 +342,45 @@ function fieldSchema(field: Field): unknown {
     case 'json':
       return {}
     case 'strings':
-      return { type: 'array', items: { type: 'string' } }
+      return field.choices === undefined
+        ? { type: 'array', items: { type: 'string' } }
+        : {
+            type: 'array',
+            minItems: 1,
+            maxItems: field.choices.length,
+            items: { type: 'string', enum: field.choices },
+          }
+    case 'seconds':
+      return { type: 'number', minimum: 0 }
+    case 'frames':
+      return {
+        type: 'object',
+        additionalProperties: false,
+        required: ['fps'],
+        properties: {
+          fps: { type: 'number', exclusiveMinimum: 0, maximum: MOST_FRAMES_PER_SECOND },
+          size: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['width', 'height'],
+            properties: {
+              width: { type: 'integer', minimum: 1 },
+              height: { type: 'integer', minimum: 1 },
+            },
+          },
+          crop: {
+            type: 'object',
+            additionalProperties: false,
+            required: [...REGION_SIDES],
+            properties: {
+              x: { type: 'integer', minimum: 0 },
+              y: { type: 'integer', minimum: 0 },
+              width: { type: 'integer', minimum: 1 },
+              height: { type: 'integer', minimum: 1 },
+            },
+          },
+        },
+      }
     case 'env':
       return { type: 'object', additionalProperties: { type: 'string' } }
     case 'reference':
