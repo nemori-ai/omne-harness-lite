@@ -930,7 +930,7 @@ describe('encode: replay', () => {
     const probe = engineProbe()
     const encoded = encode(testRecord(), { messages: [assistant(SCOPE), follow] }, probe)
     const messages = messagesOf(encoded)
-    expect('ok' in encoded && encoded.ok.replayCarried).toBe(true)
+    expect('ok' in encoded && encoded.ok.carried.length > 0).toBe(true)
     expect(probe.replays).toEqual([
       {
         parts: [{ payload: 'sealed-1', format: FORMAT }],
@@ -956,14 +956,14 @@ describe('encode: replay', () => {
       { replay: { scope: SCOPE, format: FORMAT, at: [] } },
     )
     const encoded = encode(testRecord(), { messages: [thinkingOnly, follow] }, engineProbe())
-    expect('ok' in encoded && encoded.ok.replayCarried).toBe(false)
+    expect('ok' in encoded && encoded.ok.carried.length > 0).toBe(false)
   })
 
   it('leaves out the parts and the thinking of a message from another scope', () => {
     const probe = engineProbe()
     const encoded = encode(testRecord(), { messages: [assistant('gateway/other'), follow] }, probe)
     const messages = messagesOf(encoded)
-    expect('ok' in encoded && encoded.ok.replayCarried).toBe(false)
+    expect('ok' in encoded && encoded.ok.carried.length > 0).toBe(false)
     expect(probe.replays).toEqual([])
     expect(messages).toEqual([
       { role: 'assistant', content: 'answer' },

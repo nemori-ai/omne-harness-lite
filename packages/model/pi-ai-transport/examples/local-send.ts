@@ -122,7 +122,7 @@ function exampleBinding(bound: Supplier): PiChatBinding {
         },
         diagnostics: [],
         replayPrefix: 'h:none.s:none.t:none.p:none',
-        replayCarried: false,
+        carried: [],
       },
     }),
     createDecoder,

@@ -187,6 +187,7 @@ export type VendorHooks = Readonly<{
       treatments: readonly ReplayTreatment[]
     }>,
   ): Outcome<void, TransportFailure>
+  replayRefused?(status: number, body: string): string | null
 }>
 
 export type ProjectedTurn = Readonly<{

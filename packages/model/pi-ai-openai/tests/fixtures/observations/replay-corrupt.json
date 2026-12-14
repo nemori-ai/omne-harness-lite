@@ -1,0 +1,15 @@
+{
+  "measuredAt": "2026-12-14",
+  "route": "openai/gpt-6.1-sol through OpenRouter, Responses interface",
+  "samples": {
+    "replay-corrupt": {
+      "request": "the reasoning item sent back with encrypted_content altered, still base64",
+      "status": 200,
+      "input_transformations": [],
+      "usage": {
+        "input_tokens": 72
+      },
+      "control_input_tokens": 95
+    }
+  }
+}

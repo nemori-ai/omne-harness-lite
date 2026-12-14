@@ -238,7 +238,12 @@ describe('encode: edges of the conversation', () => {
     const record = messagesRecord()
     const request = fixedRequest(record, { messages: [message('u1', 'user', blocks)] })
     expect(
-      bind(record).encode({ request, media: [], declaration: request.declarations[0], unaccepted: [] }),
+      bind(record).encode({
+        request,
+        media: [],
+        declaration: request.declarations[0],
+        unaccepted: [],
+      }),
     ).toEqual({ failure: { kind: 'unsupported', field, adapter: adapterOf(record) } })
   })
 })

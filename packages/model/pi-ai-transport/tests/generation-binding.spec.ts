@@ -245,9 +245,9 @@ describe('the events of a generation', () => {
       },
     })
     expect(reading.refused?.(400, '{}')).toEqual({
-      cause: 'input-rejected',
-      diagnostic: 'generation-refused',
-      upstreamStatus: '400',
+      fault: { cause: 'input-rejected', diagnostic: 'generation-refused', upstreamStatus: '400' },
+      at: null,
+      reason: 'generation_refused',
     })
     expect(reading.refused?.(503, '{}')).toBeNull()
   })

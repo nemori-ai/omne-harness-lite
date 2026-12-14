@@ -338,7 +338,10 @@ describe('a direct live session through the transport (C301)', () => {
     if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared))
     expect(await prepared.ok.materialize(new AbortController().signal)).toEqual(refusal)
     const link = judgedLive({ suppliers: [SUPPLIER] })
-    const over = await w.built.transport.prepare(link, SUPPLIER, { unaccepted: [], device: w.device() })
+    const over = await w.built.transport.prepare(link, SUPPLIER, {
+      unaccepted: [],
+      device: w.device(),
+    })
     if (!('ok' in over)) throw new Error(JSON.stringify(over))
     expect(await over.ok.materialize(new AbortController().signal)).toEqual(refusal)
     expect(w.steps).toEqual([])

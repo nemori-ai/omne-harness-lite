@@ -104,7 +104,8 @@ function play(steps: readonly Step[], binding: ReplayBinding): readonly Moment[]
     history.push(user(2 * index))
     const at: Seen = { unaccepted: new Set(unaccepted), omitted: new Set(omitted) }
     const produced = project(history, binding, at).prefix
-    const prefix = each.mark === 'produced' ? produced : each.mark === 'other' ? 'h:x.s:x.t:x.p:x' : undefined
+    const prefix =
+      each.mark === 'produced' ? produced : each.mark === 'other' ? 'h:x.s:x.t:x.p:x' : undefined
     history.push(reply(2 * index + 1, each.scope, each.format, prefix))
     moments.push({ history: [...history], at })
   })
@@ -131,7 +132,8 @@ describe('a reasoning state is carried exactly when the receiver can use it', ()
           const treatments = project(history, binding, at).treatments
           history.forEach((message, index) => {
             if (message.role !== 'assistant' || message.replay === undefined) return
-            const known = ACCEPTS.includes(message.replay.scope) && FORMATS.has(message.replay.format)
+            const known =
+              ACCEPTS.includes(message.replay.scope) && FORMATS.has(message.replay.format)
             const before = project(history.slice(0, index), binding, at).prefix
             const unchanged = binding === 'none' || message.replay.prefix === before
             const usable = known && !at.unaccepted.has(message.id) && unchanged
@@ -168,7 +170,10 @@ describe('a reasoning state is carried exactly when the receiver can use it', ()
   it('says why it left out a reasoning state the receiver refused', () => {
     const history = [user(0), reply(1, 'A', 'f1', undefined)]
     const refused = idOf(1)
-    const projection = project(history, 'none', { unaccepted: new Set([refused]), omitted: new Set() })
+    const projection = project(history, 'none', {
+      unaccepted: new Set([refused]),
+      omitted: new Set(),
+    })
     expect(projection.treatments).toMatchObject([{ message: refused, continuable: false }])
     expect(projection.diagnostics).toMatchObject([{ message: refused, reason: 'unaccepted' }])
   })
@@ -188,7 +193,10 @@ describe('a reasoning state is carried exactly when the receiver can use it', ()
     }).prefix
     expect(none).toBe(without)
     const leftOut = history[0]?.blocks[0]
-    const changed = project(history, 'prefix', { unaccepted: new Set(), omitted: new Set([leftOut]) })
+    const changed = project(history, 'prefix', {
+      unaccepted: new Set(),
+      omitted: new Set([leftOut]),
+    })
     expect(changed.prefix).not.toBe(none)
   })
 })

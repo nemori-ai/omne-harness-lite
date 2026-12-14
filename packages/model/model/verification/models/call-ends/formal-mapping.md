@@ -87,10 +87,10 @@
 | 收场不会被确定拒绝（`Settle`） | `src/commands/judge.ts` 的 `executionFailed`：成因 `persistence` 的收场在任何未收场状态下合法，终局形状固定 | `tests/execution-failure-settlement.spec.ts` |
 | 未确认之后停下并被再次运行（`Lost`、`Start`） | `verdictOf` 答 `unconfirmed` 或 `outdated`；阶段与原写入保留。再次唤醒在 `model-host-local` 的宿主里 | `model-host-local` 的 `tests/plugins-host.spec.ts` |
 | 取消唤醒 driver（`Cancel`） | 本模型只把它当作环境 | 取消的成员用例 |
-| 因推理状态被拒（`rejected`）与没带时改判（规则 9 前半） | `pi-ai-transport` 的 `src/fact-stream.ts`：引擎把拒绝分类成 `replay-rejected`；编码结果的 `replayCarried` 为假时改判为 `input-rejected` | `pi-ai-transport` 的 `tests/messages-decode.spec.ts` |
-| 略去再发的决定（`Decide` 的略去分支）与名额用完 | `src/retry-policy.ts` 的 `resendOrStop`；`src/commands/judge.ts` 的 `retryChoiceFailure` 只在定位的那次发出以 `replay-rejected` 失败、供应商相同、此前没有略去过时收这个决定，普通名额只数不是再发的发出 | `tests/retry-policy.spec.ts`、`tests/runtime-retry.spec.ts` |
-| 立即再发（`Resend`） | `src/after-dispatch.ts` 对这个决定不等时刻；准备派发时把派发记录标为 `resend` | `tests/runtime-retry.spec.ts`；`model-host-local` 的 `tests/replay-resend.spec.ts` 在组装好的本地路径上跑通 |
-| 再发之后不带推理状态（`ResendCarriesNoUnaccepted`） | 派发记录的 `withoutReplay`；发送边界 `src/send/attempt.ts` 按它把带回放标记的回复全部交给传输略去 | `tests/runtime-retry.spec.ts` 核每次发出给传输的略去名单 |
+| 因推理状态被拒（`rejected`）与没带时改判（规则 9 前半） | `pi-ai-transport` 的 `src/fact-stream.ts`：引擎把拒绝分类成 `replay-rejected`，先交出上游不认的消息（`replay-not-accepted`）；编码结果的 `carried` 为空时改判为 `input-rejected` | `pi-ai-transport` 的 `tests/messages-decode.spec.ts` |
+| 被拒后再发的决定（`Decide` 的再发分支）与名额用完 | `src/retry-policy.ts` 的 `resendOrStop`；`src/commands/judge.ts` 的 `retryChoiceFailure` 只在定位的那次发出以 `replay-rejected` 失败、供应商相同、上游这次不认的比它已略去的多时收这个决定，普通名额只数不是再发的发出 | `tests/retry-policy.spec.ts`、`tests/runtime-retry.spec.ts` |
+| 立即再发（`Resend`） | `src/after-dispatch.ts` 对这个决定不等时刻；准备派发时把派发记录标为 `replayResend` | `tests/runtime-retry.spec.ts`；`model-host-local` 的 `tests/replay-resend.spec.ts` 在组装好的本地路径上跑通 |
+| 再发不带上游不认的推理状态（`ResendCarriesNoUnaccepted`） | 派发记录的 `unaccepted`（`src/commands/attempts.ts` 的 `unacceptedOf` 从上一次发出或链上依据算出）；发送边界 `src/send/attempt.ts` 把它交给传输略去 | `tests/runtime-retry.spec.ts` 核每次发出给传输的略去名单；`tests/unaccepted.spec.ts` |
 | 崩溃与启动扫描（`Crash`、`Scan`） | `model-host-local` 的 `src/plugins/runtime.ts`：启动时按租户扫描，没收场的经宿主的 `schedule` 叫醒驱动，已收场的重新交回；发行应用 `src/rows/model-host/index.ts` 的 `startScan` 给扫描来源，`src/rows/model-records/index.ts` 让本运行凭状态锁接手上一个进程的调用（`createModelInitialRun` 的 `adopt`） | `model-host-local` 的 `tests/runtime-push.spec.ts`（重启后驱动没收场的、只受理就死掉的）；`tests/initial-execution.spec.ts` 的接手；发行应用的 `tests/rows/model-host/restart.spec.ts` |
 | 失联收场（`RuntimeLost`） | `src/driver.ts` 的 `resumeStage`：本进程第一次驱动、最后一次发出物化过而没结束的，以 `runtime-lost` 收场，不再发；`src/commands/judge.ts` 的 `runtimeLost` 与 `src/commands/state.ts` 的 `loseLatest`：这一次收场同时给这次发出记终止、开着的窗口按未证明闭合 | `tests/runtime-restart.spec.ts`；发行应用的 `tests/rows/model-host/restart.spec.ts` |
 

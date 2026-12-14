@@ -200,7 +200,9 @@ function demandOf(request: LlmModelRequest): SendDemand<Principal> {
 async function materializedOf(
   resource: Awaited<ReturnType<typeof acquired>>,
 ): Promise<MaterializedTransport> {
-  const prepared = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { unaccepted: [] })
+  const prepared = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], {
+    unaccepted: [],
+  })
   if (!('ok' in prepared)) throw new Error(`prepare: ${JSON.stringify(prepared.failure)}`)
   const materialized = await prepared.ok.materialize(new AbortController().signal)
   if (!('ok' in materialized))
@@ -259,7 +261,9 @@ describe('current disclosure policy of a send resource', () => {
     })
     try {
       const resource = await acquired(resources)
-      const first = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { unaccepted: [] })
+      const first = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], {
+        unaccepted: [],
+      })
       expect(first).toEqual({ failure })
       expect(
         await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { unaccepted: [] }),
@@ -857,9 +861,9 @@ describe('the transport of a resource', () => {
   it('passes a failed prepare through unchanged', async () => {
     const { resources } = observed([[1, { prepare: failure }]])
     const resource = await acquired(resources)
-    expect(await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { unaccepted: [] })).toEqual(
-      { failure },
-    )
+    expect(
+      await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { unaccepted: [] }),
+    ).toEqual({ failure })
     await resources.close()
   })
 
@@ -926,7 +930,9 @@ describe('close failures', () => {
   it('shares materialize promises and results without creating a second product', async () => {
     const { resources } = observed()
     const resource = await acquired(resources)
-    const prepared = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { unaccepted: [] })
+    const prepared = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], {
+      unaccepted: [],
+    })
     if (!('ok' in prepared)) throw new Error('prepare')
     const first = prepared.ok.materialize(new AbortController().signal)
     const second = prepared.ok.materialize(new AbortController().signal)

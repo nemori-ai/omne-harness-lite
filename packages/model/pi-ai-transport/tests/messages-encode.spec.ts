@@ -504,7 +504,12 @@ describe('encode: an image by reference', () => {
     media: Parameters<PiChatBinding['encode']>[0]['media'],
   ) => {
     const request: LlmModelRequest = fixedRequest(record, parts)
-    return bind(record).encode({ request, media, declaration: request.declarations[0], unaccepted: [] })
+    return bind(record).encode({
+      request,
+      media,
+      declaration: request.declarations[0],
+      unaccepted: [],
+    })
   }
   const messagesOf = (outcome: ReturnType<typeof encodeWith>) => {
     if (!('ok' in outcome)) throw new Error(`encode failed: ${JSON.stringify(outcome.failure)}`)
@@ -661,13 +666,15 @@ describe('encode: a reasoning state after a picture this dispatch leaves out', (
 
   it('carries it while the picture before it still goes out', () => {
     const sent = encodeIt(history, false)
-    expect(sent.replayCarried).toBe(true)
+    expect(sent.carried).toEqual([
+      { message: `msg_${'a1'.padEnd(22, '0')}`, at: 'messages.1.content.0' },
+    ])
     expect(writeJsonText(sent.body)).toContain('sig-1')
   })
 
   it('leaves it out once the picture before it is left out, and says the history before it changed', () => {
     const sent = encodeIt(history, true)
-    expect(sent.replayCarried).toBe(false)
+    expect(sent.carried).toEqual([])
     expect(writeJsonText(sent.body)).not.toContain('sig-1')
     expect(sent.diagnostics).toMatchObject([{ kind: 'replay-omitted', reason: 'prefix-history' }])
   })

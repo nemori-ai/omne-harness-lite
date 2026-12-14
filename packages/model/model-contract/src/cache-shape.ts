@@ -1,4 +1,5 @@
 import { succeed, type Outcome } from '@omne-harness/operation-result'
+import { parseMessageId, type MessageId } from '@omne-harness/message'
 import {
   OWN_CHANGES,
   type ChainBasis,
@@ -108,7 +109,7 @@ function continuedCall(closed: Closed, value: unknown, field: string): Checked<C
 /** What a fixed request carries of the call it continues: read once, by its caller, when it was fixed. */
 export function chainBasis(kit: ShapeKit, value: unknown, field: string): Checked<ChainBasis> {
   const { closed, adoption } = kit
-  const head = closed(value, ['kind'], field, ['supplier', 'prefix', 'continued'])
+  const head = closed(value, ['kind'], field, ['supplier', 'prefix', 'continued', 'unaccepted'])
   if ('failure' in head) return head
   if (head.ok.kind === 'unreadable')
     return Object.keys(head.ok).length === 1
@@ -121,5 +122,25 @@ export function chainBasis(kit: ShapeKit, value: unknown, field: string): Checke
   if ('failure' in read) return read
   const continued = continuedCall(closed, head.ok.continued, `${field}/continued`)
   if ('failure' in continued) return continued
-  return succeed({ kind: 'known', supplier: supplier.ok, prefix: read.ok, continued: continued.ok })
+  const known = {
+    kind: 'known',
+    supplier: supplier.ok,
+    prefix: read.ok,
+    continued: continued.ok,
+  } as const
+  if (!Object.hasOwn(head.ok, 'unaccepted')) return succeed(known)
+  const unaccepted = messageIds(head.ok['unaccepted'], `${field}/unaccepted`)
+  return 'failure' in unaccepted ? unaccepted : succeed({ ...known, unaccepted: unaccepted.ok })
+}
+
+function messageIds(value: unknown, field: string): Checked<readonly MessageId[]> {
+  if (!Array.isArray(value) || value.length === 0) return rejected(field, 'value')
+  const items: readonly unknown[] = value
+  const ids: MessageId[] = []
+  for (const item of items) {
+    const parsed = typeof item === 'string' ? parseMessageId(item) : null
+    if (parsed === null || !parsed.ok || ids.includes(parsed.value)) return rejected(field, 'value')
+    ids.push(parsed.value)
+  }
+  return succeed(ids)
 }

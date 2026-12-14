@@ -10,6 +10,7 @@ import {
 import type { Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ContentBlock, ContentReference } from '@omne-harness/content-block'
+import type { ChatMessageId } from './chat-completions/vocabulary.ts'
 import type {
   Adoption,
   Supplier,
@@ -38,14 +39,15 @@ import type {
 import type { ProductFiles } from './product-files.ts'
 import type { ContinuedMarks } from './wire-prefix.ts'
 
+export type Refusal = Readonly<{ fault: ModelFault; at: string | null; reason: string }>
+export type CarriedState = Readonly<{ message: ChatMessageId; at: string | null }>
 export type PiProtocolFrame =
   | Readonly<{ kind: 'data'; value: JsonValue }>
   | Readonly<{ kind: 'end-marker' }>
 export interface PiResponseDecoder<F extends SentFact = TransportFact> {
   accept(frame: PiProtocolFrame): Outcome<readonly F[], ModelFault>
   end(): Outcome<readonly F[], ModelFault>
-  /** The fault of a refused request when the engine recognizes the refusal; null leaves it to the status. */
-  refused?(status: number, body: string): ModelFault | null
+  refused?(status: number, body: string): Refusal | null
   acceptProduct?(
     input: Readonly<{ into: string; mediaType: string | null; files: ProductFiles }>,
   ): Outcome<readonly F[], ModelFault>
@@ -88,8 +90,7 @@ export type PiChatBinding = Readonly<{
       diagnostics: readonly ProviderDiagnostic[]
       /** The prefix of this request; a reply it produces records it in its replay mark. */
       replayPrefix: string
-      /** Whether the request carries reasoning state back. */
-      replayCarried: boolean
+      carried: readonly CarriedState[]
     }>,
     TransportFailure
   >

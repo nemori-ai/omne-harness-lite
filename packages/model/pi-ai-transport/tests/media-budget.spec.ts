@@ -118,7 +118,7 @@ function binding(supplier: Supplier, probe: Probe): PiChatBinding {
           },
           diagnostics: [],
           replayPrefix: 'p:test',
-          replayCarried: false,
+          carried: [],
         },
       }
     },

@@ -29,6 +29,7 @@ import { decisionsCodec } from './decisions/binding.ts'
 import { generationCodec } from './images/binding.ts'
 import {
   isBindingOf,
+  type CarriedState,
   type PiChatBinding,
   type PiDecisionsBinding,
   type PiFamilyBinding,
@@ -83,7 +84,7 @@ export type PiRequestSend = Readonly<{
       body: JsonValue
       diagnostics: Encoded['diagnostics']
       replayPrefix: string
-      replayCarried: boolean
+      carried: readonly CarriedState[]
     }>,
     TransportFailure
   >

@@ -144,9 +144,9 @@ describe('the protocol of a scripted transport', () => {
 
   it('answers the scripted failure at prepare and goes no further', async () => {
     const scripted = createScriptedTransport(script({ rejection: { at: 'prepare', failure } }))
-    expect(failureOf(await scripted.transport.prepare(request, supplier, { unaccepted: [] }))).toEqual(
-      failure,
-    )
+    expect(
+      failureOf(await scripted.transport.prepare(request, supplier, { unaccepted: [] })),
+    ).toEqual(failure)
     expect(scripted.counts()).toMatchObject({ prepare: 1, materialize: 0, start: 0 })
   })
 

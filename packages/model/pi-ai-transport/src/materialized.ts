@@ -22,7 +22,7 @@ import { endedBeforeSend, factsOfSend, noFacts } from './fact-stream.ts'
 import { retryBeforeRequestSent } from './retry.ts'
 import { bodyDigest, serializeBody } from './payload.ts'
 import type { PiRequestSend } from './send.ts'
-import type { PiMaterializedMedia } from './family.ts'
+import type { CarriedState, PiMaterializedMedia } from './family.ts'
 import type { ImagePlace } from './media.ts'
 import {
   continuedMarks,
@@ -149,7 +149,7 @@ export async function materialize(
         : {
             replayFormat,
             replayPrefix: encoded.replayPrefix,
-            ...(encoded.replayCarried ? { replayCarried: true as const } : {}),
+            ...(encoded.carried.length > 0 ? { replayCarried: true as const } : {}),
           }),
       ...(wire === undefined ? {} : { wire }),
     })
@@ -159,7 +159,7 @@ export async function materialize(
       body,
       receipt,
       diagnostics,
-      replayCarried: encoded.replayCarried,
+      carried: encoded.carried,
     })
     handedOver = true
     return { ok: materialized }
@@ -328,7 +328,7 @@ function createMaterialized(
       body: Uint8Array
       receipt: MaterializationReceipt
       diagnostics: readonly ProviderDiagnostic[]
-      replayCarried: boolean
+      carried: readonly CarriedState[]
     }>,
 ): MaterializedHandle {
   let phase: MaterializedPhase = {
@@ -404,7 +404,7 @@ function createMaterialized(
           ? config.limits
           : { ...config.limits, ...input.send.frameLimits },
       diagnostics: input.diagnostics,
-      replayCarried: input.replayCarried,
+      carried: input.carried,
       onResponseBody: config.onResponseBody,
       connectRetries: () => connectRetries,
       resources: config.network,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeDispatchId, type ModelFault, type RetryDecision } from '@omne-harness/model-contract'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
+import type { MessageId } from '@omne-harness/message'
 import { digest } from '../src/testing/value.ts'
 import { proof, unbox } from './memory-fixture.ts'
 import { running } from './memory-dispatch.spec.ts'
@@ -17,14 +18,18 @@ const offline: ModelFault = {
   upstreamStatus: '503',
 }
 const next = unbox(decodeDispatchId('mdisp_two'))
+const REFUSED = 'msg_rrrrrrrrrrrrrrrrrrrrrr' as MessageId
 
 async function positioned(fault: ModelFault) {
   const f = await running()
   unbox(
     await f.commands.openReceiveWindow({ ...(await f.write()), dispatch: f.dispatch, window: 'w' }),
   )
-  const facts = [{ kind: 'ended', termination: { kind: 'failed', fault } }] satisfies [
-    TransportFact,
+  const named: readonly TransportFact[] =
+    fault.cause === 'replay-rejected' ? [{ kind: 'replay-not-accepted', messages: [REFUSED] }] : []
+  const facts: readonly TransportFact[] = [
+    ...named,
+    { kind: 'ended', termination: { kind: 'failed', fault } },
   ]
   f.completeWindows.add(`${f.admit.call}/w/${digest(facts)}`)
   unbox(
@@ -48,7 +53,7 @@ async function positioned(fault: ModelFault) {
       policyDecision,
     })
   const resend: RetryDecision = {
-    kind: 'resend-without-replay',
+    kind: 'resend-unaccepted',
     supplier: f.admit.request.suppliers[0],
   }
   return { ...f, decide, prepare, resend }
@@ -59,7 +64,8 @@ describe('the record of a dispatch, about content and reasoning state', () => {
     const f = await running()
     const [record] = unbox(await f.commands.dispatches(f.admit))
     expect(record?.firstContent).toBe('none-proven')
-    expect(Object.hasOwn(record ?? {}, 'withoutReplay')).toBe(false)
+    expect(Object.hasOwn(record ?? {}, 'unaccepted')).toBe(false)
+    expect(Object.hasOwn(record ?? {}, 'replayResend')).toBe(false)
     expect(unbox(await f.commands.loadRecovery(f.admit)).state).toMatchObject({
       phase: 'running',
       firstContent: 'none-proven',
@@ -67,7 +73,7 @@ describe('the record of a dispatch, about content and reasoning state', () => {
   })
 })
 
-describe('a decision to send again without reasoning state, in the store', () => {
+describe('a decision to send again after a refusal of reasoning state, in the store', () => {
   it('is kept after a refusal of the reasoning state, and the next dispatch is the resend', async () => {
     const f = await positioned(refused)
     unbox(await f.decide(f.resend))
@@ -75,7 +81,12 @@ describe('a decision to send again without reasoning state, in the store', () =>
     expect(kept.retry).toEqual(f.resend)
     unbox(await f.prepare(kept.retrySource ?? null))
     const records = unbox(await f.commands.dispatches(f.admit))
-    expect(records.map(record => record.withoutReplay)).toEqual([undefined, 'resend'])
+    expect(
+      records.map(record => [record.notAccepted, record.replayResend, record.unaccepted]),
+    ).toEqual([
+      [[REFUSED], undefined, undefined],
+      [undefined, true, [REFUSED]],
+    ])
   })
 
   it.each([

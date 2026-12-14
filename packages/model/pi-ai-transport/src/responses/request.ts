@@ -20,13 +20,13 @@ import type {
 } from '@omne-harness/model-contract'
 import type { ProviderDiagnostic, TransportDispatch } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
-import type { PiMaterializedMedia } from '../family.ts'
+import type { CarriedState, PiMaterializedMedia } from '../family.ts'
 import { OUTPUT_NAME } from '../chat-completions/gateway.ts'
 import { bool, finite, lexeme, list, object, text } from '../chat-completions/json.ts'
 import { planParameters } from '../chat-completions/parameters.ts'
 import {
   appliedFor,
-  carriesReplay,
+  carriedStates,
   materialize,
   represented,
   profileDeclaration,
@@ -268,7 +268,7 @@ export function encodeResponses(
     representation: Materialized
     diagnostics: readonly ProviderDiagnostic[]
     replayPrefix: string
-    replayCarried: boolean
+    carried: readonly CarriedState[]
   }>,
   TransportFailure
 > {
@@ -309,7 +309,7 @@ export function encodeResponses(
         reason: item.reason,
       })),
       replayPrefix: projection.ok.replayPrefix,
-      replayCarried: carriesReplay(projection.ok.treatments),
+      carried: carriedStates(projection.ok.treatments),
     },
   }
 }

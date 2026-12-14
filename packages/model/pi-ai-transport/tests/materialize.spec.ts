@@ -130,11 +130,14 @@ describe('materialize', () => {
   it('says in the receipt that the request carried reasoning state back, and only when it did', async () => {
     const { prepare, probe } = setup()
     probe.replayFormat = 'test-format-v1'
-    probe.replayCarried = true
+    probe.carried = fixedRequest(testRecord()).messages.map(each => ({
+      message: each.id,
+      at: null,
+    }))
     const carried = await materialized(await prepare())
     expect(carried.receipt).toMatchObject({ replayFormat: 'test-format-v1', replayCarried: true })
     await carried.close()
-    probe.replayCarried = false
+    probe.carried = []
     const plain = await materialized(await prepare())
     expect(Object.hasOwn(plain.receipt, 'replayCarried')).toBe(false)
     await plain.close()

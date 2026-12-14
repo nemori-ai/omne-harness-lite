@@ -1,5 +1,6 @@
 import { judgeContentBlock } from '@omne-harness/content-block'
 import { describe, expect, it } from 'vitest'
+import type { MessageId } from '@omne-harness/message'
 import {
   decodeDispatchId,
   type ContinuedCall,
@@ -13,7 +14,7 @@ import {
   type TransportFact,
   type TransportTermination,
 } from '@omne-harness/model-contract/provider'
-import { chainBasisOf, chainedOf, dispatchFactOf } from '@omne-harness/model/commands'
+import { basisFor, chainBasisOf, chainedOf, dispatchFactOf } from '@omne-harness/model/commands'
 import { ownPrefixOf } from '../src/cache/continued.ts'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
 import { createModelPreparationResources } from '../src/preparation/resources.ts'
@@ -308,6 +309,27 @@ describe('what a request carries of the call it continues', () => {
       ...KNOWN,
       continued: { ...KNOWN.continued, own: ['replay-dropped'] },
     })
+  })
+
+  const A = 'msg_aaaaaaaaaaaaaaaaaaaaaa' as MessageId
+  const B = 'msg_bbbbbbbbbbbbbbbbbbbbbb' as MessageId
+
+  it('carries what the receiver does not accept on this chain: what the call left out and what it was told (C4)', async () => {
+    const told = settled({ unaccepted: [A], notAccepted: [B, A] })
+    expect(await chainBasisOf(reading({ ok: [told] }), access, PREVIOUS)).toEqual({
+      ...KNOWN,
+      unaccepted: [A, B],
+    })
+    expect(await chainBasisOf(reading({ ok: [settled()] }), access, PREVIOUS)).not.toHaveProperty(
+      'unaccepted',
+    )
+  })
+
+  it('is fixed with the request keeping, of what is not accepted, only messages the request still has', () => {
+    const basis = { ...KNOWN, unaccepted: [A, B] }
+    expect(basisFor(basis, [{ id: B }])).toEqual({ ...KNOWN, unaccepted: [B] })
+    expect(basisFor(basis, [])).toEqual(KNOWN)
+    expect(basisFor({ kind: 'unreadable' }, [{ id: A }])).toEqual({ kind: 'unreadable' })
   })
 
   const unmarked = (kept?: string | null): DispatchRecord =>

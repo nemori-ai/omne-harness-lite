@@ -16,6 +16,7 @@ import type {
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
+  CarriedState,
   PiChatBinding,
   PiFamilyContributions,
   PiProtocolFrame,
@@ -89,7 +90,7 @@ export type FamilyProbe = {
   acquireGate: Promise<void> | undefined
   encodeFailure: TransportFailure | undefined
   replayFormat: string | null
-  replayCarried: boolean
+  carried: readonly CarriedState[]
   /** What this model takes of a referenced medium; null: it takes none. */
   mediaLimits: ModelMediaLimits | null
 }
@@ -108,7 +109,7 @@ export function createTestFamily(): Readonly<{
     acquireGate: undefined,
     encodeFailure: undefined,
     replayFormat: null,
-    replayCarried: false,
+    carried: [],
     mediaLimits: null,
   }
   const families: PiFamilyContributions = {
@@ -178,7 +179,7 @@ function binding(supplier: Supplier, probe: FamilyProbe): PiChatBinding {
           },
           diagnostics: probe.encodeDiagnostics,
           replayPrefix: 'h:test.s:test.t:test.p:test',
-          replayCarried: probe.replayCarried,
+          carried: probe.carried,
         },
       }
     },

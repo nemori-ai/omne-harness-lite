@@ -150,10 +150,6 @@ function changedPart(recorded: string, current: string): ReplayOmission | null {
   return null
 }
 
-// The prefix is four digests in our own form: the history before a message as it went on the
-// wire, the system prompt, the tool declarations, and the carry decisions taken so far. A block
-// the dispatch leaves out is part of what went on the wire; a message with none keeps the digest
-// it had before blocks could be left out.
 const historyAfter = new WeakMap<Message, Map<string, string>>()
 
 function leftOut(message: Message, omitted: ReplayProjectionInput['omitted']): readonly number[] {

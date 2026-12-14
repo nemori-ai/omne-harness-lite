@@ -357,6 +357,7 @@ it('ProviderDiagnostic is the closed set of diagnostics without a payload', () =
       path: 'messages.1.content.0',
       reason: 'prefix_binding_mismatch',
     },
+    { kind: 'replay-refused', path: 'messages.1.content.0', reason: 'signature_invalid' },
     { kind: 'event-skipped', type: 'response.output_text.annotation.added' },
   ]
   expectTypeOf<ProviderDiagnostic['kind']>().toEqualTypeOf<
@@ -365,6 +366,7 @@ it('ProviderDiagnostic is the closed set of diagnostics without a payload', () =
     | 'reasoning-state-dropped'
     | 'usage-inconsistent'
     | 'upstream-transformed'
+    | 'replay-refused'
     | 'event-skipped'
   >()
   const skipped: ProviderDiagnostic = {

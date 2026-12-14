@@ -255,7 +255,6 @@ export type ReferredMedium = Readonly<{ mime: string | null; data: string }>
 export type MediaView = Readonly<{
   read(block: Referring): ReferredMedium | null
   omitted(block: Referring): string | null
-  /** Whether this dispatch leaves the block out: the replay prefix counts what went on the wire. */
   leaves(block: unknown): boolean
   facts: MediaMeasurementFact[]
   pending: ContentReference[]

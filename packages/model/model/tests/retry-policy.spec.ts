@@ -207,17 +207,16 @@ describe('the default retry policy after a refusal of reasoning state', () => {
     diagnostic: 'replay-signature',
     upstreamStatus: '400',
   }
-  const failed = (supplier = first, withoutReplay?: 'resend' | 'later') =>
-    ({
-      dispatch: position.dispatch,
-      supplier,
-      ...(withoutReplay === undefined ? {} : { withoutReplay }),
-    }) as unknown as DispatchRecord
-  const earlier = (withoutReplay?: 'resend' | 'later') =>
+  const A = 'msg_aaaaaaaaaaaaaaaaaaaaaa'
+  const B = 'msg_bbbbbbbbbbbbbbbbbbbbbb'
+  type Left = Readonly<{ unaccepted?: readonly string[]; notAccepted?: readonly string[] }>
+  const failed = (supplier = first, left: Left = { notAccepted: [A] }) =>
+    ({ dispatch: position.dispatch, supplier, ...left }) as unknown as DispatchRecord
+  const earlier = (resend?: true) =>
     ({
       dispatch: 'mdisp_earlier',
       supplier: first,
-      ...(withoutReplay === undefined ? {} : { withoutReplay }),
+      ...(resend === undefined ? {} : { replayResend: true, unaccepted: [A] }),
     }) as unknown as DispatchRecord
   const resending = (max: number) => policy({ replayResend: { max } })
 
@@ -226,22 +225,45 @@ describe('the default retry policy after a refusal of reasoning state', () => {
       resending(1),
       ask({ failure: refused, dispatches: [failed(second)] }),
     )
-    expect(decided.decision).toEqual({ kind: 'resend-without-replay', supplier: second })
+    expect(decided.decision).toEqual({ kind: 'resend-unaccepted', supplier: second })
     const later = await decisionOf(
       resending(1),
       ask({ failure: refused, dispatches: [earlier(), failed(third)] }),
     )
-    expect(later.decision).toEqual({ kind: 'resend-without-replay', supplier: third })
+    expect(later.decision).toEqual({ kind: 'resend-unaccepted', supplier: third })
   })
 
   it('row 2: carried and refused for it, with the bound spent: stops with the refusal', async () => {
     const spent = await decisionOf(
       resending(1),
-      ask({ failure: refused, dispatches: [earlier(), earlier('resend'), failed(first, 'later')] }),
+      ask({
+        failure: refused,
+        dispatches: [
+          earlier(),
+          earlier(true),
+          failed(first, { unaccepted: [A], notAccepted: [B] }),
+        ],
+      }),
     )
     expect(spent.decision).toEqual({ kind: 'stop', fault: refused })
     const none = await decisionOf(resending(0), ask({ failure: refused, dispatches: [failed()] }))
     expect(none.decision).toEqual({ kind: 'stop', fault: refused })
+  })
+
+  it('stops when the refusal names nothing the dispatch did not already leave out', async () => {
+    const again = await decisionOf(
+      resending(3),
+      ask({ failure: refused, dispatches: [failed(first, { unaccepted: [A], notAccepted: [A] })] }),
+    )
+    expect(again.decision).toEqual({ kind: 'stop', fault: refused })
+    const named = await decisionOf(
+      resending(3),
+      ask({
+        failure: refused,
+        dispatches: [failed(first, { unaccepted: [A], notAccepted: [A, B] })],
+      }),
+    )
+    expect(named.decision).toEqual({ kind: 'resend-unaccepted', supplier: first })
   })
 
   it('rows 3 and 5: any other failure follows the ordinary rules, carried or not', async () => {
@@ -265,14 +287,12 @@ describe('the default retry policy after a refusal of reasoning state', () => {
   })
 
   it('does not count the resend against the ordinary retries', async () => {
-    const decided = await decisionOf(
-      resending(1),
-      ask({ dispatches: [earlier(), failed(first, 'resend')] }),
-    )
+    const resent = { ...failed(first, { unaccepted: [A] }), replayResend: true } as DispatchRecord
+    const decided = await decisionOf(resending(1), ask({ dispatches: [earlier(), resent] }))
     expect(decided.decision).toMatchObject({ kind: 'retry', supplier: first })
     const spent = await decisionOf(
       resending(1),
-      ask({ dispatches: [earlier(), earlier('resend'), failed(first, 'later')] }),
+      ask({ dispatches: [earlier(), earlier(true), failed(first, { unaccepted: [A] })] }),
     )
     expect(spent.decision).toEqual({ kind: 'stop', fault: fault503 })
   })

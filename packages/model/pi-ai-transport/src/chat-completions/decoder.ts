@@ -13,7 +13,7 @@ import type {
 import type { Outcome } from '@omne-harness/operation-result'
 import type { RouteAccounting } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
-import type { PiProtocolFrame, PiResponseDecoder } from '../family.ts'
+import type { PiProtocolFrame, PiResponseDecoder, Refusal as RequestRefusal } from '../family.ts'
 import { statusFault } from '../termination.ts'
 import { withWords } from '../upstream-words.ts'
 import {
@@ -145,7 +145,24 @@ export function createChatCompletionsDecoder(input: DecoderInput): PiResponseDec
       return settle(accept(input, current, frame), fault => afterFault(current, fault))
     },
     end: () => settle(end(input, phase), () => ENDED),
+    ...(input.hooks.replayRefused === undefined
+      ? {}
+      : { refused: replayRefusalBy(input.hooks.replayRefused) }),
   })
+}
+
+function replayRefusalBy(says: NonNullable<VendorHooks['replayRefused']>) {
+  return (status: number, body: string): RequestRefusal | null => {
+    const reason = says(status, body)
+    if (reason === null) return null
+    const fault: ModelFault = {
+      cause: 'replay-rejected',
+      replayCarried: true,
+      diagnostic: 'replay-signature',
+      upstreamStatus: String(status),
+    }
+    return { fault, at: null, reason }
+  }
 }
 
 function afterFault(phase: Phase, fault: ModelFault): Phase {

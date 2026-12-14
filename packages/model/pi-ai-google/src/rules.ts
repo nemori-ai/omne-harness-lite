@@ -111,7 +111,18 @@ function replay(
 
 const geminiSignature: ReasoningCodec = Object.freeze({ seal, replay })
 
+const SIGNATURE_REFUSED = /INVALID_THOUGHT_SIGNATURE|(?:Corrupted|Invalid) thought signature/
+
+/** A thought signature the upstream does not take is a 400 that names no place. */
+export function signatureRefused(status: number, body: string): string | null {
+  return status === 400 && SIGNATURE_REFUSED.test(body) ? 'thought_signature_invalid' : null
+}
+
 /** The rules of a Gemini record: the shared chat rules with the signature as reasoning state. */
 export function googleHooks(record: GoogleRecord): VendorHooks {
-  return Object.freeze({ ...chatTextHooks(GOOGLE_OWNER, record), reasoning: geminiSignature })
+  return Object.freeze({
+    ...chatTextHooks(GOOGLE_OWNER, record),
+    reasoning: geminiSignature,
+    replayRefused: signatureRefused,
+  })
 }

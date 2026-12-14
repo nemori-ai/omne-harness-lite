@@ -1,7 +1,6 @@
 import type {
   DispatchId,
   DispatchProgress,
-  DispatchRecord,
   DurableEvidence,
   ModelOperationId,
   RetryDecision,
@@ -9,6 +8,8 @@ import type {
   Supplier,
 } from '@omne-harness/model-contract'
 import { messagesWitness, type FixedRequestHead } from '@omne-harness/model-contract/provider'
+import type { MessageId } from '@omne-harness/message'
+import { sameAdoption } from '../adoption.ts'
 import { NO_INSTANTS } from './instants.ts'
 import type { CallDocument, DispatchDocument } from './types.ts'
 
@@ -24,12 +25,28 @@ function progress(call: CallDocument, change: Partial<DispatchProgress>): void {
   if (call.state.attempts === undefined) return
   call.state = { ...call.state, attempts: { ...call.state.attempts, ...change } }
 }
-export const sentWithoutReplay = (call: CallDocument): boolean =>
-  call.dispatches.some(d => d.record.withoutReplay !== undefined)
-/** How the next dispatch treats reasoning state: the resend and every dispatch after it carry none. */
-export function withoutReplayOf(call: CallDocument): DispatchRecord['withoutReplay'] {
-  if (call.retry?.kind === 'resend-without-replay') return 'resend'
-  return sentWithoutReplay(call) ? 'later' : undefined
+export function unacceptedOf(
+  call: CallDocument,
+  supplier: Supplier,
+  keepAlive?: true,
+): readonly MessageId[] {
+  const { request } = call
+  if (request?.kind !== 'llm') return []
+  const same = (other: Supplier) => sameAdoption(other.adoption, supplier.adoption)
+  const before = call.dispatches.findLast(
+    d => d.record.keepAlive !== true && same(d.record.supplier),
+  )
+  const basis = request.chain?.basis
+  const inherited =
+    before !== undefined
+      ? [
+          ...(before.record.unaccepted ?? []),
+          ...(keepAlive ? [] : (before.record.notAccepted ?? [])),
+        ]
+      : basis?.kind === 'known' && sameAdoption(basis.supplier, supplier.adoption)
+        ? (basis.unaccepted ?? [])
+        : []
+  return [...new Set(inherited)]
 }
 type Plan = Readonly<{ dispatch: DispatchId; supplier: Supplier; operation: ModelOperationId }>
 
@@ -40,7 +57,8 @@ export function beginDispatch(
   prepared: string | null,
   keepAlive?: true,
 ): void {
-  const withoutReplay = withoutReplayOf(call)
+  const unaccepted = unacceptedOf(call, input.supplier, keepAlive)
+  const replayResend = keepAlive !== true && call.retry?.kind === 'resend-unaccepted'
   const { request } = call
   call.dispatches.push({
     record: {
@@ -53,7 +71,8 @@ export function beginDispatch(
       account: null,
       materialization: null,
       messages: request?.kind === 'llm' ? request.witness : NO_MESSAGES,
-      ...(withoutReplay === undefined ? {} : { withoutReplay }),
+      ...(unaccepted.length === 0 ? {} : { unaccepted }),
+      ...(replayResend ? { replayResend: true as const } : {}),
       ...(keepAlive === undefined ? {} : { keepAlive }),
       instants: { ...NO_INSTANTS, prepared },
       connectRetries: [],

@@ -457,9 +457,7 @@ export type ReplayProjectionInput = Readonly<{
   declaration: ReplayDeclaration
   formats: ReadonlySet<string>
   off: boolean
-  /** The reasoning states the receiver said, on this chain, it does not accept. */
   unaccepted: ReadonlySet<MessageId>
-  /** Whether this dispatch leaves the block out on the wire; such a block changes the prefix after it. */
   omitted?: (block: unknown) => boolean
   system: unknown
   tools: unknown

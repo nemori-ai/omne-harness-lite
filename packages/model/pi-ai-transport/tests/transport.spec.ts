@@ -501,7 +501,9 @@ describe('prepare', () => {
         limits,
       })
     const limited = assembled({ ...LIMITS, maxDecisionBytes: 4096 })
-    expect(await limited.transport.prepare(decision, supplier, { unaccepted: [] })).toHaveProperty('ok')
+    expect(await limited.transport.prepare(decision, supplier, { unaccepted: [] })).toHaveProperty(
+      'ok',
+    )
     const unlimited = assembled(LIMITS)
     expect(await unlimited.transport.prepare(decision, supplier, { unaccepted: [] })).toEqual({
       failure: { kind: 'unsupported', field: 'limits.decisions', adapter: supplier.adoption },

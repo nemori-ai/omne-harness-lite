@@ -129,6 +129,7 @@ export type ProviderDiagnostic =
   | Readonly<{ kind: 'usage-inconsistent'; field: string }>
   /** The upstream changed the request before it ran: what it did, where, and why; never content. */
   | Readonly<{ kind: 'upstream-transformed'; type: string; path: string; reason: string }>
+  | Readonly<{ kind: 'replay-refused'; path: string | null; reason: string }>
   | Readonly<{ kind: 'event-skipped'; type: string }>
 export type TransportTermination =
   | Exclude<Termination, { kind: 'interrupted' }>
@@ -152,6 +153,7 @@ export type TransportFact =
   | Readonly<{ kind: 'trim'; index: string; removed: string; reason: string }>
   | Readonly<{ kind: 'account'; event: string; value: CallAccountReport }>
   | Readonly<{ kind: 'diagnostic'; value: ProviderDiagnostic }>
+  | Readonly<{ kind: 'replay-not-accepted'; messages: readonly MessageId[] }>
   | Readonly<{ kind: 'response'; request: string | null }>
   | Readonly<{ kind: 'connect-retry'; reason: ConnectRetryReason }>
   | Readonly<{ kind: 'submitted'; job: JobHandle }>
@@ -278,8 +280,7 @@ export type DispatchPlan = Readonly<{
 export type RetryDecision =
   | Readonly<{ kind: 'stop'; fault: ModelFault }>
   | Readonly<{ kind: 'retry'; supplier: Supplier; notBefore: string; basis: Adoption }>
-  /** At once, to the supplier that refused the reasoning state, without any reasoning state. */
-  | Readonly<{ kind: 'resend-without-replay'; supplier: Supplier }>
+  | Readonly<{ kind: 'resend-unaccepted'; supplier: Supplier }>
 export type RetryPosition = Readonly<{
   operation: ModelOperationId
   dispatch: DispatchId

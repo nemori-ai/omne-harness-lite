@@ -201,7 +201,7 @@ describe('encode: what the projection leaves out or moves', () => {
       replay: 'off',
     })
     if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome.failure))
-    expect(outcome.ok.replayCarried).toBe(false)
+    expect(outcome.ok.carried.length > 0).toBe(false)
     expect(writeJsonText(outcome.ok.body)).not.toContain('cipher')
   })
 
@@ -517,7 +517,7 @@ describe('encode: the conversation', () => {
     ])
     if (!('ok' in outcome)) throw new Error('encode')
     expect(outcome.ok.diagnostics).toMatchObject([{ kind: 'replay-omitted', reason: 'format' }])
-    expect(outcome.ok.replayCarried).toBe(false)
+    expect(outcome.ok.carried.length > 0).toBe(false)
   })
 
   it('says it carries reasoning state when a continuable reply goes back', () => {
@@ -525,7 +525,7 @@ describe('encode: the conversation', () => {
       messages: answered(sealItems(ENTRIES)),
       tools: [tool('get_weather')],
     })
-    expect('ok' in outcome && outcome.ok.replayCarried).toBe(true)
+    expect('ok' in outcome && outcome.ok.carried.length > 0).toBe(true)
   })
 
   it.each([

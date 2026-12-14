@@ -105,9 +105,9 @@ describe('T1 rules 6 to 9: a receiver that binds the prefix', () => {
     const earlier = [user('a')]
     const first = produced(earlier, 'b')
     const second = produced([...earlier, first, user('c')], 'd')
-    expect(changed([...earlier, first, user('c'), second], { unaccepted: new Set([id('b')]) })).toEqual(
-      ['unaccepted', 'prefix-projection'],
-    )
+    expect(
+      changed([...earlier, first, user('c'), second], { unaccepted: new Set([id('b')]) }),
+    ).toEqual(['unaccepted', 'prefix-projection'])
   })
 
   it('rule 1: replay off carries nothing and says nothing; rules 3 to 5 say why', () => {

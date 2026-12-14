@@ -546,6 +546,7 @@
 ## 声明文件 `cache-account.d.ts`
 
 ```ts
+import type { MessageId } from '@omne-harness/message';
 import type { Adoption, ModelCallId } from './root.ts';
 export type FollowUp = 'expected' | 'none';
 export declare const DECLARED_CHANGES: readonly [
@@ -570,6 +571,7 @@ export type ChainBasis = Readonly<{
     supplier: Adoption;
     prefix: WirePrefix;
     continued: ContinuedCall;
+    unaccepted?: readonly MessageId[];
 }>;
 export declare const OWN_CHANGES: readonly [
     'media-omitted',
@@ -680,6 +682,7 @@ import type { JobHandle, MaterializationReceipt } from './provider-protocol.ts';
 import type { DurableEvidence } from './result.ts';
 import type { CallAccount } from '@omne-harness/call-account';
 import type { MessagesWitness } from './messages-witness.ts';
+import type { MessageId } from '@omne-harness/message';
 import type { CacheAccount, ContinuedCall } from './cache-account.ts';
 export type GrowingContentKind = 'text' | 'thinking' | 'tool-arguments' | 'voice';
 export type VisibleBlock = Readonly<{
@@ -778,7 +781,9 @@ export type DispatchRecord = Readonly<{
         source: DurableEvidence;
     }> | null;
     messages?: MessagesWitness;
-    withoutReplay?: 'resend' | 'later';
+    unaccepted?: readonly MessageId[];
+    notAccepted?: readonly MessageId[];
+    replayResend?: true;
     instants?: DispatchInstants;
     request?: string;
     job?: JobHandle;
@@ -2980,7 +2985,7 @@ export type ReplayTreatment = Readonly<{
     omit: readonly number[];
     thinking: ForeignThinking;
 }>);
-export type ReplayOmission = 'scope' | 'format' | 'resent' | 'no-prefix' | 'prefix-history' | 'prefix-system' | 'prefix-tools' | 'prefix-projection';
+export type ReplayOmission = 'scope' | 'format' | 'unaccepted' | 'no-prefix' | 'prefix-history' | 'prefix-system' | 'prefix-tools' | 'prefix-projection';
 export type ReplayDiagnostic = Readonly<{
     message: MessageId;
     scope: string;
@@ -2994,7 +2999,8 @@ export type ReplayProjectionInput = Readonly<{
     declaration: ReplayDeclaration;
     formats: ReadonlySet<string>;
     off: boolean;
-    resent: ReadonlySet<MessageId>;
+    unaccepted: ReadonlySet<MessageId>;
+    omitted?: (block: unknown) => boolean;
     system: unknown;
     tools: unknown;
     binding: ReplayBinding;
@@ -3206,6 +3212,10 @@ export type ProviderDiagnostic = Readonly<{
     path: string;
     reason: string;
 }> | Readonly<{
+    kind: 'replay-refused';
+    path: string | null;
+    reason: string;
+}> | Readonly<{
     kind: 'event-skipped';
     type: string;
 }>;
@@ -3250,6 +3260,9 @@ export type TransportFact = Readonly<{
 }> | Readonly<{
     kind: 'diagnostic';
     value: ProviderDiagnostic;
+}> | Readonly<{
+    kind: 'replay-not-accepted';
+    messages: readonly MessageId[];
 }> | Readonly<{
     kind: 'response';
     request: string | null;
@@ -3363,7 +3376,7 @@ export type LiveDevice = Readonly<{
     notOpened(reason: LiveNotOpened): void;
 }>;
 export type TransportDispatch = Readonly<{
-    resent: readonly MessageId[];
+    unaccepted: readonly MessageId[];
     continued?: ContinuedPrefix;
     device?: LiveDevice;
     keepAlive?: true;
@@ -3418,7 +3431,7 @@ export type RetryDecision = Readonly<{
     notBefore: string;
     basis: Adoption;
 }> | Readonly<{
-    kind: 'resend-without-replay';
+    kind: 'resend-unaccepted';
     supplier: Supplier;
 }>;
 export type RetryPosition = Readonly<{
