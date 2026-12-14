@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { GoalDraft } from '@omne-harness/goal-contract'
 import { writeFiles } from '../examine/checks.ts'
+import { prepareKeychain } from '../examine/keychain.ts'
 import { PANEL_MODELS, type Version } from '../version.ts'
 import type { World } from './schema.ts'
 import {
@@ -293,6 +294,7 @@ async function openWorldStage(input: {
   const distFile = join(directory, 'distribution.json')
   const scriptFile = join(directory, 'model-script.json')
   mkdirSync(join(directory, 'os-home'), { recursive: true })
+  prepareKeychain(join(directory, 'os-home'))
   writeFiles(workspace, world.files)
   writeFileSync(distFile, `${JSON.stringify(buildStageDistribution(version, model), null, 2)}\n`)
   if (options.scriptedAgent !== undefined) {

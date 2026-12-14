@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type {
-  CommandResult,
-  InvalidateWait,
-  RegisterRequest,
+import {
+  decodeFormSecretRef,
+  type CommandResult,
+  type InvalidateWait,
+  type RegisterRequest,
 } from '@omne-harness/human-intervention'
 import { hitlCommandBinding } from '@omne-harness/human-intervention-local'
 import { hitlDecisionWait } from '@omne-harness/human-intervention-tool'
@@ -12,7 +13,12 @@ import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-
 import { succeed } from '@omne-harness/operation-result'
 import { createSchemaProvider, validate } from '@omne-harness/schema-provider'
 import { canonicalDigest } from '@omne-harness/tool'
-import type { ToolCallId, ToolOperationId, ToolWaitId } from '@omne-harness/tool-contract'
+import {
+  readSecretReference,
+  type ToolCallId,
+  type ToolOperationId,
+  type ToolWaitId,
+} from '@omne-harness/tool-contract'
 import { testingTenant } from '@omne-harness/tool-contract/testing'
 import { hitlCardAudience, hitlEntryRef } from '../../../src/entry/hitl-entry-principals.ts'
 import { createToolHitlBridge } from '../../../src/rows/tool-hitl/bridge.ts'
@@ -229,14 +235,14 @@ const cardRef = (cardId: string) => ({
   request: { tenantRef: 't', requestId: 'request-1' },
   cardId,
 })
-const decided = (cardId: string, reply: unknown) => ({
+const decided = (cardId: string, reply: unknown, operationId = cardId) => ({
   ref: cardRef(cardId),
   kind: 'decided',
   decision: {
     ref: {
       card: cardRef(cardId),
       decisionId: `decision-${cardId}`,
-      submission: { operationId: cardId },
+      submission: { operationId },
     },
     reply,
     basisRef: 'basis',
@@ -455,6 +461,62 @@ describe('the Tool decision owner over HITL', () => {
     unwrap(await w.bridge.resolve({ ...w.access, wait, decision: decision! }))
     expect(w.calls.bound[1]).toEqual(w.calls.bound[0])
     expect(w.calls.consumed.slice(3)).toEqual(w.calls.consumed.slice(0, 3))
+  })
+
+  it('resolve gives a form answer field by field, with a token in place of each secret value', async () => {
+    const w = world({
+      register: {
+        kind: 'registered',
+        operationRef: {
+          tenantRef: 't',
+          actorRef: standingPrincipalRef(registrar),
+          operationId: 'x',
+        },
+        requestRef: { tenantRef: 't', requestId: 'request-1' },
+        revision: '0',
+        cards: [cardRef('f1')],
+      } as never,
+      cards: [
+        decided(
+          'f1',
+          {
+            kind: 'form',
+            fields: [
+              { name: 'account', value: { kind: 'text', text: 'ada' } },
+              { name: 'password', value: { kind: 'secret' } },
+              { name: 'note', value: { kind: 'empty' } },
+            ],
+            secretFields: ['password', 'note'],
+            remember: false,
+          },
+          'submission-7',
+        ),
+      ],
+    })
+    w.committed()
+    const { decision } = unwrap(await w.bridge.inspect({ ...w.access, wait }))
+    const resolved = unwrap(await w.bridge.resolve({ ...w.access, wait, decision: decision! }))
+    const value = plain((resolved as { value: JsonValue }).value) as {
+      answers: { fields: { name: string; value: { reference?: string } }[] }[]
+    }
+    const [answer] = value.answers
+    const [account, password, note] = answer!.fields
+    expect(answer).toEqual({ cardId: 'f1', kind: 'form', fields: [account, password, note] })
+    expect(account).toEqual({ name: 'account', value: { kind: 'text', text: 'ada' } })
+    expect(note).toEqual({ name: 'note', value: { kind: 'empty' } })
+    expect(password).toEqual({
+      name: 'password',
+      value: { kind: 'secret', reference: expect.any(String) },
+    })
+    const token = readSecretReference(password!.value.reference ?? '')
+    expect(token?.keeper).toBe('human-intervention')
+    expect(decodeFormSecretRef(token?.body ?? '')).toEqual({
+      card: cardRef('f1'),
+      field: 'password',
+      submission: 'submission-7',
+    })
+    const read = readJsonText(JSON.stringify(value), ANSWER_READ_LIMITS)
+    expect((await validate(schemas, hitlDecisionWait.response.ref, read)).kind).toBe('valid')
   })
 
   it('a tool other than Ask that waits with the decision wait of human intervention gets its cards under its own name and its answers in the same shape', async () => {

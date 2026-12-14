@@ -79,6 +79,15 @@ export const humanInterventionPaperCardDetail = definePart({
   when: '放行卡且工具给了详情时',
 })
 
+export const humanInterventionPaperCardForm = definePart({
+  name: 'human-intervention.paper.card.form',
+  label: '表单的字段',
+  summary: '一张表要填的字段，与加密、记住的勾',
+  within: 'human-intervention.paper.card',
+  depths: ['tokens', 'style'],
+  when: '这张卡是表单卡时',
+})
+
 export const humanInterventionPaperCardAnswer = definePart({
   name: 'human-intervention.paper.card.answer',
   label: '作答的地方',
@@ -125,6 +134,7 @@ export const humanInterventionParts = [
   humanInterventionPaperCard,
   humanInterventionPaperCardTitle,
   humanInterventionPaperCardDetail,
+  humanInterventionPaperCardForm,
   humanInterventionPaperCardAnswer,
   humanInterventionPaperFoot,
   humanInterventionPaperFootActions,

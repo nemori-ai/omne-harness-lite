@@ -4,6 +4,7 @@ import {
   GetCardSchema,
   GetOperationSchema,
   ListPoolSchema,
+  SubmitFormSchema,
   SubmitReplySchema,
 } from '@omne-harness/human-intervention'
 import { hitlCommandBinding } from '@omne-harness/human-intervention-local'
@@ -50,14 +51,26 @@ const submitOf = (tenant: TenantId) =>
     reply: { kind: 'decline' },
   })
 
+const formOf = (tenant: TenantId) =>
+  SubmitFormSchema.parse({
+    protocol: 'hitl/1',
+    operation: operationOf(tenant),
+    cardRef: { request: { tenantRef: textOf(tenant), requestId: 'r' }, cardId: 'c' },
+    expectedRevision: '0',
+    fields: [{ name: 'account', value: { kind: 'text', text: 'ada' } }],
+    secretFields: [],
+    remember: false,
+  })
+
 function world(qualification: unknown = { kind: 'qualified' }) {
   const calls: string[] = []
   const qualified: string[] = []
+  const answering = (tenant: string) => (method: string) => async () => {
+    calls.push(`${tenant}:${method}`)
+    return { kind: method, tenant }
+  }
   const application = (tenant: string) => {
-    const answer = (method: string) => async () => {
-      calls.push(`${tenant}:${method}`)
-      return { kind: method, tenant }
-    }
+    const answer = answering(tenant)
     return {
       listPool: answer('listPool'),
       getCard: answer('getCard'),
@@ -65,13 +78,14 @@ function world(qualification: unknown = { kind: 'qualified' }) {
       submitReply: answer('submitReply'),
     }
   }
+  const forms = (tenant: string) => ({ submitForm: answering(tenant)('submitForm') })
   const host = {
     tenant: async (text: string) =>
       text === textOf(tenantC)
         ? { kind: 'unavailable', diagnostic: 'tenant domain lookup answered unknown' }
         : text === textOf(tenantD)
           ? { kind: 'unregistered' }
-          : { kind: 'ready', tenant: { application: application(text) } },
+          : { kind: 'ready', tenant: { application: application(text), forms: forms(text) } },
     qualify: async (text: string) => {
       qualified.push(text)
       return qualification
@@ -110,13 +124,38 @@ describe('the HITL entry faces of the server-entry row', () => {
     await w.faces.queries.getCard(b, card)
     await w.faces.queries.getOperation(a, operation)
     await w.faces.commands.submitReply(a, submitOf(tenantA))
+    expect(await w.faces.forms.submitForm(b, formOf(tenantB))).toMatchObject({
+      tenant: textOf(tenantB),
+    })
     expect(w.calls).toEqual([
       `${textOf(tenantA)}:listPool`,
       `${textOf(tenantB)}:listPool`,
       `${textOf(tenantB)}:getCard`,
       `${textOf(tenantA)}:getOperation`,
       `${textOf(tenantA)}:submitReply`,
+      `${textOf(tenantB)}:submitForm`,
     ])
+  })
+
+  it('a form goes nowhere while no host is installed, the tenant has no application, or it has no domain', async () => {
+    const w = world()
+    expect(await w.faces.forms.submitForm(principalOf(tenantA), formOf(tenantA))).toEqual({
+      kind: 'unavailable',
+      reason: 'the HITL host is not installed',
+      operationRef: operationOf(tenantA),
+    })
+    w.holder.host = w.host
+    expect(await w.faces.forms.submitForm(principalOf(tenantC), formOf(tenantC))).toEqual({
+      kind: 'unavailable',
+      reason: 'tenant domain lookup answered unknown',
+      operationRef: operationOf(tenantC),
+    })
+    expect(await w.faces.forms.submitForm(principalOf(tenantD), formOf(tenantD))).toEqual({
+      kind: 'denied',
+      reason: 'card',
+      operationRef: operationOf(tenantD),
+    })
+    expect(w.calls).toEqual([])
   })
 
   it('answers unavailable while no HITL host is installed, and reads the host on every call', async () => {

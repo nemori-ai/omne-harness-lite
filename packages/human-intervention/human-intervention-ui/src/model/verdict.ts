@@ -32,10 +32,10 @@ export function exposedOf(question: Question): readonly Exposed[] {
 const short = (option: Exposed): boolean =>
   lengthOf(option.label) <= LONGEST_LABEL && lengthOf(option.description) <= LONGEST_DESCRIPTION
 
-/** 定夺规则: one section with one to three short options outside its folds answers with them; else rows (null). */
+/** 定夺规则: one section with one to three short options outside its folds answers with them; else rows (null). A form always goes out under 提交. */
 export function verdictOf(items: readonly HumanInterventionCardItem[]): readonly Exposed[] | null {
   const [only, ...others] = items
-  if (only === undefined || others.length > 0) return null
+  if (only === undefined || others.length > 0 || only.card.question.kind === 'form') return null
   const exposed = exposedOf(only.card.question)
   if (exposed.length === 0 || exposed.length > MOST_BUTTONS) return null
   return exposed.every(short) ? exposed : null

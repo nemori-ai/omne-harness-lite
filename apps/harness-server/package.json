@@ -96,7 +96,6 @@
     "@omne-harness/mcp-protocol": "workspace:*",
     "@omne-harness/modality": "workspace:*",
     "@omne-harness/model-protocol": "workspace:*",
-    "@omne-harness/media-tools": "workspace:*",
     "@omne-harness/model-tools": "workspace:*",
     "@omne-harness/drb-access": "workspace:*",
     "@omne-harness/drb-contract": "workspace:*",

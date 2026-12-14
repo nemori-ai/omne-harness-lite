@@ -8,7 +8,11 @@ import type { CredentialTarget } from '@omne-harness/model-contract/conformance'
 import { MODEL_SEND, type CredentialPort } from '@omne-harness/model-contract/provider'
 import { ModelCredentialService } from '@omne-harness/model-cordis-contract/cordis'
 import { parseSecretText, type SecretCustodyUse, type SecretScope } from '@omne-harness/settings'
-import { createSecretVault, type SecretVault } from '@omne-harness/settings-local/secrets'
+import {
+  UNPROTECTED,
+  createSecretVault,
+  type SecretVault,
+} from '@omne-harness/settings-local/secrets'
 import { afterAll, expect, it } from 'vitest'
 import { serveModelCredential } from '../src/cordis.ts'
 import { createSecretCredentialPort } from '../src/index.ts'
@@ -22,7 +26,7 @@ afterAll(() => {
 function vaultAt(label: string): SecretVault {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'model-cred-')))
   directories.push(directory)
-  const created = createSecretVault({ path: join(directory, `${label}.json`) })
+  const created = createSecretVault({ keys: UNPROTECTED, path: join(directory, `${label}.json`) })
   if (created.kind !== 'open') throw new Error(`test vault: ${created.kind}`)
   return created.vault
 }
@@ -91,11 +95,7 @@ function subject(label: string) {
         vault.unbind(keyOfTarget(target))
       },
       rotate: (target: CredentialTarget, secret: string) => {
-        vault.revise(bindings =>
-          bindings.map(record =>
-            same(target)(record) ? { ...record, secret: secretText(secret) } : record,
-          ),
-        )
+        vault.bind(keyOfTarget(target), secretText(secret), null)
       },
       revoke: (target: CredentialTarget) => {
         relife(target, 'revoked')

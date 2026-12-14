@@ -384,6 +384,7 @@
 - `ResidentSegmentText` · `evaluation.d.ts`
 - `ResidentTool` · `effect.d.ts`
 - `ResolvedLoop` · `loop-ports.d.ts`
+- `ResultRepresentations` · `loop-ports.d.ts`
 - `ResultResponsibility` · `execution.d.ts`
 - `RunCancelAnswer` · `loop-ports.d.ts`
 - `RunCancels` · `loop-ports.d.ts`
@@ -3562,9 +3563,9 @@ import type { LoopNamedCall } from './loop-named.ts';
 import type { LoopData } from './loop-record.ts';
 import type { ActionId } from './identity.ts';
 import type { OpeningRecipient } from './request.ts';
-import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract';
+import type { FixedModelRequest, ModelModality, ResultPart, Termination } from '@omne-harness/model-contract';
 import type { ToolCallId } from '@omne-harness/tool-contract';
-import type { ContentReference } from '@omne-harness/content-block';
+import type { ContentBlock, ContentReference } from '@omne-harness/content-block';
 export type LoopChoice = Readonly<{
     kind: 'none';
 }> | Readonly<{
@@ -3687,6 +3688,16 @@ export interface LoopMedia<P> {
         ref: ContentReference;
         as: 'original' | 'text';
     }>): Reply<LoopMediaAnswer>;
+}
+export interface ResultRepresentations<P> {
+    prepare(input: Access<P> & Readonly<{
+        blocks: readonly ContentBlock[];
+        capability: Readonly<{
+            input: readonly ModelModality[];
+            fileTypes: readonly string[];
+        }>;
+        signal: AbortSignal;
+    }>): Reply<readonly ContentBlock[]>;
 }
 ```
 

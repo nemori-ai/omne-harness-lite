@@ -179,8 +179,8 @@ system
           served:drbs/v2#1  [effective]
         goal/v1
           served:goal/v1#1  [effective]
-        human-intervention/v1
-          served:human-intervention/v1#1  [effective]
+        human-intervention/v2
+          served:human-intervention/v2#1  [effective]
         identity/v1
           served:identity/v1#1  [effective]
         interface/v1
@@ -199,8 +199,8 @@ system
           served:plugin/v1#1  [effective]
         schedule/v3
           served:schedule/v3#1  [effective]
-        session-diagnostics/v1
-          served:session-diagnostics/v1#1  [effective]
+        session-diagnostics/v2
+          served:session-diagnostics/v2#1  [effective]
         session/v1
           served:session/v1#1  [effective]
         slash-command/v1
@@ -481,6 +481,8 @@ system
         human-intervention.paper.card.answer
           human-intervention-ui#1  [effective]
         human-intervention.paper.card.detail
+          human-intervention-ui#1  [effective]
+        human-intervention.paper.card.form
           human-intervention-ui#1  [effective]
         human-intervention.paper.card.title
           human-intervention-ui#1  [effective]

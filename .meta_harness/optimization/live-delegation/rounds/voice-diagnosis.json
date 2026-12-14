@@ -1,0 +1,376 @@
+{
+ "overall": {
+  "pairs": 120,
+  "matchedTrials": 120,
+  "dispositionAgreement": {
+   "k": 84,
+   "n": 120,
+   "p": 0.7,
+   "wilson95": [
+    0.6128485749580974,
+    0.7747437582847525
+   ],
+   "cluster95": [
+    0.6166666666666667,
+    0.7833333333333333
+   ]
+  },
+  "binaryDelegationAgreement": {
+   "k": 104,
+   "n": 120,
+   "p": 0.8666666666666667,
+   "wilson95": [
+    0.7943520335972863,
+    0.9162339106812721
+   ]
+  },
+  "realDelegationRate": {
+   "k": 16,
+   "n": 120,
+   "p": 0.13333333333333333,
+   "wilson95": [
+    0.08376608931872784,
+    0.20564796640271357
+   ]
+  },
+  "synthDelegationRate": {
+   "k": 16,
+   "n": 120,
+   "p": 0.13333333333333333,
+   "wilson95": [
+    0.08376608931872784,
+    0.20564796640271357
+   ]
+  },
+  "delegationRateDiffSynthMinusReal": {
+   "delta": 0,
+   "ci95": [
+    -0.06666666666666667,
+    0.06666666666666665
+   ]
+  },
+  "claimedPer100DiffSynthMinusReal": {
+   "delta": 1.6666666666666667,
+   "ci95": [
+    0,
+    4.166666666666667
+   ]
+  },
+  "upstreamHearingErrorMedian": {
+   "real": 0.058823529411764705,
+   "synth": 0
+  }
+ },
+ "byLanguage": {
+  "en": {
+   "pairs": 24,
+   "matchedTrials": 24,
+   "dispositionAgreement": {
+    "k": 19,
+    "n": 24,
+    "p": 0.7916666666666666,
+    "wilson95": [
+     0.5952954657887158,
+     0.9075517470563429
+    ],
+    "cluster95": [
+     0.625,
+     0.9583333333333334
+    ]
+   },
+   "binaryDelegationAgreement": {
+    "k": 23,
+    "n": 24,
+    "p": 0.9583333333333334,
+    "wilson95": [
+     0.7975819334115467,
+     0.9926065439164028
+    ]
+   },
+   "realDelegationRate": {
+    "k": 3,
+    "n": 24,
+    "p": 0.125,
+    "wilson95": [
+     0.04344334046194118,
+     0.3100388144515548
+    ]
+   },
+   "synthDelegationRate": {
+    "k": 2,
+    "n": 24,
+    "p": 0.08333333333333333,
+    "wilson95": [
+     0.023158815087796644,
+     0.2584880237049766
+    ]
+   },
+   "delegationRateDiffSynthMinusReal": {
+    "delta": -0.04166666666666667,
+    "ci95": [
+     -0.125,
+     0
+    ]
+   },
+   "claimedPer100DiffSynthMinusReal": {
+    "delta": 4.166666666666667,
+    "ci95": [
+     0,
+     12.5
+    ]
+   },
+   "upstreamHearingErrorMedian": {
+    "real": 0.07142857142857142,
+    "synth": 0
+   }
+  },
+  "fr": {
+   "pairs": 24,
+   "matchedTrials": 24,
+   "dispositionAgreement": {
+    "k": 17,
+    "n": 24,
+    "p": 0.7083333333333334,
+    "wilson95": [
+     0.5083230617667995,
+     0.8508535188368138
+    ],
+    "cluster95": [
+     0.5,
+     0.875
+    ]
+   },
+   "binaryDelegationAgreement": {
+    "k": 21,
+    "n": 24,
+    "p": 0.875,
+    "wilson95": [
+     0.6899611855484453,
+     0.9565566595380588
+    ]
+   },
+   "realDelegationRate": {
+    "k": 1,
+    "n": 24,
+    "p": 0.041666666666666664,
+    "wilson95": [
+     0.007393456083597233,
+     0.20241806658845338
+    ]
+   },
+   "synthDelegationRate": {
+    "k": 2,
+    "n": 24,
+    "p": 0.08333333333333333,
+    "wilson95": [
+     0.023158815087796644,
+     0.2584880237049766
+    ]
+   },
+   "delegationRateDiffSynthMinusReal": {
+    "delta": 0.041666666666666664,
+    "ci95": [
+     -0.08333333333333334,
+     0.16666666666666669
+    ]
+   },
+   "claimedPer100DiffSynthMinusReal": {
+    "delta": 4.166666666666667,
+    "ci95": [
+     0,
+     12.5
+    ]
+   },
+   "upstreamHearingErrorMedian": {
+    "real": 0.038461538461538464,
+    "synth": 0
+   }
+  },
+  "ko": {
+   "pairs": 24,
+   "matchedTrials": 24,
+   "dispositionAgreement": {
+    "k": 16,
+    "n": 24,
+    "p": 0.6666666666666666,
+    "wilson95": [
+     0.46706316684738447,
+     0.8202780976355061
+    ],
+    "cluster95": [
+     0.4583333333333333,
+     0.8333333333333334
+    ]
+   },
+   "binaryDelegationAgreement": {
+    "k": 19,
+    "n": 24,
+    "p": 0.7916666666666666,
+    "wilson95": [
+     0.5952954657887158,
+     0.9075517470563429
+    ]
+   },
+   "realDelegationRate": {
+    "k": 3,
+    "n": 24,
+    "p": 0.125,
+    "wilson95": [
+     0.04344334046194118,
+     0.3100388144515548
+    ]
+   },
+   "synthDelegationRate": {
+    "k": 4,
+    "n": 24,
+    "p": 0.16666666666666666,
+    "wilson95": [
+     0.06678676282131818,
+     0.3585307082129004
+    ]
+   },
+   "delegationRateDiffSynthMinusReal": {
+    "delta": 0.04166666666666666,
+    "ci95": [
+     -0.125,
+     0.20833333333333337
+    ]
+   },
+   "claimedPer100DiffSynthMinusReal": {
+    "delta": 0,
+    "ci95": [
+     0,
+     0
+    ]
+   },
+   "upstreamHearingErrorMedian": {
+    "real": 0.05555555555555555,
+    "synth": 0
+   }
+  },
+  "ru": {
+   "pairs": 24,
+   "matchedTrials": 24,
+   "dispositionAgreement": {
+    "k": 18,
+    "n": 24,
+    "p": 0.75,
+    "wilson95": [
+     0.5510055583116656,
+     0.8800063384126703
+    ],
+    "cluster95": [
+     0.5833333333333334,
+     0.9166666666666666
+    ]
+   },
+   "binaryDelegationAgreement": {
+    "k": 21,
+    "n": 24,
+    "p": 0.875,
+    "wilson95": [
+     0.6899611855484453,
+     0.9565566595380588
+    ]
+   },
+   "realDelegationRate": {
+    "k": 7,
+    "n": 24,
+    "p": 0.2916666666666667,
+    "wilson95": [
+     0.14914648116318613,
+     0.4916769382332005
+    ]
+   },
+   "synthDelegationRate": {
+    "k": 6,
+    "n": 24,
+    "p": 0.25,
+    "wilson95": [
+     0.11999366158732966,
+     0.4489944416883343
+    ]
+   },
+   "delegationRateDiffSynthMinusReal": {
+    "delta": -0.041666666666666685,
+    "ci95": [
+     -0.16666666666666669,
+     0.08333333333333334
+    ]
+   },
+   "claimedPer100DiffSynthMinusReal": {
+    "delta": 0,
+    "ci95": [
+     0,
+     0
+    ]
+   },
+   "upstreamHearingErrorMedian": {
+    "real": 0.14285714285714285,
+    "synth": 0
+   }
+  },
+  "zh": {
+   "pairs": 24,
+   "matchedTrials": 24,
+   "dispositionAgreement": {
+    "k": 14,
+    "n": 24,
+    "p": 0.5833333333333334,
+    "wilson95": [
+     0.38834665724338885,
+     0.7553239749980565
+    ],
+    "cluster95": [
+     0.375,
+     0.7916666666666666
+    ]
+   },
+   "binaryDelegationAgreement": {
+    "k": 20,
+    "n": 24,
+    "p": 0.8333333333333334,
+    "wilson95": [
+     0.6414692917870997,
+     0.9332132371786819
+    ]
+   },
+   "realDelegationRate": {
+    "k": 2,
+    "n": 24,
+    "p": 0.08333333333333333,
+    "wilson95": [
+     0.023158815087796644,
+     0.2584880237049766
+    ]
+   },
+   "synthDelegationRate": {
+    "k": 2,
+    "n": 24,
+    "p": 0.08333333333333333,
+    "wilson95": [
+     0.023158815087796644,
+     0.2584880237049766
+    ]
+   },
+   "delegationRateDiffSynthMinusReal": {
+    "delta": 0,
+    "ci95": [
+     -0.16666666666666669,
+     0.16666666666666669
+    ]
+   },
+   "claimedPer100DiffSynthMinusReal": {
+    "delta": 0,
+    "ci95": [
+     0,
+     0
+    ]
+   },
+   "upstreamHearingErrorMedian": {
+    "real": 0.041666666666666664,
+    "synth": 0
+   }
+  }
+ }
+}

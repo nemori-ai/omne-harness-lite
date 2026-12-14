@@ -22,6 +22,7 @@ import {
   type ReplayDeclaration,
   type Supplier,
   type TransportFailure,
+  type MediaReaderBinding,
 } from '@omne-harness/model-contract'
 import type { ProviderDiagnostic, TransportDispatch } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
@@ -55,7 +56,7 @@ export type RequestContext = Readonly<{
   meter: FamilyMeter
   supplier: Supplier
   adapter: Adoption
-  videoReader: string | null
+  reader: MediaReaderBinding | null
 }>
 
 function diagnosticsOf(projection: Projection): readonly ProviderDiagnostic[] {

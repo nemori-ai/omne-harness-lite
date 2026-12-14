@@ -83,6 +83,8 @@ export function createFakeClient(): FakeClient {
     'read-card': operation('read-card'),
     'submit-reply': operation('submit-reply'),
     'query-submit-reply': operation('query-submit-reply'),
+    'submit-form': operation('submit-form'),
+    'query-submit-form': operation('query-submit-form'),
     observe: {
       'observe-cards': (open: unknown, options: ObserveOptions) => {
         const made = observation(open, options)

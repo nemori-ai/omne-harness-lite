@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import type { CardRef, Origin } from '@omne-harness/human-intervention'
+import type { CardRef, FormSecrets, Origin } from '@omne-harness/human-intervention'
 import type { CardChangeListener, CardChanges } from '@omne-harness/human-intervention-access'
 import {
+  createFormSecrets,
   createHitlStandingDestination,
   createIndependentHitlApplication,
   independentControlCommands,
@@ -29,13 +30,21 @@ import type {
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 import { canonicalDigest } from '@omne-harness/tool'
-import { readToolWaitOpen, toolWaitOpenGuardFacts } from '@omne-harness/tool-storage-sql'
+import {
+  readToolCallGoing,
+  readToolWaitOpen,
+  toolWaitOpenGuardFacts,
+} from '@omne-harness/tool-storage-sql'
+import { formSecretKeeper, type FormCustody } from './form-keeper.ts'
 
 export const HITL_DESTINATION = 'harness.hitl'
 export const HITL_LOCATION = 'local'
 const HITL_RESERVATION_OWNER = 'human-intervention'
 
 export type HitlApplication = ReturnType<typeof createIndependentHitlApplication>
+export type HitlForms = FormSecrets<ActingForTenantPrincipal>
+type Owners = NonNullable<ToolHitlHostInput['owners']>
+type Standing = Awaited<ReturnType<HitlOriginStanding>>
 
 // A card of a Run holds while that Run is live; a card of a call that outlives its Run holds while the call still waits.
 export function toolOriginGuards(tenant: string): (origin: Origin) => readonly FactCommandV2[] {
@@ -58,28 +67,51 @@ export function toolOriginStanding(
   if (owners === undefined) return undefined
   return async origin => {
     if (origin.sessionRef === undefined) return 'in-progress'
-    if (origin.runRef !== undefined) {
-      const found = await owners.sessions()?.lookup({ tenant, session: origin.sessionRef })
-      if (found?.kind !== 'ready') return 'unknown'
-      const work = await readCachedSessionWork(
-        input.storage,
-        found.domain,
-        tenant,
-        origin.sessionRef,
-      )
-      if (work.kind === 'absent') return 'ended'
-      if (work.kind !== 'state') return 'unknown'
-      const { lifecycle, run } = work.snapshot
-      return lifecycle !== 'archived' && run.kind === 'active' && run.run === origin.runRef
-        ? 'in-progress'
-        : 'ended'
-    }
+    if (origin.runRef !== undefined)
+      return runStanding(input.storage, owners, tenant, origin.sessionRef, origin.runRef)
     if (origin.kind !== 'tool') return 'unknown'
     const found = await owners.slots()?.lookup({ tenant })
     if (found?.kind !== 'ready') return 'unknown'
     const wait = { tenant, call: origin.toolCallRef, wait: origin.positionRef }
     const standing = await readToolWaitOpen(input.storage, found.domain, wait)
     return standing === 'unknown' ? 'unknown' : standing === 'open' ? 'in-progress' : 'ended'
+  }
+}
+
+async function runStanding(
+  storage: SqlStorage,
+  owners: Owners,
+  tenant: string,
+  session: string,
+  run: string,
+): Promise<Standing> {
+  const found = await owners.sessions()?.lookup({ tenant, session })
+  if (found?.kind !== 'ready') return 'unknown'
+  const work = await readCachedSessionWork(storage, found.domain, tenant, session)
+  if (work.kind === 'absent') return 'ended'
+  if (work.kind !== 'state') return 'unknown'
+  const { lifecycle, run: current } = work.snapshot
+  return lifecycle !== 'archived' && current.kind === 'active' && current.run === run
+    ? 'in-progress'
+    : 'ended'
+}
+
+// Not whether the card can still be answered: a call goes on after its wait has closed, and so does the work of its card.
+export function toolOriginWork(
+  input: Pick<ToolHitlHostInput, 'storage' | 'owners'>,
+  tenant: string,
+): HitlOriginStanding {
+  const owners = input.owners
+  return async origin => {
+    if (owners === undefined || origin.sessionRef === undefined) return 'unknown'
+    if (origin.runRef !== undefined)
+      return runStanding(input.storage, owners, tenant, origin.sessionRef, origin.runRef)
+    if (origin.kind !== 'tool') return 'unknown'
+    const found = await owners.slots()?.lookup({ tenant })
+    if (found?.kind !== 'ready') return 'unknown'
+    const call = { tenant, call: origin.toolCallRef }
+    const going = await readToolCallGoing(input.storage, found.domain, call)
+    return going === 'going' ? 'in-progress' : going
   }
 }
 
@@ -97,6 +129,7 @@ export type ToolHitlHostInput = Readonly<{
   reservations: () => StandingReservations | undefined
   /** The moment a batch of cards is registered; a clock that cannot answer leaves the moment out. */
   now: () => string
+  custody?: () => FormCustody | undefined
   decided?: (
     input: Readonly<{
       application: HitlApplication
@@ -109,6 +142,7 @@ export type ToolHitlHostInput = Readonly<{
 type Tenant = Readonly<{
   domain: DomainRef
   application: HitlApplication
+  forms: HitlForms
   destination: StandingDestinationResolver
 }>
 
@@ -153,6 +187,20 @@ export function withDecided(
         try {
           decided({ application, access, card: command.cardRef })
         } catch {}
+      return result
+    },
+  }
+}
+
+export function withFormSweep(
+  application: HitlApplication,
+  forms: Pick<HitlForms, 'sweepFormSecrets'>,
+): HitlApplication {
+  return {
+    ...application,
+    async invalidateWait(access, command) {
+      const result = await application.invalidateWait(access, command)
+      await forms.sweepFormSecrets(access)
       return result
     },
   }
@@ -267,6 +315,8 @@ export function createToolHitlHost(input: ToolHitlHostInput): ToolHitlHost {
         kind: 'unavailable',
         diagnostic: 'the tenant domain directory answered another scope',
       }
+    const id = tenantCodec.parse(text)
+    if (!id.ok) return { kind: 'unavailable', diagnostic: 'the tenant reference does not parse' }
     const raced = tenants.get(text)
     if (raced !== undefined) return { kind: 'ready', tenant: raced }
     const terminal = {
@@ -286,11 +336,16 @@ export function createToolHitlHost(input: ToolHitlHostInput): ToolHitlHost {
       ...standingOf(input, text),
       clock: { now: input.now },
     })
+    const told = withChanges(withDecided(application, input.decided), () => signals.changed(text))
+    const forms = createFormSecrets({
+      cards: told,
+      keeper: formSecretKeeper(() => input.custody?.(), { id: id.value, text }),
+      work: toolOriginWork(input, text),
+    })
     const made: Tenant = {
       domain: found.domain,
-      application: withChanges(withDecided(application, input.decided), () =>
-        signals.changed(text),
-      ),
+      application: withFormSweep(told, forms),
+      forms,
       destination: createHitlStandingDestination({ ...terminal, destination: HITL_DESTINATION }),
     }
     tenants.set(text, made)

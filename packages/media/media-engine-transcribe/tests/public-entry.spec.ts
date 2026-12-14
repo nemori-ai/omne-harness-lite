@@ -79,9 +79,12 @@ function inputOf(
 }
 
 describe('the engine voice.transcribe', () => {
-  it('exports the factory only', async () => {
+  it('exports the two factories only', async () => {
     const root = (await import('@omne-harness/media-engine-transcribe')) as Record<string, unknown>
-    expect(Object.keys(root)).toEqual(['createTranscribeEngine'])
+    expect(Object.keys(root).sort()).toEqual([
+      'createTranscribeEngine',
+      'createVideoTranscribeEngine',
+    ])
   })
 
   it('declares a sound remote engine of speech that names where the bytes go', () => {

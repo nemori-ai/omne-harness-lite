@@ -117,35 +117,9 @@ export const drivenLoop = ({ name, graph, points }: LoopDefinition): DrivenLoop 
   points: points.map(point => ({ ...point, position: loopPointPosition(name, point.name) })),
 })
 
-export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
+export type LoopEngineDependencies<P, B extends ContentBlock> = Omit<
   AgentDependencies<P, B>,
-  | 'journal'
-  | 'entries'
-  | 'materials'
-  | 'tools'
-  | 'toolRequests'
-  | 'namedCalls'
-  | 'destinations'
-  | 'contextReads'
-  | 'media'
-  | 'liveCalls'
-  | 'admission'
-  | 'cards'
-  | 'handoff'
-  | 'clock'
-  | 'conditions'
-  | 'selection'
-  | 'requests'
-  | 'compaction'
-  | 'compactionInputs'
-  | 'received'
-  | 'models'
-  | 'warmth'
-  | 'adoptions'
-  | 'extensions'
-  | 'enabledExtensions'
-  | 'systemExtensions'
-  | 'access'
+  'reads' | 'registration'
 > &
   Readonly<{ loops: LoopEnginePorts<P> }>
 

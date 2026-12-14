@@ -133,6 +133,7 @@
 - `SourceSettlement` · `sources.d.ts`
 - `SourcedMessage` · `values.d.ts`
 - `SystemPromptResult` · `prompt.d.ts`
+- `TakenAsItIs` · `native.d.ts`
 - `TenantModelCall` · `values.d.ts`
 - `ToolAdoption` · `values.d.ts`
 - `ToolCommandSelection` · `values.d.ts`
@@ -181,6 +182,7 @@
 - `readFixedLayers` · `layers-basis.d.ts`
 - `representationPolicyConfigSchema` · `schema.d.ts`
 - `standardSchema` · `schema-primitives.d.ts`
+- `takesNatively` · `native.d.ts`
 - `unmetBy` · `representation.d.ts`
 
 ## 入口 `./testing` · `testing/index.d.ts`
@@ -496,6 +498,8 @@ export type { ToolCommandSelection, ToolRoute, ToolDeclarationSet } from './decl
 export { declareTools } from './declare-tools.js';
 export type { BlockPosition, NativeCapability, NativeRequirement, RepresentationResult, } from './representation.js';
 export { chooseRepresentations, modalityOfBlock, nativeRequirement, unmetBy, } from './representation.js';
+export type { TakenAsItIs } from './native.js';
+export { takesNatively } from './native.js';
 export type { ProjectedMessage, ProjectedHistory, HumanProjection } from './projection.js';
 export { project, projectForHuman, projectMessageForModel } from './projection.js';
 export type { CompactionSettingsValue } from './blocks.js';
@@ -724,6 +728,27 @@ export type Continuation = Readonly<{
     texts: MessageTexts;
 }>;
 export declare function lineageFor<P>(access: Access<P>, projected: readonly ProjectedMessage[], messages: readonly Message[], continuation: Continuation | null): M.PreparationLineage | AssemblyFailure;
+```
+
+## 声明文件 `native.d.ts`
+
+```ts
+import type { ContentBlock } from '@omne-harness/content-block';
+import { type Modality } from '@omne-harness/modality';
+export type Need = Readonly<{
+    modality: Modality;
+}> | Readonly<{
+    fileType: string;
+}>;
+export type TakenAsItIs = Readonly<{
+    input: readonly Modality[];
+    fileTypes?: readonly string[];
+}>;
+export declare const WORDS: Need;
+export declare function needOf(mediaType: string): Need;
+export declare function needOfBlock(block: ContentBlock): Need;
+export declare function takes(capability: TakenAsItIs, need: Need): boolean;
+export declare const takesNatively: (capability: TakenAsItIs, block: ContentBlock) => boolean;
 ```
 
 ## 声明文件 `opening-stable.d.ts`
@@ -1169,6 +1194,7 @@ import type { Message, MessageId } from '@omne-harness/message';
 import { type Modality } from '@omne-harness/modality';
 import type { RepresentationChoice } from './values.js';
 import type { RepresentationPolicyPort } from './ports.js';
+import { type Need } from './native.js';
 export type NativeCapability = Pick<M.ModelProfileDefinition<'llm'>, 'input' | 'fileTypes'>;
 export type RepresentationResult = Readonly<{
     kind: 'chosen';
@@ -1181,11 +1207,6 @@ export type RepresentationResult = Readonly<{
     reason: 'modality';
     block: BlockId;
     message: MessageId;
-}>;
-type Need = Readonly<{
-    modality: Modality;
-}> | Readonly<{
-    fileType: string;
 }>;
 export type BlockPosition = Readonly<{
     message: MessageId;
@@ -2129,7 +2150,7 @@ export type FitVerdict = Readonly<{
         ...M.BudgetCheck[]
     ];
 }>;
-export type RepresentationOption = 'original' | 'derived' | 'transcript' | 'slice-note';
+export type RepresentationOption = 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note';
 export type RepresentationSource = Pick<RepresentationSnapshot, 'definition' | 'engine'>;
 export type RepresentationChoice = Readonly<{
     message: import('@omne-harness/message').MessageId;

@@ -15,6 +15,7 @@ import { request } from 'node:http'
 import { createServer } from 'node:net'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { prepareKeychain } from '../support/temp-keychain.ts'
 
 export const TREE = process.env.L_TREE ?? resolve(import.meta.dirname, '../../../..')
 const KEY = join(homedir(), '.omne-e2e-key')
@@ -44,6 +45,7 @@ export function deployment(dir) {
   const D = resolve(dir)
   for (const each of ['workspace', 'os-home', 'shots'])
     mkdirSync(join(D, each), { recursive: true })
+  prepareKeychain(join(D, 'os-home'))
   const file = name => join(D, name)
   const read = name => (existsSync(file(name)) ? readFileSync(file(name), 'utf8') : '')
   const port = () => read('port').trim()

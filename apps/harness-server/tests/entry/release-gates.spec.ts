@@ -107,7 +107,6 @@ const EXPECTED: Readonly<
     ['inspect', 'auto', ['inspect']],
     ['shot', 'auto', ['shot']],
   ],
-  Video: [['read', 'auto', ['metadata', 'read']]],
 }
 const sorted = (names: readonly string[]) => [...names].sort()
 
@@ -129,7 +128,7 @@ describe('the gates of the release tools', () => {
 
   it('puts every command under exactly one gate, or under each its arguments choose among, or leaves it ungated only where the release names it', async () => {
     expect(RELEASE_UNGATED).toEqual({
-      Ask: ['ask'],
+      Ask: ['ask', 'form'],
       DRB: [
         'show',
         'do',

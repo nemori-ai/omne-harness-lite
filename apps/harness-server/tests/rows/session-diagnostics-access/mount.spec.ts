@@ -10,7 +10,7 @@ import { settledSession } from '../../governance/tenant-settings-support.ts'
 import { onReleaseTree, toolCallsThenText, type ReleaseTree } from '../../support/release-tree.ts'
 import { until } from '../../support/listening.ts'
 
-const NEW_PATH = '/api/session-diagnostics/v1/read-session-diagnostics'
+const NEW_PATH = '/api/session-diagnostics/v2/read-session-diagnostics'
 
 type Reply = Readonly<{ status: number; json: { outcome: string; body?: unknown } }>
 
@@ -123,7 +123,7 @@ describe('session-diagnostics-access row', () => {
   })
 
   it(
-    'loads on the release tree, session-diagnostics/v1 appears in availability, and a login reads the page',
+    'loads on the release tree, session-diagnostics/v2 appears in availability, and a login reads the page',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
       const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {

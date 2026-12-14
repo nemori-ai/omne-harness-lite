@@ -22,7 +22,7 @@ export function createDeepSeekFamily(config: DeepSeekFamilyConfig): PiFamily<PiC
     title: 'DeepSeek',
     records: DEEPSEEK_RECORDS,
     config,
-    bind(record, { supplier, tokenizer, release, videoReader }) {
+    bind(record, { supplier, tokenizer, release, reader }) {
       const imageBytes = optionalImageBytes(record)
       const binding = bindChatCompletions({
         record,
@@ -34,7 +34,7 @@ export function createDeepSeekFamily(config: DeepSeekFamilyConfig): PiFamily<PiC
         ...imageBytes,
         ...requestLimitsOf(record),
         release,
-        ...(videoReader === undefined ? {} : { videoReader }),
+        ...(reader === undefined ? {} : { reader }),
       })
       return binding
     },

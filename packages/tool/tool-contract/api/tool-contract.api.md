@@ -67,6 +67,8 @@
 - `ResultPage` · `results.d.ts`
 - `SearchArguments` · `tools-protocol.d.ts`
 - `SearchPage` · `tools-protocol.d.ts`
+- `SecretReference` · `secret-reference.d.ts`
+- `SecretReferenceParts` · `secret-reference.d.ts`
 - `SourceLayer` · `definitions.d.ts`
 - `ToolActionGate` · `gates.d.ts`
 - `ToolActionResolution` · `forwarding.d.ts`
@@ -209,10 +211,12 @@
 - `pinnedFiles` · `call-directory.d.ts`
 - `programToolsOf` · `program.d.ts`
 - `projectResidentReferences` · `resident-key.d.ts`
+- `readSecretReference` · `secret-reference.d.ts`
 - `readToolOperationRef` · `reference.d.ts`
 - `residentToolFacts` · `resident-key.d.ts`
 - `resolveToolInvocationRef` · `reference.d.ts`
 - `resolveToolOperationRef` · `reference.d.ts`
+- `secretReference` · `secret-reference.d.ts`
 - `selectCommandText` · `command-call.d.ts`
 - `toolAssetBody` · `asset-body.d.ts`
 - `toolBodyContract` · `contract.d.ts`
@@ -389,8 +393,11 @@
 - `ToolLiveExecution` · `ports.d.ts`
 - `ToolLoadedRegistration` · `authoring.d.ts`
 - `ToolLoader` · `authoring.d.ts`
+- `ToolMediaFragment` · `author-context.d.ts`
 - `ToolMediaOriginal` · `author-context.d.ts`
 - `ToolMediaProduct` · `author-context.d.ts`
+- `ToolMediaReadRefusal` · `author-context.d.ts`
+- `ToolMediaReader` · `author-context.d.ts`
 - `ToolMediaSink` · `author-context.d.ts`
 - `ToolMediaStore` · `ports.d.ts`
 - `ToolMessageContentBlock` · `results.d.ts`
@@ -717,6 +724,38 @@ export interface ToolMediaSink {
     read(input: Readonly<{
         ref: ContentReference;
     }>): Promise<Outcome<ToolMediaOriginal, ToolPrimitiveFailure>>;
+}
+export type ToolMediaFragment = Readonly<{
+    startSeconds: number;
+    endSeconds: number;
+    modalities?: readonly string[];
+    frames?: Readonly<{
+        fps: number;
+        size?: Readonly<{
+            width: number;
+            height: number;
+        }>;
+        crop?: Readonly<{
+            x: number;
+            y: number;
+            width: number;
+            height: number;
+        }>;
+    }>;
+}>;
+export type ToolMediaReadRefusal = Readonly<{
+    status: 'rejected' | 'unavailable' | 'cancelled';
+    reason: string;
+    detail: string;
+}>;
+export interface ToolMediaReader {
+    describe(input: Readonly<{
+        ref: ContentReference;
+    }>, signal?: AbortSignal): Promise<Outcome<readonly ContentBlock[], ToolMediaReadRefusal>>;
+    read(input: Readonly<{
+        ref: ContentReference;
+        fragment: ToolMediaFragment;
+    }>, signal?: AbortSignal): Promise<Outcome<readonly ContentBlock[], ToolMediaReadRefusal>>;
 }
 declare const toolWaitContract: unique symbol;
 export type ToolWaitProtocolDefinition<A, K extends 'ask' | 'resource'> = Readonly<{
@@ -2756,6 +2795,7 @@ export type { ToolActionResolution, ToolActionTarget, ToolCallAction, ToolForwar
 export type { SearchArguments, SearchPage, InspectArguments, ToolUsageView, ToolFixedReadArguments, ToolsReadArguments, } from './tools-protocol.ts';
 export { declaredReturn } from './return-description.ts';
 export { unmetConditions } from './conditions.ts';
+export { readSecretReference, secretReference, type SecretReference, type SecretReferenceParts, } from './secret-reference.ts';
 ```
 
 ## 声明文件 `json-tree.d.ts`
@@ -3649,7 +3689,7 @@ export { projectToolResult } from './result-projection.ts';
 export type { ToolAssetVersion, ToolGovernance, ToolImplementationFacts, ToolValueSchema, } from './definitions.ts';
 export type { ToolMessageContentBlock } from './results.ts';
 export type { ToolDirectory, ToolHandle } from './operations.ts';
-export type { IndependentToolScopeInput, ToolAskRequest, ToolAuthorLimits, ToolEmitReceipt, ToolExecutionContext, ToolExecutionScope, ToolMediaOriginal, ToolMediaProduct, ToolMediaSink, ToolPrimitiveFailure, ToolProcessEmitter, ToolProcessReceiver, ToolProcessUpdate, ToolResourceReply, ToolResourceWaitRequest, ToolResponseCandidate, ToolWaitContract, ToolWaitProtocolDefinition, ToolWaitResponseValidator, ToolWaitValidation, ToolWaiter, } from './author-context.ts';
+export type { IndependentToolScopeInput, ToolAskRequest, ToolAuthorLimits, ToolEmitReceipt, ToolExecutionContext, ToolExecutionScope, ToolMediaFragment, ToolMediaOriginal, ToolMediaProduct, ToolMediaReader, ToolMediaReadRefusal, ToolMediaSink, ToolPrimitiveFailure, ToolProcessEmitter, ToolProcessReceiver, ToolProcessUpdate, ToolResourceReply, ToolResourceWaitRequest, ToolResponseCandidate, ToolWaitContract, ToolWaitProtocolDefinition, ToolWaitResponseValidator, ToolWaitValidation, ToolWaiter, } from './author-context.ts';
 export type { AuthorSegment, AuthorWait, CheckpointedToolExecutor, ToolCheckpointDeclaration, ToolSegmentContext, } from './checkpointed-author.ts';
 export { authorDecision, CHECKPOINT_STATE_MAX_BYTES, CLOSED_RESULT_MAX_BYTES, } from './checkpointed-author.ts';
 export type { ResultPolicy, TextRenderer, ToolCommands, ToolExecutor, ToolRecovery, WriteContext, } from './execution.ts';
@@ -4889,6 +4929,22 @@ export declare function scriptParametersSchema(parameters: ScriptParameters): Pl
 export declare const scriptToolLayout: PackageLayout;
 export declare function scriptConstructionOf(body: JsonValue): Read<ScriptConstruction> | undefined;
 export declare const scriptToolAuthoring: string;
+export {};
+```
+
+## 声明文件 `secret-reference.d.ts`
+
+```ts
+declare const secretReferenceBrand: unique symbol;
+export type SecretReference = string & {
+    readonly [secretReferenceBrand]: true;
+};
+export type SecretReferenceParts = Readonly<{
+    keeper: string;
+    body: string;
+}>;
+export declare function secretReference({ keeper, body }: SecretReferenceParts): SecretReference;
+export declare function readSecretReference(text: string): SecretReferenceParts | undefined;
 export {};
 ```
 

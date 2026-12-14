@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it, onTestFinished } from 'vitest'
 import { cliBin, freePort, serverBin } from '../r9/support.ts'
 import { defaultWorkers } from '../../src/workers.ts'
+import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const memberDir = new URL('../..', import.meta.url).pathname
 const bundled = JSON.parse(
@@ -17,6 +18,7 @@ const bundled = JSON.parse(
   rows: unknown[]
 }
 const root = realpathSync(mkdtempSync(join('/tmp', 'daemon-profile-')))
+prepareKeychain(root)
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const sentinel = () => ['sk', 'or', 'v1', 'daemon', randomBytes(10).toString('hex')].join('-')

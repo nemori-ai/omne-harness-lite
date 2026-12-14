@@ -121,6 +121,29 @@ it('starts a command and a new terminal in the working directory of the call, no
   ).toEqual({ failure: { field: 'construction', reason: 'invalid-field:cwd' } })
 })
 
+it('refuses arguments before the script that are not a list of words', () => {
+  const { config } = shellFixture()
+  const { entries } = config as { entries: readonly { key: string; value: unknown }[] }
+  for (const prefix of [
+    { kind: 'string', value: '-c' },
+    {
+      kind: 'array',
+      items: [
+        { kind: 'string', value: '-c' },
+        { kind: 'number', lexeme: '1' },
+      ],
+    },
+  ])
+    expect(
+      createShellAuthor({
+        kind: 'object',
+        entries: entries.map(entry =>
+          entry.key === 'argsPrefix' ? { key: entry.key, value: prefix } : entry,
+        ),
+      } as never),
+    ).toEqual({ failure: { field: 'construction', reason: 'invalid-field:argsPrefix' } })
+})
+
 it('starts nothing for a call that has no working directory unless the call names one', async () => {
   const fixture = shellFixture()
   const author = value(createShellAuthor(fixture.config))

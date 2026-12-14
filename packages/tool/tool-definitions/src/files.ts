@@ -11,16 +11,16 @@ import { filesCommands } from './commands.ts'
 import type { FilesAuthorEnvironment } from './environment.ts'
 import { editFiles } from './files-edits.ts'
 import {
+  openedResult,
   openLimitFields,
   openLimits,
-  openPicture,
-  openVideo,
-  videoTypeOf,
+  openPath,
+  openReference,
+  openRequestOf,
   type OpenLimits,
 } from './files-open.ts'
 import { explainedRefusal } from './files-refusal.ts'
 import { publishFile } from './files-publish.ts'
-import { pictureResult } from './pictures.ts'
 import {
   placedFiles,
   placePath,
@@ -57,7 +57,7 @@ export function createFilesAuthor(
       filesCommands,
       ['files'],
       maximum,
-      'Paths are absolute or relative to the working directory of the session, the same directory where Shell starts. A call with no working directory takes absolute paths only. Resolution grants no access: a path outside the authorized files is still refused. open reads one static PNG, JPEG or WebP picture within the configured limits and returns it for the model to see; an animated, damaged or oversized picture is refused. open also reads one MP4, MOV or WebM video as it is at that moment and returns it for the model to read through the tool that reads videos; a later change of the file does not change it. publish stores the current complete file as an immutable downloadable version. Use publish for deliverables, then copy the returned link into the final response. preview also requests that the current session open the published version; it does not confirm a client displayed it. save writes the original bytes of a content reference this tenant keeps, such as a generated image, video or audio, to a file so programs can work on it; publish the result to hand it back. A path in prose does not publish a file. Text is UTF-8 with original line endings. Patch preflight changes nothing. Unknown batches must be recovered by their original identity, never resubmitted. A version is an observation, not authorization. Every final text has resultMaxBytes as its byte bound. Truncation preserves head and tail when the bound can hold its marker.',
+      'Paths are absolute or relative to the working directory of the session, the same directory where Shell starts. A call with no working directory takes absolute paths only. Resolution grants no access: a path outside the authorized files is still refused. open takes a path or a content reference: a static PNG, JPEG or WebP picture, a WAV or MP3 recording, or an MP4, M4V, MOV or WebM video. A picture or a recording comes back for the model to perceive. A video is kept as it is at that moment; open without an interval answers its length, size and whether it has sound, and with start_seconds and end_seconds it answers a line of JSON with the time of each frame and of the sound, then the frames and the sound of that part. Read a long video in steps: a few frames a second over all of it, then a closer look at what matters. publish stores the current complete file as an immutable downloadable version. Use publish for deliverables, then copy the returned link into the final response. preview also requests that the current session open the published version; it does not confirm a client displayed it. save writes the original bytes of a content reference this tenant keeps, such as a generated image, video or audio, to a file so programs can work on it; publish the result to hand it back. A path in prose does not publish a file. Text is UTF-8 with original line endings. Patch preflight changes nothing. Unknown batches must be recovered by their original identity, never resubmitted. A version is an observation, not authorization. Every final text has resultMaxBytes as its byte bound. Truncation preserves head and tail when the bound can hold its marker.',
       (command, args, environment) => executeFiles(command, args, environment, maximum),
       {
         gates: FILES_GATES,
@@ -71,8 +71,9 @@ export function createFilesAuthor(
             execute: (args, environment) => publish(args, environment, limits.maxBytes),
           },
           open: {
-            modalities: ['image'],
-            execute: (args, environment) => openFile(args, environment, limits),
+            modalities: ['image', 'voice'],
+            execute: (args, environment, execution) =>
+              openFile(args, environment, limits, execution.signal),
           },
         },
       },
@@ -111,10 +112,10 @@ export const filesToolModule: ToolImplementationModule<
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Files',
-    revision: '6',
+    revision: '7',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'Publish stores the authorized file version and returns a named human-visible reference with a stable document link.',
+      'Open takes a path or a content reference, opens recordings, and describes a video or reads an interval of it through the reader of the call.',
     commands: filesCommands,
   }),
   createAuthor: createFilesAuthor,
@@ -162,20 +163,37 @@ async function executeFiles(
   })
   return { ...value, text: `${value.text}${note}` }
 }
-async function openFile(args: Arguments, environment: FilesAuthorEnvironment, limits: OpenLimits) {
-  const path = args.text('path')
-  const { value: opened, note } = await placed(environment, async (files, directory) => {
-    const header = headerOf(path, directory)
-    const video = videoTypeOf(path)
-    const reach = { files, media: environment.media }
-    const done =
-      video === undefined
-        ? await openPicture(path, header, reach, limits)
-        : await openVideo(path, header, reach, limits, video)
+async function openFile(
+  args: Arguments,
+  environment: FilesAuthorEnvironment,
+  limits: OpenLimits,
+  signal: AbortSignal,
+) {
+  const request = openRequestOf(args)
+  if (typeof request === 'string') return openedResult({ line: request, blocks: [] }, '')
+  const { media, reader } = environment
+  if ('ref' in request)
+    return openedResult(
+      await openReference(
+        request.ref,
+        { files: environment.files, media, reader },
+        request.fragment,
+        signal,
+      ),
+      '',
+    )
+  const { path, fragment } = request
+  const { value, note } = await placed(environment, async (files, directory) => {
+    const reach = { files, media, reader }
+    const done = await openPath(
+      { path, header: headerOf(path, directory), reach, limits, signal },
+      fragment,
+    )
+    if (done.line === null) return done
     const said = { command: 'open', args, scope: environment.scope, directory }
-    return { ...done, text: explainedRefusal(done.text, said) }
+    return { ...done, line: explainedRefusal(done.line, said) }
   })
-  return pictureResult('Files.open', { ...opened, text: `${opened.text}${note}` }, 'text')
+  return openedResult(value, note)
 }
 async function publish(
   args: Arguments,

@@ -95,6 +95,19 @@ describe('localOperatorLayer over the bundled distribution', () => {
     }
   })
 
+  it('gives the video decoder to Files, the transcription engines and the converter definitions together, or to none (C8)', () => {
+    const tools = { ffmpeg: '/opt/ffmpeg', ffprobe: '/opt/ffprobe' }
+    const read = localOperatorLayer({ ...input('linux'), video: tools })
+    const decoder = { ...tools, budget: expect.any(Object) as unknown }
+    expect(configOf(read, 'media-converters')).toEqual({ decoder: true })
+    expect(configOf(read, 'media-engine-transcribe')).toEqual({ video: decoder })
+    expect(configOf(read, 'tool-records')).toMatchObject({ video: decoder })
+    expect(configOf(read, 'tool-bindings')).not.toHaveProperty('video')
+    for (const id of ['media-converters', 'media-engine-transcribe'])
+      expect(configOf(layer, id), id).toBeUndefined()
+    expect(configOf(layer, 'tool-records')).not.toHaveProperty('video')
+  })
+
   it('bounds the arguments of a tool call so that an admission fits one storage command', () => {
     const limits = z.object({
       preparation: z.object({
@@ -136,7 +149,10 @@ describe('localOperatorLayer over the bundled distribution', () => {
 
   it('names only the vault path for the secret custody, and no secret anywhere', () => {
     expect(configOf(layer, 'model-credential')).toBeUndefined()
-    expect(configOf(layer, 'secret-custody')).toEqual({ path: '/h/state/model-vault.json' })
+    expect(configOf(layer, 'secret-custody')).toEqual({
+      path: '/h/state/model-vault.json',
+      keys: 'platform',
+    })
     expect(configOf(layer, 'settings')).toBeUndefined()
     expect(JSON.stringify(layer)).not.toMatch(/factorySecret|must-not-leak/)
   })
@@ -544,7 +560,6 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'SwitchWorkspace',
       'TodoItems',
       'Tools',
-      'Video',
       'Web',
     ])
     for (const tool of [

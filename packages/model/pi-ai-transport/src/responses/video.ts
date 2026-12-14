@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
 import type { ContentReference } from '@omne-harness/content-block'
 import type { JsonValue } from '@omne-harness/json-text'
-import {
-  videoReadArguments,
-  type LlmModelRequest,
-  type VideoFrameOptions,
-  type VideoMetadataAnswer,
-  type VideoReadCall,
+import type {
+  LlmModelRequest,
+  MediaReaderBinding,
+  VideoFrameOptions,
+  VideoMetadataAnswer,
+  VideoReading,
 } from '@omne-harness/model-contract'
 import { bool, finite, list, object, text } from '../chat-completions/json.ts'
 import { mediaPlaces } from '../media.ts'
@@ -14,7 +14,7 @@ import { referenceKey } from '../media-fit.ts'
 import { isVideoReference } from '../video-handle.ts'
 import type { VideoItemType } from './vocabulary.ts'
 
-export type VideoCommand = VideoReadCall['command']
+export type VideoCommand = 'metadata' | 'read'
 
 export const ITEM_TYPES: Readonly<Record<VideoCommand, VideoItemType>> = {
   read: 'video_read_call',
@@ -69,104 +69,65 @@ function framesJson(frames: VideoFrameOptions): JsonValue {
   })
 }
 
-/** A call of the reader as the interface would have written it. */
-export function derivedItem(call: VideoReadCall, callId: string): JsonValue {
+export const commandOf = (reading: VideoReading): VideoCommand =>
+  reading.kind === 'describe' ? 'metadata' : 'read'
+
+/** A reading of the reader as the interface would have written it, with the frame options it was read at. */
+export function derivedItem(reading: VideoReading, callId: string): JsonValue {
+  const command = commandOf(reading)
   const head = {
-    type: text(ITEM_TYPES[call.command]),
-    id: text(itemIdOf(call.command, callId)),
+    type: text(ITEM_TYPES[command]),
+    id: text(itemIdOf(command, callId)),
     call_id: text(callId),
     execution: text('client'),
-    video_id: text(videoIdOf(call.video)),
+    video_id: text(videoIdOf(reading.ref)),
   }
-  if (call.command === 'metadata') return object(head)
+  if (reading.kind === 'describe') return object(head)
+  const { fragment } = reading
   return object({
     ...head,
     status: text('completed'),
-    start_seconds: finite(call.startSeconds),
-    end_seconds: finite(call.endSeconds),
-    modalities: list(call.modalities.map(text)),
-    frames: call.frames === null ? undefined : framesJson(call.frames),
+    start_seconds: finite(fragment.startSeconds),
+    end_seconds: finite(fragment.endSeconds),
+    modalities: list(fragment.modalities.map(text)),
+    frames: fragment.frames === null ? undefined : framesJson(fragment.frames),
   })
 }
 
-type Members = ReadonlyMap<string, JsonValue>
+const INTERVAL = ['start_seconds', 'end_seconds', 'modalities', 'frames'] as const
+const inOrder = (entries: readonly { key: string; value: JsonValue }[]): JsonValue => ({
+  kind: 'object',
+  entries: [...entries],
+})
+const REFERENCE = ['storage', 'key', 'mediaType', 'bytes', 'digest'] as const
+const referenceJson = (ref: ContentReference) =>
+  inOrder(REFERENCE.map(key => ({ key, value: text(ref[key]) })))
 
-function membersOf(value: JsonValue | undefined): Members | null {
-  return value?.kind === 'object'
-    ? new Map(value.entries.map(entry => [entry.key, entry.value]))
-    : null
-}
-
-function numberOf(members: Members | null, key: string): number | null {
-  const value = members?.get(key)
-  if (value?.kind !== 'number') return null
-  const read = Number(value.lexeme)
-  return Number.isFinite(read) ? read : null
-}
-
-function sizeOf(value: JsonValue | undefined): VideoFrameOptions['size'] {
-  const members = membersOf(value)
-  const width = numberOf(members, 'width')
-  const height = numberOf(members, 'height')
-  return width === null || height === null ? null : { width, height }
-}
-
-function cropOf(value: JsonValue | undefined): VideoFrameOptions['crop'] {
-  const members = membersOf(value)
-  const size = sizeOf(value)
-  const x = numberOf(members, 'x')
-  const y = numberOf(members, 'y')
-  return size === null || x === null || y === null ? null : { x, y, ...size }
-}
-
-function framesOf(value: JsonValue | undefined): VideoFrameOptions | null {
-  const members = membersOf(value)
-  const fps = numberOf(members, 'fps')
-  if (members === null || fps === null) return null
-  return { fps, size: sizeOf(members.get('size')), crop: cropOf(members.get('crop')) }
-}
-
-function modalitiesOf(value: JsonValue | undefined): readonly ('frames' | 'audio')[] {
-  if (value?.kind !== 'array') return []
-  return value.items.flatMap(item =>
-    item.kind === 'string' && (item.value === 'frames' || item.value === 'audio')
-      ? [item.value]
-      : [],
-  )
-}
-
-function readOf(members: Members, video: ContentReference): VideoReadCall | null {
-  const startSeconds = numberOf(members, 'start_seconds')
-  const endSeconds = numberOf(members, 'end_seconds')
-  if (startSeconds === null || endSeconds === null) return null
-  return {
-    command: 'read',
-    video,
-    startSeconds,
-    endSeconds,
-    modalities: modalitiesOf(members.get('modalities')),
-    frames: framesOf(members.get('frames')),
-  }
-}
-
-/** The arguments of the reader tool for a call the model made; a video it was not sent goes on by its id. */
+/** The arguments of the reader for a call the model made, its interval as written, for the reader to judge; a video it was not sent goes on by its id. */
 export function callArguments(
   command: VideoCommand,
   item: JsonValue,
   table: ReadonlyMap<string, ContentReference>,
+  reader: MediaReaderBinding,
 ): JsonValue {
-  const members = membersOf(item) ?? new Map<string, JsonValue>()
-  const id = members.get('video_id')
+  const members =
+    item.kind === 'object' ? new Map(item.entries.map(entry => [entry.key, entry.value])) : null
+  const id = members?.get('video_id')
   const videoId = id?.kind === 'string' ? id.value : ''
   const video = table.get(videoId)
-  const call: VideoReadCall | null =
+  const named =
     video === undefined
-      ? null
-      : command === 'metadata'
-        ? { command, video }
-        : readOf(members, video)
-  if (call !== null) return videoReadArguments(call)
-  return object({ command: text(command), params: object({ video_id: text(videoId) }) })
+      ? { key: 'video_id', value: text(videoId) }
+      : { key: 'ref', value: referenceJson(video) }
+  const interval = command === 'read' ? INTERVAL : []
+  const params = interval.flatMap(key => {
+    const value = members?.get(key)
+    return value === undefined ? [] : [{ key, value }]
+  })
+  return inOrder([
+    { key: 'command', value: text(reader.command) },
+    { key: 'params', value: inOrder([named, ...params]) },
+  ])
 }
 
 export function metadataJson(metadata: VideoMetadataAnswer): JsonValue {

@@ -32,6 +32,8 @@ import { slotStandings } from '../../slot-standing.ts'
 import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { createReleaseEnvironment } from './environment.ts'
+import { createVideoReader } from '@omne-harness/media-adapters'
+import { releaseVideoReader } from '../video-decoder.ts'
 import {
   lateBodyStore,
   lateStore,
@@ -96,6 +98,16 @@ export function releasePermitRequirements(
 }
 
 export type ToolLostContact = NonNullable<LocalToolRuntimeInput['lostContact']>
+
+/** Each call reads videos over its own products when the release has a decoder; without one Files says so. */
+function withReader(
+  input: LocalToolRuntimeInput['environment'],
+  decoder: ReturnType<typeof releaseVideoReader>,
+): LocalToolRuntimeInput['environment'] {
+  return decoder === null
+    ? input
+    : { ...input, reader: media => createVideoReader({ media, decoder }) }
+}
 
 function inputFor(
   root: Context,
@@ -170,7 +182,7 @@ function inputFor(
     bindings: () => root.get(toolBindingsKey) as ReturnType<LocalToolRuntimeInput['bindings']>,
     catalog: () => root.get(toolCatalogKey),
     decisions: () => decisions,
-    environment: environment.input,
+    environment: withReader(environment.input, releaseVideoReader(config.video)),
     capacity: config.capacity,
     observersPerCall: config.observersPerCall,
     observerQueueFrames: config.observerQueueFrames,

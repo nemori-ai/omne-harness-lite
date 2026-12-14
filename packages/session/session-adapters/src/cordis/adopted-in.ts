@@ -16,6 +16,7 @@ import {
 } from '@omne-harness/session-storage-sql/participants'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import { viewOfItems, type ExecutionView, type RequestView } from '../journal/index.ts'
+import { SESSION_FORM } from './adoption-rows.ts'
 import { blobRowDigest } from './journal-batch.ts'
 import { readBlob, type Reader, type Scope } from './journal-read.ts'
 import { contextEpochOf } from './history-epoch.ts'
@@ -331,12 +332,15 @@ export async function readAdoptedIn(
   return live(input.read, input.scope, input.blobs, latest)
 }
 
+const FORMS: ReadonlySet<unknown> = new Set(Object.values(SESSION_FORM))
+const isForm = (value: unknown): value is SessionRequestChoice['choice'] => FORMS.has(value)
+
 function choiceOf(value: JsonValue): SessionRequestChoice | null {
   if (!isRecord(value)) return null
   const { message, block, choice, mediaType } = value
   return typeof message === 'string' &&
     typeof block === 'string' &&
-    (choice === 'original' || choice === 'derived' || choice === 'transcript') &&
+    isForm(choice) &&
     (mediaType === null || typeof mediaType === 'string')
     ? { message, block, choice, mediaType }
     : null

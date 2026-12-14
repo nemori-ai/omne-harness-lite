@@ -1,14 +1,28 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { cliBin, freePort, killTree, serverBin } from '../r9/support.ts'
+import { prepareKeychain } from '../support/temp-keychain.ts'
+import { vaultHolds } from '../support/vault-probe.ts'
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'setup-serve-')))
+// The processes run with this directory as their home, so on macOS it gets a keychain of its own.
+prepareKeychain(root)
 afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+const PROTECTED = process.platform === 'darwin'
 
 type Outcome = { code: number | null; stdout: string; stderr: string }
 
@@ -133,7 +147,14 @@ describe('setup, then serve without arguments', () => {
       expect(text).not.toContain(key)
       expect(text).not.toContain(envKey)
     }
-    expect(readFileSync(join(home, 'state', 'model-vault.json'), 'utf8')).toContain(key)
+    const vault = join(home, 'state', 'model-vault.json')
+    expect(vaultHolds(env, vault, key)).toBe(true)
+    expect(readFileSync(vault, 'utf8').includes(key)).toBe(!PROTECTED)
+    expect(setup.stdout).toContain(
+      PROTECTED
+        ? 'protection   the credential store of this system keeps the master key of the vault'
+        : 'protection   none:',
+    )
   })
 
   it('--replace-credential puts the new key into the vault through the process', async () => {
@@ -144,13 +165,15 @@ describe('setup, then serve without arguments', () => {
     expect((await run(serverBin, ['setup'], env, `${first}\n`)).code).toBe(0)
     const kept = await run(serverBin, ['setup'], env, `${second}\n`)
     expect(kept.code).toBe(0)
-    const vault = () => readFileSync(join(home, 'state', 'model-vault.json'), 'utf8')
-    expect(vault()).toContain(first)
-    expect(vault()).not.toContain(second)
+    const vault = join(home, 'state', 'model-vault.json')
+    expect(vaultHolds(env, vault, first)).toBe(true)
+    expect(vaultHolds(env, vault, second)).toBe(false)
     const replaced = await run(serverBin, ['setup', '--replace-credential'], env, `${second}\n`)
     expect(replaced.code, replaced.stderr).toBe(0)
-    expect(vault()).toContain(second)
-    expect(vault()).not.toContain(first)
+    expect(vaultHolds(env, vault, second)).toBe(true)
+    expect(vaultHolds(env, vault, first)).toBe(false)
+    for (const key of [first, second])
+      expect(readFileSync(vault, 'utf8').includes(key)).toBe(!PROTECTED && key === second)
     expect(replaced.stdout + replaced.stderr).not.toContain(second)
   })
 })
@@ -204,6 +227,41 @@ describe('a vault that cannot be read', () => {
     const key = sentinel()
     const rebuilt = await run(serverBin, ['setup', '--replace-credential'], env, `${key}\n`)
     expect(rebuilt.code, rebuilt.stderr).toBe(0)
-    expect(readFileSync(vault, 'utf8')).toContain(key)
+    expect(vaultHolds(env, vault, key)).toBe(true)
+    expect(readFileSync(vault, 'utf8').includes(key)).toBe(!PROTECTED)
   })
+
+  it.runIf(PROTECTED)(
+    'a process whose home holds no keychain builds no vault, and cannot serve one whose master key it cannot read',
+    async () => {
+      const bare = realpathSync(mkdtempSync(join(tmpdir(), 'setup-serve-bare-')))
+      try {
+        const none = join(bare, 'omne')
+        const refused = await run(
+          serverBin,
+          ['setup', '--port', String(await freePort())],
+          { ...envFor(none), HOME: bare },
+          `${sentinel()}\n`,
+        )
+        expect(refused.code).toBe(1)
+        expect(refused.stderr).toContain('model credential not stored: the credential store')
+        expect(existsSync(join(none, 'state', 'model-vault.json'))).toBe(false)
+
+        const home = join(root, 'omne-key')
+        const env = envFor(home)
+        const key = sentinel()
+        expect((await run(serverBin, ['setup'], env, `${key}\n`)).code).toBe(0)
+        const vault = join(home, 'state', 'model-vault.json')
+        const before = readFileSync(vault, 'utf8')
+        const serve = await run(serverBin, ['serve'], { ...env, HOME: bare })
+        expect(serve.code).toBe(2)
+        expect(serve.stdout).toBe('')
+        expect(serve.stderr).toContain(`the model credential vault ${vault} cannot be read (key)`)
+        expect(readFileSync(vault, 'utf8')).toBe(before)
+        expect(vaultHolds(env, vault, key)).toBe(true)
+      } finally {
+        rmSync(bare, { recursive: true, force: true })
+      }
+    },
+  )
 })

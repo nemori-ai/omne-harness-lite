@@ -24,6 +24,7 @@ import { fail, type Outcome } from '@omne-harness/operation-result'
 import type { ConsumerRef, ToolCallDirectory, ToolFailure } from '@omne-harness/tool-contract'
 import type {
   CallAccess,
+  ToolMediaReader,
   ToolMediaSink,
   ToolMediaStore,
 } from '@omne-harness/tool-contract/provider'
@@ -60,6 +61,7 @@ export type ToolEnvironmentValue = Readonly<{
   }
   facts: EnvironmentFacts & Readonly<{ os: string }>
   media: ToolMediaSink
+  reader?: ToolMediaReader
   screen: AuthorFacility<ScreenFacility<unknown>>
   program: Readonly<{
     run(
@@ -91,6 +93,7 @@ export type AuthorEnvironmentInput<P> = Readonly<{
   facts: EnvironmentFacts
   /** The provider that stores products, taken anew at each put; absent while none is installed. */
   media: () => ToolMediaStore<P> | undefined
+  reader?: (media: ToolMediaSink) => ToolMediaReader
   reportDirectoryVisits?: boolean
   directory?: ToolCallDirectory
 }>
@@ -102,9 +105,11 @@ export function createAuthorEnvironment<P>(input: AuthorEnvironmentInput<P>): To
       ? input.directory
       : undefined,
   )
+  const media = productSink(input)
   const value = {
     ...boundFacilities(input, observer),
-    media: productSink(input),
+    media,
+    ...(input.reader === undefined ? {} : { reader: input.reader(media) }),
     screen: boundScreen(input),
     program: boundProgram(input),
   }

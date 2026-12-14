@@ -26,4 +26,6 @@ export type { IndependentHitlQueryOptions } from './queries.ts'
 
 export { createIndependentHitlApplication } from './application.ts'
 export type { HitlApplicationOptions, HitlGuards, HitlOriginStanding } from './application.ts'
+export { createFormSecrets } from './form-secrets.ts'
+export type { FormSecretsOptions } from './form-secrets.ts'
 export { hitlCommandBinding, recoveryCommandBinding } from './command-binding.ts'

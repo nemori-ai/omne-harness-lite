@@ -133,9 +133,29 @@ export const filesCommands: readonly Command[] = withHelp([
     name: 'open',
     readOnly: true,
     summary:
-      'Open one static PNG, JPEG or WebP picture so the model sees it, or one MP4, MOV or WebM video so the model can read it.',
+      'Open a picture, a recording or a video by path or content reference for the model to perceive; with an interval, read part of a video.',
     program: CLOSED,
-    fields: [path],
+    fields: [
+      { ...path, required: false },
+      {
+        name: 'ref',
+        kind: 'reference',
+        description: 'A content reference instead of path.',
+      },
+      { name: 'start_seconds', kind: 'seconds', description: 'Start of the interval.' },
+      { name: 'end_seconds', kind: 'seconds', description: 'End of the interval.' },
+      {
+        name: 'modalities',
+        kind: 'strings',
+        choices: ['frames', 'audio'],
+        description: 'Omit for both.',
+      },
+      {
+        name: 'frames',
+        kind: 'frames',
+        description: 'Omit for about 16 frames, at most 2 a second.',
+      },
+    ],
   },
   {
     name: 'preview',

@@ -12,6 +12,7 @@ import {
   type ReplayDeclaration,
   type ToolDeclaration,
   type TransportFailure,
+  type MediaReaderBinding,
 } from '@omne-harness/model-contract'
 import {
   judgeReplayDeclaration,
@@ -48,7 +49,7 @@ type Senses = Readonly<{
   image: WireProfile['image']
   voice?: WireProfile['voice']
   file?: WireProfile['file']
-  video?: string | null
+  video?: MediaReaderBinding | null
 }>
 const WORDS_ONLY: Senses = { image: null }
 
@@ -86,7 +87,7 @@ export type ProjectionInput = Readonly<{
   replayOff: boolean
   resent: ReadonlySet<ChatMessageId>
   media: MediaView
-  videoReader?: string | null
+  reader?: MediaReaderBinding | null
 }>
 
 const TOOL_CALL_ID = /^[A-Za-z0-9_-]{1,64}$/
@@ -321,7 +322,7 @@ function contentMessage(
     const part = contentPart(
       block,
       `${path}/blocks/${index}`,
-      { ...input.record.wire, video: declaredReader(input.videoReader, input.tools) },
+      { ...input.record.wire, video: declaredReader(input.reader, input.tools) },
       input.adapter,
       input.media,
     )
@@ -480,7 +481,7 @@ function toolMessage(
     const part = contentPart(
       block,
       `${path}/blocks/${offset + 1}`,
-      { image: input.record.wire.image, video: declaredReader(input.videoReader, input.tools) },
+      { image: input.record.wire.image, video: declaredReader(input.reader, input.tools) },
       input.adapter,
       input.media,
     )

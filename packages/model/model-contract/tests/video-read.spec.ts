@@ -3,15 +3,8 @@ import {
   judgeContentBlock,
   type ReferenceContentBlock,
 } from '@omne-harness/content-block'
-import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import {
-  readVideoReadArguments,
-  readVideoReadBlocks,
-  videoReadArguments,
-  videoReadHeader,
-  type VideoReadCall,
-} from '@omne-harness/model-contract'
+import { readVideoReadBlocks, videoReadHeader } from '@omne-harness/model-contract'
 
 const shown = { toHuman: true, toModel: true }
 const VIDEO = {
@@ -40,98 +33,6 @@ const media = (kind: 'image' | 'voice', key: string) =>
     transcript: null,
   })
 const text = (value: string) => block({ kind: 'text', id: 'h', visibility: shown, text: value })
-
-const seconds = fc.integer({ min: 0, max: 36_000_000 }).map(ms => ms / 1000)
-const pixels = fc.integer({ min: 1, max: 8192 })
-const frameOptions = fc.record({
-  fps: fc.constantFrom(0.5, 1, 2, 4, 30),
-  size: fc.option(fc.record({ width: pixels, height: pixels }), { nil: null }),
-  crop: fc.option(fc.record({ x: fc.nat(4096), y: fc.nat(4096), width: pixels, height: pixels }), {
-    nil: null,
-  }),
-})
-const interval = {
-  command: fc.constant('read' as const),
-  video: fc.constant(VIDEO),
-  startSeconds: seconds,
-  endSeconds: seconds,
-}
-const calls: fc.Arbitrary<VideoReadCall> = fc.oneof(
-  fc.constant({ command: 'metadata', video: VIDEO } as const),
-  fc.record({
-    ...interval,
-    modalities: fc.constantFrom(['frames'] as const, ['frames', 'audio'] as const),
-    frames: frameOptions,
-  }),
-  fc.record({
-    ...interval,
-    modalities: fc.constant(['audio'] as const),
-    frames: fc.option(frameOptions, { nil: null }),
-  }),
-)
-const soundOnly = {
-  command: 'read',
-  video: VIDEO,
-  startSeconds: 1,
-  endSeconds: 2,
-  modalities: ['audio'],
-  frames: null,
-} as const satisfies VideoReadCall
-
-describe('the arguments of a video read', () => {
-  it('read back as the call they were written from', () => {
-    fc.assert(
-      fc.property(calls, call => {
-        expect(readVideoReadArguments(videoReadArguments(call))).toEqual(call)
-      }),
-    )
-  })
-
-  it('are the command and its params, the video as its five fields', () => {
-    const call = readVideoReadArguments({
-      kind: 'object',
-      entries: [
-        { key: 'command', value: { kind: 'string', value: 'metadata' } },
-        {
-          key: 'params',
-          value: {
-            kind: 'object',
-            entries: [
-              {
-                key: 'video',
-                value: {
-                  kind: 'object',
-                  entries: Object.entries(VIDEO).map(([key, value]) => ({
-                    key,
-                    value: { kind: 'string', value },
-                  })),
-                },
-              },
-            ],
-          },
-        },
-      ],
-    })
-    expect(call).toEqual({ command: 'metadata', video: VIDEO })
-  })
-
-  it('read as no call when frames are asked for without their options, as the reader refuses them', () => {
-    const asked = videoReadArguments({ ...soundOnly, modalities: ['frames', 'audio'] })
-    expect(readVideoReadArguments(asked)).toBeNull()
-  })
-
-  it('read as no call when the command, the video or the interval is missing', () => {
-    const written = videoReadArguments(soundOnly)
-    if (written.kind !== 'object') throw new Error('not an object')
-    const without = (key: string) => ({
-      ...written,
-      entries: written.entries.filter(entry => entry.key !== key),
-    })
-    expect(readVideoReadArguments(without('command'))).toBeNull()
-    expect(readVideoReadArguments(without('params'))).toBeNull()
-    expect(readVideoReadArguments({ kind: 'string', value: 'read' })).toBeNull()
-  })
-})
 
 describe('the result of a video read', () => {
   it('reads back the frames in order with their times, and the sound with its start', () => {

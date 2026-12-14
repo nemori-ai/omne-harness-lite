@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { writeFiles } from './checks.ts'
+import { prepareKeychain } from './keychain.ts'
 import type { Files } from './product.ts'
 import type { ModelScript } from './script.ts'
 
@@ -102,6 +103,7 @@ export async function openStage(
   const workspace = join(directory, 'workspace')
   const scriptFile = join(directory, 'model-script.json')
   mkdirSync(join(directory, 'os-home'), { recursive: true })
+  prepareKeychain(join(directory, 'os-home'))
   writeFiles(workspace, files)
   writeFileSync(scriptFile, JSON.stringify({ steps: [] }))
   const env = {

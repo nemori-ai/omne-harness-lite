@@ -1,19 +1,13 @@
-import {
-  chmodSync,
-  lstatSync,
-  mkdirSync,
-  realpathSync,
-  rmdirSync,
-  statSync,
-  unlinkSync,
-} from 'node:fs'
+import { chmodSync, lstatSync, mkdirSync, realpathSync, rmdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { parseSecretText, type SecretBindingKey, type SecretText } from '@omne-harness/settings'
 import type { Instant } from '@omne-harness/utc-instant'
 import { SecretInputError, type SecretInputFailure } from './input.ts'
+import type { VaultKeys } from './master-key.ts'
 import {
   createSecretVault,
+  discardSecretVault,
   openSecretVault,
   type CreateSecretVaultOptions,
   type CreateSecretVaultResult,
@@ -32,6 +26,7 @@ export type SecretVaultInitFailure =
   | 'path-check-failed'
   | 'path-occupied'
   | 'lock-timeout'
+  | 'key-unavailable'
   | 'write-failed'
   | 'write-unconfirmed'
   | 'permission-failed'
@@ -51,6 +46,7 @@ export type PermissionGuard = Readonly<{
 export type SecretVaultInitDeps = Readonly<{
   readSecret: () => string | Promise<string>
   key: SecretBindingKey
+  keys: VaultKeys
   configuredAt?: Instant | null
   home?: () => string
   create?: (options: CreateSecretVaultOptions) => CreateSecretVaultResult
@@ -196,16 +192,23 @@ export async function readTypedSecret(
   }
 }
 
-export function holdsSecret(path: string, key: SecretBindingKey, secret: SecretText): boolean {
-  const opened = openSecretVault({ path })
+export type HeldSecret = Readonly<{
+  path: string
+  keys: VaultKeys
+  key: SecretBindingKey
+  secret: SecretText
+}>
+
+export function holdsSecret({ path, keys, key, secret }: HeldSecret): boolean {
+  const opened = openSecretVault({ path, keys })
   if (opened.kind !== 'open') return false
   const taken = opened.vault.use(key)
   return typeof taken !== 'string' && taken.value === secret
 }
 
-function removeOwn(path: string, key: SecretBindingKey, secret: SecretText): void {
+function removeOwn(held: HeldSecret): void {
   try {
-    if (holdsSecret(path, key, secret)) unlinkSync(path)
+    if (holdsSecret(held)) discardSecretVault(held)
   } catch {}
 }
 
@@ -224,6 +227,7 @@ function buildFailure(result: CreateSecretVaultResult): SecretVaultInitFailure |
     case 'locked':
       return 'lock-timeout'
     case 'unavailable':
+      return result.cause === 'key' ? 'key-unavailable' : 'write-failed'
     case 'not-written':
     case 'unconfirmed':
       return 'write-failed'
@@ -255,6 +259,7 @@ export async function initSecretVault(
 
   const guard = deps.guard ?? defaultGuard()
   const create = deps.create ?? createSecretVault
+  const held: HeldSecret = { path: target, keys: deps.keys, key: deps.key, secret }
   const created: string[] = []
   let failure: SecretVaultInitFailure | undefined
   try {
@@ -265,34 +270,36 @@ export async function initSecretVault(
         narrowAndVerify(guard, directory, 'directory')
       }
       const seed = { key: deps.key, secret, configuredAt: deps.configuredAt ?? null }
-      const options: CreateSecretVaultOptions =
-        deps.lockWaitMs === undefined
-          ? { path: target, seed: [seed] }
-          : { path: target, seed: [seed], lockWaitMs: deps.lockWaitMs }
+      const options: CreateSecretVaultOptions = {
+        path: target,
+        keys: deps.keys,
+        seed: [seed],
+        ...(deps.lockWaitMs === undefined ? {} : { lockWaitMs: deps.lockWaitMs }),
+      }
       const result = create(options)
       if (result.kind === 'open') result.vault.close()
       failure = buildFailure(result)
     })
   } catch (error: unknown) {
-    removeOwn(target, deps.key, secret)
+    removeOwn(held)
     removeDirectories(created)
     if (error instanceof PermissionRefused) return refuse('permission-failed')
     return refuse(errorCode(error) === 'ELOCKED' ? 'lock-timeout' : 'write-failed')
   }
   if (failure !== undefined) {
-    removeOwn(target, deps.key, secret)
+    removeOwn(held)
     removeDirectories(created)
     return refuse(failure)
   }
 
-  if (!holdsSecret(target, deps.key, secret)) {
+  if (!holdsSecret(held)) {
     removeDirectories(created)
     return refuse('write-unconfirmed')
   }
   try {
     narrowAndVerify(guard, target, 'file')
   } catch {
-    removeOwn(target, deps.key, secret)
+    removeOwn(held)
     removeDirectories(created)
     return refuse('permission-failed')
   }

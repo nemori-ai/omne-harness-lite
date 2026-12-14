@@ -16,6 +16,7 @@ import { DEFAULT_SHUTDOWN_DEADLINE_MS } from '../../../dist/local/operator-defau
 import { localServeInputs } from '../../../dist/local/serve-local.js'
 import { freePort } from '../listening.ts'
 import { cpuSecondsOf } from './cpu-time.ts'
+import { prepareKeychain } from '../temp-keychain.ts'
 
 const memberDir = fileURLToPath(new URL('../../..', import.meta.url))
 const serverBin = join(memberDir, 'dist', 'bin.js')
@@ -145,6 +146,7 @@ export async function createEnvironment(options: {
   certPath: string
 }): Promise<Environment> {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'matrix-env-')))
+  prepareKeychain(base)
   const home = join(base, 'home')
   const workspace = join(base, 'workspace')
   mkdirSync(home)

@@ -17,6 +17,7 @@ import type {
   ReplayDeclaration,
   Supplier,
   TransportFailure,
+  MediaReaderBinding,
 } from '@omne-harness/model-contract'
 import type { ProviderDiagnostic, TransportDispatch } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
@@ -40,7 +41,7 @@ import { cacheMarks, type MarkBelief, type MarkLayout } from './marks.ts'
 import { wireBlocks, type ContinuedMarks } from '../wire-prefix.ts'
 
 export type MessagesContext = EngineBinding &
-  Readonly<{ record: MessagesRecord; videoReader: string | null }>
+  Readonly<{ record: MessagesRecord; reader: MediaReaderBinding | null }>
 
 type Members = Record<string, JsonValue | undefined>
 
@@ -252,7 +253,7 @@ export function planMessages(
     replayOff: assembled.replay === 'off',
     resent: new Set(),
     media,
-    videoReader: context.videoReader,
+    reader: context.reader,
     unfinished: input.unfinished === true,
   })
   if (!('ok' in projection)) return projection
@@ -315,7 +316,7 @@ export function encodeMessages(
     replayOff: request.replay === 'off',
     resent: new Set(input.resent),
     media,
-    videoReader: context.videoReader,
+    reader: context.reader,
   })
   if (!('ok' in projection)) return projection
   const common = {

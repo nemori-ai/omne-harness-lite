@@ -7,6 +7,7 @@ import { toolCommandsKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { instantTextOf } from '../../entry/time.ts'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
+import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { mountDecisionRoute } from '../tool-runtime/decision-routes.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { createToolHitlBridge, TOOL_HITL_OWNER } from './bridge.ts'
@@ -34,6 +35,7 @@ export function mountToolHitl(
     standing: () => tool.standing(),
     reservations: () => hitl.reservations(),
     now: () => instantTextOf(ctx, 'tool-hitl'),
+    custody: () => ctx.get(settingsSecretCustodyKey, false) ?? undefined,
     decided: wakeOnDecision(currentInstanceHost(ctx), text => ctx.logger('tool-hitl').warn(text)),
   })
   const readWork = sessionWorkReaderOf(ctx)

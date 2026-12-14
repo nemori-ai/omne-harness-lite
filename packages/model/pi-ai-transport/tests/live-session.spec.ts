@@ -2,7 +2,7 @@ import { judgeContentBlock, type ContentBlock } from '@omne-harness/content-bloc
 import { decodeModelOperationId, type ModelOperationId } from '@omne-harness/model-contract'
 import type { LiveFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
-import { openLiveSession, type LiveSocket } from '../src/live/session.ts'
+import { openLiveSession, type LiveSessionInput, type LiveSocket } from '../src/live/session.ts'
 
 const op = (label: string): ModelOperationId => {
   const decoded = decodeModelOperationId(`mop_${label}`)
@@ -17,7 +17,13 @@ const text = (value: string): ContentBlock => {
 }
 const START = { type: 'session.start', event_id: 'start' }
 
-function world(options: Readonly<{ throws?: boolean; stopped?: boolean }> = {}) {
+function world(
+  options: Readonly<{
+    throws?: boolean
+    stopped?: boolean
+    timer?: LiveSessionInput['timer']
+  }> = {},
+) {
   const sent: unknown[] = []
   const listeners = new Map<string, ((event: { data?: unknown }) => void)[]>()
   const seen = { url: '', headers: {} as Readonly<Record<string, string>>, closes: 0, ends: 0 }
@@ -48,6 +54,7 @@ function world(options: Readonly<{ throws?: boolean; stopped?: boolean }> = {}) 
     ended: () => {
       seen.ends += 1
     },
+    ...(options.timer === undefined ? {} : { timer: options.timer }),
   })
   const facts = session.facts[Symbol.asyncIterator]()
   return {
@@ -198,5 +205,156 @@ describe('a live session over one socket', () => {
     expect(await drain(w.facts)).toEqual([])
     expect(w.seen.ends).toBe(1)
     expect(w.session.input.media({ modality: 'voice', bytes: new Uint8Array([1]) })).toBe('dropped')
+  })
+
+  it('holds context writes during an active caller turn until delegation or model output commits, while directives pass straight through', () => {
+    const w = world()
+    w.open()
+    w.say({ type: 'session.input_transcript.delta', start_ms: 0, end_ms: 200, delta: 'check ' })
+    const ctx1 = { type: 'say', use: 'context', about: null, content: [text('note-a')] } as const
+    const ctx1Dup = { type: 'say', use: 'context', about: null, content: [text('note-a')] } as const
+    const ctx2 = { type: 'say', use: 'context', about: null, content: [text('note-b')] } as const
+    const dir = { type: 'say', use: 'directive', about: null, content: [text('stop')] } as const
+
+    expect(w.session.input.send(ctx1, op('c1'))).toBe('sent')
+    expect(w.session.input.send(ctx1Dup, op('c1dup'))).toBe('sent')
+    expect(w.session.input.send(ctx2, op('c2'))).toBe('sent')
+    expect(w.sent).toEqual([START])
+
+    expect(w.session.input.send(dir, op('d1'))).toBe('sent')
+    expect(w.sent.at(-1)).toEqual({
+      type: 'session.instructions.append',
+      event_id: op('d1'),
+      delegation_id: null,
+      content: 'stop',
+    })
+
+    w.say({
+      type: 'session.delegation.created',
+      offset_ms: 350,
+      delegation: { id: 'del_1', type: 'delegation', target: 'client' },
+    })
+    expect(w.sent.slice(2)).toEqual([
+      {
+        type: 'session.thinking.append',
+        event_id: op('c1dup'),
+        delegation_id: null,
+        content: 'note-a',
+      },
+      {
+        type: 'session.thinking.append',
+        event_id: op('c2'),
+        delegation_id: null,
+        content: 'note-b',
+      },
+    ])
+
+    w.say({ type: 'session.input_transcript.delta', start_ms: 500, end_ms: 700, delta: 'thanks' })
+    const ctx3 = { type: 'say', use: 'context', about: null, content: [text('note-c')] } as const
+    expect(w.session.input.send(ctx3, op('c3'))).toBe('sent')
+    expect(w.sent).toHaveLength(4)
+    w.say({ type: 'session.output_transcript.delta', start_ms: 720, end_ms: 820, delta: 'Sure' })
+    expect(w.sent.slice(4)).toEqual([
+      {
+        type: 'session.thinking.append',
+        event_id: op('c3'),
+        delegation_id: null,
+        content: 'note-c',
+      },
+    ])
+
+    const ctxImmediate = {
+      type: 'say',
+      use: 'context',
+      about: null,
+      content: [text('note-immediate')],
+    } as const
+    expect(w.session.input.send(ctxImmediate, op('cImm'))).toBe('sent')
+    expect(w.sent.at(-1)).toEqual({
+      type: 'session.thinking.append',
+      event_id: op('cImm'),
+      delegation_id: null,
+      content: 'note-immediate',
+    })
+
+    w.say({ type: 'session.input_transcript.delta', start_ms: 900, end_ms: 950, delta: 'bye' })
+    const ctx4 = { type: 'say', use: 'context', about: null, content: [text('note-d')] } as const
+    expect(w.session.input.send(ctx4, op('c4'))).toBe('sent')
+    w.session.input.close()
+    expect(w.sent.slice(-2)).toEqual([
+      {
+        type: 'session.thinking.append',
+        event_id: op('c4'),
+        delegation_id: null,
+        content: 'note-d',
+      },
+      { type: 'session.close', event_id: 'close' },
+    ])
+  })
+
+  it('flushes buffered context writes when the turn safety cap expires and clears pending writes on end', () => {
+    const timers: { ms: number; fire: () => void; cancelled: boolean }[] = []
+    const timer = (ms: number, fire: () => void) => {
+      const entry = { ms, fire, cancelled: false }
+      timers.push(entry)
+      return () => {
+        entry.cancelled = true
+      }
+    }
+    const w = world({ timer })
+    w.open()
+    w.say({ type: 'session.started', session: { id: 's1' } })
+    expect(
+      w.session.input.send(
+        { type: 'say', use: 'context', about: null, content: [text('before-turn')] },
+        op('c0'),
+      ),
+    ).toBe('sent')
+    expect(w.sent).toHaveLength(2)
+
+    w.say({ type: 'session.input_transcript.delta', start_ms: 0, end_ms: 100, delta: 'hi' })
+    w.say({ type: 'session.input_transcript.delta', start_ms: 100, end_ms: 200, delta: ' there' })
+    expect(timers.filter(t => t.ms === 5000)[0]?.cancelled).toBe(true)
+
+    expect(
+      w.session.input.send(
+        { type: 'say', use: 'context', about: 'del_a', content: [text('same')] },
+        op('ca'),
+      ),
+    ).toBe('sent')
+    expect(
+      w.session.input.send(
+        { type: 'say', use: 'context', about: 'del_b', content: [text('same')] },
+        op('cb'),
+      ),
+    ).toBe('sent')
+    expect(w.sent).toHaveLength(2)
+
+    const capTimer = timers.filter(t => t.ms === 5000 && !t.cancelled).at(-1)!
+    capTimer.fire()
+    expect(w.sent.slice(2)).toEqual([
+      {
+        type: 'session.thinking.append',
+        event_id: op('ca'),
+        delegation_id: 'del_a',
+        content: 'same',
+      },
+      {
+        type: 'session.thinking.append',
+        event_id: op('cb'),
+        delegation_id: 'del_b',
+        content: 'same',
+      },
+    ])
+
+    w.say({ type: 'session.input_transcript.delta', start_ms: 300, end_ms: 400, delta: 'wait' })
+    expect(
+      w.session.input.send(
+        { type: 'say', use: 'context', about: null, content: [text('dropped-on-abort')] },
+        op('cdrop'),
+      ),
+    ).toBe('sent')
+    w.stop.abort()
+    expect(w.sent).toHaveLength(4)
   })
 })

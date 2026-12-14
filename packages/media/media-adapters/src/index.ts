@@ -1,14 +1,16 @@
-import type {
-  Custody,
-  Preprocess,
-  Representation,
-  Representations,
-} from '@omne-harness/media-contract'
+import type { Custody, Preprocess, Representations } from '@omne-harness/media-contract'
 import type { IntakeProcessor, IntakeVerdict } from '@omne-harness/session-contract'
+import { written } from './written.ts'
 
 export { createModelMediaSource } from './model-source.ts'
 export { createLoopMedia, type LoopMediaReads } from './loop-media.ts'
 export { createToolMediaStore } from './tool-store.ts'
+export { createVideoReader } from './video-reader.ts'
+export {
+  createResultRepresentations,
+  type ResultRepresentationReads,
+} from './result-representations.ts'
+export { createSoundExtractor, type ExtractedSound } from './sound-extractor.ts'
 export { createModelProductStore } from './model-store.ts'
 export {
   CONVERTER_CATEGORY,
@@ -31,19 +33,6 @@ type IntakeMedia = Readonly<{
 }>
 type Verdict = IntakeVerdict
 const NO_MEDIUM = 'the content reference names no medium of this tenant that is ready'
-
-function written(representation: Representation): Readonly<Record<string, unknown>> {
-  const { definition, engine } = representation
-  if (representation.outcome === 'inconvertible') {
-    const { reason } = representation
-    const why = reason === undefined ? {} : { reason }
-    return { snapshot: { outcome: 'inconvertible', definition, engine, ...why } }
-  }
-  const { text, others } = representation
-  const inline = typeof text === 'string'
-  const snapshot = { outcome: 'converted', definition, engine, text: inline ? null : text, others }
-  return inline ? { transcript: text, snapshot } : { snapshot }
-}
 
 /** A medium goes into an input only once its preprocessing has ended: done, or nothing to do. */
 function unready(state: Preprocess, block: Block['id']): Verdict | null {

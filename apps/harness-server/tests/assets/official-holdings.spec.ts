@@ -2,7 +2,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseSecretText, type SettingsHolding } from '@omne-harness/settings'
-import { createSecretVault } from '@omne-harness/settings-local/secrets'
+import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   holdingKey,
@@ -20,7 +20,7 @@ afterEach(() => {
 function openVault() {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'official-holdings-vault-')))
   directories.push(directory)
-  const created = createSecretVault({ path: join(directory, 'vault.json') })
+  const created = createSecretVault({ keys: UNPROTECTED, path: join(directory, 'vault.json') })
   if (created.kind !== 'open') throw new Error(`fixture vault ${created.kind}`)
   return created.vault
 }

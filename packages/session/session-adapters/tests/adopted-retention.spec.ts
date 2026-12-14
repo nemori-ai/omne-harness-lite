@@ -20,17 +20,17 @@ afterEach(async () => {
   for (const s of scenes.splice(0)) await s.close()
 })
 
-const representation = (tag: string) => ({
+const representation = (tag: string, choice = 'derived') => ({
   message: `msg_${tag.repeat(22).slice(0, 22)}`,
   block: `block-${tag}`,
-  choice: 'derived',
+  choice,
   source: null,
   mediaType: 'image/png',
 })
-const choiceOf = (tag: string) => ({
+const choiceOf = (tag: string, choice = 'derived') => ({
   message: `msg_${tag.repeat(22).slice(0, 22)}`,
   block: `block-${tag}`,
-  choice: 'derived',
+  choice,
   mediaType: 'image/png',
 })
 
@@ -146,6 +146,19 @@ describe('the adopted request of a session outlives the settle of its execution'
     const restarted = await mounted(s)
     expect(await restarted.choices('1')).toEqual(live)
     expect(await restarted.choices('never')).toEqual({ kind: 'value', value: null })
+  })
+
+  it('every form Request Context can choose reads back, a note of a slice and of a medium too', async () => {
+    const { s, target, m } = await world('retained-every-choice')
+    await openHanded(s, m.ports())
+    const forms = ['original', 'derived', 'transcript', 'slice-note', 'media-note']
+    await adopt(s, m.ports(), target, '1', {
+      representations: forms.map((form, index) => representation(String(index), form)),
+    })
+    expect(await m.choices('1')).toEqual({
+      kind: 'value',
+      value: forms.map((form, index) => choiceOf(String(index), form)),
+    })
   })
 
   it('the request adopted for a call reads by its call while its execution is unsettled, and after it settles while it is the one kept', async () => {

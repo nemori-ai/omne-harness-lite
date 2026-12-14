@@ -10,6 +10,7 @@ import type {
   Adoption,
   AssembledContent,
   LlmModelRequest,
+  MediaReaderBinding,
   MeterRepresentation,
   ModelProfile,
   Parameter,
@@ -39,7 +40,7 @@ import { projectResponses, type ResponsesItem, type ResponsesProjection } from '
 import type { ResponsesRecord } from './vocabulary.ts'
 
 export type ResponsesContext = EngineBinding &
-  Readonly<{ record: ResponsesRecord; videoReader: string | null }>
+  Readonly<{ record: ResponsesRecord; reader: MediaReaderBinding | null }>
 
 type Members = Record<string, JsonValue | undefined>
 
@@ -237,7 +238,7 @@ export function planResponses(
     replayOff: assembled.replay === 'off',
     resent: new Set(),
     media,
-    videoReader: context.videoReader,
+    reader: context.reader,
     unfinished: input.unfinished === true,
   })
   if (!('ok' in projection)) return projection
@@ -285,7 +286,7 @@ export function encodeResponses(
     replayOff: request.replay === 'off',
     resent: new Set(input.resent),
     media,
-    videoReader: context.videoReader,
+    reader: context.reader,
   })
   if (!('ok' in projection)) return projection
   const sent = shown(context, {

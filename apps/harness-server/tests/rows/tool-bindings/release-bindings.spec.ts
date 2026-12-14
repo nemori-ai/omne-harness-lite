@@ -16,15 +16,14 @@ import {
 import { filesToolModule, screenToolModule, shellToolModule } from '@omne-harness/tool-definitions'
 import { notificationsToolModule } from '@omne-harness/notification-tools'
 import { canvasToolModule } from '@omne-harness/canvas-tools'
-import { createVideoAuthor } from '@omne-harness/media-tools'
-import { principalIssuer, sessionWorkIssuerOf } from '../../../src/entry/principals.ts'
+import {
+  personCallIssuerOf,
+  principalIssuer,
+  sessionWorkIssuerOf,
+} from '../../../src/entry/principals.ts'
 import { createToolReleaseEntries } from '../../../src/entry/tool-release.ts'
 import { governanceOf } from '../../../src/entry/tool-release-manifest.ts'
-import {
-  createReleaseAvailability,
-  modelReadsOver,
-  type ModelReads,
-} from '../../../src/rows/tool-bindings/availability.ts'
+import { createReleaseAvailability } from '../../../src/rows/tool-bindings/availability.ts'
 import {
   startAuthorityProxy,
   toolBindingsRow,
@@ -52,14 +51,7 @@ async function judged() {
     conversion: null,
     attachmentAccess: fixture.manifest.consumer.attachmentAccess,
   }
-  const reads: { asked: unknown[]; answer: Awaited<ReturnType<ModelReads>> } = {
-    asked: [],
-    answer: 'taken',
-  }
-  const availability = createReleaseAvailability(fixture.root, async (access, modalities) => {
-    reads.asked.push({ session: access.session, modalities })
-    return reads.answer
-  })
+  const availability = createReleaseAvailability(fixture.root)
   const files = okOf(filesToolModule.createAuthor(tree(TEST_CONSTRUCTION.Files)), 'author')
   const filesDefinition = okOf(
     judgeToolDefinition(
@@ -90,7 +82,6 @@ async function judged() {
     definition,
     consumer,
     judge,
-    reads,
     store,
     open,
     filesDefinition,
@@ -198,60 +189,35 @@ describe('tool-bindings: availability from verified sources only', () => {
     })
   })
 
-  it('a command that adds no modality is judged as the tool: neither the store nor the model is looked at', async () => {
-    const { judge, reads, filesDefinition } = await judged()
+  it('a command that adds no modality is judged as the tool, whether or not the store is there', async () => {
+    const { judge, filesDefinition } = await judged()
     for (const command of ['read', null])
       expect(await judge({ definition: filesDefinition, command })).toMatchObject({
         ok: { qualification: 'allowed', outputCompatible: true, productsStorable: true },
       })
-    expect(reads.asked).toEqual([])
   })
 
-  it('a command that adds a picture, with no store of products: unstorable, and the model is not asked', async () => {
-    const { open, reads } = await judged()
+  it('a person calling for their own account may call a command that hands media back without the store', async () => {
+    const { judge, fixture, tenant, filesDefinition } = await judged()
+    const person = personCallIssuerOf(fixture.env)(tenant)
+    expect(
+      await judge({ principal: person, definition: filesDefinition, command: 'open' }),
+    ).toMatchObject({ ok: { qualification: 'allowed', productsStorable: true } })
+  })
+
+  it('a command that hands media back, with no store of products: unstorable', async () => {
+    const { open } = await judged()
     expect(await open()).toMatchObject({
       ok: { qualification: 'allowed', outputCompatible: true, productsStorable: false },
     })
-    expect(reads.asked).toEqual([])
   })
 
-  it('with the store there, it asks whether the model of this session takes what the command adds', async () => {
-    const { open, reads, store } = await judged()
+  it('with the store there, a command that hands media back may be called whatever the model takes: the request notes what it cannot read (C9)', async () => {
+    const { open, store } = await judged()
     await store()
-    expect(await open()).toMatchObject({ ok: { outputCompatible: true, productsStorable: true } })
-    expect(reads.asked).toEqual([{ session: 'ses-1', modalities: ['image'] }])
-    reads.answer = 'not-taken'
-    expect(await open()).toMatchObject({ ok: { outputCompatible: false, productsStorable: true } })
-  })
-
-  it('answers unavailable, not available, when what the model takes cannot be read', async () => {
-    const { open, reads, store } = await judged()
-    await store()
-    reads.answer = { unreadable: 'the saved model selection cannot be read' }
-    expect(await open()).toEqual({
-      failure: {
-        kind: 'unavailable',
-        dependency: 'tool-availability',
-        diagnostic: 'the saved model selection cannot be read',
-      },
+    expect(await open()).toMatchObject({
+      ok: { qualification: 'allowed', outputCompatible: true, productsStorable: true },
     })
-  })
-
-  it('a command whose products are media slices is not kept from a model that cannot take them, but still needs the store', async () => {
-    const { fixture, judge, reads, store } = await judged()
-    const video = okOf(createVideoAuthor(tree({ resultMaxBytes: 131_072 })), 'author')
-    const definition = okOf(
-      judgeToolDefinition(
-        deriveDefinition(governanceOf(entryOf(fixture.manifest, 'Video')), video.facts),
-      ),
-      'definition',
-    )
-    const read = () => judge({ definition, command: 'read' })
-    expect(await read()).toMatchObject({ ok: { productsStorable: false } })
-    await store()
-    reads.answer = 'not-taken'
-    expect(await read()).toMatchObject({ ok: { outputCompatible: true, productsStorable: true } })
-    expect(reads.asked).toEqual([])
   })
 
   it('the store leaving makes the command unstorable again, at the next question', async () => {
@@ -442,69 +408,5 @@ describe('tool-bindings: one plugin, one fiber, two services', () => {
     await fiber.dispose()
     expect(fixture.root.get(toolBindingsKey)).toBeUndefined()
     expect(fixture.root.get(toolCatalogKey)).toBeUndefined()
-  })
-})
-
-describe('what the model of a session takes, read from its saved selection and the profile of that route', () => {
-  const access = { principal: 'p', tenant: fixtureTenant('a'), session: 'ses-1' }
-  const selection = succeed({ selection: { name: 'vision' } })
-  const resolved = (reasons: readonly string[]) =>
-    succeed({ kind: 'resolved', selectable: reasons.length === 0, reasons })
-  const over = (readSelection: unknown, resolveProfile: unknown) =>
-    modelReadsOver({ readSelection, resolveProfile } as never)(access, ['image'])
-
-  it('asks the profile of the saved route for words and what the command adds', async () => {
-    const asked: unknown[] = []
-    const answer = await over(
-      async (input: unknown) => (asked.push(input), selection),
-      async (input: { route: string; required: { modalities?: { input?: unknown } } }) => {
-        asked.push({ route: input.route, modalities: input.required.modalities?.input })
-        return resolved([])
-      },
-    )
-    expect(answer).toBe('taken')
-    expect(asked).toEqual([access, { route: 'vision', modalities: ['text', 'image'] }])
-  })
-
-  it.each([
-    ['the profile refuses for modality', ['modality'], 'not-taken'],
-    ['the profile refuses for modality among other reasons', ['locked', 'modality'], 'not-taken'],
-    ['the profile is refused for another reason only', ['locked'], 'taken'],
-  ])('%s', async (_, reasons, answer) => {
-    expect(
-      await over(
-        async () => selection,
-        async () => resolved(reasons),
-      ),
-    ).toBe(answer)
-  })
-
-  it.each([
-    ['the session service is not there', undefined, async () => resolved([])],
-    [
-      'the selection cannot be read',
-      async () => fail({ kind: 'unavailable' }),
-      async () => resolved([]),
-    ],
-    ['the profiles service is not there', async () => selection, undefined],
-    [
-      'the profile cannot be read',
-      async () => selection,
-      async () => fail({ kind: 'unavailable' }),
-    ],
-    [
-      'the route has no profile',
-      async () => selection,
-      async () => succeed({ kind: 'absent', reason: 'withdrawn' }),
-    ],
-    ['reading throws', async () => selection, async () => Promise.reject(new Error('down'))],
-  ])('is unreadable when %s', async (_, readSelection, resolveProfile) => {
-    const ports = {
-      readSelection: readSelection ?? (() => undefined),
-      resolveProfile: resolveProfile ?? (() => undefined),
-    }
-    expect(await over(ports.readSelection, ports.resolveProfile)).toEqual({
-      unreadable: expect.any(String),
-    })
   })
 })

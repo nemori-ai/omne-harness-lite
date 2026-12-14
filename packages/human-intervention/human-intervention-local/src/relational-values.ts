@@ -3,11 +3,13 @@ import { z } from 'zod'
 import {
   DecisionSchema,
   ReplySchema,
+  byReplyKind,
   type Decision,
   type Reply,
   type RequestRef,
 } from '@omne-harness/human-intervention'
 import type { QueryRows, SqlCell } from '@omne-harness/sql-contract/worker'
+import { canonical } from './encoding.ts'
 
 export const countSchema = z.bigint().min(0n).max(64n).transform(Number)
 export const ordinalSchema = z.number().int().min(0).max(63)
@@ -24,12 +26,19 @@ export function insertedSequence(result: QueryRows): string {
     throw new TypeError('Missing relational sequence')
   return result.lastInsertRowid.toString()
 }
-export function replyColumns(reply: Reply) {
-  return [
-    reply.kind,
-    reply.kind === 'selection' ? stringCell(reply.optionId) : null,
-    reply.kind === 'text' ? stringCell(reply.text) : null,
-  ] as const
+type ReplyCells = readonly [
+  kind: Reply['kind'],
+  option: string | null,
+  text: string | null,
+  form: string | null,
+]
+export function replyColumns(reply: Reply): ReplyCells {
+  return byReplyKind<ReplyCells>(reply, {
+    selection: ({ kind, optionId }) => [kind, stringCell(optionId), null, null],
+    text: ({ kind, text }) => [kind, null, stringCell(text), null],
+    decline: ({ kind }) => [kind, null, null, null],
+    form: ({ kind, ...content }) => [kind, null, null, canonical(content)],
+  })
 }
 export function decisionColumns(decision: Decision) {
   return [
@@ -41,21 +50,15 @@ export function decisionColumns(decision: Decision) {
     stringCell(decision.commitReceipt),
   ] as const
 }
+/** Every filled cell goes in; the reply schema is strict, so a cell another kind owns is refused. */
 export function decodeReply(cells: readonly SqlCell[]) {
-  const [kind, optionId, text] = cells
-  switch (kind) {
-    case 'selection':
-      if (text !== null) throw new TypeError('Selection with reply text')
-      return ReplySchema.parse({ kind, optionId: readStringCell(optionId) })
-    case 'text':
-      if (optionId !== null) throw new TypeError('Text with option')
-      return ReplySchema.parse({ kind, text: readStringCell(text) })
-    case 'decline':
-      if (optionId !== null || text !== null) throw new TypeError('Decline with payload')
-      return ReplySchema.parse({ kind })
-    default:
-      throw new TypeError('Invalid reply kind')
-  }
+  const [kind, option, text, form] = cells
+  return ReplySchema.parse({
+    ...(option === null ? {} : { optionId: readStringCell(option) }),
+    ...(text === null ? {} : { text: readStringCell(text) }),
+    ...(form === null ? {} : z.record(z.string(), z.unknown()).parse(parseJson(form))),
+    kind,
+  })
 }
 export function decodeDecision(request: RequestRef, cardId: string, cells: readonly SqlCell[]) {
   return DecisionSchema.parse({
@@ -68,8 +71,8 @@ export function decodeDecision(request: RequestRef, cardId: string, cells: reado
         operationId: readStringCell(cells[2]),
       },
     },
-    reply: decodeReply(cells.slice(3, 6)),
-    basisRef: readStringCell(cells[6]),
-    commitReceipt: readStringCell(cells[7]),
+    reply: decodeReply(cells.slice(3, 7)),
+    basisRef: readStringCell(cells[7]),
+    commitReceipt: readStringCell(cells[8]),
   })
 }

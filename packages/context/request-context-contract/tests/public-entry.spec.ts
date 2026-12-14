@@ -47,6 +47,7 @@ it('publishes exactly the inventoried runtime values', async () => {
     'readFixedLayers',
     'representationPolicyConfigSchema',
     'standardSchema',
+    'takesNatively',
     'unmetBy',
   ])
 })

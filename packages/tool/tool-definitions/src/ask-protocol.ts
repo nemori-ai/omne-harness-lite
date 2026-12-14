@@ -14,17 +14,40 @@ import {
   type ParameterCodec,
   type ToolValueSchema,
 } from '@omne-harness/tool-contract/provider'
+import {
+  formCard,
+  formParameterDescriptions,
+  formParameterSchema,
+  formState,
+  formStateDocument,
+  formSummary,
+  shapeOfForm,
+  type FormArguments,
+  type FormState,
+} from './ask-form.ts'
+import {
+  OPTION_LIMIT,
+  TEXT_MAX,
+  TITLE_MAX,
+  closedObject,
+  codePoints,
+  eachOf,
+  invalidField,
+  textSchema,
+  validText,
+  type Shape,
+} from './ask-shape.ts'
 import { tree } from './protocol.ts'
 
 export const askAdoption = describedAdoption({
   owner: '@omne-harness/tool-definitions',
   name: 'ask-protocol',
-  revision: '2',
+  revision: '3',
   changes:
-    'ask only. One batch of cards per call, a fixed decline consequence per card, answers in card order.',
+    'ask and form. ask: one batch of question cards per call, a fixed decline consequence per card, answers in card order. form: one form card per call, a token in place of each secret value.',
 })
 
-export const askCommandNames = ['ask'] as const
+export const askCommandNames = ['ask', 'form'] as const
 export type AskCommand = (typeof askCommandNames)[number]
 
 export type AskOptionInput = Readonly<{ label: string; description: string; diagram?: string }>
@@ -33,46 +56,40 @@ export type AskQuestionInput = Readonly<{
   description: string
   options: readonly AskOptionInput[]
 }>
-export type AskArguments = Readonly<{ command: 'ask'; questions: readonly AskQuestionInput[] }>
+type QuestionArguments = Readonly<{ command: 'ask'; questions: readonly AskQuestionInput[] }>
+export type AskArguments = QuestionArguments | FormArguments
 
-export type AskState = Readonly<{
+type QuestionCard = Extract<DecisionQuestion, { kind: 'question' }>
+export type QuestionsState = Readonly<{
   questions: readonly Readonly<{
     cardId: string
     title: string
     options: readonly Readonly<{ id: string; label: string }>[]
   }>[]
 }>
+/** What a suspended call keeps to write its result: the questions of ask, or the one form. */
+export type AskState = QuestionsState | Readonly<{ form: FormState }>
+export type AskBatch = Readonly<{ cards: readonly DecisionQuestion[]; state: AskState }>
 
 const CARD_LIMIT = 7
 const OPTION_MIN = 2
-const OPTION_LIMIT = 4
-const TITLE_MAX = 256
-const TEXT_MAX = 4096
 export const ASK_STATE_MAX_BYTES = DECISION_REQUEST_MAX_BYTES
 
 const QUESTION_DECLINE = '跳过此题，不作答'
 
 const encoder = new TextEncoder()
 
-function codePoints(value: string): number {
-  return [...value].length
-}
-function validText(value: string, max: number): boolean {
-  return value.isWellFormed() && value.trim().length > 0 && codePoints(value) <= max
-}
-const invalidField = (path: string) => `invalid-field:${path}`
-
 function questionCard(
   question: AskQuestionInput,
   at: string,
   index: number,
-): Outcome<DecisionQuestion, string> {
+): Outcome<QuestionCard, string> {
   if (!validText(question.title, TITLE_MAX)) return fail(invalidField(`${at}.title`))
   if (!validText(question.description, TEXT_MAX)) return fail(invalidField(`${at}.description`))
   if (question.options.length < OPTION_MIN || question.options.length > OPTION_LIMIT)
     return fail(invalidField(`${at}.options`))
   const labels = new Set<string>()
-  const options: DecisionQuestion['options'][number][] = []
+  const options: QuestionCard['options'][number][] = []
   for (const [position, option] of question.options.entries()) {
     const where = `${at}.options[${position}]`
     if (!validText(option.label, TITLE_MAX) || labels.has(option.label))
@@ -100,60 +117,43 @@ function questionCard(
   })
 }
 
-export function askCards(args: AskArguments): Outcome<readonly DecisionQuestion[], string> {
+function questionBatch(args: QuestionArguments): Outcome<AskBatch, string> {
   if (args.questions.length === 0 || args.questions.length > CARD_LIMIT)
     return fail(invalidField('questions'))
-  const cards: DecisionQuestion[] = []
-  for (const [index, question] of args.questions.entries()) {
-    const card = questionCard(question, `questions[${index}]`, index)
-    if ('failure' in card) return card
-    cards.push(card.ok)
-  }
-  const request: DecisionRequest = { questions: cards }
+  const cards = eachOf(args.questions, (question, index) =>
+    questionCard(question, `questions[${index}]`, index),
+  )
+  if ('failure' in cards) return cards
+  const questions = cards.ok.map(card => ({
+    cardId: card.cardId,
+    title: card.title,
+    options: card.options.map(option => ({ id: option.id, label: option.label })),
+  }))
+  return succeed({ cards: cards.ok, state: { questions } })
+}
+
+function formBatch(args: FormArguments): Outcome<AskBatch, string> {
+  const card = formCard(args)
+  return 'failure' in card
+    ? card
+    : succeed({ cards: [card.ok], state: { form: formState(card.ok) } })
+}
+
+/** The cards one call hands to the person and what the call keeps of them, or why the arguments make no batch. */
+export function askBatch(args: AskArguments): Outcome<AskBatch, string> {
+  const batch = args.command === 'form' ? formBatch(args) : questionBatch(args)
+  if ('failure' in batch) return batch
+  const request: DecisionRequest = { questions: batch.ok.cards }
   return encoder.encode(JSON.stringify(request)).byteLength > DECISION_REQUEST_MAX_BYTES
     ? fail('request-too-large')
-    : succeed(cards)
-}
-
-export function askState(cards: readonly DecisionQuestion[]): AskState {
-  return {
-    questions: cards.map(card => ({
-      cardId: card.cardId,
-      title: card.title,
-      options: card.options.map(option => ({ id: option.id, label: option.label })),
-    })),
-  }
-}
-
-type Shape<T> = Outcome<T, string>
-
-function closedObject(
-  value: unknown,
-  at: string,
-  fields: Readonly<Record<string, 'required' | 'optional'>>,
-): Shape<Readonly<Record<string, unknown>>> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    return fail(invalidField(at === '' ? 'params' : at))
-  const record = value as Readonly<Record<string, unknown>>
-  const path = (key: string) => (at === '' ? key : `${at}.${key}`)
-  const extra = Object.keys(record).find(key => !Object.hasOwn(fields, key))
-  if (extra !== undefined) return fail(invalidField(path(extra)))
-  for (const [key, presence] of Object.entries(fields)) {
-    const field = record[key]
-    if (field === undefined ? presence === 'required' : !isFieldValue(key, field))
-      return fail(invalidField(path(key)))
-  }
-  return succeed(record)
-}
-function isFieldValue(key: string, value: unknown): boolean {
-  return key === 'questions' || key === 'options' ? Array.isArray(value) : typeof value === 'string'
+    : batch
 }
 
 function shapeOfOption(value: unknown, at: string): Shape<AskOptionInput> {
   const fields = closedObject(value, at, {
-    label: 'required',
-    description: 'required',
-    diagram: 'optional',
+    label: ['required', 'text'],
+    description: ['required', 'text'],
+    diagram: ['optional', 'text'],
   })
   if ('failure' in fields) return fields
   const { label, description, diagram } = fields.ok
@@ -165,33 +165,32 @@ function shapeOfOption(value: unknown, at: string): Shape<AskOptionInput> {
 }
 function shapeOfQuestion(value: unknown, at: string): Shape<AskQuestionInput> {
   const fields = closedObject(value, at, {
-    title: 'required',
-    description: 'required',
-    options: 'required',
+    title: ['required', 'text'],
+    description: ['required', 'text'],
+    options: ['required', 'list'],
   })
   if ('failure' in fields) return fields
-  const options: AskOptionInput[] = []
-  for (const [index, item] of (fields.ok['options'] as unknown[]).entries()) {
-    const option = shapeOfOption(item, `${at}.options[${index}]`)
-    if ('failure' in option) return option
-    options.push(option.ok)
-  }
+  const options = eachOf(fields.ok['options'] as readonly unknown[], (item, index) =>
+    shapeOfOption(item, `${at}.options[${index}]`),
+  )
+  if ('failure' in options) return options
   return succeed({
     title: fields.ok['title'] as string,
     description: fields.ok['description'] as string,
-    options,
+    options: options.ok,
   })
 }
-function shapeOf(command: AskCommand, value: unknown): Shape<AskArguments> {
-  const fields = closedObject(value, '', { questions: 'required' })
+function shapeOfQuestions(value: unknown): Shape<QuestionArguments> {
+  const fields = closedObject(value, '', { questions: ['required', 'list'] })
   if ('failure' in fields) return fields
-  const questions: AskQuestionInput[] = []
-  for (const [index, item] of (fields.ok['questions'] as unknown[]).entries()) {
-    const question = shapeOfQuestion(item, `questions[${index}]`)
-    if ('failure' in question) return question
-    questions.push(question.ok)
-  }
-  return succeed({ command, questions })
+  const questions = eachOf(fields.ok['questions'] as readonly unknown[], (item, index) =>
+    shapeOfQuestion(item, `questions[${index}]`),
+  )
+  return 'failure' in questions ? questions : succeed({ command: 'ask', questions: questions.ok })
+}
+const shapes: Record<AskCommand, (value: unknown) => Shape<AskArguments>> = {
+  ask: shapeOfQuestions,
+  form: shapeOfForm,
 }
 
 const json = createDefaultParameterCodec({
@@ -211,16 +210,16 @@ export function askParameterCodec(command: AskCommand): ParameterCodec<AskArgume
     parse(input) {
       const read = jsonCodec.parse(input)
       if ('failure' in read) return read
-      const args = shapeOf(command, JSON.parse(writeJsonText(read.ok)))
+      const args = shapes[command](JSON.parse(writeJsonText(read.ok)))
       if ('failure' in args) return fail({ kind: 'invalid', reason: args.failure })
-      const cards = askCards(args.ok)
-      return 'failure' in cards ? fail({ kind: 'invalid', reason: cards.failure }) : args
+      const batch = askBatch(args.ok)
+      return 'failure' in batch ? fail({ kind: 'invalid', reason: batch.failure }) : args
     },
   }
 }
 
-const textSchema = (max: number) => ({ type: 'string', minLength: 1, maxLength: max })
 const parameterSchemas: Record<AskCommand, object> = {
+  form: formParameterSchema,
   ask: {
     type: 'object',
     additionalProperties: false,
@@ -259,6 +258,7 @@ const parameterSchemas: Record<AskCommand, object> = {
   },
 }
 const parameterDescriptions: Record<AskCommand, ParameterContract['descriptions']> = {
+  form: formParameterDescriptions,
   ask: [
     {
       path: 'questions',
@@ -288,6 +288,7 @@ const parameterDescriptions: Record<AskCommand, ParameterContract['descriptions'
 }
 const commandSummaries: Record<AskCommand, string> = {
   ask: 'Ask the person 1 to 7 questions and wait for the answers.',
+  form: formSummary,
 }
 
 export type AskCommandEntry = Readonly<{
@@ -311,55 +312,50 @@ export function askCommand(name: AskCommand): AskCommandEntry {
 }
 
 const idSchema = textSchema(TITLE_MAX)
-const documents = {
-  state: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['questions'],
-    properties: {
-      questions: {
-        type: 'array',
-        minItems: 1,
-        maxItems: CARD_LIMIT,
-        items: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['cardId', 'title', 'options'],
-          properties: {
-            cardId: idSchema,
-            title: textSchema(TITLE_MAX),
-            options: {
-              type: 'array',
-              minItems: OPTION_MIN,
-              maxItems: OPTION_LIMIT,
-              items: {
-                type: 'object',
-                additionalProperties: false,
-                required: ['id', 'label'],
-                properties: { id: idSchema, label: textSchema(TITLE_MAX) },
-              },
+const questionsStateDocument = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['questions'],
+  properties: {
+    questions: {
+      type: 'array',
+      minItems: 1,
+      maxItems: CARD_LIMIT,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['cardId', 'title', 'options'],
+        properties: {
+          cardId: idSchema,
+          title: textSchema(TITLE_MAX),
+          options: {
+            type: 'array',
+            minItems: OPTION_MIN,
+            maxItems: OPTION_LIMIT,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['id', 'label'],
+              properties: { id: idSchema, label: textSchema(TITLE_MAX) },
             },
           },
         },
       },
     },
   },
-} as const
-
-function valueSchema<T>(name: keyof typeof documents, maxBytes: number): ToolValueSchema<T> {
-  const id = `@omne-harness/tool-definitions/ask/${name}`
-  const document = documents[name]
-  return {
-    identity: { id, revision: '2', digest: canonicalDigest({ id, revision: '2', document }) },
-    maxBytes,
-    ref: defineSchema<T>({
-      id,
-      load: async () => jsonSchemaDefinition<T>({ document, numbers: 'exact-or-reject' }),
-    }),
-  }
 }
+const stateDocument = { oneOf: [questionsStateDocument, formStateDocument] }
+const stateName = { id: '@omne-harness/tool-definitions/ask/state', revision: '3' }
 
-export const askStateSchema = valueSchema<AskState>('state', ASK_STATE_MAX_BYTES)
+export const askStateSchema: ToolValueSchema<AskState> = {
+  identity: { ...stateName, digest: canonicalDigest({ ...stateName, document: stateDocument }) },
+  maxBytes: ASK_STATE_MAX_BYTES,
+  ref: defineSchema<AskState>({
+    id: stateName.id,
+    load: async () =>
+      jsonSchemaDefinition<AskState>({ document: stateDocument, numbers: 'exact-or-reject' }),
+  }),
+}
 export const askStateAdoption = describedAdoption({
   owner: '@omne-harness/tool-definitions',
   name: 'ask-state-json',

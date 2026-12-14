@@ -156,7 +156,7 @@ function requestOf(record: OpenAiResponsesRecord): Readonly<{
         argumentsSchema: WEATHER_SCHEMA,
       },
       ...(readsVideo(record)
-        ? [{ name: 'Video', description: 'Read a video.', argumentsSchema: OBJECT_SCHEMA }]
+        ? [{ name: 'Files', description: 'Read files and media.', argumentsSchema: OBJECT_SCHEMA }]
         : []),
     ],
     toolChoice: 'auto',
@@ -194,7 +194,7 @@ function bindingOf(record: OpenAiResponsesRecord, request: LlmModelRequest) {
       }),
     },
     limits: LIMITS,
-    ...(readsVideo(record) ? { videoReader: 'Video' } : {}),
+    ...(readsVideo(record) ? { reader: { tool: 'Files', command: 'open' } } : {}),
     release: async () => {},
   })
 }

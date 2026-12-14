@@ -64,6 +64,7 @@ export async function openLoop(
     | 'destinations'
     | 'contextReads'
     | 'media'
+    | 'representations'
     | 'liveCalls'
     | 'wrapModelReceiver'
     | 'denialBackoffMs'

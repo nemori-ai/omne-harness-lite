@@ -1,5 +1,6 @@
 export {
   createSecretVault,
+  discardSecretVault,
   inspectSecretVault,
   openSecretVault,
   type CreateSecretVaultOptions,
@@ -12,7 +13,15 @@ export {
   type SecretVaultSnapshot,
   type UnavailableCause,
 } from './store.ts'
-export type { SecretRecord } from './records.ts'
+export type { SecretRecord, StoredSecret } from './records.ts'
+export {
+  UNPROTECTED,
+  platformVaultKeys,
+  type MasterKeyRead,
+  type MasterKeyStore,
+  type SecretProtection,
+  type VaultKeys,
+} from './master-key.ts'
 export {
   createPosixGuard,
   defaultGuard,
@@ -21,6 +30,7 @@ export {
   narrowAndVerify,
   readTypedSecret,
   type EntryKind,
+  type HeldSecret,
   type PermissionGuard,
   type SecretReadFailure,
   type SecretVaultInitDeps,

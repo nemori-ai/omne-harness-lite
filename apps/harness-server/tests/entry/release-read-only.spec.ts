@@ -14,7 +14,7 @@ const READ_ONLY: Readonly<Record<string, readonly string[]>> = {
   Tools: ['help', 'search', 'inspect', 'read_result'],
   TodoItems: ['help', 'list'],
   BkgToolCalls: ['help', 'list', 'output'],
-  Ask: ['ask'],
+  Ask: ['ask', 'form'],
   Web: ['help', 'search', 'fetch'],
   Skills: ['help', 'search', 'read', 'list', 'read_file'],
   Calendar: ['help', 'day', 'count', 'shift', 'next', 'nth'],
@@ -35,7 +35,6 @@ const READ_ONLY: Readonly<Record<string, readonly string[]>> = {
   Code: ['help'],
   Canvas: ['help', 'look', 'away', 'kinds'],
   AppView: ['inspect', 'look', 'shot'],
-  Video: ['metadata', 'read'],
 }
 
 describe('the read-only commands of the release', () => {

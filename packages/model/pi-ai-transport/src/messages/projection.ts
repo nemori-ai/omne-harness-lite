@@ -8,6 +8,7 @@ import type {
   ReplayDeclaration,
   ToolDeclaration,
   TransportFailure,
+  MediaReaderBinding,
 } from '@omne-harness/model-contract'
 import {
   projectReplay,
@@ -57,7 +58,7 @@ export type MessagesProjectionInput = Readonly<{
   replayOff: boolean
   resent: ReadonlySet<ChatMessageId>
   media: MediaView
-  videoReader?: string | null
+  reader?: MediaReaderBinding | null
   unfinished?: boolean
 }>
 
@@ -101,7 +102,7 @@ function contentJson(
   if (!block.visibility.toModel) return { ok: null }
   if (block.kind === 'text') return { ok: object({ type: text('text'), text: text(block.text) }) }
   if (videoOfBlock(block) !== null) {
-    const reader = declaredReader(input.videoReader, input.tools)
+    const reader = declaredReader(input.reader, input.tools)
     if (reader === null) return unsupported(path, input.adapter)
     return { ok: object({ type: text('text'), text: text(videoHandle(reader)) }) }
   }

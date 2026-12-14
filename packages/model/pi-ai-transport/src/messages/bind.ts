@@ -5,6 +5,7 @@ import type {
   LlmModelRequest,
   ReasoningEffortMapping,
   Supplier,
+  MediaReaderBinding,
 } from '@omne-harness/model-contract'
 import type { RouteAccounting } from '../config.ts'
 import type { PiChatBinding } from '../family.ts'
@@ -41,7 +42,7 @@ export type MessagesBindingInput = Readonly<{
   requestBytes?: number
   imageCount?: number
   /** The tool that reads a video; absent, a request with a video is unsupported. */
-  videoReader?: string
+  reader?: MediaReaderBinding
   release(): Promise<void>
 }>
 
@@ -123,7 +124,7 @@ export function bindMessages(input: MessagesBindingInput): PiChatBinding {
     supplier,
     adapter: adoption,
     bindingEfforts: input.bindingEfforts,
-    videoReader: input.videoReader ?? null,
+    reader: input.reader ?? null,
   }
   let released: Promise<void> | undefined
   return Object.freeze({

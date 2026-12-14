@@ -44,7 +44,6 @@ export const ASSETS_TOOLS_PACKAGE = '@omne-harness/assets-tools' as const
 export const AGENT_TOOLS_PACKAGE = '@omne-harness/agent-tools' as const
 export const DRB_TOOLS_PACKAGE = '@omne-harness/drb-tools' as const
 export const MODEL_TOOLS_PACKAGE = '@omne-harness/model-tools' as const
-export const MEDIA_TOOLS_PACKAGE = '@omne-harness/media-tools' as const
 /** The packages a release tool may come from; each is checked by the digest of its own artifacts. */
 export const RELEASE_PACKAGES = Object.freeze([
   TOOL_DEFINITIONS_PACKAGE,
@@ -62,7 +61,6 @@ export const RELEASE_PACKAGES = Object.freeze([
   AGENT_TOOLS_PACKAGE,
   DRB_TOOLS_PACKAGE,
   MODEL_TOOLS_PACKAGE,
-  MEDIA_TOOLS_PACKAGE,
 ] as const)
 export type ReleasePackage = (typeof RELEASE_PACKAGES)[number]
 
@@ -182,13 +180,6 @@ export const RELEASE_TOOLS = Object.freeze([
     construction: Object.freeze(['resultMaxBytes']),
   }),
   Object.freeze({
-    name: 'Video',
-    package: MEDIA_TOOLS_PACKAGE,
-    capabilities: Object.freeze([] as string[]),
-    export: 'videoToolModule',
-    construction: Object.freeze(['resultMaxBytes']),
-  }),
-  Object.freeze({
     name: 'Goal',
     package: GOAL_TOOLS_PACKAGE,
     capabilities: Object.freeze([] as string[]),
@@ -292,7 +283,7 @@ export type ReleaseToolName = (typeof RELEASE_TOOLS)[number]['name']
 export type ReleaseToolExport = (typeof RELEASE_TOOLS)[number]['export']
 
 export const RELEASE_UNGATED: Readonly<Partial<Record<string, readonly string[]>>> = Object.freeze({
-  Ask: ['ask'],
+  Ask: ['ask', 'form'],
   // DRB asks only before it ends one: work through it is judged by the gate of the tool it calls.
   DRB: [
     'show',
