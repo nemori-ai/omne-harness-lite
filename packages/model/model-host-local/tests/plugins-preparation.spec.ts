@@ -815,6 +815,14 @@ describe('the call a prepared request continues', () => {
     })
   })
 
+  it('carries what the call it continues was not accepted, of the messages still in the request (C4, C9)', async () => {
+    const [first, second, gone] = requestWith([...TWO, user('u3')]).messages.map(m => m.id)
+    const { chain } = await prepared({
+      ok: [{ ...record, unaccepted: [first], notAccepted: [gone, second] }],
+    })
+    expect(chain?.basis).toMatchObject({ kind: 'known', unaccepted: [first, second] })
+  })
+
   it('is unreadable, and the request is still formed, when the read is denied', async () => {
     const { chain } = await prepared({ failure: { kind: 'denied', action: 'read-account' } })
     expect(chain).toEqual({
