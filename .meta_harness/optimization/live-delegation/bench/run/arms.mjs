@@ -45,3 +45,51 @@ export function writeMessage(product, { use, about, content }, id) {
   if (made === null) throw new Error('the product would not say this write')
   return made
 }
+
+/**
+ * --check <product> [--plugin <dir>]: the built product the bench imports says the same bytes as the product's
+ * source. The same openings and writes are built twice, once from `dist` and once from `src`, and compared.
+ */
+async function check() {
+  const { execFileSync } = await import('node:child_process')
+  const { parseArgs } = await import('node:util')
+  const { loadProduct } = await import('../lib/product.mjs')
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { check: { type: 'boolean' }, plugin: { type: 'string' } } })
+  const productDir = positionals[0]
+  if (!productDir) throw new Error('usage: arms.mjs --check <product checkout> [--plugin <plugin checkout>]')
+  const product = await loadProduct(productDir, values.plugin ?? null)
+  const worlds = [{ definition: 'coding', k: 'coding' }, ...(product.plugin ? [{ definition: 'coding', k: 'screen' }] : [])]
+  const built = {}
+  for (const arm of Object.values(ARMS))
+    for (const world of worlds) built[`start/${arm.name}/${world.k}`] = (await startFor(product, arm, world)).digest
+  for (const use of ['context', 'directive', 'speak'])
+    built[`write/${use}`] = createHash('sha256').update(JSON.stringify(writeMessage(product, { use, about: use === 'speak' ? 'item_x' : null, content: 'check ✓ 检查' }, 'id-1'))).digest('hex')
+  const fromSource = `
+    import { createHash } from 'node:crypto'
+    const wire = await import(process.argv[1] + '/packages/model/pi-ai-transport/src/live/wire.ts')
+    const prompts = await import(process.argv[1] + '/packages/agent/agent/src/official-loop/prompts.ts')
+    const contract = await import(process.argv[1] + '/packages/agent/agent-contract/src/request.ts')
+    const inputs = JSON.parse(process.argv[2])
+    const out = { front: prompts.FRONT_INSTRUCTIONS, joint: contract.openingInstructions('a', 'b'), writes: {} }
+    for (const [key, command] of Object.entries(inputs.writes))
+      out.writes[key] = createHash('sha256').update(JSON.stringify(wire.commandMessage(command, 'id-1'))).digest('hex')
+    out.start = createHash('sha256').update(JSON.stringify(wire.startMessage(inputs.start).ok)).digest('hex')
+    console.log(JSON.stringify(out))`
+  const writes = Object.fromEntries(['context', 'directive', 'speak'].map(use => [use, { type: 'say', use, about: use === 'speak' ? 'item_x' : null, content: [{ kind: 'text', text: 'check ✓ 检查' }] }]))
+  const probe = { model: 'gpt-live-1.1', instructions: 'probe', history: FRESH_HISTORY, voice: 'marin', audio: 'pcm16' }
+  const source = JSON.parse(execFileSync(process.execPath, ['--conditions=source', '--experimental-strip-types', '--no-warnings', '--input-type=module', '-e', fromSource, productDir, JSON.stringify({ writes, start: probe })], { encoding: 'utf8' }))
+  const distStart = createHash('sha256').update(JSON.stringify(product.startMessage(probe).ok)).digest('hex')
+  const differences = []
+  if (source.front !== product.front) differences.push('FRONT_INSTRUCTIONS: dist differs from src')
+  if (source.joint !== product.opening('a', 'b')) differences.push('openingInstructions: dist differs from src')
+  if (source.start !== distStart) differences.push('startMessage: dist differs from src')
+  for (const use of Object.keys(writes)) if (source.writes[use] !== built[`write/${use}`]) differences.push(`commandMessage(${use}): dist differs from src`)
+  console.log(JSON.stringify({ product: product.commit, plugin: product.plugin?.commit ?? null, built }, null, 1))
+  if (differences.length > 0) {
+    for (const difference of differences) console.error(difference)
+    process.exit(1)
+  }
+  console.log('the bench says the same bytes as the product source')
+}
+
+if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--check')) await check()
