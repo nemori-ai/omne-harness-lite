@@ -6,6 +6,7 @@
 //   node record.mjs --product <checkout> [--plugin <checkout>] --scripts <scripts.jsonl> --audio <dir>
 //                   --out <dir> --arms current,upper,defer [--reps 3] [--jobs 8] [--only <id,...>]
 // The key comes from GPT_LIVE_API_KEY in the environment and goes only into the authorization header.
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -23,6 +24,10 @@ const TURN_CAP_MS = 30000
 const DEFER_CAP_MS = 5000 // a deferred write goes out at the latest this long after the speech ended
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const sha = text => createHash('sha256').update(text).digest('hex').slice(0, 16)
+/** A turn's audio as 24 kHz 16-bit mono samples; FLAC files of the dataset are decoded, raw files are read as they are. */
+const samplesOf = file => (file.endsWith('.flac')
+  ? execFileSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-f', 's16le', '-ar', '24000', '-ac', '1', 'pipe:1'], { maxBuffer: 1 << 28 })
+  : readFileSync(file))
 
 /** Holds the writes of one call and says when each goes out, by the arm's rule. */
 class Writer {
@@ -138,7 +143,7 @@ function recordOne({ product, script, arm, rep, audioDir, start }) {
       for (let k = 0; k < 10 && !closed; k++) { raw({ type: 'session.input_audio.append', audio: SILENCE.toString('base64') }); await sleep(100) }
       for (current = 0; current < script.turns.length && !closed; current++) {
         const turn = script.turns[current]
-        const pcm = readFileSync(join(audioDir, turn.audio))
+        const pcm = samplesOf(join(audioDir, turn.audio))
         const begin = at()
         const speechEnd = begin + turn.speechEndMs
         rec.turns.push({ turn: current, id: turn.id, begin, speechEnd, overlapped: lastOut >= 0 && begin - lastOut < 300 })

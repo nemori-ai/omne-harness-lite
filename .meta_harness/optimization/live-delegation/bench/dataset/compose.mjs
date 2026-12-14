@@ -97,25 +97,36 @@ const TRANSLATION_SYSTEM = `You check one localized utterance of a voice-assista
 
 async function pickMassive(pool, intents, wanted, split, random, used, cacheDir, log, langs) {
   const partition = split === 'tuning' ? 'train' : 'test'
-  const fit = pool.complete.filter(([id, m]) => intents.includes(m.intent) && m.partition === partition && !used.has(id)
+  const fit = pool.complete.filter(([, m]) => intents.includes(m.intent) && m.partition === partition
     && m.texts.en.text.split(/\s+/).length >= 4)
-  for (let tries = 0; tries < 40 && fit.length > 0; tries++) {
-    const [[id, m]] = fit.splice(Math.floor(random() * fit.length), 1)
-    used.add(id)
+  // Candidates are drawn in a random order that depends only on the family's seed, then judged four at a time; the
+  // first in that order to pass is taken. Rows another family already spent are stepped over.
+  const drawn = []
+  while (drawn.length < 60 && fit.length > 0) drawn.push(fit.splice(Math.floor(random() * fit.length), 1)[0])
+  const order = drawn.filter(([id]) => !used.has(id))
+  const bases = [...new Set(langs.map(lang => BASE_OF[lang] ?? lang))].filter(lang => lang !== 'en')
+  const judgeOne = async ([id, m]) => {
     const votes = await Promise.all(SCREENERS.map(model => ask(model, SCREEN_SYSTEM, m.texts.en.text, cacheDir)))
     let ok = votes.every(vote => vote !== null && Number(vote.natural) >= 4 && vote.clear === true && wanted.includes(vote.rule)) && votes[0].rule === votes[1].rule
     // The localized wording of every language this family uses must also read as natural and mean the same.
     const poor = []
     if (ok) {
-      const bases = [...new Set(langs.map(lang => BASE_OF[lang] ?? lang))].filter(lang => lang !== 'en')
-      for (const lang of bases) {
+      const checked = await Promise.all(bases.map(async lang => {
         const checks = await Promise.all(SCREENERS.map(model => ask(model, TRANSLATION_SYSTEM, JSON.stringify({ english: m.texts.en.text, language: lang, utterance: m.texts[lang].text }), cacheDir)))
-        if (!checks.every(check => check !== null && Number(check.natural) >= 4 && check.sameMeaning === true)) poor.push(lang)
-      }
+        return checks.every(check => check !== null && Number(check.natural) >= 4 && check.sameMeaning === true) ? null : lang
+      }))
+      poor.push(...checked.filter(lang => lang !== null))
       ok = poor.length === 0
     }
-    log.push({ id, intent: m.intent, text: m.texts.en.text, votes, poor, taken: ok })
-    if (ok) return { id, intent: m.intent, rule: votes[0].rule, texts: m.texts }
+    return { id, m, votes, poor, ok }
+  }
+  for (let from = 0; from < order.length; from += 4) {
+    const judged = await Promise.all(order.slice(from, from + 4).map(judgeOne))
+    for (const { id, m, votes, poor, ok } of judged) {
+      used.add(id)
+      log.push({ id, intent: m.intent, text: m.texts.en.text, votes, poor, taken: ok })
+      if (ok) return { id, intent: m.intent, rule: votes[0].rule, texts: m.texts }
+    }
   }
   throw new Error(`no MASSIVE row passed the screen for ${wanted.join(',')} in ${partition}`)
 }
@@ -295,14 +306,28 @@ async function main() {
   const only = values.only ? new Set(values.only.split(',')) : null
   const screened = []
   const used = new Set()
-  const jobs = []
-  for (const family of families) {
+  const picksOf = async (family, used, log) => {
     const random = mulberry32(family.seed)
     const picks = { focal: null, context: null, topic: null, seed: null }
+    if (family.source === 'massive') picks.focal = await pickMassive(pool, family.intents, [family.rule], family.split, random, used, cacheDir, log, family.langs)
+    if (family.rule === 'R-07') picks.topic = await pickMassive(pool, RULES['R-04'].intents, ['R-04'], family.split, random, used, cacheDir, log, ['en'])
+    if (family.shape !== 'single') picks.context = await pickMassive(pool, CONTEXT_INTENTS, ['R-04', 'R-05'], family.split, random, used, cacheDir, log, family.langs)
+    return { picks, random }
+  }
+  // Warm the screening cache for all families at once; the pass below then only reads it, in plan order.
+  let warming = 0
+  const wanted = families.filter(family => !(only !== null && !only.has(family.id) && values['skip-unpicked']))
+  await Promise.all(Array.from({ length: Number(values.jobs) }, async () => {
+    for (;;) {
+      const family = wanted[warming++]
+      if (!family) return
+      await picksOf(family, new Set(), []).catch(() => null)
+    }
+  }))
+  const jobs = []
+  for (const family of families) {
     if (only !== null && !only.has(family.id) && values['skip-unpicked']) continue
-    if (family.source === 'massive') picks.focal = await pickMassive(pool, family.intents, [family.rule], family.split, random, used, cacheDir, screened, family.langs)
-    if (family.rule === 'R-07') picks.topic = await pickMassive(pool, RULES['R-04'].intents, ['R-04'], family.split, random, used, cacheDir, screened, ['en'])
-    if (family.shape !== 'single') picks.context = await pickMassive(pool, CONTEXT_INTENTS, ['R-04', 'R-05'], family.split, random, used, cacheDir, screened, family.langs)
+    const { picks, random } = await picksOf(family, used, screened)
     picks.seed = pickSeed(pool, family, random, used)
     for (const lang of family.langs) jobs.push({ family, lang, picks })
   }
