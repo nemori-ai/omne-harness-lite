@@ -187,16 +187,16 @@ describe('the keep-alives of a scenario', () => {
 })
 
 describe('a chain in which the upstream refused a reasoning state', () => {
-  it('takes the request after the resend as reading what the request before the refusal left: it carries the state again', () => {
+  it('takes the resend as rewritten midway and each request after it as extending the one before: the chain carries the state no more', () => {
     // The sizes are those the lab measures: the resend is the same round without one reasoning block, and the
-    // request after it carries the state again, so it begins once more with what the request before the refusal left.
+    // requests after it carry that state no more, so each begins with all the one before it left.
     const chain = [
       request(19055, 0),
       request(19156, 19055),
       request(19190, 19156),
       request(19156, 19055, { lost: { declared: 101 } }),
       request(19189, 19156),
-      request(19290, 19190),
+      request(19290, 19189),
     ]
     const given: CacheRun = {
       ...run(),
@@ -211,62 +211,18 @@ describe('a chain in which the upstream refused a reasoning state', () => {
       'cache read, refused, request 5 (extends)',
       'cache read, refused, request 6 (extends)',
     ])
-    // Reading only what the resend left is a loss nobody gave a reason for: the gate says so.
-    const less = [...chain.slice(0, 5), request(19290, 19189)]
-    const lesser: CacheRun = {
+    // Reading only what the request before the refusal left, as if the state came back, is a loss nobody gave a reason for.
+    const back = [...chain.slice(0, 5), request(19290, 19156)]
+    const carriedBack: CacheRun = {
       ...given,
-      scenarios: [{ name: 'refused', chains: [main(less, { 3: 'spliced' }, [3])], reaches: [] }],
+      scenarios: [{ name: 'refused', chains: [main(back, { 3: 'spliced' }, [3])], reaches: [] }],
     }
-    expect(failing(lesser)).toEqual(['cache read, refused, request 6 (extends): fail'])
-    // Only that one request: the ones after it read what the one before them left, as any request does.
-    const longer: CacheRun = {
-      ...given,
-      scenarios: [
-        {
-          name: 'refused',
-          chains: [main([...chain, request(19400, 19290)], { 3: 'spliced' }, [3])],
-          reaches: [],
-        },
-      ],
-    }
-    expect(failing(longer)).toEqual([])
-    // Where the resend and what followed left more than the request before the refusal, the request that carries the
-    // state again still reads only what that one left: it differs midway from the one it continues, for the reason given.
-    const past = [
-      ...chain.slice(0, 4),
-      request(19195, 19156),
-      request(19300, 19190, { best: 19190, lost: { declared: 5 } }),
-    ]
-    const beyond: CacheRun = {
-      ...given,
-      scenarios: [{ name: 'refused', chains: [main(past, { 3: 'spliced' }, [3])], reaches: [] }],
-    }
-    expect(failing(beyond)).toEqual([])
-    expect(readGates(beyond, 'refused').at(-1)).toBe(
-      'cache read, refused, request 6 (the history was rewritten midway)',
-    )
-    // It cannot read what only the resend left: the gateway book shows where it differs.
-    const unlike = [...past.slice(0, 5), request(19300, 19195, { best: 19190 })]
-    const read: CacheRun = {
-      ...given,
-      scenarios: [{ name: 'refused', chains: [main(unlike, { 3: 'spliced' }, [3])], reaches: [] }],
-    }
-    expect(failing(read)).toEqual([
-      'cache read, refused, request 6 (the history was rewritten midway): fail',
-      'cache lost for a reason given, refused, request 6 (the history was rewritten midway): fail',
-    ])
-    // A splice that is no refusal of a reasoning state takes nothing back: the request after it reads what the
-    // spliced one left, not what the request before the splice left.
-    const withdrawn: CacheRun = {
-      ...given,
-      scenarios: [{ name: 'refused', chains: [main(chain, { 3: 'spliced' }, [])], reaches: [] }],
-    }
-    expect(failing(withdrawn)).toEqual(['cache read, refused, request 6 (extends): fail'])
+    expect(failing(carriedBack)).toEqual(['cache read, refused, request 6 (extends): fail'])
   })
 
   it('takes a goal that ran on before the refusal as leaving the resend more than the request before it', () => {
-    // The sizes the lab measured: two rounds, three the goal ran, two refused, and a fifth round that carries the
-    // state again and reads what the request before the refusal left.
+    // The sizes the lab measured: two rounds, three the goal ran, the refused round sent again, and a fifth round
+    // that extends the resend.
     const chain = [
       request(19260, 0),
       request(19360, 19260),
@@ -275,7 +231,7 @@ describe('a chain in which the upstream refused a reasoning state', () => {
       request(20188, 19930),
       request(20353, 19260, { lost: { declared: 928 } }),
       request(20387, 20353),
-      request(20487, 20188, { best: 20188, lost: { declared: 199 } }),
+      request(20487, 20387),
     ]
     const given: CacheRun = {
       ...run(),
@@ -1320,7 +1276,7 @@ describe('the cache suite', () => {
           { ...round([]), thinks: true },
           round([]),
           { ...round([]), refused: true, makes: 'spliced' },
-          { ...round([]), refused: true },
+          round([]),
         ],
         reaches: ['the history was rewritten midway'],
         reasons: ['replay-dropped'],

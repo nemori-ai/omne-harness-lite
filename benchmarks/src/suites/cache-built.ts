@@ -71,10 +71,11 @@ function contentOf(
     case 'reasoning':
       return same(rounds.thinking)
     case 'reasoning-refused':
-      // The upstream refuses the reasoning state of the first reply from the rounds after on: the first of them is spliced there.
+      // The upstream refuses the reasoning state of the first reply on the first round after: that one is spliced
+      // there, and the chain carries the state no more, so the round after it extends the resend.
       return {
         before: [rounds.thinking, ...repeated(rounds.plain, Math.max(count - 1, 1))],
-        after: [{ ...rounds.refused, makes: 'spliced' }, rounds.refused],
+        after: [{ ...rounds.refused, makes: 'spliced' }, rounds.plain],
       }
     case 'image-in':
       return same(rounds.pictured)
