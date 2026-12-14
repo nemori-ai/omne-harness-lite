@@ -356,12 +356,12 @@ function touchesReader(message: ChatMessage, context: MessageContext): boolean {
   if (context.reader === null) return false
   if (message.role === 'tool')
     return context.reads.has(normalizeToolCallId(message.blocks[0].callId))
+  const { tool } = context.reader
   return (
     message.role === 'assistant' &&
     message.blocks.some(
       block =>
-        (block.kind === 'tool_call' || block.kind === 'tool_call_unparsed') &&
-        block.name === context.reader?.tool,
+        (block.kind === 'tool_call' || block.kind === 'tool_call_unparsed') && block.name === tool,
     )
   )
 }

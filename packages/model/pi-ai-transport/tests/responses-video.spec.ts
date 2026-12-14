@@ -498,6 +498,101 @@ describe('encode: a reply that carries its video call back', () => {
   it('keeps a video entry through sealing and reading the reasoning state', () => {
     expect(readItems(sealItems(entries))).toEqual(entries)
   })
+
+  const carried = (made: VideoReading | null, answer: readonly unknown[]) =>
+    input(
+      encodeWith([
+        asked,
+        message(
+          'a1',
+          'assistant',
+          [
+            made === null ? callBlock('c1', 'call-1', 'Files') : call('c1', 'call-1', made),
+            stateBlock('s1', sealItems(entries)),
+          ],
+          { replay: { scope: SCOPE, format: ITEMS_FORMAT, at: [1] } },
+        ),
+        message('r1', 'tool', [resultBlock('x1', 'call-1'), ...answer]),
+      ]),
+    )[2]
+
+  it('writes the call as this request needs it when it now goes another way than the upstream item', () => {
+    expect(carried(METADATA, [textBlock('h', METADATA_HEADER)])).toMatchObject({
+      type: 'video_metadata_call',
+      id: 'vmc_call1',
+    })
+    expect(carried(null, [textBlock('h', WORDS)])).toMatchObject({ type: 'function_call' })
+  })
+})
+
+describe('encode: whether a call of the reader goes natively', () => {
+  const described = message('a1', 'assistant', [call('c1', 'call-1', METADATA)])
+  const plainly = [message('u1', 'user', [textBlock('t1', 'how long is it?')])]
+  const second = (messages: readonly unknown[], reader?: MediaReaderBinding | null) =>
+    input(encodeWith(messages, reader === undefined ? {} : { reader }))[1]
+
+  it('follows the answer of the same reply, each time it is sent', () => {
+    expect(
+      second([
+        ...plainly,
+        described,
+        message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h', WORDS)]),
+      ]),
+    ).toMatchObject({ type: 'function_call' })
+    expect(
+      second([
+        ...plainly,
+        described,
+        message('r2', 'tool', [resultBlock('x2', 'call-1'), textBlock('h', METADATA_HEADER)]),
+      ]),
+    ).toMatchObject({ type: 'video_metadata_call' })
+  })
+
+  it('follows the reader of the binding, for the same messages', () => {
+    const messages = [
+      ...plainly,
+      described,
+      message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h', METADATA_HEADER)]),
+    ]
+    expect(second(messages, null)).toMatchObject({ type: 'function_call' })
+    expect(second(messages)).toMatchObject({ type: 'video_metadata_call' })
+  })
+
+  it('goes plainly for another tool whose arguments read like a reading', () => {
+    const messages = [
+      ...plainly,
+      message('a1', 'assistant', [{ ...call('c1', 'call-1', METADATA), name: 'lookup' }]),
+      message('r1', 'tool', [resultBlock('x1', 'call-1'), textBlock('h', METADATA_HEADER)]),
+    ]
+    expect(second(messages)).toMatchObject({ type: 'function_call', name: 'lookup' })
+  })
+
+  it('refuses a description not yet answered as a call without its result', () => {
+    expect(encodeWith([...plainly, described])).toMatchObject({
+      failure: { kind: 'invalid', reason: 'orphan-tool-call' },
+    })
+  })
+
+  it('lets a tool choice name the reading tool, which stays a function', () => {
+    const forced = responsesRecord({
+      ...WATCHING,
+      accepts: { forcedToolChoice: true, endsWithAssistant: false },
+    })
+    const choose = (name: string) => {
+      const request = fixedRequest(forced, {
+        messages: plainly,
+        tools: TOOLS,
+        toolChoice: { name },
+      })
+      return bind(forced).encode({
+        request,
+        media: [],
+        declaration: request.declarations[0],
+        resent: [],
+      })
+    }
+    expect(bodyOf(choose('Files')).tool_choice).toEqual({ type: 'function', name: 'Files' })
+  })
 })
 
 const ACCOUNTING = { place: 'provider', costUnit: 'usd' }
@@ -588,6 +683,7 @@ describe('decode: a call of the native reader', () => {
         call_id: 'call_8',
         execution: 'client',
         video_id: videoIdSent(),
+        start_seconds: 1,
       }),
     ])
     expect(sealedOf(run)).toEqual([
