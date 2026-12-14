@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { parseArgs } from 'node:util'
 import type { StorageReadings } from '@omne-harness/sql-contract'
@@ -82,6 +83,7 @@ const LAB_OPTIONS = {
   skip: { type: 'string' },
   speed: { type: 'string' },
   'model-script': { type: 'string' },
+  'live-upstream': { type: 'string' },
   'examiner-model': { type: 'string' },
   'compaction-trigger': { type: 'string' },
   'no-step-readings': { type: 'boolean' },
@@ -156,7 +158,17 @@ async function scriptedModel(
     request => providerUrlOf(read(), request),
   )
   gateway.trustInProcess()
-  process.env['NODE_EXTRA_CA_CERTS'] = gateway.certPath
+  const outerCa = process.env['NODE_EXTRA_CA_CERTS']
+  if (outerCa !== undefined && outerCa !== '' && outerCa !== gateway.certPath) {
+    const merged = join(dirname(gateway.certPath), 'combined-ca.pem')
+    writeFileSync(
+      merged,
+      `${readFileSync(outerCa, 'utf8')}\n${readFileSync(gateway.certPath, 'utf8')}`,
+    )
+    process.env['NODE_EXTRA_CA_CERTS'] = merged
+  } else {
+    process.env['NODE_EXTRA_CA_CERTS'] = gateway.certPath
+  }
   return gateway
 }
 
@@ -168,14 +180,16 @@ async function labModel(
   script: string | undefined,
   readings: ReadNow,
   now: () => number,
+  liveUpstream?: string,
 ): Promise<LabModel> {
   if (script === undefined) return PROVIDERS
   const gateway = await scriptedModel(script, readings, now)
+  const extra = liveUpstream === undefined ? {} : { openai: liveUpstream }
   return {
     route(inputs) {
       const layer = inputs.operator as Parameters<typeof withModelRoute>[0] | undefined
       if (layer === undefined) throw new UsageError('--model-script needs an operator layer')
-      return { ...inputs, operator: withModelRoute(layer, gateway.url) }
+      return { ...inputs, operator: withModelRoute(layer, gateway.url, extra) }
     },
     close: () => gateway.close(),
   }
@@ -287,6 +301,7 @@ async function serve(argv: readonly string[]): Promise<number> {
   if (!claimed(dir)) return 3
   const {
     'model-script': script,
+    'live-upstream': liveUpstream,
     'examiner-model': examiner,
     'compaction-trigger': trigger,
     'request-bytes': bytes,
@@ -362,7 +377,7 @@ async function serve(argv: readonly string[]): Promise<number> {
     const told = (await readings()) as { ok?: boolean; storage?: StorageReadings }
     return told.ok === true && told.storage !== undefined ? told.storage : null
   })
-  const model = await labModel(script, carried, () => clock.source.now())
+  const model = await labModel(script, carried, () => clock.source.now(), liveUpstream)
   try {
     const routed = model.route(await serveInputs({ ...given, 'state-root': dir }))
     const inputs = withWait(

@@ -171,6 +171,7 @@ function castOf(options: DaemonOptions, rule: BudgetRule | undefined): Cast {
     write: record => options.write(record),
     stderr,
     poison: poisonOf(options.distribution),
+    named: options.instance === 'lab',
     adopt: (slot, unit) => {
       const child = children.of({ role: 'worker', slot })
       if (child === undefined) return
