@@ -2,7 +2,7 @@
 id: PD-human-intervention
 title: 人在回路
 status: draft
-revision: 5
+revision: 6
 relations:
   supersedes: []
   depends-on: []
