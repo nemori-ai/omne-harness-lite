@@ -25,7 +25,8 @@ const FOLLOW = '换你接着看同一段视频：最后一拍是谁打的、落�
 const OWN =
   '工作区里有一段剪好的片子「成片.mp4」。打开它完整看一遍，告诉我片子里发生了什么，画面有没有不连贯的地方。'
 const TEXT_ONLY =
-  '工作区里有一段录音「解说.wav」和一张图「一帧.png」。打开录音告诉我说了什么；再打开那张图，告诉我你看到了什么。'
+  '工作区里有一段录音「解说.wav」和一张图「一帧.png」。用 Files 打开录音，告诉我说了什么；再用 Files 打开那张图，只凭你从工具结果里拿到的东西说你看到了什么，不要找别的模型代看。'
+const PARTS = new Set((process.env.DEMO_PARTS ?? '1234').split(''))
 // The commentary of the clip; a model may write it in either language.
 const SAID = /serve|rally|underway|发球|回合|开始/iu
 const TENNIS = /网球|球|tennis|rally|court/iu
@@ -214,81 +215,9 @@ if (process.argv[1] === import.meta.filename)
       )
       await sleep(4000)
 
-      await film.caption(
-        '① Claude Opus 5.5（经 OpenRouter）听人发来的视频：只用 Files，读到声音的转写',
-      )
-      const beforeHear = sessionIds(d)
-      await page.getByRole('button', { name: '新建会话' }).click()
-      await pick(page, new RegExp(`^${CLAUDE.replaceAll('.', '\\.')}`, 'u'))
-      const heard = await ask(page, film, clip, HEAR)
-      await openCalls(page)
-      const hearing = historyOf(d, beforeHear, 'hear')
-      check(
-        'Claude 只用 Files 读视频',
-        !/\[tool call Video /u.test(hearing.text) && opens(hearing.files).some(withInterval),
-        `Files open ${String(opens(hearing.files).length)} 次`,
-      )
-      check(
-        '读出的声音带着转写进了会话，Claude 读的是转写',
-        readAs(hearing.text, 'voice', 'transcript'),
-      )
-      check('Claude 说出了解说的内容', SAID.test(heard), heard)
-      await readThrough(page)
-
-      await film.caption(
-        '② 同一个会话换到 GPT-6.3 Astra（OpenAI 直连）：它的原生读取落到 Files open',
-      )
-      await pick(page, `${DIRECT}（经 openai）`)
-      const opensBefore = opens(hearing.files).length
-      const followed = await ask(page, film, null, FOLLOW)
-      await openCalls(page)
-      const after = historyOf(d, beforeHear, 'hear')
-      check(
-        '6.3 的读取记成 Files open',
-        opens(after.files).length > opensBefore,
-        `这一轮 ${String(opens(after.files).length - opensBefore)} 次`,
-      )
-      check('换型号后接着看懂了视频', TENNIS.test(followed) || /秒/u.test(followed), followed)
-      await readThrough(page)
-
-      await film.caption('③ agent 打开工作区里的片子，再按引用读：不再有单独一步读元数据')
-      const beforeOwn = sessionIds(d)
-      await page.getByRole('button', { name: '新建会话' }).click()
-      await pick(page, new RegExp(`^${CLAUDE.replaceAll('.', '\\.')}`, 'u'))
-      const own = await ask(page, film, null, OWN)
-      await openCalls(page)
-      const owning = historyOf(d, beforeOwn, 'own')
-      const ownOpens = opens(owning.files)
-      check(
-        '先按路径打开，再按引用读一段',
-        ownOpens.some(args => !byRef(args)) &&
-          ownOpens.some(args => byRef(args) && withInterval(args)),
-        `Files open ${String(ownOpens.length)} 次`,
-      )
-      check('没有单独读元数据的一步', !ownOpens.some(args => byRef(args) && !withInterval(args)))
-      check('agent 说出了片子里的事', TENNIS.test(own), own)
-      await readThrough(page)
-
-      await film.caption(
-        `④ 只收文字的型号（${textOnly?.route ?? '?'}）：录音读到转写，图片看到一行说明`,
-      )
-      const beforeText = sessionIds(d)
-      await page.getByRole('button', { name: '新建会话' }).click()
-      await pick(
-        page,
-        new RegExp(`^${(textOnly?.route.split('/').at(-1) ?? '').replaceAll('.', '\\.')}`, 'u'),
-      )
-      const told = await ask(page, film, null, TEXT_ONLY)
-      await openCalls(page)
-      const texting = historyOf(d, beforeText, 'text-only')
-      check('录音进会话时带着转写，型号读的是转写', readAs(texting.text, 'voice', 'transcript'))
-      check('型号说出了录音的内容', SAID.test(told), told)
-      check(
-        '图片的地方是一行说明，命令照常可用',
-        opens(texting.files).length >= 2 && readAs(texting.text, 'image', 'media-note'),
-        told,
-      )
-      await readThrough(page)
+      if (PARTS.has('1')) await hearAndFollow(d, page, film, clip, check)
+      if (PARTS.has('3')) await ownCut(d, page, film, check)
+      if (PARTS.has('4')) await textOnlyModel(d, page, film, textOnly, check)
       await page.screenshot({ path: d.file('shots/last.png') })
       await film.caption('完')
       await sleep(3000)
@@ -310,3 +239,83 @@ if (process.argv[1] === import.meta.filename)
       ? { result: '走通' }
       : { result: '有不成立', where: 'see record.md' }
   })
+
+/** ① Claude hears a video a person sent, by Files alone; ② the same session goes on with direct 6.3. */
+async function hearAndFollow(d, page, film, clip, check) {
+  await film.caption('① Claude Opus 5.5（经 OpenRouter）听人发来的视频：只用 Files，读到声音的转写')
+  const beforeHear = sessionIds(d)
+  await page.getByRole('button', { name: '新建会话' }).click()
+  await pick(page, new RegExp(`^${CLAUDE.replaceAll('.', '\\.')}`, 'u'))
+  const heard = await ask(page, film, clip, HEAR)
+  await openCalls(page)
+  const hearing = historyOf(d, beforeHear, 'hear')
+  check(
+    'Claude 只用 Files 读视频',
+    !/\[tool call Video /u.test(hearing.text) && opens(hearing.files).some(withInterval),
+    `Files open ${String(opens(hearing.files).length)} 次`,
+  )
+  check(
+    '读出的声音带着转写进了会话，Claude 读的是转写',
+    readAs(hearing.text, 'voice', 'transcript'),
+  )
+  check('Claude 说出了解说的内容', SAID.test(heard), heard)
+  await readThrough(page)
+
+  await film.caption('② 同一个会话换到 GPT-6.3 Astra（OpenAI 直连）：它的原生读取落到 Files open')
+  await pick(page, `${DIRECT}（经 openai）`)
+  const opensBefore = opens(hearing.files).length
+  const followed = await ask(page, film, null, FOLLOW)
+  await openCalls(page)
+  const after = historyOf(d, beforeHear, 'hear')
+  check(
+    '6.3 的读取记成 Files open',
+    opens(after.files).length > opensBefore,
+    `这一轮 ${String(opens(after.files).length - opensBefore)} 次`,
+  )
+  check('换型号后接着看懂了视频', TENNIS.test(followed) || /秒/u.test(followed), followed)
+  await readThrough(page)
+}
+
+/** ③ The agent opens a cut in its workspace, then reads it by reference. */
+async function ownCut(d, page, film, check) {
+  await film.caption('③ agent 打开工作区里的片子，再按引用读：不再有单独一步读元数据')
+  const beforeOwn = sessionIds(d)
+  await page.getByRole('button', { name: '新建会话' }).click()
+  await pick(page, new RegExp(`^${CLAUDE.replaceAll('.', '\\.')}`, 'u'))
+  const own = await ask(page, film, null, OWN)
+  await openCalls(page)
+  const owning = historyOf(d, beforeOwn, 'own')
+  const ownOpens = opens(owning.files)
+  check(
+    '先按路径打开，再按引用读一段',
+    ownOpens.some(args => !byRef(args)) && ownOpens.some(args => byRef(args) && withInterval(args)),
+    `Files open ${String(ownOpens.length)} 次`,
+  )
+  check('没有单独读元数据的一步', !ownOpens.some(args => byRef(args) && !withInterval(args)))
+  check('agent 说出了片子里的事', TENNIS.test(own), own)
+  await readThrough(page)
+}
+
+/** ④ A model that takes words only: the recording comes as its transcript, the picture as a line. */
+async function textOnlyModel(d, page, film, textOnly, check) {
+  await film.caption(
+    `④ 只收文字的型号（${textOnly?.route ?? '?'}）：录音读到转写，图片看到一行说明`,
+  )
+  const beforeText = sessionIds(d)
+  await page.getByRole('button', { name: '新建会话' }).click()
+  await pick(
+    page,
+    new RegExp(`^${(textOnly?.route.split('/').at(-1) ?? '').replaceAll('.', '\\.')}`, 'u'),
+  )
+  const told = await ask(page, film, null, TEXT_ONLY)
+  await openCalls(page)
+  const texting = historyOf(d, beforeText, 'text-only')
+  check('录音进会话时带着转写，型号读的是转写', readAs(texting.text, 'voice', 'transcript'))
+  check('型号说出了录音的内容', SAID.test(told), told)
+  check(
+    '图片的地方是一行说明，命令照常可用',
+    opens(texting.files).length >= 2 && readAs(texting.text, 'image', 'media-note'),
+    told,
+  )
+  await readThrough(page)
+}
