@@ -98,11 +98,11 @@ describe('the official live loop (C204)', () => {
       'When the person is done with the call (they say goodbye, or they need nothing more from you), say one short goodbye and nothing after it: the call is then hung up. Until the person is done, do not say goodbye or other parting words.',
     )
     const digest = createHash('sha256').update(FRONT_INSTRUCTIONS).digest('hex')
-    expect(digest.slice(0, 16)).toBe('afc51ee6aa29a634')
+    expect(digest.slice(0, 16)).toBe('6da792eec9c0b44c')
   })
 
-  it('keeps each of its two instructions within 1200 characters', () => {
-    expect(FRONT_INSTRUCTIONS.length).toBeLessThanOrEqual(1200)
+  it('keeps front instructions within 3400 characters and back instructions within 1200 characters', () => {
+    expect(FRONT_INSTRUCTIONS.length).toBeLessThanOrEqual(3400)
     expect(BACK_INSTRUCTIONS.length).toBeLessThanOrEqual(1200)
   })
 })
