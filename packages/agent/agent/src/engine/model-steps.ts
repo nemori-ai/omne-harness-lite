@@ -24,10 +24,10 @@ import type { OutsideCall, Stance, Standing } from './call-life.ts'
 import { clockDefect, waitOn } from './change-wait.ts'
 import { isRecord } from './loop-request.ts'
 import { lastAnswered } from './compact-steps.ts'
+import { mainAsking } from './main-selection.ts'
 import type { AskedEntry, LoopDrive, Step } from './drive.ts'
 import {
   modelPending,
-  modelPosition,
   modelReceived,
   modelResultOf,
   modelSeat,
@@ -70,24 +70,16 @@ export class ModelSteps<P, B extends ContentBlock> {
     const untimed = await this.backoff(read, call)
     if (untimed !== null) return { kind: 'lost', failure: untimed }
     if (this.host.signal.aborted) return 'idle'
-    const advance = this.host.authority
-    const conditions = await this.host.deps.conditions.read({
-      ...this.host.access,
-      advance,
-      previous: null,
-    })
-    if ('failure' in conditions) return this.host.unless(conditions.failure)
     const named = isRecord(asked.request) ? asked.request['model'] : undefined
-    const asking = {
-      ...this.host.access,
-      ...(typeof named === 'string' ? { route: named } : {}),
-      advance,
-      purpose: 'main' as const,
-      position: modelPosition(this.host.execution, call),
-      history: read.history,
-      conditions: conditions.ok,
-      alterations: [],
-    }
+    const main = await mainAsking(
+      this.host,
+      read,
+      call,
+      typeof named === 'string' ? named : undefined,
+    )
+    if ('failure' in main) return this.host.unless(main.failure)
+    const asking = main.ok
+    const { advance } = asking
     const selected = await this.host.deps.selection.select({ ...asking, scope: this.host.scope })
     if ('failure' in selected) return this.host.unless(selected.failure)
     const entered = followsCompaction(this.host.folded(read), call)
