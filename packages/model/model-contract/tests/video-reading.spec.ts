@@ -7,6 +7,7 @@ import {
   videoReadingArguments,
   videoReadingOf,
   type MediaReaderBinding,
+  type VideoFragmentRequest,
   type VideoReading,
 } from '@omne-harness/model-contract'
 
@@ -134,7 +135,11 @@ describe('a reading of a video in the arguments of the reader (I-1, I-7)', () =>
 
 describe('the shape of an interval the reader takes, on both sides of every bound', () => {
   const span = { startSeconds: 0, endSeconds: 8 }
-  const at = (frames: Record<string, unknown>) => ({ ...span, modalities: ['frames'], frames })
+  const at = (frames: NonNullable<VideoFragmentRequest['frames']>) => ({
+    ...span,
+    modalities: ['frames'],
+    frames,
+  })
   const refused: Record<string, Parameters<typeof videoFragmentOf>[0]> = {
     'a start that is not finite': { startSeconds: Number.NaN, endSeconds: 8 },
     'an end that is not finite': { startSeconds: 0, endSeconds: Number.POSITIVE_INFINITY },
