@@ -156,6 +156,21 @@ describe('the decision table of one block (T5)', () => {
     expect(result.modality?.modalities).toEqual(['text'])
   })
 
+  it.each([
+    ['takes text alone', TEXT],
+    ['takes text and voice', HEARING],
+  ])(
+    'a video a person sent, with the words video.transcribe gave, reaches a model that %s as its words (C8)',
+    (_, capability) => {
+      const block = medium('b2', 'video/mp4', { transcript: 'first serve', ...converted() })
+      const history = message([words('b1'), block])
+      const result = chosen(choose(capability, history))
+      expect(result.choices[1]).toMatchObject({ block: 'b2', choice: 'transcript', source: SOURCE })
+      expect(result.messages[0]?.blocks[1]).toMatchObject({ kind: 'text', text: 'first serve' })
+      expect(nativeRequirement([history]).modalities).toEqual([])
+    },
+  )
+
   it('words kept in a content reference stand in as that reference, read when the request is sent', () => {
     const long = refTo('k-long', 'text/plain')
     const block = medium('b2', 'application/pdf', converted([], long))
