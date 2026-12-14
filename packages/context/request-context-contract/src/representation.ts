@@ -231,6 +231,33 @@ function noted(message: Message, block: Referring, slice: SliceOrigin): ChosenPa
   }
 }
 
+const MEDIA_WORDS: Readonly<Partial<Record<Modality, string>>> = {
+  image: 'images',
+  voice: 'sound',
+  video: 'images',
+}
+function mediaNoted(message: Message, block: Referring): ChosenPart {
+  const modality = modalityOf(block.ref.mediaType)
+  const takes =
+    (modality === null ? undefined : MEDIA_WORDS[modality]) ?? `${block.ref.mediaType} files`
+  const text = `[The ${nounOf(block)} ${written(block.ref)} that came back here is left out: this model does not take ${takes}; a model that does sees it.]`
+  return {
+    kind: 'selected',
+    parts: [
+      textBlock(text, { message: message.id, block: block.id, representation: 'media-note' }),
+    ],
+    needs: [WORDS],
+    deferred: [],
+    choice: {
+      message: message.id,
+      block: block.id,
+      choice: 'media-note',
+      source: null,
+      mediaType: block.ref.mediaType,
+    },
+  }
+}
+
 function choosePart(
   message: Message,
   part: MessagePart,
@@ -247,6 +274,8 @@ function choosePart(
   const option = input.policy.choose({ block, available: candidates.map(each => each.option) })
   const taken = candidates.find(each => each.option === option)
   if (taken === undefined && cut !== null) return noted(message, cut.block, cut.slice)
+  if (taken === undefined && message.role !== 'user' && 'ref' in block)
+    return mediaNoted(message, block)
   if (taken === undefined)
     return { kind: 'unavailable', reason: 'modality', message: message.id, block: block.id }
   const snapshot = 'ref' in block ? block.snapshot : undefined
@@ -371,15 +400,14 @@ export function chooseRepresentations(input: RepresentationInput): Representatio
 function standsAlone(block: ContentBlock): boolean {
   if (block.kind === 'text' || block.kind === 'thinking' || !block.visibility.toModel) return false
   if (!('ref' in block)) return true
-  if (block.slice !== undefined) return false
   const { others, inline, kept } = fallbacksOf(block)
   return others.length === 0 && inline === null && kept === null
 }
 
-/** What a history asks of a model natively: its blocks that have no other representation and no words. */
+/** What a history asks of a model natively: the blocks a person sent that have no other representation and no words; what a tool returned is noted when unread, never required. */
 export function nativeRequirement(messages: readonly Message[]): NativeRequirement {
   const blocks: BlockPosition[] = []
-  for (const message of messages)
+  for (const message of messages.filter(each => each.role === 'user'))
     for (const part of message.blocks) {
       const parsed = judgeContentBlock(part)
       if ('ok' in parsed && standsAlone(parsed.ok))

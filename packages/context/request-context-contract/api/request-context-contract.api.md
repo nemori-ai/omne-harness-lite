@@ -2129,7 +2129,7 @@ export type FitVerdict = Readonly<{
         ...M.BudgetCheck[]
     ];
 }>;
-export type RepresentationOption = 'original' | 'derived' | 'transcript' | 'slice-note';
+export type RepresentationOption = 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note';
 export type RepresentationSource = Pick<RepresentationSnapshot, 'definition' | 'engine'>;
 export type RepresentationChoice = Readonly<{
     message: import('@omne-harness/message').MessageId;

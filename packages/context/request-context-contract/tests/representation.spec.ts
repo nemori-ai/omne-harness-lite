@@ -235,7 +235,10 @@ describe('the decision table of one block (T5)', () => {
     const seen = chosen(choose(VISION, tool))
     expect(seen.choices.at(-1)).toMatchObject({ block: 'shot', choice: 'original' })
     expect(seen.messages).toEqual([{ ...tool, blocks: [...tool.blocks, lineOf(shot)] }])
-    expect(choose(TEXT, tool)).toMatchObject({ kind: 'unavailable', block: 'shot' })
+    expect(chosen(choose(TEXT, tool)).choices.at(-1)).toMatchObject({
+      block: 'shot',
+      choice: 'media-note',
+    })
   })
 
   it('a block of inline bytes has only its original', () => {
