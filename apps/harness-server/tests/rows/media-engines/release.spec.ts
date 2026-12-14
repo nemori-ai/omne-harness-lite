@@ -5,7 +5,11 @@ import type { ContentReference } from '@omne-harness/media-contract'
 import { mediaEnginesKey, mediaKey } from '@omne-harness/media-cordis-contract/cordis'
 import { rowDeclarationOf } from '../../../src/row.ts'
 import { mediaEnginePdfRow } from '../../../src/rows/media-engine-pdf/index.ts'
-import { mediaEngineTranscribeRow } from '../../../src/rows/media-engine-transcribe/index.ts'
+import {
+  mediaEngineTranscribeConfig,
+  mediaEngineTranscribeRow,
+  transcribeEngines,
+} from '../../../src/rows/media-engine-transcribe/index.ts'
 import { rowManifests } from '../../../src/s0/stubs.ts'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
 import { savedTenant } from '../../r9/support.ts'
@@ -21,6 +25,31 @@ const PDF = new Uint8Array(
     ),
   ),
 )
+
+describe('the transcription engines of the release (C8)', () => {
+  const key = async () => ({ kind: 'missing' }) as const
+  const decoder = {
+    ffmpeg: '/usr/bin/ffmpeg',
+    ffprobe: '/usr/bin/ffprobe',
+    budget: {
+      maxConcurrent: 1,
+      maxVideoBytes: 1024,
+      maxFrames: 4,
+      maxFrameEdge: 64,
+      maxAudioSeconds: 60,
+      timeoutMs: 1000,
+    },
+  }
+  const names = (raw: unknown) =>
+    transcribeEngines(mediaEngineTranscribeConfig.parse(raw), key).map(
+      engine => engine.declaration.name,
+    )
+
+  it('is speech alone without a video decoder, and speech and video with one', () => {
+    expect(names({})).toEqual(['voice.transcribe'])
+    expect(names({ video: decoder })).toEqual(['voice.transcribe', 'video.transcribe'])
+  })
+})
 
 describe('the rows of the two converter engines', () => {
   it.each([
@@ -50,6 +79,7 @@ describe('the rows of the two converter engines', () => {
           expect(lease?.engine.declaration.name, name).toBe(name)
           lease?.release()
         }
+        expect(engines.borrow('video.transcribe', parsed.value)).toBeUndefined()
         const { client, tenant } = mediaClientOf(tree.port, tree.home)
         const ref = (await uploaded(
           client,

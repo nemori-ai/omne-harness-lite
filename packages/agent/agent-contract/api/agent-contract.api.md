@@ -3696,6 +3696,7 @@ export interface ResultRepresentations<P> {
             input: readonly ModelModality[];
             fileTypes: readonly string[];
         }>;
+        signal: AbortSignal;
     }>): Reply<readonly ContentBlock[]>;
 }
 ```

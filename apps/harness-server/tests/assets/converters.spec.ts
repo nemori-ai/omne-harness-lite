@@ -20,7 +20,7 @@ const id = (category: string, name: string) => {
   return made.id
 }
 
-it('the release carries two converter definitions: voice and PDF, each judged sound', () => {
+it('the release carries three converter definitions: voice, PDF and video, each judged sound', () => {
   expect(
     releaseConverters().map(item => [item.name, parseConverterBody(item.body, item.name)]),
   ).toEqual([
@@ -29,14 +29,21 @@ it('the release carries two converter definitions: voice and PDF, each judged so
       'application-pdf',
       { ok: expect.objectContaining({ kind: 'application-pdf', engine: 'pdf.extract-text' }) },
     ],
+    ['video', { ok: expect.objectContaining({ kind: 'video', engine: 'video.transcribe' }) }],
   ])
   for (const item of releaseConverters()) expect(item.version).toMatch(/^[0-9a-f]{64}$/u)
+})
+
+it('brings the video definition only where the release has a video decoder (C8)', () => {
+  const names = (decoder: boolean) => officialConverterItems(decoder).map(item => item.name)
+  expect(names(false)).toEqual(['voice', 'application-pdf'])
+  expect(names(true)).toEqual(['voice', 'application-pdf', 'video'])
 })
 
 /** The official layer one tenant reads, on a tree where the release has brought its converters as the row does. */
 async function officialLayer(): Promise<AssetLayerSource> {
   const registry = await heldRegistry([converterCategoryPlugin, skillCategoryPlugin])
-  const brought = officialConverterItems()
+  const brought = officialConverterItems(false)
   await registry.root.plugin(
     broughtDefinitionsPlugin('media-converters', mediaConvertersPoint.name, brought),
   )

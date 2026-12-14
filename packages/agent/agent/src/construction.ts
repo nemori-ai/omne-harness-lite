@@ -15,6 +15,7 @@ import type {
   LoopContextReads,
   LoopMedia,
   LoopNamedCalls,
+  ResultRepresentations,
   AgentClock,
   CacheWarmth,
   AgentInstanceId,
@@ -86,6 +87,7 @@ export type AgentDependencies<P, B extends ContentBlock> = Readonly<{
   destinations?: LoopCallDestinations<P>
   contextReads?: LoopContextReads<P>
   media?: LoopMedia<P>
+  representations?: ResultRepresentations<P>
   liveCalls?: M.ModelLiveCalls<P>
   adoptions: AgentAdoptions<P>
   conditions: CurrentConditions<P>

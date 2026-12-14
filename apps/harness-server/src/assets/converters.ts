@@ -11,7 +11,10 @@ import { officialAssetRef, officialItem } from './official-holdings.ts'
 const RELEASE_CONVERTER_TEXTS: readonly string[] = [
   '{"kind":"voice","engine":"voice.transcribe","parameters":{},"egress":{"kind":"remote","destination":"openrouter.ai"}}',
   '{"kind":"application-pdf","engine":"pdf.extract-text","parameters":{},"egress":{"kind":"in-process"}}',
+  '{"kind":"video","engine":"video.transcribe","parameters":{},"egress":{"kind":"remote","destination":"openrouter.ai"}}',
 ]
+/** The definition whose engine reads with the video decoder: brought only where the release has one. */
+const NEEDS_DECODER = 'video'
 
 const BODY_LIMITS = {
   maxBytes: 4096,
@@ -41,13 +44,15 @@ export function releaseConverters(): readonly ReleaseConverter[] {
   return converters
 }
 
-/** The release's converters as the items its row brings on the point of the category. */
-export function officialConverterItems() {
-  return releaseConverters().map(({ name, version, body }) => ({
-    name,
-    item: officialItem(CONVERTER_CATEGORY, name, version),
-    body,
-  }))
+/** The release's converters as the items its row brings on the point of the category; video only with a decoder. */
+export function officialConverterItems(decoder: boolean) {
+  return releaseConverters()
+    .filter(({ name }) => decoder || name !== NEEDS_DECODER)
+    .map(({ name, version, body }) => ({
+      name,
+      item: officialItem(CONVERTER_CATEGORY, name, version),
+      body,
+    }))
 }
 
 const byRef = (asset: string) =>

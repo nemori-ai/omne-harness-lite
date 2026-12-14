@@ -122,6 +122,7 @@ export interface ResultRepresentations<P> {
       Readonly<{
         blocks: readonly ContentBlock[]
         capability: Readonly<{ input: readonly ModelModality[]; fileTypes: readonly string[] }>
+        signal: AbortSignal
       }>,
   ): Reply<readonly ContentBlock[]>
 }

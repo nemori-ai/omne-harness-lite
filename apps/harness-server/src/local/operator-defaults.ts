@@ -667,6 +667,10 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
   const combinationVersion = combinationVersionOf(rows)
   const { locations, settings, platform } = input
   const path = pathsOf(platform)
+  const decoder =
+    input.video === undefined || input.video === null
+      ? null
+      : { ...input.video, budget: VIDEO_BUDGET }
   const local: ReadonlyArray<readonly [string, Readonly<Record<string, unknown>>]> = [
     ['telemetry', { budgets: TELEMETRY_BUDGETS }],
     ['storage', storage(locations.storageRoot, input.shutdownDeadlineMs, settings.storage)],
@@ -733,9 +737,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
           fetch: { maxRedirects: 5, timeoutMs: 30_000, maxBodyBytes: 5 * 1024 * 1024 },
         },
         sources: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, listTimeoutMs: 5000 },
-        ...(input.video === undefined || input.video === null
-          ? {}
-          : { video: { ...input.video, budget: VIDEO_BUDGET } }),
+        ...(decoder === null ? {} : { video: decoder }),
       },
     ],
     ...(rows.has('tenant-assets')
@@ -746,6 +748,12 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       : []),
     ...(rows.has('media-storage-local')
       ? ([['media-storage-local', { root: locations.mediaRoot }]] as const)
+      : []),
+    ...(rows.has('media-converters') && decoder !== null
+      ? ([['media-converters', { decoder: true }]] as const)
+      : []),
+    ...(rows.has('media-engine-transcribe') && decoder !== null
+      ? ([['media-engine-transcribe', { video: decoder }]] as const)
       : []),
     ...(rows.has('skills') ? ([['skills', { ranking: SEARCH_RANKING }]] as const) : []),
     ...(rows.has('notification')

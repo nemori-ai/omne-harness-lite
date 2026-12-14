@@ -16,7 +16,6 @@ import { blockIdentity, textBlock, nonEmpty } from './internal.js'
 import { needOf, needOfBlock, takes, WORDS, type Need } from './native.js'
 import { isFrozenMessage } from './frozen-messages.js'
 
-/** What a model takes as it is: the input modalities of its profile and the file types it lists. */
 export type NativeCapability = Pick<M.ModelProfileDefinition<'llm'>, 'input' | 'fileTypes'>
 export type RepresentationResult =
   | Readonly<{
@@ -384,7 +383,6 @@ export function chooseRepresentations(input: RepresentationInput): Representatio
   }
 }
 
-/** Whose media the history must carry as it is: a person's; what a tool or an agent gave can be noted instead. */
 const fromPerson = (message: Message): boolean => message.role === 'user'
 
 function standsAlone(block: ContentBlock): boolean {
