@@ -140,13 +140,13 @@ function fromReader(
     : { line: null, blocks: [...answer.ok.map(contentBlock), ...after] }
 }
 
+/** A note on a relative path comes only with a refusal, and a refusal always has a line to carry it. */
 export function openedResult(opened: Opened, note: string): ToolResult<ToolMessageContentBlock> {
-  if (opened.line !== null)
-    return blocksResult([textBlock(`${ID}.text`, `${opened.line}${note}`), ...opened.blocks])
-  return blocksResult([
-    ...opened.blocks,
-    ...(note === '' ? [] : [textBlock(`${ID}.note`, note.trim())]),
-  ])
+  return blocksResult(
+    opened.line === null
+      ? opened.blocks
+      : [textBlock(`${ID}.text`, `${opened.line}${note}`), ...opened.blocks],
+  )
 }
 
 /** One open of a path: where it reads, how it names the path in its answer, and its limits. */

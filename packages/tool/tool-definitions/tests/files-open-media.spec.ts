@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { ToolResult } from '@omne-harness/tool-contract'
-import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
+import type { ToolDefinition, ToolResult } from '@omne-harness/tool-contract'
+import { toolUsageOf, type ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
+import { writeJsonText } from '@omne-harness/json-text'
 import { createFilesAuthor, type FilesAuthorEnvironment } from '@omne-harness/tool-definitions'
 import { filesConstruction, filesFixture, productOf, readerDouble } from './fixtures/files.ts'
 import { runRaw, value } from './run-author.ts'
@@ -24,6 +25,9 @@ function setup(options: Readonly<{ reader?: boolean; limits?: Record<string, num
     '/w/talk.wav': WAV,
     '/w/talk.mp3': WAV,
     '/w/cut.mp4': MP4,
+    '/w/cut.M4V': MP4,
+    '/w/cut.mov': MP4,
+    '/w/cut.webm': MP4,
     '/w/notes.txt': 'n',
   })
   const double = readerDouble()
@@ -83,7 +87,7 @@ describe('Files open by path, as T3 has it', () => {
     const frames = { fps: 2, size: { width: 4, height: 3 } }
     const result = await open({ path: '/w/cut.mp4', ...INTERVAL, modalities: ['frames'], frames })
     expect(shape(result)).toEqual(['{"frames":[]}'])
-    expect(double.asked).toEqual([
+    expect(double.asked).toStrictEqual([
       {
         ref: productOf(fixture.puts[0]!).ref,
         fragment: { startSeconds: 1, endSeconds: 3, modalities: ['frames'], frames },
@@ -144,7 +148,7 @@ describe('Files open by content reference, as T3 has it', () => {
     const { double, open } = await setup()
     const ref = REF('video/quicktime')
     expect(shape(await open({ ref, ...INTERVAL, frames: { fps: 1 } }))).toEqual(['{"frames":[]}'])
-    expect(double.asked).toEqual([
+    expect(double.asked).toStrictEqual([
       { ref, fragment: { startSeconds: 1, endSeconds: 3, frames: { fps: 1 } } },
     ])
   })
@@ -242,5 +246,178 @@ describe('what open answers for the reader and for arguments it cannot take', ()
     expect(shape(await open(args))[0]).toMatch(new RegExp(`^rejected reason=invalid ${words}`, 'u'))
     expect(double.asked).toEqual([])
     expect(fixture.puts).toEqual([])
+  })
+})
+
+describe('what open reads as a picture, a recording or a video', () => {
+  it.each([
+    ['/w/a.png', 'picture'],
+    ['/w/a.JPG', 'picture'],
+    ['/w/a.jpeg', 'picture'],
+    ['/w/a.webp', 'picture'],
+    ['/w/talk.wav', 'recording'],
+    ['/w/talk.mp3', 'recording'],
+  ])('%s is a %s: an interval of it is refused', async path => {
+    const { open } = await setup()
+    expect(shape(await open({ path, ...INTERVAL }))).toEqual([
+      `rejected reason=invalid path="${path}" an interval is read only from a video`,
+    ])
+  })
+
+  it.each([
+    ['/w/cut.mp4', 'video/mp4'],
+    ['/w/cut.M4V', 'video/mp4'],
+    ['/w/cut.mov', 'video/quicktime'],
+    ['/w/cut.webm', 'video/webm'],
+  ])('%s is a video kept as %s', async (path, type) => {
+    const { fixture, open } = await setup()
+    await open({ path })
+    expect(fixture.puts.map(put => put.mediaType)).toEqual([type])
+  })
+
+  it.each(['image/png', 'image/jpeg', 'image/webp', 'audio/wav', 'audio/x-wav', 'audio/mpeg'])(
+    'a reference of %s is a picture or a recording: an interval of it is refused',
+    async type => {
+      const { open } = await setup()
+      expect(shape(await open({ ref: REF(type), ...INTERVAL }))).toEqual([
+        'rejected reason=invalid an interval is read only from a video',
+      ])
+    },
+  )
+
+  it('a reference of any video type is read as a video', async () => {
+    const { double, open } = await setup()
+    await open({ ref: REF('VIDEO/x-matroska') })
+    expect(double.asked).toHaveLength(1)
+  })
+})
+
+describe('the arguments open parses, as structure only', () => {
+  const ref = REF('video/mp4')
+  it.each([
+    ['no modality', { modalities: [] }],
+    ['a modality nobody knows', { modalities: ['smell'] }],
+    ['three modalities', { modalities: ['frames', 'audio', 'frames'] }],
+    ['a modality that is a number', { modalities: [1] }],
+    ['frame options that are words', { frames: 'fast' }],
+    ['frame options without a rate', { frames: {} }],
+    ['a rate that is words', { frames: { fps: '2' } }],
+    ['a frame option nobody knows', { frames: { fps: 1, quality: 3 } }],
+    ['a size without a height', { frames: { fps: 1, size: { width: 2 } } }],
+    ['a size with a third side', { frames: { fps: 1, size: { width: 2, height: 2, depth: 2 } } }],
+    ['a height that is words', { frames: { fps: 1, size: { width: 2, height: '2' } } }],
+    ['a crop with three sides', { frames: { fps: 1, crop: { x: 0, y: 0, width: 2 } } }],
+    ['a start that is words', { start_seconds: '1', end_seconds: 3 }],
+  ])('refuses %s before it runs', async (what, args) => {
+    const { double, open } = await setup()
+    await expect(open({ ref, ...INTERVAL, ...args }), what).rejects.toThrow(/invalid-field/u)
+    expect(double.asked).toEqual([])
+  })
+
+  it('takes a modality twice, and frame options with every part, as they are given', async () => {
+    const { double, open } = await setup()
+    const frames = {
+      fps: 30,
+      size: { width: 4, height: 3 },
+      crop: { x: 1, y: 2, width: 3, height: 4 },
+    }
+    await open({ ref, ...INTERVAL, modalities: ['audio', 'audio'], frames })
+    expect(double.asked).toStrictEqual([
+      { ref, fragment: { startSeconds: 1, endSeconds: 3, modalities: ['audio', 'audio'], frames } },
+    ])
+  })
+
+  it('leaves the values to the reader: a rate past thirty reaches it', async () => {
+    const { double, open } = await setup()
+    await open({ ref, ...INTERVAL, frames: { fps: 99 } })
+    expect(double.asked).toHaveLength(1)
+  })
+
+  it.each([
+    ['an end without a start', { end_seconds: 3 }],
+    ['modalities without an interval', { modalities: ['audio'] }],
+  ])('%s: invalid, and nothing is read', async (_what, args) => {
+    const { double, open } = await setup()
+    expect(shape(await open({ ref, ...args }))[0]).toMatch(
+      /^rejected reason=invalid start_seconds/u,
+    )
+    expect(double.asked).toEqual([])
+  })
+
+  it('shows the model the shape of each new field in the usage of open', () => {
+    const { facts } = value(createFilesAuthor(filesConstruction()))
+    const definition = {
+      ...facts,
+      ...facts.implements,
+      adoption: { owner: 'test', name: 'Files', revision: '1', digest: 'sha256:files' },
+      name: 'Files',
+      requiredCapabilities: [],
+      programmable: true,
+    } as unknown as ToolDefinition
+    const usage = toolUsageOf(definition, 'open')
+    if (typeof usage === 'string' || !('schema' in usage.parameters)) throw new Error(String(usage))
+    const schema = JSON.parse(writeJsonText(usage.parameters.schema)) as {
+      required: string[]
+      properties: Record<string, unknown>
+    }
+    expect(schema.required).toEqual([])
+    expect(schema.properties).toMatchObject({
+      start_seconds: { type: 'number', minimum: 0 },
+      end_seconds: { type: 'number', minimum: 0 },
+      modalities: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 2,
+        items: { type: 'string', enum: ['frames', 'audio'] },
+      },
+    })
+    expect(schema.properties['frames']).toEqual({
+      type: 'object',
+      additionalProperties: false,
+      required: ['fps'],
+      properties: {
+        fps: { type: 'number', exclusiveMinimum: 0, maximum: 30 },
+        size: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['width', 'height'],
+          properties: {
+            width: { type: 'integer', minimum: 1 },
+            height: { type: 'integer', minimum: 1 },
+          },
+        },
+        crop: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['x', 'y', 'width', 'height'],
+          properties: {
+            x: { type: 'integer', minimum: 0 },
+            y: { type: 'integer', minimum: 0 },
+            width: { type: 'integer', minimum: 1 },
+            height: { type: 'integer', minimum: 1 },
+          },
+        },
+      },
+    })
+  })
+})
+
+describe('the rest of what open answers', () => {
+  it('writes a refusal with no detail as status and reason alone', async () => {
+    const { double, open } = await setup()
+    double.answers.describe = fail({ status: 'unavailable', reason: 'timeout', detail: '' })
+    expect(shape(await open({ ref: REF('video/mp4') }))).toEqual(['unavailable reason=timeout'])
+  })
+
+  it.each([
+    [
+      { kind: 'unknown', operation: 'hold', reason: 'no answer' },
+      'unknown whether the medium is held is not known: no answer',
+    ],
+    [{ kind: 'cancelled', reason: 'stopped' }, 'cancelled'],
+  ] as const)('says what the store answered a hold: %o', async (failure, line) => {
+    const { fixture, open } = await setup()
+    fixture.held.set('k-said', fail(failure))
+    expect(shape(await open({ ref: REF('image/png', 'k-said') }))).toEqual([line])
   })
 })

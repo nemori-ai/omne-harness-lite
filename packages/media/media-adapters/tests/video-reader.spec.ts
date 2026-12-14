@@ -1,7 +1,7 @@
-import { defaultFrames, readVideoReadBlocks } from '@omne-harness/model-contract'
+import { defaultFrames, readVideoReadBlocks, videoReadHeader } from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ToolMediaFragment, ToolPrimitiveFailure } from '@omne-harness/tool-contract/provider'
-import type { ReadRequest, VideoAnswer, VideoRead } from '@omne-harness/video'
+import type { ReadRequest, VideoAnswer, VideoMetadata, VideoRead } from '@omne-harness/video'
 import { describe, expect, it } from 'vitest'
 import { createVideoReader } from '@omne-harness/media-adapters'
 
@@ -31,29 +31,36 @@ type Setup = Readonly<{
   mediaType?: string
   stored?: ToolPrimitiveFailure
   kept?: ToolPrimitiveFailure
+  soundKept?: ToolPrimitiveFailure
+  soundAsFile?: true
   answer?: VideoAnswer<VideoRead>
+  described?: VideoAnswer<VideoMetadata>
 }>
 
 function reader(setup: Setup = {}) {
   const kept: string[] = []
   const asked: ReadRequest[] = []
+  const opened: unknown[] = []
   const created = createVideoReader({
     decoder: {
-      metadata: async () => ({ kind: 'ok', value: METADATA }),
+      metadata: async () => setup.described ?? { kind: 'ok', value: METADATA },
       read: async (_bytes, request) => {
         asked.push(request)
         return setup.answer ?? { kind: 'ok', value: READ }
       },
     },
     media: {
-      async read() {
+      async read(input) {
+        opened.push(input)
         if (setup.stored !== undefined) return fail(setup.stored)
         return succeed({ mediaType: setup.mediaType ?? 'video/mp4', bytes: new Uint8Array([9]) })
       },
       async put({ mediaType, bytes }) {
         if (setup.kept !== undefined) return fail(setup.kept)
+        if (setup.soundKept !== undefined && mediaType.startsWith('audio/'))
+          return fail(setup.soundKept)
         kept.push(mediaType)
-        const voice = mediaType.startsWith('audio/')
+        const voice = mediaType.startsWith('audio/') && setup.soundAsFile !== true
         return succeed({
           ref: {
             storage: 'media',
@@ -69,7 +76,7 @@ function reader(setup: Setup = {}) {
       },
     },
   })
-  return { reader: created, kept, asked }
+  return { reader: created, kept, asked, opened }
 }
 
 describe('reading an interval of a video', () => {
@@ -206,5 +213,140 @@ describe('what the reader cannot read', () => {
     expect(await read.describe({ ref: VIDEO })).toEqual(fail(refusal))
     expect(await read.read({ ref: VIDEO, fragment: FRAGMENT })).toEqual(fail(refusal))
     expect(kept).toEqual([])
+  })
+})
+
+describe('every answer of the reader, exactly', () => {
+  const frame = { timestampSeconds: 1, jpeg: new Uint8Array([1]) }
+  const sound = { startSeconds: 1, wav: new Uint8Array([3]) }
+
+  it('answers frames without sound, and sound without frames: neither is silent', async () => {
+    const frames = await reader({
+      answer: { kind: 'ok', value: { frames: [frame], audio: null } },
+    }).reader.read({
+      ref: VIDEO,
+      fragment: FRAGMENT,
+    })
+    if (!('ok' in frames)) throw new Error('frames')
+    expect(frames.ok.map(block => [block.kind, block.id])).toEqual([
+      ['text', 'video.header'],
+      ['image', 'video.frame.0'],
+    ])
+    const voice = await reader({
+      answer: { kind: 'ok', value: { frames: [], audio: sound } },
+    }).reader.read({
+      ref: VIDEO,
+      fragment: FRAGMENT,
+    })
+    if (!('ok' in voice)) throw new Error('voice')
+    expect(voice.ok.map(block => [block.kind, block.id])).toEqual([
+      ['text', 'video.header'],
+      ['voice', 'video.audio'],
+    ])
+  })
+
+  it('writes the header of the layout, and shows every block to the person and the model', async () => {
+    const answer = await reader().reader.read({ ref: VIDEO, fragment: FRAGMENT })
+    if (!('ok' in answer)) throw new Error('read')
+    const [first, ...rest] = answer.ok
+    const media = rest.flatMap(block => ('ref' in block ? [block] : []))
+    expect(first).toEqual({
+      kind: 'text',
+      id: 'video.header',
+      visibility: { toHuman: true, toModel: true },
+      text: videoReadHeader({
+        kind: 'read',
+        frames: [
+          { timestampSeconds: 1, block: media[0]! },
+          { timestampSeconds: 1.5, block: media[1]! },
+        ],
+        audio: { startSeconds: 1, block: media[2]! },
+      }),
+    })
+    for (const block of answer.ok)
+      expect(block.visibility).toEqual({ toHuman: true, toModel: true })
+  })
+
+  it('reads the medium the reference names', async () => {
+    const { reader: read, opened } = reader()
+    await read.describe({ ref: VIDEO })
+    expect(opened).toEqual([{ ref: VIDEO }])
+  })
+
+  it('ends the sound at the end of the interval when the store does not give its length', async () => {
+    const answer = await reader({ soundAsFile: true }).reader.read({
+      ref: VIDEO,
+      fragment: FRAGMENT,
+    })
+    if (!('ok' in answer)) throw new Error('read')
+    expect(answer.ok.at(-1)).toMatchObject({ kind: 'voice', slice: { at: { start: 1, end: 2 } } })
+  })
+
+  it('says the sound was not kept when the store keeps the frames only', async () => {
+    const failing = reader({
+      soundKept: { kind: 'unknown', operation: 'media.put', reason: 'no answer' },
+    })
+    expect(await failing.reader.read({ ref: VIDEO, fragment: FRAGMENT })).toEqual(
+      fail({
+        status: 'unavailable',
+        reason: 'unstored',
+        detail: 'the sound was not kept: no answer',
+      }),
+    )
+  })
+
+  it.each([
+    [
+      { kind: 'invalid', reason: 'the crop is outside the frame' },
+      { status: 'rejected', reason: 'invalid', detail: 'the crop is outside the frame' },
+    ],
+    [
+      { kind: 'unreadable' },
+      { status: 'rejected', reason: 'unreadable', detail: 'the video could not be decoded' },
+    ],
+    [
+      { kind: 'timeout' },
+      {
+        status: 'unavailable',
+        reason: 'timeout',
+        detail: 'reading took too long; ask for a shorter interval',
+      },
+    ],
+    [{ kind: 'cancelled' }, { status: 'cancelled', reason: 'cancelled', detail: '' }],
+  ] as const)(
+    'maps the refusal %o of the decoder, for a read and for a description',
+    async (refusal, said) => {
+      const read = reader({ answer: { kind: 'refused', refusal } as VideoAnswer<VideoRead> })
+      expect(await read.reader.read({ ref: VIDEO, fragment: FRAGMENT })).toEqual(fail(said))
+      const described = reader({
+        described: { kind: 'refused', refusal } as VideoAnswer<VideoMetadata>,
+      })
+      expect(await described.reader.describe({ ref: VIDEO })).toEqual(fail(said))
+    },
+  )
+
+  it.each([
+    [
+      { kind: 'cancelled', reason: 'stopped' },
+      { status: 'cancelled', reason: 'cancelled', detail: '' },
+    ],
+    [
+      { kind: 'conflict', reason: 'being deleted' },
+      { status: 'rejected', reason: 'not-found', detail: 'there is no such video of this tenant' },
+    ],
+  ] as const)('maps the store answering %o', async (stored, said) => {
+    expect(await reader({ stored }).reader.describe({ ref: VIDEO })).toEqual(fail(said))
+  })
+
+  it('says why it refuses an interval it does not take', async () => {
+    expect(
+      await reader().reader.read({ ref: VIDEO, fragment: { ...FRAGMENT, endSeconds: 0 } }),
+    ).toEqual(
+      fail({
+        status: 'rejected',
+        reason: 'invalid',
+        detail: 'the interval, the modalities or the frame options are not ones the reader takes',
+      }),
+    )
   })
 })
