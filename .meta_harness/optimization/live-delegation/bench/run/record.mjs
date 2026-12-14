@@ -109,15 +109,16 @@ function recordOne({ product, script, arm, rep, audioDir, start }) {
         const id = m.delegation?.id ?? null
         kept.id = id
         writer.committed()
-        const turn = script.turns[current]
+        const asked = current
+        const turn = script.turns[asked]
         if (id !== null && !worked.has(id)) {
           worked.add(id)
           const result = turn?.worker?.result ?? null
           if (result !== null) setTimeout(() => {
             if (closed) return
-            const message = writeMessage(product, { use: 'speak', about: id, content: result }, `worker-${current}`)
+            const message = writeMessage(product, { use: 'speak', about: id, content: result }, `worker-${asked}`)
             raw(message)
-            rec.client.push({ t: at(), kind: 'worker', turn: current, id, type: message.type, sha: sha(result) })
+            rec.client.push({ t: at(), kind: 'worker', turn: asked, id, type: message.type, sha: sha(result) })
           }, turn.worker.delayMs ?? 4000)
         }
       } else if (m.type === 'session.closed') {
@@ -161,7 +162,9 @@ function recordOne({ product, script, arm, rep, audioDir, start }) {
           await sleep(100)
           if (closed) break
           const now = at()
-          const waiting = script.turns[current].worker && rec.upstream.some(e => e.type === 'session.delegation.created' && e.turn === current)
+          // A turn whose worker is `busy` is left in flight: the next turn begins while it is still being worked on.
+          const waiting = script.turns[current].worker && script.turns[current].worker.busy !== true
+            && rec.upstream.some(e => e.type === 'session.delegation.created' && e.turn === current)
             && !rec.client.some(e => e.kind === 'worker' && e.turn === current)
           const lastWorker = rec.client.filter(e => e.kind === 'worker' && e.turn === current).at(-1)?.t ?? -1
           if (now - sent > TURN_CAP_MS) { rec.turns[current].capped = true; break }
