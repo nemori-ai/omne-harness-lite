@@ -101,10 +101,11 @@ describe('localOperatorLayer over the bundled distribution', () => {
     const decoder = { ...tools, budget: expect.any(Object) as unknown }
     expect(configOf(read, 'media-converters')).toEqual({ decoder: true })
     expect(configOf(read, 'media-engine-transcribe')).toEqual({ video: decoder })
-    expect(configOf(read, 'tool-bindings')).toMatchObject({ video: decoder })
+    expect(configOf(read, 'tool-records')).toMatchObject({ video: decoder })
+    expect(configOf(read, 'tool-bindings')).not.toHaveProperty('video')
     for (const id of ['media-converters', 'media-engine-transcribe'])
       expect(configOf(layer, id), id).toBeUndefined()
-    expect(configOf(layer, 'tool-bindings')).not.toHaveProperty('video')
+    expect(configOf(layer, 'tool-records')).not.toHaveProperty('video')
   })
 
   it('bounds the arguments of a tool call so that an admission fits one storage command', () => {
@@ -556,7 +557,6 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'SwitchWorkspace',
       'TodoItems',
       'Tools',
-      'Video',
       'Web',
     ])
     for (const tool of [

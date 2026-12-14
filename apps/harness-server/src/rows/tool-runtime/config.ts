@@ -1,5 +1,6 @@
 import type { ToolConfiguration } from '@omne-harness/tool'
 import { z } from 'zod'
+import { videoDecoderConfig } from '../video-decoder.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 const nonNegative = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
@@ -49,6 +50,8 @@ export const toolRuntimeConfigSchema = z.strictObject({
   observersPerCall: positive,
   observerQueueFrames: positive,
   observerResidenceMs: positive,
+  /** The video decoder; with it each call gets a reader, so Files reads videos. */
+  video: videoDecoderConfig.optional(),
 })
 
 export type ToolRuntimeConfig = z.infer<typeof toolRuntimeConfigSchema>

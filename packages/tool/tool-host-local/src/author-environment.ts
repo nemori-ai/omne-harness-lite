@@ -93,7 +93,6 @@ export type AuthorEnvironmentInput<P> = Readonly<{
   facts: EnvironmentFacts
   /** The provider that stores products, taken anew at each put; absent while none is installed. */
   media: () => ToolMediaStore<P> | undefined
-  /** Makes the reader of a call over the call's own products; absent where the host reads no video. */
   reader?: (media: ToolMediaSink) => ToolMediaReader
   reportDirectoryVisits?: boolean
   directory?: ToolCallDirectory

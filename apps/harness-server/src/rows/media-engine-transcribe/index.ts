@@ -10,12 +10,12 @@ import { z } from 'zod'
 import { providerKeyOf } from '../../assets/provider-keys.ts'
 import { defineRow } from '../../row.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
-import { releaseVideoReader, videoBindingConfig } from '../tool-bindings/video.ts'
+import { releaseVideoReader, videoDecoderConfig } from '../video-decoder.ts'
 
 export const mediaEngineTranscribeConfig = z.strictObject({
   endpoint: z.url().default('https://openrouter.ai/api/v1/audio/transcriptions'),
   /** The video decoder; with it the engine video.transcribe is registered beside voice.transcribe. */
-  video: videoBindingConfig.optional(),
+  video: videoDecoderConfig.optional(),
 })
 
 type TranscribeKey = Parameters<typeof createTranscribeEngine>[0]['key']

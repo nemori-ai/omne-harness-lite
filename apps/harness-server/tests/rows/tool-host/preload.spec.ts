@@ -69,7 +69,6 @@ describe('tool-host: the release authors are loaded by the registrant at start',
         'SwitchWorkspace',
         'TodoItems',
         'Tools',
-        'Video',
         'Web',
       ])
     },
@@ -116,9 +115,9 @@ describe('tool-host: the release authors are loaded by the registrant at start',
         return { failure: { kind: 'unavailable', diagnostic: 'test' } }
       },
     })
-    expect(seen).toHaveLength(27)
+    expect(seen).toHaveLength(26)
     for (const access of seen) expect(access).toBe(registrant)
-    expect(results.map(result => result.outcome)).toEqual(Array(27).fill('unavailable'))
+    expect(results.map(result => result.outcome)).toEqual(Array(26).fill('unavailable'))
   })
 
   it('a throw while reading the release is kept in the start load: a warning, no rejection', async () => {

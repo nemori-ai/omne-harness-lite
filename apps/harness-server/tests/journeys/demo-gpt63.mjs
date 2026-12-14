@@ -1,5 +1,5 @@
 // GPT-6.3 Astra in the desktop app, filmed: a voice memo heard natively through OpenRouter and through OpenAI
-// itself, then a video read natively through OpenAI, the model asking the Video tool for the seconds it wants.
+// itself, then a video read natively through OpenAI, the model asking Files open for the seconds it wants.
 // The two keys come from this process's environment and go to setup and to the CLI by standard input only.
 // usage: L_TREE=<tree> OMNE_FFMPEG=<ffmpeg> OMNE_FFPROBE=<ffprobe> DEMO_MEMO=<mp3> DEMO_CLIP=<mp4> \
 //   node --env-file=<.env> demo-gpt63.mjs <run dir>
@@ -74,9 +74,9 @@ async function readThrough(page) {
   await sleep(4000)
 }
 
-/** Opens each call of the Video tool in the last turn, so what the model chose to read shows. */
+/** Opens each Files call in the last turn, so what the model chose to read shows. */
 async function openReads(page) {
-  const rows = page.getByRole('button', { name: /^Video/u })
+  const rows = page.getByRole('button', { name: /^Files/u })
   const count = await rows.count()
   for (let at = 0; at < count; at += 1) {
     const row = rows.nth(at)
@@ -159,8 +159,8 @@ if (process.argv[1] === import.meta.filename)
       const watched = await ask(page, film, clip, CLIP_ASK)
       check('直连路由看懂了视频', /网球|球/u.test(watched), watched)
       const flow = await page.locator('main').innerText()
-      check('模型经 Video 工具读了视频', /Video|看视频/u.test(flow), flow.slice(-1200))
-      await film.caption('模型调用 Video 工具：先读元数据，再按它自己选的时段与帧率读帧和声音')
+      check('模型经 Files 读了视频', /Files|打开/u.test(flow), flow.slice(-1200))
+      await film.caption('模型的原生读取落到 Files open：按它自己选的时段与帧率读帧和声音')
       await openReads(page)
       await film.caption('③ 模型的回答：逐秒说回合，并说出听到的解说')
       await readThrough(page)

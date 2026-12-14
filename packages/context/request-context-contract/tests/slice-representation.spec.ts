@@ -51,7 +51,7 @@ const call = (id: string, callId = 'c1') => ({
   id,
   visibility,
   callId,
-  name: 'Video',
+  name: 'Files',
   arguments: { kind: 'null' },
 })
 

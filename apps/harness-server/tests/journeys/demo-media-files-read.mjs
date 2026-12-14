@@ -1,16 +1,16 @@
-// Watching video with any model that takes images, in the desktop app, filmed: Claude reads a video through the
-// Video tool, the same session moves to GPT-6.3 direct which reads it natively, and the agent opens a video of
-// its own workspace and reads it. The two keys come from this process's environment and go to setup and to the
-// CLI by standard input only.
+// Files reads every medium, in the desktop app, filmed: Claude hears a video a person sent through Files alone, the
+// same session moves to GPT-6.3 direct whose native read lands on Files open, the agent opens a video of its
+// workspace and reads it by reference, and a model that takes text alone reads a recording and is told what a
+// picture is. The two keys come from this process's environment and go to setup and to the CLI by standard input.
 // usage: L_TREE=<tree> OMNE_FFMPEG=<ffmpeg> OMNE_FFPROBE=<ffprobe> DEMO_CLIP=<mp4> \
-//   node --env-file=<.env> demo-media-perception.mjs <run dir>
+//   node --env-file=<.env> demo-media-files-read.mjs <run dir>
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, openDesk, signIn } from './desk.mjs'
 import { startFilm } from './film.mjs'
 import { journey, sleep } from './lib.mjs'
-import { callsIn, sessionIds, tenantOf } from './scenario.mjs'
+import { sessionIds, tenantOf } from './scenario.mjs'
 
 const openRouterKey = process.env.OPENROUTER_API_KEY ?? ''
 const openAiKey = process.env.GPT_LIVE_API_KEY ?? ''
@@ -19,11 +19,15 @@ delete process.env.GPT_LIVE_API_KEY
 
 const CLAUDE = 'claude-opus-5.5'
 const DIRECT = 'gpt-6.3-astra'
-const WATCH = '看一下这段视频：发生了什么？这一分是谁赢的？说说你看了哪几秒、怎么看的。'
+const HEAR =
+  '这段视频里解说说了什么？请把声音那一段听一下，逐句告诉我，再说说你读了哪几秒、怎么读的。'
 const FOLLOW = '换你接着看同一段视频：最后一拍是谁打的、落在哪里、是第几秒？说说你读了哪几秒。'
 const OWN =
   '工作区里有一段剪好的片子「成片.mp4」。打开它完整看一遍，告诉我片子里发生了什么，画面有没有不连贯的地方。'
-// The clip is a point of tennis; a model may answer in either language.
+const TEXT_ONLY =
+  '工作区里有一段录音「解说.wav」和一张图「一帧.png」。打开录音告诉我说了什么；再打开那张图，告诉我你看到了什么。'
+// The commentary of the clip; a model may write it in either language.
+const SAID = /serve|rally|underway|发球|回合|开始/iu
 const TENNIS = /网球|球|tennis|rally|court/iu
 
 /** Turns the direct model on and gives OpenAI's key, the way an operator does with the CLI. */
@@ -73,20 +77,28 @@ async function readThrough(page) {
   await sleep(4000)
 }
 
-/** The session made since `before`, and how many of its logged calls are `tool` (a tool, or a tool and its command); keeps the log. */
-function logged(d, before, tool, name) {
+/** The history of the session made since `before`, kept as `<name>.history.txt`. */
+function historyOf(d, before, name) {
   const id = [...sessionIds(d)].find(each => !before.has(each))
   if (id === undefined) throw new Error(`no session was made for ${name}`)
   const read = d.omne(['read-history', '--session', id, '--tenant', tenantOf(d)])
   if (read.status !== 0) throw new Error(`read-history of ${name}: ${read.stderr.slice(0, 300)}`)
-  const text = read.stdout
-  writeFileSync(d.file(`${name}.history.txt`), text)
-  return callsIn(text).filter(call => call === tool || call.startsWith(`${tool} `)).length
+  writeFileSync(d.file(`${name}.history.txt`), read.stdout)
+  return read.stdout
 }
 
-/** Opens each call of a tool on the page, so what the model asked for shows on film. */
-async function openCalls(page, tool) {
-  const rows = page.getByRole('button', { name: new RegExp(`^${tool}`, 'u') })
+/** Each logged call of a tool with its arguments as written in the history. */
+const callsOf = (history, tool) =>
+  [...history.matchAll(/\[tool call (\S+) \S+\] ([^\n]*)/gu)]
+    .filter(([, name]) => name === tool)
+    .map(([, , args]) => args)
+const opens = history => callsOf(history, 'Files').filter(args => args.includes('"value":"open"'))
+const byRef = args => args.includes('{"key":"ref"')
+const withInterval = args => args.includes('"key":"start_seconds"')
+
+/** Opens each Files call on the page, so what the model asked for shows on film. */
+async function openCalls(page) {
+  const rows = page.getByRole('button', { name: /^Files/u })
   const count = await rows.count()
   for (let at = 0; at < count; at += 1) {
     const row = rows.nth(at)
@@ -116,8 +128,39 @@ async function ask(page, film, file, text) {
   return (await page.locator('.omne-message[data-role=assistant]').last().innerText()).trim()
 }
 
+/** A recording and a picture cut from the clip with the same ffmpeg the release reads with. */
+function cutFromClip(clip, workspace) {
+  const ffmpeg = process.env.OMNE_FFMPEG ?? ''
+  const sound = spawnSync(ffmpeg, [
+    '-y',
+    '-v',
+    'error',
+    '-i',
+    clip,
+    '-vn',
+    '-ac',
+    '1',
+    '-ar',
+    '16000',
+    join(workspace, '解说.wav'),
+  ])
+  const frame = spawnSync(ffmpeg, [
+    '-y',
+    '-v',
+    'error',
+    '-ss',
+    '3',
+    '-i',
+    clip,
+    '-frames:v',
+    '1',
+    join(workspace, '一帧.png'),
+  ])
+  return sound.status === 0 && frame.status === 0
+}
+
 if (process.argv[1] === import.meta.filename)
-  await journey('demo-media-perception', '收图片的型号都能看视频', async d => {
+  await journey('demo-media-files-read', 'Files 读一切媒体', async d => {
     if (openRouterKey === '' || openAiKey === '')
       throw new Error('this process has no OPENROUTER_API_KEY or GPT_LIVE_API_KEY')
     const checks = []
@@ -130,18 +173,21 @@ if (process.argv[1] === import.meta.filename)
     const clip = join(media, '网球.mp4')
     copyFileSync(process.env.DEMO_CLIP ?? '', clip)
     copyFileSync(process.env.DEMO_CLIP ?? '', d.file('workspace/成片.mp4'))
+    check('从片子剪出录音与一帧', cutFromClip(clip, d.file('workspace')))
 
     await d.up({ key: openRouterKey })
     const listed = await keyDirect(d)
     const claude = listed.find(each => each.route.endsWith(CLAUDE))
-    const sixThree = listed.filter(each => each.route.endsWith(DIRECT))
+    const sixThree = listed.find(
+      each => each.route.endsWith(DIRECT) && each.route.includes('openai'),
+    )
+    const textOnly = listed.find(
+      each => each.selectable && each.input?.length === 1 && each.input[0] === 'text',
+    )
     check(
-      'Claude 与两条 6.3 都可选，列表不再标「读视频」',
-      claude?.selectable === true &&
-        sixThree.length === 2 &&
-        sixThree.every(each => each.selectable) &&
-        listed.every(each => each.video === undefined),
-      JSON.stringify([claude?.route, ...sixThree.map(each => each.route)]),
+      'Claude、直连 6.3 与一个只收文字的型号都可选',
+      claude?.selectable === true && sixThree?.selectable === true && textOnly !== undefined,
+      JSON.stringify([claude?.route, sixThree?.route, textOnly?.route]),
     )
 
     const desk = await openDesk(d, 'desk')
@@ -150,55 +196,85 @@ if (process.argv[1] === import.meta.filename)
     await signIn(d, page)
     const film = await startFilm(d, page, d.file('film'))
     try {
-      await film.caption('omne：收图片的型号都能看视频，同一个读取工具，原生接口只是另一种写法')
+      await film.caption(
+        'omne：Files 读一切媒体，一个工具，任何型号按自己的能力拿到原件、转写或一行说明',
+      )
       await sleep(4000)
 
       await film.caption(
-        '① Claude Opus 5.5（经 OpenRouter）看一段 28 秒的网球视频：它自己决定读哪几秒',
+        '① Claude Opus 5.5（经 OpenRouter）听人发来的视频：只用 Files，读到声音的转写',
       )
-      const beforeWatch = sessionIds(d)
+      const beforeHear = sessionIds(d)
       await page.getByRole('button', { name: '新建会话' }).click()
       await pick(page, new RegExp(`^${CLAUDE.replaceAll('.', '\\.')}`, 'u'))
-      const watched = await ask(page, film, clip, WATCH)
-      check('Claude 看懂了视频', TENNIS.test(watched), watched)
-      await openCalls(page, 'Video')
-      const claudeReads = logged(d, beforeWatch, 'Video', 'watch')
+      const heard = await ask(page, film, clip, HEAR)
+      await openCalls(page)
+      const hearing = historyOf(d, beforeHear, 'hear')
       check(
-        'Claude 经 Video 工具读了视频',
-        claudeReads >= 1,
-        `会话日志里 ${String(claudeReads)} 次`,
+        'Claude 只用 Files 读视频',
+        callsOf(hearing, 'Video').length === 0 && opens(hearing).some(withInterval),
+        `Files open ${String(opens(hearing).length)} 次`,
       )
-      await film.caption('① Claude 的回答：它看到的帧；声音它听不到，读到的是一行说明')
+      check(
+        '读出的声音带着转写进了会话',
+        /"transcript":"[^"]+"/u.test(hearing) || SAID.test(hearing),
+      )
+      check('Claude 说出了解说的内容', SAID.test(heard), heard)
       await readThrough(page)
 
-      await film.caption('② 同一个会话换到 GPT-6.3 Astra（OpenAI 直连）：同一次读取写成原生项')
+      await film.caption(
+        '② 同一个会话换到 GPT-6.3 Astra（OpenAI 直连）：它的原生读取落到 Files open',
+      )
       await pick(page, `${DIRECT}（经 openai）`)
+      const opensBefore = opens(hearing).length
       const followed = await ask(page, film, null, FOLLOW)
-      check('换型号后接着看懂了视频', /网球|球|秒/u.test(followed), followed)
-      await openCalls(page, 'Video')
-      const directReads = logged(d, beforeWatch, 'Video', 'watch') - claudeReads
+      await openCalls(page)
+      const after = historyOf(d, beforeHear, 'hear')
       check(
-        '6.3 也经 Video 工具读了视频',
-        directReads >= 1,
-        `会话日志里这一轮 ${String(directReads)} 次`,
+        '6.3 的读取记成 Files open',
+        opens(after).length > opensBefore,
+        `这一轮 ${String(opens(after).length - opensBefore)} 次`,
       )
+      check('换型号后接着看懂了视频', TENNIS.test(followed) || /秒/u.test(followed), followed)
       await readThrough(page)
 
-      await film.caption('③ agent 打开工作区里自己剪的片子，再读它')
+      await film.caption('③ agent 打开工作区里的片子，再按引用读：不再有单独一步读元数据')
       const beforeOwn = sessionIds(d)
       await page.getByRole('button', { name: '新建会话' }).click()
       await pick(page, new RegExp(`^${CLAUDE.replaceAll('.', '\\.')}`, 'u'))
       const own = await ask(page, film, null, OWN)
-      await openCalls(page, 'Video')
-      const opened = logged(d, beforeOwn, 'Files open', 'own')
+      await openCalls(page)
+      const owning = historyOf(d, beforeOwn, 'own')
+      const ownOpens = opens(owning)
       check(
-        'agent 用 Files 打开了工作区的视频',
-        opened >= 1,
-        `会话日志里 Files open ${String(opened)} 次`,
+        '先按路径打开，再按引用读一段',
+        ownOpens.some(args => !byRef(args)) &&
+          ownOpens.some(args => byRef(args) && withInterval(args)),
+        `Files open ${String(ownOpens.length)} 次`,
       )
-      const ownReads = logged(d, beforeOwn, 'Video', 'own')
-      check('agent 读了它打开的视频', ownReads >= 1, `会话日志里 ${String(ownReads)} 次`)
+      check('没有单独读元数据的一步', !ownOpens.some(args => byRef(args) && !withInterval(args)))
       check('agent 说出了片子里的事', TENNIS.test(own), own)
+      await readThrough(page)
+
+      await film.caption(
+        `④ 只收文字的型号（${textOnly?.route ?? '?'}）：录音读到转写，图片看到一行说明`,
+      )
+      const beforeText = sessionIds(d)
+      await page.getByRole('button', { name: '新建会话' }).click()
+      await pick(
+        page,
+        new RegExp(`^${(textOnly?.name ?? textOnly?.route ?? '').replaceAll('.', '\\.')}`, 'u'),
+      )
+      const told = await ask(page, film, null, TEXT_ONLY)
+      await openCalls(page)
+      const texting = historyOf(d, beforeText, 'text-only')
+      check('录音进会话时带着转写', /"transcript":"[^"]+"/u.test(texting) || SAID.test(texting))
+      check('型号说出了录音的内容', SAID.test(told), told)
+      check(
+        '图片的地方是一行说明，命令照常可用',
+        opens(texting).length >= 2 && !/unavailable|不可用/u.test(told),
+        told,
+      )
       await readThrough(page)
       await page.screenshot({ path: d.file('shots/last.png') })
       await film.caption('完')
@@ -211,7 +287,7 @@ if (process.argv[1] === import.meta.filename)
       [
         join(import.meta.dirname, 'film-cut.mjs'),
         d.file('film'),
-        d.file('demo-media-perception.mp4'),
+        d.file('demo-media-files-read.mp4'),
       ],
       { encoding: 'utf8' },
     )
