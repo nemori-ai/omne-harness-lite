@@ -79,7 +79,8 @@ const ONLY_VIDEO = 'an interval is read only from a video'
 function kindOfPath(path: string): Typed | undefined {
   const name = path.slice(path.lastIndexOf('/') + 1)
   const dot = name.lastIndexOf('.')
-  const extension = dot <= 0 ? '' : name.slice(dot + 1).toLowerCase()
+  if (dot <= 0) return undefined
+  const extension = name.slice(dot + 1).toLowerCase()
   if (PICTURES.has(extension)) return { kind: 'picture' }
   const mediaType = TYPED[extension]
   if (mediaType === undefined) return undefined
@@ -232,9 +233,16 @@ export async function openPath(
 ): Promise<Opened> {
   const typed = kindOfPath(o.path)
   if (typed === undefined) return said(`rejected reason=not-media ${o.header} ${TAKES}`)
-  if (typed.kind === 'video') return openVideo(o, typed.mediaType, fragment)
-  if (fragment !== null) return said(`rejected reason=invalid ${o.header} ${ONLY_VIDEO}`)
-  return typed.kind === 'picture' ? openPicture(o) : openRecording(o, typed.mediaType)
+  if (typed.kind !== 'video' && fragment !== null)
+    return said(`rejected reason=invalid ${o.header} ${ONLY_VIDEO}`)
+  switch (typed.kind) {
+    case 'video':
+      return openVideo(o, typed.mediaType, fragment)
+    case 'picture':
+      return openPicture(o)
+    case 'recording':
+      return openRecording(o, typed.mediaType)
+  }
 }
 
 /** Another tenant's medium, one that is not there and one being deleted all answer the same. */

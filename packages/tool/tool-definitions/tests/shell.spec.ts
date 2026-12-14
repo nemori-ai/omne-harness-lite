@@ -126,7 +126,13 @@ it('refuses arguments before the script that are not a list of words', () => {
   const { entries } = config as { entries: readonly { key: string; value: unknown }[] }
   for (const prefix of [
     { kind: 'string', value: '-c' },
-    { kind: 'array', items: [{ kind: 'number', lexeme: '1' }] },
+    {
+      kind: 'array',
+      items: [
+        { kind: 'string', value: '-c' },
+        { kind: 'number', lexeme: '1' },
+      ],
+    },
   ])
     expect(
       createShellAuthor({

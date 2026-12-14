@@ -310,6 +310,7 @@ describe('the arguments open parses, as structure only', () => {
     ['a start that is words', { start_seconds: '1', end_seconds: 3 }],
     ['modalities that are no list', { modalities: 'frames' }],
     ['a known modality beside a number', { modalities: ['frames', 1] }],
+    ['a known modality beside one nobody knows', { modalities: ['frames', 'smell'] }],
     ['a size that is no object', { frames: { fps: 1, size: 2 } }],
     [
       'an unknown frame option shaped like a crop',
