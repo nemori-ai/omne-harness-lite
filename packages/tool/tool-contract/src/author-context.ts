@@ -49,7 +49,6 @@ export interface ToolMediaSink {
     input: Readonly<{ ref: ContentReference }>,
   ): Promise<Outcome<ToolMediaOriginal, ToolPrimitiveFailure>>
 }
-/** One interval of a video as an author asks for it; what it leaves out the reader fills in. */
 export type ToolMediaFragment = Readonly<{
   startSeconds: number
   endSeconds: number

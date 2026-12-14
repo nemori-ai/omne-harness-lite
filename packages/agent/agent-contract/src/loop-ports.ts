@@ -116,7 +116,6 @@ export interface LoopMedia<P> {
   ): Reply<LoopMediaAnswer>
 }
 
-/** The other end that writes, on the media of a tool result, the representations the model of the step needs, before the result is committed. */
 export interface ResultRepresentations<P> {
   prepare(
     input: Access<P> &

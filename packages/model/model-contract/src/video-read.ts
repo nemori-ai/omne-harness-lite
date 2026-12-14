@@ -273,12 +273,10 @@ export function readVideoReadBlocks(blocks: readonly ContentBlock[]): VideoReadR
   }
 }
 
-/** Which tool, and which of its commands, reads a medium for the model: the assembly names it for each family. */
 export type MediaReaderBinding = Readonly<{ tool: string; command: string }>
 
 export type VideoModality = 'frames' | 'audio'
 
-/** One interval of a video as it is read: the modalities are listed once each, frames first; frame options are set exactly when frames are asked for. */
 export type VideoFragment = Readonly<{
   startSeconds: number
   endSeconds: number
@@ -286,7 +284,6 @@ export type VideoFragment = Readonly<{
   frames: VideoFrameOptions | null
 }>
 
-/** An interval as a caller writes it: the modalities and the frame options may be left out. */
 export type VideoFragmentRequest = Readonly<{
   startSeconds: number
   endSeconds: number
@@ -301,7 +298,6 @@ export type VideoFragmentRequest = Readonly<{
     | undefined
 }>
 
-/** What the reader is asked: the description of a video, or one interval of it. */
 export type VideoReading =
   | Readonly<{ kind: 'describe'; ref: ContentReference }>
   | Readonly<{ kind: 'read'; ref: ContentReference; fragment: VideoFragment }>
@@ -315,7 +311,6 @@ const FRAME_KEYS = new Set(['fps', 'size', 'crop'])
 const SIZE_KEYS = new Set(['width', 'height'])
 const CROP_KEYS = new Set(['x', 'y', 'width', 'height'])
 
-/** The frame options of an interval that names none: about sixteen frames, at most two a second. */
 export function defaultFrames(startSeconds: number, endSeconds: number): VideoFrameOptions {
   return {
     fps: Math.min(MOST_DEFAULT_FPS, DEFAULT_FRAMES_PER_READ / (endSeconds - startSeconds)),
@@ -336,7 +331,6 @@ const rated = (fps: number) => Number.isFinite(fps) && fps > 0 && fps <= MOST_FP
 const sized = (size: Size) => whole(size.width, 1) && whole(size.height, 1)
 const cropped = (crop: Crop) => whole(crop.x, 0) && whole(crop.y, 0) && sized(crop)
 
-/** The modalities listed once each, frames first; all of them when none are asked; null when the list is not one the reader takes. */
 function modalitiesOf(asked: readonly string[] | undefined): readonly VideoModality[] | null {
   if (asked === undefined) return MODALITIES
   const known = asked.filter(isModality)
@@ -353,7 +347,6 @@ function framesOf(given: GivenFrames): VideoFrameOptions | null {
   return fits ? { fps: given.fps, size, crop } : null
 }
 
-/** The interval a request names, with what it left out filled in, or null when the reader would refuse it: frame options that are given are judged even when frames are not asked for. */
 export function videoFragmentOf(request: VideoFragmentRequest): VideoFragment | null {
   const { startSeconds, endSeconds } = request
   const modalities = modalitiesOf(request.modalities)
@@ -387,7 +380,6 @@ function framesJson(frames: VideoFrameOptions): Json {
   })
 }
 
-/** The arguments of a reading as the reader's command takes them. */
 export function videoReadingArguments(
   binding: MediaReaderBinding,
   reading: VideoReading,
@@ -403,7 +395,6 @@ export function videoReadingArguments(
   return obj({ command: str(binding.command), params: obj(params) })
 }
 
-/** What a member of another shape reads as: each number it should give is NaN, so videoFragmentOf, the one judge, refuses it. */
 const NOTHING: Members = new Map()
 const NO_MODALITY = ''
 
@@ -454,7 +445,6 @@ function readerParams(binding: MediaReaderBinding, value: JsonValue): Members {
     : NOTHING
 }
 
-/** The reading written in the arguments of a call of the reader's command, or null when the reader would not take them as one. */
 export function videoReadingOf(binding: MediaReaderBinding, value: JsonValue): VideoReading | null {
   const params = readerParams(binding, value)
   const ref = referenceOf(params.get('ref'))
