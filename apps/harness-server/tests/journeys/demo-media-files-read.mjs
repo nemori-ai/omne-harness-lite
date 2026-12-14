@@ -77,24 +77,37 @@ async function readThrough(page) {
   await sleep(4000)
 }
 
-/** The history of the session made since `before`, kept as `<name>.history.txt`. */
+/** The history of the session made since `before`: as the CLI shows it, and the arguments of each Files call. */
 function historyOf(d, before, name) {
   const id = [...sessionIds(d)].find(each => !before.has(each))
   if (id === undefined) throw new Error(`no session was made for ${name}`)
-  const read = d.omne(['read-history', '--session', id, '--tenant', tenantOf(d)])
-  if (read.status !== 0) throw new Error(`read-history of ${name}: ${read.stderr.slice(0, 300)}`)
-  writeFileSync(d.file(`${name}.history.txt`), read.stdout)
-  return read.stdout
+  const read = flags => d.omne(['read-history', '--session', id, '--tenant', tenantOf(d), ...flags])
+  const shown = read([])
+  if (shown.status !== 0) throw new Error(`read-history of ${name}: ${shown.stderr.slice(0, 300)}`)
+  writeFileSync(d.file(`${name}.history.txt`), shown.stdout)
+  const raw = read(['--json'])
+  writeFileSync(d.file(`${name}.history.json`), raw.stdout)
+  return { text: shown.stdout, files: filesCalls(raw.stdout) }
 }
 
-/** Each logged call of a tool with its arguments as written in the history. */
-const callsOf = (history, tool) =>
-  [...history.matchAll(/\[tool call (\S+) \S+\] ([^\n]*)/gu)]
-    .filter(([, name]) => name === tool)
-    .map(([, , args]) => args)
-const opens = history => callsOf(history, 'Files').filter(args => args.includes('"value":"open"'))
-const byRef = args => args.includes('{"key":"ref"')
-const withInterval = args => args.includes('"key":"start_seconds"')
+/** Every Files call of a history read with --json, as the whole text of its arguments. */
+function filesCalls(json) {
+  const calls = []
+  const walk = value => {
+    if (Array.isArray(value)) return value.forEach(walk)
+    if (value === null || typeof value !== 'object') return
+    if (value.kind === 'tool_call' && value.name === 'Files') calls.push(JSON.stringify(value))
+    else Object.values(value).forEach(walk)
+  }
+  walk(JSON.parse(json || 'null'))
+  return calls
+}
+const opens = calls => calls.filter(call => /"open"/u.test(call))
+const byRef = call => /"ref"/u.test(call)
+const withInterval = call => /start_seconds/u.test(call)
+/** A medium of `kind` in the history the model read as `choice`, its words shown when it has any. */
+const readAs = (history, kind, choice) =>
+  new RegExp(`\\[${kind} [^\\]]*\\][^\\n]*· model read: ${choice}`, 'u').test(history)
 
 /** Opens each Files call on the page, so what the model asked for shows on film. */
 async function openCalls(page) {
@@ -212,12 +225,12 @@ if (process.argv[1] === import.meta.filename)
       const hearing = historyOf(d, beforeHear, 'hear')
       check(
         'Claude 只用 Files 读视频',
-        callsOf(hearing, 'Video').length === 0 && opens(hearing).some(withInterval),
-        `Files open ${String(opens(hearing).length)} 次`,
+        !/\[tool call Video /u.test(hearing.text) && opens(hearing.files).some(withInterval),
+        `Files open ${String(opens(hearing.files).length)} 次`,
       )
       check(
-        '读出的声音带着转写进了会话',
-        /"transcript":"[^"]+"/u.test(hearing) || SAID.test(hearing),
+        '读出的声音带着转写进了会话，Claude 读的是转写',
+        readAs(hearing.text, 'voice', 'transcript'),
       )
       check('Claude 说出了解说的内容', SAID.test(heard), heard)
       await readThrough(page)
@@ -226,14 +239,14 @@ if (process.argv[1] === import.meta.filename)
         '② 同一个会话换到 GPT-6.3 Astra（OpenAI 直连）：它的原生读取落到 Files open',
       )
       await pick(page, `${DIRECT}（经 openai）`)
-      const opensBefore = opens(hearing).length
+      const opensBefore = opens(hearing.files).length
       const followed = await ask(page, film, null, FOLLOW)
       await openCalls(page)
       const after = historyOf(d, beforeHear, 'hear')
       check(
         '6.3 的读取记成 Files open',
-        opens(after).length > opensBefore,
-        `这一轮 ${String(opens(after).length - opensBefore)} 次`,
+        opens(after.files).length > opensBefore,
+        `这一轮 ${String(opens(after.files).length - opensBefore)} 次`,
       )
       check('换型号后接着看懂了视频', TENNIS.test(followed) || /秒/u.test(followed), followed)
       await readThrough(page)
@@ -245,7 +258,7 @@ if (process.argv[1] === import.meta.filename)
       const own = await ask(page, film, null, OWN)
       await openCalls(page)
       const owning = historyOf(d, beforeOwn, 'own')
-      const ownOpens = opens(owning)
+      const ownOpens = opens(owning.files)
       check(
         '先按路径打开，再按引用读一段',
         ownOpens.some(args => !byRef(args)) &&
@@ -263,16 +276,16 @@ if (process.argv[1] === import.meta.filename)
       await page.getByRole('button', { name: '新建会话' }).click()
       await pick(
         page,
-        new RegExp(`^${(textOnly?.name ?? textOnly?.route ?? '').replaceAll('.', '\\.')}`, 'u'),
+        new RegExp(`^${(textOnly?.route.split('/').at(-1) ?? '').replaceAll('.', '\\.')}`, 'u'),
       )
       const told = await ask(page, film, null, TEXT_ONLY)
       await openCalls(page)
       const texting = historyOf(d, beforeText, 'text-only')
-      check('录音进会话时带着转写', /"transcript":"[^"]+"/u.test(texting) || SAID.test(texting))
+      check('录音进会话时带着转写，型号读的是转写', readAs(texting.text, 'voice', 'transcript'))
       check('型号说出了录音的内容', SAID.test(told), told)
       check(
         '图片的地方是一行说明，命令照常可用',
-        opens(texting).length >= 2 && !/unavailable|不可用/u.test(told),
+        opens(texting.files).length >= 2 && readAs(texting.text, 'image', 'media-note'),
         told,
       )
       await readThrough(page)
