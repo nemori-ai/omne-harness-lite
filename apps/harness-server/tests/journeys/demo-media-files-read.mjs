@@ -292,8 +292,8 @@ async function ownCut(d, page, film, check) {
   const owning = historyOf(d, beforeOwn, 'own')
   const ownOpens = opens(owning.files)
   check(
-    '先按路径打开，再按引用读一段',
-    ownOpens.some(args => !byRef(args)) && ownOpens.some(args => byRef(args) && withInterval(args)),
+    '先按路径打开，再读一段（按引用还是按路径由型号选）',
+    ownOpens.some(args => !byRef(args) && !withInterval(args)) && ownOpens.some(withInterval),
     `Files open ${String(ownOpens.length)} 次`,
   )
   check('没有单独读元数据的一步', !ownOpens.some(args => byRef(args) && !withInterval(args)))
