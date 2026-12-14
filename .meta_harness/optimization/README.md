@@ -4,7 +4,7 @@
 
 ## 调什么，不调什么
 
-模型的权重和两个官方环（`default`、`live`）的拓扑不动。在这副骨架里长期调六样，本区把它们合称**可调件**：
+模型的权重和两个官方环（`default`、`live`）的拓扑不动。在这副骨架里长期调七样，本区把它们合称**可调件**：
 
 | 可调件 | 归谁 |
 | --- | --- |
@@ -14,8 +14,9 @@
 | goal 策略 | goal 组的[目标判定](../design/ubiquitous_language/terms/agent-runtime-loop.md#ul-goal-judgment--目标判定--goal-judgment)与[目标查验](../design/ubiquitous_language/terms/agent-runtime-loop.md#ul-goal-examination--目标查验--goal-examination)，`Goal` 工具的用法说明，目标下干活用的 Skill |
 | compaction 策略 | Context 组定什么时候压，压缩服务的提供者定怎样压 |
 | live 挂断策略 | agent 组的 `live` 环，model 组传输的分段与静默 |
+| live 委托策略 | agent 组的 `live` 环与开场交代，loop-extension 的 `live.before_open`，model 组传输往通话里写入的时序 |
 
-前三样是[官方件](../design/ubiquitous_language/terms/circulation-and-entitlement.md#ul-official-asset--官方件--official-asset)，即出厂层的资产；后三样是成员代码里的策略。
+前三样是[官方件](../design/ubiquitous_language/terms/circulation-and-entitlement.md#ul-official-asset--官方件--official-asset)，即出厂层的资产；后四样是成员代码里的策略。
 
 「可调件」「课题」「被解决性」这些词说的是我们怎样调这个系统，不是系统里的概念，所以只在本区用，不进统一语言。
 
@@ -24,6 +25,7 @@
 | 课题 | 可调件 | 状态 |
 | --- | --- | --- |
 | [live 挂断](live-hangup/README.md) | live 挂断策略 | 开着，已完成首轮三轮爬山：十语种测评集、五模型难度定级、评分器 v2、台账、新方法论文与技术报告齐备，双序收尾自动机已通过新鲜集终验进产品 |
+| [live 委托](live-delegation/README.md) | live 委托策略 | 立起来了，没有开始调优：问题定义、标注细则、来源与第一次筛选实验的台账已建；数据集与量具还没有 |
 | [compaction](compaction/README.md) | compaction 策略 | 开着，还不能爬：入口、问题定义、来源、技术报告的上层、台账与旧一程的提炼已建；数据与评测脚本还没有，第一轮没开工 |
 | [goal](goal/README.md) | goal 策略：起草说明、驱动 Skill、续轮提醒、判定配置、查验配置、策略参数 | 开着，已完成五项系统根治与首轮四轮爬山：七语种 63 个多场景任务世界、98 份母本与 42 份成品、四模块与联合量具、新研究论文与技术报告齐备，第 4 轮多场景 + `dspy.GEPA` 方案 `v4` 已通过留出集与新 OOD 新鲜集终验进产品 |
 | [official-tools-use](official-tools-use/README.md) | 工具：名字与用途、菜单与签名、help、出错回执、结果形状、命令与字段的形状、调用编码、常驻与发现、组合与融合 | 立起来了，没有开始调优：问题定义、来源、技术报告的上层与台账已建；量具与数据都还没有 |
