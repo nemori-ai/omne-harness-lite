@@ -19,7 +19,7 @@
 | `dispatches` | 已经准备了几次真实发出 |
 | `retry` | 调用的重试记录：没有、已取位置、决定停止、决定再发、决定略去推理状态再发 |
 | `due` | 决定再发的那个时刻到了没有 |
-| `carried` | 这次发出带没带推理状态 |
+| `carried` | 这次发出带没带上游不认的那块推理状态 |
 | `rejected` | 上游有没有说它因推理状态拒绝了这次发出 |
 | `resends` | 略去推理状态再发了几次 |
 | `crashes` | 进程崩溃了几次 |
@@ -51,8 +51,8 @@
 | `DeliveredOnlySettled` | 安全 | 结果只在收场之后交付 |
 | `NothingAfterSettle` | 安全 | 已收场的调用有终局 |
 | `CompletedWasSent` | 安全 | 没有发出的调用不以完成收场 |
-| `DispatchesBounded` | 安全 | 真实发出的次数不超过请求允许的次数加略去再发的名额 |
-| `ResendCarriesNone` | 安全 | 略去再发之后，同一调用的发出都不带推理状态 |
+| `DispatchesBounded` | 安全 | 真实发出的次数不超过请求允许的次数加被拒后再发的名额 |
+| `ResendCarriesNoUnaccepted` | 安全 | 被拒后再发起，同一调用的发出都不带上游不认的那块推理状态 |
 | `RetryOnlyFromPolicyPoint` | 安全 | 重试记录只在到了策略点之后存在 |
 | `NoDispatchAfterLost` | 安全 | 一次发出的传输丢了之后，同一调用不再发出 |
 
@@ -69,7 +69,7 @@
 | `policy-fail-stuck` | 规则 5：策略答不了时只结束这次 drive | 活性反例 |
 | `control-blocks-settle` | 规则 7：已取位置或决定再发的重试记录在请求停止之后拒绝收场 | 活性反例 |
 | `resend-no-wake` | 规则 8：略去再发的决定保存之后没有人再运行 driver | 活性反例 |
-| `resend-keeps-state` | 规则 9：略去再发的那次发出仍带着推理状态 | `ResendCarriesNone` 的安全反例 |
+| `resend-keeps-state` | 规则 9：被拒后再发的那次发出仍带着上游不认的推理状态 | `ResendCarriesNoUnaccepted` 的安全反例 |
 | `resend-reachable` | 无；多检一条 `NeverResends` | `NeverResends` 的安全反例。它证明略去再发的分支可达，正向配置的通过不是空转 |
 | `scan-skips-unsettled` | 规则 11：启动扫描不叫醒没收场的调用 | 活性反例 |
 | `resend-after-lost` | 规则 12：传输丢了的那次发出当作首内容之前的失败，进策略点 | `NoDispatchAfterLost` 的安全反例 |
@@ -90,7 +90,7 @@
 | 因推理状态被拒（`rejected`）与没带时改判（规则 9 前半） | `pi-ai-transport` 的 `src/fact-stream.ts`：引擎把拒绝分类成 `replay-rejected`；编码结果的 `replayCarried` 为假时改判为 `input-rejected` | `pi-ai-transport` 的 `tests/messages-decode.spec.ts` |
 | 略去再发的决定（`Decide` 的略去分支）与名额用完 | `src/retry-policy.ts` 的 `resendOrStop`；`src/commands/judge.ts` 的 `retryChoiceFailure` 只在定位的那次发出以 `replay-rejected` 失败、供应商相同、此前没有略去过时收这个决定，普通名额只数不是再发的发出 | `tests/retry-policy.spec.ts`、`tests/runtime-retry.spec.ts` |
 | 立即再发（`Resend`） | `src/after-dispatch.ts` 对这个决定不等时刻；准备派发时把派发记录标为 `resend` | `tests/runtime-retry.spec.ts`；`model-host-local` 的 `tests/replay-resend.spec.ts` 在组装好的本地路径上跑通 |
-| 再发之后不带推理状态（`ResendCarriesNone`） | 派发记录的 `withoutReplay`；发送边界 `src/send/attempt.ts` 按它把带回放标记的回复全部交给传输略去 | `tests/runtime-retry.spec.ts` 核每次发出给传输的略去名单 |
+| 再发之后不带推理状态（`ResendCarriesNoUnaccepted`） | 派发记录的 `withoutReplay`；发送边界 `src/send/attempt.ts` 按它把带回放标记的回复全部交给传输略去 | `tests/runtime-retry.spec.ts` 核每次发出给传输的略去名单 |
 | 崩溃与启动扫描（`Crash`、`Scan`） | `model-host-local` 的 `src/plugins/runtime.ts`：启动时按租户扫描，没收场的经宿主的 `schedule` 叫醒驱动，已收场的重新交回；发行应用 `src/rows/model-host/index.ts` 的 `startScan` 给扫描来源，`src/rows/model-records/index.ts` 让本运行凭状态锁接手上一个进程的调用（`createModelInitialRun` 的 `adopt`） | `model-host-local` 的 `tests/runtime-push.spec.ts`（重启后驱动没收场的、只受理就死掉的）；`tests/initial-execution.spec.ts` 的接手；发行应用的 `tests/rows/model-host/restart.spec.ts` |
 | 失联收场（`RuntimeLost`） | `src/driver.ts` 的 `resumeStage`：本进程第一次驱动、最后一次发出物化过而没结束的，以 `runtime-lost` 收场，不再发；`src/commands/judge.ts` 的 `runtimeLost` 与 `src/commands/state.ts` 的 `loseLatest`：这一次收场同时给这次发出记终止、开着的窗口按未证明闭合 | `tests/runtime-restart.spec.ts`；发行应用的 `tests/rows/model-host/restart.spec.ts` |
 
