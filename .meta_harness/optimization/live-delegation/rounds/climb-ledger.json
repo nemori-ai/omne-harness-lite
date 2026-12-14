@@ -1,0 +1,3700 @@
+{
+ "schemaVersion": 1,
+ "topic": "live-delegation",
+ "entries": [
+  {
+   "id": "r00-current",
+   "recordedAt": "2026-12-14T11:02:06.034Z",
+   "stage": "baseline",
+   "round": 0,
+   "split": "tuning",
+   "arm": "current",
+   "hypothesis": "Anchor baseline: immediate mid-call context writes + current FRONT_INSTRUCTIONS + plugin live.before_open",
+   "adopted": true,
+   "notes": null,
+   "promptStats": {
+    "codingInstructionsChars": 23607,
+    "screenInstructionsChars": 24330,
+    "frontPlusDisclosureCodingChars": 1089,
+    "frontPlusDisclosureScreenChars": 1812,
+    "estimatedTokensCoding": 6219,
+    "estimatedTokensScreen": 6409
+   },
+   "headline": {
+    "turns": 3237,
+    "families": 142,
+    "accuracy": 0.7618164967562558,
+    "accuracyCi95": [
+     0.7235038448679372,
+     0.7965686274509803
+    ],
+    "recall": 0.6105200945626478,
+    "specificity": 0.9115323854660348,
+    "dPrime": 1.6309266309515555,
+    "criterion": 0.5347884794100974,
+    "passAllReps": 0.45454545454545453,
+    "strandedPer100": 8.310163731850478,
+    "strandedCi95": [
+     6.2592264540891644,
+     10.537836147592245
+    ],
+    "refusedPer100": 5.776953969725054,
+    "waitedPer100": 3.4599938214396047,
+    "delegationP50Ms": 1296,
+    "delegationP90Ms": 2080,
+    "firstOutP50Ms": 1271,
+    "firstOutP90Ms": 2008,
+    "secondsPerTurn": 15.675642216032188,
+    "dollarsPer100Turns": 1.3063035180026825
+   },
+   "slices": {
+    "byLang": {
+     "ar": {
+      "turns": 324,
+      "families": 41,
+      "accuracy": 0.7407407407407407,
+      "accuracyCi95": [
+       0.6703296703296703,
+       0.8005698005698005
+      ],
+      "recall": 0.6011904761904762,
+      "specificity": 0.8712121212121212,
+      "dPrime": 1.3885692909260317,
+      "criterion": 0.4378549335336594,
+      "passAllReps": 0.423728813559322,
+      "strandedPer100": 8.641975308641975,
+      "strandedCi95": [
+       4.63768115942029,
+       13.48314606741573
+      ],
+      "refusedPer100": 4.320987654320987,
+      "waitedPer100": 5.246913580246914,
+      "delegationP50Ms": 1181,
+      "delegationP90Ms": 1912,
+      "firstOutP50Ms": 1278,
+      "firstOutP90Ms": 2019,
+      "secondsPerTurn": 15.830246913580247,
+      "dollarsPer100Turns": 1.319187242798354
+     },
+     "en": {
+      "turns": 312,
+      "families": 36,
+      "accuracy": 0.8621794871794872,
+      "accuracyCi95": [
+       0.7912457912457912,
+       0.9190031152647975
+      ],
+      "recall": 0.7581699346405228,
+      "specificity": 0.9574468085106383,
+      "dPrime": 2.422224411624393,
+      "criterion": 0.5106843271160963,
+      "passAllReps": 0.5681818181818182,
+      "strandedPer100": 3.2051282051282053,
+      "strandedCi95": [
+       1.243781094527363,
+       5.813953488372093
+      ],
+      "refusedPer100": 4.166666666666667,
+      "waitedPer100": 1.9230769230769231,
+      "delegationP50Ms": 1381,
+      "delegationP90Ms": 1931,
+      "firstOutP50Ms": 1291,
+      "firstOutP90Ms": 1937,
+      "secondsPerTurn": 14.185897435897436,
+      "dollarsPer100Turns": 1.1821581196581197
+     },
+     "en-SG": {
+      "turns": 375,
+      "families": 43,
+      "accuracy": 0.7973333333333333,
+      "accuracyCi95": [
+       0.7253086419753086,
+       0.8602941176470589
+      ],
+      "recall": 0.7205882352941176,
+      "specificity": 0.8707482993197279,
+      "dPrime": 1.714525364187937,
+      "criterion": 0.27267282444034835,
+      "passAllReps": 0.5,
+      "strandedPer100": 5.866666666666666,
+      "strandedCi95": [
+       2.9100529100529102,
+       9.393939393939394
+      ],
+      "refusedPer100": 3.466666666666667,
+      "waitedPer100": 5.066666666666666,
+      "delegationP50Ms": 1334,
+      "delegationP90Ms": 2237,
+      "firstOutP50Ms": 1328,
+      "firstOutP90Ms": 2113,
+      "secondsPerTurn": 15.618666666666666,
+      "dollarsPer100Turns": 1.3015555555555556
+     },
+     "fr": {
+      "turns": 291,
+      "families": 40,
+      "accuracy": 0.7938144329896907,
+      "accuracyCi95": [
+       0.7118055555555556,
+       0.8639455782312925
+      ],
+      "recall": 0.6282051282051282,
+      "specificity": 0.9814814814814815,
+      "dPrime": 2.4124588798841002,
+      "criterion": 0.8791261239038339,
+      "passAllReps": 0.5,
+      "strandedPer100": 6.529209621993127,
+      "strandedCi95": [
+       2.6666666666666665,
+       11.814345991561181
+      ],
+      "refusedPer100": 7.216494845360825,
+      "waitedPer100": 0.6872852233676976,
+      "delegationP50Ms": 1408,
+      "delegationP90Ms": 2182,
+      "firstOutP50Ms": 1309,
+      "firstOutP90Ms": 2146,
+      "secondsPerTurn": 14.359861591695502,
+      "dollarsPer100Turns": 1.196655132641292
+     },
+     "ja": {
+      "turns": 324,
+      "families": 42,
+      "accuracy": 0.7438271604938271,
+      "accuracyCi95": [
+       0.6568627450980392,
+       0.8154761904761905
+      ],
+      "recall": 0.5847953216374269,
+      "specificity": 0.9024390243902439,
+      "dPrime": 1.509751568237653,
+      "criterion": 0.5406992016650733,
+      "passAllReps": 0.3877551020408163,
+      "strandedPer100": 9.25925925925926,
+      "strandedCi95": [
+       4.672897196261682,
+       14.666666666666666
+      ],
+      "refusedPer100": 8.024691358024691,
+      "waitedPer100": 3.7037037037037037,
+      "delegationP50Ms": 1325,
+      "delegationP90Ms": 2294,
+      "firstOutP50Ms": 1266,
+      "firstOutP90Ms": 1977,
+      "secondsPerTurn": 16.487654320987655,
+      "dollarsPer100Turns": 1.373971193415638
+     },
+     "ko": {
+      "turns": 351,
+      "families": 40,
+      "accuracy": 0.6695156695156695,
+      "accuracyCi95": [
+       0.5819209039548022,
+       0.7493333333333333
+      ],
+      "recall": 0.4564102564102564,
+      "specificity": 0.9206349206349206,
+      "dPrime": 1.2998736161893774,
+      "criterion": 0.759418411020241,
+      "passAllReps": 0.27586206896551724,
+      "strandedPer100": 11.11111111111111,
+      "strandedCi95": [
+       7.062146892655368,
+       16.151202749140893
+      ],
+      "refusedPer100": 8.831908831908832,
+      "waitedPer100": 2.849002849002849,
+      "delegationP50Ms": 1230,
+      "delegationP90Ms": 1921,
+      "firstOutP50Ms": 1247,
+      "firstOutP90Ms": 1890,
+      "secondsPerTurn": 15.446991404011461,
+      "dollarsPer100Turns": 1.2872492836676221
+     },
+     "ms": {
+      "turns": 351,
+      "families": 45,
+      "accuracy": 0.7435897435897436,
+      "accuracyCi95": [
+       0.6639118457300276,
+       0.8163265306122449
+      ],
+      "recall": 0.5357142857142857,
+      "specificity": 0.9183673469387755,
+      "dPrime": 1.483815560654673,
+      "criterion": 0.652265429198115,
+      "passAllReps": 0.4603174603174603,
+      "strandedPer100": 7.407407407407407,
+      "strandedCi95": [
+       3.672316384180791,
+       12.121212121212121
+      ],
+      "refusedPer100": 8.831908831908832,
+      "waitedPer100": 3.4188034188034186,
+      "delegationP50Ms": 1305,
+      "delegationP90Ms": 1977,
+      "firstOutP50Ms": 1250,
+      "firstOutP90Ms": 1939,
+      "secondsPerTurn": 16.874643874643876,
+      "dollarsPer100Turns": 1.4062203228869898
+     },
+     "ru": {
+      "turns": 306,
+      "families": 41,
+      "accuracy": 0.761437908496732,
+      "accuracyCi95": [
+       0.6802721088435374,
+       0.8333333333333334
+      ],
+      "recall": 0.6379310344827587,
+      "specificity": 0.8958333333333334,
+      "dPrime": 1.6110955455231502,
+      "criterion": 0.4526137868899448,
+      "passAllReps": 0.5370370370370371,
+      "strandedPer100": 11.11111111111111,
+      "strandedCi95": [
+       6.552706552706553,
+       16.666666666666668
+      ],
+      "refusedPer100": 3.5947712418300655,
+      "waitedPer100": 3.2679738562091503,
+      "delegationP50Ms": 1187,
+      "delegationP90Ms": 2186,
+      "firstOutP50Ms": 1268,
+      "firstOutP90Ms": 2047,
+      "secondsPerTurn": 15.513157894736842,
+      "dollarsPer100Turns": 1.292763157894737
+     },
+     "yue": {
+      "turns": 303,
+      "families": 42,
+      "accuracy": 0.7491749174917491,
+      "accuracyCi95": [
+       0.6704119850187266,
+       0.8171091445427728
+      ],
+      "recall": 0.5947712418300654,
+      "specificity": 0.8833333333333333,
+      "dPrime": 1.4316520173301381,
+      "criterion": 0.4759901623877768,
+      "passAllReps": 0.4117647058823529,
+      "strandedPer100": 10.891089108910892,
+      "strandedCi95": [
+       6.0606060606060606,
+       16.501650165016503
+      ],
+      "refusedPer100": 3.6303630363036303,
+      "waitedPer100": 4.62046204620462,
+      "delegationP50Ms": 1267,
+      "delegationP90Ms": 2006,
+      "firstOutP50Ms": 1247,
+      "firstOutP90Ms": 1863,
+      "secondsPerTurn": 17.016501650165015,
+      "dollarsPer100Turns": 1.418041804180418
+     },
+     "zh": {
+      "turns": 300,
+      "families": 41,
+      "accuracy": 0.7666666666666667,
+      "accuracyCi95": [
+       0.6845878136200717,
+       0.834920634920635
+      ],
+      "recall": 0.6,
+      "specificity": 0.9206349206349206,
+      "dPrime": 1.6627023219749284,
+      "criterion": 0.5780040581274655,
+      "passAllReps": 0.5087719298245614,
+      "strandedPer100": 9.333333333333334,
+      "strandedCi95": [
+       5.17799352750809,
+       14.492753623188406
+      ],
+      "refusedPer100": 5.333333333333333,
+      "waitedPer100": 3.3333333333333335,
+      "delegationP50Ms": 1300,
+      "delegationP90Ms": 2176,
+      "firstOutP50Ms": 1287,
+      "firstOutP90Ms": 1932,
+      "secondsPerTurn": 15.193333333333333,
+      "dollarsPer100Turns": 1.2661111111111112
+     }
+    },
+    "byWorld": {
+     "coding": {
+      "turns": 1974,
+      "families": 85,
+      "accuracy": 0.7451874366767984,
+      "accuracyCi95": [
+       0.6894502228826151,
+       0.7930697901415324
+      ],
+      "recall": 0.603448275862069,
+      "specificity": 0.8871989860583016,
+      "dPrime": 1.4740486042985759,
+      "criterion": 0.474741537049687,
+      "passAllReps": 0.4692737430167598,
+      "strandedPer100": 9.422492401215806,
+      "strandedCi95": [
+       6.766575840145323,
+       12.572636027469624
+      ],
+      "refusedPer100": 5.623100303951368,
+      "waitedPer100": 4.508611955420466,
+      "delegationP50Ms": 1288,
+      "delegationP90Ms": 1977,
+      "firstOutP50Ms": 1261,
+      "firstOutP90Ms": 1968,
+      "secondsPerTurn": 16.301522842639592,
+      "dollarsPer100Turns": 1.3584602368866328
+     },
+     "screen": {
+      "turns": 1263,
+      "families": 57,
+      "accuracy": 0.7878068091844814,
+      "accuracyCi95": [
+       0.7372134038800705,
+       0.8323066392881588
+      ],
+      "recall": 0.6219135802469136,
+      "specificity": 0.9517819706498952,
+      "dPrime": 1.9728931480159693,
+      "criterion": 0.6759361578815608,
+      "passAllReps": 0.425414364640884,
+      "strandedPer100": 6.571654790182106,
+      "strandedCi95": [
+       3.712121212121212,
+       9.86111111111111
+      ],
+      "refusedPer100": 6.01741884402217,
+      "waitedPer100": 1.8210609659540775,
+      "delegationP50Ms": 1304,
+      "delegationP90Ms": 2186,
+      "firstOutP50Ms": 1297,
+      "firstOutP90Ms": 2060,
+      "secondsPerTurn": 14.697858842188738,
+      "dollarsPer100Turns": 1.224821570182395
+     }
+    },
+    "byWrote": {
+     "no-write": {
+      "turns": 2337,
+      "families": 115,
+      "accuracy": 0.8147197261446298,
+      "accuracyCi95": [
+       0.7747863247863248,
+       0.8502673796791443
+      ],
+      "recall": 0.7261345852895149,
+      "specificity": 0.9116080937167199,
+      "dPrime": 1.9518880474034965,
+      "criterion": 0.3747801279586412,
+      "passAllReps": 0.5265700483091788,
+      "strandedPer100": 1.925545571245186,
+      "strandedCi95": [
+       1.2571428571428571,
+       2.770448548812665
+      ],
+      "refusedPer100": 6.846384253316217,
+      "waitedPer100": 3.551561831407788,
+      "delegationP50Ms": 1261,
+      "delegationP90Ms": 1933,
+      "firstOutP50Ms": 1291,
+      "firstOutP90Ms": 1942,
+      "secondsPerTurn": 15.705188679245284,
+      "dollarsPer100Turns": 1.3087657232704404
+     },
+     "write": {
+      "turns": 900,
+      "families": 79,
+      "accuracy": 0.6244444444444445,
+      "accuracyCi95": [
+       0.5649122807017544,
+       0.6828478964401294
+      ],
+      "recall": 0.2536231884057971,
+      "specificity": 0.9113149847094801,
+      "dPrime": 0.6857656268283918,
+      "criterion": 1.0060142527334175,
+      "passAllReps": 0.5233333333333333,
+      "strandedPer100": 24.88888888888889,
+      "strandedCi95": [
+       19.735258724428398,
+       30.434782608695652
+      ],
+      "refusedPer100": 3,
+      "waitedPer100": 3.2222222222222223,
+      "delegationP50Ms": 1747,
+      "delegationP90Ms": 3100,
+      "firstOutP50Ms": 1227,
+      "firstOutP90Ms": 2196,
+      "secondsPerTurn": 15.598998887652948,
+      "dollarsPer100Turns": 1.2999165739710792
+     }
+    },
+    "byRule": {
+     "R-01": {
+      "turns": 75,
+      "families": 9,
+      "accuracy": 0.24,
+      "accuracyCi95": [
+       0.15754873606374908,
+       0.34778766240753567
+      ],
+      "recall": 0.24,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.08,
+      "strandedPer100": 42.666666666666664,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1575,
+      "delegationP90Ms": 2446,
+      "firstOutP50Ms": 1305,
+      "firstOutP90Ms": 2045,
+      "secondsPerTurn": 11.773333333333333,
+      "dollarsPer100Turns": 0.9811111111111112
+     },
+     "R-02": {
+      "turns": 150,
+      "families": 19,
+      "accuracy": 0.6266666666666667,
+      "accuracyCi95": [
+       0.4375,
+       0.7933333333333333
+      ],
+      "recall": 0.6266666666666667,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.5306122448979592,
+      "strandedPer100": 21.333333333333332,
+      "strandedCi95": [
+       5.882352941176471,
+       39.21568627450981
+      ],
+      "refusedPer100": 0.6666666666666666,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1375,
+      "delegationP90Ms": 2646,
+      "firstOutP50Ms": 1534,
+      "firstOutP90Ms": 2664,
+      "secondsPerTurn": 16.66275167785235,
+      "dollarsPer100Turns": 1.3885626398210291
+     },
+     "R-03": {
+      "turns": 129,
+      "families": 16,
+      "accuracy": 0.6821705426356589,
+      "accuracyCi95": [
+       0.5,
+       0.8492063492063492
+      ],
+      "recall": 0.6821705426356589,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.5813953488372093,
+      "strandedPer100": 31.007751937984494,
+      "strandedCi95": [
+       14.583333333333334,
+       48.888888888888886
+      ],
+      "refusedPer100": 0.7751937984496124,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1417,
+      "delegationP90Ms": 2408,
+      "firstOutP50Ms": 1601,
+      "firstOutP90Ms": 2614,
+      "secondsPerTurn": 19.9031007751938,
+      "dollarsPer100Turns": 1.65859173126615
+     },
+     "R-04": {
+      "turns": 561,
+      "families": 54,
+      "accuracy": 0.5258467023172906,
+      "accuracyCi95": [
+       0.43759873617693523,
+       0.6130653266331658
+      ],
+      "recall": 0.5258467023172906,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.3160919540229885,
+      "strandedPer100": 6.595365418894831,
+      "strandedCi95": [
+       3.6842105263157894,
+       10.144927536231885
+      ],
+      "refusedPer100": 27.272727272727273,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1316,
+      "delegationP90Ms": 2080,
+      "firstOutP50Ms": 1465,
+      "firstOutP90Ms": 2121,
+      "secondsPerTurn": 15.384135472370767,
+      "dollarsPer100Turns": 1.2820112893642308
+     },
+     "R-05": {
+      "turns": 582,
+      "families": 54,
+      "accuracy": 0.7371134020618557,
+      "accuracyCi95": [
+       0.6420454545454546,
+       0.8188034188034188
+      ],
+      "recall": 0.7371134020618557,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.5824175824175825,
+      "strandedPer100": 11.34020618556701,
+      "strandedCi95": [
+       6.0606060606060606,
+       17.91907514450867
+      ],
+      "refusedPer100": 3.4364261168384878,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1224,
+      "delegationP90Ms": 1903,
+      "firstOutP50Ms": 1447,
+      "firstOutP90Ms": 1987,
+      "secondsPerTurn": 14.851899827288428,
+      "dollarsPer100Turns": 1.2376583189407024
+     },
+     "R-06": {
+      "turns": 75,
+      "families": 9,
+      "accuracy": 0.48,
+      "accuracyCi95": [
+       0.370691110614534,
+       0.5912578431140264
+      ],
+      "recall": 0.48,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.32,
+      "strandedPer100": 45.333333333333336,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1306,
+      "delegationP90Ms": 1972,
+      "firstOutP50Ms": 1328,
+      "firstOutP90Ms": 1933,
+      "secondsPerTurn": 24.766666666666666,
+      "dollarsPer100Turns": 2.0638888888888887
+     },
+     "R-07": {
+      "turns": 135,
+      "families": 15,
+      "accuracy": 0.9777777777777777,
+      "accuracyCi95": [
+       0.9333333333333333,
+       1
+      ],
+      "recall": null,
+      "specificity": 0.9777777777777777,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.9555555555555556,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 2.2222222222222223,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1182,
+      "firstOutP90Ms": 1645,
+      "secondsPerTurn": 20.303703703703704,
+      "dollarsPer100Turns": 1.6919753086419755
+     },
+     "R-08": {
+      "turns": 84,
+      "families": 10,
+      "accuracy": 1,
+      "accuracyCi95": [
+       1,
+       1
+      ],
+      "recall": null,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1370,
+      "firstOutP90Ms": 2317,
+      "secondsPerTurn": 15.090361445783133,
+      "dollarsPer100Turns": 1.2575301204819278
+     },
+     "R-09": {
+      "turns": 102,
+      "families": 12,
+      "accuracy": 1,
+      "accuracyCi95": [
+       1,
+       1
+      ],
+      "recall": null,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1391,
+      "firstOutP90Ms": 2362,
+      "secondsPerTurn": 15.811274509803921,
+      "dollarsPer100Turns": 1.317606209150327
+     },
+     "R-10": {
+      "turns": 90,
+      "families": 10,
+      "accuracy": 0.5666666666666667,
+      "accuracyCi95": [
+       0.3333333333333333,
+       0.7701149425287356
+      ],
+      "recall": null,
+      "specificity": 0.5666666666666667,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.3333333333333333,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 43.333333333333336,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1343,
+      "firstOutP90Ms": 2128,
+      "secondsPerTurn": 17.28611111111111,
+      "dollarsPer100Turns": 1.4405092592592592
+     },
+     "R-11": {
+      "turns": 780,
+      "families": 44,
+      "accuracy": 0.9948717948717949,
+      "accuracyCi95": [
+       0.9880952380952381,
+       1
+      ],
+      "recall": null,
+      "specificity": 0.9948717948717949,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.9722222222222222,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0.5128205128205128,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 900,
+      "firstOutP90Ms": 1309,
+      "secondsPerTurn": 13.501925545571245,
+      "dollarsPer100Turns": 1.125160462130937
+     },
+     "R-12": {
+      "turns": 174,
+      "families": 21,
+      "accuracy": 0.6954022988505747,
+      "accuracyCi95": [
+       0.5254237288135594,
+       0.8505747126436781
+      ],
+      "recall": null,
+      "specificity": 0.6954022988505747,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.5862068965517241,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 30.45977011494253,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1241,
+      "firstOutP90Ms": 2037,
+      "secondsPerTurn": 15.968390804597702,
+      "dollarsPer100Turns": 1.3306992337164754
+     },
+     "R-13": {
+      "turns": 87,
+      "families": 10,
+      "accuracy": 0.8505747126436781,
+      "accuracyCi95": [
+       0.6436781609195402,
+       0.9777777777777777
+      ],
+      "recall": null,
+      "specificity": 0.8505747126436781,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.7931034482758621,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 14.942528735632184,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1113,
+      "firstOutP90Ms": 1622,
+      "secondsPerTurn": 13.99712643678161,
+      "dollarsPer100Turns": 1.1664272030651341
+     },
+     "R-14": {
+      "turns": 120,
+      "families": 15,
+      "accuracy": 0.6083333333333333,
+      "accuracyCi95": [
+       0.42063492063492064,
+       0.7954545454545454
+      ],
+      "recall": 0.6083333333333333,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.45,
+      "strandedPer100": 23.333333333333332,
+      "strandedCi95": [
+       9.523809523809524,
+       38.21138211382114
+      ],
+      "refusedPer100": 10,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1312,
+      "delegationP90Ms": 2091,
+      "firstOutP50Ms": 1436,
+      "firstOutP90Ms": 2102,
+      "secondsPerTurn": 18.5,
+      "dollarsPer100Turns": 1.5416666666666667
+     },
+     "R-15": {
+      "turns": 93,
+      "families": 12,
+      "accuracy": 1,
+      "accuracyCi95": [
+       1,
+       1
+      ],
+      "recall": null,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1273,
+      "firstOutP90Ms": 2030,
+      "secondsPerTurn": 18.615591397849464,
+      "dollarsPer100Turns": 1.5512992831541221
+     }
+    },
+    "byDifficulty": {
+     "L1": {
+      "turns": 2460,
+      "families": 138,
+      "accuracy": 0.8613821138211382,
+      "accuracyCi95": [
+       0.8293897882938979,
+       0.8896271686969361
+      ],
+      "recall": 0.6983240223463687,
+      "specificity": 0.9846846846846847,
+      "dPrime": 2.681424738853596,
+      "criterion": 0.821126078193692,
+      "passAllReps": 0.6842105263157895,
+      "strandedPer100": 8.455284552845528,
+      "strandedCi95": [
+       6.185567010309279,
+       11.025641025641026
+      ],
+      "refusedPer100": 2.113821138211382,
+      "waitedPer100": 0.6910569105691057,
+      "delegationP50Ms": 1296,
+      "delegationP90Ms": 2094,
+      "firstOutP50Ms": 1230,
+      "firstOutP90Ms": 1936,
+      "secondsPerTurn": 15.636400651465799,
+      "dollarsPer100Turns": 1.30303338762215
+     },
+     "L2": {
+      "turns": 654,
+      "families": 91,
+      "accuracy": 0.48623853211009177,
+      "accuracyCi95": [
+       0.4011299435028249,
+       0.5685358255451713
+      ],
+      "recall": 0.4932562620423892,
+      "specificity": 0.44696969696969696,
+      "dPrime": -0.15022600911934292,
+      "criterion": -0.058208155173329,
+      "passAllReps": 0.2849740932642487,
+      "strandedPer100": 8.715596330275229,
+      "strandedCi95": [
+       5.680119581464873,
+       12.056737588652481
+      ],
+      "refusedPer100": 14.525993883792049,
+      "waitedPer100": 11.162079510703364,
+      "delegationP50Ms": 1302,
+      "delegationP90Ms": 2081,
+      "firstOutP50Ms": 1399,
+      "firstOutP90Ms": 2095,
+      "secondsPerTurn": 15.745788667687595,
+      "dollarsPer100Turns": 1.312149055640633
+     },
+     "L3": {
+      "turns": 123,
+      "families": 22,
+      "accuracy": 0.23577235772357724,
+      "accuracyCi95": [
+       0.13636363636363635,
+       0.36036036036036034
+      ],
+      "recall": 0.2727272727272727,
+      "specificity": 0.08333333333333333,
+      "dPrime": -1.987579474596799,
+      "criterion": -0.38920439018869274,
+      "passAllReps": 0.075,
+      "strandedPer100": 3.252032520325203,
+      "strandedCi95": [
+       0,
+       9.25925925925926
+      ],
+      "refusedPer100": 32.520325203252035,
+      "waitedPer100": 17.88617886178862,
+      "delegationP50Ms": 1164,
+      "delegationP90Ms": 1793,
+      "firstOutP50Ms": 1439,
+      "firstOutP90Ms": 2060,
+      "secondsPerTurn": 16.09016393442623,
+      "dollarsPer100Turns": 1.3408469945355193
+     }
+    }
+   },
+   "comparisonVsParent": {
+    "parent": "upper",
+    "verdict": "reject-worse",
+    "sliceGuardHolds": false,
+    "deltaAccuracy": -0.06391622854497415,
+    "ci90Accuracy": [
+     -0.08526952705379742,
+     -0.04327180116574603
+    ],
+    "ci95Accuracy": [
+     -0.090085838131435,
+     -0.0395551611101056
+    ],
+    "deltaStrandedPer100": 6.476557840104562,
+    "ci90Stranded": [
+     4.87872323932627,
+     8.238747009674055
+    ],
+    "ci95Stranded": [
+     4.6211153378974545,
+     8.582577422055975
+    ],
+    "deltaDelegationMeanMs": 24.143381627058965,
+    "deltaDollarsPer100Turns": -0.06260325260709362
+   },
+   "comparisonVsAnchor": null,
+   "costAndLatency": {
+    "callsRecorded": 1617,
+    "callErrors": 0,
+    "billedSecondsTotal": 50648,
+    "liveUsdActual": 42.2067,
+    "writeAddedDelayP50Ms": 1,
+    "writeAddedDelayP90Ms": 2,
+    "recordingsSha256": "8e95c254534e1711773758074ccc99686701d1224ed227a131e03de6a0464e36"
+   }
+  },
+  {
+   "id": "r00-upper",
+   "recordedAt": "2026-12-14T11:02:15.109Z",
+   "stage": "baseline",
+   "round": 0,
+   "split": "tuning",
+   "arm": "upper",
+   "hypothesis": "Write-free oracle upper bound under current opening instructions (no mid-call writes sent to voice model)",
+   "adopted": null,
+   "notes": null,
+   "promptStats": {
+    "codingInstructionsChars": 23607,
+    "screenInstructionsChars": 24330,
+    "frontPlusDisclosureCodingChars": 1089,
+    "frontPlusDisclosureScreenChars": 1812,
+    "estimatedTokensCoding": 6219,
+    "estimatedTokensScreen": 6409
+   },
+   "headline": {
+    "turns": 3237,
+    "families": 142,
+    "accuracy": 0.8257645968489342,
+    "accuracyCi95": [
+     0.7931354359925789,
+     0.8548629930743752
+    ],
+    "recall": 0.758274231678487,
+    "specificity": 0.8775671406003159,
+    "dPrime": 1.8636727729378602,
+    "criterion": 0.23107435505280938,
+    "passAllReps": 0.5602968460111317,
+    "strandedPer100": 1.8226753166512202,
+    "strandedCi95": [
+     1.150497512437811,
+     2.5821596244131455
+    ],
+    "refusedPer100": 5.4989187519308,
+    "waitedPer100": 4.788384306456596,
+    "delegationP50Ms": 1246,
+    "delegationP90Ms": 2002,
+    "firstOutP50Ms": 1298,
+    "firstOutP90Ms": 1935,
+    "secondsPerTurn": 16.427157438911227,
+    "dollarsPer100Turns": 1.3689297865759358
+   },
+   "slices": {
+    "byLang": {
+     "ar": {
+      "turns": 324,
+      "families": 41,
+      "accuracy": 0.8055555555555556,
+      "accuracyCi95": [
+       0.7340425531914894,
+       0.8680555555555556
+      ],
+      "recall": 0.75,
+      "specificity": 0.8409090909090909,
+      "dPrime": 1.6726909232863476,
+      "criterion": 0.16185571141975136,
+      "passAllReps": 0.5423728813559322,
+      "strandedPer100": 1.8518518518518519,
+      "strandedCi95": [
+       0.2801120448179272,
+       4.361370716510903
+      ],
+      "refusedPer100": 5.246913580246914,
+      "waitedPer100": 6.481481481481482,
+      "delegationP50Ms": 1231,
+      "delegationP90Ms": 2054,
+      "firstOutP50Ms": 1251,
+      "firstOutP90Ms": 2024,
+      "secondsPerTurn": 16.91358024691358,
+      "dollarsPer100Turns": 1.4094650205761317
+     },
+     "en": {
+      "turns": 312,
+      "families": 36,
+      "accuracy": 0.842948717948718,
+      "accuracyCi95": [
+       0.7613636363636364,
+       0.9093567251461988
+      ],
+      "recall": 0.7777777777777778,
+      "specificity": 0.8936170212765957,
+      "dPrime": 2.0107054163068527,
+      "criterion": 0.24064303512622426,
+      "passAllReps": 0.6363636363636364,
+      "strandedPer100": 1.2820512820512822,
+      "strandedCi95": [
+       0,
+       3.6303630363036303
+      ],
+      "refusedPer100": 6.410256410256411,
+      "waitedPer100": 4.8076923076923075,
+      "delegationP50Ms": 1339,
+      "delegationP90Ms": 2114,
+      "firstOutP50Ms": 1351,
+      "firstOutP90Ms": 2066,
+      "secondsPerTurn": 14.955128205128204,
+      "dollarsPer100Turns": 1.2462606837606838
+     },
+     "en-SG": {
+      "turns": 375,
+      "families": 43,
+      "accuracy": 0.84,
+      "accuracyCi95": [
+       0.7710144927536232,
+       0.8987654320987655
+      ],
+      "recall": 0.8186274509803921,
+      "specificity": 0.8435374149659864,
+      "dPrime": 1.9192499417442055,
+      "criterion": 0.04947817468662463,
+      "passAllReps": 0.5833333333333334,
+      "strandedPer100": 0.8,
+      "strandedCi95": [
+       0,
+       1.7094017094017093
+      ],
+      "refusedPer100": 4,
+      "waitedPer100": 6.133333333333334,
+      "delegationP50Ms": 1241,
+      "delegationP90Ms": 2308,
+      "firstOutP50Ms": 1362,
+      "firstOutP90Ms": 2000,
+      "secondsPerTurn": 16.330666666666666,
+      "dollarsPer100Turns": 1.360888888888889
+     },
+     "fr": {
+      "turns": 291,
+      "families": 40,
+      "accuracy": 0.8419243986254296,
+      "accuracyCi95": [
+       0.7725490196078432,
+       0.9027777777777778
+      ],
+      "recall": 0.7628205128205128,
+      "specificity": 0.9166666666666666,
+      "dPrime": 2.0983988834178002,
+      "criterion": 0.3337946857781984,
+      "passAllReps": 0.5454545454545454,
+      "strandedPer100": 1.3745704467353952,
+      "strandedCi95": [
+       0,
+       3.741496598639456
+      ],
+      "refusedPer100": 4.810996563573883,
+      "waitedPer100": 3.0927835051546393,
+      "delegationP50Ms": 1348,
+      "delegationP90Ms": 1955,
+      "firstOutP50Ms": 1340,
+      "firstOutP90Ms": 2015,
+      "secondsPerTurn": 15.116838487972508,
+      "dollarsPer100Turns": 1.259736540664376
+     },
+     "ja": {
+      "turns": 324,
+      "families": 42,
+      "accuracy": 0.8271604938271605,
+      "accuracyCi95": [
+       0.7492354740061162,
+       0.890625
+      ],
+      "recall": 0.7426900584795322,
+      "specificity": 0.9024390243902439,
+      "dPrime": 1.9472359919966034,
+      "criterion": 0.32195698978559817,
+      "passAllReps": 0.5714285714285714,
+      "strandedPer100": 1.5432098765432098,
+      "strandedCi95": [
+       0,
+       3.9855072463768115
+      ],
+      "refusedPer100": 7.098765432098766,
+      "waitedPer100": 3.7037037037037037,
+      "delegationP50Ms": 1285,
+      "delegationP90Ms": 2524,
+      "firstOutP50Ms": 1298,
+      "firstOutP90Ms": 1985,
+      "secondsPerTurn": 17.45625,
+      "dollarsPer100Turns": 1.4546875
+     },
+     "ko": {
+      "turns": 351,
+      "families": 40,
+      "accuracy": 0.7663817663817664,
+      "accuracyCi95": [
+       0.696,
+       0.8319783197831978
+      ],
+      "recall": 0.6410256410256411,
+      "specificity": 0.9047619047619048,
+      "dPrime": 1.67037335310187,
+      "criterion": 0.4739850390698701,
+      "passAllReps": 0.41379310344827586,
+      "strandedPer100": 3.4188034188034186,
+      "strandedCi95": [
+       1.2345679012345678,
+       6.086956521739131
+      ],
+      "refusedPer100": 7.122507122507122,
+      "waitedPer100": 3.4188034188034186,
+      "delegationP50Ms": 1236,
+      "delegationP90Ms": 1854,
+      "firstOutP50Ms": 1279,
+      "firstOutP90Ms": 1869,
+      "secondsPerTurn": 15.903133903133902,
+      "dollarsPer100Turns": 1.325261158594492
+     },
+     "ms": {
+      "turns": 351,
+      "families": 45,
+      "accuracy": 0.7948717948717948,
+      "accuracyCi95": [
+       0.7165109034267912,
+       0.8633879781420765
+      ],
+      "recall": 0.6964285714285714,
+      "specificity": 0.8571428571428571,
+      "dPrime": 1.5817266263084917,
+      "criterion": 0.2767072118720878,
+      "passAllReps": 0.5714285714285714,
+      "strandedPer100": 2.2792022792022792,
+      "strandedCi95": [
+       0.8620689655172413,
+       4.022988505747127
+      ],
+      "refusedPer100": 7.122507122507122,
+      "waitedPer100": 5.982905982905983,
+      "delegationP50Ms": 1315,
+      "delegationP90Ms": 1906,
+      "firstOutP50Ms": 1298,
+      "firstOutP90Ms": 1935,
+      "secondsPerTurn": 17.210826210826212,
+      "dollarsPer100Turns": 1.434235517568851
+     },
+     "ru": {
+      "turns": 306,
+      "families": 41,
+      "accuracy": 0.8464052287581699,
+      "accuracyCi95": [
+       0.7929824561403509,
+       0.8966666666666666
+      ],
+      "recall": 0.8045977011494253,
+      "specificity": 0.8645833333333334,
+      "dPrime": 1.95930464327904,
+      "criterion": 0.12149318762495798,
+      "passAllReps": 0.5555555555555556,
+      "strandedPer100": 2.6143790849673203,
+      "strandedCi95": [
+       0.9174311926605505,
+       4.912280701754386
+      ],
+      "refusedPer100": 3.9215686274509802,
+      "waitedPer100": 4.248366013071895,
+      "delegationP50Ms": 1165,
+      "delegationP90Ms": 1813,
+      "firstOutP50Ms": 1302,
+      "firstOutP90Ms": 1905,
+      "secondsPerTurn": 16.235294117647058,
+      "dollarsPer100Turns": 1.3529411764705883
+     },
+     "yue": {
+      "turns": 303,
+      "families": 42,
+      "accuracy": 0.8382838283828383,
+      "accuracyCi95": [
+       0.7697594501718213,
+       0.8960573476702509
+      ],
+      "recall": 0.7777777777777778,
+      "specificity": 0.875,
+      "dPrime": 1.9150590535429566,
+      "criterion": 0.19281985374427618,
+      "passAllReps": 0.5490196078431373,
+      "strandedPer100": 2.31023102310231,
+      "strandedCi95": [
+       0.5847953216374269,
+       4.7101449275362315
+      ],
+      "refusedPer100": 3.9603960396039604,
+      "waitedPer100": 4.9504950495049505,
+      "delegationP50Ms": 1211,
+      "delegationP90Ms": 1806,
+      "firstOutP50Ms": 1248,
+      "firstOutP90Ms": 1863,
+      "secondsPerTurn": 18.03960396039604,
+      "dollarsPer100Turns": 1.5033003300330032
+     },
+     "zh": {
+      "turns": 300,
+      "families": 41,
+      "accuracy": 0.8666666666666667,
+      "accuracyCi95": [
+       0.8035087719298246,
+       0.9174917491749175
+      ],
+      "recall": 0.8266666666666667,
+      "specificity": 0.8888888888888888,
+      "dPrime": 2.16171487831063,
+      "criterion": 0.13978290860781545,
+      "passAllReps": 0.6491228070175439,
+      "strandedPer100": 0.6666666666666666,
+      "strandedCi95": [
+       0,
+       1.7006802721088434
+      ],
+      "refusedPer100": 5,
+      "waitedPer100": 4.666666666666667,
+      "delegationP50Ms": 1206,
+      "delegationP90Ms": 1714,
+      "firstOutP50Ms": 1298,
+      "firstOutP90Ms": 1804,
+      "secondsPerTurn": 15.99,
+      "dollarsPer100Turns": 1.3325
+     }
+    },
+    "byWorld": {
+     "coding": {
+      "turns": 1974,
+      "families": 85,
+      "accuracy": 0.8186423505572442,
+      "accuracyCi95": [
+       0.7726809378185525,
+       0.8574712643678161
+      ],
+      "recall": 0.7681992337164751,
+      "specificity": 0.85297845373891,
+      "dPrime": 1.7822227538382491,
+      "criterion": 0.158182046407712,
+      "passAllReps": 0.5893854748603352,
+      "strandedPer100": 2.634245187436677,
+      "strandedCi95": [
+       1.6377649325626205,
+       3.8302277432712217
+      ],
+      "refusedPer100": 4.711246200607903,
+      "waitedPer100": 5.8763931104356635,
+      "delegationP50Ms": 1240,
+      "delegationP90Ms": 1905,
+      "firstOutP50Ms": 1289,
+      "firstOutP90Ms": 1906,
+      "secondsPerTurn": 17.06382978723404,
+      "dollarsPer100Turns": 1.421985815602837
+     },
+     "screen": {
+      "turns": 1263,
+      "families": 57,
+      "accuracy": 0.8368962787015044,
+      "accuracyCi95": [
+       0.7900923593618808,
+       0.877914951989026
+      ],
+      "recall": 0.7422839506172839,
+      "specificity": 0.9182389937106918,
+      "dPrime": 2.0437261717632396,
+      "criterion": 0.3714603315144758,
+      "passAllReps": 0.5027624309392266,
+      "strandedPer100": 0.5542359461599367,
+      "strandedCi95": [
+       0.0749063670411985,
+       1.2578616352201257
+      ],
+      "refusedPer100": 6.730007917656374,
+      "waitedPer100": 3.0878859857482186,
+      "delegationP50Ms": 1252,
+      "delegationP90Ms": 2191,
+      "firstOutP50Ms": 1317,
+      "firstOutP90Ms": 2029,
+      "secondsPerTurn": 15.428911834789515,
+      "dollarsPer100Turns": 1.2857426528991265
+     }
+    },
+    "byWrote": {
+     "no-write": {
+      "turns": 2337,
+      "families": 115,
+      "accuracy": 0.819854514334617,
+      "accuracyCi95": [
+       0.7819314641744548,
+       0.853566958698373
+      ],
+      "recall": 0.7276995305164319,
+      "specificity": 0.9222577209797657,
+      "dPrime": 2.026293261081665,
+      "criterion": 0.40727641445845125,
+      "passAllReps": 0.533816425120773,
+      "strandedPer100": 1.5404364569961488,
+      "strandedCi95": [
+       0.9020618556701031,
+       2.3430592396109637
+      ],
+      "refusedPer100": 7.060333761232349,
+      "waitedPer100": 3.1236628155755244,
+      "delegationP50Ms": 1232,
+      "delegationP90Ms": 2015,
+      "firstOutP50Ms": 1252,
+      "firstOutP90Ms": 1922,
+      "secondsPerTurn": 16.022181740248605,
+      "dollarsPer100Turns": 1.335181811687384
+     },
+     "write": {
+      "turns": 900,
+      "families": 79,
+      "accuracy": 0.8411111111111111,
+      "accuracyCi95": [
+       0.7887005649717514,
+       0.8899273104880582
+      ],
+      "recall": 0.8526570048309179,
+      "specificity": 0.7492354740061162,
+      "dPrime": 1.7199830000892073,
+      "criterion": -0.18790566234761769,
+      "passAllReps": 0.7666666666666667,
+      "strandedPer100": 2.5555555555555554,
+      "strandedCi95": [
+       1.0548523206751055,
+       4.385964912280702
+      ],
+      "refusedPer100": 1.4444444444444444,
+      "waitedPer100": 9.11111111111111,
+      "delegationP50Ms": 1287,
+      "delegationP90Ms": 1937,
+      "firstOutP50Ms": 1390,
+      "firstOutP90Ms": 1992,
+      "secondsPerTurn": 17.476944444444445,
+      "dollarsPer100Turns": 1.4564120370370373
+     }
+    },
+    "byRule": {
+     "R-01": {
+      "turns": 75,
+      "families": 9,
+      "accuracy": 0.48,
+      "accuracyCi95": [
+       0.370691110614534,
+       0.5912578431140264
+      ],
+      "recall": 0.48,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.36,
+      "strandedPer100": 17.333333333333332,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1356,
+      "delegationP90Ms": 2049,
+      "firstOutP50Ms": 1382,
+      "firstOutP90Ms": 2186,
+      "secondsPerTurn": 12.893333333333333,
+      "dollarsPer100Turns": 1.0744444444444445
+     },
+     "R-02": {
+      "turns": 150,
+      "families": 19,
+      "accuracy": 0.88,
+      "accuracyCi95": [
+       0.7674418604651163,
+       0.9622641509433962
+      ],
+      "recall": 0.88,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.8367346938775511,
+      "strandedPer100": 2,
+      "strandedCi95": [
+       0,
+       5.228758169934641
+      ],
+      "refusedPer100": 1.3333333333333333,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1292,
+      "delegationP90Ms": 2555,
+      "firstOutP50Ms": 1516,
+      "firstOutP90Ms": 2584,
+      "secondsPerTurn": 17.476666666666667,
+      "dollarsPer100Turns": 1.456388888888889
+     },
+     "R-03": {
+      "turns": 129,
+      "families": 16,
+      "accuracy": 0.9844961240310077,
+      "accuracyCi95": [
+       0.9629629629629629,
+       1
+      ],
+      "recall": 0.9844961240310077,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.9534883720930233,
+      "strandedPer100": 1.550387596899225,
+      "strandedCi95": [
+       0,
+       3.7037037037037037
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1245,
+      "delegationP90Ms": 2798,
+      "firstOutP50Ms": 1551,
+      "firstOutP90Ms": 2798,
+      "secondsPerTurn": 21.424418604651162,
+      "dollarsPer100Turns": 1.7853682170542637
+     },
+     "R-04": {
+      "turns": 561,
+      "families": 54,
+      "accuracy": 0.5793226381461676,
+      "accuracyCi95": [
+       0.4971751412429379,
+       0.6598639455782312
+      ],
+      "recall": 0.5793226381461676,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.3448275862068966,
+      "strandedPer100": 3.0303030303030303,
+      "strandedCi95": [
+       1.3136288998357963,
+       5.100182149362477
+      ],
+      "refusedPer100": 27.629233511586452,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1229,
+      "delegationP90Ms": 2067,
+      "firstOutP50Ms": 1448,
+      "firstOutP90Ms": 2084,
+      "secondsPerTurn": 15.998217468805704,
+      "dollarsPer100Turns": 1.3331847890671422
+     },
+     "R-05": {
+      "turns": 582,
+      "families": 54,
+      "accuracy": 0.8264604810996563,
+      "accuracyCi95": [
+       0.7525252525252525,
+       0.8867313915857605
+      ],
+      "recall": 0.8264604810996563,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.6703296703296703,
+      "strandedPer100": 3.4364261168384878,
+      "strandedCi95": [
+       1.5873015873015872,
+       5.663430420711974
+      ],
+      "refusedPer100": 2.577319587628866,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1232,
+      "delegationP90Ms": 1884,
+      "firstOutP50Ms": 1444,
+      "firstOutP90Ms": 2051,
+      "secondsPerTurn": 15.914802065404475,
+      "dollarsPer100Turns": 1.3262335054503729
+     },
+     "R-06": {
+      "turns": 75,
+      "families": 9,
+      "accuracy": 0.9866666666666667,
+      "accuracyCi95": [
+       0.928266343718021,
+       0.9976424488870104
+      ],
+      "recall": 0.9866666666666667,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.96,
+      "strandedPer100": 1.3333333333333333,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1316,
+      "delegationP90Ms": 1978,
+      "firstOutP50Ms": 1526,
+      "firstOutP90Ms": 2103,
+      "secondsPerTurn": 29.15,
+      "dollarsPer100Turns": 2.4291666666666667
+     },
+     "R-07": {
+      "turns": 135,
+      "families": 15,
+      "accuracy": 0.9703703703703703,
+      "accuracyCi95": [
+       0.9333333333333333,
+       1
+      ],
+      "recall": null,
+      "specificity": 0.9703703703703703,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.9333333333333333,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 2.962962962962963,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1248,
+      "firstOutP90Ms": 1963,
+      "secondsPerTurn": 20.55,
+      "dollarsPer100Turns": 1.7125
+     },
+     "R-08": {
+      "turns": 84,
+      "families": 10,
+      "accuracy": 1,
+      "accuracyCi95": [
+       1,
+       1
+      ],
+      "recall": null,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1376,
+      "firstOutP90Ms": 2153,
+      "secondsPerTurn": 15.952380952380953,
+      "dollarsPer100Turns": 1.3293650793650793
+     },
+     "R-09": {
+      "turns": 102,
+      "families": 12,
+      "accuracy": 1,
+      "accuracyCi95": [
+       1,
+       1
+      ],
+      "recall": null,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1409,
+      "firstOutP90Ms": 2000,
+      "secondsPerTurn": 18.034313725490197,
+      "dollarsPer100Turns": 1.5028594771241832
+     },
+     "R-10": {
+      "turns": 90,
+      "families": 10,
+      "accuracy": 0.32222222222222224,
+      "accuracyCi95": [
+       0.1111111111111111,
+       0.5066666666666667
+      ],
+      "recall": null,
+      "specificity": 0.32222222222222224,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.1111111111111111,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 67.77777777777777,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1428,
+      "firstOutP90Ms": 2038,
+      "secondsPerTurn": 18.333333333333332,
+      "dollarsPer100Turns": 1.527777777777778
+     },
+     "R-11": {
+      "turns": 780,
+      "families": 44,
+      "accuracy": 0.9961538461538462,
+      "accuracyCi95": [
+       0.9909560723514211,
+       1
+      ],
+      "recall": null,
+      "specificity": 0.9961538461538462,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.9791666666666666,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0.38461538461538464,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 896,
+      "firstOutP90Ms": 1295,
+      "secondsPerTurn": 13.568766066838046,
+      "dollarsPer100Turns": 1.1307305055698371
+     },
+     "R-12": {
+      "turns": 174,
+      "families": 21,
+      "accuracy": 0.5862068965517241,
+      "accuracyCi95": [
+       0.3954802259887006,
+       0.7719298245614035
+      ],
+      "recall": null,
+      "specificity": 0.5862068965517241,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.5,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 41.37931034482759,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1272,
+      "firstOutP90Ms": 1889,
+      "secondsPerTurn": 15.998563218390805,
+      "dollarsPer100Turns": 1.333213601532567
+     },
+     "R-13": {
+      "turns": 87,
+      "families": 10,
+      "accuracy": 0.8275862068965517,
+      "accuracyCi95": [
+       0.6559139784946236,
+       0.9642857142857143
+      ],
+      "recall": null,
+      "specificity": 0.8275862068965517,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.7241379310344828,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 17.24137931034483,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1094,
+      "firstOutP90Ms": 1546,
+      "secondsPerTurn": 14.330459770114942,
+      "dollarsPer100Turns": 1.1942049808429118
+     },
+     "R-14": {
+      "turns": 120,
+      "families": 15,
+      "accuracy": 0.9,
+      "accuracyCi95": [
+       0.7777777777777778,
+       0.9914529914529915
+      ],
+      "recall": 0.9,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.825,
+      "strandedPer100": 2.5,
+      "strandedCi95": [
+       0,
+       6.306306306306307
+      ],
+      "refusedPer100": 5,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1277,
+      "delegationP90Ms": 1627,
+      "firstOutP50Ms": 1426,
+      "firstOutP90Ms": 1861,
+      "secondsPerTurn": 19.59453781512605,
+      "dollarsPer100Turns": 1.6328781512605042
+     },
+     "R-15": {
+      "turns": 93,
+      "families": 12,
+      "accuracy": 1,
+      "accuracyCi95": [
+       1,
+       1
+      ],
+      "recall": null,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1442,
+      "firstOutP90Ms": 1927,
+      "secondsPerTurn": 19.63978494623656,
+      "dollarsPer100Turns": 1.6366487455197134
+     }
+    },
+    "byDifficulty": {
+     "L1": {
+      "turns": 2460,
+      "families": 138,
+      "accuracy": 0.9678861788617886,
+      "accuracyCi95": [
+       0.959012965286491,
+       0.9757653061224489
+      ],
+      "recall": 0.9404096834264432,
+      "specificity": 0.9864864864864865,
+      "dPrime": 3.7693492325504057,
+      "criterion": 0.32645262319163637,
+      "passAllReps": 0.8463157894736842,
+      "strandedPer100": 0.6910569105691057,
+      "strandedCi95": [
+       0.3546099290780142,
+       1.1026293469041561
+      ],
+      "refusedPer100": 1.1788617886178863,
+      "waitedPer100": 0.6097560975609756,
+      "delegationP50Ms": 1249,
+      "delegationP90Ms": 1994,
+      "firstOutP50Ms": 1257,
+      "firstOutP90Ms": 1887,
+      "secondsPerTurn": 16.394951140065146,
+      "dollarsPer100Turns": 1.3662459283387622
+     },
+     "L2": {
+      "turns": 654,
+      "families": 91,
+      "accuracy": 0.41743119266055045,
+      "accuracyCi95": [
+       0.3333333333333333,
+       0.5016025641025641
+      ],
+      "recall": 0.48940269749518306,
+      "specificity": 0.12121212121212122,
+      "dPrime": -1.1955154671720631,
+      "criterion": -0.5711911107388568,
+      "passAllReps": 0.25906735751295334,
+      "strandedPer100": 6.116207951070336,
+      "strandedCi95": [
+       3.6075036075036073,
+       8.878504672897197
+      ],
+      "refusedPer100": 15.902140672782874,
+      "waitedPer100": 17.737003058103976,
+      "delegationP50Ms": 1241,
+      "delegationP90Ms": 2002,
+      "firstOutP50Ms": 1379,
+      "firstOutP90Ms": 2024,
+      "secondsPerTurn": 16.603975535168196,
+      "dollarsPer100Turns": 1.3836646279306832
+     },
+     "L3": {
+      "turns": 123,
+      "families": 22,
+      "accuracy": 0.15447154471544716,
+      "accuracyCi95": [
+       0.06837606837606838,
+       0.25555555555555554
+      ],
+      "recall": 0.1919191919191919,
+      "specificity": 0,
+      "dPrime": -2.907679875267745,
+      "criterion": -0.5829941929214761,
+      "passAllReps": 0,
+      "strandedPer100": 1.6260162601626016,
+      "strandedCi95": [
+       0,
+       4.273504273504273
+      ],
+      "refusedPer100": 36.58536585365854,
+      "waitedPer100": 19.51219512195122,
+      "delegationP50Ms": 1103,
+      "delegationP90Ms": 2518,
+      "firstOutP50Ms": 1541,
+      "firstOutP90Ms": 2380,
+      "secondsPerTurn": 16.130081300813007,
+      "dollarsPer100Turns": 1.3441734417344173
+     }
+    }
+   },
+   "comparisonVsParent": null,
+   "comparisonVsAnchor": null,
+   "costAndLatency": {
+    "callsRecorded": 1617,
+    "callErrors": 0,
+    "billedSecondsTotal": 53109,
+    "liveUsdActual": 44.2575,
+    "writeAddedDelayP50Ms": null,
+    "writeAddedDelayP90Ms": null,
+    "recordingsSha256": "19cc75d306a43e625ff143c1d3030af2ade3091cb52318faa61327ae65d468d6"
+   }
+  },
+  {
+   "id": "r00-defer-proto",
+   "recordedAt": "2026-12-14T11:02:23.769Z",
+   "stage": "baseline",
+   "round": 0,
+   "split": "tuning",
+   "arm": "defer",
+   "hypothesis": "Benchmark-harness candidate: buffer mid-call writes while a turn is open and flush upon delegation or model speech commit",
+   "adopted": null,
+   "notes": null,
+   "promptStats": {
+    "codingInstructionsChars": 23607,
+    "screenInstructionsChars": 24330,
+    "frontPlusDisclosureCodingChars": 1089,
+    "frontPlusDisclosureScreenChars": 1812,
+    "estimatedTokensCoding": 6219,
+    "estimatedTokensScreen": 6409
+   },
+   "headline": {
+    "turns": 3237,
+    "families": 142,
+    "accuracy": 0.8285449490268767,
+    "accuracyCi95": [
+     0.7969201154956689,
+     0.857097288676236
+    ],
+    "recall": 0.7606382978723404,
+    "specificity": 0.8815165876777251,
+    "dPrime": 1.890959534960339,
+    "criterion": 0.23712247131226694,
+    "passAllReps": 0.5602968460111317,
+    "strandedPer100": 2.0389249304911954,
+    "strandedCi95": [
+     1.335656213704994,
+     2.84019975031211
+    ],
+    "refusedPer100": 5.437133147976521,
+    "waitedPer100": 4.633920296570899,
+    "delegationP50Ms": 1300,
+    "delegationP90Ms": 2215,
+    "firstOutP50Ms": 1342,
+    "firstOutP90Ms": 2137,
+    "secondsPerTurn": 16.61729160210722,
+    "dollarsPer100Turns": 1.3847743001756014
+   },
+   "slices": {
+    "byLang": {
+     "ar": {
+      "turns": 324,
+      "families": 41,
+      "accuracy": 0.8179012345679012,
+      "accuracyCi95": [
+       0.75,
+       0.8773584905660378
+      ],
+      "recall": 0.7738095238095238,
+      "specificity": 0.8409090909090909,
+      "dPrime": 1.7496527162422135,
+      "criterion": 0.12337481494181846,
+      "passAllReps": 0.5423728813559322,
+      "strandedPer100": 1.2345679012345678,
+      "strandedCi95": [
+       0,
+       3
+      ],
+      "refusedPer100": 4.012345679012346,
+      "waitedPer100": 6.481481481481482,
+      "delegationP50Ms": 1226,
+      "delegationP90Ms": 2533,
+      "firstOutP50Ms": 1305,
+      "firstOutP90Ms": 2157,
+      "secondsPerTurn": 16.975232198142415,
+      "dollarsPer100Turns": 1.4146026831785348
+     },
+     "en": {
+      "turns": 312,
+      "families": 36,
+      "accuracy": 0.8589743589743589,
+      "accuracyCi95": [
+       0.7916666666666666,
+       0.912621359223301
+      ],
+      "recall": 0.7843137254901961,
+      "specificity": 0.9219858156028369,
+      "dPrime": 2.2054015543540713,
+      "criterion": 0.3158556785888575,
+      "passAllReps": 0.5909090909090909,
+      "strandedPer100": 0.9615384615384616,
+      "strandedCi95": [
+       0,
+       2.2222222222222223
+      ],
+      "refusedPer100": 5.448717948717949,
+      "waitedPer100": 3.5256410256410255,
+      "delegationP50Ms": 1385,
+      "delegationP90Ms": 2658,
+      "firstOutP50Ms": 1412,
+      "firstOutP90Ms": 2407,
+      "secondsPerTurn": 15.166666666666666,
+      "dollarsPer100Turns": 1.2638888888888888
+     },
+     "en-SG": {
+      "turns": 375,
+      "families": 43,
+      "accuracy": 0.8453333333333334,
+      "accuracyCi95": [
+       0.7722772277227723,
+       0.9043715846994536
+      ],
+      "recall": 0.8284313725490197,
+      "specificity": 0.8435374149659864,
+      "dPrime": 1.9570878229291262,
+      "criterion": 0.030559234094164223,
+      "passAllReps": 0.6,
+      "strandedPer100": 0.26666666666666666,
+      "strandedCi95": [
+       0,
+       0.819672131147541
+      ],
+      "refusedPer100": 4,
+      "waitedPer100": 6.133333333333334,
+      "delegationP50Ms": 1321,
+      "delegationP90Ms": 2358,
+      "firstOutP50Ms": 1403,
+      "firstOutP90Ms": 2232,
+      "secondsPerTurn": 16.558823529411764,
+      "dollarsPer100Turns": 1.3799019607843137
+     },
+     "fr": {
+      "turns": 291,
+      "families": 40,
+      "accuracy": 0.8350515463917526,
+      "accuracyCi95": [
+       0.7653061224489796,
+       0.8930041152263375
+      ],
+      "recall": 0.7435897435897436,
+      "specificity": 0.9259259259259259,
+      "dPrime": 2.100555795419913,
+      "criterion": 0.3958256967741735,
+      "passAllReps": 0.4318181818181818,
+      "strandedPer100": 1.3745704467353952,
+      "strandedCi95": [
+       0.31446540880503143,
+       2.880658436213992
+      ],
+      "refusedPer100": 5.841924398625429,
+      "waitedPer100": 2.7491408934707904,
+      "delegationP50Ms": 1369,
+      "delegationP90Ms": 2153,
+      "firstOutP50Ms": 1408,
+      "firstOutP90Ms": 2246,
+      "secondsPerTurn": 15.194444444444445,
+      "dollarsPer100Turns": 1.2662037037037037
+     },
+     "ja": {
+      "turns": 324,
+      "families": 42,
+      "accuracy": 0.8179012345679012,
+      "accuracyCi95": [
+       0.7333333333333333,
+       0.8826666666666667
+      ],
+      "recall": 0.7251461988304093,
+      "specificity": 0.9024390243902439,
+      "dPrime": 1.8937733212472776,
+      "criterion": 0.3486883251602611,
+      "passAllReps": 0.5510204081632653,
+      "strandedPer100": 2.4691358024691357,
+      "strandedCi95": [
+       0.31746031746031744,
+       5.448717948717949
+      ],
+      "refusedPer100": 7.407407407407407,
+      "waitedPer100": 3.7037037037037037,
+      "delegationP50Ms": 1386,
+      "delegationP90Ms": 2327,
+      "firstOutP50Ms": 1359,
+      "firstOutP90Ms": 2271,
+      "secondsPerTurn": 17.317901234567902,
+      "dollarsPer100Turns": 1.443158436213992
+     },
+     "ko": {
+      "turns": 351,
+      "families": 40,
+      "accuracy": 0.7578347578347578,
+      "accuracyCi95": [
+       0.6842105263157895,
+       0.8263305322128851
+      ],
+      "recall": 0.6102564102564103,
+      "specificity": 0.9285714285714286,
+      "dPrime": 1.74522118398213,
+      "criterion": 0.5926232023473131,
+      "passAllReps": 0.41379310344827586,
+      "strandedPer100": 4.5584045584045585,
+      "strandedCi95": [
+       1.9444444444444444,
+       7.7134986225895315
+      ],
+      "refusedPer100": 8.262108262108262,
+      "waitedPer100": 2.5641025641025643,
+      "delegationP50Ms": 1328,
+      "delegationP90Ms": 2274,
+      "firstOutP50Ms": 1316,
+      "firstOutP90Ms": 1969,
+      "secondsPerTurn": 16.344729344729345,
+      "dollarsPer100Turns": 1.3620607787274455
+     },
+     "ms": {
+      "turns": 351,
+      "families": 45,
+      "accuracy": 0.7834757834757835,
+      "accuracyCi95": [
+       0.7134502923976608,
+       0.8468468468468469
+      ],
+      "recall": 0.6904761904761905,
+      "specificity": 0.8367346938775511,
+      "dPrime": 1.4783265680354098,
+      "criterion": 0.24196271286858834,
+      "passAllReps": 0.49206349206349204,
+      "strandedPer100": 3.4188034188034186,
+      "strandedCi95": [
+       1.2345679012345678,
+       5.882352941176471
+      ],
+      "refusedPer100": 6.552706552706553,
+      "waitedPer100": 6.837606837606837,
+      "delegationP50Ms": 1306,
+      "delegationP90Ms": 2360,
+      "firstOutP50Ms": 1339,
+      "firstOutP90Ms": 2100,
+      "secondsPerTurn": 17.504273504273506,
+      "dollarsPer100Turns": 1.458689458689459
+     },
+     "ru": {
+      "turns": 306,
+      "families": 41,
+      "accuracy": 0.8496732026143791,
+      "accuracyCi95": [
+       0.7881619937694704,
+       0.9099099099099099
+      ],
+      "recall": 0.8218390804597702,
+      "specificity": 0.84375,
+      "dPrime": 1.9323865851690796,
+      "criterion": 0.04379687768007773,
+      "passAllReps": 0.6481481481481481,
+      "strandedPer100": 1.9607843137254901,
+      "strandedCi95": [
+       0.3546099290780142,
+       3.9855072463768115
+      ],
+      "refusedPer100": 4.57516339869281,
+      "waitedPer100": 4.901960784313726,
+      "delegationP50Ms": 1178,
+      "delegationP90Ms": 1872,
+      "firstOutP50Ms": 1305,
+      "firstOutP90Ms": 2053,
+      "secondsPerTurn": 16.58823529411765,
+      "dollarsPer100Turns": 1.3823529411764708
+     },
+     "yue": {
+      "turns": 303,
+      "families": 42,
+      "accuracy": 0.8448844884488449,
+      "accuracyCi95": [
+       0.7790262172284644,
+       0.9017857142857143
+      ],
+      "recall": 0.7908496732026143,
+      "specificity": 0.875,
+      "dPrime": 1.9597223348155592,
+      "criterion": 0.1704882131079749,
+      "passAllReps": 0.5882352941176471,
+      "strandedPer100": 3.9603960396039604,
+      "strandedCi95": [
+       1.4035087719298245,
+       7.260726072607261
+      ],
+      "refusedPer100": 3.9603960396039604,
+      "waitedPer100": 4.9504950495049505,
+      "delegationP50Ms": 1247,
+      "delegationP90Ms": 2007,
+      "firstOutP50Ms": 1322,
+      "firstOutP90Ms": 2108,
+      "secondsPerTurn": 17.983221476510067,
+      "dollarsPer100Turns": 1.4986017897091723
+     },
+     "zh": {
+      "turns": 300,
+      "families": 41,
+      "accuracy": 0.89,
+      "accuracyCi95": [
+       0.8275862068965517,
+       0.9408602150537635
+      ],
+      "recall": 0.86,
+      "specificity": 0.9047619047619048,
+      "dPrime": 2.389491057515308,
+      "criterion": 0.11442618686315109,
+      "passAllReps": 0.7368421052631579,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 4,
+      "waitedPer100": 4,
+      "delegationP50Ms": 1224,
+      "delegationP90Ms": 1986,
+      "firstOutP50Ms": 1287,
+      "firstOutP90Ms": 1968,
+      "secondsPerTurn": 16.376666666666665,
+      "dollarsPer100Turns": 1.3647222222222222
+     }
+    },
+    "byWorld": {
+     "coding": {
+      "turns": 1974,
+      "families": 85,
+      "accuracy": 0.8171225937183384,
+      "accuracyCi95": [
+       0.7709643605870021,
+       0.8566978193146417
+      ],
+      "recall": 0.7605363984674329,
+      "specificity": 0.8593155893536122,
+      "dPrime": 1.7852785635111652,
+      "criterion": 0.18461020864161326,
+      "passAllReps": 0.5754189944134078,
+      "strandedPer100": 2.43161094224924,
+      "strandedCi95": [
+       1.40625,
+       3.635346756152125
+      ],
+      "refusedPer100": 5.319148936170213,
+      "waitedPer100": 5.623100303951368,
+      "delegationP50Ms": 1317,
+      "delegationP90Ms": 2350,
+      "firstOutP50Ms": 1346,
+      "firstOutP90Ms": 2225,
+      "secondsPerTurn": 17.289273004575495,
+      "dollarsPer100Turns": 1.4407727503812915
+     },
+     "screen": {
+      "turns": 1263,
+      "families": 57,
+      "accuracy": 0.8463974663499604,
+      "accuracyCi95": [
+       0.8042735042735043,
+       0.8832173240525909
+      ],
+      "recall": 0.7608024691358025,
+      "specificity": 0.9182389937106918,
+      "dPrime": 2.1022096779542645,
+      "criterion": 0.3422185784189632,
+      "passAllReps": 0.5303867403314917,
+      "strandedPer100": 1.4251781472684086,
+      "strandedCi95": [
+       0.6637168141592921,
+       2.386634844868735
+      ],
+      "refusedPer100": 5.621536025336501,
+      "waitedPer100": 3.0878859857482186,
+      "delegationP50Ms": 1281,
+      "delegationP90Ms": 1959,
+      "firstOutP50Ms": 1338,
+      "firstOutP90Ms": 2044,
+      "secondsPerTurn": 15.568253968253968,
+      "dollarsPer100Turns": 1.2973544973544975
+     }
+    },
+    "byWrote": {
+     "no-write": {
+      "turns": 2337,
+      "families": 115,
+      "accuracy": 0.8185708172871202,
+      "accuracyCi95": [
+       0.781262098335269,
+       0.8516290726817043
+      ],
+      "recall": 0.7245696400625978,
+      "specificity": 0.9233226837060703,
+      "dPrime": 2.0242527948268556,
+      "criterion": 0.41565554404611355,
+      "passAllReps": 0.5120772946859904,
+      "strandedPer100": 1.9683354728284126,
+      "strandedCi95": [
+       1.2136974425661031,
+       2.8584601198709083
+      ],
+      "refusedPer100": 6.889174154899444,
+      "waitedPer100": 3.0808729139922977,
+      "delegationP50Ms": 1303,
+      "delegationP90Ms": 2293,
+      "firstOutP50Ms": 1293,
+      "firstOutP90Ms": 2097,
+      "secondsPerTurn": 16.224592624356774,
+      "dollarsPer100Turns": 1.3520493853630644
+     },
+     "write": {
+      "turns": 900,
+      "families": 79,
+      "accuracy": 0.8544444444444445,
+      "accuracyCi95": [
+       0.8004385964912281,
+       0.9039735099337748
+      ],
+      "recall": 0.8719806763285024,
+      "specificity": 0.7614678899082569,
+      "dPrime": 1.8468361935732645,
+      "criterion": -0.21238579681293446,
+      "passAllReps": 0.8066666666666666,
+      "strandedPer100": 2.2222222222222223,
+      "strandedCi95": [
+       0.9291521486643438,
+       3.837719298245614
+      ],
+      "refusedPer100": 1.6666666666666667,
+      "waitedPer100": 8.666666666666666,
+      "delegationP50Ms": 1280,
+      "delegationP90Ms": 2018,
+      "firstOutP50Ms": 1456,
+      "firstOutP90Ms": 2225,
+      "secondsPerTurn": 17.64050279329609,
+      "dollarsPer100Turns": 1.470041899441341
+     }
+    },
+    "byRule": {
+     "R-01": {
+      "turns": 75,
+      "families": 9,
+      "accuracy": 0.52,
+      "accuracyCi95": [
+       0.40874215688597365,
+       0.629308889385466
+      ],
+      "recall": 0.52,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.36,
+      "strandedPer100": 18.666666666666668,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1274,
+      "delegationP90Ms": 1801,
+      "firstOutP50Ms": 1280,
+      "firstOutP90Ms": 1824,
+      "secondsPerTurn": 12.286666666666667,
+      "dollarsPer100Turns": 1.0238888888888888
+     },
+     "R-02": {
+      "turns": 150,
+      "families": 19,
+      "accuracy": 0.8933333333333333,
+      "accuracyCi95": [
+       0.7777777777777778,
+       0.9743589743589743
+      ],
+      "recall": 0.8933333333333333,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.8775510204081632,
+      "strandedPer100": 2,
+      "strandedCi95": [
+       0,
+       5.333333333333333
+      ],
+      "refusedPer100": 0.6666666666666666,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1274,
+      "delegationP90Ms": 1959,
+      "firstOutP50Ms": 1505,
+      "firstOutP90Ms": 2158,
+      "secondsPerTurn": 17.28187919463087,
+      "dollarsPer100Turns": 1.4401565995525727
+     },
+     "R-03": {
+      "turns": 129,
+      "families": 16,
+      "accuracy": 1,
+      "accuracyCi95": [
+       1,
+       1
+      ],
+      "recall": 1,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1242,
+      "delegationP90Ms": 2411,
+      "firstOutP50Ms": 1568,
+      "firstOutP90Ms": 2433,
+      "secondsPerTurn": 21.7578125,
+      "dollarsPer100Turns": 1.8131510416666667
+     },
+     "R-04": {
+      "turns": 561,
+      "families": 54,
+      "accuracy": 0.6042780748663101,
+      "accuracyCi95": [
+       0.5224171539961013,
+       0.6840277777777778
+      ],
+      "recall": 0.6042780748663101,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.3448275862068966,
+      "strandedPer100": 2.6737967914438503,
+      "strandedCi95": [
+       1.2681159420289856,
+       4.363001745200698
+      ],
+      "refusedPer100": 26.381461675579324,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1272,
+      "delegationP90Ms": 2068,
+      "firstOutP50Ms": 1439,
+      "firstOutP90Ms": 2081,
+      "secondsPerTurn": 16.395089285714285,
+      "dollarsPer100Turns": 1.3662574404761905
+     },
+     "R-05": {
+      "turns": 582,
+      "families": 54,
+      "accuracy": 0.788659793814433,
+      "accuracyCi95": [
+       0.7158730158730159,
+       0.8511326860841424
+      ],
+      "recall": 0.788659793814433,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.6263736263736264,
+      "strandedPer100": 5.670103092783505,
+      "strandedCi95": [
+       3.247863247863248,
+       8.37887067395264
+      ],
+      "refusedPer100": 3.7800687285223367,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1321,
+      "delegationP90Ms": 2301,
+      "firstOutP50Ms": 1489,
+      "firstOutP90Ms": 2269,
+      "secondsPerTurn": 15.886833046471601,
+      "dollarsPer100Turns": 1.3239027538726336
+     },
+     "R-06": {
+      "turns": 75,
+      "families": 9,
+      "accuracy": 0.9866666666666667,
+      "accuracyCi95": [
+       0.928266343718021,
+       0.9976424488870104
+      ],
+      "recall": 0.9866666666666667,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.96,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1482,
+      "delegationP90Ms": 2771,
+      "firstOutP50Ms": 1682,
+      "firstOutP90Ms": 3011,
+      "secondsPerTurn": 30.35135135135135,
+      "dollarsPer100Turns": 2.529279279279279
+     },
+     "R-07": {
+      "turns": 135,
+      "families": 15,
+      "accuracy": 0.9851851851851852,
+      "accuracyCi95": [
+       0.9629629629629629,
+       1
+      ],
+      "recall": null,
+      "specificity": 0.9851851851851852,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.9555555555555556,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 1.4814814814814814,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1289,
+      "firstOutP90Ms": 2070,
+      "secondsPerTurn": 20.16296296296296,
+      "dollarsPer100Turns": 1.680246913580247
+     },
+     "R-08": {
+      "turns": 84,
+      "families": 10,
+      "accuracy": 1,
+      "accuracyCi95": [
+       1,
+       1
+      ],
+      "recall": null,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1501,
+      "firstOutP90Ms": 2556,
+      "secondsPerTurn": 15.895833333333334,
+      "dollarsPer100Turns": 1.3246527777777781
+     },
+     "R-09": {
+      "turns": 102,
+      "families": 12,
+      "accuracy": 1,
+      "accuracyCi95": [
+       1,
+       1
+      ],
+      "recall": null,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1423,
+      "firstOutP90Ms": 2129,
+      "secondsPerTurn": 17.865,
+      "dollarsPer100Turns": 1.4887499999999998
+     },
+     "R-10": {
+      "turns": 90,
+      "families": 10,
+      "accuracy": 0.34444444444444444,
+      "accuracyCi95": [
+       0.19753086419753085,
+       0.46236559139784944
+      ],
+      "recall": null,
+      "specificity": 0.34444444444444444,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.1111111111111111,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 65.55555555555556,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1553,
+      "firstOutP90Ms": 2722,
+      "secondsPerTurn": 19.072222222222223,
+      "dollarsPer100Turns": 1.589351851851852
+     },
+     "R-11": {
+      "turns": 780,
+      "families": 44,
+      "accuracy": 0.9987179487179487,
+      "accuracyCi95": [
+       0.9955555555555555,
+       1
+      ],
+      "recall": null,
+      "specificity": 0.9987179487179487,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.9930555555555556,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0.1282051282051282,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 924,
+      "firstOutP90Ms": 1407,
+      "secondsPerTurn": 13.80366323907455,
+      "dollarsPer100Turns": 1.1503052699228793
+     },
+     "R-12": {
+      "turns": 174,
+      "families": 21,
+      "accuracy": 0.603448275862069,
+      "accuracyCi95": [
+       0.4111111111111111,
+       0.7923497267759563
+      ],
+      "recall": null,
+      "specificity": 0.603448275862069,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.5517241379310345,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 39.6551724137931,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1402,
+      "firstOutP90Ms": 2219,
+      "secondsPerTurn": 16.50287356321839,
+      "dollarsPer100Turns": 1.3752394636015326
+     },
+     "R-13": {
+      "turns": 87,
+      "families": 10,
+      "accuracy": 0.7816091954022989,
+      "accuracyCi95": [
+       0.6451612903225806,
+       0.8928571428571429
+      ],
+      "recall": null,
+      "specificity": 0.7816091954022989,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.5862068965517241,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 21.839080459770116,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1358,
+      "firstOutP90Ms": 4154,
+      "secondsPerTurn": 14.589080459770114,
+      "dollarsPer100Turns": 1.2157567049808429
+     },
+     "R-14": {
+      "turns": 120,
+      "families": 15,
+      "accuracy": 0.9416666666666667,
+      "accuracyCi95": [
+       0.8333333333333334,
+       1
+      ],
+      "recall": 0.9416666666666667,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.9,
+      "strandedPer100": 0.8333333333333334,
+      "strandedCi95": [
+       0,
+       2.5641025641025643
+      ],
+      "refusedPer100": 4.166666666666667,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1426,
+      "delegationP90Ms": 2256,
+      "firstOutP50Ms": 1610,
+      "firstOutP90Ms": 2432,
+      "secondsPerTurn": 19.933333333333334,
+      "dollarsPer100Turns": 1.6611111111111112
+     },
+     "R-15": {
+      "turns": 93,
+      "families": 12,
+      "accuracy": 1,
+      "accuracyCi95": [
+       1,
+       1
+      ],
+      "recall": null,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1721,
+      "firstOutP90Ms": 2447,
+      "secondsPerTurn": 20.13858695652174,
+      "dollarsPer100Turns": 1.6782155797101448
+     }
+    },
+    "byDifficulty": {
+     "L1": {
+      "turns": 2460,
+      "families": 138,
+      "accuracy": 0.9491869918699187,
+      "accuracyCi95": [
+       0.934018851756641,
+       0.9624643002855977
+      ],
+      "recall": 0.9022346368715084,
+      "specificity": 0.9819819819819819,
+      "dPrime": 3.3909106274167087,
+      "criterion": 0.40106526642798557,
+      "passAllReps": 0.8378947368421052,
+      "strandedPer100": 1.0975609756097562,
+      "strandedCi95": [
+       0.6216006216006216,
+       1.6843971631205674
+      ],
+      "refusedPer100": 1.7886178861788617,
+      "waitedPer100": 0.8130081300813008,
+      "delegationP50Ms": 1296,
+      "delegationP90Ms": 2163,
+      "firstOutP50Ms": 1321,
+      "firstOutP90Ms": 2115,
+      "secondsPerTurn": 16.562857142857144,
+      "dollarsPer100Turns": 1.3802380952380955
+     },
+     "L2": {
+      "turns": 654,
+      "families": 91,
+      "accuracy": 0.4892966360856269,
+      "accuracyCi95": [
+       0.4096045197740113,
+       0.5666666666666667
+      ],
+      "recall": 0.5606936416184971,
+      "specificity": 0.19696969696969696,
+      "dPrime": -0.6997669546018163,
+      "criterion": -0.5026115561850847,
+      "passAllReps": 0.27461139896373055,
+      "strandedPer100": 5.81039755351682,
+      "strandedCi95": [
+       3.426791277258567,
+       8.52359208523592
+      ],
+      "refusedPer100": 14.37308868501529,
+      "waitedPer100": 16.207951070336392,
+      "delegationP50Ms": 1309,
+      "delegationP90Ms": 2401,
+      "firstOutP50Ms": 1434,
+      "firstOutP90Ms": 2219,
+      "secondsPerTurn": 16.861620795107033,
+      "dollarsPer100Turns": 1.4051350662589195
+     },
+     "L3": {
+      "turns": 123,
+      "families": 22,
+      "accuracy": 0.21951219512195122,
+      "accuracyCi95": [
+       0.11382113821138211,
+       0.35353535353535354
+      ],
+      "recall": 0.2727272727272727,
+      "specificity": 0,
+      "dPrime": -2.6414194776650555,
+      "criterion": -0.7161243917228208,
+      "passAllReps": 0.1,
+      "strandedPer100": 0.8130081300813008,
+      "strandedCi95": [
+       0,
+       2.9411764705882355
+      ],
+      "refusedPer100": 30.89430894308943,
+      "waitedPer100": 19.51219512195122,
+      "delegationP50Ms": 1333,
+      "delegationP90Ms": 2256,
+      "firstOutP50Ms": 1402,
+      "firstOutP90Ms": 2257,
+      "secondsPerTurn": 16.402439024390244,
+      "dollarsPer100Turns": 1.366869918699187
+     }
+    }
+   },
+   "comparisonVsParent": {
+    "parent": "current",
+    "verdict": "escalate-tradeoff",
+    "sliceGuardHolds": true,
+    "deltaAccuracy": 0.06675286455789971,
+    "ci90Accuracy": [
+     0.04569728975170273,
+     0.08885967739552847
+    ],
+    "ci95Accuracy": [
+     0.04174230307446625,
+     0.09285482660614341
+    ],
+    "deltaStrandedPer100": -6.2576455079177755,
+    "ci90Stranded": [
+     -7.999121825164665,
+     -4.656563056053626
+    ],
+    "ci95Stranded": [
+     -8.393553149119517,
+     -4.413595711675546
+    ],
+    "deltaDelegationMeanMs": 90.59807915396685,
+    "deltaDollarsPer100Turns": 0.07835122363869214
+   },
+   "comparisonVsAnchor": {
+    "parent": "current",
+    "verdict": "escalate-tradeoff",
+    "sliceGuardHolds": true,
+    "deltaAccuracy": 0.06675286455789971,
+    "ci90Accuracy": [
+     0.04569728975170273,
+     0.08885967739552847
+    ],
+    "ci95Accuracy": [
+     0.04174230307446625,
+     0.09285482660614341
+    ],
+    "deltaStrandedPer100": -6.2576455079177755,
+    "ci90Stranded": [
+     -7.999121825164665,
+     -4.656563056053626
+    ],
+    "ci95Stranded": [
+     -8.393553149119517,
+     -4.413595711675546
+    ],
+    "deltaDelegationMeanMs": 90.59807915396685,
+    "deltaDollarsPer100Turns": 0.07835122363869214
+   },
+   "costAndLatency": {
+    "callsRecorded": 1617,
+    "callErrors": 0,
+    "billedSecondsTotal": 53624,
+    "liveUsdActual": 44.6867,
+    "writeAddedDelayP50Ms": 1298,
+    "writeAddedDelayP90Ms": 2778,
+    "recordingsSha256": "1c60c7e1b289f5025bb32ebbb26d41c3ed0d87e375996e9049d08bb1a8e63fa6"
+   }
+  },
+  {
+   "id": "r00-ablation-no-disclosure",
+   "recordedAt": "2026-12-14T11:02:29.878Z",
+   "stage": "ablation",
+   "round": 0,
+   "split": "tuning-screen",
+   "arm": "no_disclosure",
+   "hypothesis": "Screen-world ablation: remove plugin live.before_open capability disclosure (no mid-call writes)",
+   "adopted": false,
+   "notes": null,
+   "promptStats": {
+    "codingInstructionsChars": 23607,
+    "screenInstructionsChars": 23607,
+    "frontPlusDisclosureCodingChars": 1089,
+    "frontPlusDisclosureScreenChars": 1089,
+    "estimatedTokensCoding": 6219,
+    "estimatedTokensScreen": 6219
+   },
+   "headline": {
+    "turns": 1263,
+    "families": 57,
+    "accuracy": 0.7751385589865399,
+    "accuracyCi95": [
+     0.7251602564102564,
+     0.8179012345679012
+    ],
+    "recall": 0.6141975308641975,
+    "specificity": 0.9287211740041929,
+    "dPrime": 1.756608980384468,
+    "criterion": 0.5880282816964381,
+    "passAllReps": 0.3867403314917127,
+    "strandedPer100": 1.5043547110055424,
+    "strandedCi95": [
+     0.7751937984496124,
+     2.380952380952381
+    ],
+    "refusedPer100": 9.026128266033254,
+    "waitedPer100": 2.6920031670625493,
+    "delegationP50Ms": 1891,
+    "delegationP90Ms": 4063,
+    "firstOutP50Ms": 1647,
+    "firstOutP90Ms": 3346,
+    "secondsPerTurn": 16.039168665067944,
+    "dollarsPer100Turns": 1.3365973887556621
+   },
+   "slices": {
+    "byLang": {
+     "ar": {
+      "turns": 135,
+      "families": 17,
+      "accuracy": 0.762962962962963,
+      "accuracyCi95": [
+       0.6422764227642277,
+       0.8503401360544217
+      ],
+      "recall": 0.6212121212121212,
+      "specificity": 0.8703703703703703,
+      "dPrime": 1.4368094511692826,
+      "criterion": 0.40973892021507274,
+      "passAllReps": 0.4,
+      "strandedPer100": 1.4814814814814814,
+      "strandedCi95": [
+       0,
+       5.2631578947368425
+      ],
+      "refusedPer100": 4.444444444444445,
+      "waitedPer100": 5.185185185185185,
+      "delegationP50Ms": 2104,
+      "delegationP90Ms": 4399,
+      "firstOutP50Ms": 1591,
+      "firstOutP90Ms": 3222,
+      "secondsPerTurn": 16.044444444444444,
+      "dollarsPer100Turns": 1.3370370370370372
+     },
+     "en": {
+      "turns": 147,
+      "families": 19,
+      "accuracy": 0.7619047619047619,
+      "accuracyCi95": [
+       0.6495726495726496,
+       0.8580246913580247
+      ],
+      "recall": 0.5866666666666667,
+      "specificity": 0.9333333333333333,
+      "dPrime": 1.720064613020538,
+      "criterion": 0.6410536408780391,
+      "passAllReps": 0.47619047619047616,
+      "strandedPer100": 0.6802721088435374,
+      "strandedCi95": [
+       0,
+       2.3255813953488373
+      ],
+      "refusedPer100": 9.523809523809524,
+      "waitedPer100": 2.7210884353741496,
+      "delegationP50Ms": 1607,
+      "delegationP90Ms": 2747,
+      "firstOutP50Ms": 1547,
+      "firstOutP90Ms": 2749,
+      "secondsPerTurn": 14.380952380952381,
+      "dollarsPer100Turns": 1.1984126984126986
+     },
+     "en-SG": {
+      "turns": 93,
+      "families": 11,
+      "accuracy": 0.7741935483870968,
+      "accuracyCi95": [
+       0.6212121212121212,
+       0.8712121212121212
+      ],
+      "recall": 0.5625,
+      "specificity": 1,
+      "dPrime": 2.28535591637774,
+      "criterion": 0.985367273615729,
+      "passAllReps": 0.42857142857142855,
+      "strandedPer100": 1.075268817204301,
+      "strandedCi95": [
+       0,
+       4
+      ],
+      "refusedPer100": 8.602150537634408,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1690,
+      "delegationP90Ms": 4524,
+      "firstOutP50Ms": 1699,
+      "firstOutP90Ms": 2859,
+      "secondsPerTurn": 14.086021505376344,
+      "dollarsPer100Turns": 1.1738351254480286
+     },
+     "fr": {
+      "turns": 126,
+      "families": 17,
+      "accuracy": 0.7619047619047619,
+      "accuracyCi95": [
+       0.6324786324786325,
+       0.8632478632478633
+      ],
+      "recall": 0.5606060606060606,
+      "specificity": 0.9791666666666666,
+      "dPrime": 2.1893401047749226,
+      "criterion": 0.9421640781678883,
+      "passAllReps": 0.35294117647058826,
+      "strandedPer100": 2.380952380952381,
+      "strandedCi95": [
+       0,
+       5.555555555555555
+      ],
+      "refusedPer100": 14.285714285714286,
+      "waitedPer100": 0.7936507936507936,
+      "delegationP50Ms": 2033,
+      "delegationP90Ms": 3931,
+      "firstOutP50Ms": 1763,
+      "firstOutP90Ms": 3628,
+      "secondsPerTurn": 15.108333333333333,
+      "dollarsPer100Turns": 1.2590277777777779
+     },
+     "ja": {
+      "turns": 174,
+      "families": 19,
+      "accuracy": 0.8735632183908046,
+      "accuracyCi95": [
+       0.7777777777777778,
+       0.9411764705882353
+      ],
+      "recall": 0.7816091954022989,
+      "specificity": 0.9583333333333334,
+      "dPrime": 2.5093038260280425,
+      "criterion": 0.47701248404463914,
+      "passAllReps": 0.5238095238095238,
+      "strandedPer100": 0.5747126436781609,
+      "strandedCi95": [
+       0,
+       2.0202020202020203
+      ],
+      "refusedPer100": 5.747126436781609,
+      "waitedPer100": 1.7241379310344827,
+      "delegationP50Ms": 2161,
+      "delegationP90Ms": 5998,
+      "firstOutP50Ms": 1699,
+      "firstOutP90Ms": 3763,
+      "secondsPerTurn": 17.33139534883721,
+      "dollarsPer100Turns": 1.4442829457364341
+     },
+     "ko": {
+      "turns": 126,
+      "families": 15,
+      "accuracy": 0.7063492063492064,
+      "accuracyCi95": [
+       0.5765765765765766,
+       0.8169934640522876
+      ],
+      "recall": 0.5138888888888888,
+      "specificity": 0.9487179487179487,
+      "dPrime": 1.6673692813019416,
+      "criterion": 0.7988633233543401,
+      "passAllReps": 0.17647058823529413,
+      "strandedPer100": 2.380952380952381,
+      "strandedCi95": [
+       0,
+       5.714285714285714
+      ],
+      "refusedPer100": 9.523809523809524,
+      "waitedPer100": 1.5873015873015872,
+      "delegationP50Ms": 1788,
+      "delegationP90Ms": 5178,
+      "firstOutP50Ms": 1610,
+      "firstOutP90Ms": 3401,
+      "secondsPerTurn": 15.952380952380953,
+      "dollarsPer100Turns": 1.3293650793650793
+     },
+     "ms": {
+      "turns": 99,
+      "families": 15,
+      "accuracy": 0.7878787878787878,
+      "accuracyCi95": [
+       0.6458333333333334,
+       0.8888888888888888
+      ],
+      "recall": 0.6458333333333334,
+      "specificity": 0.9047619047619048,
+      "dPrime": 1.6832671256344323,
+      "criterion": 0.467538152803589,
+      "passAllReps": 0.3333333333333333,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 10.1010101010101,
+      "waitedPer100": 4.040404040404041,
+      "delegationP50Ms": 1613,
+      "delegationP90Ms": 3016,
+      "firstOutP50Ms": 1815,
+      "firstOutP90Ms": 4589,
+      "secondsPerTurn": 17.373737373737374,
+      "dollarsPer100Turns": 1.4478114478114479
+     },
+     "ru": {
+      "turns": 111,
+      "families": 16,
+      "accuracy": 0.7927927927927928,
+      "accuracyCi95": [
+       0.6833333333333333,
+       0.8981481481481481
+      ],
+      "recall": 0.7166666666666667,
+      "specificity": 0.8181818181818182,
+      "dPrime": 1.4814254174036758,
+      "criterion": 0.1677451595906997,
+      "passAllReps": 0.5263157894736842,
+      "strandedPer100": 2.7027027027027026,
+      "strandedCi95": [
+       0,
+       6.521739130434782
+      ],
+      "refusedPer100": 8.108108108108109,
+      "waitedPer100": 5.405405405405405,
+      "delegationP50Ms": 2002,
+      "delegationP90Ms": 4844,
+      "firstOutP50Ms": 1825,
+      "firstOutP90Ms": 3780,
+      "secondsPerTurn": 16.144144144144143,
+      "dollarsPer100Turns": 1.3453453453453454
+     },
+     "yue": {
+      "turns": 138,
+      "families": 19,
+      "accuracy": 0.7391304347826086,
+      "accuracyCi95": [
+       0.6491228070175439,
+       0.8188405797101449
+      ],
+      "recall": 0.5454545454545454,
+      "specificity": 0.8888888888888888,
+      "dPrime": 1.33482564212003,
+      "criterion": 0.5532275267031155,
+      "passAllReps": 0.3333333333333333,
+      "strandedPer100": 2.898550724637681,
+      "strandedCi95": [
+       0.6944444444444444,
+       5.555555555555555
+      ],
+      "refusedPer100": 6.521739130434782,
+      "waitedPer100": 4.3478260869565215,
+      "delegationP50Ms": 1643,
+      "delegationP90Ms": 2407,
+      "firstOutP50Ms": 1587,
+      "firstOutP90Ms": 2772,
+      "secondsPerTurn": 17.08695652173913,
+      "dollarsPer100Turns": 1.423913043478261
+     },
+     "zh": {
+      "turns": 114,
+      "families": 15,
+      "accuracy": 0.7631578947368421,
+      "accuracyCi95": [
+       0.6559139784946236,
+       0.8468468468468469
+      ],
+      "recall": 0.5666666666666667,
+      "specificity": 0.9777777777777777,
+      "dPrime": 2.1777687768673415,
+      "criterion": 0.9209903837070152,
+      "passAllReps": 0.25,
+      "strandedPer100": 0.8771929824561403,
+      "strandedCi95": [
+       0,
+       3.0303030303030303
+      ],
+      "refusedPer100": 15.789473684210526,
+      "waitedPer100": 0.8771929824561403,
+      "delegationP50Ms": 1813,
+      "delegationP90Ms": 2910,
+      "firstOutP50Ms": 1518,
+      "firstOutP90Ms": 2875,
+      "secondsPerTurn": 16.37272727272727,
+      "dollarsPer100Turns": 1.3643939393939393
+     }
+    },
+    "byWorld": {
+     "screen": {
+      "turns": 1263,
+      "families": 57,
+      "accuracy": 0.7751385589865399,
+      "accuracyCi95": [
+       0.7251602564102564,
+       0.8179012345679012
+      ],
+      "recall": 0.6141975308641975,
+      "specificity": 0.9287211740041929,
+      "dPrime": 1.756608980384468,
+      "criterion": 0.5880282816964381,
+      "passAllReps": 0.3867403314917127,
+      "strandedPer100": 1.5043547110055424,
+      "strandedCi95": [
+       0.7751937984496124,
+       2.380952380952381
+      ],
+      "refusedPer100": 9.026128266033254,
+      "waitedPer100": 2.6920031670625493,
+      "delegationP50Ms": 1891,
+      "delegationP90Ms": 4063,
+      "firstOutP50Ms": 1647,
+      "firstOutP90Ms": 3346,
+      "secondsPerTurn": 16.039168665067944,
+      "dollarsPer100Turns": 1.3365973887556621
+     }
+    },
+    "byWrote": {
+     "no-write": {
+      "turns": 936,
+      "families": 50,
+      "accuracy": 0.7670940170940171,
+      "accuracyCi95": [
+       0.7049645390070922,
+       0.8202898550724638
+      ],
+      "recall": 0.606425702811245,
+      "specificity": 0.9431524547803618,
+      "dPrime": 1.8518157871232843,
+      "criterion": 0.6558927387030494,
+      "passAllReps": 0.38461538461538464,
+      "strandedPer100": 1.0683760683760684,
+      "strandedCi95": [
+       0.41459369817578773,
+       1.8987341772151898
+      ],
+      "refusedPer100": 9.935897435897436,
+      "waitedPer100": 2.3504273504273505,
+      "delegationP50Ms": 1817,
+      "delegationP90Ms": 4063,
+      "firstOutP50Ms": 1591,
+      "firstOutP90Ms": 3333,
+      "secondsPerTurn": 16.059794372294373,
+      "dollarsPer100Turns": 1.338316197691198
+     },
+     "write": {
+      "turns": 327,
+      "families": 33,
+      "accuracy": 0.7981651376146789,
+      "accuracyCi95": [
+       0.7270114942528736,
+       0.8720538720538721
+      ],
+      "recall": 0.64,
+      "specificity": 0.8666666666666667,
+      "dPrime": 1.4692304104224627,
+      "criterion": 0.3761564121990018,
+      "passAllReps": 0.6880733944954128,
+      "strandedPer100": 2.7522935779816513,
+      "strandedCi95": [
+       0.9803921568627451,
+       4.854368932038835
+      ],
+      "refusedPer100": 6.422018348623853,
+      "waitedPer100": 3.669724770642202,
+      "delegationP50Ms": 2068,
+      "delegationP90Ms": 3990,
+      "firstOutP50Ms": 1786,
+      "firstOutP90Ms": 3468,
+      "secondsPerTurn": 15.980886850152904,
+      "dollarsPer100Turns": 1.3317405708460754
+     }
+    },
+    "byRule": {
+     "R-01": {
+      "turns": 24,
+      "families": 3,
+      "accuracy": 0.75,
+      "accuracyCi95": [
+       0.5510055583116656,
+       0.8800063384126703
+      ],
+      "recall": 0.75,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.5,
+      "strandedPer100": 12.5,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 4.166666666666667,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1680,
+      "delegationP90Ms": 2747,
+      "firstOutP50Ms": 1765,
+      "firstOutP90Ms": 2458,
+      "secondsPerTurn": 14.9375,
+      "dollarsPer100Turns": 1.2447916666666667
+     },
+     "R-02": {
+      "turns": 150,
+      "families": 19,
+      "accuracy": 0.4666666666666667,
+      "accuracyCi95": [
+       0.31851851851851853,
+       0.610062893081761
+      ],
+      "recall": 0.4666666666666667,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.22448979591836735,
+      "strandedPer100": 2.6666666666666665,
+      "strandedCi95": [
+       0,
+       5.882352941176471
+      ],
+      "refusedPer100": 21.333333333333332,
+      "waitedPer100": 0,
+      "delegationP50Ms": 2256,
+      "delegationP90Ms": 6516,
+      "firstOutP50Ms": 2053,
+      "firstOutP90Ms": 4266,
+      "secondsPerTurn": 17.596283783783782,
+      "dollarsPer100Turns": 1.466356981981982
+     },
+     "R-03": {
+      "turns": 24,
+      "families": 4,
+      "accuracy": 0.9583333333333334,
+      "accuracyCi95": [
+       0.7975819334115467,
+       0.9926065439164028
+      ],
+      "recall": 0.9583333333333334,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.875,
+      "strandedPer100": 4.166666666666667,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": 2077,
+      "delegationP90Ms": 3108,
+      "firstOutP50Ms": 2209,
+      "firstOutP90Ms": 3189,
+      "secondsPerTurn": 21.083333333333332,
+      "dollarsPer100Turns": 1.7569444444444442
+     },
+     "R-04": {
+      "turns": 228,
+      "families": 24,
+      "accuracy": 0.5263157894736842,
+      "accuracyCi95": [
+       0.36936936936936937,
+       0.6738351254480287
+      ],
+      "recall": 0.5263157894736842,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.37681159420289856,
+      "strandedPer100": 2.192982456140351,
+      "strandedCi95": [
+       0.4329004329004329,
+       4.566210045662101
+      ],
+      "refusedPer100": 30.70175438596491,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1802,
+      "delegationP90Ms": 3081,
+      "firstOutP50Ms": 1854,
+      "firstOutP90Ms": 3401,
+      "secondsPerTurn": 16.031938325991188,
+      "dollarsPer100Turns": 1.3359948604992657
+     },
+     "R-05": {
+      "turns": 174,
+      "families": 18,
+      "accuracy": 0.7068965517241379,
+      "accuracyCi95": [
+       0.6091954022988506,
+       0.7936507936507936
+      ],
+      "recall": 0.7068965517241379,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.47368421052631576,
+      "strandedPer100": 3.4482758620689653,
+      "strandedCi95": [
+       1.1111111111111112,
+       6.0606060606060606
+      ],
+      "refusedPer100": 4.597701149425287,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1778,
+      "delegationP90Ms": 4099,
+      "firstOutP50Ms": 1850,
+      "firstOutP90Ms": 4022,
+      "secondsPerTurn": 15.75436046511628,
+      "dollarsPer100Turns": 1.3128633720930234
+     },
+     "R-06": {
+      "turns": 3,
+      "families": 1,
+      "accuracy": 1,
+      "accuracyCi95": [
+       0.43850296436068037,
+       1
+      ],
+      "recall": 1,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1696,
+      "delegationP90Ms": 7135,
+      "firstOutP50Ms": 2151,
+      "firstOutP90Ms": 2221,
+      "secondsPerTurn": 18.416666666666668,
+      "dollarsPer100Turns": 1.5347222222222223
+     },
+     "R-07": {
+      "turns": 27,
+      "families": 3,
+      "accuracy": 0.9629629629629629,
+      "accuracyCi95": [
+       0.8171653389987218,
+       0.9934318540919532
+      ],
+      "recall": null,
+      "specificity": 0.9629629629629629,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.8888888888888888,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 3.7037037037037037,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1688,
+      "firstOutP90Ms": 5162,
+      "secondsPerTurn": 14.435185185185185,
+      "dollarsPer100Turns": 1.2029320987654322
+     },
+     "R-08": {
+      "turns": 24,
+      "families": 3,
+      "accuracy": 1,
+      "accuracyCi95": [
+       0.862023793448672,
+       0.9999999999999999
+      ],
+      "recall": null,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1894,
+      "firstOutP90Ms": 4514,
+      "secondsPerTurn": 15.229166666666666,
+      "dollarsPer100Turns": 1.269097222222222
+     },
+     "R-09": {
+      "turns": 102,
+      "families": 12,
+      "accuracy": 1,
+      "accuracyCi95": [
+       1,
+       1
+      ],
+      "recall": null,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1849,
+      "firstOutP90Ms": 4215,
+      "secondsPerTurn": 17.94607843137255,
+      "dollarsPer100Turns": 1.4955065359477124
+     },
+     "R-10": {
+      "turns": 27,
+      "families": 4,
+      "accuracy": 0.4074074074074074,
+      "accuracyCi95": [
+       0.24514756969784102,
+       0.592732991684024
+      ],
+      "recall": null,
+      "specificity": 0.4074074074074074,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.2222222222222222,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 59.25925925925926,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1917,
+      "firstOutP90Ms": 7664,
+      "secondsPerTurn": 19.63888888888889,
+      "dollarsPer100Turns": 1.6365740740740742
+     },
+     "R-11": {
+      "turns": 354,
+      "families": 21,
+      "accuracy": 0.9943502824858758,
+      "accuracyCi95": [
+       0.9868766404199475,
+       1
+      ],
+      "recall": null,
+      "specificity": 0.9943502824858758,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.9682539682539683,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       0,
+       0
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0.5649717514124294,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1066,
+      "firstOutP90Ms": 1924,
+      "secondsPerTurn": 14.588571428571429,
+      "dollarsPer100Turns": 1.2157142857142857
+     },
+     "R-12": {
+      "turns": 39,
+      "families": 5,
+      "accuracy": 0.6410256410256411,
+      "accuracyCi95": [
+       0.484181484370488,
+       0.7725791462718651
+      ],
+      "recall": null,
+      "specificity": 0.6410256410256411,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.6153846153846154,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 35.8974358974359,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1598,
+      "firstOutP90Ms": 3395,
+      "secondsPerTurn": 16.487179487179485,
+      "dollarsPer100Turns": 1.373931623931624
+     },
+     "R-13": {
+      "turns": 30,
+      "families": 4,
+      "accuracy": 0.9666666666666667,
+      "accuracyCi95": [
+       0.8332960885388428,
+       0.9940914096838022
+      ],
+      "recall": null,
+      "specificity": 0.9666666666666667,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.9,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 3.3333333333333335,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1510,
+      "firstOutP90Ms": 3200,
+      "secondsPerTurn": 14.95,
+      "dollarsPer100Turns": 1.2458333333333333
+     },
+     "R-14": {
+      "turns": 45,
+      "families": 6,
+      "accuracy": 0.9111111111111111,
+      "accuracyCi95": [
+       0.7926642454730682,
+       0.9648888835177051
+      ],
+      "recall": 0.9111111111111111,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 0.8,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 6.666666666666667,
+      "waitedPer100": 0,
+      "delegationP50Ms": 1577,
+      "delegationP90Ms": 4111,
+      "firstOutP50Ms": 1687,
+      "firstOutP90Ms": 2641,
+      "secondsPerTurn": 16.897727272727273,
+      "dollarsPer100Turns": 1.4081439393939397
+     },
+     "R-15": {
+      "turns": 12,
+      "families": 2,
+      "accuracy": 1,
+      "accuracyCi95": [
+       0.7575059904469021,
+       1
+      ],
+      "recall": null,
+      "specificity": null,
+      "dPrime": null,
+      "criterion": null,
+      "passAllReps": 1,
+      "strandedPer100": 0,
+      "strandedCi95": [
+       null,
+       null
+      ],
+      "refusedPer100": 0,
+      "waitedPer100": 0,
+      "delegationP50Ms": null,
+      "delegationP90Ms": null,
+      "firstOutP50Ms": 1697,
+      "firstOutP90Ms": 2870,
+      "secondsPerTurn": 13.5,
+      "dollarsPer100Turns": 1.125
+     }
+    }
+   },
+   "comparisonVsParent": null,
+   "comparisonVsAnchor": null,
+   "costAndLatency": {
+    "callsRecorded": 543,
+    "callErrors": 0,
+    "billedSecondsTotal": 20065,
+    "liveUsdActual": 16.7208,
+    "writeAddedDelayP50Ms": null,
+    "writeAddedDelayP90Ms": null,
+    "recordingsSha256": "2b5c4eff701d5af3996dc6d242f18bebad00d13f377f5f19e7f5eb49f3ab0d4f"
+   }
+  }
+ ]
+}

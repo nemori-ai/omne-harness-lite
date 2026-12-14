@@ -120,6 +120,7 @@ async function main() {
   const toJudge = values['no-judge'] ? [] : pending.filter(row => row.observed === null)
   if (toJudge.length > 0 && !process.env.OPENROUTER_API_KEY) throw new Error('OPENROUTER_API_KEY is missing')
   let next = 0
+  let done = 0
   await Promise.all(Array.from({ length: Number(values.jobs) }, async () => {
     for (;;) {
       const row = toJudge[next++]
@@ -127,6 +128,8 @@ async function main() {
       const votes = await Promise.all(JUDGES.map(model => judge(model, row.caller, row.said, cacheDir)))
       row.votes = votes
       row.observed = votes[0] !== null && votes.every(vote => vote === votes[0]) ? votes[0] : 'disputed'
+      done += 1
+      if (done % 400 === 0) console.log(`judged ${done}/${toJudge.length} non-delegated turns`)
     }
   }))
   for (const row of rows) if (row.observed === null) row.observed = 'unjudged'

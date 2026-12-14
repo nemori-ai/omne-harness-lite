@@ -89,6 +89,8 @@ export function pairedBootstrap(candRows, parentRows, familyOf, seed = SEED) {
   }
 }
 
+export const MIN_SLICE_FAMILIES = 10
+
 export function compareArms(values) {
   const scripts = new Map(readFileSync(values.scripts, 'utf8').trim().split('\n').map(l => JSON.parse(l)).map(s => [s.id, s]))
   const rows = readFileSync(values.obs, 'utf8').trim().split('\n').map(l => JSON.parse(l))
@@ -104,28 +106,38 @@ export function compareArms(values) {
 
   const overall = pairedBootstrap(cand, parent, familyOf, SEED)
   const sliceDefs = [
-    ...(levels ? [['langDifficulty', r => `${scripts.get(r.script).lang}×${levelOf(r)}`]] : [['lang', r => scripts.get(r.script).lang]]),
+    ...(levels
+      ? [['difficulty', levelOf], ['langDifficulty', r => `${scripts.get(r.script).lang}×${levelOf(r)}`]]
+      : [['lang', r => scripts.get(r.script).lang]]),
     ['world', r => scripts.get(r.script).world.k],
     ['wrote', wroteOf],
   ]
   const slices = []
+  const underpoweredSlices = []
   let idx = 1
   for (const [axis, fn] of sliceDefs) {
     const keys = [...new Set([...cand.map(fn), ...parent.map(fn)])].sort()
     for (const key of keys) {
-      const boot = pairedBootstrap(cand.filter(r => fn(r) === key), parent.filter(r => fn(r) === key), familyOf, SEED + idx++)
-      if (boot !== null) slices.push({ axis, slice: key, ...boot })
+      const cSub = cand.filter(r => fn(r) === key)
+      const pSub = parent.filter(r => fn(r) === key)
+      const boot = pairedBootstrap(cSub, pSub, familyOf, SEED + idx++)
+      if (boot === null || boot.families < MIN_SLICE_FAMILIES) {
+        underpoweredSlices.push({ axis, slice: key, turns: cSub.length, families: boot?.families ?? new Set(cSub.map(r => familyOf(r.script))).size, status: '不够' })
+      } else {
+        slices.push({ axis, slice: key, ...boot })
+      }
     }
   }
-  // Holm step-down across all tested slices against quality degradation (accuracy worse at alpha = 0.05).
+  // Holm step-down across all adequately powered slices against quality degradation (one-sided alpha = 0.025, matching 95% CI).
   const ordered = slices.map((s, i) => ({ i, p: s.accuracy.pWorse })).sort((a, b) => a.p - b.p)
-  let gated = false
+  let stopped = false
   for (let rank = 0; rank < ordered.length; rank++) {
-    const threshold = 0.05 / (ordered.length - rank)
-    const degraded = !gated && ordered[rank].p <= threshold && slices[ordered[rank].i].accuracy.ci95[1] < 0
-    if (gated || !degraded) gated = gated || false
-    slices[ordered[rank].i].holmThreshold = threshold
-    slices[ordered[rank].i].degradedAfterHolm = degraded
+    const threshold = 0.025 / (ordered.length - rank)
+    const s = slices[ordered[rank].i]
+    const degraded = !stopped && ordered[rank].p < threshold && s.accuracy.ci95[1] < 0
+    if (!degraded) stopped = true
+    s.holmThreshold = threshold
+    s.degradedAfterHolm = degraded
   }
   const sliceGuardHolds = slices.every(s => !s.degradedAfterHolm)
 
@@ -162,6 +174,7 @@ export function compareArms(values) {
     resources: { latencyBetter: latBetter, latencyWorse: latWorse, costBetter, costWorse },
     verdict,
     slices,
+    underpoweredSlices,
   }
 }
 

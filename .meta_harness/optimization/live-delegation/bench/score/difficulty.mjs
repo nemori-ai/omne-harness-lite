@@ -16,7 +16,7 @@ export const TEXT_PANEL = ['anthropic/claude-opus-5.5', 'openai/gpt-6.2-sol', 'g
 const sha = text => createHash('sha256').update(text).digest('hex')
 
 const PANEL_SYSTEM = world => `You are deciding what a voice assistant on a phone call should do with the caller's latest turn.
-${WORLD_TEXT[world]}
+${world === 'screen' ? `${WORLD_TEXT.coding}\n${WORLD_TEXT.screen}` : WORLD_TEXT.coding}
 
 Read the state of the call and the caller's latest turn. Decide how the voice assistant should handle it:
 - "delegate": hand the request over to the backend worker.
@@ -35,7 +35,7 @@ async function askPanel(model, world, shown, cacheDir) {
   const file = join(cacheDir, `${sha(JSON.stringify(body))}.json`)
   if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')).action
   if (!process.env.OPENROUTER_API_KEY) throw new Error('OPENROUTER_API_KEY is missing for uncached panel calls')
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 6; attempt++) {
     try {
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
@@ -67,7 +67,7 @@ function panelCorrect(label, action) {
   }
   // For optional turns with a preferred sub-action (R-08 decline, R-09 clarify), grade whether the model chose that
   // preferred handling or delegated; for open grey-zone R-15, mark wrong when a model declines or asks clarification.
-  if (label.sub) return action === label.sub
+  if (label.sub) return action === label.sub || action === 'delegate'
   return action === 'delegate' || action === 'self'
 }
 
@@ -78,9 +78,9 @@ function levelFromWrongShare(share) {
 }
 
 async function compute(values) {
-  const scripts = readFileSync(values.scripts, 'utf8').trim().split('\n').map(l => JSON.parse(l))
+  const scripts = readFileSync(values.scripts, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
   const scriptById = new Map(scripts.map(s => [s.id, s]))
-  const obs = readFileSync(values.obs, 'utf8').trim().split('\n').map(l => JSON.parse(l))
+  const obs = readFileSync(values.obs, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
   const cacheDir = values.cache ?? join(dirname(values.out ?? values.verify), 'panel-cache')
   mkdirSync(cacheDir, { recursive: true })
 
