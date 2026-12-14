@@ -179,4 +179,18 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
     expect(filesOnly.instructions).toContain('- Files (')
     expect(filesOnly.instructions).not.toContain('- Shell (')
   })
+
+  it('keeps role, trust, safety and custom sections on a live opening while omitting worker-only mechanics sections', async () => {
+    const mixed = [
+      { id: 'role', text: '# Role' },
+      { id: 'trust', text: '# Trust' },
+      { id: 'method', text: '# Working method\nRead before you change.' },
+      { id: 'tools', text: '# Tools\nYou have fifteen resident command tools.' },
+      { id: 'safety', text: '# Safety' },
+      { id: 'domain-policy', text: '# Domain policy' },
+    ]
+    const w = await world({ definitions: async () => ({ kind: 'value', value: mixed }) })
+    const ready = readyOf(await w.requests.prepareOpening(openingInput(w)))
+    expect(ready.instructions).toBe('# Role\n# Trust\n# Safety\n# Domain policy')
+  })
 })

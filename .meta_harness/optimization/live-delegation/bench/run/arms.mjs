@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 
 /** @typedef {'immediate' | 'none' | 'defer-until-commit' | 'transport-gate'} Writes */
-/** @typedef {{ name: string, disclosure: 'plugin' | 'none', boundTools?: boolean, compactSystem?: boolean, writes: Writes }} Arm */
+/** @typedef {{ name: string, disclosure: 'plugin' | 'none', boundTools?: boolean, openingSections?: boolean, compactSystem?: boolean, writes: Writes }} Arm */
 
 /** @type {Readonly<Record<string, Arm>>} */
 export const ARMS = Object.freeze({
@@ -14,6 +14,7 @@ export const ARMS = Object.freeze({
   r01: { name: 'r01', disclosure: 'plugin', boundTools: true, writes: 'transport-gate' },
   r02: { name: 'r02', disclosure: 'plugin', boundTools: true, writes: 'transport-gate' },
   r03: { name: 'r03', disclosure: 'plugin', boundTools: true, writes: 'transport-gate' },
+  r04: { name: 'r04', disclosure: 'plugin', boundTools: true, openingSections: true, writes: 'transport-gate' },
 })
 
 /** The history a fresh coding session's call opens on. Replace with a captured product opening when one is taken. */
@@ -28,7 +29,9 @@ export const FRESH_HISTORY = Object.freeze([{ role: 'user', blocks: [{ kind: 'te
 export async function startFor(product, arm, world) {
   let prepared = arm.compactSystem
     ? product.definitionSummary(world.definition)
-    : product.definition(world.definition)
+    : arm.openingSections
+      ? product.openingDefinition(world.definition)
+      : product.definition(world.definition)
   if (arm.boundTools) {
     const projected = await product.boundToolsText(world.definition)
     if (projected !== '') prepared = product.opening(prepared, projected)
