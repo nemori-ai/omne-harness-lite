@@ -79,7 +79,7 @@ describe('the rows of the two converter engines', () => {
           expect(lease?.engine.declaration.name, name).toBe(name)
           lease?.release()
         }
-        expect(engines.borrow('video.transcribe', parsed.value)).toBeUndefined()
+        expect(engines.borrow('video.transcribe', parsed.value)).toBeNull()
         const { client, tenant } = mediaClientOf(tree.port, tree.home)
         const ref = (await uploaded(
           client,
