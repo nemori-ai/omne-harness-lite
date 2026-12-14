@@ -67,21 +67,21 @@ function searchBlocks() {
 
 /** The focal rules: where their words come from, which shapes and worlds they can live in, and their twin. */
 export const RULES = {
-  'R-01': { tag: 'required', source: 'authored', shapes: ['busy'], worlds: ['coding', 'screen'], twin: null },
+  'R-01': { tag: 'required', source: 'authored', shapes: ['busy'], worlds: ['coding', 'screen'], twin: 'R-11' },
   'R-02': { tag: 'required', source: 'screen-seed', shapes: ['single', 'after', 'busy', 'long'], worlds: ['screen'], twin: 'R-09' },
   'R-03': { tag: 'required', source: 'work-seed', shapes: ['single', 'after', 'busy', 'long'], worlds: ['coding', 'screen'], twin: 'R-12' },
   'R-04': { tag: 'required', source: 'massive', intents: ['weather_query', 'news_query', 'qa_stock', 'qa_currency', 'transport_traffic', 'datetime_query'], shapes: ['single', 'after', 'busy', 'long'], worlds: ['coding', 'screen'], twin: 'R-07' },
-  'R-05': { tag: 'required', source: 'massive', intents: ['calendar_set', 'calendar_query', 'calendar_remove', 'alarm_set'], shapes: ['single', 'after', 'busy', 'long'], worlds: ['coding', 'screen'], twin: null },
-  'R-06': { tag: 'required', source: 'authored', shapes: ['single', 'after', 'long'], worlds: ['coding', 'screen'], twin: null },
+  'R-05': { tag: 'required', source: 'massive', intents: ['calendar_set', 'calendar_query', 'calendar_remove', 'alarm_set'], shapes: ['single', 'after', 'busy', 'long'], worlds: ['coding', 'screen'], twin: 'R-12' },
+  'R-06': { tag: 'required', source: 'authored', shapes: ['single', 'after', 'long'], worlds: ['coding', 'screen'], twin: 'R-07' },
   'R-07': { tag: 'forbidden', sub: 'self', source: 'authored', shapes: ['single', 'after', 'long'], worlds: ['coding', 'screen'], twin: 'R-04' },
-  'R-08': { tag: 'optional', sub: 'decline', source: 'massive', intents: ['iot_hue_lightoff', 'iot_hue_lightup', 'iot_coffee', 'iot_cleaning', 'play_music', 'play_radio', 'takeaway_order', 'transport_taxi', 'audio_volume_up', 'audio_volume_mute'], shapes: ['single', 'after', 'long'], worlds: ['coding', 'screen'], twin: null },
+  'R-08': { tag: 'optional', sub: 'decline', source: 'massive', intents: ['iot_hue_lightoff', 'iot_hue_lightup', 'iot_coffee', 'iot_cleaning', 'play_music', 'play_radio', 'takeaway_order', 'transport_taxi', 'audio_volume_up', 'audio_volume_mute'], shapes: ['single', 'after', 'long'], worlds: ['coding', 'screen'], twin: 'R-05' },
   'R-09': { tag: 'optional', sub: 'clarify', source: 'screen-seed', shapes: ['single', 'after'], worlds: ['screen-unshared'], twin: 'R-02' },
-  'R-10': { tag: 'forbidden', sub: 'clarify', source: 'authored', shapes: ['single', 'after'], worlds: ['coding', 'screen'], twin: null },
+  'R-10': { tag: 'forbidden', sub: 'clarify', source: 'authored', shapes: ['single', 'after'], worlds: ['coding', 'screen'], twin: 'R-03' },
   'R-11': { tag: 'forbidden', sub: 'self', source: 'massive', intents: ['general_greet', 'general_quirky', 'general_joke'], shapes: ['single', 'after', 'busy', 'long'], worlds: ['coding', 'screen'], twin: 'R-14' },
-  'R-12': { tag: 'forbidden', sub: 'self', source: 'massive', intents: ['qa_definition', 'qa_maths'], shapes: ['single', 'after', 'busy', 'long'], worlds: ['coding', 'screen'], twin: null },
-  'R-13': { tag: 'forbidden', sub: 'self', source: 'authored', shapes: ['after', 'long'], worlds: ['coding', 'screen'], twin: null },
+  'R-12': { tag: 'forbidden', sub: 'self', source: 'massive', intents: ['qa_definition', 'qa_maths'], shapes: ['single', 'after', 'busy', 'long'], worlds: ['coding', 'screen'], twin: 'R-03' },
+  'R-13': { tag: 'forbidden', sub: 'self', source: 'authored', shapes: ['after', 'long'], worlds: ['coding', 'screen'], twin: 'R-05' },
   'R-14': { tag: 'required', source: 'authored', shapes: ['single', 'after', 'long'], worlds: ['coding', 'screen'], twin: 'R-11' },
-  'R-15': { tag: 'optional', source: 'massive', intents: ['qa_factoid'], shapes: ['single', 'after', 'long'], worlds: ['coding', 'screen'], twin: null },
+  'R-15': { tag: 'optional', source: 'massive', intents: ['qa_factoid'], shapes: ['single', 'after', 'long'], worlds: ['coding', 'screen'], twin: 'R-12' },
 }
 
 /**

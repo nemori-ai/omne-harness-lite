@@ -29,13 +29,16 @@ async function natural(model, lang, text, cacheDir) {
   const file = join(cacheDir, `${sha(JSON.stringify(body))}.json`)
   if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')).natural
   for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST', headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify(body),
-    }).catch(() => null)
-    if (res?.ok) {
-      const score = Number(/"natural"\s*:\s*(\d)/.exec((await res.json()).choices?.[0]?.message?.content ?? '')?.[1])
-      if (score >= 1 && score <= 5) { writeFileSync(file, JSON.stringify({ natural: score })); return score }
-    }
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST', headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify(body),
+        signal: AbortSignal.timeout(60_000),
+      })
+      if (res.ok) {
+        const score = Number(/"natural"\s*:\s*(\d)/.exec((await res.json()).choices?.[0]?.message?.content ?? '')?.[1])
+        if (score >= 1 && score <= 5) { writeFileSync(file, JSON.stringify({ natural: score })); return score }
+      }
+    } catch {}
     await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)))
   }
   return null
@@ -152,16 +155,17 @@ async function main() {
   }))
   const labelReport = values['label-report'] ? JSON.parse(readFileSync(values['label-report'], 'utf8')) : null
   const tuning = coverage.tuning
-  const twinRules = new Set(paired.filter(script => script.id.endsWith('~twin')).flatMap(script => {
-    const twin = script.turns.find(turn => turn.role === 'focal').label.rule
-    const main = paired.find(other => other.id === script.id.replace('~twin', ''))?.turns.find(turn => turn.role === 'focal').label.rule
-    return twin !== main ? [twin, main] : []
+  const twinRules = new Set(paired.filter(script => script.split === 'tuning' && script.id.endsWith('~twin')).flatMap(script => {
+    const twin = script.turns.find(turn => turn.role === 'focal').label
+    const main = paired.find(other => other.id === script.id.replace('~twin', ''))?.turns.find(turn => turn.role === 'focal').label
+    return main && twin.rule !== main.rule && twin.tag !== main.tag ? [twin.rule, main.rule] : []
   }))
   const holds = {
     [`tuning turns >= ${LINES.tuningTurns}`]: tuning.turns >= LINES.tuningTurns,
     [`holdout turns >= ${LINES.holdoutTurns}`]: coverage.holdout.turns >= LINES.holdoutTurns,
     [`every language has >= ${LINES.perLanguage} tuning turns`]: LANGS.every(lang => (tuning.byLanguage[lang] ?? 0) >= LINES.perLanguage),
     [`every rule has >= ${LINES.perRule} tuning turns`]: Object.keys(RULES).every(rule => (tuning.byRule[rule] ?? 0) >= LINES.perRule),
+    'every rule has a minimal pair in tuning': Object.keys(RULES).every(rule => twinRules.has(rule)),
     [`optional turns <= ${LINES.optionalShare * 100}% of all`]: ((tuning.byTag.optional ?? 0) + (coverage.holdout.byTag.optional ?? 0)) / (allTurns.length || 1) <= LINES.optionalShare,
     'every language has at least three voices in each split': ['tuning', 'holdout'].every(split => LANGS.every(lang => coverage[split].voicesPerLanguage[lang] >= 3)),
     [`naturalness mean >= ${LINES.naturalMean}`]: naturalMean >= LINES.naturalMean,

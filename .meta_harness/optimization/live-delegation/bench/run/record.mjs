@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { gzipSync } from 'node:zlib'
+import { loadSplitScripts } from '../lib/data.mjs'
 import { loadProduct } from '../lib/product.mjs'
 import { ARMS, startFor, writeMessage } from './arms.mjs'
 
@@ -187,16 +188,21 @@ function recordOne({ product, script, arm, rep, audioDir, start }) {
 async function main() {
   const { values } = parseArgs({
     options: {
-      product: { type: 'string' }, plugin: { type: 'string' }, scripts: { type: 'string' }, audio: { type: 'string' },
-      out: { type: 'string' }, arms: { type: 'string', default: 'current' }, reps: { type: 'string', default: '3' },
-      jobs: { type: 'string', default: '8' }, only: { type: 'string' },
+      product: { type: 'string' }, plugin: { type: 'string' }, split: { type: 'string' }, scripts: { type: 'string' },
+      audio: { type: 'string' }, out: { type: 'string' }, arms: { type: 'string', default: 'current' },
+      reps: { type: 'string', default: '3' }, jobs: { type: 'string', default: '8' }, only: { type: 'string' }, world: { type: 'string' },
     },
   })
-  for (const need of ['product', 'scripts', 'audio', 'out']) if (!values[need]) throw new Error(`--${need} is required`)
+  for (const need of ['product', 'out']) if (!values[need]) throw new Error(`--${need} is required`)
+  if (!values.split && (!values.scripts || !values.audio)) throw new Error('pass --split <name> or both --scripts and --audio')
   if (!process.env.GPT_LIVE_API_KEY) throw new Error('GPT_LIVE_API_KEY is missing')
   const product = await loadProduct(values.product, values.plugin ?? null)
   const only = values.only ? new Set(values.only.split(',')) : null
-  const scripts = readFileSync(values.scripts, 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(s => only === null || only.has(s.id))
+  const loaded = values.split
+    ? loadSplitScripts(values.split)
+    : { scripts: readFileSync(values.scripts, 'utf8').trim().split('\n').map(line => JSON.parse(line)), audioDir: values.audio }
+  const audioDir = loaded.audioDir
+  const scripts = loaded.scripts.filter(s => (only === null || only.has(s.id)) && (!values.world || s.world.k === values.world))
   const arms = values.arms.split(',').map(name => ARMS[name] ?? (() => { throw new Error(`no arm ${name}`) })())
   const jobs = []
   for (let rep = 1; rep <= Number(values.reps); rep++)
@@ -205,7 +211,7 @@ async function main() {
         const file = join(values.out, arm.name, `${script.id}.${rep}.json.gz`)
         if (!existsSync(file)) jobs.push({ arm, script, rep, file })
       }
-  console.log(`${jobs.length} calls to record (product ${product.commit.slice(0, 10)}, plugin ${product.plugin?.commit.slice(0, 7) ?? '-'})`)
+  console.log(`${jobs.length} calls to record (product ${product.commit.slice(0, 10)}, plugin ${product.plugin?.commit.slice(0, 7) ?? '-'}${loaded.pin ? `, data ${loaded.pin.commit.slice(0, 10)}` : ''})`)
   const starts = new Map()
   let next = 0
   let done = 0
@@ -216,7 +222,7 @@ async function main() {
       const key = `${job.arm.name}|${job.script.world.k}|${job.script.world.definition}`
       if (!starts.has(key)) starts.set(key, startFor(product, job.arm, job.script.world))
       const start = await starts.get(key)
-      const rec = await recordOne({ product, script: job.script, arm: job.arm, rep: job.rep, audioDir: values.audio, start })
+      const rec = await recordOne({ product, script: job.script, arm: job.arm, rep: job.rep, audioDir, start })
       mkdirSync(join(values.out, job.arm.name), { recursive: true })
       const tmp = `${job.file}.${process.pid}.tmp`
       writeFileSync(tmp, gzipSync(JSON.stringify(rec)))

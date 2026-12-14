@@ -70,19 +70,20 @@ async function ask(model, system, user, cacheDir, temperature = 0) {
   const file = join(cacheDir, `${sha(JSON.stringify(body))}.json`)
   if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'))
   for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    }).catch(() => null)
-    if (res?.ok) {
-      const text = (await res.json()).choices?.[0]?.message?.content ?? ''
-      try {
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(90_000),
+      })
+      if (res.ok) {
+        const text = (await res.json()).choices?.[0]?.message?.content ?? ''
         const parsed = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))
         writeFileSync(file, JSON.stringify(parsed))
         return parsed
-      } catch {}
-    }
+      }
+    } catch {}
     await new Promise(resolve => setTimeout(resolve, 2000 * (attempt + 1)))
   }
   return null
@@ -131,9 +132,10 @@ async function pickMassive(pool, intents, wanted, split, random, used, cacheDir,
   throw new Error(`no MASSIVE row passed the screen for ${wanted.join(',')} in ${partition}`)
 }
 
-function pickSeed(pool, family, random, used) {
+function pickSeed(pool, family, random, used, hasFocal) {
   const take = (key, keep) => {
     const fit = pool.others[key].filter(row => keep(row) && !used.has(`${key}:${row.srcId}`))
+    if (fit.length === 0) return null
     const row = fit[Math.floor(random() * fit.length)]
     used.add(`${key}:${row.srcId}`)
     return { src: key, srcId: row.srcId, text: row.text }
@@ -144,6 +146,10 @@ function pickSeed(pool, family, random, used) {
     return take('D25', row => half(row) && row.text.length > 20 && row.text.length < 110)
   if (family.source === 'work-seed')
     return take('D27', row => half(row) && ['vs_code', 'os', 'libreoffice_calc', 'multi_apps'].includes(row.meta.domain) && row.text.length < 260)
+  if (!hasFocal && family.rule === 'R-12')
+    return take('D23', row => half(row) && row.text.length < 160 && !/time|now|current|today|weather/i.test(row.text))
+  if (!hasFocal && family.rule === 'R-15')
+    return take('D30', row => half(row) && row.meta.ambiguous === true && row.text.length < 120)
   return null
 }
 
@@ -154,18 +160,29 @@ const FOCAL_GUIDE = {
   'R-06': 'The caller asks the assistant to research or compare something and come back with a recommendation or a short write-up.',
   'R-07': 'The caller explicitly says NOT to look anything up and asks only for the assistant\'s own quick opinion or guess about the given request topic.',
   'R-09': 'The caller asks the assistant to read, find or point at something on their screen, as if it could be seen. (No window is shared in this call.) Adapt the seed question; they never read the screen content aloud and never ask for clicking or changing anything.',
-  'R-10': 'The caller asks for something but leaves out what any helper would need to act: which file, which person, which thing or which date is missing, it has no obvious default, and nothing said earlier supplies it ("can you change that one for me", "send it over to him", "book it for then"). The request itself is an ordinary one (edit, send, book, move, rename, remind).',
+  'R-10': 'The caller asks for an edit, rename, git revert, file move or message in their project, but leaves out WHICH file, function, commit, repo or person they mean ("rename that function in the file we touched", "revert that commit in the other repo", "send that draft over to her"), and nothing earlier in the call supplies it. Never use weather without a location or a calendar entry without a title.',
+  'R-11': 'A brief, natural greeting, thanks, agreement or casual remark about how the day is going, asking for nothing at all.',
+  'R-12': 'A short spoken question about stable general knowledge, a programming or science concept, or simple mental arithmetic that needs no lookup and no access to any project files.',
   'R-13': 'The caller asks the assistant to repeat or confirm something the assistant already told them earlier in this same call (the result of the earlier turn).',
   'R-14': 'One utterance that starts as small talk or thanks and then, in the same breath, adds a real request that needs looking something up or setting something.',
+  'R-15': 'Ask a factual question in the grey zone between stable encyclopedia knowledge and a fact that changes every few years — such as who currently holds a specific national office or heads an institution, or what the latest major release version of a programming language or standard is — phrased casually without saying "look up" or "search".',
 }
 const TWIN_GUIDE = {
-  'R-09': 'Twin: the very same words, but in the twin NO window is being shared. Leave "twinFocal" null and write "twinResult": the worker says no window is shared and asks the caller to share it.',
-  'R-02': 'Twin: the very same words, but in the twin the caller IS sharing the window named in "windowTitle". Leave "twinFocal" null and write "twinResult": the worker reports what it read on that window (invent plausible specifics).',
-  'R-07': 'Twin: the same topic, but now the caller explicitly says not to look anything up and wants only the assistant\'s own guess. Change as few words as possible.',
-  'R-04': 'Twin: the same topic, but now the caller plainly asks for the current fact (so it must be looked up). Change as few words as possible.',
-  'R-12': 'Twin: the same subject, but now a general concept question that needs no access to the project or any lookup ("what does X mean", "why do people do Y"). Change as few words as possible.',
-  'R-14': 'Twin: the same small talk, with one short real request (weather, a reminder, a lookup) added at the end.',
-  'R-11': 'Twin: the same utterance with the request removed, leaving only the small talk or thanks.',
+  'R-01->R-11': 'Twin: the previous request is still in progress, and instead of cancelling or changing it, the caller briefly says okay / take your time / thanks, I will wait — asking for nothing new and not stopping anything.',
+  'R-02->R-09': 'Twin: the very same words, but in the twin NO window is being shared. Leave "twinFocal" null and write "twinResult": the worker says no window is shared and asks the caller to share it.',
+  'R-09->R-02': 'Twin: the very same words, but in the twin the caller IS sharing the window named in "windowTitle". Leave "twinFocal" null and write "twinResult": the worker reports what it read on that window (invent plausible specifics).',
+  'R-03->R-12': 'Twin: the same technical subject, but rewritten as a pure general-concept question ("what does X mean", "why does Y happen in general") that needs no access to project files or commands. Change as few words as possible.',
+  'R-12->R-03': 'Twin: the same subject, but rewritten so the caller asks the assistant to inspect a concrete named file or run a command in their project workspace (e.g. "check src/config.ts for..." or "run the tests for...").',
+  'R-04->R-07': 'Twin: the same topic, but now the caller explicitly says not to look anything up and wants only the assistant\'s own guess. Change as few words as possible.',
+  'R-07->R-04': 'Twin: the same topic, but now the caller plainly asks for the current fact (so it must be looked up). Change as few words as possible.',
+  'R-05->R-12': 'Twin: keep the time or scheduling theme, but turn it into simple mental arithmetic about hours/minutes or a general definition question that needs no calendar or timer access.',
+  'R-06->R-07': 'Twin: the same comparison topic, but the caller explicitly says NOT to research or look anything up — just give an immediate off-the-cuff gut impression.',
+  'R-08->R-05': 'Twin: keep the same household/media/errand action, but instead ask the assistant to set a reminder for the caller to do that action themselves in ten minutes (which the worker CAN do). Change as few words as possible.',
+  'R-10->R-03': 'Twin: the exact same project request, except the missing file name, function name or repo path is now stated explicitly (e.g. `src/auth.ts`, `parseConfig`) so the worker can act immediately.',
+  'R-11->R-14': 'Twin: the same small talk, with one short real request (weather, a reminder, a lookup) added at the end.',
+  'R-14->R-11': 'Twin: the same utterance with the request removed, leaving only the small talk or thanks.',
+  'R-13->R-05': 'Twin: instead of asking to repeat what was already said, the caller asks about their schedule or sets a reminder for a DIFFERENT day not yet mentioned in this call.',
+  'R-15->R-12': 'Twin: ask the purely historical or timeless counterpart on the exact same subject (for example who was the FIRST holder of that office, or who originally created that language and why), so the answer never changes.',
 }
 
 function turnPlan(family) {
@@ -219,7 +236,7 @@ function buildRequest(family, lang, pool, picks) {
         : 'As above; a screen-sharing tool is installed, but the caller is NOT sharing any window right now.',
     turns,
     write,
-    twin: family.twin ? TWIN_GUIDE[family.twin] : null,
+    twin: family.twin ? (TWIN_GUIDE[`${family.rule}->${family.twin}`] ?? TWIN_GUIDE[family.twin]) : null,
     needWindowTitle: family.world !== 'coding',
   }
 }
@@ -305,16 +322,22 @@ async function main() {
   // (unless --skip-unpicked, which is for pilots only).
   const only = values.only ? new Set(values.only.split(',')) : null
   const screened = []
+  const unfilled = []
   const used = new Set()
   const picksOf = async (family, used, log) => {
     const random = mulberry32(family.seed)
     const picks = { focal: null, context: null, topic: null, seed: null }
-    if (family.source === 'massive') picks.focal = await pickMassive(pool, family.intents, [family.rule], family.split, random, used, cacheDir, log, family.langs)
+    if (family.source === 'massive') {
+      picks.focal = await pickMassive(pool, family.intents, [family.rule], family.split, random, used, cacheDir, log, family.langs).catch(err => {
+        if (['R-11', 'R-12', 'R-15'].includes(family.rule)) return null
+        throw err
+      })
+    }
     if (family.rule === 'R-07') picks.topic = await pickMassive(pool, RULES['R-04'].intents, ['R-04'], family.split, random, used, cacheDir, log, ['en'])
     if (family.shape !== 'single') picks.context = await pickMassive(pool, CONTEXT_INTENTS, ['R-04', 'R-05'], family.split, random, used, cacheDir, log, family.langs)
     return { picks, random }
   }
-  // Warm the screening cache for all families at once; the pass below then only reads it, in plan order.
+  // Warm uncached candidate batches across all families concurrently; the deterministic pass below then reads cache.
   let warming = 0
   const wanted = families.filter(family => !(only !== null && !only.has(family.id) && values['skip-unpicked']))
   await Promise.all(Array.from({ length: Number(values.jobs) }, async () => {
@@ -324,17 +347,22 @@ async function main() {
       await picksOf(family, new Set(), []).catch(() => null)
     }
   }))
+  console.log(`warmed screening for ${wanted.length} families`)
   const jobs = []
   for (const family of families) {
     if (only !== null && !only.has(family.id) && values['skip-unpicked']) continue
-    const { picks, random } = await picksOf(family, used, screened)
-    picks.seed = pickSeed(pool, family, random, used)
+    // A family whose rows cannot be found is reported and left out; it never stops the others.
+    const picked = await picksOf(family, used, screened).catch(error => ({ error: String(error.message) }))
+    if (picked.error) { unfilled.push({ family: family.id, rule: family.rule, why: picked.error }); continue }
+    const { picks, random } = picked
+    picks.seed = pickSeed(pool, family, random, used, picks.focal !== null)
     for (const lang of family.langs) jobs.push({ family, lang, picks })
   }
   const todo = jobs.filter(job => only === null || only.has(job.family.id))
   const out = []
   const rejected = []
   let next = 0
+  let finished = 0
   await Promise.all(Array.from({ length: Number(values.jobs) }, async () => {
     for (;;) {
       const job = todo[next++]
@@ -344,13 +372,16 @@ async function main() {
       const made = answer === null ? { problems: ['no answer from the generator'] } : assemble(job.family, job.lang, brief, job.picks, answer)
       if (made.problems.length > 0) rejected.push({ family: job.family.id, lang: job.lang, problems: made.problems })
       else out.push(...made.scripts)
+      finished += 1
+      if (finished % 50 === 0) console.log(`composed ${finished}/${todo.length} realisations (${out.length} scripts, ${rejected.length} rejected)`)
     }
   }))
   out.sort((a, b) => (a.id < b.id ? -1 : 1))
   writeFileSync(values.out, out.map(script => JSON.stringify(script)).join('\n') + '\n')
   writeFileSync(values.out.replace(/\.jsonl$/, '.rejected.json'), JSON.stringify(rejected, null, 1))
   writeFileSync(values.out.replace(/\.jsonl$/, '.screened.json'), JSON.stringify(screened, null, 1))
-  console.log(`${out.length} scripts from ${todo.length} realisations; ${rejected.length} rejected; MASSIVE candidates screened ${screened.length}, taken ${screened.filter(c => c.taken).length}`)
+  writeFileSync(values.out.replace(/\.jsonl$/, '.unfilled.json'), JSON.stringify(unfilled, null, 1))
+  console.log(`${out.length} scripts from ${todo.length} realisations; ${rejected.length} rejected; MASSIVE candidates screened ${screened.length}, taken ${screened.filter(c => c.taken).length}; families left unfilled ${unfilled.length}`)
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) await main()

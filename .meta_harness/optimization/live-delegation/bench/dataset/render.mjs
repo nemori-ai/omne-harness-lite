@@ -49,17 +49,20 @@ async function synth(text, voice, instructions, cacheDir) {
   const file = join(cacheDir, `${sha(JSON.stringify({ TTS_MODEL, voice, instructions, text })).slice(0, 32)}.pcm`)
   if (existsSync(file)) return readFileSync(file)
   for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch('https://api.openai.com/v1/audio/speech', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${process.env.GPT_LIVE_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ model: TTS_MODEL, voice, input: text, instructions, response_format: 'pcm' }),
-    }).catch(() => null)
-    if (res?.ok) {
-      const raw = Buffer.from(await res.arrayBuffer())
-      const even = raw.subarray(0, raw.length - (raw.length % 2))
-      writeFileSync(file, even)
-      return even
-    }
+    try {
+      const res = await fetch('https://api.openai.com/v1/audio/speech', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${process.env.GPT_LIVE_API_KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ model: TTS_MODEL, voice, input: text, instructions, response_format: 'pcm' }),
+        signal: AbortSignal.timeout(60_000),
+      })
+      if (res.ok) {
+        const raw = Buffer.from(await res.arrayBuffer())
+        const even = raw.subarray(0, raw.length - (raw.length % 2))
+        writeFileSync(file, even)
+        return even
+      }
+    } catch {}
     await sleep(1500 * (attempt + 1))
   }
   throw new Error(`speech synthesis failed for a ${voice} turn`)
@@ -190,12 +193,14 @@ async function transcribe(file, lang, cacheDir) {
     form.append('language', ASR_LANGUAGE[lang])
     if (ASR_PROMPT[lang]) form.append('prompt', ASR_PROMPT[lang])
     form.append('file', new Blob([bytes], { type: 'audio/flac' }), 'turn.flac')
-    const res = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${process.env.GPT_LIVE_API_KEY}` }, body: form }).catch(() => null)
-    if (res?.ok) {
-      const text = String((await res.json()).text ?? '')
-      writeFileSync(cached, text)
-      return text
-    }
+    try {
+      const res = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${process.env.GPT_LIVE_API_KEY}` }, body: form, signal: AbortSignal.timeout(60_000) })
+      if (res.ok) {
+        const text = String((await res.json()).text ?? '')
+        writeFileSync(cached, text)
+        return text
+      }
+    } catch {}
     await sleep(1500 * (attempt + 1))
   }
   return null

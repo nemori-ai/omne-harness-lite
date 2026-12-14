@@ -46,7 +46,7 @@ export function probit(p) {
   return ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q) / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
 }
 
-const correct = row =>
+export const correct = row =>
   row.label.tag === 'optional'
     ? !['failed', 'disputed', 'unjudged'].includes(row.observed)
     : row.label.tag === 'required'
@@ -105,6 +105,8 @@ export function readingsOf(rows, familyOf) {
   const span = draws => (draws.length === 0 ? [null, null] : [quantile(draws, 0.025), quantile(draws, 0.975)])
   const delegation = required.map(row => row.delegationMs).filter(ms => ms != null).sort((x, y) => x - y)
   const firstOut = rows.map(row => row.firstOutMs).filter(ms => ms != null).sort((x, y) => x - y)
+  const billed = rows.map(row => row.turnSeconds).filter(s => s != null)
+  const secondsPerTurn = billed.length === 0 ? null : billed.reduce((sum, s) => sum + s, 0) / billed.length
   return {
     turns: rows.length,
     families: groups.length,
@@ -120,18 +122,26 @@ export function readingsOf(rows, familyOf) {
     uncounted: rows.filter(row => ['failed', 'disputed', 'unjudged'].includes(row.observed)).length,
     delegationMs: { p50: quantile(delegation, 0.5), p90: quantile(delegation, 0.9), n: delegation.length },
     firstOutMs: { p50: quantile(firstOut, 0.5), p90: quantile(firstOut, 0.9), n: firstOut.length },
+    cost: { secondsPerTurn, dollarsPer100Turns: secondsPerTurn === null ? null : (100 * secondsPerTurn * 0.05) / 60, n: billed.length },
   }
 }
 
 function compute(values) {
   const scripts = new Map(readFileSync(values.scripts, 'utf8').trim().split('\n').map(line => JSON.parse(line)).map(s => [s.id, s]))
   const rows = readFileSync(values.obs, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+  const levels = values.difficulty ? JSON.parse(readFileSync(values.difficulty, 'utf8')).turns ?? {} : {}
+  const turnKey = row => row.turnId ?? scripts.get(row.script).turns[row.turn].id
+  const levelOf = row => levels[turnKey(row)]?.level ?? 'ungraded'
+  const wroteOf = row => (scripts.get(row.script).events.some(e => e.turn === row.turn) ? 'write' : 'no-write')
   const familyOf = id => scripts.get(id).family
   const cellOf = {
     lang: row => scripts.get(row.script).lang,
     world: row => scripts.get(row.script).world.k,
-    wrote: row => (scripts.get(row.script).events.some(e => e.turn === row.turn) ? 'write' : 'no-write'),
+    wrote: wroteOf,
     rule: row => row.label.rule,
+    difficulty: levelOf,
+    langDifficulty: row => `${scripts.get(row.script).lang}×${levelOf(row)}`,
+    grid: row => `${scripts.get(row.script).lang}×${levelOf(row)}×${scripts.get(row.script).world.k}×${wroteOf(row)}`,
   }
   const by = (values.by ?? '').split(',').filter(Boolean)
   for (const name of by) if (!(name in cellOf)) throw new Error(`cannot cut by ${name}`)
@@ -150,7 +160,7 @@ function compute(values) {
 
 function main() {
   const { values } = parseArgs({
-    options: { obs: { type: 'string' }, scripts: { type: 'string' }, out: { type: 'string' }, by: { type: 'string' }, verify: { type: 'string' } },
+    options: { obs: { type: 'string' }, scripts: { type: 'string' }, difficulty: { type: 'string' }, out: { type: 'string' }, by: { type: 'string' }, verify: { type: 'string' } },
   })
   for (const need of ['obs', 'scripts']) if (!values[need]) throw new Error(`--${need} is required`)
   const text = JSON.stringify(compute(values), null, 1) + '\n'

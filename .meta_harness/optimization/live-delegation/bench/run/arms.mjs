@@ -10,6 +10,7 @@ export const ARMS = Object.freeze({
   current: { name: 'current', disclosure: 'plugin', writes: 'immediate' },
   upper: { name: 'upper', disclosure: 'plugin', writes: 'none' },
   defer: { name: 'defer', disclosure: 'plugin', writes: 'defer-until-commit' },
+  no_disclosure: { name: 'no_disclosure', disclosure: 'none', writes: 'none' },
 })
 
 /** The history a fresh coding session's call opens on. Replace with a captured product opening when one is taken. */

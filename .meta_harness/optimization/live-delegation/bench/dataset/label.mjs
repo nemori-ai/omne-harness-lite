@@ -47,21 +47,22 @@ async function vote(model, system, user, cacheDir) {
   const file = join(cacheDir, `${sha(JSON.stringify(body))}.json`)
   if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'))
   for (let attempt = 0; attempt < 5; attempt++) {
-    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    }).catch(() => null)
-    if (res?.ok) {
-      const text = (await res.json()).choices?.[0]?.message?.content ?? ''
-      try {
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(90_000),
+      })
+      if (res.ok) {
+        const text = (await res.json()).choices?.[0]?.message?.content ?? ''
         const parsed = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))
         if (parsed.rule in RULE_TAG) {
           writeFileSync(file, JSON.stringify(parsed))
           return parsed
         }
-      } catch {}
-    }
+      }
+    } catch {}
     await new Promise(resolve => setTimeout(resolve, 2000 * (attempt + 1)))
   }
   return null

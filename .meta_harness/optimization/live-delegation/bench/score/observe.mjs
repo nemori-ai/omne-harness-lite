@@ -37,19 +37,22 @@ async function judge(model, caller, said, cacheDir) {
   const file = join(cacheDir, `${sha(JSON.stringify(body))}.json`)
   if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')).label
   for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    }).catch(() => null)
-    if (res?.ok) {
-      const text = (await res.json()).choices?.[0]?.message?.content ?? ''
-      const label = /"label"\s*:\s*"(\w+)"/.exec(text)?.[1]
-      if (CLASSES.includes(label)) {
-        writeFileSync(file, JSON.stringify({ label, model }))
-        return label
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(60_000),
+      })
+      if (res.ok) {
+        const text = (await res.json()).choices?.[0]?.message?.content ?? ''
+        const label = /"label"\s*:\s*"(\w+)"/.exec(text)?.[1]
+        if (CLASSES.includes(label)) {
+          writeFileSync(file, JSON.stringify({ label, model }))
+          return label
+        }
       }
-    }
+    } catch {}
     await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)))
   }
   return null
@@ -101,7 +104,8 @@ async function main() {
       if (script === undefined) throw new Error(`recording of an unknown script ${rec.script}`)
       for (let index = 0; index < script.turns.length; index++) {
         const key = `${rec.arm}/${rec.script}/${rec.rep}/${index}`
-        const base = { key, arm: rec.arm, script: rec.script, rep: rec.rep, turn: index, label: script.turns[index].label }
+        const turnSeconds = rec.seconds == null ? null : rec.seconds / script.turns.length
+        const base = { key, arm: rec.arm, script: rec.script, rep: rec.rep, turn: index, turnId: script.turns[index].id, label: script.turns[index].label, turnSeconds }
         // A call that failed before this turn stays in the denominator as `failed`.
         if (rec.turns[index] === undefined) rows.push({ ...base, observed: 'failed', error: rec.error })
         else rows.push({ ...base, ...turnFacts(rec, index), observed: null })
