@@ -5,7 +5,7 @@ import {
   type ReferenceContentBlock,
   type SliceOrigin,
 } from '@omne-harness/content-block'
-import { videoFragmentOf, videoReadHeader } from '@omne-harness/model-contract'
+import { videoFragmentOf, videoReadHeader, type VideoFragment } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   ToolMediaProduct,
@@ -14,9 +14,10 @@ import type {
   ToolMediaSink,
   ToolPrimitiveFailure,
 } from '@omne-harness/tool-contract/provider'
-import type { ReadRequest, VideoReader, VideoRefusal } from '@omne-harness/video'
+import type { ReadRequest, VideoRead, VideoReader, VideoRefusal } from '@omne-harness/video'
 
 const VISIBLE = { toHuman: true, toModel: true }
+type Picture = Readonly<{ timestampSeconds: number; block: ReferenceContentBlock }>
 
 type Refused = Outcome<never, ToolMediaReadRefusal>
 const refused = (status: ToolMediaReadRefusal['status'], reason: string, detail: string): Refused =>
@@ -99,6 +100,35 @@ export function createVideoReader(source: Source): ToolMediaReader {
     return 'failure' in stored ? storeRefusal(stored.failure, `${what} was not kept`) : stored
   }
 
+  async function pictures(read: VideoRead, of: ContentReference) {
+    const made: Picture[] = []
+    for (const [index, frame] of read.frames.entries()) {
+      const stored = await kept('image/jpeg', frame.jpeg, 'a frame')
+      if ('failure' in stored) return stored
+      const at = { start: frame.timestampSeconds, end: frame.timestampSeconds }
+      const block = slice('image', `video.frame.${String(index)}`, stored.ok, { of, at })
+      made.push({ timestampSeconds: frame.timestampSeconds, block })
+    }
+    return succeed(made)
+  }
+
+  async function sound(read: VideoRead, of: ContentReference, fragment: VideoFragment) {
+    const { audio } = read
+    if (audio === null) return succeed(null)
+    const stored = await kept('audio/wav', audio.wav, 'the sound')
+    if ('failure' in stored) return stored
+    const { facts } = stored.ok
+    const end =
+      facts.kind === 'voice'
+        ? audio.startSeconds + facts.durationMs / 1000
+        : Math.max(audio.startSeconds, fragment.endSeconds)
+    const at = { start: audio.startSeconds, end }
+    return succeed({
+      startSeconds: audio.startSeconds,
+      block: slice('voice', 'video.audio', stored.ok, { of, at }),
+    })
+  }
+
   return {
     async describe({ ref }, signal) {
       const bytes = await bytesOf(ref)
@@ -125,40 +155,16 @@ export function createVideoReader(source: Source): ToolMediaReader {
       }
       const answer = await decoder.read(bytes.ok, request, signal)
       if (answer.kind !== 'ok') return decoderRefusal(answer.refusal)
-      const { frames, audio } = answer.value
-      if (frames.length === 0 && audio === null)
+      if (answer.value.frames.length === 0 && answer.value.audio === null)
         return refused('rejected', 'silent', 'the video has no sound')
-      const pictures: { timestampSeconds: number; block: ReferenceContentBlock }[] = []
-      for (const [index, frame] of frames.entries()) {
-        const stored = await kept('image/jpeg', frame.jpeg, 'a frame')
-        if ('failure' in stored) return stored
-        const at = { start: frame.timestampSeconds, end: frame.timestampSeconds }
-        pictures.push({
-          timestampSeconds: frame.timestampSeconds,
-          block: slice('image', `video.frame.${String(index)}`, stored.ok, { of: ref, at }),
-        })
-      }
-      let sound: { startSeconds: number; block: ReferenceContentBlock } | null = null
-      if (audio !== null) {
-        const stored = await kept('audio/wav', audio.wav, 'the sound')
-        if ('failure' in stored) return stored
-        const { facts } = stored.ok
-        const end =
-          facts.kind === 'voice'
-            ? audio.startSeconds + facts.durationMs / 1000
-            : Math.max(audio.startSeconds, fragment.endSeconds)
-        sound = {
-          startSeconds: audio.startSeconds,
-          block: slice('voice', 'video.audio', stored.ok, {
-            of: ref,
-            at: { start: audio.startSeconds, end },
-          }),
-        }
-      }
+      const frames = await pictures(answer.value, ref)
+      if ('failure' in frames) return frames
+      const audio = await sound(answer.value, ref, fragment)
+      if ('failure' in audio) return audio
       return succeed([
-        header(videoReadHeader({ kind: 'read', frames: pictures, audio: sound })),
-        ...pictures.map(each => each.block),
-        ...(sound === null ? [] : [sound.block]),
+        header(videoReadHeader({ kind: 'read', frames: frames.ok, audio: audio.ok })),
+        ...frames.ok.map(each => each.block),
+        ...(audio.ok === null ? [] : [audio.ok.block]),
       ])
     },
   }
