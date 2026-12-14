@@ -34,7 +34,7 @@ import { drbAdmission, drbSource } from './source.ts'
 import { publishStandingItems } from '../notification/standing.ts'
 import { unsettledContribution } from './standing.ts'
 import { drbSubscriptions } from './subscriptions.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 
 /** The session and the tool call whose access is the asker's principal, while that call is open. */
 function originOf(ctx: Context) {
@@ -81,7 +81,7 @@ export const drbNotificationRow = defineRow({
       drbKey,
       drbPortsKey,
       drbChangesKey,
-      tenantUnitsKey,
+      localityKey,
     ] as const
     // 收尾没收完 changes when a close starts a settle and when a settle moves on.
     ctx.inject([drbChangesKey], child => {
@@ -111,17 +111,17 @@ export const drbNotificationRow = defineRow({
       )
       const reads: OutboxReads = { services, sending }
       const drain = serialDrains(withFirstPass(reads, tenant => drainOutbox(reads, tenant)))
-      const units = child.get(tenantUnitsKey) as TenantUnits
-      const outbox = units.outbox('drb-outbox', tenant => {
+      const locality = child.get(localityKey) as Locality
+      const job = locality.job('drb-outbox', tenant => {
         const parsed = tenantIdSchema.safeParse(tenant)
         if (!parsed.success) return
         const run = drain(parsed.data as DrbTenantId).finally(() => draining.delete(run))
         draining.add(run)
       })
-      child.effect(() => outbox.withdraw, 'drb-notification.outbox')
+      child.effect(() => job.withdraw, 'drb-notification.outbox')
       const changes = child.get(drbChangesKey) as DrbChangesService
       child.effect(
-        () => changes.subscribe(tenant => void outbox.committed(tenant)),
+        () => changes.subscribe(tenant => void job.wake(tenant)),
         'drb-notification.drain',
       )
     })

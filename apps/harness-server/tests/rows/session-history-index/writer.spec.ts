@@ -2,9 +2,9 @@ import { Context } from '@deepseek-ai/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { readTenantText } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
+import { createLocality, LocalityService } from '../../../src/locality/index.ts'
 import { indexingOnDisk, tenantWriter } from '../../../src/rows/session-history-index/index.ts'
 import type { TenantJob } from '../../../src/rows/work-unit/tenant-jobs.ts'
-import { TenantUnitsService } from '../../../src/rows/work-unit/units.ts'
 
 const text = (account: string) =>
   JSON.stringify({ organization: 'org_1agv4vfym4e07zx6k6nt7md0nr', account })
@@ -18,19 +18,24 @@ async function withUnits(ctx: Context) {
   const scope = await ctx.plugin({
     name: 'units',
     apply: child =>
-      void new TenantUnitsService(child, {
-        jobs: {
-          contribute: job => {
-            jobs.push(job)
-            return () => void (withdrawn += 1)
+      void new LocalityService(
+        child,
+        createLocality({
+          jobs: {
+            contribute: job => {
+              jobs.push(job)
+              return () => void (withdrawn += 1)
+            },
           },
-        },
-        unit: async () => false,
-        tenants: async () => [],
-        stand: undefined,
-        notices: undefined,
-        after: () => () => undefined,
-      }),
+          unit: async () => false,
+          system: async () => false,
+          tenants: async () => [],
+          stand: undefined,
+          notices: undefined,
+          peers: () => undefined,
+          after: () => () => undefined,
+        }),
+      ),
   })
   return { jobs, scope, withdrawn: () => withdrawn }
 }

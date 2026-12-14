@@ -4,8 +4,8 @@ import { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { mediaKey } from '@omne-harness/media-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
+import { localityKey } from '../../../src/locality/index.ts'
 import { mediaFaceOf } from '../../../src/rows/media-access/index.ts'
-import { tenantUnitsKey } from '../../../src/rows/work-unit/units.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const alice = fixtureTenant('a')
@@ -38,12 +38,16 @@ function tree() {
       },
     },
   } as never)
-  ctx.provide(tenantUnitsKey)
-  ctx.set(tenantUnitsKey, {
-    elsewhere: (told: (tenant: string) => void) => {
-      elsewhere.add(told)
-      return () => void elsewhere.delete(told)
-    },
+  ctx.provide(localityKey)
+  ctx.set(localityKey, {
+    signal: () => ({
+      emit: (tenant: string) => elsewhere.forEach(told => told(tenant)),
+      subscribe: (told: (tenant: string) => void) => {
+        elsewhere.add(told)
+        return () => void elsewhere.delete(told)
+      },
+      withdraw: () => undefined,
+    }),
   } as never)
   return {
     ctx,

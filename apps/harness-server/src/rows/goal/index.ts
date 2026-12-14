@@ -36,9 +36,9 @@ import {
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createDomainBindings, type Combination } from '../storage/tenant-bindings.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { heldTenants } from '../work-unit/held-tenants.ts'
 import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { createGoalChangePublisher } from './changes.ts'
 import { goalHolder } from './holder.ts'
 import { createGoalCards } from './cards.ts'
@@ -92,9 +92,16 @@ export const goalRow = defineRow({
     const changes = createGoalChangePublisher()
     holder.changes = changes
     // A goal of a tenant another process wrote: whoever watches one of its sessions here reads again.
-    ctx.inject([tenantUnitsKey], function goalElsewhere(child) {
-      const units = child.get(tenantUnitsKey) as TenantUnits
-      child.effect(() => units.elsewhere(tenant => changes.changedTenant(tenant)), 'goal.elsewhere')
+    ctx.inject([localityKey], function goalElsewhere(child) {
+      const locality = child.get(localityKey) as Locality
+      child.effect(() => {
+        const signal = locality.signal('goal.elsewhere')
+        const unsub = signal.subscribe(tenant => changes.changedTenant(tenant))
+        return () => {
+          unsub()
+          signal.withdraw()
+        }
+      }, 'goal.elsewhere')
     })
     const settings = () => ctx.get(tenantIndependentSettingsKey)
     holder.examination = tenant => examinationSettingsFor(settings, tenant)

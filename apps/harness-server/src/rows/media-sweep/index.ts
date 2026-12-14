@@ -3,10 +3,10 @@ import { mediaKey } from '@omne-harness/media-cordis-contract/cordis'
 import type {} from '@omne-harness/media-cordis-contract/cordis'
 import { z } from 'zod'
 import { runTimeOf } from '../../entry/time.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import { heldTenants } from '../work-unit/held-tenants.ts'
 import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { heldSweeps, tenantKey, type MediaSweepPorts } from './sweep.ts'
 
 export const mediaSweepConfig = z.strictObject({
@@ -57,10 +57,17 @@ export const mediaSweepRow = defineRow({
           sweeps.stop()
         }
       }, 'media-sweep.rounds')
-      ctx.inject([tenantUnitsKey], function mediaSweepNoticed(child) {
-        const units = child.get(tenantUnitsKey) as TenantUnits
-        const unnoticed = units.noticed(sweeps.wake, () => held.tenants().forEach(sweeps.wake))
-        child.effect(() => unnoticed, 'media-sweep.noticed')
+      ctx.inject([localityKey], function mediaSweepNoticed(child) {
+        const locality = child.get(localityKey) as Locality
+        const signal = locality.signal('media-sweep.noticed')
+        const unsub = signal.subscribe(sweeps.wake)
+        child.effect(
+          () => () => {
+            unsub()
+            signal.withdraw()
+          },
+          'media-sweep.noticed',
+        )
       })
     },
   },

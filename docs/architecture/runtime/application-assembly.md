@@ -36,7 +36,7 @@
 | `session-storage` | 应用成员的会话存储组合插件：在同一插件体内构造租户到事务域的目录与 `@omne-harness/session-storage-sql` 根入口的纯提供者，目录的存储构造能力只经闭包交给后者 | `sessionTransactions`；`sessionDelegatedTransactions`（会话委派事务，受信）；`tenantDomains`（只含部署枚举 `enumerate`）；`tenantDomainLookup`（已发布快照的只读查找，受信）；`sessionPrincipalBindings`（会话归属读口，受信）；`sessionScopeOwners`（作用域归属读口：铸作用域的提交写下的归属，受信）；`tenantDomainRegistration`（确保租户的事务域已登记，受信，适配 governance 行声明的端口）；`tenantRegistrations`（登记成功的通知：运行当中每有租户登记成功就告诉订阅者这个租户，只说这一件事，漏了不补，受信）；`sessionHistoryLog`（搜历史读日志的口：两个读处理函数，不问资格，受信）；`sessionSearchCursors`（搜历史的游标：用会话的游标签名封装，绑定租户） | `storage`、`sessionAccessCheck`、`assemblyLifecycle` | `sessionPermissionBackend`（受信；权限配值委派提交按调用现取，缺席返回不可用，普通命令不消费）；`sessionCursorSigning`；`systemActionAuthorization`（受信；部署枚举每次调用都经它判断，缺席或答 `unavailable` 时枚举答 `unavailable`，不放行；本行不持有授予表）；`sessionNotifier`（本行在发布服务之前登记在存储上的提交叫醒接口每一批现取它，在时转交同一份载荷）；`sessionInputSources`、`sessionDerivedInputs`（每次提交现取，算这次受理的条款；缺席时要它的受理答 `unavailable`，已受理的照样认回） | 事务域推导规则；组合版本；登记表的文件位置（在存储根目录下）；介质（与 `storage` 行相同的 SQLite）；`pageBytes` 上限；`maxScanPerPage`；`maxRegistrationRetries`；快照重建方式。其余字段取 Session SQL 纯工厂配置的初值。见[租户到事务域的目录](#租户到事务域的目录) |
 | `session-input-sources` | `@omne-harness/session-cordis-contract` 的 `./cordis` 插件 `sessionInputSourcesPlugin`：会话输入来源的登记面 `session.input-sources`。各贡献方的插件注入它，登记自己的来源声明，贡献方卸下就撤走。另向 `plugin.guest-forms` 放这个点的写法（Plugin 的来源名以它的名字开头、收成员，不合整份装失败），向 `plugin.ports` 放口 `sessions`：plugin 经它以这次调用者的主体、以受理者类按调用现取 `session`，把一条输入送进这个租户的会话 | `sessionInputSources`：登记面的服务；`lookup` 按名字查一份声明 | 无 | 无 | 无 |
 | `session-before-intake` | `@omne-harness/session-cordis-contract` 的 `./cordis` 插件 `sessionBeforeIntakePlugin`：会话受理前处理的登记面 `session.before-intake`，与解析器的登记面 `session.utterance-resolver`。各贡献方的插件注入它们，登记自己的处理件或解析器，贡献方卸下就撤走 | `sessionBeforeIntake`：登记面的服务；`current` 按名字的码元序给出当下登记着的处理件。`sessionUtteranceResolver`：至多一个解析器，第二个登记时抛出 | 无 | 无 | 无 |
-| `session-history-index` | 行体：`@omne-harness/session-search-sqlite` 的 `createSqliteHistoryIndex`。历史索引是会话日志的投影，有自己的目录与两个工作线程，不进存储提供者；丢了能从日志重建。几个工作进程共用这个目录：端口带着「这个租户的索引归不归本进程写」，答案取自租户作业 `history-index`（`tenantUnits` 出现时登记），别的进程只读 | `sessionHistoryIndex`：历史索引的端口（状态、候选、覆盖位置、追加、重建、换代、整理） | `storageSync` | 无 | `root`：索引文件的目录，绝对路径；运维者层给 `<状态目录>/history-index` |
+| `session-history-index` | 行体：`@omne-harness/session-search-sqlite` 的 `createSqliteHistoryIndex`。历史索引是会话日志的投影，有自己的目录与两个工作线程，不进存储提供者；丢了能从日志重建。几个工作进程共用这个目录：端口带着「这个租户的索引归不归本进程写」，答案取自租户作业 `history-index`（`locality` 出现时登记），别的进程只读 | `sessionHistoryIndex`：历史索引的端口（状态、候选、覆盖位置、追加、重建、换代、整理） | `storageSync` | 无 | `root`：索引文件的目录，绝对路径；运维者层给 `<状态目录>/history-index` |
 | `session-search` | `@omne-harness/session-cordis` 的 `./cordis` 插件 `createSessionSearchPlugin`：搜历史的服务与追日志的任务。提交叫醒只叫醒追日志的任务，它没有自己的周期，丢了的叫醒由下一次提交或下一次搜索补上；受理、开 Run 与提交这条路不读索引、不写它、不等它。去掉这一行，会话照常对话，只是不能搜 | `sessionSearch`：一页搜索；每一页问当前资格（列会话的资格，与每个命中所在会话读历史的资格） | `sessionAccessCheck`、`sessionHistoryIndex`、`sessionHistoryLog`、`sessionSearchCursors` | 无 | 无（一次搜索的上界与追日志的节奏取 `LOCAL_HISTORY_SEARCH`） |
 | `dynamis` | [`dynamis-cordis`](../../../packages/dynamis/SPEC.md#接到-cordis-上dynamis-cordis) 的 `./cordis` 服务 `DynamisService`：这棵树的登记表。在这棵树上开拓展点的行经它声明点、放条目；它不认识任何领域 | `dynamis`：登记表服务（放一批条目是调用方作用域上的效应；读当前的登记表；变化有事件）；`deploymentContributions`：替调用方把条目放在整个部署这一层，契约名 `deploymentContributions/1`，对外部行公开，规则归 [Dynamis 的部署贡献](../../../packages/dynamis/SPEC.md#部署贡献) | 无 | 无 | 无 |
 | `asset-categories` | `@omne-harness/assets-cordis-contract` 的 `./cordis` 插件 `assetCategoriesPlugin`：资产类别的拓展点。各领域的贡献插件注入它，把自己的类别（正文契约加名字与一句说明）放进去，贡献方卸下就撤走。类别名另是登记表上点 `assets.categories` 的键，键公开，跟类别的登记同生同灭 | `assetCategories`：拓展点的服务；只读面 `view` 查找与列出类别 | `dynamis` | 无 | 无 |
@@ -49,14 +49,14 @@
 | `schedule-notification` | 行体：向通知的来源登记面登记日程的三个来源 `schedule.jobs`（作业的开始、成功、失败、取消、受阻，与成果政策要求打扰时点名给受众的「成果到了」两类）、`schedule.reminders`（到点提醒，点名所有者）、`schedule.handoffs`（定时交接的报告，点名原 master 会话的 agent），并在 `schedule.carriers` 上放两个承接者。通知的承接者：一条事件交给它时，它以这个来源自己的系统身份、以这份 Job 的所有者为租户发送一次，发送标识是 Job 加事件名，再交一遍是认回；回执未知先按同一标识查回。回传的承接者 `return`：一份带回传的作业了结后，它以 `schedule.handoffs` 发一条报告，点名回传目标那个会话的 agent，内容是作业与它的会话的引用，发送标识是 Job 加 `return`；认回与查回同上。三个登记面都出现时登记、撤下时随之收回，不是必需：通知或日程不在时这一行照常启动、什么也不登记。去掉这一行，日程照常执行，作业的事件不交给任何人，提醒与带回传的工作缺承接者而受阻。通知在时另把持续事项「归档等确认」发布成租户级的一个块，绑到通知的「一组持续事项」这个需要上：agent 建的安排的归档等所有者确认时各出一件，规则归日程规格；日程读不出时答不知道 | 无 | 无 | 无（`notificationSources`、`notificationSending`、`scheduleCarriers` 都出现时登记） | 无 |
 | `goal-notification` | 行体：向通知的来源登记面登记目标的来源 `goal.closures`（一个会话的目标收场了），并把「把一次收场告诉外面」的端口挂给目标的提供者；通知或这一行不在时目标照常工作，收场的欠账留着。 | 无 | 无 | 无（`notificationSources`、`notificationSending`、`scheduleCarriers` 都出现时登记） | 无 |
 | `dispatch-notification` | 行体：向通知的来源登记面登记派发的来源 `dispatch.reports`（交付了、失败了），并把事件的端口挂给派发的提供者；通知或这一行不在时派发照常工作，欠账留着。 | 无 | 无 | 无（`notificationSources`、`notificationSending`、`scheduleCarriers` 都出现时登记） | 无 |
-| `canvas-notification` | 行体：向通知的来源登记面登记画布的来源 `canvas.piles`（一叠变了），把事件的端口挂给画布的提供者。一个租户待交的事件由持有它的租户单元的那个进程交（租户作业 `canvas-piles`）：持有的那一刻交一次，本进程的画布每次提交之后交一次，别的进程提交了这个租户的域之后（凭存储的提交通告）再交一次；别的进程的端口答「现在交不了」，事件留着。通知或这一行不在时画布照常工作，待交的留着。 | 无 | 无 | 无（`notificationSources`、`notificationSending`、`canvasPileEvents`、`tenantUnits` 都出现时登记） | 无 |
-| `mcp-notification` | 行体：MCP 的 `EventConsumer`。把每个租户里声明了事件的接入点按租户登记成通知的来源（来源名由持有派生，事件类型取自对端，另带「信源断了」「漏了一段」两类持续事项），一类事件有了第一条不是「不收」的订阅才以自己的系统主体向对端订，最后一条撤掉就退；MCP 交来的事件以对端给的事件标识交给通知；两类持续事项发布成租户级的块 `mcp.event-troubles`，并经 `mcpEventTroubles` 给 MCP 行里 DRB 成员的读法：一个接入点的事件此刻到不到、从什么时候起断着。启动时对每个租户核一遍；通知或 MCP 不在时不动，事件留在 MCP 那里。几个进程共用一份存储时，订与退、收与交只在持有这个租户的租户单元的那个进程里做（租户作业 `mcp-events`；它对 MCP 答 `receives`）：别的进程只登记来源，不列、不订、不退，两类持续事项答不知道。本进程持有一个租户的那一刻、以及这个租户的域在任何进程里提交之后，把它的接入点重读一遍：来源变了按「接入点变了」核，没变按「无事」核（不因此去和对端的裁决争）。 | `mcpEventConsumer`、`mcpEventTroubles` | `mcpNotificationPrincipal`、`tenantDomainScannerPrincipal` | 无（`notificationSources`、`notificationDemand`、`notificationChanges`、`runtimeContextTenantBlocks`、`mcpEndpointStatus`、`tenantUnits` 都出现时接上；别的服务每次现取） | 无 |
+| `canvas-notification` | 行体：向通知的来源登记面登记画布的来源 `canvas.piles`（一叠变了），把事件的端口挂给画布的提供者。一个租户待交的事件由持有它的租户单元的那个进程交（租户作业 `canvas-piles`）：持有的那一刻交一次，本进程的画布每次提交之后交一次，别的进程提交了这个租户的域之后（凭存储的提交通告）再交一次；别的进程的端口答「现在交不了」，事件留着。通知或这一行不在时画布照常工作，待交的留着。 | 无 | 无 | 无（`notificationSources`、`notificationSending`、`canvasPileEvents`、`locality` 都出现时登记） | 无 |
+| `mcp-notification` | 行体：MCP 的 `EventConsumer`。把每个租户里声明了事件的接入点按租户登记成通知的来源（来源名由持有派生，事件类型取自对端，另带「信源断了」「漏了一段」两类持续事项），一类事件有了第一条不是「不收」的订阅才以自己的系统主体向对端订，最后一条撤掉就退；MCP 交来的事件以对端给的事件标识交给通知；两类持续事项发布成租户级的块 `mcp.event-troubles`，并经 `mcpEventTroubles` 给 MCP 行里 DRB 成员的读法：一个接入点的事件此刻到不到、从什么时候起断着。启动时对每个租户核一遍；通知或 MCP 不在时不动，事件留在 MCP 那里。几个进程共用一份存储时，订与退、收与交只在持有这个租户的租户单元的那个进程里做（租户作业 `mcp-events`；它对 MCP 答 `receives`）：别的进程只登记来源，不列、不订、不退，两类持续事项答不知道。本进程持有一个租户的那一刻、以及这个租户的域在任何进程里提交之后，把它的接入点重读一遍：来源变了按「接入点变了」核，没变按「无事」核（不因此去和对端的裁决争）。 | `mcpEventConsumer`、`mcpEventTroubles` | `mcpNotificationPrincipal`、`tenantDomainScannerPrincipal` | 无（`notificationSources`、`notificationDemand`、`notificationChanges`、`runtimeContextTenantBlocks`、`mcpEndpointStatus`、`locality` 都出现时接上；别的服务每次现取） | 无 |
 | `media-storage-sql` | 应用成员的行：把 `@omne-harness/media-storage-sql` 的 `createSqlMediaIndex` 绑成媒体的元数据服务。每个租户的媒体元数据存在这个租户自己的事务域里（`tenantDomainLookup` 查，未登记时经 `tenantDomainRegistration` 先登记），第一次问到时在那里登记媒体的存储组合，摘要从存储目录现算 | `mediaIndex` | `storage`、`tenantDomainLookup` | `tenantDomainRegistration` | 无 |
 | `media-image` | 应用成员的行：把 `@omne-harness/media-image` 的 `createImageCodec` 绑成媒体的图像服务，底下是执行环境的有界图像成员 | `mediaImage` | 无 | 无 | `maxWidth`、`maxHeight`、`maxDecodedBytes`、`concurrency`，都有缺省值 |
 | `media` | `@omne-harness/media` 的 `./cordis`：保管服务 `createMediaPlugin`；`@omne-harness/media-cordis-contract` 的 `mediaStoresPlugin`（点 `media.stores`，关）与 `mediaEnginesPlugin`（点 `media.engines`，开，按转换的租户读）。「备好表示」每次现取转换件定义的端口 `mediaConverterDefinitions` 与引擎：端口不在答依据不可用，引擎不在答引擎不可用；时限的计时用装配的时间源。存放按名字每次调用现取：`writeTo` 指的存放不在时，开始上传与存入答依据不可用 | `mediaStores`、`mediaEngines`、`media` | `dynamis`、`mediaIndex`、`mediaImage` | 登记表里的存放 | `writeTo`、`maxBytes`（按模态）、`partBytes`、`uploadTtlMs`、`stagingTtlMs`、`variantCacheBytes`、`conversion`（转换的时限、排队上限、文字兜底的行内界线），都有缺省值 |
 | `media-storage-local` | 应用成员的行：向 `mediaStores` 登记 `@omne-harness/media-storage-local` 的本机文件存放，名字 `local`；行卸载时登记撤回 | 无公开服务 | `mediaStores`、`storageSync` | 无 | `root`：绝对路径，本机档由运维者层给成状态目录下的 `media` |
-| `work-unit` | 租户作业的宿主行：声明拓展点 `work-unit.tenant-jobs`，别的行把自己的作业登记上来；每到节拍枚举有事务域的租户，逐租户问治理行本进程是不是该租户的提供者（租户单元由提供者认领），是才启动该租户的作业，放手或租户离开目录就调它的停止函数，一个节拍没跑完不起下一个。作业启动与停止各写一行 `tenant job started`、`tenant job stopped`。另给别的行一个窄的服务 `tenantUnits`，让它们不拿存储也问得到租户单元：此刻这个租户的作业归不归本进程（直接问租户单元的租约，不等节拍；没有单元的装配里一律答是）；一个租户的域在任何进程里提交之后叫一声（凭存储的提交通告，一阵提交只叫一次，通告断过一段时说「不知道漏了谁」）；以及由这两样拼成的「待交的账只由持有者交」：持有的那一刻、本进程提交之后、别的进程提交之后各交一次 | `tenantJobs`、`tenantUnits` | `tenantDomains`、`tenantDomainScannerPrincipal`、`dynamis`、`governanceUnits`、`storage` | 无 | `tickMs`，缺省 15 秒 |
-| `media-sweep` | 媒体的维护行：向 `work-unit.tenant-jobs` 登记作业 `media-sweep`；本进程持有某租户单元时，对该租户调 `media` 的 `custody.sweep` 一遍（到期的先标记删除，再接着删停在删除中的对象）；之后这个租户只在媒体发出维护的叫醒、别的进程提交了这个租户的域（`tenantUnits` 的提交通告）、或它最早的到期时刻到了时再调，没有会到期的行就不再碰它；放手之后不再调 | 无公开服务 | `media`、`tenantJobs` | `tenantUnits` 在时才收别的进程的提交通告 | `intervalMs`、`limit`，都有缺省值；批量 1–1000 |
+| `work-unit` | 租户作业与多进程位置构造的宿主行：声明拓展点 `work-unit.tenant-jobs`，别的行把自己的作业登记上来；每到节拍枚举有事务域的租户，逐租户问治理行本进程是不是该租户的提供者（租户单元由提供者认领），是才启动该租户的作业，放手或租户离开目录就调它的停止函数，一个节拍没跑完不起下一个。作业启动与停止各写一行 `tenant job started`、`tenant job stopped`。另给别的行服务 `locality`（六个构造：`view`、`job`、`systemJob`、`signal`、`body`、`limit`，以及采用点追平 `caughtUp`、单元放手 `dropUnit` 与单元归属查询 `ownsTenant`、`ownsSystem`）：行不直接拿存储通告与对端问答，只按自己的内存状态属于哪一种调对应的构造 | `tenantJobs`、`locality` | `tenantDomains`、`tenantDomainScannerPrincipal`、`dynamis`、`governanceUnits`、`storage` | 无 | `tickMs`，缺省 15 秒 |
+| `media-sweep` | 媒体的维护行：向 `work-unit.tenant-jobs` 登记作业 `media-sweep`；本进程持有某租户单元时，对该租户调 `media` 的 `custody.sweep` 一遍（到期的先标记删除，再接着删停在删除中的对象）；之后这个租户只在媒体发出维护的叫醒、别的进程提交了这个租户的域（`locality` 的信号）、或它最早的到期时刻到了时再调，没有会到期的行就不再碰它；放手之后不再调 | 无公开服务 | `media`、`tenantJobs` | `locality` 在时才收别的进程的提交通告 | `intervalMs`、`limit`，都有缺省值；批量 1–1000 |
 | `media-intake` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `mediaIntakePlugin`：媒体对 Session 受理的适配。向 `session.before-intake` 登记处理件 `media.references`：对输入里每个带内容引用的块先持有，再补上媒体事实；引用无效就拦下并点名那一块，媒体答不可用就答不可用。这一行不在时，带内容引用的输入不被受理 | 无公开服务 | `media`、`sessionBeforeIntake` | 无 | 无 |
 | `media-model-source` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `MediaModelSourcePlugin`：媒体对 Model 读媒体端口的适配。发出一次模型请求时，按这次发出的访问身份的租户、请求里的引用与型号的限额向 `media` 要字节：原件在限额内交原件，超过时交限额内的版本；做不出答超限，引用无效或字节读不到答材料不可用，媒体答不可用就答不可用。媒体每次读时现取。这一行不在时，带媒体引用的请求答依据不可用，纯文字的请求照常 | `modelMediaSource` | `media` | 无 | 无 |
 | `media-model-store` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `MediaModelStorePlugin`：媒体对 Model 存产出端口的适配。一次生成调用交来产出时，按这次发出的访问身份的租户把字节存进媒体，持有方是受理时冻结的消费者引用，一步完成；媒体按字节判类型，超过上限、不收这种类型或存储额度满答拒绝，媒体不在答暂时不可用。媒体每次存时现取。这一行不在时，产出了东西的生成调用以 `output-unavailable` 失败收场，别的调用照常 | `modelProductStore` | `media` | 无 | 无 |
@@ -146,10 +146,10 @@
 | `canvas` | 应用成员的画布组合：`@omne-harness/canvas-local` 的 `./cordis` 插件 `createCanvasLocalPlugin`，一个提供者服务全部租户；每个租户的画布存在这个租户自己的事务域里（`tenantDomainLookup` 查，未登记时经 `tenantDomainRegistration` 先登记），第一次问到时在那里登记画布的存储组合，摘要从存储目录现算。提供者的服务声明服务端的点 `canvas.kinds`，`kinds` 每次从登记表现读。本应用在这一行接上画布留的两个端口：权威对为这个租户行事的主体一律放行（主体已由接入行或工具绑定核过）；是谁做的，没有工具调用的是人，有工具调用的是那次调用所在会话的 agent，经在途调用登记表取得，取不到答取不到。行体往 `canvas.kinds` 放画布自己的种类 `canvas.app`，不带 `admit`。每次改了摆法的提交之后，提供者经 `canvasChanges` 告诉这个租户的观察者 | `canvas`、`canvasChanges`、`canvasPileEvents` | `storage`、`dynamis`、`tenantDomainLookup`（受信） | `tenantDomainRegistration`（受信；第一次要某个租户的画布时现取）；`composition`，行体承载，停止时撤下服务与种类，不删事实 | 策略 `policy`：纸的宽、高与网格的步长，摆着的、拿走了的与一批的上限，大小的上下限，缺省占地，`admit` 的时限；由运维层给，发行层不写数值；缺失或无效时这一行不启动 |
 | `session-canvas` | 应用成员的一行：往画布的 `canvas.kinds` 上放种类 `session.session` 的声明（叫法、一句这一类是什么、一句「标识就是会话标识」），不带 `admit`：会话没有要先持有的东西，读不读得到由画法在画的时候问。声明是放在本行作用域上的效应，本行卸下就撤下，已经摆着的会话不动。去掉这一行，画布照常，纸上不能再摆会话 | 无 | `dynamis`、`canvas` | 无 | 无 |
 | `media-canvas` | 应用成员的一行：往画布的 `canvas.kinds` 上放种类 `media.object` 的声明（叫法、一句这一类是什么、一句标识怎样写：内容引用经 `@omne-harness/media-protocol` 的 `referenceText` 写成的规范 JSON），带 `admit`。`admit` 用 `readReferenceText` 读回标识，以画布交来的持有方引用（持有方 `{ owner: 'canvas', work: 画布给的持有方文本, position: 标识, purpose: 'placement' }`）为行事的租户经媒体的 `custody.hold` 持有这个对象，持有了答接受。标识读不懂、对象不存在、不是这个租户的、删除中都答同一个拒绝；`media` 取不到答依据不可用；持有的结果不知道答不知道；持有抛出时原样抛出，画布答依据不可用。同一个持有方再问一次由媒体认回。从纸上拿走不解除持有。声明是放在本行作用域上的效应，本行卸下时先不接新的 `place`，在途的 `admit` 各有结局后才撤下，已经摆着的媒体项不动。去掉这一行，画布照常，纸上不能再摆媒体对象 | 无 | `dynamis`、`canvas` | `media`（每次 `admit` 现取） | 无 |
-| `drb` | 应用成员的 DRB 组合：`@omne-harness/drb-local` 的 `./cordis` 插件 `createDrbLocalPlugin`，一个提供者服务全部租户；每个租户的 DRB 存在这个租户自己的事务域里（`tenantDomainLookup` 查，未登记时经 `tenantDomainRegistration` 先登记），第一次问到时在那里登记 DRB 的存储组合，组合版本是 `harness-drb/` 加清单摘要的前 16 位，摘要从存储目录现算。提供者的服务声明服务端的点 `drb.resources`，按发问的租户在租户层读；四个端口由别的行 `attach`，每次用到时现取，没接上时用到它的操作答依据不可用。时钟取运行的时钟。它重跑才换：`drbChanges` 持有订阅者。它自己维护 DRB，一个租户只有一份：向 `work-unit.tenant-jobs` 登记作业 `drb-maintenance`，本进程持有某租户单元时对该租户做一遍闲置检查与收尾重试；之后这个租户只在 `drbChanges`、`drb-cordis-contract/users-changed`、别的进程提交了这个租户的域（`tenantUnits` 的提交通告）或上一遍答的时刻把它叫起时再做，放手之后不再做。不持有的租户只做一件：本进程里它的一个使用者忙起来，隔一个间隔做一遍闲置表 | `drb`、`drbResources`、`drbPorts`、`drbChanges` | `storage`、`dynamis`、`tenantDomainLookup`（受信） | `tenantDomainRegistration`（受信；第一次要某个租户的 DRB 时现取）；`tenantJobs` 与 `tenantUnits` 在时才起维护的循环，撤下时随作用域停掉；`composition`，行体承载，停止时先不接新的、等在途的各有结局，再撤下服务，不删事实 | `kindTimeoutMs`：一次问资源种类的上界，由运维层给，发行层不写数值；缺失或无效时这一行不启动。`retryMs`：维护的一遍留下东西时隔多久再来，缺省 5 分钟 |
+| `drb` | 应用成员的 DRB 组合：`@omne-harness/drb-local` 的 `./cordis` 插件 `createDrbLocalPlugin`，一个提供者服务全部租户；每个租户的 DRB 存在这个租户自己的事务域里（`tenantDomainLookup` 查，未登记时经 `tenantDomainRegistration` 先登记），第一次问到时在那里登记 DRB 的存储组合，组合版本是 `harness-drb/` 加清单摘要的前 16 位，摘要从存储目录现算。提供者的服务声明服务端的点 `drb.resources`，按发问的租户在租户层读；四个端口由别的行 `attach`，每次用到时现取，没接上时用到它的操作答依据不可用。时钟取运行的时钟。它重跑才换：`drbChanges` 持有订阅者。它自己维护 DRB，一个租户只有一份：经 `locality` 登记租户作业 `drb-maintenance`，本进程持有某租户单元时对该租户做一遍闲置检查与收尾重试；之后这个租户只在 `drbChanges`、`drb-cordis-contract/users-changed`、别的进程提交了这个租户的域（`locality` 的信号）或上一遍答的时刻把它叫起时再做，放手之后不再做。不持有的租户只做一件：本进程里它的一个使用者忙起来，隔一个间隔做一遍闲置表 | `drb`、`drbResources`、`drbPorts`、`drbChanges` | `storage`、`dynamis`、`tenantDomainLookup`（受信） | `tenantDomainRegistration`（受信；第一次要某个租户的 DRB 时现取）；`locality` 在时才起维护的循环，撤下时随作用域停掉；`composition`，行体承载，停止时先不接新的、等在途的各有结局，再撤下服务，不删事实 | `kindTimeoutMs`：一次问资源种类的上界，由运维层给，发行层不写数值；缺失或无效时这一行不启动。`retryMs`：维护的一遍留下东西时隔多久再来，缺省 5 分钟 |
 | `drb-session` | 行体：DRB 认识会话的那一侧。在 `drbPorts` 在时接上使用者端口：以 DRB 的系统主体经调用方类 `reader` 列这个租户没归档的会话，再以每个会话自己的协调者主体经调用方类 `coordinator` 读它的工作快照，答此刻选了这份 DRB 的会话与各自从什么时候起闲着（有在跑的一轮或待受理的输入时不闲，否则取最近一次活动的时刻）；代价按这个租户没归档的会话数线性。`selected` 读一个会话此刻选的 DRB；`select` 答依据不可用。会话的 DRB 目标端口由本行目录下的 `targets.ts` 给出，`session-access` 与 `session-ad03` 每次调用经它现取 `drb`：核验答这份 DRB 属于这个租户而且在用、不存在或别的租户的、已释放；步前答成员按次序给的根与合起来的文件范围，有成员没答出它带来什么时答依据不可用。`scheduleCarriers` 在时在 `schedule.carriers` 放归档承接者 `archive:drb`：经 `scheduleJobs` 读 Job 详情得到正式成果，以安排作者（人）的名义经 `drb` 的 `do` 把一期成果写进目标成员，调用走与人的直接操作同一条租户内顶层调用的路；作者是 agent 时受阻 | 无公开服务 | `drbPrincipal`（受信） | `drbPorts` 在时接上，撤下时自己撤回；`scheduleCarriers` 在时放归档承接者，撤下时随之收回；`session`、`sessionWorkPrincipals`（受信）每次读现取，取不到答依据不可用 | 无 |
 | `drb-resources` | 行体：DRB 的七种资源种类，各在它要问的服务在时往 `drb.resources` 放一项，那个服务走了就撤回。`workspace`（`@omne-harness/workspace-drb`）：核验经 `workspaceInstances`，文件范围按「工作区之外的文件」现算；成员的子目录的真实路径不在实例目录的真实路径之下（例如指到外面的符号链接）时，这样成员答读不到并写明原因，不给会话越出实例的根。`asset`（`@omne-harness/assets-drb`）：描述经 `assetManagement`。`canvas.pile`（`@omne-harness/canvas-drb`）：看一叠经 `canvas`，变化来源是 `canvas-notification` 的 `canvas.piles`。`mcp.endpoint`（`@omne-harness/mcp-drb`）：一个接入点经 `mcpMemberLook` 现问，工具条目是 `mcp__<名字>`，变化来源是 `mcp-notification` 给这个接入点的来源；事件到不到读 `mcpEventTroubles`（不在时不说观察的状态）；清单是没有连接时取的，就答此刻够不着并带清单取得的时刻；发问者不是会话的 agent 时不看「程序调用」设置；醒来时以发问者的名义把清单再取一遍。`dispatch.agent`（`@omne-harness/dispatch-drb`）：看得到哪些定义经 `agentDefinitionCatalog` 不带一轮现问。`schedule`（`@omne-harness/schedule-drb`）：一份安排经 `scheduleQueries` 以发问者的名义现读，会话的 agent 按它的工作主体认，否则按代租户行事的人认。`media.object`（`@omne-harness/media-drb`）：一份媒体对象经 `media` 的保管按发问者的租户现读。能订的三种（画布的一叠、派发、日程）把各自来源的事件类型名交给种类，名字取自各来源的声明 | 无公开服务 | 无 | `dynamis` 与 `workspaceInstances`、`assetManagement`、`canvas`、`mcpMemberLook`、`agentDefinitionCatalog`、`scheduleQueries`、`media` 各自在时登记；`workspaceOutsideFiles` 每次现取 | 无 |
-| `drb-notification` | 行体：DRB 作为通知的来源 `drb.drbs`。登记三类事件：经它做的操作、成员的生命周期变了、已释放（关闭类，缺省强）；范围是一份 DRB，准入读它此刻的生命周期（醒着、睡着答开着，已释放、已删除、找不到答关了，读不出答依据不可用）。接上 DRB 的订阅端口：会话为自己的 agent 订一份 DRB 或退订，来源撤一个会话在几份上的订阅，读一份的订阅者。发件箱的待办由持有这个租户的租户单元的那个进程取（租户作业 `drb-outbox`）：它持有这个租户的那一刻取一次，本进程的 DRB 每次提交之后取一次，别的进程提交了这个租户的域之后（凭存储的提交通告，一阵提交只取一次）再取一次；别的进程不取。取到的待办里，「来源已关」交通知关闭这个范围，成员的生命周期与经它的操作交发送，通知接下了才标已交，没接下的留到下次。通知或 DRB 不在时 DRB 照常工作，待办留着。 | 无 | 无 | 无（`notificationSources`、`notificationSending`、`notificationSubscriptions`、`drb`、`drbPorts`、`drbChanges`、`tenantUnits` 都出现时登记） | 无 |
+| `drb-notification` | 行体：DRB 作为通知的来源 `drb.drbs`。登记三类事件：经它做的操作、成员的生命周期变了、已释放（关闭类，缺省强）；范围是一份 DRB，准入读它此刻的生命周期（醒着、睡着答开着，已释放、已删除、找不到答关了，读不出答依据不可用）。接上 DRB 的订阅端口：会话为自己的 agent 订一份 DRB 或退订，来源撤一个会话在几份上的订阅，读一份的订阅者。发件箱的待办由持有这个租户的租户单元的那个进程取（租户作业 `drb-outbox`）：它持有这个租户的那一刻取一次，本进程的 DRB 每次提交之后取一次，别的进程提交了这个租户的域之后（凭存储的提交通告，一阵提交只取一次）再取一次；别的进程不取。取到的待办里，「来源已关」交通知关闭这个范围，成员的生命周期与经它的操作交发送，通知接下了才标已交，没接下的留到下次。通知或 DRB 不在时 DRB 照常工作，待办留着。 | 无 | 无 | 无（`notificationSources`、`notificationSending`、`notificationSubscriptions`、`drb`、`drbPorts`、`drbChanges`、`locality` 都出现时登记） | 无 |
 | `live` | 行体：一台设备对一通通话的接入。`@omne-harness/live` 的接听登记（`LegRegistry`），期限与留存取本行配置；`@omne-harness/live-adapters` 的两个提供者把它接到 Cordis：`liveLegs` 是设备这一侧（交 offer、认回、离开、订阅一份接听），`modelLiveHandshake` 是 Model 声明的握手端口，本进程找不到这份接听时答依据不可用。`sessionInputSources` 在时登记来源 `live.leg`（成员本人，总是叫醒）。交 offer 成立之后，本行以交 offer 的那次登录（`createAccessIdentity` 的 `resume`，再经 `session-access` 的 `principalFacts` 得出成员）经调用方类 `intake` 向会话交一条输入，带接听引用，并让这次受理带一次改选（改成 `live`），操作身份由来源、接听号与会话派生；交之前以 `session-access` 的同一个读选环（`loops.ts` 的 `loopSelections`）取会话的 Agent 定义，以同一个判定（`loopTargets`）核 `live`：不合时不交，接听以没开成结束并带原因的种类，判不出时不交也不结束。本行另声明拓展点 `live.intake-sources`（按租户的作用域读）：一通通话接上时现取这个租户的输入来源，按交 offer 的选择或各项的缺省启动，接听结束时停下；每一项拿到按下通话的成员与他在这个租户里的主体（以交 offer 的那次登录，同上换出），租户 Plugin 的来源以这个主体被调、口按它打开，换不出时这一项不启动；条目以 Live 的系统主体经调用方类 `intake` 交成来源 `live.intake` 的输入（经受理前的处理，持有原件），一项停下的说明交成来源 `live.intake-note` 的输入（对人可见、对模型不可见，不叫醒）；`liveLegs` 另给读来源清单与通话中开关一项。行体装上 Live 的维护授予（只有送输入一项），停下时撤销。停止时未结束的接听各以活体丢失结束，它们的来源随之停下 | `liveLegs`、`modelLiveHandshake` | `principalIssuer`、`livePrincipal`（受信）；`dynamis` | `session`、`sessionInputSources`（出现时登记 `live.leg`、`live.intake`、`live.intake-note`）每次现取；`agentAdoptions`、`modelProfiles`、资产的读经上面两个判定现取；`composition`，行体承载，换实现时重跑 | `expiryMs`：备好的接听等调用来取的期限，缺省 `LEG_EXPIRY_MS`（30000）；`endedRetentionMs`：结束的接听留多久，缺省 `ENDED_LEG_RETENTION_MS`（30000）；`intakeStartMs`：一项来源启动的时限，缺省 `INTAKE_START_MS`（10000）；`intakeIntervalMs`：一项来源两条条目之间至少隔多久，缺省 `INTAKE_INTERVAL_MS`（2000），超过的丢弃并计数；四项都可缺，发行层不写数值 |
 | `server-entry` | `@omne-harness/server-entry` 的插件入口拿到「租户的范围」（资产的 `scopeOfLayer`）：整个部署这一层没挂、调用者为一个租户签发了主体时，在这个租户的范围里再问一次。 | 入口：监听、管道、登记表与观察中枢，不认识任何领域；`accessRegistry`（成员 `./cordis` 的 `AccessRegistryProvider`，装在本行作用域里：领域的接入插件经它挂协议，入口用同一个登记表；各 `*-access` 行 `inject` 它）；`protocolCalls`（成员 `./cordis` 的 `ProtocolCallsProvider`）：把口的调用者封成调用者凭条，凭凭条在进程内做一次协议操作，契约名 `protocolCalls/2`，对外部行公开，规则归[接入层的凭据调用](../../../packages/access/SPEC.md#凭据调用)；封与拆是身份的 `createCallerTokens`，用受信 `principalVerifier` 核主体，钥匙是 `callerTokenKeyFile` 指的文件。一份协议是 `dynamis` 行的登记表上点 `access.protocols` 的一个条目，接入插件就绪时出现、离开时先撤下再取走。新地址的身份端口是身份的 `createAccessIdentity`，本行用按调用读的 `identityOperations`、`identityGovernance` 与受信 `principalIssuer` 构造 | `principalIssuer`（受信）、`principalVerifier`（受信，封调用者凭条前核主体）、`telemetry`（管道诊断经它发出，`system` 作用域）、`dynamis`、`storageSync` | `identityOperations`；`identityGovernance`（受信，新地址身份端口的认出、复核与成功业务访问的报告；服务缺席时答 `basis-unavailable`，不抛出）。两项与 `identity` 行同一份记录 | `listenPort`（初值 8787）；`maxBodyBytes.small`（初值 16384）；`maxBodyBytes.input`（初值 1048576）；`maxInFlightRequests`（初值 64）；`heartbeatIntervalMs`（初值 15000）；`jsonBudgets`；`observation.perLogin`、`observation.perInstance`；`callerTokenKeyFile`（绝对路径，可选；不给时调用者凭条答依据不可用） |
 | `identity-access` | `@omne-harness/identity-access` 的 `./cordis` 插件 `identityAccessPlugin` | 无服务；把 `identity/v1` 挂上 `accessRegistry`，新地址由此开放身份的六个操作（装这一行就是开放这个协议，卸下这一行协议随之撤下） | `accessRegistry` | `identityOperations`；`identityGovernance`（受信）。两项每次调用现取，缺席时调用答 `basis-unavailable`，协议不撤 | 无 |
@@ -175,7 +175,7 @@
 | `interface-access` | `@omne-harness/interface-access` 的 `./cordis` 插件 `createInterfaceAccessPlugin`：`interface/v1` 的接入插件与在途请求的账。装上这一行，新地址才开放 `interface/v1`。登录能为租户行事时，行事的是这个租户的人 | `interfaceInspections`：工具 `AppView` 经它问这个租户的一个客户端一页长什么样 | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`） | 无。账在内存里，进程重启后在途的请求都没了 | `dueMs`：一次请求从发给客户端起等多久；`perTenant`：每个租户同一刻在途的请求至多几个 |
 | `plugin-access` | `@omne-harness/plugin-access` 的 `./cordis` 插件 `createPluginAccessPlugin`：`plugin/v1` 的接入插件。装上这一行，新地址才开放 `plugin/v1`另向 `plugin.guest-forms` 放 `access.protocols` 的客人写法：plugin 写的协议翻成一份贡献，再用入口的 `protocolItem` 做成那个点的一项。 | `pluginReports`：每个租户连着的客户端最后报的样子，给 agent 的工具读客户端那棵树用；不受信，`tool-bindings` 行按调用读取。插件把 `plugin/v1` 的贡献（列出一侧要装的、分页读一份的文件 2 个读操作，报告装成了没有 1 个提交操作；观察要装的，帧只说可能变了）挂上 `accessRegistry`。要装的来自两个来源：这个租户持有的 plugin（按调用现取 `tenantAssets` 与 `assetChanges`，不在时答取不到）与本行的开发目录；回报记在本进程里 | `accessRegistry`；`principalIssuer`（受信，同 `calendar-access`）；按调用读取 `tenantAssets`、`assetChanges` | 无 | `devDirectory`：可选的绝对路径，开发目录，下面每个子目录是一份 plugin，对所有租户给出同一组；缺省时要装的是空表，观察照常开着 |
 | `plugin-host` | `@omne-harness/plugin-host-local` 的 `./cordis` 插件 `pluginCategory(端口)`：把 Plugin 与皮肤两类贡献给 `assetCategories`，连同它们的点 `plugin.plugins`、`plugin.skins`。皮肤的正文契约是 Plugin 的再收窄。它的正文契约在判一份包时现问别的类别：清单里指向一个类别的点的成员，交给那个类别的正文契约判 | 无 | `assetCategories` | 无 | 无 |
-| `plugin-notification` | 行体：向通知的来源登记面登记来源 `extensions.changes`（一种持续事项：这个租户在持并启用的一份拓展，有客户端装不上它或把它停掉了），并向租户级登记面贡献块 `plugin.load-failures` 与一条不经翻译的需要绑定：通知的「一组持续事项」← 这个块。块按调用现读：在持的 plugin 读自 `tenantAssets`，客户端的回报读自 `pluginReports`，只认在持那一版的回报；任一边读不到答不知道，不答成没有。两个登记面出现时登记、撤下时随之收回，不是必需：通知的行不在时这一行照常启动、什么也不登记。去掉这一行，plugin 照常，通知没有拓展的事项 |另向 `plugin.ports` 放口 `notifications`：plugin 经它发一条通知，进的是通知自己的发送入口，以这次调用者的名义，上下文的租户是持有这份 plugin 的租户；`identity.source` 是这份 plugin 在这个租户放的来源时，行事的一方是这个来源，否则是 owner。另在所有行起来之后记下此刻服务端声明的点与登记的类别；之后登记表一变，多出来的点与类别作为一次性事件（`point-added`、`category-added`）以来源 `extensions.changes` 自己的身份发给每个已登记的租户（列租户用 `tenantDomainScannerPrincipal`），事件标识就是那个点或类别，再发一遍是认回。发之前问 `tenantUnits` 这个租户归不归本进程，不归就不发（`tenantUnits` 不在时照发）；基线是本进程起来时的登记表，所以持有者重启的那一段里到达的不发。
+| `plugin-notification` | 行体：向通知的来源登记面登记来源 `extensions.changes`（一种持续事项：这个租户在持并启用的一份拓展，有客户端装不上它或把它停掉了），并向租户级登记面贡献块 `plugin.load-failures` 与一条不经翻译的需要绑定：通知的「一组持续事项」← 这个块。块按调用现读：在持的 plugin 读自 `tenantAssets`，客户端的回报读自 `pluginReports`，只认在持那一版的回报；任一边读不到答不知道，不答成没有。两个登记面出现时登记、撤下时随之收回，不是必需：通知的行不在时这一行照常启动、什么也不登记。去掉这一行，plugin 照常，通知没有拓展的事项 |另向 `plugin.ports` 放口 `notifications`：plugin 经它发一条通知，进的是通知自己的发送入口，以这次调用者的名义，上下文的租户是持有这份 plugin 的租户；`identity.source` 是这份 plugin 在这个租户放的来源时，行事的一方是这个来源，否则是 owner。另在所有行起来之后记下此刻服务端声明的点与登记的类别；之后登记表一变，多出来的点与类别作为一次性事件（`point-added`、`category-added`）以来源 `extensions.changes` 自己的身份发给每个已登记的租户（列租户用 `tenantDomainScannerPrincipal`），事件标识就是那个点或类别，再发一遍是认回。发之前问 `locality` 这个租户归不归本进程，不归就不发（`locality` 不在时照发）；基线是本进程起来时的登记表，所以持有者重启的那一段里到达的不发。
 | `plugin-outbound` | 行体：向 `plugin.ports` 放口 `outbound`，plugin 的代码只经它向外发 HTTP 请求。主机与凭据的声明每次调用现读这个租户此刻在持、启用的那一版清单的 `server.outbound`（读自 `tenantAssets`）；主机不在声明里答拒绝，不发任何连接；只有本机回环走 http，别的走 https；不跟随重定向。凭据按名字取这个租户经设置入口写下的秘密（键照资产设置持有的算法，读自 `tenantAssetSettings` 与 `settingsSecretCustody` 的使用面），按声明的写法放进声明的头；值不进日志、错误与答复，答复的头去掉 `set-cookie` 与含着这个秘密的。发之前先过外发关；超时答 `unknown`，不重发。`dynamis` 出现时放上，撤下随作用域收回。去掉这一行，plugin 的代码没有网络 | 无 | `storageSync` | `dynamis`（出现时放口）；`tenantAssets`、`tenantAssetSettings`、`settingsSecretCustody` 每次现取 | `timeoutMs`：一次请求的总时限，发行层 10000，须小于 `plugin-server` 的 `guestCallMs`；`maxBodyBytes`：请求与答复正文的上限，发行层 1048576 |
 | `plugin-server` | 应用成员的服务端装载行：每个已登记的租户在持并启用的 plugin，清单里 `server` 一段的成员装在服务端。一份 plugin 是这一行下的一个 fiber，名字是 `plugin:<名字>`，换一版是它的新一代，撤下 fiber 就撤下它放的全部条目。租户层的 plugin 代码在执行环境的长驻客人模块里跑，部署层的照旧装入进程。数据成员作为条目放上登记表，作用域由这一行打上（这个租户的范围），清单里写不出作用域；代码成员只放在给了客人写法的点上，文件先核摘要，再从这一版在本机的包目录导入，导出的函数只拿到口。plugin 的 fiber 造在把 `tenantDomainScannerPrincipal` 也隔离掉的上下文里，那里取不到任何受信名。服务端的底：每个租户一个标记文件，连着两次在装载中倒下，下一次起来不装那几份，诊断写明，有了新版本或被禁用再启用就放开；租户层的一份调用连着失败到上限也被底停掉并记下原因，持有它的租户收到写明原因的持续事项，放开的办法相同；有序的停止不算倒下。起来之后列出已登记的租户逐个跟上，登记表变了再列一次以跟上新的租户；一个租户的资产变了，重算它要装的；读不到时不改已装的。它声明 `plugin.ports` 与 `plugin.guest-forms`；判一个成员落的点按这个租户读目录，装上的一份站着的点对这个租户不再声明时卸下它、记成等着，点回来再装；装一份之前在它的作用域里钉住 `needs` 写的口，每次调用用调用者的主体打开、返回时关上。一个类别的点上的目录成员放成那个类别的 `HeldItem`：资产引用与版本是这份 plugin 在持的那一版，`within` 是成员写的目录。 | `pluginServer`：每个租户的每份 plugin 在服务端的状态，给 Plugin 类别答「生效了没有」；不受信 | `dynamis`、`tenantAssets`、`assetChanges`、`tenantDomains`、`tenantDomainScannerPrincipal` | `assetCategories` | `floorDirectory`：标记文件的目录，运维者层给绝对路径（本机缺省 `<状态目录>/plugin-floor`）；`guestCallMs`：租户层一次客人调用的时限，缺省 30000 毫秒；`guestFailureLimit`：租户层一份调用连着失败到停掉的上限，缺省 10 |
 | `plugin-storage` | 行体：把 `plugin-storage-sql` 的仓储接上，在 `plugin.ports` 上放口 `storage` 与 `points`；在 `plugin.guest-forms` 上放 `dynamis.points` 的写法（Plugin 声明的点：名字以它的名字开头，宿主名不是整个部署这一层的目录里用着的，规矩交数据，规矩照目录自己的判法核），与 `runtime-context.tenant-blocks` 的写法：Plugin 的数据成员 `{ summary, from }` 做成一个必需的块，每次读取现读这份 Plugin 存在 `from` 的值，代码交回的项原样交给持有者核；口的规则归 [plugin 的规格](../../../packages/plugin/SPEC.md#plugin-的数据) | `pluginData`：每份 Plugin 在一个租户存了多少、删掉它存的全部，给 `plugin/v1` 的 `describe-data`、`clear-data` 与 `OmneExtensions` 按调用现取；不受信 | `dynamis`、`storage`、`tenantDomainLookup` | `tenantDomainRegistration` | 无 |
@@ -685,6 +685,164 @@ flowchart LR
 一个已知限制属于这一类，约束不靠可见性：
 
 - `toolStartAuthority` 与 `toolStartFence` 都登记在根标签下，任何根上插件都能按名取得 `toolStartAuthority`。「Agent 不取得 authority」靠声明与评审（Agent J03 第 1 条）。
+
+### 内存状态登记
+
+发行配置 `apps/harness-server/config/serve.distribution.json` 列的 151 个行，每一块活过一次请求的模块级或闭包级可变集合（`Map`、`Set`）登记在下表，格式为 `` `<名字>`（<种类>／<范围>／<场景>） ``，没有的填 `无`。种类取自 `视图`、`活体`、`作业`、`信号`、`上限`、`进程自己的`、`固定的`；范围取自 `会话`、`槽`、`租户`、`系统`、`登录`、`整机`、`进程`。仓库规则 `row-state-registered` 对未登记的集合报错。
+
+| 行 id | 内存状态登记 |
+| --- | --- |
+| `telemetry` | `BODIES`（固定的／进程／—）；`DROPPED`（固定的／进程／—）；`droppedBy`（进程自己的／进程／—）；`endedPairs`（进程自己的／进程／—）；`events`（进程自己的／进程／—）；`places`（进程自己的／进程／—）；`segments`（进程自己的／进程／—）；`starts`（进程自己的／进程／—） |
+| `storage` | `LEASE_OPS`（固定的／进程／—）；`ZERO_ALLOWED`（固定的／进程／—）；`before`（进程自己的／进程／—）；`bound`（进程自己的／进程／—）；`claiming`（进程自己的／进程／—）；`departing`（进程自己的／进程／—）；`entries`（进程自己的／进程／—）；`epochs`（进程自己的／进程／—）；`held`（进程自己的／进程／—）；`heldAt`（进程自己的／进程／—）；`holds`（进程自己的／进程／—）；`lastHeld`（进程自己的／进程／—）；`ledgers`（进程自己的／进程／—）；`left`（进程自己的／进程／—）；`links`（进程自己的／进程／—）；`names`（进程自己的／进程／—）；`opened`（进程自己的／进程／—）；`ops`（进程自己的／进程／—）；`resting`（进程自己的／进程／—）；`scopes`（进程自己的／进程／—）；`seqs`（进程自己的／进程／—）；`sockets`（进程自己的／进程／—）；`subscribers`（进程自己的／进程／—）；`verified`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—）；`workers`（进程自己的／进程／—） |
+| `identity` | `held`（视图／租户／member-removed） |
+| `authorization` | `MEMBER_READS`（固定的／进程／—）；`ROW_INSTALLED_GRANTS`（固定的／进程／—）；`memory`（进程自己的／进程／—） |
+| `session-storage` | `behind`（进程自己的／进程／—）；`bySession`（进程自己的／进程／—）；`confirmed`（进程自己的／进程／—）；`elsewhere`（进程自己的／进程／—）；`entries`（进程自己的／进程／—）；`inFlight`（进程自己的／进程／—）；`kept`（进程自己的／进程／—）；`known`（进程自己的／进程／—）；`lanes`（进程自己的／进程／—）；`listeners`（进程自己的／进程／—）；`merged`（进程自己的／进程／—）；`slots`（进程自己的／进程／—） |
+| `session-input-sources` | 无 |
+| `session-before-intake` | 无 |
+| `session-history-index` | `told`（作业／租户／a-gaps）；`waiting`（进程自己的／进程／—） |
+| `session-search` | 无 |
+| `dynamis` | 无 |
+| `asset-categories` | 无 |
+| `tenant-assets` | `judged`（进程自己的／进程／—）；`kept`（视图／租户／plugin-client-members）；`listeners`（信号／租户／plugin-client-members）；`opening`（进程自己的／进程／—）；`places`（进程自己的／进程／—）；`values`（进程自己的／进程／—） |
+| `governance` | `WRITE_DESTINATIONS`（固定的／进程／—）；`active`（进程自己的／进程／—）；`adopted`（视图／租户／c-gaps）；`allowed`（进程自己的／进程／—）；`calls`（进程自己的／进程／—）；`claims`（进程自己的／进程／—）；`counts`（进程自己的／进程／—）；`effects`（进程自己的／进程／—）；`entries`（视图／租户／c-gaps）；`facts`（进程自己的／进程／—）；`failures`（进程自己的／进程／—）；`groups`（进程自己的／进程／—）；`known`（进程自己的／进程／—）；`leased`（进程自己的／进程／—）；`listeners`（进程自己的／进程／—）；`modules`（进程自己的／进程／—）；`opening`（进程自己的／进程／—）；`owning`（进程自己的／进程／—）；`pending`（进程自己的／进程／—）；`preparePauses`（进程自己的／进程／—）；`queued`（进程自己的／进程／—）；`ready`（进程自己的／进程／—）；`released`（进程自己的／进程／—）；`supported`（进程自己的／进程／—）；`tables`（进程自己的／进程／—）；`tails`（进程自己的／进程／—）；`templates`（进程自己的／进程／—）；`unsettled`（进程自己的／进程／—）；`validItemCounts`（进程自己的／进程／—） |
+| `calendar` | `ACTIONS`（固定的／进程／—）；`pending`（进程自己的／进程／—） |
+| `schedule` | `AFTER_RECEIPTS`（固定的／进程／—）；`byTenant`（进程自己的／进程／—）；`current`（进程自己的／进程／—）；`exits`（进程自己的／进程／—）；`opened`（进程自己的／进程／—）；`pending`（进程自己的／进程／—）；`runs`（进程自己的／进程／—） |
+| `notification` | `down`（进程自己的／进程／—）；`listeners`（进程自己的／进程／—）；`looked`（作业／租户／e-gaps）；`missed`（进程自己的／进程／—）；`pending`（进程自己的／进程／—）；`placed`（进程自己的／进程／—）；`scheduled`（进程自己的／进程／—）；`waits`（进程自己的／进程／—） |
+| `calendar-notification` | 无 |
+| `schedule-notification` | `NAMED`（固定的／进程／—） |
+| `goal-notification` | 无 |
+| `dispatch-notification` | 无 |
+| `canvas-notification` | `draining`（作业／租户／—） |
+| `mcp-notification` | `timers`（作业／租户／—） |
+| `media-storage-sql` | `bound`（视图／租户／—） |
+| `media-image` | 无 |
+| `media` | 无 |
+| `media-storage-local` | 无 |
+| `work-unit` | 无 |
+| `media-sweep` | 无 |
+| `media-intake` | 无 |
+| `media-model-source` | 无 |
+| `media-model-store` | 无 |
+| `media-tool-store` | 无 |
+| `web-search` | `projectedOptions`（进程自己的／进程／—）；`targets`（进程自己的／进程／—） |
+| `media-converters` | 无 |
+| `media-engine-transcribe` | 无 |
+| `media-engine-pdf` | 无 |
+| `workspace` | `ABOUT_THE_NODE`（固定的／进程／—） |
+| `usage` | 无 |
+| `usage-adapters` | 无 |
+| `session-provider` | `cursors`（进程自己的／进程／—）；`inputs`（进程自己的／进程／—）；`operations`（进程自己的／进程／—）；`tenants`（进程自己的／进程／—） |
+| `session-ad02` | 无 |
+| `session-ad03` | `captured`（进程自己的／进程／—）；`coordinates`（进程自己的／进程／—）；`directories`（进程自己的／进程／—）；`entries`（进程自己的／进程／—）；`inFlight`（进程自己的／进程／—）；`live`（进程自己的／进程／—）；`made`（进程自己的／进程／—）；`pending`（进程自己的／进程／—）；`producers`（进程自己的／进程／—） |
+| `session-ad04` | 无 |
+| `session-ad05` | 无 |
+| `session-ad06` | 无 |
+| `session-ad09` | 无 |
+| `session-ad10` | 无 |
+| `session-ad11` | 无 |
+| `session-ad12` | 无 |
+| `session-ad14` | 无 |
+| `session-call-control` | 无 |
+| `session-ad15` | 无 |
+| `session-handoff` | 无 |
+| `session-conditions` | 无 |
+| `agent-journal` | 无 |
+| `agent-adoptions` | `agentSides`（进程自己的／进程／—）；`byCandidate`（进程自己的／进程／—）；`byName`（进程自己的／进程／—）；`candidates`（进程自己的／进程／—）；`names`（进程自己的／进程／—）；`reads`（进程自己的／进程／—） |
+| `agent-loops` | 无 |
+| `adoption-sources` | `byName`（进程自己的／进程／—）；`covered`（进程自己的／进程／—）；`had`（进程自己的／进程／—）；`judged`（进程自己的／进程／—）；`keptTools`（进程自己的／进程／—）；`keys`（进程自己的／进程／—）；`named`（进程自己的／进程／—） |
+| `agent-model-selection` | 无 |
+| `agent-cards` | `known`（进程自己的／进程／—） |
+| `agent-host` | `EMPTY`（固定的／进程／—）；`FIELDS`（固定的／进程／—）；`allowed`（进程自己的／进程／—）；`building`（进程自己的／进程／—）；`live`（进程自己的／进程／—）；`receptions`（进程自己的／进程／—）；`records`（进程自己的／进程／—）；`reserves`（进程自己的／进程／—）；`slots`（进程自己的／进程／—）；`streaks`（进程自己的／进程／—）；`toolReceptions`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—）；`withdrawals`（进程自己的／进程／—） |
+| `agent-instances` | 无 |
+| `model-host` | 无 |
+| `model-instances` | 无 |
+| `model-tokenizers` | 无 |
+| `model-profiles` | 无 |
+| `model-request-preparation` | 无 |
+| `model-credential` | `asked`（进程自己的／进程／—）；`dirty`（进程自己的／进程／—）；`inbox`（进程自己的／进程／—）；`intake`（进程自己的／进程／—）；`marked`（进程自己的／进程／—）；`open`（进程自己的／进程／—）；`owed`（进程自己的／进程／—）；`pauses`（进程自己的／进程／—）；`records`（进程自己的／进程／—）；`reservations`（进程自己的／进程／—）；`routes`（进程自己的／进程／—）；`running`（进程自己的／进程／—）；`seen`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—）；`wakes`（进程自己的／进程／—） |
+| `secret-custody` | 无 |
+| `settings` | `counts`（进程自己的／进程／—） |
+| `model-records` | `byTenant`（进程自己的／进程／—）；`calls`（进程自己的／进程／—）；`carried`（进程自己的／进程／—）；`crowded`（进程自己的／进程／—）；`doubted`（进程自己的／进程／—）；`entries`（进程自己的／进程／—）；`folded`（进程自己的／进程／—）；`held`（进程自己的／进程／—）；`leases`（进程自己的／进程／—）；`names`（进程自己的／进程／—）；`onTheWay`（进程自己的／进程／—）；`removed`（进程自己的／进程／—）；`rolledBack`（进程自己的／进程／—）；`swept`（进程自己的／进程／—）；`tenants`（进程自己的／进程／—） |
+| `tool-records` | `OPEN`（固定的／进程／—）；`adoptions`（进程自己的／进程／—）；`busy`（进程自己的／进程／—）；`definitions`（进程自己的／进程／—）；`doubted`（进程自己的／进程／—）；`due`（进程自己的／进程／—）；`held`（进程自己的／进程／—）；`kept`（进程自己的／进程／—）；`ledgerViews`（进程自己的／进程／—）；`missingCodes`（进程自己的／进程／—）；`moved`（进程自己的／进程／—）；`origins`（进程自己的／进程／—）；`scopes`（进程自己的／进程／—）；`slots`（进程自己的／进程／—） |
+| `tool-body-sweep` | 无 |
+| `tool-entry-sources` | 无 |
+| `slash-command` | `taken`（进程自己的／进程／—） |
+| `mcp-storage-sql` | 无 |
+| `mcp` | `NO_ITEMS`（固定的／进程／—）；`changed`（视图／租户／c-gaps）；`compiled`（进程自己的／进程／—）；`controllers`（进程自己的／进程／—）；`holdings`（进程自己的／进程／—）；`kept`（视图／租户／c-gaps）；`names`（进程自己的／进程／—）；`pending`（进程自己的／进程／—）；`running`（进程自己的／进程／—）；`swept`（进程自己的／进程／—）；`watched`（进程自己的／进程／—） |
+| `tool-bindings` | `NOT_NOW`（固定的／进程／—）；`REFUSED`（固定的／进程／—）；`asked`（进程自己的／进程／—）；`consumerReads`（进程自己的／进程／—）；`consumerWrites`（进程自己的／进程／—）；`now`（进程自己的／进程／—）；`official`（进程自己的／进程／—） |
+| `skills` | `kept`（视图／租户／—）；`opening`（视图／租户／—）；`sealed`（进程自己的／进程／—） |
+| `skill-command-source` | 无 |
+| `prompt-command-source` | 无 |
+| `tool-runtime` | `AT_REST`（固定的／进程／—）；`DEFINITE`（固定的／进程／—）；`ISSUED_OWNERS`（固定的／进程／—）；`KINDS`（固定的／进程／—）；`OWED_TASKS`（固定的／进程／—）；`POSSIBLY_LIVE`（固定的／进程／—）；`SAID`（固定的／进程／—）；`acknowledgements`（进程自己的／进程／—）；`active`（进程自己的／进程／—）；`admissions`（进程自己的／进程／—）；`attempts`（进程自己的／进程／—）；`bindings`（进程自己的／进程／—）；`blocks`（进程自己的／进程／—）；`bodies`（进程自己的／进程／—）；`byName`（进程自己的／进程／—）；`cache`（进程自己的／进程／—）；`calls`（进程自己的／进程／—）；`controls`（进程自己的／进程／—）；`digests`（进程自己的／进程／—）；`directories`（进程自己的／进程／—）；`driven`（进程自己的／进程／—）；`entries`（进程自己的／进程／—）；`finals`（进程自己的／进程／—）；`flights`（进程自己的／进程／—）；`handles`（进程自己的／进程／—）；`listeners`（进程自己的／进程／—）；`mine`（进程自己的／进程／—）；`owners`（进程自己的／进程／—）；`paced`（进程自己的／进程／—）；`pageNames`（进程自己的／进程／—）；`pending`（进程自己的／进程／—）；`presented`（进程自己的／进程／—）；`publications`（进程自己的／进程／—）；`queues`（进程自己的／进程／—）；`retired`（进程自己的／进程／—）；`scopes`（进程自己的／进程／—）；`sections`（进程自己的／进程／—）；`stops`（进程自己的／进程／—）；`taken`（进程自己的／进程／—）；`tenants`（进程自己的／进程／—）；`turns`（进程自己的／进程／—）；`unencoded`（进程自己的／进程／—）；`unloadFlights`（进程自己的／进程／—）；`unresolved`（进程自己的／进程／—）；`visited`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—） |
+| `tool-executor` | 无 |
+| `tool-host` | `CALLBACK_CHECKS`（固定的／进程／—）；`CHILD_KEYS`（固定的／进程／—）；`EMPTY_KEYWORDS`（固定的／进程／—）；`EMPTY_ORIGINS`（固定的／进程／—）；`REFUSED_TYPES`（固定的／进程／—）；`SCHEMA_ARRAYS`（固定的／进程／—）；`SCHEMA_MAPS`（固定的／进程／—）；`SCHEMA_NODES`（固定的／进程／—）；`anchors`（进程自己的／进程／—）；`counted`（进程自己的／进程／—）；`linked`（进程自己的／进程／—）；`visiting`（进程自己的／进程／—） |
+| `tool-residency` | `pending`（进程自己的／进程／—） |
+| `tool-instances` | 无 |
+| `tool-environments` | 无 |
+| `execution-environment` | `attached`（进程自己的／进程／—）；`bindings`（进程自己的／进程／—）；`detached`（进程自己的／进程／—）；`engines`（进程自己的／进程／—）；`entries`（进程自己的／进程／—）；`generations`（进程自己的／进程／—）；`handles`（进程自己的／进程／—）；`inFlight`（进程自己的／进程／—）；`joined`（进程自己的／进程／—）；`live`（进程自己的／进程／—）；`pendingClose`（进程自己的／进程／—）；`records`（进程自己的／进程／—）；`retainedProcesses`（进程自己的／进程／—）；`retired`（进程自己的／进程／—）；`running`（进程自己的／进程／—）；`scopeLedgers`（进程自己的／进程／—）；`sealed`（进程自己的／进程／—）；`sinks`（进程自己的／进程／—）；`state`（进程自己的／进程／—） |
+| `execution-files` | 无 |
+| `execution-command` | 无 |
+| `execution-program` | `entries`（进程自己的／进程／—）；`records`（进程自己的／进程／—）；`roots`（进程自己的／进程／—）；`threads`（进程自己的／进程／—）；`units`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—） |
+| `execution-host` | `offered`（上限／租户／b-gaps） |
+| `request-context` | 无 |
+| `agent-context` | 无 |
+| `context-compaction` | 无 |
+| `loop-extension` | `entries`（进程自己的／进程／—）；`ledgers`（进程自己的／进程／—） |
+| `runtime-context` | 无 |
+| `runtime-context-tenant-scope` | 无 |
+| `session-intake-budget` | 无 |
+| `workspace-outside-files` | 无 |
+| `session-observation` | 无 |
+| `dispatch` | `pending`（作业／租户／e-gaps）；`quiet`（作业／租户／e-gaps）；`woken`（作业／租户／e-gaps） |
+| `dispatch-session` | 无 |
+| `dispatch-tool` | 无 |
+| `goal` | `OF_THE_AGENT`（固定的／进程／—）；`OF_THE_CREATOR`（固定的／进程／—）；`OF_THE_PERSON`（固定的／进程／—）；`pending`（作业／租户／e-gaps）；`quiet`（作业／租户／e-gaps）；`watching`（信号／租户／e-gaps）；`woken`（作业／租户／e-gaps） |
+| `goal-session` | `FILE_WRITES`（固定的／进程／—）；`going`（进程自己的／进程／—） |
+| `schedule-session` | `UNSETTLED`（固定的／进程／—） |
+| `notification-session` | 无 |
+| `goal-command` | 无 |
+| `model-tools` | 无 |
+| `model-tools-session` | 无 |
+| `goal-decisions` | 无 |
+| `system-extensions` | 无 |
+| `goal-check` | 无 |
+| `canvas` | 无 |
+| `session-canvas` | 无 |
+| `media-canvas` | 无 |
+| `drb` | `asleep`（作业／租户／d-gaps）；`busyLater`（进程自己的／进程／—）；`held`（进程自己的／进程／—）；`idleLater`（进程自己的／进程／—）；`listeners`（信号／租户／d-gaps）；`pending`（进程自己的／进程／—）；`settleLater`（进程自己的／进程／—）；`settling`（作业／租户／d-gaps）；`wroteWhileSettling`（进程自己的／进程／—） |
+| `drb-session` | `OVER`（固定的／进程／—）；`SESSION_REFUSALS`（固定的／进程／—）；`WORKING`（固定的／进程／—）；`chains`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—） |
+| `drb-resources` | 无 |
+| `drb-notification` | `draining`（作业／租户／d-gaps）；`passed`（作业／租户／d-gaps）；`running`（作业／租户／d-gaps） |
+| `live` | `WHY`（固定的／进程／—） |
+| `server-entry` | `mounted`（进程自己的／进程／—） |
+| `identity-access` | 无 |
+| `session-access` | `DIAGNOSED`（固定的／进程／—）；`EMPTY_QUEUE`（固定的／进程／—）；`draining`（进程自己的／进程／—）；`landing`（进程自己的／进程／—）；`timers`（进程自己的／进程／—）；`waiters`（进程自己的／进程／—） |
+| `assets-access` | 无 |
+| `human-intervention-access` | `active`（进程自己的／进程／—） |
+| `goal-access` | 无 |
+| `session-diagnostics-access` | `kept`（进程自己的／进程／—）；`receipts`（进程自己的／进程／—）；`records`（进程自己的／进程／—）；`seen`（进程自己的／进程／—） |
+| `slash-command-access` | 无 |
+| `mcp-access` | 无 |
+| `calendar-access` | 无 |
+| `schedule-access` | `CONFLICT`（固定的／进程／—）；`INVALID`（固定的／进程／—）；`TERMINAL`（固定的／进程／—）；`UNSUPPORTED`（固定的／进程／—） |
+| `notification-access` | `pending`（进程自己的／进程／—） |
+| `drb-access` | 无 |
+| `live-access` | `AGENT_UNSUPPORTED`（固定的／进程／—）；`held`（进程自己的／进程／—） |
+| `media-access` | 无 |
+| `workspace-access` | 无 |
+| `tool-access` | 无 |
+| `model-access` | 无 |
+| `usage-access` | 无 |
+| `canvas-access` | 无 |
+| `agent-access` | `BASIS`（固定的／进程／—）；`hearers`（活体／会话／—） |
+| `interface-access` | `callers`（活体／会话／c-gaps）；`claims`（进程自己的／进程／—）；`timers`（活体／会话／c-gaps）；`watchers`（活体／租户／placement-diff） |
+| `plugin-access` | `byName`（进程自己的／进程／—）；`byTenant`（活体／租户／plugin-client-members）；`kept`（视图／租户／plugin-client-members）；`last`（进程自己的／进程／—）；`listeners`（活体／租户／plugin-client-members）；`names`（进程自己的／进程／—）；`there`（活体／租户／plugin-client-members）；`warned`（进程自己的／进程／—）；`watched`（进程自己的／进程／—） |
+| `plugin-host` | `counts`（进程自己的／进程／—）；`declared`（进程自己的／进程／—）；`kept`（进程自己的／进程／—）；`known`（进程自己的／进程／—）；`latest`（进程自己的／进程／—）；`listeners`（进程自己的／进程／—）；`tenants`（进程自己的／进程／—） |
+| `plugin-notification` | `named`（进程自己的／进程／—）；`next`（进程自己的／进程／—）；`none`（进程自己的／进程／—）；`seen`（活体／租户／—）；`seenOf`（进程自己的／进程／—） |
+| `plugin-outbound` | `FORBIDDEN`（固定的／进程／—）；`PLAIN_HOSTS`（固定的／进程／—） |
+| `plugin-server` | `followed`（视图／租户／plugin-client-members）；`membersOf`（进程自己的／进程／—）；`refs`（视图／租户／plugin-client-members）；`risen`（进程自己的／进程／—）；`serving`（活体／租户／c-gaps）；`units`（活体／租户／—） |
+| `plugin-storage` | `held`（进程自己的／进程／—）；`queues`（进程自己的／进程／—）；`turns`（进程自己的／进程／—） |
+| `page-bundle-access` | `judged`（进程自己的／进程／—） |
 
 ## 对外之前过闸
 

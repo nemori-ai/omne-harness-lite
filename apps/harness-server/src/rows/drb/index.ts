@@ -32,9 +32,7 @@ import {
 } from '../governance/tenant-domain-registration-service.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createDomainBindings, type Combination } from '../storage/tenant-bindings.ts'
-import { heldTenants, markOf } from '../work-unit/held-tenants.ts'
-import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { createDrbMaintenance } from './maintenance.ts'
 
 export const drbConfig = z.strictObject({
@@ -95,11 +93,12 @@ export const drbRow = defineRow({
       scopeOf: (tenant: TenantId) => scopeOfLayer('tenant', tenant),
     })
     await provider.await()
-    ctx.inject([drbKey, drbChangesKey, tenantJobsKey, tenantUnitsKey], child => {
+    ctx.inject([drbKey, drbChangesKey, localityKey], child => {
       child.effect(() => {
+        const locality = child.get(localityKey) as Locality
         const maintenance = createDrbMaintenance(runTimeOf(child), {
           services: () => child.get(drbKey) as DrbServices | undefined,
-          holds: tenant => held.tenants().includes(markOf(tenant) ?? ''),
+          holds: tenant => job.holding(tenant),
           retryMs,
           retryCapMs: retryMs * RETRY_CAP_ROUNDS,
           warn: message => logger.warn(message),
@@ -113,11 +112,12 @@ export const drbRow = defineRow({
           const id = idOf(tenant)
           if (id !== undefined) maintenance.written(id)
         }
-        const jobs = child.get(tenantJobsKey) as TenantJobsService
-        const held = heldTenants(jobs, 'drb-maintenance', tenant => opened(textOf(tenant)))
-        const unnoticed = (child.get(tenantUnitsKey) as TenantUnits).noticed(written, () =>
-          held.tenants().forEach(written),
-        )
+        const job = locality.job('drb-maintenance', (tenant, reason) => {
+          if (reason === 'gained') opened(tenant)
+          else if (reason === 'resubscribed') written(tenant)
+        })
+        const signal = locality.signal('drb.noticed')
+        const unnotice = signal.subscribe(written)
         const changes = child.get(drbChangesKey) as DrbChangesService
         const unsubscribe = changes.subscribe((tenant, write) => maintenance.written(tenant, write))
         const unlisten = child.on('drb-cordis-contract/users-changed', (tenant, how) =>
@@ -126,8 +126,9 @@ export const drbRow = defineRow({
         return () => {
           unlisten()
           unsubscribe()
-          unnoticed()
-          held.withdraw()
+          unnotice()
+          signal.withdraw()
+          job.withdraw()
           maintenance.stop()
         }
       }, 'drb.maintenance')

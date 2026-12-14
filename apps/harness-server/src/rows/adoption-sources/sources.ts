@@ -56,7 +56,7 @@ import {
 } from '../tenant-assets/turn.ts'
 import { plannedResidents, type PlannedResidents, type ResidentReport } from './residents.ts'
 import { TOOL_CATEGORY } from '../agent-adoptions/table.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { adoptForStartedRun, adoptWorkspace, type RunSourcesPorts } from './run-sources.ts'
 
 const OWNER = '@omne-harness/harness-server'
@@ -330,7 +330,7 @@ function runSourcesOf(
       ),
     readWork: access => coordinator.get(sessionKey)?.work.readWork(access),
     caughtUp: async tenant =>
-      (ctx.get(tenantUnitsKey, false) as TenantUnits | undefined)?.caughtUp(tenant),
+      (ctx.get(localityKey, false) as Locality | undefined)?.caughtUp(tenant),
     sources: () => ctx.get(workspaceSourcesKey),
     categories: () => ctx.get(assetCategoriesKey)?.view,
     drb: () => ctx.get(drbKey) as DrbService | undefined,

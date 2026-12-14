@@ -12,6 +12,8 @@ import {
 const SOURCE = 'docs/architecture/runtime/application-assembly.md'
 const ROW_CELL = /^`([a-z0-9][a-z0-9-]*)`$/
 const NAME_TOKEN = /`([A-Za-z][A-Za-z0-9]*)`/g
+const STATE_ITEM = /^`([A-Za-z_$][A-Za-z0-9_$]*)`（([^／）]+)／([^／）]+)／([^／）]+)）$/u
+const STATE_KINDS = new Set(['视图', '活体', '作业', '信号', '上限', '进程自己的', '固定的'])
 
 class ParseError extends Error {
   constructor(reason, line) {
@@ -44,6 +46,20 @@ function rowIdOf(row) {
   const match = ROW_CELL.exec(row.cells[0] ?? '')
   if (match === null) throw new ParseError('bad-id-cell', row.line)
   return match[1]
+}
+
+function parseStatesCell(cell, line) {
+  if (cell === '无') return []
+  const parts = cell
+    .split('；')
+    .map(s => s.trim())
+    .filter(Boolean)
+  if (parts.length === 0) throw new ParseError('bad-locality-cell', line)
+  return parts.map(part => {
+    const m = STATE_ITEM.exec(part)
+    if (m === null || !STATE_KINDS.has(m[2])) throw new ParseError('bad-locality-item', line)
+    return { name: m[1], kind: m[2], scope: m[3], scenario: m[4] }
+  })
 }
 
 export function extract(markdown) {
@@ -80,11 +96,40 @@ export function extract(markdown) {
       trusted.push({ row: id, names })
     }
   }
-  return { source: SOURCE, rows, trusted }
+
+  const locSub = lines.findIndex((line, i) => i > start && i < end && line === '### 内存状态登记')
+  let locality = null
+  if (locSub >= 0) {
+    let locEnd = lines.findIndex((line, i) => i > locSub && i < end && /^#{2,3} /.test(line))
+    if (locEnd < 0) locEnd = end
+    const table = findTable(lines, locSub + 1, locEnd, ['行 id', '内存状态登记'])
+    if (table === null) throw new ParseError('missing-locality-table', locSub + 1)
+    locality = []
+    for (const row of table) {
+      const id = rowIdOf(row)
+      if (!rows.includes(id)) throw new ParseError('locality-unknown-row', row.line)
+      if (locality.some(entry => entry.row === id))
+        throw new ParseError('duplicate-locality-row', row.line)
+      locality.push({ row: id, states: parseStatesCell(row.cells[1] ?? '', row.line) })
+    }
+  }
+
+  return { source: SOURCE, rows, trusted, locality }
 }
 
 const canonical = snapshot =>
-  `${JSON.stringify({ source: snapshot.source, rows: snapshot.rows, trusted: snapshot.trusted }, null, 2)}\n`
+  `${JSON.stringify(
+    {
+      source: snapshot.source,
+      rows: snapshot.rows,
+      trusted: snapshot.trusted,
+      ...(snapshot.locality === null || snapshot.locality === undefined
+        ? {}
+        : { locality: snapshot.locality }),
+    },
+    null,
+    2,
+  )}\n`
 
 export function diff(aa, rows) {
   const out = []
@@ -106,6 +151,19 @@ export function diff(aa, rows) {
     out.push(
       `scope-table aa=${aa.trusted === null ? 'none' : 'present'} rows=${rows.trusted === null ? 'none' : 'present'}`,
     )
+  }
+  const locOf = snapshot =>
+    new Map(
+      (snapshot.locality ?? []).map(e => [
+        e.row,
+        e.states.map(s => `${s.name}:${s.kind}/${s.scope}/${s.scenario}`).join(','),
+      ]),
+    )
+  const la = locOf(aa)
+  const lr = locOf(rows)
+  for (const id of new Set([...la.keys(), ...lr.keys()])) {
+    if (la.get(id) !== lr.get(id))
+      out.push(`locality ${id} aa=${la.get(id) ?? '-'} rows=${lr.get(id) ?? '-'}`)
   }
   return out
 }

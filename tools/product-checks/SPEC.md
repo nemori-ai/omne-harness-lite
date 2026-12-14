@@ -137,6 +137,14 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 
 守卫跟踪同文件的词法绑定、赋值别名、具名与命名空间导入、普通解构、字面计算成员与有界聚合别名。已识别的受限值不能经未知参数、构造器、返回或导出、回调结果、对象写入或文本呈现逃逸，非字面成员报错。产品测试路径豁免。它不证明真实来源、共同事务、运行期唯一实例或资源实际关闭。
 
+### 行的内存状态登记
+
+`row-state-registered` 登记在 `REPOSITORY_RULES`，守架构部署正文[多工作进程的协调](../../docs/architecture/deployment/single-machine.md#多工作进程的协调)。
+
+- 扫描 `apps/harness-server/src/rows/*/*.ts`（`work-unit` 目录自身除外）与各行沿静态导入（同目录或 `packages/*/*-(local|host-local|access|sql|sqlite|provider|node|program|tiktoken)/src/`，深度不超过 3）到达的产品源码模块。
+- 报出：类字段、模块顶层、`body`/`apply` 行体作用域或被嵌套闭包捕获的 `new Map(...)`、`new Set(...)` 可变集合，其标识符未登记在 `apps/harness-server/src/s0/aa-rows.json`（由 `docs/architecture/runtime/application-assembly.md`「内存状态登记」生成）对应行的状态列表里，或登记的种类不在许可的七种（`视图`、`活体`、`作业`、`信号`、`上限`、`进程自己的`、`固定的`）之内。
+- 不覆盖：单次请求函数局部且未被嵌套闭包捕获的集合、`WeakMap`/`WeakSet`、数组或普通对象字面量、动态导入与深度超过 3 层的间接模块。
+
 ### 验收的覆盖声明
 
 `lint:rules` 找出 `acceptanceLock` 配置的成员根下每个 `acceptance/**/*.acceptance.ts`（不进 `node_modules`、`dist`），以规则 `acceptance-covers` 报出：

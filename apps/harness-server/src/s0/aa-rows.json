@@ -836,5 +836,3037 @@
         "tenantDomainScannerPrincipal"
       ]
     }
+  ],
+  "locality": [
+    {
+      "row": "telemetry",
+      "states": [
+        {
+          "name": "BODIES",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "DROPPED",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "droppedBy",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "endedPairs",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "events",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "places",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "segments",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "starts",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "storage",
+      "states": [
+        {
+          "name": "LEASE_OPS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "ZERO_ALLOWED",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "before",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "bound",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "claiming",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "departing",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "entries",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "epochs",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "held",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "heldAt",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "holds",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "lastHeld",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "ledgers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "left",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "links",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "names",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "opened",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "ops",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "resting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "scopes",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "seqs",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "sockets",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "subscribers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "verified",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "workers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "identity",
+      "states": [
+        {
+          "name": "held",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "member-removed"
+        }
+      ]
+    },
+    {
+      "row": "authorization",
+      "states": [
+        {
+          "name": "MEMBER_READS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "ROW_INSTALLED_GRANTS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "memory",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "session-storage",
+      "states": [
+        {
+          "name": "behind",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "bySession",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "confirmed",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "elsewhere",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "entries",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "inFlight",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "kept",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "lanes",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "listeners",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "merged",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "slots",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "session-input-sources",
+      "states": []
+    },
+    {
+      "row": "session-before-intake",
+      "states": []
+    },
+    {
+      "row": "session-history-index",
+      "states": [
+        {
+          "name": "told",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "a-gaps"
+        },
+        {
+          "name": "waiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "session-search",
+      "states": []
+    },
+    {
+      "row": "dynamis",
+      "states": []
+    },
+    {
+      "row": "asset-categories",
+      "states": []
+    },
+    {
+      "row": "tenant-assets",
+      "states": [
+        {
+          "name": "judged",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "kept",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "plugin-client-members"
+        },
+        {
+          "name": "listeners",
+          "kind": "信号",
+          "scope": "租户",
+          "scenario": "plugin-client-members"
+        },
+        {
+          "name": "opening",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "places",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "values",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "governance",
+      "states": [
+        {
+          "name": "WRITE_DESTINATIONS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "active",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "adopted",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "c-gaps"
+        },
+        {
+          "name": "allowed",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "calls",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "claims",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "counts",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "effects",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "entries",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "c-gaps"
+        },
+        {
+          "name": "facts",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "failures",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "groups",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "leased",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "listeners",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "modules",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "opening",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "owning",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "pending",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "preparePauses",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "queued",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "ready",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "released",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "supported",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "tables",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "tails",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "templates",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "unsettled",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "validItemCounts",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "calendar",
+      "states": [
+        {
+          "name": "ACTIONS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "pending",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "schedule",
+      "states": [
+        {
+          "name": "AFTER_RECEIPTS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "byTenant",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "current",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "exits",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "opened",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "pending",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "runs",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "notification",
+      "states": [
+        {
+          "name": "down",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "listeners",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "looked",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "e-gaps"
+        },
+        {
+          "name": "missed",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "pending",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "placed",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "scheduled",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waits",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "calendar-notification",
+      "states": []
+    },
+    {
+      "row": "schedule-notification",
+      "states": [
+        {
+          "name": "NAMED",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "goal-notification",
+      "states": []
+    },
+    {
+      "row": "dispatch-notification",
+      "states": []
+    },
+    {
+      "row": "canvas-notification",
+      "states": [
+        {
+          "name": "draining",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "mcp-notification",
+      "states": [
+        {
+          "name": "timers",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "media-storage-sql",
+      "states": [
+        {
+          "name": "bound",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "media-image",
+      "states": []
+    },
+    {
+      "row": "media",
+      "states": []
+    },
+    {
+      "row": "media-storage-local",
+      "states": []
+    },
+    {
+      "row": "work-unit",
+      "states": []
+    },
+    {
+      "row": "media-sweep",
+      "states": []
+    },
+    {
+      "row": "media-intake",
+      "states": []
+    },
+    {
+      "row": "media-model-source",
+      "states": []
+    },
+    {
+      "row": "media-model-store",
+      "states": []
+    },
+    {
+      "row": "media-tool-store",
+      "states": []
+    },
+    {
+      "row": "web-search",
+      "states": [
+        {
+          "name": "projectedOptions",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "targets",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "media-converters",
+      "states": []
+    },
+    {
+      "row": "media-engine-transcribe",
+      "states": []
+    },
+    {
+      "row": "media-engine-pdf",
+      "states": []
+    },
+    {
+      "row": "workspace",
+      "states": [
+        {
+          "name": "ABOUT_THE_NODE",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "usage",
+      "states": []
+    },
+    {
+      "row": "usage-adapters",
+      "states": []
+    },
+    {
+      "row": "session-provider",
+      "states": [
+        {
+          "name": "cursors",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "inputs",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "operations",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "tenants",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "session-ad02",
+      "states": []
+    },
+    {
+      "row": "session-ad03",
+      "states": [
+        {
+          "name": "captured",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "coordinates",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "directories",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "entries",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "inFlight",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "live",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "made",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "pending",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "producers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "session-ad04",
+      "states": []
+    },
+    {
+      "row": "session-ad05",
+      "states": []
+    },
+    {
+      "row": "session-ad06",
+      "states": []
+    },
+    {
+      "row": "session-ad09",
+      "states": []
+    },
+    {
+      "row": "session-ad10",
+      "states": []
+    },
+    {
+      "row": "session-ad11",
+      "states": []
+    },
+    {
+      "row": "session-ad12",
+      "states": []
+    },
+    {
+      "row": "session-ad14",
+      "states": []
+    },
+    {
+      "row": "session-call-control",
+      "states": []
+    },
+    {
+      "row": "session-ad15",
+      "states": []
+    },
+    {
+      "row": "session-handoff",
+      "states": []
+    },
+    {
+      "row": "session-conditions",
+      "states": []
+    },
+    {
+      "row": "agent-journal",
+      "states": []
+    },
+    {
+      "row": "agent-adoptions",
+      "states": [
+        {
+          "name": "agentSides",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "byCandidate",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "byName",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "candidates",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "names",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "reads",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "agent-loops",
+      "states": []
+    },
+    {
+      "row": "adoption-sources",
+      "states": [
+        {
+          "name": "byName",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "covered",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "had",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "judged",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "keptTools",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "keys",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "named",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "agent-model-selection",
+      "states": []
+    },
+    {
+      "row": "agent-cards",
+      "states": [
+        {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "agent-host",
+      "states": [
+        {
+          "name": "EMPTY",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "FIELDS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "allowed",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "building",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "live",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "receptions",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "records",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "reserves",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "slots",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "streaks",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "toolReceptions",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "withdrawals",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "agent-instances",
+      "states": []
+    },
+    {
+      "row": "model-host",
+      "states": []
+    },
+    {
+      "row": "model-instances",
+      "states": []
+    },
+    {
+      "row": "model-tokenizers",
+      "states": []
+    },
+    {
+      "row": "model-profiles",
+      "states": []
+    },
+    {
+      "row": "model-request-preparation",
+      "states": []
+    },
+    {
+      "row": "model-credential",
+      "states": [
+        {
+          "name": "asked",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "dirty",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "inbox",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "intake",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "marked",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "open",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "owed",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "pauses",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "records",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "reservations",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "routes",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "running",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "seen",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "wakes",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "secret-custody",
+      "states": []
+    },
+    {
+      "row": "settings",
+      "states": [
+        {
+          "name": "counts",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "model-records",
+      "states": [
+        {
+          "name": "byTenant",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "calls",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "carried",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "crowded",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "doubted",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "entries",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "folded",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "held",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "leases",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "names",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "onTheWay",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "removed",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "rolledBack",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "swept",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "tenants",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "tool-records",
+      "states": [
+        {
+          "name": "OPEN",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "adoptions",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "busy",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "definitions",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "doubted",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "due",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "held",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "kept",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "ledgerViews",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "missingCodes",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "moved",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "origins",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "scopes",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "slots",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "tool-body-sweep",
+      "states": []
+    },
+    {
+      "row": "tool-entry-sources",
+      "states": []
+    },
+    {
+      "row": "slash-command",
+      "states": [
+        {
+          "name": "taken",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "mcp-storage-sql",
+      "states": []
+    },
+    {
+      "row": "mcp",
+      "states": [
+        {
+          "name": "NO_ITEMS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "changed",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "c-gaps"
+        },
+        {
+          "name": "compiled",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "controllers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "holdings",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "kept",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "c-gaps"
+        },
+        {
+          "name": "names",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "pending",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "running",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "swept",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "watched",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "tool-bindings",
+      "states": [
+        {
+          "name": "NOT_NOW",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "REFUSED",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "asked",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "consumerReads",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "consumerWrites",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "now",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "official",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "skills",
+      "states": [
+        {
+          "name": "kept",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "—"
+        },
+        {
+          "name": "opening",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "—"
+        },
+        {
+          "name": "sealed",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "skill-command-source",
+      "states": []
+    },
+    {
+      "row": "prompt-command-source",
+      "states": []
+    },
+    {
+      "row": "tool-runtime",
+      "states": [
+        {
+          "name": "AT_REST",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "DEFINITE",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "ISSUED_OWNERS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "KINDS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "OWED_TASKS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "POSSIBLY_LIVE",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "SAID",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "acknowledgements",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "active",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "admissions",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "attempts",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "bindings",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "blocks",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "bodies",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "byName",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "cache",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "calls",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "controls",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "digests",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "directories",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "driven",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "entries",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "finals",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "flights",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "handles",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "listeners",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "mine",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "owners",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "paced",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "pageNames",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "pending",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "presented",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "publications",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "queues",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "retired",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "scopes",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "sections",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "stops",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "taken",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "tenants",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "turns",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "unencoded",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "unloadFlights",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "unresolved",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "visited",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "tool-executor",
+      "states": []
+    },
+    {
+      "row": "tool-host",
+      "states": [
+        {
+          "name": "CALLBACK_CHECKS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "CHILD_KEYS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "EMPTY_KEYWORDS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "EMPTY_ORIGINS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "REFUSED_TYPES",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "SCHEMA_ARRAYS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "SCHEMA_MAPS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "SCHEMA_NODES",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "anchors",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "counted",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "linked",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "visiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "tool-residency",
+      "states": [
+        {
+          "name": "pending",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "tool-instances",
+      "states": []
+    },
+    {
+      "row": "tool-environments",
+      "states": []
+    },
+    {
+      "row": "execution-environment",
+      "states": [
+        {
+          "name": "attached",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "bindings",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "detached",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "engines",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "entries",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "generations",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "handles",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "inFlight",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "joined",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "live",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "pendingClose",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "records",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "retainedProcesses",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "retired",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "running",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "scopeLedgers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "sealed",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "sinks",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "state",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "execution-files",
+      "states": []
+    },
+    {
+      "row": "execution-command",
+      "states": []
+    },
+    {
+      "row": "execution-program",
+      "states": [
+        {
+          "name": "entries",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "records",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "roots",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "threads",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "units",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "execution-host",
+      "states": [
+        {
+          "name": "offered",
+          "kind": "上限",
+          "scope": "租户",
+          "scenario": "b-gaps"
+        }
+      ]
+    },
+    {
+      "row": "request-context",
+      "states": []
+    },
+    {
+      "row": "agent-context",
+      "states": []
+    },
+    {
+      "row": "context-compaction",
+      "states": []
+    },
+    {
+      "row": "loop-extension",
+      "states": [
+        {
+          "name": "entries",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "ledgers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "runtime-context",
+      "states": []
+    },
+    {
+      "row": "runtime-context-tenant-scope",
+      "states": []
+    },
+    {
+      "row": "session-intake-budget",
+      "states": []
+    },
+    {
+      "row": "workspace-outside-files",
+      "states": []
+    },
+    {
+      "row": "session-observation",
+      "states": []
+    },
+    {
+      "row": "dispatch",
+      "states": [
+        {
+          "name": "pending",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "e-gaps"
+        },
+        {
+          "name": "quiet",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "e-gaps"
+        },
+        {
+          "name": "woken",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "e-gaps"
+        }
+      ]
+    },
+    {
+      "row": "dispatch-session",
+      "states": []
+    },
+    {
+      "row": "dispatch-tool",
+      "states": []
+    },
+    {
+      "row": "goal",
+      "states": [
+        {
+          "name": "OF_THE_AGENT",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "OF_THE_CREATOR",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "OF_THE_PERSON",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "pending",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "e-gaps"
+        },
+        {
+          "name": "quiet",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "e-gaps"
+        },
+        {
+          "name": "watching",
+          "kind": "信号",
+          "scope": "租户",
+          "scenario": "e-gaps"
+        },
+        {
+          "name": "woken",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "e-gaps"
+        }
+      ]
+    },
+    {
+      "row": "goal-session",
+      "states": [
+        {
+          "name": "FILE_WRITES",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "going",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "schedule-session",
+      "states": [
+        {
+          "name": "UNSETTLED",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "notification-session",
+      "states": []
+    },
+    {
+      "row": "goal-command",
+      "states": []
+    },
+    {
+      "row": "model-tools",
+      "states": []
+    },
+    {
+      "row": "model-tools-session",
+      "states": []
+    },
+    {
+      "row": "goal-decisions",
+      "states": []
+    },
+    {
+      "row": "system-extensions",
+      "states": []
+    },
+    {
+      "row": "goal-check",
+      "states": []
+    },
+    {
+      "row": "canvas",
+      "states": []
+    },
+    {
+      "row": "session-canvas",
+      "states": []
+    },
+    {
+      "row": "media-canvas",
+      "states": []
+    },
+    {
+      "row": "drb",
+      "states": [
+        {
+          "name": "asleep",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "d-gaps"
+        },
+        {
+          "name": "busyLater",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "held",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "idleLater",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "listeners",
+          "kind": "信号",
+          "scope": "租户",
+          "scenario": "d-gaps"
+        },
+        {
+          "name": "pending",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "settleLater",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "settling",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "d-gaps"
+        },
+        {
+          "name": "wroteWhileSettling",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "drb-session",
+      "states": [
+        {
+          "name": "OVER",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "SESSION_REFUSALS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "WORKING",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "chains",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "drb-resources",
+      "states": []
+    },
+    {
+      "row": "drb-notification",
+      "states": [
+        {
+          "name": "draining",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "d-gaps"
+        },
+        {
+          "name": "passed",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "d-gaps"
+        },
+        {
+          "name": "running",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "d-gaps"
+        }
+      ]
+    },
+    {
+      "row": "live",
+      "states": [
+        {
+          "name": "WHY",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "server-entry",
+      "states": [
+        {
+          "name": "mounted",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "identity-access",
+      "states": []
+    },
+    {
+      "row": "session-access",
+      "states": [
+        {
+          "name": "DIAGNOSED",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "EMPTY_QUEUE",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "draining",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "landing",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "timers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waiters",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "assets-access",
+      "states": []
+    },
+    {
+      "row": "human-intervention-access",
+      "states": [
+        {
+          "name": "active",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "goal-access",
+      "states": []
+    },
+    {
+      "row": "session-diagnostics-access",
+      "states": [
+        {
+          "name": "kept",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "receipts",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "records",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "seen",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "slash-command-access",
+      "states": []
+    },
+    {
+      "row": "mcp-access",
+      "states": []
+    },
+    {
+      "row": "calendar-access",
+      "states": []
+    },
+    {
+      "row": "schedule-access",
+      "states": [
+        {
+          "name": "CONFLICT",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "INVALID",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "TERMINAL",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "UNSUPPORTED",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "notification-access",
+      "states": [
+        {
+          "name": "pending",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "drb-access",
+      "states": []
+    },
+    {
+      "row": "live-access",
+      "states": [
+        {
+          "name": "AGENT_UNSUPPORTED",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "held",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "media-access",
+      "states": []
+    },
+    {
+      "row": "workspace-access",
+      "states": []
+    },
+    {
+      "row": "tool-access",
+      "states": []
+    },
+    {
+      "row": "model-access",
+      "states": []
+    },
+    {
+      "row": "usage-access",
+      "states": []
+    },
+    {
+      "row": "canvas-access",
+      "states": []
+    },
+    {
+      "row": "agent-access",
+      "states": [
+        {
+          "name": "BASIS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "hearers",
+          "kind": "活体",
+          "scope": "会话",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "interface-access",
+      "states": [
+        {
+          "name": "callers",
+          "kind": "活体",
+          "scope": "会话",
+          "scenario": "c-gaps"
+        },
+        {
+          "name": "claims",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "timers",
+          "kind": "活体",
+          "scope": "会话",
+          "scenario": "c-gaps"
+        },
+        {
+          "name": "watchers",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "placement-diff"
+        }
+      ]
+    },
+    {
+      "row": "plugin-access",
+      "states": [
+        {
+          "name": "byName",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "byTenant",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "plugin-client-members"
+        },
+        {
+          "name": "kept",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "plugin-client-members"
+        },
+        {
+          "name": "last",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "listeners",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "plugin-client-members"
+        },
+        {
+          "name": "names",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "there",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "plugin-client-members"
+        },
+        {
+          "name": "warned",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "watched",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "plugin-host",
+      "states": [
+        {
+          "name": "counts",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "declared",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "kept",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "latest",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "listeners",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "tenants",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "plugin-notification",
+      "states": [
+        {
+          "name": "named",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "next",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "none",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "seen",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "—"
+        },
+        {
+          "name": "seenOf",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "plugin-outbound",
+      "states": [
+        {
+          "name": "FORBIDDEN",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "PLAIN_HOSTS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "plugin-server",
+      "states": [
+        {
+          "name": "followed",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "plugin-client-members"
+        },
+        {
+          "name": "membersOf",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "refs",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "plugin-client-members"
+        },
+        {
+          "name": "risen",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "serving",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "c-gaps"
+        },
+        {
+          "name": "units",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "plugin-storage",
+      "states": [
+        {
+          "name": "held",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "queues",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "turns",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    },
+    {
+      "row": "page-bundle-access",
+      "states": [
+        {
+          "name": "judged",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
+    }
   ]
 }

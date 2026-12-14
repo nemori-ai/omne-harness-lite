@@ -34,7 +34,7 @@ import { principalKey } from '../mcp/principal-key.ts'
 import { sendAsSource } from '../notification/source-send.ts'
 import { publishStandingItems, standingItemsBinding } from '../notification/standing.ts'
 import { openRegisteredTenants } from '../registered-tenants.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import {
   createMcpNotificationAdapter,
   type AdapterPorts,
@@ -218,25 +218,23 @@ export const mcpNotificationRow = defineRow({
         notificationChangesKey,
         runtimeContextTenantBlocksKey,
         mcpEndpointStatusKey,
-        tenantUnitsKey,
+        localityKey,
       ],
       child => {
-        const units = child.get(tenantUnitsKey) as TenantUnits
-        const held = units.held('mcp-events', tenant => {
-          const text = textOf(tenant)
-          if (text !== null) void adapter?.look(text, 'elsewhere')
+        const locality = child.get(localityKey) as Locality
+        const job = locality.job('mcp-events', (tenant, reason) => {
+          if (reason === 'gained') void adapter?.look(tenant, 'elsewhere')
+          else if (reason === 'resubscribed') void all(child, 'elsewhere')
         })
-        const owns = async (tenant: string) => (await held.owns(tenant)) || units.owns(tenant)
+        const owns = (tenant: string) => job.owns(tenant)
         const made = createMcpNotificationAdapter(
           portsOf(child, principal, connectBoundMs as Millis, owns, tenant => troubled?.(tenant)),
           principalKey(principal),
         )
         adapter = made
         owning = owns
-        const unnoticed = units.noticed(
-          tenant => void made.look(tenant, 'elsewhere'),
-          () => void all(child, 'elsewhere'),
-        )
+        const signal = locality.signal('mcp-notification.noticed')
+        const unnotice = signal.subscribe(tenant => void made.look(tenant, 'elsewhere'))
         new McpEventTroublesService(child, tenant => made.troubles(tenant))
         const troubles = {
           blocks: [troublesBlock(() => adapter)],
@@ -262,8 +260,9 @@ export const mcpNotificationRow = defineRow({
         child.effect(() => () => {
           offMcp()
           offNotification()
-          unnoticed()
-          held.withdraw()
+          unnotice()
+          signal.withdraw()
+          job.withdraw()
           made.stop()
           if (adapter === made) adapter = undefined
           if (owning === owns) owning = undefined
