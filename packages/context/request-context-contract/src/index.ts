@@ -21,6 +21,8 @@ export {
   nativeRequirement,
   unmetBy,
 } from './representation.js'
+export type { TakenAsItIs } from './native.js'
+export { takesNatively } from './native.js'
 export type { ProjectedMessage, ProjectedHistory, HumanProjection } from './projection.js'
 export { project, projectForHuman, projectMessageForModel } from './projection.js'
 export type { CompactionSettingsValue } from './blocks.js'

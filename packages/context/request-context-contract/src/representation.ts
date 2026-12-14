@@ -13,6 +13,7 @@ import { judgeMediaType, type Modality } from '@omne-harness/modality'
 import type { RepresentationChoice, RepresentationOption } from './values.js'
 import type { RepresentationPolicyPort } from './ports.js'
 import { blockIdentity, textBlock, nonEmpty } from './internal.js'
+import { needOf, needOfBlock, takes, WORDS, type Need } from './native.js'
 import { isFrozenMessage } from './frozen-messages.js'
 
 /** What a model takes as it is: the input modalities of its profile and the file types it lists. */
@@ -27,7 +28,6 @@ export type RepresentationResult =
     }>
   | Readonly<{ kind: 'unavailable'; reason: 'modality'; block: BlockId; message: MessageId }>
 
-type Need = Readonly<{ modality: Modality }> | Readonly<{ fileType: string }>
 export type BlockPosition = Readonly<{ message: MessageId; block: BlockId; needs: Need }>
 export type NativeRequirement = Readonly<{
   modalities: readonly Modality[]
@@ -35,27 +35,9 @@ export type NativeRequirement = Readonly<{
   blocks: readonly BlockPosition[]
 }>
 
-const WORDS: Need = { modality: 'text' }
-
 function modalityOf(mediaType: string): Modality | null {
   const judged = judgeMediaType(mediaType)
   return 'rejected' in judged ? null : judged.ok.modality
-}
-function needOf(mediaType: string): Need {
-  const judged = judgeMediaType(mediaType)
-  if ('rejected' in judged) return { fileType: mediaType }
-  const { modality } = judged.ok
-  if (modality === null) return { fileType: judged.ok.mediaType }
-  return { modality: modality === 'video' ? 'image' : modality }
-}
-function needOfBlock(block: ContentBlock): Need {
-  if (block.kind === 'text' || block.kind === 'thinking') return WORDS
-  return needOf('ref' in block ? block.ref.mediaType : block.mediaType)
-}
-function takes(capability: NativeCapability, need: Need): boolean {
-  if ('fileType' in need) return capability.fileTypes?.includes(need.fileType) ?? false
-  const input: readonly Modality[] = capability.input
-  return input.includes(need.modality)
 }
 
 export function modalityOfBlock(block: ContentBlock): Modality | null {
@@ -268,21 +250,27 @@ function choosePart(
   if ('rejected' in parsed)
     return { kind: 'selected', parts: [part], choice: null, needs: [], deferred: [] }
   const block = parsed.ok
-  const cut = 'ref' in block && block.slice !== undefined ? { block, slice: block.slice } : null
-  if (cut !== null && seen) return noted(message, cut.block, cut.slice)
+  if ('ref' in block && block.slice !== undefined && seen) return noted(message, block, block.slice)
   const candidates = block.visibility.toModel ? candidatesOf(message, block, input.capability) : []
   const option = input.policy.choose({ block, available: candidates.map(each => each.option) })
   const taken = candidates.find(each => each.option === option)
-  if (taken === undefined && cut !== null) return noted(message, cut.block, cut.slice)
-  if (taken === undefined && message.role !== 'user' && 'ref' in block)
-    return mediaNoted(message, block)
-  if (taken === undefined)
+  return taken === undefined ? untaken(message, block) : selected(message, block, taken)
+}
+
+/** A block with no row this model takes: a slice or what a tool gave becomes a note; what a person sent stops the request. */
+function untaken(message: Message, block: ContentBlock): ChosenPart | Unavailable {
+  if (!('ref' in block) || (message.role === 'user' && block.slice === undefined))
     return { kind: 'unavailable', reason: 'modality', message: message.id, block: block.id }
-  const snapshot = 'ref' in block ? block.snapshot : undefined
+  return block.slice === undefined ? mediaNoted(message, block) : noted(message, block, block.slice)
+}
+
+function selected(message: Message, block: ContentBlock, taken: Candidate): ChosenPart {
+  const referring = 'ref' in block
+  const snapshot = referring ? block.snapshot : undefined
   const converted = taken.option !== 'original' && snapshot !== undefined
   return {
     kind: 'selected',
-    parts: 'ref' in block ? [...taken.parts, referenceLine(block)] : taken.parts,
+    parts: referring ? [...taken.parts, referenceLine(block)] : taken.parts,
     needs: taken.needs,
     deferred: taken.deferred,
     choice: {
@@ -290,8 +278,7 @@ function choosePart(
       block: block.id,
       choice: taken.option,
       source: converted ? { definition: snapshot.definition, engine: snapshot.engine } : null,
-      mediaType:
-        'ref' in block ? block.ref.mediaType : 'mediaType' in block ? block.mediaType : null,
+      mediaType: referring ? block.ref.mediaType : 'mediaType' in block ? block.mediaType : null,
     },
   }
 }
