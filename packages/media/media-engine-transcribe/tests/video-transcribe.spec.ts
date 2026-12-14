@@ -130,6 +130,34 @@ describe('the engine video.transcribe', () => {
     expect(bodies).toEqual([])
   })
 
+  it('sends a sound exactly as long as the transcription takes', async () => {
+    const { bodies, endpoint } = await service('all of it')
+    const wav = new Uint8Array(25 * 1024 * 1024)
+    const engine = createVideoTranscribeEngine({
+      endpoint,
+      key: keyed,
+      extract: extracting({ kind: 'sound', wav }),
+    })
+    expect(await engine.convert(inputOf())).toMatchObject({ kind: 'converted', text: 'all of it' })
+    expect(bodies).toHaveLength(1)
+  })
+
+  it.each([
+    [400, 'error'],
+    [503, 'unavailable'],
+  ] as const)(
+    'answers a refusal %i that carries no body as the refusal it is',
+    async (status, reason) => {
+      const engine = createVideoTranscribeEngine({
+        endpoint: 'https://transcribe.test/x',
+        key: keyed,
+        extract: extracting({ kind: 'sound', wav: SOUND }),
+        fetch: async () => new Response(null, { status }),
+      })
+      expect(await engine.convert(inputOf())).toEqual({ kind: 'failed', reason })
+    },
+  )
+
   it('does not take the sound out when no key is found', async () => {
     const extract = extracting({ kind: 'sound', wav: SOUND })
     const engine = createVideoTranscribeEngine({

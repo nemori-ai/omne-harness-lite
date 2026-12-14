@@ -122,6 +122,16 @@ describe('the representations of a result before it is adopted (T2)', () => {
     expect(engine).toHaveBeenCalledTimes(1)
   })
 
+  it('converts the medium among words and blocks it leaves, and leaves those as they are', async () => {
+    const { ref, prepare } = await recording(async () => words('hello there'))
+    const said = { kind: 'text', id: 't', visibility: seen, text: 'the recording' } as ContentBlock
+    const block = referring('voice', ref)
+    expect(ok(await prepare([said, block]))).toEqual([
+      said,
+      { ...block, transcript: 'hello there', snapshot: SNAPSHOT },
+    ])
+  })
+
   it('keeps many words behind a reference in the snapshot', async () => {
     const { ref, prepare } = await recording(async () => words('more words than the line holds'))
     const [block] = ok(await prepare([referring('voice', ref)])) as unknown as [
@@ -195,7 +205,11 @@ describe('the representations of a result before it is adopted (T2)', () => {
       signal: new AbortController().signal,
     })
     expect(answer).toEqual({
-      failure: { kind: 'unavailable', owner: 'media', diagnostic: expect.any(String) as unknown },
+      failure: {
+        kind: 'unavailable',
+        owner: 'media',
+        diagnostic: expect.stringMatching(/\S/) as unknown,
+      },
     })
     const none = await port.prepare({
       principal: 'someone',

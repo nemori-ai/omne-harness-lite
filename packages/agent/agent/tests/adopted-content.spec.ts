@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { adoptedContent } from '../src/engine/adopted-content.ts'
+import { mainAsking } from '../src/engine/main-selection.ts'
 import type { LoopDrive } from '../src/engine/drive.ts'
 import { modelPosition } from '../src/engine/model-call.ts'
 
@@ -137,5 +138,17 @@ describe('the content of a tool result as Agent adopts it (formal.md T2, C7)', (
     expect(await adopt(unchosen.host, [recording()])).toEqual(down)
     expect(unchosen.prepare).not.toHaveBeenCalled()
     expect(await adopt(hostWith({ prepared: down }).host, [recording()])).toEqual(down)
+  })
+})
+
+describe('what a step asks the selection port for the model of the main purpose', () => {
+  it('names the route a node gave, and no route when none was given', async () => {
+    const { host } = hostWith()
+    const read = { history: HISTORY } as never
+    const named = await mainAsking(host, read, 7, 'openai/gpt-6.3-astra')
+    expect(named).toMatchObject({ ok: { route: 'openai/gpt-6.3-astra', purpose: 'main' } })
+    const unnamed = await mainAsking(host, read, 7)
+    expect(unnamed).toHaveProperty('ok')
+    expect('ok' in unnamed && Object.hasOwn(unnamed.ok, 'route')).toBe(false)
   })
 })

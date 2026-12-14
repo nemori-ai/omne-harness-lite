@@ -4,7 +4,7 @@ import type { ContentBlock, ContentReference } from '@omne-harness/content-block
 import { testEvidence } from '@omne-harness/agent/testing'
 import { reactLoop } from '@omne-harness/agent-contract/testing'
 import type { Message } from '@omne-harness/message'
-import { succeed } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import { openLoop } from './loop-world.ts'
 import { TENANT } from './world.ts'
 import { replyText, toolCallBlock, type ModelScript, type W2World } from './w2-world.ts'
@@ -108,5 +108,31 @@ describe('a tool result whose media the next model does not take as it is', () =
   it('goes in as it came in an assembly without the adoption port', async () => {
     const { blocks } = await adopted([recording()])
     expect(blocks).toContainEqual(recording())
+  })
+
+  it('waits when the model to adopt it for cannot be chosen just then, and adopts it once it can', async () => {
+    const port = { prepare: vi.fn(transcribing) }
+    const w = await openLoop(worlds, worker, {
+      model: calling('call-listen'),
+      tool: () => {
+        w.selection.once(async () =>
+          fail({ kind: 'unavailable', owner: 'modelSelection', diagnostic: 'not now' }),
+        )
+        return { content: [recording()] }
+      },
+      representations: port,
+    })
+    w.admission.always(async () =>
+      succeed({ kind: 'allow', evidence: testEvidence('admission/allow') }),
+    )
+    await w.createSession('loop-adopted-after-a-wait')
+    await w.accept('in-1', 'listen to it')
+    await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+    expect(toolBlocks(await w.modelView())).toContainEqual({
+      ...recording(),
+      transcript: 'hello there',
+      snapshot: SNAPSHOT,
+    })
+    expect(port.prepare).toHaveBeenCalled()
   })
 })
