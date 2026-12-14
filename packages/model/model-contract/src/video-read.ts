@@ -311,6 +311,7 @@ const MOST_DEFAULT_FPS = 2
 const MOST_FPS = 30
 const MODALITIES: readonly VideoModality[] = ['frames', 'audio']
 const FRAGMENT_KEYS = new Set(['ref', 'start_seconds', 'end_seconds', 'modalities', 'frames'])
+const FRAME_KEYS = new Set(['fps', 'size', 'crop'])
 
 /** The frame options of an interval that names none: about sixteen frames, at most two a second. */
 export function defaultFrames(startSeconds: number, endSeconds: number): VideoFrameOptions {
@@ -321,28 +322,44 @@ export function defaultFrames(startSeconds: number, endSeconds: number): VideoFr
   }
 }
 
+type GivenFrames = NonNullable<VideoFragmentRequest['frames']>
+type Size = NonNullable<VideoFrameOptions['size']>
+type Crop = NonNullable<VideoFrameOptions['crop']>
+
 const whole = (value: number, least: number) => Number.isInteger(value) && value >= least
+const isModality = (item: string): item is VideoModality => item === 'frames' || item === 'audio'
+const spans = (start: number, end: number) =>
+  Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start
+const rated = (fps: number) => Number.isFinite(fps) && fps > 0 && fps <= MOST_FPS
+const sized = (size: Size) => whole(size.width, 1) && whole(size.height, 1)
+const cropped = (crop: Crop) => whole(crop.x, 0) && whole(crop.y, 0) && sized(crop)
+
+/** The modalities listed once each, frames first; all of them when none are asked; null when the list is not one the reader takes. */
+function modalitiesOf(asked: readonly string[] | undefined): readonly VideoModality[] | null {
+  if (asked === undefined) return MODALITIES
+  const known = asked.filter(isModality)
+  if (asked.length === 0 || asked.length > MODALITIES.length || known.length < asked.length)
+    return null
+  return MODALITIES.filter(item => known.includes(item))
+}
+
+function framesOf(given: GivenFrames): VideoFrameOptions | null {
+  const size = given.size ?? null
+  const crop = given.crop ?? null
+  const fits =
+    rated(given.fps) && (size === null || sized(size)) && (crop === null || cropped(crop))
+  return fits ? { fps: given.fps, size, crop } : null
+}
 
 /** The interval a request names, with what it left out filled in, or null when the reader would refuse its shape. */
 export function videoFragmentOf(request: VideoFragmentRequest): VideoFragment | null {
   const { startSeconds, endSeconds } = request
-  if (!Number.isFinite(startSeconds) || !Number.isFinite(endSeconds)) return null
-  if (startSeconds < 0 || endSeconds <= startSeconds) return null
-  const asked = request.modalities ?? MODALITIES
-  if (asked.length === 0 || asked.length > 2) return null
-  if (asked.some(item => item !== 'frames' && item !== 'audio')) return null
-  const modalities = MODALITIES.filter(item => asked.includes(item))
+  const modalities = modalitiesOf(request.modalities)
+  if (!spans(startSeconds, endSeconds) || modalities === null) return null
   if (!modalities.includes('frames')) return { startSeconds, endSeconds, modalities, frames: null }
-  const given = request.frames
-  if (given === null || given === undefined)
-    return { startSeconds, endSeconds, modalities, frames: defaultFrames(startSeconds, endSeconds) }
-  if (!Number.isFinite(given.fps) || given.fps <= 0 || given.fps > MOST_FPS) return null
-  const size = given.size ?? null
-  const crop = given.crop ?? null
-  if (size !== null && !(whole(size.width, 1) && whole(size.height, 1))) return null
-  if (crop !== null && !(whole(crop.x, 0) && whole(crop.y, 0))) return null
-  if (crop !== null && !(whole(crop.width, 1) && whole(crop.height, 1))) return null
-  return { startSeconds, endSeconds, modalities, frames: { fps: given.fps, size, crop } }
+  const given = request.frames ?? null
+  const frames = given === null ? defaultFrames(startSeconds, endSeconds) : framesOf(given)
+  return frames === null ? null : { startSeconds, endSeconds, modalities, frames }
 }
 
 function framesJson(frames: VideoFrameOptions): Json {
@@ -380,63 +397,58 @@ export function videoReadingArguments(
   return obj({ command: str(binding.command), params: obj(params) })
 }
 
-function framesRequestOf(value: Json | undefined): VideoFragmentRequest['frames'] | false {
+const onlyKeys = (members: Members, keys: ReadonlySet<string>) =>
+  [...members.keys()].every(key => keys.has(key))
+
+/** A member that holds exactly the numbers named: null when it is absent, false when it is there in another shape. */
+function numbersIn<K extends string>(
+  members: Members,
+  key: string,
+  names: readonly K[],
+): Readonly<Record<K, number>> | null | false {
+  if (!members.has(key)) return null
+  const inner = membersOf(members.get(key))
+  const picked = pairOf(inner, names)
+  return inner?.size === names.length && picked !== null ? (picked as Record<K, number>) : false
+}
+
+function framesRequestOf(value: Json | undefined): GivenFrames | undefined | false {
   if (value === undefined) return undefined
   const options = membersOf(value)
   const fps = numberOf(options, 'fps')
-  if (options === null || fps === null) return false
-  for (const key of options.keys())
-    if (key !== 'fps' && key !== 'size' && key !== 'crop') return false
-  const size = options.has('size')
-    ? pairOf(membersOf(options.get('size')), ['width', 'height'])
-    : null
-  const crop = options.has('crop')
-    ? pairOf(membersOf(options.get('crop')), ['x', 'y', 'width', 'height'])
-    : null
-  if ((options.has('size') && size === null) || (options.has('crop') && crop === null)) return false
-  return {
-    fps,
-    size: size === null ? null : { width: size['width'] ?? 0, height: size['height'] ?? 0 },
-    crop:
-      crop === null
-        ? null
-        : {
-            x: crop['x'] ?? 0,
-            y: crop['y'] ?? 0,
-            width: crop['width'] ?? 0,
-            height: crop['height'] ?? 0,
-          },
-  }
+  if (options === null || fps === null || !onlyKeys(options, FRAME_KEYS)) return false
+  const size = numbersIn(options, 'size', ['width', 'height'])
+  const crop = numbersIn(options, 'crop', ['x', 'y', 'width', 'height'])
+  return size === false || crop === false ? false : { fps, size, crop }
+}
+
+function modalitiesIn(params: Members): string[] | undefined | false {
+  const listed = params.get('modalities')
+  if (listed === undefined) return undefined
+  if (listed.kind !== 'array') return false
+  const words = listed.items.flatMap(item => (item.kind === 'string' ? [item.value] : []))
+  return words.length === listed.items.length ? words : false
+}
+
+function readerParams(binding: MediaReaderBinding, value: JsonValue): Members | null {
+  const top = membersOf(value)
+  const params = textOf(top, 'command') === binding.command ? membersOf(top?.get('params')) : null
+  return params !== null && onlyKeys(params, FRAGMENT_KEYS) ? params : null
 }
 
 /** The reading written in the arguments of a call of the reader's command, or null when the reader would not take them as one. */
 export function videoReadingOf(binding: MediaReaderBinding, value: JsonValue): VideoReading | null {
-  const top = membersOf(value)
-  if (textOf(top, 'command') !== binding.command) return null
-  const params = membersOf(top?.get('params'))
-  if (params === null) return null
-  for (const key of params.keys()) if (!FRAGMENT_KEYS.has(key)) return null
-  const ref = referenceOf(params.get('ref'))
-  if (ref === null) return null
-  const start = params.get('start_seconds')
-  const end = params.get('end_seconds')
-  if (start === undefined && end === undefined)
+  const params = readerParams(binding, value)
+  const ref = params === null ? null : referenceOf(params.get('ref'))
+  if (params === null || ref === null) return null
+  if (!params.has('start_seconds') && !params.has('end_seconds'))
     return params.size === 1 ? { kind: 'describe', ref } : null
   const startSeconds = numberOf(params, 'start_seconds')
   const endSeconds = numberOf(params, 'end_seconds')
-  if (startSeconds === null || endSeconds === null) return null
-  const listed = params.get('modalities')
-  let modalities: string[] | undefined
-  if (listed !== undefined) {
-    if (listed.kind !== 'array') return null
-    modalities = []
-    for (const item of listed.items) {
-      if (item.kind !== 'string') return null
-      modalities.push(item.value)
-    }
-  }
+  const modalities = modalitiesIn(params)
   const frames = framesRequestOf(params.get('frames'))
-  if (frames === false) return null
+  if (startSeconds === null || endSeconds === null || modalities === false || frames === false)
+    return null
   const fragment = videoFragmentOf({ startSeconds, endSeconds, modalities, frames })
   return fragment === null ? null : { kind: 'read', ref, fragment }
 }
