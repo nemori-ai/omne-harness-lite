@@ -16,7 +16,11 @@ import {
 import { filesToolModule, screenToolModule, shellToolModule } from '@omne-harness/tool-definitions'
 import { notificationsToolModule } from '@omne-harness/notification-tools'
 import { canvasToolModule } from '@omne-harness/canvas-tools'
-import { principalIssuer, sessionWorkIssuerOf } from '../../../src/entry/principals.ts'
+import {
+  personCallIssuerOf,
+  principalIssuer,
+  sessionWorkIssuerOf,
+} from '../../../src/entry/principals.ts'
 import { createToolReleaseEntries } from '../../../src/entry/tool-release.ts'
 import { governanceOf } from '../../../src/entry/tool-release-manifest.ts'
 import { createReleaseAvailability } from '../../../src/rows/tool-bindings/availability.ts'
@@ -191,6 +195,14 @@ describe('tool-bindings: availability from verified sources only', () => {
       expect(await judge({ definition: filesDefinition, command })).toMatchObject({
         ok: { qualification: 'allowed', outputCompatible: true, productsStorable: true },
       })
+  })
+
+  it('a person calling for their own account may call a command that hands media back without the store', async () => {
+    const { judge, fixture, tenant, filesDefinition } = await judged()
+    const person = personCallIssuerOf(fixture.env)(tenant)
+    expect(
+      await judge({ principal: person, definition: filesDefinition, command: 'open' }),
+    ).toMatchObject({ ok: { qualification: 'allowed', productsStorable: true } })
   })
 
   it('a command that hands media back, with no store of products: unstorable', async () => {

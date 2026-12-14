@@ -9,7 +9,10 @@ import {
   mediaKey,
 } from '@omne-harness/media-cordis-contract/cordis'
 import { rowDeclarationOf } from '../../../src/row.ts'
-import { mediaConvertersRow } from '../../../src/rows/media-converters/index.ts'
+import {
+  mediaConvertersConfig,
+  mediaConvertersRow,
+} from '../../../src/rows/media-converters/index.ts'
 import { rowManifests } from '../../../src/s0/stubs.ts'
 import { releaseConverters } from '../../../src/assets/converters.ts'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
@@ -78,6 +81,11 @@ describe('converter definitions are assets (C27)', () => {
     const stub = rowManifests.get(declared!.row)
     expect(stub?.provides).toEqual(['s0.mediaConverterDefinitions'])
     expect(stub?.injects).toEqual(['s0.tenantAssets', 's0.assetCategories'])
+  })
+
+  it('reads videos only when the release says it has a decoder', () => {
+    expect(mediaConvertersConfig.parse({})).toEqual({ decoder: false })
+    expect(mediaConvertersConfig.parse({ decoder: true })).toEqual({ decoder: true })
   })
 
   it(
