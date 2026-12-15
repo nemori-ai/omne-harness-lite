@@ -1,0 +1,100 @@
+import type { PageEvent } from '@omne-harness/execution-environment-contract'
+
+export type ScopeKey = string
+export type DocumentId = string
+export type NodeId = number
+
+export type TreeNode = {
+  readonly node: NodeId
+  readonly role: string
+  readonly name: string
+  readonly states: readonly string[]
+  readonly value: string | null
+  readonly secret: boolean
+  readonly parent: NodeId | null
+}
+
+export type SeatTrip = 'became-active' | 'window-shown' | 'pasteboard-changed' | 'self-check-failed'
+
+export type DriverAction =
+  | { readonly do: 'click'; readonly node: NodeId }
+  | { readonly do: 'fill'; readonly node: NodeId; readonly text: string }
+  | { readonly do: 'select'; readonly node: NodeId; readonly option: string }
+  | { readonly do: 'press'; readonly key: string }
+
+export type DriverOutcome =
+  | { readonly kind: 'done' }
+  | { readonly kind: 'disabled' }
+  | { readonly kind: 'unsuitable' }
+  | { readonly kind: 'no-option' }
+  | { readonly kind: 'obscured'; readonly by: TreeNode | null }
+  | { readonly kind: 'unknown' }
+
+export type Picture = {
+  readonly width: number
+  readonly height: number
+  readonly bytes: Uint8Array
+}
+
+/** One tab of the browser process. Every method rejects once the process is gone. */
+export interface DriverPage {
+  document(): Promise<DocumentId>
+  go(
+    destination: { readonly url: string } | { readonly go: 'back' | 'forward' | 'reload' },
+  ): Promise<'arrived' | 'failed' | 'unknown'>
+  facts(): Promise<{ readonly url: string; readonly title: string }>
+  tree(): Promise<readonly TreeNode[]>
+  /** The node resolves and is still in the current document. */
+  alive(node: NodeId): Promise<boolean>
+  perform(action: DriverAction): Promise<DriverOutcome>
+  appears(text: string, withinMs: number): Promise<boolean>
+  text(scope: NodeId | null): Promise<string>
+  picture(scope: NodeId | null): Promise<Picture>
+  drain(): readonly PageEvent[]
+  close(): Promise<void>
+}
+
+export interface BrowserDriver {
+  readonly ended: Promise<void>
+  /** A tab in the identity of a scope; identities do not see each other's state. */
+  open(identity: ScopeKey): Promise<DriverPage>
+  forget(identity: ScopeKey): Promise<void>
+  stop(): Promise<void>
+}
+
+/** What one operating system's backend gives. It knows nothing of who owns a tab; it refuses to start
+ * once the seat of this machine was touched, and says which way. */
+export interface BrowserBackend {
+  start(input: {
+    readonly tripped: (which: SeatTrip) => void
+    readonly signal: AbortSignal
+  }): Promise<BrowserDriver | { readonly unavailable: string; readonly tripped?: SeatTrip }>
+}
+
+/** The machine-wide seat of one browser process; its one owner is elsewhere. */
+export interface ProcessLease {
+  acquire(): Promise<'held' | 'full' | 'unreachable'>
+  release(): Promise<void>
+}
+
+export type BrowserPolicy = {
+  readonly tabsPerTenant: number
+  readonly queuePerTab: number
+  readonly idleStopMs: number
+  readonly waitMs: number
+  readonly outlineBytes: number
+  readonly changeBytes: number
+  readonly readChars: number
+}
+
+export const DEFAULT_BROWSER_POLICY: BrowserPolicy = {
+  tabsPerTenant: 8,
+  queuePerTab: 4,
+  idleStopMs: 300_000,
+  waitMs: 5_000,
+  outlineBytes: 1_000,
+  changeBytes: 400,
+  readChars: 8_000,
+}
+
+export type Timers = { after(ms: number, run: () => void): () => void }
