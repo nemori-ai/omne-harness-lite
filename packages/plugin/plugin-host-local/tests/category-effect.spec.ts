@@ -511,3 +511,48 @@ describe('a skin among what the tenant holds', () => {
     })
   })
 })
+
+describe('最近失败原因只给持有这份 Plugin 的租户', () => {
+  const failure = {
+    member: { point: 'tool.entry-sources', key: 'faulty__', id: '' },
+    version: 'sha256:abc',
+    moment: 'call' as const,
+    when: '2026-12-15T22:00:00Z',
+    says: 'FAULT-7f3a: the tool refused to work',
+  }
+  const holding = {
+    listed: async (tenant: string) => ({
+      kind: 'read' as const,
+      plugins: tenant === 'alice' ? [listed('tidy', [SEND])] : [],
+    }),
+  }
+
+  it('持有它的租户读得回，每条带成员、哪一刻与那句话', async () => {
+    const asked: string[] = []
+    const placed = await world({
+      ...holding,
+      failures: (tenant, name) => (asked.push(`${tenant}/${name}`), [failure]),
+    }).effect.placement.of({ tenant: 'alice', capability: plugin('tidy') })
+    if (placed.kind !== 'placed') throw new Error(JSON.stringify(placed))
+    expect(asked, 'asked for this tenant and this plugin alone').toEqual(['alice/tidy'])
+    expect(placed.failures).toEqual([
+      {
+        at: 'tool.entry-sources「faulty__」',
+        moment: 'call',
+        when: '2026-12-15T22:00:00Z',
+        says: 'FAULT-7f3a: the tool refused to work',
+      },
+    ])
+  })
+
+  it('别的租户读到的和这一份不存在时一样，口根本不被问', async () => {
+    const asked: string[] = []
+    const placed = await world({
+      ...holding,
+      failures: (tenant, name) => (asked.push(`${tenant}/${name}`), [failure]),
+    }).effect.placement.of({ tenant: 'mallory', capability: plugin('tidy') })
+    expect(placed.kind).toBe('unavailable')
+    expect(JSON.stringify(placed)).not.toContain('FAULT-7f3a')
+    expect(asked, 'a tenant that does not hold it never reaches the book').toEqual([])
+  })
+})

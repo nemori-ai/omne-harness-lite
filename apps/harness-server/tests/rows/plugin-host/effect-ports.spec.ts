@@ -1,3 +1,4 @@
+import { scopeOfLayer } from '@omne-harness/assets'
 import { declare, empty, install, type Contract, type Registry } from '@omne-harness/dynamis'
 import { describe, expect, it } from 'vitest'
 import { serverPointsOf } from '../../../src/rows/plugin-host/effect-ports.ts'
@@ -120,5 +121,35 @@ describe('the points of the server tree, as a plugin member is checked against t
 
   it('gives none when the tree is not there', () => {
     expect(serverPointsOf(undefined, categories, 'tenant-1')).toEqual([])
+  })
+})
+
+describe('一个租户的 Plugin 声明的点，别的租户看不到', () => {
+  const own = contract('notes.board', 'data', 'run')
+  const shared = contract('skill.skills', 'data', 'run')
+
+  function registryWithTenantPoint(): Registry {
+    const made = install(empty, { fiber: 'plugin:notes', generation: 1 }, [
+      declare(shared),
+      declare(own, scopeOfLayer('tenant', 'tenant-1')),
+    ])
+    if (made.kind !== 'installed') throw new Error(JSON.stringify(made))
+    return made.registry
+  }
+
+  it('持有它的那个租户看得到它，也看得到整个部署的那些', () => {
+    const names = serverPointsOf(registryWithTenantPoint(), undefined, 'tenant-1').map(
+      point => point.name,
+    )
+    expect(names).toContain('notes.board')
+    expect(names).toContain('skill.skills')
+  })
+
+  it('别的租户只看得到整个部署的，那一个点在它眼里不存在', () => {
+    const names = serverPointsOf(registryWithTenantPoint(), undefined, 'tenant-2').map(
+      point => point.name,
+    )
+    expect(names).not.toContain('notes.board')
+    expect(names).toContain('skill.skills')
   })
 })
