@@ -198,7 +198,9 @@ describe('the categories as keys on the registry of the tree', () => {
     expect(point?.entry.item.item).toEqual({
       kind: 'pure',
       fields: { category: 'string', point: 'string', contract: 'object', display: 'object' },
+      shape: expect.objectContaining({ kind: 'object' }),
     })
+    expect(point?.entry.item.trial, 'an author reads how to try one').toMatch(/\S/u)
     // The rules are read by people and go into the digest the other tree sees: none is left empty.
     const texts = Object.values(point?.entry.item ?? {}).filter(value => typeof value === 'string')
     expect(texts.length).toBeGreaterThan(8)

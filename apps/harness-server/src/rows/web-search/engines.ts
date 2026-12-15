@@ -18,7 +18,23 @@ const contract: Contract = {
   keyFrom: null,
   key: 'the implementation key',
   gives: 'pure request encoding and response decoding',
-  item: { kind: 'pure', fields: { codec: 'object', generation: 'string' } },
+  item: {
+    kind: 'pure',
+    fields: { codec: 'object', generation: 'string' },
+    shape: {
+      kind: 'object',
+      says: 'one engine a web search is sent to',
+      fields: {
+        codec: { shape: { kind: 'json' }, says: 'how a search and its answer are written' },
+        generation: {
+          shape: { kind: 'text' },
+          says: 'which generation of this engine is serving now',
+        },
+      },
+    },
+  },
+  trial:
+    'It is put by the deployment; a web search of this tenant is answered by the engine serving now.',
   resolve: 'conflict',
   binding: 'run',
   onError: 'conflict, absent or withdrawing engines reject new searches',

@@ -35,7 +35,17 @@ export const tenantJobsContract: Contract = Object.freeze({
   key: 'the job key',
   gives:
     'on the process that holds the tenant unit, from holding it until the hold ends: the start of one job for one tenant',
-  item: Object.freeze({ kind: 'effect', fields: Object.freeze({}) }),
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({}),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one job run for each tenant',
+      fields: {},
+    } as const),
+  }),
+  trial:
+    'It is put by the deployment; the row log tells when it ran for each tenant and how it ended.',
   resolve: 'conflict',
   binding: 'run',
   onError:

@@ -71,7 +71,31 @@ const categoriesContract: Contract = Object.freeze({
       contract: 'object',
       display: 'object',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one category of asset a tenant can hold',
+      fields: Object.freeze({
+        category: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name of the category; it is the key too',
+        }),
+        point: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the point its held definitions are put on',
+        }),
+        contract: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'how a body of this category is read and judged',
+        }),
+        display: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'what a person sees it called, when to use it and how to try one',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then OmneExtensions categories lists it and help of it tells how one is written.',
   resolve: 'conflict',
   binding: 'run',
   onError:
@@ -401,7 +425,23 @@ const independentContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'data',
     fields: Object.freeze({ providerId: 'string', definitionId: 'string', items: 'array' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one set of settings that belongs to no asset',
+      fields: Object.freeze({
+        providerId: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'who owns them; a plugin writes plugin:<its name>',
+        }),
+        definitionId: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        items: Object.freeze({
+          shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'json' }) }),
+          says: 'the items a person may set, each with its kind and default',
+        }),
+      }),
+    } as const),
   }),
+  trial: 'Publish it, then OmneExtensions settings lists these items and configure writes one.',
   resolve: 'conflict',
   binding: 'run',
   onError:
