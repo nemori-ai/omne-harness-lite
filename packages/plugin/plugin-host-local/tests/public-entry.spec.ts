@@ -11,6 +11,7 @@ it('the root entry exports the two categories, each with its contract and its po
     'PLUGIN_PACKAGE_LIMITS',
     'PORTS_POINT',
     'SKIN_CATEGORY',
+    'createFailureBook',
     'createKeptContents',
     'createServerSide',
     'createStrikes',

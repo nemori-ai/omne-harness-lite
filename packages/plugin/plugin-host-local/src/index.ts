@@ -56,6 +56,7 @@ export {
   targetOf,
   type ServerPoint,
 } from './server-install.ts'
+export { createFailureBook, type FailureBook } from './failure-book.ts'
 export { createServerSide, type ServerSide, type ServerSidePorts } from './server-side.ts'
 export { createStrikes, type StrikesHolder, type StrikesPorts } from './strikes.ts'
 export {
