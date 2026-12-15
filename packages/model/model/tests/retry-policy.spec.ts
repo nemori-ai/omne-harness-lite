@@ -256,6 +256,11 @@ describe('the default retry policy after a refusal of reasoning state', () => {
       ask({ failure: refused, dispatches: [failed(first, { unaccepted: [A], notAccepted: [A] })] }),
     )
     expect(again.decision).toEqual({ kind: 'stop', fault: refused })
+    const silent = await decisionOf(
+      resending(3),
+      ask({ failure: refused, dispatches: [failed(first, {})] }),
+    )
+    expect(silent.decision).toEqual({ kind: 'stop', fault: refused })
     const named = await decisionOf(
       resending(3),
       ask({

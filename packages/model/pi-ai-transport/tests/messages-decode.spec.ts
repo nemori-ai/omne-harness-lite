@@ -389,6 +389,22 @@ describe('decode: refusals', () => {
     upstreamStatus: '400',
   } as const
 
+  it('reads a place past the tenth message and block, and no place when the refusal names none', () => {
+    const refusalOf = (message: string) =>
+      decoderOf().refused?.(
+        400,
+        JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message } }),
+      )
+    expect(
+      refusalOf('messages.12.content.10: Invalid `signature` in `thinking` block'),
+    ).toMatchObject({ at: 'messages.12.content.10' })
+    expect(refusalOf('Invalid `signature` in `thinking` block')).toEqual({
+      fault,
+      at: null,
+      reason: 'signature_invalid',
+    })
+  })
+
   it('reads the place of the refused block and why, through a gateway too', () => {
     const at = 'messages.1.content.0'
     expect(decoderOf().refused?.(400, SIGNATURE_REFUSAL)).toEqual({

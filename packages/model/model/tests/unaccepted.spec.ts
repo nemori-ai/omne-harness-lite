@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MessageId } from '@omne-harness/message'
 import type { DispatchRecord, Supplier } from '@omne-harness/model-contract'
-import { unacceptedOf } from '../src/commands/attempts.ts'
+import { beginDispatch, unacceptedOf } from '../src/commands/attempts.ts'
 import type { CallDocument } from '../src/commands/types.ts'
 import { request } from './memory-fixture.ts'
 
@@ -67,5 +67,42 @@ describe('what a dispatch leaves out because the receiver does not accept it on 
     expect(unacceptedOf(call([before]), first, true)).toEqual([A])
     const kept = record(first, { keepAlive: true, unaccepted: [A] })
     expect(unacceptedOf(call([before, kept]), first)).toEqual([A, B])
+  })
+})
+
+describe('what a dispatch of a call with no conversation leaves out', () => {
+  it('is nothing: only a conversation carries reasoning state', () => {
+    const left = [record(first, { unaccepted: [A] })]
+    expect(unacceptedOf({ request: { kind: 'image' }, dispatches: left } as never, first)).toEqual(
+      [],
+    )
+    expect(unacceptedOf({ dispatches: left } as never, first)).toEqual([])
+  })
+})
+
+describe('the record a dispatch begins with', () => {
+  const plan = { dispatch: 'mdisp_next', supplier: first, operation: 'mop_next' } as never
+  const resending = (): CallDocument =>
+    ({
+      ...call([record(first, { unaccepted: [A], notAccepted: [B] })]),
+      retry: { kind: 'resend-unaccepted', supplier: first },
+      state: {},
+    }) as unknown as CallDocument
+
+  it('is marked as the resend after a refusal, and leaves out what the refused one was told', () => {
+    const resend = resending()
+    beginDispatch(resend, plan, null)
+    expect(resend.dispatches.at(-1)?.record).toMatchObject({
+      replayResend: true,
+      unaccepted: [A, B],
+    })
+  })
+
+  it('is not the resend for a keep-alive sent while the resend is decided', () => {
+    const kept = resending()
+    beginDispatch(kept, plan, null, true)
+    const begun = kept.dispatches.at(-1)?.record
+    expect(begun).not.toHaveProperty('replayResend')
+    expect(begun).toMatchObject({ keepAlive: true, unaccepted: [A] })
   })
 })

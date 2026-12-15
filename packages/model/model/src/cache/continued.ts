@@ -78,8 +78,14 @@ export function chainedOf(request: FixedModelRequest, supplier: Supplier): Chain
   const basis = chain.basis ?? UNREADABLE
   if (basis.kind === 'unreadable') return { prefix: { kind: 'unreadable' } }
   if (!sameAdoption(basis.supplier, supplier.adoption)) return { prefix: { kind: 'none' } }
+  const { unaccepted } = basis.continued
   return {
-    prefix: { kind: 'known', prefix: basis.prefix, sentAt: basis.continued.at },
+    prefix: {
+      kind: 'known',
+      prefix: basis.prefix,
+      sentAt: basis.continued.at,
+      ...(unaccepted === undefined ? {} : { unaccepted }),
+    },
     call: basis.continued,
   }
 }
@@ -100,7 +106,12 @@ export function ownPrefixOf(
   )
   const wire = last?.materialization?.receipt.wire
   if (last === undefined || wire === undefined) return { kind: 'unreadable' }
-  return { kind: 'known', prefix: wire.prefix, sentAt: last.instants?.sent ?? null }
+  return {
+    kind: 'known',
+    prefix: wire.prefix,
+    sentAt: last.instants?.sent ?? null,
+    ...(last.unaccepted === undefined ? {} : { unaccepted: last.unaccepted }),
+  }
 }
 
 /** Prepares the request with what it continues, and keeps the call it continues for the record. A keep-alive continues its own call. */

@@ -198,3 +198,41 @@ describe('what a fixed request says of the call it continues', () => {
     expect(chainOf(full)).toEqual(full)
   })
 })
+const A = 'msg_aaaaaaaaaaaaaaaaaaaaaa'
+const B = 'msg_bbbbbbbbbbbbbbbbbbbbbb'
+
+describe('the messages a continued call names as not accepted', () => {
+  it('are kept as written, in order', () => {
+    const chain = { ...CHAIN, basis: { ...KNOWN, unaccepted: [B, A] } }
+    expect(chainOf(chain)).toEqual(chain)
+  })
+
+  it.each([
+    ['no list', A],
+    ['an empty list', []],
+    ['an item that is no string', [A, 1]],
+    ['an item that is no message id', [A, 'call-1']],
+    ['a message named twice', [A, B, A]],
+  ])('are refused when they are %s', (_case, unaccepted) => {
+    expect(judged({ ...CHAIN, basis: { ...KNOWN, unaccepted } })).toMatchObject({
+      failure: { field: '/chain/basis/unaccepted', reason: 'value' },
+    })
+  })
+
+  it('are kept, as written, for what the continued call itself left out', () => {
+    const continued = { ...CONTINUED, unaccepted: [A] }
+    const chain = { ...CHAIN, basis: { ...KNOWN, continued, unaccepted: [A, B] } }
+    expect(chainOf(chain)).toEqual(chain)
+    expect(
+      judged({ ...CHAIN, basis: { ...KNOWN, continued: { ...CONTINUED, unaccepted: [] } } }),
+    ).toMatchObject({
+      failure: { field: '/chain/basis/continued/unaccepted', reason: 'value' },
+    })
+  })
+
+  it('are refused beside an unreadable basis', () => {
+    expect(judged({ ...CHAIN, basis: { kind: 'unreadable', unaccepted: [A] } })).toMatchObject({
+      failure: { field: '/chain/basis' },
+    })
+  })
+})

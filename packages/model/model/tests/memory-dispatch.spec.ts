@@ -783,6 +783,8 @@ it('keeps provider diagnostics on the dispatch without changing blocks, first co
       path: 'messages.1.content.0',
       reason: 'prefix_binding_mismatch',
     },
+    { kind: 'replay-refused', path: 'messages.1.content.0', reason: 'signature_invalid' },
+    { kind: 'replay-refused', path: null, reason: 'signature_invalid' },
     { kind: 'event-skipped', type: 'response.output_text.annotation.added' },
   ]
   const facts: readonly TransportFact[] = [
@@ -855,6 +857,10 @@ it('refuses a diagnostic that carries more than its kind allows, and keeps nothi
     { kind: 'upstream-transformed', type: 'Xword', path: 'messages.1', reason: 'r' } as const,
     { kind: 'upstream-transformed', type: 'word-X', path: 'messages.1', reason: 'r' } as const,
     { kind: 'upstream-transformed', type: '', path: 'messages.1', reason: 'r' } as const,
+    { kind: 'replay-refused', path: 'Messages 1', reason: 'signature_invalid' } as const,
+    { kind: 'replay-refused', path: null, reason: 'Signature EqHkAQoMCAQSCA==' } as const,
+    { kind: 'replay-refused', reason: 'signature_invalid' } as never,
+    Object.assign({ kind: 'replay-refused', path: null, reason: 'r' } as const, { payload: 'x' }),
     { kind: 'event-skipped', type: 'Response Paused' } as const,
     { kind: 'event-skipped', type: '' } as const,
     Object.assign({ kind: 'event-skipped', type: 'response.queued' } as const, { data: 'x' }),

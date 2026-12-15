@@ -68,9 +68,10 @@ function wireOf(
   try {
     const blocks = wireBlocks(fitted.encoded.body)
     if (blocks === null) return undefined
-    const dropped =
-      input.unaccepted.length > 0 ||
-      fitted.encoded.diagnostics.some(diagnostic => diagnostic.kind === 'replay-omitted')
+    const before = new Set(
+      input.continued?.kind === 'known' ? (input.continued.unaccepted ?? []) : input.unaccepted,
+    )
+    const dropped = input.unaccepted.some(message => !before.has(message))
     const own: readonly OwnChange[] = [
       ...(fitted.omitted.length > 0 ? (['media-omitted'] as const) : []),
       ...(dropped ? (['replay-dropped'] as const) : []),

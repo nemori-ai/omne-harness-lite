@@ -66,6 +66,7 @@ export type ContinuedCall = Readonly<{
   lifetime: string | null
   at: string | null
   own?: readonly OwnChange[]
+  unaccepted?: readonly MessageId[]
 }>
 export type CacheLossPart = Readonly<{
   cause: CacheLoss

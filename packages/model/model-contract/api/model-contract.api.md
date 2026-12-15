@@ -633,6 +633,7 @@ export type ContinuedCall = Readonly<{
     lifetime: string | null;
     at: string | null;
     own?: readonly OwnChange[];
+    unaccepted?: readonly MessageId[];
 }>;
 export type CacheLossPart = Readonly<{
     cause: CacheLoss;
@@ -3369,6 +3370,7 @@ export type ContinuedPrefix = Readonly<{
     kind: 'known';
     prefix: WirePrefix;
     sentAt: string | null;
+    unaccepted?: readonly MessageId[];
 }>;
 export type LiveDevice = Readonly<{
     offer: string;

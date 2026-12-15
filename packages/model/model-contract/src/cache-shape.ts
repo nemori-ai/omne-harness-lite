@@ -83,10 +83,10 @@ const ownChanges = (value: unknown): value is readonly OwnChange[] =>
 
 function continuedCall(closed: Closed, value: unknown, field: string): Checked<ContinuedCall> {
   const keys = ['call', 'cached', 'total', 'bytes', 'lifetime', 'at']
-  const record = closed(value, keys, field, ['own'])
+  const record = closed(value, keys, field, ['own', 'unaccepted'])
   if ('failure' in record) return record
   const call = decodeModelCallId(record.ok.call)
-  const { cached, total, bytes, lifetime, at, own } = record.ok
+  const { cached, total, bytes, lifetime, at, own, unaccepted } = record.ok
   const sound =
     optional(cached, decimal) &&
     optional(total, decimal) &&
@@ -95,6 +95,8 @@ function continuedCall(closed: Closed, value: unknown, field: string): Checked<C
     optional(at, text)
   if (!('ok' in call) || !sound) return rejected(field, 'value')
   if (own !== undefined && !ownChanges(own)) return rejected(`${field}/own`, 'value')
+  const left = unaccepted === undefined ? undefined : messageIds(unaccepted, `${field}/unaccepted`)
+  if (left !== undefined && 'failure' in left) return left
   return succeed({
     call: call.ok,
     cached,
@@ -103,6 +105,7 @@ function continuedCall(closed: Closed, value: unknown, field: string): Checked<C
     lifetime,
     at,
     ...(own === undefined ? {} : { own: [...own] }),
+    ...(left === undefined ? {} : { unaccepted: left.ok }),
   })
 }
 

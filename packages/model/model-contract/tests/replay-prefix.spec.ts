@@ -206,6 +206,21 @@ describe('the history digest of judged messages, kept by the message', () => {
     expect(project(a).prefix).toBe(project(a).prefix)
   })
 
+  it('tells apart a judged history with a block left out from it whole, and two histories that leave out the same block', () => {
+    const a = [user('a', 'one'), user('b', 'two'), user('c', 'three')].map(message =>
+      must(judgeModelMessage(message)),
+    )
+    const leftOut = a[1]?.blocks[0]
+    const omitting = { omitted: (block: unknown) => block === leftOut }
+    const whole = project(a).prefix
+    const without = project(a, omitting).prefix
+    expect(without).not.toBe(whole)
+    expect(project(a).prefix).toBe(whole)
+    expect(project(a, omitting).prefix).toBe(without)
+    const b = [must(judgeModelMessage(user('a', 'other'))), a[1]!, a[2]!]
+    expect(project(b, omitting).prefix).not.toBe(without)
+  })
+
   it('reads a message that is not judged afresh: a changed message projects a changed history', () => {
     const plain = structuredClone([user('a', 'one'), user('b', 'two')])
     const before = project(plain).prefix

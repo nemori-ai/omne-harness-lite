@@ -20,6 +20,8 @@ import { messagesRecord } from './support/messages-record.ts'
 import { END_MARKER, LIMITS as BASE_LIMITS } from './support/test-family.ts'
 
 const PICTURE_BYTES = 48 * 1024
+type MessageId = TransportDispatch['unaccepted'][number]
+
 const RECORD = messagesRecord({
   wire: {
     cache: { kind: 'explicit', ttl: '5m' },
@@ -110,8 +112,9 @@ function sender(limit?: number, now: () => number = () => Date.now()) {
   return async (
     request: LlmModelRequest,
     continued?: TransportDispatch['continued'],
+    unaccepted: TransportDispatch['unaccepted'] = [],
   ): Promise<MaterializationReceipt> => {
-    const dispatch = { unaccepted: [], ...(continued === undefined ? {} : { continued }) }
+    const dispatch = { unaccepted, ...(continued === undefined ? {} : { continued }) }
     const prepared = await built.transport.prepare(request, SUPPLIER, dispatch)
     if (!('ok' in prepared)) throw new Error(`prepare failed: ${JSON.stringify(prepared)}`)
     const sent = await prepared.ok.materialize(new AbortController().signal)
@@ -176,6 +179,20 @@ describe('the fingerprint in the receipt of a dispatch', () => {
       keptBytes: String(Buffer.byteLength('{"text":"be careful","type":"text"}')),
     })
     expect(third.wire?.own).toEqual(['media-omitted'])
+  })
+
+  it('says leaving out reasoning state is its own doing only when it leaves out more than the request it continues did (D11)', async () => {
+    const A = 'msg_aaaaaaaaaaaaaaaaaaaaaa' as MessageId
+    const B = 'msg_bbbbbbbbbbbbbbbbbbbbbb' as MessageId
+    const send = sender()
+    const first = prefixOf(await send(conversation(1)))
+    const ownOf = async (continued: TransportDispatch['continued'], unaccepted: MessageId[]) =>
+      (await send(conversation(2), continued, unaccepted)).wire?.own
+    expect(await ownOf(first, [A])).toEqual(['replay-dropped'])
+    expect(await ownOf({ ...first, unaccepted: [A] }, [A])).toBeUndefined()
+    expect(await ownOf({ ...first, unaccepted: [A] }, [B, A])).toEqual(['replay-dropped'])
+    expect(await ownOf(undefined, [A])).toBeUndefined()
+    expect(await ownOf({ kind: 'unreadable' }, [A])).toBeUndefined()
   })
 
   it('sends the same bytes whatever the dispatch continues, and whether or not it could be read', async () => {

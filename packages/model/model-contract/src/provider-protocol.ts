@@ -229,7 +229,12 @@ export interface PreparedTransport {
 export type ContinuedPrefix =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'unreadable' }>
-  | Readonly<{ kind: 'known'; prefix: WirePrefix; sentAt: string | null }>
+  | Readonly<{
+      kind: 'known'
+      prefix: WirePrefix
+      sentAt: string | null
+      unaccepted?: readonly MessageId[]
+    }>
 export type LiveDevice = Readonly<{
   offer: string
   answer(sdp: string): Promise<boolean>

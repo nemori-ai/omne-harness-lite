@@ -318,6 +318,7 @@ describe('what a request carries of the call it continues', () => {
     const told = settled({ unaccepted: [A], notAccepted: [B, A] })
     expect(await chainBasisOf(reading({ ok: [told] }), access, PREVIOUS)).toEqual({
       ...KNOWN,
+      continued: { ...KNOWN.continued, unaccepted: [A] },
       unaccepted: [A, B],
     })
     expect(await chainBasisOf(reading({ ok: [settled()] }), access, PREVIOUS)).not.toHaveProperty(
@@ -329,6 +330,7 @@ describe('what a request carries of the call it continues', () => {
     const basis = { ...KNOWN, unaccepted: [A, B] }
     expect(basisFor(basis, [{ id: B }])).toEqual({ ...KNOWN, unaccepted: [B] })
     expect(basisFor(basis, [])).toEqual(KNOWN)
+    expect(basisFor(KNOWN, [{ id: A }])).toBe(KNOWN)
     expect(basisFor({ kind: 'unreadable' }, [{ id: A }])).toEqual({ kind: 'unreadable' })
   })
 
@@ -464,6 +466,9 @@ describe('what a request carries of the call it continues', () => {
     })
     // Nothing went before it with a shape on the wire: what it would read cannot be told.
     expect(ownPrefixOf([self], self)).toEqual({ kind: 'unreadable' })
+    // It leaves out what that dispatch left out (D11).
+    const left = settled({ dispatch: 'mdisp_left', unaccepted: [A] } as never)
+    expect(ownPrefixOf([left, self], self)).toMatchObject({ unaccepted: [A] })
     expect(
       ownPrefixOf([settled({ dispatch: 'x', materialization: null } as never), self], self),
     ).toEqual({
@@ -533,6 +538,16 @@ describe('what a request carries of the call it continues', () => {
     expect(chainedOf(fixedWith({ ...CHAIN, basis: KNOWN }), supplier)).toEqual({
       prefix: { kind: 'known', prefix: WIRE.prefix, sentAt: KNOWN.continued.at },
       call: KNOWN.continued,
+    })
+  })
+
+  it('tells a dispatch what the request it continues left out as not accepted (D11)', () => {
+    const left = { ...KNOWN, continued: { ...KNOWN.continued, unaccepted: [A] } }
+    expect(chainedOf(fixedWith({ ...CHAIN, basis: left }), supplier).prefix).toEqual({
+      kind: 'known',
+      prefix: WIRE.prefix,
+      sentAt: KNOWN.continued.at,
+      unaccepted: [A],
     })
   })
 

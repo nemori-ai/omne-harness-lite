@@ -20,13 +20,15 @@ const offline: ModelFault = {
 const next = unbox(decodeDispatchId('mdisp_two'))
 const REFUSED = 'msg_rrrrrrrrrrrrrrrrrrrrrr' as MessageId
 
-async function positioned(fault: ModelFault) {
+async function positioned(fault: ModelFault, told: readonly MessageId[] = [REFUSED]) {
   const f = await running()
   unbox(
     await f.commands.openReceiveWindow({ ...(await f.write()), dispatch: f.dispatch, window: 'w' }),
   )
   const named: readonly TransportFact[] =
-    fault.cause === 'replay-rejected' ? [{ kind: 'replay-not-accepted', messages: [REFUSED] }] : []
+    fault.cause === 'replay-rejected' && told.length > 0
+      ? [{ kind: 'replay-not-accepted', messages: told }]
+      : []
   const facts: readonly TransportFact[] = [
     ...named,
     { kind: 'ended', termination: { kind: 'failed', fault } },
@@ -100,10 +102,59 @@ describe('a decision to send again after a refusal of reasoning state, in the st
     })
   })
 
+  it('is refused after a refusal that named no reasoning state the call does not already leave out', async () => {
+    const f = await positioned(refused, [])
+    expect(await f.decide(f.resend)).toEqual({
+      failure: { kind: 'invalid', field: 'decision', reason: 'replay-resend' },
+    })
+  })
+
   it('a next dispatch without a decision is refused', async () => {
     const f = await positioned(refused)
     expect(await f.prepare(null)).toEqual({
       failure: { kind: 'invalid', field: 'policyDecision', reason: 'not-decided' },
     })
+  })
+})
+
+describe('the messages a dispatch is told its receiver does not accept', () => {
+  const OTHER = 'msg_oooooooooooooooooooooo' as MessageId
+  const THIRD = 'msg_tttttttttttttttttttttt' as MessageId
+  async function told(...batches: readonly (readonly unknown[])[]) {
+    const f = await running()
+    const outcomes: unknown[] = []
+    for (const [at, messages] of batches.entries()) {
+      const window = `w${String(at)}`
+      unbox(
+        await f.commands.openReceiveWindow({ ...(await f.write()), dispatch: f.dispatch, window }),
+      )
+      outcomes.push(
+        await f.commands.preserve({
+          ...(await f.write()),
+          dispatch: f.dispatch,
+          window,
+          facts: [{ kind: 'replay-not-accepted', messages }] as never,
+        }),
+      )
+    }
+    const [record] = unbox(await f.commands.dispatches(f.admit))
+    return { outcomes, notAccepted: record?.notAccepted }
+  }
+
+  it('are kept once each, in the order they were first told', async () => {
+    const { notAccepted } = await told([REFUSED, OTHER], [OTHER, THIRD])
+    expect(notAccepted).toEqual([REFUSED, OTHER, THIRD])
+  })
+
+  it.each([
+    ['none', []],
+    ['one that is no message id', [REFUSED, 'not-a-message-id']],
+    ['one that is no text', [REFUSED, 7]],
+  ])('are refused when they name %s, and nothing is kept', async (_name, messages) => {
+    const { outcomes, notAccepted } = await told(messages)
+    expect(outcomes).toEqual([
+      { failure: { kind: 'invalid', field: 'replay-not-accepted', reason: 'messages' } },
+    ])
+    expect(notAccepted).toBeUndefined()
   })
 })
