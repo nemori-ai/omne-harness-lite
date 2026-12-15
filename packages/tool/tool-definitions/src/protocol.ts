@@ -43,6 +43,7 @@ export type Field = Readonly<{
     | 'frames'
   required?: boolean
   choices?: readonly string[]
+  default?: string
   description: string
 }>
 export type Command = Readonly<{
@@ -309,9 +310,13 @@ export function parseFields(value: JsonValue, fields: readonly Field[]) {
       return fail({ kind: 'invalid', reason: `invalid-field:${name}` } as const)
   }
   const missing = fields.find(field => field.required && !values.has(field.name))
-  return missing === undefined
-    ? succeed(new Arguments(values))
-    : fail({ kind: 'invalid', reason: `missing-field:${missing.name}` } as const)
+  if (missing !== undefined)
+    return fail({ kind: 'invalid', reason: `missing-field:${missing.name}` } as const)
+  const filled = new Map(values)
+  for (const field of fields)
+    if (field.default !== undefined && !filled.has(field.name))
+      filled.set(field.name, { kind: 'string', value: field.default })
+  return succeed(new Arguments(filled))
 }
 export function parseConstruction(value: JsonValue, fields: readonly Field[]) {
   const checked = judgeJsonValue(value, { maxVisits: limits.maxItems })
@@ -441,6 +446,7 @@ function stringSchema(field: Field): unknown {
     type: 'string',
     ...(field.kind === 'string' ? { minLength: 1 } : {}),
     ...(field.choices === undefined ? {} : { enum: field.choices }),
+    ...(field.default === undefined ? {} : { default: field.default }),
   }
 }
 export function contract(command: Command): ParameterContract {

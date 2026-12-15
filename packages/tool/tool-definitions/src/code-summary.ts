@@ -38,24 +38,42 @@ function lineOf(position: ProgramPosition, answered: AnsweredFailure | undefined
   return { ordinal, entry, outcome, detail }
 }
 
+function completedBeforeLines(
+  ending: 'returned' | 'stopped' | 'failed',
+  completedEntries: readonly string[],
+): readonly string[] {
+  if (ending === 'returned' || completedEntries.length === 0) return []
+  const extra =
+    completedEntries.length > 12 ? `, ... (+${String(completedEntries.length - 12)} more)` : ''
+  return [`- completed before ${ending}: ${completedEntries.slice(0, 12).join(', ')}${extra}`]
+}
+
 /** TL-73: made from the position table; a failure the program caught and hid is still a line here. */
 export function callsSummary(
   table: ProgramTable,
   answered: ReadonlyMap<number, AnsweredFailure>,
+  ending: 'returned' | 'stopped' | 'failed' = 'returned',
 ): string {
   const lines: Line[] = []
   let completed = 0
+  const completedEntries: string[] = []
   for (const position of table.positions) {
     const line = lineOf(position, answered.get(position.ordinal))
-    if (line === null) completed += 1
-    else lines.push(line)
+    if (line === null) {
+      completed += 1
+      if (position.ordinal > 0)
+        completedEntries.push(`#${String(position.ordinal)} ${entryOf(position)}`)
+    } else lines.push(line)
   }
   const placed = new Set(table.positions.map(position => position.ordinal))
   for (const [ordinal, { entry, failure }] of answered)
     if (!placed.has(ordinal))
       lines.push({ ordinal, entry, outcome: failure.kind, detail: `not made: ${failure.message}` })
+  const completedNote = completedBeforeLines(ending, completedEntries)
   if (lines.length === 0)
-    return completed === 0 ? 'calls: none' : `calls: ${String(completed)} completed`
+    return completed === 0
+      ? 'calls: none'
+      : [`calls: ${String(completed)} completed`, ...completedNote].join('\n')
   lines.sort((left, right) => left.ordinal - right.ordinal)
   const counts = new Map<string, number>()
   for (const { outcome } of lines) counts.set(outcome, (counts.get(outcome) ?? 0) + 1)
@@ -64,5 +82,5 @@ export function callsSummary(
   const rows = lines.map(
     line => `- #${String(line.ordinal)} ${line.entry} ${line.outcome}, ${line.detail}`,
   )
-  return [head, ...rows].join('\n')
+  return [head, ...completedNote, ...rows].join('\n')
 }

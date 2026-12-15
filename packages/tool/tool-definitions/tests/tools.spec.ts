@@ -159,7 +159,7 @@ describe('Tools complete author', () => {
   it.each([
     ['search', { query: 'files', after: null, limit: 0 }],
     ['search', { query: 'files', after: null, limit: 3, tenant: 'other' }],
-    ['inspect', { name: 'Files' }],
+    ['inspect', { name: 'Files', extra: true }],
     ['execute', { name: 'Files', command: 'read', arguments: {}, source: 'direct' }],
     ['read_result', { kind: 'raw', reference: 'x', after: null }],
     ['read_result', { kind: 'invocation', reference, after: 'cursor' }],
@@ -224,19 +224,14 @@ describe('Tools complete author', () => {
       ),
     )
     expect(seen).toEqual([{ query: 'open', after: null, limit: 2 }])
-    expect(JSON.parse(textOf(reply))).toMatchObject({
-      tools: [{ name: 'Files', resident: false, directCall: false }],
-      next: 'opaque-next',
-    })
+    const text = textOf(reply)
+    expect(text).toContain('Files (16 commands)')
+    expect(text).toContain('"after": "opaque-next"')
     // C103: each command carries its parameter signature, derived as the usage line of inspect is.
     if (definition.kind !== 'commands') throw new Error('Files has commands')
-    const commands = JSON.parse(textOf(reply)).tools[0].commands
-    expect(commands.map((command: { signature: string }) => command.signature)).toEqual(
-      definition.commands.map(command => commandSignature(command.parameters)),
-    )
-    expect(commands.find((command: { name: string }) => command.name === 'read').signature).toMatch(
-      /^\{path/u,
-    )
+    for (const command of definition.commands) {
+      expect(text).toContain(`  ${command.name} ${commandSignature(command.parameters)} - `)
+    }
   })
 
   it('search with programmable: true asks only for what a program can call and shows the functions of each tool', async () => {
@@ -264,14 +259,11 @@ describe('Tools complete author', () => {
       },
     })
     const asked = { query: 'read', after: null, limit: 5 }
-    const narrowed = JSON.parse(
-      textOf(value(await call('search', { ...asked, programmable: true }, found))),
-    )
-    expect(narrowed.tools[0].program).toBe(programSignature(definition))
-    expect(narrowed.tools[0].program).toContain('declare const Files: {')
+    const narrowed = textOf(value(await call('search', { ...asked, programmable: true }, found)))
+    expect(narrowed).toContain('declare const Files: {')
     // Without the condition, and with false, the call and its answer are what they were.
     const plain = textOf(value(await call('search', asked, found)))
-    expect(JSON.parse(plain).tools[0]).not.toHaveProperty('program')
+    expect(plain).not.toContain('declare const Files:')
     expect(textOf(value(await call('search', { ...asked, programmable: false }, found)))).toBe(
       plain,
     )

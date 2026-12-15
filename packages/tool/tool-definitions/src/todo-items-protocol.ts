@@ -49,7 +49,8 @@ const definitions = {
     ],
   },
   remove: {
-    summary: 'Remove an item from the visible list.',
+    summary:
+      'Remove an item from the visible list (changing text is two separate calls: add then remove).',
     required: ['item'],
     properties: { item: text },
     descriptions: [{ path: 'item', text: 'Stable item id from a Todo receipt or list.' }],

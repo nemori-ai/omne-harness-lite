@@ -11,6 +11,7 @@ import { createAuthor, type CommandGates } from './author.ts'
 import { shellCommands } from './commands.ts'
 import type { ShellAuthorEnvironment } from './environment.ts'
 import { resultMaximumField } from './files.ts'
+import { facilityFailure } from './files-edits.ts'
 import {
   adoption as vocabulary,
   parseConstruction,
@@ -132,7 +133,7 @@ export function createShellAuthor(
   return succeed(
     createAuthor<ShellAuthorEnvironment>(
       'Shell',
-      'Run shell commands and manage persistent terminals in the authorized execution environment. The info command names the platform and shell and lists terminals and retained processes.',
+      'Run shell commands and manage persistent terminals. One-shot commands and new terminals start in the session working directory by default. Prefer Files for file reads, search, and edits.',
       shellCommands,
       ['command', 'terminal'],
       maximum,
@@ -328,14 +329,25 @@ async function executeScript(
   execution: ToolExecutionContext,
   config: Arguments,
 ): Promise<string | Answer> {
+  const noStart = (
+    text: string,
+    kind: 'denied' | 'unavailable' | 'interrupted' | 'failed' | 'unknown' = 'failed',
+    effect: 'none' | 'unknown' = 'none',
+  ): Answer => ({ text, failure: { kind, effect, message: text } })
   const terminal = args.terminal()
   if (terminal !== undefined) {
     const denied = await attachTerminal(environment, terminal)
-    if (denied !== undefined) return denied
-    if (execution.signal.aborted) return 'rejected reason=cancelled zero starts'
+    if (denied !== undefined)
+      return noStart(
+        denied,
+        denied.includes('unavailable') ? 'unavailable' : 'failed',
+        denied.startsWith('unknown') ? 'unknown' : 'none',
+      )
+    if (execution.signal.aborted)
+      return noStart('rejected reason=cancelled zero starts', 'interrupted')
   }
   const refused = scriptOutsideScope(args, environment, config, terminal !== undefined)
-  if (refused !== undefined) return refused
+  if (refused !== undefined) return noStart(refused, 'denied')
   const input = args.optionalText('stdin')
   const stdin = input === undefined ? {} : { stdin: new TextEncoder().encode(input) }
   const started =
@@ -348,8 +360,11 @@ async function executeScript(
           ...(args.has('env') ? { env: args.env('env') } : {}),
           ...stdin,
         })
-  if (started === null) return NO_DIRECTORY
-  if (started.kind !== 'done') return confirmation(started, () => '')
+  if (started === null) return noStart(NO_DIRECTORY, 'unavailable')
+  if (started.kind !== 'done') {
+    const text = confirmation(started, () => '')
+    return { text, failure: facilityFailure(started, text) }
+  }
   const stage = new OutputStage({
     writer: execution.body,
     representation: textBody,

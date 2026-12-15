@@ -35,7 +35,7 @@ export function bodyHeader(fields: BodyHeaderFields): string {
   lines.push(
     `Retention: ${fields.retentionMs} ms from result publication; reads do not renew it.`,
     'The body may already have expired when this result is delivered.',
-    'Read it back with:',
+    'The preview above omits middle bytes; if the answer is not in the preview above, read omitted pages with:',
     formatUsage(
       'Tools',
       'read_result',

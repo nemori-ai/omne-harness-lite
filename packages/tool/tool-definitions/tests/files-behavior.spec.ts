@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { createFilesAuthor, type FilesAuthorEnvironment } from '@omne-harness/tool-definitions'
 import { filesConstruction, filesFixture } from './fixtures/files.ts'
-import { run, value } from './run-author.ts'
+import { run, runForProgram, value } from './run-author.ts'
 
 it('fails the entire list when an older provider omits one entry name', async () => {
   const fixture = filesFixture({ '/first': 'a', '/second': 'b' })
@@ -151,10 +151,196 @@ it('reports the original unknown batch with confirmed scope and planned diff wit
   )
   expect(result).toContain('unknown batch={"id":"batch-original","generation":"g"}')
   expect(result).toMatch(/^unknown/)
-  expect(result).toContain('confirmed published=["/a"]')
+  expect(result).toContain('confirmed published=["/a"] unconfirmed=["/b"]')
   expect(result).toContain('planned diff')
   expect(result).toContain('Do not resubmit')
   expect(fixture.batches).toHaveLength(1)
+})
+
+it('probes version after an unknown single-file edit and distinguishes unchanged vs unverified across all stat outcomes', async () => {
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const emptyEdit = await runForProgram(author, 'patch', { edits: [] }, fixture.environment).catch(
+    () => null,
+  )
+  expect(emptyEdit).toBeNull()
+  for (const [reason, expectedKind] of [
+    ['unavailable', 'unavailable'],
+    ['notAuthorized', 'denied'],
+    ['invalidInput', 'invalid'],
+    ['effectUnknown', 'unknown'],
+  ] as const) {
+    const rejEnv: FilesAuthorEnvironment = {
+      ...fixture.environment,
+      files: {
+        ...fixture.environment.files,
+        read: async () => ({ kind: 'rejected', requestId: 'r', reason }) as const,
+        write: async () => ({ kind: 'rejected', requestId: 'w', reason }) as const,
+      },
+    }
+    const rAns = await runForProgram(author, 'read', { path: '/a' }, rejEnv)
+    expect(rAns).toMatchObject({
+      failure: { kind: expectedKind, effect: 'none' },
+    })
+    const wAns = await runForProgram(
+      author,
+      'write',
+      { path: '/a', text: 'after', mode: 'replace' },
+      rejEnv,
+    )
+    expect(wAns).toMatchObject({
+      failure: {
+        kind: expectedKind,
+        effect: expectedKind === 'unknown' ? 'unknown' : 'none',
+      },
+    })
+  }
+  const unchangedEnv: FilesAuthorEnvironment = {
+    ...fixture.environment,
+    files: {
+      ...fixture.environment.files,
+      write: async () => ({ kind: 'unknown', requestId: 'edit-u1' }) as const,
+    },
+  }
+  const unchangedProgram = await runForProgram(
+    author,
+    'edit',
+    { path: '/a', old_text: 'before', new_text: 'after' },
+    unchangedEnv,
+  )
+  expect(unchangedProgram.text).toContain('observed_after=unchanged')
+  expect(unchangedProgram).toMatchObject({
+    failure: { kind: 'unknown', effect: 'none' },
+  })
+  const unverifiedEnv: FilesAuthorEnvironment = {
+    ...fixture.environment,
+    files: {
+      ...fixture.environment.files,
+      write: async input => {
+        await fixture.environment.files.write(input)
+        return { kind: 'unknown', requestId: 'edit-u2' } as const
+      },
+    },
+  }
+  const unverifiedProgram = await runForProgram(
+    author,
+    'edit',
+    { path: '/a', old_text: 'before', new_text: 'after' },
+    unverifiedEnv,
+  )
+  expect(unverifiedProgram.text).toContain('observed_after=unverified')
+  expect(unverifiedProgram).toMatchObject({
+    failure: { kind: 'unknown', effect: 'unknown' },
+  })
+  const statFailFixture = filesFixture({ '/a': 'before' })
+  const statFailEnv: FilesAuthorEnvironment = {
+    ...statFailFixture.environment,
+    files: {
+      ...statFailFixture.environment.files,
+      write: async () => ({ kind: 'unknown', requestId: 'edit-u3' }) as const,
+      stat: async () => ({ kind: 'unknown', requestId: 'stat-u3' }) as const,
+    },
+  }
+  const statFailProgram = await runForProgram(
+    author,
+    'edit',
+    { path: '/a', old_text: 'before', new_text: 'after' },
+    statFailEnv,
+  )
+  expect(statFailProgram.text).toContain('observed_after=unverified')
+  expect(statFailProgram).toMatchObject({
+    failure: { kind: 'unknown', effect: 'unknown' },
+  })
+  const statThrowEnv: FilesAuthorEnvironment = {
+    ...statFailFixture.environment,
+    files: {
+      ...statFailFixture.environment.files,
+      write: async () => ({ kind: 'unknown', requestId: 'edit-u4' }) as const,
+      stat: async () => {
+        throw new Error('stat crashed')
+      },
+    },
+  }
+  const statThrowProgram = await runForProgram(
+    author,
+    'edit',
+    { path: '/a', old_text: 'before', new_text: 'after' },
+    statThrowEnv,
+  )
+  expect(statThrowProgram.text).toContain('observed_after=unverified')
+  expect(statThrowProgram).toMatchObject({
+    failure: { kind: 'unknown', effect: 'unknown' },
+  })
+  const okBatch = await runForProgram(
+    author,
+    'patch',
+    { edits: [{ path: '/a', old_text: 'before', new_text: 'after' }] },
+    statFailFixture.environment,
+  )
+  expect(okBatch).toMatchObject({ data: { published: ['/a'] } })
+  statFailFixture.unknownBatch()
+  const unkBatch = await runForProgram(
+    author,
+    'patch',
+    { edits: [{ path: '/a', old_text: 'after', new_text: 'next' }] },
+    statFailFixture.environment,
+  )
+  expect(unkBatch).toMatchObject({ failure: { kind: 'unknown', effect: 'unknown' } })
+  const rejBatchEnv: FilesAuthorEnvironment = {
+    ...statFailFixture.environment,
+    files: {
+      ...statFailFixture.environment.files,
+      commitBatch: async () =>
+        ({ kind: 'rejected', requestId: 'batch-rej', reason: 'conflict' }) as const,
+      write: async () => ({ kind: 'rejected', requestId: 'edit-rej', reason: 'conflict' }) as const,
+    },
+  }
+  const rejBatch = await runForProgram(
+    author,
+    'patch',
+    { edits: [{ path: '/a', old_text: 'after', new_text: 'next' }] },
+    rejBatchEnv,
+  )
+  expect(rejBatch).toMatchObject({ failure: { kind: 'failed', effect: 'none' } })
+  const rejEdit = await runForProgram(
+    author,
+    'edit',
+    { path: '/a', old_text: 'after', new_text: 'next' },
+    rejBatchEnv,
+  )
+  expect(rejEdit.text).toContain('rejected request="edit-rej"')
+  expect(rejEdit).toMatchObject({ failure: { kind: 'failed', effect: 'none' } })
+  const preflightFail = await runForProgram(
+    author,
+    'edit',
+    { path: '/a', old_text: 'nope', new_text: 'next' },
+    statFailFixture.environment,
+  )
+  expect(preflightFail).toMatchObject({ failure: { kind: 'failed', effect: 'none' } })
+})
+
+it('distinguishes not-found vs multiple-matches in edit and marks non-eof reads and truncated finds as incomplete', async () => {
+  const fixture = filesFixture({ '/a': 'dup and dup' })
+  const author = value(createFilesAuthor(fixture.config))
+  expect(
+    await run(
+      author,
+      'edit',
+      { path: '/a', old_text: 'missing', new_text: 'x' },
+      fixture.environment,
+    ),
+  ).toContain('exact-match-required (not-found)')
+  expect(
+    await run(author, 'edit', { path: '/a', old_text: 'dup', new_text: 'x' }, fixture.environment),
+  ).toContain('exact-match-required (multiple-matches)')
+  const partial = await run(author, 'read', { path: '/a', limit_bytes: 3 }, fixture.environment)
+  expect(partial).toContain('eof=false')
+  expect(partial).toContain('[incomplete: eof=false; pass offset_bytes=3 to continue]')
+  const full = await run(author, 'read', { path: '/a' }, fixture.environment)
+  expect(full).toContain('eof=true')
+  expect(full).not.toContain('[incomplete:')
+  const found = await run(author, 'find', { path: '/', pattern: 'dup' }, fixture.environment)
+  expect(found).toContain('[incomplete scan: facility_truncated=true; narrow path or pattern]')
 })
 
 it('uses real entry names and preserves read, search and stat observations', async () => {

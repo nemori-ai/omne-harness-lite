@@ -152,13 +152,24 @@ function listText(skill: string, listing: SkillsListing): string {
   ].join('\n')
 }
 
+function skillsFailure(failure: SkillsFailure): Answer {
+  const text = failureLine(failure)
+  const kind =
+    failure.kind === 'unavailable'
+      ? 'unavailable'
+      : failure.kind === 'invalid-cursor'
+        ? 'invalid'
+        : 'failed'
+  return { text, failure: { kind, effect: 'none', message: text } }
+}
+
 function rendered<T>(
   answer: Outcome<T, SkillsFailure>,
   render: (value: T) => string,
   data: (value: T) => unknown,
 ): Answer {
   return 'failure' in answer
-    ? { text: failureLine(answer.failure) }
+    ? skillsFailure(answer.failure)
     : { text: render(answer.ok), data: data(answer.ok) }
 }
 const pageOf = (read: SkillsText) => ({
@@ -182,7 +193,7 @@ async function execute(
   const access = skillsAccessOf(execution)
   if (access === undefined) {
     const reason = 'Skills access is not attached to this call'
-    return { text: failureLine({ kind: 'unavailable', reason }) }
+    return skillsFailure({ kind: 'unavailable', reason })
   }
   const maxBytes = Math.max(1, maximum - Math.min(Math.floor(maximum / 2), HEAD_RESERVE))
   const { signal } = execution

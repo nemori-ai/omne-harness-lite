@@ -30,9 +30,9 @@ const path: Field = {
 const mode: Field = {
   name: 'mode',
   kind: 'string',
-  required: true,
   choices: ['create', 'replace'],
-  description: 'Create a new file or replace an existing file.',
+  default: 'create',
+  description: 'Create a new file or replace an existing file. create fails when the file exists.',
 }
 const old: Field = {
   name: 'old_text',
@@ -133,7 +133,7 @@ export const filesCommands: readonly Command[] = withHelp([
     name: 'open',
     readOnly: true,
     summary:
-      'Open a picture, a recording or a video by path or content reference for the model to perceive; with an interval, read part of a video.',
+      'Open an image or audio to perceive, or a video (omit start_seconds/end_seconds for duration, size and audio; pass both to perceive that interval).',
     program: CLOSED,
     fields: [
       { ...path, required: false },
@@ -160,20 +160,23 @@ export const filesCommands: readonly Command[] = withHelp([
   {
     name: 'preview',
     readOnly: true,
-    summary: 'Publish this file version and request its preview in the current session.',
+    summary:
+      'Read an existing file by path, store an immutable version in one step, open its preview in this session, and return its #omne-file/... link.',
     program: CLOSED,
     fields: [path],
   },
   {
     name: 'publish',
     readOnly: true,
-    summary: 'Publish this file version for the person to preview and download.',
+    summary:
+      'Read an existing file by path, store an immutable downloadable version in one step, and return its #omne-file/... link.',
     program: CLOSED,
     fields: [path],
   },
   {
     name: 'write',
-    summary: 'Create or replace complete UTF-8 file bytes.',
+    summary:
+      'Create or replace complete UTF-8 file bytes (mode defaults to "create"; parents=true creates missing parent directories).',
     program: WRITTEN,
     fields: [
       path,
@@ -194,7 +197,8 @@ export const filesCommands: readonly Command[] = withHelp([
   },
   {
     name: 'save',
-    summary: 'Create or replace a file with the original bytes of a content reference.',
+    summary:
+      'Create or replace a file with the original bytes of a content reference (mode defaults to "create"; parents=true creates missing parent directories).',
     program: SAVED,
     fields: [
       path,
@@ -236,7 +240,8 @@ export const filesCommands: readonly Command[] = withHelp([
   {
     name: 'list',
     readOnly: true,
-    summary: 'List actual entry names and metadata.',
+    summary:
+      'List actual entry names and metadata (relative paths like "." resolve from the working directory).',
     fields: [path, offset, limit],
     program: value(['entries', 'next_offset'], {
       entries: {
@@ -253,7 +258,7 @@ export const filesCommands: readonly Command[] = withHelp([
   {
     name: 'find',
     readOnly: true,
-    summary: 'Find names or file content with facility pagination.',
+    summary: 'Find names or file content with facility pagination (match defaults to "name").',
     program: value(['hits', 'next_offset', 'truncated'], {
       hits: {
         type: 'array',
@@ -277,8 +282,8 @@ export const filesCommands: readonly Command[] = withHelp([
       {
         name: 'match',
         kind: 'string',
-        required: true,
         choices: ['name', 'content'],
+        default: 'name',
         description: 'Select name matching or content matching.',
       },
       recursive,
@@ -358,7 +363,8 @@ export const shellCommands: readonly Command[] = withHelp([
   },
   {
     name: 'execute',
-    summary: 'Execute a script once or in the exact referenced terminal.',
+    summary:
+      'Execute a script once or in the referenced terminal. For slow one-shot commands while doing independent work in parallel, set run_in_background=true (running output is staged automatically for BkgToolCalls output).',
     program: {
       ...value(['exit_code', 'signal', 'stdout', 'stderr', 'duration_ms'], {
         exit_code: { type: ['integer', 'null'] },
@@ -415,7 +421,8 @@ export const screenCommands: readonly Command[] = withHelp([
   {
     name: 'capture',
     readOnly: true,
-    summary: 'Take a picture of one screen so the model sees it.',
+    summary:
+      'Take a picture of one screen so the model sees it (omit screen for the primary display; optional region {x, y, width, height} in physical pixels crops a rectangle; omit region for the full screen).',
     fields: [
       {
         name: 'screen',

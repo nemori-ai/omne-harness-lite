@@ -707,7 +707,10 @@ describe('Skills author: what a program is given', () => {
       data: { files: expect.any(Array) },
     })
     const refused = await given('read', { skill: 'pdf' }, failing({ kind: 'not-found' }))
-    expect(refused).toEqual({ text: expect.stringContaining('ERROR: not-found') })
+    expect(refused).toMatchObject({
+      text: expect.stringContaining('ERROR: not-found'),
+      failure: { kind: 'failed', effect: 'none' },
+    })
   })
 })
 

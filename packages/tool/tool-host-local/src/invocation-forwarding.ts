@@ -164,14 +164,16 @@ const intentCommandOf = (value: IntentValue | undefined): string | null | undefi
 }
 
 /** The target a `Tools` execute call names, read from the call's own definition, command and arguments. */
+const NO_ARGUMENTS: IntentValue = Object.freeze({ kind: 'object', entries: Object.freeze([]) })
 export function forwardIntentOfCall(call: CallParts): ToolForwardIntent | null {
   const args = parsedArguments(call)
   if (args?.kind !== 'object') return null
   const get = (key: string) => args.entries.find(entry => entry.key === key)?.value
   const name = get('name')
-  const command = intentCommandOf(get('command'))
-  const argumentsValue = get('arguments')
-  if (name?.kind !== 'string' || argumentsValue === undefined || command === undefined) return null
+  const commandValue = get('command')
+  const command = commandValue === undefined ? null : intentCommandOf(commandValue)
+  const argumentsValue = get('arguments') ?? NO_ARGUMENTS
+  if (name?.kind !== 'string' || command === undefined) return null
   return { name: name.value, command, arguments: normalizeJson(argumentsValue) }
 }
 const PINNED = ['scope', 'requesterScope', 'context', 'workspace', 'resources'] as const

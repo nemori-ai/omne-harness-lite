@@ -29,7 +29,8 @@ export type Settlement =
     }>
 
 const PEER_LINE_MAX = 300
-const NOT_KNOWN = 'Whether the action took effect is not known. It was not sent again.'
+const NOT_KNOWN =
+  'Whether the action took effect is not known. It was not sent again; if it has side effects, inspect current state before retrying.'
 
 const CONFIG_ITEM = {
   target: 'address',
@@ -229,11 +230,20 @@ function dataOf(
   return { kind: 'json', contract: program.contract, schema: program.schema, value }
 }
 
+function cutNote(cutFrom: number | undefined, programmable: boolean): string {
+  if (cutFrom === undefined) return ''
+  const codeHint = programmable
+    ? ', or when Code is available, call this programmable action in Code (see Tools inspect) to process its return within the program byte limit'
+    : ''
+  return `\nThe result is cut here: the endpoint returned about ${String(cutFrom)} bytes, more than one result of this tool carries. Ask the action for less at a time${codeHint}.`
+}
+
 function answered(
   head: string,
   outcome: Extract<CallOutcome, { kind: 'complete' | 'toolError' }>,
   maxBytes: number,
   program: ProgramData | undefined,
+  programmable: boolean,
 ): BridgeResult {
   const parts = outcome.content.map(deliveredText)
   const { structured } = outcome
@@ -245,9 +255,7 @@ function answered(
       ? 'The endpoint returned no content.'
       : `${PEER_TEXT_BEGIN}\n${peer.text}\n${PEER_TEXT_END}`
   const notes = [
-    peer.cutFrom === undefined
-      ? ''
-      : `\nThe result is cut here: the endpoint returned about ${String(peer.cutFrom)} bytes, more than one result of this tool carries. Ask the action for less at a time.`,
+    cutNote(peer.cutFrom, programmable),
     outcome.kind === 'complete' && outcome.output.kind === 'violates'
       ? `\nThe structured content does not match the output schema the endpoint declared: ${outcome.output.reason}`
       : '',
@@ -297,6 +305,7 @@ export function settle(
   result: InvokeResult,
   maxBytes: number,
   program?: ProgramData,
+  programmable = program !== undefined,
 ): Settlement {
   if (result.kind === 'not-sent') return notStarted(tool, action, failureText(result.reason))
   const { outcome } = result
@@ -304,7 +313,7 @@ export function settle(
     case 'complete':
       return {
         effect: 'happened',
-        result: answered(`done ${tool} ${action}`, outcome, maxBytes, program),
+        result: answered(`done ${tool} ${action}`, outcome, maxBytes, program, programmable),
       }
     case 'toolError':
       return {
@@ -314,6 +323,7 @@ export function settle(
           outcome,
           maxBytes,
           program,
+          programmable,
         ),
       }
     case 'protocolError':

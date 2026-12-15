@@ -170,16 +170,16 @@ function failureLine(failure: WebFailure): string {
       return `unavailable reason=${failure.diagnostic}`
   }
 }
-function searchFailure(failure: WebFailure): Answer {
+function webFailure(failure: WebFailure): Answer {
   const text = failureLine(failure)
   const kind =
     failure.kind === 'unknown' || failure.kind === 'denied' || failure.kind === 'unavailable'
       ? failure.kind
-      : 'failed'
-  return {
-    text,
-    failure: { kind, effect: failure.kind === 'unconfigured' ? 'none' : 'unknown', message: text },
-  }
+      : failure.kind === 'invalid-url'
+        ? 'invalid'
+        : 'failed'
+  const effect = failure.kind === 'unknown' ? 'unknown' : 'none'
+  return { text, failure: { kind, effect, message: text } }
 }
 
 function searchText(query: string, hits: readonly SearchHit[]): string {
@@ -209,14 +209,12 @@ async function execute(
   const access = webAccessOf(execution)
   if (access === undefined) {
     const diagnostic = 'Web access is not attached to this call'
-    return args.kind === 'search'
-      ? searchFailure({ kind: 'unavailable', diagnostic })
-      : { text: failureLine({ kind: 'unavailable', diagnostic }) }
+    return webFailure({ kind: 'unavailable', diagnostic })
   }
   if (args.kind === 'search') {
     const limit = Math.min(args.limit ?? DEFAULT_WEB_SEARCH_RESULTS, maxSearchResults)
     const answer = await access.search({ query: args.query, limit }, execution.signal)
-    if ('failure' in answer) return searchFailure(answer.failure)
+    if ('failure' in answer) return webFailure(answer.failure)
     const results = answer.ok.map(hit => ({
       title: hit.title,
       url: hit.url,
@@ -226,7 +224,7 @@ async function execute(
     return { text: searchText(args.query, answer.ok), data: { results } }
   }
   const answer = await access.fetch({ url: args.url }, execution.signal)
-  if ('failure' in answer) return { text: failureLine(answer.failure) }
+  if ('failure' in answer) return webFailure(answer.failure)
   const page = answer.ok
   return {
     text: fetchText(page),

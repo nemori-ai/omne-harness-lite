@@ -17,6 +17,51 @@ type StreamState = {
   gaps: TextWindow
   discarded: number
 }
+function streamHeader(stream: Stream, state: StreamState, budget: number): string {
+  return `${stream} facility_gaps=${state.gaps.render(Math.floor(budget / 3)) || 'none'} discarded_observed_bytes=${state.discarded}\n`
+}
+
+function allocateStreamBudgets(
+  sections: readonly [Stream, StreamState][],
+  initialBudget: number,
+): Map<Stream, number> {
+  const budgets = new Map<Stream, number>()
+  let remainingBudget = initialBudget
+  let pending = [...sections]
+  while (pending.length > 0) {
+    const share = Math.max(0, Math.floor(remainingBudget / pending.length))
+    let lockedAny = false
+    for (const [stream, state] of pending) {
+      const whole = state.text.whole()
+      if (whole === null) continue
+      const needed = utf8Length(streamHeader(stream, state, share)) + utf8Length(whole) + 1
+      if (needed <= share) {
+        budgets.set(stream, needed)
+        remainingBudget = Math.max(0, remainingBudget - needed)
+        lockedAny = true
+      }
+    }
+    if (!lockedAny) {
+      for (const [stream] of pending) budgets.set(stream, share)
+      break
+    }
+    pending = pending.filter(([stream]) => !budgets.has(stream))
+  }
+  return budgets
+}
+
+function processAnswer(status: 'done' | 'unknown', text: string, data: unknown): Answer {
+  if (data !== undefined) return { text, data }
+  return {
+    text,
+    failure: {
+      kind: status === 'unknown' ? 'unknown' : 'limit',
+      effect: 'unknown',
+      message: text,
+    },
+  }
+}
+
 export async function collectProcess(
   handle: ProcessHandle,
   signal: AbortSignal,
@@ -43,17 +88,19 @@ export async function collectProcess(
     const sections = [...streams.entries()]
     const between = betweenOf(outcome)
     const parts = sections.length + (between === undefined ? 0 : 1)
-    const perStream = Math.max(0, Math.floor(allowance / Math.max(1, parts)))
-    const prefix = between === undefined ? '' : betweenSection(between, perStream, maximum)
+    const baseShare = Math.max(0, Math.floor(allowance / Math.max(1, parts)))
+    const prefix = between === undefined ? '' : betweenSection(between, baseShare, maximum)
+    const budgets = allocateStreamBudgets(sections, Math.max(0, allowance - utf8Length(prefix)))
     const body = sections
       .map(([stream, state]) => {
-        const header = `${stream} facility_gaps=${state.gaps.render(Math.floor(perStream / 3)) || 'none'} discarded_observed_bytes=${state.discarded}\n`
-        return header + state.text.render(Math.max(0, perStream - utf8Length(header) - 1)) + '\n'
+        const streamBudget = budgets.get(stream) ?? baseShare
+        const header = streamHeader(stream, state, streamBudget)
+        return header + state.text.render(Math.max(0, streamBudget - utf8Length(header) - 1)) + '\n'
       })
       .join('')
     const text = bounded(metadata + prefix + body, maximum)
     const data = status === 'done' ? valueOf(outcome, streams) : undefined
-    return data === undefined ? { text } : { text, data }
+    return processAnswer(status, text, data)
   } finally {
     signal.removeEventListener('abort', cancel)
   }

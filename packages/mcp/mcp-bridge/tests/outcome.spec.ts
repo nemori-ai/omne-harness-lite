@@ -267,8 +267,41 @@ describe('what a call came to', () => {
     const settlement = came(sent(outcome))
     expect(settlement).toEqual({
       effect: 'unknown',
-      message: `mcp__docs search was sent, and ${text}. Whether the action took effect is not known. It was not sent again.`,
+      message: `mcp__docs search was sent, and ${text}. Whether the action took effect is not known. It was not sent again; if it has side effects, inspect current state before retrying.`,
     })
+  })
+
+  it('tells the caller a cut programmable action can be called in Code within the program byte limit', () => {
+    const long = `${'字"\n'.repeat(4000)}tail`
+    const cutInput = sent({
+      kind: 'complete',
+      content: toContentBlocks([jsonOf({ type: 'text', text: long })]),
+      output: { kind: 'no-schema' },
+    })
+    const settlement = settle('mcp__docs', 'search', cutInput, 8192, undefined, true)
+    expect(textOf(settlement)).toContain(
+      'call this programmable action in Code (see Tools inspect) to process its return within the program byte limit',
+    )
+    const plain = settle('mcp__docs', 'search', cutInput, 8192)
+    expect(textOf(plain)).toMatch(/Ask the action for less at a time\.$/u)
+    const programDecl = {
+      kind: 'json',
+      contract: describedAdoption({ owner: 'bridge-tests', name: 'program-data', revision: '1' }),
+      schema: { id: 'bridge-tests/out', revision: '1', digest: 'sha256:out' },
+      definition: {
+        schema: jsonOf({ type: 'object' }),
+        vocabulary: describedAdoption({ owner: 'bridge-tests', name: 'schema', revision: '1' }),
+        descriptions: [],
+      },
+      maxBytes: 1024,
+      external: true,
+    } as const
+    const withProg = settle('mcp__docs', 'search', cutInput, 8192, programDecl)
+    expect(withProg.effect).toBe('happened')
+    if (withProg.effect !== 'happened') throw new Error('expected happened')
+    const [blk] = withProg.result.content
+    if (blk?.kind !== 'text') throw new Error('expected text')
+    expect(blk.text).toContain('call this programmable action in Code')
   })
 
   it('a task: sent, effect not known, and the task is to be cancelled', () => {

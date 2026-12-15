@@ -99,6 +99,7 @@ it('gives no value when the facility refuses, so that a program sees a failure',
   const read = await answered(fixture, 'read', { path: '/absent.txt' })
   expect(read.text).toMatch(/^rejected /)
   expect('data' in read).toBe(false)
+  expect(read).toMatchObject({ failure: { kind: 'failed', effect: 'none' } })
   const environment = {
     ...fixture.environment,
     files: {
@@ -114,6 +115,7 @@ it('gives no value when the facility refuses, so that a program sees a failure',
   )
   expect(written.text).toMatch(/^rejected /)
   expect('data' in written).toBe(false)
+  expect(written).toMatchObject({ failure: { kind: 'failed', effect: 'none' } })
 })
 
 it('computes no value for a call the model makes itself: its answer is the text alone', async () => {
