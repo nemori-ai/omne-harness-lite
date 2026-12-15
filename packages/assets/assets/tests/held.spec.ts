@@ -7,6 +7,7 @@ import {
   type Entry,
   type Registry,
 } from '@omne-harness/dynamis'
+import { misfit, shapeProblem } from '@omne-harness/shape'
 import { describe, expect, it } from 'vitest'
 import {
   capabilityId,
@@ -388,7 +389,10 @@ describe('heldPoint: the rules of the point of a category', () => {
           immutable: 'boolean',
           replaceLocked: 'boolean',
         },
+        shape: expect.objectContaining({ kind: 'object' }),
       },
+      trial: expect.stringMatching(/\S/u),
+      example: expect.stringMatching(/\S/u),
       resolve: 'most-specific',
       binding: 'run',
       onError: expect.stringMatching(/\S/u),
@@ -399,6 +403,18 @@ describe('heldPoint: the rules of the point of a category', () => {
       summary: 'Gadgets.',
     })
     expect(heldPoint({ name: 'a.b', key: 'k', summary: 's', keys: 'public' }).keys).toBe('public')
+  })
+
+  it('says what one item looks like and how to try one, so an author of this category reads both', () => {
+    const point = heldPoint({ name: 'gadget.items', key: 'the gadget name', summary: 'Gadgets.' })
+    expect(shapeProblem(point.item.shape), 'the shape is itself a well-formed one').toBeNull()
+    expect(misfit(point.item.shape, JSON.parse(point.example)), 'the example fits it').toBeNull()
+    for (const field of ['asset', 'version', 'disabled']) {
+      const short = JSON.parse(point.example) as Record<string, unknown>
+      delete short[field]
+      expect(misfit(point.item.shape, short)?.at, `without ${field}`).toEqual([field])
+    }
+    expect(point.trial).toContain('OmneExtensions')
   })
 
   it('an entry that lacks one of the five facts breaks the rules and is no candidate', () => {
