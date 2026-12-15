@@ -111,6 +111,7 @@ export {
   failureOf,
   failureSays,
   recentFailures,
+  wrapGuest,
   type Failure,
   type FailureMoment,
 } from './failure.ts'

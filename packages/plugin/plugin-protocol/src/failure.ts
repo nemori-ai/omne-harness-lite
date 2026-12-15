@@ -49,3 +49,61 @@ function safely(thrown: unknown): string {
     return 'something that cannot be written down'
   }
 }
+
+export type Recorder = (failure: Failure) => void
+
+export type GuestCall = Readonly<{
+  member: Failure['member']
+  version: string
+  now: () => string
+  record: Recorder
+}>
+
+/** One guest function as the host may call it: it answers, or it leaves a reason and answers nothing. */
+export function wrapGuest(
+  call: GuestCall,
+  at: readonly (string | number)[],
+  returns: (answered: unknown) => string | null,
+  fn: (...args: never[]) => unknown,
+): (...args: never[]) => unknown {
+  const where = {
+    ...call.member,
+    id: `${call.member.id}${at.length === 0 ? '' : `/${at.join('/')}`}`,
+  }
+  return (...args: never[]) => {
+    let answered: unknown
+    try {
+      answered = fn(...args)
+    } catch (thrown) {
+      call.record(failureOf(where, call.version, 'call', call.now(), thrown))
+      return undefined
+    }
+    if (answered instanceof Promise)
+      return answered.then(
+        value => kept(call, where, returns, value),
+        thrown => {
+          call.record(failureOf(where, call.version, 'call', call.now(), thrown))
+          return undefined
+        },
+      )
+    return kept(call, where, returns, answered)
+  }
+}
+
+function kept(
+  call: GuestCall,
+  where: Failure['member'],
+  returns: (answered: unknown) => string | null,
+  answered: unknown,
+): unknown {
+  const wrong = returns(answered)
+  if (wrong === null) return answered
+  call.record({
+    member: where,
+    version: call.version,
+    moment: 'return',
+    when: call.now(),
+    says: failureSays(wrong),
+  })
+  return undefined
+}

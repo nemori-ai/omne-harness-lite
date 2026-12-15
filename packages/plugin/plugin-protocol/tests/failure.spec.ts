@@ -1,10 +1,11 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   FAILURES_KEPT,
   FAILURE_SAYS_LIMIT,
   failureOf,
   failureSays,
   recentFailures,
+  wrapGuest,
   type Failure,
 } from '../src/failure.ts'
 
@@ -49,4 +50,57 @@ it('anything a guest throws becomes one readable line', () => {
   cycle['self'] = cycle
   expect(made(cycle)).toBe('something that cannot be written down')
   expect(made(new Error('x'.repeat(400)))).toHaveLength(FAILURE_SAYS_LIMIT)
+})
+
+describe('包一层', () => {
+  const member = { point: 'notes.board', key: 'pins', id: 'm1' }
+  const made = () => {
+    const kept: Failure[] = []
+    const call = {
+      member,
+      version: 'sha256:a',
+      now: () => '2026-12-15T00:00:00Z',
+      record: (failure: Failure) => kept.push(failure),
+    }
+    return { kept, call }
+  }
+  const fits = () => null
+  const never = (answered: unknown) => `the value: ${String(answered)}; this place takes text`
+
+  it('答得好就原样交回，不留原因', () => {
+    const { kept, call } = made()
+    expect(wrapGuest(call, ['render'], fits, (() => 'drawn') as never)()).toBe('drawn')
+    expect(kept).toEqual([])
+  })
+
+  it('抛出来时留一条原因，位置带到那个字段，调用方得到空', () => {
+    const { kept, call } = made()
+    const answer = wrapGuest(call, ['render'], fits, (() => {
+      throw new Error('the feed is down')
+    }) as never)()
+    expect(answer).toBeUndefined()
+    expect(kept).toHaveLength(1)
+    expect(kept[0]).toMatchObject({
+      member: { id: 'm1/render' },
+      moment: 'call',
+      says: 'Error: the feed is down',
+    })
+  })
+
+  it('答得不合声明时原因记成 return', () => {
+    const { kept, call } = made()
+    expect(wrapGuest(call, ['render'], never, (() => 7) as never)()).toBeUndefined()
+    expect(kept[0]).toMatchObject({ moment: 'return', says: 'the value: 7; this place takes text' })
+  })
+
+  it('等得到的答复也照样核：抛出与不合声明各留一条', async () => {
+    const { kept, call } = made()
+    const thrown = wrapGuest(call, ['render'], fits, (async () => {
+      throw new Error('late')
+    }) as never)()
+    await expect(thrown as Promise<unknown>).resolves.toBeUndefined()
+    const wrong = wrapGuest(call, ['render'], never, (async () => 7) as never)()
+    await expect(wrong as Promise<unknown>).resolves.toBeUndefined()
+    expect(kept.map(each => each.moment)).toEqual(['call', 'return'])
+  })
 })
