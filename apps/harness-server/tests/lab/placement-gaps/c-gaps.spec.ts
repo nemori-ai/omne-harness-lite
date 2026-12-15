@@ -427,28 +427,36 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
         )
         const stop = new AbortController()
         const heldPages: string[] = []
-        const frames = client.observe['observe-requests'](
-          { tenant, client: 'stand-in' },
-          { signal: stop.signal },
-        )
-        let ended = 'still observing'
+        const ends: string[] = []
+        // Like a client of the protocol, the stand-in opens again after any end but a denial.
         const answering = (async () => {
-          for (;;) {
-            const next = await frames.next()
-            if (next.done === true) return void (ended = `ended: ${JSON.stringify(next.value)}`)
-            if (next.value.page.startsWith('hold-')) {
-              heldPages.push(next.value.page)
-              continue
+          while (!stop.signal.aborted) {
+            const frames = client.observe['observe-requests'](
+              { tenant, client: 'stand-in' },
+              { signal: stop.signal },
+            )
+            for (;;) {
+              const next = await frames.next()
+              if (next.done === true) {
+                ends.push(JSON.stringify(next.value))
+                break
+              }
+              if (next.value.page.startsWith('hold-')) {
+                heldPages.push(next.value.page)
+                continue
+              }
+              await client.deliver({
+                tenant,
+                client: 'stand-in',
+                request: next.value.request,
+                result: { kind: 'image', bytes: ONE_PIXEL, width: 1, height: 1 },
+              })
             }
-            await client.deliver({
-              tenant,
-              client: 'stand-in',
-              request: next.value.request,
-              result: { kind: 'image', bytes: ONE_PIXEL, width: 1, height: 1 },
-            })
+            if (ends.at(-1)?.includes('"denied"') === true) return
+            await new Promise(done => setTimeout(done, 200))
           }
         })().catch((error: unknown) => {
-          ended = `failed: ${String(error)}`
+          ends.push(`failed: ${String(error)}`)
         })
         try {
           // The observer reaches the tenant holder some time after it opens: a look answered by it says it is there.
@@ -459,9 +467,11 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
           }, 'the stand-in client to observe on the tenant holder').catch(async error => {
             const holders = JSON.stringify(await world.holders())
             throw new Error(
-              `${String(error)} (${world.placement} ${holders}; stand-in ${ended}) | ${probed.slice(-1200)}`,
+              `${String(error)} (${world.placement} ${holders}; stand-in ends ${JSON.stringify(ends)}) | ${probed.slice(-1200)}`,
             )
           })
+          if (ends.length > 0)
+            console.info(`K3-8 ${world.placement}: stand-in reopened after ${JSON.stringify(ends)}`)
           const sent = await world.omne([
             'send-input',
             '--session',
