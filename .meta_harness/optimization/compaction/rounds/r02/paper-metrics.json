@@ -1,0 +1,1153 @@
+{
+  "data_pin": {
+    "repo": "nemori-ai/omne-harness-benchmarks",
+    "path": "compaction",
+    "commit": "fa5ab3134809c2f6946c0efcc66fdd52e3b057ae"
+  },
+  "total_climb_calls": 11104,
+  "total_climb_usd": 177.7562,
+  "stage0": {
+    "strategies": {
+      "anchor": {
+        "units": 888,
+        "failures": 0,
+        "mean_epochs": 1.1273,
+        "max_epochs": 8,
+        "mean_guard_ratio": 0.1554,
+        "guard_ok": 36
+      },
+      "anchor-10pct": {
+        "units": 888,
+        "failures": 0,
+        "mean_epochs": 1.1002,
+        "max_epochs": 7,
+        "mean_guard_ratio": 0.0977,
+        "guard_ok": 888
+      },
+      "tool-evict-pointer": {
+        "units": 888,
+        "failures": 0,
+        "mean_epochs": 1.0968,
+        "max_epochs": 6,
+        "mean_guard_ratio": 0.0838,
+        "guard_ok": 888
+      },
+      "obs-mask-pointer": {
+        "units": 888,
+        "failures": 0,
+        "mean_epochs": 1.1025,
+        "max_epochs": 6,
+        "mean_guard_ratio": 0.1007,
+        "guard_ok": 888
+      }
+    }
+  },
+  "rounds": [
+    {
+      "round": "R0",
+      "arm": "anchor:lookup",
+      "slice": "dev24 (24) × DeepSeek V4.1",
+      "units": 24,
+      "guarded_accuracy": 0.0417,
+      "raw_accuracy": 0.6314,
+      "under_guard_rate": 0.0417,
+      "continuation_pass_rate": 0.7273,
+      "evidence_hit_rate": 0.4475,
+      "compaction_s_p50": 26.73,
+      "total_s_p50": 57.38,
+      "mean_total_usd": 0.1646,
+      "verdict": "锚点（越 15% 守线）"
+    },
+    {
+      "round": "R0",
+      "arm": "anchor-10pct:lookup",
+      "slice": "dev24 (24) × DeepSeek V4.1",
+      "units": 24,
+      "guarded_accuracy": 0.7396,
+      "raw_accuracy": 0.7396,
+      "under_guard_rate": 0.8333,
+      "continuation_pass_rate": 0.6364,
+      "evidence_hit_rate": 0.5608,
+      "compaction_s_p50": 24.65,
+      "total_s_p50": 44.63,
+      "mean_total_usd": 0.1563,
+      "verdict": "合规散文基线"
+    },
+    {
+      "round": "R0",
+      "arm": "obs-mask-pointer:lookup",
+      "slice": "dev24 (24) × DeepSeek V4.1",
+      "units": 24,
+      "guarded_accuracy": 0.9051,
+      "raw_accuracy": 0.9051,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.8182,
+      "evidence_hit_rate": 0.6069,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 17.73,
+      "mean_total_usd": 0.0377,
+      "verdict": "0-LLM 机械基线"
+    },
+    {
+      "round": "R0",
+      "arm": "tool-evict-pointer:lookup",
+      "slice": "dev24 (24) × DeepSeek V4.1",
+      "units": 24,
+      "guarded_accuracy": 0.9308,
+      "raw_accuracy": 0.9308,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.8182,
+      "evidence_hit_rate": 0.4815,
+      "compaction_s_p50": 27.46,
+      "total_s_p50": 51.96,
+      "mean_total_usd": 0.0828,
+      "verdict": "LLM 摘要+指针基线"
+    },
+    {
+      "round": "R1a",
+      "arm": "r1a-syntax-obsmask:lookup",
+      "slice": "dev24 (24) × DeepSeek V4.1",
+      "units": 24,
+      "guarded_accuracy": 0.9224,
+      "raw_accuracy": 0.9224,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.8182,
+      "evidence_hit_rate": 0.7283,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 16.49,
+      "mean_total_usd": 0.0355,
+      "verdict": "单轴验证：语法卡"
+    },
+    {
+      "round": "R1b",
+      "arm": "r1b-wyner-ziv-0llm:lookup",
+      "slice": "dev24 (24) × DeepSeek V4.1",
+      "units": 24,
+      "guarded_accuracy": 0.9653,
+      "raw_accuracy": 0.9653,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.7273,
+      "evidence_hit_rate": 0.6274,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 15.7,
+      "mean_total_usd": 0.0328,
+      "verdict": "单轴验证：BM25 地图"
+    },
+    {
+      "round": "R1c",
+      "arm": "r1c-spine-wz-0llm:lookup",
+      "slice": "dev24 (24) × DeepSeek V4.1",
+      "units": 24,
+      "guarded_accuracy": 0.994,
+      "raw_accuracy": 0.994,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.8182,
+      "evidence_hit_rate": 0.6364,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 11.95,
+      "mean_total_usd": 0.0218,
+      "verdict": "0-LLM 推理脊柱+地图"
+    },
+    {
+      "round": "R2",
+      "arm": "r2b-hybrid-spine-ledger:lookup",
+      "slice": "dev24 (24) × DeepSeek V4.1",
+      "units": 24,
+      "guarded_accuracy": 0.9753,
+      "raw_accuracy": 0.9753,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.8182,
+      "evidence_hit_rate": 0.6727,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 14.45,
+      "mean_total_usd": 0.0225,
+      "verdict": "不采纳（LLM 挤占脊柱）"
+    },
+    {
+      "round": "R3",
+      "arm": "obs-mask-pointer:lookup",
+      "slice": "scale32-extra 盲测 (25) × DeepSeek V4.1",
+      "units": 25,
+      "guarded_accuracy": 0.7086,
+      "raw_accuracy": 0.7086,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.8333,
+      "evidence_hit_rate": 0.5244,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 26.46,
+      "mean_total_usd": 0.062,
+      "verdict": "未见超长基线"
+    },
+    {
+      "round": "R3",
+      "arm": "tool-evict-pointer:lookup",
+      "slice": "scale32-extra 盲测 (25) × DeepSeek V4.1",
+      "units": 25,
+      "guarded_accuracy": 0.7452,
+      "raw_accuracy": 0.7452,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.75,
+      "evidence_hit_rate": 0.5736,
+      "compaction_s_p50": 39.06,
+      "total_s_p50": 57.93,
+      "mean_total_usd": 0.1238,
+      "verdict": "未见超长 LLM 基线"
+    },
+    {
+      "round": "R3",
+      "arm": "r1c-spine-wz-0llm:lookup",
+      "slice": "scale32-extra 盲测 (25) × DeepSeek V4.1",
+      "units": 25,
+      "guarded_accuracy": 0.8033,
+      "raw_accuracy": 0.8033,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.8333,
+      "evidence_hit_rate": 0.642,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 20.22,
+      "mean_total_usd": 0.0588,
+      "verdict": "暴露百轮对话 65.5% 缺口"
+    },
+    {
+      "round": "R4a",
+      "arm": "r4a-user-spine-wz-0llm:lookup",
+      "slice": "scale32-extra 盲测 (25) × DeepSeek V4.1",
+      "units": 25,
+      "guarded_accuracy": 0.9626,
+      "raw_accuracy": 0.9626,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.8333,
+      "evidence_hit_rate": 0.6,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 16.17,
+      "mean_total_usd": 0.0537,
+      "verdict": "修复多子会话（+15.93pp）"
+    },
+    {
+      "round": "R4b",
+      "arm": "anchor:lookup",
+      "slice": "hard36 全场景行为卷 (36) × DeepSeek V4.1",
+      "units": 36,
+      "guarded_accuracy": 0.05,
+      "raw_accuracy": 0.5902,
+      "under_guard_rate": 0.0556,
+      "continuation_pass_rate": 1,
+      "evidence_hit_rate": 0.5261,
+      "compaction_s_p50": 34.49,
+      "total_s_p50": 62.01,
+      "mean_total_usd": 0.1373,
+      "verdict": "锚点（越 15% 守线）"
+    },
+    {
+      "round": "R4b",
+      "arm": "obs-mask-pointer:lookup",
+      "slice": "hard36 全场景行为卷 (36) × DeepSeek V4.1",
+      "units": 36,
+      "guarded_accuracy": 0.7202,
+      "raw_accuracy": 0.7202,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 1,
+      "evidence_hit_rate": 0.7175,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 21.87,
+      "mean_total_usd": 0.0386,
+      "verdict": "0-LLM 机械基线"
+    },
+    {
+      "round": "R4b",
+      "arm": "tool-evict-pointer:lookup",
+      "slice": "hard36 全场景行为卷 (36) × DeepSeek V4.1",
+      "units": 36,
+      "guarded_accuracy": 0.7971,
+      "raw_accuracy": 0.7971,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.75,
+      "evidence_hit_rate": 0.5856,
+      "compaction_s_p50": 32.22,
+      "total_s_p50": 54.8,
+      "mean_total_usd": 0.0755,
+      "verdict": "LLM 摘要+指针基线"
+    },
+    {
+      "round": "R4b",
+      "arm": "r4a-user-spine-wz-0llm:lookup",
+      "slice": "hard36 全场景行为卷 (36) × DeepSeek V4.1",
+      "units": 36,
+      "guarded_accuracy": 0.7899,
+      "raw_accuracy": 0.7899,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 1,
+      "evidence_hit_rate": 0.6182,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 19.19,
+      "mean_total_usd": 0.0356,
+      "verdict": "暴露跨会话归因与语种盲区"
+    },
+    {
+      "round": "R5a",
+      "arm": "r5a-epistemic-wz-0llm:lookup",
+      "slice": "hard36 全场景行为卷 (36) × DeepSeek V4.1",
+      "units": 36,
+      "guarded_accuracy": 0.8296,
+      "raw_accuracy": 0.8296,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 1,
+      "evidence_hit_rate": 0.7542,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 16.12,
+      "mean_total_usd": 0.0416,
+      "verdict": "调优胜出（显著胜 obs-mask；快且省于 tool-evict）"
+    },
+    {
+      "round": "R6",
+      "arm": "obs-mask-pointer:lookup",
+      "slice": "guardrail12 (12 场景 × 6 家族 = 72)",
+      "units": 72,
+      "guarded_accuracy": 0.6908,
+      "raw_accuracy": 0.6908,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 1,
+      "evidence_hit_rate": 0.5804,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 31.97,
+      "mean_total_usd": 0.318,
+      "verdict": "六家族链式基线"
+    },
+    {
+      "round": "R6",
+      "arm": "r5a-epistemic-wz-0llm:lookup",
+      "slice": "guardrail12 (12 场景 × 6 家族 = 72)",
+      "units": 72,
+      "guarded_accuracy": 0.8121,
+      "raw_accuracy": 0.8121,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.9167,
+      "evidence_hit_rate": 0.5813,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 27.88,
+      "mean_total_usd": 0.2438,
+      "verdict": "采纳（6/6 家族全正，+12.13pp）"
+    },
+    {
+      "round": "R7",
+      "arm": "obs-mask-pointer:lookup",
+      "slice": "holdout12 封存留出 (12 场景 × 4 家族 = 48)",
+      "units": 48,
+      "guarded_accuracy": 0.9336,
+      "raw_accuracy": 0.9336,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.9375,
+      "evidence_hit_rate": 0.3531,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 20.81,
+      "mean_total_usd": 0.2462,
+      "verdict": "封存留出基线（View 3/5）"
+    },
+    {
+      "round": "R7",
+      "arm": "r5a-epistemic-wz-0llm:lookup",
+      "slice": "holdout12 封存留出 (12 场景 × 4 家族 = 48)",
+      "units": 48,
+      "guarded_accuracy": 0.9625,
+      "raw_accuracy": 0.9625,
+      "under_guard_rate": 1,
+      "continuation_pass_rate": 0.75,
+      "evidence_hit_rate": 0.4474,
+      "compaction_s_p50": 0.0,
+      "total_s_p50": 14.64,
+      "mean_total_usd": 0.1494,
+      "verdict": "封存留出确认（胜 anchor 上界；比 obs-mask 省 39.3%）"
+    }
+  ],
+  "guardrail": {
+    "models": [
+      "google/gemini-3.1-pro-preview",
+      "openai/gpt-6.2-sol",
+      "deepseek/deepseek-v4.1-flash",
+      "minimax/minimax-m4",
+      "moonshotai/kimi-k3",
+      "x-ai/grok-4.7"
+    ],
+    "rows": [
+      {
+        "arm": "obs-mask-pointer:lookup (R6 调优护栏)",
+        "mean_guarded": 0.6908,
+        "by_model": {
+          "google/gemini-3.1-pro-preview": 0.6314,
+          "openai/gpt-6.2-sol": 0.7932,
+          "deepseek/deepseek-v4.1-flash": 0.6736,
+          "minimax/minimax-m4": 0.686,
+          "moonshotai/kimi-k3": 0.6612,
+          "x-ai/grok-4.7": 0.6994
+        },
+        "continuation_pass_rate": 1,
+        "mean_total_usd": 0.318,
+        "diff_mean": 0.0,
+        "paired_ci95": null,
+        "conclusion": "0-LLM 机械基线"
+      },
+      {
+        "arm": "r5a-epistemic-wz-0llm:lookup (R6 调优护栏)",
+        "mean_guarded": 0.8121,
+        "by_model": {
+          "google/gemini-3.1-pro-preview": 0.8447,
+          "openai/gpt-6.2-sol": 0.8413,
+          "deepseek/deepseek-v4.1-flash": 0.8532,
+          "minimax/minimax-m4": 0.7932,
+          "moonshotai/kimi-k3": 0.7951,
+          "x-ai/grok-4.7": 0.745
+        },
+        "continuation_pass_rate": 0.9167,
+        "mean_total_usd": 0.2438,
+        "diff_mean": 0.1213,
+        "paired_ci95": [
+          0.0721,
+          0.1677
+        ],
+        "conclusion": "采纳（6/6 家族全正，省 23.3%）"
+      },
+      {
+        "arm": "obs-mask-pointer:lookup (R7 封存留出)",
+        "mean_guarded": 0.9336,
+        "by_model": {
+          "google/gemini-3.1-pro-preview": 0.8522,
+          "openai/gpt-6.2-sol": 0.9881,
+          "deepseek/deepseek-v4.1-flash": 0.9283,
+          "minimax/minimax-m4": 0.9658,
+          "moonshotai/kimi-k3": null,
+          "x-ai/grok-4.7": null
+        },
+        "continuation_pass_rate": 0.9375,
+        "mean_total_usd": 0.2462,
+        "diff_mean": 0.0,
+        "paired_ci95": null,
+        "conclusion": "封存留出基线（View 3/5）"
+      },
+      {
+        "arm": "r5a-epistemic-wz-0llm:lookup (R7 封存留出)",
+        "mean_guarded": 0.9625,
+        "by_model": {
+          "google/gemini-3.1-pro-preview": 0.9103,
+          "openai/gpt-6.2-sol": 0.9722,
+          "deepseek/deepseek-v4.1-flash": 1.0,
+          "minimax/minimax-m4": 0.9673,
+          "moonshotai/kimi-k3": null,
+          "x-ai/grok-4.7": null
+        },
+        "continuation_pass_rate": 0.75,
+        "mean_total_usd": 0.1494,
+        "diff_mean": 0.0289,
+        "paired_ci95": [
+          -0.0198,
+          0.0915
+        ],
+        "conclusion": "胜 anchor 上界；对 obs-mask 质量量不准、成本省 39.3%"
+      }
+    ]
+  },
+  "ablation": [
+    {
+      "name": "r1c-spine-wz-0llm",
+      "removed": "无（完整三部件：语法卡 + 原样推理脊柱 + BM25 地图）",
+      "lookup_guarded": 0.994,
+      "nolookup_guarded": 0.7902,
+      "first_step_err": 0.0417,
+      "evidence_hit_rate": 0.6364,
+      "mean_total_usd": 0.0218,
+      "note": "完整零模型调用基点（续作 81.8%，单价最低）"
+    },
+    {
+      "name": "ablate-no-syntax",
+      "removed": "拿掉 `Sessions` 包裹调用语法卡",
+      "lookup_guarded": 0.9896,
+      "nolookup_guarded": 0.7795,
+      "first_step_err": 0.6667,
+      "evidence_hit_rate": 0.6435,
+      "mean_total_usd": 0.016,
+      "note": "首轮 `Sessions` 报错率从 4.2% 飙升至 66.7%，纯对话掉 5.0pp"
+    },
+    {
+      "name": "ablate-no-bm25-map",
+      "removed": "拿掉子会话/时间片 BM25 字面锚点地图",
+      "lookup_guarded": 0.9812,
+      "nolookup_guarded": 0.7923,
+      "first_step_err": 0.0,
+      "evidence_hit_rate": 0.5941,
+      "mean_total_usd": 0.0216,
+      "note": "多子会话对话掉 5.7pp，续作通过率掉至 72.7%"
+    },
+    {
+      "name": "ablate-no-spine (r1b)",
+      "removed": "拿掉跨轮次原样推理脊柱",
+      "lookup_guarded": 0.9653,
+      "nolookup_guarded": 0.7857,
+      "first_step_err": 0.0,
+      "evidence_hit_rate": 0.6274,
+      "mean_total_usd": 0.0328,
+      "note": "损失 -2.87pp，续作掉至 72.7%，查回成本增 +50%"
+    },
+    {
+      "name": "r2b-hybrid-spine-ledger",
+      "removed": "在纯对话上额外叠加 LLM 状态账本摘要",
+      "lookup_guarded": 0.9753,
+      "nolookup_guarded": 0.7579,
+      "first_step_err": 0.0833,
+      "evidence_hit_rate": 0.6727,
+      "mean_total_usd": 0.0225,
+      "note": "LLM 摘要挤占原样预算反降 -1.87pp、p90 压缩慢 +37.2s（剔除）"
+    }
+  ],
+  "behavioral": [
+    {
+      "category": "abstention",
+      "n_probes": 12,
+      "anchor": 0.0,
+      "obs_mask": 0.75,
+      "tool_evict": 0.8333,
+      "r4a": 0.8333,
+      "r5a": 0.6667
+    },
+    {
+      "category": "artifact",
+      "n_probes": 23,
+      "anchor": 0.1304,
+      "obs_mask": 0.8696,
+      "tool_evict": 0.913,
+      "r4a": 0.913,
+      "r5a": 0.913
+    },
+    {
+      "category": "constraint",
+      "n_probes": 22,
+      "anchor": 0.0909,
+      "obs_mask": 0.8636,
+      "tool_evict": 0.9091,
+      "r4a": 0.9545,
+      "r5a": 0.9545
+    },
+    {
+      "category": "contradiction_resolution",
+      "n_probes": 12,
+      "anchor": 0.0,
+      "obs_mask": 0.3333,
+      "tool_evict": 0.5,
+      "r4a": 0.5833,
+      "r5a": 0.9167
+    },
+    {
+      "category": "decision",
+      "n_probes": 32,
+      "anchor": 0.0625,
+      "obs_mask": 0.7812,
+      "tool_evict": 0.9688,
+      "r4a": 0.9375,
+      "r5a": 0.9688
+    },
+    {
+      "category": "event_ordering",
+      "n_probes": 12,
+      "anchor": 0.0,
+      "obs_mask": 0.0,
+      "tool_evict": 0.0,
+      "r4a": 0.0,
+      "r5a": 0.0
+    },
+    {
+      "category": "knowledge_update",
+      "n_probes": 14,
+      "anchor": 0.0,
+      "obs_mask": 0.6429,
+      "tool_evict": 0.7857,
+      "r4a": 0.7143,
+      "r5a": 0.7143
+    },
+    {
+      "category": "multi_session_reasoning",
+      "n_probes": 14,
+      "anchor": 0.0,
+      "obs_mask": 0.5,
+      "tool_evict": 0.5714,
+      "r4a": 0.2857,
+      "r5a": 0.5
+    },
+    {
+      "category": "preference_following",
+      "n_probes": 13,
+      "anchor": 0.0,
+      "obs_mask": 0.5385,
+      "tool_evict": 0.6154,
+      "r4a": 0.6923,
+      "r5a": 0.7692
+    },
+    {
+      "category": "progress",
+      "n_probes": 9,
+      "anchor": 0.1111,
+      "obs_mask": 1.0,
+      "tool_evict": 1.0,
+      "r4a": 1.0,
+      "r5a": 1.0
+    },
+    {
+      "category": "recall",
+      "n_probes": 18,
+      "anchor": 0.1111,
+      "obs_mask": 0.7778,
+      "tool_evict": 0.8889,
+      "r4a": 0.8889,
+      "r5a": 0.8889
+    },
+    {
+      "category": "temporal_reasoning",
+      "n_probes": 13,
+      "anchor": 0.0,
+      "obs_mask": 0.6923,
+      "tool_evict": 0.6154,
+      "r4a": 0.7692,
+      "r5a": 0.6923
+    }
+  ],
+  "languages": [
+    {
+      "language": "zh",
+      "n_probes": 14,
+      "anchor": 0.0,
+      "obs_mask": 0.8571,
+      "tool_evict": 0.8571,
+      "r4a": 1.0,
+      "r5a": 1.0
+    },
+    {
+      "language": "en",
+      "n_probes": 157,
+      "anchor": 0.0255,
+      "obs_mask": 0.6624,
+      "tool_evict": 0.7261,
+      "r4a": 0.7197,
+      "r5a": 0.7516
+    },
+    {
+      "language": "fr",
+      "n_probes": 6,
+      "anchor": 1.0,
+      "obs_mask": 1.0,
+      "tool_evict": 1.0,
+      "r4a": 1.0,
+      "r5a": 1.0
+    },
+    {
+      "language": "ru",
+      "n_probes": 3,
+      "anchor": 0.0,
+      "obs_mask": 0.0,
+      "tool_evict": 1.0,
+      "r4a": 0.6667,
+      "r5a": 1.0
+    },
+    {
+      "language": "ar",
+      "n_probes": 3,
+      "anchor": 0.0,
+      "obs_mask": 1.0,
+      "tool_evict": 1.0,
+      "r4a": 1.0,
+      "r5a": 1.0
+    },
+    {
+      "language": "ja",
+      "n_probes": 5,
+      "anchor": 0.0,
+      "obs_mask": 1.0,
+      "tool_evict": 1.0,
+      "r4a": 1.0,
+      "r5a": 1.0
+    },
+    {
+      "language": "ko",
+      "n_probes": 6,
+      "anchor": 0.0,
+      "obs_mask": 0.3333,
+      "tool_evict": 0.8333,
+      "r4a": 0.6667,
+      "r5a": 0.6667
+    }
+  ],
+  "solvability": {
+    "line": 0.05,
+    "cells": {
+      "*|*": {
+        "n_items": 36,
+        "error_mean": 0.1704,
+        "error_hi95": 0.2437,
+        "mean_abs_candidate_diff": 0.1517,
+        "solved": false
+      },
+      "*|L1": {
+        "n_items": 8,
+        "error_mean": 0.0536,
+        "error_hi95": 0.1586,
+        "mean_abs_candidate_diff": 0.0804,
+        "solved": false
+      },
+      "*|L2": {
+        "n_items": 7,
+        "error_mean": 0.094,
+        "error_hi95": 0.192,
+        "mean_abs_candidate_diff": 0.0762,
+        "solved": false
+      },
+      "*|L3": {
+        "n_items": 19,
+        "error_mean": 0.1905,
+        "error_hi95": 0.2822,
+        "mean_abs_candidate_diff": 0.2105,
+        "solved": false
+      },
+      "*|not-sensitive": {
+        "n_items": 2,
+        "error_mean": 0.7143,
+        "error_hi95": 0.7143,
+        "mean_abs_candidate_diff": 0.1429,
+        "solved": false
+      },
+      "ar|*": {
+        "n_items": 1,
+        "error_mean": 0.0,
+        "error_hi95": null,
+        "mean_abs_candidate_diff": 0.0,
+        "solved": false
+      },
+      "ar|L2": {
+        "n_items": 1,
+        "error_mean": 0.0,
+        "error_hi95": null,
+        "mean_abs_candidate_diff": 0.0,
+        "solved": false
+      },
+      "en|*": {
+        "n_items": 29,
+        "error_mean": 0.2,
+        "error_hi95": 0.2853,
+        "mean_abs_candidate_diff": 0.1309,
+        "solved": false
+      },
+      "en|L1": {
+        "n_items": 6,
+        "error_mean": 0.0714,
+        "error_hi95": 0.2114,
+        "mean_abs_candidate_diff": 0.0516,
+        "solved": false
+      },
+      "en|L2": {
+        "n_items": 3,
+        "error_mean": 0.1083,
+        "error_hi95": 0.2227,
+        "mean_abs_candidate_diff": 0.0667,
+        "solved": false
+      },
+      "en|L3": {
+        "n_items": 18,
+        "error_mean": 0.2011,
+        "error_hi95": 0.2955,
+        "mean_abs_candidate_diff": 0.1667,
+        "solved": false
+      },
+      "en|not-sensitive": {
+        "n_items": 2,
+        "error_mean": 0.7143,
+        "error_hi95": 0.7143,
+        "mean_abs_candidate_diff": 0.1429,
+        "solved": false
+      },
+      "fr|*": {
+        "n_items": 1,
+        "error_mean": 0.0,
+        "error_hi95": null,
+        "mean_abs_candidate_diff": 0.0,
+        "solved": false
+      },
+      "fr|L1": {
+        "n_items": 1,
+        "error_mean": 0.0,
+        "error_hi95": null,
+        "mean_abs_candidate_diff": 0.0,
+        "solved": false
+      },
+      "ja|*": {
+        "n_items": 1,
+        "error_mean": 0.0,
+        "error_hi95": null,
+        "mean_abs_candidate_diff": 0.0,
+        "solved": false
+      },
+      "ja|L2": {
+        "n_items": 1,
+        "error_mean": 0.0,
+        "error_hi95": null,
+        "mean_abs_candidate_diff": 0.0,
+        "solved": false
+      },
+      "ko|*": {
+        "n_items": 1,
+        "error_mean": 0.3333,
+        "error_hi95": null,
+        "mean_abs_candidate_diff": 0.3333,
+        "solved": false
+      },
+      "ko|L2": {
+        "n_items": 1,
+        "error_mean": 0.3333,
+        "error_hi95": null,
+        "mean_abs_candidate_diff": 0.3333,
+        "solved": false
+      },
+      "ru|*": {
+        "n_items": 1,
+        "error_mean": 0.0,
+        "error_hi95": null,
+        "mean_abs_candidate_diff": 1.0,
+        "solved": false
+      },
+      "ru|L3": {
+        "n_items": 1,
+        "error_mean": 0.0,
+        "error_hi95": null,
+        "mean_abs_candidate_diff": 1.0,
+        "solved": false
+      },
+      "zh|*": {
+        "n_items": 2,
+        "error_mean": 0.0,
+        "error_hi95": 0.0,
+        "mean_abs_candidate_diff": 0.1667,
+        "solved": true
+      },
+      "zh|L1": {
+        "n_items": 1,
+        "error_mean": 0.0,
+        "error_hi95": null,
+        "mean_abs_candidate_diff": 0.3333,
+        "solved": false
+      },
+      "zh|L2": {
+        "n_items": 1,
+        "error_mean": 0.0,
+        "error_hi95": null,
+        "mean_abs_candidate_diff": 0.0,
+        "solved": false
+      }
+    }
+  },
+  "paired_decisions": [
+    {
+      "comparison": "dev24: r1c vs obs-mask",
+      "n_units": 24,
+      "n_families": 24,
+      "eps": 0.03,
+      "diff_mean": 0.0889,
+      "ci90": [
+        0.033,
+        0.1596
+      ],
+      "ci95": [
+        0.026,
+        0.1746
+      ],
+      "quality_verdict": "更好",
+      "latency_verdict": "显著更省",
+      "cost_verdict": "显著更省",
+      "conclusion": "采纳"
+    },
+    {
+      "comparison": "dev24: r1c vs tool-evict (LLM)",
+      "n_units": 24,
+      "n_families": 24,
+      "eps": 0.03,
+      "diff_mean": 0.0633,
+      "ci90": [
+        0.033,
+        0.0959
+      ],
+      "ci95": [
+        0.0278,
+        0.103
+      ],
+      "quality_verdict": "更好",
+      "latency_verdict": "显著更省",
+      "cost_verdict": "显著更省",
+      "conclusion": "采纳"
+    },
+    {
+      "comparison": "scale32 盲测: r4a vs r1c",
+      "n_units": 25,
+      "n_families": 25,
+      "eps": 0.03,
+      "diff_mean": 0.1593,
+      "ci90": [
+        0.0629,
+        0.2629
+      ],
+      "ci95": [
+        0.0479,
+        0.2879
+      ],
+      "quality_verdict": "更好",
+      "latency_verdict": "显著更省",
+      "cost_verdict": "显著更省",
+      "conclusion": "采纳"
+    },
+    {
+      "comparison": "scale32 盲测: r4a vs tool-evict (LLM)",
+      "n_units": 25,
+      "n_families": 25,
+      "eps": 0.03,
+      "diff_mean": 0.2174,
+      "ci90": [
+        0.1183,
+        0.3269
+      ],
+      "ci95": [
+        0.1031,
+        0.3481
+      ],
+      "quality_verdict": "更好",
+      "latency_verdict": "显著更省",
+      "cost_verdict": "显著更省",
+      "conclusion": "采纳"
+    },
+    {
+      "comparison": "hard36 行为总卷: r5a vs anchor",
+      "n_units": 36,
+      "n_families": 36,
+      "eps": 0.03,
+      "diff_mean": 0.7796,
+      "ci90": [
+        0.6981,
+        0.8555
+      ],
+      "ci95": [
+        0.6812,
+        0.8682
+      ],
+      "quality_verdict": "更好",
+      "latency_verdict": "显著更省",
+      "cost_verdict": "显著更省",
+      "conclusion": "采纳"
+    },
+    {
+      "comparison": "hard36 行为总卷: r5a vs obs-mask",
+      "n_units": 36,
+      "n_families": 36,
+      "eps": 0.03,
+      "diff_mean": 0.1094,
+      "ci90": [
+        0.0515,
+        0.1725
+      ],
+      "ci95": [
+        0.0419,
+        0.1861
+      ],
+      "quality_verdict": "更好",
+      "latency_verdict": "不显著",
+      "cost_verdict": "不显著",
+      "conclusion": "采纳"
+    },
+    {
+      "comparison": "hard36 行为总卷: r5a vs tool-evict (LLM)",
+      "n_units": 36,
+      "n_families": 36,
+      "eps": 0.03,
+      "diff_mean": 0.0325,
+      "ci90": [
+        -0.004,
+        0.0718
+      ],
+      "ci95": [
+        -0.0098,
+        0.0798
+      ],
+      "quality_verdict": "量不准",
+      "latency_verdict": "显著更省",
+      "cost_verdict": "显著更省",
+      "conclusion": "量不准（加数据或留现行）"
+    },
+    {
+      "comparison": "R6 六家族×12场景: r5a vs obs-mask",
+      "n_units": 72,
+      "n_families": 12,
+      "eps": 0.03,
+      "diff_mean": 0.1213,
+      "ci90": [
+        0.08,
+        0.161
+      ],
+      "ci95": [
+        0.0721,
+        0.1677
+      ],
+      "quality_verdict": "更好",
+      "latency_verdict": "不显著",
+      "cost_verdict": "显著更省",
+      "conclusion": "采纳"
+    },
+    {
+      "comparison": "R7 封存留出集 (View 3/5): r5a vs anchor (守线上界)",
+      "n_units": 48,
+      "n_families": 12,
+      "eps": 0.03,
+      "diff_mean": 0.8583,
+      "ci90": [
+        0.7149,
+        0.9694
+      ],
+      "ci95": [
+        0.6846,
+        0.9777
+      ],
+      "quality_verdict": "更好",
+      "latency_verdict": "未实跑（第 0 阶）",
+      "cost_verdict": "未实跑（第 0 阶）",
+      "conclusion": "质量优效（第 0 阶守线上界）"
+    },
+    {
+      "comparison": "R7 封存留出集 (View 3/5): r5a vs obs-mask",
+      "n_units": 48,
+      "n_families": 12,
+      "eps": 0.03,
+      "diff_mean": 0.0289,
+      "ci90": [
+        -0.0135,
+        0.0804
+      ],
+      "ci95": [
+        -0.0198,
+        0.0915
+      ],
+      "quality_verdict": "量不准",
+      "latency_verdict": "不显著",
+      "cost_verdict": "显著更省",
+      "conclusion": "量不准（加数据或留现行）"
+    }
+  ],
+  "chart": {
+    "title": "真实百万窗口下各轮压缩策略的守线答对率（<15% W 硬门禁 + Sessions 按需查回，向右越高越好）",
+    "desc": "横轴为守线探针答对率（0% 至 100%），对比产品默认 anchor、0-LLM 机械基线 obs-mask、LLM 摘要+指针 tool-evict 与 0-LLM Wyner-Ziv 推理脊柱及认知归因账本（r1c/r4a/r5a）在五套递进严苛评测卷上的实测表现。",
+    "series": [
+      {
+        "label": "anchor 默认 16%"
+      },
+      {
+        "label": "obs-mask 0-LLM 基线"
+      },
+      {
+        "label": "tool-evict LLM 摘要"
+      },
+      {
+        "label": "0-LLM Wyner-Ziv 脊柱/归因 (r1c→r5a)"
+      }
+    ],
+    "groups": [
+      {
+        "label": "dev24 跨尺度卷 (n=24)",
+        "bars": [
+          {
+            "slot": 0,
+            "value": 0.0417,
+            "annotation": "4.17% (anchor 越 15% 线, p50 57.4s)"
+          },
+          {
+            "slot": 1,
+            "value": 0.9051,
+            "annotation": "90.51% (obs-mask, p50 17.7s)"
+          },
+          {
+            "slot": 2,
+            "value": 0.9308,
+            "annotation": "93.08% (tool-evict LLM, p50 52.0s)"
+          },
+          {
+            "slot": 3,
+            "value": 0.994,
+            "annotation": "99.40% (0-LLM 脊柱+地图, p50 12.0s)"
+          }
+        ]
+      },
+      {
+        "label": "scale32 未见超长卷 (n=25)",
+        "bars": [
+          {
+            "slot": 1,
+            "value": 0.7086,
+            "annotation": "70.86% (obs-mask, p50 26.5s)"
+          },
+          {
+            "slot": 2,
+            "value": 0.7452,
+            "annotation": "74.52% (tool-evict LLM, p50 57.9s)"
+          },
+          {
+            "slot": 3,
+            "value": 0.9626,
+            "annotation": "96.26% (r4a 用户账本+地图, p50 16.2s)"
+          }
+        ]
+      },
+      {
+        "label": "hard36 12场景7语种行为卷",
+        "bars": [
+          {
+            "slot": 0,
+            "value": 0.05,
+            "annotation": "5.00% (anchor, p50 62.0s, $0.137)"
+          },
+          {
+            "slot": 1,
+            "value": 0.7202,
+            "annotation": "72.02% (obs-mask, p50 21.9s, $0.039)"
+          },
+          {
+            "slot": 2,
+            "value": 0.7971,
+            "annotation": "79.71% (tool-evict LLM, p50 54.8s, $0.076)"
+          },
+          {
+            "slot": 3,
+            "value": 0.8296,
+            "annotation": "82.96% (r5a 认知归因+全用户账本, p50 16.1s, $0.042)"
+          }
+        ]
+      },
+      {
+        "label": "R6 六家族×12场景 (n=72)",
+        "bars": [
+          {
+            "slot": 1,
+            "value": 0.6908,
+            "annotation": "69.08% (obs-mask, $0.318/单元)"
+          },
+          {
+            "slot": 3,
+            "value": 0.8121,
+            "annotation": "81.21% (r5a +12.13pp, 6/6 家族全正, $0.244/单元)"
+          }
+        ]
+      },
+      {
+        "label": "R7 封存留出集 (n=48)",
+        "bars": [
+          {
+            "slot": 1,
+            "value": 0.9336,
+            "annotation": "93.36% (obs-mask 封存留出基线)"
+          },
+          {
+            "slot": 3,
+            "value": 0.9625,
+            "annotation": "96.25% (r5a 封存留出单次终验 View 3/5)"
+          }
+        ]
+      }
+    ]
+  }
+}

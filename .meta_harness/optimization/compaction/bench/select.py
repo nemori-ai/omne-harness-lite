@@ -27,25 +27,26 @@ from collections import defaultdict
 from pathlib import Path
 
 SEED = "compaction-select-2026-12-10"
-CAP = 150
-SOURCE_CAP = CAP // 2  # items of one source come from one generator or template and move together; more of them add little (C46)
+CAP = 180
+SOURCE_CAP = CAP // 2
+SCALE_THRESHOLD = 600_000
+SCALE_RESERVE = 36
 GRADED = {"tests", "reference", "rubric", "probe-answers", "preference"}
 CODING_AREAS = {"ops", "database", "debug", "frontend", "distributed", "other-coding"}
 
 
 def area(scenario: str, source: str, sub: str | None) -> str:
-    """The sub-field an item counts toward. Where the collector already writes the sub-field as the subscenario, that is it."""
     if scenario == "coding":
         return sub if sub in CODING_AREAS else "other-coding"
     if scenario == "legal":
-        return {"harvey-lab-glm-traces": "practice", "redline-bench-jubarte": "contract-redline"}[source]
+        return {"harvey-lab-glm-traces": "practice", "redline-bench-jubarte": "contract-redline", "beam-scale": "practice"}.get(source, sub or "practice")
     if scenario == "health":
         return {"psycheval": "counselling", "minimax-role-play": "role-play", "rolememo": "companionship", "realtalk": "companionship",
-                "locomo": "companionship", "es-memeval": "emotional-support"}[source]
+                "locomo": "companionship", "es-memeval": "emotional-support"}.get(source, sub or "counselling")
     if scenario == "daily-life":
-        if source == "longmemeval-s":
+        if source in ("longmemeval-s", "longmemeval-m"):
             return "long-memory"
-        if source == "mypcbench-opus":
+        if source in ("mypcbench-opus", "dataclaw-zhiyaowang", "dataclaw-woctordho"):
             return "pc-assistant"
         return sub if sub in ("travel", "shopping") else "local-services"
     if scenario == "game-dev":
@@ -54,7 +55,7 @@ def area(scenario: str, source: str, sub: str | None) -> str:
         return "search"
     if scenario == "design":
         return "visual-design" if source == "wildclawbench" else "web-ui"
-    return sub  # product-ops, finance, office, academic research, data analysis: the collector writes the sub-field
+    return sub or "general"
 
 
 def rank(item_id: str) -> str:
@@ -62,7 +63,6 @@ def rank(item_id: str) -> str:
 
 
 def share(budget: int, sizes: dict[str, int]) -> dict[str, int]:
-    """Split budget as evenly as possible over groups of the given sizes (water-filling); ties go to names in order."""
     take = {k: 0 for k in sizes}
     left = budget
     while left > 0:
@@ -80,7 +80,6 @@ def share(budget: int, sizes: dict[str, int]) -> dict[str, int]:
 
 
 def pick_from_source(rows: list[dict], n: int) -> list[dict]:
-    """Turns over (subscenario, language); one item per family; fixed pseudo-random order inside each turn group."""
     groups: dict[tuple, list] = defaultdict(list)
     for r in sorted(rows, key=lambda r: rank(r["id"])):
         groups[(str(r["subscenario"]), r["language"])].append(r)
@@ -109,7 +108,6 @@ def pick_area(rows: list[dict], n: int) -> list[dict]:
 
 
 def usable(rows: list[dict]) -> int:
-    """How many items an area can give: one per family, at most SOURCE_CAP per source."""
     by_source = defaultdict(set)
     for r in rows:
         by_source[r["source"]["name"]].add(r["family"])
@@ -130,18 +128,38 @@ def read(root: Path) -> list[dict]:
 def main(candidates: Path, out: Path) -> int:
     record = json.loads((candidates / "sources.json").read_text(encoding="utf-8"))
     rows = [r for r in read(candidates) if r["_subset"] == "sessions" and r["grader"]["kind"] in GRADED]
+    diag_path = out / "labels" / "diagnostic.txt"
+    diag_ids = set(diag_path.read_text().split()) if diag_path.exists() else set()
     by_area: dict[str, dict[str, list]] = defaultdict(lambda: defaultdict(list))
     for r in rows:
         by_area[r["scenario"]][area(r["scenario"], r["source"]["name"], r["subscenario"])].append(r)
     chosen, summary = [], {}
     for scenario in sorted(by_area):
         areas = by_area[scenario]
-        quota = share(CAP, {a: usable(rs) for a, rs in areas.items()})
+        picked_by_area: dict[str, list[dict]] = defaultdict(list)
+        used_families: set[str] = set()
+        for a, rs in sorted(areas.items()):
+            for r in sorted(rs, key=lambda x: x["id"]):
+                if r["id"] in diag_ids and r["family"] not in used_families:
+                    picked_by_area[a].append(r)
+                    used_families.add(r["family"])
+        scale_areas = {a: [r for r in rs if r.get("approx_tokens", 0) >= SCALE_THRESHOLD and r["family"] not in used_families] for a, rs in areas.items()}
+        scale_areas = {a: rs for a, rs in scale_areas.items() if rs}
+        scale_quota = share(SCALE_RESERVE, {a: usable(rs) for a, rs in scale_areas.items()}) if scale_areas else {}
+        for a, q in sorted(scale_quota.items()):
+            got = pick_area(scale_areas[a], q)
+            picked_by_area[a].extend(got)
+            used_families.update(r["family"] for r in got)
+        rem_budget = max(0, CAP - sum(len(v) for v in picked_by_area.values()))
+        rem_areas = {a: [r for r in rs if r["family"] not in used_families] for a, rs in areas.items()}
+        quota = share(rem_budget, {a: usable(rs) for a, rs in rem_areas.items()})
         summary[scenario] = {}
         for a in sorted(areas):
-            got = pick_area(areas[a], quota[a])
+            got = picked_by_area[a] + pick_area(rem_areas[a], quota.get(a, 0))
             chosen += got
-            summary[scenario][a] = {"candidates": len(areas[a]), "chosen": len(got)}
+            summary[scenario][a] = {"candidates": len(areas[a]), "chosen": len(got),
+                                    "chosen_600k": sum(1 for r in got if r.get("approx_tokens", 0) >= SCALE_THRESHOLD),
+                                    "chosen_850k": sum(1 for r in got if r.get("approx_tokens", 0) >= 850_000)}
     for sub in ("sessions", "tasks"):
         for old in (out / sub).glob("*.jsonl.gz") if (out / sub).exists() else []:
             old.unlink()

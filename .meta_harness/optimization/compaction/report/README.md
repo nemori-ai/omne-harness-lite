@@ -34,6 +34,8 @@
 
 分场景、分型号的表与误差预算见[台账 r01](../rounds/r01/README.md#锚点基线)，判法与 ε 见[预先登记](../prereg/r01.md)。
 
+2026-12-15 在换回真实 50 万–105 万型号窗口、多轮链式 `judgeCompaction` 与常驻 `Sessions` 查回旁路的第二版超长测评集（`omne-harness-benchmarks@fa5ab31348`，含 148 条 `≥60 万`、103 条 `≥85 万` token）上复测：现行默认 `anchor`（16%）在 148 道超长题 × 6 型号（888 单元）上第 0 阶 `<15% W` 守线合格率仅 `4.1%`（36/888），在全 12 场景 × 7 语种 × 194 道未阉割行为探针卷 `hard36-universal` 上守线答对率仅 `5.00%`（原分 `59.02%`，均价 `$0.1373`，p50 `62.0s`）。研究侧七轮胜出的零模型调用双模态候选 `r5a-epistemic-wz-0llm` 尚未接入产品，其完整读数见[课题首页](../README.md#最近一次读数)。
+
 ## 吸收表
 
 锚点版本是三张卡按设计做出来的，不是这个课题调出来的：[#1310](https://github.com/nemori-ai/omne-harness-lite/issues/1310) 立了可替换的压缩服务与自动压缩，[#2094](https://github.com/nemori-ai/omne-harness-lite/issues/2094) 定了压缩的三种来源与两层不动，[#2096](https://github.com/nemori-ai/omne-harness-lite/issues/2096) 让摘要请求沿用主回路的前缀。哪些外部做法和它同类，见[来源登记](../sources.md) C07、C08。本课题的第一次采纳从这里加行。

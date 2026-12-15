@@ -26,7 +26,7 @@
 | --- | --- | --- |
 | [live 挂断](live-hangup/README.md) | live 挂断策略 | 开着，已完成十六轮单课题爬山与五轮双课题联合爬山：全库扩至 17 套 1,015 通（新增 180 通十语种高难与欲挂又止对抗集及 40 通 L3 难题），联合定稿 `jr05` 经 `j10hold(1/5)` 与 `j10fresh(1/1)` 终验及负责人拍板已采纳进产品 |
 | [live 委托](live-delegation/README.md) | live 委托策略 | 开着，已完成单课题五轮爬山与 `live-delegation × live-hangup` 五轮双课题联合爬山（`$194.12 / $300.00`）：联合定稿 `jr05` 经 `holdout(2/5)` 终验（准确率 `93.8%`，中位时延 `1,132 ms` / 均值 `-1,098 ms`）已采纳进产品，联合评测器与方法论文齐备 |
-| [compaction](compaction/README.md) | compaction 策略 | 开着，还不能爬：入口、问题定义、来源、技术报告的上层、台账与旧一程的提炼已建；数据与评测脚本还没有，第一轮没开工 |
+| [compaction](compaction/README.md) | compaction 策略 | 开着，已完成真实百万窗口 + `Sessions` 查回量具换代、超长测评集 v2（`fa5ab31348`，1,326 条，`≥600K` 148 条、`≥850K` 103 条）与七轮爬山（`$177.76 / $200.00`）：零模型调用双模态方案 `r5a-epistemic-wz-0llm` 经全 12 场景 × 7 语种 × 194 行为题（`82.96%`）、六大家族 × 12 场景严苛链式护栏（`81.21% vs 69.08%`，`+12.13pp`，6/6 全正）与封存留出集终验（View `3/5`，`96.25%`，成本省 `39.3%`）确认，方法论文与图表齐备，待负责人拍板开卡接入产品 |
 | [goal](goal/README.md) | goal 策略：起草说明、驱动 Skill、续轮提醒、判定配置、查验配置、策略参数 | 开着，已完成五项系统根治与首轮四轮爬山：七语种 63 个多场景任务世界、98 份母本与 42 份成品、四模块与联合量具、新研究论文与技术报告齐备，第 4 轮多场景 + `dspy.GEPA` 方案 `v4` 已通过留出集与新 OOD 新鲜集终验进产品 |
 | [official-tools-use](official-tools-use/README.md) | 工具：名字与用途、菜单与签名、help、出错与未知/部分结果回执、同构 `params.anyOf` 类型契约、常驻与发现、组合与推理档位单调性 | 开着，已完成首轮八轮爬山与四次独立 `opus` 反过拟合盲审（`0 OVERFIT`）：七语种 2,546 条数据（`229ddf96a3`）、26 个官方工具确定性量具、5 幅全切面图表、两篇方法论文与技术报告齐备，锁定版本 `v8` 已通过封存留出集（View `2/5`）与全新七语种多轮 OOD 新鲜集（View `1/1`）全五档推理盲测终验 |
 
@@ -59,7 +59,7 @@ optimization/
 │   ├── prereg/          预先登记
 │   ├── papers/          方法论文，一个方法一篇
 │   └── report/          技术报告的这一章；archive/ 归档换下的方法
-├── compaction/          形状同上；现在只有 README、problem、sources、report/ 与 rounds/
+├── compaction/          形状同上；数据钉在 `data-pin.json`，含 `bench/`、`papers/`、`prereg/`、`report/` 与 `rounds/`
 ├── goal/                形状同上；`bench/` 是工作区成员 `@omne-harness/goal-bench`
 └── official-tools-use/  形状同上；数据钉在 `data-pin.json`，含 `bench/`、`figures/`、`papers/`、`prereg/`、`report/` 与 `rounds/`
 ```
