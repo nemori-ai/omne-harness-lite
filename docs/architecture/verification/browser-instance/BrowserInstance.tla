@@ -6,7 +6,7 @@ EXTENDS Naturals, FiniteSets
 
 CONSTANTS Scopes, Tabs, TabCap, MaxDoc,
           SingleFlight, LeaseFirst, LeaseReturned, OwnerChecked, RefChecked,
-          ReleaseClosesTabs, IdleGuarded, TripSticks
+          ReleaseClosesTabs, IdleGuarded, TripSticks, TripStopsStart
 
 Nobody == "nobody"
 NoRef == [tab |-> "none", doc |-> 0, present |-> FALSE]
@@ -65,9 +65,14 @@ Die ==
   /\ Gone
   /\ UNCHANGED <<lease, tripped, scope, used, doc, ref, bad>>
 
+(* The seat was touched, by this instance or by another tenant's instance on the same machine.
+   The fact is machine-wide, so it can arrive in any phase of this instance. *)
 Trip ==
-  /\ proc = "up" /\ ~tripped /\ tripped' = TRUE
-  /\ Gone
+  /\ ~tripped /\ tripped' = TRUE
+  /\ IF proc = "up" \/ (proc = "starting" /\ TripStopsStart)
+       THEN Gone
+       ELSE /\ proc' = IF proc = "leasing" /\ TripStopsStart THEN "none" ELSE proc
+            /\ UNCHANGED <<live, owner, pending, busy>>
   /\ UNCHANGED <<lease, scope, used, doc, ref, crashes, bad>>
 
 IdleStop ==
@@ -155,5 +160,6 @@ ReleasedHasNoTabs == \A t \in Tabs : Open(t) => scope[owner[t]] = "open"
 CapHeld == Cardinality({t \in Tabs : Open(t)}) <= TabCap
 BusyNeedsTab == \A t \in Tabs : busy[t] => Open(t)
 Clean == bad = {}
+TrippedMeansNone == tripped => live = 0
 Settles == proc \in {"leasing", "starting", "ending"} ~> proc \in {"none", "up"}
 =============================================================================
