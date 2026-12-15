@@ -168,6 +168,7 @@ export {
   type ChangeImpact,
   type ClientLine,
   type CodeMember,
+  type FailedLine,
   type RefusedLine,
   type HeldEffectPorts,
   type ImpactLine,

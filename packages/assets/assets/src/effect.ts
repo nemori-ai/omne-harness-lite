@@ -55,7 +55,20 @@ export type RefusedLine = Readonly<{
   rejection: Readonly<{ at: readonly (string | number)[]; given: string; allows: string }>
 }>
 
-export type ClientLine = Readonly<{ label: string; says: string; refused?: readonly RefusedLine[] }>
+export type FailedLine = Readonly<{
+  at: string
+  moment: 'load' | 'call' | 'return' | 'draw' | 'event' | 'port'
+  when: string
+  says: string
+}>
+
+// refused says it never took effect; failed says it took effect and then something went wrong.
+export type ClientLine = Readonly<{
+  label: string
+  says: string
+  refused?: readonly RefusedLine[]
+  failed?: readonly FailedLine[]
+}>
 
 /** Where a holding is placed now and whether each place is in effect. The assembly adapts this port. */
 export type Placement = Readonly<{
