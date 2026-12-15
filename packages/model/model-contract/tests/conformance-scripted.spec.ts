@@ -172,7 +172,7 @@ describe('the transport of the scripted conformance subject', () => {
     const request = scene.request
     const supplier = request.suppliers[0]
     if (supplier === undefined) throw new Error('a supplier')
-    const prepared = await transport.transport.prepare(request, supplier, { resent: [] })
+    const prepared = await transport.transport.prepare(request, supplier, { unaccepted: [] })
     if (!('ok' in prepared)) throw new Error('prepare')
     const materialized = await prepared.ok.materialize(new AbortController().signal)
     if (!('ok' in materialized) || !('start' in materialized.ok)) throw new Error('materialize')
@@ -202,7 +202,7 @@ describe('the transport of the scripted conformance subject', () => {
     const scene = sceneOf()
     const supplier = scene.request.suppliers[0]
     if (supplier === undefined) throw new Error('a supplier')
-    const prepared = await transport.transport.prepare(scene.request, supplier, { resent: [] })
+    const prepared = await transport.transport.prepare(scene.request, supplier, { unaccepted: [] })
     if (!('ok' in prepared)) throw new Error('prepare')
     const materialized = await prepared.ok.materialize(new AbortController().signal)
     if (!('ok' in materialized) || !('start' in materialized.ok)) throw new Error('materialize')

@@ -122,7 +122,7 @@ function exampleBinding(bound: Supplier): PiChatBinding {
         },
         diagnostics: [],
         replayPrefix: 'h:none.s:none.t:none.p:none',
-        replayCarried: false,
+        carried: [],
       },
     }),
     createDecoder,
@@ -220,7 +220,7 @@ const pi = createPiTransport({
 })
 
 try {
-  const prepared = await pi.transport.prepare(request, supplier, { resent: [] })
+  const prepared = await pi.transport.prepare(request, supplier, { unaccepted: [] })
   if (!('ok' in prepared)) throw new Error(`prepare failed: ${prepared.failure.kind}`)
   const materialized = await prepared.ok.materialize(new AbortController().signal)
   if (!('ok' in materialized)) throw new Error(`materialize failed: ${materialized.failure.kind}`)
@@ -244,7 +244,7 @@ try {
   })
   if (!('ok' in block)) throw new Error(`the example built a refused block: ${block.rejected}`)
   const withMedia = await pi.transport.prepare({ ...request, system: [block.ok] }, supplier, {
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in withMedia)) throw new Error(`prepare failed: ${withMedia.failure.kind}`)
   const refusedMedia = await withMedia.ok.materialize(new AbortController().signal)

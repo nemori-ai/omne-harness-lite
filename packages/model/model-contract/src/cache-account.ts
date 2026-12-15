@@ -1,3 +1,4 @@
+import type { MessageId } from '@omne-harness/message'
 import type { Adoption, ModelCallId } from './root.ts'
 
 export type FollowUp = 'expected' | 'none'
@@ -20,7 +21,13 @@ export type RequestChain = Readonly<{
 /** The continued call as its caller could read it when the request was fixed, and the supplier it was sent to. */
 export type ChainBasis =
   | Readonly<{ kind: 'unreadable' }>
-  | Readonly<{ kind: 'known'; supplier: Adoption; prefix: WirePrefix; continued: ContinuedCall }>
+  | Readonly<{
+      kind: 'known'
+      supplier: Adoption
+      prefix: WirePrefix
+      continued: ContinuedCall
+      unaccepted?: readonly MessageId[]
+    }>
 export const OWN_CHANGES = ['media-omitted', 'replay-dropped'] as const
 export type OwnChange = (typeof OWN_CHANGES)[number]
 export const CACHE_LOSSES = ['declared', 'expired', 'upstream', 'unexplained'] as const
@@ -59,6 +66,7 @@ export type ContinuedCall = Readonly<{
   lifetime: string | null
   at: string | null
   own?: readonly OwnChange[]
+  unaccepted?: readonly MessageId[]
 }>
 export type CacheLossPart = Readonly<{
   cause: CacheLoss

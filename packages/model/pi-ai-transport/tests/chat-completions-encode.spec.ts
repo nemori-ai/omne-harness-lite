@@ -74,10 +74,10 @@ function bind(
 type Media = Parameters<PiChatBinding['encode']>[0]['media']
 function inputOf(
   request: LlmModelRequest,
-  resent: TransportDispatch['resent'] = [],
+  unaccepted: TransportDispatch['unaccepted'] = [],
   media: Media = [],
 ) {
-  return { request, media, declaration: request.declarations[0], resent }
+  return { request, media, declaration: request.declarations[0], unaccepted }
 }
 
 function encode(record: ChatCompletionsRecord, parts: RequestParts = {}, probe = engineProbe()) {
@@ -930,7 +930,7 @@ describe('encode: replay', () => {
     const probe = engineProbe()
     const encoded = encode(testRecord(), { messages: [assistant(SCOPE), follow] }, probe)
     const messages = messagesOf(encoded)
-    expect('ok' in encoded && encoded.ok.replayCarried).toBe(true)
+    expect('ok' in encoded && encoded.ok.carried.length > 0).toBe(true)
     expect(probe.replays).toEqual([
       {
         parts: [{ payload: 'sealed-1', format: FORMAT }],
@@ -956,14 +956,14 @@ describe('encode: replay', () => {
       { replay: { scope: SCOPE, format: FORMAT, at: [] } },
     )
     const encoded = encode(testRecord(), { messages: [thinkingOnly, follow] }, engineProbe())
-    expect('ok' in encoded && encoded.ok.replayCarried).toBe(false)
+    expect('ok' in encoded && encoded.ok.carried.length > 0).toBe(false)
   })
 
   it('leaves out the parts and the thinking of a message from another scope', () => {
     const probe = engineProbe()
     const encoded = encode(testRecord(), { messages: [assistant('gateway/other'), follow] }, probe)
     const messages = messagesOf(encoded)
-    expect('ok' in encoded && encoded.ok.replayCarried).toBe(false)
+    expect('ok' in encoded && encoded.ok.carried.length > 0).toBe(false)
     expect(probe.replays).toEqual([])
     expect(messages).toEqual([
       { role: 'assistant', content: 'answer' },
@@ -1040,18 +1040,18 @@ describe('encode: replay', () => {
     ])
   })
 
-  it('leaves out the parts of a resent message and reports the omission', () => {
+  it('leaves out the parts of a unaccepted message and reports the omission', () => {
     const probe = engineProbe()
     const request = fixedRequest(testRecord(), { messages: [assistant(SCOPE), follow] })
-    const resent = request.messages.slice(0, 1).map(item => item.id)
-    const outcome = bind(testRecord(), probe).encode(inputOf(request, resent))
+    const unaccepted = request.messages.slice(0, 1).map(item => item.id)
+    const outcome = bind(testRecord(), probe).encode(inputOf(request, unaccepted))
     expect(probe.replays).toEqual([])
     expect(messagesOf(outcome)).toEqual([
       { role: 'assistant', content: 'answer' },
       { role: 'user', content: 'next' },
     ])
     expect('ok' in outcome && outcome.ok.diagnostics).toEqual([
-      omission(resent[0], SCOPE, 'resent'),
+      omission(unaccepted[0], SCOPE, 'unaccepted'),
     ])
   })
 
@@ -1241,7 +1241,7 @@ describe('encode: a file by reference, and words kept apart (chat-completions)',
       request,
       media,
       declaration: request.declarations[0],
-      resent: [],
+      unaccepted: [],
     })
     return outcome
   }
@@ -1331,7 +1331,7 @@ describe('encode: an image left out for the size of the request', () => {
       request,
       media: [],
       declaration: request.declarations[0],
-      resent: [],
+      unaccepted: [],
       omitted: new Set(blocksOf(request)),
     })
     expect(messagesOf(outcome)).toEqual([
@@ -1356,7 +1356,7 @@ describe('encode: an image left out for the size of the request', () => {
       request,
       media: [pictureRead(PICTURE)],
       declaration,
-      resent: [],
+      unaccepted: [],
       omitted: new Set([older]),
     })
     const data = Buffer.from(PICTURE_BYTES).toString('base64')
@@ -1386,7 +1386,7 @@ describe('encode: an image left out for the size of the request', () => {
       request,
       media: [read],
       declaration: request.declarations[0],
-      resent: [],
+      unaccepted: [],
       omitted: new Set(blocksOf(request).slice(0, 1)),
     })
     const data = Buffer.from(PICTURE_BYTES).toString('base64')

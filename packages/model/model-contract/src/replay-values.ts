@@ -100,7 +100,7 @@ export function projectReplay(input: ReplayProjectionInput): ReplayProjection {
   const accepted: ReadonlySet<string> = new Set(input.declaration.accepts)
   const treatments: ReplayTreatment[] = []
   const diagnostics: ReplayDiagnostic[] = []
-  const prefix = createPrefix(input.system, input.tools)
+  const prefix = createPrefix(input)
   input.messages.forEach((message, index) => {
     if (message.role === 'assistant') {
       const omission = omissionOf(message, input, accepted, prefix.current())
@@ -130,7 +130,7 @@ function omissionOf(
   if (input.off) return 'off'
   if (replay === undefined || !accepted.has(replay.scope)) return 'scope'
   if (!input.formats.has(replay.format)) return 'format'
-  if (input.resent.has(message.id)) return 'resent'
+  if (input.unaccepted.has(message.id)) return 'unaccepted'
   if (input.binding === 'none') return null
   if (replay.prefix === undefined) return 'no-prefix'
   return changedPart(replay.prefix, prefix)
@@ -150,32 +150,37 @@ function changedPart(recorded: string, current: string): ReplayOmission | null {
   return null
 }
 
-// The prefix is four digests in our own form: the history before a message, the system prompt,
-// the tool declarations, and the carry decisions taken so far.
 const historyAfter = new WeakMap<Message, Map<string, string>>()
 
-function nextHistory(history: string, message: Message): string {
-  if (!isJudgedMessage(message)) return digest([history, message])
+function leftOut(message: Message, omitted: ReplayProjectionInput['omitted']): readonly number[] {
+  if (omitted === undefined) return []
+  return message.blocks.flatMap((block, index) => (omitted(block) ? [index] : []))
+}
+
+function nextHistory(history: string, message: Message, out: readonly number[]): string {
+  const step = out.length === 0 ? [history, message] : [history, message, out]
+  if (!isJudgedMessage(message)) return digest(step)
   let after = historyAfter.get(message)
   if (after === undefined) {
     after = new Map()
     historyAfter.set(message, after)
   }
-  const known = after.get(history)
+  const key = out.length === 0 ? history : `${history}|${out.join(',')}`
+  const known = after.get(key)
   if (known !== undefined) return known
-  const next = digest([history, message])
-  after.set(history, next)
+  const next = digest(step)
+  after.set(key, next)
   return next
 }
 
-function createPrefix(system: unknown, tools: unknown) {
+function createPrefix(input: ReplayProjectionInput) {
   let history = digest(['history'])
   let projection = digest(['projection'])
-  const fixed = `s:${digest(system)}.t:${digest(tools)}`
+  const fixed = `s:${digest(input.system)}.t:${digest(input.tools)}`
   return {
     current: () => `h:${history}.${fixed}.p:${projection}`,
     add(message: Message, carried: boolean | null) {
-      history = nextHistory(history, message)
+      history = nextHistory(history, message, leftOut(message, input.omitted))
       if (carried !== null) projection = digest([projection, message.id, carried])
     },
   }

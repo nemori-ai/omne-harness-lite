@@ -156,7 +156,7 @@ function encodeWith(
     request,
     media: options.media ?? [frameRead(), soundRead()],
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
 }
 
@@ -445,7 +445,7 @@ describe('encode: a call of the reader and its result', () => {
       request,
       media: [soundRead()],
       declaration: request.declarations[0],
-      resent: [],
+      unaccepted: [],
       omitted: new Set([frame as never]),
     })
     expect(input(outcome).at(-1)).toMatchObject({ output: { frames: [] } })

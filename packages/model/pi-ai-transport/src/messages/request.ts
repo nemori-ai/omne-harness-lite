@@ -21,12 +21,11 @@ import type {
 } from '@omne-harness/model-contract'
 import type { ProviderDiagnostic, TransportDispatch } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
-import type { PiMaterializedMedia } from '../family.ts'
+import type { CarriedState, PiMaterializedMedia } from '../family.ts'
 import { bool, finite, lexeme, list, object, text } from '../chat-completions/json.ts'
 import { planParameters } from '../chat-completions/parameters.ts'
 import {
   appliedFor,
-  carriesReplay,
   materialize,
   represented,
   profileDeclaration,
@@ -251,7 +250,7 @@ export function planMessages(
     tools: assembled.tools,
     toolChoice: assembled.toolChoice,
     replayOff: assembled.replay === 'off',
-    resent: new Set(),
+    unaccepted: new Set(),
     media,
     reader: context.reader,
     unfinished: input.unfinished === true,
@@ -288,7 +287,7 @@ export function encodeMessages(
     request: LlmModelRequest
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
-    resent: TransportDispatch['resent']
+    unaccepted: TransportDispatch['unaccepted']
     omitted?: OmittedBlocks
     continued?: ContinuedMarks
     keepAlive?: true
@@ -299,7 +298,7 @@ export function encodeMessages(
     representation: Materialized
     diagnostics: readonly ProviderDiagnostic[]
     replayPrefix: string
-    replayCarried: boolean
+    carried: readonly CarriedState[]
   }>,
   TransportFailure
 > {
@@ -314,7 +313,7 @@ export function encodeMessages(
     tools: request.tools,
     toolChoice: request.toolChoice,
     replayOff: request.replay === 'off',
-    resent: new Set(input.resent),
+    unaccepted: new Set(input.unaccepted),
     media,
     reader: context.reader,
   })
@@ -347,7 +346,7 @@ export function encodeMessages(
         reason: item.reason,
       })),
       replayPrefix: projection.ok.replayPrefix,
-      replayCarried: carriesReplay(projection.ok.treatments),
+      carried: projection.ok.carried,
     },
   }
 }

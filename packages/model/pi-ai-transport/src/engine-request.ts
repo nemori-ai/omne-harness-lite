@@ -1,5 +1,6 @@
 import type { ImageIntake } from './media.ts'
 import type { MediaView } from './media.ts'
+import type { CarriedState } from './family.ts'
 import { sealJson, type JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
@@ -28,8 +29,12 @@ import { serializeBody } from './payload.ts'
 
 export type Materialized = Extract<MeterRepresentation, { kind: 'materialized' }>
 
-export function carriesReplay(treatments: readonly ReplayTreatment[]): boolean {
-  return treatments.some(treatment => treatment.continuable && treatment.carry.length > 0)
+export function carriedStates(treatments: readonly ReplayTreatment[]): readonly CarriedState[] {
+  return treatments.flatMap(treatment =>
+    treatment.continuable && treatment.carry.length > 0
+      ? [{ message: treatment.message, at: null }]
+      : [],
+  )
 }
 
 export type EngineBinding = Readonly<{

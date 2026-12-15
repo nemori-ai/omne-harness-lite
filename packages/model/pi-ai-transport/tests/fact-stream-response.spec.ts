@@ -57,7 +57,7 @@ async function factsOf(
     },
     limits: LIMITS,
     diagnostics: [],
-    replayCarried: false,
+    carried: [],
     ...(options.retries === undefined ? {} : { connectRetries: () => options.retries ?? [] }),
   }))
     facts.push(fact)

@@ -26,6 +26,7 @@ import {
   type StoredPart,
   type Table,
 } from '@omne-harness/model-storage-sql'
+import { REQUEST } from './fixture.ts'
 import { providerName } from './provider-name.ts'
 
 const decoded = <T>(result: Outcome<T, unknown>): T => {
@@ -249,6 +250,19 @@ describe('parse of a call read', () => {
     }
     const read = ok(parse(outputOf(document)))
     expect(read.record?.document.dispatches[0]?.record.materialization).toEqual(materialization)
+  })
+
+  it('gives back what a dispatch left out and was told is not accepted, for the next process (C9)', () => {
+    const plain = documentOf()
+    const [first] = plain.dispatches
+    if (first === undefined) throw new Error('the document has a dispatch')
+    const [earlier, later] = REQUEST.messages.map(message => message.id)
+    if (earlier === undefined || later === undefined)
+      throw new Error('the request has two messages')
+    const left = { unaccepted: [earlier], notAccepted: [later], replayResend: true } as const
+    const document = { ...plain, dispatches: [{ ...first, record: { ...first.record, ...left } }] }
+    const read = ok(parse(outputOf(document)))
+    expect(read.record?.document.dispatches[0]?.record).toMatchObject(left)
   })
 
   it('gives no record and an empty answer for a call without rows', () => {

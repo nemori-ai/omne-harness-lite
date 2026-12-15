@@ -162,7 +162,7 @@ describe('the view the meter reads', () => {
       request,
       media: [],
       declaration: request.declarations[0],
-      resent: [],
+      unaccepted: [],
     })
     expect('ok' in outcome).toBe(true)
     const [view] = probe.views
@@ -194,7 +194,7 @@ describe('foreign thinking', () => {
       messages: [foreign([thinkingBlock('k1', 'pondering'), textBlock('t1', 'answer')]), follow],
     })
     const declaration = { ...request.declarations[0], foreignThinking }
-    return bind(record).encode({ request, media: [], declaration, resent: [] })
+    return bind(record).encode({ request, media: [], declaration, unaccepted: [] })
   }
   const contentOf = (outcome: ReturnType<typeof sentFirst>) => {
     if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome.failure))
@@ -225,7 +225,7 @@ describe('the tool choice and the calls', () => {
       request,
       media: [],
       declaration: request.declarations[0],
-      resent: [],
+      unaccepted: [],
     })
   }
   const choice = (parts: RequestParts) => {

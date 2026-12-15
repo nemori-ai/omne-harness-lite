@@ -57,7 +57,7 @@ function encode(record: MessagesRecord, keepAlive?: true, parts: RequestParts = 
     request,
     media: [],
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
     ...(keepAlive === undefined ? {} : { keepAlive }),
   })
 }

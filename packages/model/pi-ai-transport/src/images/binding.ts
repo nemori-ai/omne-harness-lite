@@ -220,7 +220,15 @@ function decoderOf(
     },
     refused(status) {
       return status === 400
-        ? { cause: 'input-rejected', diagnostic: 'generation-refused', upstreamStatus: '400' }
+        ? {
+            fault: {
+              cause: 'input-rejected',
+              diagnostic: 'generation-refused',
+              upstreamStatus: '400',
+            },
+            at: null,
+            reason: 'generation_refused',
+          }
         : null
     },
   }
@@ -320,7 +328,15 @@ function mediaDecoderOf(
     },
     refused(status) {
       return status === 400
-        ? { cause: 'input-rejected', diagnostic: 'generation-refused', upstreamStatus: '400' }
+        ? {
+            fault: {
+              cause: 'input-rejected',
+              diagnostic: 'generation-refused',
+              upstreamStatus: '400',
+            },
+            at: null,
+            reason: 'generation_refused',
+          }
         : null
     },
   }
@@ -351,7 +367,7 @@ export function generationCodec(
       }
       const read = readJsonText(text, sized)
       if (read.kind !== 'ok') return { failure: NOT_DECLARED }
-      return { ok: { body: read.value, diagnostics: [], replayPrefix: '', replayCarried: false } }
+      return { ok: { body: read.value, diagnostics: [], replayPrefix: '', carried: [] } }
     },
     ...(whole ? { framing: 'whole' as const } : {}),
     createDecoder: accounting => {

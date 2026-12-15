@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeDispatchId, type ModelFault, type RetryDecision } from '@omne-harness/model-contract'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
+import type { MessageId } from '@omne-harness/message'
 import { digest } from '../src/testing/value.ts'
 import { proof, unbox } from './memory-fixture.ts'
 import { running } from './memory-dispatch.spec.ts'
@@ -17,14 +18,20 @@ const offline: ModelFault = {
   upstreamStatus: '503',
 }
 const next = unbox(decodeDispatchId('mdisp_two'))
+const REFUSED = 'msg_rrrrrrrrrrrrrrrrrrrrrr' as MessageId
 
-async function positioned(fault: ModelFault) {
+async function positioned(fault: ModelFault, told: readonly MessageId[] = [REFUSED]) {
   const f = await running()
   unbox(
     await f.commands.openReceiveWindow({ ...(await f.write()), dispatch: f.dispatch, window: 'w' }),
   )
-  const facts = [{ kind: 'ended', termination: { kind: 'failed', fault } }] satisfies [
-    TransportFact,
+  const named: readonly TransportFact[] =
+    fault.cause === 'replay-rejected' && told.length > 0
+      ? [{ kind: 'replay-not-accepted', messages: told }]
+      : []
+  const facts: readonly TransportFact[] = [
+    ...named,
+    { kind: 'ended', termination: { kind: 'failed', fault } },
   ]
   f.completeWindows.add(`${f.admit.call}/w/${digest(facts)}`)
   unbox(
@@ -48,7 +55,7 @@ async function positioned(fault: ModelFault) {
       policyDecision,
     })
   const resend: RetryDecision = {
-    kind: 'resend-without-replay',
+    kind: 'resend-unaccepted',
     supplier: f.admit.request.suppliers[0],
   }
   return { ...f, decide, prepare, resend }
@@ -59,7 +66,8 @@ describe('the record of a dispatch, about content and reasoning state', () => {
     const f = await running()
     const [record] = unbox(await f.commands.dispatches(f.admit))
     expect(record?.firstContent).toBe('none-proven')
-    expect(Object.hasOwn(record ?? {}, 'withoutReplay')).toBe(false)
+    expect(Object.hasOwn(record ?? {}, 'unaccepted')).toBe(false)
+    expect(Object.hasOwn(record ?? {}, 'replayResend')).toBe(false)
     expect(unbox(await f.commands.loadRecovery(f.admit)).state).toMatchObject({
       phase: 'running',
       firstContent: 'none-proven',
@@ -67,7 +75,7 @@ describe('the record of a dispatch, about content and reasoning state', () => {
   })
 })
 
-describe('a decision to send again without reasoning state, in the store', () => {
+describe('a decision to send again after a refusal of reasoning state, in the store', () => {
   it('is kept after a refusal of the reasoning state, and the next dispatch is the resend', async () => {
     const f = await positioned(refused)
     unbox(await f.decide(f.resend))
@@ -75,7 +83,12 @@ describe('a decision to send again without reasoning state, in the store', () =>
     expect(kept.retry).toEqual(f.resend)
     unbox(await f.prepare(kept.retrySource ?? null))
     const records = unbox(await f.commands.dispatches(f.admit))
-    expect(records.map(record => record.withoutReplay)).toEqual([undefined, 'resend'])
+    expect(
+      records.map(record => [record.notAccepted, record.replayResend, record.unaccepted]),
+    ).toEqual([
+      [[REFUSED], undefined, undefined],
+      [undefined, true, [REFUSED]],
+    ])
   })
 
   it.each([
@@ -89,10 +102,59 @@ describe('a decision to send again without reasoning state, in the store', () =>
     })
   })
 
+  it('is refused after a refusal that named no reasoning state the call does not already leave out', async () => {
+    const f = await positioned(refused, [])
+    expect(await f.decide(f.resend)).toEqual({
+      failure: { kind: 'invalid', field: 'decision', reason: 'replay-resend' },
+    })
+  })
+
   it('a next dispatch without a decision is refused', async () => {
     const f = await positioned(refused)
     expect(await f.prepare(null)).toEqual({
       failure: { kind: 'invalid', field: 'policyDecision', reason: 'not-decided' },
     })
+  })
+})
+
+describe('the messages a dispatch is told its receiver does not accept', () => {
+  const OTHER = 'msg_oooooooooooooooooooooo' as MessageId
+  const THIRD = 'msg_tttttttttttttttttttttt' as MessageId
+  async function told(...batches: readonly (readonly unknown[])[]) {
+    const f = await running()
+    const outcomes: unknown[] = []
+    for (const [at, messages] of batches.entries()) {
+      const window = `w${String(at)}`
+      unbox(
+        await f.commands.openReceiveWindow({ ...(await f.write()), dispatch: f.dispatch, window }),
+      )
+      outcomes.push(
+        await f.commands.preserve({
+          ...(await f.write()),
+          dispatch: f.dispatch,
+          window,
+          facts: [{ kind: 'replay-not-accepted', messages }] as never,
+        }),
+      )
+    }
+    const [record] = unbox(await f.commands.dispatches(f.admit))
+    return { outcomes, notAccepted: record?.notAccepted }
+  }
+
+  it('are kept once each, in the order they were first told', async () => {
+    const { notAccepted } = await told([REFUSED, OTHER], [OTHER, THIRD])
+    expect(notAccepted).toEqual([REFUSED, OTHER, THIRD])
+  })
+
+  it.each([
+    ['none', []],
+    ['one that is no message id', [REFUSED, 'not-a-message-id']],
+    ['one that is no text', [REFUSED, 7]],
+  ])('are refused when they name %s, and nothing is kept', async (_name, messages) => {
+    const { outcomes, notAccepted } = await told(messages)
+    expect(outcomes).toEqual([
+      { failure: { kind: 'invalid', field: 'replay-not-accepted', reason: 'messages' } },
+    ])
+    expect(notAccepted).toBeUndefined()
   })
 })

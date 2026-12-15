@@ -26,13 +26,13 @@ import {
 } from '@omne-harness/model-contract'
 import type { ProviderDiagnostic, TransportDispatch } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
-import type { PiMaterializedMedia } from '../family.ts'
+import type { CarriedState, PiMaterializedMedia } from '../family.ts'
 import { gatewayMembers } from './gateway.ts'
 import { bool, list, object, text } from './json.ts'
 import { planParameters } from './parameters.ts'
 import {
   appliedFor,
-  carriesReplay,
+  carriedStates,
   materialize,
   represented,
   profileDeclaration,
@@ -201,7 +201,7 @@ export function planRequest(
     toolChoice: assembled.toolChoice,
     declaration,
     replayOff: assembled.replay === 'off',
-    resent: new Set(),
+    unaccepted: new Set(),
     media,
   })
   if (!('ok' in projection)) return projection
@@ -230,7 +230,7 @@ export function encodeRequest(
     request: LlmModelRequest
     media: readonly PiMaterializedMedia[]
     declaration: ReplayDeclaration
-    resent: TransportDispatch['resent']
+    unaccepted: TransportDispatch['unaccepted']
     omitted?: OmittedBlocks
   }>,
 ): Outcome<
@@ -239,7 +239,7 @@ export function encodeRequest(
     representation: Materialized
     diagnostics: readonly ProviderDiagnostic[]
     replayPrefix: string
-    replayCarried: boolean
+    carried: readonly CarriedState[]
   }>,
   TransportFailure
 > {
@@ -253,7 +253,7 @@ export function encodeRequest(
     toolChoice: request.toolChoice,
     declaration: input.declaration,
     replayOff: request.replay === 'off',
-    resent: new Set(input.resent),
+    unaccepted: new Set(input.unaccepted),
     media,
   })
   if (!('ok' in projection)) return projection
@@ -278,7 +278,7 @@ export function encodeRequest(
       ...encoded.ok,
       diagnostics: diagnosticsOf(projection.ok),
       replayPrefix: projection.ok.replayPrefix,
-      replayCarried: carriesReplay(projection.ok.treatments),
+      carried: carriedStates(projection.ok.treatments),
     },
   }
 }

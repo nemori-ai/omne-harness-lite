@@ -133,7 +133,7 @@ const MATRIX: Readonly<Partial<Record<RecordFact, string>>> = {
   'ends-with-assistant':
     'a request ending with an assistant message, one request: 400 "does not support assistant message prefill"',
   'replay-binding':
-    'a reasoning block carried after an earlier message was edited, one request: kept means no binding, dropped and reported means bound to the prefix',
+    'a reasoning block carried after an earlier message was edited, one request: kept means no binding, dropped and reported means bound to the prefix. On 2026-12-14 through OpenRouter (tests/fixtures/observations/replay-refusal.json): a changed first message got the block dropped and reported at the top of the answer as thinking_dropped at messages.1.content.0, and an altered signature got 400 with the first sentence alone, "messages.1.content.0: Invalid `signature` in `thinking` block", naming the block it refused',
 }
 
 // Every fact cites the real stream of this record on the Messages interface; the facts that

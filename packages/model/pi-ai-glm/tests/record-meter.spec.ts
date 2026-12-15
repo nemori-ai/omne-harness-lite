@@ -93,7 +93,7 @@ it.each(cases)(
         request,
         media: [],
         declaration: request.declarations[0],
-        resent: [],
+        unaccepted: [],
       })
       if ('failure' in sent) throw Error(JSON.stringify(sent.failure))
       if (sample === 'release-tools') {

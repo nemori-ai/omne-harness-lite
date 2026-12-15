@@ -362,60 +362,153 @@ describe('decode: refusals', () => {
     type: 'error',
     error: { type: 'invalid_request_error', message: SIGNATURE_WORDS },
   })
+  // The shape OpenRouter gave on 2026-12-14 (pi-ai-anthropic tests/fixtures/observations/replay-refusal.json).
+  const WRAPPED_REFUSAL = JSON.stringify({
+    type: 'error',
+    error: {
+      type: 'invalid_request_error',
+      message: SIGNATURE_WORDS,
+      error_type: 'invalid_request',
+    },
+    metadata: {
+      raw: JSON.stringify({ type: 'error', error: { message: SIGNATURE_WORDS } }),
+      provider_name: 'Google',
+    },
+  })
+  const BOUND_REFUSAL = JSON.stringify({
+    type: 'error',
+    error: {
+      type: 'invalid_request_error',
+      message: `${SIGNATURE_WORDS}. The block is bound to a different conversation. Remove the block.`,
+    },
+  })
+  const fault = {
+    cause: 'replay-rejected',
+    replayCarried: true,
+    diagnostic: 'replay-signature',
+    upstreamStatus: '400',
+  } as const
 
-  it('classifies a refused signature as replay-rejected', () => {
-    expect(decoderOf().refused?.(400, SIGNATURE_REFUSAL)).toEqual({
-      cause: 'replay-rejected',
-      replayCarried: true,
-      diagnostic: 'replay-signature',
-      upstreamStatus: '400',
+  it('reads a place past the tenth message and block, and no place when the refusal names none', () => {
+    const refusalOf = (message: string) =>
+      decoderOf().refused?.(
+        400,
+        JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message } }),
+      )
+    expect(
+      refusalOf('messages.12.content.10: Invalid `signature` in `thinking` block'),
+    ).toMatchObject({ at: 'messages.12.content.10' })
+    expect(refusalOf('Invalid `signature` in `thinking` block')).toEqual({
+      fault,
+      at: null,
+      reason: 'signature_invalid',
     })
   })
 
-  // T2: only a request that carried reasoning state back can be refused for it.
-  it.each([
-    [
-      true,
+  it('reads the place of the refused block and why, through a gateway too', () => {
+    const at = 'messages.1.content.0'
+    expect(decoderOf().refused?.(400, SIGNATURE_REFUSAL)).toEqual({
+      fault,
+      at,
+      reason: 'signature_invalid',
+    })
+    expect(decoderOf().refused?.(400, WRAPPED_REFUSAL)).toEqual({
+      fault,
+      at,
+      reason: 'signature_invalid',
+    })
+    expect(decoderOf().refused?.(400, BOUND_REFUSAL)).toEqual({
+      fault,
+      at,
+      reason: 'prefix_binding_mismatch',
+    })
+  })
+
+  const A = 'msg_aaaaaaaaaaaaaaaaaaaaaa'
+  const B = 'msg_bbbbbbbbbbbbbbbbbbbbbb'
+  const refusedBy = async (
+    body: string,
+    carried: readonly { message: string; at: string | null }[],
+  ) => {
+    const exchange: HttpExchange = {
+      result: Promise.resolve({
+        kind: 'http-error',
+        status: 400,
+        headers: new Headers() as never,
+        errorBody: { kind: 'complete', bytes: new TextEncoder().encode(body) },
+      }),
+      stop: () => {},
+      stopped: Promise.resolve(),
+      requestMaySent: () => true,
+    }
+    const facts: SentFact[] = []
+    for await (const fact of factsOfSend({
+      exchange,
+      decoder: decoderOf(),
+      route: { accounting: OPENROUTER_ACCOUNTING } as never,
+      limits: {} as never,
+      diagnostics: [],
+      carried: carried as never,
+    }))
+      facts.push(fact)
+    return facts
+  }
+  const ended = (cause: object) => ({
+    kind: 'ended',
+    termination: { kind: 'failed', fault: { ...cause, upstreamStatus: '400' } },
+  })
+
+  it('names, as not accepted, the message whose block sits at the place the upstream named (C3)', async () => {
+    const facts = await refusedBy(SIGNATURE_REFUSAL, [
+      { message: A, at: 'messages.1.content.0' },
+      { message: B, at: 'messages.3.content.0' },
+    ])
+    expect(facts).toEqual([
+      { kind: 'response', request: null },
       {
+        kind: 'diagnostic',
+        value: {
+          kind: 'replay-refused',
+          path: 'messages.1.content.0',
+          reason: 'signature_invalid',
+        },
+      },
+      { kind: 'replay-not-accepted', messages: [A] },
+      ended({
         cause: 'replay-rejected',
         replayCarried: true,
         diagnostic: `replay-signature: ${SIGNATURE_WORDS}`,
-      },
-    ],
-    [false, { cause: 'input-rejected', diagnostic: `replay-not-carried: ${SIGNATURE_WORDS}` }],
-  ] as const)(
-    'ends the dispatch on that refusal by whether it carried state (%s)',
-    async (carried, fault) => {
-      const exchange: HttpExchange = {
-        result: Promise.resolve({
-          kind: 'http-error',
-          status: 400,
-          headers: new Headers() as never,
-          errorBody: { kind: 'complete', bytes: new TextEncoder().encode(SIGNATURE_REFUSAL) },
-        }),
-        stop: () => {},
-        stopped: Promise.resolve(),
-        requestMaySent: () => true,
-      }
-      const facts: SentFact[] = []
-      for await (const fact of factsOfSend({
-        exchange,
-        decoder: decoderOf(),
-        route: { accounting: OPENROUTER_ACCOUNTING } as never,
-        limits: {} as never,
-        diagnostics: [],
-        replayCarried: carried,
-      }))
-        facts.push(fact)
-      expect(facts).toEqual([
-        { kind: 'response', request: null },
-        {
-          kind: 'ended',
-          termination: { kind: 'failed', fault: { ...fault, upstreamStatus: '400' } },
-        },
-      ])
-    },
-  )
+      }),
+    ])
+  })
+
+  it('names every carried message when the place it names is none of them', async () => {
+    const facts = await refusedBy(SIGNATURE_REFUSAL, [
+      { message: A, at: 'messages.3.content.0' },
+      { message: B, at: 'messages.5.content.0' },
+    ])
+    expect(facts).toContainEqual({ kind: 'replay-not-accepted', messages: [A, B] })
+  })
+
+  it('names every carried message when the refusal names no place', async () => {
+    const unplaced = JSON.stringify({
+      type: 'error',
+      error: { type: 'invalid_request_error', message: 'Invalid `signature` in `thinking` block' },
+    })
+    const facts = await refusedBy(unplaced, [
+      { message: A, at: 'messages.1.content.0' },
+      { message: B, at: 'messages.3.content.0' },
+    ])
+    expect(facts).toContainEqual({ kind: 'replay-not-accepted', messages: [A, B] })
+  })
+
+  it('takes a refusal of state the request did not carry as an invalid request, and names nothing (T2, fourth row)', async () => {
+    const facts = await refusedBy(SIGNATURE_REFUSAL, [])
+    expect(facts).toEqual([
+      { kind: 'response', request: null },
+      ended({ cause: 'input-rejected', diagnostic: `replay-not-carried: ${SIGNATURE_WORDS}` }),
+    ])
+  })
 
   it('leaves another refusal of a request that carried nothing to the status', async () => {
     const exchange: HttpExchange = {
@@ -439,7 +532,7 @@ describe('decode: refusals', () => {
       route: { accounting: OPENROUTER_ACCOUNTING } as never,
       limits: {} as never,
       diagnostics: [],
-      replayCarried: false,
+      carried: [],
     }))
       facts.push(fact)
     expect(facts).toEqual([

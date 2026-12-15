@@ -29,7 +29,7 @@ function recorded(subject: Subject, log: Log): Subject {
   const transport: ModelTransport = {
     prepare: (request, supplier) => {
       log.prepared.push({ request, supplier })
-      return given.transport.prepare(request, supplier, { resent: [] })
+      return given.transport.prepare(request, supplier, { unaccepted: [] })
     },
   }
   const through = patched(subject, {

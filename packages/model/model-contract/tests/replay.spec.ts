@@ -91,7 +91,7 @@ function project(messages: readonly Message[], overrides: Partial<ReplayProjecti
     declaration: declaration('A'),
     formats: new Set(['f1']),
     off: false,
-    resent: new Set(),
+    unaccepted: new Set(),
     system: [],
     tools: [],
     binding: 'none',
@@ -143,7 +143,7 @@ describe('projectReplay: when a message can continue', () => {
 
   it('does not continue a message that a rejected dispatch continued', () => {
     const result = project([withState('a', 'A'), withState('b', 'A')], {
-      resent: new Set([withState('a', 'A').id]),
+      unaccepted: new Set([withState('a', 'A').id]),
     })
     expect(result.treatments.map(item => item.continuable)).toEqual([false, true])
     expect(result.diagnostics.map(item => item.message)).toEqual([messageId('a')])
@@ -309,7 +309,7 @@ describe('continuedMessages', () => {
     const first = project(history)
     const continued = continuedMessages(first)
     expect([...continued]).toEqual([messageId('a'), messageId('c')])
-    const again = project(history, { resent: continued })
+    const again = project(history, { unaccepted: continued })
     expect(again.treatments.map(item => item.continuable)).toEqual([false, false, false])
     expect(again.diagnostics.map(item => item.message)).toEqual([messageId('a'), messageId('b')])
   })

@@ -108,9 +108,9 @@ async function unknownCancelReplyIsSentAgainUnderTheSameOperation(): Promise<voi
     })
     const unknown = failureOf(await world.calls.cancel(cancelOf(name, `cancel-${name}`)))
     expect(unknown.kind === 'commit-unknown', `the cancel of ${name} did not end unknown`)
-    const resent = must(await world.calls.cancel(cancelOf(name, `cancel-${name}`)))
-    expect(resent.kind === 'requested', `the resent cancel of ${name} left no control`)
-    expect(resent.operation === operation(`cancel-${name}`), `${name} got another control`)
+    const unaccepted = must(await world.calls.cancel(cancelOf(name, `cancel-${name}`)))
+    expect(unaccepted.kind === 'requested', `the unaccepted cancel of ${name} left no control`)
+    expect(unaccepted.operation === operation(`cancel-${name}`), `${name} got another control`)
     const another = must(await world.calls.cancel(cancelOf(name, `cancel-${name}-again`)))
     expect(
       another.kind === 'requested' && another.operation === operation(`cancel-${name}`),

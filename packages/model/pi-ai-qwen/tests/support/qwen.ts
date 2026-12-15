@@ -206,9 +206,9 @@ export function fixedRequest(parts: RequestParts = {}, record = RECORD): LlmMode
 export function encodeInput(
   request: LlmModelRequest,
   media: readonly PiMaterializedMedia[] = [],
-  resent: TransportDispatch['resent'] = [],
+  unaccepted: TransportDispatch['unaccepted'] = [],
 ): Parameters<PiChatBinding['encode']>[0] {
-  return { request, media, declaration: request.declarations[0], resent }
+  return { request, media, declaration: request.declarations[0], unaccepted }
 }
 
 export function assembledOf(request: LlmModelRequest): AssembledModelInput {

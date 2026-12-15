@@ -100,7 +100,7 @@ function encode(
     request,
     media: [],
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
 }
 

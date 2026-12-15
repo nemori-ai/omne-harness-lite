@@ -130,7 +130,7 @@ function wireOf(engine: Engine, request: LlmModelRequest): WireBlocks {
     request,
     media: [],
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in encoded)) throw new Error(`${engine.model}: ${JSON.stringify(encoded.failure)}`)
   const wire = wireBlocks(encoded.ok.body)

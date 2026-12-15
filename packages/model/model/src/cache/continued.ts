@@ -1,4 +1,5 @@
 import type { Access } from '@omne-harness/legal-identity'
+import type { MessageId } from '@omne-harness/message'
 import type {
   ChainBasis,
   ContinuedCall,
@@ -46,15 +47,28 @@ export async function chainBasisOf<P>(
     if (continued === null) return UNREADABLE
     const touched = records.ok.findLast(each => each.keepAlive === true && each.account !== null)
       ?.instants?.sent
+    const unaccepted = [...new Set([...(record.unaccepted ?? []), ...(record.notAccepted ?? [])])]
     return {
       kind: 'known',
       supplier: receipt.supplier,
       prefix: receipt.wire.prefix,
       continued: typeof touched === 'string' ? { ...continued, at: touched } : continued,
+      ...(unaccepted.length === 0 ? {} : { unaccepted }),
     }
   } catch {
     return UNREADABLE
   }
+}
+
+export function basisFor(
+  basis: ChainBasis,
+  messages: readonly Readonly<{ id: MessageId }>[],
+): ChainBasis {
+  if (basis.kind !== 'known' || basis.unaccepted === undefined) return basis
+  const present = new Set(messages.map(message => message.id))
+  const { unaccepted, ...rest } = basis
+  const kept = unaccepted.filter(message => present.has(message))
+  return kept.length === 0 ? rest : { ...rest, unaccepted: kept }
 }
 
 /** What a dispatch to this supplier continues; a call that went to another receiver is another chain. */
@@ -64,8 +78,14 @@ export function chainedOf(request: FixedModelRequest, supplier: Supplier): Chain
   const basis = chain.basis ?? UNREADABLE
   if (basis.kind === 'unreadable') return { prefix: { kind: 'unreadable' } }
   if (!sameAdoption(basis.supplier, supplier.adoption)) return { prefix: { kind: 'none' } }
+  const { unaccepted } = basis.continued
   return {
-    prefix: { kind: 'known', prefix: basis.prefix, sentAt: basis.continued.at },
+    prefix: {
+      kind: 'known',
+      prefix: basis.prefix,
+      sentAt: basis.continued.at,
+      ...(unaccepted === undefined ? {} : { unaccepted }),
+    },
     call: basis.continued,
   }
 }
@@ -86,7 +106,12 @@ export function ownPrefixOf(
   )
   const wire = last?.materialization?.receipt.wire
   if (last === undefined || wire === undefined) return { kind: 'unreadable' }
-  return { kind: 'known', prefix: wire.prefix, sentAt: last.instants?.sent ?? null }
+  return {
+    kind: 'known',
+    prefix: wire.prefix,
+    sentAt: last.instants?.sent ?? null,
+    ...(last.unaccepted === undefined ? {} : { unaccepted: last.unaccepted }),
+  }
 }
 
 /** Prepares the request with what it continues, and keeps the call it continues for the record. A keep-alive continues its own call. */

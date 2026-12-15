@@ -94,6 +94,7 @@ export function applyFact(table: FillTable, fact: TransportFact): boolean {
     }
     case 'account':
     case 'diagnostic':
+    case 'replay-not-accepted':
     case 'response':
     case 'connect-retry':
     case 'submitted':

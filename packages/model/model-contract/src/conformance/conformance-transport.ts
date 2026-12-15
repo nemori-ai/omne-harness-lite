@@ -35,7 +35,7 @@ async function viaPrepared<P, T>(
   const given = transportOf(scene)
   const { request, supplier } = inputOf(scene)
   const prepared = succeeded(
-    await given.transport.prepare(request, supplier, { resent: [] }),
+    await given.transport.prepare(request, supplier, { unaccepted: [] }),
     'prepare',
   )
   try {

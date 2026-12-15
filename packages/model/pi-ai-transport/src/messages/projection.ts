@@ -16,6 +16,7 @@ import {
   type ReplayTreatment,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
+import type { CarriedState } from '../family.ts'
 import { list, object, sorted, text } from '../chat-completions/json.ts'
 import { normalizeToolCallId } from '../chat-completions/projection.ts'
 import { toolNamesOf, type ToolNames } from '../chat-completions/tool-names.ts'
@@ -45,6 +46,7 @@ export type MessagesProjection = Readonly<{
   treatments: readonly ReplayTreatment[]
   diagnostics: readonly ReplayDiagnostic[]
   replayPrefix: string
+  carried: readonly CarriedState[]
 }>
 
 export type MessagesProjectionInput = Readonly<{
@@ -56,7 +58,7 @@ export type MessagesProjectionInput = Readonly<{
   tools: readonly ToolDeclaration[]
   toolChoice: LlmModelRequest['toolChoice']
   replayOff: boolean
-  resent: ReadonlySet<ChatMessageId>
+  unaccepted: ReadonlySet<ChatMessageId>
   media: MediaView
   reader?: MediaReaderBinding | null
   unfinished?: boolean
@@ -67,6 +69,7 @@ type Built = {
   view: ProjectedTurn[]
   pending: Map<string, string>
   results: number | null
+  carried: CarriedState[]
 }
 
 function unsupported(field: string, adapter: Adoption): Outcome<never, TransportFailure> {
@@ -136,7 +139,8 @@ export function projectMessages(
     declaration: input.declaration,
     formats: new Set(input.record.replay.formats.accepts),
     off: input.replayOff,
-    resent: input.resent,
+    unaccepted: input.unaccepted,
+    omitted: input.media.leaves,
     system: input.system,
     tools: input.tools,
     binding: input.record.replay.binding,
@@ -148,7 +152,7 @@ export function projectMessages(
     if (!('ok' in json)) return json
     if (json.ok !== null) system.push(json.ok)
   }
-  const built: Built = { turns: [], view: [], pending: new Map(), results: null }
+  const built: Built = { turns: [], view: [], pending: new Map(), results: null, carried: [] }
   for (const [index, message] of input.messages.entries()) {
     const added = addMessage(built, message, `/messages/${index}`, {
       input,
@@ -180,6 +184,7 @@ export function projectMessages(
       treatments: replay.treatments,
       diagnostics: replay.diagnostics,
       replayPrefix: replay.prefix,
+      carried: built.carried,
     },
   }
 }
@@ -322,6 +327,12 @@ function addAssistant(
   const thinking = replayedThinking(parts.payloads, parts.thoughts, treatment, path, input)
   if (!('ok' in thinking)) return thinking
   if (thinking.ok.length === 0 && parts.content.length === 0) return { ok: undefined }
+  if (parts.payloads.length > 0)
+    for (const index of thinking.ok.keys())
+      built.carried.push({
+        message: message.id,
+        at: `messages.${built.turns.length}.content.${index}`,
+      })
   built.turns.push({
     role: 'assistant',
     content: [...thinking.ok.map(thinkingJson), ...parts.content],

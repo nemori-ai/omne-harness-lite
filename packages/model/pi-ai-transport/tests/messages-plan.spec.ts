@@ -47,7 +47,7 @@ function encodeBody(record: MessagesRecord, parts: RequestParts): Record<string,
     request,
     media: [],
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome.failure))
   return JSON.parse(writeJsonText(outcome.ok.body)) as Record<string, unknown>
@@ -238,7 +238,12 @@ describe('encode: edges of the conversation', () => {
     const record = messagesRecord()
     const request = fixedRequest(record, { messages: [message('u1', 'user', blocks)] })
     expect(
-      bind(record).encode({ request, media: [], declaration: request.declarations[0], resent: [] }),
+      bind(record).encode({
+        request,
+        media: [],
+        declaration: request.declarations[0],
+        unaccepted: [],
+      }),
     ).toEqual({ failure: { kind: 'unsupported', field, adapter: adapterOf(record) } })
   })
 })
@@ -342,7 +347,7 @@ describe('encode: the body around the conversation', () => {
       messages: [message('u1', 'user', [textBlock('b1', 'hidden', false)])],
     })
     const binding = bind(record)
-    const input = { request, declaration: request.declarations[0], resent: [] }
+    const input = { request, declaration: request.declarations[0], unaccepted: [] }
     const unmarked = binding.encode({ ...input, media: [] })
     if (!('ok' in unmarked)) throw new Error(JSON.stringify(unmarked.failure))
     expect(writeJsonText(unmarked.ok.body)).not.toContain('cache_control')

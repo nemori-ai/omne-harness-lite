@@ -7,6 +7,7 @@ it('the commands subpath exports the shared core and its method set, and the roo
   expect(Object.keys(commands).sort()).toEqual(
     [
       'MODEL_WRITE_METHODS',
+      'basisFor',
       'chainBasisOf',
       'chainedOf',
       'createModelCommandsCore',

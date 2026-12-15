@@ -248,7 +248,7 @@ it.each(KIMI_RECORDS)(
         request,
         declaration: request.declarations[0],
         media: [],
-        resent: [],
+        unaccepted: [],
       })
       if (!('ok' in encoded)) throw Error(JSON.stringify(encoded.failure))
       expect(JSON.parse(writeJsonText(encoded.ok.body)).messages[1].content).toBe(
@@ -264,7 +264,7 @@ it.each(KIMI_RECORDS)(
         request,
         declaration: request.declarations[0],
         media: [],
-        resent: [],
+        unaccepted: [],
       })
       if (!('ok' in first)) throw Error(JSON.stringify(first.failure))
       const facts = JSON.parse(
@@ -329,7 +329,7 @@ it.each(KIMI_RECORDS)(
         request: next,
         declaration: next.declarations[0],
         media: [],
-        resent: [],
+        unaccepted: [],
       })
       if (!('ok' in encoded)) throw Error(JSON.stringify(encoded.failure))
       const body = JSON.parse(writeJsonText(encoded.ok.body))
@@ -354,7 +354,7 @@ it.each(KIMI_RECORDS)(
         request: changed,
         declaration: changed.declarations[0],
         media: [],
-        resent: [],
+        unaccepted: [],
       })
       if (!('ok' in after)) throw Error(JSON.stringify(after.failure))
       expect(
@@ -374,7 +374,7 @@ it.each(KIMI_RECORDS)(
         request: foreign,
         declaration: foreign.declarations[0],
         media: [],
-        resent: [],
+        unaccepted: [],
       })
       if (!('ok' in omitted)) throw Error(JSON.stringify(omitted.failure))
       expect(

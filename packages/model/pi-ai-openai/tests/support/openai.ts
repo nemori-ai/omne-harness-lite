@@ -225,9 +225,9 @@ export function fixedRequest(record: OpenAiRecord, parts: RequestParts = {}): Ll
 
 export function encodeInput(
   request: LlmModelRequest,
-  resent: TransportDispatch['resent'] = [],
+  unaccepted: TransportDispatch['unaccepted'] = [],
 ): Parameters<PiChatBinding['encode']>[0] {
-  return { request, media: [], declaration: request.declarations[0], resent }
+  return { request, media: [], declaration: request.declarations[0], unaccepted }
 }
 
 export function assembledOf(request: LlmModelRequest): AssembledModelInput {

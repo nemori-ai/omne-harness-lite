@@ -437,7 +437,7 @@ export type ReplayTreatment = Readonly<{
 export type ReplayOmission =
   | 'scope'
   | 'format'
-  | 'resent'
+  | 'unaccepted'
   | 'no-prefix'
   | 'prefix-history'
   | 'prefix-system'
@@ -457,7 +457,8 @@ export type ReplayProjectionInput = Readonly<{
   declaration: ReplayDeclaration
   formats: ReadonlySet<string>
   off: boolean
-  resent: ReadonlySet<MessageId>
+  unaccepted: ReadonlySet<MessageId>
+  omitted?: (block: unknown) => boolean
   system: unknown
   tools: unknown
   binding: ReplayBinding

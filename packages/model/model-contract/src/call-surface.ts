@@ -31,6 +31,7 @@ import type { JobHandle, MaterializationReceipt } from './provider-protocol.ts'
 import type { DurableEvidence } from './result.ts'
 import type { CallAccount } from '@omne-harness/call-account'
 import type { MessagesWitness } from './messages-witness.ts'
+import type { MessageId } from '@omne-harness/message'
 import type { CacheAccount, ContinuedCall } from './cache-account.ts'
 
 export type GrowingContentKind = 'text' | 'thinking' | 'tool-arguments' | 'voice'
@@ -104,8 +105,9 @@ export type DispatchRecord = Readonly<{
   materialization: Readonly<{ receipt: MaterializationReceipt; source: DurableEvidence }> | null
   /** The messages its request carried: enough to tell whether a later request begins with them. */
   messages?: MessagesWitness
-  /** It carries no reasoning state: it is the resend after a refusal of it, or a later dispatch. */
-  withoutReplay?: 'resend' | 'later'
+  unaccepted?: readonly MessageId[]
+  notAccepted?: readonly MessageId[]
+  replayResend?: true
   /** Absent on records written before dispatches kept their moments. */
   instants?: DispatchInstants
   /** The upstream's identity of this request, taken from a response header; used only to look up its cost. */

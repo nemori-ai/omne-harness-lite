@@ -38,7 +38,6 @@ import type {
 } from '@omne-harness/model-contract/provider'
 import { canonical, decimal, digest, invalid } from './value.ts'
 import type { CallDocument, DispatchDocument, EvidenceContext, TenantDocuments } from './types.ts'
-import { sentWithoutReplay } from './attempts.ts'
 
 export const MAX_TERMINATION_BYTES = 4096
 export const MAX_SETTLEMENT_BYTES = 8192
@@ -281,12 +280,13 @@ export function positionedRetryRequest(
   if (failure) return { failure }
   return { ok: { request: call.request, dispatch } }
 }
-// A resend answers a refusal of carried state, once per call, to the supplier that refused it.
-function resendFailure(call: CallDocument, positioned: DispatchDocument, supplier: Supplier) {
+function resendFailure(positioned: DispatchDocument, supplier: Supplier) {
   const terminal = positioned.logicalTerminal
+  const left = new Set(positioned.record.unaccepted ?? [])
+  const grows = (positioned.record.notAccepted ?? []).some(message => !left.has(message))
   return terminal?.kind !== 'failed' ||
     terminal.fault.cause !== 'replay-rejected' ||
-    sentWithoutReplay(call) ||
+    !grows ||
     digest(supplier) !== digest(positioned.record.supplier)
     ? invalid('decision', 'replay-resend')
     : null
@@ -297,11 +297,10 @@ export function retryChoiceFailure(
   positioned: DispatchDocument,
   decision: RetryDecision,
 ): ModelFailure | null {
-  if (decision.kind === 'resend-without-replay')
-    return resendFailure(call, positioned, decision.supplier)
+  if (decision.kind === 'resend-unaccepted') return resendFailure(positioned, decision.supplier)
   if (decision.kind === 'retry') {
     // The resend does not take a place of the ordinary retries.
-    const dispatchCount = call.dispatches.filter(d => d.record.withoutReplay !== 'resend').length
+    const dispatchCount = call.dispatches.filter(d => d.record.replayResend !== true).length
     if (
       !parseInstant(decision.notBefore).ok ||
       digest(decision.basis) !== digest(request.retryPolicy)
@@ -610,12 +609,13 @@ const DIAGNOSTIC_FIELDS: Readonly<Record<ProviderDiagnostic['kind'], readonly st
   'reasoning-state-dropped': ['kind', 'reason', 'length'],
   'usage-inconsistent': ['kind', 'field'],
   'upstream-transformed': ['kind', 'type', 'path', 'reason'],
+  'replay-refused': ['kind', 'path', 'reason'],
   'event-skipped': ['kind', 'type'],
 }
 const REPLAY_OMISSIONS: ReadonlySet<string> = new Set([
   'scope',
   'format',
-  'resent',
+  'unaccepted',
   'no-prefix',
   'prefix-history',
   'prefix-system',
@@ -659,6 +659,11 @@ export function wellFormed(diagnostic: ProviderDiagnostic): boolean {
     case 'upstream-transformed':
       return [diagnostic.type, diagnostic.path, diagnostic.reason].every(word =>
         UPSTREAM_WORD.test(word),
+      )
+    case 'replay-refused':
+      return (
+        (diagnostic.path === null || UPSTREAM_WORD.test(diagnostic.path)) &&
+        UPSTREAM_WORD.test(diagnostic.reason)
       )
     case 'event-skipped':
       return UPSTREAM_WORD.test(diagnostic.type)

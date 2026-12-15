@@ -107,7 +107,7 @@ async function run(
   })
   try {
     const request = options.request ?? requestOf()
-    const prepared = await built.transport.prepare(request, SUPPLIER, { resent: [] })
+    const prepared = await built.transport.prepare(request, SUPPLIER, { unaccepted: [] })
     if (!('ok' in prepared)) return { prepared, facts: [], bodies: bodies(), sends: sends() }
     const materialized = await prepared.ok.materialize(new AbortController().signal)
     if (!('ok' in materialized))
