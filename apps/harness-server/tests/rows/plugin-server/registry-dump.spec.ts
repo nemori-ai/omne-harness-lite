@@ -26,11 +26,13 @@ const itemsOf = (registry: Registry, point: string) => {
     : []
 }
 
-describe.runIf(OUT !== undefined)('the registry of the release tree, written as data', () => {
+describe('the registry of the release tree, written as data', () => {
   it(
     'writes every declared point with its rules, and what is put on the points an author reads',
     { tags: ['slow'], timeout: 300_000 },
-    async () => {
+    async ({ skip }) => {
+      // The dump is written for whoever asks for it by name; the tree is not started for nobody.
+      skip(OUT === undefined, 'OMNE_REGISTRY_DUMP names the file to write')
       const exitCode = await onReleaseTree({ script: toolCallsByRequest(() => []) }, async tree => {
         const registry = (tree.scope.get(dynamisKey) as DynamisService).registry()
         const points = itemsOf(registry, CATALOG).map(({ key, item }) => ({
