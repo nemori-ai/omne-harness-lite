@@ -28,7 +28,7 @@
 | [live 委托](live-delegation/README.md) | live 委托策略 | 开着，已完成第一版十语种测评集（`cf32894595`）、产品函数对账量具、120 对真人/合成语音诊断与全量调优集三处理基线归因；正式爬山进行中 |
 | [compaction](compaction/README.md) | compaction 策略 | 开着，还不能爬：入口、问题定义、来源、技术报告的上层、台账与旧一程的提炼已建；数据与评测脚本还没有，第一轮没开工 |
 | [goal](goal/README.md) | goal 策略：起草说明、驱动 Skill、续轮提醒、判定配置、查验配置、策略参数 | 开着，已完成五项系统根治与首轮四轮爬山：七语种 63 个多场景任务世界、98 份母本与 42 份成品、四模块与联合量具、新研究论文与技术报告齐备，第 4 轮多场景 + `dspy.GEPA` 方案 `v4` 已通过留出集与新 OOD 新鲜集终验进产品 |
-| [official-tools-use](official-tools-use/README.md) | 工具：名字与用途、菜单与签名、help、出错回执、结果形状、命令与字段的形状、调用编码、常驻与发现、组合与融合 | 立起来了，没有开始调优：问题定义、来源、技术报告的上层与台账已建；量具与数据都还没有 |
+| [official-tools-use](official-tools-use/README.md) | 工具：名字与用途、菜单与签名、help、出错与未知/部分结果回执、同构 `params.anyOf` 类型契约、常驻与发现、组合与推理档位单调性 | 开着，已完成首轮八轮爬山与四次独立 `opus` 反过拟合盲审（`0 OVERFIT`）：七语种 2,546 条数据（`229ddf96a3`）、26 个官方工具确定性量具、5 幅全切面图表、两篇方法论文与技术报告齐备，锁定版本 `v8` 已通过封存留出集（View `2/5`）与全新七语种多轮 OOD 新鲜集（View `1/1`）全五档推理盲测终验 |
 
 别的可调件开不开课题、什么时候开，由负责人定。
 
@@ -61,7 +61,7 @@ optimization/
 │   └── report/          技术报告的这一章；archive/ 归档换下的方法
 ├── compaction/          形状同上；现在只有 README、problem、sources、report/ 与 rounds/
 ├── goal/                形状同上；`bench/` 是工作区成员 `@omne-harness/goal-bench`
-└── official-tools-use/  形状同上；现在只有 README、problem、sources、report/ 与 rounds/
+└── official-tools-use/  形状同上；数据钉在 `data-pin.json`，含 `bench/`、`figures/`、`papers/`、`prereg/`、`report/` 与 `rounds/`
 ```
 
 课题的目录在有了第一份真实内容时再建，不先建空目录。

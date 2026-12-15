@@ -1,0 +1,315 @@
+<svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-labelledby="otu-sm-title otu-sm-desc">
+  <title id="otu-sm-title">7 大官方模型家族在分布外盲测集（留出+新鲜 76 题）上的全五档推理强度小多图</title>
+  <desc id="otu-sm-desc">2×4 小多图逐家对比 mainline-v0（橙色）与锁定采纳版 v8（蓝色）在 low、medium、high、xhigh、max 五个推理档位上的 pass@1 通过率与五档最大回撤 D_max。</desc>
+  <style>
+    .viz {
+      --bg: #fcfcfb;
+      --card: #f5f4ef;
+      --ink1: #0b0b0b;
+      --ink2: #52514e;
+      --muted: #898781;
+      --grid: #e1e0d9;
+      --axis: #c3c2b7;
+      --v8: #2a78d6;
+      --v0: #eb6834;
+      --mid: #1baf7a;
+      --aux: #eda100;
+      --good: #006300;
+      --wash-v8: rgba(42, 120, 214, 0.11);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:where(:not([data-theme="light"])) .viz {
+        --bg: #1a1a19;
+        --card: #232321;
+        --ink1: #f0efec;
+        --ink2: #c3c2b7;
+        --muted: #898781;
+        --grid: #2c2c2a;
+        --axis: #383835;
+        --v8: #3987e5;
+        --v0: #d95926;
+        --mid: #199e70;
+        --aux: #c98500;
+        --good: #0ca30c;
+        --wash-v8: rgba(57, 135, 229, 0.16);
+      }
+    }
+    :root[data-theme="dark"] .viz {
+      --bg: #1a1a19;
+      --card: #232321;
+      --ink1: #f0efec;
+      --ink2: #c3c2b7;
+      --muted: #898781;
+      --grid: #2c2c2a;
+      --axis: #383835;
+      --v8: #3987e5;
+      --v0: #d95926;
+      --mid: #199e70;
+      --aux: #c98500;
+      --good: #0ca30c;
+      --wash-v8: rgba(57, 135, 229, 0.16);
+    }
+    .num { font-variant-numeric: tabular-nums; }
+  </style>
+  <rect x="0" y="0" width="960" height="560" rx="10" fill="var(--bg)" />
+  <text x="24" y="28" font-size="14.5" font-weight="600" fill="var(--ink1)">7 大官方模型家族 × 全 5 档推理强度（low → max）分布外盲测小多图（留出 42 题 + 新鲜 OOD 34 题 = 380 次/家族）</text>
+  <circle cx="30" cy="46" r="4.2" fill="var(--v8)" /><text x="40" y="50" font-size="11.5" fill="var(--ink2)">现行采纳版 v8（7/7 家族五档均分全部正增长）</text>
+  <circle cx="330" cy="46" r="4.2" fill="var(--v0)" /><text x="340" y="50" font-size="11.5" fill="var(--ink2)">主干原版 mainline-v0（橙色，单轴 40%–100% 统一刻度）</text>
+  <rect x="24" y="68" width="218" height="224" rx="7" fill="var(--card)" />
+  <text x="36" y="88" font-size="12" font-weight="600" fill="var(--ink1)">Claude Sonnet 5.5</text>
+  <text class="num" x="36" y="104" font-size="10" fill="var(--ink2)">五档均差 +17.4pp · D_max 19.7→17.1pp</text>
+  <line x1="56" y1="264.0" x2="208" y2="264.0" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="51" y="267.5" font-size="9.2" fill="var(--muted)" text-anchor="end">40</text>
+  <line x1="56" y1="216.7" x2="208" y2="216.7" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="51" y="220.2" font-size="9.2" fill="var(--muted)" text-anchor="end">60</text>
+  <line x1="56" y1="169.3" x2="208" y2="169.3" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="51" y="172.8" font-size="9.2" fill="var(--muted)" text-anchor="end">80</text>
+  <line x1="56" y1="122.0" x2="208" y2="122.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="51" y="125.5" font-size="9.2" fill="var(--muted)" text-anchor="end">100</text>
+  <polyline fill="none" stroke="var(--v0)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="56.0,159.4 94.0,162.5 132.0,178.0 170.0,190.5 208.0,206.1" />
+  <polyline fill="none" stroke="var(--v8)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" points="56.0,125.1 94.0,125.1 132.0,134.4 170.0,140.7 208.0,165.6" />
+  <text x="56.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">L</text>
+  <circle cx="56.0" cy="159.4" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="56.0" cy="125.1" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="94.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">M</text>
+  <circle cx="94.0" cy="162.5" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="94.0" cy="125.1" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="132.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">H</text>
+  <circle cx="132.0" cy="178.0" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="132.0" cy="134.4" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="170.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">XH</text>
+  <circle cx="170.0" cy="190.5" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="170.0" cy="140.7" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="208.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">MX</text>
+  <circle cx="208.0" cy="206.1" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="208.0" cy="165.6" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text class="num" x="58.0" y="118.1" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">99%</text>
+  <text class="num" x="58.0" y="172.4" font-size="9.2" fill="var(--ink2)" text-anchor="start">84%</text>
+  <text class="num" x="214.0" y="168.6" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">82%</text>
+  <text class="num" x="214.0" y="209.1" font-size="9.2" fill="var(--ink2)" text-anchor="start">64%</text>
+  <rect x="255" y="68" width="218" height="224" rx="7" fill="var(--card)" />
+  <text x="267" y="88" font-size="12" font-weight="600" fill="var(--ink1)">GPT-6.2 Sol</text>
+  <text class="num" x="267" y="104" font-size="10" fill="var(--ink2)">五档均差 +13.7pp · D_max 9.2→4.0pp</text>
+  <line x1="287" y1="264.0" x2="439" y2="264.0" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="282" y="267.5" font-size="9.2" fill="var(--muted)" text-anchor="end">40</text>
+  <line x1="287" y1="216.7" x2="439" y2="216.7" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="282" y="220.2" font-size="9.2" fill="var(--muted)" text-anchor="end">60</text>
+  <line x1="287" y1="169.3" x2="439" y2="169.3" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="282" y="172.8" font-size="9.2" fill="var(--muted)" text-anchor="end">80</text>
+  <line x1="287" y1="122.0" x2="439" y2="122.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="282" y="125.5" font-size="9.2" fill="var(--muted)" text-anchor="end">100</text>
+  <polyline fill="none" stroke="var(--v0)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="287.0,165.6 325.0,187.4 363.0,181.2 401.0,178.0 439.0,187.4" />
+  <polyline fill="none" stroke="var(--v8)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" points="287.0,143.8 325.0,146.9 363.0,143.8 401.0,153.1 439.0,150.0" />
+  <text x="287.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">L</text>
+  <circle cx="287.0" cy="165.6" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="287.0" cy="143.8" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="325.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">M</text>
+  <circle cx="325.0" cy="187.4" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="325.0" cy="146.9" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="363.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">H</text>
+  <circle cx="363.0" cy="181.2" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="363.0" cy="143.8" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="401.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">XH</text>
+  <circle cx="401.0" cy="178.0" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="401.0" cy="153.1" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="439.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">MX</text>
+  <circle cx="439.0" cy="187.4" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="439.0" cy="150.0" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text class="num" x="289.0" y="136.8" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">91%</text>
+  <text class="num" x="289.0" y="178.6" font-size="9.2" fill="var(--ink2)" text-anchor="start">82%</text>
+  <text class="num" x="445.0" y="153.0" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">88%</text>
+  <text class="num" x="445.0" y="190.4" font-size="9.2" fill="var(--ink2)" text-anchor="start">72%</text>
+  <rect x="486" y="68" width="218" height="224" rx="7" fill="var(--card)" />
+  <text x="498" y="88" font-size="12" font-weight="600" fill="var(--ink1)">Gemini 4 Neon</text>
+  <text class="num" x="498" y="104" font-size="10" fill="var(--ink2)">五档均差 +15.0pp · D_max 22.4→19.7pp</text>
+  <line x1="518" y1="264.0" x2="670" y2="264.0" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="513" y="267.5" font-size="9.2" fill="var(--muted)" text-anchor="end">40</text>
+  <line x1="518" y1="216.7" x2="670" y2="216.7" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="513" y="220.2" font-size="9.2" fill="var(--muted)" text-anchor="end">60</text>
+  <line x1="518" y1="169.3" x2="670" y2="169.3" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="513" y="172.8" font-size="9.2" fill="var(--muted)" text-anchor="end">80</text>
+  <line x1="518" y1="122.0" x2="670" y2="122.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="513" y="125.5" font-size="9.2" fill="var(--muted)" text-anchor="end">100</text>
+  <polyline fill="none" stroke="var(--v0)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="518.0,165.6 556.0,171.8 594.0,187.4 632.0,215.4 670.0,218.5" />
+  <polyline fill="none" stroke="var(--v8)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" points="518.0,134.4 556.0,134.4 594.0,153.1 632.0,178.0 670.0,181.2" />
+  <text x="518.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">L</text>
+  <circle cx="518.0" cy="165.6" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="518.0" cy="134.4" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="556.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">M</text>
+  <circle cx="556.0" cy="171.8" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="556.0" cy="134.4" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="594.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">H</text>
+  <circle cx="594.0" cy="187.4" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="594.0" cy="153.1" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="632.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">XH</text>
+  <circle cx="632.0" cy="215.4" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="632.0" cy="178.0" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="670.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">MX</text>
+  <circle cx="670.0" cy="218.5" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="670.0" cy="181.2" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text class="num" x="520.0" y="127.4" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">95%</text>
+  <text class="num" x="520.0" y="178.6" font-size="9.2" fill="var(--ink2)" text-anchor="start">82%</text>
+  <text class="num" x="676.0" y="184.2" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">75%</text>
+  <text class="num" x="676.0" y="221.5" font-size="9.2" fill="var(--ink2)" text-anchor="start">59%</text>
+  <rect x="717" y="68" width="218" height="224" rx="7" fill="var(--card)" />
+  <text x="729" y="88" font-size="12" font-weight="600" fill="var(--ink1)">Grok 4.7</text>
+  <text class="num" x="729" y="104" font-size="10" fill="var(--ink2)">五档均差 +20.3pp · D_max 13.2→10.5pp</text>
+  <line x1="749" y1="264.0" x2="901" y2="264.0" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="744" y="267.5" font-size="9.2" fill="var(--muted)" text-anchor="end">40</text>
+  <line x1="749" y1="216.7" x2="901" y2="216.7" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="744" y="220.2" font-size="9.2" fill="var(--muted)" text-anchor="end">60</text>
+  <line x1="749" y1="169.3" x2="901" y2="169.3" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="744" y="172.8" font-size="9.2" fill="var(--muted)" text-anchor="end">80</text>
+  <line x1="749" y1="122.0" x2="901" y2="122.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="744" y="125.5" font-size="9.2" fill="var(--muted)" text-anchor="end">100</text>
+  <polyline fill="none" stroke="var(--v0)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="749.0,187.4 787.0,196.7 825.0,199.8 863.0,218.5 901.0,203.0" />
+  <polyline fill="none" stroke="var(--v8)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" points="749.0,140.7 787.0,159.4 825.0,150.0 863.0,150.0 901.0,165.6" />
+  <text x="749.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">L</text>
+  <circle cx="749.0" cy="187.4" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="749.0" cy="140.7" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="787.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">M</text>
+  <circle cx="787.0" cy="196.7" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="787.0" cy="159.4" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="825.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">H</text>
+  <circle cx="825.0" cy="199.8" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="825.0" cy="150.0" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="863.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">XH</text>
+  <circle cx="863.0" cy="218.5" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="863.0" cy="150.0" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="901.0" y="279" font-size="9.5" fill="var(--muted)" text-anchor="middle">MX</text>
+  <circle cx="901.0" cy="203.0" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="901.0" cy="165.6" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text class="num" x="751.0" y="133.7" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">92%</text>
+  <text class="num" x="751.0" y="200.4" font-size="9.2" fill="var(--ink2)" text-anchor="start">72%</text>
+  <text class="num" x="907.0" y="168.6" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">82%</text>
+  <text class="num" x="907.0" y="206.0" font-size="9.2" fill="var(--ink2)" text-anchor="start">66%</text>
+  <rect x="24" y="310" width="218" height="224" rx="7" fill="var(--card)" />
+  <text x="36" y="330" font-size="12" font-weight="600" fill="var(--ink1)">Kimi K3</text>
+  <text class="num" x="36" y="346" font-size="10" fill="var(--ink2)">五档均差 +18.4pp · D_max 5.3→6.6pp</text>
+  <line x1="56" y1="506.0" x2="208" y2="506.0" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="51" y="509.5" font-size="9.2" fill="var(--muted)" text-anchor="end">40</text>
+  <line x1="56" y1="458.7" x2="208" y2="458.7" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="51" y="462.2" font-size="9.2" fill="var(--muted)" text-anchor="end">60</text>
+  <line x1="56" y1="411.3" x2="208" y2="411.3" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="51" y="414.8" font-size="9.2" fill="var(--muted)" text-anchor="end">80</text>
+  <line x1="56" y1="364.0" x2="208" y2="364.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="51" y="367.5" font-size="9.2" fill="var(--muted)" text-anchor="end">100</text>
+  <polyline fill="none" stroke="var(--v0)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="56.0,413.8 94.0,423.2 132.0,426.3 170.0,426.3 208.0,426.3" />
+  <polyline fill="none" stroke="var(--v8)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" points="56.0,382.7 94.0,376.4 132.0,382.7 170.0,370.2 208.0,385.8" />
+  <text x="56.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">L</text>
+  <circle cx="56.0" cy="413.8" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="56.0" cy="382.7" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="94.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">M</text>
+  <circle cx="94.0" cy="423.2" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="94.0" cy="376.4" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="132.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">H</text>
+  <circle cx="132.0" cy="426.3" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="132.0" cy="382.7" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="170.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">XH</text>
+  <circle cx="170.0" cy="426.3" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="170.0" cy="370.2" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="208.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">MX</text>
+  <circle cx="208.0" cy="426.3" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="208.0" cy="385.8" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text class="num" x="58.0" y="375.7" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">92%</text>
+  <text class="num" x="58.0" y="426.8" font-size="9.2" fill="var(--ink2)" text-anchor="start">79%</text>
+  <text class="num" x="214.0" y="388.8" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">91%</text>
+  <text class="num" x="214.0" y="429.3" font-size="9.2" fill="var(--ink2)" text-anchor="start">74%</text>
+  <rect x="255" y="310" width="218" height="224" rx="7" fill="var(--card)" />
+  <text x="267" y="330" font-size="12" font-weight="600" fill="var(--ink1)">DeepSeek V4.1</text>
+  <text class="num" x="267" y="346" font-size="10" fill="var(--ink2)">五档均差 +15.0pp · D_max 7.9→3.9pp</text>
+  <line x1="287" y1="506.0" x2="439" y2="506.0" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="282" y="509.5" font-size="9.2" fill="var(--muted)" text-anchor="end">40</text>
+  <line x1="287" y1="458.7" x2="439" y2="458.7" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="282" y="462.2" font-size="9.2" fill="var(--muted)" text-anchor="end">60</text>
+  <line x1="287" y1="411.3" x2="439" y2="411.3" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="282" y="414.8" font-size="9.2" fill="var(--muted)" text-anchor="end">80</text>
+  <line x1="287" y1="364.0" x2="439" y2="364.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="282" y="367.5" font-size="9.2" fill="var(--muted)" text-anchor="end">100</text>
+  <polyline fill="none" stroke="var(--v0)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="287.0,435.6 325.0,454.3 363.0,441.8 401.0,438.7 439.0,454.3" />
+  <polyline fill="none" stroke="var(--v8)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" points="287.0,420.0 325.0,404.5 363.0,413.8 401.0,401.4 439.0,407.6" />
+  <text x="287.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">L</text>
+  <circle cx="287.0" cy="435.6" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="287.0" cy="420.0" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="325.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">M</text>
+  <circle cx="325.0" cy="454.3" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="325.0" cy="404.5" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="363.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">H</text>
+  <circle cx="363.0" cy="441.8" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="363.0" cy="413.8" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="401.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">XH</text>
+  <circle cx="401.0" cy="438.7" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="401.0" cy="401.4" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="439.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">MX</text>
+  <circle cx="439.0" cy="454.3" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="439.0" cy="407.6" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text class="num" x="289.0" y="413.0" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">76%</text>
+  <text class="num" x="289.0" y="448.6" font-size="9.2" fill="var(--ink2)" text-anchor="start">70%</text>
+  <text class="num" x="445.0" y="410.6" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">82%</text>
+  <text class="num" x="445.0" y="457.3" font-size="9.2" fill="var(--ink2)" text-anchor="start">62%</text>
+  <rect x="486" y="310" width="218" height="224" rx="7" fill="var(--card)" />
+  <text x="498" y="330" font-size="12" font-weight="600" fill="var(--ink1)">MiniMax M4</text>
+  <text class="num" x="498" y="346" font-size="10" fill="var(--ink2)">五档均差 +20.5pp · D_max 6.6→7.9pp</text>
+  <line x1="518" y1="506.0" x2="670" y2="506.0" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="513" y="509.5" font-size="9.2" fill="var(--muted)" text-anchor="end">40</text>
+  <line x1="518" y1="458.7" x2="670" y2="458.7" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="513" y="462.2" font-size="9.2" fill="var(--muted)" text-anchor="end">60</text>
+  <line x1="518" y1="411.3" x2="670" y2="411.3" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="513" y="414.8" font-size="9.2" fill="var(--muted)" text-anchor="end">80</text>
+  <line x1="518" y1="364.0" x2="670" y2="364.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="513" y="367.5" font-size="9.2" fill="var(--muted)" text-anchor="end">100</text>
+  <polyline fill="none" stroke="var(--v0)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="518.0,473.0 556.0,485.5 594.0,479.2 632.0,482.3 670.0,488.6" />
+  <polyline fill="none" stroke="var(--v8)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" points="518.0,423.2 556.0,429.4 594.0,432.5 632.0,438.7 670.0,441.8" />
+  <text x="518.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">L</text>
+  <circle cx="518.0" cy="473.0" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="518.0" cy="423.2" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="556.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">M</text>
+  <circle cx="556.0" cy="485.5" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="556.0" cy="429.4" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="594.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">H</text>
+  <circle cx="594.0" cy="479.2" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="594.0" cy="432.5" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="632.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">XH</text>
+  <circle cx="632.0" cy="482.3" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="632.0" cy="438.7" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="670.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">MX</text>
+  <circle cx="670.0" cy="488.6" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="670.0" cy="441.8" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text class="num" x="520.0" y="416.2" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">75%</text>
+  <text class="num" x="520.0" y="486.0" font-size="9.2" fill="var(--ink2)" text-anchor="start">54%</text>
+  <text class="num" x="676.0" y="444.8" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">67%</text>
+  <text class="num" x="676.0" y="491.6" font-size="9.2" fill="var(--ink2)" text-anchor="start">47%</text>
+  <rect x="717" y="310" width="218" height="224" rx="7" fill="var(--card)" />
+  <text x="729" y="330" font-size="12" font-weight="600" fill="var(--ink1)">7 家族等权平均 (Equal Mean)</text>
+  <text class="num" x="729" y="346" font-size="10" fill="var(--ink2)">五档均差 +17.2pp · D_max 11.1→7.7pp</text>
+  <line x1="749" y1="506.0" x2="901" y2="506.0" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="744" y="509.5" font-size="9.2" fill="var(--muted)" text-anchor="end">40</text>
+  <line x1="749" y1="458.7" x2="901" y2="458.7" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="744" y="462.2" font-size="9.2" fill="var(--muted)" text-anchor="end">60</text>
+  <line x1="749" y1="411.3" x2="901" y2="411.3" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="744" y="414.8" font-size="9.2" fill="var(--muted)" text-anchor="end">80</text>
+  <line x1="749" y1="364.0" x2="901" y2="364.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="744" y="367.5" font-size="9.2" fill="var(--muted)" text-anchor="end">100</text>
+  <polyline fill="none" stroke="var(--v0)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="749.0,424.1 787.0,435.6 825.0,437.4 863.0,445.4 901.0,450.3" />
+  <polyline fill="none" stroke="var(--v8)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" points="749.0,391.1 787.0,392.0 825.0,396.9 863.0,400.0 901.0,409.4" />
+  <text x="749.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">L</text>
+  <circle cx="749.0" cy="424.1" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="749.0" cy="391.1" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="787.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">M</text>
+  <circle cx="787.0" cy="435.6" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="787.0" cy="392.0" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="825.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">H</text>
+  <circle cx="825.0" cy="437.4" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="825.0" cy="396.9" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="863.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">XH</text>
+  <circle cx="863.0" cy="445.4" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="863.0" cy="400.0" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text x="901.0" y="521" font-size="9.5" fill="var(--muted)" text-anchor="middle">MX</text>
+  <circle cx="901.0" cy="450.3" r="3.5" fill="var(--v0)" stroke="var(--card)" stroke-width="1.8" />
+  <circle cx="901.0" cy="409.4" r="3.8" fill="var(--v8)" stroke="var(--card)" stroke-width="1.8" />
+  <text class="num" x="751.0" y="384.1" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">89%</text>
+  <text class="num" x="751.0" y="437.1" font-size="9.2" fill="var(--ink2)" text-anchor="start">75%</text>
+  <text class="num" x="907.0" y="412.4" font-size="9.4" font-weight="600" fill="var(--ink1)" text-anchor="start">81%</text>
+  <text class="num" x="907.0" y="453.3" font-size="9.2" fill="var(--ink2)" text-anchor="start">64%</text>
+</svg>
