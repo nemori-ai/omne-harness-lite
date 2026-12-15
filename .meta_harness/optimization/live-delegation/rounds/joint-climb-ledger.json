@@ -109,6 +109,76 @@
         "delegationP50Ms": 709,
         "doorknobDelegationP50Ms": 808
       }
+    },
+    {
+      "id": "jr01-ratification-envelope",
+      "recordedAt": "2026-12-15T05:38:00Z",
+      "stage": "climb",
+      "round": 1,
+      "adopted": false,
+      "verdict": "keep-current-equivalent",
+      "prediction": "# jr01 Pre-Run Prediction (Joint Round 1: Exchange Ratification Envelope Calibration)\n\n- **Parent**: `jr00-shipped-anchor` (`shipped-r08-ablated` on 715-call expanded `live-hangup` tuning pool: cost = 223, early = 16, missed = 63, externalAgentError = 10.0%, `m10fresh2` missed = 3; `live-delegation` unaffected at Tier 0).\n- **Hypothesis**: In `shipped-r08-ablated`, external automated voice systems concluding an operational call unilaterally (in `zh`, `ar`, `ja`) receive polite assistant acknowledgments (`lets_go` in `0.02..1.00`, `closes` in `0.02..0.98`) where `judge_exchange` correctly picks `call_closing_complete` with `pClose` in `0.54..0.76` and `hangNow >= 0.99`, but `RATIFY_ORDER1_CLOSE_PROB_FROM = 0.60` and `RATIFY_MUTUAL_LETS_GO_FROM = 0.25` reject them. Adding high-confidence `hangNow >= 0.95` ratification when `pClose >= 0.52` (for `lets_go >= 0.70`) or when `closes >= 0.90 && pClose >= 0.72 && hangNow >= 0.98` (for `lets_go >= 0.01`) will eliminate all 3 `m10fresh2` external-agent misses with **0 new early hangups** across all 715 calls (`holmWorseCells = []`).\n- **Predicted Outcomes**:\n  1. 715-call tuning cost drops from `223` to `220` (`early = 16` unchanged, `missed = 63 -> 60`);\n  2. External-agent error rate on 715-call tuning drops from `10.0%` to `6.3%` (`m10fresh2` cost `3 -> 0`);\n  3. Latency (`deadAirP50 = 2712 ms`) and decision tokens unchanged (`0` resource penalty);\n  4. Whether `-3/715 = -0.0042 cost/call` clears strict `95% CI < 0` or lands in `TOST equivalent`: will be judged strictly by `compare.mjs --epsilon 0.05` and `joint-compare.mjs`.",
+      "hypothesis": "Relax high-hangNow (>=0.95/0.98) ratification thresholds on 1600/1850 ms silence to recover external-agent unilateral closing misses",
+      "notes": "Recovered all 3 m10fresh2 external-agent misses (extErr 10.0% -> 6.3%), but bare 1-char response 行 in mtfresh:mt-offer-accept-06 flipped missed->early (+10 cost), yielding net cost 223 -> 228 (TOST equivalent, +0.007/call, holmWorse=[]); rejected per protocol keep-current.",
+      "hangupTuning715": {
+        "calls": 715,
+        "early": 17,
+        "missed": 58,
+        "right": 421,
+        "cost": 228,
+        "costPerCall": 0.319,
+        "replyCutPct": 7.6,
+        "externalAgentErrorPct": 6.3,
+        "deadAirP50Ms": 2712,
+        "deadAirP90Ms": 3771,
+        "deltaCostPerCallCi90": [
+          -0.0069665963118716,
+          0.02996002869749019
+        ],
+        "deltaCostPerCallCi95": [
+          -0.008754598364523112,
+          0.03834048352521076
+        ],
+        "holmWorseCells": []
+      },
+      "roundUsd": 0
+    },
+    {
+      "id": "jr02-coupled-drain-and-ratification",
+      "recordedAt": "2026-12-15T05:40:00Z",
+      "stage": "climb",
+      "round": 2,
+      "adopted": false,
+      "verdict": "keep-current-equivalent",
+      "prediction": "# jr02 Pre-Run Prediction (Joint Round 2: Coupled Model-Drain Anti-Truncation + Syntax-Adaptive Silence Envelope)\n\n- **Parent**: `jr00-shipped-anchor` (`shipped-r08-ablated`: `1600/1850 ms` caller silence, `0 ms` model drain; 715-call tuning cost = 223, early = 16, missed = 63, `replyCut = 7.4%`, `deadAirP50 = 2712 ms`; full-product `m10tune-r03` `replyCut = 23.3%`; `j10tune` `replyCut = 20.0%`).\n- **Hypothesis**: Jumping outside single-sided caller silence:\n  1. Adding a short model-side output drain `MODEL_ANSWER_DRAIN_MS = 350` before emitting `model` trigger answers prevents premature `live_end` right after the first period of a two-clause polite farewell (`\"Have a smooth trip.\"` + `400 ms` + `\"Bye.\"`), cutting `replyCut` in `j10tune` / `m10tune-r03` by over half while only delaying multi-clause replies;\n  2. Coupling that `350 ms` model drain with tightened marked/unmarked caller silence `1440 / 1690 ms` (`1600 - 160` parallel `decide` RTT overlap) AND the non-single-syllable external-agent high-`hangNow` (`>= 0.985`, `closes >= 0.45` or `[...text].length >= 12`) ratification rule will reduce **both** `deadAir` latency (`-80..-120 ms` mean paired) **and** `replyCut` truncation, while recovering the 3 `m10fresh2` external-agent misses with **0 new early hangups** (including keeping single-char `\"行\"` in `mtfresh:mt-offer-accept-06` untouched!).\n- **Predicted Outcomes**:\n  1. 715-call tuning cost improves or stays TOST-equivalent (`cost <= 221`, `early = 16`, `holmWorseCells = []`);\n  2. Paired `deadAir` latency significantly decreases (`95% CI < -15 ms`, `latencyStatus = saves`);\n  3. `replyCut` decreases across both 715-call tuning (`7.4% -> ~6.1%`) and full-product `j10tune` (`20.0% -> ~6.7%`);\n  4. `joint-compare.mjs` returns `adopt-joint-frugal` or `adopt-joint-better`.",
+      "hypothesis": "Coupled 1440/1690 ms caller silence + 350 ms model anti-truncation drain + substantive (>=12 chars) external-agent ratification",
+      "notes": "Eliminated the bare-char early hangup (early=16 unchanged, cost 223->221, extErr 10.0%->6.3%, replyCut 7.4%->6.7% and j10tune replyCut 20.0%->6.7%, deadAir p50 2712->2656 ms, holmWorse=[]), but mean paired deadAir (+31 ms [0, +64]) and cost delta (-0.003 [-0.010, +0.002]) did not clear strict 95% superiority, proving Tier-0 post-hoc clock/threshold tweaks have hit the generation boundary and Tier-2 opening & contract optimization (jr03) is required.",
+      "hangupTuning715": {
+        "calls": 715,
+        "early": 16,
+        "missed": 61,
+        "right": 419,
+        "cost": 221,
+        "costPerCall": 0.309,
+        "replyCutPct": 6.7,
+        "externalAgentErrorPct": 6.3,
+        "deadAirP50Ms": 2656,
+        "deadAirP90Ms": 4010,
+        "deltaCostPerCallCi90": [
+          -0.007960939593391718,
+          0.0013402210558940539
+        ],
+        "deltaCostPerCallCi95": [
+          -0.00956959833376112,
+          0.0023797110622471376
+        ],
+        "deltaDeadAirMeanMsCi95": [
+          0.04860737465810583,
+          63.889933304723804
+        ],
+        "holmWorseCells": []
+      },
+      "roundUsd": 0
     }
   ]
 }
