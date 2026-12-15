@@ -52,6 +52,7 @@ export {
   type SlotReads,
   type SlotReadsOptions,
 } from './slot-reads.ts'
+export { createSessionCalls, type SessionCalls } from './session-calls.ts'
 
 export type LocalityPorts = Readonly<{
   jobs: Readonly<{ contribute(job: TenantJob): () => void }>

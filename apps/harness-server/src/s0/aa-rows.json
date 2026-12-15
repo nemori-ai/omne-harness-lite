@@ -286,11 +286,20 @@
       ]
     },
     {
+      "row": "session-input-sources",
+      "names": [
+        "principalVerifier",
+        "principalIssuer"
+      ]
+    },
+    {
       "row": "session-provider",
       "names": [
         "sessionWorkPrincipals",
         "sessionDelegatedTransactions",
-        "tenantDomainScannerPrincipal"
+        "tenantDomainScannerPrincipal",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -362,7 +371,9 @@
       "row": "agent-host",
       "names": [
         "sessionModesInstallation",
-        "tenantScopePrincipals"
+        "tenantScopePrincipals",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -1942,6 +1953,12 @@
           "scenario": "—"
         },
         {
+          "name": "VERDICTS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "FIELDS",
           "kind": "固定的",
           "scope": "进程",
@@ -2006,6 +2023,12 @@
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
+        },
+        {
+          "name": "waits",
+          "kind": "活体",
+          "scope": "会话",
+          "scenario": "a-gaps"
         },
         {
           "name": "withdrawals",

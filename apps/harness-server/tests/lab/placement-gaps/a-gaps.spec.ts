@@ -413,7 +413,7 @@ describe('group a placement gaps (session and agent)', () => {
     },
   )
 
-  it.fails(
+  it(
     'K3-2: a plugin protocol on the tenant holder delivers an input through ports.sessions.send to a session on another worker',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -442,21 +442,24 @@ describe('group a placement gaps (session and agent)', () => {
           request: 'k32-req-1',
           words: 'k32-plugin-words',
         })
-        const parsed = JSON.parse(JSON.parse(delivered.text).body) as { outcome: string }
+        const parsed = JSON.parse(JSON.parse(delivered.text).body) as {
+          outcome: string
+          reason?: string
+        }
         if (parsed.outcome === 'done') {
           await until(async () => {
             const page = await readHistoryPage(world.clients(), world.tenant, world.first)
             return JSON.stringify(entriesOf(page)).includes('k32-answered')
           }, 'k32 plugin input run to finish')
         }
-        return { status: delivered.status, outcome: parsed.outcome }
+        return { status: delivered.status, outcome: parsed.outcome, reason: parsed.reason }
       })
       expect(seen.together).toEqual({ status: 200, outcome: 'done' })
       expect(seen.apart).toEqual(seen.together)
     },
   )
 
-  it.fails(
+  it(
     'K3-3: archiving a parent session cascades archive to its child session held on another worker',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -618,7 +621,7 @@ describe('group a placement gaps (session and agent)', () => {
     },
   )
 
-  it.fails(
+  it(
     'K3-5: a Code program placed on another execution slot admits nested tool actions through the session Agent runtime',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
