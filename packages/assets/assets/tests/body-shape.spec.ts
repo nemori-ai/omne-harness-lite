@@ -66,6 +66,6 @@ describe('一份正文合不合这一类的声明形状，判在类别自己的 
 
   it('没有声明形状的这一类照旧放行，由它自己的 judge 判', () => {
     const { shape: _shape, ...plain } = contract()
-    expect(bodyMisfit(plain, { anything: true })).toBeNull()
+    expect(bodyMisfit(plain as SyncBodyContract, { anything: true })).toBeNull()
   })
 })

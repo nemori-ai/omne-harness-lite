@@ -208,7 +208,11 @@ describe('一份目录的正文先照这一类的声明形状核，再交给它�
     schema: { kind: 'null' },
     shape: {
       kind: 'object',
-      fields: { manifest: { shape: { kind: 'opaque', name: 'the file list' } } },
+      fields: {
+        manifest: {
+          shape: { kind: 'opaque', name: 'file list', says: 'the files it was read from' },
+        },
+      },
     },
     judge(given) {
       seen.push(given)

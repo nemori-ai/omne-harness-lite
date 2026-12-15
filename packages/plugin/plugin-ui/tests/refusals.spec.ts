@@ -118,7 +118,8 @@ describe('what went wrong while the host drew an item, as the failures of the pl
   })
 
   it('leaves the troubles that are about reading an item where they were, as refusals', () => {
-    const unreadable = { ...thrown('draw'), at: ['icon'], moment: undefined }
+    const { moment: _moment, ...rest } = thrown('draw')
+    const unreadable = { ...rest, at: ['icon'] }
     const seen = new Map<string, string>()
     expect([...failuresOf([unreadable], owner, seen, () => 'now')]).toEqual([])
     expect(troublesOf([unreadable], owner, seen, () => 'now').get('weather')).toHaveLength(1)

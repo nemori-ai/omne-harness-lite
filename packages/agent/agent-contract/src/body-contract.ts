@@ -11,6 +11,7 @@ import {
   type JudgeContext,
   type Judgment,
 } from '@omne-harness/assets'
+import type { Shape } from '@omne-harness/shape'
 import { AGENT_TYPES, INSTRUCTION_LIMITS, attributeItem, type AttributeItem } from './definition.ts'
 import { instructionsProblem, summaryProblem } from './judge-definition.ts'
 import { AGENT_FILE, agentDefinitionLayout } from './layout.ts'
@@ -81,6 +82,7 @@ export function agentBodyContract(): SyncBodyContract {
   return {
     category: CATEGORY,
     schema,
+    shape: bodyShape,
     judge,
     deriveDeclarations(body, context) {
       return { entries: decodeOrThrow(body, context).items }
@@ -134,6 +136,62 @@ function decode(body: unknown, context?: JudgeContext): Decoded {
   if (loopsProblem(members) !== undefined) return reject('invalid-loops')
   if (!onlyKeys(members, BODY_KEYS)) return reject('unknown-field')
   return { ok: true, references: references.ids, items: items.items }
+}
+
+const text = { kind: 'text' } as const
+const list = <T>(item: T) => ({ kind: 'array', item }) as const
+const named = (name: string, says: string) => ({ kind: 'opaque', name, says }) as const
+
+/** What one definition looks like, as the person who writes it sees it: the author reads this, and a misfit names the field. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one agent definition',
+  fields: {
+    name: { shape: text, says: 'the name it is published under' },
+    type: { shape: { kind: 'literal', values: [...AGENT_TYPES] }, optional: true },
+    summary: { shape: text, says: 'what this one is fit for, read by whoever hands it work' },
+    references: {
+      optional: true,
+      shape: list({
+        kind: 'object',
+        fields: {
+          capability: {
+            shape: {
+              kind: 'object',
+              fields: { category: { shape: text }, name: { shape: text } },
+            },
+          },
+          resident: { shape: { kind: 'boolean' }, optional: true },
+        },
+      }),
+    },
+    attributes: {
+      optional: true,
+      shape: list({ kind: 'object', fields: { item: { shape: text } } }),
+    },
+    instructions: {
+      optional: true,
+      shape: list({ kind: 'object', fields: { id: { shape: text }, text: { shape: text } } }),
+    },
+    permissionBounds: {
+      optional: true,
+      says: 'the most this one may ever be allowed, whatever a session grants it',
+      shape: list({
+        kind: 'object',
+        fields: {
+          capabilityId: { shape: text },
+          enforcementKey: { shape: text },
+          allowedSet: { shape: list(text) },
+        },
+      }),
+    },
+    defaultLoop: { shape: text, optional: true },
+    allowedLoops: { shape: list(text), optional: true },
+    manifest: {
+      optional: true,
+      shape: named('file list', 'the files of the directory it was read from'),
+    },
+  },
 }
 
 const BODY_KEYS = [
