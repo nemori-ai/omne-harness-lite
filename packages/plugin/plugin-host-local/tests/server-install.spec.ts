@@ -634,3 +634,59 @@ describe('点说了一项长什么样时，客人交回的东西在装载这一�
     expect(JSON.stringify(told)).toContain('greet')
   })
 })
+
+describe('客人的函数抛出来时，装载方留下一条原因', () => {
+  const shaped: PointRules = {
+    binding: 'run',
+    item: {
+      kind: 'pure',
+      fields: { greet: 'function' },
+      shape: {
+        kind: 'object',
+        fields: { greet: { shape: { kind: 'function', takes: [], gives: { kind: 'text' } } } },
+      },
+    },
+  }
+
+  const worldOf = (make: () => unknown, told: (failure: unknown) => void) =>
+    world({
+      point: name => (name === 'notes.greeters' ? { kind: 'point', rules: shaped } : POINTS[name]),
+      guestForm: () => undefined,
+      load: async () => ({ make }),
+      told: told as never,
+      now: () => '2026-12-15T00:00:00Z',
+    })
+
+  it('调用抛出：留一条带位置的原因，调用方得到空', async () => {
+    const kept: Record<string, unknown>[] = []
+    const w = worldOf(
+      () => ({
+        greet: () => {
+          throw new Error('FAULT-7f3a')
+        },
+      }),
+      failure => kept.push(failure as Record<string, unknown>),
+    )
+    expect((await w.install(wanted(GREETER))).kind).toBe('installed')
+    const placed = w.placed[0]?.[0] as { item: { greet: () => unknown } } | undefined
+    expect(placed?.item.greet()).toBeUndefined()
+    expect(kept).toHaveLength(1)
+    expect(kept[0]).toMatchObject({
+      moment: 'call',
+      says: 'Error: FAULT-7f3a',
+      member: { point: 'notes.greeters', key: 'hello', id: '/greet' },
+    })
+  })
+
+  it('不抛的照常答，谁也不打扰', async () => {
+    const kept: unknown[] = []
+    const w = worldOf(
+      () => ({ greet: () => 'hi' }),
+      failure => kept.push(failure),
+    )
+    await w.install(wanted(GREETER))
+    const placed = w.placed[0]?.[0] as { item: { greet: () => unknown } } | undefined
+    expect(placed?.item.greet()).toBe('hi')
+    expect(kept).toEqual([])
+  })
+})

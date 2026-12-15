@@ -1,8 +1,12 @@
-import { misfitText } from '@omne-harness/shape'
+import { misfitText, type FunctionShape } from '@omne-harness/shape'
+
+type GuestFn = (...args: never[]) => unknown
 import {
   callerBound,
   genericItem,
   guestItem,
+  wrapGuest,
+  type Failure,
   judgeMember,
   MANIFEST_FILE,
   memberDigest,
@@ -69,6 +73,9 @@ export type ServerInstallPorts = Readonly<{
   put(entries: readonly ServerEntry[]): Promise<() => unknown>
   lockedBy?(point: string, key: string, id: string): string | undefined
   within?<T>(run: () => T): T
+  // Where a reason goes when a guest function throws; the loader keeps none of them itself.
+  told?(failure: Failure): void
+  now?(): string
 }>
 
 const reasonOf = (error: unknown): string =>
@@ -202,9 +209,24 @@ async function madeBy(
     throw new Error(`${member.export} threw: ${reasonOf(error)}`)
   }
   if (form === undefined) {
-    // A point that says what its item looks like has what code gave checked to depth here, where it is loaded.
     if (rules.item.shape !== undefined) {
-      const read = guestItem(rules, given, (_at, _shape, fn) => fn)
+      const told = ports.told
+      const wrap =
+        told === undefined
+          ? (_at: readonly (string | number)[], _shape: FunctionShape, fn: GuestFn) => fn
+          : (at: readonly (string | number)[], _shape: FunctionShape, fn: GuestFn) =>
+              wrapGuest(
+                {
+                  member: { point: member.point, key: member.key, id: member.id ?? '' },
+                  version: file.digest,
+                  now: ports.now ?? (() => new Date().toISOString()),
+                  record: told,
+                },
+                at,
+                () => null,
+                fn as (...args: never[]) => unknown,
+              ) as GuestFn
+      const read = guestItem(rules, given, wrap)
       if ('failure' in read) throw new Error(misfitText(read.failure))
       return callerBound(read.ok, rules.caller, bind)
     }
