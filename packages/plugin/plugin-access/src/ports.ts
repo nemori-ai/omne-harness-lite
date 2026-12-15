@@ -54,6 +54,17 @@ export type LoadReport = Readonly<{
   reason: string | null
   waiting?: readonly string[]
   refused?: readonly PluginRefusal[]
+  /** What went wrong after it was loaded: drawing, an event, a port. The newest first, at most twenty. */
+  failures?: readonly PluginFailure[]
+}>
+
+export type PluginFailure = Readonly<{
+  point: string
+  key: string
+  id: string
+  moment: 'load' | 'call' | 'return' | 'draw' | 'event' | 'port'
+  when: string
+  says: string
 }>
 
 export type ClientReport = Readonly<{
