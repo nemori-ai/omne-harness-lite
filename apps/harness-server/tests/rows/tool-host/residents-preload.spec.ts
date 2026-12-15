@@ -23,6 +23,7 @@ const CODING = [
   'AppView',
   'Ask',
   'BkgToolCalls',
+  'Browser',
   'Calendar',
   'Canvas',
   'Code',

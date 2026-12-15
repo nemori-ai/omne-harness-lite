@@ -97,6 +97,11 @@ const EXPECTED: Readonly<
     ['configure', 'ask', ['configure']],
     ['clear-data', 'ask', ['clear-data']],
   ],
+  Browser: [
+    ['view', 'auto', ['find', 'read', 'shot', 'tabs', 'help']],
+    ['network', 'ask', ['open']],
+    ['act', 'ask', ['act']],
+  ],
   Screen: [
     ['read', 'auto', ['help']],
     ['observe', 'ask', ['screens', 'capture']],

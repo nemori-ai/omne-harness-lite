@@ -539,6 +539,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'AppView',
       'Ask',
       'BkgToolCalls',
+      'Browser',
       'Calendar',
       'Canvas',
       'Code',
@@ -591,6 +592,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'SwitchWorkspace',
       'Loops',
       'Screen',
+      'Browser',
     ])
       expect(bounds[tool]?.resultMaxBytes, tool).toBeLessThanOrEqual(inline)
   })

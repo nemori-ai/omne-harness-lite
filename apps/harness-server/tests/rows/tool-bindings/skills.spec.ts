@@ -516,21 +516,21 @@ describe('Skills binding: where a Skill comes from and the tools it needs (table
 
   it('R2: the tools a Skill declares that the session does not have are named, asked as the caller, tools only', async () => {
     const { bound, toolAsks, tenant } = await setup({
-      needs: { 'weekly-report': ['Browser', 'Files'] },
+      needs: { 'weekly-report': ['Fax', 'Files'] },
       missingTools: async (asker, names) => (
         toolAsks.push([asker.tenant, names]),
-        new Set(['Browser'])
+        new Set(['Fax'])
       ),
     })
     expect(await bound.read(read, signal)).toMatchObject({
-      ok: { text: 'body', missingTools: ['Browser'] },
+      ok: { text: 'body', missingTools: ['Fax'] },
     })
-    expect(toolAsks).toEqual([[tenant, ['Browser', 'Files']]])
+    expect(toolAsks).toEqual([[tenant, ['Fax', 'Files']]])
   })
 
   it('R3: when Tool cannot tell, the read still gives the text and says it does not know', async () => {
     const { bound } = await setup({
-      needs: { 'weekly-report': ['Browser'] },
+      needs: { 'weekly-report': ['Fax'] },
       missingTools: async () => 'unknown',
     })
     expect(await bound.read(read, signal)).toMatchObject({
@@ -541,15 +541,15 @@ describe('Skills binding: where a Skill comes from and the tools it needs (table
   it('R4: a search asks once for every tool the page needs and marks each Skill with what it lacks', async () => {
     let asked: readonly string[] = []
     const { bound } = await setup({
-      needs: { alpha: ['Browser'], gamma: ['Mail', 'Browser'] },
-      missingTools: async (_asker, names) => ((asked = names), new Set(['Browser'])),
+      needs: { alpha: ['Fax'], gamma: ['Mail', 'Fax'] },
+      missingTools: async (_asker, names) => ((asked = names), new Set(['Fax'])),
     })
     const page = await bound.search({ query: '', after: null, limit: 3 }, signal)
-    expect(asked).toEqual(['Browser', 'Mail'])
+    expect(asked).toEqual(['Fax', 'Mail'])
     expect('ok' in page && page.ok.entries).toEqual([
-      { kind: 'available', name: 'alpha', description: 'alpha notes.', needs: ['Browser'] },
+      { kind: 'available', name: 'alpha', description: 'alpha notes.', needs: ['Fax'] },
       { kind: 'available', name: 'beta', description: 'beta notes.' },
-      { kind: 'available', name: 'gamma', description: 'gamma notes.', needs: ['Browser'] },
+      { kind: 'available', name: 'gamma', description: 'gamma notes.', needs: ['Fax'] },
     ])
   })
 })

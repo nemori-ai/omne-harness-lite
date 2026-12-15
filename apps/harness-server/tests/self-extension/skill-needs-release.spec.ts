@@ -14,7 +14,7 @@ Open the page with Browser, then list the decisions.
 const DECLARATION = JSON.stringify({
   formatVersion: 1,
   dependencies: [
-    { category: 'tool', name: 'Browser' },
+    { category: 'tool', name: 'Fax' },
     { category: 'tool', name: 'Files' },
   ],
 })
