@@ -292,7 +292,7 @@ class TabbedInstance implements BrowserInstance {
 
   private async openNew(scope: ScopeKey, url: string): Promise<InstanceAnswer<PageBrief>> {
     const up = await this.process.ensureUp()
-    if (typeof up === 'string') return rejected(up)
+    if (typeof up === 'string') return this.refusalFor(scope) ?? rejected(up)
     const refused = this.refusalFor(scope)
     if (refused !== undefined) return refused
     if (this.process.current() !== up)

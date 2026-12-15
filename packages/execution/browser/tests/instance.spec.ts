@@ -202,6 +202,7 @@ it('learns of a tripwire touched elsewhere when it starts, and stays down', asyn
     destination: { url: `${FAKE_SITE_ORIGIN}/form` },
   })
   expect(first).toMatchObject({ kind: 'rejected', reason: 'unavailable' })
+  expect(first.kind === 'rejected' && first.why?.includes('pasteboard-changed')).toBe(true)
   const second = await instance.open('a', {
     tab: null,
     destination: { url: `${FAKE_SITE_ORIGIN}/form` },

@@ -5,7 +5,6 @@ import {
   DEFAULT_BROWSER_POLICY,
   type BrowserBackend,
   type BrowserInstance,
-  type ProcessLease,
 } from '@omne-harness/browser'
 import {
   browserBackendFor,
@@ -30,10 +29,15 @@ import {
   type Asked,
   type BodyHandle,
   type Here,
-  type Limit,
-  type LimitLease,
   type Locality,
 } from '../../locality/index.ts'
+import {
+  machineProcesses,
+  RUNNING_ASK_MS,
+  seatLease,
+  type Seated,
+  type Seating,
+} from './browser-processes.ts'
 
 export const BROWSER_TOPIC = 'execution.browser'
 
@@ -72,7 +76,9 @@ export const systemBrowser =
     return { backend, prerequisites: () => browserPrerequisites(platform, sources) }
   }
 
-type Asking = Readonly<{ tenant: string; call: SeatCall }>
+type Asking =
+  | Readonly<{ tenant: string; call: SeatCall }>
+  | Readonly<{ tenant: string; running: string }>
 
 const OPERATIONS: Readonly<
   Record<BrowserOperation, (instance: BrowserInstance, scope: string, input: never) => unknown>
@@ -94,31 +100,12 @@ async function perform(instance: BrowserInstance, call: SeatCall): Promise<unkno
   return OPERATIONS[call.op](instance, call.scope, call.input as never)
 }
 
-function processLease(limit: () => Limit | undefined): ProcessLease {
-  let held: LimitLease | undefined
-  return {
-    async acquire() {
-      const current = limit()
-      if (current === undefined) return 'unreachable'
-      const asked = await current.acquire('machine')
-      if (asked.kind !== 'answered') return 'unreachable'
-      if (asked.answer.kind === 'full') return 'full'
-      held = asked.answer.lease
-      return 'held'
-    },
-    async release() {
-      const lease = held
-      held = undefined
-      await lease?.release()
-    },
-  }
-}
-
 /** What the holder of a tenant unit answers; one that no longer holds it stops the browser it still has. */
 function holderHere(
   locality: Locality,
   browsers: Map<string, BrowserInstance>,
-  made: () => BrowserInstance,
+  seated: ReadonlySet<string>,
+  made: (tenant: string) => BrowserInstance,
 ): Here<Asking, unknown> {
   const letGo = async (tenant: string): Promise<void> => {
     const held = browsers.get(tenant)
@@ -126,7 +113,9 @@ function holderHere(
     await held?.stop()
   }
   return {
-    async answer({ tenant, call }) {
+    async answer(asking) {
+      if ('running' in asking) return seated.has(asking.running) ? true : ABSENT
+      const { tenant, call } = asking
       if (!browsers.has(tenant) && (call.op === 'release' || call.op === 'where')) return ABSENT
       if (!(await locality.ownsTenant(tenant))) {
         await letGo(tenant)
@@ -134,7 +123,7 @@ function holderHere(
       }
       let instance = browsers.get(tenant)
       if (instance === undefined) {
-        instance = made()
+        instance = made(tenant)
         browsers.set(tenant, instance)
       }
       return perform(instance, call)
@@ -196,16 +185,19 @@ export type OfferedBrowser = Readonly<{
 
 export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser {
   const browsers = new Map<string, BrowserInstance>()
+  const seated = new Set<string>()
   let body: BodyHandle<Asking, unknown> | undefined
-  let limit: Limit | undefined
-  const made = (): BrowserInstance =>
-    createBrowserInstance({
+  let processes: BodyHandle<Seating, Seated> | undefined
+  const made = (tenant: string): BrowserInstance => {
+    const incarnation = randomUUID().replaceAll('-', '').slice(0, 16)
+    return createBrowserInstance({
       backend: offered.parts.backend,
-      lease: processLease(() => limit),
+      lease: seatLease(() => processes, seated, tenant, incarnation),
       policy: DEFAULT_BROWSER_POLICY,
       clock: offered.clock,
-      incarnation: randomUUID().replaceAll('-', '').slice(0, 16),
+      incarnation,
     })
+  }
   ctx.effect(
     () => () => {
       const stopping = [...browsers.values()]
@@ -217,17 +209,19 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
   ctx.inject([localityKey], child => {
     child.effect(() => {
       const locality = child.get(localityKey) as Locality
-      const counted = locality.limit('browser-processes', 'instance', offered.processes)
       const handle = locality.body<Asking, unknown>(
         BROWSER_TOPIC,
         ({ tenant }) => ({ kind: 'tenant', tenant }),
-        holderHere(locality, browsers, made),
+        holderHere(locality, browsers, seated, made),
+      )
+      const counted = machineProcesses(locality, offered.processes, (tenant, seat) =>
+        within(handle.ask({ tenant, running: seat }), RUNNING_ASK_MS),
       )
       body = handle
-      limit = counted
+      processes = counted
       return () => {
         if (body === handle) body = undefined
-        if (limit === counted) limit = undefined
+        if (processes === counted) processes = undefined
         handle.withdraw()
         counted.withdraw()
       }

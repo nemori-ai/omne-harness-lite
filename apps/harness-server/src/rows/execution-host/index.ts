@@ -78,9 +78,12 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
       executable: config.browser.executable,
       stateDirectory: config.stateDirectory,
       clock,
-      log: line => logger.info('the browser facility is not offered: %s', line),
+      log: line => logger.info('%s', line),
     })
-    if (parts === undefined) return {}
+    if (parts === undefined) {
+      logger.info('the browser facility is not offered')
+      return {}
+    }
     return { browser: offerBrowser(ctx, { parts, processes: config.browser.processes, clock }) }
   }
   const plugin = defineRow({

@@ -3061,6 +3061,12 @@
           "scenario": "—"
         },
         {
+          "name": "SEATED",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "TRIPS",
           "kind": "固定的",
           "scope": "进程",
@@ -3079,6 +3085,12 @@
           "scenario": "placement-diff"
         },
         {
+          "name": "occupied",
+          "kind": "上限",
+          "scope": "整机",
+          "scenario": "browser-seat"
+        },
+        {
           "name": "offered",
           "kind": "上限",
           "scope": "租户",
@@ -3089,6 +3101,12 @@
           "kind": "活体",
           "scope": "租户",
           "scenario": "placement-diff"
+        },
+        {
+          "name": "seated",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "browser-seat"
         }
       ]
     },

@@ -1,16 +1,12 @@
 // @module-tag slow
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { fileURLToPath } from 'node:url'
-import { browserTestPage } from '@omne-harness/execution-environment-contract/testing'
 import type { JsonValue } from '@omne-harness/assets'
 import { interfaceProtocol } from '@omne-harness/interface-protocol'
 import { liveProtocol } from '@omne-harness/live-protocol'
 import { createClient } from '@omne-harness/sdk/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { savedLoginProof } from '../r9/support.ts'
+import { BROWSER_HOST, browsable, serveTestSite } from '../support/lab-browser.ts'
 import {
   roundOf,
   startLabDaemon,
@@ -377,27 +373,6 @@ const browseScript = (site: string) => ({
   ],
 })
 
-/** The packaged host program of this checkout, the one the browser of the lab runs in. */
-const BROWSER_HOST = fileURLToPath(
-  new URL(
-    `../../../agent-browser/out/${process.arch === 'arm64' ? 'mac-arm64' : 'mac'}/Omne Agent Browser.app/Contents/MacOS/Omne Agent Browser`,
-    import.meta.url,
-  ),
-)
-
-async function serveTestSite() {
-  const server = createServer((request, response) => {
-    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-    response.end(browserTestPage(new URL(request.url ?? '/', 'http://site').pathname))
-  })
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
-  const { port } = server.address() as AddressInfo
-  return {
-    origin: `http://127.0.0.1:${String(port)}`,
-    close: () => new Promise<void>(resolve => server.close(() => resolve())),
-  }
-}
-
 /** A tab names the instance of the tenant's browser that opened it, which differs from run to run. */
 const sameTabs = (lines: readonly string[]) =>
   lines.map(line => line.replace(/\b[0-9a-f]{16}([.][0-9]+[.][0-9]+)/gu, '<browser>$1'))
@@ -410,7 +385,6 @@ async function browsesTheSite(world: Placed): Promise<unknown> {
 describe('what a client sees of the agent using its browser, whichever workers hold the units', () => {
   let site: Awaited<ReturnType<typeof serveTestSite>> | undefined
   let lab: LabDaemon | undefined
-  const browsable = process.platform === 'darwin' && existsSync(BROWSER_HOST)
   beforeEach(({ skip }) => skip(!browsable, 'the browser host is packaged on macOS only'))
   beforeAll(async () => {
     if (!browsable) return

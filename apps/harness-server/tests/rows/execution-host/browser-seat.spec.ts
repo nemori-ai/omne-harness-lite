@@ -12,6 +12,7 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { AskAnswer } from '@omne-harness/sqlite-provider'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createLocality, LocalityService, type BodyPeers } from '../../../src/locality/index.ts'
+import { PROCESSES_TOPIC } from '../../../src/rows/execution-host/browser-processes.ts'
 import { hostBrowserSeat, offerBrowser } from '../../../src/rows/execution-host/browser.ts'
 
 function tenantOf(account: string): TenantId {
@@ -35,6 +36,8 @@ type Worker = {
   up: boolean
   /** It takes asks in and never answers them. */
   silent: boolean
+  /** The topics of the asks it was sent, answered or not. */
+  readonly heard: string[]
   /** It answers asks while the ledger still names it, as one that no longer holds the tenant does. */
   disowned: boolean
   readonly handlers: Map<string, (asking: unknown) => Promise<unknown>>
@@ -56,6 +59,7 @@ async function cluster(
   ids: readonly string[] = ['worker-1', 'worker-2'],
   deadlineMs = 2_000,
   wrap: (backend: BrowserBackend) => BrowserBackend = backend => backend,
+  processes = 4,
 ) {
   const holders = new Map<string, string>()
   const ledger = { down: false }
@@ -69,6 +73,7 @@ async function cluster(
       id,
       up: true,
       silent: false,
+      heard: [],
       disowned: false,
       handlers: new Map(),
       fake: createFakeBrowserBackend(),
@@ -89,9 +94,11 @@ async function cluster(
         return () => void worker.handlers.delete(topic)
       },
       async ask(owner, topic, asking): Promise<AskAnswer> {
+        if (!worker.up) return new Promise(() => undefined)
         const target = workers.get(owner)
         if (target === undefined || !target.up)
           return { kind: 'unknown', diagnostic: 'unit_holder_unreachable' }
+        target.heard.push(topic)
         if (target.silent) return new Promise(() => undefined)
         const by = target.handlers.get(topic)
         if (by === undefined) return { kind: 'failed', diagnostic: 'no such ask' }
@@ -128,7 +135,7 @@ async function cluster(
       apply: child => {
         worker.host = offerBrowser(child, {
           parts: { backend: wrap(worker.fake.backend), prerequisites: async () => 'satisfied' },
-          processes: 4,
+          processes,
           clock: () => '2026-12-15T00:00:00.000Z',
           deadlineMs,
         })
@@ -377,6 +384,139 @@ describe('the release detail of an action', () => {
     expect(await browserTabWhere(seat, A, 'nonsense')).toBeUndefined()
     expect(await browserTabWhere(seat, B, page.tab)).toBeUndefined()
     expect(world.holders.has(textOf(B))).toBe(false)
+  })
+})
+
+async function eventually(what: string, check: () => Promise<boolean>): Promise<void> {
+  for (let tries = 0; tries < 100; tries += 1) {
+    if (await check()) return
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  throw new Error(`${what} did not happen`)
+}
+
+const opening = (facility: BrowserFacility<unknown>) =>
+  facility.open({ ...request(), tab: null, destination: { url: `${FAKE_SITE_ORIGIN}/form` } })
+
+/** How many asks about the machine's browser processes worker-3 was sent. */
+const seatAsks = (world: Awaited<ReturnType<typeof cluster>>) =>
+  world.at('worker-3').heard.filter(topic => topic === PROCESSES_TOPIC).length
+
+/** Three workers and one browser process for the whole machine, counted at worker-3, which holds the system unit. */
+async function oneProcess() {
+  const world = await cluster(['worker-1', 'worker-2', 'worker-3'], 2_000, undefined, 1)
+  world.holders.set('system', 'worker-3')
+  return world
+}
+
+describe('the browser processes of the machine, counted at the holder of the system unit', () => {
+  it('a second tenant gets capacity while the first one’s browser runs, and starts once it stopped', async () => {
+    const world = await oneProcess()
+    await opened(world.facility('worker-1', A, 'scope-1'))
+    expect(await opening(world.facility('worker-2', B, 'scope-1'))).toMatchObject({
+      kind: 'rejected',
+      reason: 'capacity',
+    })
+    expect(world.at('worker-2').fake.observe()).toMatchObject({ live: 0, starting: 0 })
+    const given = seatAsks(world)
+    const locality = world.at('worker-1').root.get('locality') as LocalityService
+    locality.dropUnit({ kind: 'tenant', tenant: textOf(A) })
+    await eventually('the seat to be given back', async () => seatAsks(world) > given)
+    const checks = world.at('worker-1').heard.length
+    expect(await opening(world.facility('worker-2', B, 'scope-1'))).toMatchObject({
+      kind: 'done',
+    })
+    expect(world.at('worker-1').heard.length).toBe(checks)
+  })
+
+  it('the seat of a worker that was killed comes back, and checking it claims no tenant', async () => {
+    const world = await oneProcess()
+    await opened(world.facility('worker-1', A, 'scope-1'))
+    expect(await opening(world.facility('worker-2', B, 'scope-1'))).toMatchObject({
+      reason: 'capacity',
+    })
+    await world.kill('worker-1')
+    expect(await opening(world.facility('worker-2', B, 'scope-1'))).toMatchObject({
+      kind: 'done',
+    })
+    expect(world.holders.has(textOf(A))).toBe(false)
+  })
+
+  it('the seat of a worker the ledger still names but that is down comes back too', async () => {
+    const world = await oneProcess()
+    await opened(world.facility('worker-1', A, 'scope-1'))
+    world.at('worker-1').up = false
+    expect(await opening(world.facility('worker-2', B, 'scope-1'))).toMatchObject({
+      kind: 'done',
+    })
+  })
+
+  it('two tenants asking for the last seat at once: one starts and the other gets capacity', async () => {
+    const world = await oneProcess()
+    const answers = await Promise.all([
+      opening(world.facility('worker-1', A, 'scope-1')),
+      opening(world.facility('worker-2', B, 'scope-1')),
+    ])
+    expect(answers.map(answer => answer.kind).sort()).toEqual(['done', 'rejected'])
+    expect(
+      world.at('worker-1').fake.observe().live + world.at('worker-2').fake.observe().live,
+    ).toBe(1)
+  })
+
+  it('two tenants asking at once for the seat a killed worker left: one starts', async () => {
+    const world = await oneProcess()
+    const C = tenantOf('acc_2bhw5wgzn5f18ay7m7pv8ne1ps')
+    await opened(world.facility('worker-1', A, 'scope-1'))
+    await world.kill('worker-1')
+    const answers = await Promise.all([
+      opening(world.facility('worker-2', B, 'scope-1')),
+      opening(world.facility('worker-3', C, 'scope-1')),
+    ])
+    expect(answers.map(answer => answer.kind).sort()).toEqual(['done', 'rejected'])
+  })
+
+  it('a seat whose giving back was lost comes back at the next check', async () => {
+    const world = await oneProcess()
+    await opened(world.facility('worker-1', A, 'scope-1'))
+    const given = seatAsks(world)
+    world.at('worker-3').silent = true
+    const locality = world.at('worker-1').root.get('locality') as LocalityService
+    locality.dropUnit({ kind: 'tenant', tenant: textOf(A) })
+    await eventually('the seat to be given back, unheard', async () => seatAsks(world) > given)
+    world.at('worker-3').silent = false
+    expect(await opening(world.facility('worker-2', B, 'scope-1'))).toMatchObject({
+      kind: 'done',
+    })
+  })
+
+  it('a browser that starts again after its seat’s giving back was lost keeps its seat', async () => {
+    const world = await oneProcess()
+    await opened(world.facility('worker-1', A, 'scope-1'))
+    const given = seatAsks(world)
+    world.at('worker-3').silent = true
+    world.at('worker-1').fake.crash()
+    await eventually('the seat to be given back, unheard', async () => seatAsks(world) > given)
+    world.at('worker-3').silent = false
+    expect(await opening(world.facility('worker-1', A, 'scope-1'))).toMatchObject({
+      kind: 'done',
+    })
+  })
+
+  it('no browser starts where the holder of the system unit cannot be asked', async () => {
+    const world = await oneProcess()
+    world.at('worker-3').up = false
+    expect(await opening(world.facility('worker-1', A, 'scope-1'))).toMatchObject({
+      kind: 'rejected',
+      reason: 'unavailable',
+    })
+    world.at('worker-3').up = true
+    world.ledger.down = true
+    expect(await opening(world.facility('worker-2', B, 'scope-1'))).toMatchObject({
+      kind: 'rejected',
+      reason: 'unavailable',
+    })
+    for (const id of ['worker-1', 'worker-2'])
+      expect(world.at(id).fake.observe()).toMatchObject({ live: 0, starting: 0 })
   })
 })
 
