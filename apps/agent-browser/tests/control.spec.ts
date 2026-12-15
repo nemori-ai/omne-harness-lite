@@ -1,0 +1,109 @@
+import type { HostCommand } from '@omne-harness/browser-host-local/host-protocol'
+import { describe, expect, it } from 'vitest'
+import { answer, type HostPhase, type HostTabs } from '../src/control.ts'
+import { readRendererReport } from '../src/page-report.ts'
+import { refusalAtStart } from '../src/start.ts'
+
+class RecordedTabs implements HostTabs {
+  readonly done: string[] = []
+  failing = false
+  async open(identity: string): Promise<string> {
+    if (this.failing) throw new Error('no window')
+    this.done.push(`open ${identity}`)
+    return `target-${identity}`
+  }
+  close(target: string): void {
+    this.done.push(`close ${target}`)
+  }
+  async forget(identity: string): Promise<void> {
+    this.done.push(`forget ${identity}`)
+  }
+  seat() {
+    return { visible: 0, unmuted: 0 }
+  }
+}
+
+const COMMANDS: readonly HostCommand[] = [
+  { do: 'open', identity: 'a' },
+  { do: 'close', target: 't' },
+  { do: 'forget', identity: 'a' },
+  { do: 'seat' },
+]
+
+describe('what the host answers, for each phase and command', () => {
+  it.each([
+    ['starting', 'not-ready'],
+    ['exiting', 'exiting'],
+  ] as const)('refuses every command while %s, touching no tab', async (phase, refused) => {
+    const tabs = new RecordedTabs()
+    for (const command of COMMANDS) expect(await answer(phase, command, tabs)).toBe(refused)
+    expect(tabs.done).toEqual([])
+  })
+
+  it('performs each command once it is ready', async () => {
+    const tabs = new RecordedTabs()
+    const ready: HostPhase = 'ready'
+    expect(await answer(ready, COMMANDS[0]!, tabs)).toEqual({ to: 'open', target: 'target-a' })
+    expect(await answer(ready, COMMANDS[1]!, tabs)).toEqual({ to: 'close' })
+    expect(await answer(ready, COMMANDS[2]!, tabs)).toEqual({ to: 'forget' })
+    expect(await answer(ready, COMMANDS[3]!, tabs)).toEqual({
+      to: 'seat',
+      visible: 0,
+      unmuted: 0,
+    })
+    expect(tabs.done).toEqual(['open a', 'close t', 'forget a'])
+  })
+
+  it('answers failed when a window cannot be made', async () => {
+    const tabs = new RecordedTabs()
+    tabs.failing = true
+    expect(await answer('ready', COMMANDS[0]!, tabs)).toBe('failed')
+  })
+})
+
+describe('the command line the host starts with', () => {
+  const line = (switches: Record<string, string>, channel = true) => ({
+    hasSwitch: (name: string) => Object.hasOwn(switches, name),
+    switchValue: (name: string) => switches[name] ?? '',
+    channel,
+  })
+  const started = { 'remote-debugging-pipe': '', 'omne-host-data': '/state/host-1' }
+
+  it('runs with its pipe, its channel and an absolute data directory', () => {
+    expect(refusalAtStart(line(started))).toBeUndefined()
+  })
+
+  it.each([
+    ['a debugging port', line({ ...started, 'remote-debugging-port': '9222' }), 'debugPort'],
+    ['no pipe', line({ 'omne-host-data': '/state/host-1' }), 'noPipe'],
+    ['no channel', line(started, false), 'noChannel'],
+    ['no data directory', line({ 'remote-debugging-pipe': '' }), 'noDataDirectory'],
+    [
+      'a relative data directory',
+      line({ ...started, 'omne-host-data': 'state' }),
+      'noDataDirectory',
+    ],
+  ] as const)('refuses to run with %s', (_name, given, refusal) => {
+    expect(refusalAtStart(given)).toBe(refusal)
+  })
+})
+
+describe('what a renderer may report', () => {
+  it.each([
+    [{ kind: 'dialog-closed', message: 'sure?' }],
+    [{ kind: 'chooser-refused' }],
+    [{ kind: 'copy-refused' }],
+  ])('takes what a preload holds back: %o', value => {
+    expect(readRendererReport(value)).toEqual(value)
+  })
+
+  it.each([
+    [{ kind: 'navigated', url: 'http://elsewhere.test' }],
+    [{ kind: 'permission-refused', permission: 'geolocation' }],
+    [{ kind: 'window-refused', url: 'http://popup.test' }],
+    [{ kind: 'dialog-closed' }],
+    ['copy-refused'],
+  ])('drops what only the host itself can see: %o', value => {
+    expect(readRendererReport(value)).toBeUndefined()
+  })
+})

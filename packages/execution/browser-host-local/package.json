@@ -1,0 +1,42 @@
+{
+  "name": "@omne-harness/browser-host-local",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The local browser backend: the host program it starts and the messages between them",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./host-protocol": {
+      "source": "./src/host-protocol.ts",
+      "types": "./dist/host-protocol.d.ts",
+      "import": "./dist/host-protocol.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@omne-harness/browser": "workspace:*",
+    "@omne-harness/execution-environment-contract": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "fast-check": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
