@@ -21,6 +21,7 @@ artifact-builder 是开发期的应用归档库，不发布，也不是产品的
 
 - 输出路径必须以 `.tar.gz` 结尾，且不存在。
 - 打包先构建成员及其上游，再用 `pnpm deploy --prod --offline` 把生产依赖部署进只属于本次的暂存目录。部署不再查依赖的发布时长（`minimum-release-age=0`）：它用的是工作区安装时已经过这道查验的锁文件，离线时取不到查验要的元数据。
+- 定义可以列出随发行物带上、在成员之外构建的目录（`alongside`）：部署之后、部署后检查之前，在仓库根依次跑它的构建命令，再把它拷进 app 里定义给的位置，软链接原样保留；目标已经在时失败。
 - 文件清单拒绝指向闭包之外的软链接。`BUILD_ID` 与 `build-info.json` 是保留路径，应用不能自带。
 - 应用在 `ArtifactDefinition.verifyScript` 里声明部署后检查时，工具在独立的 app 目录里执行这段 Node ESM 脚本。检查通过才计算清单、摘要与发布归档，失败不发布。
 - 打包前后比较 `pnpm-lock.yaml` 与 `pnpm-workspace.yaml` 的摘要，不同则报 `build-input-changed`，不发布。

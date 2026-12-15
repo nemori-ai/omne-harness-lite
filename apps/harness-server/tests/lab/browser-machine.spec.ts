@@ -43,6 +43,12 @@ function linesOf(lab: LabDaemon, event: string): readonly Record<string, unknown
     })
 }
 
+const touchedLogs = (lab: LabDaemon): number =>
+  linesOf(lab, 'child-record').filter(line => {
+    const record = line['record'] as { signal?: unknown; fields?: { text?: unknown } } | undefined
+    return record?.signal === 'log' && String(record.fields?.text).includes(TOUCHED)
+  }).length
+
 const workerPid = (lab: LabDaemon, slot: number): number => {
   const children = linesOf(lab, 'startup-result')[0]?.['children']
   const child = (children as readonly { slot?: number; pid?: number }[] | undefined)?.find(
@@ -132,7 +138,7 @@ describe('a touched seat stops the browsers of every worker of the machine, for 
         10_000,
       )
       expect(Date.now() - touched).toBeLessThanOrEqual(2_000)
-      expect(daemon.err().split(TOUCHED).length - 1).toBe(2)
+      expect(touchedLogs(daemon)).toBe(2)
       for (const world of [one, two])
         expect(await roundOf(world, world.second, OPEN)).toContain(REFUSED)
 

@@ -361,7 +361,10 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 const PREFIXED = /\b([a-z]{2,12})_[0-9a-z]{20,}\b/gu
 
 /** What a client saw, without what names this one run: its tenant, its sessions, instants and made-up ids. */
-export function stableOf(world: Placed, seen: unknown): unknown {
+export function stableOf(
+  world: Pick<Placed, 'tenant' | 'first' | 'second'>,
+  seen: unknown,
+): unknown {
   const ids = new Map<string, string>()
   const numbered = (text: string, prefix: string): string => {
     const known = ids.get(text)

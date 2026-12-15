@@ -6,7 +6,15 @@ import { liveProtocol } from '@omne-harness/live-protocol'
 import { createClient } from '@omne-harness/sdk/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { savedLoginProof } from '../r9/support.ts'
-import { BROWSER_HOST, browsable, serveTestSite } from '../support/lab-browser.ts'
+import {
+  BROWSE,
+  BROWSER_HOST,
+  browsable,
+  browsedEntries,
+  browsedOnTheReleaseTree,
+  browseScript,
+  serveTestSite,
+} from '../support/lab-browser.ts'
 import {
   roundOf,
   startLabDaemon,
@@ -324,62 +332,11 @@ describe('what a client sees, whichever workers hold the units', () => {
   )
 })
 
-const BROWSE = '去测试站填资料 diff'
-const TAB = 'tab=([0-9a-z]+[.][0-9]+[.][0-9]+)'
-const browseScript = (site: string) => ({
-  steps: [
-    {
-      when: { has: [BROWSE], lacks: ['call_lab_open'] },
-      call: [
-        {
-          id: 'call_lab_open',
-          tool: 'Browser',
-          arguments: { command: 'open', params: { url: `${site}/form` } },
-        },
-      ],
-    },
-    {
-      when: { has: [BROWSE, 'call_lab_open'], lacks: ['call_lab_act'] },
-      captures: { tab: TAB },
-      call: [
-        {
-          id: 'call_lab_act',
-          tool: 'Browser',
-          arguments: {
-            command: 'act',
-            params: {
-              tab: '{{tab}}',
-              steps: [
-                { do: 'fill', on: { role: 'textbox', name: 'Name' }, text: 'Ada' },
-                { do: 'click', on: { role: 'button', name: 'Save' } },
-              ],
-            },
-          },
-        },
-      ],
-    },
-    {
-      when: { has: [BROWSE, 'call_lab_act'], lacks: ['call_lab_read'] },
-      captures: { tab: TAB },
-      call: [
-        {
-          id: 'call_lab_read',
-          tool: 'Browser',
-          arguments: { command: 'read', params: { tab: '{{tab}}', what: 'text' } },
-        },
-      ],
-    },
-    { when: { has: [BROWSE, 'call_lab_read'] }, say: '填好了。' },
-  ],
-})
-
-/** A tab names the instance of the tenant's browser that opened it, which differs from run to run. */
-const sameTabs = (lines: readonly string[]) =>
-  lines.map(line => line.replace(/\b[0-9a-f]{16}([.][0-9]+[.][0-9]+)/gu, '<browser>$1'))
-
 async function browsesTheSite(world: Placed): Promise<unknown> {
   const history = await roundOf(world, world.first, BROWSE)
-  return sameTabs(linesWith(history, 'Browser', 'run.terminal'))
+  expect(history).toContain('ended: completed')
+  expect(history).toMatch(/\[image image\/png[^\n]* · model read: original/u)
+  return browsedEntries(history)
 }
 
 describe('what a client sees of the agent using its browser, whichever workers hold the units', () => {
@@ -403,13 +360,15 @@ describe('what a client sees of the agent using its browser, whichever workers h
   }, 60_000)
 
   it(
-    'is the same when the agent opens a page, fills and saves it, and reads it back',
-    { tags: ['slow'], timeout: 300_000 },
+    'is the same when the agent opens a page, fills and saves it, reads it back and takes a picture, and on the release tree',
+    { tags: ['slow'], timeout: 480_000 },
     async () => {
-      if (lab === undefined) throw new Error('the lab did not start')
+      if (lab === undefined || site === undefined) throw new Error('the lab did not start')
       const seen = await underBoth(lab, 'browse', browsesTheSite)
       expect(JSON.stringify(seen.together)).toContain('Your profile was saved.')
+      expect(JSON.stringify(seen.together)).toContain('[image image/png]')
       expect(seen.apart).toEqual(seen.together)
+      expect(await browsedOnTheReleaseTree(site.origin)).toEqual(seen.together)
     },
   )
 })

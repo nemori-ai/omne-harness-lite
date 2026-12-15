@@ -11,7 +11,7 @@ Tool 回答一件事：一次工具调用怎样被受理、执行、等待、控
 | `tool`                 | 一次调用怎样一步步推进：独立执行、账本、推进协程、正文管线与清扫。不依赖 Cordis，离开这套系统也能单独用、单独测    |
 | `tool-host-local`      | 在一台机器上把账本、启动排序域、时钟、绑定登记表、目录、作者装载与邻域端口接起来，并给出 Cordis 插件               |
 | `tool-storage-sql`     | 在 SQL 存储契约上兑现耐久的记录仓、正文存储与到期索引；另交一个只读的守卫 `tool.wait-open`：别的领域的一笔提交可以核对某次调用的某个等待还开着；再交一个读 `readToolCallGoing`：别的领域可以问某次调用还在不在，记录不在了算已结束 |
-| `tool-definitions`     | 发行自带的几个工具作者（Tools、Files、Shell、Screen、TodoItems、Ask、Web、Skills、BkgToolCalls、Code）：参数、操作映射与结果文本；工具一类的资产全貌 |
+| `tool-definitions`     | 发行自带的几个工具作者（Tools、Files、Shell、Screen、Browser、TodoItems、Ask、Web、Skills、BkgToolCalls、Code）：参数、操作映射与结果文本；工具一类的资产全貌 |
 | `tool-protocol`        | 一个登录的人按调用引用读一次调用时，有哪些操作与观察：协议契约 `tool/v1`，纯数据                                   |
 | `tool-access`          | `tool/v1` 的接入插件：把三个读口接到 `ToolRuntime` 的查询、内容与观察上                                            |
 | `tool-ui`              | 界面模块：一次调用写到哪了，放在装配指定的位置上给人看 |
@@ -58,7 +58,7 @@ Tool 为别人实现的端口（它提供的）：
 | `toolBodyContract`、`toolAssetBody` 与显示声明 `toolCategoryDisplay` | `packages/assets`：官方持有的投影直接用；租户这一层的工具类别由应用贡献到类别的拓展点 | Tool 提供 `tool` 类别的正文判定、设置投影与这一类的名字 |
 | `encodeResidentKey`、`residentToolFacts`、`projectResidentReferences` | `packages/session` 与应用装配 | Tool 提供常驻登记键的唯一文本编码与持有者引用的投影 |
 | `planAdoption` 的冻结判定 | `packages/session`，经装配协调者 | Tool 给出常驻工具在采用点前进、保持、替换或冻结的判定，提交冻结归会话 |
-| 元工具作者与 `createWebAccess` | 应用装配 | Tool 提供 Tools、Files、Shell、Screen、TodoItems、Ask、Web、Skills、BkgToolCalls、Code 的作者与单机 Web 提供者 |
+| 元工具作者与 `createWebAccess` | 应用装配 | Tool 提供 Tools、Files、Shell、Screen、Browser、TodoItems、Ask、Web、Skills、BkgToolCalls、Code 的作者与单机 Web 提供者 |
 | 程序调用能力 `ProgramTools`，与子调用的登记 `ToolChildren` | 程序执行方的作者（发行里是 Code） | Tool 提供在父调用之下按位置发起子调用、等它的原结果、读它的结果页与附件的能力，并在父调用域里保管位置表 |
 
 ## 心智模型
@@ -186,6 +186,7 @@ Tool 为别人实现的端口（它提供的）：
 - `Files` 的 `open` 的目标是一个路径或一个内容引用，恰好给一个。种类按路径的扩展名或引用的媒体类型定：静态的 PNG、JPEG 与 WebP 是图片，WAV 与 MP3 是录音，MP4、M4V、MOV 与 WebM 是视频；别的种类拒绝并列出收的种类。按路径打开时字节经「存产出」的口存下：图片先过图像预算，损坏、动画、超出预算或格式不支持的拒绝，不取动画的首帧；录音与图片受 `openMaxBytes` 限制，视频受视频的读入上限限制，超限拒绝并写明上限；之后的文件修改不改变它。按引用打开时经同一个口加持，不复制字节，引用的规则与 `save` 相同。结果的内容区是这份媒体的引用块，模型与人都看得到，文字里没有媒体的字节。
 - `open` 一个视频不给时间段时，内容区先是读取布局的元数据头，再是视频的引用块；给出时间段（`start_seconds`、`end_seconds`，可另给 `modalities` 与 `frames`）时，内容区是读取布局的头、这一段的帧与声音，它们是媒体切片。读一段与读元数据经 Tool 声明的「读媒体」端口，媒体领域实现它；Files 原样交回端口给的块，不认识解码器。端口不在时（部署不能解码视频），元数据头换成一行说明，读一段答 `no-decoder`。时间段只对视频合法。读取的参数与布局由 [Model 规格的模态、转换与工具声明](../model/SPEC.md#模态转换与工具声明)定，读一段时不给 `frames` 的缺省帧率也在那里。`open` 不对程序开放。
 - `Screen` 是只读的观察工具，两个命令：`screens` 列出屏幕；`capture` 截一块屏，可以指明屏幕，也可以只截屏上的一块矩形（`region`：`x`、`y`、`width`、`height`，按 `screens` 给的物理像素，越出这块屏答 `invalidInput` 并说怎样查屏的像素），用来把小的东西看大。它要一个带 `screen` 设施的落点。截到的一帧先过图像预算，长边超过配置的上限时缩小，再交「存产出」的口。结果的内容区是一个图片的引用块加一行文字：哪块屏，屏的像素尺寸与缩放，这张图盖住屏上哪块矩形（不给区域时是整块屏），这张图的像素尺寸，截取的时刻。模型凭这行文字把图上的位置换成屏上的位置。两个命令在同一个默认要问的门里。
+- `Browser` 用 agent 自己的浏览器，人看不见它：`open` 打开一页并给出提纲（可以动手的元素，各带引用），`find` 按名字找更多元素，`read` 分段读文字或结构，`act` 按次序做至多二十步、第一步没成就停，`shot` 截一页或一个元素，`tabs` 列出这个会话的标签并可以关一个。它要一个带 `browser` 设施的落点，声明能力 `browser.use`。三道门：看页面（`find`、`read`、`shot`、`tabs`、`help`）缺省自动，联网（`open`）与在页面上动作（`act`）缺省要问；`open` 的放行详情写网站，`act` 写网站与每一步，网站经建作者时交进的只读口从持有者读，读不到时写不知道。回执先是一行状态，再是提纲与变化；页面的文字放在外部数据的标记之间，口令框只给固定的记号；提纲、变化与读取各有预算，超了写还有多少没给。截图的内容区是一个图片的引用块加一行文字。拒绝写一行原因词；效果不知道的动作写未知，不要重做。
 - 程序数据只在程序发起的调用里算出并保存：直接调用的结果不带 `data`，与命令声明没有声明程序数据无关。程序数据 `data` 与展示内容来自同一原结果，同一次提交保存，不在事后替换。程序执行方只从 `data` 取业务值，不解析展示文本或过程帧。
 - 旧实例排除之后到达的真实结果形成新的结果版本与它自己的交付，原逻辑终局与原版本不改。
 - 失败不推出没有效果。系统终局（失败、不可用、中断）可以没有业务 `data`。已真实开始的后台执行最终只能是完成、失败或中断。账本自己形成的结果不编造用量与费用，没有测的时长记未知，不记零。

@@ -21,6 +21,8 @@ export type LocalServeInput = LocationInput &
     distribution: unknown
     shutdownDeadlineMs: number
     vaultKeys?: VaultKeys
+    /** The browser host program the running release carries, used when the settings name none. */
+    shippedBrowserHost?: string
   }>
 
 export type LocalServe =
@@ -137,7 +139,13 @@ export function localServeInputs(input: LocalServeInput): LocalServe {
     const profile = localOperatorLayer({
       distribution: input.distribution,
       locations,
-      settings: { ...settings, workspace },
+      settings: {
+        ...settings,
+        workspace,
+        ...(settings.browserHost === undefined && input.shippedBrowserHost !== undefined
+          ? { browserHost: input.shippedBrowserHost }
+          : {}),
+      },
       shutdownDeadlineMs: input.shutdownDeadlineMs,
       platform: input.platform,
       video: videoTools(input.env),
