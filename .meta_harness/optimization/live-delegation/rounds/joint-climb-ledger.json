@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "topic": "live-delegation-x-live-hangup",
+  "budgetCeilingUsd": 300.0,
+  "anchorCommit": "117f4d4714eefcdcf3897b07b6d97453291fcf4a",
+  "spendLog": [],
+  "entries": [
+    {
+      "id": "jr00-shipped-anchor",
+      "recordedAt": "2026-12-15T04:52:00Z",
+      "stage": "anchor",
+      "round": 0,
+      "adopted": true,
+      "hypothesis": "Shipped mainline baseline combining live-delegation r03 (createTurnWriteGate + dynamic describeBoundTools with sub-commands + 3,130-char FRONT_INSTRUCTIONS) and live-hangup shipped-r08-ablated (1600/1850 ms silence + 5+1 stream triggers + parallel judge_exchange)",
+      "delegationTuning": {
+        "turns": 3237,
+        "accuracy": 0.9156626506024096,
+        "recall": 0.9314420803782506,
+        "specificity": 0.8759873617693523,
+        "dPrime": 2.6417767008158806,
+        "passAllReps": 0.7606679035250464,
+        "strandedPer100": 1.4828544949026876,
+        "refusedPer100": 0,
+        "waitedPer100": 4.850169910410874,
+        "delegationP50Ms": 1375,
+        "delegationP90Ms": 2519,
+        "dollarsPer100Turns": 1.4030654301906234
+      },
+      "hangupTuning595": {
+        "calls": 595,
+        "early": 5,
+        "missed": 55,
+        "right": 375,
+        "cost": 105,
+        "costPerCall": 0.176,
+        "replyCutPct": 6.7,
+        "deadAirP50Ms": 2726,
+        "deadAirP90Ms": 3791,
+        "decisionTokensPerCall": 53333
+      },
+      "hangupM10TuneFullOpening": {
+        "calls": 60,
+        "early": 0,
+        "missed": 0,
+        "right": 30,
+        "cost": 0,
+        "replyCutPct": 23.3,
+        "deadAirP50Ms": 2772,
+        "deadAirP90Ms": 4069
+      }
+    }
+  ]
+}
