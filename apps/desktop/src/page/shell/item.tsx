@@ -102,3 +102,21 @@ export function PageFailed(props: {
     </InlineNotice>
   )
 }
+
+/**
+ * React boundaries do not catch what an event handler throws: a press would do nothing and leave no trace.
+ * A handler wrapped here tells the same listener the boundary tells, and the press ends quietly for the person.
+ */
+export function telling<A extends unknown[]>(
+  told: Told | undefined,
+  handler: (...args: A) => unknown,
+): (...args: A) => void {
+  return (...args: A) => {
+    try {
+      const answered = handler(...args)
+      if (answered instanceof Promise) void answered.catch((error: unknown) => told?.(error))
+    } catch (error) {
+      told?.(error)
+    }
+  }
+}
