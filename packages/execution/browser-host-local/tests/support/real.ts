@@ -1,0 +1,221 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  createBrowserInstance,
+  DEFAULT_BROWSER_POLICY,
+  type BrowserBackend,
+  type BrowserInstance,
+  type ProcessLease,
+} from '@omne-harness/browser'
+import { browserTestPage } from '@omne-harness/execution-environment-contract/testing'
+import type { SeatProbe } from '../../src/macos-seat.ts'
+import { browserBackendFor } from '../../src/platforms.ts'
+
+const HOST_OUT = join(
+  import.meta.dirname,
+  '..',
+  '..',
+  '..',
+  '..',
+  '..',
+  'apps',
+  'agent-browser',
+  'out',
+)
+const PRODUCT = 'Omne Agent Browser'
+
+/** The packaged host the release ships; a missing package is a failure, never a skipped case. */
+export function packagedHost(): string {
+  const found = existsSync(HOST_OUT)
+    ? readdirSync(HOST_OUT)
+        .filter(name => name.startsWith('mac'))
+        .map(name => join(HOST_OUT, name, `${PRODUCT}.app`, 'Contents', 'MacOS', PRODUCT))
+        .find(path => existsSync(path))
+    : undefined
+  if (found === undefined)
+    throw new Error(
+      `no packaged host under ${HOST_OUT}: run pnpm run build && pnpm run package in apps/agent-browser`,
+    )
+  return found
+}
+
+/** Pages that do things by themselves, beside the contract's test site. */
+const SEAT_PAGES: Readonly<Record<string, string>> = {
+  '/seat/plain':
+    '<input aria-label="Name"><button onclick="document.title=\'clicked\'">Go</button><p>plain page</p>',
+  '/seat/dialog': "<button onclick=\"alert('hi'); confirm('sure?')\">Ask</button>",
+  '/seat/popup': '<button onclick="window.open(\'/seat/plain\')">Pop</button>',
+  '/seat/notify': '<button onclick="Notification.requestPermission()">Notify</button>',
+  '/seat/where':
+    '<button onclick="navigator.geolocation.getCurrentPosition(() => {}, () => {})">Where</button>',
+  '/seat/camera':
+    '<button onclick="navigator.mediaDevices.getUserMedia({ video: true }).catch(() => {})">Camera</button>',
+  '/seat/full':
+    '<button onclick="document.documentElement.requestFullscreen().catch(() => {})">Full</button>',
+  '/seat/file-input':
+    '<input type="file" id="f"><button onclick="document.getElementById(\'f\').click()">Choose</button>',
+  '/seat/replace': '<button onclick="this.outerHTML = this.outerHTML">Again</button>',
+  '/seat/download': '<a href="/seat/file" download>Save</a>',
+  '/seat/external': '<a href="omne-test-void://nothing">Mail</a>',
+  '/seat/sound':
+    '<button onclick="const c = new AudioContext(); const o = c.createOscillator(); o.connect(c.destination); o.start(); setTimeout(() => o.stop(), 300)">Sound</button>',
+  '/seat/copy':
+    '<p id="t">copy me</p><button onclick="getSelection().selectAllChildren(document.getElementById(\'t\')); document.execCommand(\'copy\')">Copy</button>',
+}
+
+export type Site = { readonly origin: string; close(): Promise<void> }
+
+export async function serveSite(): Promise<Site> {
+  const server = createServer((request, response) => {
+    const path = new URL(request.url ?? '/', 'http://site').pathname
+    if (path === '/seat/cookie') {
+      const mark = new URL(request.url ?? '/', 'http://site').searchParams.get('set')
+      response.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        ...(mark === null ? {} : { 'set-cookie': `mark=${mark}; Max-Age=3600` }),
+      })
+      response.end(
+        `<!doctype html><title>cookie</title><p>cookie:${request.headers.cookie ?? ''}</p>`,
+      )
+      return
+    }
+    if (path === '/seat/file') {
+      response.writeHead(200, { 'content-disposition': 'attachment; filename="a.bin"' })
+      response.end('not for the disk')
+      return
+    }
+    const seat = SEAT_PAGES[path]
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    response.end(
+      seat === undefined ? browserTestPage(path) : `<!doctype html><title>${path}</title>${seat}`,
+    )
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
+  return {
+    origin: `http://127.0.0.1:${String(port)}`,
+    close: () => new Promise(resolve => server.close(() => resolve())),
+  }
+}
+
+/** The pages that do things by themselves and show nothing even when a seal fails; a file chooser would. */
+export const SEAT_PATHS = Object.keys(SEAT_PAGES).filter(
+  path => !['/seat/plain', '/seat/file-input', '/seat/replace'].includes(path),
+)
+
+const SEAT_SCRIPT = `ObjC.import('AppKit'); ObjC.import('Carbon'); ObjC.import('CoreGraphics');
+function run(argv) {
+  const owners = argv.map(Number)
+  const source = $.TISCopyCurrentKeyboardInputSource()
+  const input = ObjC.unwrap(ObjC.castRefToObject($.TISGetInputSourceProperty(source, $.kTISPropertyInputSourceID)))
+  const pointer = $.NSEvent.mouseLocation
+  const shown = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0)))
+  return JSON.stringify({
+    front: $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier,
+    input,
+    pointer: [pointer.x, pointer.y],
+    pasteboard: Number($.NSPasteboard.generalPasteboard.changeCount),
+    windows: shown.filter(w => owners.includes(w.kCGWindowOwnerPID)).length,
+  })
+}`
+
+export type SeatReading = {
+  readonly front: number
+  readonly input: string
+  readonly pointer: readonly [number, number]
+  readonly pasteboard: number
+  readonly windows: number
+}
+
+/** The person's seat, read only; `windows` counts the windows on screen of the given processes. */
+export function readSeat(owners: readonly number[]): SeatReading {
+  return JSON.parse(
+    execFileSync('osascript', ['-l', 'JavaScript', '-e', SEAT_SCRIPT, ...owners.map(String)], {
+      encoding: 'utf8',
+    }),
+  ) as SeatReading
+}
+
+export function appType(pid: number): string | undefined {
+  const list = execFileSync('lsappinfo', ['list'], { encoding: 'utf8' })
+  return new RegExp(`pid = ${String(pid)} [^\\n]*type="(\\w+)"`, 'u').exec(list)?.[1]
+}
+
+/** The processes of the host program this process started, by name under this process. */
+export function hostProcesses(): number[] {
+  const rows = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,comm='], { encoding: 'utf8' })
+    .split('\n')
+    .map(line => /^\s*(\d+)\s+(\d+)\s+(.*)$/u.exec(line))
+    .filter(row => row !== null)
+    .map(row => ({ pid: Number(row[1]), ppid: Number(row[2]), comm: row[3] ?? '' }))
+  const found = new Set(
+    rows.filter(row => row.ppid === process.pid && row.comm.includes(PRODUCT)).map(row => row.pid),
+  )
+  for (let grew = true; grew;) {
+    grew = false
+    for (const row of rows)
+      if (found.has(row.ppid) && !found.has(row.pid)) {
+        found.add(row.pid)
+        grew = true
+      }
+  }
+  return [...found]
+}
+
+export const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const heldLease: ProcessLease = { acquire: async () => 'held', release: async () => {} }
+
+export type RealWorld = {
+  readonly backend: BrowserBackend
+  readonly instance: BrowserInstance
+  readonly stateDirectory: string
+  readonly log: string[]
+  dispose(): Promise<void>
+}
+
+/** An instance over the macOS backend and the packaged host, in a state directory of its own. */
+export async function realWorld(
+  run = 'run-test',
+  stateDirectory?: string,
+  probe?: SeatProbe,
+): Promise<RealWorld> {
+  const state = stateDirectory ?? realpathSync(mkdtempSync(join(tmpdir(), 'omne-browser-real-')))
+  const log: string[] = []
+  const executable = packagedHost()
+  const backend = await browserBackendFor('darwin', {
+    host: () => ({ executable, stateDirectory: state }),
+    run,
+    clock: () => new Date(0).toISOString(),
+    log: line => log.push(line),
+    ...(probe === undefined ? {} : { probe }),
+  })
+  if (backend === undefined) throw new Error(`no backend for the packaged host: ${log.join('; ')}`)
+  const instance = createBrowserInstance({
+    backend,
+    lease: heldLease,
+    policy: { ...DEFAULT_BROWSER_POLICY, waitMs: 3_000 },
+    clock: () => new Date(0).toISOString(),
+  })
+  return {
+    backend,
+    instance,
+    stateDirectory: state,
+    log,
+    async dispose() {
+      await instance.stop()
+      if (stateDirectory === undefined) rmSync(state, { recursive: true, force: true })
+    },
+  }
+}

@@ -19,7 +19,17 @@ it('the host protocol entry exports the messages between a backend and its host 
   expect(Object.keys(protocol).sort()).toEqual(PROTOCOL)
 })
 
-it('the root entry exports the host protocol', async () => {
+it('the root entry exports the host protocol, the platform table and the seat mark', async () => {
   const root = (await import('@omne-harness/browser-host-local')) as Record<string, unknown>
-  expect(Object.keys(root).sort()).toEqual(PROTOCOL)
+  expect(Object.keys(root).sort()).toEqual(
+    [
+      ...PROTOCOL,
+      'SEAT_MARK_FILE',
+      'browserBackendFor',
+      'browserPrerequisites',
+      'diagnoseBrowser',
+      'macosSeatProbe',
+      'seatMarkAt',
+    ].sort(),
+  )
 })

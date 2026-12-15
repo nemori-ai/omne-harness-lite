@@ -1,9 +1,5 @@
 import { expect, it } from 'vitest'
-import {
-  originRef,
-  type BrowserFacility,
-  type FacilityResult,
-} from '@omne-harness/execution-environment-contract'
+import { originRef } from '@omne-harness/execution-environment-contract'
 import {
   browserFacilityConformance,
   runConformanceCase,
@@ -11,34 +7,9 @@ import {
 import {
   createBrowserInstance,
   DEFAULT_BROWSER_POLICY,
-  type BrowserInstance,
-  type InstanceAnswer,
+  instanceFacility,
 } from '@omne-harness/browser'
 import { createFakeBrowserBackend, FAKE_SITE_ORIGIN } from '@omne-harness/browser/testing'
-
-const as = <T>(requestId: string, answer: InstanceAnswer<T>): FacilityResult<T> =>
-  answer.kind === 'done'
-    ? { kind: 'done', requestId, value: answer.value }
-    : answer.kind === 'rejected'
-      ? { kind: 'rejected', requestId, reason: answer.reason }
-      : { kind: 'unknown', requestId }
-
-/** The instance seen through the facility contract, for one scope. */
-function facilityOf(instance: BrowserInstance, scope: string): BrowserFacility<unknown> {
-  return {
-    open: async ({ requestId, tab, destination }) =>
-      as(requestId, await instance.open(scope, { tab, destination })),
-    find: async ({ requestId, tab, query, role }) =>
-      as(requestId, await instance.find(scope, { tab, query, role })),
-    read: async ({ requestId, tab, what, scope: within, cursor }) =>
-      as(requestId, await instance.read(scope, { tab, what, scope: within, cursor })),
-    act: async ({ requestId, tab, steps }) =>
-      as(requestId, await instance.act(scope, { tab, steps })),
-    shot: async ({ requestId, tab, scope: within }) =>
-      as(requestId, await instance.shot(scope, { tab, scope: within })),
-    tabs: async ({ requestId, close }) => as(requestId, await instance.tabs(scope, { close })),
-  }
-}
 
 let request = 0
 const cases = browserFacilityConformance({
@@ -51,7 +22,7 @@ const cases = browserFacilityConformance({
       clock: () => '2026-12-15T00:00:00.000Z',
     })
     return {
-      facility: facilityOf(instance, 'scope'),
+      facility: instanceFacility(instance, 'scope'),
       request: () => ({
         requestId: `request-${String(++request)}`,
         access: { principal: 'someone', tenant: 'tenant' as never },

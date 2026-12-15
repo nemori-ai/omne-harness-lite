@@ -1,0 +1,128 @@
+import { existsSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import type { BrowserBackend, BrowserDriver, SeatTrip } from '@omne-harness/browser'
+import { HostDriver } from './driver.ts'
+import { HostProcess } from './host-process.ts'
+import type { SeatProbe } from './macos-seat.ts'
+import type { SeatMark } from './seat-mark.ts'
+
+export type BrowserHostConfig = {
+  /** The executable inside the host's app bundle. */
+  readonly executable: string
+  readonly stateDirectory: string
+}
+
+export type BackendParts = {
+  readonly probe: SeatProbe
+  readonly mark: SeatMark
+  readonly clock: () => string
+  readonly log: (line: string) => void
+}
+
+export const bundleOf = (executable: string): string | undefined =>
+  /^(.*?\.app)\/Contents\/MacOS\/[^/]+$/u.exec(executable)?.[1]
+
+export type HostProblem = { readonly state: 'unsatisfied' | 'unknown'; readonly reason: string }
+
+/** Why this host cannot be used at all; undefined when it can be started. */
+export async function hostProblem(
+  executable: string,
+  probe: SeatProbe,
+): Promise<HostProblem | undefined> {
+  const bundle = bundleOf(executable)
+  if (bundle === undefined || !existsSync(executable))
+    return { state: 'unsatisfied', reason: `the host program is not at ${executable}` }
+  const out = await probe.outOfDock(bundle)
+  if (out === undefined)
+    return { state: 'unknown', reason: `whether ${bundle} stays out of the Dock could not be read` }
+  return out
+    ? undefined
+    : { state: 'unsatisfied', reason: `${bundle} is not marked to stay out of the Dock` }
+}
+
+/** One browser process at a time, run so that the person's seat is never part of it. */
+export class MacosBrowserBackend implements BrowserBackend {
+  readonly #config: BrowserHostConfig
+  readonly #parts: BackendParts
+
+  constructor(config: BrowserHostConfig, parts: BackendParts) {
+    this.#config = config
+    this.#parts = parts
+  }
+
+  async start(input: {
+    readonly tripped: (which: SeatTrip) => void
+    readonly signal: AbortSignal
+  }): Promise<BrowserDriver | { readonly unavailable: string; readonly tripped?: SeatTrip }> {
+    const { probe, mark, clock, log } = this.#parts
+    const marked = mark.read()
+    if (marked !== undefined)
+      return {
+        unavailable: `the seat of this machine was touched during this run (${marked})`,
+        tripped: marked,
+      }
+    const problem = await hostProblem(this.#config.executable, probe)
+    if (problem !== undefined) return { unavailable: problem.reason }
+    const hosts = join(this.#config.stateDirectory, 'browser-hosts')
+    mkdirSync(hosts, { recursive: true })
+    let driver: HostDriver | undefined
+    let host: HostProcess | undefined
+    let ending = false
+    const trip = (which: SeatTrip, write: boolean) => {
+      if (ending) return
+      ending = true
+      if (write) mark.write(which, clock())
+      log(`browser: the seat was touched (${which}); this browser process stops`)
+      input.tripped(which)
+      void (driver === undefined ? host?.stop() : driver.stop())
+    }
+    const started = await HostProcess.start(
+      this.#config.executable,
+      hosts,
+      {
+        trip: which => trip(which, true),
+        page: (target, happened) => driver?.heard(target, happened),
+        log: line => log(`browser host: ${line}`),
+      },
+      input.signal,
+    )
+    if ('unavailable' in started) return started
+    host = started
+    const failed = await selfCheck(started, probe)
+    if (failed !== undefined) {
+      trip('self-check-failed', true)
+      await started.stop()
+      return {
+        unavailable: `the browser failed its seat check: ${failed}`,
+        tripped: 'self-check-failed',
+      }
+    }
+    driver = await HostDriver.connect(started, async work => {
+      const before = await probe.pasteboardCount()
+      try {
+        return await work()
+      } finally {
+        const after = await probe.pasteboardCount()
+        if (before === undefined || after === undefined)
+          log('browser: the pasteboard count could not be read')
+        else if (before !== after) trip('pasteboard-changed', true)
+      }
+    })
+    const unwatch = mark.watch(which => trip(which, false))
+    void started.ended.then(unwatch)
+    return driver
+  }
+}
+
+async function selfCheck(host: HostProcess, probe: SeatProbe): Promise<string | undefined> {
+  const pid = host.child.pid
+  if (pid === undefined) return 'the host has no process id'
+  if ((await probe.appType(pid)) === 'Foreground')
+    return 'the host is registered as a foreground app'
+  if ((await probe.frontPid()) === pid) return 'the host has the keyboard'
+  const seat = await host.ask({ do: 'seat' })
+  if (seat === undefined || typeof seat === 'string' || seat.to !== 'seat')
+    return 'the host did not answer its seat'
+  if (seat.visible !== 0) return `the host shows ${String(seat.visible)} windows`
+  return undefined
+}

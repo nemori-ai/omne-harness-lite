@@ -7,6 +7,8 @@ it('the root entry exports the instance, its policy and the page outline', async
     'OUTLINE_ROLES',
     'changesBetween',
     'createBrowserInstance',
+    'facilityResultOf',
+    'instanceFacility',
     'matchesFor',
     'outlineOf',
     'structureOf',

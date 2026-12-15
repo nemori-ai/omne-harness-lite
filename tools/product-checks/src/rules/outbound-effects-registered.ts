@@ -39,6 +39,10 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
     'gated: used by a tool call after its start authority answered started (row tool-bindings), or by the web port of plugins, which passes the gate itself',
   'execution/execution-environment-host-local/src/':
     'gated: processes start on a lease, taken by a tool call after its start authority answered started or by a loop extension after its run location was given; what the host starts for itself tells nothing of storage',
+  'execution/browser-host-local/src/host-process.ts':
+    'gated: the browser facility is used by a tool call after its start authority answered started; the host it starts answers only that process, and its pages load what the call asked for',
+  'execution/browser-host-local/src/macos-seat.ts':
+    'no effect: reads the seat of this machine (the front application, how the host is classed, the pasteboard count, a bundle plist) and changes none of it',
   'execution/screen/src/platforms.ts':
     'gated: the screen facility is used by a tool call after its start authority answered started',
   'execution/video/src/index.ts':

@@ -17,3 +17,14 @@ export {
   type HostRequest,
   type HostTrip,
 } from './host-protocol.ts'
+export { type BrowserHostConfig } from './macos-backend.ts'
+export { type SeatProbe, macosSeatProbe } from './macos-seat.ts'
+export {
+  type BrowserDiagnosis,
+  type BrowserPrerequisites,
+  type BrowserSources,
+  browserBackendFor,
+  browserPrerequisites,
+  diagnoseBrowser,
+} from './platforms.ts'
+export { SEAT_MARK_FILE, type SeatMark, seatMarkAt } from './seat-mark.ts'

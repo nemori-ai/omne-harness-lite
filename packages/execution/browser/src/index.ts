@@ -21,4 +21,5 @@ export {
   type InstanceAnswer,
   type InstanceRefusal,
 } from './instance.ts'
+export { facilityResultOf, instanceFacility } from './facility.ts'
 export { changesBetween, matchesFor, OUTLINE_ROLES, outlineOf, structureOf } from './outline.ts'
