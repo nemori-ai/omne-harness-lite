@@ -109,7 +109,7 @@ Tool 为别人实现的端口（它提供的）：
 
 ### 条目来源
 
-- 本组声明一个[拓展点](../../.meta_harness/design/ubiquitous_language/terms/architecture-core-and-extension.md#ul-extension-point--拓展点--extension-point)，供别的领域把自己的[工具条目来源](../../.meta_harness/design/ubiquitous_language/terms/reach-and-availability.md#ul-tool-entry-source--工具条目来源--tool-entry-source)放进工具入口。十问的答案：
+- 本组声明一个[拓展点](../../.meta_harness/design/ubiquitous_language/terms/architecture-core-and-extension.md#ul-extension-point--拓展点--extension-point)，供别的领域把自己的[工具条目来源](../../.meta_harness/design/ubiquitous_language/terms/reach-and-availability.md#ul-tool-entry-source--工具条目来源--tool-entry-source)放进工具入口。前十问的答案：
 
   | # | 问题 | 答 |
   | --- | ------------ | ------------------------------------------------------------------------------------------------ |

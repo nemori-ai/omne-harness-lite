@@ -1,6 +1,6 @@
 # 桌面小组件
 
-本文是[桌面应用的规格](../../SPEC.md)的一部分：小组件宿主页、小组件窗口与它的口子、`/device/desk` 的路由、`desk.widget` 与 `desk.tray-title` 的十问、贴边与唤出的全化表、状态栏项与全局快捷键。
+本文是[桌面应用的规格](../../SPEC.md)的一部分：小组件宿主页、小组件窗口与它的口子、`/device/desk` 的路由、`desk.widget` 与 `desk.tray-title` 的前十问、贴边与唤出的全化表、状态栏项与全局快捷键。
 
 [桌面小组件](../../../../.meta_harness/design/ubiquitous_language/terms/interaction-and-dispatch.md#ul-desktop-widget--桌面小组件--desktop-widget)是 plugin 放在桌面上的常驻小窗口。产品行为见[产品正文「桌面小组件」](../../../../.meta_harness/design/product/desktop-application/design.md#桌面小组件)。只在 macOS 上有：别的系统上不开宿主页，`desk.widget` 与 `desk.tray-title` 没有外壳承载。
 
