@@ -103,6 +103,10 @@ async function all() {
     TMPDIR: process.env.TMPDIR ?? '/tmp',
     L_TREE: TREE,
     L_INSTALL: INSTALL,
+    // The child reads the tasks itself: it needs the same checkout of the data repository as the parent.
+    ...(process.env.OMNE_BENCHMARKS_DIR === undefined
+      ? {}
+      : { OMNE_BENCHMARKS_DIR: process.env.OMNE_BENCHMARKS_DIR }),
     ...(flags.desktop === undefined ? {} : { L_DESKTOP_APP: resolve(flags.desktop) }),
   }
   const child = (task, attempt) =>
