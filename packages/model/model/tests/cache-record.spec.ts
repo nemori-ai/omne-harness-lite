@@ -1,5 +1,6 @@
 import { judgeContentBlock } from '@omne-harness/content-block'
 import { describe, expect, it } from 'vitest'
+import type { MessageId } from '@omne-harness/message'
 import {
   decodeDispatchId,
   type ContinuedCall,
@@ -13,7 +14,7 @@ import {
   type TransportFact,
   type TransportTermination,
 } from '@omne-harness/model-contract/provider'
-import { chainBasisOf, chainedOf, dispatchFactOf } from '@omne-harness/model/commands'
+import { basisFor, chainBasisOf, chainedOf, dispatchFactOf } from '@omne-harness/model/commands'
 import { ownPrefixOf } from '../src/cache/continued.ts'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
 import { createModelPreparationResources } from '../src/preparation/resources.ts'
@@ -310,6 +311,29 @@ describe('what a request carries of the call it continues', () => {
     })
   })
 
+  const A = 'msg_aaaaaaaaaaaaaaaaaaaaaa' as MessageId
+  const B = 'msg_bbbbbbbbbbbbbbbbbbbbbb' as MessageId
+
+  it('carries what the receiver does not accept on this chain: what the call left out and what it was told (C4)', async () => {
+    const told = settled({ unaccepted: [A], notAccepted: [B, A] })
+    expect(await chainBasisOf(reading({ ok: [told] }), access, PREVIOUS)).toEqual({
+      ...KNOWN,
+      continued: { ...KNOWN.continued, unaccepted: [A] },
+      unaccepted: [A, B],
+    })
+    expect(await chainBasisOf(reading({ ok: [settled()] }), access, PREVIOUS)).not.toHaveProperty(
+      'unaccepted',
+    )
+  })
+
+  it('is fixed with the request keeping, of what is not accepted, only messages the request still has', () => {
+    const basis = { ...KNOWN, unaccepted: [A, B] }
+    expect(basisFor(basis, [{ id: B }])).toEqual({ ...KNOWN, unaccepted: [B] })
+    expect(basisFor(basis, [])).toEqual(KNOWN)
+    expect(basisFor(KNOWN, [{ id: A }])).toBe(KNOWN)
+    expect(basisFor({ kind: 'unreadable' }, [{ id: A }])).toEqual({ kind: 'unreadable' })
+  })
+
   const unmarked = (kept?: string | null): DispatchRecord =>
     settled({
       materialization: {
@@ -442,6 +466,9 @@ describe('what a request carries of the call it continues', () => {
     })
     // Nothing went before it with a shape on the wire: what it would read cannot be told.
     expect(ownPrefixOf([self], self)).toEqual({ kind: 'unreadable' })
+    // It leaves out what that dispatch left out (D11).
+    const left = settled({ dispatch: 'mdisp_left', unaccepted: [A] } as never)
+    expect(ownPrefixOf([left, self], self)).toMatchObject({ unaccepted: [A] })
     expect(
       ownPrefixOf([settled({ dispatch: 'x', materialization: null } as never), self], self),
     ).toEqual({
@@ -511,6 +538,16 @@ describe('what a request carries of the call it continues', () => {
     expect(chainedOf(fixedWith({ ...CHAIN, basis: KNOWN }), supplier)).toEqual({
       prefix: { kind: 'known', prefix: WIRE.prefix, sentAt: KNOWN.continued.at },
       call: KNOWN.continued,
+    })
+  })
+
+  it('tells a dispatch what the request it continues left out as not accepted (D11)', () => {
+    const left = { ...KNOWN, continued: { ...KNOWN.continued, unaccepted: [A] } }
+    expect(chainedOf(fixedWith({ ...CHAIN, basis: left }), supplier).prefix).toEqual({
+      kind: 'known',
+      prefix: WIRE.prefix,
+      sentAt: KNOWN.continued.at,
+      unaccepted: [A],
     })
   })
 

@@ -46,6 +46,7 @@ export function continuedOf(call: ModelCallId, record: DispatchRecord): Continue
     lifetime: lifetimes.length === 0 ? (wire.kept ?? null) : String(Math.max(...lifetimes)),
     at: record.instants?.sent ?? null,
     ...(wire.own === undefined ? {} : { own: wire.own }),
+    ...(record.unaccepted === undefined ? {} : { unaccepted: [...record.unaccepted] }),
   }
 }
 

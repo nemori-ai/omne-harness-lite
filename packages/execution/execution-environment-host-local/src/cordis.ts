@@ -13,6 +13,7 @@ import {
   filesFacility,
   programFacility,
   screenFacility,
+  browserFacility,
   terminalFacility,
   type EnvironmentAuthority,
   type EnvironmentProvider,
@@ -39,6 +40,7 @@ import { commandOptionsIssue, type HostCommandOptions } from './host-command.ts'
 import { terminalSettings, type HostTerminalOptions } from './host-terminal.ts'
 import type { HostFilesDomain } from './host-domain.ts'
 import { createHostFilesProvider, type HostFilesProviderOptions } from './host-provider.ts'
+import type { HostBrowser } from './host-browser.ts'
 import { offeredScreen } from './host-screen.ts'
 
 type EmptyConfig = {
@@ -370,6 +372,15 @@ export const screenFacilityPlugin = {
   },
 }
 
+export const browserFacilityPlugin = {
+  name: 'browserFacility',
+  Config: emptyConfig,
+  inject: { [executionEnvironmentKey]: { caller: 'provider' } },
+  apply(ctx: Context) {
+    ctx.executionEnvironment.registerFacility(browserFacility)
+  },
+}
+
 export const programFacilityPlugin = {
   name: 'programFacility',
   Config: emptyConfig,
@@ -379,7 +390,7 @@ export const programFacilityPlugin = {
   },
 }
 
-export type HostFilesExtras = Readonly<{ screen?: ScreenBackend }>
+export type HostFilesExtras = Readonly<{ screen?: ScreenBackend; browser?: HostBrowser }>
 
 /** The screen backend of the system this process runs on, if the host is to offer `screen`. */
 export const hostScreen = (platform: NodeJS.Platform = process.platform) =>
@@ -400,6 +411,7 @@ export function createHostFilesPlugin(domain: HostFilesDomain) {
         ...(config.drainBoundMs === undefined ? {} : { drainBoundMs: config.drainBoundMs }),
         ...(config.stateDirectory === undefined ? {} : { stateDirectory: config.stateDirectory }),
         ...(extras.screen === undefined ? {} : { screen: extras.screen }),
+        ...(extras.browser === undefined ? {} : { browser: extras.browser }),
       }
       return ctx.executionEnvironment.registerProvider(createHostFilesProvider(options))
     },

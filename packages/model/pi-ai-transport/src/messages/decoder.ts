@@ -10,7 +10,7 @@ import type {
 import type { Outcome } from '@omne-harness/operation-result'
 import type { RouteAccounting } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
-import type { PiProtocolFrame, PiResponseDecoder } from '../family.ts'
+import type { PiProtocolFrame, PiResponseDecoder, Refusal as RequestRefusal } from '../family.ts'
 import { plainDecimal } from '../chat-completions/decimal.ts'
 import type { ToolNames } from '../chat-completions/tool-names.ts'
 import {
@@ -103,16 +103,25 @@ export function createMessagesDecoder(input: MessagesDecoderInput): PiResponseDe
   return Object.freeze({
     accept: (frame: PiProtocolFrame) => settle(accept(input, phase, frame, skipped)),
     end: () => settle(end(input, phase)),
-    refused: (status: number, body: string): ModelFault | null =>
-      status === 400 && REPLAY_REFUSAL.test(body)
-        ? {
-            cause: 'replay-rejected',
-            replayCarried: true,
-            diagnostic: 'replay-signature',
-            upstreamStatus: '400',
-          }
-        : null,
+    refused: (status: number, body: string): RequestRefusal | null =>
+      status === 400 && REPLAY_REFUSAL.test(body) ? replayRefusal(body) : null,
   })
+}
+
+const REFUSED_AT = /messages\.(\d+)\.content\.(\d+): Invalid `(?:signature|data)` in `/
+const BOUND = /bound to a different conversation/
+function replayRefusal(body: string): RequestRefusal {
+  const place = REFUSED_AT.exec(body)
+  return {
+    fault: {
+      cause: 'replay-rejected',
+      replayCarried: true,
+      diagnostic: 'replay-signature',
+      upstreamStatus: '400',
+    },
+    at: place === null ? null : `messages.${place[1]}.content.${place[2]}`,
+    reason: BOUND.test(body) ? 'prefix_binding_mismatch' : 'signature_invalid',
+  }
 }
 
 function accept(

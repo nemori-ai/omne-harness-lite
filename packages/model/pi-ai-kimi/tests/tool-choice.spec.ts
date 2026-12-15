@@ -39,7 +39,7 @@ it.each(cases)('encodes only tool choices the pinned endpoint accepts for $route
         request,
         declaration: request.declarations[0],
         media: [],
-        resent: [],
+        unaccepted: [],
       })
       if (supported) {
         if ('failure' in result) throw new Error(JSON.stringify(result.failure))

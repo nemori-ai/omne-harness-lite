@@ -5,7 +5,6 @@ import {
   decodeModelOperationId,
   mediaLimitMetric,
   type DispatchRecord,
-  type FixedModelRequest,
   type MaterializationReceipt,
   type ModelFailure,
   type ModelFault,
@@ -38,14 +37,7 @@ import type {
   SendStart,
 } from './types.ts'
 
-// A dispatch without reasoning state leaves out every reply that carries a replay mark: the
-// resend after a refusal of it, and every dispatch of the call after the resend.
-function resentOf(request: FixedModelRequest, dispatch: DispatchRecord) {
-  if (dispatch.withoutReplay === undefined || request.kind !== 'llm') return []
-  return request.messages.flatMap(message =>
-    message.role === 'assistant' && message.replay !== undefined ? [message.id] : [],
-  )
-}
+const unacceptedOf = (dispatch: DispatchRecord) => dispatch.unaccepted ?? []
 type Commands = ModelCommands<unknown>
 type Write<A, T> = {
   input: A
@@ -123,10 +115,14 @@ function handed(
   }
 }
 const dispatchOf = (
-  resent: readonly MessageId[],
+  unaccepted: readonly MessageId[],
   device: LiveDevice | undefined,
   keepAlive: true | undefined,
-) => ({ resent, ...(device === undefined ? {} : { device }), ...(keepAlive ? { keepAlive } : {}) })
+) => ({
+  unaccepted,
+  ...(device === undefined ? {} : { device }),
+  ...(keepAlive ? { keepAlive } : {}),
+})
 function credentialFault(diagnostic: string): ModelFault {
   return { cause: 'credential', diagnostic, upstreamStatus: null }
 }
@@ -269,7 +265,7 @@ async function acquireResources<P>(
   const acquired = await options.resources.acquire(input)
   if ('failure' in acquired) return acquired
   attempt.lifetime.resource = acquired.ok
-  const sent = dispatchOf(resentOf(input.request, dispatch), device.ok, input.keepAlive)
+  const sent = dispatchOf(unacceptedOf(dispatch), device.ok, input.keepAlive)
   const own = input.keepAlive === true ? ownPrefixOf(dispatches, dispatch) : undefined
   const prepared = await prepareContinuing(acquired.ok, attempt.lifetime, input, sent, own)
   if ('failure' in prepared) return transportRefusal(prepared.failure)

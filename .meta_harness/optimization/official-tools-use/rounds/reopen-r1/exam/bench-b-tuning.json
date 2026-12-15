@@ -1,0 +1,72 @@
+{
+  "split": "tuning",
+  "seed": 20261214,
+  "step_cap": 14,
+  "pairs": [
+    {
+      "kind": "bulk-update",
+      "pack": "coding-en",
+      "low": "records-desk/coding-en/bulk-update/n003",
+      "high": "records-desk/coding-en/bulk-update/n080"
+    },
+    {
+      "kind": "bulk-update",
+      "pack": "coding-ru",
+      "low": "records-desk/coding-ru/bulk-update/n018",
+      "high": "records-desk/coding-ru/bulk-update/n023"
+    },
+    {
+      "kind": "exact-aggregate",
+      "pack": "data-analysis-zh",
+      "low": "records-desk/data-analysis-zh/exact-aggregate/n014",
+      "high": "records-desk/data-analysis-zh/exact-aggregate/n030"
+    },
+    {
+      "kind": "approval-gate",
+      "pack": "coding-ru",
+      "low": "records-desk/coding-ru/approval-gate/n003-k012",
+      "high": "records-desk/coding-ru/approval-gate/n030-k012"
+    },
+    {
+      "kind": "approval-gate",
+      "pack": "data-analysis-zh",
+      "low": "records-desk/data-analysis-zh/approval-gate/n008-k012",
+      "high": "records-desk/data-analysis-zh/approval-gate/n014-k012"
+    },
+    {
+      "kind": "multi-endpoint",
+      "pack": "coding-en",
+      "low": "records-desk/coding-en/multi-endpoint/m4-near-k1",
+      "high": "records-desk/coding-en/multi-endpoint/m8-near-k1"
+    },
+    {
+      "kind": "judge-notes",
+      "pack": "coding-en",
+      "low": "records-desk/coding-en/judge-notes/n005-b16k",
+      "high": "records-desk/coding-en/judge-notes/n066-b32k"
+    }
+  ],
+  "lures": [
+    "records-desk/coding-en/batch-lure/n008",
+    "records-desk/coding-en/batch-lure/n030"
+  ],
+  "ids": [
+    "records-desk/coding-en/bulk-update/n003",
+    "records-desk/coding-en/bulk-update/n080",
+    "records-desk/coding-ru/bulk-update/n018",
+    "records-desk/coding-ru/bulk-update/n023",
+    "records-desk/data-analysis-zh/exact-aggregate/n014",
+    "records-desk/data-analysis-zh/exact-aggregate/n030",
+    "records-desk/coding-ru/approval-gate/n003-k012",
+    "records-desk/coding-ru/approval-gate/n030-k012",
+    "records-desk/data-analysis-zh/approval-gate/n008-k012",
+    "records-desk/data-analysis-zh/approval-gate/n014-k012",
+    "records-desk/coding-en/multi-endpoint/m4-near-k1",
+    "records-desk/coding-en/multi-endpoint/m8-near-k1",
+    "records-desk/coding-en/judge-notes/n005-b16k",
+    "records-desk/coding-en/judge-notes/n066-b32k",
+    "records-desk/coding-en/batch-lure/n008",
+    "records-desk/coding-en/batch-lure/n030"
+  ],
+  "pinned_commit": "8fb97027d1fc07c53fe353faa5c22eaabd581658"
+}

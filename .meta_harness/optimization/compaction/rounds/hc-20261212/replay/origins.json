@@ -1,0 +1,130 @@
+{
+  "contact_order.py": {
+    "sha256": "0e124dad59ca73a17d4cb2af13518193ffb34ed1431d4d352b38e472fb5b19f6",
+    "source": "methods-late/joint/system/contact_order.py"
+  },
+  "episodes_v2.py": {
+    "sha256": "5743ccd8386397b37a5245291b0734c321886e8964ad10741dd82bb56960aa4c",
+    "source": "methods-late/joint/system/episodes_v2.py"
+  },
+  "extension.py": {
+    "sha256": "1eaed0ee0a858bc9f217a142c1f650c4d17c8c25293551219c78f354eb588aa6",
+    "source": "methods-late/joint/system/extension.py"
+  },
+  "fold32.py": {
+    "sha256": "86ce27185f6702d4ed50cf67fcf20003e3cfb5a9f48e61b1f19410a0355f92a4",
+    "source": "fold32/code/joint/system/fold32.py"
+  },
+  "innovation.py": {
+    "sha256": "e96fe29265cf8d32100ba55aa4eaec6e95b66e80638b6eab1c48354da70d2740",
+    "source": "architecture31/code/joint/system/innovation.py"
+  },
+  "links.py": {
+    "sha256": "02634cb1c52a9d537aa57165cba3bae81f0619dcc647e5998f8574f111dbcf32",
+    "source": "methods-late/joint/system/links.py"
+  },
+  "local_relations.py": {
+    "sha256": "b174cdb2361f0c879b8f4ac571a47eb9f3cf5fb3d776a2529c71501bf345a161",
+    "source": "methods-late/joint/system/local_relations.py"
+  },
+  "loom93.py": {
+    "sha256": "dc4f3043447714e8042d0d76f582f33733b54f483cfe14bb0693e7864049abe7",
+    "source": "search/loom93/loom93.py"
+  },
+  "moment_selection.py": {
+    "sha256": "750190a1744dea858f1fadcc34d86cb909c21f1016ea54cc4ea20da46910a8a2",
+    "source": "methods-late/joint/system/moment_selection.py"
+  },
+  "orbit35.py": {
+    "sha256": "1b5a64f62fda09b24e5ef7681c89e350ef1cfe111f146d47aaaeee98cb379110",
+    "source": "orbit35/code/orbit35.py"
+  },
+  "prefix_evidence.py": {
+    "sha256": "7ecd8276b5d0f8fbc1449d68ec55a98679954c1c3bd9014963f3db02c3294424",
+    "source": "methods-late/joint/system/prefix_evidence.py"
+  },
+  "pulse36.py": {
+    "sha256": "568d4418bba350563cc7cefe4cebbc67ac2947298c007faf3f3811291a9853f1",
+    "source": "pulse36/code/pulse36.py"
+  },
+  "r11.py": {
+    "sha256": "f14463669f3731d927ecaa9f27958b040410a23f57d7d6ef30cdaef36b1017c9",
+    "source": "methods-late/joint/agentic/r11.py"
+  },
+  "r12.py": {
+    "sha256": "9e7d9bf986a1c72833158ae1237a684f0d2d2ff5430ac86d769caee5c0e013aa",
+    "source": "methods-late/joint/agentic/r12.py"
+  },
+  "r12_paths.py": {
+    "sha256": "42ca0585e56d247259051bf351452d086ee45e826e477744df6336d3b300ea3a",
+    "source": "methods-late/joint/agentic/r12_paths.py"
+  },
+  "r13.py": {
+    "sha256": "f2fea839f989a35cba7c1aee66ab71e7df7fd83c52ed442e71c052371a9e965e",
+    "source": "methods-late/joint/system/r13.py"
+  },
+  "r14.py": {
+    "sha256": "8765fdffc6a89a7c824a7178c4a61e36336639d1b1705663b9bd1c5f23844e7c",
+    "source": "methods-late/joint/system/r14.py"
+  },
+  "r15.py": {
+    "sha256": "112bd0d6aac719b1a06733ce3e98e640f8b4ada9c258583c1fb442837b42f855",
+    "source": "methods-late/joint/system/r15.py"
+  },
+  "r16.py": {
+    "sha256": "500fcbe618674e3c1852a4a9f8633804008d3302f672267a7085566c07712ceb",
+    "source": "methods-late/joint/system/r16.py"
+  },
+  "r17.py": {
+    "sha256": "89f1912d4f267151676db62137f1c9bb7d43147c1e5fa388bb8db056aa88d29e",
+    "source": "methods-late/joint/system/r17.py"
+  },
+  "r3_hybrid.py": {
+    "sha256": "ba4f217691e1b443c917e846a2a5c7c33898ee9e2a3729a73b9b4d86b3b285dd",
+    "source": "methods-late/strategy/r3_hybrid.py"
+  },
+  "r4_action_order.py": {
+    "sha256": "56b15a17cb636111cf41700147c2f6caa8e10b48f1639b87f190c370d85cc5b6",
+    "source": "methods-late/strategy/r4_action_order.py"
+  },
+  "r6.py": {
+    "sha256": "1114da3bd86feb1b325360d4964892a71fae474ac43a8532b7b85388a4906a2b",
+    "source": "methods-late/joint/r6.py"
+  },
+  "r7.py": {
+    "sha256": "cf0d1ec716db76b2c05fe2513e9fca758eb929a2b6002bf4c79975957732a02c",
+    "source": "methods-late/joint/r7.py"
+  },
+  "r9.py": {
+    "sha256": "4cb92e030e2a1754aa88136dc3cb956e3aeaac8cd7db48ea24e9bb3f26b3fcbd",
+    "source": "methods-late/joint/agentic/r9.py"
+  },
+  "residual_evidence.py": {
+    "sha256": "78df47ddad42bf8a4f42ff20294a154df99686aecdd7e10de9aebfdca9e6305b",
+    "source": "methods-late/joint/system/residual_evidence.py"
+  },
+  "retention.py": {
+    "sha256": "c3f2ea0e5039f0725c175880663af979b714346591bcaee6a82b9a5373090120",
+    "source": "methods-late/strategy/retention.py"
+  },
+  "router.py": {
+    "sha256": "2e6a55e4e0eeea260487d572eb3fdf77e330a5696dcfe03034eb1091940aae44",
+    "source": "pulse36/router.py"
+  },
+  "sections.py": {
+    "sha256": "2f0cd448ff80181d0f8f0e6251ccb8c010630e18596014c5739b628718b309a3",
+    "source": "methods-late/joint/system/sections.py"
+  },
+  "task_resources.py": {
+    "sha256": "cf52c0f9b2cd9262872c94b41770ce5e8ac1323f779de83ba39d629db3b7ae4e",
+    "source": "methods-late/joint/system/task_resources.py"
+  },
+  "use_site.py": {
+    "sha256": "181abcd4b532f60527407865f8490d3968189c0244692f08ea9dce05ff17e99e",
+    "source": "methods-late/diverge/use_site.py"
+  },
+  "weave33.py": {
+    "sha256": "5fd1fe294ceeedd71152295290363f5f7a519c5f8047ac8e5396567986c9960a",
+    "source": "weave33/code/joint/system/weave33.py"
+  }
+}

@@ -66,7 +66,7 @@ function setup(
   return {
     network,
     probe: family.probe,
-    async prepare(request = REQUEST, dispatch = { resent: [] }) {
+    async prepare(request = REQUEST, dispatch = { unaccepted: [] }) {
       const prepared = await built.transport.prepare(request, SUPPLIER, dispatch)
       if (!('ok' in prepared)) throw new Error('expected a prepared transport')
       return prepared.ok
@@ -130,11 +130,14 @@ describe('materialize', () => {
   it('says in the receipt that the request carried reasoning state back, and only when it did', async () => {
     const { prepare, probe } = setup()
     probe.replayFormat = 'test-format-v1'
-    probe.replayCarried = true
+    probe.carried = fixedRequest(testRecord()).messages.map(each => ({
+      message: each.id,
+      at: null,
+    }))
     const carried = await materialized(await prepare())
     expect(carried.receipt).toMatchObject({ replayFormat: 'test-format-v1', replayCarried: true })
     await carried.close()
-    probe.replayCarried = false
+    probe.carried = []
     const plain = await materialized(await prepare())
     expect(Object.hasOwn(plain.receipt, 'replayCarried')).toBe(false)
     await plain.close()
@@ -148,18 +151,18 @@ describe('materialize', () => {
     await sent.close()
   })
 
-  it('gives the family the request, no media, the declaration of the supplier and no resent message', async () => {
+  it('gives the family the request, no media, the declaration of the supplier and no unaccepted message', async () => {
     const { prepare, probe } = setup()
     await materialized(await prepare())
     expect(probe.encoded).toEqual({
       request: REQUEST,
       media: [],
       declaration: REQUEST.declarations[0],
-      resent: [],
+      unaccepted: [],
     })
   })
 
-  it('takes the declaration at the position of the supplier, and the resent messages of the dispatch', async () => {
+  it('takes the declaration at the position of the supplier, and the unaccepted messages of the dispatch', async () => {
     const { prepare, probe } = setup()
     const other: Supplier = { ...SUPPLIER, model: 'other-model' }
     const otherDeclaration: ReplayDeclaration = {
@@ -173,10 +176,10 @@ describe('materialize', () => {
       suppliers: [other, SUPPLIER],
       declarations: [otherDeclaration, own],
     }
-    const resent = fixedRequest(testRecord()).messages.map(message => message.id)
-    await materialized(await prepare(request, { resent }))
+    const unaccepted = fixedRequest(testRecord()).messages.map(message => message.id)
+    await materialized(await prepare(request, { unaccepted }))
     expect(probe.encoded?.declaration).toBe(own)
-    expect(probe.encoded?.resent).toEqual(resent)
+    expect(probe.encoded?.unaccepted).toEqual(unaccepted)
   })
 
   it('holds the slot until close returns it', async () => {

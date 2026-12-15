@@ -71,7 +71,7 @@ function sentBack(blocks: readonly ModelBlock[]): readonly Readonly<Record<strin
     request,
     media: [],
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in encoded)) throw new Error(`encode: ${JSON.stringify(encoded.failure)}`)
   const body = JSON.parse(writeJsonText(encoded.ok.body)) as { input: Record<string, unknown>[] }

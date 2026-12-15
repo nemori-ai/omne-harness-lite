@@ -463,7 +463,7 @@ describe('group f placement gaps', () => {
     },
   )
 
-  it.fails(
+  it(
     'K8-2 routes in-process protocol calls through the unit gate to the session holder',
     { tags: ['slow'], timeout: 240_000 },
     async () => {

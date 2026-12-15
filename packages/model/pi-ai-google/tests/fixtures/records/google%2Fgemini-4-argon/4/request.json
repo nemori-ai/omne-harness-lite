@@ -13,7 +13,7 @@
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-4-argon",
           "revision": "4",
-          "digest": "6e4801e24cb8d5c8e5d7b43d852c78d69dc9b1d5c641abd53303bef5439a3a5a"
+          "digest": "685f7f28b00c54f00814956a6e4ca497c95a0f8f247f7d6619dcbe60ad86fc97"
         },
         "provider": "openrouter",
         "model": "google/gemini-4-argon",
@@ -134,7 +134,7 @@
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-argon#representation",
       "revision": "4",
-      "digest": "6e4801e24cb8d5c8e5d7b43d852c78d69dc9b1d5c641abd53303bef5439a3a5a"
+      "digest": "685f7f28b00c54f00814956a6e4ca497c95a0f8f247f7d6619dcbe60ad86fc97"
     },
     "parameterAdoptions": [
       {
@@ -142,7 +142,7 @@
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-4-argon",
           "revision": "4",
-          "digest": "6e4801e24cb8d5c8e5d7b43d852c78d69dc9b1d5c641abd53303bef5439a3a5a"
+          "digest": "685f7f28b00c54f00814956a6e4ca497c95a0f8f247f7d6619dcbe60ad86fc97"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -167,7 +167,7 @@
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-4-argon",
           "revision": "4",
-          "digest": "6e4801e24cb8d5c8e5d7b43d852c78d69dc9b1d5c641abd53303bef5439a3a5a"
+          "digest": "685f7f28b00c54f00814956a6e4ca497c95a0f8f247f7d6619dcbe60ad86fc97"
         },
         "applied": {
           "kind": "reasoning-effort",

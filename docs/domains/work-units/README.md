@@ -28,7 +28,7 @@
 
 持有纪元写在单元自己的事务域里，与那个事务域的事实同库；指派表不落盘。
 
-拓展点按[拓展点的共同契约](../../architecture/cross-cutting-concepts.md#拓展点的共同契约)的十问：
+拓展点按[拓展点的共同契约](../../architecture/cross-cutting-concepts.md#拓展点的共同契约)的前十问：
 
 | 问 | `work-unit.kinds` | `work-unit.tenant-jobs` |
 | --- | --- | --- |

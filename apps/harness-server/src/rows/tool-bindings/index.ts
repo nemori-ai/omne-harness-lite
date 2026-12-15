@@ -57,6 +57,7 @@ import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
 import { attachReleaseExtensions, bindReleaseExtensions } from './extensions.ts'
 import { attachReleaseDrb, bindReleaseDrb } from './drb.ts'
+import { attachReleaseBrowser } from './browser.ts'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { ToolBindingKey } from '@omne-harness/tool-contract/provider'
 import { attachScriptHost } from '@omne-harness/tool-definitions'
@@ -263,6 +264,7 @@ const bindingsPlugin: Plugin.Object = {
             attachReleaseScheduleReads(ctx, input),
             attachReleaseExtensions(ctx, input),
             attachReleaseDrb(ctx, input),
+            attachReleaseBrowser(ctx, input),
           ]
           return () => detached.forEach(detach => detach())
         },

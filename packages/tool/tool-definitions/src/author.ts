@@ -13,6 +13,7 @@ import {
   type ToolCommandRelease,
   type ToolGate,
   type ToolProgramAccess,
+  type ToolReleaseDescriber,
   type ToolResult,
   type ToolSettingsDeclaration,
 } from '@omne-harness/tool-contract'
@@ -69,6 +70,8 @@ export type AuthorOptions<E> = Readonly<{
   gates?: CommandGates
   /** The commands whose result is blocks, by name; every other command returns text. */
   structured?: Readonly<Record<string, StructuredCommand<E>>>
+  /** What a person reads before a command runs, by command name. */
+  describe?: Readonly<Record<string, ToolReleaseDescriber<Arguments>>>
 }>
 
 type ResultCodec = ReturnType<typeof createToolMessageResultCodec>
@@ -186,6 +189,9 @@ export function createAuthor<E>(
             text: adoption,
             side: command.program,
             maximum,
+            ...(options.describe?.[command.name] === undefined
+              ? {}
+              : { describeRelease: options.describe[command.name] }),
             async run(args, environment, execution) {
               if (command.name === 'help')
                 return {

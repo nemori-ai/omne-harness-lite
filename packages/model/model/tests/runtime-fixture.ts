@@ -90,7 +90,7 @@ export function runtimeFixture(
     reads: number
     starts: number
     /** What each prepared transport was told to leave out. */
-    resent: (readonly string[])[]
+    unaccepted: (readonly string[])[]
     returns: number
     closes: number
     suppliers: string[]
@@ -118,7 +118,7 @@ export function runtimeFixture(
         ready,
         reads: 0,
         starts: 0,
-        resent: [],
+        unaccepted: [],
         returns: 0,
         closes: 0,
         suppliers: [],
@@ -222,7 +222,7 @@ export function runtimeFixture(
           transport: {
             ...script.transport,
             prepare(request, supplier, dispatch) {
-              stream.resent.push([...dispatch.resent])
+              stream.unaccepted.push([...dispatch.unaccepted])
               return script.transport.prepare(request, supplier, dispatch)
             },
           },

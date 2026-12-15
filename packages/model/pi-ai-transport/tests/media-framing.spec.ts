@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { ModelFault } from '@omne-harness/model-contract'
 import type { SentFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import { decodeMediaBody, type Progress } from '../src/fact-stream.ts'
@@ -46,7 +45,7 @@ function decoderOf(seen: { path?: string }): PiResponseDecoder<SentFact> {
         { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
       ],
     }),
-    refused: (): ModelFault | null => null,
+    refused: () => null,
   }
 }
 

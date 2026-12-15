@@ -155,6 +155,11 @@
               "tool": "Screen"
             },
             {
+              "id": "browser",
+              "effect": "allow",
+              "tool": "Browser"
+            },
+            {
               "id": "skills",
               "effect": "allow",
               "tool": "Skills"
@@ -473,7 +478,7 @@
       "id": "session-handoff",
       "plugin": "sessionHandoffRow",
       "config": {
-        "combinationVersion": "session-composite/46"
+        "combinationVersion": "session-composite/47"
       }
     },
     {
@@ -485,7 +490,7 @@
       "id": "agent-journal",
       "plugin": "agentJournalRow",
       "config": {
-        "combinationVersion": "session-composite/46"
+        "combinationVersion": "session-composite/47"
       }
     },
     {
@@ -549,7 +554,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:b49c227a2144bb30caf0efef8f684316081a0fa9eb0ccb6aaa0c83744dbeadb1"
+              "digest": "sha256:d366ec41e55f355c8e6c056b3200aa8b85c692d78b4619f7622ee01a7023c879"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -733,6 +738,13 @@
                   "capability": {
                     "category": "tool",
                     "name": "Screen"
+                  },
+                  "resident": true
+                },
+                {
+                  "capability": {
+                    "category": "tool",
+                    "name": "Browser"
                   },
                   "resident": true
                 },

@@ -212,4 +212,31 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
       ]),
     ).toBe('')
   })
+
+  it('keeps role, trust, safety, boundaries and custom sections on a live opening while omitting worker-only mechanics', async () => {
+    const mixed = [
+      { id: 'role', text: '# Role' },
+      { id: 'trust', text: '# Trust' },
+      { id: 'autonomy', text: '# Autonomy' },
+      { id: 'method', text: '# Working method' },
+      { id: 'tools', text: '# Tools' },
+      { id: 'file-delivery', text: '# File delivery' },
+      { id: 'extensions', text: '# Extensions' },
+      { id: 'agents', text: '# Agents' },
+      { id: 'reporting', text: '# Reporting' },
+      { id: 'git', text: '# Git' },
+      { id: 'communication', text: '# Communication' },
+      { id: 'environment', text: '# Environment' },
+      { id: 'safety', text: '# Safety' },
+      { id: 'boundaries', text: '# Boundaries' },
+      { id: 'custom-tenant-policy', text: '# Custom policy' },
+    ]
+    const w = await world({ definitions: async () => ({ kind: 'value', value: mixed }) })
+    const ready = readyOf(await w.requests.prepareOpening(openingInput(w)))
+    expect(ready.instructions).toBe('# Role\n# Trust\n# Safety\n# Boundaries\n# Custom policy')
+
+    const nullDef = await world({ definitions: async () => ({ kind: 'value', value: null }) })
+    const nullReady = readyOf(await nullDef.requests.prepareOpening(openingInput(nullDef)))
+    expect(nullReady.instructions).toBe('')
+  })
 })

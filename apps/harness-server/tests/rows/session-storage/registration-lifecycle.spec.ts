@@ -122,7 +122,9 @@ it('does not publish services when an existing tenant registration fails', async
   }))
   const app = await assembly(register)
   try {
-    await expect(app.row).rejects.toThrow('current combination registration failed')
+    await expect(app.row).rejects.toThrow(
+      'current combination registration failed: registration rejected: registration_conflict',
+    )
     expect(register).toHaveBeenCalledTimes(1)
     expect(app.root.get('tenantDomainLookup', false)).toBeUndefined()
     expect(app.registered).not.toHaveBeenCalled()

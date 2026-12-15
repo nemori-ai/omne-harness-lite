@@ -81,7 +81,7 @@ export type ChainRun = Readonly<{
   waits?: readonly number[]
   /** It was dispatched in one step with others that share its tools and its system. */
   together?: true
-  /** The requests, counted from 0, the upstream refused a reasoning state: the state comes back after the resend. */
+  /** The requests, counted from 0, the upstream refused a reasoning state: the resend leaves it out, and so does the chain after. */
   refusals?: readonly number[]
   /** The keep-alives Model sent for the chain: they are no requests of it. */
   kept?: readonly Kept[]
@@ -229,31 +229,15 @@ function placedOf(
     if (before === undefined) return continued
     return isSummary(before) && before.sent.marked === 0 ? leftBy(index - 1) : before.sent
   }
-  // The upstream refused a reasoning state: the resend is the same round without one block, and the request after
-  // it carries the state again. That one reads what the request before the refusal left, which the upstream still
-  // holds, and no more: where the resend left more, it differs midway from the one it continues.
-  const refused = chain.refusals?.[0] ?? -1
-  const beforeRefusal = refused > 0 ? (requests[refused - 1]?.sent ?? null) : null
-  const carriedAgain = (
-    index: number,
-    from: Sent | null,
-  ): Readonly<{ from: Sent | null; spliced: boolean }> =>
-    beforeRefusal === null || index !== refused + 2
-      ? { from, spliced: false }
-      : (from?.marked ?? 0) <= beforeRefusal.marked
-        ? { from: beforeRefusal, spliced: false }
-        : { from, spliced: true }
   return requests.map((request, index) => {
     const before = requests[index - 1]
-    const { from, spliced } = carriedAgain(index, leftBy(index - 1))
+    const from = leftBy(index - 1)
     const told: Event =
       from === null
         ? 'first'
         : before !== undefined && isSummary(before) && !isSummary(request)
           ? 'rewritten'
-          : spliced
-            ? 'spliced'
-            : 'extends'
+          : 'extends'
     // The first request after a compaction whose entries ran out before it: both hold.
     const event =
       made[index] === 'expired' && told === 'rewritten'
@@ -1048,15 +1032,10 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   },
   {
     name: 'reasoning refused',
-    // The upstream refuses the reasoning state of the first reply from the third round on, as it does once a
-    // signature no longer holds: each request is sent again without it. The first of them reads up to that
-    // reply; the ones after extend it.
-    acts: [
-      { ...PLAIN, thinks: true },
-      PLAIN,
-      { ...PLAIN, refused: true, makes: 'spliced' },
-      { ...PLAIN, refused: true },
-    ],
+    // The upstream refuses the reasoning state of the first reply on the third round, as it does once a
+    // signature no longer holds: that request is sent again without it and reads up to that reply. The
+    // chain carries it no more, so the fourth round is not refused and extends the resend.
+    acts: [{ ...PLAIN, thinks: true }, PLAIN, { ...PLAIN, refused: true, makes: 'spliced' }, PLAIN],
     reaches: [LABELS.spliced],
     reasons: ['replay-dropped'],
   },

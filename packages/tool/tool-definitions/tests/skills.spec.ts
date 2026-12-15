@@ -470,11 +470,11 @@ describe('Skills author: where a Skill comes from and what it needs (table 5.4)'
 
   it('R2: a tool the Skill needs that this session does not have now is named, and the text is still given whole', async () => {
     const test = fixture()
-    const skills = access({ read: { ok: { ...body, source, missingTools: ['Browser', 'Mail'] } } })
+    const skills = access({ read: { ok: { ...body, source, missingTools: ['Fax', 'Mail'] } } })
     expect(await test.run('read', { skill: 'weekly-report' }, skills)).toBe(
       [
         'done Skills read skill=weekly-report bytes=0-39 total=39',
-        'source=tenant version=sha256:9f2c missing-tools=Browser,Mail',
+        'source=tenant version=sha256:9f2c missing-tools=Fax,Mail',
         `directory=${DIRECTORY}`,
         '# Weekly report\nRun scripts/collect.mjs.',
       ].join('\n'),
@@ -499,7 +499,7 @@ describe('Skills author: where a Skill comes from and what it needs (table 5.4)'
               kind: 'available',
               name: 'weekly-report',
               description: 'Write the weekly report.',
-              needs: ['Browser', 'Mail'],
+              needs: ['Fax', 'Mail'],
             },
             { kind: 'disabled', name: 'meeting-notes', reason: 'disabled by the tenant' },
           ],
@@ -510,7 +510,7 @@ describe('Skills author: where a Skill comes from and what it needs (table 5.4)'
     expect(await test.run('search', { query: 'report' }, skills)).toBe(
       [
         'done Skills search query="report" results=2',
-        '1. weekly-report [needs: Browser, Mail] - Write the weekly report.',
+        '1. weekly-report [needs: Fax, Mail] - Write the weekly report.',
         '2. meeting-notes [disabled: disabled by the tenant]',
       ].join('\n'),
     )

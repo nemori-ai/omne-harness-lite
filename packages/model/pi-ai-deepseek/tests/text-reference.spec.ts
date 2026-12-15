@@ -67,7 +67,7 @@ it('reports unavailable when text is sent from a file reference whose words are 
     const encoded = binding.encode({
       request: request.ok,
       declaration: declaration.ok,
-      resent: [],
+      unaccepted: [],
       media: [
         {
           reference,

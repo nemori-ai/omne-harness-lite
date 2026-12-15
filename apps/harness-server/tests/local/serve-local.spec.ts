@@ -221,6 +221,40 @@ describe('localServeInputs', () => {
     expect(result.operator.ops.filter(op => op.kind === 'insert')).toHaveLength(1)
   })
 
+  describe('the browser host the server reads', () => {
+    const shipped =
+      '/versions/v1/agent-browser/Omne Agent Browser.app/Contents/MacOS/Omne Agent Browser'
+    const hostOf = (result: ReturnType<typeof localServeInputs>) => {
+      if (result.kind !== 'ready' || result.operator === undefined)
+        throw new Error(`not ready: ${result.kind}`)
+      return configOf(result.operator, 'execution-host')?.['browser']
+    }
+    const named = async (browserHost: string) => {
+      const h = serverHome()
+      await h.setup()
+      const file = join(h.home, 'config', 'server.json')
+      const settings = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+      writeFileSync(file, JSON.stringify({ ...settings, browserHost }))
+      return h
+    }
+
+    it('is the one the release carries when the settings name none', async () => {
+      const h = serverHome()
+      await h.setup()
+      expect(hostOf(localServeInputs(h.input({ shippedBrowserHost: shipped })))).toEqual({
+        executable: shipped,
+      })
+      expect(hostOf(localServeInputs(h.input()))).toBeUndefined()
+    })
+
+    it('is the one the settings name, over the one the release carries', async () => {
+      const h = await named('/Applications/Mine.app/Contents/MacOS/Mine')
+      expect(hostOf(localServeInputs(h.input({ shippedBrowserHost: shipped })))).toEqual({
+        executable: '/Applications/Mine.app/Contents/MacOS/Mine',
+      })
+    })
+  })
+
   describe('the storage object of the settings', () => {
     const settingsWith = async (storage: unknown) => {
       const h = serverHome()

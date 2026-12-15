@@ -122,7 +122,7 @@ def answer_card(sample, card, model, token):
 def call(model, messages, token):
     request = urllib.request.Request(
         "https://openrouter.ai/api/v1/chat/completions",
-        data=json.dumps({"model": model, "messages": messages, "temperature": 0.0}).encode(),
+        data=json.dumps({"model": model, "messages": messages, "temperature": 0.0, "max_tokens": 600}).encode(),
         headers={"content-type": "application/json", "authorization": "Bearer " + token})
     return json.load(urllib.request.urlopen(request, timeout=300))
 

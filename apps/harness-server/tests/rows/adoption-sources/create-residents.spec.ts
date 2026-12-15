@@ -159,14 +159,14 @@ describe('a mapping that names resident tools', () => {
 
   it('a tool the release does not hold, where what the tenant holds cannot be read, fails the creation with a diagnostic; no resident is left out', async () => {
     const config = mappingConfig(
-      withReferences('alpha', [toolRef('Files'), toolRef('Browser'), toolRef('Shell')]),
+      withReferences('alpha', [toolRef('Files'), toolRef('Fax'), toolRef('Shell')]),
     )
     const { source } = await sourceOn(config)
     expect(await prepare(source, createCommand('alpha'))).toEqual({
       failure: {
         kind: 'unavailable',
         owner: '@omne-harness/harness-server',
-        diagnostic: 'resident tools: what the tenant holds as Browser cannot be read',
+        diagnostic: 'resident tools: what the tenant holds as Fax cannot be read',
       },
     })
   })
@@ -207,7 +207,7 @@ describe('what a creation itself declares', () => {
   it('a declared resident that the mapping does not name is invalid, even when the mapping names others', async () => {
     const { source } = await sourceOn(mappingConfig(CODING))
     const command = createCommand('alpha', {
-      residentAdoption: { residents: [], keys: [{ capability: 'Browser', key: 'k' as never }] },
+      residentAdoption: { residents: [], keys: [{ capability: 'Fax', key: 'k' as never }] },
     })
     expect(await prepare(source, command)).toMatchObject({
       failure: { kind: 'invalid', field: 'residentAdoption' },

@@ -50,6 +50,9 @@ export async function loadProduct(productDir, pluginDir = null) {
       mapping.definition.instructions.map(part => part.text).join('\n\n'),
     ]),
   )
+  const rawSections = new Map(
+    mappings.map(mapping => [mapping.definition.name, mapping.definition.instructions]),
+  )
   const summaries = new Map(
     mappings.map(mapping => [mapping.definition.name, String(mapping.definition.summary ?? '')]),
   )
@@ -66,12 +69,22 @@ export async function loadProduct(productDir, pluginDir = null) {
     commandMessage: wire.commandMessage,
     createTurnWriteGate: turnGate.createTurnWriteGate,
     describeBoundTools: contextOpening.describeBoundTools,
+    openingDefinitionSections: contextOpening.openingDefinitionSections,
     front: prompts.FRONT_INSTRUCTIONS,
     definition(name) {
       const text = definitions.get(name)
       if (text === undefined)
         throw new Error(`no definition named ${name} in the distribution config`)
       return text
+    },
+    openingDefinition(name) {
+      const sections = rawSections.get(name)
+      if (sections === undefined)
+        throw new Error(`no definition named ${name} in the distribution config`)
+      return contextOpening
+        .openingDefinitionSections(sections)
+        .map(part => part.text)
+        .join('\n\n')
     },
     definitionSummary(name) {
       const text = summaries.get(name)

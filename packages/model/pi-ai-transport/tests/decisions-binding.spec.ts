@@ -122,7 +122,7 @@ describe('the body of a decision dispatch', () => {
     const made = send()
     const encoded = made.encode([], [])
     if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded))
-    expect(encoded.ok).toMatchObject({ diagnostics: [], replayPrefix: '', replayCarried: false })
+    expect(encoded.ok).toMatchObject({ diagnostics: [], replayPrefix: '', carried: [] })
     expect(made.replayFormat).toBeNull()
     expect(made.representation).toEqual(DECISION_REPRESENTATION)
     expect(await made.media(undefined, new AbortController().signal)).toEqual({ ok: [] })

@@ -21,7 +21,7 @@ const prefixOf = (messages: readonly Message[], system: unknown, tools: unknown)
     declaration: { produces: 'A', accepts: ['A'], foreignThinking: 'omit' },
     formats: new Set(['f1']),
     off: false,
-    resent: new Set(),
+    unaccepted: new Set(),
     system,
     tools,
     binding: 'prefix',

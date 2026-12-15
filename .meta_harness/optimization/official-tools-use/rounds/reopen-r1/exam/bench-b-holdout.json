@@ -1,0 +1,72 @@
+{
+  "split": "holdout",
+  "seed": 20261214,
+  "step_cap": 14,
+  "pairs": [
+    {
+      "kind": "bulk-update",
+      "pack": "data-analysis-ko",
+      "low": "records-desk/data-analysis-ko/bulk-update/n003",
+      "high": "records-desk/data-analysis-ko/bulk-update/n080"
+    },
+    {
+      "kind": "bulk-update",
+      "pack": "ecommerce-zh",
+      "low": "records-desk/ecommerce-zh/bulk-update/n018",
+      "high": "records-desk/ecommerce-zh/bulk-update/n023"
+    },
+    {
+      "kind": "exact-aggregate",
+      "pack": "finance-en",
+      "low": "records-desk/finance-en/exact-aggregate/n014",
+      "high": "records-desk/finance-en/exact-aggregate/n030"
+    },
+    {
+      "kind": "approval-gate",
+      "pack": "data-analysis-ko",
+      "low": "records-desk/data-analysis-ko/approval-gate/n003-k012",
+      "high": "records-desk/data-analysis-ko/approval-gate/n030-k012"
+    },
+    {
+      "kind": "approval-gate",
+      "pack": "ecommerce-zh",
+      "low": "records-desk/ecommerce-zh/approval-gate/n008-k012",
+      "high": "records-desk/ecommerce-zh/approval-gate/n014-k012"
+    },
+    {
+      "kind": "multi-endpoint",
+      "pack": "ecommerce-zh",
+      "low": "records-desk/ecommerce-zh/multi-endpoint/m4-near-k1",
+      "high": "records-desk/ecommerce-zh/multi-endpoint/m8-near-k1"
+    },
+    {
+      "kind": "judge-notes",
+      "pack": "ecommerce-zh",
+      "low": "records-desk/ecommerce-zh/judge-notes/n004-b16k",
+      "high": "records-desk/ecommerce-zh/judge-notes/n065-b32k"
+    }
+  ],
+  "lures": [
+    "records-desk/data-analysis-ko/batch-lure/n008",
+    "records-desk/data-analysis-ko/batch-lure/n030"
+  ],
+  "ids": [
+    "records-desk/data-analysis-ko/bulk-update/n003",
+    "records-desk/data-analysis-ko/bulk-update/n080",
+    "records-desk/ecommerce-zh/bulk-update/n018",
+    "records-desk/ecommerce-zh/bulk-update/n023",
+    "records-desk/finance-en/exact-aggregate/n014",
+    "records-desk/finance-en/exact-aggregate/n030",
+    "records-desk/data-analysis-ko/approval-gate/n003-k012",
+    "records-desk/data-analysis-ko/approval-gate/n030-k012",
+    "records-desk/ecommerce-zh/approval-gate/n008-k012",
+    "records-desk/ecommerce-zh/approval-gate/n014-k012",
+    "records-desk/ecommerce-zh/multi-endpoint/m4-near-k1",
+    "records-desk/ecommerce-zh/multi-endpoint/m8-near-k1",
+    "records-desk/ecommerce-zh/judge-notes/n004-b16k",
+    "records-desk/ecommerce-zh/judge-notes/n065-b32k",
+    "records-desk/data-analysis-ko/batch-lure/n008",
+    "records-desk/data-analysis-ko/batch-lure/n030"
+  ],
+  "pinned_commit": "8fb97027d1fc07c53fe353faa5c22eaabd581658"
+}

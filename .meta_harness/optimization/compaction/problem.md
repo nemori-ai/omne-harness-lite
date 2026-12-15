@@ -178,23 +178,20 @@
 
 ### 评测时的窗口
 
-负责人 2026-12-10 定：评测时每道题、每个型号的窗口不按型号标称的最大窗口算，按这道题自己的历史长度反推：
+2026-12-15 起（负责人要求先把量具换到真实超长尺度并做好数据集重构，见[预先登记 r02-scale](prereg/r02-scale.md)）：评测一律采用被测型号在 `official-profiles.json` 与 `operator-defaults.ts`（`compactionTriggerPercent = '95'`）中的**真实标称窗口与硬输入上限**，不再按每题历史长度把窗口缩成 `H / 0.95 + F`（旧做法把 3.5 万中位历史压进约 5 千 token 预算，既掩盖了 Anthropic `input = 872,000 < 0.95 × 1,000,000` 与 OpenAI `input = 922,000 < 0.95 × 1,050,000` 在硬输入上限处先于 `0.95 W` 触发压缩并切向 `material` 64 KiB 修剪摘要的真实路径，也罚死了真实百万窗口下「清旧工具输出、留日志定位指针、按需 `Sessions` 查回」的主杠杆）。
 
-```text
-W_eval = H / 0.95 + F
-H：这道题的历史长度，用被测型号自己的分词器量
-F：系统提示词与工具声明这两层固定部分的长度
-```
+真实窗口量具（[bench/eval/bridge.ts](bench/eval/bridge.ts)、[bench/eval/scale_eval.py](bench/eval/scale_eval.py)）的规则：
 
-等价地说，历史正好占「窗口扣掉固定部分之后」的 95%。这样定的结果：
+- **预算与单调链式压缩走产品原件。** 每个型号的有效触发线取 `min(input, floor(0.95 × W) − headroom)`（`judgeBudget`）；`H + F` 跨过该触发线时在原子调用配对边界自然触发 1..K 次链式压缩（Grok 4.7 的 50 万窗口在 >60 万与 ≥85 万样本上自然走 2 次链式压缩），每次均经产品 `judgeCompaction` 核对 `CompactionBase.kind = 'initial' | 'previous'` 与 `project()` 真实线序 `[...retained, compactionAtCoverTo, ...after]`。`H + F` 尚未跨过某型号自然触发线的条目，在前缀末尾显式执行一次 `/compact`（`natural-or-end`），保留预算、摘要 `original` / `material` 装入判定与 `< 0.15 W` 守线仍全部按该型号真实 `W` 与 `input` 计算。
+- **成对比较无查回与 `Sessions` 只读查回。** 同一压缩后投影同时跑 `no-lookup`（`tool_choice="none"` 单轮问答，隔离工作记忆保真）与 `lookup`（挂载产品 `packages/session/session-tools` 与 `session-search` 的真实 `Sessions` 工具，`resultMaxBytes = 131,072`、`pageBytes = 32,768`、至多 6 步只读搜索与分页回读本会话完整未删减日志），并在带 `continuation` 交代的条目上测续作通过率与用户重述率。
+- **超过单次输入上限时的因果上参照。** `H + F <= max_single_call_input` 时跑单次完整历史 `direct-full`；超出单次输入上限（如 Grok 上 >50 万、OpenAI 上 >92.2 万或超百万多轮会话）时不再标为「不适用」丢弃，改跑无特权的因果上参照 `oracle-lookup`（装入 `0.72 × max_single_call_input` 的最长完整原子尾段，并开放 8 步 `Sessions` 查回 `0..H-1` 全日志）。
 
-- **每道题都在前缀末尾正好触发一次压缩**，与型号标称窗口多大无关；第 1、2 阶都走产品自然触发的同一条路。产品现在拿整个输入（H + F）比触发线 0.95 W，用这个窗口时整个输入比线多出 0.05 F，一定触发。
-- **七个型号压力相同**：窗口大的型号不会压得更松，广度门比的是策略本身。
-- **15% 这条线落到每道题上**：压后历史要低于 0.15 W_eval，约等于 0.158 H + 0.15 F。
-- **续作时窗口不变**：压完接着做，历史再涨到线上就再压，反复压缩在同样的相对压力下发生。
-- **装不下的组合记为不适用**：W_eval 超过型号真实的最大窗口时，这道题在这个型号上放不进去；这一格不跑、不算失败，按型号报不适用的条数。
+<details>
+<summary>历史记录：r01 与 hc-20261212 使用的按题缩窗口径（2026-12-10 至 2026-12-15 暂停前）</summary>
 
-这是评测装配的事：给每道题派生一份型号档案，只改 `context.window`，不改产品规格。
+第一轮时曾按每道题自己的历史长度反推窗口 `W_eval = H / 0.95 + F`（`bench/eval/stage1.py` 保留供历史重放核对），使每题都在前缀末尾触发一次压缩、压后历史要求低于 `0.15 W_eval`。该口径仅用于解释 `r01` 与 `hc-20261212` 的历史台账，不再用于后续候选评测。
+
+</details>
 
 ## 判定的参数
 

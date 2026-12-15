@@ -27,10 +27,14 @@
 | 2026-12-14 | [r04：通用开场结构去噪（-69%）与因果重排](2026-12-14-panqiwei-r04-opening-denoising-and-causal-order.md) | 全量准确率升至 `92.4%`（`d′ = 2.78`，`R-10` +21.1 pp，`R-01` +17.3 pp，被晾着 `0.96`，委托时延 **-279 ms**、成本 **-$0.050/百轮**），但 `fr×L1/L2` 与 `R-12` 触发 Holm 切片护栏，严守协议判 **`adopted: false`** 并定位 `r05` 两处精确修正 |
 | 2026-12-14 | [r05：平衡去噪开场、地图级工具投影与过去定论事实边界](2026-12-14-panqiwei-r05-denoised-opening-map-tools.md) | 修复 `fr` 切片使 27 格 Holm 护栏全过、特异度升至 `90.2%`、`L2` `79.5%` / `L3` `72.4%`，但去掉子命令名列表使时延反涨 `+575 ms`、准确率 `91.8%` 与 `r03` TOST 相当，按协议判 **`keep-current`（锁定 `r03` 为五轮胜出候选）** |
 | 2026-12-14 | [holdout 第 1/5 次终验与 live-hangup 双阶跨课题联动检验](2026-12-14-panqiwei-holdout-and-hangup-confirmation.md) | 未拆封 `holdout`（1,176 轮/支）一次性确认：`current` `70.8%` → **`r03` `88.2%`（`+17.4 pp` `[+12.1, +22.4]`，`d′` `1.25 → 2.29`，被晾着 `5.02 → 1.36`，被拒 `8.42 → 0.00`，委托时延 `-1,028 ms`，十语种全涨，判定 `adopt-better`）**；`live-hangup` 835 通回放 100% 一致，60 通完整产品开场真机重录 `0` 误挂 `0` 漏挂（总代价 `2 → 0`），如实登记多句道别 `replyCut` 与收尾取消委托 `VOIDED` 两项跨课题观察 |
+| 2026-12-15 | [联合第 1、2 轮 jr01/jr02：715 通挂断调优集事后包络与传输反腰斩证伪](2026-12-15-panqiwei-jr01-jr02-tier0-hangup-envelope.md) | 离线 `$0` 验证纯事后阈值（`jr01` `223 → 228`）与耦合 `350 ms` 排空 + `1440/1690 ms` 静默（`jr02` `223 → 221`，`j10tune` `replyCut` `20.0% → 6.7%`）均落在 TOST 等价带内，证伪不改开场生成源头的纯事后修补 |
+| 2026-12-15 | [联合第 3、4 轮 jr03/jr04：开场通用去噪（-67%）与 `fr×L1` 护栏淘汰](2026-12-15-panqiwei-jr03-jr04-opening-denoising-and-holm-guard.md) | 完整 1,737 通/轮真机实测连续刷新委托准确率（`92.83%`、`93.42%`）并使 120 通挂断代价 `115 → 101 / 100`、`deadAir` `-293 / -320 ms`、反悔委托召回 `100%`，但半途续话置入委托段引发法语次轮惯性触碰 `fr×L1` Holm 护栏，严守协议淘汰 |
+| 2026-12-15 | [联合第 5 轮 jr05：逐轮独立契约、收尾段反悔路由与双课题帕累托胜出](2026-12-15-panqiwei-jr05-pareto-winner.md) | 调优委托 **93.95%**（`+2.38 pp`，`d′ = 3.00`，**27/27 Holm 全过**，p50 `1,219 ms` / 均值 `-228.7 ms`），120 通挂断代价 **`115 → 100`**（50/50 正例 `0` 漏挂、外部语音 `0%` 错、`deadAir -343.8 ms`），反悔委托召回 **100%**，判定 **`adopt-joint-better`** |
+| 2026-12-15 | [jr05 未拆封三套独立集一次性终验（`holdout` 2/5 + `j10hold` 1/5 + `j10fresh` 1/1）](2026-12-15-panqiwei-unsealed-triple-confirmation.md) | `holdout` 准确率 **`88.2% → 93.8%`（`+5.64 pp`，时延 `-1,098 ms`，`adopt-better`）**，`j10hold` 代价 **`92 → 90`（`0` 漏挂，`replyCut` `22.2% → 5.0%`，`better`）**；`j10fresh` 召回 `65% → 90%`、原始错 `16 → 12`、`replyCut` `23.1% → 5.6%`，因 1 通静默窗 ASR 延迟随机抽样使 120 通 10:1 加权代价 `189 → 192` 报 `inconclusive`，全周期花费 **`$194.12 / $300.00`**，机读总账在 [joint-climb-ledger.json](joint-climb-ledger.json) |
 
 ## 留出与新鲜的查看次数
 
-- 留出集 `scripts / holdout`（175 个剧本、392 轮，钉在 `omne-harness-benchmarks@cf32894595`）：**1 / 5 次**（2026-12-14 预先登记 [#2328 评论 7705307357](https://github.com/nemori-ai/omne-harness-lite/issues/2328#issuecomment-7705307357) 后对锁定胜出候选 `r03` 与锚点 `current` 只读一次确认）。
-- 新鲜集：待定稿候选锁定后新建。
+- 留出集 `scripts / holdout`（175 个剧本、392 轮，钉在 `omne-harness-benchmarks@cf32894595`）：**2 / 5 次**（第 1 次：2026-12-14 [#2328 评论 7705307357](https://github.com/nemori-ai/omne-harness-lite/issues/2328#issuecomment-7705307357) 确认 `r03`；第 2 次：2026-12-15 [#2328 评论 7729056250](https://github.com/nemori-ai/omne-harness-lite/issues/2328#issuecomment-7729056250) 确认联合胜出候选 `jr05`）。
+- 跨课题联合挂断留出集 `j10hold`（60 通）：**1 / 5 次**；联合新鲜终验集 `j10fresh`（60 通）：**1 / 1 次**（只读使命已完成）。
 
 返回 [课题入口](../README.md)。

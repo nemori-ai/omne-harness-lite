@@ -1,0 +1,49 @@
+{
+  "measuredAt": "2026-12-14",
+  "route": "anthropic/claude-fable-5.2 through OpenRouter, Messages interface",
+  "samples": {
+    "replay-refused": {
+      "request": "the reply's thinking block sent back with its signature altered",
+      "status": 400,
+      "body": {
+        "type": "error",
+        "error": {
+          "type": "invalid_request_error",
+          "message": "messages.1.content.0: Invalid `signature` in `thinking` block",
+          "error_type": "invalid_request"
+        },
+        "metadata": {
+          "raw": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"messages.1.content.0: Invalid `signature` in `thinking` block\"},\"request_id\":\"<request>\"}",
+          "provider_name": "Google",
+          "is_byok": false,
+          "previous_errors": [
+            {
+              "code": 400,
+              "message": "Provider returned error",
+              "provider_name": "Azure",
+              "raw": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"messages.1.content.0: Invalid `signature` in `thinking` block\"},\"request_id\":\"req_011Ci189xqd5DC2Y4RMzEgFq\"}"
+            },
+            {
+              "code": 400,
+              "message": "Provider returned error",
+              "provider_name": "Anthropic",
+              "raw": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"messages.1.content.0: Invalid `signature` in `thinking` block\"},\"request_id\":\"req_011Ci189zPdnA37GZH6FN8YC\"}"
+            }
+          ]
+        }
+      }
+    },
+    "replay-dropped": {
+      "request": "the first message changed before a thinking block carried back, block_binding drop_block",
+      "status": 200,
+      "input_transformations": [
+        {
+          "type": "thinking_dropped",
+          "path": "messages.1.content.0",
+          "reason": "prefix_binding_mismatch"
+        }
+      ],
+      "provider": "Anthropic"
+    }
+  }
+}

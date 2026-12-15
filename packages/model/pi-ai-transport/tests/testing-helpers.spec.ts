@@ -84,7 +84,7 @@ async function writeFixture(record: ChatCompletionsRecord): Promise<string> {
     request,
     media: [],
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in encoded)) throw new Error('encode')
   const body: unknown = JSON.parse(writeJsonText(encoded.ok.body))

@@ -200,7 +200,9 @@ function demandOf(request: LlmModelRequest): SendDemand<Principal> {
 async function materializedOf(
   resource: Awaited<ReturnType<typeof acquired>>,
 ): Promise<MaterializedTransport> {
-  const prepared = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { resent: [] })
+  const prepared = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], {
+    unaccepted: [],
+  })
   if (!('ok' in prepared)) throw new Error(`prepare: ${JSON.stringify(prepared.failure)}`)
   const materialized = await prepared.ok.materialize(new AbortController().signal)
   if (!('ok' in materialized))
@@ -259,10 +261,12 @@ describe('current disclosure policy of a send resource', () => {
     })
     try {
       const resource = await acquired(resources)
-      const first = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { resent: [] })
+      const first = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], {
+        unaccepted: [],
+      })
       expect(first).toEqual({ failure })
       expect(
-        await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { resent: [] }),
+        await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { unaccepted: [] }),
       ).toEqual(first)
       expect(checked).toEqual([REQUEST])
       expect(factory.acquired()[0]?.prepares).toBe(0)
@@ -282,7 +286,7 @@ describe('current disclosure policy of a send resource', () => {
       for (let index = 0; index < 2; index += 1) {
         const resource = await acquired(resources)
         expect(
-          await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { resent: [] }),
+          await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { unaccepted: [] }),
         ).toHaveProperty('ok')
       }
       expect(checked).toEqual([REQUEST, REQUEST])
@@ -857,9 +861,9 @@ describe('the transport of a resource', () => {
   it('passes a failed prepare through unchanged', async () => {
     const { resources } = observed([[1, { prepare: failure }]])
     const resource = await acquired(resources)
-    expect(await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { resent: [] })).toEqual(
-      { failure },
-    )
+    expect(
+      await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { unaccepted: [] }),
+    ).toEqual({ failure })
     await resources.close()
   })
 
@@ -867,7 +871,7 @@ describe('the transport of a resource', () => {
     const { resources } = observed([[1, { materialize: failure }]])
     const resource = await acquired(resources)
     const prepared = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], {
-      resent: [],
+      unaccepted: [],
     })
     if (!('ok' in prepared)) throw new Error('fixture prepare')
     expect(await prepared.ok.materialize(new AbortController().signal)).toEqual({ failure })
@@ -878,7 +882,7 @@ describe('the transport of a resource', () => {
     const { factory, resources } = observed()
     const resource = await acquired(resources)
     const prepared = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], {
-      resent: [],
+      unaccepted: [],
     })
     if (!('ok' in prepared)) throw new Error('fixture prepare')
     await prepared.ok.close()
@@ -926,7 +930,9 @@ describe('close failures', () => {
   it('shares materialize promises and results without creating a second product', async () => {
     const { resources } = observed()
     const resource = await acquired(resources)
-    const prepared = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], { resent: [] })
+    const prepared = await resource.transport.prepare(REQUEST, REQUEST.suppliers[0], {
+      unaccepted: [],
+    })
     if (!('ok' in prepared)) throw new Error('prepare')
     const first = prepared.ok.materialize(new AbortController().signal)
     const second = prepared.ok.materialize(new AbortController().signal)

@@ -52,7 +52,7 @@ const realEncoder: Encoder = messages => {
     request,
     media: [],
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in outcome)) throw new Error(`encode failed: ${JSON.stringify(outcome.failure)}`)
   return JSON.parse(writeJsonText(outcome.ok.body)) as Body

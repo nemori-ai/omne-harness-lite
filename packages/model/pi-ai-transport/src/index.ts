@@ -1,5 +1,7 @@
 export { chatBindingsOf, isBindingOf } from './family.ts'
 export type {
+  CarriedState,
+  Refusal,
   PiChatBinding,
   PiDecisionsBinding,
   PiFamilyBinding,

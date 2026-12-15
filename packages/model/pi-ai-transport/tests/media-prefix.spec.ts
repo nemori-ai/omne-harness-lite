@@ -132,7 +132,7 @@ function sender(limit: number | undefined, imageCount?: number) {
   transports.push(built)
   /** The parts of the body that was sent, in the order a model reads them, without the cache mark. */
   return async (request: LlmModelRequest): Promise<readonly string[]> => {
-    const prepared = await built.transport.prepare(request, SUPPLIER, { resent: [] })
+    const prepared = await built.transport.prepare(request, SUPPLIER, { unaccepted: [] })
     if (!('ok' in prepared)) throw new Error(`prepare failed: ${JSON.stringify(prepared)}`)
     const sent = await prepared.ok.materialize(new AbortController().signal)
     if (!('ok' in sent)) throw new Error(`materialize failed: ${JSON.stringify(sent.failure)}`)

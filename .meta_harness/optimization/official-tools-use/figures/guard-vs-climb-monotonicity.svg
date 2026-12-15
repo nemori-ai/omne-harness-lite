@@ -1,0 +1,168 @@
+<svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 490" width="960" height="490" role="img" aria-labelledby="otu-gc-title otu-gc-desc">
+  <title id="otu-gc-title">推理单调性双角色解耦（Guard 护栏题 vs Climb 爬升题）与七大高难/运行时机制增益</title>
+  <desc id="otu-gc-desc">左栏展示分布外盲测集在信息完备护栏题与多约束/恢复爬升题上的五档推理曲线；右栏展示深层嵌套、未知恢复、近阈值、同轮多工具、七语种多轮盲区与 dsh 运行时机制的配对提升。</desc>
+  <style>
+    .viz {
+      --bg: #fcfcfb;
+      --card: #f5f4ef;
+      --ink1: #0b0b0b;
+      --ink2: #52514e;
+      --muted: #898781;
+      --grid: #e1e0d9;
+      --axis: #c3c2b7;
+      --v8: #2a78d6;
+      --v0: #eb6834;
+      --mid: #1baf7a;
+      --aux: #eda100;
+      --good: #006300;
+      --wash-v8: rgba(42, 120, 214, 0.11);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:where(:not([data-theme="light"])) .viz {
+        --bg: #1a1a19;
+        --card: #232321;
+        --ink1: #f0efec;
+        --ink2: #c3c2b7;
+        --muted: #898781;
+        --grid: #2c2c2a;
+        --axis: #383835;
+        --v8: #3987e5;
+        --v0: #d95926;
+        --mid: #199e70;
+        --aux: #c98500;
+        --good: #0ca30c;
+        --wash-v8: rgba(57, 135, 229, 0.16);
+      }
+    }
+    :root[data-theme="dark"] .viz {
+      --bg: #1a1a19;
+      --card: #232321;
+      --ink1: #f0efec;
+      --ink2: #c3c2b7;
+      --muted: #898781;
+      --grid: #2c2c2a;
+      --axis: #383835;
+      --v8: #3987e5;
+      --v0: #d95926;
+      --mid: #199e70;
+      --aux: #c98500;
+      --good: #0ca30c;
+      --wash-v8: rgba(57, 135, 229, 0.16);
+    }
+    .num { font-variant-numeric: tabular-nums; }
+  </style>
+  <rect x="0" y="0" width="960" height="490" rx="10" fill="var(--bg)" />
+  <text x="24" y="28" font-size="14" font-weight="600" fill="var(--ink1)">A. 分布外双角色五档解耦（护栏题 vs 爬升题）</text>
+  <rect x="24" y="39" width="10" height="10" rx="2" fill="var(--v0)" /><text x="39" y="48" font-size="11" fill="var(--ink2)">mainline-v0</text>
+  <rect x="132" y="39" width="10" height="10" rx="2" fill="var(--v8)" /><text x="147" y="48" font-size="11" fill="var(--ink2)">v8 锁定采纳版</text>
+  <text x="48" y="74" font-size="11.5" font-weight="600" fill="var(--ink1)">护栏题 non_degradation_guard</text>
+  <line x1="48" y1="390.2" x2="226" y2="390.2" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="42" y="393.7" font-size="9.5" fill="var(--muted)" text-anchor="end">50%</text>
+  <line x1="48" y1="330.5" x2="226" y2="330.5" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="42" y="334.0" font-size="9.5" fill="var(--muted)" text-anchor="end">60%</text>
+  <line x1="48" y1="270.9" x2="226" y2="270.9" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="42" y="274.4" font-size="9.5" fill="var(--muted)" text-anchor="end">70%</text>
+  <line x1="48" y1="211.3" x2="226" y2="211.3" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="42" y="214.8" font-size="9.5" fill="var(--muted)" text-anchor="end">80%</text>
+  <line x1="48" y1="151.6" x2="226" y2="151.6" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="42" y="155.1" font-size="9.5" fill="var(--muted)" text-anchor="end">90%</text>
+  <line x1="48" y1="92.0" x2="226" y2="92.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="42" y="95.5" font-size="9.5" fill="var(--muted)" text-anchor="end">100%</text>
+  <line x1="48" y1="420" x2="226" y2="420" stroke="var(--axis)" stroke-width="1" />
+  <polygon points="48.0,148.8 92.5,146.9 137.0,158.3 181.5,179.1 226.0,192.4 226.0,283.2 181.5,264.3 137.0,241.6 92.5,234.0 48.0,201.8" fill="var(--wash-v8)" />
+  <polyline fill="none" stroke="var(--v0)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="48.0,201.8 92.5,234.0 137.0,241.6 181.5,264.3 226.0,283.2" />
+  <polyline fill="none" stroke="var(--v8)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="48.0,148.8 92.5,146.9 137.0,158.3 181.5,179.1 226.0,192.4" />
+  <text x="48.0" y="436" font-size="10" fill="var(--ink2)" text-anchor="middle">low</text>
+  <circle cx="48.0" cy="201.8" r="3.8" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="48.0" cy="148.8" r="4.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text class="num" x="48.0" y="140.8" font-size="9.6" font-weight="600" fill="var(--ink1)" text-anchor="start">90.5%</text>
+  <text class="num" x="48.0" y="215.8" font-size="9.4" fill="var(--ink2)" text-anchor="start">81.6%</text>
+  <text x="92.5" y="436" font-size="10" fill="var(--ink2)" text-anchor="middle">medium</text>
+  <circle cx="92.5" cy="234.0" r="3.8" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="92.5" cy="146.9" r="4.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text x="137.0" y="436" font-size="10" fill="var(--ink2)" text-anchor="middle">high</text>
+  <circle cx="137.0" cy="241.6" r="3.8" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="137.0" cy="158.3" r="4.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text class="num" x="137.0" y="150.3" font-size="9.6" font-weight="600" fill="var(--ink1)" text-anchor="middle">88.9%</text>
+  <text class="num" x="137.0" y="255.6" font-size="9.4" fill="var(--ink2)" text-anchor="middle">74.9%</text>
+  <text x="181.5" y="436" font-size="10" fill="var(--ink2)" text-anchor="middle">xhigh</text>
+  <circle cx="181.5" cy="264.3" r="3.8" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="181.5" cy="179.1" r="4.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text x="226.0" y="436" font-size="10" fill="var(--ink2)" text-anchor="middle">max</text>
+  <circle cx="226.0" cy="283.2" r="3.8" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="226.0" cy="192.4" r="4.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text class="num" x="226.0" y="184.4" font-size="9.6" font-weight="600" fill="var(--ink1)" text-anchor="end">83.2%</text>
+  <text class="num" x="226.0" y="297.2" font-size="9.4" fill="var(--ink2)" text-anchor="end">67.9%</text>
+  <text x="274" y="74" font-size="11.5" font-weight="600" fill="var(--ink1)">爬升题 reasoning_climb</text>
+  <line x1="274" y1="390.2" x2="452" y2="390.2" stroke="var(--grid)" stroke-width="1" />
+  <line x1="274" y1="330.5" x2="452" y2="330.5" stroke="var(--grid)" stroke-width="1" />
+  <line x1="274" y1="270.9" x2="452" y2="270.9" stroke="var(--grid)" stroke-width="1" />
+  <line x1="274" y1="211.3" x2="452" y2="211.3" stroke="var(--grid)" stroke-width="1" />
+  <line x1="274" y1="151.6" x2="452" y2="151.6" stroke="var(--grid)" stroke-width="1" />
+  <line x1="274" y1="92.0" x2="452" y2="92.0" stroke="var(--grid)" stroke-width="1" />
+  <line x1="274" y1="420" x2="452" y2="420" stroke="var(--axis)" stroke-width="1" />
+  <polygon points="274.0,177.2 318.5,185.5 363.0,199.2 407.5,188.2 452.0,226.7 452.0,347.6 407.5,344.9 363.0,328.3 318.5,328.3 274.0,303.6" fill="var(--wash-v8)" />
+  <polyline fill="none" stroke="var(--v0)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="274.0,303.6 318.5,328.3 363.0,328.3 407.5,344.9 452.0,347.6" />
+  <polyline fill="none" stroke="var(--v8)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="274.0,177.2 318.5,185.5 363.0,199.2 407.5,188.2 452.0,226.7" />
+  <text x="274.0" y="436" font-size="10" fill="var(--ink2)" text-anchor="middle">low</text>
+  <circle cx="274.0" cy="303.6" r="3.8" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="274.0" cy="177.2" r="4.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text class="num" x="274.0" y="169.2" font-size="9.6" font-weight="600" fill="var(--ink1)" text-anchor="start">85.7%</text>
+  <text class="num" x="274.0" y="317.6" font-size="9.4" fill="var(--ink2)" text-anchor="start">64.5%</text>
+  <text x="318.5" y="436" font-size="10" fill="var(--ink2)" text-anchor="middle">medium</text>
+  <circle cx="318.5" cy="328.3" r="3.8" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="318.5" cy="185.5" r="4.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text x="363.0" y="436" font-size="10" fill="var(--ink2)" text-anchor="middle">high</text>
+  <circle cx="363.0" cy="328.3" r="3.8" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="363.0" cy="199.2" r="4.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text class="num" x="363.0" y="191.2" font-size="9.6" font-weight="600" fill="var(--ink1)" text-anchor="middle">82.0%</text>
+  <text class="num" x="363.0" y="342.3" font-size="9.4" fill="var(--ink2)" text-anchor="middle">60.4%</text>
+  <text x="407.5" y="436" font-size="10" fill="var(--ink2)" text-anchor="middle">xhigh</text>
+  <circle cx="407.5" cy="344.9" r="3.8" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="407.5" cy="188.2" r="4.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text x="452.0" y="436" font-size="10" fill="var(--ink2)" text-anchor="middle">max</text>
+  <circle cx="452.0" cy="347.6" r="3.8" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="452.0" cy="226.7" r="4.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text class="num" x="452.0" y="218.7" font-size="9.6" font-weight="600" fill="var(--ink1)" text-anchor="end">77.4%</text>
+  <text class="num" x="452.0" y="361.6" font-size="9.4" fill="var(--ink2)" text-anchor="end">57.1%</text>
+  <text x="488" y="28" font-size="14" font-weight="600" fill="var(--ink1)">B. 七大高难契约与运行时机制分类配对增益（high 档）</text>
+  <line x1="640.0" y1="64" x2="640.0" y2="432" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="640.0" y="448" font-size="10" fill="var(--muted)" text-anchor="middle">0%</text>
+  <line x1="688.8" y1="64" x2="688.8" y2="432" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="688.8" y="448" font-size="10" fill="var(--muted)" text-anchor="middle">25%</text>
+  <line x1="737.5" y1="64" x2="737.5" y2="432" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="737.5" y="448" font-size="10" fill="var(--muted)" text-anchor="middle">50%</text>
+  <line x1="786.2" y1="64" x2="786.2" y2="432" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="786.2" y="448" font-size="10" fill="var(--muted)" text-anchor="middle">75%</text>
+  <line x1="835.0" y1="64" x2="835.0" y2="432" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="835.0" y="448" font-size="10" fill="var(--muted)" text-anchor="middle">100%</text>
+  <text x="632" y="89" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">深层嵌套契约 (hard_nested)</text>
+  <rect x="640" y="74" width="147.6" height="10.5" rx="2.5" fill="var(--v0)" />
+  <rect x="640" y="86.5" width="161.6" height="10.5" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="807.6" y="91" font-size="10" font-weight="600" fill="var(--ink1)">75.7% → 82.9%</text>
+  <text x="632" y="140" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">未知结局恢复 (hard_recovery)</text>
+  <rect x="640" y="125" width="184.5" height="10.5" rx="2.5" fill="var(--v0)" />
+  <rect x="640" y="137.5" width="188.0" height="10.5" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="834.0" y="142" font-size="10" font-weight="600" fill="var(--ink1)">94.6% → 96.4%</text>
+  <text x="632" y="191" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">近阈值与边界 (hard_threshold)</text>
+  <rect x="640" y="176" width="115.7" height="10.5" rx="2.5" fill="var(--v0)" />
+  <rect x="640" y="188.5" width="152.1" height="10.5" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="798.1" y="193" font-size="10" font-weight="600" fill="var(--ink1)">59.3% → 78.0%</text>
+  <text x="632" y="242" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">同轮双工具接力 (multi_tool)</text>
+  <rect x="640" y="227" width="83.6" height="10.5" rx="2.5" fill="var(--v0)" />
+  <rect x="640" y="239.5" width="148.6" height="10.5" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="794.6" y="244" font-size="10" font-weight="600" fill="var(--ink1)">42.9% → 76.2%</text>
+  <text x="632" y="293" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">七语种多轮盲区 (fresh_ood)</text>
+  <rect x="640" y="278" width="131.9" height="10.5" rx="2.5" fill="var(--v0)" />
+  <rect x="640" y="290.5" width="168.8" height="10.5" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="814.8" y="295" font-size="10" font-weight="600" fill="var(--ink1)">67.7% → 86.5%</text>
+  <text x="632" y="344" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">dsh 异常后版本核实</text>
+  <rect x="640" y="329" width="167.1" height="10.5" rx="2.5" fill="var(--v0)" />
+  <rect x="640" y="341.5" width="195.0" height="10.5" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="841.0" y="346" font-size="10" font-weight="600" fill="var(--ink1)">85.7% → 100.0%</text>
+  <text x="632" y="395" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">dsh 部分结果保游标</text>
+  <rect x="640" y="380" width="46.4" height="10.5" rx="2.5" fill="var(--v0)" />
+  <rect x="640" y="392.5" width="185.6" height="10.5" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="831.6" y="397" font-size="10" font-weight="600" fill="var(--ink1)">23.8% → 95.2%</text>
+</svg>

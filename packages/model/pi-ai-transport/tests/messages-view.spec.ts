@@ -46,7 +46,7 @@ function encode(
     request,
     media: [],
     declaration: parts.declaration ?? request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
 }
 

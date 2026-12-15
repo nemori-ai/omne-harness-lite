@@ -158,7 +158,7 @@ describe('a dispatch that failed before any content reaches the retry policy', (
       'decides a resend without reasoning state after a failure that refused none',
       'decision-refused',
       (input: Decide): Answer =>
-        decided(input, { kind: 'resend-without-replay', supplier: input.request.suppliers[0] }),
+        decided(input, { kind: 'resend-unaccepted', supplier: input.request.suppliers[0] }),
     ],
   ])(
     'a policy that %s settles the call as policy-unavailable',
@@ -729,6 +729,7 @@ describe('a refusal of the reasoning state the dispatch carried', () => {
     ],
     replay: { scope: 'test.invalid/test', format: 'test-format-v1', at: [1] },
   })
+  const named: TransportFact = { kind: 'replay-not-accepted', messages: [reply.id] }
   const ask = (id: string) =>
     message({
       id,
@@ -779,10 +780,13 @@ describe('a refusal of the reasoning state the dispatch carried', () => {
   it('row 1: sends again at once to the same supplier without the reasoning state, and the reply settles the call', async () => {
     const { f, admit } = resending()
     try {
-      const channel = await settled(f, admit, [refusal, ...answer])
-      expect(channel.resent).toEqual([[], [reply.id]])
+      const channel = await settled(f, admit, [named, refusal, ...answer])
+      expect(channel.unaccepted).toEqual([[], [reply.id]])
       expect(channel.suppliers).toEqual(['test', 'test'])
-      expect((await dispatches(f)).map(d => d.withoutReplay)).toEqual([undefined, 'resend'])
+      expect((await dispatches(f)).map(d => [d.replayResend, d.unaccepted])).toEqual([
+        [undefined, undefined],
+        [true, [reply.id]],
+      ])
       expect(await termination(f)).toEqual({ kind: 'completed', reason: 'stop' })
       expect((await state(f)).attempts).toMatchObject({ allowed: 2, made: 2 })
     } finally {
@@ -793,7 +797,7 @@ describe('a refusal of the reasoning state the dispatch carried', () => {
   it('row 2: a refusal after the resend ends the call with the refusal', async () => {
     const { f, admit } = resending()
     try {
-      await settled(f, admit, [refusal, refusal])
+      await settled(f, admit, [named, refusal, named, refusal])
       expect(await termination(f)).toEqual({ kind: 'failed', fault: refused })
       expect(await dispatches(f)).toHaveLength(2)
     } finally {
@@ -804,7 +808,7 @@ describe('a refusal of the reasoning state the dispatch carried', () => {
   it('row 2 with no resend allowed: ends the call with the refusal at once', async () => {
     const { f, admit } = resending(0)
     try {
-      await settled(f, admit, [refusal])
+      await settled(f, admit, [named, refusal])
       expect(await termination(f)).toEqual({ kind: 'failed', fault: refused })
       expect(await dispatches(f)).toHaveLength(1)
     } finally {
@@ -815,24 +819,24 @@ describe('a refusal of the reasoning state the dispatch carried', () => {
   it.each([
     [
       'to a supplier other than the one that refused it',
-      [refusal],
+      [named, refusal],
       (input: Decide): RetryDecision => ({
-        kind: 'resend-without-replay',
+        kind: 'resend-unaccepted',
         supplier: { ...input.request.suppliers[0], model: 'another-model' },
       }),
       1,
     ],
     [
-      'a second time in the call',
-      [refusal, refusal],
+      'when the refusal names nothing the dispatch did not already leave out',
+      [named, refusal, named, refusal],
       (input: Decide): RetryDecision => ({
-        kind: 'resend-without-replay',
+        kind: 'resend-unaccepted',
         supplier: input.request.suppliers[0],
       }),
       2,
     ],
   ])(
-    'refuses a decision to send again without reasoning state %s, and settles as policy-unavailable',
+    'refuses a decision to send again after a refusal %s, and settles as policy-unavailable',
     async (_name, facts, decision, made) => {
       const { f } = world(input => decided(input, decision(input)))
       try {
@@ -852,15 +856,15 @@ describe('a refusal of the reasoning state the dispatch carried', () => {
     },
   )
 
-  it('every later dispatch of the call carries no reasoning state, and the resend takes no ordinary place', async () => {
+  it('every later dispatch of the call leaves out what was refused, and the resend takes no ordinary place', async () => {
     const { f, admit } = resending()
     try {
-      const channel = await settled(f, admit, [refusal, failed503, ...answer])
-      expect(channel.resent).toEqual([[], [reply.id], [reply.id]])
-      expect((await dispatches(f)).map(d => d.withoutReplay)).toEqual([
-        undefined,
-        'resend',
-        'later',
+      const channel = await settled(f, admit, [named, refusal, failed503, ...answer])
+      expect(channel.unaccepted).toEqual([[], [reply.id], [reply.id]])
+      expect((await dispatches(f)).map(d => [d.replayResend, d.unaccepted])).toEqual([
+        [undefined, undefined],
+        [true, [reply.id]],
+        [undefined, [reply.id]],
       ])
       expect(await termination(f)).toEqual({ kind: 'completed', reason: 'stop' })
       expect((await state(f)).attempts).toMatchObject({ allowed: 2, made: 3 })

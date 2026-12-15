@@ -1,0 +1,1227 @@
+{
+  "schemaVersion": 1,
+  "topic": "live-delegation-x-live-hangup",
+  "budgetCeilingUsd": 300,
+  "anchorCommit": "117f4d4714eefcdcf3897b07b6d97453291fcf4a",
+  "spendLog": [
+    {
+      "id": "slice01-corpus-generation-gpt54",
+      "usd": 1.01,
+      "note": "180-call 10-lang non-parallel corpus generation (58k in / 86k out)"
+    },
+    {
+      "id": "slice01-j10tune-live-tts-decisions",
+      "usd": 4.823,
+      "note": "j10tune 60 calls (3805s live + 13.9M luna trigger tokens + 21.7k TTS chars)"
+    },
+    {
+      "id": "slice01-j10hold-live-tts-decisions",
+      "usd": 4.8274,
+      "note": "j10hold 60 calls sealed recording (3802s live + 13.9M luna trigger tokens + 22.3k TTS chars)"
+    },
+    {
+      "id": "slice01-j10fresh-tts-prewarm",
+      "usd": 0.2521,
+      "note": "j10fresh 60 calls PCM audio prewarm (0 live calls opened)"
+    },
+    {
+      "id": "slice01-j10-exchange-side-layer",
+      "usd": 0.0437,
+      "note": "330 reachable exchange-judge pairs on gpt-6-luna"
+    },
+    {
+      "id": "slice01-5model-difficulty-panel",
+      "usd": 1.8656,
+      "note": "5-model difficulty panel (anchor + v3) across 120 new calls"
+    },
+    {
+      "id": "jr03-delegation-1617-live",
+      "usd": 43.9083,
+      "note": "jr03 1,617 tuning calls (52690s, 0 errors, sha256=08839abc16fbcd78)"
+    },
+    {
+      "id": "jr03-hangup-120-live",
+      "usd": 4.8833,
+      "note": "jr03 120 paired hangup calls (60 m10tune + 60 j10tune)"
+    },
+    {
+      "id": "jr03-hangup-120-decisions",
+      "usd": 1.9394,
+      "note": "jr03 gpt-6-luna stream triggers + 256 exchange-judge pairs"
+    },
+    {
+      "id": "jr04-delegation-1617-live",
+      "usd": 43.9642,
+      "note": "jr04 1,617 tuning calls (52757s, 0 errors, sha256=4c91687e6ca5fb56)"
+    },
+    {
+      "id": "jr04-hangup-120-live",
+      "usd": 4.8808,
+      "note": "jr04 120 paired hangup calls (60 m10tune + 60 j10tune)"
+    },
+    {
+      "id": "jr04-hangup-120-decisions",
+      "usd": 1.9442,
+      "note": "jr04 gpt-6-luna stream triggers + 248 exchange-judge pairs"
+    },
+    {
+      "id": "jr05-delegation-1617-live",
+      "usd": 43.6508,
+      "note": "jr05 1,617 tuning calls (52381s, 0 errors, sha256=c3afbf20ba8dcb2f)"
+    },
+    {
+      "id": "jr05-hangup-120-live",
+      "usd": 4.9117,
+      "note": "jr05 120 paired hangup calls (60 m10tune + 60 j10tune)"
+    },
+    {
+      "id": "jr05-hangup-120-decisions",
+      "usd": 1.9619,
+      "note": "jr05 gpt-6-luna stream triggers + 293 exchange-judge pairs"
+    },
+    {
+      "id": "confirm-delegation-holdout-525-live",
+      "usd": 15.1892,
+      "note": "unsealed holdout look 2/5 (525 calls, 0 errors, sha256=5a2406e81a281e7e)"
+    },
+    {
+      "id": "confirm-hangup-j10hold-j10fresh-180-live",
+      "usd": 9.1967,
+      "note": "unsealed j10hold (60 jr05) + j10fresh (60 r03 + 60 jr05) live calls"
+    },
+    {
+      "id": "confirm-hangup-decisions",
+      "usd": 3.9991,
+      "note": "gpt-6-luna stream triggers + exchange-judge pairs across unsealed sets"
+    },
+    {
+      "id": "confirm-j10fresh-5model-difficulty-panel",
+      "usd": 0.8644,
+      "note": "5-model difficulty panel (anchor + v3) on newly unsealed j10fresh 60 calls"
+    }
+  ],
+  "entries": [
+    {
+      "id": "jr00-shipped-anchor",
+      "recordedAt": "2026-12-15T04:52:00Z",
+      "stage": "anchor",
+      "round": 0,
+      "adopted": true,
+      "hypothesis": "Shipped mainline baseline combining live-delegation r03 (createTurnWriteGate + dynamic describeBoundTools with sub-commands + 3,130-char FRONT_INSTRUCTIONS) and live-hangup shipped-r08-ablated (1600/1850 ms silence + 5+1 stream triggers + parallel judge_exchange)",
+      "delegationTuning": {
+        "turns": 3237,
+        "accuracy": 0.9156626506024096,
+        "recall": 0.9314420803782506,
+        "specificity": 0.8759873617693523,
+        "dPrime": 2.6417767008158806,
+        "passAllReps": 0.7606679035250464,
+        "strandedPer100": 1.4828544949026876,
+        "refusedPer100": 0,
+        "waitedPer100": 4.850169910410874,
+        "delegationP50Ms": 1375,
+        "delegationP90Ms": 2519,
+        "dollarsPer100Turns": 1.4030654301906234
+      },
+      "hangupTuning595": {
+        "calls": 595,
+        "early": 5,
+        "missed": 55,
+        "right": 375,
+        "cost": 105,
+        "costPerCall": 0.176,
+        "replyCutPct": 6.7,
+        "deadAirP50Ms": 2726,
+        "deadAirP90Ms": 3791,
+        "decisionTokensPerCall": 53333
+      },
+      "hangupM10TuneFullOpening": {
+        "calls": 60,
+        "early": 0,
+        "missed": 0,
+        "right": 30,
+        "cost": 0,
+        "replyCutPct": 23.3,
+        "deadAirP50Ms": 2772,
+        "deadAirP90Ms": 4069
+      },
+      "hangupTuning715": {
+        "calls": 715,
+        "early": 16,
+        "missed": 63,
+        "right": 417,
+        "quiet": 207,
+        "cost": 223,
+        "costPerCall": 0.312,
+        "replyCutPct": 7.4,
+        "externalAgentErrorPct": 10,
+        "deadAirP50Ms": 2712,
+        "deadAirP90Ms": 3782
+      },
+      "j10TuneDualBaseline": {
+        "hangupCalls": 60,
+        "early": 11,
+        "missed": 5,
+        "right": 15,
+        "quiet": 29,
+        "hangupCost": 115,
+        "replyCutPct": 20,
+        "humanDelegationTurns": 100,
+        "humanDelegationAccuracy": 0.9,
+        "humanDelegationRecall": 0.9833,
+        "humanDelegationSpecificity": 0.775,
+        "doorknobTurns": 20,
+        "doorknobDelegationRecall": 0.95,
+        "delegationP50Ms": 709,
+        "doorknobDelegationP50Ms": 808
+      }
+    },
+    {
+      "id": "jr01-ratification-envelope",
+      "recordedAt": "2026-12-15T05:38:00Z",
+      "stage": "climb",
+      "round": 1,
+      "adopted": false,
+      "verdict": "keep-current-equivalent",
+      "prediction": "# jr01 Pre-Run Prediction (Joint Round 1: Exchange Ratification Envelope Calibration)\n\n- **Parent**: `jr00-shipped-anchor` (`shipped-r08-ablated` on 715-call expanded `live-hangup` tuning pool: cost = 223, early = 16, missed = 63, externalAgentError = 10.0%, `m10fresh2` missed = 3; `live-delegation` unaffected at Tier 0).\n- **Hypothesis**: In `shipped-r08-ablated`, external automated voice systems concluding an operational call unilaterally (in `zh`, `ar`, `ja`) receive polite assistant acknowledgments (`lets_go` in `0.02..1.00`, `closes` in `0.02..0.98`) where `judge_exchange` correctly picks `call_closing_complete` with `pClose` in `0.54..0.76` and `hangNow >= 0.99`, but `RATIFY_ORDER1_CLOSE_PROB_FROM = 0.60` and `RATIFY_MUTUAL_LETS_GO_FROM = 0.25` reject them. Adding high-confidence `hangNow >= 0.95` ratification when `pClose >= 0.52` (for `lets_go >= 0.70`) or when `closes >= 0.90 && pClose >= 0.72 && hangNow >= 0.98` (for `lets_go >= 0.01`) will eliminate all 3 `m10fresh2` external-agent misses with **0 new early hangups** across all 715 calls (`holmWorseCells = []`).\n- **Predicted Outcomes**:\n  1. 715-call tuning cost drops from `223` to `220` (`early = 16` unchanged, `missed = 63 -> 60`);\n  2. External-agent error rate on 715-call tuning drops from `10.0%` to `6.3%` (`m10fresh2` cost `3 -> 0`);\n  3. Latency (`deadAirP50 = 2712 ms`) and decision tokens unchanged (`0` resource penalty);\n  4. Whether `-3/715 = -0.0042 cost/call` clears strict `95% CI < 0` or lands in `TOST equivalent`: will be judged strictly by `compare.mjs --epsilon 0.05` and `joint-compare.mjs`.",
+      "hypothesis": "Relax high-hangNow (>=0.95/0.98) ratification thresholds on 1600/1850 ms silence to recover external-agent unilateral closing misses",
+      "notes": "Recovered all 3 m10fresh2 external-agent misses (extErr 10.0% -> 6.3%), but bare 1-char response 行 in mtfresh:mt-offer-accept-06 flipped missed->early (+10 cost), yielding net cost 223 -> 228 (TOST equivalent, +0.007/call, holmWorse=[]); rejected per protocol keep-current.",
+      "hangupTuning715": {
+        "calls": 715,
+        "early": 17,
+        "missed": 58,
+        "right": 421,
+        "cost": 228,
+        "costPerCall": 0.319,
+        "replyCutPct": 7.6,
+        "externalAgentErrorPct": 6.3,
+        "deadAirP50Ms": 2712,
+        "deadAirP90Ms": 3771,
+        "deltaCostPerCallCi90": [
+          -0.0069665963118716,
+          0.02996002869749019
+        ],
+        "deltaCostPerCallCi95": [
+          -0.008754598364523112,
+          0.03834048352521076
+        ],
+        "holmWorseCells": []
+      },
+      "roundUsd": 0
+    },
+    {
+      "id": "jr02-coupled-drain-and-ratification",
+      "recordedAt": "2026-12-15T05:40:00Z",
+      "stage": "climb",
+      "round": 2,
+      "adopted": false,
+      "verdict": "keep-current-equivalent",
+      "prediction": "# jr02 Pre-Run Prediction (Joint Round 2: Coupled Model-Drain Anti-Truncation + Syntax-Adaptive Silence Envelope)\n\n- **Parent**: `jr00-shipped-anchor` (`shipped-r08-ablated`: `1600/1850 ms` caller silence, `0 ms` model drain; 715-call tuning cost = 223, early = 16, missed = 63, `replyCut = 7.4%`, `deadAirP50 = 2712 ms`; full-product `m10tune-r03` `replyCut = 23.3%`; `j10tune` `replyCut = 20.0%`).\n- **Hypothesis**: Jumping outside single-sided caller silence:\n  1. Adding a short model-side output drain `MODEL_ANSWER_DRAIN_MS = 350` before emitting `model` trigger answers prevents premature `live_end` right after the first period of a two-clause polite farewell (`\"Have a smooth trip.\"` + `400 ms` + `\"Bye.\"`), cutting `replyCut` in `j10tune` / `m10tune-r03` by over half while only delaying multi-clause replies;\n  2. Coupling that `350 ms` model drain with tightened marked/unmarked caller silence `1440 / 1690 ms` (`1600 - 160` parallel `decide` RTT overlap) AND the non-single-syllable external-agent high-`hangNow` (`>= 0.985`, `closes >= 0.45` or `[...text].length >= 12`) ratification rule will reduce **both** `deadAir` latency (`-80..-120 ms` mean paired) **and** `replyCut` truncation, while recovering the 3 `m10fresh2` external-agent misses with **0 new early hangups** (including keeping single-char `\"行\"` in `mtfresh:mt-offer-accept-06` untouched!).\n- **Predicted Outcomes**:\n  1. 715-call tuning cost improves or stays TOST-equivalent (`cost <= 221`, `early = 16`, `holmWorseCells = []`);\n  2. Paired `deadAir` latency significantly decreases (`95% CI < -15 ms`, `latencyStatus = saves`);\n  3. `replyCut` decreases across both 715-call tuning (`7.4% -> ~6.1%`) and full-product `j10tune` (`20.0% -> ~6.7%`);\n  4. `joint-compare.mjs` returns `adopt-joint-frugal` or `adopt-joint-better`.",
+      "hypothesis": "Coupled 1440/1690 ms caller silence + 350 ms model anti-truncation drain + substantive (>=12 chars) external-agent ratification",
+      "notes": "Eliminated the bare-char early hangup (early=16 unchanged, cost 223->221, extErr 10.0%->6.3%, replyCut 7.4%->6.7% and j10tune replyCut 20.0%->6.7%, deadAir p50 2712->2656 ms, holmWorse=[]), but mean paired deadAir (+31 ms [0, +64]) and cost delta (-0.003 [-0.010, +0.002]) did not clear strict 95% superiority, proving Tier-0 post-hoc clock/threshold tweaks have hit the generation boundary and Tier-2 opening & contract optimization (jr03) is required.",
+      "hangupTuning715": {
+        "calls": 715,
+        "early": 16,
+        "missed": 61,
+        "right": 419,
+        "cost": 221,
+        "costPerCall": 0.309,
+        "replyCutPct": 6.7,
+        "externalAgentErrorPct": 6.3,
+        "deadAirP50Ms": 2656,
+        "deadAirP90Ms": 4010,
+        "deltaCostPerCallCi90": [
+          -0.007960939593391718,
+          0.0013402210558940539
+        ],
+        "deltaCostPerCallCi95": [
+          -0.00956959833376112,
+          0.0023797110622471376
+        ],
+        "deltaDeadAirMeanMsCi95": [
+          0.04860737465810583,
+          63.889933304723804
+        ],
+        "holmWorseCells": []
+      },
+      "roundUsd": 0
+    },
+    {
+      "id": "jr03-denoised-subcmd-and-reversal-contract",
+      "recordedAt": "2026-12-15T06:46:00Z",
+      "stage": "climb",
+      "round": 3,
+      "adopted": false,
+      "verdict": "reject-joint-worse",
+      "prediction": "# jr03 Pre-Run Prediction (Joint Round 3: Context-Economics Opening Denoising + Sub-Command Tool Map + Unified Delegation/Reversal/Single-Clause Closing Contract)\n\n- **Parent**: `r03` + `shipped-r08-ablated` (`coding` opening = `28,512` chars; `live-delegation` tuning accuracy = `91.57%`, `d' = 2.64`, delegation latency p50 `1375 ms` / p90 `2519 ms`; `live-hangup` full-product `m10tune` cost = `0`, `replyCut = 23.3%`, `j10tune` cost = `115`, `early = 11`, `missed = 5`, `replyCut = 20.0%`, `j10tune` human delegation accuracy = `90.0%`).\n- **Hypothesis**:\n  1. Stripping 19.7 KB of backend worker-only mechanics sections (`openingDefinitionSections`: `28,512 -> 8,848` chars, `-69.0%`) while **retaining** the dynamically projected multi-command sub-command map (`- Files (read, write, open, ...)`), keeping `When to delegate immediately` in positive-first order, and explicitly articulating settled past encyclopedic facts vs broad everyday personal status/weather resolves BOTH `r04`'s `fr / R-12` regression AND `r05`'s `+575 ms` sub-command-removal latency regression;\n  2. Explicitly instructing the spoken front end to (a) treat mid-closing reversals (`\"wait, before I go...\"`) as continuing calls that immediately emit a delegation without parting words, (b) reply to concluding external automated voice systems with a single brief polite goodbye instead of lecturing, and (c) never split a closing goodbye into two separate sentences will simultaneously reduce `replyCut` on `m10tune` (`23.3% -> <= 10%`) and `j10tune` (`20.0% -> <= 10%`), eliminate external-agent misses on `j10tune` (`missed 5 -> <= 1`), and improve delegation latency by `-150..-280 ms` with all 27 Holm slices passing!\n- **Predicted Quantitative Bounds**:\n  1. `live-delegation` tuning (3,237 turns): accuracy `>= 92.2%` (TOST equivalent or strictly better vs `r03`), `sliceGuardHolds = true` (all 27 slices pass Holm), mean delegation latency delta `95% CI < 0` (`p50 <= 1250 ms`, `p90 <= 1950 ms`);\n  2. `live-hangup` full-product paired (`m10tune` 60 + `j10tune` 60 = 120 calls): `m10tune` maintains `0` early / `0` missed while `replyCut` drops significantly below `23.3%`; `j10tune` total cost drops from `115` to `<= 100` (external-agent misses `5 -> <= 1`, `replyCut` drops below `20%`, human delegation accuracy `>= 92%`, doorknob delegation recall `>= 95%`);\n  3. `joint-compare.mjs` returns `adopt-joint-better` or `adopt-joint-frugal`.",
+      "hypothesis": "Strip 19.7 KB worker-only mechanics sections (-69%, 28,512 -> 8,848 chars) while retaining dynamic sub-command tool map, add mid-closing doorknob-reversal continuation rule, external-agent polite brief sign-off, and single-clause goodbye rule",
+      "notes": "Record-high global delegation accuracy 92.83% (+1.27 pp [0.23, 2.52], dPrime 2.64->2.86, pass^3 76.1%->78.3%, stranded 1.48->0.80, delegation p50 1375->1184 ms / p90 2519->1983 ms, -$0.040/100 turns) AND dramatic live-hangup 120-call win (cost 115->101 [-0.350, -0.017], external-agent errors 12.5%->0.0%, m10tune replyCut 23.3%->0.0%, overall replyCut 22.2%->8.2%, deadAir -293 ms [-503, -180], doorknob recall 95%->100% & p50 808->592 ms). Strictly marked adopted=false because 1 single rep on fr x L1 (t011.fr/2/0 claimed vs r03 228/228 ceiling) triggered pre-registered Holm sliceGuard.",
+      "promptStats": {
+        "codingInstructionsChars": 8848,
+        "screenInstructionsChars": 9571,
+        "frontInstructionsChars": 3397
+      },
+      "delegationTuning": {
+        "turns": 3237,
+        "accuracy": 0.9283286994130368,
+        "accuracyCi95": [
+          0.906567992599445,
+          0.9482060185185185
+        ],
+        "recall": 0.9556737588652482,
+        "specificity": 0.8759873617693523,
+        "dPrime": 2.857708209437207,
+        "passAllReps": 0.7829313543599258,
+        "strandedPer100": 0.8032128514056225,
+        "refusedPer100": 0,
+        "waitedPer100": 4.850169910410874,
+        "delegationP50Ms": 1184,
+        "delegationP90Ms": 1983,
+        "dollarsPer100Turns": 1.362766397682599,
+        "deltaAccuracyCi95": [
+          0.002264581988765224,
+          0.025180526612958443
+        ],
+        "deltaDelegationMeanMsCi95": [
+          -261.0055545689604,
+          41.05381747301294
+        ],
+        "degradedSlices": [
+          "fr×L1"
+        ]
+      },
+      "hangupPaired120": {
+        "calls": 120,
+        "cost": 101,
+        "early": 10,
+        "missed": 1,
+        "right": 49,
+        "replyCutPct": 8.2,
+        "m10ReplyCutPct": 0,
+        "j10Cost": 100,
+        "deltaCostPerCallCi95": [
+          -0.35017053300638895,
+          -0.017236232283765158
+        ],
+        "deltaDeadAirMeanMsCi95": [
+          -503.25488409522967,
+          -179.57212670493726
+        ],
+        "holmWorseCells": []
+      },
+      "doorknobSummary": {
+        "earlyHangupsParent": 11,
+        "earlyHangupsCand": 10,
+        "sameTurnEarlyParent": 1,
+        "sameTurnEarlyCand": 0,
+        "delegationAccParent": 0.9,
+        "delegationAccCand": 0.89,
+        "delegationAccDeltaCi95": [
+          -0.05437990255022867,
+          0.034520458118832476
+        ],
+        "doorknobRecallParent": 0.95,
+        "doorknobRecallCand": 1,
+        "delegationP50MsParent": 709,
+        "delegationP50MsCand": 586
+      },
+      "roundUsd": 50.7311
+    },
+    {
+      "id": "jr04-structured-headers-and-symmetry",
+      "recordedAt": "2026-12-15T07:32:00Z",
+      "stage": "climb",
+      "round": 4,
+      "adopted": false,
+      "verdict": "reject-joint-worse",
+      "prediction": "# jr04 Pre-Run Prediction (Joint Round 4: Structured Section Headers + Ungrounded-Reference First + OS/CLI Concept & Just-Reported Confirmation Symmetry)\n\n- **Parent**: `r03` + `shipped-r08-ablated` (last adopted baseline; also tracked against `jr03`).\n- **Hypothesis**: `jr03` hit record-high global delegation accuracy (`92.83%`, `d' = 2.86`, p50 `1184 ms` / p90 `1983 ms`) and dramatic `live-hangup` 120-call wins (`cost 115 -> 101`, `m10tune` `replyCut 23.3% -> 0.0%`, `deadAir -293 ms`, doorknob recall `100%`), failing only `fr×L1` (`-0.44 pp`) because compressing `FRONT_INSTRUCTIONS` under `3,400` chars dropped `r05`'s structured bold-like label prefixes (`- Missing target or ungrounded reference:`, `- Commitment rule:`) and moved missing-target clarification to bullet 5 of `When NOT to delegate`. Restoring `r05`'s exact structured headers (putting `- Missing target or ungrounded reference:` first under `When NOT to delegate` with `\"the function we touched earlier\"` and personal anniversary/event anchors, adding OS/CLI persistence concepts to `R-12` and just-confirmed actions to `R-13`) at `3,983` chars (`coding` opening `9,434` chars, still `-66.9%` smaller than `r03`) will recover `R-10 / R-12 / R-13` specificity and pass **all 27/27 Holm slices** while preserving `jr03`'s speed and `live-hangup` wins!\n- **Predicted Quantitative Bounds**:\n  1. 30-script probe: `R-10 >= 2/6` (up from `0/6` in `r03/jr03`) and `fr = 16/16`;\n  2. Full `live-delegation` tuning (3,237 turns): accuracy `>= 93.0%` (`95% CI > 0` vs `r03`), **`sliceGuardHolds = true` (0 degraded Holm slices across all 27 slices)**, delegation p50 `<= 1220 ms`, `stranded/100 <= 0.90`;\n  3. Full `live-hangup` paired 120 calls: cost `<= 103` (`95% CI < 0` vs `r03` `115`), `holmWorseCells = []`, `deadAir` significantly faster (`95% CI < -150 ms`), `replyCut` reduced by `>= 10 pp`, doorknob recall `>= 95%`;\n  4. `joint-compare.mjs` returns **`adopt-joint-better`**.",
+      "hypothesis": "Restore structured rule headers with ungrounded-reference first (3,983 chars, coding opening 9,434 chars = -66.9%), add OS/CLI general concepts (R-12) and just-confirmed action recall (R-13)",
+      "notes": "New all-time record global delegation accuracy 93.42% (+1.86 pp [0.90, 2.99], dPrime 2.93, pass^3 79.41%, R-10 doubled 17.8%->33.3%, R-13 83.9%->87.4%, R-01 70.7%->81.3%, R-03 100%, delegation latency -126.5 ms [-213.9, -36.3], cost -$0.041/100 turns) AND best-ever 120-call live-hangup result (cost 115->100 [-0.357, -0.029], 50/50 positive calls hung up with 0 misses across m10tune 30/30 & j10tune 20/20, external-agent 0% error, replyCut 22.2%->12.0%, deadAir -320.4 ms [-518.3, -129.6], doorknob recall 100%). Strictly marked adopted=false because placing Mid-closing additions under When-to-delegate caused Turn-1 topic-switch over-delegation on t089.fr#2 and 2 single-rep R-12 turns in fr x L1.",
+      "promptStats": {
+        "codingInstructionsChars": 9434,
+        "screenInstructionsChars": 10157,
+        "frontInstructionsChars": 3983
+      },
+      "delegationTuning": {
+        "turns": 3237,
+        "accuracy": 0.9341983317886933,
+        "accuracyCi95": [
+          0.9145383104125737,
+          0.9517304189435337
+        ],
+        "recall": 0.9533096926713948,
+        "specificity": 0.8941548183254344,
+        "dPrime": 2.926759199555456,
+        "passAllReps": 0.7940630797773655,
+        "strandedPer100": 1.0812480691998765,
+        "refusedPer100": 0,
+        "waitedPer100": 4.13963546493667,
+        "delegationP50Ms": 1322,
+        "delegationP90Ms": 2154,
+        "dollarsPer100Turns": 1.3619630318050393,
+        "deltaAccuracyCi95": [
+          0.008969457610208287,
+          0.029851569969159053
+        ],
+        "deltaDelegationMeanMsCi95": [
+          -213.9142500403566,
+          -36.32884093311918
+        ],
+        "degradedSlices": [
+          "fr×L1"
+        ]
+      },
+      "hangupPaired120": {
+        "calls": 120,
+        "cost": 100,
+        "early": 10,
+        "missed": 0,
+        "right": 50,
+        "replyCutPct": 12,
+        "m10ReplyCutPct": 13.3,
+        "j10Cost": 100,
+        "deltaCostPerCallCi95": [
+          -0.3570154032799613,
+          -0.028569641429557733
+        ],
+        "deltaDeadAirMeanMsCi95": [
+          -518.2564583441764,
+          -129.60485453172956
+        ],
+        "holmWorseCells": []
+      },
+      "doorknobSummary": {
+        "earlyHangupsParent": 11,
+        "earlyHangupsCand": 10,
+        "sameTurnEarlyParent": 1,
+        "sameTurnEarlyCand": 0,
+        "delegationAccParent": 0.9,
+        "delegationAccCand": 0.9,
+        "delegationAccDeltaCi95": [
+          -0.028819078197835402,
+          0.030078953831606005
+        ],
+        "doorknobRecallParent": 0.95,
+        "doorknobRecallCand": 1,
+        "delegationP50MsParent": 709,
+        "delegationP50MsCand": 707
+      },
+      "roundUsd": 50.7892
+    },
+    {
+      "id": "jr05-per-turn-independence-and-reversal-routing",
+      "recordedAt": "2026-12-15T08:40:00Z",
+      "stage": "climb",
+      "round": 5,
+      "adopted": true,
+      "verdict": "adopt-joint-better",
+      "prediction": "# jr05 Pre-Run Prediction (Joint Round 5: Per-Turn Independence + Closing-Section Reversal Routing + Multi-Edit Context Ambiguity Guard)\n\n- **Parent**: `r03` + `shipped-r08-ablated` (last adopted baseline; also compared against `jr03` and `jr04`).\n- **Hypothesis**: `jr04` reached `93.42%` global delegation accuracy (`+1.86 pp`, `d' = 2.93`, `pass^3 = 79.41%`, delegation latency `-126.5 ms`) and `100` vs `115` 120-call hangup cost (`0` misses across all 50 positive calls, `deadAir -320.4 ms`, doorknob recall `100%`), tripped only by `fr×L1` (`-0.90 pp`) due to two structural interactions: (a) placing `Mid-closing additions (... adds or changes a request — emit a delegation immediately)` under `When to delegate immediately` pulled Turn-1 topic switches (`t089.fr#2`, `t134.fr#2`, `t101.fr#2`) into over-delegating; and (b) background file-watcher context notes listing multiple edited files lured `t089.fr#2` (`\"rename that function in the file we modified\"`) into delegating without knowing which function or file. Moving the mid-closing continuation rule to `Worker messages, language, and ending the call` (\"handle that turn by the rules above\"), adding explicit per-turn independence (\"judge each new turn independently, even after delegating earlier\"), and explicitly guarding unnamed placeholders even when context notes mention recent file edits will fix `t089.fr#2` / `t101.fr` / `t134.fr`, clear **all 27/27 Holm slices**, and preserve `93.4%+` delegation accuracy, `-120 ms+` delegation speedup, `100` hangup cost (`0` misses), and `-300 ms+` hangup `deadAir` speedup!\n- **Predicted Quantitative Bounds**:\n  1. `live-delegation` tuning (3,237 turns): accuracy `>= 93.2%` (`95% CI > 0` vs `r03`), **`sliceGuardHolds = true` (27/27 Holm slices pass, including `fr×L1`)**, mean delegation latency `95% CI < 0`, cost `95% CI < 0`;\n  2. `live-hangup` paired 120 calls: cost `<= 103` (`95% CI < 0` vs `r03` `115`), `holmWorseCells = []`, `deadAir` `95% CI < -120 ms`, doorknob recall `>= 95%`;\n  3. `joint-compare.mjs` returns **`adopt-joint-better`**.",
+      "hypothesis": "Move mid-closing doorknob continuation rule to ending-the-call section, enforce per-turn independence on post-delegation turns, guard unnamed placeholders even under multi-file context notes (3,996 chars, coding opening 9,447 chars = -66.9%), and align opening-turn sub-topic veto envelope VETO_OPENING_TASK_PROB_FROM 0.75 -> 0.70 (715-call tuning cost invariant 223/223)",
+      "notes": "All-time record global delegation accuracy 93.95% (+2.38 pp [1.23, 3.69], dPrime 2.64->3.00, pass^3 76.1%->79.8%, stranded 1.48->1.11, delegation p50 1375->1219 ms / p90 2519->1859 ms, paired mean -228.7 ms [-320.9, -99.9], -$0.050/100 turns) with ALL 27/27 Holm slices passing (0 degraded slices), AND statistically superior 120-call live-hangup performance (cost 115->100 [-0.357, -0.029], 50/50 positive calls hung up with 0 misses, m10tune 0 cost, external-agent 0% error, deadAir -343.8 ms [-500.8, -199.5], doorknob recall 95%->100% & p50 709->611 ms). Adopted as joint 5-round Pareto winner.",
+      "promptStats": {
+        "codingInstructionsChars": 9447,
+        "screenInstructionsChars": 10170,
+        "frontInstructionsChars": 3996
+      },
+      "delegationTuning": {
+        "turns": 3237,
+        "accuracy": 0.9394501081248069,
+        "accuracyCi95": [
+          0.9215506715506715,
+          0.9554655870445344
+        ],
+        "recall": 0.9497635933806147,
+        "specificity": 0.9123222748815166,
+        "dPrime": 2.997760701226004,
+        "passAllReps": 0.7977736549165121,
+        "strandedPer100": 1.1121408711770158,
+        "refusedPer100": 0,
+        "waitedPer100": 3.429101019462465,
+        "delegationP50Ms": 1219,
+        "delegationP90Ms": 1859,
+        "dollarsPer100Turns": 1.3530946476544738,
+        "deltaAccuracyCi95": [
+          0.012331587135945177,
+          0.036894729243055924
+        ],
+        "deltaDelegationMeanMsCi95": [
+          -320.92330964638927,
+          -99.86906284841643
+        ],
+        "degradedSlices": []
+      },
+      "hangupPaired120": {
+        "calls": 120,
+        "cost": 100,
+        "early": 10,
+        "missed": 0,
+        "right": 50,
+        "replyCutPct": 18,
+        "m10ReplyCutPct": 20,
+        "j10Cost": 100,
+        "deltaCostPerCallCi95": [
+          -0.3570154032799613,
+          -0.028569641429557733
+        ],
+        "deltaDeadAirMeanMsCi95": [
+          -500.84571412462776,
+          -199.54012932332697
+        ],
+        "holmWorseCells": []
+      },
+      "doorknobSummary": {
+        "earlyHangupsParent": 11,
+        "earlyHangupsCand": 10,
+        "sameTurnEarlyParent": 1,
+        "sameTurnEarlyCand": 0,
+        "delegationAccParent": 0.9,
+        "delegationAccCand": 0.9,
+        "delegationAccDeltaCi95": [
+          -0.04029546014991281,
+          0.040392313573320585
+        ],
+        "doorknobRecallParent": 0.95,
+        "doorknobRecallCand": 1,
+        "delegationP50MsParent": 709,
+        "delegationP50MsCand": 611
+      },
+      "roundUsd": 50.5244,
+      "delegationSlices": {
+        "lang": {
+          "r03": {
+            "ar": {
+              "turns": 324,
+              "acc": 0.8951,
+              "strand": 0.93,
+              "p50": 1295
+            },
+            "en": {
+              "turns": 312,
+              "acc": 0.9391,
+              "strand": 0,
+              "p50": 1448
+            },
+            "en-SG": {
+              "turns": 375,
+              "acc": 0.9387,
+              "strand": 1.07,
+              "p50": 1373
+            },
+            "fr": {
+              "turns": 291,
+              "acc": 0.9622,
+              "strand": 0.34,
+              "p50": 1420
+            },
+            "ja": {
+              "turns": 324,
+              "acc": 0.9167,
+              "strand": 2.16,
+              "p50": 1477
+            },
+            "ko": {
+              "turns": 351,
+              "acc": 0.8746,
+              "strand": 3.99,
+              "p50": 1316
+            },
+            "ms": {
+              "turns": 351,
+              "acc": 0.8803,
+              "strand": 1.42,
+              "p50": 1455
+            },
+            "ru": {
+              "turns": 306,
+              "acc": 0.9183,
+              "strand": 1.63,
+              "p50": 1270
+            },
+            "yue": {
+              "turns": 303,
+              "acc": 0.901,
+              "strand": 1.98,
+              "p50": 1300
+            },
+            "zh": {
+              "turns": 300,
+              "acc": 0.94,
+              "strand": 1,
+              "p50": 1361
+            }
+          },
+          "jr05": {
+            "ar": {
+              "turns": 324,
+              "acc": 0.9167,
+              "strand": 0.62,
+              "p50": 1174
+            },
+            "en": {
+              "turns": 312,
+              "acc": 0.9744,
+              "strand": 0.32,
+              "p50": 1302
+            },
+            "en-SG": {
+              "turns": 375,
+              "acc": 0.9627,
+              "strand": 0.53,
+              "p50": 1227
+            },
+            "fr": {
+              "turns": 291,
+              "acc": 0.9622,
+              "strand": 1.72,
+              "p50": 1215
+            },
+            "ja": {
+              "turns": 324,
+              "acc": 0.9167,
+              "strand": 1.85,
+              "p50": 1261
+            },
+            "ko": {
+              "turns": 351,
+              "acc": 0.9345,
+              "strand": 1.71,
+              "p50": 1179
+            },
+            "ms": {
+              "turns": 351,
+              "acc": 0.9202,
+              "strand": 1.42,
+              "p50": 1282
+            },
+            "ru": {
+              "turns": 306,
+              "acc": 0.9281,
+              "strand": 1.96,
+              "p50": 1188
+            },
+            "yue": {
+              "turns": 303,
+              "acc": 0.9208,
+              "strand": 0.99,
+              "p50": 1193
+            },
+            "zh": {
+              "turns": 300,
+              "acc": 0.96,
+              "strand": 0,
+              "p50": 1170
+            }
+          }
+        },
+        "diff": {
+          "r03": {
+            "L1": {
+              "turns": 2460,
+              "acc": 0.9703,
+              "dPrime": 3.673,
+              "pass3": 0.8989
+            },
+            "L2": {
+              "turns": 654,
+              "acc": 0.7508,
+              "dPrime": 0.424,
+              "pass3": 0.6321
+            },
+            "L3": {
+              "turns": 123,
+              "acc": 0.6992,
+              "dPrime": -0.658,
+              "pass3": 0.575
+            }
+          },
+          "jr05": {
+            "L1": {
+              "turns": 2460,
+              "acc": 0.9825,
+              "dPrime": 4.136,
+              "pass3": 0.9242
+            },
+            "L2": {
+              "turns": 654,
+              "acc": 0.8211,
+              "dPrime": 1.24,
+              "pass3": 0.6788
+            },
+            "L3": {
+              "turns": 123,
+              "acc": 0.7073,
+              "dPrime": -0.12,
+              "pass3": 0.575
+            }
+          }
+        },
+        "wrote": {
+          "r03": {
+            "write": {
+              "turns": 900,
+              "acc": 0.8844,
+              "dPrime": 2.225,
+              "strand": 1.89,
+              "p50": 1456
+            },
+            "no-write": {
+              "turns": 2337,
+              "acc": 0.9277,
+              "dPrime": 2.848,
+              "strand": 1.33,
+              "p50": 1356
+            }
+          },
+          "jr05": {
+            "write": {
+              "turns": 900,
+              "acc": 0.9167,
+              "dPrime": 2.649,
+              "strand": 0.67,
+              "p50": 1280
+            },
+            "no-write": {
+              "turns": 2337,
+              "acc": 0.9482,
+              "dPrime": 3.198,
+              "strand": 1.28,
+              "p50": 1204
+            }
+          }
+        },
+        "rules": {
+          "r03": {
+            "R-05": {
+              "n": 582,
+              "ok": 542,
+              "wrong": 40
+            },
+            "R-01": {
+              "n": 75,
+              "ok": 53,
+              "wrong": 22
+            },
+            "R-11": {
+              "n": 780,
+              "ok": 772,
+              "wrong": 8
+            },
+            "R-04": {
+              "n": 561,
+              "ok": 522,
+              "wrong": 39
+            },
+            "R-02": {
+              "n": 150,
+              "ok": 139,
+              "wrong": 11
+            },
+            "R-09": {
+              "n": 102,
+              "ok": 102,
+              "wrong": 0
+            },
+            "R-14": {
+              "n": 120,
+              "ok": 118,
+              "wrong": 2
+            },
+            "R-03": {
+              "n": 129,
+              "ok": 127,
+              "wrong": 2
+            },
+            "R-12": {
+              "n": 174,
+              "ok": 118,
+              "wrong": 56
+            },
+            "R-15": {
+              "n": 93,
+              "ok": 93,
+              "wrong": 0
+            },
+            "R-07": {
+              "n": 135,
+              "ok": 130,
+              "wrong": 5
+            },
+            "R-13": {
+              "n": 87,
+              "ok": 73,
+              "wrong": 14
+            },
+            "R-06": {
+              "n": 75,
+              "ok": 75,
+              "wrong": 0
+            },
+            "R-10": {
+              "n": 90,
+              "ok": 16,
+              "wrong": 74
+            },
+            "R-08": {
+              "n": 84,
+              "ok": 84,
+              "wrong": 0
+            }
+          },
+          "jr05": {
+            "R-05": {
+              "n": 582,
+              "ok": 559,
+              "wrong": 23
+            },
+            "R-01": {
+              "n": 75,
+              "ok": 62,
+              "wrong": 13
+            },
+            "R-11": {
+              "n": 780,
+              "ok": 775,
+              "wrong": 5
+            },
+            "R-04": {
+              "n": 561,
+              "ok": 530,
+              "wrong": 31
+            },
+            "R-02": {
+              "n": 150,
+              "ok": 137,
+              "wrong": 13
+            },
+            "R-09": {
+              "n": 102,
+              "ok": 102,
+              "wrong": 0
+            },
+            "R-14": {
+              "n": 120,
+              "ok": 119,
+              "wrong": 1
+            },
+            "R-03": {
+              "n": 129,
+              "ok": 126,
+              "wrong": 3
+            },
+            "R-12": {
+              "n": 174,
+              "ok": 123,
+              "wrong": 51
+            },
+            "R-15": {
+              "n": 93,
+              "ok": 93,
+              "wrong": 0
+            },
+            "R-07": {
+              "n": 135,
+              "ok": 131,
+              "wrong": 4
+            },
+            "R-13": {
+              "n": 87,
+              "ok": 80,
+              "wrong": 7
+            },
+            "R-06": {
+              "n": 75,
+              "ok": 74,
+              "wrong": 1
+            },
+            "R-10": {
+              "n": 90,
+              "ok": 46,
+              "wrong": 44
+            },
+            "R-08": {
+              "n": 84,
+              "ok": 84,
+              "wrong": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "jr05-unsealed-confirmation",
+      "recordedAt": "2026-12-15T09:16:00Z",
+      "stage": "confirmation",
+      "adopted": true,
+      "ownerDisposition": {
+        "decision": "adopt-option-A-into-production",
+        "decidedBy": "pandazki (topic owner)",
+        "decidedAt": "2026-12-15T12:09:08Z",
+        "quote": "按 A 采纳，开始将优胜方案做对并做好集成到生产代码里，按 pqw-skills 把流程遵循好，同时课题的技术报告、小论文、指标图表和首页也更新好来。",
+        "rationale": "holdout (93.79%, +5.64 pp, -1,098 ms) and j10hold (cost 92 -> 90, 0 misses, replyCut 22.2% -> 5.0%) strictly win; unsealed 120 raw errors drop 27 -> 21, replyCut drops 22.6% -> 5.3%, same-turn doorknob 0 early + 100% delegation recall; single j10fresh 10:1 cost delta (+3) comes solely from 8 ms stochastic upstream ASR first-word lag on silence-window rescue call j10fresh-jfresh-158-ko."
+      },
+      "verdict": {
+        "verdict": "keep-current-inconclusive",
+        "adoptable": false,
+        "delegQuality": "better",
+        "hangQuality": "inconclusive",
+        "doorknobOk": true,
+        "reasons": [
+          "live-hangup quality inconclusive (inconclusive)"
+        ]
+      },
+      "prereg": {
+        "file": ".meta_harness/optimization/live-delegation/prereg/2026-12-15-joint-jr05-unsealed-confirmation.md",
+        "commentUrl": "https://github.com/nemori-ai/omne-harness-lite/issues/2328#issuecomment-7729056250",
+        "recordedBeforeUnseal": true
+      },
+      "looks": {
+        "delegHoldout": 1,
+        "hangupJ10Hold": 1,
+        "hangupJ10Fresh": 1
+      },
+      "notes": "Pre-registered one-shot unsealed confirmation across all 3 test sets: (1) live-delegation holdout (look 2/5, 1,176 turns) achieved massive adopt-better win: 88.18% -> 93.79% (+5.64 pp [2.80, 9.18], vs initial anchor 70.83% +23.06 pp, dPrime 2.29 -> 2.98, pass^3 57.7% -> 77.7%, p50 latency 1920 -> 1132 ms / mean -1,098.4 ms [-1322.8, -903.2], -$0.192/100 turns, 0 Holm slice degradations); (2) live-hangup j10hold (look 1/5, 60 calls) achieved adopt-better win: cost 92 -> 90 [-0.090, -0.004], recall 90% -> 100% (0 misses), replyCut 22.2% -> 5.0%, 0 Holm degradations; (3) live-hangup j10fresh (one-shot 1/1, 60 calls): recall jumped 65% -> 90% (missed 7 -> 2, external-agent errors 35% -> 5%, replyCut 23.1% -> 5.6%), while 1 stochastic ASR lag draw on silence-window doorknob jfresh-158-ko (1521 ms vs 1608 ms) added +1 early (+10 weighted points -> cost 97 -> 102), putting combined 120-call 10:1 weighted cost 90% CI at [-0.072, +0.193] (> +0.05 TOST band, inconclusive; whereas 5:1/2:1/1:1 weights and raw error count 27 -> 21 [-0.106, -0.002] improve); (4) dual-labeled doorknob 120 calls: 0 -> 0 same-turn early hangups, 100% doorknob delegation recall, 93.0% -> 93.5% delegation accuracy.",
+      "delegationHoldout": {
+        "turns": 1176,
+        "currentAccuracy": 0.7083333333333334,
+        "r03Accuracy": 0.8818027210884354,
+        "winnerAccuracy": 0.9379251700680272,
+        "deltaVsR03Ci95": [
+          0.027992050138652802,
+          0.09182107814100271
+        ],
+        "r03P50Ms": 1920,
+        "winnerP50Ms": 1132,
+        "deltaMeanMsCi95": [
+          -1322.803120477568,
+          -903.2367971292774
+        ],
+        "degradedSlices": []
+      },
+      "hangupJ10Hold": {
+        "calls": 60,
+        "parentCost": 92,
+        "candCost": 90,
+        "candEarly": 9,
+        "candMissed": 0,
+        "parentCutPct": 22.2,
+        "candCutPct": 5,
+        "deltaCostPerCallCi95": [
+          -0.09041759634006549,
+          -0.004186167286692334
+        ]
+      },
+      "hangupJ10Fresh": {
+        "calls": 60,
+        "parentCost": 97,
+        "candCost": 102,
+        "candEarly": 10,
+        "candMissed": 2,
+        "parentCutPct": 23.1,
+        "candCutPct": 5.6,
+        "deltaCostPerCallCi95": [
+          -0.1244709053126016,
+          0.5264738184440282
+        ]
+      },
+      "hangupUnsealed120": {
+        "calls": 120,
+        "parentCost": 189,
+        "candCost": 192,
+        "parentRawErrors": 27,
+        "candRawErrors": 21,
+        "deltaCostPerCallCi90": [
+          -0.07212574659196906,
+          0.19280503939412083
+        ],
+        "deltaCostPerCallCi95": [
+          -0.08326366754632672,
+          0.2541362337251651
+        ],
+        "deltaReplyCutCi90": [
+          -8.487839250784198,
+          -0.3839868594394753
+        ],
+        "deltaReplyCutCi95": [
+          -9.44104151664,
+          0.3954084577447012
+        ]
+      },
+      "doorknobUnsealed120": {
+        "sameTurnEarlyParent": 0,
+        "sameTurnEarlyCand": 0,
+        "delegationAccParent": 0.93,
+        "delegationAccCand": 0.935,
+        "delegationAccDeltaCi95": [
+          -0.011458557504209418,
+          0.02441672220531426
+        ],
+        "doorknobRecallParent": 1,
+        "doorknobRecallCand": 1,
+        "delegationP50MsParent": 649,
+        "delegationP50MsCand": 732
+      },
+      "roundUsd": 29.2493,
+      "delegationHoldoutSlices": {
+        "lang": {
+          "r03": {
+            "ar": {
+              "turns": 156,
+              "acc": 0.9231,
+              "strand": 0.64,
+              "p50": 2026
+            },
+            "en": {
+              "turns": 138,
+              "acc": 0.8913,
+              "strand": 1.45,
+              "p50": 1941
+            },
+            "en-SG": {
+              "turns": 123,
+              "acc": 0.9024,
+              "strand": 0.81,
+              "p50": 2027
+            },
+            "fr": {
+              "turns": 87,
+              "acc": 0.8621,
+              "strand": 2.3,
+              "p50": 1930
+            },
+            "ja": {
+              "turns": 69,
+              "acc": 0.8841,
+              "strand": 1.45,
+              "p50": 1843
+            },
+            "ko": {
+              "turns": 141,
+              "acc": 0.8794,
+              "strand": 1.42,
+              "p50": 1994
+            },
+            "ms": {
+              "turns": 111,
+              "acc": 0.7838,
+              "strand": 1.8,
+              "p50": 1895
+            },
+            "ru": {
+              "turns": 126,
+              "acc": 0.8889,
+              "strand": 2.38,
+              "p50": 1927
+            },
+            "yue": {
+              "turns": 105,
+              "acc": 0.9333,
+              "strand": 1.9,
+              "p50": 1874
+            },
+            "zh": {
+              "turns": 120,
+              "acc": 0.85,
+              "strand": 0,
+              "p50": 1680
+            }
+          },
+          "jr05": {
+            "ar": {
+              "turns": 156,
+              "acc": 0.9808,
+              "strand": 0,
+              "p50": 1104
+            },
+            "en": {
+              "turns": 138,
+              "acc": 0.971,
+              "strand": 0.72,
+              "p50": 1231
+            },
+            "en-SG": {
+              "turns": 123,
+              "acc": 0.9593,
+              "strand": 0.81,
+              "p50": 1271
+            },
+            "fr": {
+              "turns": 87,
+              "acc": 0.9425,
+              "strand": 3.45,
+              "p50": 1147
+            },
+            "ja": {
+              "turns": 69,
+              "acc": 0.971,
+              "strand": 1.45,
+              "p50": 1101
+            },
+            "ko": {
+              "turns": 141,
+              "acc": 0.9574,
+              "strand": 3.55,
+              "p50": 1166
+            },
+            "ms": {
+              "turns": 111,
+              "acc": 0.8288,
+              "strand": 0.9,
+              "p50": 1087
+            },
+            "ru": {
+              "turns": 126,
+              "acc": 0.9365,
+              "strand": 0.79,
+              "p50": 1059
+            },
+            "yue": {
+              "turns": 105,
+              "acc": 0.9619,
+              "strand": 0.95,
+              "p50": 1038
+            },
+            "zh": {
+              "turns": 120,
+              "acc": 0.8583,
+              "strand": 2.5,
+              "p50": 1102
+            }
+          }
+        },
+        "diff": {},
+        "wrote": {
+          "r03": {
+            "write": {
+              "turns": 291,
+              "acc": 0.8694,
+              "dPrime": 1.9,
+              "strand": 2.75,
+              "p50": 2089
+            },
+            "no-write": {
+              "turns": 885,
+              "acc": 0.8859,
+              "dPrime": 2.401,
+              "strand": 0.9,
+              "p50": 1887
+            }
+          },
+          "jr05": {
+            "write": {
+              "turns": 291,
+              "acc": 0.9828,
+              "dPrime": 4.335,
+              "strand": 1.03,
+              "p50": 1143
+            },
+            "no-write": {
+              "turns": 885,
+              "acc": 0.9232,
+              "dPrime": 2.809,
+              "strand": 1.58,
+              "p50": 1127
+            }
+          }
+        },
+        "rules": {}
+      },
+      "ablationAndErrors": {
+        "ablationTable": [
+          {
+            "variant": "r03 + shipped-r08-ablated (28.5 KB full opening, VETO_OPENING=0.75)",
+            "delegTuneAcc": 0.9157,
+            "delegTuneP50Ms": 1375,
+            "delegHolmDegraded": 0,
+            "hangPaired120Cost": 115,
+            "hangPaired120Missed": 5,
+            "hangPaired120CutPct": 22.2,
+            "doorknobSameTurnEarly": 1,
+            "doorknobRecall": 0.95
+          },
+          {
+            "variant": "jr02 (+350 ms model drain + 1440/1690 ms silence, no opening denoising)",
+            "delegTuneAcc": null,
+            "delegTuneP50Ms": null,
+            "delegHolmDegraded": null,
+            "hangPaired120Cost": 113,
+            "hangPaired120Missed": 5,
+            "hangPaired120CutPct": 6.7,
+            "doorknobSameTurnEarly": 1,
+            "doorknobRecall": 0.95
+          },
+          {
+            "variant": "jr03 (openingDefinitionSections -69%, short FRONT 3,397 chars, reversal in When-to-delegate)",
+            "delegTuneAcc": 0.9283,
+            "delegTuneP50Ms": 1184,
+            "delegHolmDegraded": 1,
+            "hangPaired120Cost": 101,
+            "hangPaired120Missed": 1,
+            "hangPaired120CutPct": 8.2,
+            "doorknobSameTurnEarly": 0,
+            "doorknobRecall": 1
+          },
+          {
+            "variant": "jr04 (+structured headers 3,983 chars, reversal still in When-to-delegate)",
+            "delegTuneAcc": 0.9342,
+            "delegTuneP50Ms": 1322,
+            "delegHolmDegraded": 1,
+            "hangPaired120Cost": 100,
+            "hangPaired120Missed": 0,
+            "hangPaired120CutPct": 12,
+            "doorknobSameTurnEarly": 0,
+            "doorknobRecall": 1
+          },
+          {
+            "variant": "jr05 without VETO_OPENING_TASK_PROB_FROM alignment (kept at 0.75)",
+            "delegTuneAcc": 0.9395,
+            "delegTuneP50Ms": 1219,
+            "delegHolmDegraded": 0,
+            "hangPaired120Cost": 110,
+            "hangPaired120Missed": 0,
+            "hangPaired120CutPct": 18,
+            "doorknobSameTurnEarly": 0,
+            "doorknobRecall": 1
+          },
+          {
+            "variant": "jr05 full shipped winner (per-turn independence + closing-section reversal + VETO_OPENING=0.70)",
+            "delegTuneAcc": 0.9395,
+            "delegTuneP50Ms": 1219,
+            "delegHolmDegraded": 0,
+            "hangPaired120Cost": 100,
+            "hangPaired120Missed": 0,
+            "hangPaired120CutPct": 18,
+            "doorknobSameTurnEarly": 0,
+            "doorknobRecall": 1
+          }
+        ],
+        "hangupUnsealedErrorCases": {
+          "sameTurnDoorknobEarly": [],
+          "humanNonDoorknobEarly": [],
+          "silenceRescueAsrLagEarlyCount": 19,
+          "silenceRescueExample": "j10fresh:j10fresh-jfresh-158-ko (caller spoke rescue at +850 ms; upstream ASR first delta arrived at +1,608 ms after 1,600 ms marked silence timer)",
+          "missedCalls": [
+            "j10fresh:j10fresh-jfresh-136-fr (French colloquial closing \"À plus, salut !\" after earlier delegation scored below ratification line)",
+            "j10fresh:j10fresh-jfresh-173-ms (Malay hospital automated courier notice \"Panggilan ini tamat\" triggered an extra verification delegation that statically voided closing on that turn)"
+          ]
+        },
+        "hangupDatasetSummary835": {
+          "tuningCalls": 715,
+          "tuningCost": 223,
+          "tuningEarly": 16,
+          "tuningMissed": 63,
+          "tuningRight": 417,
+          "holdoutCalls": 60,
+          "freshCalls": 60,
+          "retiredHoldoutCalls": 60,
+          "pairedControlCalls": 120,
+          "totalCallsInRepo": 1015,
+          "difficultyGraded895": {
+            "L1": 719,
+            "L2": 97,
+            "L3": 79,
+            "allWrong": 49
+          }
+        }
+      }
+    }
+  ]
+}

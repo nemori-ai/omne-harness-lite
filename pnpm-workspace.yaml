@@ -137,6 +137,8 @@ catalog:
   antd: 6.6.5
   # 桌面应用的 Electron 外壳（apps/desktop）。这个版本的包没有安装脚本：二进制在第一次起窗口时下载。
   electron: 45.3.2
+  # 浏览器后端（packages/execution/browser-host-local）经自己的调试管道驱动宿主程序。
+  puppeteer-core: 26.1.0
   # 桌面应用的打包（apps/desktop）：安装包与打包后翻 Electron 的 fuses。
   electron-builder: 26.18.0
   '@electron/fuses': 2.1.3

@@ -1297,6 +1297,37 @@ describe('end of the stream', () => {
     expect(faultOf(await replay(bind(), chunk({ delta: { content: 'x' } }), DONE))).toEqual(lost)
   })
 
+  it('reads a refusal of reasoning state only through the hook its family gives, with no place', () => {
+    expect(
+      bind().createDecoder({ request: REQUEST, accounting: OPENROUTER_ACCOUNTING }).refused,
+    ).toBe(undefined)
+    const record = testRecord()
+    const probe = engineProbe()
+    const decoder = bindChatCompletions({
+      record,
+      supplier: supplierOf(record),
+      hooks: {
+        ...testHooks(probe, true),
+        replayRefused: (status, body) =>
+          status === 400 && body.includes('THOUGHT_SIGNATURE') ? 'signature_invalid' : null,
+      },
+      meter: testMeter(record, probe),
+      limits: LIMITS,
+      release: async () => undefined,
+    }).createDecoder({ request: REQUEST, accounting: OPENROUTER_ACCOUNTING })
+    expect(decoder.refused?.(400, 'INVALID_THOUGHT_SIGNATURE')).toEqual({
+      fault: {
+        cause: 'replay-rejected',
+        replayCarried: true,
+        diagnostic: 'replay-signature',
+        upstreamStatus: '400',
+      },
+      at: null,
+      reason: 'signature_invalid',
+    })
+    expect(decoder.refused?.(400, 'max_tokens: too large')).toBeNull()
+  })
+
   it('an ended decoder refuses every later frame and a second end', () => {
     const decoder = bind().createDecoder({
       request: REQUEST,

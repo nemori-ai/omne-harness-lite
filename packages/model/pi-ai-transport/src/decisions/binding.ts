@@ -137,7 +137,7 @@ export function decisionsCodec(
       if (fixed === null) return { failure: NOT_A_DECISION }
       const body = readJsonText(fixed.body.toString('utf8'), limits.json)
       if (body.kind !== 'ok') return { failure: NOT_A_DECISION }
-      return { ok: { body: body.value, diagnostics: [], replayPrefix: '', replayCarried: false } }
+      return { ok: { body: body.value, diagnostics: [], replayPrefix: '', carried: [] } }
     },
     createDecoder(accounting) {
       if (fixed === null)

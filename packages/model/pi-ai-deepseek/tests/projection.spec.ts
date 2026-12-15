@@ -51,7 +51,7 @@ function encoded(
     request: input,
     declaration: input.declarations[0],
     media,
-    resent: [],
+    unaccepted: [],
   })
   if ('failure' in result) throw Error(JSON.stringify(result.failure))
   return result.ok

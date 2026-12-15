@@ -3105,16 +3105,64 @@
       "row": "execution-host",
       "states": [
         {
+          "name": "REFUSALS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "SEATED",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "TRIPS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "asked",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "placement-diff"
+        },
+        {
+          "name": "browsers",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "placement-diff"
+        },
+        {
           "name": "known",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
         },
         {
+          "name": "occupied",
+          "kind": "上限",
+          "scope": "整机",
+          "scenario": "browser-seat"
+        },
+        {
           "name": "offered",
           "kind": "上限",
           "scope": "租户",
           "scenario": "b-gaps"
+        },
+        {
+          "name": "pages",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "placement-diff"
+        },
+        {
+          "name": "seated",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "browser-seat"
         }
       ]
     },

@@ -1,0 +1,86 @@
+import { join } from 'node:path'
+import { Menu, app, ipcMain } from 'electron'
+import {
+  HOST_DATA_SWITCH,
+  HOST_EXIT,
+  HOST_PROTOCOL,
+  readHostRequest,
+  type HostMessage,
+  type HostTrip,
+} from '@omne-harness/browser-host-local/host-protocol'
+import { answer, type HostPhase } from './control.ts'
+import { PAGE_CHANNEL, readRendererReport } from './page-report.ts'
+import { APP_SEAL, HOST_SWITCHES, type Report } from './seal.ts'
+import { refusalAtStart } from './start.ts'
+import { WindowTabs } from './tabs.ts'
+
+// Electron shows a dialog for an exception nobody caught; the host ends without one.
+process.on('uncaughtException', () => app.exit(HOST_EXIT.failed))
+
+const refusal = refusalAtStart({
+  hasSwitch: name => app.commandLine.hasSwitch(name),
+  switchValue: name => app.commandLine.getSwitchValue(name),
+  channel: typeof process.send === 'function',
+})
+if (refusal !== undefined) process.exit(HOST_EXIT[refusal])
+
+app.setPath('userData', app.commandLine.getSwitchValue(HOST_DATA_SWITCH))
+for (const [name, value] of HOST_SWITCHES) app.commandLine.appendSwitch(name, value)
+
+/** Messages to the starting process; once its channel is gone there is nobody left to tell. */
+function send(message: HostMessage, sent?: () => void): void {
+  try {
+    process.send?.(message, undefined, undefined, () => sent?.())
+  } catch {
+    sent?.()
+  }
+}
+
+let phase: HostPhase = 'starting'
+let tripped = false
+const tabs = new WindowTabs(join(import.meta.dirname, 'preload.cjs'), report)
+function report(...[contents, happened]: Parameters<Report>): void {
+  const target = tabs.targetOf(contents)
+  if (target !== undefined) send({ event: 'page', target, happened })
+}
+
+/** The seat was touched: say which, then end, so nothing more of this process reaches the person. */
+function trip(which: HostTrip): void {
+  if (tripped) return
+  tripped = true
+  phase = 'exiting'
+  const end = () => app.exit(HOST_EXIT.tripped)
+  setTimeout(end, 500)
+  send({ event: 'trip', which }, end)
+}
+
+process.on('disconnect', () => app.exit(HOST_EXIT.disconnected))
+process.on('message', async raw => {
+  const request = readHostRequest(raw)
+  if (request === undefined) return
+  const result = await answer(phase, request.command, tabs)
+  send(
+    typeof result === 'string'
+      ? { ask: request.ask, refused: result }
+      : { ask: request.ask, reply: result },
+  )
+})
+
+for (const seal of APP_SEAL) seal(app)
+app.on('did-become-active', () => trip('became-active'))
+app.on('browser-window-created', (_event, window) => window.on('show', () => trip('window-shown')))
+app.on('window-all-closed', () => {})
+app.on('before-quit', () => {
+  phase = 'exiting'
+})
+ipcMain.on(PAGE_CHANNEL, (event, value) => {
+  const happened = readRendererReport(value)
+  if (happened !== undefined) report(event.sender, happened)
+})
+
+// The ready event waits for this module to finish evaluating, so it is not awaited at the top.
+void app.whenReady().then(() => {
+  Menu.setApplicationMenu(null)
+  if (phase === 'starting') phase = 'ready'
+  send({ event: 'ready', protocol: HOST_PROTOCOL })
+})

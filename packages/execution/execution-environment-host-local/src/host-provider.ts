@@ -42,6 +42,7 @@ import {
 import type { HostFileDiagnostic, HostFilesLimits } from './host-files.ts'
 import type { ScreenBackend } from '@omne-harness/screen'
 import { probeHostFilesPrerequisite } from './host-paths.ts'
+import { createBrowserFacility, type HostBrowser, releaseBrowserScope } from './host-browser.ts'
 import { createScreenFacility } from './host-screen.ts'
 import { probeWindowsFilesPrerequisite } from './windows-files/facility.ts'
 import { probeMacosFilesPrerequisite } from './macos-files/prerequisite.ts'
@@ -109,6 +110,7 @@ export type HostFilesProviderOptions = Readonly<{
   limits?: Partial<HostFilesLimits>
   /** The screen backend this host offers (see `offeredScreen`); absent: it offers no `screen`. */
   screen?: ScreenBackend
+  browser?: HostBrowser
 }>
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -204,18 +206,36 @@ function enginesByScope(
   }
 }
 
-function screenPart(backend: ScreenBackend | undefined) {
+function devicePart(backend: ScreenBackend | undefined, browser: HostBrowser | undefined) {
   const screen = backend === undefined ? undefined : createScreenFacility(backend)
-  const keys: readonly FacilityKey[] = ['files', 'command', 'terminal']
+  const keys: FacilityKey[] = ['files', 'command', 'terminal']
+  if (screen !== undefined) keys.push('screen')
+  if (browser !== undefined) keys.push('browser')
   return {
-    facilities: Object.freeze(screen === undefined ? keys : [...keys, 'screen' as const]),
+    facilities: Object.freeze(keys),
     leased: (record: DomainRecord): Partial<EnvironmentFacilities> => ({
       files: record.facade.facility,
       command: record.commands.facility,
       terminal: record.terminals.facility,
       ...(screen === undefined ? {} : { screen }),
+      ...(browser === undefined
+        ? {}
+        : {
+            browser: createBrowserFacility(
+              browser.seat,
+              record.original.tenant,
+              record.original.scope.ref,
+            ),
+          }),
     }),
-    screenPermission: async () => (backend === undefined ? [] : [await backend.permission()]),
+    released: async (original: OriginalAcquisition) =>
+      browser === undefined
+        ? undefined
+        : releaseBrowserScope(browser.seat, original.tenant, original.scope.ref),
+    prerequisites: async () => [
+      ...(backend === undefined ? [] : [await backend.permission()]),
+      ...(browser === undefined ? [] : [await browser.prerequisites()]),
+    ],
   }
 }
 
@@ -240,7 +260,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     report(temporaryFileRemains(name, generation, fact)),
   )
   internals.registerGeneration(generation)
-  const { facilities, leased, screenPermission } = screenPart(options.screen)
+  const device = devicePart(options.screen, options.browser)
   let retired = false
   const execution = createHostPlatform({
     settings,
@@ -318,7 +338,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     const invalidated = new Promise<LeaseInvalidation>(resolve => {
       settle = resolve
     })
-    const available = leased(record)
+    const available = device.leased(record)
     record.invalidate = value => {
       settle(value)
       record.invalidate = () => undefined
@@ -386,7 +406,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     quotaDomain: domain.quotaDomain,
     bindingKinds,
     continuity,
-    facilities,
+    facilities: device.facilities,
     isolation: [],
     async describe(): Promise<ProviderFacts> {
       return Object.freeze({
@@ -394,12 +414,12 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
         generation,
         version,
         platform,
-        facilities,
+        facilities: device.facilities,
         isolation: [],
         prerequisites: merged([
           ...(await execution.prerequisites()),
           await filesPrerequisite(),
-          ...(await screenPermission()),
+          ...(await device.prerequisites()),
         ]),
       })
     },
@@ -506,10 +526,10 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     },
     async settleAcquisition(original): Promise<AcquisitionSettlement> {
       const record = lookup(original)
-      if (record === undefined) return { kind: absent(original) }
       if (record === 'conflict') return { kind: 'conflict' }
-      const result = await drain(record)
-      return result.kind === 'settled' ? { kind: 'settled' } : result
+      const browser = await device.released(original)
+      const local = record === undefined ? { kind: absent(original) } : await drain(record)
+      return local.kind === 'settled' || local.kind === 'notAllocated' ? (browser ?? local) : local
     },
     async listRecoveryResources(scope) {
       const retainedShells = internals.retainedTerminals.resources(scope)

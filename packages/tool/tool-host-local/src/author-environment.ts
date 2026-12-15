@@ -2,6 +2,7 @@ import { requestOf } from './author-requests.ts'
 import { boundFiles } from './author-files.ts'
 import { directoryObserver, rememberDirectoryObserver } from './directory-visits.ts'
 import type {
+  BrowserFacility,
   CommandFacility,
   CommandRetention,
   Containment,
@@ -63,6 +64,7 @@ export type ToolEnvironmentValue = Readonly<{
   media: ToolMediaSink
   reader?: ToolMediaReader
   screen: AuthorFacility<ScreenFacility<unknown>>
+  browser: AuthorFacility<BrowserFacility<unknown>>
   program: Readonly<{
     run(
       request: Omit<ProgramRunRequest<unknown>, keyof FacilityRequest<unknown>>,
@@ -111,6 +113,7 @@ export function createAuthorEnvironment<P>(input: AuthorEnvironmentInput<P>): To
     media,
     ...(input.reader === undefined ? {} : { reader: input.reader(media) }),
     screen: boundScreen(input),
+    browser: boundBrowser(input),
     program: boundProgram(input),
   }
   const pinned = input.directory
@@ -199,6 +202,26 @@ function boundScreen<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue[
   } satisfies ToolEnvironmentValue['screen'])
 }
 
+function boundBrowser<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue['browser'] {
+  const over = async <T>(
+    perform: (facility: BrowserFacility<unknown>, common: FacilityRequest<P>) => Promise<T>,
+  ) => {
+    const common = requestOf(input)
+    const facility = input.lease.facility('browser')
+    return facility
+      ? perform(facility, common)
+      : ({ kind: 'rejected', requestId: common.requestId, reason: 'unavailable' } as const)
+  }
+  return Object.freeze({
+    open: request => over((facility, common) => facility.open({ ...common, ...request })),
+    find: request => over((facility, common) => facility.find({ ...common, ...request })),
+    read: request => over((facility, common) => facility.read({ ...common, ...request })),
+    act: request => over((facility, common) => facility.act({ ...common, ...request })),
+    shot: request => over((facility, common) => facility.shot({ ...common, ...request })),
+    tabs: request => over((facility, common) => facility.tabs({ ...common, ...request })),
+  } satisfies ToolEnvironmentValue['browser'])
+}
+
 function boundProgram<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue['program'] {
   return Object.freeze({
     async run(request) {
@@ -214,7 +237,7 @@ function boundProgram<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue
 function boundFacilities<P>(
   input: AuthorEnvironmentInput<P>,
   observer: ReturnType<typeof directoryObserver>,
-): Omit<ToolEnvironmentValue, 'media' | 'screen' | 'program'> {
+): Omit<ToolEnvironmentValue, 'media' | 'screen' | 'browser' | 'program'> {
   const base = () => requestOf(input)
   const absent = (requestId: string): FacilityResult<never> => ({
     kind: 'rejected',

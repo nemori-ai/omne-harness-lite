@@ -142,7 +142,7 @@ const MATRIX: Readonly<Partial<Record<RecordFact, string>>> = {
   'forced-tool-choice': 'tool_choice required and a named function, one request each: accepted',
   'ends-with-assistant': 'a request ending with an assistant message, one request: accepted',
   'replay-binding':
-    'reasoning items carried after an earlier message was edited, one request: on gpt-6.2-astra and gpt-6.2-sol the input tokens fell by 7 to 16, read as dropped, so bound to the prefix; on the others they counted as usual, so no binding',
+    'reasoning items carried after an earlier message was edited, one request: on gpt-6.2-astra and gpt-6.2-sol the input tokens fell by 7 to 16, read as dropped, so bound to the prefix; on the others they counted as usual, so no binding. On 2026-12-14 through OpenRouter on gpt-6.1-sol (tests/fixtures/observations/replay-corrupt.json), a reasoning item with altered encrypted_content answered 200 with fewer input tokens and no input transformation: the upstream ignores it silently, nothing to recognize as a refusal',
   cache:
     'a three-turn session on the release service (live model matrix): with automatic caching and a session key the later requests read 0.996 of their input from the cache on gpt-6.1-terra and gpt-6.2-sol; an explicit breakpoint moved to the newest message each turn read nothing on gpt-6.1-terra. Retention, measured 2026-12-10 on gpt-6-luna through openai (tests/fixtures/observations/cache-retention.json): a 4.8k-token prefix with a session key, last used 20 seconds after it was written, was read whole 1, 3, 5, 10 and 20 minutes later and not 40 or 75 minutes later',
   'system-placement': 'one developer message asking for capital letters: the reply was in capitals',

@@ -30,16 +30,15 @@ function evidenceOf(position: RetryPosition, decision: RetryDecision): DurableEv
   }
 }
 
-/** How many times a call may be sent again without its reasoning state after a refusal of it. */
 export type ReplayResend = Readonly<{ max: number }>
 
-// T2: a refusal of the reasoning state the dispatch carried is answered by sending to the same
-// supplier at once without any, within its own bound and outside the ordinary retries.
 function resendOrStop<P>(input: Decide<P>, bound: ReplayResend, stop: RetryDecision) {
-  const resends = input.dispatches.filter(d => d.withoutReplay === 'resend').length
+  const resends = input.dispatches.filter(d => d.replayResend === true).length
   const refused = input.dispatches.find(d => d.dispatch === input.position.dispatch)
   if (resends >= bound.max || refused === undefined) return stop
-  return { kind: 'resend-without-replay', supplier: refused.supplier } satisfies RetryDecision
+  const left = new Set(refused.unaccepted ?? [])
+  if (!(refused.notAccepted ?? []).some(message => !left.has(message))) return stop
+  return { kind: 'resend-unaccepted', supplier: refused.supplier } satisfies RetryDecision
 }
 
 function decisionOf<P>(
@@ -50,7 +49,7 @@ function decisionOf<P>(
   const { request, dispatches, failure } = input
   const stop: RetryDecision = { kind: 'stop', fault: failure }
   if (failure.cause === 'replay-rejected') return resendOrStop(input, options.replayResend, stop)
-  const sent = dispatches.filter(d => d.withoutReplay !== 'resend').length
+  const sent = dispatches.filter(d => d.replayResend !== true).length
   const supplier = request.fallback ? request.suppliers[sent] : request.suppliers[0]
   if (
     !faultIsTransient(failure.cause) ||

@@ -849,9 +849,9 @@ describe('operation identity', () => {
     expect(queried).toEqual(['mop_edit#2'])
   })
 
-  it('keeps no receipt for a read-progress commit: a resent copy is refused by the version guard, and the run publishes again from what it reads', async () => {
+  it('keeps no receipt for a read-progress commit: a unaccepted copy is refused by the version guard, and the run publishes again from what it reads', async () => {
     const sqlite = sqliteStorage()
-    let resent = false
+    let unaccepted = false
     const sends: string[] = []
     const resending: SqlStorage = {
       ...sqlite.storage,
@@ -865,8 +865,8 @@ describe('operation identity', () => {
           )
           return result
         }
-        if (!resent) {
-          resent = true
+        if (!unaccepted) {
+          unaccepted = true
           await answer()
         }
         return answer()
@@ -893,7 +893,7 @@ describe('operation identity', () => {
       { tenant: A, call },
     )
     expect(result).toEqual({ failure: { kind: 'denied', action: 'content' } })
-    expect(resent).toBe(true)
+    expect(unaccepted).toBe(true)
     expect(sends).toEqual(['never committed', 'never rolled_back', 'never committed'])
     const kept = (await stored(store, call)).record
     expect(kept?.version).toBe(3)

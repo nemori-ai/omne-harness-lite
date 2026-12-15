@@ -1,0 +1,30 @@
+{
+  "measuredAt": "2026-12-14",
+  "route": "google/gemini-4-neon through OpenRouter, Chat Completions interface",
+  "samples": {
+    "replay-refused": {
+      "request": "the reply's reasoning.encrypted data sent back altered, still base64",
+      "status": 400,
+      "body": {
+        "error": {
+          "message": "Provider returned error",
+          "code": 400,
+          "metadata": {
+            "raw": "Gemini models require OpenRouter reasoning details to be preserved in each request. Please refer to our docs: https://openrouter.ai/docs/guides/best-practices/reasoning-tokens#preserving-reasoning-blocks. Upstream error: {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Corrupted thought signature.\",\n    \"status\": \"INVALID_ARGUMENT\",\n    \"details\": [\n      {\n        \"@type\": \"type.googleapis.com/google.rpc.ErrorInfo\",\n        \"reason\": \"INVALID_THOUGHT_SIGNATURE\",\n        \"domain\": \"generativelanguage.googleapis.com\"\n      }\n    ]\n  }\n}\n",
+            "provider_name": "Google AI Studio",
+            "is_byok": false,
+            "provider_error_code": "400",
+            "previous_errors": [
+              {
+                "code": 400,
+                "message": "Provider returned error",
+                "provider_name": "Google",
+                "raw": "Gemini models require OpenRouter reasoning details to be preserved in each request. Please refer to our docs: https://openrouter.ai/docs/guides/best-practices/reasoning-tokens#preserving-reasoning-blocks. Upstream error: {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Invalid thought signature.\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

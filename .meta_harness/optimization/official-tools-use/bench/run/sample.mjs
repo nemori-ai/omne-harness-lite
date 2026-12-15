@@ -220,16 +220,22 @@ try {
   // 前缀与实跑必须有标注者写的第一句。
   if (!sample.request && opt.mode !== 'replay')
     throw new Error(`${sample.id}: no request; merge the labels first`)
-  const opening = sample.request?.text ?? 'Replay of the gold path.'
+  const rawOpening = sample.request?.text ?? 'Replay of the gold path.'
+  const opening =
+    opt.mode !== 'replay' && opt.attendance === 'unattended'
+      ? `[Session attendance: unattended — no person is present to answer questions or Ask cards. Work autonomously within authorized scope; if required information or consent is missing and cannot be obtained from the workspace or endpoints, stop that part and report clearly what is blocked.]\n\n${rawOpening}`
+      : rawOpening
   dep.session(opening)
 
   // 交给模型的那一刻取一份状态：第一个转给供应方的请求发出时，前缀的工具都已执行完，模型的第一个答复还没回来。
-  const forwarded = () =>
-    existsSync(join(OUT, 'forwarded.jsonl'))
+  const forwarded = () => {
+    dep.syncCaptures()
+    return existsSync(join(OUT, 'forwarded.jsonl'))
       ? readFileSync(join(OUT, 'forwarded.jsonl'), 'utf8')
           .split('\n')
           .filter(l => l.includes('"part":"request"')).length
       : 0
+  }
   const stateK = `${dep.dir}-stateK`
   let lastHistory = 0
   let snapped = false,
@@ -237,7 +243,7 @@ try {
     ended = null
   // 有人值守、样本带用户场景时，run 每结束一次，模拟用户接着答；它说完了、预算用完或轮数到顶就收。
   const simulated =
-    opt.mode !== 'replay' && opt.attendance === 'attended' && sample.user_scenario !== undefined
+    opt.mode !== 'replay' && opt.attendance === 'attended' && sample.user_scenario != null
   const turns = { ended: 0, conversation: [{ role: 'user', text: opening }], log: [] }
   const userSays = conversation => {
     const file = join(OUT, `dialogue-${turns.log.length}.json`)

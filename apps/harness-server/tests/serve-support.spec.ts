@@ -11,7 +11,7 @@ import { createHostFilesRuntime } from '../src/host-files.ts'
 import type { RowSpec } from '../src/loader.ts'
 import { PLACEHOLDER_SWAP, serveProfile, type Profile } from '../src/profile.ts'
 import { rowsOfRole } from '../src/roles.ts'
-import { createExecutionHostBinding } from '../src/rows/execution-host/index.ts'
+import { createExecutionHostBinding, systemSources } from '../src/rows/execution-host/index.ts'
 import { createTelemetryBinding } from '../src/rows/telemetry/index.ts'
 import { SUSPENSION_COMMAND_BYTES } from '../src/rows/tool-runtime/suspension-bound.ts'
 import type { RunServeOptions } from '../src/run.ts'
@@ -160,8 +160,10 @@ describe('the tree a serving process assembles', () => {
   }
   const profile = serveProfile({
     ...releasePlugins,
-    executionHost: createExecutionHostBinding(createHostFilesRuntime({ diagnose: () => undefined }))
-      .plugin,
+    executionHost: createExecutionHostBinding(
+      createHostFilesRuntime({ diagnose: () => undefined }),
+      systemSources(process.pid),
+    ).plugin,
     telemetry: createTelemetryBinding({ write: () => undefined, stderr: () => undefined }).plugin,
   })
   const optionsOf = (operator: unknown, more: Partial<RunServeOptions> = {}): RunServeOptions =>

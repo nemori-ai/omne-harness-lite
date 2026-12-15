@@ -1,0 +1,173 @@
+/** @module-tag slow */
+// Slow, and shown on the screen for a moment: these three are run once, after the person was told, with
+// OMNE_BROWSER_FLASH=1. Without it every case here says why it did not run.
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { SEAT_MARK_FILE } from '../src/seat-mark.ts'
+import {
+  alive,
+  appType,
+  hostProcesses,
+  readSeat,
+  realWorld,
+  serveSite,
+  type Site,
+} from './support/real.ts'
+
+const flash = process.platform === 'darwin' && process.env['OMNE_BROWSER_FLASH'] === '1'
+beforeEach(({ skip }) =>
+  skip(!flash, 'shows on the screen: run once with OMNE_BROWSER_FLASH=1 after telling the person'),
+)
+
+let site: Site
+const spawned: ChildProcess[] = []
+const dirs: string[] = []
+beforeAll(async () => {
+  if (flash) site = await serveSite()
+})
+afterEach(() => {
+  for (const child of spawned.splice(0)) if (child.exitCode === null) child.kill('SIGKILL')
+})
+afterAll(async () => {
+  await site?.close()
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+const lines = (child: ChildProcess) => {
+  const queue: string[] = []
+  const waiting: ((line: string) => void)[] = []
+  createInterface({ input: child.stdout! }).on('line', line => {
+    const next = waiting.shift()
+    if (next === undefined) queue.push(line)
+    else next(line)
+  })
+  return () =>
+    new Promise<string>(resolve => {
+      const line = queue.shift()
+      if (line === undefined) waiting.push(resolve)
+      else resolve(line)
+    })
+}
+
+describe('a touched seat stops every browser of the machine', () => {
+  it('stops this browser, marks the machine, stops a browser of another process within two seconds, and starts none after', async () => {
+    const state = realpathSync(mkdtempSync(join(tmpdir(), 'omne-browser-trip-')))
+    dirs.push(state)
+    const world = await realWorld('run-trip', state)
+    const other = spawn(
+      process.execPath,
+      [
+        '--experimental-strip-types',
+        join(import.meta.dirname, 'support', 'hold.ts'),
+        site.origin,
+        state,
+        'run-trip',
+      ],
+      { stdio: ['pipe', 'pipe', 'inherit'] },
+    )
+    spawned.push(other)
+    const next = lines(other)
+    const held = JSON.parse(await next()) as { opened: { kind: string }; processes: number[] }
+    expect(held.opened.kind).toBe('done')
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/plain` },
+      })
+      expect(opened.kind).toBe('done')
+      const ours = hostProcesses()
+      const touched = Date.now()
+      execFileSync('osascript', [
+        '-l',
+        'JavaScript',
+        '-e',
+        `ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${String(ours[0])}).activateWithOptions($.NSApplicationActivateIgnoringOtherApps)`,
+      ])
+      while (ours.some(alive) && Date.now() - touched < 5_000) await sleep(20)
+      expect(ours.filter(alive)).toEqual([])
+      expect(JSON.parse(readFileSync(join(state, SEAT_MARK_FILE), 'utf8'))).toMatchObject({
+        run: 'run-trip',
+        which: 'became-active',
+      })
+      while (held.processes.some(alive) && Date.now() - touched < 5_000) await sleep(20)
+      expect(held.processes.filter(alive)).toEqual([])
+      expect(Date.now() - touched).toBeLessThan(2_000 + 1_000)
+      const again = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/plain` },
+      })
+      expect(again).toMatchObject({ kind: 'rejected', reason: 'unavailable' })
+      other.stdin!.write('again\n')
+      const later = JSON.parse(await next()) as {
+        opened: { kind: string; reason?: string }
+        processes: number[]
+      }
+      expect(later.opened).toMatchObject({ kind: 'rejected', reason: 'unavailable' })
+      expect(later.processes).toEqual([])
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
+describe('the seat check can see a browser that does take the seat', () => {
+  it('reads a headed Chrome as in the Dock, in front and on the screen', async () => {
+    const profile = realpathSync(mkdtempSync(join(tmpdir(), 'omne-headed-chrome-')))
+    dirs.push(profile)
+    const chrome = spawn(
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      [
+        `--user-data-dir=${profile}`,
+        '--no-first-run',
+        '--no-default-browser-check',
+        `${site.origin}/seat/plain`,
+      ],
+      { stdio: 'ignore' },
+    )
+    spawned.push(chrome)
+    await sleep(3_000)
+    const pid = chrome.pid!
+    const seat = readSeat([pid])
+    const type = appType(pid)
+    chrome.kill('SIGKILL')
+    expect(type).toBe('Foreground')
+    expect(seat.windows).toBeGreaterThan(0)
+  })
+})
+
+describe('a page that asks to choose a file', () => {
+  it('shows no file chooser, and the agent hears that one was refused', async () => {
+    const world = await realWorld()
+    try {
+      const before = readSeat([])
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/file-input` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const acted = await world.instance.act('a', {
+        tab: opened.value.tab,
+        steps: [{ do: 'click', on: { by: 'name', role: 'button', name: 'Choose' } }],
+      })
+      await sleep(500)
+      const later = await world.instance.act('a', {
+        tab: opened.value.tab,
+        steps: [{ do: 'press', key: 'Shift' }],
+      })
+      const events = [acted, later].flatMap(each => (each.kind === 'done' ? each.value.events : []))
+      expect(events.map(each => each.kind)).toContain('chooser-refused')
+      const hosts = hostProcesses()
+      const now = readSeat(hosts)
+      expect(hosts).not.toContain(now.front)
+      expect(now.windows).toBe(0)
+      expect(now.front).toBe(before.front)
+    } finally {
+      await world.dispose()
+    }
+  })
+})

@@ -101,7 +101,7 @@ const TOOLS = [tool('look'), tool('read.file')]
 
 function inputOf(
   request: LlmModelRequest,
-  resent: ReadonlySet<string>,
+  unaccepted: ReadonlySet<string>,
   media: () => MediaView = mediaPending,
 ): ResponsesProjectionInput {
   return {
@@ -113,7 +113,7 @@ function inputOf(
     tools: request.tools,
     toolChoice: request.toolChoice,
     replayOff: request.replay === 'off',
-    resent: resent as ResponsesProjectionInput['resent'],
+    unaccepted: unaccepted as ResponsesProjectionInput['unaccepted'],
     media: media(),
   }
 }
@@ -138,14 +138,14 @@ describe('the projection of a history, message by message', () => {
           system: [textBlock('s', 'be brief')],
         })
         const assistants = request.messages.filter(each => each.role === 'assistant')
-        for (const resent of [
+        for (const unaccepted of [
           new Set<string>(),
           new Set(assistants.slice(0, 1).map(each => each.id)),
         ])
           for (const media of MEDIA) {
             const [newInput, oldInput] = [
-              inputOf(request, resent, media),
-              inputOf(request, resent, media),
+              inputOf(request, unaccepted, media),
+              inputOf(request, unaccepted, media),
             ]
             expect(plain(projectResponses(newInput))).toEqual(plain(referenceProjection(oldInput)))
             expect(plain(newInput.media)).toEqual(plain(oldInput.media))

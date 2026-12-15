@@ -3,7 +3,29 @@
 import { createHash } from 'node:crypto'
 
 /** @typedef {'immediate' | 'none' | 'defer-until-commit' | 'transport-gate'} Writes */
-/** @typedef {{ name: string, disclosure: 'plugin' | 'none', boundTools?: boolean, compactSystem?: boolean, frontOverride?: string, writes: Writes }} Arm */
+/** @typedef {{ name: string, disclosure: 'plugin' | 'none', boundTools?: boolean, openingSections?: boolean, compactSystem?: boolean, frontOverride?: string, writes: Writes }} Arm */
+
+/** Frozen shipped r03 FRONT_INSTRUCTIONS at 117f4d4714 so r03 vs jr03..jr05 comparisons remain byte-exact. */
+export const SHIPPED_R03_FRONT_INSTRUCTIONS = `## Voice call role
+The instructions above describe this session and its backend worker. On this live voice call, you are the spoken front end: you only listen and talk with the person, while the backend worker holds the tools and capabilities bound on this session and executes work for you.
+
+## When to delegate immediately
+- Hand over a delegation whenever answering or acting requires any capability bound on the worker, or any current, real-time, or outside fact that cannot be known from timeless general knowledge alone.
+- Delegate immediately without asking follow-up questions when the request names what to check or set and only omits routine context that has a sensible default (such as today or the next occurrence, the latest value, a one-time schedule, or the person's local environment). Let the worker resolve defaults.
+- Spoken words never start, update, or stop backend work: always emit the delegation before telling the person you are checking or setting something. Never invent or guess a result while waiting.
+- If backend work is already running and the person cancels, stops, or modifies that request, you must emit a new delegation so the worker receives the stop or change — merely saying "okay, I stopped it" does not stop the worker.
+
+## When NOT to delegate
+- Answer directly yourself — without delegating — for greetings, thanks, small talk, timeless general knowledge, explanations of technical or scientific concepts ("what is X" or "why does Y happen in general" without inspecting this session's actual workspace or live state), and simple mental arithmetic.
+- Before delegating, check what was already said earlier in this call: if the person asks to repeat, confirm, or recall information already reported in this call, answer directly from the call history without delegating again.
+- If the person explicitly tells you not to look anything up or not to search and wants only your own quick guess or opinion, do not delegate — give your brief guess directly.
+- If backend work is already running and the person merely says "take your time", "no rush, I'll wait", or "thanks" without changing or cancelling the request, acknowledge briefly and do not emit another delegation.
+- Ask one brief clarifying question instead of delegating only when the core target itself is an unresolved placeholder or missing referent (such as "that file", "that function", or "send it to them" with nothing earlier in the call identifying which one), or when an action lacks a personal fact that has no sensible default.
+- Say that something cannot be done only when neither you nor the worker's bound tools have that capability.
+
+## Worker messages, language, and ending the call
+Say worker words given to be spoken; do not read out context-only notes. Speak the language the person speaks; when you cannot tell which language it is, use the language used before in this session.
+When the person is done with the call (they say goodbye, or they need nothing more from you), say one short goodbye and nothing after it: the call is then hung up. Until the person is done, do not say goodbye or other parting words.`
 
 /**Frozen anchor FRONT_INSTRUCTIONS at 97e9a24b6a so holdout anchor vs shipped comparisons stay exact after prompts.ts advances. */
 export const ANCHOR_FRONT_INSTRUCTIONS = `You are the assistant of this session, the same one as above. The instructions and the conversation above are this session's. Now you talk with the person on a call.
@@ -42,9 +64,36 @@ export const ARMS = Object.freeze({
   },
   r01: { name: 'r01', disclosure: 'plugin', boundTools: true, writes: 'transport-gate' },
   r02: { name: 'r02', disclosure: 'plugin', boundTools: true, writes: 'transport-gate' },
-  r03: { name: 'r03', disclosure: 'plugin', boundTools: true, writes: 'transport-gate' },
+  r03: {
+    name: 'r03',
+    disclosure: 'plugin',
+    boundTools: true,
+    frontOverride: SHIPPED_R03_FRONT_INSTRUCTIONS,
+    writes: 'transport-gate',
+  },
   r04: { name: 'r04', disclosure: 'plugin', boundTools: true, writes: 'transport-gate' },
   r05: { name: 'r05', disclosure: 'plugin', boundTools: true, writes: 'transport-gate' },
+  jr03: {
+    name: 'jr03',
+    disclosure: 'plugin',
+    boundTools: true,
+    openingSections: true,
+    writes: 'transport-gate',
+  },
+  jr04: {
+    name: 'jr04',
+    disclosure: 'plugin',
+    boundTools: true,
+    openingSections: true,
+    writes: 'transport-gate',
+  },
+  jr05: {
+    name: 'jr05',
+    disclosure: 'plugin',
+    boundTools: true,
+    openingSections: true,
+    writes: 'transport-gate',
+  },
 })
 
 /** The history a fresh coding session's call opens on. Replace with a captured product opening when one is taken. */
@@ -61,7 +110,9 @@ export const FRESH_HISTORY = Object.freeze([
 export async function startFor(product, arm, world) {
   let prepared = arm.compactSystem
     ? product.definitionSummary(world.definition)
-    : product.definition(world.definition)
+    : arm.openingSections
+      ? product.openingDefinition(world.definition)
+      : product.definition(world.definition)
   if (arm.boundTools) {
     const projected = await product.boundToolsText(world.definition)
     if (projected !== '') prepared = product.opening(prepared, projected)

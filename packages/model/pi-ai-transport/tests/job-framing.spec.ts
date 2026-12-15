@@ -1,4 +1,3 @@
-import type { ModelFault } from '@omne-harness/model-contract'
 import type { SentFact, TransportFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import { decodeBody, type Progress } from '../src/fact-stream.ts'
@@ -17,7 +16,7 @@ function decoderOf(facts: readonly TransportFact[]): PiResponseDecoder<SentFact>
   return {
     accept: (_frame: PiProtocolFrame) => ({ ok: [] }),
     end: () => ({ ok: facts }),
-    refused: (): ModelFault | null => null,
+    refused: () => null,
   }
 }
 

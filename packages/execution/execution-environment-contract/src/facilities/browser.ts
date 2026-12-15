@@ -1,0 +1,162 @@
+import {
+  describeFacility,
+  type FacilityDescriptor,
+  type FacilityRequest,
+  type FacilityResult,
+} from '../facility.ts'
+
+/** Carries the generation of the browser process: a tab of a process that is gone answers `closed`. */
+export type BrowserTabId = string
+/** One element of one document of one tab; stale once that document is replaced or the element leaves it. */
+export type ElementRef = string
+
+export type BrowserTarget =
+  | { readonly by: 'ref'; readonly ref: ElementRef }
+  | { readonly by: 'name'; readonly role: string; readonly name: string }
+
+export type BrowserStep =
+  | { readonly do: 'click'; readonly on: BrowserTarget }
+  | { readonly do: 'fill'; readonly on: BrowserTarget; readonly text: string }
+  | { readonly do: 'select'; readonly on: BrowserTarget; readonly option: string }
+  | { readonly do: 'press'; readonly key: string }
+  | { readonly do: 'wait'; readonly text: string }
+
+export type StepRefusal =
+  | 'not-found'
+  | 'ambiguous'
+  | 'stale'
+  | 'obscured'
+  | 'disabled'
+  | 'unsuitable'
+  | 'not-appeared'
+
+export type OutlineItem = {
+  readonly ref: ElementRef
+  readonly role: string
+  readonly name: string
+  readonly states: readonly string[]
+}
+
+export type StepOutcome =
+  | { readonly kind: 'done' }
+  | {
+      readonly kind: 'refused'
+      readonly reason: StepRefusal
+      readonly candidates: readonly OutlineItem[]
+    }
+  | { readonly kind: 'unknown' }
+
+/** What the page tried to do by itself while an operation ran; none of it reached the person. */
+export type PageEvent =
+  | { readonly kind: 'navigated'; readonly url: string }
+  | { readonly kind: 'window-refused'; readonly url: string }
+  | { readonly kind: 'download-refused'; readonly url: string }
+  | { readonly kind: 'dialog-closed'; readonly message: string }
+  | { readonly kind: 'permission-refused'; readonly permission: string }
+  | { readonly kind: 'copy-refused' }
+  | { readonly kind: 'chooser-refused' }
+
+export type PageBrief = {
+  readonly tab: BrowserTabId
+  readonly url: string
+  readonly title: string
+  readonly outline: readonly OutlineItem[]
+  readonly more: number
+  readonly events: readonly PageEvent[]
+}
+
+export type Matches = {
+  readonly tab: BrowserTabId
+  readonly items: readonly OutlineItem[]
+  readonly more: number
+}
+
+export type ReadPage = {
+  readonly tab: BrowserTabId
+  readonly what: 'text' | 'structure'
+  readonly content: string
+  /** Null when this part is the last. */
+  readonly cursor: string | null
+}
+
+export type ActReport = {
+  readonly tab: BrowserTabId
+  readonly url: string
+  readonly title: string
+  /** One per step tried, in order; every one but the last is done. */
+  readonly outcomes: readonly StepOutcome[]
+  readonly appeared: readonly OutlineItem[]
+  readonly gone: number
+  readonly events: readonly PageEvent[]
+}
+
+export type PageFrame = {
+  readonly tab: BrowserTabId
+  readonly image: {
+    readonly width: number
+    readonly height: number
+    readonly mediaType: 'image/png'
+    readonly bytes: Uint8Array
+  }
+  readonly takenAt: string
+}
+
+export type TabInfo = { readonly tab: BrowserTabId; readonly url: string; readonly title: string }
+
+export type BrowserDestination =
+  | { readonly url: string }
+  | { readonly go: 'back' | 'forward' | 'reload' }
+
+/** What every observation shows in place of the value of a password field. */
+export const PASSWORD_MASK = '[password]'
+
+export interface BrowserFacility<P> {
+  open(
+    request: FacilityRequest<P> & {
+      readonly tab: BrowserTabId | null
+      readonly destination: BrowserDestination
+    },
+  ): Promise<FacilityResult<PageBrief>>
+  find(
+    request: FacilityRequest<P> & {
+      readonly tab: BrowserTabId
+      readonly query: string
+      readonly role: string | null
+    },
+  ): Promise<FacilityResult<Matches>>
+  read(
+    request: FacilityRequest<P> & {
+      readonly tab: BrowserTabId
+      readonly what: 'text' | 'structure'
+      readonly scope: ElementRef | null
+      readonly cursor: string | null
+    },
+  ): Promise<FacilityResult<ReadPage>>
+  act(
+    request: FacilityRequest<P> & {
+      readonly tab: BrowserTabId
+      readonly steps: readonly BrowserStep[]
+    },
+  ): Promise<FacilityResult<ActReport>>
+  shot(
+    request: FacilityRequest<P> & { readonly tab: BrowserTabId; readonly scope: ElementRef | null },
+  ): Promise<FacilityResult<PageFrame>>
+  tabs(
+    request: FacilityRequest<P> & { readonly close: BrowserTabId | null },
+  ): Promise<FacilityResult<readonly TabInfo[]>>
+}
+
+declare module '../facility.ts' {
+  interface EnvironmentFacilities {
+    browser: BrowserFacility<unknown>
+  }
+}
+
+export const browserFacility: FacilityDescriptor<'browser'> = describeFacility('browser', {
+  open: 'guarded',
+  find: 'guarded',
+  read: 'guarded',
+  act: 'guarded',
+  shot: 'guarded',
+  tabs: 'guarded',
+})

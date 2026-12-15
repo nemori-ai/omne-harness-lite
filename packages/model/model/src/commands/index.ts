@@ -43,7 +43,7 @@ export type {
 export { hasRecoveryWork } from './judge.ts'
 export { dispatchFactOf, dispatchOutcome } from './dispatch-fact.ts'
 export { judgeCache } from '../cache/judge.ts'
-export { chainBasisOf, chainedOf } from '../cache/continued.ts'
+export { basisFor, chainBasisOf, chainedOf } from '../cache/continued.ts'
 export type { CacheJudgeInput, CacheUsage } from '../cache/judge.ts'
 export type { DispatchFactDraft } from './dispatch-fact.ts'
 export type { ModelCommandCore } from './state.ts'

@@ -174,7 +174,7 @@ it('settles a call whose dispatch was refused before the process died with that 
       kind: 'failed',
       fault: { cause: 'excluded' },
     })
-    expect(stream.resent).toHaveLength(1)
+    expect(stream.unaccepted).toHaveLength(1)
     expect(stream.starts).toBe(0)
   } finally {
     bury()
@@ -213,7 +213,7 @@ it('sends again a dispatch whose process died before it was materialized, once, 
   try {
     unbox(await f.provider.runtime.calls.admit(f.admit))
     f.channel(f.admit.call).ready.resolve()
-    await eventually(() => f.channel(f.admit.call).resent.length === 1)
+    await eventually(() => f.channel(f.admit.call).unaccepted.length === 1)
     hold.on = false
     expect(f.channel(f.admit.call).starts).toBe(0)
     const drove = f.restart(f.admit.call, instance('after-restart'))

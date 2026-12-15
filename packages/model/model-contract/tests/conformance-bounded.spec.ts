@@ -32,7 +32,7 @@ function transported(change: (prepared: PreparedTransport) => PreparedTransport)
       ...given,
       transport: {
         async prepare(request, supplier) {
-          const outcome = await given.transport.prepare(request, supplier, { resent: [] })
+          const outcome = await given.transport.prepare(request, supplier, { unaccepted: [] })
           return 'ok' in outcome ? succeed(change(outcome.ok)) : outcome
         },
       },
@@ -43,7 +43,7 @@ function transported(change: (prepared: PreparedTransport) => PreparedTransport)
 async function preparedOf(subject: Subject): Promise<PreparedTransport> {
   const view = boundedSubject(subject, WAIT)
   const outcome = await view.transport?.transport.prepare(DEFAULT_REQUEST, DEFAULT_SUPPLIER, {
-    resent: [],
+    unaccepted: [],
   })
   if (outcome === undefined || !('ok' in outcome))
     throw new Error('prepare did not give a transport')

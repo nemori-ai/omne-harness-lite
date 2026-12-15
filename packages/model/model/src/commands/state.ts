@@ -4,6 +4,13 @@ import { initialRunPort, type BoundCommandAccess, type ModelInitialRun } from '.
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
+  connectRetryFact,
+  diagnosticFact,
+  notAcceptedFact,
+  responseFact,
+  submittedFact,
+} from './record-facts.ts'
+import {
   costLookupOf,
   decodeModelCallId,
   decodeModelInstanceId,
@@ -30,7 +37,6 @@ import {
   type ExecutionRef,
   type LateDispatchFact,
   type ModelConsumerOwnerDeclaration,
-  type ProviderDiagnostic,
   type SendDemand,
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
@@ -60,7 +66,6 @@ import {
   resultParts,
   sealed,
   sealsWhole,
-  wellFormed,
 } from './judge.ts'
 import type { ModelCommandStorage, RunScope } from './storage.ts'
 import type {
@@ -245,14 +250,6 @@ function trimBlock(
   ])
   return null
 }
-function diagnosticFact(
-  dispatch: DispatchDocument,
-  diagnostic: ProviderDiagnostic,
-): ModelFailure | null {
-  if (!wellFormed(diagnostic)) return invalid('diagnostic', 'shape')
-  dispatch.diagnostics = [...dispatch.diagnostics, structuredClone(diagnostic)]
-  return null
-}
 function reduceFact(
   call: CallDocument,
   dispatch: DispatchDocument,
@@ -267,42 +264,12 @@ function reduceFact(
       receipt: 'received',
     })
   if (fact.kind === 'diagnostic') return diagnosticFact(dispatch, fact.value)
+  if (fact.kind === 'replay-not-accepted') return notAcceptedFact(call, dispatch, fact.messages)
   if (fact.kind === 'response') return responseFact(dispatch, fact.request)
   if (fact.kind === 'connect-retry') return connectRetryFact(dispatch, fact.reason)
   if (fact.kind === 'submitted') return submittedFact(dispatch, fact.job)
   if (fact.kind === 'ended') return endDispatch(call, dispatch, fact.termination)
   return reduceBlock(dispatch, fact, call.request?.kind === 'generation')
-}
-const MAX_REQUEST_BYTES = 256
-/** The first identity the upstream gave the request is kept; an empty or oversized one is not an identity. */
-function responseFact(dispatch: DispatchDocument, request: string | null): ModelFailure | null {
-  if (request !== null && typeof request !== 'string') return invalid('response', 'request')
-  if (
-    dispatch.record.request === undefined &&
-    request !== null &&
-    request !== '' &&
-    Buffer.byteLength(request) <= MAX_REQUEST_BYTES
-  )
-    dispatch.record = { ...dispatch.record, request }
-  return null
-}
-/** A job handle is written once, with the save that received it; a later submission is not this dispatch's. */
-function submittedFact(
-  dispatch: DispatchDocument,
-  job: Extract<TransportFact, { kind: 'submitted' }>['job'],
-): ModelFailure | null {
-  if (dispatch.record.job !== undefined) return invalid('job', 'duplicate')
-  dispatch.record = { ...dispatch.record, job: structuredClone(job) }
-  return null
-}
-function connectRetryFact(dispatch: DispatchDocument, reason: string): ModelFailure | null {
-  if (reason !== 'connect-failed' && reason !== 'connect-timeout')
-    return invalid('connect-retry', 'reason')
-  dispatch.record = {
-    ...dispatch.record,
-    connectRetries: [...(dispatch.record.connectRetries ?? []), reason],
-  }
-  return null
 }
 /** Keeps the moments a fact marks: the response, the first content, the end; each from when the fact reached Model. */
 function keepFactInstants(
@@ -320,7 +287,16 @@ function reduceBlock(
   dispatch: DispatchDocument,
   fact: Exclude<
     TransportFact,
-    { kind: 'account' | 'diagnostic' | 'response' | 'connect-retry' | 'submitted' | 'ended' }
+    {
+      kind:
+        | 'account'
+        | 'diagnostic'
+        | 'replay-not-accepted'
+        | 'response'
+        | 'connect-retry'
+        | 'submitted'
+        | 'ended'
+    }
   >,
   generation: boolean,
 ): ModelFailure | null {

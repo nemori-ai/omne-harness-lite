@@ -9,7 +9,8 @@ import type {
 import type { CheckedRoute, PiTransportLimits } from './config.ts'
 import type { ExchangeResources } from './http.ts'
 import { openProductFiles } from './product-files.ts'
-import type { PiResponseDecoder } from './family.ts'
+import type { CarriedState, PiResponseDecoder, Refusal } from './family.ts'
+import type { ChatMessageId } from './chat-completions/vocabulary.ts'
 import { readProtocolFrames, readWholeBody } from './frames.ts'
 import {
   ResponseBodyReadError,
@@ -31,8 +32,7 @@ export type SendInput = Readonly<{
   resources?: ExchangeResources
   limits: PiTransportLimits
   diagnostics: readonly ProviderDiagnostic[]
-  /** Whether the request carried reasoning state back. */
-  replayCarried: boolean
+  carried: readonly CarriedState[]
   onResponseBody?: (() => void) | undefined
   connectRetries?: (() => readonly ConnectRetryReason[]) | undefined
 }>
@@ -94,15 +94,60 @@ const UTF8 = new TextDecoder('utf-8', { fatal: false })
 function refusalOf(
   decoder: PiResponseDecoder<SentFact>,
   result: Extract<ExchangeResult, { kind: 'http-error' }>,
-  carried: boolean,
-): ModelFault | null {
+  carried: readonly CarriedState[],
+): Refusal | null {
   if (decoder.refused === undefined || result.errorBody.kind !== 'complete') return null
-  const fault = decoder.refused(result.status, UTF8.decode(result.errorBody.bytes))
-  if (fault?.cause !== 'replay-rejected' || carried) return fault
+  const refusal = decoder.refused(result.status, UTF8.decode(result.errorBody.bytes))
+  if (refusal?.fault.cause !== 'replay-rejected' || carried.length > 0) return refusal
   return {
-    cause: 'input-rejected',
-    diagnostic: 'replay-not-carried',
-    upstreamStatus: fault.upstreamStatus,
+    fault: {
+      cause: 'input-rejected',
+      diagnostic: 'replay-not-carried',
+      upstreamStatus: refusal.fault.upstreamStatus,
+    },
+    at: null,
+    reason: refusal.reason,
+  }
+}
+
+function namedBy(carried: readonly CarriedState[], at: string | null): readonly ChatMessageId[] {
+  const named = at === null ? [] : carried.filter(state => state.at === at)
+  return [...new Set((named.length > 0 ? named : carried).map(state => state.message))]
+}
+
+function* refusedFacts(
+  refusal: Refusal | null,
+  carried: readonly CarriedState[],
+): Generator<SentFact> {
+  if (refusal?.fault.cause !== 'replay-rejected') return
+  yield {
+    kind: 'diagnostic',
+    value: { kind: 'replay-refused', path: refusal.at, reason: refusal.reason },
+  }
+  yield { kind: 'replay-not-accepted', messages: namedBy(carried, refusal.at) }
+}
+
+function droppedBy(fact: SentFact, carried: readonly CarriedState[]): readonly ChatMessageId[] {
+  if (fact.kind !== 'diagnostic') return []
+  const { value } = fact
+  if (value.kind !== 'upstream-transformed' || value.type !== 'thinking_dropped') return []
+  return [...new Set(carried.filter(state => state.at === value.path).map(state => state.message))]
+}
+
+async function* withDrops(
+  facts: AsyncGenerator<SentFact, SendEnd, undefined>,
+  carried: readonly CarriedState[],
+): AsyncGenerator<SentFact, SendEnd, undefined> {
+  try {
+    for (;;) {
+      const next = await facts.next()
+      if (next.done === true) return next.value
+      yield next.value
+      const dropped = droppedBy(next.value, carried)
+      if (dropped.length > 0) yield { kind: 'replay-not-accepted', messages: dropped }
+    }
+  } finally {
+    await facts.return({ kind: 'stopped' })
   }
 }
 
@@ -117,7 +162,7 @@ async function* decodeSend(
   input: SendInput,
   progress: Progress,
 ): AsyncGenerator<SentFact, SendEnd, undefined> {
-  const { exchange, decoder, route, limits, replayCarried } = input
+  const { exchange, decoder, route, limits, carried } = input
   const result = await exchange.result
   yield* exchangeFacts(input, result)
   switch (result.kind) {
@@ -127,16 +172,19 @@ async function* decodeSend(
       return { kind: 'connect-failed', timeout: result.timeout }
     case 'stalled':
       return STALLED_BEFORE_RESPONSE
-    case 'http-error':
+    case 'http-error': {
+      const refusal = refusalOf(decoder, result, carried)
+      yield* refusedFacts(refusal, carried)
       return {
         kind: 'http-error',
         status: result.status,
-        fault: refusalOf(decoder, result, replayCarried),
+        fault: refusal?.fault ?? null,
         words:
           result.errorBody.kind === 'complete'
             ? wordsOfBody(UTF8.decode(result.errorBody.bytes))
             : null,
       }
+    }
     case 'ok':
       break
     default: {
@@ -156,7 +204,7 @@ async function* decodeSend(
       url: route.url,
       progress,
     })
-  return yield* decodeBody({
+  const decoded = decodeBody({
     body,
     decoder,
     url: route.url,
@@ -167,6 +215,7 @@ async function* decodeSend(
     received: () => result.body.received(),
     progress,
   })
+  return yield* carried.length === 0 ? decoded : withDrops(decoded, carried)
 }
 
 function mediaTypeOf(headers: ResponseHeaders): string | null {

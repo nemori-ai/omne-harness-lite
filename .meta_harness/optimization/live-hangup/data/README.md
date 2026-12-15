@@ -50,10 +50,14 @@ configs:
     - multilang/m10tune-r03.jsonl.gz
     - multilang/m10tune-r05.jsonl.gz
     - multilang/m10fresh.jsonl.gz
+    - multilang/m10fresh2.jsonl.gz
+    - multilang/j10tune.jsonl.gz
   - split: holdout
-    path: multilang/m10hold.jsonl.gz
+    path: multilang/j10hold.jsonl.gz
   - split: fresh
-    path: multilang/m10fresh2.jsonl.gz
+    path: multilang/j10fresh.jsonl.gz
+  - split: retired_holdout
+    path: multilang/m10hold.jsonl.gz
 - config_name: multilang-items
   data_files:
   - split: tuning
@@ -113,12 +117,15 @@ configs:
 | m10tune | tuning | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
 | m10tune_r03 | tuning | 第三轮交代放宽同源音频对照 | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 放宽版（`front-close-r03.txt`，否证归档） |
 | m10tune_r05 | tuning | 第五轮子话题负约束配整通道别同剧本对照 | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 子话题守卫版（`front-close-r05.txt`，否证归档） |
-| m10hold | holdout（5/5 次预算已在第八轮用满） | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
+| m10hold | retired_holdout（5/5 次预算已在第八轮用满，按协议退役不再调参或作新留出） | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
 | m10fresh | tuning（首程只读 1/1 后降级） | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
-| m10fresh2 | fresh（第二批分布外只读 1/1） | 十语种非平行分布外 1..4 轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
-| 合计（主测评集 / 含对照） | | | 715 / 835 | 492 / 552 | 十语种全覆盖 | human 635 / external_agent 80（主集） | 旧 434，新 281，对照 120 |
+| m10fresh2 | tuning（第二程只读 1/1 后按协议降入调优池） | 十语种非平行分布外 1..4 轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
+| j10tune | tuning（双课题联合首建高难+欲挂又止双标签调优集） | 十语种欲挂又止回马枪+静默窗抢救+外部 agent 难档 | 60 | 20 | 十语种各 6 通 | human 40 / external_agent 20 | 完整产品开场（28.5 KB） |
+| j10hold | holdout（全新独立留出集，本次终验查看 1/5） | 十语种欲挂又止回马枪+静默窗抢救+外部 agent 难档 | 60 | 20 | 十语种各 6 通 | human 40 / external_agent 20 | 完整产品开场（28.5 KB） |
+| j10fresh | fresh（预先登记后一次性拆封终验集，只读 1/1） | 十语种独立家族欲挂又止+外部 agent 分布外难档 | 60 | 20 | 十语种各 6 通 | human 40 / external_agent 20 | 完整产品开场（28.5 KB） |
+| 合计（主测评集 / 含对照与退役留出） | | | 835 / 1015 | 522 / 612 | 十语种全覆盖 | human 695 / external_agent 140（主集） | 旧 434，新 281，完整产品 180，对照 120 |
 
-开发重叠：原 535 通主调优集加首程终验已读过 1 次并按协议降入调优池的 60 通 `m10fresh`，共 595 通主调优池（加第三轮与第五轮各 60 通配对对照）参与第 4 至第 8 轮调优；60 通留出集 `m10hold` 独立家族在第 8 轮收口前完成第 5/5 次核验，留出预算已满 5/5 次，后续不得再作为留出集使用；60 通非平行分布外新鲜集 `m10fresh2`（种子 `20261212`，60 个独立家族与 60 个不重复领域，`1..4` 轮可变长度）在锁定 `shipped-r08-ablated` 并完成预先登记后一次性录制并只读 1 次拆封终验，开发重叠为 0%。
+开发重叠：原 595 通调优池加已只读 1 次并按协议降入调优池的 60 通 `m10fresh2`、再加本次围绕双课题耦合盲区专门构建的 60 通 `j10tune`（含 20 通欲挂又止临时追加需求双侧标注样本），合共 **715 通扩展调优池**参与联合五轮爬山；60 通旧 `m10hold` 已满 5/5 次退役归 `retired_holdout`；60 通独立家族留出集 `j10hold`（`jhold-061..120`）在爬山期严格封存，预先登记后完成第 `1/5` 次拆封；60 通独立家族分布外终验集 `j10fresh`（`jfresh-121..180`，剧本与 TTS 缓存 sha256 预先钉死）在锁定 `jr05` 并公开预先登记后完成一次性录制拆封终验（`1/1`）。
 
 ## 十语种与家族隔离切法
 

@@ -10,7 +10,7 @@ import {
   type PreparationBindingSource,
   type SupplierPort,
 } from '@omne-harness/model'
-import { chainBasisOf } from '@omne-harness/model/commands'
+import { basisFor, chainBasisOf } from '@omne-harness/model/commands'
 import {
   chainOf,
   chatNeedOf,
@@ -104,7 +104,8 @@ function parametersOf(
 async function basisOf(reads: Reads | null, input: PrepareInput): Promise<ChainBasis | undefined> {
   const { continues } = input.assembled
   if (continues === null) return undefined
-  return reads === null ? { kind: 'unreadable' } : chainBasisOf(reads, input, continues)
+  if (reads === null) return { kind: 'unreadable' }
+  return basisFor(await chainBasisOf(reads, input, continues), input.assembled.messages)
 }
 
 function requestOf(

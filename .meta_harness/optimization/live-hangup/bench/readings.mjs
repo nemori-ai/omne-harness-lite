@@ -27,23 +27,35 @@ export const M10TUNE_R05 = asRows(['m10tune_r05']).map(r => ({
   call: { ...r.call, id: r.call.id.replace(/^m10tune_r05:/u, 'm10tune:') },
 }))
 export const TUNING535 = [...LEGACY475, ...M10TUNE]
-export const TUNING = [...LEGACY475, ...M10TUNE, ...M10FRESH_R1]
-export const HOLDOUT = asRows(['m10hold'])
-export const FRESH = MANIFEST.sets.m10fresh2 ? asRows(['m10fresh2']) : []
+export const TUNING595 = [...LEGACY475, ...M10TUNE, ...M10FRESH_R1]
+export const M10FRESH2 = MANIFEST.sets.m10fresh2 ? asRows(['m10fresh2']) : []
+export const J10TUNE = MANIFEST.sets.j10tune ? asRows(['j10tune']) : []
+export const J10HOLD = MANIFEST.sets.j10hold ? asRows(['j10hold']) : []
+export const J10FRESH = MANIFEST.sets.j10fresh ? asRows(['j10fresh']) : []
+export const TUNING = [...TUNING595, ...M10FRESH2, ...J10TUNE]
+export const HOLDOUT5 = asRows(['m10hold'])
+export const HOLDOUT = J10HOLD.length > 0 ? J10HOLD : HOLDOUT5
+export const FRESH = J10FRESH.length > 0 ? J10FRESH : M10FRESH2
 export const SPLITS = {
   tuning: TUNING,
+  tuning595: TUNING595,
   tuning535: TUNING535,
   holdout: HOLDOUT,
+  holdout5: HOLDOUT5,
   fresh: FRESH,
+  m10fresh2: M10FRESH2,
   m10fresh_r1: M10FRESH_R1,
   legacy475: LEGACY475,
   m10tune: M10TUNE,
   m10tune_r03: M10TUNE_R03,
   m10tune_r05: M10TUNE_R05,
+  j10tune: J10TUNE,
+  j10hold: J10HOLD,
+  j10fresh: J10FRESH,
 }
 export const ALL = TUNING
 
-const byId = new Map([...TUNING, ...HOLDOUT, ...FRESH].map(c => [c.call.id, c]))
+const byId = new Map([...TUNING, ...HOLDOUT5, ...J10HOLD, ...J10FRESH].map(c => [c.call.id, c]))
 const ROW_OF = new WeakMap()
 const rowOf = o => ROW_OF.get(o) ?? byId.get(o.call)
 const DIFF_CACHE = new Map()

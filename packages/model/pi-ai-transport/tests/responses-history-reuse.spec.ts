@@ -79,7 +79,7 @@ function encoded(request: LlmModelRequest): unknown {
     request,
     media: [],
     declaration: request.declarations[0],
-    resent: [],
+    unaccepted: [],
   })
   if (!('ok' in outcome)) return outcome
   const { body, ...rest } = outcome.ok

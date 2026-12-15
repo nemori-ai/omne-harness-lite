@@ -324,6 +324,38 @@ describe('a model script of the lab assembly', () => {
     })
   })
 
+  it('fills a call with what the step captures from the request: the last match, or the mark where none', () => {
+    const script = parseModelScript(
+      JSON.stringify({
+        steps: [
+          {
+            when: { has: ['call_open'] },
+            captures: { tab: 'tab=([0-9a-z]+[.][0-9]+[.][0-9]+)' },
+            call: [
+              {
+                id: 'call_read',
+                tool: 'Browser',
+                arguments: { command: 'read', params: { tab: '{{tab}}', what: 'text' } },
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    const argumentsOf = (body: string) =>
+      (
+        frames(scriptedAnswer(script, asked(body)).body)[0] as {
+          choices: [{ delta: { tool_calls: [{ function: { arguments: string } }] } }]
+        }
+      ).choices[0].delta.tool_calls[0].function.arguments
+    expect(argumentsOf(chat('call_open done Browser open tab=a1.1.1', 'tab=b2.1.3 later'))).toBe(
+      '{"command":"read","params":{"tab":"b2.1.3","what":"text"}}',
+    )
+    expect(argumentsOf(chat('call_open refused'))).toBe(
+      '{"command":"read","params":{"tab":"{{tab}}","what":"text"}}',
+    )
+  })
+
   it('says so in the reply when no step fits, so a journey reads why the agent did nothing', () => {
     const none = parseModelScript(JSON.stringify({ steps: [{ when: { has: ['x'] }, say: 'y' }] }))
     expect(frames(scriptedAnswer(none, asked(chat('你好'))).body)[0]).toMatchObject({

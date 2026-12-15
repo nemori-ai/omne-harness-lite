@@ -46,6 +46,14 @@ const PROBES = [
     OmneExtensions: { resultMaxBytes: 64 },
     Loops: { resultMaxBytes: 1024 },
     OmneExtensionPoints: { resultMaxBytes: 64 },
+    Browser: {
+      resultMaxBytes: 1,
+      captureMaxLongSide: 1,
+      imageMaxWidth: 1,
+      imageMaxHeight: 1,
+      imageMaxDecodedBytes: 1,
+      imageConcurrency: 1,
+    },
     Screen: {
       resultMaxBytes: 1,
       captureMaxLongSide: 1,
@@ -108,6 +116,14 @@ const PROBES = [
     OmneExtensions: { resultMaxBytes: 1048576 },
     Loops: { resultMaxBytes: 1048576 },
     OmneExtensionPoints: { resultMaxBytes: 1048576 },
+    Browser: {
+      resultMaxBytes: 65536,
+      captureMaxLongSide: 2048,
+      imageMaxWidth: 4096,
+      imageMaxHeight: 4096,
+      imageMaxDecodedBytes: 67108864,
+      imageConcurrency: 4,
+    },
     Screen: {
       resultMaxBytes: 65536,
       captureMaxLongSide: 2048,

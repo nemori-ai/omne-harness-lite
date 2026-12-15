@@ -91,7 +91,7 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
       config: checked,
       route,
       supplier,
-      resent: Object.freeze([...dispatch.resent]),
+      unaccepted: Object.freeze([...dispatch.unaccepted]),
       ...(dispatch.continued === undefined ? {} : { continued: dispatch.continued }),
       ...(dispatch.keepAlive === undefined ? {} : { keepAlive: dispatch.keepAlive }),
       device: dispatch.device,
@@ -196,7 +196,7 @@ function createPrepared(
     config: CheckedConfig
     route: CheckedRoute
     supplier: Supplier
-    resent: TransportDispatch['resent']
+    unaccepted: TransportDispatch['unaccepted']
     continued?: TransportDispatch['continued']
     keepAlive?: TransportDispatch['keepAlive']
     device: TransportDispatch['device']
@@ -204,7 +204,7 @@ function createPrepared(
     onClosed: () => void
   }>,
 ): PreparedTransport {
-  const { config, route, supplier, resent, continued, device, onClosed } = input
+  const { config, route, supplier, unaccepted, continued, device, onClosed } = input
   const closing = new AbortController()
   let phase: PreparedPhase = { kind: 'open', send: input.send }
 
@@ -222,7 +222,7 @@ function createPrepared(
       config,
       route: { ...route, framing },
       supplier,
-      resent,
+      unaccepted,
       ...(continued === undefined ? {} : { continued }),
       ...(input.keepAlive === undefined ? {} : { keepAlive: input.keepAlive }),
       send,

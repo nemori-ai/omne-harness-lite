@@ -79,7 +79,7 @@ Live 的适配成员认识 Model 与 Session 的契约。Model、Agent、Session
 
 ### 通话的输入来源
 
-拓展点 `live.intake-sources`，照[拓展点的共同契约](../../docs/architecture/cross-cutting-concepts.md#拓展点的共同契约)答十问：
+拓展点 `live.intake-sources`，照[拓展点的共同契约](../../docs/architecture/cross-cutting-concepts.md#拓展点的共同契约)答前十问：
 
 | # | 答 |
 | --- | --- |

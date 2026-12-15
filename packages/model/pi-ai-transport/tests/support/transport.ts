@@ -77,7 +77,7 @@ export function transportOver(
     ...(options.onResponseBody === undefined ? {} : { onResponseBody: options.onResponseBody }),
   })
   async function prepare(): Promise<PreparedTransport> {
-    const prepared = await built.transport.prepare(REQUEST, SUPPLIER, { resent: [] })
+    const prepared = await built.transport.prepare(REQUEST, SUPPLIER, { unaccepted: [] })
     if (!('ok' in prepared)) throw new Error(`prepare failed: ${JSON.stringify(prepared)}`)
     return prepared.ok
   }

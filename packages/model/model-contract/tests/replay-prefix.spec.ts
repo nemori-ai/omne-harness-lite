@@ -51,7 +51,7 @@ function project(messages: readonly Message[], overrides: Partial<ReplayProjecti
     declaration: { produces: 'A', accepts: ['A'], foreignThinking: 'omit' },
     formats: new Set(['f1']),
     off: false,
-    resent: new Set(),
+    unaccepted: new Set(),
     system: SYSTEM,
     tools: TOOLS,
     binding: 'prefix',
@@ -105,9 +105,9 @@ describe('T1 rules 6 to 9: a receiver that binds the prefix', () => {
     const earlier = [user('a')]
     const first = produced(earlier, 'b')
     const second = produced([...earlier, first, user('c')], 'd')
-    expect(changed([...earlier, first, user('c'), second], { resent: new Set([id('b')]) })).toEqual(
-      ['resent', 'prefix-projection'],
-    )
+    expect(
+      changed([...earlier, first, user('c'), second], { unaccepted: new Set([id('b')]) }),
+    ).toEqual(['unaccepted', 'prefix-projection'])
   })
 
   it('rule 1: replay off carries nothing and says nothing; rules 3 to 5 say why', () => {
@@ -122,7 +122,7 @@ describe('T1 rules 6 to 9: a receiver that binds the prefix', () => {
       reasons({ declaration: { produces: 'B', accepts: ['B'], foreignThinking: 'omit' } }),
     ).toEqual(['scope'])
     expect(reasons({ formats: new Set(['f2']) })).toEqual(['format'])
-    expect(reasons({ resent: new Set([id('b')]) })).toEqual(['resent'])
+    expect(reasons({ unaccepted: new Set([id('b')]) })).toEqual(['unaccepted'])
   })
 
   it('names the prefix of the whole request, and never the payload in a diagnostic or a prefix', () => {
@@ -204,6 +204,21 @@ describe('the history digest of judged messages, kept by the message', () => {
     const b = [a[0]!, must(judgeModelMessage(user('b', 'other'))), a[2]!]
     expect(project(a).prefix).not.toBe(project(b).prefix)
     expect(project(a).prefix).toBe(project(a).prefix)
+  })
+
+  it('tells apart a judged history with a block left out from it whole, and two histories that leave out the same block', () => {
+    const a = [user('a', 'one'), user('b', 'two'), user('c', 'three')].map(message =>
+      must(judgeModelMessage(message)),
+    )
+    const leftOut = a[1]?.blocks[0]
+    const omitting = { omitted: (block: unknown) => block === leftOut }
+    const whole = project(a).prefix
+    const without = project(a, omitting).prefix
+    expect(without).not.toBe(whole)
+    expect(project(a).prefix).toBe(whole)
+    expect(project(a, omitting).prefix).toBe(without)
+    const b = [must(judgeModelMessage(user('a', 'other'))), a[1]!, a[2]!]
+    expect(project(b, omitting).prefix).not.toBe(without)
   })
 
   it('reads a message that is not judged afresh: a changed message projects a changed history', () => {

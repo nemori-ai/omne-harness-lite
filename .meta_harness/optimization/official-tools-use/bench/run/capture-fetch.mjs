@@ -19,15 +19,30 @@ if (file !== undefined && typeof original === 'function') {
   globalThis.fetch = async function (input, init) {
     const href = typeof input === 'string' ? input : String(input?.url ?? input)
     if (!href.includes('openrouter.ai')) return original.call(this, input, init)
+    let sendInit = init
+    if (typeof init?.body === 'string') {
+      try {
+        const parsed = JSON.parse(init.body)
+        if (href.endsWith('/responses')) {
+          if (parsed.max_output_tokens == null || parsed.max_output_tokens > 8192)
+            parsed.max_output_tokens = 8192
+        } else if (href.endsWith('/messages')) {
+          if (parsed.max_tokens == null || parsed.max_tokens > 16384) parsed.max_tokens = 16384
+        } else {
+          if (parsed.max_tokens == null || parsed.max_tokens > 8192) parsed.max_tokens = 8192
+        }
+        sendInit = { ...init, body: JSON.stringify(parsed) }
+      } catch {}
+    }
     const exchange = (next += 1)
     write({
       exchange,
       at: new Date().toISOString(),
       url: href,
       part: 'request',
-      body: typeof init?.body === 'string' ? init.body : null,
+      body: typeof sendInit?.body === 'string' ? sendInit.body : null,
     })
-    const answered = await original.call(this, input, init)
+    const answered = await original.call(this, input, sendInit)
     const copy = answered.clone()
     void copy.text().then(
       text =>
