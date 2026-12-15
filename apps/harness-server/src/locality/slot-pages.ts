@@ -90,41 +90,58 @@ function advance<E>(window: Window<E>, taken: number): Part {
 
 type Taken<E> = Readonly<{ entry: E; slot: number; at: number }>
 
-/** Pages of every slot merged into one order; each slot is read until it has a page's worth past its place. */
-export async function mergedPages<E, F>(
+const fresh = <E, F>(input: MergedPagesInput<E, F>): Merged => ({
+  f: input.fingerprint,
+  l: input.limit,
+  u: 0,
+  s: input.slots.map(() => ({ start: null, skip: 0, done: false })),
+})
+
+async function windowsOf<E, F>(
   input: MergedPagesInput<E, F>,
-): Promise<PageRead<E, F> | Readonly<{ cursor: 'invalid' }>> {
-  const { slots, limit } = input
-  const opened: Merged | undefined =
-    input.after === null
-      ? {
-          f: input.fingerprint,
-          l: limit,
-          u: 0,
-          s: slots.map(() => ({ start: null, skip: 0, done: false })),
-        }
-      : openCursor(input.after, input.fingerprint, slots.length)
-  if (opened === undefined || limit > opened.l) return { cursor: 'invalid' }
+  opened: Merged,
+): Promise<(Window<E> | null)[] | Readonly<{ failure: F }>> {
   const windows: (Window<E> | null)[] = []
   for (const [index, part] of opened.s.entries()) {
     if (part.done) {
       windows.push(null)
       continue
     }
-    const window = await windowOf(input, slots[index] as string, part, opened.l)
+    const window = await windowOf(input, input.slots[index] as string, part, opened.l)
     if ('failure' in window) return window
     windows.push(window)
   }
+  return windows
+}
+
+function takenFrom<E, F>(
+  input: MergedPagesInput<E, F>,
+  windows: readonly (Window<E> | null)[],
+): readonly Taken<E>[] {
   const sign = input.order === 'ascending' ? 1 : -1
   const pool: Taken<E>[] = windows.flatMap((window, slot) =>
     window === null
       ? []
       : offered(window)
-          .slice(0, limit)
+          .slice(0, input.limit)
           .map(entry => ({ entry, slot, at: input.at(entry) })),
   )
   pool.sort((a, b) => sign * (a.at - b.at) || a.slot - b.slot)
-  const taken = pool.slice(0, limit)
+  return pool.slice(0, input.limit)
+}
+
+/** Pages of every slot merged into one order; each slot is read until it has a page's worth past its place. */
+export async function mergedPages<E, F>(
+  input: MergedPagesInput<E, F>,
+): Promise<PageRead<E, F> | Readonly<{ cursor: 'invalid' }>> {
+  const opened =
+    input.after === null
+      ? fresh(input)
+      : openCursor(input.after, input.fingerprint, input.slots.length)
+  if (opened === undefined || input.limit > opened.l) return { cursor: 'invalid' }
+  const windows = await windowsOf(input, opened)
+  if ('failure' in windows) return windows
+  const taken = takenFrom(input, windows)
   const parts = opened.s.map((part, slot) => {
     const window = windows[slot]
     if (window === null || window === undefined) return part

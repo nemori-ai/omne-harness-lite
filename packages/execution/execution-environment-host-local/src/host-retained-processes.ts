@@ -183,6 +183,19 @@ function entryOfMarker(parsed: Marker, reading: MembersReading): Entry {
   }
 }
 
+const unseenMarker = (name: string, known: ReadonlySet<string>): boolean =>
+  name.endsWith('.json') && !known.has(name.slice(0, -'.json'.length))
+
+const missing = (error: unknown): boolean =>
+  error instanceof Error && 'code' in error && error.code === 'ENOENT'
+
+function heldAs(entry: Entry | undefined, ref: RetainedProcessRef, scope: string, owner: string) {
+  if (entry === undefined || entry.state === 'reserved') return undefined
+  const same =
+    entry.scope === scope && entry.tenant === owner && entry.generation === ref.generation
+  return same ? entry : undefined
+}
+
 export function createRetainedProcessIndex(input: RetainedProcessIndexInput): RetainedProcessIndex {
   const directory = join(input.stateDirectory, 'retained-processes')
   const entries = new Map<string, Entry>()
@@ -297,12 +310,10 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
   const load = async (): Promise<boolean> => {
     let names: string[]
     try {
-      names = (await readdir(directory)).filter(
-        name => name.endsWith('.json') && !known.has(name.slice(0, -'.json'.length)),
-      )
+      names = (await readdir(directory)).filter(name => unseenMarker(name, known))
     } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') names = []
-      else return false
+      if (!missing(error)) return false
+      names = []
     }
     if (names.length === 0) return true
     const supervision = await input.supervision()
@@ -462,14 +473,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
     const owner = tenantText(tenant)
     if (!(await ready()) || owner === undefined) return 'unavailable'
     if (!entries.has(ref.id) && !(await reread())) return 'unavailable'
-    const entry = entries.get(ref.id)
-    return entry !== undefined &&
-      entry.state !== 'reserved' &&
-      entry.scope === scopeDigest(scope) &&
-      entry.tenant === owner &&
-      entry.generation === ref.generation
-      ? entry
-      : undefined
+    return heldAs(entries.get(ref.id), ref, scopeDigest(scope), owner)
   }
 
   const closeScope = async (
