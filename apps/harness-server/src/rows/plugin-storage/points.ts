@@ -16,6 +16,8 @@ import {
   PORTS_POINT,
   type GuestForm,
   type PortCaller,
+  type GuestFormItem,
+  type PortItem,
 } from '@omne-harness/plugin-host-local'
 import {
   pluginOfFiber,
@@ -82,12 +84,22 @@ export const pointsPortEntry = (read: Read) => ({
     make: pointsPort(read),
     methods: {
       read: {
-        takes: '{ point, key? }: a point your plugin declared, its name beginning with your name',
+        takes: {
+          kind: 'object',
+          fields: {
+            point: {
+              shape: { kind: 'text' },
+              says: 'a point your plugin declared, its name beginning with your name',
+            },
+            key: { shape: { kind: 'text' }, optional: true },
+          },
+        },
         answers:
           'done with { items: [{ key, id, data, from }] }: what is placed on it now for your tenant, from the plugin that placed it; refused with not-yours for a point your plugin did not declare; unavailable with the reason when it cannot be read, such as undeclared',
       },
     },
-  },
+    example: '{"port": "points", "method": "read", "input": {"point": "notes.board"}}',
+  } satisfies PortItem,
 })
 
 const PROBE = { fiber: 'plugin-declaration', generation: 1 } as const
@@ -150,5 +162,5 @@ export const declarationFormEntry = (read: Read) => ({
     gives: DECLARATION_GIVES,
     example: DECLARATION_EXAMPLE,
     trial: 'Publish it, then OmneExtensionPoints show tells the point and what it now holds.',
-  },
+  } satisfies GuestFormItem,
 })

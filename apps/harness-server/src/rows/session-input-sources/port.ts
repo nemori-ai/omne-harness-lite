@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { judgeMessage } from '@omne-harness/message'
-import { PORTS_POINT, type PortCaller } from '@omne-harness/plugin-host-local'
+import { PORTS_POINT, type PortCaller, type PortItem } from '@omne-harness/plugin-host-local'
 import type { PortFactory } from '@omne-harness/plugin-protocol'
 import {
   parseInputSourceName,
@@ -146,11 +146,32 @@ export const sessionsPortEntry = (ctx: Context) => ({
     make: sessionsPort(sessionsPortDeps(ctx)),
     methods: {
       send: {
-        takes:
-          '{ source, session, text, request, wake? }: one input to a session of this tenant, as the person who calls; source is <plugin>.<name>, a source this plugin declares on session.input-sources; request is your own id of this send: the same request is the same input, so send it again with the same request when the answer is unknown; wake only if the source wakes as requested',
+        takes: {
+          kind: 'object',
+          fields: {
+            source: {
+              shape: { kind: 'text' },
+              says: '<plugin>.<name>, a source this plugin declares on session.input-sources',
+            },
+            session: { shape: { kind: 'text' } },
+            text: { shape: { kind: 'text' } },
+            request: {
+              shape: { kind: 'text' },
+              says: 'your own id of this send: the same request is the same input',
+            },
+            wake: {
+              shape: { kind: 'boolean' },
+              optional: true,
+              says: 'only if the source wakes as requested',
+            },
+          },
+        },
+        says: 'one input to a session of this tenant, as the person who calls',
         answers:
           'done with { input }, the id of the input, the same for the same request; refused with the reason Session gives (denied when the caller is not a person of the tenant, not-its-source, invalid with the field); unavailable; unknown',
       },
     },
-  },
+    example:
+      '{"port": "session-input", "method": "send", "input": {"source": "notes.inbox", "session": "ses_…", "text": "a new mail arrived", "request": "send-1"}}',
+  } satisfies PortItem,
 })

@@ -143,7 +143,9 @@ describe('the notifications port: its answers', () => {
       NOTIFICATIONS_PORT,
       ['send'],
     ])
-    expect(entry.item.methods.send.takes).toContain('this plugin declares on notification.sources')
+    expect(JSON.stringify(entry.item.methods.send.takes)).toContain(
+      'this plugin declares on notification.sources',
+    )
   })
 })
 

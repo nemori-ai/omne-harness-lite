@@ -184,6 +184,8 @@ describe("the sessions port: Session's answer", () => {
       SESSIONS_PORT,
       ['send'],
     ])
-    expect(entry.item.methods.send.takes).toContain('the same request is the same input')
+    expect(JSON.stringify(entry.item.methods.send.takes)).toContain(
+      'the same request is the same input',
+    )
   })
 })

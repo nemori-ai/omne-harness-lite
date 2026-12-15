@@ -1,4 +1,5 @@
 import type { Contract } from '@omne-harness/dynamis'
+import type { Shape } from '@omne-harness/shape'
 import type { PortFactory } from '@omne-harness/plugin-protocol'
 import type { GuestForm } from './server-install.ts'
 
@@ -8,11 +9,17 @@ export const PORTS_POINT = 'plugin.ports'
 export type PortCaller = Readonly<{ principal: unknown; tenant: string; plugin: string }>
 
 /** What one method of a port takes and answers, in a sentence each: data an agent reads before it writes a call. */
-export type PortMethod = Readonly<{ takes: string; answers: string }>
+export type PortMethod = Readonly<{
+  takes: Shape
+  answers: string
+  says?: string
+  carriesCredential?: true
+}>
 /** An item of `plugin.ports`. */
 export type PortItem = Readonly<{
   make: PortFactory<PortCaller>
   methods: Readonly<Record<string, PortMethod>>
+  example: string
 }>
 /** An item of `plugin.guest-forms`: how the item is made, what the code is to give back, and a member to copy. */
 export type GuestFormItem = Readonly<{

@@ -13,7 +13,7 @@ import {
   NOTIFICATION_SOURCES_POINT,
   notificationSendingKey,
 } from '@omne-harness/notification-cordis-contract/cordis'
-import { PORTS_POINT, type PortCaller } from '@omne-harness/plugin-host-local'
+import { PORTS_POINT, type PortCaller, type PortItem } from '@omne-harness/plugin-host-local'
 import { pluginOfFiber, type PortFactory } from '@omne-harness/plugin-protocol'
 
 export const NOTIFICATIONS_PORT = 'notifications'
@@ -75,11 +75,30 @@ export const notificationsPortEntry = (ctx: Context) => ({
     make: notificationsPort(notificationsPortDeps(ctx)),
     methods: {
       send: {
-        takes:
-          '{ identity: { tenant, source, eventId }, event }: one event to tell, in the shape the send of Notification takes it; source is a notification source this plugin declares on notification.sources, sent as that source itself, or owner.posts, sent as the person who calls',
+        takes: {
+          kind: 'object',
+          fields: {
+            identity: {
+              shape: {
+                kind: 'object',
+                fields: {
+                  tenant: { shape: { kind: 'text' } },
+                  source: {
+                    shape: { kind: 'text' },
+                    says: 'a source this plugin declares on notification.sources, or owner.posts',
+                  },
+                  eventId: { shape: { kind: 'text' } },
+                },
+              },
+            },
+            event: { shape: { kind: 'json' }, says: 'in the shape the send of Notification takes' },
+          },
+        },
         answers:
           'done with { recalled } (true when the same event was sent before); refused with the reason Notification gives; unavailable; unknown',
       },
     },
-  },
+    example:
+      '{"port": "notifications", "method": "send", "input": {"identity": {"tenant": "tnt_…", "source": "owner.posts", "eventId": "evt-1"}, "event": {"title": "a build finished"}}}',
+  } satisfies PortItem,
 })

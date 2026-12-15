@@ -1,4 +1,9 @@
-import { PLUGIN_CATEGORY, PORTS_POINT, type PortCaller } from '@omne-harness/plugin-host-local'
+import {
+  PLUGIN_CATEGORY,
+  PORTS_POINT,
+  type PortCaller,
+  type PortItem,
+} from '@omne-harness/plugin-host-local'
 import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
 import { evaluateSettings, type SettingDefinitions } from '@omne-harness/settings'
 import type { TenantIndependentSettingsService } from './independent-settings-service.ts'
@@ -76,11 +81,15 @@ export const settingsPortEntry = (reading: SettingsReading) => ({
     make: settingsPort(reading),
     methods: {
       read: {
-        takes:
-          '{ name }: the id of an item of a settings declaration this plugin put on settings.independent, under the provider plugin:<its name>',
+        takes: {
+          kind: 'object',
+          fields: { name: { shape: { kind: 'text' }, says: 'the id of the item to read' } },
+        },
+        says: 'an item of a settings declaration this plugin put on settings.independent, under the provider plugin:<its name>',
         answers:
           "done with { found: true, value } or { found: false } when the item has no value and no default; refused with not-declared (it is no item this plugin declared: another plugin's settings are not read) or ambiguous (two of its declarations have it); unavailable (the settings cannot answer now)",
       },
     },
-  },
+    example: '{"port": "settings", "method": "read", "input": {"name": "endpoint"}}',
+  } satisfies PortItem,
 })
