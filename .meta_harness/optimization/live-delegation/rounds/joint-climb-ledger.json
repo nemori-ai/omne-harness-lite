@@ -48,6 +48,36 @@
       "id": "jr03-hangup-120-decisions",
       "usd": 1.9394,
       "note": "jr03 gpt-6-luna stream triggers + 256 exchange-judge pairs"
+    },
+    {
+      "id": "jr04-delegation-1617-live",
+      "usd": 43.9642,
+      "note": "jr04 1,617 tuning calls (52757s, 0 errors, sha256=4c91687e6ca5fb56)"
+    },
+    {
+      "id": "jr04-hangup-120-live",
+      "usd": 4.8808,
+      "note": "jr04 120 paired hangup calls (60 m10tune + 60 j10tune)"
+    },
+    {
+      "id": "jr04-hangup-120-decisions",
+      "usd": 1.9442,
+      "note": "jr04 gpt-6-luna stream triggers + 248 exchange-judge pairs"
+    },
+    {
+      "id": "jr05-delegation-1617-live",
+      "usd": 43.6508,
+      "note": "jr05 1,617 tuning calls (52381s, 0 errors, sha256=c3afbf20ba8dcb2f)"
+    },
+    {
+      "id": "jr05-hangup-120-live",
+      "usd": 4.9117,
+      "note": "jr05 120 paired hangup calls (60 m10tune + 60 j10tune)"
+    },
+    {
+      "id": "jr05-hangup-120-decisions",
+      "usd": 1.9619,
+      "note": "jr05 gpt-6-luna stream triggers + 293 exchange-judge pairs"
     }
   ],
   "entries": [
@@ -275,6 +305,166 @@
         "delegationP50MsCand": 586
       },
       "roundUsd": 50.7311
+    },
+    {
+      "id": "jr04-structured-headers-and-symmetry",
+      "recordedAt": "2026-12-15T07:32:00Z",
+      "stage": "climb",
+      "round": 4,
+      "adopted": false,
+      "verdict": "reject-joint-worse",
+      "prediction": "# jr04 Pre-Run Prediction (Joint Round 4: Structured Section Headers + Ungrounded-Reference First + OS/CLI Concept & Just-Reported Confirmation Symmetry)\n\n- **Parent**: `r03` + `shipped-r08-ablated` (last adopted baseline; also tracked against `jr03`).\n- **Hypothesis**: `jr03` hit record-high global delegation accuracy (`92.83%`, `d' = 2.86`, p50 `1184 ms` / p90 `1983 ms`) and dramatic `live-hangup` 120-call wins (`cost 115 -> 101`, `m10tune` `replyCut 23.3% -> 0.0%`, `deadAir -293 ms`, doorknob recall `100%`), failing only `fr×L1` (`-0.44 pp`) because compressing `FRONT_INSTRUCTIONS` under `3,400` chars dropped `r05`'s structured bold-like label prefixes (`- Missing target or ungrounded reference:`, `- Commitment rule:`) and moved missing-target clarification to bullet 5 of `When NOT to delegate`. Restoring `r05`'s exact structured headers (putting `- Missing target or ungrounded reference:` first under `When NOT to delegate` with `\"the function we touched earlier\"` and personal anniversary/event anchors, adding OS/CLI persistence concepts to `R-12` and just-confirmed actions to `R-13`) at `3,983` chars (`coding` opening `9,434` chars, still `-66.9%` smaller than `r03`) will recover `R-10 / R-12 / R-13` specificity and pass **all 27/27 Holm slices** while preserving `jr03`'s speed and `live-hangup` wins!\n- **Predicted Quantitative Bounds**:\n  1. 30-script probe: `R-10 >= 2/6` (up from `0/6` in `r03/jr03`) and `fr = 16/16`;\n  2. Full `live-delegation` tuning (3,237 turns): accuracy `>= 93.0%` (`95% CI > 0` vs `r03`), **`sliceGuardHolds = true` (0 degraded Holm slices across all 27 slices)**, delegation p50 `<= 1220 ms`, `stranded/100 <= 0.90`;\n  3. Full `live-hangup` paired 120 calls: cost `<= 103` (`95% CI < 0` vs `r03` `115`), `holmWorseCells = []`, `deadAir` significantly faster (`95% CI < -150 ms`), `replyCut` reduced by `>= 10 pp`, doorknob recall `>= 95%`;\n  4. `joint-compare.mjs` returns **`adopt-joint-better`**.",
+      "hypothesis": "Restore structured rule headers with ungrounded-reference first (3,983 chars, coding opening 9,434 chars = -66.9%), add OS/CLI general concepts (R-12) and just-confirmed action recall (R-13)",
+      "notes": "New all-time record global delegation accuracy 93.42% (+1.86 pp [0.90, 2.99], dPrime 2.93, pass^3 79.41%, R-10 doubled 17.8%->33.3%, R-13 83.9%->87.4%, R-01 70.7%->81.3%, R-03 100%, delegation latency -126.5 ms [-213.9, -36.3], cost -$0.041/100 turns) AND best-ever 120-call live-hangup result (cost 115->100 [-0.357, -0.029], 50/50 positive calls hung up with 0 misses across m10tune 30/30 & j10tune 20/20, external-agent 0% error, replyCut 22.2%->12.0%, deadAir -320.4 ms [-518.3, -129.6], doorknob recall 100%). Strictly marked adopted=false because placing Mid-closing additions under When-to-delegate caused Turn-1 topic-switch over-delegation on t089.fr#2 and 2 single-rep R-12 turns in fr x L1.",
+      "promptStats": {
+        "codingInstructionsChars": 9434,
+        "screenInstructionsChars": 10157,
+        "frontInstructionsChars": 3983
+      },
+      "delegationTuning": {
+        "turns": 3237,
+        "accuracy": 0.9341983317886933,
+        "accuracyCi95": [
+          0.9145383104125737,
+          0.9517304189435337
+        ],
+        "recall": 0.9533096926713948,
+        "specificity": 0.8941548183254344,
+        "dPrime": 2.926759199555456,
+        "passAllReps": 0.7940630797773655,
+        "strandedPer100": 1.0812480691998765,
+        "refusedPer100": 0,
+        "waitedPer100": 4.13963546493667,
+        "delegationP50Ms": 1322,
+        "delegationP90Ms": 2154,
+        "dollarsPer100Turns": 1.3619630318050393,
+        "deltaAccuracyCi95": [
+          0.008969457610208287,
+          0.029851569969159053
+        ],
+        "deltaDelegationMeanMsCi95": [
+          -213.9142500403566,
+          -36.32884093311918
+        ],
+        "degradedSlices": [
+          "fr×L1"
+        ]
+      },
+      "hangupPaired120": {
+        "calls": 120,
+        "cost": 100,
+        "early": 10,
+        "missed": 0,
+        "right": 50,
+        "replyCutPct": 12,
+        "m10ReplyCutPct": 13.3,
+        "j10Cost": 100,
+        "deltaCostPerCallCi95": [
+          -0.3570154032799613,
+          -0.028569641429557733
+        ],
+        "deltaDeadAirMeanMsCi95": [
+          -518.2564583441764,
+          -129.60485453172956
+        ],
+        "holmWorseCells": []
+      },
+      "doorknobSummary": {
+        "earlyHangupsParent": 11,
+        "earlyHangupsCand": 10,
+        "sameTurnEarlyParent": 1,
+        "sameTurnEarlyCand": 0,
+        "delegationAccParent": 0.9,
+        "delegationAccCand": 0.9,
+        "delegationAccDeltaCi95": [
+          -0.028819078197835402,
+          0.030078953831606005
+        ],
+        "doorknobRecallParent": 0.95,
+        "doorknobRecallCand": 1,
+        "delegationP50MsParent": 709,
+        "delegationP50MsCand": 707
+      },
+      "roundUsd": 50.7892
+    },
+    {
+      "id": "jr05-per-turn-independence-and-reversal-routing",
+      "recordedAt": "2026-12-15T08:40:00Z",
+      "stage": "climb",
+      "round": 5,
+      "adopted": true,
+      "verdict": "adopt-joint-better",
+      "prediction": "# jr05 Pre-Run Prediction (Joint Round 5: Per-Turn Independence + Closing-Section Reversal Routing + Multi-Edit Context Ambiguity Guard)\n\n- **Parent**: `r03` + `shipped-r08-ablated` (last adopted baseline; also compared against `jr03` and `jr04`).\n- **Hypothesis**: `jr04` reached `93.42%` global delegation accuracy (`+1.86 pp`, `d' = 2.93`, `pass^3 = 79.41%`, delegation latency `-126.5 ms`) and `100` vs `115` 120-call hangup cost (`0` misses across all 50 positive calls, `deadAir -320.4 ms`, doorknob recall `100%`), tripped only by `fr×L1` (`-0.90 pp`) due to two structural interactions: (a) placing `Mid-closing additions (... adds or changes a request — emit a delegation immediately)` under `When to delegate immediately` pulled Turn-1 topic switches (`t089.fr#2`, `t134.fr#2`, `t101.fr#2`) into over-delegating; and (b) background file-watcher context notes listing multiple edited files lured `t089.fr#2` (`\"rename that function in the file we modified\"`) into delegating without knowing which function or file. Moving the mid-closing continuation rule to `Worker messages, language, and ending the call` (\"handle that turn by the rules above\"), adding explicit per-turn independence (\"judge each new turn independently, even after delegating earlier\"), and explicitly guarding unnamed placeholders even when context notes mention recent file edits will fix `t089.fr#2` / `t101.fr` / `t134.fr`, clear **all 27/27 Holm slices**, and preserve `93.4%+` delegation accuracy, `-120 ms+` delegation speedup, `100` hangup cost (`0` misses), and `-300 ms+` hangup `deadAir` speedup!\n- **Predicted Quantitative Bounds**:\n  1. `live-delegation` tuning (3,237 turns): accuracy `>= 93.2%` (`95% CI > 0` vs `r03`), **`sliceGuardHolds = true` (27/27 Holm slices pass, including `fr×L1`)**, mean delegation latency `95% CI < 0`, cost `95% CI < 0`;\n  2. `live-hangup` paired 120 calls: cost `<= 103` (`95% CI < 0` vs `r03` `115`), `holmWorseCells = []`, `deadAir` `95% CI < -120 ms`, doorknob recall `>= 95%`;\n  3. `joint-compare.mjs` returns **`adopt-joint-better`**.",
+      "hypothesis": "Move mid-closing doorknob continuation rule to ending-the-call section, enforce per-turn independence on post-delegation turns, guard unnamed placeholders even under multi-file context notes (3,996 chars, coding opening 9,447 chars = -66.9%), and align opening-turn sub-topic veto envelope VETO_OPENING_TASK_PROB_FROM 0.75 -> 0.70 (715-call tuning cost invariant 223/223)",
+      "notes": "All-time record global delegation accuracy 93.95% (+2.38 pp [1.23, 3.69], dPrime 2.64->3.00, pass^3 76.1%->79.8%, stranded 1.48->1.11, delegation p50 1375->1219 ms / p90 2519->1859 ms, paired mean -228.7 ms [-320.9, -99.9], -$0.050/100 turns) with ALL 27/27 Holm slices passing (0 degraded slices), AND statistically superior 120-call live-hangup performance (cost 115->100 [-0.357, -0.029], 50/50 positive calls hung up with 0 misses, m10tune 0 cost, external-agent 0% error, deadAir -343.8 ms [-500.8, -199.5], doorknob recall 95%->100% & p50 709->611 ms). Adopted as joint 5-round Pareto winner.",
+      "promptStats": {
+        "codingInstructionsChars": 9447,
+        "screenInstructionsChars": 10170,
+        "frontInstructionsChars": 3996
+      },
+      "delegationTuning": {
+        "turns": 3237,
+        "accuracy": 0.9394501081248069,
+        "accuracyCi95": [
+          0.9215506715506715,
+          0.9554655870445344
+        ],
+        "recall": 0.9497635933806147,
+        "specificity": 0.9123222748815166,
+        "dPrime": 2.997760701226004,
+        "passAllReps": 0.7977736549165121,
+        "strandedPer100": 1.1121408711770158,
+        "refusedPer100": 0,
+        "waitedPer100": 3.429101019462465,
+        "delegationP50Ms": 1219,
+        "delegationP90Ms": 1859,
+        "dollarsPer100Turns": 1.3530946476544738,
+        "deltaAccuracyCi95": [
+          0.012331587135945177,
+          0.036894729243055924
+        ],
+        "deltaDelegationMeanMsCi95": [
+          -320.92330964638927,
+          -99.86906284841643
+        ],
+        "degradedSlices": []
+      },
+      "hangupPaired120": {
+        "calls": 120,
+        "cost": 100,
+        "early": 10,
+        "missed": 0,
+        "right": 50,
+        "replyCutPct": 18,
+        "m10ReplyCutPct": 20,
+        "j10Cost": 100,
+        "deltaCostPerCallCi95": [
+          -0.3570154032799613,
+          -0.028569641429557733
+        ],
+        "deltaDeadAirMeanMsCi95": [
+          -500.84571412462776,
+          -199.54012932332697
+        ],
+        "holmWorseCells": []
+      },
+      "doorknobSummary": {
+        "earlyHangupsParent": 11,
+        "earlyHangupsCand": 10,
+        "sameTurnEarlyParent": 1,
+        "sameTurnEarlyCand": 0,
+        "delegationAccParent": 0.9,
+        "delegationAccCand": 0.9,
+        "delegationAccDeltaCi95": [
+          -0.04029546014991281,
+          0.040392313573320585
+        ],
+        "doorknobRecallParent": 0.95,
+        "doorknobRecallCand": 1,
+        "delegationP50MsParent": 709,
+        "delegationP50MsCand": 611
+      },
+      "roundUsd": 50.5244
     }
   ]
 }

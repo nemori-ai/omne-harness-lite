@@ -203,11 +203,14 @@ describe('a call on the release tree, through the official loop live (C206)', ()
           session: { instructions: string; input: unknown }
         }
         expect(start.type).toEqual('session.start')
-        expect(
-          start.session.instructions.startsWith(
-            `${textOf(system?.content)}\n\nBackend worker tools bound on this session:\n`,
-          ),
-        ).toBe(true)
+        expect(start.session.instructions.startsWith('# Role and goal\n')).toBe(true)
+        expect(start.session.instructions).toContain('# Instructions and trust\n')
+        expect(start.session.instructions).toContain('# Safety and workspace boundary\n')
+        expect(start.session.instructions).not.toContain('# Working method\n')
+        expect(start.session.instructions).not.toContain('# Tools\n')
+        expect(start.session.instructions).toContain(
+          '\n\nBackend worker tools bound on this session:\n',
+        )
         expect(start.session.instructions).toContain('- Files (')
         expect(start.session.instructions).toContain('- Shell (')
         expect(start.session.instructions.endsWith(`\n\n${FRONT}`)).toBe(true)
@@ -240,6 +243,8 @@ describe('a call on the release tree, through the official loop live (C206)', ()
           () => chat.backBodies.length,
           n => n >= 1,
         )
+        const backSystem = chat.backBodies[0]?.messages.find(message => message.role === 'system')
+        expect(textOf(backSystem?.content)).toEqual(textOf(system?.content))
         const forked = chat.backBodies[0]!.messages.filter(message => message.role === 'user')
         expect(forked.map(message => textOf(message.content)).slice(0, 1)).toEqual([
           'Plan a trip to Bergen',
