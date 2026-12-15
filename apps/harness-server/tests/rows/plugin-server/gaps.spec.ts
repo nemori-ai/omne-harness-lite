@@ -1,7 +1,7 @@
 // @module-tag slow
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CATALOG, list, type Contract, type Registry } from '@omne-harness/dynamis'
+import { CATALOG, deployment, list, type Contract, type Registry } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { expect, it } from 'vitest'
 import { onReleaseTree, toolCallsByRequest } from '../../support/release-tree.ts'
@@ -24,7 +24,7 @@ export function lacksOf(contract: Contract): readonly string[] {
 }
 
 function itemsOf(registry: Registry, point: string): readonly { key: string; item: unknown }[] {
-  const listing = list(registry, point, null, { kind: 'deployment' })
+  const listing = list(registry, point, null, deployment)
   return listing.kind === 'read'
     ? listing.items.map(({ entry }) => ({ key: entry.key, item: entry.item }))
     : []

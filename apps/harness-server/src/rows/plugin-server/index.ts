@@ -16,6 +16,7 @@ import {
 import {
   GUEST_FORMS_POINT,
   PORTS_POINT,
+  createFailureBook,
   createServerSide,
   createStrikes,
   guestFormsContract,
@@ -41,6 +42,7 @@ import {
   wantedOf,
   type Absent,
   type Member,
+  type PointRules,
   type PortFactory,
   type Outcome,
   type Wanted,
@@ -179,7 +181,9 @@ export function serverPointOf(
   const declared = registry === undefined ? undefined : standingOf(registry, name, scope)
   if (declared?.kind !== 'declared') return undefined
   const category = ctx.get(assetCategoriesKey)?.view.atPoint(name, tenant)
-  if (category === undefined) return { kind: 'point', rules: declared.contract }
+  // Dynamis holds the declared shape as opaque data; whoever judges a member reads it as a shape.
+  if (category === undefined)
+    return { kind: 'point', rules: declared.contract as unknown as PointRules }
   const made = 'creation' in category ? category.creation : 'none'
   const why = noMemberOf(category.category, made)
   const named = category.category
@@ -316,6 +320,7 @@ export const pluginServerRow = defineRow({
     const units = guestUnits(guests, config.guestCallMs, (tenant, wanted, kind) =>
       strikes.settled(tenant, wanted.name, wanted.version, kind),
     )
+    const failures = createFailureBook()
     const unload = async (tenant: string, wanted: Wanted): Promise<void> => {
       strikes.clear(tenant, wanted.name, wanted.version)
       await units.unload(tenant, wanted)
@@ -352,6 +357,7 @@ export const pluginServerRow = defineRow({
         },
         lockedBy: (point, key, id) =>
           lockedBy(registryOf(ctx), point, key, id, scopeOfLayer('tenant', tenant)),
+        told: failure => failures.told(tenant, wanted.name, failure),
       })(wanted)
       if (outcome.kind !== 'installed') {
         await unload(tenant, wanted)
@@ -381,9 +387,14 @@ export const pluginServerRow = defineRow({
         const plugin = pluginOfFiber(fiber)
         return plugin === undefined ? undefined : membersOf.get(`${tenant}\n${plugin}`)
       },
+      (tenant, name) => failures.of(tenant, name),
     )
     const converge = (tenant: string, plugins: readonly HeldPlugin[]): void => {
       refs.set(tenant, new Map(plugins.map(each => [`${each.name}\n${each.version}`, each.held])))
+      failures.keep(
+        tenant,
+        plugins.map(each => each.name),
+      )
       side.converge(tenant, wantedOf(plugins, 'server'))
     }
     const following = followTenants({

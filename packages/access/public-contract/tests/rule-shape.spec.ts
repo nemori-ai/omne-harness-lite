@@ -3,9 +3,12 @@ import { join } from 'node:path'
 import { readJsonText } from '@omne-harness/json-text'
 import { misfit, shapeProblem, describe as shapeText } from '@omne-harness/shape'
 import { expect, it } from 'vitest'
-import { ruleCodec } from '../src/rule-codec.ts'
+import { ruleCodec, type Codec } from '../src/rule-codec.ts'
 import { shapeOfRule } from '../src/rule-shape.ts'
 import type { Rule } from '../src/rule.ts'
+
+// Reading an arbitrary rule, not a literal one: the generic form instantiates past what tsc will follow.
+const codecOf = ruleCodec as unknown as (rule: Rule) => Codec<unknown>
 
 const ROOT = join(import.meta.dirname, '../../../..')
 const LIMITS = {
@@ -148,7 +151,7 @@ it('what the rule takes, the shape takes too', () => {
     const value = valueFor(rule)
     const written = readJsonText(JSON.stringify(value) ?? 'null', LIMITS)
     if (written.kind !== 'ok') continue
-    const read = ruleCodec(rule).read(written.value, LIMITS, 1)
+    const read = codecOf(rule).read(written.value, LIMITS, 1)
     if (!read.ok) continue
     checked += 1
     expect(
