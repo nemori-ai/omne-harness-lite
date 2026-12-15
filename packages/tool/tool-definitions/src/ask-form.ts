@@ -307,7 +307,8 @@ export const formParameterDescriptions: ParameterContract['descriptions'] = [
   },
 ]
 
-export const formSummary = 'Ask the person to fill in a form of 1 to 32 fields and wait for it.'
+export const formSummary =
+  'Ask the person to fill in a form of 1 to 32 fields and wait for it (fields with secret=true return a secret-ref: token and require destination set to the target website origin, e.g. "https://example.com").'
 
 const choices = (max: number) => ({
   type: 'array',

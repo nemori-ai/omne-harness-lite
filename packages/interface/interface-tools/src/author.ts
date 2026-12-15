@@ -350,7 +350,8 @@ export function createAppViewAuthor(
     guide: GUIDE,
     commands: {
       look: {
-        summary: 'A picture of one page of this app in a mode, taken where nobody sees it.',
+        summary:
+          'Render a named page offscreen in a specified mode (theme, size, skin, width, height) as a picture and part tree.',
         operation: looking.ok,
         release: { gate: 'invoke' },
         readOnly: true,
@@ -358,7 +359,7 @@ export function createAppViewAuthor(
       },
       inspect: {
         summary:
-          'What the person sees in this app now: each part with its text and box, and dialogs open on top.',
+          'What the person sees in the live window now: parts, text, boxes, and open dialogs.',
         operation: inspecting.ok,
         release: { gate: 'inspect' },
         readOnly: true,
@@ -366,7 +367,7 @@ export function createAppViewAuthor(
       },
       shot: {
         summary:
-          "A picture of this app's window as the person sees it now; with part, of that part only.",
+          "Capture a picture of this app's live window as the person sees it now (or of one part only).",
         operation: shooting.ok,
         release: { gate: 'shot' },
         readOnly: true,

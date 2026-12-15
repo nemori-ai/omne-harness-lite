@@ -272,7 +272,7 @@ export function createSchedulesAuthor(
     gates: SCHEDULES_GATES,
     implementation: {
       description:
-        'Create, change and read the owner schedules, and preview their next times with the calendar each one used.',
+        'Create, change, preview, and read owner schedules that fire at future times or on a recurrence rule under the owner timezone and calendar.',
       backgroundAllowed: false,
       declarations: {
         adoption: schedulesAdoption,

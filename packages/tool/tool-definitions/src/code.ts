@@ -54,13 +54,12 @@ Not available
 - A failed program is never rerun. Calls that completed before the failure keep their effects, so check before you repeat them.
 - Let the program count, sort and compute. Do not do that by reading.`
 
-const PURPOSE = `Run a TypeScript program that calls tools as functions. Results of the calls stay in the program; only what it returns enters the conversation.
-Use it when the work is many calls whose intermediate results you do not need to read: the same step on many items (files, pages), calls that feed each other, a large result you need a small part of (a web page), or branches and retries. Save a program you will run again to a file and run it by path with input.
-Call tools directly when one or two small calls answer, when you must read a result to decide the next step, or when you need the full text in the conversation.
-- code is the body of an async function. Each tool it names is a global: const page = await Web.fetch({ url }). A call takes one object and resolves to a value, not to text.
-- A tool's functions and result fields are told only by Tools. Read them first: Tools {"command":"inspect","params":{"name":"Web","command":null}}. Tools search with programmable set to true lists the callable tools.
-- Await every call; run independent calls with Promise.all.
-- No file system, network, timer or import: use the tools. Nothing is kept between programs.`
+const PURPOSE = `Run a TypeScript program that calls tools as functions. Only what it returns enters the conversation.
+Use it for exact computation or for many calls whose intermediate results you need not read: the same step on many items or pages, calls that feed each other, a large result you need a small part of, or branches and retries. Save a program you will run again to a file and run it by path.
+Call tools directly (or via Tools execute) when one or two small calls answer or a single batch action suffices, when you must read a result to decide the next step, or when you need the full text in the conversation.
+- Flat call (no params wrapper): {"command":"execute","code":"..."}. Each programmable tool is a global called by its exact name, e.g. await Web.fetch({ url }). Tools is not callable in Code.
+- Functions and result fields are told only by Tools. Read them first: Tools {"command":"inspect","params":{"name":"Web"}} (unless already known or given). Tools search with programmable set to true lists the callable tools.
+- Await every call; use Promise.all for independent calls. No fs, network, timer or import; nothing persists.`
 
 const FINDING = `Finding functions
 - Tools tells which tools a program can call and how. Tools search with programmable set to true lists them with their functions, the tools in your list too. Tools inspect with a tool name shows the functions of that tool.
@@ -112,8 +111,14 @@ function answerOf(entry: string, answer: ProgramCallAnswer): ProgramAnswer {
 
 const NOTE = 'Calls that completed keep their effects. The program is not rerun.'
 
+const NOT_IN_PROGRAMS =
+  'Tools is not open to programs. Call the programmable target directly as a global by its exact tool name (<Tool>.<command>(arguments) or <FunctionTool>(arguments)), as Tools search with programmable set to true lists it.'
+
 function unnamed(outcome: Extract<ProgramOutcome, { kind: 'threw' }>, code: string): string {
-  if (outcome.name === 'ReferenceError') return `\nIf that is a tool: ${FIND}`
+  if (outcome.name === 'ReferenceError')
+    return outcome.message.startsWith('Tools is not defined')
+      ? `\n${NOT_IN_PROGRAMS}`
+      : `\nIf that is a tool: ${FIND}`
   if (outcome.name !== 'TypeError') return ''
   return /\btools\s*\[/u.test(code)
     ? '\nWrite the name of each tool you call in the program: tools[name] with a computed name finds only the tools the text names.'
@@ -185,7 +190,7 @@ async function closed(tools: ProgramTools, seen: Answered, ending: Ending = 'ret
     ending === 'returned'
       ? await tools.settle()
       : await (ending === 'stopped' ? tools.table() : tools.abandon())
-  return 'failure' in table ? table : { ok: callsSummary(table.ok, seen.failures) }
+  return 'failure' in table ? table : { ok: callsSummary(table.ok, seen.failures, ending) }
 }
 
 /** The output of the program as the model reads it; marked whole when any call gave outside data. */

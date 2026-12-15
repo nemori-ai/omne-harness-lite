@@ -46,7 +46,7 @@ it('publishes declared commands and the same complete help table', async () => {
   expect(menu.startsWith('done Files help\nCall with ')).toBe(true)
   for (const command of commands) expect(menu).toContain(`\n${command} {`)
   expect(menu).toContain(
-    '\nopen {path?, ref?, start_seconds?, end_seconds?, modalities?, frames?} - Open a picture, a recording or a video by path or content reference for the model to perceive; with an interval, read part of a video. Returns ToolResult',
+    '\nopen {path?, ref?, start_seconds?, end_seconds?, modalities?, frames?} - Open an image or audio to perceive, or a video (omit start_seconds/end_seconds for duration, size and audio; pass both to perceive that interval).',
   )
   expect(author.facts.implements.commands.find(item => item.name === 'open')?.modalities).toEqual([
     'image',
@@ -59,7 +59,7 @@ it('publishes declared commands and the same complete help table', async () => {
   expect(author.facts.declarations.outputModalities).toEqual(['text'])
   const write = await run(author, 'help', { name: 'write' }, filesFixture().environment)
   expect(write).toContain(
-    'Usage: Files {"command": "write", "params": {path, text, mode=create|replace, parents?, expected_version?}}',
+    'Usage: Files {"command": "write", "params": {path, text, mode?=create|replace, parents?, expected_version?}}',
   )
   expect(write.startsWith('done Files help write\nUsage: ')).toBe(true)
   expect(write).toContain('\nparents: Create missing parent directories first. Omit for false.\n')

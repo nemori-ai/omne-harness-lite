@@ -423,7 +423,10 @@ describe('Web author: what a program is given', () => {
       access({ ok: hits }, { failure: { kind: 'timeout' } }),
       true,
     )
-    expect(failed.value).toEqual({ text: expect.stringContaining('timeout reason=') })
+    expect(failed.value).toMatchObject({
+      text: expect.stringContaining('timeout reason='),
+      failure: { kind: 'failed', effect: 'none' },
+    })
     const detached = await test.raw('search', { query: 'q' }, undefined, true)
     expect(detached.value).toMatchObject({
       text: expect.stringContaining('unavailable'),

@@ -41,7 +41,7 @@ export const askGuide = [
 ].join('\n\n')
 
 export const askDescription =
-  'Ask the person questions with options they can pick, or ask them to fill in a form, and wait for the answers. Not for asking permission: the system asks the person itself when an action needs approval.'
+  'Ask an attending person multiple-choice questions (ask) or ask them to fill in a form (form), pausing this run until they answer (a plain-text question in your reply ends the run instead). Use ask when discrete options make answering faster and your next step (especially an action with irreversible or materially different outcomes) depends on a human choice that cannot be resolved from the request, available context, or a safe default. Use form when you need several structured fields or a secret value. Not for asking permission: the system asks the person itself when an action needs approval. Do not use Ask for facts you can look up or in unattended runs.'
 
 export const askCommands: readonly AskCommandEntry[] = askCommandNames.map(askCommand)
 

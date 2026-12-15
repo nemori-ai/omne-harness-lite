@@ -63,23 +63,22 @@ export const toolsCommands = [
   {
     name: 'inspect',
     summary:
-      'Inspect a tool overview (command=null) or one command with its parameters and return schemas. The overview shows the functions a program can call.',
-    schema: object({ name: string, command: nullableString }, ['name', 'command']),
+      'Inspect a tool overview (omit command) or one command with its parameter and return schemas. The overview lists functions a program can call.',
+    schema: object({ name: string, command: nullableString }, ['name']),
   },
   {
     name: 'execute',
     summary:
-      'Invoke one current lawful nonresident target through the Tool runtime. Resident tools require direct calls. A pending response is not completion.',
-    schema: object({ name: string, command: nullableString, arguments: {} }, [
-      'name',
-      'command',
-      'arguments',
-    ]),
+      'Invoke one current lawful nonresident target by name, command, and arguments object (pass secret-ref: tokens verbatim as strings; secret-ref: tokens are valid during the current turn only). Resident tools require direct calls. A pending response is not completion.',
+    schema: object(
+      { name: string, command: nullableString, arguments: { type: 'object', default: {} } },
+      ['name'],
+    ),
   },
   {
     name: 'read_result',
     summary:
-      'Read a fixed result, offloaded text body, or attachment; query an invocation or recover an existing forwarding slot.',
+      'Read a stored result, offloaded text body, or attachment by its kind and reference (pass after to continue paging), or query an invocation or forwarding slot.',
     schema: {
       oneOf: ['result', 'body', 'attachment', 'invocation', 'forwarding'].map(kind =>
         object(
@@ -91,7 +90,7 @@ export const toolsCommands = [
                 ? nullableString
                 : { type: 'null' },
           },
-          ['kind', 'reference', 'after'],
+          ['kind', 'reference'],
         ),
       ),
     },
@@ -124,23 +123,37 @@ function fields(value: JsonValue, required: readonly string[], optional: readonl
     : map
 }
 
-function parseRead(
-  value: JsonValue,
+function isFixedReadKind(kind: string | undefined): kind is 'result' | 'body' | 'attachment' {
+  return kind === 'result' || kind === 'body' || kind === 'attachment'
+}
+
+function parseSlotRead(
+  kind: string | undefined,
+  reference: string,
+  after: string | null,
 ): Outcome<ParsedToolsCommand, { kind: 'invalid'; reason: string }> {
-  const map = fields(value, ['kind', 'reference', 'after'])
-  if (map === null) return invalid()
-  const kind = text(map.get('kind')),
-    reference = text(map.get('reference')),
-    after = nullableText(map.get('after'))
-  if (reference === undefined || after === undefined) return invalid()
-  if (kind === 'result' || kind === 'body' || kind === 'attachment')
-    return succeed({ kind: 'read_result', arguments: { kind, reference, after } })
   if ((kind !== 'invocation' && kind !== 'forwarding') || after !== null) return invalid()
   const decoded = decodeToolInvocationRef(reference)
   return 'failure' in decoded
     ? invalid()
     : succeed({ kind: 'read_result', arguments: { kind, reference: decoded.ok, after: null } })
 }
+
+function parseRead(
+  value: JsonValue,
+): Outcome<ParsedToolsCommand, { kind: 'invalid'; reason: string }> {
+  const map = fields(value, ['kind', 'reference'], ['after'])
+  if (map === null) return invalid()
+  const kind = text(map.get('kind')),
+    reference = text(map.get('reference')),
+    after = map.has('after') ? nullableText(map.get('after')) : null
+  if (reference === undefined || after === undefined) return invalid()
+  if (isFixedReadKind(kind))
+    return succeed({ kind: 'read_result', arguments: { kind, reference, after } })
+  return parseSlotRead(kind, reference, after)
+}
+
+const NO_ARGUMENTS: JsonValue = Object.freeze({ kind: 'object', entries: Object.freeze([]) })
 
 /** How many tools a search reads when it gives no limit. */
 const SEARCH_PAGE = 10
@@ -170,31 +183,37 @@ function parseSearch(
     : succeed({ kind: 'search', arguments: { query, after, limit, ...only } })
 }
 
+function parseHelp(
+  value: JsonValue,
+): Outcome<ParsedToolsCommand, { kind: 'invalid'; reason: string }> {
+  const map = fields(value, [], ['command'])
+  if (map === null || (map.has('command') && text(map.get('command')) === undefined))
+    return invalid()
+  return succeed({ kind: 'help', command: text(map.get('command')) ?? null })
+}
+
+function parseTargetCommand(
+  name: 'inspect' | 'execute',
+  value: JsonValue,
+): Outcome<ParsedToolsCommand, { kind: 'invalid'; reason: string }> {
+  const map = fields(value, ['name'], name === 'inspect' ? ['command'] : ['command', 'arguments'])
+  if (map === null) return invalid()
+  const target = text(map.get('name')),
+    command = map.has('command') ? nullableText(map.get('command')) : null
+  if (target === undefined || command === undefined) return invalid()
+  if (name === 'inspect') return succeed({ kind: 'inspect', arguments: { name: target, command } })
+  const args = map.get('arguments') ?? NO_ARGUMENTS
+  return succeed({ kind: 'execute', arguments: { name: target, command, arguments: args } })
+}
+
 function parseCommand(
   name: ToolsCommandName,
   value: JsonValue,
 ): Outcome<ParsedToolsCommand, { kind: 'invalid'; reason: string }> {
   if (name === 'read_result') return parseRead(value)
-  if (name === 'help') {
-    const map = fields(value, [], ['command'])
-    if (map === null || (map.has('command') && text(map.get('command')) === undefined))
-      return invalid()
-    return succeed({ kind: 'help', command: text(map.get('command')) ?? null })
-  }
+  if (name === 'help') return parseHelp(value)
   if (name === 'search') return parseSearch(value)
-  const map = fields(
-    value,
-    name === 'inspect' ? ['name', 'command'] : ['name', 'command', 'arguments'],
-  )
-  if (map === null) return invalid()
-  const target = text(map.get('name')),
-    command = nullableText(map.get('command'))
-  if (target === undefined || command === undefined) return invalid()
-  if (name === 'inspect') return succeed({ kind: 'inspect', arguments: { name: target, command } })
-  const args = map.get('arguments')
-  return args === undefined
-    ? invalid()
-    : succeed({ kind: 'execute', arguments: { name: target, command, arguments: args } })
+  return parseTargetCommand(name, value)
 }
 
 export function toolsParameterCodec(name: ToolsCommandName): ParameterCodec<ParsedToolsCommand> {

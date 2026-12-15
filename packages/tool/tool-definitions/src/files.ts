@@ -9,7 +9,7 @@ import {
 import { createAuthor, type CommandGates } from './author.ts'
 import { filesCommands } from './commands.ts'
 import type { FilesAuthorEnvironment } from './environment.ts'
-import { editFiles } from './files-edits.ts'
+import { editFiles, facilityFailure } from './files-edits.ts'
 import {
   openedResult,
   openLimitFields,
@@ -53,7 +53,7 @@ export function createFilesAuthor(
   return succeed(
     createAuthor<FilesAuthorEnvironment>(
       'Files',
-      'Read, search, and modify files in the authorized execution environment. Relative paths, including ".", resolve against the working directory of the session.',
+      'Read, search, modify, and publish files in the authorized file scope (relative paths like "." resolve against the session working directory). Delivering a file to the user requires publish or preview (a plain path in prose does not deliver it) and returning the #omne-file/... link.',
       filesCommands,
       ['files'],
       maximum,
@@ -228,27 +228,38 @@ function answered<T>(
   result: FacilityResult<T>,
   render: (value: T) => string,
   data: (value: T) => unknown,
+  readOnly = false,
 ): Answer {
   const text = confirmation(result, render)
-  return result.kind === 'done' ? { text, data: data(result.value) } : { text }
+  return result.kind === 'done'
+    ? { text, data: data(result.value) }
+    : { text, failure: facilityFailure(result, text, readOnly) }
 }
 type Files = FilesAuthorEnvironment['files']
 const writeModeOf = (args: Arguments) => (args.text('mode') === 'create' ? 'create' : 'replace')
-async function readPage(files: Files, args: Arguments, header: string, maximum: number) {
+async function readPage(
+  files: Files,
+  args: Arguments,
+  header: string,
+  maximum: number,
+): Promise<Answer> {
   const offset = args.number('offset_bytes', 0)
   const result = await files.read({
     path: args.text('path'),
     offsetBytes: offset,
     limitBytes: Math.min(args.number('limit_bytes', maximum), READ_PAGE_MAX_BYTES),
   })
-  if (result.kind !== 'done') return { text: confirmation(result, () => '') }
+  if (result.kind !== 'done') {
+    const text = confirmation(result, () => '')
+    return { text, failure: facilityFailure(result, text, true) }
+  }
   const page = result.value
   try {
     const content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(page.bytes)
     return answered(
       result,
       value =>
-        `${header} ${identityText(value)}\noffset_bytes=${offset} next_offset_bytes=${value.nextOffsetBytes} eof=${value.eof}\n${content}`,
+        `${header} ${identityText(value)}\noffset_bytes=${offset} next_offset_bytes=${value.nextOffsetBytes} eof=${value.eof}\n${content}${value.eof ? '' : `\n[incomplete: eof=false; pass offset_bytes=${value.nextOffsetBytes} to continue]`}`,
       value => ({
         text: content,
         offset_bytes: offset,
@@ -256,24 +267,29 @@ async function readPage(files: Files, args: Arguments, header: string, maximum: 
         eof: value.eof,
         version: value.version,
       }),
+      true,
     )
   } catch {
-    return {
-      text: `rejected reason=unsupported ${header} invalid UTF-8 page; use UTF-8 byte boundaries`,
-    }
+    const text = `rejected reason=unsupported ${header} invalid UTF-8 page; use UTF-8 byte boundaries`
+    return { text, failure: { kind: 'failed', effect: 'none', message: text } }
   }
 }
 const isEntryName = (name: unknown): name is string =>
   typeof name === 'string' && name !== '' && name !== '.' && name !== '..' && !/[/\\]/u.test(name)
 async function listEntries(files: Files, args: Arguments, header: string): Promise<Answer> {
   const listed = await files.list({ path: args.text('path'), ...page(args) })
-  if (listed.kind !== 'done') return { text: confirmation(listed, () => '') }
+  if (listed.kind !== 'done') {
+    const text = confirmation(listed, () => '')
+    return { text, failure: facilityFailure(listed, text, true) }
+  }
   const lines: string[] = []
   const entries: unknown[] = []
   for (const entry of listed.value.entries) {
     const name = 'name' in entry ? entry.name : undefined
-    if (!isEntryName(name))
-      return { text: 'unavailable reason=entry-name-unavailable no entries returned' }
+    if (!isEntryName(name)) {
+      const text = 'unavailable reason=entry-name-unavailable no entries returned'
+      return { text, failure: { kind: 'unavailable', effect: 'none', message: text } }
+    }
     lines.push(`${JSON.stringify(name)}\t${entry.type}\t${entry.sizeBytes}\t${identityText(entry)}`)
     entries.push({ name, type: entry.type, size_bytes: entry.sizeBytes })
   }
@@ -282,6 +298,7 @@ async function listEntries(files: Files, args: Arguments, header: string): Promi
     value =>
       `${header} ${identityText(value.directory)}\nnext_offset=${value.nextOffset ?? 'end'}\n${lines.join('\n')}`,
     value => ({ entries, next_offset: value.nextOffset ?? null }),
+    true,
   )
 }
 async function executeCommand(
@@ -299,16 +316,19 @@ async function executeCommand(
     const parent = args.flag('parents') ? parentOf(path) : undefined
     if (parent === undefined) return undefined
     const made = await files.mkdir({ path: parent, parents: true })
-    return made.kind === 'done' || (made.kind === 'rejected' && made.reason === 'conflict')
-      ? undefined
-      : { text: confirmation(made, () => '') }
+    if (made.kind === 'done' || (made.kind === 'rejected' && made.reason === 'conflict'))
+      return undefined
+    const text = confirmation(made, () => '')
+    return { text, failure: facilityFailure(made, text) }
   }
   const operations: Record<string, () => Promise<Answer>> = {
     read: async () => readPage(files, args, header, maximum),
     save: async () => {
       const original = await media.read({ ref: args.reference('ref') })
-      if ('failure' in original)
-        return { text: `rejected ${header} reason=${original.failure.reason}` }
+      if ('failure' in original) {
+        const text = `rejected ${header} reason=${original.failure.reason}`
+        return { text, failure: { kind: 'failed', effect: 'none', message: text } }
+      }
       const { mediaType, bytes } = original.ok
       const unmade = await parents()
       if (unmade !== undefined) return unmade
@@ -351,23 +371,7 @@ async function executeCommand(
         true,
       ),
     list: () => listEntries(files, args, header),
-    find: async () =>
-      answered(
-        await files.search({
-          path,
-          pattern: new TextEncoder().encode(args.text('pattern')),
-          match: args.text('match') === 'name' ? 'name' : 'content',
-          recursive: args.flag('recursive'),
-          ...page(args),
-        }),
-        value =>
-          `${header} match=${args.text('match')} ${identityText(value.root)}\nnext_offset=${value.nextOffset ?? 'end'} facility_truncated=${value.truncated}\n${value.hits.map(hit => `${JSON.stringify(hit.path)} offset_bytes=${hit.offsetBytes ?? 'none'} object=${JSON.stringify(hit.object)}`).join('\n')}`,
-        value => ({
-          hits: value.hits.map(hit => ({ path: hit.path, offset_bytes: hit.offsetBytes ?? null })),
-          next_offset: value.nextOffset ?? null,
-          truncated: value.truncated,
-        }),
-      ),
+    find: () => findEntries(files, path, args, header),
     info: () => fileInfo(files, path, header, maximum),
     mkdir: async () =>
       answered(
@@ -401,6 +405,46 @@ async function executeCommand(
   if (operation === undefined) throw new Error(`Files has no operation for command ${command}`)
   return operation()
 }
+type SearchResult = Extract<Awaited<ReturnType<Files['search']>>, { kind: 'done' }>['value']
+
+function formatFindResult(header: string, match: string, value: SearchResult): string {
+  const rows = value.hits
+    .map(
+      hit =>
+        `${JSON.stringify(hit.path)} offset_bytes=${hit.offsetBytes ?? 'none'} object=${JSON.stringify(hit.object)}`,
+    )
+    .join('\n')
+  const tail = value.truncated
+    ? '\n[incomplete scan: facility_truncated=true; narrow path or pattern]'
+    : ''
+  return `${header} match=${match} ${identityText(value.root)}\nnext_offset=${value.nextOffset ?? 'end'} facility_truncated=${value.truncated}\n${rows}${tail}`
+}
+
+async function findEntries(
+  files: Files,
+  path: string,
+  args: Arguments,
+  header: string,
+): Promise<Answer> {
+  const match = args.text('match') === 'name' ? 'name' : 'content'
+  return answered(
+    await files.search({
+      path,
+      pattern: new TextEncoder().encode(args.text('pattern')),
+      match,
+      recursive: args.flag('recursive'),
+      ...page(args),
+    }),
+    value => formatFindResult(header, args.text('match'), value),
+    value => ({
+      hits: value.hits.map(hit => ({ path: hit.path, offset_bytes: hit.offsetBytes ?? null })),
+      next_offset: value.nextOffset ?? null,
+      truncated: value.truncated,
+    }),
+    true,
+  )
+}
+
 function parentOf(path: string): string | undefined {
   const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   const parent = path.slice(0, cut)
@@ -413,7 +457,10 @@ async function fileInfo(
   maximum: number,
 ): Promise<Answer> {
   const result = await files.stat({ path })
-  if (result.kind !== 'done') return { text: confirmation(result, () => '') }
+  if (result.kind !== 'done') {
+    const text = confirmation(result, () => '')
+    return { text, failure: facilityFailure(result, text, true) }
+  }
   const value = result.value
   const data = {
     type: value.type,

@@ -215,8 +215,9 @@ async function send<P>(
     return answered({ ...deps, asking }, call, kept, result)
   }
   const { program } = declared.returns
-  const given = call.program && program.kind === 'json' ? program : undefined
-  const came = settle(call.name, declared.name, result, deps.resultMaxBytes, given)
+  const programmable = program.kind === 'json'
+  const given = call.program && programmable ? program : undefined
+  const came = settle(call.name, declared.name, result, deps.resultMaxBytes, given, programmable)
   if (came.effect === 'unknown' && came.cancelTask !== undefined)
     await deps.invoker.cancelTask(access, { ref, ...came.cancelTask })
   return came

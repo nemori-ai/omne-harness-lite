@@ -3,10 +3,28 @@ import type {
   FileIdentity,
   FacilityResult,
 } from '@omne-harness/execution-environment-contract'
+import type { ProgramCallFailure } from '@omne-harness/tool-contract'
 import type { FilesAuthorEnvironment } from './environment.ts'
 import type { Answer } from './program-side.ts'
 import type { ExactEdit } from './protocol.ts'
 import { confirmation, diff, identityText, writeEffectOf } from './text.ts'
+
+const REJECTED_KIND: Readonly<Record<string, ProgramCallFailure['kind']>> = {
+  unavailable: 'unavailable',
+  notAuthorized: 'denied',
+  invalidInput: 'invalid',
+  effectUnknown: 'unknown',
+}
+
+export function facilityFailure(
+  result: Exclude<FacilityResult<unknown>, { kind: 'done' }>,
+  message: string,
+  readOnly = false,
+): ProgramCallFailure {
+  const kind = result.kind === 'rejected' ? (REJECTED_KIND[result.reason] ?? 'failed') : 'unknown'
+  const effect = kind === 'unknown' && !readOnly ? 'unknown' : 'none'
+  return { kind, effect, message }
+}
 
 type Files = FilesAuthorEnvironment['files']
 type Read = FileIdentity & { readonly text: string }
@@ -39,16 +57,29 @@ export async function readComplete(files: Files, path: string): Promise<Facility
   }
 }
 
+function findEditRange(
+  original: string,
+  edit: ExactEdit,
+): { start: number; end: number; replacement: string } | { reason: string } {
+  const start = original.indexOf(edit.old_text)
+  if (start < 0)
+    return { reason: `exact-match-required (not-found) old_text=${JSON.stringify(edit.old_text)}` }
+  if (original.indexOf(edit.old_text, start + 1) >= 0)
+    return {
+      reason: `exact-match-required (multiple-matches) old_text=${JSON.stringify(edit.old_text)}`,
+    }
+  return { start, end: start + edit.old_text.length, replacement: edit.new_text }
+}
+
 function applyEdits(
   original: string,
   edits: readonly ExactEdit[],
 ): { text: string } | { reason: string } {
   const ranges: { start: number; end: number; replacement: string }[] = []
   for (const edit of edits) {
-    const start = original.indexOf(edit.old_text)
-    if (start < 0 || original.indexOf(edit.old_text, start + 1) >= 0)
-      return { reason: `exact-match-required old_text=${JSON.stringify(edit.old_text)}` }
-    ranges.push({ start, end: start + edit.old_text.length, replacement: edit.new_text })
+    const found = findEditRange(original, edit)
+    if ('reason' in found) return found
+    ranges.push(found)
   }
   ranges.sort((a, b) => a.start - b.start)
   for (let index = 1; index < ranges.length; index += 1) {
@@ -93,45 +124,83 @@ async function prepare(
   }
   return { prepared }
 }
+async function editBatch(
+  files: Files,
+  prepared: readonly Prepared[],
+  plannedDiff: string,
+): Promise<Answer> {
+  const plannedPaths = prepared.map(item => item.path)
+  const result = await files.commitBatch({
+    entries: prepared.map(item => ({
+      path: item.path,
+      bytes: new TextEncoder().encode(item.after),
+      expectedVersion: item.identity.version,
+    })),
+  })
+  const text = `${batchConfirmation(result, plannedPaths)}\nplanned diff (publication is confirmed only by the range above)\n${plannedDiff}`
+  if (result.kind === 'done' && result.value.kind === 'committed')
+    return { text, data: { published: result.value.published } }
+  const failure =
+    result.kind !== 'done'
+      ? facilityFailure(result, text)
+      : { kind: 'unknown' as const, effect: 'unknown' as const, message: text }
+  return { text, failure }
+}
+
+async function probeUnknownEdit(
+  files: Files,
+  item: Prepared,
+  result: Extract<FacilityResult<unknown>, { kind: 'unknown' }>,
+  plannedDiff: string,
+): Promise<Answer> {
+  const after = await files.stat({ path: item.path }).catch(() => undefined)
+  const unchanged = after?.kind === 'done' && after.value.version === item.identity.version
+  const probe = unchanged
+    ? `\nobserved_after=unchanged (version=${JSON.stringify(item.identity.version)}; target was not modified)`
+    : `\nobserved_after=unverified (re-read ${JSON.stringify(item.path)} with Files read or Files info before retrying)`
+  const text = `${confirmation(result, () => '')}${probe}\nplanned diff (not confirmed)\n${plannedDiff}`
+  return {
+    text,
+    failure: { kind: 'unknown', effect: unchanged ? 'none' : 'unknown', message: text },
+  }
+}
+
 export async function editFiles(
   files: Files,
   edits: readonly ExactEdit[],
   batch: boolean,
 ): Promise<Answer> {
   const plan = await prepare(files, edits)
-  if ('error' in plan) return { text: plan.error }
+  if ('error' in plan)
+    return { text: plan.error, failure: { kind: 'failed', effect: 'none', message: plan.error } }
   const plannedDiff = plan.prepared
     .map(item => diff(item.path, item.before, item.after, item.identity.version))
     .join('\n')
-  if (batch) {
-    const result = await files.commitBatch({
-      entries: plan.prepared.map(item => ({
-        path: item.path,
-        bytes: new TextEncoder().encode(item.after),
-        expectedVersion: item.identity.version,
-      })),
-    })
-    const text = `${batchConfirmation(result)}\nplanned diff (publication is confirmed only by the range above)\n${plannedDiff}`
-    return result.kind === 'done' && result.value.kind === 'committed'
-      ? { text, data: { published: result.value.published } }
-      : { text }
-  }
-  const item = plan.prepared[0]
-  if (item === undefined) return { text: 'rejected reason=empty-edit' }
+  if (batch) return editBatch(files, plan.prepared, plannedDiff)
+  const item = plan.prepared[0]!
   const result = await files.write({
     path: item.path,
     bytes: new TextEncoder().encode(item.after),
     mode: 'replace',
     expectedVersion: item.identity.version,
   })
-  const text = `${confirmation(result, value => `path=${JSON.stringify(item.path)} ${identityText(value)} write_effect=${writeEffectOf(value)}`)}\n${result.kind === 'done' ? 'applied diff' : 'planned diff (not confirmed)'}\n${plannedDiff}`
-  return result.kind === 'done'
-    ? { text, data: { version: result.value.version, effect: writeEffectOf(result.value) } }
-    : { text }
+  if (result.kind === 'done') {
+    const text = `${confirmation(result, value => `path=${JSON.stringify(item.path)} ${identityText(value)} write_effect=${writeEffectOf(value)}`)}\napplied diff\n${plannedDiff}`
+    return { text, data: { version: result.value.version, effect: writeEffectOf(result.value) } }
+  }
+  if (result.kind === 'unknown') return probeUnknownEdit(files, item, result, plannedDiff)
+  const text = `${confirmation(result, () => '')}\nplanned diff (not confirmed)\n${plannedDiff}`
+  return { text, failure: facilityFailure(result, text) }
 }
-function batchConfirmation(result: FacilityResult<FileBatchOutcome>): string {
+
+function batchConfirmation(
+  result: FacilityResult<FileBatchOutcome>,
+  plannedPaths: readonly string[],
+): string {
   if (result.kind !== 'done') return confirmation(result, () => '')
   const value = result.value
   const status = value.kind === 'committed' ? 'done' : 'unknown'
-  return `${status} request=${JSON.stringify(result.requestId)}\n${status} batch=${JSON.stringify(value.batch)}\nconfirmed published=${JSON.stringify(value.published)}${value.kind === 'unknown' ? ` reason=${value.reason}\nOriginal batch requires recovery. Do not resubmit.` : ''}`
+  const publishedSet = new Set(value.published)
+  const unconfirmed = plannedPaths.filter(path => !publishedSet.has(path))
+  return `${status} request=${JSON.stringify(result.requestId)}\n${status} batch=${JSON.stringify(value.batch)}\nconfirmed published=${JSON.stringify(value.published)}${value.kind === 'unknown' ? ` unconfirmed=${JSON.stringify(unconfirmed)} reason=${value.reason}\nOriginal batch requires recovery: inspect unconfirmed paths with Files read or Files info before applying remaining edits. Do not resubmit.` : ''}`
 }

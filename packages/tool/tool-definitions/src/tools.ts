@@ -25,6 +25,7 @@ import {
   presentExecution,
   presentInspection,
   presentSearch,
+  tooLarge,
   toolsFailure,
   toolsText,
 } from './tools-presentation.ts'
@@ -49,7 +50,7 @@ const TOOLS_GATE_OF: Readonly<Record<(typeof toolsCommands)[number]['name'], str
 }
 
 const GUIDE =
-  'Use one wrapped call: {"command":"search","params":{"query":"read files"}}. Search finds currently lawful nonresident tools. Ranking uses BM25 without historical call counts. With programmable set to true, search lists instead the tools a program run by Code can call now, the tools in your list too, and shows the functions of each. What a program can call and how is told here and nowhere else: search this way, or inspect one tool, before you write a call in a program. Resident tools require direct calls and cannot be executed through Tools. Inspect can describe either kind. Inspect the target command before execute. Pass only its business parameters as arguments. Execute calls a nonresident target through the tool runtime. Discovery and execution never add that target to the model tool list. A pending or unknown execute response is not completion: copy its recovery call exactly and do not execute a replacement. read_result result/body/attachment uses fixed tr1/tb1/ta1 references and tc1 next; invocation queries a target; forwarding recovers an existing original slot and may continue its original admission. A search starts at the beginning when after is left out; read_result starts with after=null. next=null ends only that traversal. Offloaded bodies use kind=body and return UTF-8 text pages. Native attachments use kind=attachment and return base64 bytes. A body may expire; not-found body/expired means its retained text is no longer readable. References grant no access. Ending observation does not cancel an execute request already accepted by the provider; its original preparation and admission can still finish. The target runtime owns admitted targets.'
+  'Use one wrapped call: {"command":"search","params":{"query":"read files"}}. Search finds currently lawful nonresident tools. Ranking uses BM25 without historical call counts. With programmable set to true, search lists instead the tools a program run by Code can call now, the tools in your list too, and shows the functions of each. What a program can call and how is told here and nowhere else: search this way, or inspect one tool, before you write a call in a program. Resident tools require direct calls and cannot be executed through Tools. Inspect can describe either kind. Inspect the target command when you need its full parameter or return schema before execute. Pass only its business parameters as arguments. Execute calls a nonresident target through the tool runtime. Discovery and execution never add that target to the model tool list. A pending or unknown execute response is not completion: copy its recovery call exactly and do not execute a replacement. read_result result/body/attachment uses fixed tr1/tb1/ta1 references and tc1 next; invocation queries a target; forwarding recovers an existing original slot and may continue its original admission. Both search and read_result start at the beginning when after is left out or null. next=null ends only that traversal. Offloaded bodies use kind=body and return UTF-8 text pages. Native attachments use kind=attachment and return base64 bytes. A body may expire; not-found body/expired means its retained text is no longer readable. References grant no access. Ending observation does not cancel an execute request already accepted by the provider; its original preparation and admission can still finish. The target runtime owns admitted targets.'
 
 export function createToolsAuthor(
   construction: JsonValue,
@@ -147,7 +148,7 @@ export function createToolsAuthor(
             args: ParsedToolsCommand,
             _environment: unknown,
             context: ToolExecutionContext,
-          ) => finish(await execute(args, context, menu)),
+          ) => finish(await execute(args, context, menu, value => !('failure' in fits(value)))),
         },
       },
     })
@@ -167,7 +168,7 @@ export function createToolsAuthor(
     commands,
     implementation: {
       description:
-        'Discover, inspect and invoke tools in the current session scope, and read fixed tool results. Use help for exact parameters.',
+        'Discover, inspect, and invoke nonresident tools (your tool list shows only resident tools; additional capabilities, integrations, and external endpoints are only visible through Tools search), and read fixed tool results. Use help for exact parameters.',
       backgroundAllowed: false,
       declarations: {
         adoption: toolsProtocol,
@@ -187,10 +188,29 @@ export function createToolsAuthor(
 type Executed = Readonly<{ value: ToolResult<ToolMessageContentBlock>; carried: boolean }>
 const FIXED_READS: readonly string[] = ['result', 'body', 'attachment']
 
+async function searchBounded(
+  capability: NonNullable<ReturnType<typeof toolsCapabilityOf>>,
+  argumentsValue: Extract<ParsedToolsCommand, { kind: 'search' }>['arguments'],
+  fitsResult: (value: ToolResult<ToolMessageContentBlock>) => boolean,
+): Promise<ToolResult<ToolMessageContentBlock>> {
+  const asked = argumentsValue.limit
+  const functions = argumentsValue.programmable === true
+  for (let limit = asked; ; limit = Math.max(1, Math.floor(limit / 2))) {
+    const answer = await capability.search({ ...argumentsValue, limit })
+    if ('failure' in answer) return toolsFailure(answer.failure)
+    const shown = presentSearch(answer.ok, functions, limit < asked ? asked : undefined)
+    if (fitsResult(shown)) return shown
+    const only = answer.ok.entries[0]
+    if (limit === 1)
+      return only === undefined ? shown : tooLarge(only.definition.name, answer.ok.next)
+  }
+}
+
 async function execute(
   args: ParsedToolsCommand,
   context: ToolExecutionContext,
   menu: CommandTable,
+  fitsResult: (value: ToolResult<ToolMessageContentBlock>) => boolean,
 ): Promise<Executed> {
   const own = (value: ToolResult<ToolMessageContentBlock>): Executed => ({ value, carried: false })
   if (args.kind === 'help') {
@@ -208,11 +228,8 @@ async function execute(
       }),
     )
   switch (args.kind) {
-    case 'search': {
-      const answer = await capability.search(args.arguments)
-      if ('failure' in answer) return own(toolsFailure(answer.failure))
-      return own(presentSearch(answer.ok, args.arguments.programmable === true))
-    }
+    case 'search':
+      return own(await searchBounded(capability, args.arguments, fitsResult))
     case 'inspect': {
       const answer = await capability.inspect(args.arguments)
       return own('failure' in answer ? toolsFailure(answer.failure) : presentInspection(answer.ok))

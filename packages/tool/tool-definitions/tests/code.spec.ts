@@ -616,7 +616,7 @@ return all.map(one => one.status === "fulfilled" ? one.value.text : [one.reason.
         world.tools,
       ),
     ).rejects.toThrow(
-      /kind=threw line=3\nError: gave up\n.*\ncalls: 1 completed, 1 unsettled\n- #2 Files\.read unsettled, asked to stop \(accepted\); its result is not in this program$/su,
+      /kind=threw line=3\nError: gave up\n.*\ncalls: 1 completed, 1 unsettled\n- completed before failed: #1 Lookup\n- #2 Files\.read unsettled, asked to stop \(accepted\); its result is not in this program$/su,
     )
     expect(world.abandoned()).toBe(1)
     expect(world.settled()).toBe(0)
@@ -969,7 +969,7 @@ describe('the definition of Code', () => {
     ])
       expect(definition.description).toContain(direct)
     expect(definition.description).toContain(
-      'are told only by Tools. Read them first: Tools {"command":"inspect","params":{"name":"Web","command":null}}.',
+      'are told only by Tools. Read them first: Tools {"command":"inspect","params":{"name":"Web"}}',
     )
     expect(definition.description).toContain(
       'Tools search with programmable set to true lists the callable tools.',

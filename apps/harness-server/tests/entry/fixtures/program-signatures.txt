@@ -1,23 +1,23 @@
 declare const Shell: {
-  /** Execute a script once or in the exact referenced terminal. */
+  /** Execute a script once or in the referenced terminal. For slow one-shot commands while doing independent work in parallel, set run_in_background=true (running output is staged automatically for BkgToolCalls output). */
   execute(params: { script: string; cwd?: string; env?: Record<string, string>; stdin?: string; run_in_background?: boolean }): Promise<{ exit_code: number | null; signal: string | null; stdout: string; stderr: string; duration_ms: number }>
 }
 
 declare const Files: {
   /** Read a UTF-8 text page with version and byte offsets. */
   read(params: { path: string; offset_bytes?: number; limit_bytes?: number }): Promise<{ text: string; offset_bytes: number; next_offset_bytes: number; eof: boolean; version: string }>
-  /** Create or replace complete UTF-8 file bytes. */
-  write(params: { path: string; text: string; mode: "create" | "replace"; parents?: boolean; expected_version?: string }): Promise<{ version: string; effect: string }>
-  /** Create or replace a file with the original bytes of a content reference. */
-  save(params: { path: string; ref: { storage: string; key: string; mediaType: string; bytes: string; digest: string }; mode: "create" | "replace"; parents?: boolean }): Promise<{ version: string; effect: string; media_type: string; bytes: number }>
+  /** Create or replace complete UTF-8 file bytes (mode defaults to "create"; parents=true creates missing parent directories). */
+  write(params: { path: string; text: string; mode?: "create" | "replace"; parents?: boolean; expected_version?: string }): Promise<{ version: string; effect: string }>
+  /** Create or replace a file with the original bytes of a content reference (mode defaults to "create"; parents=true creates missing parent directories). */
+  save(params: { path: string; ref: { storage: string; key: string; mediaType: string; bytes: string; digest: string }; mode?: "create" | "replace"; parents?: boolean }): Promise<{ version: string; effect: string; media_type: string; bytes: number }>
   /** Replace exactly one original match and return a diff. */
   edit(params: { path: string; old_text: string; new_text: string }): Promise<{ version: string; effect: string }>
   /** Preflight all exact edits before one batch submission. */
   patch(params: { edits: { path: string; old_text: string; new_text: string }[] }): Promise<{ published: string[] }>
-  /** List actual entry names and metadata. */
+  /** List actual entry names and metadata (relative paths like "." resolve from the working directory). */
   list(params: { path: string; offset?: number; limit?: number }): Promise<{ entries: { name: string; type: "file" | "directory" | "symlink"; size_bytes: number }[]; next_offset: number | null }>
-  /** Find names or file content with facility pagination. */
-  find(params: { path: string; pattern: string; match: "name" | "content"; recursive?: boolean; offset?: number; limit?: number }): Promise<{ hits: { path: string; offset_bytes: number | null }[]; next_offset: number | null; truncated: boolean }>
+  /** Find names or file content with facility pagination (match defaults to "name"). */
+  find(params: { path: string; pattern: string; match?: "name" | "content"; recursive?: boolean; offset?: number; limit?: number }): Promise<{ hits: { path: string; offset_bytes: number | null }[]; next_offset: number | null; truncated: boolean }>
   /** Observe metadata and a bounded binary sample. */
   info(params: { path: string }): Promise<{ type: "file" | "directory" | "symlink"; size_bytes: number; modified_ms: number; version: string }>
   /** Move a path to an authorized destination. */
@@ -40,7 +40,7 @@ declare const Web: {
 declare const Skills: {
   /** Find the Skills you may use by keywords, best match first; an empty query lists every Skill. Returns names and descriptions. */
   search(params: { query?: string; after?: string; limit?: number }): Promise<{ entries: { name: string; description: string | null; disabled: string | null }[]; next: string | null }>
-  /** Read the SKILL.md body of one Skill, with the local directory that holds its files. */
+  /** Read the SKILL.md body of one Skill, with its local directory=<path> when stored on this machine (Skills never executes scripts; run local Skill scripts via Shell). */
   read(params: { skill: string; offset?: number }): Promise<{ text: string; start: number; end: number; total: number; directory: string | null }>
   /** List the files in the directory of one Skill, with their sizes. */
   list(params: { skill: string }): Promise<{ files: { path: string; size: number; media_type: string | null }[]; directory: string | null }>
@@ -49,7 +49,7 @@ declare const Skills: {
 }
 
 declare const Schedules: {
-  /** One schedule: definition, state, author and the next time. */
+  /** Inspect one schedule: definition, state, author, and next time. */
   show(params: { schedule: string }): Promise<{ schedule: string; label: string; control: string; revision: number; author: string; next: Record<string, unknown> | null; subscription?: Record<string, unknown>; definition: Record<string, unknown> }>
   /** Pause an active schedule. */
   pause(params: { schedule: string; revision: number; reason?: string }): Promise<{ schedule: string; label: string; control: string; revision: number; author: string; next: Record<string, unknown> | null; subscription?: Record<string, unknown>; operation: string }>
@@ -58,16 +58,16 @@ declare const Schedules: {
 }
 
 declare const Jobs: {
-  /** Start one Job now, outside any schedule: agent work in a new session or in one that exists (current is this session), or a registered program. It counts toward no schedule. */
+  /** Start one Job now, outside any schedule: agent work {kind:"agent", instruction:{purpose, criteria?}, session:{mode:"new"|"existing"}, returnTo?, resultPolicy?} (current is this session) or program work {kind:"program", programRef, input}. It counts toward no schedule. */
   start(params: { work: { kind: "program"; programRef: string; input: unknown } | { kind: "agent"; instruction: unknown; session: { mode: "new"; agentDefinitionRef?: string; modes?: { permission: "never" | "auto_permission" | "bypass-permissions"; environmentAdoptionRef: string; collaboration: "co-work" | "auto-drive" }; workspace?: { workspaceRef: string; instanceRef: string; basisRef: string } | null; drbRef?: string } | { mode: "existing"; sessionRef: string }; materials?: { resourceRef: string; versionRef: string }[]; returnTo?: { kind: "external"; targetRef: string } | null; resultPolicy?: { audience?: { kind: "masterInternal" } | { kind: "userDeliverable"; target: { kind: "owner" } | { kind: "authorizedTarget"; targetRef: string } }; publication?: { kind: "none" } | { kind: "master" } | { kind: "provider"; providerRef: string }; resultSeriesId?: string | null; attention?: "silent" | "inbox" | "notify"; archive?: { kind: "none" } | { kind: "provider"; providerRef: string; targetRef: string } } } }): Promise<{ job: string; state: string; outcome: string | null; stop: string; acceptedAt: string; schedule: string | null; slot: string | null; work: Record<string, unknown> | null; reason?: string | null; where?: Record<string, unknown> | null; steps?: string[] }>
 }
 
 declare const Agents: {
-  /** Hand one piece of work to another agent in a new session. It runs in the background at once: delegate and spawn report back later as a reminder that wakes you, so do not poll; handoff ends when the new session exists. `agent` is a definition from targets; only spawn may leave it out, to run the agent definition of this session. `loop` names the loop definition the new session runs on; leave it out for the default of that agent definition. `model` (an id as Models search gives it) and `effort` set the model the new session starts on and its reasoning effort; leave them out for the default of that agent definition, or with spawn for those of this session. */
+  /** Start work in a new background session: delegate (instruction alone; the subagent reads files and inspects context in its own session) and spawn (forked prior conversation plus instruction) wake you with a report reminder when done (do not poll); handoff transfers to an attended session with no report. agent is from targets (optional only for spawn); shape is an optional strict JSON Schema object constraining a JSON report. */
   dispatch(params: { mode: "spawn" | "delegate" | "handoff"; agent?: string; instruction: string; expectation?: string; shape?: Record<string, unknown>; loop?: string; model?: string; effort?: "low" | "medium" | "high" | "xhigh" }): Promise<{ dispatch: string; session: string; state: string; report?: string; reportIs?: string; truncated?: string; value?: unknown; expectation?: string | null; note?: string }>
-  /** Read one dispatch: its state, its report, where the report went, and how far a stop got. */
+  /** Read one dispatch: state, report, destination, and stop progress. */
   show(params: { dispatch: string }): Promise<{ dispatch: string; mode: string; agent: string; session: string; dispatcher: string; state: string; report?: Record<string, unknown>; failure?: Record<string, unknown>; stop?: Record<string, unknown>; interrupted?: Record<string, unknown>; delivery: string | null; expectation?: string | null }>
-  /** Take back a dispatch you made, before its report. Asks its run to stop; it does not archive the session. */
+  /** Stop a dispatch you made before its report returns. */
   withdraw(params: { dispatch: string }): Promise<{ dispatch: string; state: string; stop: Record<string, unknown> | null; recalled: boolean; note: string }>
 }
 
@@ -76,7 +76,7 @@ declare const Models: {
   search(params: { kind?: "llm" | "decisions" | "live" | "generation"; input?: ("text" | "image" | "voice" | "video")[]; output?: ("text" | "image" | "voice" | "video")[] }): Promise<Record<string, unknown>>
   /** The facts of one model: what it takes and gives, its limits and parameters, its usage unit. */
   inspect(params: { model: string; kind?: "llm" | "decisions" | "live" | "generation" }): Promise<Record<string, unknown>>
-  /** Make an image with a generation model; it runs in the background, and the person sees the images. */
+  /** Generate media (image, video, or speech) with a generation model; runs in the background and shows products to the person. */
   generate(params: { model: string; parameters: Record<string, string | number | boolean | { storage: string; key: string; mediaType: string; bytes: string; digest: string } | { storage: string; key: string; mediaType: string; bytes: string; digest: string }[]> }): Promise<Record<string, unknown>>
   /** Ask another model one question, without tools; it sees the media you name. */
   chat(params: { model: string; prompt: string; system?: string; media?: { storage: string; key: string; mediaType: string; bytes: string; digest: string }[]; maxOutputTokens?: number; output?: Record<string, unknown> }): Promise<Record<string, unknown>>
