@@ -129,19 +129,27 @@ export async function deploy(
       process.env.PATH = `${bin}:${process.env.PATH}`
     }
   }
+  const gwDir = mkdtempSync(join(tmpdir(), 'omne-gw-'))
   process.env.L_TREE = TREE
   process.env.NODE_OPTIONS = `--import ${join(TREE, 'apps/harness-server/tests/live-matrix/capture.mjs')} --import ${join(here, 'capture-fetch.mjs')}`
-  process.env.LIVE_MATRIX_EXCHANGES = join(out, 'exchanges.jsonl')
-  process.env.OTU_FORWARDED = join(out, 'forwarded.jsonl')
+  process.env.LIVE_MATRIX_EXCHANGES = join(gwDir, 'exchanges.jsonl')
+  process.env.OTU_FORWARDED = join(gwDir, 'forwarded.jsonl')
   const { deployment, freePort } = await import(
     join(TREE, 'apps/harness-server/tests/journeys/lib.mjs')
   )
-  // 部署与它的工作目录放在与跑题目录无关的临时目录里：agent 往上翻读不到答案（台账 r00）。
+  // 部署、网关脚本与捕获文件均放在与跑题输出目录无关的独立临时目录里，避免子进程环境或命令行参数暴露跑题目录。
   const dir = mkdtempSync(join(tmpdir(), 'otu-'))
   writeFileSync(join(out, 'deploy-dir.txt'), `${dir}\n`)
   const d = deployment(dir)
-  const scriptFile = join(out, 'script.json')
+  const scriptFile = join(gwDir, 'script.json')
   const children = []
+
+  function syncCaptures() {
+    for (const f of ['exchanges.jsonl', 'forwarded.jsonl']) {
+      const src = join(gwDir, f)
+      if (existsSync(src)) writeFileSync(join(out, f), readFileSync(src))
+    }
+  }
 
   async function up(script) {
     writeFileSync(scriptFile, JSON.stringify(script))
@@ -259,8 +267,13 @@ export async function deploy(
 
   /** 起一个 MCP 宿主进程，等它写出接入点清单。 */
   async function host(command, args, env, listFile) {
+    const cleanEnv = { ...process.env, NODE_OPTIONS: '' }
+    delete cleanEnv.L_TREE
+    delete cleanEnv.OMNE_BENCHMARKS_DIR
+    delete cleanEnv.OTU_FORWARDED
+    delete cleanEnv.LIVE_MATRIX_EXCHANGES
     const child = spawn(command, args, {
-      env: { ...process.env, NODE_OPTIONS: '', ...env },
+      env: { ...cleanEnv, ...env },
       detached: true,
       stdio: ['ignore', openSync(`${listFile}.out`, 'a'), openSync(`${listFile}.err`, 'a')],
     })
@@ -402,18 +415,21 @@ export async function deploy(
   }
 
   async function down() {
+    syncCaptures()
     for (const pid of children)
       if (Number.isInteger(pid) && pid > 0)
         try {
           process.kill(pid, 'SIGTERM')
         } catch {}
     await d.down()
+    rmSync(gwDir, { recursive: true, force: true })
   }
 
   return {
     d,
     dir,
     scriptFile,
+    syncCaptures,
     up,
     world,
     distractors,

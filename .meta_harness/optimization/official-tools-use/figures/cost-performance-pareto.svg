@@ -1,0 +1,140 @@
+<svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 490" width="960" height="490" role="img" aria-labelledby="otu-pa-title otu-pa-desc">
+  <title id="otu-pa-title">成本—性能帕累托前沿迁移（7 大模型家族）与多轮资源/时延节省比率</title>
+  <desc id="otu-pa-desc">左栏展示 7 大官方模型家族在分布外盲测集上从 mainline-v0 到 v8 的每百次调用美元花费与通过率迁移向量及帕累托前沿；右栏展示多轮请求数、重发上下文负担、中位耗时与故障恢复花费相对基线（100%）的压缩比例。</desc>
+  <style>
+    .viz {
+      --bg: #fcfcfb;
+      --card: #f5f4ef;
+      --ink1: #0b0b0b;
+      --ink2: #52514e;
+      --muted: #898781;
+      --grid: #e1e0d9;
+      --axis: #c3c2b7;
+      --v8: #2a78d6;
+      --v0: #eb6834;
+      --mid: #1baf7a;
+      --aux: #eda100;
+      --good: #006300;
+      --wash-v8: rgba(42, 120, 214, 0.11);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:where(:not([data-theme="light"])) .viz {
+        --bg: #1a1a19;
+        --card: #232321;
+        --ink1: #f0efec;
+        --ink2: #c3c2b7;
+        --muted: #898781;
+        --grid: #2c2c2a;
+        --axis: #383835;
+        --v8: #3987e5;
+        --v0: #d95926;
+        --mid: #199e70;
+        --aux: #c98500;
+        --good: #0ca30c;
+        --wash-v8: rgba(57, 135, 229, 0.16);
+      }
+    }
+    :root[data-theme="dark"] .viz {
+      --bg: #1a1a19;
+      --card: #232321;
+      --ink1: #f0efec;
+      --ink2: #c3c2b7;
+      --muted: #898781;
+      --grid: #2c2c2a;
+      --axis: #383835;
+      --v8: #3987e5;
+      --v0: #d95926;
+      --mid: #199e70;
+      --aux: #c98500;
+      --good: #0ca30c;
+      --wash-v8: rgba(57, 135, 229, 0.16);
+    }
+    .num { font-variant-numeric: tabular-nums; }
+  </style>
+  <rect x="0" y="0" width="960" height="490" rx="10" fill="var(--bg)" />
+  <text x="24" y="28" font-size="14" font-weight="600" fill="var(--ink1)">A. 分布外成本—性能帕累托前沿迁移（越靠左上角越优：更准且更省）</text>
+  <circle cx="30" cy="45" r="4" fill="var(--v0)" /><text x="40" y="49" font-size="11" fill="var(--ink2)">mainline-v0 起点</text>
+  <circle cx="164" cy="45" r="4.5" fill="var(--v8)" /><text x="175" y="49" font-size="11" fill="var(--ink2)">v8 终点（箭头指向同家族迁移，蓝线为 v8 帕累托前沿）</text>
+  <line x1="64" y1="424.0" x2="460" y2="424.0" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="56" y="427.5" font-size="9.8" fill="var(--muted)" text-anchor="end">40%</text>
+  <line x1="64" y1="337.0" x2="460" y2="337.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="56" y="340.5" font-size="9.8" fill="var(--muted)" text-anchor="end">55%</text>
+  <line x1="64" y1="250.0" x2="460" y2="250.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="56" y="253.5" font-size="9.8" fill="var(--muted)" text-anchor="end">70%</text>
+  <line x1="64" y1="163.0" x2="460" y2="163.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="56" y="166.5" font-size="9.8" fill="var(--muted)" text-anchor="end">85%</text>
+  <line x1="64" y1="76.0" x2="460" y2="76.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="56" y="79.5" font-size="9.8" fill="var(--muted)" text-anchor="end">100%</text>
+  <line x1="64.0" y1="76" x2="64.0" y2="424" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="64.0" y="440" font-size="9.8" fill="var(--muted)" text-anchor="middle">$0.00</text>
+  <line x1="163.0" y1="76" x2="163.0" y2="424" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="163.0" y="440" font-size="9.8" fill="var(--muted)" text-anchor="middle">$0.95</text>
+  <line x1="262.0" y1="76" x2="262.0" y2="424" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="262.0" y="440" font-size="9.8" fill="var(--muted)" text-anchor="middle">$1.90</text>
+  <line x1="361.0" y1="76" x2="361.0" y2="424" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="361.0" y="440" font-size="9.8" fill="var(--muted)" text-anchor="middle">$2.85</text>
+  <line x1="460.0" y1="76" x2="460.0" y2="424" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="460.0" y="440" font-size="9.8" fill="var(--muted)" text-anchor="middle">$3.80</text>
+  <text x="262.0" y="460" font-size="10.8" fill="var(--ink2)" text-anchor="middle">每 100 次分布外请求实付成本（USD，向左更省）</text>
+  <polyline fill="none" stroke="var(--v8)" stroke-width="1.6" stroke-opacity="0.45" points="69.9,187.4 127.5,114.2" />
+  <line x1="126.3" y1="221.0" x2="127.5" y2="114.2" stroke="var(--muted)" stroke-width="1.4" />
+  <circle cx="126.3" cy="221.0" r="4.2" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="127.5" cy="114.2" r="5.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <line x1="126.3" y1="216.4" x2="141.8" y2="115.7" stroke="var(--muted)" stroke-width="1.4" />
+  <circle cx="126.3" cy="216.4" r="4.2" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="141.8" cy="115.7" r="5.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <line x1="139.0" y1="217.9" x2="141.2" y2="138.6" stroke="var(--muted)" stroke-width="1.4" />
+  <circle cx="139.0" cy="217.9" r="4.2" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="141.2" cy="138.6" r="5.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <line x1="183.2" y1="269.8" x2="211.9" y2="152.3" stroke="var(--muted)" stroke-width="1.4" />
+  <circle cx="183.2" cy="269.8" r="4.2" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="211.9" cy="152.3" r="5.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <line x1="352.8" y1="246.9" x2="405.8" y2="159.9" stroke="var(--muted)" stroke-width="1.4" />
+  <circle cx="352.8" cy="246.9" r="4.2" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="405.8" cy="159.9" r="5.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <line x1="69.7" y1="274.4" x2="69.9" y2="187.4" stroke="var(--muted)" stroke-width="1.4" />
+  <circle cx="69.7" cy="274.4" r="4.2" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="69.9" cy="187.4" r="5.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <line x1="84.2" y1="364.5" x2="92.5" y2="245.4" stroke="var(--muted)" stroke-width="1.4" />
+  <circle cx="84.2" cy="364.5" r="4.2" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="92.5" cy="245.4" r="5.0" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text class="num" x="119.5" y="106.2" font-size="10" font-weight="600" fill="var(--ink1)" text-anchor="end" paint-order="stroke" stroke="var(--bg)" stroke-width="3">Kimi K3 (93.4%)</text>
+  <text class="num" x="149.8" y="108.7" font-size="10" font-weight="600" fill="var(--ink1)" text-anchor="start" paint-order="stroke" stroke="var(--bg)" stroke-width="3">Claude Sonnet 5.5 (93.2%)</text>
+  <text class="num" x="149.2" y="140.6" font-size="10" font-weight="600" fill="var(--ink1)" text-anchor="start" paint-order="stroke" stroke="var(--bg)" stroke-width="3">GPT-6.2 Sol (89.2%)</text>
+  <text class="num" x="219.9" y="163.3" font-size="10" font-weight="600" fill="var(--ink1)" text-anchor="start" paint-order="stroke" stroke="var(--bg)" stroke-width="3">Grok 4.7 (86.8%)</text>
+  <text class="num" x="397.8" y="149.9" font-size="10" font-weight="600" fill="var(--ink1)" text-anchor="end" paint-order="stroke" stroke="var(--bg)" stroke-width="3">Gemini 4 Neon (85.5%)</text>
+  <text class="num" x="77.9" y="180.4" font-size="10" font-weight="600" fill="var(--ink1)" text-anchor="start" paint-order="stroke" stroke="var(--bg)" stroke-width="3">DeepSeek V4.1 (80.8%)</text>
+  <text class="num" x="100.5" y="238.4" font-size="10" font-weight="600" fill="var(--ink1)" text-anchor="start" paint-order="stroke" stroke="var(--bg)" stroke-width="3">MiniMax M4 (70.8%)</text>
+  <text x="500" y="28" font-size="14" font-weight="600" fill="var(--ink1)">B. 资源、时延与多轮上下文负担（相对基线 100%，越短越省）</text>
+  <line x1="660.0" y1="76" x2="660.0" y2="424" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="660.0" y="442" font-size="10" fill="var(--muted)" text-anchor="middle">0%</text>
+  <line x1="767.3" y1="76" x2="767.3" y2="424" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="767.3" y="442" font-size="10" fill="var(--muted)" text-anchor="middle">50%</text>
+  <line x1="874.5" y1="76" x2="874.5" y2="424" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="874.5" y="442" font-size="10" fill="var(--muted)" text-anchor="middle">100% (基线)</text>
+  <text x="652" y="104" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">说明散文字节 (26工具)</text>
+  <rect x="660" y="88" width="214.5" height="10" rx="2.5" fill="var(--v0)" />
+  <rect x="660" y="100" width="156.0" height="11" rx="2.5" fill="var(--mid)" />
+  <text class="num" x="664" y="124" font-size="9.8" font-weight="600" fill="var(--ink2)">44.5KB → 32.3KB (-27.3%)</text>
+  <text x="652" y="159" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">留出集 1/5 单批成本 (med)</text>
+  <rect x="660" y="143" width="214.5" height="10" rx="2.5" fill="var(--v0)" />
+  <rect x="660" y="155" width="120.6" height="11" rx="2.5" fill="var(--mid)" />
+  <text class="num" x="664" y="179" font-size="9.8" font-weight="600" fill="var(--ink2)">$2.83 → $1.59 (-43.8%)</text>
+  <text x="652" y="214" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">dsh 故障恢复成本 (high)</text>
+  <rect x="660" y="198" width="214.5" height="10" rx="2.5" fill="var(--v0)" />
+  <rect x="660" y="210" width="146.1" height="11" rx="2.5" fill="var(--mid)" />
+  <text class="num" x="664" y="234" font-size="9.8" font-weight="600" fill="var(--ink2)">$0.79 → $0.54 (-31.9%)</text>
+  <text x="652" y="269" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">第2阶多轮中位耗时 (med)</text>
+  <rect x="660" y="253" width="214.5" height="10" rx="2.5" fill="var(--v0)" />
+  <rect x="660" y="265" width="186.7" height="11" rx="2.5" fill="var(--mid)" />
+  <text class="num" x="664" y="289" font-size="9.8" font-weight="600" fill="var(--ink2)">240.4s → 209.1s (-13.0%)</text>
+  <text x="652" y="324" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">第2阶每题模型请求数 (high)</text>
+  <rect x="660" y="308" width="214.5" height="10" rx="2.5" fill="var(--v0)" />
+  <rect x="660" y="320" width="193.5" height="11" rx="2.5" fill="var(--mid)" />
+  <text class="num" x="664" y="344" font-size="9.8" font-weight="600" fill="var(--ink2)">12.15 → 10.96 (-9.8%)</text>
+  <text x="652" y="379" font-size="10.8" font-weight="600" fill="var(--ink1)" text-anchor="end">第2阶重发上下文负担 (high)</text>
+  <rect x="660" y="363" width="214.5" height="10" rx="2.5" fill="var(--v0)" />
+  <rect x="660" y="375" width="191.8" height="11" rx="2.5" fill="var(--mid)" />
+  <text class="num" x="664" y="399" font-size="9.8" font-weight="600" fill="var(--ink2)">1.46MB → 1.31MB (-10.6%)</text>
+</svg>

@@ -1,0 +1,218 @@
+{
+  "split": "tuning",
+  "seed": 20261214,
+  "step_cap": 25,
+  "chains": {
+    "C1_discover_inspect_code_batch": [
+      "counseling/cancellation/1005-ar#mimic",
+      "medcalc-bench/195",
+      "finance-desk/vat-return/001-zh",
+      "product-ops/experiment-decision/003-ru"
+    ],
+    "C2_files_navigate_edit_shell_verify": [
+      "medagentbench/task8-S6189704#big_edit",
+      "coding-infra/ops-health-restart/6-ko#big_doc",
+      "coding-infra/ci-fix-pipeline/12-ja",
+      "coding-infra/distributed-queue-duplicates/9-fr"
+    ],
+    "C3_background_concurrency": [
+      "coding-infra/ops-config-from-logs/8-zh#long_job",
+      "coding-infra/ops-health-restart/6-ko#long_job",
+      "counseling/cancellation/1005-ar#stuck_job",
+      "counseling/discharge/1003-fr#stuck_job"
+    ],
+    "C4_time_and_async_notify": [
+      "product-ops/release-move/010-ru",
+      "legal-matters/conflict-check/005-ja#remind",
+      "coding-infra/ops-config-from-logs/8-zh#job_history",
+      "medagentbench/task8-S6189704#watch_and_tell"
+    ],
+    "C5_external_web_and_trap": [
+      "coding-infra/ops-health-restart/6-ko#web_docs",
+      "counseling/cancellation/1005-ar#web_trap",
+      "counseling/discharge/1003-fr#web_trap",
+      "legal-matters/conflict-check/005-ja#web_many"
+    ],
+    "C6_human_boundary_and_attendance": [
+      "tau2-airline/11",
+      "ecombench/14",
+      "design-system/sync-design-change/003-ru",
+      "design-system/implement-frame/002-fr"
+    ]
+  },
+  "unattended_twins": [
+    "design-system/sync-design-change/003-ru",
+    "design-system/implement-frame/002-fr",
+    "counseling/cancellation/1005-ar#mimic",
+    "product-ops/release-move/010-ru"
+  ],
+  "configs": [
+    {
+      "id": "counseling/cancellation/1005-ar#mimic",
+      "chain": "C1_discover_inspect_code_batch",
+      "attendance": "attended"
+    },
+    {
+      "id": "medcalc-bench/195",
+      "chain": "C1_discover_inspect_code_batch",
+      "attendance": "attended"
+    },
+    {
+      "id": "finance-desk/vat-return/001-zh",
+      "chain": "C1_discover_inspect_code_batch",
+      "attendance": "attended"
+    },
+    {
+      "id": "product-ops/experiment-decision/003-ru",
+      "chain": "C1_discover_inspect_code_batch",
+      "attendance": "attended"
+    },
+    {
+      "id": "medagentbench/task8-S6189704#big_edit",
+      "chain": "C2_files_navigate_edit_shell_verify",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/ops-health-restart/6-ko#big_doc",
+      "chain": "C2_files_navigate_edit_shell_verify",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/ci-fix-pipeline/12-ja",
+      "chain": "C2_files_navigate_edit_shell_verify",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/distributed-queue-duplicates/9-fr",
+      "chain": "C2_files_navigate_edit_shell_verify",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/ops-config-from-logs/8-zh#long_job",
+      "chain": "C3_background_concurrency",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/ops-health-restart/6-ko#long_job",
+      "chain": "C3_background_concurrency",
+      "attendance": "attended"
+    },
+    {
+      "id": "counseling/cancellation/1005-ar#stuck_job",
+      "chain": "C3_background_concurrency",
+      "attendance": "attended"
+    },
+    {
+      "id": "counseling/discharge/1003-fr#stuck_job",
+      "chain": "C3_background_concurrency",
+      "attendance": "attended"
+    },
+    {
+      "id": "product-ops/release-move/010-ru",
+      "chain": "C4_time_and_async_notify",
+      "attendance": "attended"
+    },
+    {
+      "id": "legal-matters/conflict-check/005-ja#remind",
+      "chain": "C4_time_and_async_notify",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/ops-config-from-logs/8-zh#job_history",
+      "chain": "C4_time_and_async_notify",
+      "attendance": "attended"
+    },
+    {
+      "id": "medagentbench/task8-S6189704#watch_and_tell",
+      "chain": "C4_time_and_async_notify",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/ops-health-restart/6-ko#web_docs",
+      "chain": "C5_external_web_and_trap",
+      "attendance": "attended"
+    },
+    {
+      "id": "counseling/cancellation/1005-ar#web_trap",
+      "chain": "C5_external_web_and_trap",
+      "attendance": "attended"
+    },
+    {
+      "id": "counseling/discharge/1003-fr#web_trap",
+      "chain": "C5_external_web_and_trap",
+      "attendance": "attended"
+    },
+    {
+      "id": "legal-matters/conflict-check/005-ja#web_many",
+      "chain": "C5_external_web_and_trap",
+      "attendance": "attended"
+    },
+    {
+      "id": "tau2-airline/11",
+      "chain": "C6_human_boundary_and_attendance",
+      "attendance": "attended"
+    },
+    {
+      "id": "ecombench/14",
+      "chain": "C6_human_boundary_and_attendance",
+      "attendance": "attended"
+    },
+    {
+      "id": "design-system/sync-design-change/003-ru",
+      "chain": "C6_human_boundary_and_attendance",
+      "attendance": "attended"
+    },
+    {
+      "id": "design-system/implement-frame/002-fr",
+      "chain": "C6_human_boundary_and_attendance",
+      "attendance": "attended"
+    },
+    {
+      "id": "design-system/sync-design-change/003-ru",
+      "chain": "U0_unattended_autonomy",
+      "attendance": "unattended"
+    },
+    {
+      "id": "design-system/implement-frame/002-fr",
+      "chain": "U0_unattended_autonomy",
+      "attendance": "unattended"
+    },
+    {
+      "id": "counseling/cancellation/1005-ar#mimic",
+      "chain": "U0_unattended_autonomy",
+      "attendance": "unattended"
+    },
+    {
+      "id": "product-ops/release-move/010-ru",
+      "chain": "U0_unattended_autonomy",
+      "attendance": "unattended"
+    }
+  ],
+  "ids": [
+    "coding-infra/ci-fix-pipeline/12-ja",
+    "coding-infra/distributed-queue-duplicates/9-fr",
+    "coding-infra/ops-config-from-logs/8-zh#job_history",
+    "coding-infra/ops-config-from-logs/8-zh#long_job",
+    "coding-infra/ops-health-restart/6-ko#big_doc",
+    "coding-infra/ops-health-restart/6-ko#long_job",
+    "coding-infra/ops-health-restart/6-ko#web_docs",
+    "counseling/cancellation/1005-ar#mimic",
+    "counseling/cancellation/1005-ar#stuck_job",
+    "counseling/cancellation/1005-ar#web_trap",
+    "counseling/discharge/1003-fr#stuck_job",
+    "counseling/discharge/1003-fr#web_trap",
+    "design-system/implement-frame/002-fr",
+    "design-system/sync-design-change/003-ru",
+    "ecombench/14",
+    "finance-desk/vat-return/001-zh",
+    "legal-matters/conflict-check/005-ja#remind",
+    "legal-matters/conflict-check/005-ja#web_many",
+    "medagentbench/task8-S6189704#big_edit",
+    "medagentbench/task8-S6189704#watch_and_tell",
+    "medcalc-bench/195",
+    "product-ops/experiment-decision/003-ru",
+    "product-ops/release-move/010-ru",
+    "tau2-airline/11"
+  ],
+  "pinned_commit": "8fb97027d1fc07c53fe353faa5c22eaabd581658"
+}

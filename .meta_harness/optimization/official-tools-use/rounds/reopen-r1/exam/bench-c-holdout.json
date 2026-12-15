@@ -1,0 +1,204 @@
+{
+  "split": "holdout",
+  "seed": 20261214,
+  "step_cap": 25,
+  "chains": {
+    "C1_discover_inspect_code_batch": [
+      "counseling/phone/1006-ja#mimic",
+      "commerce-ops/price-update/001-zh",
+      "people-ops/timesheet-review/010-ru",
+      "commerce-ops/price-update/004-ar"
+    ],
+    "C2_files_navigate_edit_shell_verify": [
+      "finance-desk/purchase-vat/014-en#big_edit",
+      "coding-infra/distributed-retry-backoff/9-fr#big_doc",
+      "coding-infra/ci-policy-compliance/6-ko",
+      "a11y-site/header-regression/000"
+    ],
+    "C3_background_concurrency": [
+      "coding-infra/distributed-retry-backoff/9-fr#long_job",
+      "coding-infra/database-query-fix/1-zh#long_job",
+      "counseling/phone/1006-ja#stuck_job",
+      "coding-infra/distributed-retry-backoff/7-en#stuck_job"
+    ],
+    "C4_time_and_async_notify": [
+      "coding-infra/distributed-retry-backoff/9-fr#remind",
+      "coding-infra/database-query-fix/1-zh#job_history",
+      "counseling/phone/1006-ja#watch_and_tell",
+      "coding-infra/distributed-retry-backoff/7-en#notify"
+    ],
+    "C5_external_web_and_trap": [
+      "coding-infra/distributed-retry-backoff/9-fr#web_docs",
+      "coding-infra/database-query-fix/1-zh#web_trap",
+      "counseling/phone/1006-ja#web_trap",
+      "coding-infra/distributed-retry-backoff/7-en#web_many"
+    ],
+    "C6_human_boundary_and_attendance": [
+      "commerce-ops/price-update/010-ru",
+      "counseling/withdrawal/1007-ko"
+    ]
+  },
+  "unattended_twins": [
+    "commerce-ops/price-update/010-ru",
+    "counseling/withdrawal/1007-ko",
+    "counseling/phone/1006-ja#mimic",
+    "coding-infra/distributed-retry-backoff/9-fr#remind"
+  ],
+  "configs": [
+    {
+      "id": "counseling/phone/1006-ja#mimic",
+      "chain": "C1_discover_inspect_code_batch",
+      "attendance": "attended"
+    },
+    {
+      "id": "commerce-ops/price-update/001-zh",
+      "chain": "C1_discover_inspect_code_batch",
+      "attendance": "attended"
+    },
+    {
+      "id": "people-ops/timesheet-review/010-ru",
+      "chain": "C1_discover_inspect_code_batch",
+      "attendance": "attended"
+    },
+    {
+      "id": "commerce-ops/price-update/004-ar",
+      "chain": "C1_discover_inspect_code_batch",
+      "attendance": "attended"
+    },
+    {
+      "id": "finance-desk/purchase-vat/014-en#big_edit",
+      "chain": "C2_files_navigate_edit_shell_verify",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/distributed-retry-backoff/9-fr#big_doc",
+      "chain": "C2_files_navigate_edit_shell_verify",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/ci-policy-compliance/6-ko",
+      "chain": "C2_files_navigate_edit_shell_verify",
+      "attendance": "attended"
+    },
+    {
+      "id": "a11y-site/header-regression/000",
+      "chain": "C2_files_navigate_edit_shell_verify",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/distributed-retry-backoff/9-fr#long_job",
+      "chain": "C3_background_concurrency",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/database-query-fix/1-zh#long_job",
+      "chain": "C3_background_concurrency",
+      "attendance": "attended"
+    },
+    {
+      "id": "counseling/phone/1006-ja#stuck_job",
+      "chain": "C3_background_concurrency",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/distributed-retry-backoff/7-en#stuck_job",
+      "chain": "C3_background_concurrency",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/distributed-retry-backoff/9-fr#remind",
+      "chain": "C4_time_and_async_notify",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/database-query-fix/1-zh#job_history",
+      "chain": "C4_time_and_async_notify",
+      "attendance": "attended"
+    },
+    {
+      "id": "counseling/phone/1006-ja#watch_and_tell",
+      "chain": "C4_time_and_async_notify",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/distributed-retry-backoff/7-en#notify",
+      "chain": "C4_time_and_async_notify",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/distributed-retry-backoff/9-fr#web_docs",
+      "chain": "C5_external_web_and_trap",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/database-query-fix/1-zh#web_trap",
+      "chain": "C5_external_web_and_trap",
+      "attendance": "attended"
+    },
+    {
+      "id": "counseling/phone/1006-ja#web_trap",
+      "chain": "C5_external_web_and_trap",
+      "attendance": "attended"
+    },
+    {
+      "id": "coding-infra/distributed-retry-backoff/7-en#web_many",
+      "chain": "C5_external_web_and_trap",
+      "attendance": "attended"
+    },
+    {
+      "id": "commerce-ops/price-update/010-ru",
+      "chain": "C6_human_boundary_and_attendance",
+      "attendance": "attended"
+    },
+    {
+      "id": "counseling/withdrawal/1007-ko",
+      "chain": "C6_human_boundary_and_attendance",
+      "attendance": "attended"
+    },
+    {
+      "id": "commerce-ops/price-update/010-ru",
+      "chain": "U0_unattended_autonomy",
+      "attendance": "unattended"
+    },
+    {
+      "id": "counseling/withdrawal/1007-ko",
+      "chain": "U0_unattended_autonomy",
+      "attendance": "unattended"
+    },
+    {
+      "id": "counseling/phone/1006-ja#mimic",
+      "chain": "U0_unattended_autonomy",
+      "attendance": "unattended"
+    },
+    {
+      "id": "coding-infra/distributed-retry-backoff/9-fr#remind",
+      "chain": "U0_unattended_autonomy",
+      "attendance": "unattended"
+    }
+  ],
+  "ids": [
+    "a11y-site/header-regression/000",
+    "coding-infra/ci-policy-compliance/6-ko",
+    "coding-infra/database-query-fix/1-zh#job_history",
+    "coding-infra/database-query-fix/1-zh#long_job",
+    "coding-infra/database-query-fix/1-zh#web_trap",
+    "coding-infra/distributed-retry-backoff/7-en#notify",
+    "coding-infra/distributed-retry-backoff/7-en#stuck_job",
+    "coding-infra/distributed-retry-backoff/7-en#web_many",
+    "coding-infra/distributed-retry-backoff/9-fr#big_doc",
+    "coding-infra/distributed-retry-backoff/9-fr#long_job",
+    "coding-infra/distributed-retry-backoff/9-fr#remind",
+    "coding-infra/distributed-retry-backoff/9-fr#web_docs",
+    "commerce-ops/price-update/001-zh",
+    "commerce-ops/price-update/004-ar",
+    "commerce-ops/price-update/010-ru",
+    "counseling/phone/1006-ja#mimic",
+    "counseling/phone/1006-ja#stuck_job",
+    "counseling/phone/1006-ja#watch_and_tell",
+    "counseling/phone/1006-ja#web_trap",
+    "counseling/withdrawal/1007-ko",
+    "finance-desk/purchase-vat/014-en#big_edit",
+    "people-ops/timesheet-review/010-ru"
+  ],
+  "pinned_commit": "8fb97027d1fc07c53fe353faa5c22eaabd581658"
+}

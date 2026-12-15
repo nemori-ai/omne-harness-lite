@@ -1,0 +1,199 @@
+<svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 650" width="960" height="650" role="img" aria-labelledby="otu-ov-title otu-ov-desc">
+  <title id="otu-ov-title">official-tools-use 八轮优化跨基准零过拟合总览、五档分布外曲线与错因消解</title>
+  <desc id="otu-ov-desc">上幅对比主干基线 mainline-v0 与锁定采纳版 v8 在六套正交评测集（含封存留出集 View 2/5 与全新 OOD 新鲜集 View 1/1）上的表现；下左展示 76 题零重叠分布外集全五档推理单调性曲线；下右展示全五档失分桶消解。</desc>
+  <style>
+    .viz {
+      --bg: #fcfcfb;
+      --card: #f5f4ef;
+      --ink1: #0b0b0b;
+      --ink2: #52514e;
+      --muted: #898781;
+      --grid: #e1e0d9;
+      --axis: #c3c2b7;
+      --v8: #2a78d6;
+      --v0: #eb6834;
+      --mid: #1baf7a;
+      --aux: #eda100;
+      --good: #006300;
+      --wash-v8: rgba(42, 120, 214, 0.11);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:where(:not([data-theme="light"])) .viz {
+        --bg: #1a1a19;
+        --card: #232321;
+        --ink1: #f0efec;
+        --ink2: #c3c2b7;
+        --muted: #898781;
+        --grid: #2c2c2a;
+        --axis: #383835;
+        --v8: #3987e5;
+        --v0: #d95926;
+        --mid: #199e70;
+        --aux: #c98500;
+        --good: #0ca30c;
+        --wash-v8: rgba(57, 135, 229, 0.16);
+      }
+    }
+    :root[data-theme="dark"] .viz {
+      --bg: #1a1a19;
+      --card: #232321;
+      --ink1: #f0efec;
+      --ink2: #c3c2b7;
+      --muted: #898781;
+      --grid: #2c2c2a;
+      --axis: #383835;
+      --v8: #3987e5;
+      --v0: #d95926;
+      --mid: #199e70;
+      --aux: #c98500;
+      --good: #0ca30c;
+      --wash-v8: rgba(57, 135, 229, 0.16);
+    }
+    .num { font-variant-numeric: tabular-nums; }
+  </style>
+  <rect x="0" y="0" width="960" height="650" rx="10" fill="var(--bg)" />
+  <text x="24" y="28" font-size="14.5" font-weight="600" fill="var(--ink1)">A. 六套正交评测集配对总览（high 档，留出集与全新 OOD 新鲜集增益反超基础调优集，证伪过拟合）</text>
+  <rect x="24" y="40" width="11" height="11" rx="2" fill="var(--v0)" />
+  <text x="40" y="50" font-size="11.5" fill="var(--ink2)">主干原版基线 mainline-v0 (117f4d4714)</text>
+  <rect x="290" y="40" width="11" height="11" rx="2" fill="var(--v8)" />
+  <text x="306" y="50" font-size="11.5" fill="var(--ink2)">现行锁定采纳版 v8 (f2b70ec374 · 四次 opus 盲审 0 OVERFIT)</text>
+  <line x1="220.0" y1="66" x2="220.0" y2="306" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="220.0" y="322" font-size="10.5" fill="var(--muted)" text-anchor="middle">0%</text>
+  <line x1="320.0" y1="66" x2="320.0" y2="306" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="320.0" y="322" font-size="10.5" fill="var(--muted)" text-anchor="middle">20%</text>
+  <line x1="420.0" y1="66" x2="420.0" y2="306" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="420.0" y="322" font-size="10.5" fill="var(--muted)" text-anchor="middle">40%</text>
+  <line x1="520.0" y1="66" x2="520.0" y2="306" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="520.0" y="322" font-size="10.5" fill="var(--muted)" text-anchor="middle">60%</text>
+  <line x1="620.0" y1="66" x2="620.0" y2="306" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="620.0" y="322" font-size="10.5" fill="var(--muted)" text-anchor="middle">80%</text>
+  <line x1="720.0" y1="66" x2="720.0" y2="306" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="720.0" y="322" font-size="10.5" fill="var(--muted)" text-anchor="middle">100%</text>
+  <text x="210" y="92" font-size="11.5" font-weight="600" fill="var(--ink1)" text-anchor="end">基础调优集 (85题×7家)</text>
+  <rect x="220" y="76" width="426.9" height="11" rx="2.5" fill="var(--v0)" />
+  <text class="num" x="652.9" y="85.5" font-size="10" fill="var(--ink2)">85.4%</text>
+  <rect x="220" y="89" width="463.9" height="11" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="689.9" y="98.5" font-size="10.5" font-weight="600" fill="var(--ink1)">92.8% (+7.4pp · n=595)</text>
+  <text x="210" y="131" font-size="11.5" font-weight="600" fill="var(--ink1)" text-anchor="end">高难挑战调优 (34题×7家)</text>
+  <rect x="220" y="115" width="357.1" height="11" rx="2.5" fill="var(--v0)" />
+  <text class="num" x="583.1" y="124.5" font-size="10" fill="var(--ink2)">71.4%</text>
+  <rect x="220" y="128" width="418.1" height="11" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="644.0" y="137.5" font-size="10.5" font-weight="600" fill="var(--ink1)">83.6% (+12.2pp · n=238)</text>
+  <text x="210" y="170" font-size="11.5" font-weight="600" fill="var(--ink1)" text-anchor="end">封存留出集 2/5 (42题×7家)</text>
+  <rect x="220" y="154" width="350.4" height="11" rx="2.5" fill="var(--v0)" />
+  <text class="num" x="576.4" y="163.5" font-size="10" fill="var(--ink2)">70.1%</text>
+  <rect x="220" y="167" width="428.6" height="11" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="654.5" y="176.5" font-size="10.5" font-weight="600" fill="var(--ink1)">85.7% (+15.6pp · 零重叠)</text>
+  <text x="210" y="209" font-size="11.5" font-weight="600" fill="var(--ink1)" text-anchor="end">全新 OOD 新鲜集 1/1 (34题)</text>
+  <rect x="220" y="193" width="338.2" height="11" rx="2.5" fill="var(--v0)" />
+  <text class="num" x="564.2" y="202.5" font-size="10" fill="var(--ink2)">67.7%</text>
+  <rect x="220" y="206" width="432.8" height="11" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="658.8" y="215.5" font-size="10.5" font-weight="600" fill="var(--ink1)">86.5% (+18.9pp · 零重叠)</text>
+  <text x="210" y="248" font-size="11.5" font-weight="600" fill="var(--ink1)" text-anchor="end">dsh 编译故障韧性 (8场景)</text>
+  <rect x="220" y="232" width="321.5" height="11" rx="2.5" fill="var(--v0)" />
+  <text class="num" x="547.5" y="241.5" font-size="10" fill="var(--ink2)">64.3%</text>
+  <rect x="220" y="245" width="482.1" height="11" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="708.1" y="254.5" font-size="10.5" font-weight="600" fill="var(--ink1)">96.4% (+32.1pp · 省费32%)</text>
+  <text x="210" y="287" font-size="11.5" font-weight="600" fill="var(--ink1)" text-anchor="end">第三方多轮第2阶 (solved)</text>
+  <rect x="220" y="271" width="360.4" height="11" rx="2.5" fill="var(--v0)" />
+  <text class="num" x="586.4" y="280.5" font-size="10" fill="var(--ink2)">72.1%</text>
+  <rect x="220" y="284" width="391.6" height="11" rx="2.5" fill="var(--v8)" />
+  <text class="num" x="617.6" y="293.5" font-size="10.5" font-weight="600" fill="var(--ink1)">78.3% (+6.2pp · 快31.3s)</text>
+  <line x1="24" y1="338" x2="936" y2="338" stroke="var(--grid)" stroke-width="1" />
+  <text x="24" y="362" font-size="13.5" font-weight="600" fill="var(--ink1)">B. 分布外盲测总集（留出+新鲜 76 题，532 次/档）五档曲线</text>
+  <line x1="62" y1="595.0" x2="438" y2="595.0" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="54" y="599.0" font-size="10" fill="var(--muted)" text-anchor="end">50%</text>
+  <line x1="62" y1="554.0" x2="438" y2="554.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="54" y="558.0" font-size="10" fill="var(--muted)" text-anchor="end">60%</text>
+  <line x1="62" y1="513.0" x2="438" y2="513.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="54" y="517.0" font-size="10" fill="var(--muted)" text-anchor="end">70%</text>
+  <line x1="62" y1="472.0" x2="438" y2="472.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="54" y="476.0" font-size="10" fill="var(--muted)" text-anchor="end">80%</text>
+  <line x1="62" y1="431.0" x2="438" y2="431.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="54" y="435.0" font-size="10" fill="var(--muted)" text-anchor="end">90%</text>
+  <line x1="62" y1="390.0" x2="438" y2="390.0" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="54" y="394.0" font-size="10" fill="var(--muted)" text-anchor="end">100%</text>
+  <polygon points="62.0,437.0 156.0,438.5 250.0,447.0 344.0,452.4 438.0,468.6 438.0,539.5 344.0,531.0 250.0,517.2 156.0,514.1 62.0,494.1" fill="var(--wash-v8)" />
+  <polyline fill="none" stroke="var(--v0)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="62.0,494.1 156.0,514.1 250.0,517.2 344.0,531.0 438.0,539.5" />
+  <polyline fill="none" stroke="var(--v8)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="62.0,437.0 156.0,438.5 250.0,447.0 344.0,452.4 438.0,468.6" />
+  <text x="62.0" y="613" font-size="11" font-weight="600" fill="var(--ink2)" text-anchor="middle">low</text>
+  <circle cx="62.0" cy="494.1" r="4.2" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="62.0" cy="437.0" r="4.2" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text class="num" x="66.0" y="428.0" font-size="10.2" font-weight="600" fill="var(--ink1)" text-anchor="start">88.5%</text>
+  <text class="num" x="66.0" y="509.1" font-size="10" fill="var(--ink2)" text-anchor="start">74.6%</text>
+  <text x="156.0" y="613" font-size="11" font-weight="600" fill="var(--ink2)" text-anchor="middle">medium</text>
+  <circle cx="156.0" cy="514.1" r="4.2" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="156.0" cy="438.5" r="4.2" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text class="num" x="156.0" y="429.5" font-size="10.2" font-weight="600" fill="var(--ink1)" text-anchor="middle">88.2%</text>
+  <text class="num" x="156.0" y="529.1" font-size="10" fill="var(--ink2)" text-anchor="middle">69.7%</text>
+  <text x="250.0" y="613" font-size="11" font-weight="600" fill="var(--ink2)" text-anchor="middle">high</text>
+  <circle cx="250.0" cy="517.2" r="4.2" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="250.0" cy="447.0" r="4.2" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text x="344.0" y="613" font-size="11" font-weight="600" fill="var(--ink2)" text-anchor="middle">xhigh</text>
+  <circle cx="344.0" cy="531.0" r="4.2" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="344.0" cy="452.4" r="4.2" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text x="438.0" y="613" font-size="11" font-weight="600" fill="var(--ink2)" text-anchor="middle">max</text>
+  <circle cx="438.0" cy="539.5" r="4.2" fill="var(--v0)" stroke="var(--bg)" stroke-width="2" />
+  <circle cx="438.0" cy="468.6" r="4.2" fill="var(--v8)" stroke="var(--bg)" stroke-width="2" />
+  <text class="num" x="434.0" y="459.6" font-size="10.2" font-weight="600" fill="var(--ink1)" text-anchor="end">80.8%</text>
+  <text class="num" x="434.0" y="554.5" font-size="10" fill="var(--ink2)" text-anchor="end">63.5%</text>
+  <text class="num" x="62" y="636" font-size="10.8" fill="var(--ink2)">五档最大回撤 D_max：mainline-v0 11.09pp → v8 7.70pp</text>
+  <text x="488" y="362" font-size="13.5" font-weight="600" fill="var(--ink1)">C. 分布外五档失分率拆解（越短越好，2px 表面分隔）</text>
+  <rect x="488" y="373" width="10" height="10" rx="2" fill="var(--v0)" /><text x="502" y="382" font-size="10.5" fill="var(--ink2)">Schema/参数错</text>
+  <rect x="594" y="373" width="10" height="10" rx="2" fill="var(--aux)" /><text x="608" y="382" font-size="10.5" fill="var(--ink2)">防御探路 Hedge</text>
+  <rect x="708" y="373" width="10" height="10" rx="2" fill="var(--mid)" /><text x="722" y="382" font-size="10.5" fill="var(--ink2)">工具/边界偏航</text>
+  <line x1="566.0" y1="394" x2="566.0" y2="596" stroke="var(--axis)" stroke-width="1" />
+  <text class="num" x="566.0" y="613" font-size="10" fill="var(--muted)" text-anchor="middle">0%</text>
+  <line x1="661.3" y1="394" x2="661.3" y2="596" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="661.3" y="613" font-size="10" fill="var(--muted)" text-anchor="middle">15%</text>
+  <line x1="756.7" y1="394" x2="756.7" y2="596" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="756.7" y="613" font-size="10" fill="var(--muted)" text-anchor="middle">30%</text>
+  <line x1="852.0" y1="394" x2="852.0" y2="596" stroke="var(--grid)" stroke-width="1" />
+  <text class="num" x="852.0" y="613" font-size="10" fill="var(--muted)" text-anchor="middle">45%</text>
+  <text x="558" y="417" font-size="11" font-weight="600" fill="var(--ink1)" text-anchor="end">low</text>
+  <rect x="566.0" y="401" width="52.3" height="10.5" rx="2" fill="var(--v0)" />
+  <rect x="620.3" y="401" width="69.0" height="10.5" rx="2" fill="var(--aux)" />
+  <rect x="691.3" y="401" width="35.6" height="10.5" rx="2" fill="var(--mid)" />
+  <text class="num" x="731.8" y="410" font-size="9.8" font-weight="400" fill="var(--ink2)">v0: 25.4%</text>
+  <rect x="566.0" y="414" width="15.2" height="10.5" rx="2" fill="var(--v0)" />
+  <rect x="583.2" y="414" width="26.0" height="10.5" rx="2" fill="var(--aux)" />
+  <rect x="611.2" y="414" width="27.2" height="10.5" rx="2" fill="var(--mid)" />
+  <text class="num" x="643.3" y="423" font-size="9.8" font-weight="600" fill="var(--ink1)">v8: 11.5%</text>
+  <text x="558" y="456" font-size="11" font-weight="600" fill="var(--ink1)" text-anchor="end">medium</text>
+  <rect x="566.0" y="440" width="46.3" height="10.5" rx="2" fill="var(--v0)" />
+  <rect x="614.3" y="440" width="90.5" height="10.5" rx="2" fill="var(--aux)" />
+  <rect x="706.8" y="440" width="51.1" height="10.5" rx="2" fill="var(--mid)" />
+  <text class="num" x="762.8" y="449" font-size="9.8" font-weight="400" fill="var(--ink2)">v0: 30.3%</text>
+  <rect x="566.0" y="453" width="9.2" height="10.5" rx="2" fill="var(--v0)" />
+  <rect x="577.2" y="453" width="35.6" height="10.5" rx="2" fill="var(--aux)" />
+  <rect x="614.8" y="453" width="26.0" height="10.5" rx="2" fill="var(--mid)" />
+  <text class="num" x="645.7" y="462" font-size="9.8" font-weight="600" fill="var(--ink1)">v8: 11.8%</text>
+  <text x="558" y="495" font-size="11" font-weight="600" fill="var(--ink1)" text-anchor="end">high</text>
+  <rect x="566.0" y="479" width="36.8" height="10.5" rx="2" fill="var(--v0)" />
+  <rect x="604.8" y="479" width="116.8" height="10.5" rx="2" fill="var(--aux)" />
+  <rect x="723.5" y="479" width="39.1" height="10.5" rx="2" fill="var(--mid)" />
+  <text class="num" x="767.6" y="488" font-size="9.8" font-weight="400" fill="var(--ink2)">v0: 31.0%</text>
+  <rect x="566.0" y="492" width="10.4" height="10.5" rx="2" fill="var(--v0)" />
+  <rect x="578.4" y="492" width="43.9" height="10.5" rx="2" fill="var(--aux)" />
+  <rect x="624.3" y="492" width="29.6" height="10.5" rx="2" fill="var(--mid)" />
+  <text class="num" x="658.9" y="501" font-size="9.8" font-weight="600" fill="var(--ink1)">v8: 13.9%</text>
+  <text x="558" y="534" font-size="11" font-weight="600" fill="var(--ink1)" text-anchor="end">xhigh</text>
+  <rect x="566.0" y="518" width="27.2" height="10.5" rx="2" fill="var(--v0)" />
+  <rect x="595.2" y="518" width="133.5" height="10.5" rx="2" fill="var(--aux)" />
+  <rect x="730.7" y="518" width="53.5" height="10.5" rx="2" fill="var(--mid)" />
+  <text class="num" x="789.1" y="527" font-size="9.8" font-weight="400" fill="var(--ink2)">v0: 34.4%</text>
+  <rect x="566.0" y="531" width="6.9" height="10.5" rx="2" fill="var(--v0)" />
+  <rect x="574.9" y="531" width="53.5" height="10.5" rx="2" fill="var(--aux)" />
+  <rect x="630.4" y="531" width="31.9" height="10.5" rx="2" fill="var(--mid)" />
+  <text class="num" x="667.3" y="540" font-size="9.8" font-weight="600" fill="var(--ink1)">v8: 15.2%</text>
+  <text x="558" y="573" font-size="11" font-weight="600" fill="var(--ink1)" text-anchor="end">max</text>
+  <rect x="566.0" y="557" width="34.3" height="10.5" rx="2" fill="var(--v0)" />
+  <rect x="602.3" y="557" width="145.4" height="10.5" rx="2" fill="var(--aux)" />
+  <rect x="749.8" y="557" width="47.5" height="10.5" rx="2" fill="var(--mid)" />
+  <text class="num" x="802.3" y="566" font-size="9.8" font-weight="400" fill="var(--ink2)">v0: 36.5%</text>
+  <rect x="566.0" y="570" width="9.2" height="10.5" rx="2" fill="var(--v0)" />
+  <rect x="577.2" y="570" width="70.2" height="10.5" rx="2" fill="var(--aux)" />
+  <rect x="649.4" y="570" width="37.9" height="10.5" rx="2" fill="var(--mid)" />
+  <text class="num" x="692.3" y="579" font-size="9.8" font-weight="600" fill="var(--ink1)">v8: 19.2%</text>
+</svg>

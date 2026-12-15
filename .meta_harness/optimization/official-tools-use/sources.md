@@ -75,6 +75,7 @@
 | D67 | Codex apply_patch 在中文字符上崩 | issue #9580，2026-01-21 开，仍 open | 2026-12-10 | `byte index 200 is not a char boundary; it is inside '阴'`，按字节切片 panic；模型的反应是改用 Python 脚本绕路 | problem 8.4 |
 | D68 | Claude Code 长 unicode 转义参数解析失败 | issue #69522，2026-06-19 开、2026-09-05 关 | 2026-12-10 | 长韩语问题序列化成大量 `\uXXXX` 后报 `could not be parsed as JSON`，改短就过 | problem 8.4 |
 | D70 | OpenHands 非 ASCII `old_str` 匹配不上 | PR #4784，2026-10-08 合入 | 2026-12-10 | 文件被 charset-normalizer 误判成 mac_iceland 解码，中文对不上，报「did not appear verbatim」；修法是先严格试 UTF-8 | problem 8.4 |
+| D71 | DeepSeek Harness（`dsh`）防御性模式与工具流水线 | `deepseek-ai/deepseek-harness` `0.3.0-rc.2`（head `5cbf6b8d61`，及提交 `9a4e78b469`、`5f3dc8397e`、`d6bebc5783`、`80bbdba617`、`afad4cd500`、`fb6f430159`） | 2026-12-14 | ① 正交结果独立上报、一个值只表达一个事实、异步请求停止≠已停稳；② 写操作异常后用独立 `stat` 版本探针核实是否已落盘（`unchanged()`），`unknown` 时列出已确认与未确认目标并提示先读状态再重试；③ 超限输出用 `fitWithSuffix` / 头尾保留，绝不把续读游标或状态行随正文裁掉；④ 程序化工具调用失败透传精确错误类与真实副作用（`none` vs `unknown`），中途异常显式列出已完成子调用序号；⑤ 分页未到底、扫描被截断、用户跳过卡片在回执末尾显式标出不完整与非授权语义 | reopen-r4、reopen-r5；report 吸收表 |
 
 ## E：个人生活与任务世界的底座
 
