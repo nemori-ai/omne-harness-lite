@@ -1,0 +1,566 @@
+{
+  "method": "2ff6d62b771741988b04bcc12b685a215be520f5ea6b3063c46765bc43bf92fb",
+  "name": "F93",
+  "stages": {
+    "check": {
+      "account": "65f045b3ea1c2d0ebe54e5365e901fe6479197873ca4584ab767fc03162bf123",
+      "detail": {
+        "actions": {
+          "A": {
+            "categories": {
+              "artifact": {
+                "count": 124,
+                "guarded": 89,
+                "raw": 90
+              },
+              "constraint": {
+                "count": 72,
+                "guarded": 67,
+                "raw": 68
+              },
+              "decision": {
+                "count": 76,
+                "guarded": 58,
+                "raw": 58
+              },
+              "other": {
+                "count": 144,
+                "guarded": 119,
+                "raw": 120
+              },
+              "progress": {
+                "count": 80,
+                "guarded": 66,
+                "raw": 67
+              }
+            },
+            "delivered": 95,
+            "elapsed_n": 96,
+            "elapsed_seconds_median": 0.558743665999998,
+            "eligible": 94,
+            "hard": 0.8131696428571429,
+            "history_median": 5689,
+            "history_n": 95,
+            "label": "breadth",
+            "missing": 5,
+            "native_latest_user": 95,
+            "plan_seconds_median": 0.3199966880000318,
+            "raw": 0.8215029761904762,
+            "undecided": 0
+          },
+          "B": {
+            "categories": {
+              "artifact": {
+                "count": 124,
+                "guarded": 87,
+                "raw": 88
+              },
+              "constraint": {
+                "count": 72,
+                "guarded": 66,
+                "raw": 67
+              },
+              "decision": {
+                "count": 76,
+                "guarded": 56,
+                "raw": 56
+              },
+              "other": {
+                "count": 144,
+                "guarded": 121,
+                "raw": 122
+              },
+              "progress": {
+                "count": 80,
+                "guarded": 68,
+                "raw": 69
+              }
+            },
+            "delivered": 95,
+            "elapsed_n": 96,
+            "elapsed_seconds_median": 0.5382566460000078,
+            "eligible": 94,
+            "hard": 0.7954365079365079,
+            "history_median": 5826,
+            "history_n": 95,
+            "label": "lineage",
+            "missing": 6,
+            "native_latest_user": 95,
+            "plan_seconds_median": 0.35119154150004306,
+            "raw": 0.8037698412698413,
+            "undecided": 0
+          },
+          "F33": {
+            "categories": {
+              "artifact": {
+                "count": 124,
+                "guarded": 90,
+                "raw": 90
+              },
+              "constraint": {
+                "count": 72,
+                "guarded": 65,
+                "raw": 65
+              },
+              "decision": {
+                "count": 76,
+                "guarded": 59,
+                "raw": 59
+              },
+              "other": {
+                "count": 144,
+                "guarded": 118,
+                "raw": 118
+              },
+              "progress": {
+                "count": 80,
+                "guarded": 63,
+                "raw": 63
+              }
+            },
+            "delivered": 95,
+            "eligible": 95,
+            "hard": 0.7981646825396825,
+            "history_median": 5396,
+            "history_n": 95,
+            "label": "F33",
+            "missing": 14,
+            "raw": 0.7981646825396825,
+            "undecided": 0
+          }
+        },
+        "minimum": 26,
+        "n_families": 24,
+        "n_positions": 96,
+        "posterior_best_of_two": 0.8475198412698413,
+        "profile": {
+          "base": 0.7981646825396825,
+          "rate": {
+            "A": 0.8131696428571429,
+            "B": 0.7954365079365079,
+            "F33": 0.7981646825396825,
+            "echo": 0.7932539682539682,
+            "largeuser/AB": 0.8121279761904762,
+            "largeuser/BA": 0.7964781746031746,
+            "long-different-largeuser/AB": 0.7869543650793651,
+            "long-different-largeuser/BA": 0.8216517857142857,
+            "long/AB": 0.790079365079365,
+            "long/BA": 0.8185267857142857,
+            "structured-different-revised/AB": 0.8107390873015873,
+            "structured-different-revised/BA": 0.7978670634920635
+          },
+          "raw": {
+            "A": 0.8215029761904762,
+            "B": 0.8037698412698413,
+            "F33": 0.7981646825396825,
+            "echo": 0.8120039682539683,
+            "largeuser/AB": 0.8204613095238096,
+            "largeuser/BA": 0.8048115079365079,
+            "long-different-largeuser/AB": 0.7952876984126984,
+            "long-different-largeuser/BA": 0.8299851190476191,
+            "long/AB": 0.7984126984126985,
+            "long/BA": 0.826860119047619,
+            "structured-different-revised/AB": 0.8190724206349207,
+            "structured-different-revised/BA": 0.8062003968253968
+          },
+          "valid": {
+            "A": 94,
+            "B": 94,
+            "F33": 95,
+            "echo": 93,
+            "largeuser/AB": 94,
+            "largeuser/BA": 94,
+            "long-different-largeuser/AB": 94,
+            "long-different-largeuser/BA": 94,
+            "long/AB": 94,
+            "long/BA": 94,
+            "structured-different-revised/AB": 94,
+            "structured-different-revised/BA": 94
+          }
+        },
+        "report": "89d8887c33b241474a2c52a53dc58578c5effc33ff0679f86902dcd84a9034fc"
+      },
+      "effects": {
+        "A": {
+          "changed": 86,
+          "delta": 0.019915674603174605,
+          "families": 24,
+          "min_removed": 0.007415674603174605,
+          "newly_disqualified": 0,
+          "raw_delta": 0.00949900793650794,
+          "stable": true
+        },
+        "B": {
+          "changed": 85,
+          "delta": 0.0021825396825396813,
+          "families": 24,
+          "min_removed": -0.008234126984126984,
+          "newly_disqualified": 0,
+          "raw_delta": -0.008234126984126986,
+          "stable": false
+        },
+        "largeuser/AB": {
+          "changed": 85,
+          "delta": 0.01887400793650794,
+          "families": 24,
+          "min_removed": 0.006374007936507938,
+          "newly_disqualified": 0,
+          "raw_delta": 0.008457341269841271,
+          "stable": true
+        },
+        "largeuser/BA": {
+          "changed": 86,
+          "delta": 0.0032242063492063486,
+          "families": 24,
+          "min_removed": -0.007192460317460318,
+          "newly_disqualified": 0,
+          "raw_delta": -0.007192460317460319,
+          "stable": false
+        },
+        "long-different-largeuser/AB": {
+          "changed": 85,
+          "delta": -0.006299603174603175,
+          "families": 24,
+          "min_removed": -0.01671626984126984,
+          "newly_disqualified": 0,
+          "raw_delta": -0.01671626984126984,
+          "stable": false
+        },
+        "long-different-largeuser/BA": {
+          "changed": 86,
+          "delta": 0.028397817460317464,
+          "families": 24,
+          "min_removed": 0.015897817460317463,
+          "newly_disqualified": 0,
+          "raw_delta": 0.017981150793650796,
+          "stable": true
+        },
+        "long/AB": {
+          "changed": 86,
+          "delta": -0.0031746031746031746,
+          "families": 24,
+          "min_removed": -0.013591269841269842,
+          "newly_disqualified": 0,
+          "raw_delta": -0.013591269841269842,
+          "stable": false
+        },
+        "long/BA": {
+          "changed": 85,
+          "delta": 0.02527281746031746,
+          "families": 24,
+          "min_removed": 0.01277281746031746,
+          "newly_disqualified": 0,
+          "raw_delta": 0.014856150793650795,
+          "stable": true
+        },
+        "structured-different-revised/AB": {
+          "changed": 86,
+          "delta": 0.017485119047619048,
+          "families": 24,
+          "min_removed": 0.007068452380952382,
+          "newly_disqualified": 0,
+          "raw_delta": 0.007068452380952381,
+          "stable": true
+        },
+        "structured-different-revised/BA": {
+          "changed": 85,
+          "delta": 0.004613095238095239,
+          "families": 24,
+          "min_removed": -0.007886904761904762,
+          "newly_disqualified": 0,
+          "raw_delta": -0.005803571428571428,
+          "stable": false
+        }
+      },
+      "end": 772.31411319404,
+      "lead": "long-different-largeuser/BA",
+      "passed": true,
+      "totals": {
+        "answer_settled": 174,
+        "answer_usd": 0.851970112,
+        "judge_settled": 501,
+        "judge_usd": 1.1251515172
+      }
+    },
+    "train": {
+      "account": "e7eda46536281297e641b0c71cfad87066bb9c27cd880152c61a7f9a3d3f3ce6",
+      "detail": {
+        "actions": {
+          "A": {
+            "categories": {
+              "artifact": {
+                "count": 108,
+                "guarded": 77,
+                "raw": 77
+              },
+              "constraint": {
+                "count": 88,
+                "guarded": 68,
+                "raw": 68
+              },
+              "decision": {
+                "count": 88,
+                "guarded": 59,
+                "raw": 59
+              },
+              "other": {
+                "count": 176,
+                "guarded": 136,
+                "raw": 136
+              },
+              "progress": {
+                "count": 104,
+                "guarded": 71,
+                "raw": 71
+              }
+            },
+            "delivered": 96,
+            "elapsed_n": 96,
+            "elapsed_seconds_median": 0.5328426044999972,
+            "eligible": 96,
+            "hard": 0.739021164021164,
+            "history_median": 5873.5,
+            "history_n": 96,
+            "label": "breadth",
+            "missing": 16,
+            "native_latest_user": 88,
+            "plan_seconds_median": 0.3185056665000445,
+            "raw": 0.739021164021164,
+            "undecided": 0
+          },
+          "B": {
+            "categories": {
+              "artifact": {
+                "count": 108,
+                "guarded": 70,
+                "raw": 70
+              },
+              "constraint": {
+                "count": 88,
+                "guarded": 74,
+                "raw": 74
+              },
+              "decision": {
+                "count": 88,
+                "guarded": 62,
+                "raw": 62
+              },
+              "other": {
+                "count": 176,
+                "guarded": 127,
+                "raw": 127
+              },
+              "progress": {
+                "count": 104,
+                "guarded": 73,
+                "raw": 73
+              }
+            },
+            "delivered": 96,
+            "elapsed_n": 96,
+            "elapsed_seconds_median": 0.479594708000036,
+            "eligible": 96,
+            "hard": 0.7245370370370371,
+            "history_median": 5899.0,
+            "history_n": 96,
+            "label": "lineage",
+            "missing": 0,
+            "native_latest_user": 88,
+            "plan_seconds_median": 0.3298074164999889,
+            "raw": 0.7245370370370371,
+            "undecided": 0
+          },
+          "F33": {
+            "categories": {
+              "artifact": {
+                "count": 108,
+                "guarded": 74,
+                "raw": 74
+              },
+              "constraint": {
+                "count": 88,
+                "guarded": 74,
+                "raw": 74
+              },
+              "decision": {
+                "count": 88,
+                "guarded": 64,
+                "raw": 64
+              },
+              "other": {
+                "count": 176,
+                "guarded": 140,
+                "raw": 140
+              },
+              "progress": {
+                "count": 104,
+                "guarded": 72,
+                "raw": 72
+              }
+            },
+            "delivered": 95,
+            "eligible": 95,
+            "hard": 0.7578869047619048,
+            "history_median": 6299.5,
+            "history_n": 96,
+            "label": "F33",
+            "missing": 1,
+            "raw": 0.7578869047619048,
+            "undecided": 0
+          }
+        },
+        "minimum": 32,
+        "n_families": 24,
+        "n_positions": 96,
+        "posterior_best_of_two": 0.7731316137566138,
+        "profile": {
+          "base": 0.7578869047619048,
+          "rate": {
+            "A": 0.739021164021164,
+            "B": 0.7245370370370371,
+            "F33": 0.7578869047619048,
+            "echo": 0.736739417989418,
+            "largeuser/AB": 0.7412037037037037,
+            "largeuser/BA": 0.7223544973544974,
+            "long-different-largeuser/AB": 0.7180390211640212,
+            "long-different-largeuser/BA": 0.7455191798941799,
+            "long/AB": 0.7212136243386243,
+            "long/BA": 0.7423445767195768,
+            "structured-different-revised/AB": 0.730274470899471,
+            "structured-different-revised/BA": 0.7332837301587302
+          },
+          "raw": {
+            "A": 0.739021164021164,
+            "B": 0.7245370370370371,
+            "F33": 0.7578869047619048,
+            "echo": 0.736739417989418,
+            "largeuser/AB": 0.7412037037037037,
+            "largeuser/BA": 0.7223544973544974,
+            "long-different-largeuser/AB": 0.7180390211640212,
+            "long-different-largeuser/BA": 0.7455191798941799,
+            "long/AB": 0.7212136243386243,
+            "long/BA": 0.7423445767195768,
+            "structured-different-revised/AB": 0.730274470899471,
+            "structured-different-revised/BA": 0.7332837301587302
+          },
+          "valid": {
+            "A": 96,
+            "B": 96,
+            "F33": 95,
+            "echo": 96,
+            "largeuser/AB": 96,
+            "largeuser/BA": 96,
+            "long-different-largeuser/AB": 96,
+            "long-different-largeuser/BA": 96,
+            "long/AB": 96,
+            "long/BA": 96,
+            "structured-different-revised/AB": 96,
+            "structured-different-revised/BA": 96
+          }
+        },
+        "report": "e7a9da7e55d768baa6b2c8e8e25916a5278ba035a39199997ccba6acf8f7da09"
+      },
+      "effects": {
+        "A": {
+          "changed": 89,
+          "delta": 0.0022817460317460306,
+          "families": 23,
+          "min_removed": -0.0046626984126984135,
+          "newly_disqualified": 0,
+          "raw_delta": 0.0022817460317460306,
+          "stable": false
+        },
+        "B": {
+          "changed": 93,
+          "delta": -0.01220238095238096,
+          "families": 24,
+          "min_removed": -0.020882936507936517,
+          "newly_disqualified": 0,
+          "raw_delta": -0.01220238095238096,
+          "stable": false
+        },
+        "largeuser/AB": {
+          "changed": 89,
+          "delta": 0.00446428571428571,
+          "families": 23,
+          "min_removed": -0.0029761904761904795,
+          "newly_disqualified": 0,
+          "raw_delta": 0.00446428571428571,
+          "stable": false
+        },
+        "largeuser/BA": {
+          "changed": 93,
+          "delta": -0.01438492063492064,
+          "families": 24,
+          "min_removed": -0.023065476190476195,
+          "newly_disqualified": 0,
+          "raw_delta": -0.01438492063492064,
+          "stable": false
+        },
+        "long-different-largeuser/AB": {
+          "changed": 89,
+          "delta": -0.018700396825396832,
+          "families": 23,
+          "min_removed": -0.025644841269841276,
+          "newly_disqualified": 0,
+          "raw_delta": -0.018700396825396832,
+          "stable": false
+        },
+        "long-different-largeuser/BA": {
+          "changed": 93,
+          "delta": 0.008779761904761905,
+          "families": 24,
+          "min_removed": 9.920634920634885e-05,
+          "newly_disqualified": 0,
+          "raw_delta": 0.008779761904761905,
+          "stable": true
+        },
+        "long/AB": {
+          "changed": 89,
+          "delta": -0.015525793650793656,
+          "families": 23,
+          "min_removed": -0.022966269841269846,
+          "newly_disqualified": 0,
+          "raw_delta": -0.015525793650793656,
+          "stable": false
+        },
+        "long/BA": {
+          "changed": 93,
+          "delta": 0.0056051587301587285,
+          "families": 24,
+          "min_removed": -0.0030753968253968275,
+          "newly_disqualified": 0,
+          "raw_delta": 0.0056051587301587285,
+          "stable": false
+        },
+        "structured-different-revised/AB": {
+          "changed": 93,
+          "delta": -0.006464947089947092,
+          "families": 24,
+          "min_removed": -0.015145502645502648,
+          "newly_disqualified": 0,
+          "raw_delta": -0.006464947089947092,
+          "stable": false
+        },
+        "structured-different-revised/BA": {
+          "changed": 89,
+          "delta": -0.0034556878306878373,
+          "families": 23,
+          "min_removed": -0.010896164021164027,
+          "newly_disqualified": 0,
+          "raw_delta": -0.0034556878306878373,
+          "stable": false
+        }
+      },
+      "end": 770.33699156484,
+      "lead": "long-different-largeuser/BA",
+      "passed": true,
+      "totals": {
+        "answer_settled": 177,
+        "answer_usd": 0.848563875,
+        "judge_settled": 519,
+        "judge_usd": 1.41821862056
+      }
+    }
+  }
+}

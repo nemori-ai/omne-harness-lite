@@ -1,0 +1,151 @@
+{
+  "families": {
+    "anthropic/claude-fable-5.2": {
+      "input_usd_per_million": 8.0,
+      "metadata": "b23ce1a05d08651d007455245e4fe5635a01a1c3a576fc31b25d4af959c7fc2d",
+      "output_usd_per_million": 40.0,
+      "tag": "anthropic",
+      "tier": 1,
+      "url": "https://openrouter.ai/api/v1/models/anthropic/claude-fable-5.2/endpoints"
+    },
+    "anthropic/claude-haiku-5.5": {
+      "input_usd_per_million": 0.1,
+      "metadata": "bc9e9ca064c762aa2d364bb011323cdbe43e6585ef596c40e5cd1a4741472cd9",
+      "output_usd_per_million": 0.5,
+      "tag": "anthropic",
+      "tier": 4,
+      "url": "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints"
+    },
+    "anthropic/claude-opus-5.5": {
+      "input_usd_per_million": 4.0,
+      "metadata": "79a16fce87892eacaedda282e4fd4c20453ef0346f6367775e7fad73180aeaca",
+      "output_usd_per_million": 20.0,
+      "tag": "anthropic",
+      "tier": 2,
+      "url": "https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints"
+    },
+    "anthropic/claude-sonnet-5.5": {
+      "input_usd_per_million": 2.0,
+      "metadata": "f6e8e848189856c48c4df20cfb43b0f485d02ac0babb1a7f0eab7a4c23622ffd",
+      "output_usd_per_million": 10.0,
+      "tag": "anthropic",
+      "tier": 3,
+      "url": "https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5.5/endpoints"
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "input_usd_per_million": 0.14,
+      "metadata": "de7b8745ab794ebfdeee99a366b850af163142d5fa926f2251f6b072b22fe345",
+      "output_usd_per_million": 0.42,
+      "tag": "deepinfra/fp8",
+      "tier": 1,
+      "url": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash/endpoints"
+    },
+    "deepseek/deepseek-v4.1-flash-1017": {
+      "input_usd_per_million": 0.098,
+      "metadata": "95e50a05cab62576ae4dedabc01c3c964f0bdee702c049ed4ef7f6516820be86",
+      "output_usd_per_million": 0.294,
+      "tag": "deepinfra/fp8",
+      "tier": 2,
+      "url": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1017/endpoints"
+    },
+    "google/gemini-4-argon": {
+      "input_usd_per_million": 4.0,
+      "metadata": "7b79d53979b4b56a3f9ccd2e8630c41defcb77623f35189f8963d5486117577a",
+      "output_usd_per_million": 20.0,
+      "tag": "google-ai-studio",
+      "tier": 1,
+      "url": "https://openrouter.ai/api/v1/models/google/gemini-4-argon/endpoints"
+    },
+    "google/gemini-4-carbon": {
+      "input_usd_per_million": 4.0,
+      "metadata": "9735fd7ae2eec6f93f7030c2c1c8ee07a61d67cf0d9c73842eeb07e5be431854",
+      "output_usd_per_million": 20.0,
+      "tag": "google-ai-studio",
+      "tier": 1,
+      "url": "https://openrouter.ai/api/v1/models/google/gemini-4-carbon/endpoints"
+    },
+    "google/gemini-4-hydrogen": {
+      "input_usd_per_million": 1.5,
+      "metadata": "3a74f8fc20155fdcfc8993cf0992e46145c13a05cae78d82b23d72e762ebc6c9",
+      "output_usd_per_million": 7.5,
+      "tag": "google-vertex/global",
+      "tier": 3,
+      "url": "https://openrouter.ai/api/v1/models/google/gemini-4-hydrogen/endpoints"
+    },
+    "google/gemini-4-neon": {
+      "input_usd_per_million": 3.0,
+      "metadata": "ee216d66bb56c0bc846ab849fda2e5d7efa0d883fc9bc5126097120d054ebb42",
+      "output_usd_per_million": 15.0,
+      "tag": "google-vertex/global",
+      "tier": 2,
+      "url": "https://openrouter.ai/api/v1/models/google/gemini-4-neon/endpoints"
+    },
+    "minimax/minimax-m4": {
+      "input_usd_per_million": 0.8,
+      "metadata": "d63ba8ec24f9b712c94964ccc2f5ed8240a9c6cfc3190b6eff016cf1c685154b",
+      "output_usd_per_million": 3.1,
+      "tag": "minimax",
+      "tier": 1,
+      "url": "https://openrouter.ai/api/v1/models/minimax/minimax-m4/endpoints"
+    },
+    "moonshotai/kimi-k2.7-code": {
+      "input_usd_per_million": 0.95,
+      "metadata": "996e448ab09b038d50cea9e9e43598f278f79065487d6d667b139b8f15e240f7",
+      "output_usd_per_million": 4.0,
+      "tag": "moonshotai",
+      "tier": 2,
+      "url": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k2.7-code/endpoints"
+    },
+    "moonshotai/kimi-k3": {
+      "input_usd_per_million": 3.0,
+      "metadata": "99f98d4caba046a64d7d049ea667ee8099efe4efc78d50f5daa9e1f7766cc18e",
+      "output_usd_per_million": 15.0,
+      "tag": "moonshotai",
+      "tier": 1,
+      "url": "https://openrouter.ai/api/v1/models/moonshotai/kimi-k3/endpoints"
+    },
+    "openai/gpt-6-luna": {
+      "input_usd_per_million": 0.1,
+      "metadata": "d0532cf5078a179e28edc3d677a5bfda08c175e58a2cc664aeab522a1042d4b9",
+      "output_usd_per_million": 0.5,
+      "tag": "openai",
+      "tier": 4,
+      "url": "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints"
+    },
+    "openai/gpt-6.1-terra": {
+      "input_usd_per_million": 1.0,
+      "metadata": "64526cb220d4f99118e11e586f9393e9a4b821fda45a677ccb3ddc48d298ebd7",
+      "output_usd_per_million": 5.0,
+      "tag": "openai",
+      "tier": 3,
+      "url": "https://openrouter.ai/api/v1/models/openai/gpt-6.1-terra/endpoints"
+    },
+    "openai/gpt-6.2-sol": {
+      "input_usd_per_million": 2.0,
+      "metadata": "bb5da7926a61df1af9b4f214b4f70c38622caec5be803f3a7e4da264cfc39e9d",
+      "output_usd_per_million": 10.0,
+      "tag": "openai",
+      "tier": 2,
+      "url": "https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints"
+    },
+    "openai/gpt-6.3-astra": {
+      "input_usd_per_million": 8.0,
+      "metadata": "58b2a58230da0d2a4c5bb53ce0b99c66e55d09f4c4f6b1d0a80015ac4be589ac",
+      "output_usd_per_million": 40.0,
+      "tag": "openai",
+      "tier": 1,
+      "url": "https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints"
+    }
+  },
+  "head": "15c7d500d35469c0d17366fdbf5a77bbf351a786",
+  "order": [
+    "openai/gpt-6.1-terra",
+    "anthropic/claude-sonnet-5.5",
+    "moonshotai/kimi-k2.7-code",
+    "deepseek/deepseek-v4.1-flash-1017",
+    "google/gemini-4-neon"
+  ],
+  "release": "apps/harness-server/src/assets/release-models.ts",
+  "release_sha256": "a1f1ca6ed550caa383427e1b16c330c0cd892f030747991cceb586a36a14bed4",
+  "snapshot": "2026-12-14"
+}
