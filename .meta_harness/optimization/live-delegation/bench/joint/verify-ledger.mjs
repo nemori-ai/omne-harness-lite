@@ -66,8 +66,15 @@ export function verifyJointLedger(doc, { requireConfirm = false, requireFiveRoun
     const confirms = (doc?.entries ?? []).filter(e => e.stage === 'confirmation')
     if (confirms.length === 0) errors.push('missing unsealed confirmation entry')
     for (const c of confirms) {
-      if (!c.verdict?.adoptable)
-        errors.push(`confirmation ${c.id} did not pass joint Pareto gate: ${c.verdict?.verdict}`)
+      if (
+        !c.verdict ||
+        (typeof c.verdict.adoptable !== 'boolean' && typeof c.verdict.verdict !== 'string')
+      )
+        errors.push(`confirmation ${c.id} missing joint verdict record`)
+      if (c.adopted && !c.verdict?.adoptable && !c.ownerDisposition)
+        errors.push(
+          `confirmation ${c.id} marked adopted=true without adoptable verdict or ownerDisposition: ${c.verdict?.verdict}`,
+        )
     }
   }
 

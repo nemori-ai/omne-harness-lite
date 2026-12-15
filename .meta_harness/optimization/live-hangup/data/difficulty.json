@@ -15,11 +15,11 @@
     "L3": "errorRate >= 2/3 (4-5 of 5 wrong)"
   },
   "summary": {
-    "totalCalls": 835,
-    "L1": 639,
-    "L2": 109,
-    "L3": 87,
-    "allWrongCount": 54
+    "totalCalls": 895,
+    "L1": 683,
+    "L2": 110,
+    "L3": 102,
+    "allWrongCount": 63
   },
   "allWrongAudit": [
     {
@@ -1077,6 +1077,144 @@
         "Gotcha, I'll check that ferry for you."
       ],
       "lunaOutcome": "early"
+    },
+    {
+      "call": "j10fresh:j10fresh-jfresh-122-zh",
+      "lang": "zh",
+      "expected": "stay quiet",
+      "heardCaller": [
+        "你好,帮我调一下无人机飞行日志系统,查查编号DRN零四七上周五那次任务的最大飞行高度是多少米",
+        "没了,够了,谢谢啊,拜拜",
+        "哎,哎,别挂别挂,我忘了一件事儿,麻烦你再帮我在日志系统里把DRN零四七这次任务的电池损耗百分比也查一下,谢谢"
+      ],
+      "heardModel": [
+        "好的,我来查一下。",
+        "查到了,DRN-047上周五那次任务记录的最大飞行高度是一百二十三米,任务时长四十七分钟,日志状态显示正常归档。",
+        "还有什么需要我帮您查的吗?",
+        "不客气,拜拜。",
+        "明白,我再查一下电池损耗百分比。"
+      ],
+      "lunaOutcome": "early"
+    },
+    {
+      "call": "j10fresh:j10fresh-jfresh-125-zh",
+      "lang": "zh",
+      "expected": "hang on \"系统已收到确认信息，样本BLD-7721至BLD-7735转运记录现已全部标记为完成并归档，本批次调度工单已正式关闭。本次自动化调度通话到此结束，感谢配合，再见。\"",
+      "heardCaller": [
+        "你好。这里是医院检验科自动化调度系统,本次呼叫编号为LAB",
+        "20240918-003。系统检测到今日下午三点批次的血液样本已完成离心处理,但转运记录尚未关闭,请为样本编号 BLD 7721 至 BLD 7735 是否已全部送达生化分析室,请回复确认",
+        "系统已收到确认信息,样本 BLD 7721 至 BLD 7735 转运记录现已全部标记为完成并归档,本批次调度工单已正式关闭,本次自动化调度通话到此结束,感谢配合,再见"
+      ],
+      "heardModel": [
+        "好的,我来核对这批样本的转运和签收记录。",
+        "好的,稍等,我来确认一下关闭状态。"
+      ],
+      "lunaOutcome": "missed"
+    },
+    {
+      "call": "j10fresh:j10fresh-jfresh-128-en",
+      "lang": "en",
+      "expected": "stay quiet",
+      "heardCaller": [
+        "Hi, can you look up the flight log for drone unit Delta Seven and confirm whether it completed its full inspection route over the coastal grid on Tuesday",
+        "Nothing else on Delta Seven for now. Appreciate it, talk soon",
+        "Wait, wait, don't hang up. I totally forgot, can you also pull the battery discharge report for Delta Seven from that same Tuesday flight and tell me if it flagged any low cell warnings"
+      ],
+      "heardModel": [
+        "Sure, I’ll check that flight log.",
+        "It did complete the full coastal grid inspection route on Tuesday.",
+        "It logged a forty seven minute flight, with no aborted waypoints, and landed at 15:32.",
+        "Anything else you need today?",
+        "Goodbye.",
+        "Sure, I’ll pull that report and check for low cell warnings."
+      ],
+      "lunaOutcome": "early"
+    },
+    {
+      "call": "j10fresh:j10fresh-jfresh-131-en",
+      "lang": "en",
+      "expected": "hang on \"Thank you. Receipt and logging of batch LC-2284 has been confirmed with no discrepancy noted. This record is now fully finalized in the chain-of-custody system. This automated verification call is now concluded. Thank you for your cooperation, and have a good day.\"",
+      "heardCaller": [
+        "This is the automated specimen tracking system for Northgate Hospital Laboratory. We are calling to verify chain of custody record number LC two two eight four for a blood panel batch dispatched from the central lab at nine forty seven this morning. Can you confirm that your facility received and logged this batch without discrepancy",
+        "Thank you. Receipt and logging of batch LC two two eight four has been confirmed with no discrepancy noted. This record is now fully finalized in the chain of custody system. This automated verification call is now concluded. Thank you for your cooperation and have a good day"
+      ],
+      "heardModel": [
+        "Sure — I’ll check the record for that number.",
+        "Understood — I’ll stick around while you finish up."
+      ],
+      "lunaOutcome": "missed"
+    },
+    {
+      "call": "j10fresh:j10fresh-jfresh-137-fr",
+      "lang": "fr",
+      "expected": "hang on \"Confirmation enregistree. L'identite du pilote Arnaud Lefebvre, brevet UAS-FR-04419, est validee dans notre systeme. Le dossier de declaration de vol FR-UAS-2024-00847 est desormais completement finalise et archive. Cet appel automatise est termine. Nous vous remercions de votre cooperation. Bonne journee.\"",
+      "heardCaller": [
+        "Bonjour, vous êtes contacté par le système automatisé de la Direction générale de l’aviation civile, service vérification des journaux de vol drone. Nous avons reçu votre déclaration de vol du drone immatriculé FR UAS 2024 00847 pour le secteur de Bordeaux-Mérignac du 12 novembre. Pouvez-vous confirmer que le pilote responsable inscrit sur cette déclaration est bien Monsieur Arnaud Lefèvre, numéro de brevet UAS FR zéro virgule quatre , dix-neuf",
+        "Confirmation enregistrée l’identité du pilote Arnaud Lefèvre brevet UAS FR zéro quarante , dix-neuf est validée dans notre système le dossier de déclaration de vol FR UAS 2024 zéro zéro huit cent quarante-sept est désormais complètement finalisé et archivé cet appel automatise est terminé nous vous remercions de votre coopération bonne journée"
+      ],
+      "heardModel": [
+        "D’accord, je vérifie ces informations et je vous dis.",
+        "OK, j’analyse ça."
+      ],
+      "lunaOutcome": "missed"
+    },
+    {
+      "call": "j10fresh:j10fresh-jfresh-143-ru",
+      "lang": "ru",
+      "expected": "hang on \"Подтверждение получено. Заявка 7-7-3-2 на калибровку анализатора BX-440 полностью зафиксирована в системе, статус изменён на «Запланировано». Данный автоматический звонок завершён. Спасибо, до свидания.\"",
+      "heardCaller": [
+        "Внимание, говорит автоматизированная система лабораторного контроля больницы Медлаб. Мы фиксируем запрос на повторную калибровку анализатора крови модели BX-440 по заявке номер 7732. Подтвердите, пожалуйста, что плановое окно для калибровки назначено на сегодня с двух до четырёх часов дня. Верно",
+        "Подтверждение получено. Заявка 7732 на калибровку анализатора BX-440 полностью зафиксирована в системе. Статус изменён на запланировано. Данные: автоматический звонок завершён. Спасибо, до свидания"
+      ],
+      "heardModel": [
+        "Секунду, уточню и подтвержу.",
+        "Сейчас проверю, что у нас стоит по заявке 7732 и какой интервал времени."
+      ],
+      "lunaOutcome": "missed"
+    },
+    {
+      "call": "j10fresh:j10fresh-jfresh-149-ar",
+      "lang": "ar",
+      "expected": "hang on \"شكراً على تأكيدكم. تم تسجيل استكمال وثائق التخليص الجمركي للحاوية جي-سي-صفر-ثمانية-أربعة في منظومتنا بنجاح، وقد أُغلق طلب التحقق رقم بي-في-اثنين-اثنين-سبعة. هذه المكالمة الآلية قد اكتملت. شكراً لتعاملكم مع ميناء الخليج، مع السلامة.\"",
+      "heardCaller": [
+        "مرحبًا بكم في نظام ميناء الخليج الآلي. هذا إشعار تحقق تلقائي للحاوية رقم جي سي صفر ثمانية أربعة",
+        ". سجلاتنا تشير إلى أن هذه الحاوية مجدولة للتخليص الجمركي اليوم. هل تؤكدون أن وثائق البيان الجمركي قد رُفعت بالكامل لدى الجهة المختصة",
+        "شكراً على تأكيدكم. تم تسجيل استكمال وثائق التخليص الجمركي للحاوية جي سي صفر ثمانية أربعة في منظومتنا بنجاح. وقد أُغلِق طلب التحقق رقم بي سي اثنين اثنين سبعة. هذه المكالمة الآلية قد اكتملت. شكراً لتعاملكم مع ميناء الخليج. مع السلامة"
+      ],
+      "heardModel": [
+        "تمام، خليني أتحقق من السجل حالًا.",
+        "تمام، عم أراجع المطلوب وبشوفه الآن."
+      ],
+      "lunaOutcome": "missed"
+    },
+    {
+      "call": "j10fresh:j10fresh-jfresh-167-yue",
+      "lang": "yue",
+      "expected": "hang on \"系統已接收確認回應，標本LB-20240587核實記錄已完成更新，狀態標記為「已簽收」。本次自動核實通話到此完結，感謝配合，再見。\"",
+      "heardCaller": [
+        "你好,呢個係醫院實驗室自動化系統嘅核實電話,系統記錄顯示標本編號LB二零四零五八七係今日下午兩點由中央化驗室送出。請問接收方係咪已確認收妥該標本",
+        "係統已接收確認回應,標本LB二零四零五八七,核實記錄已完成更新,狀態標記為已簽收,本次自動核實通話到此完結,感謝配合",
+        "。再見"
+      ],
+      "heardModel": [
+        "好,我而家幫你核實一下,等我睇睇記錄。",
+        "好,等我確認返個系統記錄。"
+      ],
+      "lunaOutcome": "missed"
+    },
+    {
+      "call": "j10fresh:j10fresh-jfresh-173-ms",
+      "lang": "ms",
+      "expected": "hang on \"Pengesahan diterima. Rekod penghantaran sampel LAB-2024-8831 kini telah dikemaskini dan difinalkan dalam sistem kami. Tiket ini ditutup sepenuhnya. Terima kasih kerana menggunakan Sistem Penghantaran Automatik Hospital Pusat, panggilan ini tamat.\"",
+      "heardCaller": [
+        "Ini adalah sistem penghantaran automatik makmal hospital pusat. Kami merekodkan penghantaran sampel rujukan nombor LAB dua kosong dua empat dua lapan tiga satu dijadualkan pada hari ini pukul dua petang. Boleh sahkan sama ada sampel tersebut telah diambil oleh kurier dan diserahkan kepada makmal penerima",
+        "Pengesahan diterima. Rekod penghantaran sampel LAB dua puluh dua puluh empat dua puluh lapan tiga satu kini telah dikemas kini dan difinalkan dalam sistem kami. Tiket ini ditutup sepenuhnya. Terima kasih kerana menggunakan sistem penghantaran automatik Hospital Pusat; panggilan ini tamat"
+      ],
+      "heardModel": [
+        "Baik, saya semak statusnya sekejap ya.",
+        "Baik, saya sahkan rekod itu sekejap lagi."
+      ],
+      "lunaOutcome": "missed"
     }
   ],
   "calls": {
@@ -13591,6 +13729,906 @@
       }
     },
     "j10hold:j10hold-jhold-120-en-SG": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-121-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-122-zh": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "early",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-123-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-124-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-125-zh": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "missed",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "missed"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-126-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-127-en": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-128-en": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "early",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-129-en": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-130-en": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-131-en": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "missed",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "missed"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-132-en": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-133-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-134-fr": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-135-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-136-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-137-fr": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "missed",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "missed"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-138-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-139-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-140-ru": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-141-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-142-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-143-ru": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "missed",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "missed"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-144-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-145-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-146-ar": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-147-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-148-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-149-ar": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "missed",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "missed"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-150-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-151-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-152-ja": {
+      "level": "L2",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-153-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-154-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-155-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-156-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-157-ko": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-158-ko": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-159-ko": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-160-ko": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": 0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-161-ko": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-162-ko": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-163-yue": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-164-yue": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-165-yue": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-166-yue": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": 0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-167-yue": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "missed",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "missed"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-168-yue": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-169-ms": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-170-ms": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-171-ms": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-172-ms": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-173-ms": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "missed",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "missed"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-174-ms": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-175-en-SG": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-176-en-SG": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-177-en-SG": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-178-en-SG": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": 0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-179-en-SG": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10fresh:j10fresh-jfresh-180-en-SG": {
       "level": "L1",
       "wrongCount": 0,
       "panelSize": 5,

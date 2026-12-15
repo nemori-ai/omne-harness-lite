@@ -102,12 +102,12 @@
       "lines": 9
     },
     "multilang/items.json": {
-      "sha256": "40a7787fb75557b9873ec65cb7d7f27ebead7b3cefb68bc66b67483edbb77b37",
-      "bytes": 439803
+      "sha256": "db6c9260daf796aad0cedd17b264d09ca52b3fcec5536502ac20a00f82b872f5",
+      "bytes": 542418
     },
     "multilang/scripts.json": {
-      "sha256": "3544a5154f58d789512716692e6b6bd6a3ec40e20f9c09b85dd12d54bd37901b",
-      "bytes": 277933
+      "sha256": "f331bd4e0dc4fe4bb95ed8d43b32c7c209d8b143d5e1d6cab175502e271de677",
+      "bytes": 333432
     },
     "multilang/m10tune.jsonl.gz": {
       "sha256": "393cb4707ce8fb210219411c1d151f268b73de43a1d4c0877395d1d8ff8ab7da",
@@ -120,8 +120,8 @@
       "lines": 60
     },
     "difficulty.json": {
-      "sha256": "ee8ea2996425d2f55df7f3bcf93923c769fa00dd8ef51afc6feaf2c7a7fab5ec",
-      "bytes": 390295
+      "sha256": "1dca682e2ab17e464fad44a5ce766ef680e318dc62f881cdf07af587ddc2a546",
+      "bytes": 426561
     },
     "side/compact-guards.jsonl.gz": {
       "sha256": "0a0651e188ef311423c787febd5e219d547cf77ef23bd58b064bbc7f6c5c8b5d",
@@ -144,9 +144,9 @@
       "lines": 1859
     },
     "side/r08-exchange-judge.jsonl.gz": {
-      "sha256": "bf8a16de3a7d59ee8cc3657bd374cc8d4529267200a9f4ed596e9060c80a2138",
-      "bytes": 173979,
-      "lines": 3849
+      "sha256": "13841b85ae52ca3894918fcbc1e81c6a5f70838f17119f81cdf37c5c7a310faa",
+      "bytes": 178565,
+      "lines": 3943
     },
     "instructions/front-close-r03.txt": {
       "sha256": "b2e3a23396c585b40a85daf2e5189264e409086446b3dfa76cf91457dc49f285",
@@ -181,8 +181,8 @@
       "lines": 60
     },
     "difficulty-adopted-v3.json": {
-      "sha256": "0ebe6cb845bae1a0459f5d7ef1bfbc4dda9a80155016d9b6434aa2ee5096ad41",
-      "bytes": 377225
+      "sha256": "3bf822fde8424abdba7fe0a954ce9d0bbec3aa435a4683b1fd9191a3e518e69d",
+      "bytes": 414405
     },
     "multilang/j10tune.jsonl.gz": {
       "sha256": "4924543aac064f6e2133c4a51dfb3086fb8a3d1511ff0c5061678c22e2659fea",
@@ -192,6 +192,11 @@
     "multilang/j10hold.jsonl.gz": {
       "sha256": "022823b397a53c43d54aeb735007507ed2e1081bc3596c4f713ab4e4a129dab2",
       "bytes": 862386,
+      "lines": 60
+    },
+    "multilang/j10fresh.jsonl.gz": {
+      "sha256": "2b796fd36ba65b5f0b06a39d89a7f77d2438ba520cb3ebed63b5312a9f328a45",
+      "bytes": 815442,
       "lines": 60
     }
   },
@@ -950,6 +955,30 @@
       "kind": "multilang",
       "split": "holdout",
       "file": "multilang/j10hold.jsonl.gz",
+      "calls": 60,
+      "callsWithError": 0,
+      "languages": {
+        "ar": 6,
+        "en": 6,
+        "en-SG": 6,
+        "fr": 6,
+        "ja": 6,
+        "ko": 6,
+        "ms": 6,
+        "ru": 6,
+        "yue": 6,
+        "zh": 6
+      },
+      "userClasses": {
+        "human": 40,
+        "external_agent": 20
+      },
+      "doorknobCalls": 20
+    },
+    "j10fresh": {
+      "kind": "multilang",
+      "split": "fresh",
+      "file": "multilang/j10fresh.jsonl.gz",
       "calls": 60,
       "callsWithError": 0,
       "languages": {

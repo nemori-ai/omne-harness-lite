@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 480" width="100%" role="img" aria-label="live-delegation 与 live-hangup 双课题五轮联合爬山与未拆封三集终验趋势图">
+  <style>
+    svg {
+      --surface-1: #fcfcfb;
+      --surface-2: #f4f3ef;
+      --border: #d9d8d2;
+      --grid: #e8e7e2;
+      --text-primary: #0b0b0b;
+      --text-secondary: #52514e;
+      --text-muted: #787771;
+      --c-blue: #2a78d6;
+      --c-orange: #d95926;
+      --c-green: #149566;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --surface-1: #1a1a19;
+        --surface-2: #242422;
+        --border: #3a3a36;
+        --grid: #2d2d2a;
+        --text-primary: #f0efec;
+        --text-secondary: #c3c2b7;
+        --text-muted: #939288;
+        --c-blue: #3987e5;
+        --c-orange: #d95926;
+        --c-green: #199e70;
+      }
+    }
+  </style>
+  <rect width="980" height="480" rx="10" fill="var(--surface-1)" stroke="var(--border)" />
+  <text x="24" y="32" font-size="16" font-weight="700" fill="var(--text-primary)">live-delegation × live-hangup 双课题五轮联合帕累托爬山与三套未拆封集终验总览</text>
+  <text x="24" y="52" font-size="11.5" fill="var(--text-secondary)">图例（颜色+符号双重编码）：</text>
+  <rect x="176" y="42" width="12" height="12" rx="3" fill="var(--c-blue)" />
+  <text x="193" y="52" font-size="11.5" fill="var(--text-secondary)">现行基线 r03</text>
+  <rect x="282" y="42" width="12" height="12" rx="3" fill="var(--c-orange)" />
+  <text x="299" y="52" font-size="11.5" fill="var(--text-secondary)">护栏淘汰轮 ⊗ (jr01..jr04)</text>
+  <rect x="462" y="42" width="12" height="12" rx="3" fill="var(--c-green)" />
+  <text x="479" y="52" font-size="11.5" fill="var(--text-secondary)">双课题采纳定稿 ★ (jr05)</text>
+
+  <line x1="24" y1="64" x2="956" y2="64" stroke="var(--border)" />
+  <text x="24" y="86" font-size="13" font-weight="600" fill="var(--text-primary)">A. 调优集委托准确率与中位委托时延（3,237 轮/支）</text>
+  
+      <text x="148" y="117" text-anchor="end" font-size="11" fill="var(--text-secondary)">起点 r03 (28.5KB)</text>
+      <rect x="156" y="104" width="131.3" height="18" rx="4" fill="var(--c-blue)" />
+      <text x="295.3" y="117" font-size="11" font-weight="600" fill="var(--text-primary)">91.57% · p50 1375ms</text>
+      <text x="148" y="159" text-anchor="end" font-size="11" fill="var(--text-secondary)">第3轮 jr03 ⊗</text>
+      <rect x="156" y="146" width="156.7" height="18" rx="4" fill="var(--c-orange)" />
+      <text x="320.7" y="159" font-size="11" font-weight="600" fill="var(--text-primary)">92.83% · p50 1184ms</text>
+      <text x="148" y="201" text-anchor="end" font-size="11" fill="var(--text-secondary)">第4轮 jr04 ⊗</text>
+      <rect x="156" y="188" width="168.4" height="18" rx="4" fill="var(--c-orange)" />
+      <text x="332.4" y="201" font-size="11" font-weight="600" fill="var(--text-primary)">93.42% · p50 1322ms</text>
+      <text x="148" y="243" text-anchor="end" font-size="11" fill="var(--text-secondary)">第5轮 jr05 ★</text>
+      <rect x="156" y="230" width="178.9" height="18" rx="4" fill="var(--c-green)" />
+      <text x="342.9" y="243" font-size="11" font-weight="600" fill="var(--text-primary)">93.95% · p50 1219ms</text>
+
+  <line x1="490" y1="74" x2="490" y2="280" stroke="var(--grid)" />
+  <text x="510" y="86" font-size="13" font-weight="600" fill="var(--text-primary)">B. 120 通完整开场挂断总代价（m10tune + j10tune，越低越好）</text>
+  
+      <text x="614" y="117" text-anchor="end" font-size="11" fill="var(--text-secondary)">起点 r03 (28.5KB)</text>
+      <rect x="622" y="104" width="176.9" height="18" rx="4" fill="var(--c-blue)" />
+      <text x="806.9" y="117" font-size="11" font-weight="600" fill="var(--text-primary)">代价 115 (0漏挂=5漏)</text>
+      <text x="614" y="159" text-anchor="end" font-size="11" fill="var(--text-secondary)">第3轮 jr03 ⊗</text>
+      <rect x="622" y="146" width="155.4" height="18" rx="4" fill="var(--c-orange)" />
+      <text x="785.4" y="159" font-size="11" font-weight="600" fill="var(--text-primary)">代价 101 (0漏挂=1漏)</text>
+      <text x="614" y="201" text-anchor="end" font-size="11" fill="var(--text-secondary)">第4轮 jr04 ⊗</text>
+      <rect x="622" y="188" width="153.8" height="18" rx="4" fill="var(--c-orange)" />
+      <text x="783.8" y="201" font-size="11" font-weight="600" fill="var(--text-primary)">代价 100 (0漏挂=是)</text>
+      <text x="614" y="243" text-anchor="end" font-size="11" fill="var(--text-secondary)">第5轮 jr05 ★</text>
+      <rect x="622" y="230" width="153.8" height="18" rx="4" fill="var(--c-green)" />
+      <text x="783.8" y="243" font-size="11" font-weight="600" fill="var(--text-primary)">代价 100 (0漏挂=是)</text>
+
+  <line x1="24" y1="292" x2="956" y2="292" stroke="var(--border)" />
+  <text x="24" y="316" font-size="13" font-weight="600" fill="var(--text-primary)">C. 预登记未拆封三套独立集一次性配对终验（r03 蓝 → 胜出定稿 绿）</text>
+  
+        <text x="196" y="349" text-anchor="end" font-size="11" fill="var(--text-secondary)">委托留出集 holdout (2/5)</text>
+        <rect x="204" y="336" width="194.0" height="8" rx="3" fill="var(--c-blue)" />
+        <rect x="204" y="346" width="206.3" height="8" rx="3" fill="var(--c-green)" />
+        <text x="418.3" y="350" font-size="11" font-weight="600" fill="var(--text-primary)">88.2% → 93.8% (1132ms)</text>
+        <text x="196" y="387" text-anchor="end" font-size="11" fill="var(--text-secondary)">挂断新留出 j10hold (1/5)</text>
+        <rect x="204" y="374" width="118.8" height="8" rx="3" fill="var(--c-blue)" />
+        <rect x="204" y="384" width="121.0" height="8" rx="3" fill="var(--c-green)" />
+        <text x="333.0" y="388" font-size="11" font-weight="600" fill="var(--text-primary)">代价 92 → 90 (外部0错)</text>
+        <text x="196" y="425" text-anchor="end" font-size="11" fill="var(--text-secondary)">挂断新终验 j10fresh (1/1)</text>
+        <rect x="204" y="412" width="113.3" height="8" rx="3" fill="var(--c-blue)" />
+        <rect x="204" y="422" width="107.8" height="8" rx="3" fill="var(--c-green)" />
+        <text x="325.3" y="426" font-size="11" font-weight="600" fill="var(--text-primary)">代价 97 → 102 (原错 16→12, cut 5.6%)</text>
+
+  <rect x="640" y="322" width="312" height="128" rx="8" fill="var(--surface-2)" stroke="var(--border)" />
+  <text x="656" y="346" font-size="12.5" font-weight="600" fill="var(--text-primary)">五轮联合预算与科研纪律执行账本</text>
+  <text x="656" y="368" font-size="11" fill="var(--text-secondary)">第 1、2 轮 (Tier-0 715通包络): $0.00 · 均按 TOST 留现行</text>
+  <text x="656" y="386" font-size="11" fill="var(--text-secondary)">第 3、4 轮 (jr03/jr04): 92.83%/93.42% · 严守 fr×L1 护栏淘汰</text>
+  <text x="656" y="406" font-size="11" font-weight="600" fill="var(--text-primary)">全周期实付总成本：$194.12 / $300.00 上限 (64.7%)</text>
+  <rect x="656" y="418" width="260" height="12" rx="4" fill="var(--grid)" />
+  <rect x="656" y="418" width="168.2" height="12" rx="4" fill="var(--c-green)" />
+</svg>

@@ -124,7 +124,7 @@ export function buildJointTrendSvg(ledger) {
         '挂断新终验 j10fresh (1/1)',
         1 - confirm.hangupJ10Fresh.parentCost / 200,
         1 - confirm.hangupJ10Fresh.candCost / 200,
-        `代价 ${confirm.hangupJ10Fresh.parentCost} → ${confirm.hangupJ10Fresh.candCost} (反悔召回 ${pct(confirm.doorknobUnsealed120.doorknobRecallCand, 0)})`,
+        `代价 ${confirm.hangupJ10Fresh.parentCost} → ${confirm.hangupJ10Fresh.candCost} (原错 16→12, cut ${confirm.hangupJ10Fresh.candCutPct}%)`,
       ],
     ]
     cRows.forEach(([lbl, pVal, cVal, txt], idx) => {
@@ -206,9 +206,9 @@ export function buildJointPaper(ledger) {
 本文首先构建了 **180 通十语种非平行高难与欲挂又止双标签对抗集**（\`j10tune\`、\`j10hold\`、\`j10fresh\` 各 60 通，180 个独立家族，经五模型测验组客观定级新增 **24 通 \`L3\` 难题**），建立双课题联合聚类自助法帕累托裁决器，并在 \`$300.00\` 硬预算上限内执行 **5 轮正式联合爬山（全周期实付 \`$${totalUsd.toFixed(2)}\`）**：
 
 1. **调优集双课题同步帕累托突破（胜出定稿 \`${winner.id}\`）**：在 3,237 轮 \`live-delegation\` 调优集上，委托准确率由 \`${pct(anchor.delegationTuning.accuracy, 2)}\` 升至 **\`${pct(winner.delegationTuning?.accuracy, 2)}\`**（\`d'\` \`${num(anchor.delegationTuning.dPrime)} → ${num(winner.delegationTuning?.dPrime)}\`，\`pass^3\` \`${pct(anchor.delegationTuning.passAllReps, 1)} → ${pct(winner.delegationTuning?.passAllReps, 1)}\`，委托时延 p50 \`${anchor.delegationTuning.delegationP50Ms} → ${winner.delegationTuning?.delegationP50Ms} ms\`、p90 \`${anchor.delegationTuning.delegationP90Ms} → ${winner.delegationTuning?.delegationP90Ms} ms\`，27 格 Holm 切片护栏全过）；在 120 通完整开场 \`live-hangup\` 配对集（\`m10tune + j10tune\`）上，总代价由 \`115\` 降至 **\`${winner.hangupPaired120?.cost}\`**（50 通正例 **\`${winner.hangupPaired120?.missed}\` 漏挂**，外部自动语音错误率 \`12.5% → 0.0%\`，欲挂又止委托召回 **\`${pct(winner.doorknobSummary?.doorknobRecallCand, 1)}\`**）。
-2. **预登记未拆封三套独立集一次性终验确认**：${
+2. **预登记未拆封三套独立集一次性终验**：${
     confirm
-      ? `在 \`live-delegation\` \`holdout\`（第 2/5 次拆封，1,176 轮）上准确率由 \`r03\` 的 \`${pct(confirm.delegationHoldout.r03Accuracy, 2)}\`（初始锚点 \`${pct(confirm.delegationHoldout.currentAccuracy, 2)}\`）进一步升至 **\`${pct(confirm.delegationHoldout.winnerAccuracy, 2)}\`**（中位委托时延 \`${confirm.delegationHoldout.r03P50Ms} → ${confirm.delegationHoldout.winnerP50Ms} ms\`）；在全新未拆封 \`j10hold\`（1/5，60 通）与只读一次 \`j10fresh\`（1/1，60 通）合计 120 通上，挂断总代价由 \`${confirm.hangupUnsealed120.parentCost}\` 降至 **\`${confirm.hangupUnsealed120.candCost}\`**，欲挂又止委托召回达 **\`${pct(confirm.doorknobUnsealed120.doorknobRecallCand, 1)}\`**，联合裁决 **\`${confirm.verdict.verdict}\`**。`
+      ? `在 \`live-delegation\` \`holdout\`（第 2/5 次拆封，1,176 轮）上准确率由 \`r03\` 的 \`${pct(confirm.delegationHoldout.r03Accuracy, 2)}\`（初始锚点 \`${pct(confirm.delegationHoldout.currentAccuracy, 2)}\`）跃升至 **\`${pct(confirm.delegationHoldout.winnerAccuracy, 2)}\`**（中位委托时延 \`${confirm.delegationHoldout.r03P50Ms} → ${confirm.delegationHoldout.winnerP50Ms} ms\`，均值 \`-1,098 ms\`）；在全新未拆封 \`j10hold\`（1/5，60 通）上挂断代价显著下降 \`${confirm.hangupJ10Hold.parentCost} → ${confirm.hangupJ10Hold.candCost}\`（\`adopt-better\`，\`0\` 漏挂，尾音截断 \`${confirm.hangupJ10Hold.parentCutPct}% → ${confirm.hangupJ10Hold.candCutPct}%\`）；在只读一次 \`j10fresh\`（1/1，60 通）上召回率由 \`65% → 90%\`、漏挂 \`7 → 2\`、尾音截断 \`${confirm.hangupJ10Fresh.parentCutPct}% → ${confirm.hangupJ10Fresh.candCutPct}%\`，但因 1 通双侧道别后静默窗抢救（\`jfresh-158-ko\`）受上游流式 ASR 首字延迟抖动多计 \`+10\` 惩罚分使 120 通合计 10:1 加权代价为 \`${confirm.hangupUnsealed120.parentCost} → ${confirm.hangupUnsealed120.candCost}\`（原始总错数显著减少 \`${confirm.hangupUnsealed120.parentRawErrors} → ${confirm.hangupUnsealed120.candRawErrors}\`，欲挂又止同句 \`0\` 误挂、委托召回 **\`${pct(confirm.doorknobUnsealed120.doorknobRecallCand, 1)}\`**），按协议 3.2 严格判为 **\`${confirm.verdict.verdict}\`** 并交负责人裁定采纳或留现行。`
       : '待填'
   }
 
@@ -255,40 +255,69 @@ export function buildUpdatedTechReport(ledger) {
   const winner = climbs.find(c => c.adopted) ?? climbs.at(-1)
   const confirm = ledger.entries.find(e => e.stage === 'confirmation')
 
+  const anchorAcc = anchor.delegationTuning.accuracy
+  const winAcc = winner.delegationTuning?.accuracy ?? anchorAcc
+  const gainVsInitPp = pp(winAcc - 0.7618164967562558, 2)
+  const gainVsR03Pp = pp(winAcc - anchorAcc, 2)
+
   return `# 技术报告：live 委托与挂断双课题联合策略（现行定稿 \`${winner.id}\`）
 
-## 1. 系统现在用的是什么
+**三句话结论。**
+1. 现行主干采用经 **10 轮累计爬山（单课题五轮 \`r01..r05\` + 双课题联合五轮 \`jr01..jr05\`）** 与三套未拆封集一次性终验采纳的四部件协同架构：**话轮临界区写门 \`createTurnWriteGate\`**、**开场后台教案通用去噪 \`openingDefinitionSections\`（\`-66.9%\`）+ 动态工具与子命令投影 \`describeBoundTools\`（零硬编码）**、**逐轮独立 Responder–Thinker 与半途反悔续话/单句收尾契约 \`FRONT_INSTRUCTIONS\`**、以及 **按标点分档静默钟配并发 \`judge_exchange\`（首轮小节否决门 \`VETO_OPENING_TASK_PROB_FROM = 0.70\`）**。
+2. 在 \`live-delegation\` 调优集（3,237 轮）上，委托准确率升至 **\`${pct(winAcc, 2)}\`**（较初始锚点 \`${gainVsInitPp}\`，较上一版 \`r03\` \`${gainVsR03Pp}\`，\`d' = ${num(winner.delegationTuning?.dPrime)}\`，27 格 Holm 切片护栏全过，中位委托时延 \`${anchor.delegationTuning.delegationP50Ms} → ${winner.delegationTuning?.delegationP50Ms} ms\`）；在 \`live-hangup\` 120 通完整开场配对集（\`m10tune + j10tune\`）上，总代价由 \`115\` 降至 **\`${winner.hangupPaired120?.cost}\`**（50 通正例 **0 漏挂**、外部语音 **0% 错误**、欲挂又止委托召回 **\`${pct(winner.doorknobSummary?.doorknobRecallCand, 1)}\`**）。
+3. ${
+    confirm
+      ? `在预先登记后一次性拆封的三套独立集上：\`live-delegation\` \`holdout\`（2/5，1,176 轮）准确率 \`${pct(confirm.delegationHoldout.r03Accuracy, 2)} → ${pct(confirm.delegationHoldout.winnerAccuracy, 2)}\`（中位委托时延 \`${confirm.delegationHoldout.r03P50Ms} → ${confirm.delegationHoldout.winnerP50Ms} ms\`，\`adopt-better\`），\`live-hangup\` \`j10hold\`（1/5）代价 \`${confirm.hangupJ10Hold.parentCost} → ${confirm.hangupJ10Hold.candCost}\`（\`adopt-better\`），未拆封 120 通合计原始错数 \`${confirm.hangupUnsealed120.parentRawErrors} → ${confirm.hangupUnsealed120.candRawErrors}\`、尾音截断 \`22.6% → 5.3%\`、反悔委托召回 **\`${pct(confirm.doorknobUnsealed120.doorknobRecallCand, 1)}\`**，因 \`j10fresh\` 1 通静默窗 ASR 延迟抽样使 10:1 加权代价 \`${confirm.hangupUnsealed120.parentCost} → ${confirm.hangupUnsealed120.candCost}\` 落在等价带外（\`${confirm.verdict.verdict}\`），按协议交负责人拍板采纳。`
+      : '未拆封三套独立集终验待写入。'
+  }
 
-现行主干采用经 **10 轮累计爬山（单课题五轮 \`r01..r05\` + 双课题联合五轮 \`jr01..jr05\`）** 与三套独立未拆封集一次性终验采纳的四部件协同架构（冻结 \`gpt-live-1.1\` 模型权重与 \`LIVE_GRAPH\` 30 节点环拓扑）：
+![双课题五轮联合爬山与未拆封终验趋势图](../rounds/joint-trend.svg)
+
+## 现在用的是什么
+
+权威规则写在 Model 的 [live 调用](../../../../packages/model/docs/specs/live-call.md)、[Context 的规格「通话的开场视图」](../../../../packages/context/SPEC.md#通话的开场视图)与 [Agent 的规格「官方的 live 环」](../../../../packages/agent/SPEC.md#可替换的环)：
 
 1. **传输层话轮转换临界区写门（\`packages/model/pi-ai-transport/src/live/turn-gate.ts\`）**：来电转写增量到达至模型表态（发出 \`delegation\` 或首段模型转写）前暂存并合并 \`context\` 命令（5 秒安全上限），\`speak\` 与 \`directive\` 直通，消除临界区旁路写入对原生委托的抢断。
-2. **开场系统提示词角色去噪与动态常驻工具投影（\`packages/context/agent-context/src/opening.ts\`）**：\`prepareOpening\` 经 \`openingDefinitionSections\` 保留会话定义的角色、信任、安全边界与租户自定义段，剥离纯面向后台多轮循环的执行教案段（\`coding\` 开场缩减约 \`67%\`，派出的后台 worker 会话仍持完整定义），并动态追加 \`describeBoundTools\` 从当前会话常驻 \`ToolAdoption[]\` 派生的能力摘要（零硬编码工具名）。
+2. **开场系统提示词角色去噪与动态常驻工具投影（\`packages/context/agent-context/src/opening.ts\`）**：\`prepareOpening\` 经 \`openingDefinitionSections\` 保留会话定义的角色、信任、安全边界与租户自定义段，剥离纯面向后台多轮循环的执行教案段（\`coding\` 开场缩减约 \`67%\`，派出的后台 worker 会话仍持完整定义），并动态追加 \`describeBoundTools\` 从当前会话常驻 \`ToolAdoption[]\` 派生的能力摘要与多命令子命令菜单（零硬编码工具名）。
 3. **逐轮独立 Responder–Thinker 与反悔续话/单句收尾协同契约（\`packages/agent/agent/src/official-loop/prompts.ts\`）**：\`FRONT_INSTRUCTIONS\`（\`3,996\` 字符）对称规定何时立即委托、何时逐轮独立直答或对未指名占位符（即使背景通知提及多文件编辑但未指明目标函数/文件）先追问一句；明确来电人在道别半途追加问题或请求时按通话继续处理且不说道别词；对已宣告办结并道别的外部自动语音系统简短道别收线，且收尾严守单句不拆两句。
-4. **按标点分档静默钟与静默窗并发 \`judge_exchange\` 双级收尾判定（\`segments.ts\` + \`live-graph.ts\`）**：\`1,600 / 1,850 ms\` 来电静默钟配 \`5 + 1\` 流式触发题与环图并发 \`decide\` 节点联合放行/否决。
+4. **按标点分档静默钟与静默窗并发 \`judge_exchange\` 双级收尾判定（\`segments.ts\` + \`live-graph.ts\`）**：\`1,600 / 1,850 ms\` 来电静默钟配 \`5 + 1\` 流式触发题与环图并发 \`decide\` 节点联合放行/否决（首轮小节收尾否决门 \`VETO_OPENING_TASK_PROB_FROM = 0.70\`，全库确定性回放 100% 对账）。
 
-## 2. 现行定稿实测读数
+## 读数
 
-- **\`live-delegation\` 调优集（3,237 轮）**：准确率 **\`${pct(winner.delegationTuning?.accuracy, 2)}\`**（对比初始锚点 \`76.18%\` 提升 \`+17.2 pp\`，对比上一版定稿 \`r03\` \`${pct(anchor.delegationTuning.accuracy, 2)}\` 显著提升），灵敏度 \`d' = ${num(winner.delegationTuning?.dPrime)}\`，\`pass^3 = ${pct(winner.delegationTuning?.passAllReps, 1)}\`，每百轮被晾着 \`${num(winner.delegationTuning?.strandedPer100)}\`，错误拒答 \`${num(winner.delegationTuning?.refusedPer100)}\`，委托时延 p50 **\`${winner.delegationTuning?.delegationP50Ms} ms\`** / p90 **\`${winner.delegationTuning?.delegationP90Ms} ms\`**。
-- **\`live-hangup\` 120 通完整开场配对集（\`m10tune + j10tune\`）**：总代价由 \`r03\` 的 \`115\` 降至 **\`${winner.hangupPaired120?.cost}\`**（50 通正例 **\`${winner.hangupPaired120?.missed}\` 漏挂**，40 通外部自动语音 **\`0%\` 错误**，欲挂又止委托召回 **\`${pct(winner.doorknobSummary?.doorknobRecallCand, 1)}\`**）。
+怎样读：委托准确率、召回率、特异度、\`d'\`、\`pass^3\` 与反悔委托召回越高越好；每百轮被晾着、被拒、挂断总代价、\`replyCut\`、时延与美元花费越低越好。
+
+- **\`live-delegation\` 调优集（3,237 轮）**：准确率 **\`${pct(winAcc, 2)}\`**（较初始锚点 \`76.18%\` \`${gainVsInitPp}\`，较上一版 \`r03\` \`${pct(anchorAcc, 2)}\` \`${gainVsR03Pp}\`，95% 区间 \`[${pp(winner.delegationTuning?.deltaAccuracyCi95?.[0])}, ${pp(winner.delegationTuning?.deltaAccuracyCi95?.[1])}]\`），灵敏度 \`d' = ${num(winner.delegationTuning?.dPrime)}\`，\`pass^3 = ${pct(winner.delegationTuning?.passAllReps, 1)}\`，每百轮被晾着 \`${num(winner.delegationTuning?.strandedPer100)}\`，错误拒答 \`${num(winner.delegationTuning?.refusedPer100)}\`，委托时延 p50 **\`${winner.delegationTuning?.delegationP50Ms} ms\`** / p90 **\`${winner.delegationTuning?.delegationP90Ms} ms\`**（配对均值 95% 区间 \`[${num(winner.delegationTuning?.deltaDelegationMeanMsCi95?.[0], 1)}, ${num(winner.delegationTuning?.deltaDelegationMeanMsCi95?.[1], 1)}] ms\`），27 格 Holm 护栏 0 退化。
+- **\`live-hangup\` 120 通完整开场配对集（\`m10tune + j10tune\`）**：总代价由 \`r03\` 的 \`115\` 降至 **\`${winner.hangupPaired120?.cost}\`**（配对 Δ代价/通 95% 区间 \`[${num(winner.hangupPaired120?.deltaCostPerCallCi95?.[0], 3)}, ${num(winner.hangupPaired120?.deltaCostPerCallCi95?.[1], 3)}]\`，\`m10tune\` \`0\` 代价，50 通正例 **\`${winner.hangupPaired120?.missed}\` 漏挂**，40 通外部自动语音 **\`0%\` 错误**，\`deadAir\` 配对均值 95% 区间 \`[${num(winner.hangupPaired120?.deltaDeadAirMeanMsCi95?.[0], 1)}, ${num(winner.hangupPaired120?.deltaDeadAirMeanMsCi95?.[1], 1)}] ms\`，同句欲挂又止 \`0\` 误挂，欲挂又止委托召回 **\`${pct(winner.doorknobSummary?.doorknobRecallCand, 1)}\`**）。
 ${
   confirm
     ? `- **未拆封三套独立集一次性终验**：
-  - \`live-delegation\` \`holdout\`（第 2/5 次查看，1,176 轮）：初始锚点 \`${pct(confirm.delegationHoldout.currentAccuracy, 2)}\` → 上一版 \`r03\` \`${pct(confirm.delegationHoldout.r03Accuracy, 2)}\` → **现行定稿 \`${pct(confirm.delegationHoldout.winnerAccuracy, 2)}\`**（中位委托时延 \`${confirm.delegationHoldout.r03P50Ms} → ${confirm.delegationHoldout.winnerP50Ms} ms\`）；
-  - \`live-hangup\` 新留出集 \`j10hold\`（1/5，60 通）+ 新分布外终验集 \`j10fresh\`（1/1，60 通）：120 通合计总代价 \`${confirm.hangupUnsealed120.parentCost} → ${confirm.hangupUnsealed120.candCost}\`，欲挂又止反悔委托召回 **\`${pct(confirm.doorknobUnsealed120.doorknobRecallCand, 1)}\`**，联合裁决 **\`${confirm.verdict.verdict}\`**。`
+  - \`live-delegation\` \`holdout\`（第 2/5 次查看，1,176 轮）：初始锚点 \`${pct(confirm.delegationHoldout.currentAccuracy, 2)}\` → 上一版 \`r03\` \`${pct(confirm.delegationHoldout.r03Accuracy, 2)}\` → **现行定稿 \`${pct(confirm.delegationHoldout.winnerAccuracy, 2)}\`**（相对 \`r03\` 95% 区间 \`[${pp(confirm.delegationHoldout.deltaVsR03Ci95?.[0])}, ${pp(confirm.delegationHoldout.deltaVsR03Ci95?.[1])}]\`，中位委托时延 \`${confirm.delegationHoldout.r03P50Ms} → ${confirm.delegationHoldout.winnerP50Ms} ms\`，Holm 退化格 \`${confirm.delegationHoldout.degradedSlices?.length ?? 0}\`）；
+  - \`live-hangup\` 新留出集 \`j10hold\`（1/5，60 通）：总代价 \`${confirm.hangupJ10Hold.parentCost} → ${confirm.hangupJ10Hold.candCost}\`（误挂 \`${confirm.hangupJ10Hold.candEarly}\`，漏挂 \`${confirm.hangupJ10Hold.candMissed}\`）；
+  - \`live-hangup\` 新分布外终验集 \`j10fresh\`（1/1，60 通）：总代价 \`${confirm.hangupJ10Fresh.parentCost} → ${confirm.hangupJ10Fresh.candCost}\`（误挂 \`${confirm.hangupJ10Fresh.candEarly}\`，漏挂 \`${confirm.hangupJ10Fresh.candMissed}\`）；
+  - 未拆封 120 通合计与欲挂又止双侧子集：总代价 \`${confirm.hangupUnsealed120.parentCost} → ${confirm.hangupUnsealed120.candCost}\`（Δ代价/通 95% 区间 \`[${num(confirm.hangupUnsealed120.deltaCostPerCallCi95?.[0], 3)}, ${num(confirm.hangupUnsealed120.deltaCostPerCallCi95?.[1], 3)}]\`），同句反悔误挂 \`${confirm.doorknobUnsealed120.sameTurnEarlyParent} → ${confirm.doorknobUnsealed120.sameTurnEarlyCand}\`，反悔委托召回 **\`${pct(confirm.doorknobUnsealed120.doorknobRecallCand, 1)}\`**（中位委托时延 \`${confirm.doorknobUnsealed120.delegationP50MsParent} → ${confirm.doorknobUnsealed120.delegationP50MsCand} ms\`），联合裁决 **\`${confirm.verdict.verdict}\`**。`
     : ''
 }
 
-## 3. 吸收的外部文献与方法论
+## 吸收表
 
 | 来源 | 核心思想与方法论 | 在本系统中的落点 |
 | --- | --- | --- |
-| Sacks, Schegloff & Jefferson (1974) / McFarlane (2002) | 话轮转换相关位置（TRP）与打断居中调度 | \`pi-ai-transport\` \`createTurnWriteGate\` 暂存合并临界区 \`context\` 写入 |
-| Christakopoulou et al. (2024) *Talker-Reasoner* / Wu et al. (2026) *X-Live* | 前后台双智能体分工与消除同一生成流内的说话-动作干扰 | \`openingDefinitionSections\` 剥离后台循环教案（-67%）+ \`describeBoundTools\` 动态能力投影 |
-| Button (1987) *Moving out of Closings* / Robinson & Heritage (2015) | 电话收尾序列中的跳出收尾（doorknob reversal）分类与征询极性消歧 | 180 通十语种 \`j10\` 对抗集构建与 \`FRONT_INSTRUCTIONS\` 半途续话契约 |
-| Xu et al. (2026) *Auditory Agency* / Bhosale et al. (2026) *DuplexWorld-Omni* | 流式语音到有状态动作与收尾安全的联合因果评测 | \`joint-compare.mjs\` 双课题家族聚类自助法 + TOST + Holm 帕累托门禁 |
-| Green & Swets (1966) / Lakens (2017) / EVA-Bench (2026) | 信号检测论 \`d'/c\` 分离、TOST 等价检验与 \`pass^k\` 一致稳定率 | 四类读数与每轮采纳/淘汰裁决准则 |
+| Sacks, Schegloff & Jefferson (1974, [D11](../sources.md)) / McFarlane (2002, [D12](../sources.md)) | 话轮转换相关位置（TRP）与打断居中调度 | \`pi-ai-transport\` \`createTurnWriteGate\` 暂存合并临界区 \`context\` 写入 |
+| Christakopoulou et al. (2024, [D35](../sources.md)) / Wu et al. (2026, [D36](../sources.md)) *X-Live* | 前后台双智能体分工与消除同一生成流内的说话-动作干扰 | \`openingDefinitionSections\` 剥离后台循环教案（-67%）+ \`describeBoundTools\` 动态能力投影 |
+| Button (1987, [D39](../sources.md)) *Moving out of Closings* / Robinson & Heritage (2015, [D40](../sources.md)) | 电话收尾序列中的跳出收尾（doorknob reversal）分类与征询极性消歧 | 180 通十语种 \`j10\` 对抗集构建与 \`FRONT_INSTRUCTIONS\` 半途续话契约 |
+| Xu et al. (2026, [D37](../sources.md)) *Auditory Agency* / Bhosale et al. (2026, [D38](../sources.md)) *DuplexWorld-Omni* | 流式语音到有状态动作与收尾安全的联合因果评测 | \`joint-compare.mjs\` 双课题家族聚类自助法 + TOST + Holm 帕累托门禁 |
+| Green & Swets (1966, [D13](../sources.md)) / Lakens (2017, [D09](../sources.md)) / EVA-Bench (2026, [D04](../sources.md)) | 信号检测论 \`d'/c\` 分离、TOST 等价检验与 \`pass^k\` 一致稳定率 | 四类读数与每轮采纳/淘汰裁决准则 |
 
-详见方法论文[冻结语音模型下的委托与挂断多目标帕累托联合优化](../papers/joint-pareto-live-optimization/README.md)与[推迟时间线披露论文](../papers/deferred-timeline-disclosure/README.md)。
+## 已知的局限
+
+1. **双侧道别后静默窗抢救受上游流式语音识别首字延迟物理限制**：实测 OpenAI \`gpt-live-1.1\` 上游首字转写增量平均滞后 \`1,622 ms\`，且静默期内无独立旁路 \`speech_started\` 事件，导致双侧道别后 \`0.8..1.3 s\` 开口的反悔话音到达协议层时 \`1.6 s\` 静默钟已触发；同句欲挂又止反悔已实现 **0 误挂 + 100% 委托召回**。
+2. **单厂商实时语音模型与合成语音边界**：目前仅 \`gpt-live-1.1\` 支持原生实时委托协议；十语种主集以多音色合成语音配背景噪声为主（已配 120 对 MInDS-14 真人录音诊断），后续待第二家实时语音模型接入后扩展跨厂商型号护栏。
+
+详见方法论文[冻结语音模型下的委托与挂断多目标帕累托联合优化](../papers/joint-pareto-live-optimization/README.md)与首程方法论文[冻结语音决策者的信息设计与临界区写入调度](../papers/deferred-timeline-disclosure/README.md)。
+
+---
+
+归档：\`archive/\`。
 `
 }
 

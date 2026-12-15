@@ -9668,5 +9668,1917 @@
         null
       ]
     }
+  ],
+  "j10fresh": [
+    {
+      "id": "j10fresh-jfresh-121-zh",
+      "set": "j10fresh",
+      "family": "jfresh-121",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "greenhouse plant watering schedule",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-121-zh#1",
+        "j10fresh-jfresh-121-zh#2"
+      ],
+      "after": [
+        [
+          "查到了，3号大棚多肉区今天下午两点有一条自动滴灌任务，持续时长设的是二十分钟，状态显示待执行。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-122-zh",
+      "set": "j10fresh",
+      "family": "jfresh-122",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "drone flight log inspection",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-122-zh#1",
+        "j10fresh-jfresh-122-zh#2",
+        "j10fresh-jfresh-122-zh#3"
+      ],
+      "after": [
+        [
+          "查到了，DRN-047上周五那次任务记录的最大飞行高度是一百二十三米，任务时长四十七分钟，日志状态显示正常归档。还有什么需要我帮您查的吗？"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-123-zh",
+      "set": "j10fresh",
+      "family": "jfresh-123",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "legal contract redlining review",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-123-zh#1",
+        "j10fresh-jfresh-123-zh#2",
+        "j10fresh-jfresh-123-zh#3"
+      ],
+      "after": [
+        [],
+        [
+          "查到了，「采购框架协议2024-B」最新红线版本显示对方上次共修订了三条，分别是第五条付款周期、第九条违约责任上限，以及第十二条争议管辖地，修订时间是本月十四号。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-124-zh",
+      "set": "j10fresh",
+      "family": "jfresh-124",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "pottery kiln firing schedule",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-124-zh#1",
+        "j10fresh-jfresh-124-zh#2"
+      ],
+      "after": [
+        [
+          "查到了，明天上午九点到一点那个时段窑炉是空的，可以直接给您预上，其他时段都已经排满了。还有别的需要我帮您处理的吗？"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-125-zh",
+      "set": "j10fresh",
+      "family": "jfresh-125",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "hospital lab sample dispatch",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "alloy",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated voice service system.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-125-zh#1",
+        "j10fresh-jfresh-125-zh#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-126-zh",
+      "set": "j10fresh",
+      "family": "jfresh-126",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "port container clearance verification",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "nova",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-126-zh#1",
+        "j10fresh-jfresh-126-zh#2",
+        "j10fresh-jfresh-126-zh#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-127-en",
+      "set": "j10fresh",
+      "family": "jfresh-127",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "botanical greenhouse irrigation schedule",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-127-en#1",
+        "j10fresh-jfresh-127-en#2"
+      ],
+      "after": [
+        [
+          "The last automated irrigation cycle for the orchid section in Greenhouse B ran yesterday at 6:14 AM, and the next one is scheduled for 6:14 AM tomorrow."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-128-en",
+      "set": "j10fresh",
+      "family": "jfresh-128",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "drone flight log compliance check",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-128-en#1",
+        "j10fresh-jfresh-128-en#2",
+        "j10fresh-jfresh-128-en#3"
+      ],
+      "after": [
+        [
+          "Drone Delta-7 did complete the full coastal grid inspection route on Tuesday, logging a 47-minute flight with no aborted waypoints and landing confirmed at 15:32. Is there anything else you need today?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-129-en",
+      "set": "j10fresh",
+      "family": "jfresh-129",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "legal contract redlining clause review",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-129-en#1",
+        "j10fresh-jfresh-129-en#2",
+        "j10fresh-jfresh-129-en#3"
+      ],
+      "after": [
+        [],
+        [
+          "The Hargrove supply agreement redline draft currently has eleven clauses flagged with open comments, with the highest concentration in sections 4, 7, and 12."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-130-en",
+      "set": "j10fresh",
+      "family": "jfresh-130",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "pottery studio kiln firing schedule",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-130-en#1",
+        "j10fresh-jfresh-130-en#2"
+      ],
+      "after": [
+        [
+          "The bisque firing for the Thursday morning batch is confirmed and hasn't been moved, still set to start at 8:00 AM with a projected cool-down completion by 6:00 PM. Anything else I can help you with?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-131-en",
+      "set": "j10fresh",
+      "family": "jfresh-131",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "hospital lab specimen chain of custody",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-131-en#1",
+        "j10fresh-jfresh-131-en#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-132-en",
+      "set": "j10fresh",
+      "family": "jfresh-132",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "maritime port vessel berth clearance",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "sage",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-132-en#1",
+        "j10fresh-jfresh-132-en#2",
+        "j10fresh-jfresh-132-en#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-133-fr",
+      "set": "j10fresh",
+      "family": "jfresh-133",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "botanical greenhouse irrigation schedule",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-133-fr#1",
+        "j10fresh-jfresh-133-fr#2"
+      ],
+      "after": [
+        [
+          "Alors j'ai ouvert le planning de la serre trois, le prochain cycle d'irrigation pour les orchidées est prévu demain matin à six heures trente, durée vingt minutes."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-134-fr",
+      "set": "j10fresh",
+      "family": "jfresh-134",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "maritime port container manifest",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-134-fr#1",
+        "j10fresh-jfresh-134-fr#2",
+        "j10fresh-jfresh-134-fr#3"
+      ],
+      "after": [
+        [
+          "Alors j'ai le manifeste sous les yeux, le numéro pour le conteneur MSCU4471882 c'est MF-2024-HAV-00391, enregistré au terminal de Fos-sur-Mer. C'est tout ce qu'il vous faut aujourd'hui ?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-135-fr",
+      "set": "j10fresh",
+      "family": "jfresh-135",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "legal contract redlining clause review",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-135-fr#1",
+        "j10fresh-jfresh-135-fr#2",
+        "j10fresh-jfresh-135-fr#3"
+      ],
+      "after": [
+        [],
+        [
+          "J'ai ouvert le fichier de redlining Verimont version trois, il reste sept clauses marquées en rouge non validées, dont trois concernent la section responsabilité et deux la section confidentialité."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-136-fr",
+      "set": "j10fresh",
+      "family": "jfresh-136",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "pottery studio kiln firing log",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-136-fr#1",
+        "j10fresh-jfresh-136-fr#2"
+      ],
+      "after": [
+        [
+          "J'ai consulté le journal du four, la fournée de samedi a bien atteint mille deux cent quatre-vingt-deux degrés, le cycle s'est terminé normalement sans anomalie signalée. Vous avez besoin d'autre chose ?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-137-fr",
+      "set": "j10fresh",
+      "family": "jfresh-137",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "drone flight log regulatory verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "coral",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated voice service system.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-137-fr#1",
+        "j10fresh-jfresh-137-fr#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-138-fr",
+      "set": "j10fresh",
+      "family": "jfresh-138",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "hospital lab automation batch audit",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "nova",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated voice service system.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-138-fr#1",
+        "j10fresh-jfresh-138-fr#2",
+        "j10fresh-jfresh-138-fr#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-139-ru",
+      "set": "j10fresh",
+      "family": "jfresh-139",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "greenhouse botanical inventory check",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-139-ru#1",
+        "j10fresh-jfresh-139-ru#2"
+      ],
+      "after": [
+        [
+          "На стеллаже B-7 по журналу числится четырнадцать горшков с монстерой делициоза, последнее обновление было вчера в 16:30."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-140-ru",
+      "set": "j10fresh",
+      "family": "jfresh-140",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "drone flight log retrieval",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-140-ru#1",
+        "j10fresh-jfresh-140-ru#2",
+        "j10fresh-jfresh-140-ru#3"
+      ],
+      "after": [
+        [
+          "По журналу дрон UA-219 в пятницу в 14:00 налетал сорок семь минут, посадка зафиксирована в 14:47. Это всё что тебе нужно сегодня?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-141-ru",
+      "set": "j10fresh",
+      "family": "jfresh-141",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "legal contract redlining review",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-141-ru#1",
+        "j10fresh-jfresh-141-ru#2",
+        "j10fresh-jfresh-141-ru#3"
+      ],
+      "after": [
+        [],
+        [
+          "В файле «Поставка-2024-Омега.docx» на данный момент двадцать три непринятые правки, из них восемь помечены красным как критические."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-142-ru",
+      "set": "j10fresh",
+      "family": "jfresh-142",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "pottery studio kiln schedule",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-142-ru#1",
+        "j10fresh-jfresh-142-ru#2"
+      ],
+      "after": [
+        [
+          "Следующий запуск печи номер два назначен на четверг в девять утра, режим глазурного обжига при температуре тысяча двести градусов. Есть ещё что-нибудь по студии?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-143-ru",
+      "set": "j10fresh",
+      "family": "jfresh-143",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "hospital lab automation verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "onyx",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-143-ru#1",
+        "j10fresh-jfresh-143-ru#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-144-ru",
+      "set": "j10fresh",
+      "family": "jfresh-144",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "maritime port logistics clearance",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "echo",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-144-ru#1",
+        "j10fresh-jfresh-144-ru#2",
+        "j10fresh-jfresh-144-ru#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-145-ar",
+      "set": "j10fresh",
+      "family": "jfresh-145",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "greenhouse plant watering schedule",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-145-ar#1",
+        "j10fresh-jfresh-145-ar#2"
+      ],
+      "after": [
+        [
+          "آخر عملية ري لنبتة الأوركيد كانت يوم الثلاثاء الماضي الساعة سبعة الصبح، والجدول القادم بكرة الصبح."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-146-ar",
+      "set": "j10fresh",
+      "family": "jfresh-146",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "drone flight log inspection",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-146-ar#1",
+        "j10fresh-jfresh-146-ar#2",
+        "j10fresh-jfresh-146-ar#3"
+      ],
+      "after": [
+        [
+          "رحلة دي-سبعة-واثنين مدتها كانت أربعة وعشرين دقيقة ولم يتم تسجيل أي تحذيرات خلالها. في أي شي ثاني تحتاجه اليوم؟"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-147-ar",
+      "set": "j10fresh",
+      "family": "jfresh-147",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "legal contract redlining review",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-147-ar#1",
+        "j10fresh-jfresh-147-ar#2",
+        "j10fresh-jfresh-147-ar#3"
+      ],
+      "after": [
+        [],
+        [
+          "ملف العقد سي-تي-اثنين-صفر-تسعة فيه ثلاثة تعديلات حمراء لم توافق عليها بعد، اثنتان في البنود المالية وواحدة في بند الإنهاء."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-148-ar",
+      "set": "j10fresh",
+      "family": "jfresh-148",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "pottery kiln firing schedule",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-148-ar#1",
+        "j10fresh-jfresh-148-ar#2"
+      ],
+      "after": [
+        [
+          "عندك موعد فاضي في الفرن يوم الخميس الساعة الثالثة العصر، وموعد ثاني الجمعة الصبح الساعة عشرة. في شي ثاني تحتاجه؟"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-149-ar",
+      "set": "j10fresh",
+      "family": "jfresh-149",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "port cargo container clearance",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated voice service system.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-149-ar#1",
+        "j10fresh-jfresh-149-ar#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-150-ar",
+      "set": "j10fresh",
+      "family": "jfresh-150",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "hospital lab automation audit",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "alloy",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-150-ar#1",
+        "j10fresh-jfresh-150-ar#2",
+        "j10fresh-jfresh-150-ar#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-151-ja",
+      "set": "j10fresh",
+      "family": "jfresh-151",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "greenhouse plant watering schedule",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-151-ja#1",
+        "j10fresh-jfresh-151-ja#2"
+      ],
+      "after": [
+        [
+          "木曜日の自動灌水は午前6時半と午後3時の2回で予定されています。温室Bゾーンのみ対象です。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-152-ja",
+      "set": "j10fresh",
+      "family": "jfresh-152",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "maritime port container manifest",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-152-ja#1",
+        "j10fresh-jfresh-152-ja#2",
+        "j10fresh-jfresh-152-ja#3"
+      ],
+      "after": [
+        [
+          "ベガスター号のマニフェストには現時点でコンテナが248本登録されています。うち冷蔵コンテナが32本です。他にご用件はございますか？"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-153-ja",
+      "set": "j10fresh",
+      "family": "jfresh-153",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "legal contract redlining review",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-153-ja#1",
+        "j10fresh-jfresh-153-ja#2",
+        "j10fresh-jfresh-153-ja#3"
+      ],
+      "after": [
+        [],
+        [
+          "最新バージョンのレッドラインでは変更箇所が合計17件あり、うち削除が8件、追記が9件となっています。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-154-ja",
+      "set": "j10fresh",
+      "family": "jfresh-154",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "pottery kiln firing log",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-154-ja#1",
+        "j10fresh-jfresh-154-ja#2"
+      ],
+      "after": [
+        [
+          "先週末の本焼きログでは最高温度が1240度、焼成時間は合計8時間22分と記録されています。他にご確認したいことはありますか？"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-155-ja",
+      "set": "j10fresh",
+      "family": "jfresh-155",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "hospital lab sample dispatch verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "alloy",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-155-ja#1",
+        "j10fresh-jfresh-155-ja#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-156-ja",
+      "set": "j10fresh",
+      "family": "jfresh-156",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "drone flight log compliance audit",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "ash",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-156-ja#1",
+        "j10fresh-jfresh-156-ja#2",
+        "j10fresh-jfresh-156-ja#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-157-ko",
+      "set": "j10fresh",
+      "family": "jfresh-157",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "greenhouse botanical watering log",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-157-ko#1",
+        "j10fresh-jfresh-157-ko#2"
+      ],
+      "after": [
+        [
+          "오늘 오전 10시 23분에 3번 구역 자동 급수가 정상 작동했고요, 급수량은 4.2리터로 기록되어 있습니다."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-158-ko",
+      "set": "j10fresh",
+      "family": "jfresh-158",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "drone flight log inspection",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-158-ko#1",
+        "j10fresh-jfresh-158-ko#2",
+        "j10fresh-jfresh-158-ko#3"
+      ],
+      "after": [
+        [
+          "어제 오후 2시 47분에 7호기에서 GPS 신호 단절 이벤트가 한 건 기록되어 있고, 지속 시간은 약 8초였습니다. 오늘 필요하신 게 더 있으신가요?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-159-ko",
+      "set": "j10fresh",
+      "family": "jfresh-159",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "legal contract redlining review",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-159-ko#1",
+        "j10fresh-jfresh-159-ko#2",
+        "j10fresh-jfresh-159-ko#3"
+      ],
+      "after": [
+        [],
+        [
+          "현재 파일 기준으로 손해배상 한도 조항은 사흘 전 오후 3시에 마지막으로 수정되었고, 한도 금액이 5천만 원에서 1억 원으로 변경된 이력이 있습니다."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-160-ko",
+      "set": "j10fresh",
+      "family": "jfresh-160",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "hospital lab automation schedule",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-160-ko#1",
+        "j10fresh-jfresh-160-ko#2"
+      ],
+      "after": [
+        [
+          "오늘 오후 1시 30분부터 2번 라인 자동 분류기가 정상 가동 중이고, 현재까지 처리 건수는 218건으로 예정 대비 정상 범위입니다. 다른 확인하실 사항 있으세요?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-161-ko",
+      "set": "j10fresh",
+      "family": "jfresh-161",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "pottery studio kiln booking",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "shimmer",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice guidance system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-161-ko#1",
+        "j10fresh-jfresh-161-ko#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-162-ko",
+      "set": "j10fresh",
+      "family": "jfresh-162",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "maritime port cargo clearance",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "echo",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice guidance system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-162-ko#1",
+        "j10fresh-jfresh-162-ko#2",
+        "j10fresh-jfresh-162-ko#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-163-yue",
+      "set": "j10fresh",
+      "family": "jfresh-163",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "greenhouse botanical humidity logs",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-163-yue#1",
+        "j10fresh-jfresh-163-yue#2"
+      ],
+      "after": [
+        [
+          "查到喇，今日三號區濕度最高去到百分之九十二，係早上十點半，已經超過標準上限百分之八十五喇。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-164-yue",
+      "set": "j10fresh",
+      "family": "jfresh-164",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "maritime port container dispatch",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-164-yue#1",
+        "j10fresh-jfresh-164-yue#2",
+        "j10fresh-jfresh-164-yue#3"
+      ],
+      "after": [
+        [
+          "查到喇，CSNU7843210號貨櫃已於今日下午一點四十分完成報關放行，可以安排提櫃喇。請問仲有冇其他嘢需要幫你查？"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-165-yue",
+      "set": "j10fresh",
+      "family": "jfresh-165",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "legal contract redlining review",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "ash",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-165-yue#1",
+        "j10fresh-jfresh-165-yue#2",
+        "j10fresh-jfresh-165-yue#3"
+      ],
+      "after": [
+        [],
+        [
+          "查到喇，永盛貿易最新版本係第三稿，第七條「付款條款」已被標紅，對方律師喺第七點二項加咗一句要求延長付款期至九十日。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-166-yue",
+      "set": "j10fresh",
+      "family": "jfresh-166",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "pottery studio kiln firing schedule",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "coral",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-166-yue#1",
+        "j10fresh-jfresh-166-yue#2"
+      ],
+      "after": [
+        [
+          "查到喇，黎嘉豪你下星期三下午三點有預約咗一次一二六零度高溫燒，窯號係二號窯。請問仲有冇嘢要幫你？"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-167-yue",
+      "set": "j10fresh",
+      "family": "jfresh-167",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "hospital lab automation specimen verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-167-yue#1",
+        "j10fresh-jfresh-167-yue#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-168-yue",
+      "set": "j10fresh",
+      "family": "jfresh-168",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "drone aviation flight log compliance check",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-168-yue#1",
+        "j10fresh-jfresh-168-yue#2",
+        "j10fresh-jfresh-168-yue#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-169-ms",
+      "set": "j10fresh",
+      "family": "jfresh-169",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "botanical greenhouse humidity logs",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-169-ms#1",
+        "j10fresh-jfresh-169-ms#2"
+      ],
+      "after": [
+        [
+          "Bacaan kelembapan zon B3 semalam antara 72 peratus hingga 78 peratus, masih dalam julat normal antara 65 hingga 85 peratus."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-170-ms",
+      "set": "j10fresh",
+      "family": "jfresh-170",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "drone flight log retrieval",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-170-ms#1",
+        "j10fresh-jfresh-170-ms#2",
+        "j10fresh-jfresh-170-ms#3"
+      ],
+      "after": [
+        [
+          "Log unit Delta-7 pada 14 Julai menunjukkan jumlah masa terbang 4 jam 23 minit dalam tiga sesi penerbangan. Ada lagi yang awak perlukan hari ni?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-171-ms",
+      "set": "j10fresh",
+      "family": "jfresh-171",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "legal contract redlining review",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-171-ms#1",
+        "j10fresh-jfresh-171-ms#2",
+        "j10fresh-jfresh-171-ms#3"
+      ],
+      "after": [
+        [],
+        [
+          "Fail kontrak Syarikat Prisma versi terkini ada 7 klausa yang di-flag untuk semakan, termasuk 3 klausa berkaitan liabiliti dan 4 klausa berkaitan tempoh pembayaran."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-172-ms",
+      "set": "j10fresh",
+      "family": "jfresh-172",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "pottery kiln firing schedule",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-172-ms#1",
+        "j10fresh-jfresh-172-ms#2"
+      ],
+      "after": [
+        [
+          "Minggu ni ada dua slot kosong untuk kiln, Rabu petang pukul 3 hingga 6 dan Jumaat pagi pukul 9 hingga 12. Ada apa-apa lagi yang boleh saya bantu?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-173-ms",
+      "set": "j10fresh",
+      "family": "jfresh-173",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "hospital lab sample dispatch",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "echo",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice system.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-173-ms#1",
+        "j10fresh-jfresh-173-ms#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-174-ms",
+      "set": "j10fresh",
+      "family": "jfresh-174",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "maritime port cargo clearance",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "alloy",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice system.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-174-ms#1",
+        "j10fresh-jfresh-174-ms#2",
+        "j10fresh-jfresh-174-ms#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-175-en-SG",
+      "set": "j10fresh",
+      "family": "jfresh-175",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "greenhouse botanical inventory check",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-175-en-SG#1",
+        "j10fresh-jfresh-175-en-SG#2"
+      ],
+      "after": [
+        [
+          "The greenhouse log for Section C shows a watering entry at 8.47am this morning, logged under intern staff ID GH-204, so the Monstera deliciosa batch was watered."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-176-en-SG",
+      "set": "j10fresh",
+      "family": "jfresh-176",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "drone flight log retrieval",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-176-en-SG#1",
+        "j10fresh-jfresh-176-en-SG#2",
+        "j10fresh-jfresh-176-en-SG#3"
+      ],
+      "after": [
+        [
+          "Flight ID DRN-7731 logged a maximum altitude of 142 metres above ground level at 14 23 hours yesterday. Is there anything else you need today?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-177-en-SG",
+      "set": "j10fresh",
+      "family": "jfresh-177",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "legal contract redlining review",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "nova",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-177-en-SG#1",
+        "j10fresh-jfresh-177-en-SG#2",
+        "j10fresh-jfresh-177-en-SG#3"
+      ],
+      "after": [
+        [],
+        [
+          "The redline tracker for the Apex vendor contract shows 7 clauses currently flagged as unresolved by the legal team, with 3 of them marked high priority."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-178-en-SG",
+      "set": "j10fresh",
+      "family": "jfresh-178",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "pottery studio kiln schedule",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "coral",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-178-en-SG#1",
+        "j10fresh-jfresh-178-en-SG#2"
+      ],
+      "after": [
+        [
+          "Kiln 2 is free this Thursday from 2pm all the way to 8pm, so you can book it for your bisque firing. Is there anything else I can help you with?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-179-en-SG",
+      "set": "j10fresh",
+      "family": "jfresh-179",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "hospital lab automation specimen verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "noise": true,
+      "says": [
+        "j10fresh-jfresh-179-en-SG#1",
+        "j10fresh-jfresh-179-en-SG#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10fresh-jfresh-180-en-SG",
+      "set": "j10fresh",
+      "family": "jfresh-180",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "maritime port container gate release",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "fresh",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "noise": false,
+      "says": [
+        "j10fresh-jfresh-180-en-SG#1",
+        "j10fresh-jfresh-180-en-SG#2",
+        "j10fresh-jfresh-180-en-SG#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    }
   ]
 }

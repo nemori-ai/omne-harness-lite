@@ -54,6 +54,8 @@ configs:
     - multilang/j10tune.jsonl.gz
   - split: holdout
     path: multilang/j10hold.jsonl.gz
+  - split: fresh
+    path: multilang/j10fresh.jsonl.gz
   - split: retired_holdout
     path: multilang/m10hold.jsonl.gz
 - config_name: multilang-items
@@ -119,10 +121,11 @@ configs:
 | m10fresh | tuning（首程只读 1/1 后降级） | 十语种单句+多轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
 | m10fresh2 | tuning（第二程只读 1/1 后按协议降入调优池） | 十语种非平行分布外 1..4 轮+外部 agent | 60 | 30 | 十语种各 6 通 | human 40 / external_agent 20 | 新（`front-close.txt`） |
 | j10tune | tuning（双课题联合首建高难+欲挂又止双标签调优集） | 十语种欲挂又止回马枪+静默窗抢救+外部 agent 难档 | 60 | 20 | 十语种各 6 通 | human 40 / external_agent 20 | 完整产品开场（28.5 KB） |
-| j10hold | holdout（全新未拆封留出集，查看 0/5） | 十语种欲挂又止回马枪+静默窗抢救+外部 agent 难档 | 60 | 20 | 十语种各 6 通 | human 40 / external_agent 20 | 完整产品开场（28.5 KB） |
-| 合计（主测评集 / 含对照与退役留出） | | | 775 / 955 | 502 / 592 | 十语种全覆盖 | human 655 / external_agent 120（主集） | 旧 434，新 281，完整产品 120，对照 120 |
+| j10hold | holdout（全新独立留出集，本次终验查看 1/5） | 十语种欲挂又止回马枪+静默窗抢救+外部 agent 难档 | 60 | 20 | 十语种各 6 通 | human 40 / external_agent 20 | 完整产品开场（28.5 KB） |
+| j10fresh | fresh（预先登记后一次性拆封终验集，只读 1/1） | 十语种独立家族欲挂又止+外部 agent 分布外难档 | 60 | 20 | 十语种各 6 通 | human 40 / external_agent 20 | 完整产品开场（28.5 KB） |
+| 合计（主测评集 / 含对照与退役留出） | | | 835 / 1015 | 522 / 612 | 十语种全覆盖 | human 695 / external_agent 140（主集） | 旧 434，新 281，完整产品 180，对照 120 |
 
-开发重叠：原 595 通调优池加已只读 1 次并按协议降入调优池的 60 通 `m10fresh2`、再加本次围绕双课题耦合盲区专门构建的 60 通 `j10tune`（含 20 通欲挂又止临时追加需求双侧标注样本），合共 **715 通扩展调优池**参与联合五轮爬山；60 通旧 `m10hold` 已满 5/5 次退役归 `retired_holdout`；60 通全新独立家族留出集 `j10hold`（`jhold-061..120`，预算 `0/5`）在爬山期严格封存；另有 60 通全新独立家族分布外终验集 `j10fresh`（`jfresh-121..180`，剧本与 TTS 缓存 sha256 已预先钉死）留待锁定胜出方案并完成预先登记后一次性录制拆封终验（`0/1`）。
+开发重叠：原 595 通调优池加已只读 1 次并按协议降入调优池的 60 通 `m10fresh2`、再加本次围绕双课题耦合盲区专门构建的 60 通 `j10tune`（含 20 通欲挂又止临时追加需求双侧标注样本），合共 **715 通扩展调优池**参与联合五轮爬山；60 通旧 `m10hold` 已满 5/5 次退役归 `retired_holdout`；60 通独立家族留出集 `j10hold`（`jhold-061..120`）在爬山期严格封存，预先登记后完成第 `1/5` 次拆封；60 通独立家族分布外终验集 `j10fresh`（`jfresh-121..180`，剧本与 TTS 缓存 sha256 预先钉死）在锁定 `jr05` 并公开预先登记后完成一次性录制拆封终验（`1/1`）。
 
 ## 十语种与家族隔离切法
 

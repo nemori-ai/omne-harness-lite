@@ -37,6 +37,7 @@ import {
   LETS_GO,
   LETS_GO_FROM,
   RESCUE_GUARD_CEIL,
+  VETO_OPENING_TASK_PROB_FROM,
 } from '../src/official-loop/prompts.ts'
 
 const kindsOf = (graph: LoopData) => {
@@ -349,7 +350,8 @@ describe('the official live loop: the person says goodbye (C503)', () => {
       DONE_LETS_GO_FROM,
       CALLER_CLOSES_TRIGGER_FROM,
       CALLER_DONE_TRIGGER_FROM,
-    ]).toEqual([0.21, 0.9, 0.9, 0.5, 0.9, 0.71, 0.02, 0.2])
+      VETO_OPENING_TASK_PROB_FROM,
+    ]).toEqual([0.21, 0.9, 0.9, 0.5, 0.9, 0.71, 0.02, 0.2, 0.7])
     expect(NODES['judge_exchange']).toMatchObject({
       kind: 'decide',
       name: 'exchange',
