@@ -38,7 +38,8 @@ function workerOf(bus: Bus, self: string, holder: () => Holder): Locality {
           if (local !== ABSENT) return { kind: 'answered', answer: local }
           if (of(asking).kind !== 'session') throw new Error('a session call names its session')
           const owner = holder()
-          if (owner === 'ledger-away') return { kind: 'unavailable', diagnostic: 'unit_ledger_unavailable' }
+          if (owner === 'ledger-away')
+            return { kind: 'unavailable', diagnostic: 'unit_ledger_unavailable' }
           if (owner === 'down') return { kind: 'unavailable', diagnostic: 'unit_holder_down' }
           if (owner === null || owner === self) return { kind: 'absent' }
           const there = bus.get(`${topic}@${owner}`)
@@ -133,7 +134,10 @@ describe('a call on a session is made by the process that holds the session', ()
     const calls = createSessionCalls({
       locality: {
         selfSlot: () => undefined,
-        body: () => ({ ask: () => Promise.reject(new Error('not asked')), withdraw: () => undefined }),
+        body: () => ({
+          ask: () => Promise.reject(new Error('not asked')),
+          withdraw: () => undefined,
+        }),
       } as unknown as Locality,
       topic: 'session.intake',
       verifier: () => undefined,

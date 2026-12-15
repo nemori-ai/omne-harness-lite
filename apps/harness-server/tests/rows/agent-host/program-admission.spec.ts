@@ -26,7 +26,12 @@ const ASKED = {
   execution: 'exe_1',
   parent: 'act_1',
   ordinal: 2,
-  target: { definition: { owner: 'o', name: 'n' }, name: 'Files', command: 'read', arguments: '{}' },
+  target: {
+    definition: { owner: 'o', name: 'n' },
+    name: 'Files',
+    command: 'read',
+    arguments: '{}',
+  },
 }
 
 type Waiting = { signal: AbortSignal; answer(verdict: NestedActionVerdict): void }
@@ -112,7 +117,10 @@ describe('a nested action of a program on another slot is judged where its sessi
       { kind: 'unknown', diagnostic: 'unit_holder_unreachable' },
       { kind: 'answered', answer: { kind: 'maybe' } },
     ] as const) {
-      const calls = callsOver(nestedOps(() => nested), () => told)
+      const calls = callsOver(
+        nestedOps(() => nested),
+        () => told,
+      )
       expect(await admitThrough(calls, ASKED as never, new AbortController().signal)).toMatchObject(
         { kind: 'unanswerable' },
       )
