@@ -53,7 +53,49 @@ const featuresContract: Contract = Object.freeze({
       policyVersion: 'string',
       template: 'function',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one thing a tenant can subscribe to, which makes a Job of its own',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: '<domain>.<name>; it is the key too',
+        }),
+        version: Object.freeze({
+          shape: Object.freeze({ kind: 'integer' }),
+          says: 'raised when what it makes changes',
+        }),
+        title: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        description: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        controllable: Object.freeze({
+          shape: Object.freeze({ kind: 'boolean' }),
+          says: 'whether a person may pause or resume the Job it made',
+        }),
+        parameters: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'what a subscriber may set, as a schema',
+        }),
+        staggerWindowMs: Object.freeze({
+          shape: Object.freeze({ kind: 'integer' }),
+          says: 'how far apart two subscribers of this feature are spread',
+        }),
+        policyVersion: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'raised when the rules change, so Jobs already made are remade',
+        }),
+        template: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'parameters', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'makes the definition of the Job this subscription runs',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then subscribe to it: the Job it makes shows in Schedule list under this tenant.',
   resolve: 'conflict',
   binding: 'run',
   onError:

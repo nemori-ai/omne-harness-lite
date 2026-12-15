@@ -126,7 +126,27 @@ const programsContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', run: 'function' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one program the work of a Job can name',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name work writes to reach it; it is the key too',
+        }),
+        run: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'work', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'does the work once and answers how it ended',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then Schedule create a Job whose work names it: the run log tells how it ended.',
   onError:
     'a name with two programs has none, nor has a name whose program is under another name: its work is blocked as missing the program',
   summary:
@@ -149,7 +169,46 @@ const executorsContract: Contract = Object.freeze({
       inspect: 'function',
       requestStop: 'function',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one way the work of a Job is actually run',
+      fields: Object.freeze({
+        check: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'work', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'whether this work can be started here, before anything is started',
+        }),
+        start: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'work', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'starts it and answers the handle the other three take',
+        }),
+        inspect: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'handle', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'how a started one is going now',
+        }),
+        requestStop: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'handle', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'asks a started one to stop; stopping is not waited for here',
+        }),
+      }),
+    } as const),
   }),
+  trial: 'Publish it, then a Job whose work takes this path is run by it; Schedule show tells how.',
   onError: 'a path with two executors has none: its work is blocked as missing its executor',
   scopes: Object.freeze({
     only: 'deployment',
@@ -167,7 +226,22 @@ const carriersContract: Contract = Object.freeze({
   revision: 3,
   gives:
     'one event of a Job, to the carrier that tells people; one delivery of a concluded Job (a publication, a return, an archive) under its operation key, to the carrier that takes it',
-  item: Object.freeze({ kind: 'effect', fields: Object.freeze({ kind: 'string' }) }),
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({ kind: 'string' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one carrier of what a Job delivers',
+      fields: Object.freeze({
+        kind: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'which carrier this is; it is the key too',
+        }),
+      }),
+    } as const),
+  }),
+  trial:
+    'It is put by the deployment; Schedule show of a Job tells which carrier took what it made.',
   onError: 'a carrier put twice is not here: work that selects it is blocked as missing it',
   scopes: Object.freeze({
     only: 'deployment',

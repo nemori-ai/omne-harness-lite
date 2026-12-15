@@ -45,7 +45,31 @@ export const canvasKindsContract: Contract = Object.freeze({
       summary: 'string',
       reference: 'string',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one kind of thing that may be put on a canvas',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: '<domain>.<name>; it is the key too',
+        }),
+        label: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'what a person sees it called',
+        }),
+        summary: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'one line on what this kind is',
+        }),
+        reference: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'how one of this kind is written, with one to copy',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then Canvas place one of this kind: the canvas shows it and admit was asked first.',
   resolve: 'conflict',
   binding: 'run',
   onError:

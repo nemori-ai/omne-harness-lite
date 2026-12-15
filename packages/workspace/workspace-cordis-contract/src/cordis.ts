@@ -114,7 +114,49 @@ const typesContract: Contract = Object.freeze({
       admits: 'function',
       inspect: 'function',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one kind of workspace a tenant can register',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name a registration writes; it is the key too',
+        }),
+        recognise: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'place', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'whether what is at this place is a workspace of this type',
+        }),
+        admits: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [
+              Object.freeze({ name: 'place', shape: Object.freeze({ kind: 'json' }) }),
+              Object.freeze({ name: 'asker', shape: Object.freeze({ kind: 'json' }) }),
+            ],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'whether this asker may act on it, and with what',
+        }),
+        inspect: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [
+              Object.freeze({ name: 'place', shape: Object.freeze({ kind: 'json' }) }),
+              Object.freeze({ name: 'asker', shape: Object.freeze({ kind: 'json' }) }),
+            ],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'what is in it now, as the one who asked may see it',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then register a workspace of this type: Workspaces list tells what inspect found.',
   resolve: 'conflict',
   binding: 'run',
   onError:
