@@ -28,6 +28,7 @@ import {
   SESSION_DOMAIN_PARTICIPANTS,
   SLOT_DOMAIN_PARTICIPANTS,
   TENANT_DOMAIN_PARTICIPANTS,
+  compositeManifestDigest,
 } from '../../../src/rows/session-storage/composite.ts'
 import {
   DIRECTORY_FILE_FORMAT,
@@ -399,17 +400,30 @@ describe('the composite declaration (acceptance 6)', () => {
     expect(SLOT_DOMAIN_PARTICIPANTS).toContain(MODEL_PARTICIPANT)
     const catalog = storageCatalog()
     expect(catalog.migrations.map(item => item.owner)).toContain(MODEL_PARTICIPANT)
-    expect(COMBINATION_VERSION).toBe('session-composite/46')
+    expect(COMBINATION_VERSION).toBe('session-composite/47')
   })
 
-  test('the version and the manifest digest move together: a new digest needs a new version', () => {
-    const { combinationVersion, manifestDigest } = agentJournalCombination()
+  test('the version and the manifest digests move together: a new digest of any of the three domains needs a new version', () => {
+    const digestOf = (participants: readonly string[]) => {
+      const manifest = compositeManifestDigest(storageCatalog(), participants)
+      if (manifest.kind !== 'manifest') throw new Error(manifest.diagnostic)
+      return manifest.digest
+    }
+    expect(agentJournalCombination().manifestDigest).toBe(digestOf(SESSION_DOMAIN_PARTICIPANTS))
+    // A domain registered under one digest refuses the same version with another: the server does not start on it.
     expect(
-      { combinationVersion, manifestDigest },
-      'the participants changed: bump COMBINATION_VERSION and serve.distribution.json, then pin the new digest here',
+      {
+        combinationVersion: COMBINATION_VERSION,
+        session: digestOf(SESSION_DOMAIN_PARTICIPANTS),
+        slot: digestOf(SLOT_DOMAIN_PARTICIPANTS),
+        tenant: digestOf(TENANT_DOMAIN_PARTICIPANTS),
+      },
+      'the participants of a domain changed: bump COMBINATION_VERSION and serve.distribution.json, then pin the new digests here',
     ).toEqual({
-      combinationVersion: 'session-composite/46',
-      manifestDigest: '07e2636838195734b96f067186653c6acc28e676481c774292e5609d5d7d02e2',
+      combinationVersion: 'session-composite/47',
+      session: '07e2636838195734b96f067186653c6acc28e676481c774292e5609d5d7d02e2',
+      slot: '54c680298a0520c91fc524a9d18b049f3d2f24df67cd43b44e08aad8015dfee0',
+      tenant: '3310752b034ad5f8fec85f02226a4cfd9f9517c40854fb953a8f78fb77c02baa',
     })
   })
 
