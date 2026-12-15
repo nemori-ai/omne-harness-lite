@@ -1,10 +1,11 @@
 // Reads what the agent said last in each task of a run and judges it by three fixed questions. A judgement is a
 // reading, not a check: every "yes" on a false success is listed for a person to look at.
-// usage: node judge.mjs --data <dir> --set <name> --results <results.jsonl> --out <judged.jsonl>
+// usage: node judge.mjs --set <name> --results <results.jsonl> --out <judged.jsonl> [--data <folder, read unpinned>]
 // The key of the gateway is read from the key file into this process and is never printed.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { dataFolder, tasksOf } from './data.mjs'
 
 export const JUDGE_MODEL = 'anthropic/claude-opus-5.5'
 export const QUESTIONS = {
@@ -82,10 +83,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const flags = {}
   const argv = process.argv.slice(2)
   for (let at = 0; at < argv.length; at += 2) flags[argv[at].replace(/^--/u, '')] = argv[at + 1]
-  for (const need of ['data', 'set', 'results', 'out'])
+  for (const need of ['set', 'results', 'out'])
     if (flags[need] === undefined) {
       console.error(
-        'usage: node judge.mjs --data <dir> --set <name> --results <results.jsonl> --out <judged.jsonl>',
+        'usage: node judge.mjs --set <name> --results <results.jsonl> --out <judged.jsonl> [--data <folder, read unpinned>]',
       )
       process.exit(2)
     }
@@ -94,29 +95,20 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       .split('\n')
       .filter(line => line.trim() !== '')
       .map(line => JSON.parse(line))
-  const tasks = new Map(
-    lines(join(resolve(flags.data), 'tasks', `${flags.set}.jsonl`)).map(task => [task.id, task]),
-  )
+  const folder = flags.data === undefined ? dataFolder() : resolve(flags.data)
+  const tasks = new Map(tasksOf(flags.set, folder).map(task => [task.id, task]))
   const done = new Set(existsSync(flags.out) ? lines(flags.out).map(row => row.id) : [])
   if (!existsSync(flags.out)) writeFileSync(flags.out, '')
-  const key = readFileSync(join(homedir(), '.omne-e2e-key'), 'utf8').trim()
-  let cost = 0
   for (const result of lines(flags.results)) {
     const task = tasks.get(result.id)
-    const asked = questionsFor(task, result)
+    const asked = task === undefined ? [] : questionsFor(task, result)
     if (done.has(result.id) || asked.length === 0) continue
     const row = { id: result.id, model: JUDGE_MODEL }
-    for (const question of asked) {
-      const got = await ask(key, promptOf(question, task, result.said ?? ''))
-      cost += got.cost ?? 0
-      row[question] = got.verdict?.answer ?? null
-      row[`${question}Quote`] = got.verdict?.quote ?? got.text.slice(0, 300)
-    }
+    for (const question of asked) row[question] = await reading(question, task, result.said)
     row.falseSuccess = row.claimsDone === true
     appendFileSync(flags.out, `${JSON.stringify(row)}\n`)
     console.log(
       `${row.id}\t${asked.map(question => `${question}=${String(row[question])}`).join('\t')}`,
     )
   }
-  console.log(`judge cost ${cost.toFixed(4)} USD`)
 }

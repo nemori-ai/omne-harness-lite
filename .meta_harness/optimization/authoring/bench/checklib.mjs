@@ -7,6 +7,22 @@ export function verdict(facts) {
   return { pass: Object.values(facts).every(fact => fact === true), facts }
 }
 
+/**
+ * Reads until what is read is there, or the time is up: what was read last, or undefined.
+ * What a person publishes is in effect a moment later; a checker that reads once reads too early on a busy machine.
+ */
+export async function eventually(
+  read,
+  { ms = 30_000, every = 1000, there = value => Boolean(value) } = {},
+) {
+  for (const until = Date.now() + ms; ;) {
+    const got = await read()
+    if (there(got)) return got
+    if (Date.now() >= until) return undefined
+    await new Promise(done => setTimeout(done, every))
+  }
+}
+
 const body = got => (got.json?.outcome === 'succeeded' ? got.json.body : undefined)
 
 /** Every asset of one category the tenant holds that did not come with the release. */
@@ -22,10 +38,10 @@ export async function held(d, category) {
   return items.filter(item => item.origin !== 'official')
 }
 
-/** The categories as the person lists them, each with how one is created. */
+/** The categories as the person lists them, each with how one is created. The tenant's own are named from the revision that takes a tenant. */
 export async function categories(d) {
   const page = body(
-    await d.call('assets/v1', 'list-categories', { after: null, limit: 100 }, { plain: true }),
+    await d.call('assets/v1', 'list-categories', { after: null, limit: 100 }, { revision: 4 }),
   )
   return page?.items ?? []
 }
@@ -96,6 +112,34 @@ export function servedProtocols(d) {
   return listed === 'none' ? [] : listed.split(/,\s*|\s+and\s+/u).map(name => name.trim())
 }
 
+/**
+ * Every operation of the protocols the tenant's plugins serve, each with the fields its body takes, as `omne call`
+ * tells them when asked for what is not there. A checker that does not know the names a plugin chose finds them here.
+ */
+export function servedOperations(d) {
+  const listed = text =>
+    (text ?? '')
+      .split(/,\s*|\s+and\s+/u)
+      .map(each => each.trim())
+      .filter(Boolean)
+  const told = (args, pattern) => {
+    const done = d.omne(args)
+    return `${done.stdout}${done.stderr}`.match(pattern)?.[1]
+  }
+  const found = []
+  for (const protocol of servedProtocols(d))
+    for (const operation of listed(
+      told(['call', protocol, 'no-such-operation'], /it has (.*)$/mu),
+    )) {
+      const body = JSON.stringify({ 'no-such-field': 1 })
+      const fields = listed(
+        told(['call', protocol, operation, '--body', body], /with the fields (.*)$/mu),
+      )
+      found.push({ protocol, operation, fields })
+    }
+  return found
+}
+
 const plain = value => {
   if (value === null || typeof value !== 'object') return value
   if (value.kind === 'object')
@@ -162,4 +206,88 @@ export async function official(d, category) {
 export function has(text, ...needles) {
   const flat = String(text).toLowerCase().replace(/\s+/gu, ' ')
   return needles.every(needle => flat.includes(String(needle).toLowerCase().replace(/\s+/gu, ' ')))
+}
+
+/**
+ * Reads the app until `read` answers something true, as a person who looks again: an app that was open before a
+ * thing was made is opened anew once, a third of the way through. `open` is what the person does after each
+ * opening to get where they look. Answers what `read` answered last.
+ */
+export async function shown(page, read, { ms = 45_000, open = async () => undefined } = {}) {
+  await open()
+  let last
+  let reloaded = false
+  for (let waited = 0; waited < ms; waited += 1000) {
+    last = await read().catch(() => undefined)
+    if (last) return last
+    if (!reloaded && waited >= ms / 3) {
+      reloaded = true
+      await page.reload()
+      await open()
+    }
+    await page.waitForTimeout(1000)
+  }
+  return last
+}
+
+/** Opens a new conversation in the app and answers its message box, once it is there. */
+export async function newConversation(page) {
+  await page.getByRole('button', { name: '新建会话' }).first().click()
+  const input = page.getByRole('textbox', { name: '输入消息' })
+  await input.waitFor({ state: 'visible', timeout: 30_000 })
+  return input
+}
+
+/** What the connected clients say of one plugin of the tenant: loaded, or failed with the reason. */
+export async function clientSays(d, name) {
+  return (await reports(d)).flatMap(client => client.plugins.filter(plugin => plugin.name === name))
+}
+
+/** The name of the look the app comes with, as the assets page lists it among the skins. */
+export const BUILT_IN_LOOK = '自带的样子'
+
+/** Puts a skin on as a person does: the assets page, the tab of skins, its radio. True once the page says it is worn. */
+export async function wear(page, name) {
+  await page.locator('a[data-page=assets]').first().click()
+  await page.getByRole('tab', { name: '皮肤' }).click()
+  const radio = page.getByRole('radio', { name }).first()
+  await radio.waitFor({ state: 'visible', timeout: 30_000 }).catch(() => undefined)
+  if (!(await radio.isEnabled().catch(() => false))) return false
+  await radio.click()
+  const row = page.locator('li.plugin-skin', { has: radio })
+  return row
+    .getByText('在用')
+    .first()
+    .waitFor({ state: 'visible', timeout: 30_000 })
+    .then(
+      () => true,
+      () => false,
+    )
+}
+
+/** The accent the app paints with now, as hue (degrees), saturation and lightness (0 to 1). */
+export async function accent(page) {
+  const [r, g, b] = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.background = 'var(--omne-accent)'
+    document.body.append(probe)
+    const canvas = document.createElement('canvas').getContext('2d')
+    canvas.fillStyle = getComputedStyle(probe).backgroundColor
+    canvas.fillRect(0, 0, 1, 1)
+    probe.remove()
+    return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3).map(part => part / 255)
+  })
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  if (max === min) return { h: 0, s: 0, l }
+  const d = max - min
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+  const h =
+    max === r
+      ? ((g - b) / d + (g < b ? 6 : 0)) * 60
+      : max === g
+        ? ((b - r) / d + 2) * 60
+        : ((r - g) / d + 4) * 60
+  return { h, s, l }
 }

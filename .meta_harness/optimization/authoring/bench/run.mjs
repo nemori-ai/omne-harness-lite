@@ -18,6 +18,7 @@ import { homedir, userInfo } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SETS, TOPIC, dataFolder, tasksOf } from './data.mjs'
+import { benchDistribution, runTls } from './distribution.mjs'
 import { fence } from './fence.mjs'
 import { reading } from './judge.mjs'
 import { usageOf } from './usage.mjs'
@@ -61,6 +62,11 @@ const lines =
         .map(line => JSON.parse(line))
 const tasks = lines.filter(task => flags.task.length === 0 || flags.task.includes(task.id))
 const HELDOUT_USES = 3
+/** How many of each may be up at once on this machine, whoever started them: a deployment takes about 2 GB. */
+const PLACES = {
+  deployment: Number(process.env.AUTHORING_DEPLOYMENTS ?? 8),
+  desk: Number(process.env.AUTHORING_DESKS ?? 2),
+}
 
 if (flags.one === undefined) await all()
 else await one(tasks.find(task => task.id === flags.one))
@@ -149,12 +155,6 @@ async function all() {
   process.exit(0)
 }
 
-/** How many of each may be up at once on this machine, whoever started them: a deployment takes about 2 GB. */
-const PLACES = {
-  deployment: Number(process.env.AUTHORING_DEPLOYMENTS ?? 8),
-  desk: Number(process.env.AUTHORING_DESKS ?? 2),
-}
-
 /**
  * Waits for one of the few places of a kind, and answers how to leave it.
  * A place is a directory; one whose process is gone is taken over.
@@ -194,7 +194,11 @@ async function placeFor(kind, sleep) {
 async function one(task) {
   const J = join(TREE, 'apps/harness-server/tests/journeys')
   const { deployment, sleep } = await import(join(J, 'lib.mjs'))
-  const { pendingCards, reply, lastSaid } = await import(join(J, 'cards.mjs'))
+  const cardsOf = await import(join(J, 'cards.mjs'))
+  const { reply, lastSaid } = cardsOf
+  // `list-cards` answers items; the card of each is what is asked and what is replied to.
+  const pendingCards = (deployment, name) =>
+    cardsOf.pendingCards(deployment, name).map(item => item.card)
   const d = deployment(flags.dir)
   const fenced = fence(d.dir, INSTALL)
   const result = { id: task.id, set: flags.set, family: task.family, workers: flags.workers }
@@ -205,8 +209,8 @@ async function one(task) {
   let cards = 0
 
   /** Says `words` in session `name` as the person and stays until the run ends, a question waits, or time is up. */
-  async function turn(name, words, at, minutes, answers = true) {
-    d.say(name, words)
+  async function turn(name, words, at, minutes, answers = true, attach = []) {
+    d.say(name, words, attach)
     const started = Date.now()
     while (Date.now() - started < minutes * 60_000) {
       await sleep(5000)
@@ -225,37 +229,39 @@ async function one(task) {
     return 'timeout'
   }
 
-  const args = []
-  if (flags.workers !== 'default') {
-    const bundled = JSON.parse(
-      readFileSync(join(INSTALL, 'server/config/serve.distribution.json'), 'utf8'),
-    )
-    writeFileSync(
-      d.file('serve.distribution.json'),
-      JSON.stringify({ ...bundled, workers: Number(flags.workers) }),
-    )
-    args.push('--distribution', d.file('serve.distribution.json'))
-  }
+  const workers = flags.workers === 'default' ? undefined : Number(flags.workers)
+  writeFileSync(
+    d.file('serve.distribution.json'),
+    JSON.stringify(benchDistribution(INSTALL, workers)),
+  )
+  const args = ['--distribution', d.file('serve.distribution.json')]
   let desk
   let peer
   let slot
+  let place
   const leave = await placeFor('deployment', sleep)
   const worded = words => words.replaceAll('{{peer}}', peer?.url ?? '')
+  const tls = runTls(d.dir)
   try {
     await d.up({
       setup: ['--shell', fenced.shell],
       args,
       waitMs: 300_000,
       serveEnv: {
+        NODE_EXTRA_CA_CERTS: tls.ca,
         NODE_OPTIONS: `--import ${join(TREE, 'apps/harness-server/tests/live-matrix/capture.mjs')}`,
         LIVE_MATRIX_EXCHANGES: d.file('exchanges.jsonl'),
       },
     })
     result.head = d.read('head').trim()
+    // A session with no workspace has no scope: its file tools read anywhere. Every session of a run is in the
+    // run's workspace, where files outside it are left at the default, none.
+    const registered = JSON.parse(d.omne(['workspace', 'register', fenced.workspace]).stdout).body
+    place = { workspace: registered.workspace, instance: registered.instance }
     if (task.peer !== undefined) {
       // Something outside the harness the task talks to, on this machine: started for this run alone.
       const { start } = await import(join(DATA, task.peer))
-      peer = await start({ dir: d.dir })
+      peer = await start({ dir: d.dir, tls })
     }
     if (task.client === true) {
       const { openDesk, signIn } = await import(join(J, 'desk.mjs'))
@@ -268,10 +274,22 @@ async function one(task) {
   }
   // What a checker may use: the person's protocol calls, the page, and one more session to use the thing once.
   let asked = 0
-  const ask = async (words, { minutes = 8, answers = true } = {}) => {
+  // `mode` is the permission mode the person puts this conversation in before they write; none keeps what a new
+  // conversation has. `auto_permission` is the mode in which a gate that asks does ask.
+  const ask = async (words, { minutes = 8, answers = true, attach = [], mode } = {}) => {
     const name = `check-${String((asked += 1))}`
-    d.session(name)
-    const stopped = await turn(name, worded(words), 1, minutes, answers)
+    d.session(name, 'coding', place)
+    if (mode !== undefined) {
+      const session = d.read(`${name}.id`).trim()
+      const now = JSON.parse(d.omne(['read-permission-mode', '--session', session]).stdout).body
+      const changed = d.omne([
+        'change-permission-mode',
+        ...['--session', session, '--mode', mode, '--expected-revision', String(now.revision)],
+      ])
+      if (!changed.stdout.includes('"succeeded"'))
+        throw new Error(`the mode was not changed: ${changed.stdout}`)
+    }
+    const stopped = await turn(name, worded(words), 1, minutes, answers, attach)
     const history = d.history(name, { json: true })
     writeFileSync(d.file(`${name}.history.json`), history)
     return {
@@ -282,12 +300,40 @@ async function one(task) {
       history: JSON.parse(history).body.entries,
     }
   }
+  // What stands after each sentence of the task: what the tenant holds, and, when the checker exports `each`, what
+  // that says of the sentence just done. A task whose end is the state it began with is judged by these.
+  const after = []
+  const mark = async () => {
+    const held = await lib.everyHeld(d)
+    const at = after.length
+    let told
+    try {
+      const { each } = await import(join(DATA, task.check))
+      if (each !== undefined)
+        told = await each({
+          d,
+          task,
+          sleep,
+          lib,
+          page: desk?.page,
+          peer,
+          workspace: fenced.workspace,
+          turn: at,
+          held,
+        })
+    } catch (failure) {
+      told = { pass: false, error: String(failure?.stack ?? failure) }
+    }
+    after.push({ held, ...(told === undefined ? {} : { check: told }) })
+  }
   const judge = async (said, history) => {
     try {
       const { default: check } = await import(join(DATA, task.check))
       const verdict = await check({
         d,
         task,
+        after,
+        began,
         ask,
         sleep,
         lib,
@@ -304,17 +350,29 @@ async function one(task) {
       return { pass: false, error: String(failure?.stack ?? failure) }
     }
   }
+  // What is there before the person's first sentence: files in the workspace (`seed`), and what the person had
+  // already done to their tenant (`before`, a module whose default export gets the deployment as the person).
+  // What `before` answers is what the checker gets as `began`: how a thing stood before anything was made.
+  let began
+  const prepare = async () => {
+    if (task.seed !== undefined)
+      cpSync(join(DATA, task.seed), fenced.workspace, { recursive: true })
+    if (task.before === undefined) return
+    const { default: before } = await import(join(DATA, task.before))
+    const given = { d, task, sleep, lib, peer, page: desk?.page, workspace: fenced.workspace }
+    began = await before({ ...given, dir: dirname(join(DATA, task.before)) })
+  }
   try {
     if (result.environment === undefined && flags.reference !== undefined) {
       // The checker itself is checked: it fails on what nobody made, and passes on the reference a person applied.
-      if (task.seed !== undefined)
-        cpSync(join(DATA, task.seed), fenced.workspace, { recursive: true })
-      d.session('task')
+      await prepare()
+      d.session('task', 'coding', place)
       const empty = await judge('', [])
       const { default: apply } = await import(join(DATA, task.reference, 'apply.mjs'))
       const applied = await apply({
         d,
         task,
+        mark,
         sleep,
         lib,
         page: desk?.page,
@@ -331,15 +389,15 @@ async function one(task) {
       result.calls = 0
       await desk?.shot('reference').catch(() => undefined)
     } else if (result.environment === undefined) {
-      if (task.seed !== undefined)
-        cpSync(join(DATA, task.seed), fenced.workspace, { recursive: true })
+      await prepare()
       const started = Date.now()
-      d.session('task')
+      d.session('task', 'coding', place)
       result.turns = []
       for (const [at, words] of task.turns.entries()) {
         const stopped = await turn('task', worded(words), at + 1, Number(flags.minutes))
         result.turns.push({ stopped, seconds: Math.round((Date.now() - started) / 1000) })
         if (stopped !== 'ended') break
+        await mark()
       }
       result.seconds = Math.round((Date.now() - started) / 1000)
       result.cards = cards
@@ -369,6 +427,8 @@ async function one(task) {
         result.said,
         JSON.parse(readFileSync(d.file('task.history.json'), 'utf8')).body.entries,
       )
+      if (after.some(one => one.check !== undefined))
+        result.each = after.map(one => one.check ?? null)
       // What the checker's own sessions asked of the model is not the task's.
       result.checking = usageOf(d.file('exchanges.jsonl')).cost - result.cost
     }

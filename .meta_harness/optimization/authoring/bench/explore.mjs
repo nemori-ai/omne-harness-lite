@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { benchDistribution, runTls } from './distribution.mjs'
 import { fence } from './fence.mjs'
 
 const TREE = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
@@ -39,14 +40,12 @@ if (verb === 'up') {
     process.exit(2)
   }
   const fenced = fence(d.dir, install)
-  const bundled = JSON.parse(
-    readFileSync(join(install, 'server/config/serve.distribution.json'), 'utf8'),
-  )
-  writeFileSync(d.file('serve.distribution.json'), JSON.stringify({ ...bundled, workers: 1 }))
+  writeFileSync(d.file('serve.distribution.json'), JSON.stringify(benchDistribution(install, 1)))
   await d.up({
     setup: ['--shell', fenced.shell],
     args: ['--distribution', d.file('serve.distribution.json')],
     waitMs: 300_000,
+    serveEnv: { NODE_EXTRA_CA_CERTS: runTls(d.dir).ca },
   })
   console.log(`${d.dir}\n${d.origin()}\nworkspace ${fenced.workspace}`)
 } else if (verb === 'omne') {

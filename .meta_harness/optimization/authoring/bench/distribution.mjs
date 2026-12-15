@@ -9,7 +9,9 @@ import { join } from 'node:path'
 
 /** `workers` is a number, or undefined to keep what the install says. */
 export function benchDistribution(install, workers) {
-  const bundled = JSON.parse(readFileSync(join(install, 'server/config/serve.distribution.json'), 'utf8'))
+  const bundled = JSON.parse(
+    readFileSync(join(install, 'server/config/serve.distribution.json'), 'utf8'),
+  )
   return { ...bundled, ...(workers === undefined ? {} : { workers }) }
 }
 
@@ -27,10 +29,63 @@ export function runTls(dir) {
       join(at, 'ca.cnf'),
       '[req]\ndistinguished_name=dn\nx509_extensions=ca\nprompt=no\n[dn]\nCN=authoring bench, one run\n[ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign\n',
     )
-    writeFileSync(join(at, 'peer.ext'), 'subjectAltName=IP:127.0.0.1,DNS:localhost\nbasicConstraints=CA:FALSE\n')
-    run(['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '3', '-config', 'ca.cnf', '-keyout', 'ca.key', '-out', 'ca.crt'], at)
-    run(['req', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=127.0.0.1', '-keyout', 'peer.key', '-out', 'peer.csr'], at)
-    run(['x509', '-req', '-in', 'peer.csr', '-CA', 'ca.crt', '-CAkey', 'ca.key', '-CAcreateserial', '-days', '3', '-extfile', 'peer.ext', '-out', 'peer.crt'], at)
+    writeFileSync(
+      join(at, 'peer.ext'),
+      'subjectAltName=IP:127.0.0.1,DNS:localhost\nbasicConstraints=CA:FALSE\n',
+    )
+    run(
+      [
+        'req',
+        '-x509',
+        '-newkey',
+        'rsa:2048',
+        '-nodes',
+        '-days',
+        '3',
+        '-config',
+        'ca.cnf',
+        '-keyout',
+        'ca.key',
+        '-out',
+        'ca.crt',
+      ],
+      at,
+    )
+    run(
+      [
+        'req',
+        '-newkey',
+        'rsa:2048',
+        '-nodes',
+        '-subj',
+        '/CN=127.0.0.1',
+        '-keyout',
+        'peer.key',
+        '-out',
+        'peer.csr',
+      ],
+      at,
+    )
+    run(
+      [
+        'x509',
+        '-req',
+        '-in',
+        'peer.csr',
+        '-CA',
+        'ca.crt',
+        '-CAkey',
+        'ca.key',
+        '-CAcreateserial',
+        '-days',
+        '3',
+        '-extfile',
+        'peer.ext',
+        '-out',
+        'peer.crt',
+      ],
+      at,
+    )
     rmSync(join(at, 'ca.key'))
   }
   return {
