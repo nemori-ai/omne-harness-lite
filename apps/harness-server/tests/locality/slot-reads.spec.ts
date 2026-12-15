@@ -1,6 +1,7 @@
 import { inProcessPrincipalAuthority, type PrincipalAuthority } from '@omne-harness/identity'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
+import { packVerifiedPrincipal } from '../../src/locality/principal-wire.ts'
 import {
   createSlotReads,
   type Here,
@@ -93,7 +94,7 @@ function workers(given: {
     issuer: given.answererIssuer,
     ops,
   })
-  return { asker, seen }
+  return { asker, seen, bus }
 }
 
 describe('a read of another slot carries who reads, re-signed on the side that answers', () => {
@@ -185,5 +186,124 @@ describe('a read of another slot carries who reads, re-signed on the side that a
       answer: { ok: 'c3' },
     })
     expect(seen).toEqual([{ kind: 'verified', principal }])
+  })
+})
+
+describe('what crosses to the slot that answers', () => {
+  const tenantText = (() => {
+    const text = tenantCodec.encode(TENANT)
+    if (!text.ok) throw new Error('tenant text')
+    return text.value
+  })()
+
+  async function answering() {
+    const here = inProcessPrincipalAuthority()
+    const there = inProcessPrincipalAuthority()
+    const made = workers({
+      askerVerifier: () => here.verifier,
+      answererIssuer: () => there.issuer,
+      answerer: there,
+    })
+    const side = made.bus.get('t@worker-2')
+    if (side?.unpackAsking === undefined) throw new Error('the answering side is not there')
+    const principal = await packVerifiedPrincipal(here.verifier, actingFor(here))
+    const good = {
+      unit: { kind: 'slot', slot: 'worker-2' },
+      op: 'who',
+      tenant: tenantText,
+      principal,
+      rest: { call: 'c1' },
+    }
+    return { ...made, side, unpack: side.unpackAsking, good }
+  }
+
+  it('is read only when its unit, call, tenant, principal and arguments each have their shape', async () => {
+    const { unpack, good } = await answering()
+    expect(unpack(good)).toEqual(good)
+    const session = { ...good, unit: { kind: 'session', tenant: tenantText, session: 's1' } }
+    expect(unpack(session)).toEqual(session)
+    const broken: unknown[] = [
+      null,
+      'who',
+      { ...good, unit: undefined },
+      { ...good, unit: { kind: 'slot', slot: '' } },
+      { ...good, unit: { kind: 'slot' } },
+      { ...good, unit: { kind: 'session', tenant: tenantText } },
+      { ...good, unit: { kind: 'session', session: 's1' } },
+      { ...good, unit: { kind: 'tenant', tenant: tenantText } },
+      { ...good, op: 7 },
+      { ...good, tenant: null },
+      { ...good, principal: { kind: 'system' } },
+      { ...good, rest: 'c1' },
+      { ...good, rest: null },
+    ]
+    expect(broken.map(raw => unpack(raw))).toEqual(broken.map(() => undefined))
+  })
+
+  it('names a call the answering side offers and a tenant it can read, or reads nothing', async () => {
+    const { side, unpack, good, seen } = await answering()
+    const asking = (raw: unknown) => side.answer(unpack(raw) as never)
+    await expect(asking({ ...good, op: 'nothing' })).rejects.toThrow('no call named nothing')
+    await expect(asking({ ...good, op: 'toString' })).rejects.toThrow('no call named toString')
+    await expect(asking({ ...good, tenant: 'not-a-tenant' })).rejects.toThrow(
+      'tenant is not a tenant',
+    )
+    expect(seen).toEqual([])
+    await expect(asking(good)).resolves.toEqual({ ok: 'c1' })
+  })
+
+  it('is not sent when the tenant cannot be written', async () => {
+    const here = inProcessPrincipalAuthority()
+    const { asker, seen } = workers({
+      askerVerifier: () => here.verifier,
+      answererIssuer: () => here.issuer,
+      answerer: here,
+    })
+    expect(
+      await asker.ask('worker-2', 'who', {
+        principal: actingFor(here),
+        tenant: 'not-a-tenant' as never,
+      }),
+    ).toEqual({ kind: 'unavailable', diagnostic: 'tenant_unencodable' })
+    expect(seen).toEqual([])
+  })
+})
+
+describe('a read of the slot this process holds', () => {
+  it('answers unknown with what it threw, never a value', async () => {
+    const bus: Bus = new Map()
+    const reads = createSlotReads({
+      locality: processOf(bus, 'worker-1'),
+      topic: 't',
+      verifier: () => undefined,
+      issuer: () => undefined,
+      ops: {
+        who: async () => {
+          throw new Error('the domain is away')
+        },
+      },
+    })
+    expect(reads.slots()).toEqual(['worker-1', 'worker-2'])
+    expect(reads.self()).toBe('worker-1')
+    expect(await reads.ask('worker-1', 'who', { principal: null, tenant: TENANT })).toEqual({
+      kind: 'unknown',
+      diagnostic: 'the domain is away',
+    })
+  })
+
+  it('is every read when this process holds no slot', async () => {
+    const bus: Bus = new Map()
+    const reads = createSlotReads({
+      locality: processOf(bus, undefined as never),
+      topic: 't',
+      verifier: () => undefined,
+      issuer: () => undefined,
+      ops: { who: async (input: SlotAccess) => ({ ok: input['call'] }) },
+    })
+    expect(
+      await reads.ask('worker-2', 'who', { principal: null, tenant: TENANT, call: 'c9' }),
+    ).toEqual({ kind: 'answered', answer: { ok: 'c9' } })
+    reads.withdraw()
+    expect(bus.size).toBe(0)
   })
 })

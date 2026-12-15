@@ -25,10 +25,14 @@ const TENANT = (() => {
 describe('slot fan-out totalization (W3-2 NoWrongDefinite)', () => {
   it('findAcrossSlots returns answered from selfSlot without asking remote slots', async () => {
     const asked: string[] = []
-    const result = await findAcrossSlots(['worker-1', 'worker-2', 'worker-3'], 'worker-2', async slot => {
-      asked.push(slot)
-      return slot === 'worker-2' ? { kind: 'answered', answer: 'local-hit' } : { kind: 'absent' }
-    })
+    const result = await findAcrossSlots(
+      ['worker-1', 'worker-2', 'worker-3'],
+      'worker-2',
+      async slot => {
+        asked.push(slot)
+        return slot === 'worker-2' ? { kind: 'answered', answer: 'local-hit' } : { kind: 'absent' }
+      },
+    )
     expect(result).toEqual({ kind: 'answered', answer: 'local-hit' })
     expect(asked).toEqual(['worker-2'])
   })
@@ -163,12 +167,118 @@ describe('verified principal wire forwarding', () => {
     const reissued = unpackVerifiedPrincipal(receiver.issuer, packed)
     const verifiedOnPeer = await receiver.verifier.verify(reissued)
     expect(verifiedOnPeer.kind).toBe('verified')
-    if (verifiedOnPeer.kind === 'verified' && verifiedOnPeer.principal.kind === 'acting-for-tenant') {
+    if (
+      verifiedOnPeer.kind === 'verified' &&
+      verifiedOnPeer.principal.kind === 'acting-for-tenant'
+    ) {
       expect(verifiedOnPeer.principal.work).toEqual({ owner: 'session', work: 'sess-42' })
       expect(tenantCodec.encode(verifiedOnPeer.principal.tenant)).toEqual({
         ok: true,
         value: TENANT_TEXT,
       })
     }
+  })
+})
+
+describe('fan-out over every placement of slots, against the rule written out (W3-2)', () => {
+  const UNIVERSE = ['w1', 'w2', 'w3'] as const
+  const KINDS = ['answered', 'absent', 'unavailable', 'unknown'] as const
+  type Reply = Asked<string>
+
+  const random = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+
+  function draw(next: () => number) {
+    const pool = [...UNIVERSE]
+    const slots: string[] = []
+    const count = Math.floor(next() * 4)
+    for (let i = 0; i < count; i += 1)
+      slots.push(pool.splice(Math.floor(next() * pool.length), 1)[0]!)
+    const selves = [undefined, ...UNIVERSE]
+    const self = selves[Math.floor(next() * selves.length)]
+    const replies = new Map<string, Reply>(
+      UNIVERSE.map(slot => {
+        const kind = KINDS[Math.floor(next() * KINDS.length)]!
+        const reply: Reply =
+          kind === 'answered'
+            ? { kind, answer: slot }
+            : kind === 'absent'
+              ? { kind }
+              : { kind, diagnostic: slot }
+        return [slot, reply]
+      }),
+    )
+    return { slots, self, replies }
+  }
+
+  const targetsOf = (slots: readonly string[], self: string | undefined) =>
+    slots.length > 0 ? slots : self === undefined ? [] : [self]
+
+  function findRule(
+    slots: readonly string[],
+    self: string | undefined,
+    replies: Map<string, Reply>,
+  ) {
+    const targets = targetsOf(slots, self)
+    const own = self !== undefined && targets.includes(self) ? replies.get(self)! : undefined
+    if (own?.kind === 'answered') return { answer: own, asked: [self] }
+    const order = own === undefined ? targets : [self!, ...targets.filter(slot => slot !== self)]
+    const said = order.map(slot => replies.get(slot)!)
+    const answer = said.find(reply => reply.kind === 'answered') ??
+      said.find(reply => reply.kind === 'unavailable') ??
+      said.find(reply => reply.kind === 'unknown') ?? { kind: 'absent' }
+    return { answer, asked: order }
+  }
+
+  function collectRule(
+    slots: readonly string[],
+    self: string | undefined,
+    replies: Map<string, Reply>,
+  ) {
+    const targets = targetsOf(slots, self)
+    const said = targets.map(slot => replies.get(slot)!)
+    const lost = said.find(reply => reply.kind === 'unavailable' || reply.kind === 'unknown')
+    const answer: Asked<readonly string[]> =
+      lost !== undefined
+        ? (lost as Asked<readonly string[]>)
+        : {
+            kind: 'answered',
+            answer: said.flatMap(reply => (reply.kind === 'answered' ? [reply.answer] : [])),
+          }
+    return { answer, asked: targets }
+  }
+
+  it('answers as the rule does, and asks each slot it asks once, for 600 drawn placements', async () => {
+    const next = random(0x2333)
+    const seen = new Set<string>()
+    for (let round = 0; round < 600; round += 1) {
+      const { slots, self, replies } = draw(next)
+      seen.add(JSON.stringify([slots, self ?? null, [...replies]]))
+      const found: string[] = []
+      const collected: string[] = []
+      const ask = (log: string[]) => async (slot: string) => {
+        log.push(slot)
+        return replies.get(slot) ?? { kind: 'unknown', diagnostic: 'asked a slot that is not one' }
+      }
+      const findWant = findRule(slots, self, replies)
+      expect({
+        answer: await findAcrossSlots(slots, self, ask(found)),
+        asked: [...found].sort(),
+      }).toEqual({
+        answer: findWant.answer,
+        asked: [...findWant.asked].sort(),
+      })
+      const collectWant = collectRule(slots, self, replies)
+      expect({
+        answer: await collectAcrossSlots(slots, self, ask(collected)),
+        asked: [...collected].sort(),
+      }).toEqual({ answer: collectWant.answer, asked: [...collectWant.asked].sort() })
+    }
+    console.log(`fan-out property: ${String(seen.size)} distinct placements of 600 drawn`)
+    expect(seen.size).toBeGreaterThan(300)
   })
 })

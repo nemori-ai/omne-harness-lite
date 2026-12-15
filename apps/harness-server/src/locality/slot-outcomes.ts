@@ -110,16 +110,8 @@ export async function collectOnSlots<T, F>(
     return { kind: 'absent' }
   })
   if (definite !== undefined) return definite
-  return settled(
-    matchAsked<readonly (readonly T[])[], Asked<Outcome<readonly T[], F>>>(asked, {
-      answered: lists => ({ kind: 'answered', answer: { ok: lists.flat() } }),
-      absent: () => ({ kind: 'absent' }),
-      unavailable: diagnostic => ({ kind: 'unavailable', diagnostic }),
-      unknown: diagnostic => ({ kind: 'unknown', diagnostic: diagnostic ?? 'slot_unknown' }),
-    }),
-    read.rules,
-    () => local(input),
-  )
+  if (asked.kind === 'answered') return { ok: asked.answer.flat() }
+  return { failure: read.rules.lost(asked.diagnostic ?? 'slot_unknown') }
 }
 
 export type PagedQuery = Readonly<{

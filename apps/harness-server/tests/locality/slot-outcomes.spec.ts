@@ -50,6 +50,7 @@ function readsOf(table: Readonly<Record<string, Said>>): SlotReads<string> & { a
 const ok = (value: unknown): Said => ({ kind: 'answered', answer: { ok: value } })
 const failed = (failure: Failure): Said => ({ kind: 'answered', answer: { failure } })
 const NOT_FOUND = { failure: { kind: 'not-found' } } as const
+const NOT_FOUND_SAID: Said = { kind: 'answered', answer: NOT_FOUND }
 
 describe('reads of every slot keep the four answers apart (W3-2 NoWrongDefinite)', () => {
   it('one process alone answers by itself and asks no slot', async () => {
@@ -180,5 +181,106 @@ describe('reads of every slot keep the four answers apart (W3-2 NoWrongDefinite)
       shape,
     )
     expect(forged).toEqual({ failure: { kind: 'bad-cursor' } })
+  })
+})
+
+describe('the edges of reading every slot', () => {
+  const here = async () => ({ ok: 'here' })
+
+  it('reads here only when this process holds no slot or is the only slot', async () => {
+    const lone = readsOf({ 'worker-2': ok('there') })
+    for (const reads of [
+      { ...lone, self: () => undefined },
+      { ...lone, slots: () => ['worker-1'] },
+    ]) {
+      expect(
+        await findOnSlots<string, Failure>({ reads, op: 'x', rules: RULES }, ACCESS, here),
+      ).toEqual({
+        ok: 'here',
+      })
+      expect(
+        await collectOnSlots<string, Failure>(
+          { reads, op: 'x', rules: RULES },
+          ACCESS,
+          async () => ({
+            ok: ['here'],
+          }),
+        ),
+      ).toEqual({ ok: ['here'] })
+    }
+    expect(lone.asked).toEqual([])
+  })
+
+  it('takes an answer that is not an outcome, or a failure without its kind, as lost, never as a value', async () => {
+    const notFound = async () => NOT_FOUND
+    for (const odd of [null, 'ok', { failure: 'not-found' }, { failure: { reason: 'x' } }]) {
+      const said = await findOnSlots<string, Failure>(
+        {
+          reads: readsOf({
+            'worker-2': { kind: 'answered', answer: odd },
+            'worker-3': NOT_FOUND_SAID,
+          }),
+          op: 'x',
+          rules: RULES,
+        },
+        ACCESS,
+        notFound,
+      )
+      expect(said).toEqual({ failure: { kind: 'lost', diagnostic: 'worker-2: malformed answer' } })
+    }
+  })
+
+  it('keeps what a slot that answered unknown said, and says slot_unknown only when it said nothing', async () => {
+    const notFound = async () => NOT_FOUND
+    const findWith = (said: Said) =>
+      findOnSlots<string, Failure>(
+        { reads: readsOf({ 'worker-2': said, 'worker-3': NOT_FOUND_SAID }), op: 'x', rules: RULES },
+        ACCESS,
+        notFound,
+      )
+    expect(await findWith({ kind: 'unknown', diagnostic: 'peer gone' })).toEqual({
+      failure: { kind: 'lost', diagnostic: 'peer gone' },
+    })
+    expect(await findWith({ kind: 'unknown' })).toEqual({
+      failure: { kind: 'lost', diagnostic: 'slot_unknown' },
+    })
+    const collectWith = (said: Said) =>
+      collectOnSlots<string, Failure>(
+        { reads: readsOf({ 'worker-2': said, 'worker-3': ok([]) }), op: 'x', rules: RULES },
+        ACCESS,
+        async () => ({ ok: [] }),
+      )
+    expect(await collectWith({ kind: 'unknown', diagnostic: 'peer gone' })).toEqual({
+      failure: { kind: 'lost', diagnostic: 'peer gone' },
+    })
+    expect(await collectWith({ kind: 'unknown' })).toEqual({
+      failure: { kind: 'lost', diagnostic: 'slot_unknown' },
+    })
+    expect(await collectWith({ kind: 'unavailable', diagnostic: 'down' })).toEqual({
+      failure: { kind: 'lost', diagnostic: 'down' },
+    })
+  })
+
+  it('pages a slot that has none of it as an empty page, not as a failure', async () => {
+    type Fact = Readonly<{ at: number }>
+    const shape = {
+      fingerprint: 'q',
+      at: (fact: Fact) => fact.at,
+      badCursor: { kind: 'bad-cursor' },
+    }
+    const merged = await pagesOnSlots<Fact, Failure>(
+      {
+        reads: readsOf({
+          'worker-2': NOT_FOUND_SAID,
+          'worker-3': ok({ entries: [{ at: 1 }], undated: 0, next: null }),
+        }),
+        op: 'x',
+        rules: RULES,
+      },
+      { ...ACCESS, after: null, limit: 10, order: 'ascending' },
+      async () => ({ ok: { entries: [{ at: 2 }], undated: 0, next: null } }),
+      shape,
+    )
+    expect(merged).toEqual({ ok: { entries: [{ at: 1 }, { at: 2 }], undated: 0, next: null } })
   })
 })
