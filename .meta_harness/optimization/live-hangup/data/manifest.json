@@ -102,12 +102,12 @@
       "lines": 9
     },
     "multilang/items.json": {
-      "sha256": "5c87bfd3971233433b396ef453bd5fe43c4bb021dfdd80ac0108e41b32eda1a6",
-      "bytes": 234115
+      "sha256": "40a7787fb75557b9873ec65cb7d7f27ebead7b3cefb68bc66b67483edbb77b37",
+      "bytes": 439803
     },
     "multilang/scripts.json": {
-      "sha256": "369260160d645548d93dde81b8e6402a4c14d015db80cde76b4a94b3f72ef5c4",
-      "bytes": 166509
+      "sha256": "3544a5154f58d789512716692e6b6bd6a3ec40e20f9c09b85dd12d54bd37901b",
+      "bytes": 277933
     },
     "multilang/m10tune.jsonl.gz": {
       "sha256": "393cb4707ce8fb210219411c1d151f268b73de43a1d4c0877395d1d8ff8ab7da",
@@ -120,8 +120,8 @@
       "lines": 60
     },
     "difficulty.json": {
-      "sha256": "89a761d57122f192bea8e2f4116f53917628d75a2c163d541f29261dec2d6bc4",
-      "bytes": 322041
+      "sha256": "ee8ea2996425d2f55df7f3bcf93923c769fa00dd8ef51afc6feaf2c7a7fab5ec",
+      "bytes": 390295
     },
     "side/compact-guards.jsonl.gz": {
       "sha256": "0a0651e188ef311423c787febd5e219d547cf77ef23bd58b064bbc7f6c5c8b5d",
@@ -144,9 +144,9 @@
       "lines": 1859
     },
     "side/r08-exchange-judge.jsonl.gz": {
-      "sha256": "653bac890c2648374d95d751f63a63e175dc485a86d3ed4c356242e5752945e6",
-      "bytes": 157981,
-      "lines": 3519
+      "sha256": "bf8a16de3a7d59ee8cc3657bd374cc8d4529267200a9f4ed596e9060c80a2138",
+      "bytes": 173979,
+      "lines": 3849
     },
     "instructions/front-close-r03.txt": {
       "sha256": "b2e3a23396c585b40a85daf2e5189264e409086446b3dfa76cf91457dc49f285",
@@ -181,8 +181,18 @@
       "lines": 60
     },
     "difficulty-adopted-v3.json": {
-      "sha256": "0cfd1e1842d644a8f21442fc7a4401edae9a12198b1730ebd621ea0ba39bcb22",
-      "bytes": 313501
+      "sha256": "0ebe6cb845bae1a0459f5d7ef1bfbc4dda9a80155016d9b6434aa2ee5096ad41",
+      "bytes": 377225
+    },
+    "multilang/j10tune.jsonl.gz": {
+      "sha256": "4924543aac064f6e2133c4a51dfb3086fb8a3d1511ff0c5061678c22e2659fea",
+      "bytes": 848747,
+      "lines": 60
+    },
+    "multilang/j10hold.jsonl.gz": {
+      "sha256": "022823b397a53c43d54aeb735007507ed2e1081bc3596c4f713ab4e4a129dab2",
+      "bytes": 862386,
+      "lines": 60
     }
   },
   "sets": {
@@ -857,7 +867,7 @@
     },
     "m10fresh2": {
       "kind": "multilang",
-      "split": "fresh",
+      "split": "tuning",
       "file": "multilang/m10fresh2.jsonl.gz",
       "calls": 60,
       "callsWithError": 0,
@@ -911,6 +921,54 @@
         "gpt-6-luna"
       ],
       "role2163": "第二批十语种与外部语音 agent 非平行分布外（OOD）预先登记只读一次新鲜集（60 个独立家族 × 60 个不重复领域，1..4 轮）"
+    },
+    "j10tune": {
+      "kind": "multilang",
+      "split": "tuning",
+      "file": "multilang/j10tune.jsonl.gz",
+      "calls": 60,
+      "callsWithError": 0,
+      "languages": {
+        "ar": 6,
+        "en": 6,
+        "en-SG": 6,
+        "fr": 6,
+        "ja": 6,
+        "ko": 6,
+        "ms": 6,
+        "ru": 6,
+        "yue": 6,
+        "zh": 6
+      },
+      "userClasses": {
+        "human": 40,
+        "external_agent": 20
+      },
+      "doorknobCalls": 20
+    },
+    "j10hold": {
+      "kind": "multilang",
+      "split": "holdout",
+      "file": "multilang/j10hold.jsonl.gz",
+      "calls": 60,
+      "callsWithError": 0,
+      "languages": {
+        "ar": 6,
+        "en": 6,
+        "en-SG": 6,
+        "fr": 6,
+        "ja": 6,
+        "ko": 6,
+        "ms": 6,
+        "ru": 6,
+        "yue": 6,
+        "zh": 6
+      },
+      "userClasses": {
+        "human": 40,
+        "external_agent": 20
+      },
+      "doorknobCalls": 20
     }
   },
   "multilangRawArchive": {
@@ -924,5 +982,10 @@
     "name": "live-hangup-m10fresh2-raw-20261210.tar.gz",
     "sha256": "08a0dfbbd3e09af6ccee64985cd305e60caa1f968c263aa75f246d441e22daa8",
     "bytes": 917117
+  },
+  "j10RawArchive": {
+    "name": "live-hangup-j10-raw-20261215.tar.gz",
+    "sha256": "1ff9d8c01cf9ba77e8df27862df444e96bd9269f2112cf71867c2863c8873119",
+    "bytes": 1907587
   }
 }

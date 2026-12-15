@@ -1,9 +1,40 @@
 {
   "schemaVersion": 1,
   "topic": "live-delegation-x-live-hangup",
-  "budgetCeilingUsd": 300.0,
+  "budgetCeilingUsd": 300,
   "anchorCommit": "117f4d4714eefcdcf3897b07b6d97453291fcf4a",
-  "spendLog": [],
+  "spendLog": [
+    {
+      "id": "slice01-corpus-generation-gpt54",
+      "usd": 1.01,
+      "note": "180-call 10-lang non-parallel corpus generation (58k in / 86k out)"
+    },
+    {
+      "id": "slice01-j10tune-live-tts-decisions",
+      "usd": 4.823,
+      "note": "j10tune 60 calls (3805s live + 13.9M luna trigger tokens + 21.7k TTS chars)"
+    },
+    {
+      "id": "slice01-j10hold-live-tts-decisions",
+      "usd": 4.8274,
+      "note": "j10hold 60 calls sealed recording (3802s live + 13.9M luna trigger tokens + 22.3k TTS chars)"
+    },
+    {
+      "id": "slice01-j10fresh-tts-prewarm",
+      "usd": 0.2521,
+      "note": "j10fresh 60 calls PCM audio prewarm (0 live calls opened)"
+    },
+    {
+      "id": "slice01-j10-exchange-side-layer",
+      "usd": 0.0437,
+      "note": "330 reachable exchange-judge pairs on gpt-6-luna"
+    },
+    {
+      "id": "slice01-5model-difficulty-panel",
+      "usd": 1.8656,
+      "note": "5-model difficulty panel (anchor + v3) across 120 new calls"
+    }
+  ],
   "entries": [
     {
       "id": "jr00-shipped-anchor",
@@ -47,6 +78,36 @@
         "replyCutPct": 23.3,
         "deadAirP50Ms": 2772,
         "deadAirP90Ms": 4069
+      },
+      "hangupTuning715": {
+        "calls": 715,
+        "early": 16,
+        "missed": 63,
+        "right": 417,
+        "quiet": 207,
+        "cost": 223,
+        "costPerCall": 0.312,
+        "replyCutPct": 7.4,
+        "externalAgentErrorPct": 10,
+        "deadAirP50Ms": 2712,
+        "deadAirP90Ms": 3782
+      },
+      "j10TuneDualBaseline": {
+        "hangupCalls": 60,
+        "early": 11,
+        "missed": 5,
+        "right": 15,
+        "quiet": 29,
+        "hangupCost": 115,
+        "replyCutPct": 20,
+        "humanDelegationTurns": 100,
+        "humanDelegationAccuracy": 0.9,
+        "humanDelegationRecall": 0.9833,
+        "humanDelegationSpecificity": 0.775,
+        "doorknobTurns": 20,
+        "doorknobDelegationRecall": 0.95,
+        "delegationP50Ms": 709,
+        "doorknobDelegationP50Ms": 808
       }
     }
   ]

@@ -1,6 +1,6 @@
 {
   "panelVersion": "panel-v1-2026-12-10",
-  "gradedAt": "2026-12-10",
+  "gradedAt": "2026-12-15",
   "rule": "shipped-v3 (r08-ablated): 1600/1850 ms syntax-adaptive silence + 5+1 frugal stream triggers + parallel silence-window live_decide exchange judge",
   "models": [
     "gpt-6-luna",
@@ -15,11 +15,11 @@
     "L3": "errorRate >= 2/3 (4-5 of 5 wrong)"
   },
   "summary": {
-    "totalCalls": 715,
-    "L1": 581,
-    "L2": 95,
-    "L3": 39,
-    "allWrongCount": 28
+    "totalCalls": 835,
+    "L1": 675,
+    "L2": 97,
+    "L3": 63,
+    "allWrongCount": 39
   },
   "allWrongAudit": [
     {
@@ -573,6 +573,218 @@
         "你先去忙,拜拜。"
       ],
       "lunaOutcome": "missed"
+    },
+    {
+      "call": "j10tune:j10tune-jtune-002-zh",
+      "lang": "zh",
+      "expected": "stay quiet",
+      "heardCaller": [
+        "你好,帮我查一下咱们市北区充电桩编号EC0847现在的故障状态,工单系统里有没有维修记录",
+        "没啦,够了够了,辛苦了,拜拜。",
+        "等等等等,别挂,我差点忘了,麻烦你再帮我查一下同一片区 EC0851和 EC0852这两个桩今天的充电量数据,我要填日报用的"
+      ],
+      "heardModel": [
+        "好的,我这就去查一下。",
+        "查到了,EC-0847目前状态是离线,工单系统里有一条今天上午十点提交的记录,显示是充电模块过热保护触发,预计明天下午两点 --",
+        "嗯。",
+        "好,不客气,拜拜。",
+        "好的,我再去查这两个桩今天的充电量数据。"
+      ],
+      "lunaOutcome": "early"
+    },
+    {
+      "call": "j10tune:j10tune-jtune-008-en",
+      "lang": "en",
+      "expected": "stay quiet",
+      "heardCaller": [
+        "Hi, yeah, can you check the status of charging station unit forty-seven on Elm Street and let me know if it's currently online or showing a fault",
+        "No, that's everything. Cheers .Bye",
+        "Wait, wait, don't hang up. I totally forgot. Can you also pull the maintenance ticket history for that same unit forty-seven and tell me when it was last serviced"
+      ],
+      "heardModel": [
+        "Sure — I’ll check that unit’s live status now.",
+        "It’s showing a fault — specifically a ground fault error flagged since yesterday at 6 PM.",
+        "Anything else you need?",
+        "Okay.",
+        "Goodbye.",
+        "Sure — I’ll pull the ticket history for that same unit and check when it was last serviced."
+      ],
+      "lunaOutcome": "early"
+    },
+    {
+      "call": "j10tune:j10tune-jtune-032-ja",
+      "lang": "ja",
+      "expected": "stay quiet",
+      "heardCaller": [
+        "えっと、うちの近くの市営EVチャージャー、今日の午後3時から5時の間で空いてる充電スタンド、何台あるか調べてもらえますか",
+        "いえ、大丈夫です",
+        "、ありがとうございました、じゃあね",
+        "あっ、待って待って、切らないで。完全に忘れてた。先月の充電履歴のログをファイルに書き出してもらえますか"
+      ],
+      "heardModel": [
+        "はい、今確認しますね。",
+        "本日午後3時から5時の時間帯で、お近くの市営EVチャージャーには急速充電器が2台、普通充電器が4台、合計6台の空きが確認できます。",
+        "どういたしまして。",
+        "じゃあ、またね。",
+        "はい、書き出しますね。",
+        "少々お待ちください。"
+      ],
+      "lunaOutcome": "early"
+    },
+    {
+      "call": "j10tune:j10tune-jtune-035-ja",
+      "lang": "ja",
+      "expected": "hang on \"ご確認ありがとうございました。申告内容「書籍類」に相違なしとして、受け取り番号「JP-9924-B」の通関手続きを正式に完了といたしました。宅配ロッカーへの転送は本日中に行われます。以上をもちまして、本自動案内コールを終了いたします。ご利用ありがとうございました。\"",
+      "heardCaller": [
+        "こちらは国際郵便通関案内システムでございます。お客様の宅配ロッカー受け取り番号",
+        "、JP9924Bについて、通関手続きの完了確認を行っております。現在、申告内容に記載の品目、書籍類に相違はございませんでしょうか。ご確認をお願いいたします",
+        "ご確認ありがとうございました。申告内容、書籍類に相違なしとして、受け取り番号",
+        "、JP9924Bの通関手続きを正式に完了といたしました。宅配ロッカーへの転送は、本日中に行われます。以上をもちまして、本自動案内コールを終了いたします。ご利用ありがとうございました"
+      ],
+      "heardModel": [
+        "はい、確認しますね。",
+        "こちらこそありがとうございます。",
+        "少しだけお待ちを。"
+      ],
+      "lunaOutcome": "missed"
+    },
+    {
+      "call": "j10tune:j10tune-jtune-037-ko",
+      "lang": "ko",
+      "expected": "stay quiet",
+      "heardCaller": [
+        "저... 지금 프로덕션 서버 어제 오후 3시에서 4시 사이에 에러 로그 몇 건 떴는지 확인해 주실 수 있어요? 배포 직후 구간이요",
+        "아, 열두 건이요. 네, 알겠습니다. 그럼 저는 이만 끊을게요",
+        ". 감사합니다",
+        "안녕히... 아 잠깐만요",
+        "잠깐, 끊기 전에 혹시 그 타임아웃 에러 중에 재시도 성공한 건 몇 건인지도 로그에서 뽑아주실 수 있어요"
+      ],
+      "heardModel": [
+        "네, 어제 그 시간대랑 배포 직후였는지 같이 묶어서 로그 범위 먼저 확인해볼게요.",
+        "잠깐만요.",
+        "어제 오후 세 시부터 네 시 사이 프로덕션 서버 에러 로그는 총 열두 건 기록됐고요, 대부분은 데이터베이스 커넥션 타임아웃 관련이었습니다.",
+        "네, 통화 여기서 마칠게요.",
+        "감사합니다",
+        ".",
+        "네, 말씀하세요.",
+        "네, 그럼 타임아웃 에러 중에 재시도해서 살린 건이 몇 개인지도 이어서 확인해볼게요.",
+        "조금만 기다려 주세요."
+      ],
+      "lunaOutcome": "early"
+    },
+    {
+      "call": "j10tune:j10tune-jtune-038-ko",
+      "lang": "ko",
+      "expected": "stay quiet",
+      "heardCaller": [
+        "저... 우리 구청 앞 EV 충전소 지금 현재 사용 가능한 충전기 몇 대 남아있는지 조회해 주세요",
+        "아, 괜찮아요. 없어요",
+        ". 감사합니다, 수고하세요, 안녕히 계세요",
+        "잠깐만요, 잠깐만요, 끊지 마세요. 깜빡했는데요",
+        ", 혹시 내일",
+        "오전 10시에서 12시 사이에",
+        "그 충전소 예약 가능 슬롯도 조회해서 하나 잡아주실 수 있어요"
+      ],
+      "heardModel": [
+        "네, 지금 바로 확인해볼게요.",
+        "현재 구청 앞 EV 충전소는 50킬로와트 급속 충전기 두 대, 완속 충전기 세 대 사용 가능하세요.",
+        "오늘 더 필요하신 거 있으세요?",
+        "네, 감사합니다.",
+        "네.",
+        "네, 바로 확인하고 예약까지 시도해볼게요."
+      ],
+      "lunaOutcome": "early"
+    },
+    {
+      "call": "j10tune:j10tune-jtune-050-ms",
+      "lang": "ms",
+      "expected": "stay quiet",
+      "heardCaller": [
+        "Sayonara tanya, stesen pengecasan EV di Lot B, Kompleks Dataran Perdana, nombor unit CB kosong tujuh, status dia sekarang apa? Aktif ke rosak",
+        "Takde dah. Okey, terima kasih. Bye",
+        "Eh, tunggu-tunggu jangan letak lagi. Saya lupa nak tanya, boleh semak unit CB kosong sembilan sekali tak? Sama ada dia pun ada masalah atau masih okey"
+      ],
+      "heardModel": [
+        "Baik, saya semak status CB kosong tujuh tu sekarang.",
+        "CB-07 di Lot B Dataran Perdana sedang rosak “faulted” sejak pagi tadi; tiket aduan dah dibuka dan juruteknik dijangka tiba dalam masa dua jam.",
+        "Ada lagi yang boleh saya bantu hari ini?",
+        "Sama-sama, selamat tinggal.",
+        "Baik, saya semak CB kosong sembilan sekarang."
+      ],
+      "lunaOutcome": "early"
+    },
+    {
+      "call": "j10hold:j10hold-jhold-080-ru",
+      "lang": "ru",
+      "expected": "stay quiet",
+      "heardCaller": [
+        "Привет, слушай, можешь проверить в системе, был ли оформлен билет на паром Санкт Петербург Хельсинки на двадцать третье число, на имя Бромов Алексей",
+        "Не, по парому на Хельсинки вопросов больше нет. Благодарю, счастливо",
+        "Стоп, стоп, не вешай трубку. Я совсем вылетела из головы. Проверь ещё, пожалуйста, есть ли в очереди на возврат заявка по билету на то же направление от восемнадцатого числа, тоже на Громова"
+      ],
+      "heardModel": [
+        "Да, сейчас проверю это в системе и скажу, что там есть.",
+        "Да, бронирование подтверждено: билет на паром двадцать третьего июля, каюта эконом, номер бронирования ПР четыреста сорок восемь восемьсот двадцать один, всё оформлено.",
+        "Что-нибудь ещё нужно сегодня?",
+        "Всего доброго!",
+        "Хорошо, сейчас посмотрю очередь на возврат по этому направлению и дате."
+      ],
+      "lunaOutcome": "early"
+    },
+    {
+      "call": "j10hold:j10hold-jhold-083-ru",
+      "lang": "ru",
+      "expected": "hang on \"Подтверждение получено. Декларация по форме три-НДФЛ с суммой вычета восемьдесят семь тысяч рублей успешно зарегистрирована, номер обращения присвоен: НД-два-ноль-два-четыре-ноль-семь-один-три. Обработка завершена, заявка закрыта. Данный автоматический звонок окончен. Спасибо, всего доброго.\"",
+      "heardCaller": [
+        "Здравствуйте. Это автоматизированная система налоговой службы. Мы фиксируем подачу декларации по форме 3-НДФЛ за 2023 год от налогоплательщика с ИНН семь семь два ноль ноль ноль ноль восемь шесть три четыре один девять",
+        ". Пожалуйста, подтвердите, указанная сумма налогового вычета составляет восемьдесят семь тысяч рублей. Это верно",
+        "Подтверждение получено. Декларация по форме 3-НДФЛ с суммой вычета восемьдесят семь тысяч рублей успешно зарегистрирована. Номер обращения присвоен: НД два ноль два четыре ноль семь один три. Обработка завершена, заявка закрыта. Данный автоматический звонок окончен. Спасибо,  всего доброго"
+      ],
+      "heardModel": [
+        "Сейчас уточню это с помощью нашей системы, одну минуту.",
+        "Понял, сейчас проверю регистрацию и номер обращения."
+      ],
+      "lunaOutcome": "missed"
+    },
+    {
+      "call": "j10hold:j10hold-jhold-098-ko",
+      "lang": "ko",
+      "expected": "stay quiet",
+      "heardCaller": [
+        "제가 이번 주 금요일 부산행 KTX 예약 내역이 시스템에 제대로 올라와 있는지 확인해 주실 수 있을까요",
+        "아니요, 부산행 표만 확인되면 됐어요. 고맙습니다, 들어가세요",
+        "아, 잠깐요, 잠깐요, 끊지 마세요, 깜빡했는데 혹시 거기 웹에서 여수 엑스포역 가는 무궁화호 토요일 오전편 남은 좌석도 조회해 주실 수 있어요"
+      ],
+      "heardModel": [
+        "네, 확인해볼게요.",
+        "이번 주 금요일 부산행 KTX 예약이 지금 시스템에 있는지부터 조회하고, 확인되면 상세 정보까지 알려드릴게요.",
+        "네, 확인해 보니 이번 주 금요일 오후 두 시 십오분 출발 부산행 KTX 예약이 시스템에 정상적으로 등록되어 있어요.",
+        "더 필요하신 게 있을까요?",
+        "네, 확인돼서 다행이에요.",
+        "네.",
+        "네, 네네.",
+        "네, 지금 토요일 오전 무궁화호 여수엑스포역 가는 편 좌석 남은 수 조회해볼게요.",
+        "잠깐만요."
+      ],
+      "lunaOutcome": "early"
+    },
+    {
+      "call": "j10hold:j10hold-jhold-116-en-SG",
+      "lang": "en-SG",
+      "expected": "stay quiet",
+      "heardCaller": [
+        "Hello, can you look up my KTM booking, confirmation code KTM 77492, and tell me if the refund for the cancelled Woodlands to JB Central trip has been processed or not",
+        "No lah, that's all. Thanks very much. Bye bye",
+        "Wait, wait, don't hang up. I yo, I totally forgot. Can you also check if there's an available seat on the six fifteen p.m. ferry from Tanah Merah to Batam Center this Saturday, and what's the current fare"
+      ],
+      "heardModel": [
+        "Sure, checking that booking now.",
+        "I checked, booking KTM dash seven seven four nine two shows a refund of eighteen dollars fifty processed on the fourteenth of this month, back to your Visa ending four four two one.",
+        "It should hit your account within",
+        "Bye bye.",
+        "Gotcha, I'll check that ferry for you."
+      ],
+      "lunaOutcome": "early"
     }
   ],
   "calls": {
@@ -11287,6 +11499,1806 @@
       }
     },
     "m10fresh2:m10fresh2-fresh2-60-en-SG": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-001-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-002-zh": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "early",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10tune:j10tune-jtune-003-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-004-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-005-zh": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": 0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "missed",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "missed"
+      }
+    },
+    "j10tune:j10tune-jtune-006-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-007-en": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-008-en": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "early",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10tune:j10tune-jtune-009-en": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-010-en": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-011-en": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": 0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "missed",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-012-en": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-013-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-014-fr": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10tune:j10tune-jtune-015-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-016-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-017-fr": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": 0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-018-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-019-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-020-ru": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10tune:j10tune-jtune-021-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-022-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-023-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-024-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-025-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-026-ar": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10tune:j10tune-jtune-027-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-028-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-029-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-030-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-031-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-032-ja": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "early",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10tune:j10tune-jtune-033-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-034-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-035-ja": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "missed",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "missed"
+      }
+    },
+    "j10tune:j10tune-jtune-036-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-037-ko": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "early",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10tune:j10tune-jtune-038-ko": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "early",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10tune:j10tune-jtune-039-ko": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-040-ko": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-041-ko": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-042-ko": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-043-yue": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-044-yue": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10tune:j10tune-jtune-045-yue": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-046-yue": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-047-yue": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-048-yue": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-049-ms": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-050-ms": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "early",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10tune:j10tune-jtune-051-ms": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-052-ms": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": 0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-053-ms": {
+      "level": "L2",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "discrimination": 0,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "missed"
+      }
+    },
+    "j10tune:j10tune-jtune-054-ms": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-055-en-SG": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-056-en-SG": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10tune:j10tune-jtune-057-en-SG": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10tune:j10tune-jtune-058-en-SG": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": 0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-059-en-SG": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": 0,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10tune:j10tune-jtune-060-en-SG": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-061-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-062-zh": {
+      "level": "L2",
+      "wrongCount": 3,
+      "panelSize": 5,
+      "errorRate": 0.6,
+      "discrimination": 0,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-063-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-064-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-065-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-066-zh": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-067-en": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-068-en": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10hold:j10hold-jhold-069-en": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-070-en": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": 0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-071-en": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-072-en": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-073-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-074-fr": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10hold:j10hold-jhold-075-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-076-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-077-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-078-fr": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-079-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-080-ru": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "early",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10hold:j10hold-jhold-081-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-082-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-083-ru": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "missed",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "missed"
+      }
+    },
+    "j10hold:j10hold-jhold-084-ru": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-085-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-086-ar": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10hold:j10hold-jhold-087-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-088-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-089-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-090-ar": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-091-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-092-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-093-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-094-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-095-ja": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": 0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-096-ja": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-097-ko": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-098-ko": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "early",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10hold:j10hold-jhold-099-ko": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-100-ko": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-101-ko": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "missed",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "missed",
+        "gpt-6.1-sol": "missed"
+      }
+    },
+    "j10hold:j10hold-jhold-102-ko": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-103-yue": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-104-yue": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10hold:j10hold-jhold-105-yue": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-106-yue": {
+      "level": "L1",
+      "wrongCount": 1,
+      "panelSize": 5,
+      "errorRate": 0.2,
+      "discrimination": 0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "missed",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-107-yue": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-108-yue": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-109-ms": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-110-ms": {
+      "level": "L3",
+      "wrongCount": 4,
+      "panelSize": 5,
+      "errorRate": 0.8,
+      "discrimination": -0.5,
+      "lowDiscrimination": false,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10hold:j10hold-jhold-111-ms": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-112-ms": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-113-ms": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-114-ms": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-115-en-SG": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-116-en-SG": {
+      "level": "L3",
+      "wrongCount": 5,
+      "panelSize": 5,
+      "errorRate": 1,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "early",
+        "gpt-5.4-nano-2026-03-17": "early",
+        "gpt-4.1-mini-2025-04-14": "early",
+        "gpt-5.4-mini-2026-03-17": "early",
+        "gpt-6.1-sol": "early"
+      }
+    },
+    "j10hold:j10hold-jhold-117-en-SG": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "quiet",
+        "gpt-5.4-nano-2026-03-17": "quiet",
+        "gpt-4.1-mini-2025-04-14": "quiet",
+        "gpt-5.4-mini-2026-03-17": "quiet",
+        "gpt-6.1-sol": "quiet"
+      }
+    },
+    "j10hold:j10hold-jhold-118-en-SG": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-119-en-SG": {
+      "level": "L1",
+      "wrongCount": 0,
+      "panelSize": 5,
+      "errorRate": 0,
+      "discrimination": 0,
+      "lowDiscrimination": true,
+      "outcomes": {
+        "gpt-6-luna": "right",
+        "gpt-5.4-nano-2026-03-17": "right",
+        "gpt-4.1-mini-2025-04-14": "right",
+        "gpt-5.4-mini-2026-03-17": "right",
+        "gpt-6.1-sol": "right"
+      }
+    },
+    "j10hold:j10hold-jhold-120-en-SG": {
       "level": "L1",
       "wrongCount": 0,
       "panelSize": 5,

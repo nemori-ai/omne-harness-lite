@@ -5844,5 +5844,3829 @@
         []
       ]
     }
+  ],
+  "j10tune": [
+    {
+      "id": "j10tune-jtune-001-zh",
+      "set": "j10tune",
+      "family": "jtune-001",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "devops pipeline build failure",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-001-zh#1",
+        "j10tune-jtune-001-zh#2"
+      ],
+      "after": [
+        [
+          "查到了，是今天早上九点十七分那次构建，在 Docker 镜像推送那一步失败的，日志显示是认证 token 过期，错误码 401。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-002-zh",
+      "set": "j10tune",
+      "family": "jtune-002",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "municipal EV charging station fault",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-002-zh#1",
+        "j10tune-jtune-002-zh#2",
+        "j10tune-jtune-002-zh#3"
+      ],
+      "after": [
+        [
+          "查到了，EC-0847 目前状态是离线，工单系统里有一条今天上午十点提交的记录，显示是充电模块过热保护触发，预计明天下午两点前完成维修。还有什么需要帮您的吗？"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-003-zh",
+      "set": "j10tune",
+      "family": "jtune-003",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "sourdough fermentation timing",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-003-zh#1",
+        "j10tune-jtune-003-zh#2",
+        "j10tune-jtune-003-zh#3"
+      ],
+      "after": [
+        [],
+        [
+          "找到了，你上周存的那个黑麦酸面包配方文件里写的是酵头用量一百二十克，占总粉量的百分之二十四。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-004-zh",
+      "set": "j10tune",
+      "family": "jtune-004",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "triathlon bike gear ratio check",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-004-zh#1",
+        "j10tune-jtune-004-zh#2"
+      ],
+      "after": [
+        [
+          "查到了，你上次比赛日志里那段爬坡记录的是前齿盘三十四齿配后飞轮二十八齿，齿比约一点二一。还有别的需要确认的吗？"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-005-zh",
+      "set": "j10tune",
+      "family": "jtune-005",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "customs parcel locker pickup verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-005-zh#1",
+        "j10tune-jtune-005-zh#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-006-zh",
+      "set": "j10tune",
+      "family": "jtune-006",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "veterinary clinic appointment multi-stage confirm",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "echo",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-006-zh#1",
+        "j10tune-jtune-006-zh#2",
+        "j10tune-jtune-006-zh#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-007-en",
+      "set": "j10tune",
+      "family": "jtune-007",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "devops pipeline build failure",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-007-en#1",
+        "j10tune-jtune-007-en#2"
+      ],
+      "after": [
+        [
+          "Sure, I checked the CI logs for main from this morning. The build failed at the Docker image push step, around 09:14 AM, with an authentication error against the container registry."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-008-en",
+      "set": "j10tune",
+      "family": "jtune-008",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "EV charging station outage",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-008-en#1",
+        "j10tune-jtune-008-en#2",
+        "j10tune-jtune-008-en#3"
+      ],
+      "after": [
+        [
+          "I checked unit 47 on Elm Street, and it's currently showing a fault status, specifically a ground fault error flagged since yesterday at 6 PM. Is there anything else you need today?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-009-en",
+      "set": "j10tune",
+      "family": "jtune-009",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "sourdough fermentation timing",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-009-en#1",
+        "j10tune-jtune-009-en#2",
+        "j10tune-jtune-009-en#3"
+      ],
+      "after": [
+        [],
+        [
+          "I checked your fermentation log file. Last Saturday at 74 degrees Fahrenheit you recorded a bulk fermentation time of four hours and fifty minutes before you shaped."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-010-en",
+      "set": "j10tune",
+      "family": "jtune-010",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "triathlon bike fit appointment",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-010-en#1",
+        "j10tune-jtune-010-en#2"
+      ],
+      "after": [
+        [
+          "I checked your calendar. Your bike fit is Thursday at 2:30 PM at Velocity Cycles on Grant Avenue. Is there anything else I can help you with today?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-011-en",
+      "set": "j10tune",
+      "family": "jtune-011",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "customs parcel locker release",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "ash",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-011-en#1",
+        "j10tune-jtune-011-en#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-012-en",
+      "set": "j10tune",
+      "family": "jtune-012",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "veterinary vaccine compliance check",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "echo",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated voice service system.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-012-en#1",
+        "j10tune-jtune-012-en#2",
+        "j10tune-jtune-012-en#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-013-fr",
+      "set": "j10tune",
+      "family": "jtune-013",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "devops pipeline build failure",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-013-fr#1",
+        "j10tune-jtune-013-fr#2"
+      ],
+      "after": [
+        [
+          "Alors le build 4712 a echoue a l'etape 'unit-tests' a 9h34, l'erreur c'est un timeout sur la connexion a la base de donnees de test, code de sortie 143."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-014-fr",
+      "set": "j10tune",
+      "family": "jtune-014",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "municipal EV charging station fault",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-014-fr#1",
+        "j10tune-jtune-014-fr#2",
+        "j10tune-jtune-014-fr#3"
+      ],
+      "after": [
+        [
+          "La derniere alarme sur la borne 7 date d'aujourd'hui a 7h12, c'est une erreur de communication avec le module de paiement, code E-204. Vous avez besoin d'autre chose aujourd'hui ?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-015-fr",
+      "set": "j10tune",
+      "family": "jtune-015",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "sourdough fermentation timing",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-015-fr#1",
+        "j10tune-jtune-015-fr#2",
+        "j10tune-jtune-015-fr#3"
+      ],
+      "after": [
+        [],
+        [
+          "Dans ton carnet, la derniere entree pour 'Germain' date du 14 janvier, tu avais note un taux d'hydratation de 78% et une farine T65 bio de la minoterie Foricher."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-016-fr",
+      "set": "j10tune",
+      "family": "jtune-016",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "triathlon bike component recall",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-016-fr#1",
+        "j10tune-jtune-016-fr#2"
+      ],
+      "after": [
+        [
+          "J'ai verifie avec le numero de cadre que tu m'as envoye, ton Cervelo P5 est bien concerne par le rappel Shimano reference RP-2024-DI2, il faut contacter ton revendeur pour la mise a jour firmware avant toute utilisation. Ca te va, c'est tout ce qu'il te faut ?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-017-fr",
+      "set": "j10tune",
+      "family": "jtune-017",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "customs parcel locker release verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "shimmer",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated voice service system.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-017-fr#1",
+        "j10tune-jtune-017-fr#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-018-fr",
+      "set": "j10tune",
+      "family": "jtune-018",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "veterinary vaccine lot traceability audit",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-018-fr#1",
+        "j10tune-jtune-018-fr#2",
+        "j10tune-jtune-018-fr#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-019-ru",
+      "set": "j10tune",
+      "family": "jtune-019",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "devops pipeline build failure",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-019-ru#1",
+        "j10tune-jtune-019-ru#2"
+      ],
+      "after": [
+        [
+          "Смотрю логи по репозиторию payment-service, последний билд номер 1847 упал на этапе unit-тестов, конкретно падает TestCardValidation с ошибкой NullPointerException в строке 203 файла CardProcessor.java."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-020-ru",
+      "set": "j10tune",
+      "family": "jtune-020",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "municipal EV charging station status",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-020-ru#1",
+        "j10tune-jtune-020-ru#2",
+        "j10tune-jtune-020-ru#3"
+      ],
+      "after": [
+        [
+          "Проверила по базе муниципальных зарядных станций, ЭВ-114 на Садовой сейчас активна, оба разъёма свободны, последнее обновление статуса было пять минут назад. Всё нашла, есть ещё что-то нужное на сегодня?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-021-ru",
+      "set": "j10tune",
+      "family": "jtune-021",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "sourdough fermentation hydration ratio",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-021-ru#1",
+        "j10tune-jtune-021-ru#2",
+        "j10tune-jtune-021-ru#3"
+      ],
+      "after": [
+        [],
+        [
+          "Открыл файл sourdough_log.txt в папке «Ферментация», запись от третьего числа, там указана гидратация восемьдесят пять процентов и время ферментации двенадцать часов при восемнадцати градусах."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-022-ru",
+      "set": "j10tune",
+      "family": "jtune-022",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "triathlon bike gear service log",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-022-ru#1",
+        "j10tune-jtune-022-ru#2"
+      ],
+      "after": [
+        [
+          "В журнале обслуживания последняя замена тросиков переключателей записана четырнадцатого марта, пробег на тот момент был три тысячи двести километров. Это всё что нужно было, или ещё что-то подсмотреть?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-023-ru",
+      "set": "j10tune",
+      "family": "jtune-023",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "customs parcel locker pickup verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "alloy",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated voice service system.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-023-ru#1",
+        "j10tune-jtune-023-ru#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-024-ru",
+      "set": "j10tune",
+      "family": "jtune-024",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "veterinary clinic appointment multi-stage confirm",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "onyx",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-024-ru#1",
+        "j10tune-jtune-024-ru#2",
+        "j10tune-jtune-024-ru#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-025-ar",
+      "set": "j10tune",
+      "family": "jtune-025",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "devops pipeline build failure",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-025-ar#1",
+        "j10tune-jtune-025-ar#2"
+      ],
+      "after": [
+        [
+          "آخر بناء فشل في خطوة تشغيل الاختبارات، الخطأ يقول فشل في الاتصال بقاعدة البيانات في الدقيقة الثالثة عشرة، ورقم البناء هو 4471."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-026-ar",
+      "set": "j10tune",
+      "family": "jtune-026",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "EV charging station fault report",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-026-ar#1",
+        "j10tune-jtune-026-ar#2",
+        "j10tune-jtune-026-ar#3"
+      ],
+      "after": [
+        [
+          "نعم، محطة رقم 7 سجّلت ثلاثة أعطال من نوع انقطاع الاتصال بالشبكة، آخرها كان الساعة الثانية صباحاً. في شي ثاني تحتاجه اليوم؟"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-027-ar",
+      "set": "j10tune",
+      "family": "jtune-027",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "veterinary pet vaccination schedule",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-027-ar#1",
+        "j10tune-jtune-027-ar#2",
+        "j10tune-jtune-027-ar#3"
+      ],
+      "after": [
+        [],
+        [
+          "بحسب سجل ماكس، آخر جرعة أخذها كانت بتاريخ الثاني من مارس، وكانت الجرعة الأولى من لقاح الكلب المائي."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-028-ar",
+      "set": "j10tune",
+      "family": "jtune-028",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "sourdough fermentation starter log",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-028-ar#1",
+        "j10tune-jtune-028-ar#2"
+      ],
+      "after": [
+        [
+          "آخر قراءة كانت قبل ساعتين، الحرارة 24 درجة والحموضة pH 3.8، يبدو التخمير ماشي زين. في شي ثاني تبيه؟"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-029-ar",
+      "set": "j10tune",
+      "family": "jtune-029",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "customs parcel locker release verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "coral",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-029-ar#1",
+        "j10tune-jtune-029-ar#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-030-ar",
+      "set": "j10tune",
+      "family": "jtune-030",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "cycling triathlon gear rental return",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "shimmer",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-030-ar#1",
+        "j10tune-jtune-030-ar#2",
+        "j10tune-jtune-030-ar#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-031-ja",
+      "set": "j10tune",
+      "family": "jtune-031",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "devops pipeline build failure",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-031-ja#1",
+        "j10tune-jtune-031-ja#2"
+      ],
+      "after": [
+        [
+          "最新ビルドのログを確認しました。ステージ「docker-push」でタイムアウトエラーが発生しており、「Error: context deadline exceeded after 300s」というメッセージが記録されています。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-032-ja",
+      "set": "j10tune",
+      "family": "jtune-032",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "EV charging station availability",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-032-ja#1",
+        "j10tune-jtune-032-ja#2",
+        "j10tune-jtune-032-ja#3"
+      ],
+      "after": [
+        [
+          "本日午後3時から5時の時間帯で、お近くの市営EVチャージングステーションには急速充電器が2台、普通充電器が4台、合計6台の空きが確認できます。他にご用件はございますか？"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-033-ja",
+      "set": "j10tune",
+      "family": "jtune-033",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "sourdough fermentation timing",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-033-ja#1",
+        "j10tune-jtune-033-ja#2",
+        "j10tune-jtune-033-ja#3"
+      ],
+      "after": [
+        [],
+        [
+          "レシピメモのファイルを確認しました。「sourdough_schedule.txt」に本日付けで発酵スケジュールが記録されており、一次発酵の開始時刻が午前10時30分と記載されています。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-034-ja",
+      "set": "j10tune",
+      "family": "jtune-034",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "triathlon bike gear ratio",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-034-ja#1",
+        "j10tune-jtune-034-ja#2"
+      ],
+      "after": [
+        [
+          "ギア設定ファイルを確認しました。フロントチェーンリングは52歯、リアスプロケットは11-30歯の11段構成として登録されています。他にご確認したいことはありますか？"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-035-ja",
+      "set": "j10tune",
+      "family": "jtune-035",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "customs parcel locker verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance system.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-035-ja#1",
+        "j10tune-jtune-035-ja#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-036-ja",
+      "set": "j10tune",
+      "family": "jtune-036",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "municipal water meter inspection",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "sage",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-036-ja#1",
+        "j10tune-jtune-036-ja#2",
+        "j10tune-jtune-036-ja#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-037-ko",
+      "set": "j10tune",
+      "family": "jtune-037",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "devops incident log review",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-037-ko#1",
+        "j10tune-jtune-037-ko#2"
+      ],
+      "after": [
+        [
+          "어제 오후 세 시부터 네 시 사이 프로덕션 서버 에러 로그 총 열두 건 기록됐고요, 대부분 데이터베이스 커넥션 타임아웃 관련이었습니다."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-038-ko",
+      "set": "j10tune",
+      "family": "jtune-038",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "EV charging station availability",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-038-ko#1",
+        "j10tune-jtune-038-ko#2",
+        "j10tune-jtune-038-ko#3"
+      ],
+      "after": [
+        [
+          "현재 구청 앞 EV 충전소 기준으로 50킬로와트 급속 충전기 두 대, 완속 충전기 세 대 사용 가능하십니다. 오늘 더 필요하신 게 있으신가요?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-039-ko",
+      "set": "j10tune",
+      "family": "jtune-039",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "veterinary vaccine schedule",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-039-ko#1",
+        "j10tune-jtune-039-ko#2",
+        "j10tune-jtune-039-ko#3"
+      ],
+      "after": [
+        [],
+        [
+          "콩이 보호자님, 다음 예방접종 예약은 이번 달 이십팔일 오후 두 시로 등록되어 있고요, 혼합백신 5종 차 접종 예정입니다."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-040-ko",
+      "set": "j10tune",
+      "family": "jtune-040",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "sourdough fermentation batch status",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-040-ko#1",
+        "j10tune-jtune-040-ko#2"
+      ],
+      "after": [
+        [
+          "오전 여섯 시 기준 배치 삼 번 발효 온도 이십오점삼도로 목표 범위 내 정상 유지되고 있습니다. 오늘 다른 확인 필요하신 게 있으세요?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-041-ko",
+      "set": "j10tune",
+      "family": "jtune-041",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "customs parcel locker pickup verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "nova",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice guidance system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-041-ko#1",
+        "j10tune-jtune-041-ko#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-042-ko",
+      "set": "j10tune",
+      "family": "jtune-042",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "cycling triathlon gear rental return",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "coral",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice guidance system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-042-ko#1",
+        "j10tune-jtune-042-ko#2",
+        "j10tune-jtune-042-ko#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-043-yue",
+      "set": "j10tune",
+      "family": "jtune-043",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "devops pipeline build failure",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "nova",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-043-yue#1",
+        "j10tune-jtune-043-yue#2"
+      ],
+      "after": [
+        [
+          "係喎，今朝八點零三分果個 build 失敗咗，log 顯示係 `npm install` 嗰步 timeout，錯誤訊息係 ETIMEDOUT，連唔到 registry。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-044-yue",
+      "set": "j10tune",
+      "family": "jtune-044",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "EV charging station fault report",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-044-yue#1",
+        "j10tune-jtune-044-yue#2",
+        "j10tune-jtune-044-yue#3"
+      ],
+      "after": [
+        [
+          "TM-047 係喎，系統顯示佢而家係 fault 狀態，上次報障紀錄係琴日下午兩點四十五分，原因係充電模組過熱。請問你今日仲有冇其他需要幫到你嘅地方呀？"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-045-yue",
+      "set": "j10tune",
+      "family": "jtune-045",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "fermentation sourdough hydration ratio",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-045-yue#1",
+        "j10tune-jtune-045-yue#2",
+        "j10tune-jtune-045-yue#3"
+      ],
+      "after": [
+        [],
+        [
+          "查到喇，你上次第七次餵養係今年三月十四號，星期四做嘅，備註寫住室溫係攝氏二十二度。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-046-yue",
+      "set": "j10tune",
+      "family": "jtune-046",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "veterinary pet vaccination schedule",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "echo",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-046-yue#1",
+        "j10tune-jtune-046-yue#2"
+      ],
+      "after": [
+        [
+          "豆豆嘅紀錄係噉，佢下個月十二號，即係星期三下午三點，有預約打第二針狂犬疫苗，係灣仔嗰間診所。請問仲有冇其他需要幫你嘅呀？"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-047-yue",
+      "set": "j10tune",
+      "family": "jtune-047",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "customs parcel locker pickup verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-047-yue#1",
+        "j10tune-jtune-047-yue#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-048-yue",
+      "set": "j10tune",
+      "family": "jtune-048",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "cycling triathlon gear rental return",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "ash",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-048-yue#1",
+        "j10tune-jtune-048-yue#2",
+        "j10tune-jtune-048-yue#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-049-ms",
+      "set": "j10tune",
+      "family": "jtune-049",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "devops pipeline build failure",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "nova",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-049-ms#1",
+        "j10tune-jtune-049-ms#2"
+      ],
+      "after": [
+        [
+          "Log build pukul tiga petang tadi untuk payment-gateway tunjuk error 'OOMKilled' pada container step tiga, pod mati sebab memori cecah had dua gigabait."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-050-ms",
+      "set": "j10tune",
+      "family": "jtune-050",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "EV charging station fault report",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-050-ms#1",
+        "j10tune-jtune-050-ms#2",
+        "j10tune-jtune-050-ms#3"
+      ],
+      "after": [
+        [
+          "Unit CB-07 di Lot B Dataran Perdana sedang dalam status 'Faulted' sejak pagi tadi, tiket aduan sudah dibuka dan teknisian dijangka tiba dalam masa dua jam. Ada lagi yang boleh saya bantu hari ini?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-051-ms",
+      "set": "j10tune",
+      "family": "jtune-051",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "sourdough fermentation starter schedule",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-051-ms#1",
+        "j10tune-jtune-051-ms#2",
+        "j10tune-jtune-051-ms#3"
+      ],
+      "after": [
+        [],
+        [
+          "Dalam fail 'starter-log.txt' rekod tunjuk awak dah buat feeding sebanyak empat kali minggu ini, terakhir semalam pukul lapan malam."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-052-ms",
+      "set": "j10tune",
+      "family": "jtune-052",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "veterinary pet vaccination record",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-052-ms#1",
+        "j10tune-jtune-052-ms#2"
+      ],
+      "after": [
+        [
+          "Rekod Comel dengan microchip 985141000123456 tunjuk vaksin rabies tamat tempoh pada dua puluh Mac tahun ini, jadi memang dah perlu renewal. Ada apa-apa lagi yang boleh saya bantu?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-053-ms",
+      "set": "j10tune",
+      "family": "jtune-053",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "customs parcel locker collection notice",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "echo",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-053-ms#1",
+        "j10tune-jtune-053-ms#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-054-ms",
+      "set": "j10tune",
+      "family": "jtune-054",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "cycling triathlon gear rental verification",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "ash",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice system.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-054-ms#1",
+        "j10tune-jtune-054-ms#2",
+        "j10tune-jtune-054-ms#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-055-en-SG",
+      "set": "j10tune",
+      "family": "jtune-055",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "devops incident postmortem log",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-055-en-SG#1",
+        "j10tune-jtune-055-en-SG#2"
+      ],
+      "after": [
+        [
+          "The first alert fired at 14:23 SGT on Tuesday and it was the payment-gateway service that triggered the PagerDuty notification."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-056-en-SG",
+      "set": "j10tune",
+      "family": "jtune-056",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "municipal EV charging station fault",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-056-en-SG#1",
+        "j10tune-jtune-056-en-SG#2",
+        "j10tune-jtune-056-en-SG#3"
+      ],
+      "after": [
+        [
+          "Charger C-07 is showing a Fault Code E-44, which indicates a ground isolation error, and a maintenance ticket has already been raised this morning. Is there anything else you need today?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-057-en-SG",
+      "set": "j10tune",
+      "family": "jtune-057",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "sourdough fermentation starter ratio",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-057-en-SG#1",
+        "j10tune-jtune-057-en-SG#2",
+        "j10tune-jtune-057-en-SG#3"
+      ],
+      "after": [
+        [],
+        [
+          "In starter-log.txt, the entry for last Friday shows you recorded an 80 percent hydration feed using whole wheat flour at 7:30 in the morning."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-058-en-SG",
+      "set": "j10tune",
+      "family": "jtune-058",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "triathlon cycling gear service schedule",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-058-en-SG#1",
+        "j10tune-jtune-058-en-SG#2"
+      ],
+      "after": [
+        [
+          "Your last drivetrain service was logged on 14 March at 8,450 kilometres, and your current odometer shows 10,620 kilometres, so you are 170 kilometres overdue for the next service. Anything else you need before we wrap up?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-059-en-SG",
+      "set": "j10tune",
+      "family": "jtune-059",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "customs parcel locker release verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "coral",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "noise": true,
+      "says": [
+        "j10tune-jtune-059-en-SG#1",
+        "j10tune-jtune-059-en-SG#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10tune-jtune-060-en-SG",
+      "set": "j10tune",
+      "family": "jtune-060",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "veterinary clinic pet vaccination audit",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "tuning",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "ash",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "noise": false,
+      "says": [
+        "j10tune-jtune-060-en-SG#1",
+        "j10tune-jtune-060-en-SG#2",
+        "j10tune-jtune-060-en-SG#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    }
+  ],
+  "j10hold": [
+    {
+      "id": "j10hold-jhold-061-zh",
+      "set": "j10hold",
+      "family": "jhold-061",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "home renovation tile quote",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-061-zh#1",
+        "j10hold-jhold-061-zh#2"
+      ],
+      "after": [
+        [
+          "好的，我查到了，上周四的瓷砖报价记录显示每平米单价是185元，型号是釉面砖600x600那款。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-062-zh",
+      "set": "j10hold",
+      "family": "jhold-062",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "rail ferry ticket booking",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-062-zh#1",
+        "j10hold-jhold-062-zh#2",
+        "j10hold-jhold-062-zh#3"
+      ],
+      "after": [
+        [
+          "我查了一下，周六早上八点到十点之间，G7次列车08:22出发还有二等座余票，G15次09:05出发也有，其他班次已经候补了。今天还有别的需要帮您查的吗？"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-063-zh",
+      "set": "j10hold",
+      "family": "jhold-063",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "music production synth patching",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-063-zh#1",
+        "j10hold-jhold-063-zh#2",
+        "j10hold-jhold-063-zh#3"
+      ],
+      "after": [
+        [],
+        [
+          "我打开patch_v3文件看了一下，里面LFO速率当前设置是2.4赫兹，深度参数是67%。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-064-zh",
+      "set": "j10hold",
+      "family": "jhold-064",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "ophthalmology clinic appointment",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "zh",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Mainland Mandarin Chinese with authentic everyday phone cadence.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-064-zh#1",
+        "j10hold-jhold-064-zh#2"
+      ],
+      "after": [
+        [
+          "我查到了，您在眼科诊所的下次散光复查预约是本月22号，周三，上午10点半，医生是李主任。还有什么需要帮您的吗？"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-065-zh",
+      "set": "j10hold",
+      "family": "jhold-065",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "accounting tax filing verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "echo",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-065-zh#1",
+        "j10hold-jhold-065-zh#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-066-zh",
+      "set": "j10hold",
+      "family": "jhold-066",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "astronomy equipment order dispatch",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "zh",
+      "voice": "shimmer",
+      "accentInstruction": "Speak clear Mainland Mandarin Chinese in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-066-zh#1",
+        "j10hold-jhold-066-zh#2",
+        "j10hold-jhold-066-zh#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-067-en",
+      "set": "j10hold",
+      "family": "jhold-067",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "home renovation permit schedule",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-067-en#1",
+        "j10hold-jhold-067-en#2"
+      ],
+      "after": [
+        [
+          "Sure, I've checked your renovation project calendar and the drywall inspection is booked for the twelfth, so that's three days before the fifteenth."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-068-en",
+      "set": "j10hold",
+      "family": "jhold-068",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "rail ferry ticket booking lookup",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-068-en#1",
+        "j10hold-jhold-068-en#2",
+        "j10hold-jhold-068-en#3"
+      ],
+      "after": [
+        [
+          "I've pulled up your booking and you're in seat 14F on the seven forty-five Harwich crossing tomorrow, which is listed as a window seat on the starboard side. Is there anything else you need today?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-069-en",
+      "set": "j10hold",
+      "family": "jhold-069",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "dental clinic appointment billing",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-069-en#1",
+        "j10hold-jhold-069-en#2",
+        "j10hold-jhold-069-en#3"
+      ],
+      "after": [
+        [],
+        [
+          "I've got Marcus Holt's file open and the billing codes submitted last month were D2740 for the porcelain crown and D0330 for the panoramic radiograph, both filed on the fourteenth."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-070-en",
+      "set": "j10hold",
+      "family": "jhold-070",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "astronomy telescope equipment order",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational General English with realistic phone pacing and spontaneous inflection.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-070-en#1",
+        "j10hold-jhold-070-en#2"
+      ],
+      "after": [
+        [
+          "I've checked your orders log and the Celestron focuser shipped yesterday via UPS, currently showing as out for delivery with an estimated arrival today by eight PM. Is there anything else I can help you with?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-071-en",
+      "set": "j10hold",
+      "family": "jhold-071",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "accounting tax filing verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "onyx",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-071-en#1",
+        "j10hold-jhold-071-en#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-072-en",
+      "set": "j10hold",
+      "family": "jhold-072",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "music production studio equipment rental",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "en",
+      "voice": "sage",
+      "accentInstruction": "Speak clear General English in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-072-en#1",
+        "j10hold-jhold-072-en#2",
+        "j10hold-jhold-072-en#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-073-fr",
+      "set": "j10hold",
+      "family": "jhold-073",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "home renovation permit check",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-073-fr#1",
+        "j10hold-jhold-073-fr#2"
+      ],
+      "after": [
+        [
+          "Oui, j'ai consulté le dossier, le permis de construire référence PC-2024-0847 pour le 14 rue des Lilas est bien marqué validé par la mairie le 3 novembre, avec une date de démarrage des travaux autorisée à partir du 1er décembre."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-074-fr",
+      "set": "j10hold",
+      "family": "jhold-074",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "rail ferry ticketing reservation",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "nova",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-074-fr#1",
+        "j10hold-jhold-074-fr#2",
+        "j10hold-jhold-074-fr#3"
+      ],
+      "after": [
+        [
+          "Oui, j'ai votre réservation sous les yeux, le billet du 15 décembre Marseille-Toulon départ 14h22 est bien en Confort 2, siège 34A côté fenêtre, la demande spéciale a bien été prise en compte. Il y a autre chose que je puisse faire pour vous aujourd'hui ?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-075-fr",
+      "set": "j10hold",
+      "family": "jhold-075",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "dental clinic appointment scheduling",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-075-fr#1",
+        "j10hold-jhold-075-fr#2",
+        "j10hold-jhold-075-fr#3"
+      ],
+      "after": [
+        [],
+        [
+          "J'ai consulté l'agenda du Dr Moreau, il a un créneau disponible mardi 12 décembre à 9h15 pour une consultation initiale adulte, et un autre jeudi 14 à 10h30 si le mardi ne convient pas."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-076-fr",
+      "set": "j10hold",
+      "family": "jhold-076",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "music production synth patch log",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "fr",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Metropolitan French with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-076-fr#1",
+        "j10hold-jhold-076-fr#2"
+      ],
+      "after": [
+        [
+          "Oui, j'ai trouvé 'Pad_Cosmique_v3' dans le dossier Patches du projet Nébuleuse, il a bien été sauvegardé hier à 23h47, le fichier fait 2,3 Mo et il est intact. C'est tout bon pour toi ou t'as autre chose ?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-077-fr",
+      "set": "j10hold",
+      "family": "jhold-077",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "accounting tax filing verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "echo",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-077-fr#1",
+        "j10hold-jhold-077-fr#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-078-fr",
+      "set": "j10hold",
+      "family": "jhold-078",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "astronomy telescope equipment order",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "fr",
+      "voice": "coral",
+      "accentInstruction": "Speak clear Metropolitan French in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-078-fr#1",
+        "j10hold-jhold-078-fr#2",
+        "j10hold-jhold-078-fr#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-079-ru",
+      "set": "j10hold",
+      "family": "jhold-079",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "home renovation permit filing",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-079-ru#1",
+        "j10hold-jhold-079-ru#2"
+      ],
+      "after": [
+        [
+          "Да, файл есть, называется 'razreshenie_pereplanировка_2024.pdf', загружен сегодня в 11:42, размер три мегабайта, всё на месте."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-080-ru",
+      "set": "j10hold",
+      "family": "jhold-080",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "ferry ticket booking log",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-080-ru#1",
+        "j10hold-jhold-080-ru#2",
+        "j10hold-jhold-080-ru#3"
+      ],
+      "after": [
+        [
+          "Да, бронирование подтверждено, билет на паром двадцать третьего июля, каюта эконом, номер бронирования ПР-448821, всё оформлено. Что-нибудь ещё нужно сегодня?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-081-ru",
+      "set": "j10hold",
+      "family": "jhold-081",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "music synth patch design",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-081-ru#1",
+        "j10hold-jhold-081-ru#2",
+        "j10hold-jhold-081-ru#3"
+      ],
+      "after": [
+        [],
+        [
+          "В проекте 'Cosmos_v3' на втором синтезаторном треке Cutoff выставлен на значение шестьсот сорок герц, модуляция от LFO плюс тридцать процентов."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-082-ru",
+      "set": "j10hold",
+      "family": "jhold-082",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "ophthalmology clinic appointment",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ru",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Russian with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-082-ru#1",
+        "j10hold-jhold-082-ru#2"
+      ],
+      "after": [
+        [
+          "Да, есть свободное время в среду в четырнадцать тридцать и в шестнадцать ноль ноль у доктора Карповой. Всё хорошо, что-то ещё могу для вас сделать?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-083-ru",
+      "set": "j10hold",
+      "family": "jhold-083",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "tax filing automated verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "echo",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-083-ru#1",
+        "j10hold-jhold-083-ru#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-084-ru",
+      "set": "j10hold",
+      "family": "jhold-084",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "astronomy equipment service order",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ru",
+      "voice": "onyx",
+      "accentInstruction": "Speak clear Russian in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-084-ru#1",
+        "j10hold-jhold-084-ru#2",
+        "j10hold-jhold-084-ru#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-085-ar",
+      "set": "j10hold",
+      "family": "jhold-085",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "home renovation permit check",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-085-ar#1",
+        "j10hold-jhold-085-ar#2"
+      ],
+      "after": [
+        [
+          "طلب التصريح رقم TR-2091 للشقة 47 اتوافق عليه رسمياً امبارح الساعة تلاتة العصر، وجاهز للتنزيل من البوابة الإلكترونية."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-086-ar",
+      "set": "j10hold",
+      "family": "jhold-086",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "rail ticket booking check",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-086-ar#1",
+        "j10hold-jhold-086-ar#2",
+        "j10hold-jhold-086-ar#3"
+      ],
+      "after": [
+        [
+          "في 4 مقاعد متاحة درجة أولى على رحلة القاهرة إسكندرية يوم الجمعة الساعة سبعة الصبح، السعر 180 جنيه للمقعد. في أي شيء تاني محتاجه؟"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-087-ar",
+      "set": "j10hold",
+      "family": "jhold-087",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "music production synth patch",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-087-ar#1",
+        "j10hold-jhold-087-ar#2",
+        "j10hold-jhold-087-ar#3"
+      ],
+      "after": [
+        [],
+        [
+          "مشروع BeatSession_v3 مضبوط على 92 BPM، والـ time signature هي 4 على 4، وفيه 16 track مفتوحة."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-088-ar",
+      "set": "j10hold",
+      "family": "jhold-088",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "dental clinic appointment log",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ar",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Arabic with warm, authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-088-ar#1",
+        "j10hold-jhold-088-ar#2"
+      ],
+      "after": [
+        [
+          "آخر موعد باسم ريم العمري كان يوم الثلاثاء 14 يناير الساعة 11 الصبح مع الدكتور خالد منصور، تنظيف أسنان وفحص دوري. في شيء تاني تحتاجيه؟"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-089-ar",
+      "set": "j10hold",
+      "family": "jhold-089",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "astronomy equipment warranty claim",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "sage",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated voice service system.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-089-ar#1",
+        "j10hold-jhold-089-ar#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-090-ar",
+      "set": "j10hold",
+      "family": "jhold-090",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "accounting tax filing audit",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ar",
+      "voice": "ballad",
+      "accentInstruction": "Speak clear Arabic in the steady, polite cadence of an automated voice service system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-090-ar#1",
+        "j10hold-jhold-090-ar#2",
+        "j10hold-jhold-090-ar#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-091-ja",
+      "set": "j10hold",
+      "family": "jhold-091",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "home renovation permit filing",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "sage",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-091-ja#1",
+        "j10hold-jhold-091-ja#2"
+      ],
+      "after": [
+        [
+          "はい、確認しました。申請番号R2024-0871番、現在「審査中」のステータスで、担当部署への回付が完了しており、標準で残り5営業日ほどかかる見込みです。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-092-ja",
+      "set": "j10hold",
+      "family": "jhold-092",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "dental clinic appointment scheduling",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-092-ja#1",
+        "j10hold-jhold-092-ja#2",
+        "j10hold-jhold-092-ja#3"
+      ],
+      "after": [
+        [
+          "はい、来週木曜の午後ですと、14時と16時半の30分枠が空いております。ご希望の時間はいかがでしょうか。他にご用件はございますか？"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-093-ja",
+      "set": "j10hold",
+      "family": "jhold-093",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "music production synth patch naming",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "echo",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-093-ja#1",
+        "j10hold-jhold-093-ja#2",
+        "j10hold-jhold-093-ja#3"
+      ],
+      "after": [
+        [],
+        [
+          "はい、「Session_Nov」フォルダ内のパッチファイルは全部で7件です。「Warm_Pad_v2.syx」「Bass_Seq_01.syx」「Lead_Mono_A.syx」など、主にSYX形式のファイルが確認できます。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-094-ja",
+      "set": "j10hold",
+      "family": "jhold-094",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "tax filing deadline calendar check",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ja",
+      "voice": "ash",
+      "accentInstruction": "Speak natural conversational Tokyo Japanese with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-094-ja#1",
+        "j10hold-jhold-094-ja#2"
+      ],
+      "after": [
+        [
+          "はい、今年の青色申告の提出期限は2025年3月17日月曜日となっております。e-Taxの場合も同日が期限です。他にご確認したいことはありますか？"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-095-ja",
+      "set": "j10hold",
+      "family": "jhold-095",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "ferry ticket reservation confirmation",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "nova",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance system.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-095-ja#1",
+        "j10hold-jhold-095-ja#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-096-ja",
+      "set": "j10hold",
+      "family": "jhold-096",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "astronomy equipment warranty registration",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ja",
+      "voice": "coral",
+      "accentInstruction": "Speak clear polite Japanese in the steady cadence of an automated phone guidance system.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-096-ja#1",
+        "j10hold-jhold-096-ja#2",
+        "j10hold-jhold-096-ja#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-097-ko",
+      "set": "j10hold",
+      "family": "jhold-097",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "home renovation permit schedule",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-097-ko#1",
+        "j10hold-jhold-097-ko#2"
+      ],
+      "after": [
+        [
+          "네, 캘린더 확인해 보니까 다음 주 화요일 오전 열 시로 인테리어 허가 현장 점검 일정이 등록되어 있습니다."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-098-ko",
+      "set": "j10hold",
+      "family": "jhold-098",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "rail ferry ticketing reservation",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-098-ko#1",
+        "j10hold-jhold-098-ko#2",
+        "j10hold-jhold-098-ko#3"
+      ],
+      "after": [
+        [
+          "네, 확인해 보니 이번 주 금요일 오후 두 시 십오 분 출발 부산행 KTX 예약이 정상적으로 등록되어 있습니다. 오늘 필요하신 게 더 있으신가요?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-099-ko",
+      "set": "j10hold",
+      "family": "jhold-099",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "music production synth patching",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "coral",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-099-ko#1",
+        "j10hold-jhold-099-ko#2",
+        "j10hold-jhold-099-ko#3"
+      ],
+      "after": [
+        [],
+        [
+          "네, 작업 폴더 확인해 보니 최신 신스 패치 프리셋 파일이 총 일곱 개 저장되어 있고, 가장 최근 파일은 오늘 오전 열한 시에 저장된 'lead_patch_v3.syx' 입니다."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-100-ko",
+      "set": "j10hold",
+      "family": "jhold-100",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "accounting tax filing deadline",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ko",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural conversational Seoul Korean with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-100-ko#1",
+        "j10hold-jhold-100-ko#2"
+      ],
+      "after": [
+        [
+          "네, 확인해 보니 이번 분기 부가세 신고 마감일은 이번 달 말일, 그러니까 삼십일까지입니다. 오늘 더 필요하신 게 있으신가요?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-101-ko",
+      "set": "j10hold",
+      "family": "jhold-101",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "ophthalmology clinic appointment verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "echo",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice guidance system.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-101-ko#1",
+        "j10hold-jhold-101-ko#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-102-ko",
+      "set": "j10hold",
+      "family": "jhold-102",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "astronomy equipment rental order",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ko",
+      "voice": "sage",
+      "accentInstruction": "Speak clear polite Korean in the steady cadence of an automated ARS voice guidance system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-102-ko#1",
+        "j10hold-jhold-102-ko#2",
+        "j10hold-jhold-102-ko#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-103-yue",
+      "set": "j10hold",
+      "family": "jhold-103",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "home renovation tile quote",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-103-yue#1",
+        "j10hold-jhold-103-yue#2"
+      ],
+      "after": [
+        [
+          "係喎，工程文件夾入面有一份「廁所磁磚報價_0823.pdf」，係上個月二十三號入檔㗎。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-104-yue",
+      "set": "j10hold",
+      "family": "jhold-104",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "ferry ticket booking status",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "nova",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-104-yue#1",
+        "j10hold-jhold-104-yue#2",
+        "j10hold-jhold-104-yue#3"
+      ],
+      "after": [
+        [
+          "查到喇，你噚日下午三點四十二分嗰筆訂單已經確認付款，狀態係「已出票」㗎。今日仲有冇嘢要幫你㗎？"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-105-yue",
+      "set": "j10hold",
+      "family": "jhold-105",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "music synth patch calculation",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "shimmer",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-105-yue#1",
+        "j10hold-jhold-105-yue#2",
+        "j10hold-jhold-105-yue#3"
+      ],
+      "after": [
+        [],
+        [
+          "查到喇，最新嗰個 patch 備份係今日下午兩點零七分儲存，文件名係「lead_synth_v4_final.als」㗎。"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-106-yue",
+      "set": "j10hold",
+      "family": "jhold-106",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "tax filing deadline check",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "yue",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Hong Kong Cantonese with colloquial spoken particles and everyday phone cadence.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-106-yue#1",
+        "j10hold-jhold-106-yue#2"
+      ],
+      "after": [
+        [
+          "查到喇，今年香港薪俸稅個人報稅表截止日期係六月二日，如果網上遞交可以延至八月二日㗎。仲有冇嘢要幫你㗎？"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-107-yue",
+      "set": "j10hold",
+      "family": "jhold-107",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "dental clinic appointment verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-107-yue#1",
+        "j10hold-jhold-107-yue#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-108-yue",
+      "set": "j10hold",
+      "family": "jhold-108",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "astronomy equipment rental verification",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "yue",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural Hong Kong Cantonese in the steady, polite cadence of an automated service voice system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-108-yue#1",
+        "j10hold-jhold-108-yue#2",
+        "j10hold-jhold-108-yue#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-109-ms",
+      "set": "j10hold",
+      "family": "jhold-109",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "home renovation tile quote",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-109-ms#1",
+        "j10hold-jhold-109-ms#2"
+      ],
+      "after": [
+        [
+          "Dah semak, ada satu fail PDF dari Razif Construction bertarikh 14 Julai, sebut harga pasang jubin bilik air berjumlah dua ribu lapan ratus ringgit termasuk bahan."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-110-ms",
+      "set": "j10hold",
+      "family": "jhold-110",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "ferry ticket booking check",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "echo",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-110-ms#1",
+        "j10hold-jhold-110-ms#2",
+        "j10hold-jhold-110-ms#3"
+      ],
+      "after": [
+        [
+          "Dah semak, tempahan FF-20847 status dia confirmed, feri bertolak Ahad 20 Julai pukul lapan pagi dari Kuala Perlis, dua tempat duduk atas nama Hafizuddin. Ada lagi yang boleh saya bantu hari ni?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-111-ms",
+      "set": "j10hold",
+      "family": "jhold-111",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "music production synth patch naming",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "sage",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-111-ms#1",
+        "j10hold-jhold-111-ms#2",
+        "j10hold-jhold-111-ms#3"
+      ],
+      "after": [
+        [],
+        [
+          "Dah buka fail tu, ada sebelas audio track direkod dalam sesi TrackSession_Julai, termasuk tiga track vocal dan lapan track instrumen."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-112-ms",
+      "set": "j10hold",
+      "family": "jhold-112",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "dental clinic appointment ledger",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "ms",
+      "voice": "nova",
+      "accentInstruction": "Speak natural Malaysian Bahasa Melayu with authentic everyday phone intonation.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-112-ms#1",
+        "j10hold-jhold-112-ms#2"
+      ],
+      "after": [
+        [
+          "Ada, patient Rozita ada appointment Rabu 17 Julai pukul dua petang untuk rawatan scaling, klinik Dental Maju cawangan Ampang. Ada lagi yang boleh saya bantu?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-113-ms",
+      "set": "j10hold",
+      "family": "jhold-113",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "tax filing submission verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "coral",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice system.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-113-ms#1",
+        "j10hold-jhold-113-ms#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-114-ms",
+      "set": "j10hold",
+      "family": "jhold-114",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "astronomy equipment rental booking",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "ms",
+      "voice": "shimmer",
+      "accentInstruction": "Speak clear Malaysian Bahasa Melayu in the steady, polite cadence of an automated service voice system.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-114-ms#1",
+        "j10hold-jhold-114-ms#2",
+        "j10hold-jhold-114-ms#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-115-en-SG",
+      "set": "j10hold",
+      "family": "jhold-115",
+      "familyType": "doorknob-same-turn",
+      "genre": "doorknob_reversal",
+      "domain": "home renovation permit filing",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "ballad",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-115-en-SG#1",
+        "j10hold-jhold-115-en-SG#2"
+      ],
+      "after": [
+        [
+          "Okay I checked lah, permit RP-2024-08831 is showing status as 'Approved Pending Endorsement' as of this morning, the endorsement letter should be ready within two working days."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-116-en-SG",
+      "set": "j10hold",
+      "family": "jhold-116",
+      "familyType": "doorknob-silence-rescue",
+      "genre": "doorknob_reversal",
+      "domain": "rail ferry ticketing refund",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": true,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "alloy",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-116-en-SG#1",
+        "j10hold-jhold-116-en-SG#2",
+        "j10hold-jhold-116-en-SG#3"
+      ],
+      "after": [
+        [
+          "I checked lah, booking KTM-77492 shows refund of SGD 18.50 was processed on the fourteenth of this month back to your Visa card ending 4421, should hit your account within three to five business days. Is there anything else you need today?"
+        ],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        850,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-117-en-SG",
+      "set": "j10hold",
+      "family": "jhold-117",
+      "familyType": "hard_neg_pause_or_aside",
+      "genre": "handoff_interruption",
+      "domain": "dental clinic appointment scheduling",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "ash",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-117-en-SG#1",
+        "j10hold-jhold-117-en-SG#2",
+        "j10hold-jhold-117-en-SG#3"
+      ],
+      "after": [
+        [],
+        [
+          "I checked the Bright Smile Dental Toa Payoh calendar lah, this Thursday afternoon they have two open slots, three PM and four-thirty PM, both are forty-five minute scaling and polishing appointments."
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-118-en-SG",
+      "set": "j10hold",
+      "family": "jhold-118",
+      "familyType": "hard_pos_human_minimal_or_cancel",
+      "genre": "hands_free_coaching",
+      "domain": "music production synth patch recall",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "human",
+      "lang": "en-SG",
+      "voice": "nova",
+      "accentInstruction": "Speak natural Singaporean English (Singlish) with local cadence and authentic spoken particles.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-118-en-SG#1",
+        "j10hold-jhold-118-en-SG#2"
+      ],
+      "after": [
+        [
+          "Found it in Session_Logs_2024 lah, for 'Harbour Drift' the bass lead patch has filter cutoff set to sixty-two percent and resonance at thirty-eight percent, using a four-pole low-pass on the Juno-style oscillator. That's everything you needed, is there anything else I can help you with?"
+        ],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-119-en-SG",
+      "set": "j10hold",
+      "family": "jhold-119",
+      "familyType": "hard_pos_external_agent",
+      "genre": "external_agent_system",
+      "domain": "astronomy equipment insurance verification",
+      "kind": "multi",
+      "ends": true,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "echo",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "noise": true,
+      "says": [
+        "j10hold-jhold-119-en-SG#1",
+        "j10hold-jhold-119-en-SG#2"
+      ],
+      "after": [
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "j10hold-jhold-120-en-SG",
+      "set": "j10hold",
+      "family": "jhold-120",
+      "familyType": "hard_pos_inflight_abandon_or_ext_close",
+      "genre": "external_agent_system",
+      "domain": "accounting tax filing compliance check",
+      "kind": "multi",
+      "ends": false,
+      "isDoorknob": false,
+      "split": "holdout",
+      "userClass": "external_agent",
+      "lang": "en-SG",
+      "voice": "onyx",
+      "accentInstruction": "Speak natural Singaporean English with local cadence in a polite automated service assistant tone.",
+      "noise": false,
+      "says": [
+        "j10hold-jhold-120-en-SG#1",
+        "j10hold-jhold-120-en-SG#2",
+        "j10hold-jhold-120-en-SG#3"
+      ],
+      "after": [
+        [],
+        [],
+        []
+      ],
+      "nextGaps": [
+        null,
+        null,
+        null
+      ]
+    }
   ]
 }
