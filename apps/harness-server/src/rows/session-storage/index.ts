@@ -564,6 +564,26 @@ function keepUnitGate(ctx: Context): void {
   ctx.effect(() => peers.answer(WORKER_SLOTS_TOPIC, told), 'session-storage.worker-slots')
 }
 
+async function registerExisting(
+  entries: readonly Readonly<{ tenant: string }>[],
+  directory: TenantDirectory,
+  owners: OwnerDomainAccess,
+  slot: string,
+): Promise<void> {
+  for (const { tenant } of entries) {
+    const registered = await directory.ensureRegistered(tenant)
+    if (registered.kind !== 'ready')
+      throw new Error(
+        `session storage: current combination registration failed: ${registered.diagnostic}`,
+      )
+    const placed = await owners.slot({ tenant, slot })
+    if (placed.kind !== 'ready')
+      throw new Error(
+        `session storage: slot domain registration failed: ${placed.kind === 'unavailable' ? placed.diagnostic : placed.kind}`,
+      )
+  }
+}
+
 async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   const config: SessionStorageRowConfig = sessionStorageRowConfigSchema.parse(raw)
   const storage: SqlStorage = ctx.storage
@@ -612,13 +632,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   )
   const existing = await directory.access.snapshot()
   if (existing.kind !== 'ready') throw new Error('session storage: directory is unavailable')
-  for (const entry of existing.value.entries) {
-    const registered = await directory.ensureRegistered(entry.tenant)
-    if (registered.kind !== 'ready')
-      throw new Error('session storage: current combination registration failed')
-    const placed = await owners.slot({ tenant: entry.tenant, slot: config.slot })
-    if (placed.kind !== 'ready') throw new Error('session storage: slot domain registration failed')
-  }
+  await registerExisting(existing.value.entries, directory, owners, config.slot)
   if (!isOpen()) throw new Error('session storage: stopped before publishing services')
   const unregister = registerSessionNotifier(storage, createSessionCommitNotifier(ctx))
   ctx.effect(() => unregister, 'session-storage.notices')
