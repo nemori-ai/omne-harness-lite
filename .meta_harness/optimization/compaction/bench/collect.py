@@ -124,6 +124,24 @@ class Fetch:
         self._record(f"filter:{repo}:{where}:{offset}:{length}", cached)
         return [x["row"] for x in json.loads(cached.read_text())["rows"]]
 
+    def hf_range(self, repo: str, revision: str, filename: str, byte_start: int, byte_end: int) -> Path:
+        url = f"https://huggingface.co/datasets/{repo}/resolve/{revision}/{urllib.parse.quote(filename)}"
+        cached = self.cache / "range" / f"{repo.replace('/', '__')}@{revision[:12]}" / f"{Path(filename).name}.{byte_start}-{byte_end}"
+        if not cached.exists():
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            req = urllib.request.Request(url, headers={"User-Agent": "compaction-collect", "Range": f"bytes={byte_start}-{byte_end}"})
+            for attempt in range(4):
+                try:
+                    with urllib.request.urlopen(req, timeout=180) as response:
+                        data = response.read()
+                    break
+                except (urllib.error.URLError, ConnectionError, TimeoutError):
+                    if attempt == 3:
+                        raise
+                    time.sleep(5 * (attempt + 1))
+            cached.write_bytes(data)
+        return self._record(f"hf_range:{repo}@{revision}:{filename}:{byte_start}-{byte_end}", cached)
+
 
 def parquet_rows(path: Path, columns: list[str] | None = None) -> Iterator[dict]:
     import pyarrow.parquet as pq
@@ -1768,6 +1786,491 @@ def simscholar(f: Fetch):
                    grader={"kind": "reference", "detail": {"answer": r["gold_answer"], "query": r["query"], "hop": r["hop"], "grade_method": r["grade_method"]}})
 
 
+# ---- ultra-long (>600K and >=850K o200k_base tokens) real trajectories and multi-session dialogues
+# Hard whole-source holdout fence: peteromallet/my-dataclaw-data and peteromallet/dataclaw-peteromallet stay untouched.
+FORBIDDEN_TUNING_REPOS = frozenset({"peteromallet/my-dataclaw-data", "peteromallet/dataclaw-peteromallet"})
+
+_O200K = None
+
+
+def o200k_visible_tokens(messages: list[dict]) -> int:
+    global _O200K
+    if _O200K is None:
+        import tiktoken  # type: ignore
+
+        _O200K = tiktoken.get_encoding("o200k_base")
+    parts: list[str] = []
+    for m in messages:
+        if m.get("content"):
+            parts.append(str(m["content"]))
+        for c in m.get("tool_calls") or []:
+            parts.append(f"{c.get('name', '')}({c.get('arguments', '')})")
+    return len(_O200K.encode("\n".join(parts), disallowed_special=()))
+
+
+def _dataclaw_normalize(raw_messages: list[dict]) -> list[dict]:
+    out: list[dict] = []
+    seq = 0
+    for m in raw_messages:
+        role = m.get("role")
+        text = m.get("content") or ""
+        if not isinstance(text, str):
+            text = json.dumps(text, ensure_ascii=False)
+        tus = m.get("tool_uses") or []
+        if role == "assistant" and tus:
+            calls, results = [], []
+            for tu in tus:
+                if not isinstance(tu, dict):
+                    continue
+                seq += 1
+                cid = f"call_{seq}"
+                tname = str(tu.get("tool") or tu.get("name") or "tool")
+                tinp = tu.get("input") if "input" in tu else tu.get("arguments")
+                if not isinstance(tinp, str):
+                    tinp = json.dumps(tinp if tinp is not None else {}, ensure_ascii=False)
+                tout = tu.get("output") if "output" in tu else tu.get("result")
+                if not isinstance(tout, str):
+                    tout = json.dumps(tout if tout is not None else "", ensure_ascii=False)
+                calls.append({"id": cid, "name": tname, "arguments": tinp})
+                results.append({"role": "tool", "content": tout, "tool_call_id": cid})
+            out.append({"role": "assistant", "content": text, "tool_calls": calls})
+            out.extend(results)
+        elif role in ("user", "assistant", "system") and text.strip():
+            out.append({"role": role, "content": text})
+    return out
+
+
+def _share_codex_normalize(raw_messages: list[dict]) -> list[dict]:
+    seen_calls: set[str] = set()
+    out: list[dict] = []
+    seq = 0
+    for m in raw_messages:
+        role = m.get("role")
+        content = m.get("content")
+        if isinstance(content, list):
+            content = "\n".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in content)
+        elif content is None:
+            content = ""
+        else:
+            content = str(content)
+        tcs = m.get("tool_calls") or []
+        if role == "assistant" and tcs:
+            calls = []
+            for c in tcs:
+                fn = c.get("function") or c
+                seq += 1
+                cid = str(c.get("id") or f"call_{seq}")
+                seen_calls.add(cid)
+                args = fn.get("arguments") or "{}"
+                if not isinstance(args, str):
+                    args = json.dumps(args, ensure_ascii=False)
+                calls.append({"id": cid, "name": str(fn.get("name") or "tool"), "arguments": args})
+            out.append({"role": "assistant", "content": content, "tool_calls": calls})
+        elif role == "tool":
+            cid = str(m.get("tool_call_id") or "")
+            if cid and cid in seen_calls:
+                out.append({"role": "tool", "content": content, "tool_call_id": cid})
+        elif role in ("user", "assistant", "system") and content.strip():
+            out.append({"role": role, "content": content})
+    return out
+
+
+def _cut_ultra_prefix(msgs: list[dict], min_tok: int = 600_000, max_tok: int = 945_000) -> tuple[list[dict], str, int] | None:
+    """Cut an ultra-long trajectory at a natural user turn so the prefix H is in [min_tok, max_tok] o200k_base tokens
+    and the cut user turn becomes the real continuation request."""
+    if _O200K is None:
+        o200k_visible_tokens(msgs[:1])
+    msg_toks = [
+        len(_O200K.encode((m.get("content") or "") + "".join(c.get("arguments", "") for c in m.get("tool_calls", [])), disallowed_special=()))
+        for m in msgs
+    ]
+    user_idxs = [
+        i
+        for i, m in enumerate(msgs)
+        if m["role"] == "user"
+        and len((m.get("content") or "").strip()) >= 20
+        and not (m.get("content") or "").lstrip().startswith(("<", "[Request interrupted", "This session is being continued"))
+    ]
+    if len(user_idxs) < 2:
+        return None
+    u_set = set(user_idxs[1:])
+    prefix_sum = 0
+    best_u, best_t = None, 0
+    for idx, mt in enumerate(msg_toks):
+        if idx in u_set and min_tok <= prefix_sum <= max_tok:
+            best_u, best_t = idx, prefix_sum
+        prefix_sum += mt
+        if prefix_sum > max_tok + 20_000 and best_u is not None:
+            break
+    if best_u is None:
+        total = sum(msg_toks)
+        if min_tok <= total <= max_tok + 30_000:
+            last_u = user_idxs[-1]
+            t_before = sum(msg_toks[:last_u])
+            if t_before >= min_tok - 40_000:
+                best_u, best_t = last_u, t_before
+    if best_u is None or best_t < min_tok:
+        return None
+    prefix_msgs = msgs[:best_u]
+    if not any(m["role"] == "assistant" for m in prefix_msgs):
+        return None
+    return prefix_msgs, msgs[best_u]["content"].strip(), best_t
+
+
+def _classify_dataclaw_project(project: str, user_text: str) -> tuple[str, str]:
+    p = (project or "").lower()
+    u = user_text.lower()
+    if "paper" in p or "graduate" in p or "论文" in user_text or "文献" in user_text:
+        return "academic-research", "paper-workflow"
+    if "~home" in p or "ghostty" in u or "卸载" in user_text:
+        return "daily-life", "pc-assistant"
+    if "csv" in u or "校准数据集" in user_text:
+        return "data-analysis", "data-science"
+    if "dkms" in u or "deploy" in u or "emulator" in u:
+        return "coding", "ops"
+    if "debug" in u or "修复" in user_text or "exception" in u or "nan" in u:
+        return "coding", "debug"
+    return "coding", "other-coding"
+
+
+DATACLAW_ZHIYAOWANG = ("zhiyaowang/dataclaw-zhiyaowang", "f5157333cbc22489661122a9bc5347b137144900")
+
+
+@source(
+    name="dataclaw-zhiyaowang",
+    subset="sessions",
+    terms="open",
+    real_people=True,
+    dataset=DATACLAW_ZHIYAOWANG[0],
+    revision=DATACLAW_ZHIYAOWANG[1],
+    license="MIT",
+    terms_note="MIT；发布者本人使用 DataClaw 脱敏导出的 Claude Code、Codex、Cursor 真实长程工程与科研论文会话",
+    notes="只取非 subagent、前缀实测 o200k_base 在 60 万至 94.5 万 token 的真实会话，按前 12 条消息前缀簇去重，截在自然用户轮之前作续作交代",
+)
+def dataclaw_zhiyaowang(f: Fetch):
+    clusters: dict[str, tuple[int, dict, list[dict], str]] = {}
+    with f.hf(*DATACLAW_ZHIYAOWANG, "conversations.jsonl").open(encoding="utf-8") as fh:
+        for line in fh:
+            if len(line) < 1_700_000:
+                continue
+            r = json.loads(line)
+            sid = str(r.get("session_id") or "")
+            if not sid or ":subagents" in sid:
+                continue
+            sig_txt = "\n".join(str(m.get("content") or "")[:300] for m in (r.get("messages") or [])[:12] if m.get("content"))[:1200]
+            sig = hashlib.sha256(sig_txt.encode()).hexdigest()[:12]
+            norm = _dataclaw_normalize(r.get("messages") or [])
+            cut = _cut_ultra_prefix(norm)
+            if cut is None:
+                continue
+            prefix_msgs, cont, o200k_tok = cut
+            if sig not in clusters or o200k_tok > clusters[sig][0]:
+                clusters[sig] = (o200k_tok, r, prefix_msgs, cont)
+    for sig, (o200k_tok, r, prefix_msgs, cont) in sorted(clusters.items(), key=lambda kv: (-kv[1][0], kv[0])):
+        sid = str(r["session_id"])
+        utext = "\n".join(m["content"] for m in prefix_msgs if m["role"] == "user")
+        scenario, sub = _classify_dataclaw_project(str(r.get("project") or ""), utext)
+        lang = guess_zh_en(m["content"] for m in prefix_msgs if m["role"] == "user")
+        yield item(
+            "dataclaw-zhiyaowang",
+            sid,
+            sig,
+            scenario,
+            sub,
+            lang,
+            sid,
+            shape="agent-trajectory",
+            messages=prefix_msgs,
+            approx_tokens=o200k_tok,
+            continuation=cont,
+            probes=[],
+            grader={"kind": "rubric", "detail": {"project": r.get("project"), "client": r.get("source"), "o200k_tokens": o200k_tok, "continuation_turn": cont[:500]}},
+        )
+
+
+DATACLAW_WOCTORDHO = ("woctordho/dataclaw", "f097b4788f08422922c16826c29a1fc5758bb20d")
+
+
+@source(
+    name="dataclaw-woctordho",
+    subset="sessions",
+    terms="open",
+    real_people=True,
+    dataset=DATACLAW_WOCTORDHO[0],
+    revision=DATACLAW_WOCTORDHO[1],
+    license="MIT",
+    terms_note="MIT；发布者本人使用 DataClaw 脱敏导出的 OpenCode、Claude Code、Codex 真实超长系统编程会话",
+    notes="只取非 subagent、前缀实测 o200k_base 在 60 万至 94.5 万 token 的真实会话，按前缀簇去重，截在自然用户轮之前作续作交代",
+)
+def dataclaw_woctordho(f: Fetch):
+    clusters: dict[str, tuple[int, dict, list[dict], str]] = {}
+    with f.hf(*DATACLAW_WOCTORDHO, "conversations.jsonl").open(encoding="utf-8") as fh:
+        for line in fh:
+            if len(line) < 1_700_000:
+                continue
+            r = json.loads(line)
+            sid = str(r.get("session_id") or "")
+            if not sid or ":subagents" in sid:
+                continue
+            sig_txt = "\n".join(str(m.get("content") or "")[:300] for m in (r.get("messages") or [])[:12] if m.get("content"))[:1200]
+            sig = hashlib.sha256(sig_txt.encode()).hexdigest()[:12]
+            norm = _dataclaw_normalize(r.get("messages") or [])
+            cut = _cut_ultra_prefix(norm)
+            if cut is None:
+                continue
+            prefix_msgs, cont, o200k_tok = cut
+            if sig not in clusters or o200k_tok > clusters[sig][0]:
+                clusters[sig] = (o200k_tok, r, prefix_msgs, cont)
+    for sig, (o200k_tok, r, prefix_msgs, cont) in sorted(clusters.items(), key=lambda kv: (-kv[1][0], kv[0])):
+        sid = str(r["session_id"])
+        utext = "\n".join(m["content"] for m in prefix_msgs if m["role"] == "user")
+        scenario, sub = _classify_dataclaw_project(str(r.get("project") or ""), utext)
+        yield item(
+            "dataclaw-woctordho",
+            sid,
+            sig,
+            scenario,
+            sub,
+            "en",
+            sid,
+            shape="agent-trajectory",
+            messages=prefix_msgs,
+            approx_tokens=o200k_tok,
+            continuation=cont,
+            probes=[],
+            grader={"kind": "rubric", "detail": {"project": r.get("project"), "client": r.get("source"), "o200k_tokens": o200k_tok, "continuation_turn": cont[:500]}},
+        )
+
+
+SHARE_CODEX = ("nmuendler/share-codex", "368d63924356a773add5fe73f31ec014642ed0f1")
+
+
+@source(
+    name="share-codex",
+    subset="sessions",
+    terms="open",
+    real_people=True,
+    dataset=SHARE_CODEX[0],
+    revision=SHARE_CODEX[1],
+    license="CC-BY-4.0",
+    terms_note="CC-BY-4.0；发布者使用 share-codex 经开源仓库许可过滤与脱敏导出的本地 Codex 与 Claude Code 超长会话",
+    notes="只取前缀实测 o200k_base 在 60 万至 94.5 万 token 的真实会话，按前缀簇去重，截在自然用户轮之前作续作交代",
+)
+def share_codex_ultra(f: Fetch):
+    clusters: dict[str, tuple[int, dict, list[dict], str]] = {}
+    with f.hf(*SHARE_CODEX, "train.jsonl").open(encoding="utf-8") as fh:
+        for line in fh:
+            if len(line) < 1_700_000:
+                continue
+            r = json.loads(line)
+            sid = str(r.get("id") or "")
+            if not sid:
+                continue
+            sig_txt = "\n".join(str(m.get("content") or "")[:300] for m in (r.get("messages") or [])[:12] if m.get("content"))[:1200]
+            sig = hashlib.sha256(sig_txt.encode()).hexdigest()[:12]
+            norm = _share_codex_normalize(r.get("messages") or [])
+            cut = _cut_ultra_prefix(norm)
+            if cut is None:
+                continue
+            prefix_msgs, cont, o200k_tok = cut
+            if sig not in clusters or o200k_tok > clusters[sig][0]:
+                clusters[sig] = (o200k_tok, r, prefix_msgs, cont)
+    for sig, (o200k_tok, r, prefix_msgs, cont) in sorted(clusters.items(), key=lambda kv: (-kv[1][0], kv[0])):
+        sid = str(r["id"])
+        utext = "\n".join(m["content"] for m in prefix_msgs if m["role"] == "user")
+        scenario, sub = _classify_dataclaw_project("", utext)
+        yield item(
+            "share-codex",
+            sid,
+            sig,
+            scenario,
+            sub,
+            "en",
+            sid,
+            shape="agent-trajectory",
+            messages=prefix_msgs,
+            approx_tokens=o200k_tok,
+            continuation=cont,
+            probes=[],
+            grader={"kind": "rubric", "detail": {"o200k_tokens": o200k_tok, "continuation_turn": cont[:500]}},
+        )
+
+
+BEAM_SCALE = ("Mohammadta/BEAM", "3205395e897e7318c7b094ef4e6047b9b82dbb03")
+BEAM_SCENARIO_MAP = {
+    "Coding": ("coding", "other-coding"),
+    "Math": ("academic-research", "literature-qa"),
+    "Education & Learning": ("academic-research", "literature-qa"),
+    "Financial Investment": ("finance", "financial-data"),
+    "Business & Entrepreneurship": ("product-ops", "project-management"),
+    "Career and Professional Development": ("office", "hr"),
+    "Legal and Administrative": ("legal", "practice"),
+    "Therapy and Emotional Support": ("health", "emotional-support"),
+    "Health & Wellness": ("health", "counselling"),
+    "Relationship & Family": ("health", "companionship"),
+    "Trip Planning": ("daily-life", "travel"),
+    "Event Planning": ("daily-life", "local-services"),
+    "Home & Real Estate": ("daily-life", "local-services"),
+    "Cooking": ("daily-life", "local-services"),
+    "Asking Recommendation": ("daily-life", "shopping"),
+    "Sport": ("daily-life", "local-services"),
+}
+BEAM_KIND_MAP = {
+    "contradiction_resolution": "constraint",
+    "instruction_following": "constraint",
+    "preference_following": "constraint",
+    "knowledge_update": "decision",
+    "event_ordering": "progress",
+    "temporal_reasoning": "progress",
+    "multi_session_reasoning": "recall",
+    "information_extraction": "recall",
+    "summarization": "progress",
+}
+
+
+@source(
+    name="beam-scale",
+    subset="sessions",
+    terms="open",
+    real_people=False,
+    dataset=BEAM_SCALE[0],
+    revision=BEAM_SCALE[1],
+    license="CC-BY-SA-4.0",
+    terms_note="CC-BY-SA-4.0；BEAM 公开长对话记忆基准（500K 与 1M 分卷），多批次跨时段对话带原生多类探针与评分细则",
+    notes="取 1M 分卷全部 35 条（80 万至 151 万 token）与 500K 分卷实测 o200k_base >= 58 万 token 的条目；不取 abstention 题，每条轮转取最多 8 道原生探针",
+)
+def beam_scale(f: Fetch):
+    for tier_tag, split_file in [("1M", "data/1M-00000-of-00001.parquet"), ("500K", "data/500K-00000-of-00001.parquet")]:
+        for r in parquet_rows(f.hf(*BEAM_SCALE, split_file)):
+            cid = str(r["conversation_id"])
+            seed = r.get("conversation_seed") or {}
+            cat = str(seed.get("category") or "Asking Recommendation")
+            scenario, sub = BEAM_SCENARIO_MAP.get(cat, ("daily-life", "local-services"))
+            messages, breaks = [], []
+            for batch in r.get("chat") or []:
+                if isinstance(batch, dict):
+                    ta = str(batch.get("time_anchor") or "")
+                    bmsgs = batch.get("messages") or []
+                else:
+                    ta, bmsgs = "", batch
+                breaks.append({"at": len(messages), "date": ta})
+                for m in bmsgs:
+                    if isinstance(m, dict) and m.get("role") in ("user", "assistant") and (m.get("content") or "").strip():
+                        messages.append({"role": m["role"], "content": str(m["content"])})
+            o200k_tok = o200k_visible_tokens(messages)
+            if tier_tag == "500K" and o200k_tok < 580_000:
+                continue
+            pq_raw = r.get("probing_questions")
+            pq_obj = ast.literal_eval(pq_raw) if isinstance(pq_raw, str) else (pq_raw or {})
+            probes = []
+            for pcat in sorted(pq_obj.keys()):
+                if pcat in ("abstention", "adversarial") or not isinstance(pq_obj[pcat], list):
+                    continue
+                for q in pq_obj[pcat][:1]:
+                    question = str(q.get("question") or "").strip()
+                    answer = str(q.get("ideal_response") or q.get("answer") or "").strip()
+                    if not question or not answer:
+                        continue
+                    if any(question in m["content"] for m in messages):
+                        continue
+                    probes.append(
+                        {
+                            "question": question,
+                            "answer": answer,
+                            "kind": BEAM_KIND_MAP.get(pcat, "recall"),
+                            "evidence": q.get("rubric") or q.get("source_turn_ids"),
+                        }
+                    )
+            if not probes:
+                continue
+            rid = f"{tier_tag}/{cid}"
+            yield item(
+                "beam-scale",
+                rid,
+                f"{tier_tag}_{cid}_{cat}",
+                scenario,
+                sub,
+                "en",
+                rid,
+                shape="conversation",
+                messages=messages,
+                approx_tokens=o200k_tok,
+                session_breaks=breaks,
+                continuation=None,
+                probes=probes[:8],
+                grader={"kind": "probe-answers", "detail": {"tier": tier_tag, "category": cat, "o200k_tokens": o200k_tok}},
+            )
+
+
+LME_M_RANGES = (
+    ("knowledge-update", "0f05491a", 1160849662, 1166240025),
+    ("knowledge-update", "e61a7584", 1265295434, 1270727681),
+    ("knowledge-update", "dfde3500", 1369344180, 1374889974),
+    ("knowledge-update", "945e3d21", 1100843134, 1106485099),
+    ("multi-session", "51c32626", 739502885, 744797941),
+    ("multi-session", "720133ac", 842186926, 847739734),
+    ("multi-session", "3a704032", 2422600386, 2428304801),
+    ("multi-session", "7405e8b1", 750313121, 755758668),
+    ("single-session-assistant", "7161e7e2", 6, 5742220),
+    ("single-session-assistant", "8b9d4367", 213155298, 218887707),
+    ("single-session-assistant", "6ae235be", 27498709, 32985823),
+    ("single-session-assistant", "cc539528", 65637915, 71018455),
+    ("single-session-preference", "57f827a0", 2319153775, 2324592972),
+    ("single-session-preference", "6b7dfb22", 2292074913, 2297459283),
+    ("single-session-preference", "1a1907b4", 2297459290, 2302968824),
+    ("single-session-preference", "505af2f5", 2330140920, 2335559490),
+    ("single-session-user", "51a45a95", 317707012, 323192119),
+    ("single-session-user", "e01b8e2f", 530177545, 535783477),
+    ("single-session-user", "c14c00dd", 634958073, 640333069),
+    ("single-session-user", "1e043500", 328503180, 334077659),
+    ("temporal-reasoning", "gpt4_7f6b06db", 1582889220, 1588145690),
+    ("temporal-reasoning", "gpt4_ec93e27f", 1686130841, 1691825209),
+    ("temporal-reasoning", "gpt4_7bc6cf22", 1790072830, 1795584452),
+    ("temporal-reasoning", "gpt4_65aabe59", 2003559714, 2009310312),
+)
+
+
+@source(
+    name="longmemeval-m",
+    subset="sessions",
+    terms="open",
+    real_people=False,
+    dataset=LME[0],
+    revision=PINS[LME[0]],
+    license="MIT",
+    terms_note="MIT；LongMemEval-M（约 500 个子会话、实测约 96 万至 106 万 o200k_base token），程序模拟不含真人",
+    notes="按钉住的字节区间从 longmemeval_m_cleaned.json 取 6 种问题类型各 4 条共 24 条（全部 >= 95 万 token），避免整载 2.7 GB JSON；会话分界放 session_breaks",
+)
+def longmemeval_m(f: Fetch):
+    sha = PINS[LME[0]]
+    for expected_kind, expected_id, b_start, b_end in LME_M_RANGES:
+        blob_path = f.hf_range(LME[0], sha, "longmemeval_m_cleaned.json", b_start, b_end)
+        r = json.loads(blob_path.read_text(encoding="utf-8"))
+        if r["question_id"] != expected_id:
+            raise SystemExit(f"longmemeval-m byte-range drift: expected {expected_id}, got {r['question_id']}")
+        messages, breaks = [], []
+        for date, session in zip(r["haystack_dates"], r["haystack_sessions"]):
+            breaks.append({"at": len(messages), "date": date})
+            messages.extend({"role": m["role"], "content": m["content"]} for m in session)
+        o200k_tok = o200k_visible_tokens(messages)
+        yield item(
+            "longmemeval-m",
+            r["question_id"],
+            f"m_{r['question_id']}",
+            "daily-life",
+            "long-memory",
+            "en",
+            r["question_id"],
+            shape="conversation",
+            messages=messages,
+            approx_tokens=o200k_tok,
+            session_breaks=breaks,
+            continuation=None,
+            probes=[{"question": r["question"], "answer": str(r["answer"]), "kind": expected_kind, "asked_at": r["question_date"]}],
+            grader={"kind": "probe-answers", "detail": {"o200k_tokens": o200k_tok, "num_sessions": len(breaks)}},
+        )
+
+
 # ---- pointers only: recorded, not fetched
 
 POINTERS = [
@@ -1892,6 +2395,8 @@ def main() -> int:
     record = {name: r for name, r in previous["sources"].items() if name in {src.name for src in SOURCES}}
     failed: list[str] = []
     for src in SOURCES:
+        if src.dataset in FORBIDDEN_TUNING_REPOS:
+            raise SystemExit(f"{src.name}: {src.dataset} is reserved as a whole-source holdout and must not enter collect.py SOURCES")
         if only and src.name not in only:
             continue
         fetch = Fetch(args.cache)

@@ -1,12 +1,3 @@
-"""Turn each dataset item into a stage-1 task: the recorded prefix H in chat wire form, and its probes.
-
-H is the history the session has when compaction triggers. For an item whose grader carries a
-reference answer, H ends before the final assistant answer and that answer becomes the native probe;
-otherwise H is the whole recorded session. Probes that the source already has are sampled here (at
-most PROBES_PER_ITEM, round-robin over kinds, unanswerable kinds left out); generated probes are added
-by probegen.py. The data checkout must sit at the commit data-pin.json names.
-"""
-
 from __future__ import annotations
 
 import gzip
@@ -65,7 +56,7 @@ def wire(messages: list[dict]) -> tuple[list[dict], list[dict], list[int]]:
     those stated results.
     """
     out, sources, names = [], [], {}
-    pending: list[tuple[str, str]] = []  # (recorded id, wire id), oldest first
+    pending: list[tuple[str, str]] = []
     used: set[str] = set()
 
     def settle() -> None:
@@ -97,8 +88,32 @@ def wire(messages: list[dict]) -> tuple[list[dict], list[dict], list[int]]:
         elif role == "assistant":
             calls = []
             for c in m.get("tool_calls") or []:
-                names.setdefault(safe(c.get("name")), True)
+                tname = safe(c.get("name"))
+                props = names.setdefault(tname, {})
                 arguments = c.get("arguments")
+                arg_str = arguments if isinstance(arguments, str) else json.dumps(arguments)
+                try:
+                    parsed_args = json.loads(arg_str) if arg_str else {}
+                except (json.JSONDecodeError, TypeError):
+                    parsed_args = {}
+                if isinstance(parsed_args, dict):
+                    for k, v in list(parsed_args.items())[:16]:
+                        ks = str(k)[:64]
+                        if ks and ks not in props:
+                            vtype = (
+                                "boolean"
+                                if isinstance(v, bool)
+                                else "integer"
+                                if isinstance(v, int)
+                                else "number"
+                                if isinstance(v, float)
+                                else "array"
+                                if isinstance(v, list)
+                                else "object"
+                                if isinstance(v, dict)
+                                else "string"
+                            )
+                            props[ks] = {"type": vtype}
                 raw = c.get("id") or ""
                 wid = "c" + hashlib.sha256(raw.encode()).hexdigest()[:20] if raw else ""
                 if not wid or wid in used:
@@ -106,7 +121,7 @@ def wire(messages: list[dict]) -> tuple[list[dict], list[dict], list[int]]:
                 used.add(wid)
                 pending.append((c.get("id") or "", wid))
                 calls.append({"id": wid, "type": "function",
-                              "function": {"name": safe(c.get("name")), "arguments": arguments if isinstance(arguments, str) else json.dumps(arguments)}})
+                              "function": {"name": tname, "arguments": arg_str}})
             entry = {"role": "assistant", "content": text or ("" if calls else "(empty)")}
             if m.get("name") and not calls:
                 entry["content"] = f"[{m['name']}] " + entry["content"]
@@ -118,13 +133,12 @@ def wire(messages: list[dict]) -> tuple[list[dict], list[dict], list[int]]:
         sources.append(index)
     settle()
     tools = [{"type": "function", "function": {"name": n, "description": f"Tool {n} used earlier in this session.",
-                                               "parameters": {"type": "object", "properties": {}, "additionalProperties": True}}}
+                                               "parameters": {"type": "object", "properties": names[n], "additionalProperties": True}}}
              for n in sorted(names)]
     return out, tools, sources
 
 
 def cut(row: dict) -> tuple[int, dict | None]:
-    """Where H ends, and the native probe when the grader has a reference answer."""
     messages = row["messages"]
     grader = row["grader"]
     if grader["kind"] != "reference":
@@ -167,10 +181,27 @@ def build(data: Path) -> list[dict]:
         end, native = cut(row)
         prefix = row["messages"][:end]
         messages, tools, sources = wire(prefix)
-        probes = ([native] if native else []) + existing(row, native)
+        if row.get("exam_probes"):
+            probes = [
+                {
+                    "id": p["id"],
+                    "kind": p["kind"],
+                    "question": p["question"],
+                    "answer": str(p["answer"]),
+                    "origin": p.get("origin", "exam"),
+                    **({"message": p["message"]} if p.get("message") is not None else {}),
+                    **({"evidence": p["evidence"]} if p.get("evidence") is not None else {}),
+                    **({"verdict": p["verdict"]} if p.get("verdict") is not None else {}),
+                }
+                for p in row["exam_probes"]
+            ]
+        else:
+            probes = ([native] if native else []) + existing(row, native)
         tasks.append({"id": row["id"], "family": row["family"], "scenario": row["scenario"], "subscenario": row.get("subscenario"),
                       "language": row["language"], "split": row["split"], "source": row["source"]["name"], "terms": row["source"]["terms"],
-                      "shape": row["shape"], "grader": row["grader"]["kind"], "approx_tokens": row["approx_tokens"],
+                      "shape": row["shape"], "grader": row["grader"], "approx_tokens": row["approx_tokens"],
+                      "continuation": row.get("continuation"), "session_breaks": row.get("session_breaks"),
+                      "sensitive": row.get("sensitive"), "difficulty": row.get("difficulty"),
                       "cut": end, "messages": messages, "tools": tools, "sources": sources,
                       "bytes": [len(json.dumps(m, ensure_ascii=False).encode()) for m in messages], "probes": probes})
     return tasks
