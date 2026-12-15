@@ -13,6 +13,7 @@ export type PointRules = Readonly<{
     fields: Readonly<Record<string, FieldKind>>
     shape?: Shape & { kind: 'object' }
   }>
+  keyShape?: Shape
   scopes?: 'all' | Readonly<{ only: 'deployment'; why: string; note: string }>
   caller?: Caller
 }>
@@ -53,10 +54,18 @@ const wrong = (takes: Way, member: Member): Judgment =>
 
 // A data member is whole before it is placed; what code gives is judged when it is loaded, not now.
 function dataJudgment(rules: PointRules, member: Member): Judgment {
+  const key = keyJudgment(rules, member)
+  if (key !== null) return key
   const shape = rules.item.shape
   if (shape === undefined) return { kind: 'data' }
   const found = misfit(shape, (member as { data?: unknown }).data)
   return found === null ? { kind: 'data' } : not({ kind: 'misfit', misfit: found })
+}
+
+function keyJudgment(rules: PointRules, member: Member): Judgment | null {
+  if (rules.keyShape === undefined) return null
+  const found = misfit(rules.keyShape, (member as { key?: unknown }).key)
+  return found === null ? null : not({ kind: 'misfit', misfit: { ...found, at: ['key'] } })
 }
 
 /** Whether one member can be put on a point, and how: the same table on both trees, read from the rules alone. */

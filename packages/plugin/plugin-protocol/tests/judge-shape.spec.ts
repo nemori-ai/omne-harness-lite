@@ -99,3 +99,29 @@ it('whether a point is open is a question about the way, not about one item', ()
   expect(judgeMember(withoutShape, probe)).toEqual({ kind: 'data' })
   expect(judgeMember(at(null), probe)).toMatchObject({ kind: 'not', reason: { kind: 'misfit' } })
 })
+
+it('a key that does not fit what the point says a key looks like is refused', () => {
+  const keyed: Target = {
+    kind: 'point',
+    rules: {
+      binding: 'run',
+      item: { kind: 'data', fields: { label: 'string' }, shape },
+      keyShape: { kind: 'pattern', pattern: '^[a-z.]+$', says: 'lower case letters and dots' },
+    },
+    form: false,
+  }
+  const good = { point: 'notes.board', key: 'shell.app', data: { label: 'a', look: 'bold' } }
+  expect(judgeMember(keyed, good as Member)).toEqual({ kind: 'data' })
+  const bad = { point: 'notes.board', key: 'Shell App', data: { label: 'a', look: 'bold' } }
+  expect(judgeMember(keyed, bad as Member)).toEqual({
+    kind: 'not',
+    reason: {
+      kind: 'misfit',
+      misfit: {
+        at: ['key'],
+        given: 'the text "Shell App"',
+        allows: 'text matching ^[a-z.]+$',
+      },
+    },
+  })
+})
