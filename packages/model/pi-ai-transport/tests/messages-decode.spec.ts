@@ -490,6 +490,18 @@ describe('decode: refusals', () => {
     expect(facts).toContainEqual({ kind: 'replay-not-accepted', messages: [A, B] })
   })
 
+  it('names every carried message when the refusal names no place', async () => {
+    const unplaced = JSON.stringify({
+      type: 'error',
+      error: { type: 'invalid_request_error', message: 'Invalid `signature` in `thinking` block' },
+    })
+    const facts = await refusedBy(unplaced, [
+      { message: A, at: 'messages.1.content.0' },
+      { message: B, at: 'messages.3.content.0' },
+    ])
+    expect(facts).toContainEqual({ kind: 'replay-not-accepted', messages: [A, B] })
+  })
+
   it('takes a refusal of state the request did not carry as an invalid request, and names nothing (T2, fourth row)', async () => {
     const facts = await refusedBy(SIGNATURE_REFUSAL, [])
     expect(facts).toEqual([

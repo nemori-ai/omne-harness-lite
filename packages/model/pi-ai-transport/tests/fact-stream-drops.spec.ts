@@ -99,6 +99,18 @@ describe('a reasoning state the upstream reports it dropped', () => {
     expect(facts.at(-1)).toEqual(COMPLETED)
   })
 
+  it('names nothing for a fact that is no diagnostic', async () => {
+    const opened: TransportFact = {
+      kind: 'block-open',
+      index: '0',
+      mode: 'append',
+      content: 'text',
+    }
+    const facts = await all(sendOf([opened], [{ message: A, at: 'messages.1.content.0' }]))
+    expect(facts).toContainEqual(opened)
+    expect(facts.some(fact => fact.kind === 'replay-not-accepted')).toBe(false)
+  })
+
   it('names a message once when two of its blocks sit at the place reported', async () => {
     const facts = await all(
       sendOf(
