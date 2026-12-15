@@ -15,7 +15,7 @@ type Asked = Readonly<{
   path: string
   headers: Readonly<Record<string, string | string[] | undefined>>
   body: unknown
-  actsFor?: (tenant: string) => Promise<'yes' | 'no' | 'unknown'>
+  actsFor?: ((tenant: string) => Promise<'yes' | 'no' | 'unknown'>) | undefined
 }>
 
 const HELD: UnitHold = { kind: 'held' }

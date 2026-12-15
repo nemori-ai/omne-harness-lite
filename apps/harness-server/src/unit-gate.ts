@@ -31,7 +31,7 @@ export function gateOf(storage: SqlStorage): UnitGate | undefined {
         scope: { kind: 'tenant', tenant },
         transactionDomain: sessionDomainOf(tenant, session),
       } as const
-      const there = present === undefined ? 'present' : await present(domain)
+      const there = await present?.(domain)
       if (there === 'missing') return { kind: 'refused' }
       if (there === 'unknown') return { kind: 'unavailable', diagnostic: 'unit_presence_unknown' }
       const answer = await hold(domain)

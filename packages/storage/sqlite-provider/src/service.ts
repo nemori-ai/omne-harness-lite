@@ -70,6 +70,11 @@ export class StorageServiceGone extends Error {}
 
 const LEASE_OPS: ReadonlySet<string> = new Set(['open', 'close', 'owner', 'left', 'holders'])
 
+function notInProcess(op: StorageCall['op']): string | undefined {
+  if (LEASE_OPS.has(op) || op === 'stand') return 'a lease needs the connection that asks for it'
+  return op === 'position' ? 'a position is the service numbering its commits' : undefined
+}
+
 type LeaseCall = Extract<StorageCall, { op: 'open' | 'close' | 'owner' | 'left' | 'holders' }>
 
 const isLeaseCall = (call: StorageCall): call is LeaseCall => LEASE_OPS.has(call.op)
@@ -139,9 +144,8 @@ export function dispatchStorage(
   sync: Sync = NO_SYNC,
   asks: StorageAsks = {},
 ): Promise<unknown> {
-  if (LEASE_OPS.has(call.op) || call.op === 'stand')
-    throw new Error('a lease needs the connection that asks for it')
-  if (call.op === 'position') throw new Error('a position is the service numbering its commits')
+  const refused = notInProcess(call.op)
+  if (refused !== undefined) throw new Error(refused)
   switch (call.op) {
     case 'ask':
       return asked(asks, call.args)

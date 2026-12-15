@@ -61,17 +61,16 @@ type Called = Readonly<{
 
 type Recognition<C extends Called> = Readonly<{
   recognise(port: AccessIdentity, call: C): Promise<LoginResult>
-  caller(call: C): ForwardedCaller
 }>
+
+type Naming<C extends Called> = (call: C) => ForwardedCaller
 
 const resumed: Recognition<InProcessCall> = {
   recognise: (port, call) => port.resumeLogin(call.login, call.tenant),
-  caller: call => ({ login: call.login }),
 }
 
 const sealedBy = (tokens: CallerTokens): Recognition<CredentialedCall> => ({
   recognise: (_port, call) => tokens.identify(call.token, call.tenant),
-  caller: call => ({ token: call.token }),
 })
 
 const namedBy = (tokens: CallerTokens): Recognition<ForwardedCall> => ({
@@ -79,7 +78,6 @@ const namedBy = (tokens: CallerTokens): Recognition<ForwardedCall> => ({
     'login' in call.caller
       ? port.resumeLogin(call.caller.login, call.tenant)
       : tokens.identify(call.caller.token, call.tenant),
-  caller: call => call.caller,
 })
 
 async function identified<C extends Called>(
@@ -173,7 +171,7 @@ function gate(
     path: `/api/${name}/v${String(major)}/${call.operation}`,
     headers: { 'omne-acting-tenant': call.tenant },
     body: value,
-    ...(login === undefined ? {} : { actsFor: actingFor(access.identity, login, acting) }),
+    actsFor: login && actingFor(access.identity, login, acting),
   }).catch(() => ({ kind: 'unavailable', diagnostic: 'unit_gate_fault' }))
 }
 
@@ -193,6 +191,19 @@ type Ran =
       revision: number
     }>
 
+/** The registry entry of a call: the deployment's first; where nothing is mounted there, the tenant's own, once its caller may act for it. */
+async function entered<C extends Called>(
+  access: PipelineAccess,
+  call: C,
+  mayAct: (call: C) => Promise<boolean>,
+): Promise<Entered | Refusal> {
+  const first = access.registry.enter(call.protocol, call.operation)
+  if (!('refused' in first) || first.refused !== 'not-mounted') return first
+  if (access.tenantScope === undefined || !(await mayAct(call))) return first
+  const own = access.registry.enter(call.protocol, call.operation, access.tenantScope(call.tenant))
+  return 'refused' in own && own.refused === 'not-mounted' ? first : own
+}
+
 function runner<C extends Called>(
   access: PipelineAccess,
   settings: Limits,
@@ -202,23 +213,12 @@ function runner<C extends Called>(
   const clock = access.clock ?? systemClock
   const mayAct = async (call: C): Promise<boolean> =>
     (await identified('acting-tenant', access.identity, call, recognition)).kind === 'caller'
-  const enter = async (call: C): Promise<Entered | Refusal> => {
-    const first = access.registry.enter(call.protocol, call.operation)
-    if (!('refused' in first) || first.refused !== 'not-mounted') return first
-    if (access.tenantScope === undefined || !(await mayAct(call))) return first
-    const own = access.registry.enter(
-      call.protocol,
-      call.operation,
-      access.tenantScope(call.tenant),
-    )
-    return 'refused' in own && own.refused === 'not-mounted' ? first : own
-  }
   return async call => {
-    const entered = await enter(call)
-    if ('refused' in entered) return { kind: 'answer', answer: NOT_EXECUTED(entered) }
-    const { member, revision } = entered
+    const entry = await entered(access, call, mayAct)
+    if ('refused' in entry) return { kind: 'answer', answer: NOT_EXECUTED(entry) }
+    const { member, revision } = entry
     const stop = (answer: InProcessAnswer): Ran => {
-      entered.leave()
+      entry.leave()
       return { kind: 'answer', answer }
     }
     if (member.kind !== 'operation') return stop({ kind: 'not-executed', reason: 'not-offered' })
@@ -237,13 +237,13 @@ function runner<C extends Called>(
     if (held.kind === 'refused') return stop(answered('denied'))
     if (held.kind === 'unavailable') return stop(NOT_HERE)
     if (held.kind === 'elsewhere') {
-      entered.leave()
+      entry.leave()
       return { kind: 'elsewhere', owner: held.owner, wire: body.value.wire, contract, revision }
     }
     const within = held.within ?? (<T>(run: () => Promise<T>) => run())
     const settled = await within(() =>
       settleCall({
-        entered,
+        entered: entry,
         principal: caller.principal,
         messageId: call.id,
         revision,
@@ -280,11 +280,16 @@ async function handOver(
   let owner = ran.owner
   for (let tries = 0; tries < 2 && access.forward !== undefined; tries += 1) {
     const told = await access.forward(owner, call).catch((): ForwardedAnswer => ({ kind: 'lost' }))
-    if (told.kind === 'settled') return valued({ ...ran, settled: told }, settings)
-    if (told.kind === 'answer') return told.answer
-    if (told.kind === 'lost')
-      return answered(ran.contract.effect === 'commit' ? 'unknown' : 'basis-unavailable')
-    owner = told.owner
+    switch (told.kind) {
+      case 'settled':
+        return valued({ ...ran, settled: told }, settings)
+      case 'answer':
+        return told.answer
+      case 'lost':
+        return answered(ran.contract.effect === 'commit' ? 'unknown' : 'basis-unavailable')
+      case 'elsewhere':
+        owner = told.owner
+    }
   }
   return NOT_HERE
 }
@@ -293,6 +298,7 @@ function inProcessCalls<C extends InProcessCall | CredentialedCall>(
   access: PipelineAccess,
   settings: Limits,
   recognition: Recognition<C>,
+  naming: Naming<C>,
 ): (call: C) => Promise<InProcessAnswer> {
   const run = runner(access, settings, recognition, fromValue)
   return async call => {
@@ -300,7 +306,7 @@ function inProcessCalls<C extends InProcessCall | CredentialedCall>(
     if (ran.kind === 'answer') return ran.answer
     if (ran.kind === 'settled') return valued(ran, settings)
     const { protocol, operation, tenant, id } = call
-    const caller = recognition.caller(call)
+    const caller = naming(call)
     return handOver(access, settings, ran, {
       protocol,
       operation,
@@ -317,7 +323,7 @@ export function createInProcessCalls(
   access: PipelineAccess,
   settings: Limits,
 ): (call: InProcessCall) => Promise<InProcessAnswer> {
-  return inProcessCalls(access, settings, resumed)
+  return inProcessCalls(access, settings, resumed, call => ({ login: call.login }))
 }
 
 /** The same, for a caller that holds a caller token: the login the host sealed into it is resumed for the tenant it was sealed for. */
@@ -325,7 +331,9 @@ export function createCredentialCalls(
   access: PipelineAccess,
   settings: Limits,
 ): (call: CredentialedCall) => Promise<InProcessAnswer> {
-  return inProcessCalls(access, settings, sealedBy(access.callerTokens))
+  return inProcessCalls(access, settings, sealedBy(access.callerTokens), call => ({
+    token: call.token,
+  }))
 }
 
 /** A call another process handed over because this one holds its unit: done here as there, or named on to its holder. */

@@ -13,7 +13,7 @@ const NOT_HERE: ForwardedAnswer = {
   answer: { kind: 'not-executed', reason: 'unavailable' },
 }
 
-const KINDS: readonly unknown[] = ['settled', 'answer', 'elsewhere', 'lost']
+const KINDS: readonly unknown[] = ['settled', 'answer', 'elsewhere']
 
 const isAnswer = (raw: unknown): raw is ForwardedAnswer =>
   typeof raw === 'object' && raw !== null && KINDS.includes(Reflect.get(raw, 'kind'))

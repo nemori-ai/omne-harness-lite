@@ -64,14 +64,29 @@ describe('a call one worker hands to the entry of the worker its gate named', ()
     expect(there.handed).toEqual([CALL])
   })
 
+  it('brings back the worker the one named names in turn', async () => {
+    const bus: Bus = new Map()
+    const there = entryAnswering({ kind: 'elsewhere', owner: 'worker-3' })
+    const here = forwardingOver(processOf(bus, 'worker-1'), () => undefined)
+    forwardingOver(processOf(bus, 'worker-2'), () => there.entry)
+    expect(await here.forward('worker-2', CALL)).toEqual({ kind: 'elsewhere', owner: 'worker-3' })
+  })
+
   it('is lost when the worker named cannot be asked, or its answer cannot be read', async () => {
     const bus: Bus = new Map()
     const here = forwardingOver(processOf(bus, 'worker-1'), () => undefined)
     expect(await here.forward('worker-9', CALL)).toEqual({ kind: 'lost' })
-    bus.set(`${FORWARDED_TOPIC}@worker-3`, {
-      answer: async () => ({ kind: 'made-up' }),
-    } as unknown as Here<unknown, unknown>)
-    expect(await here.forward('worker-3', CALL)).toEqual({ kind: 'lost' })
+    for (const [worker, made] of [
+      ['worker-3', { kind: 'made-up' }],
+      ['worker-4', { kind: 'lost' }],
+      ['worker-5', null],
+      ['worker-6', 'settled'],
+    ] as const) {
+      bus.set(`${FORWARDED_TOPIC}@${worker}`, {
+        answer: async () => made,
+      } as unknown as Here<unknown, unknown>)
+      expect(await here.forward(worker, CALL)).toEqual({ kind: 'lost' })
+    }
   })
 
   it('answers not executed where the worker named has no entry yet, and stops answering once withdrawn', async () => {

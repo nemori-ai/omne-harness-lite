@@ -99,6 +99,14 @@ describe('a request whose unit the assembly is asked about', () => {
     expect(await asked[0]?.actsFor?.('tenant-other')).toBe('unknown')
   })
 
+  it('takes the tenant an acting-tenant operation was signed for as acted for, without asking the identity again', async () => {
+    const started = await entry({ kind: 'held' })
+    await call(started.port, 'open-note', { body: noteBody })
+    started.accessIdentity.actFor = { kind: 'answer', value: { outcome: 'denied' } }
+    expect(await asked[0]?.actsFor?.(TENANT)).toBe('yes')
+    expect(await asked[0]?.actsFor?.('tenant-other')).toBe('no')
+  })
+
   it('is not asked before the body reads: a body the contract refuses is answered without asking', async () => {
     const started = await entry({ kind: 'elsewhere', owner: 'worker-2' })
     const reply = await call(started.port, 'read-note', { body: '{' })

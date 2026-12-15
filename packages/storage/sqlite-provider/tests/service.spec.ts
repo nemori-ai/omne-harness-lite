@@ -342,6 +342,21 @@ describe('the storage service', () => {
     second.close()
   })
 
+  it('answers a position unavailable when the storage it serves numbers no commits', async () => {
+    const socket = join(workspace.root, 'storage-plain.sock')
+    sockets.push(socket)
+    const plain = { ...provider.storage }
+    servers.push(
+      await serveStorage({ socket, storage: plain, unlink: path => rmSync(path, { force: true }) }),
+    )
+    const storage = await connectStorage(socket)
+    expect(await storage.position(identity().scope)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'storage_service_numbers_no_commits',
+    })
+    storage.close()
+  })
+
   it('answers a position unavailable once the service is gone, and does not serve one in process', async () => {
     const storage = await served()
     const [server] = servers.splice(0)

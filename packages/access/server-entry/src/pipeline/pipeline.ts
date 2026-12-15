@@ -89,7 +89,7 @@ export type UnitHoldInput = Readonly<{
   headers: Readonly<Record<string, string | string[] | undefined>>
   body: unknown
   /** Given when the call has a login: whether it may act for a tenant the call names, before any unit is taken. */
-  actsFor?: (tenant: string) => Promise<ActsFor>
+  actsFor?: ((tenant: string) => Promise<ActsFor>) | undefined
 }>
 
 export type ActsFor = 'yes' | 'no' | 'unknown'
@@ -121,22 +121,31 @@ async function unitSurrounding(
     path: req.url ?? '/',
     headers: req.headers,
     body,
-    ...(actsFor === undefined ? {} : { actsFor }),
+    actsFor,
   })
-  if (hold?.kind === 'refused') {
-    const denied = { outcome: 'denied', body: EMPTY_BODY, messageId, close: false } as const
-    await writeAnswer(res, denied, access.beforeOutbound ?? OPEN_GATE)
-    return undefined
+  if (hold === undefined) return PLAIN
+  return surroundingOf(hold, res, messageId, access.beforeOutbound ?? OPEN_GATE)
+}
+
+async function surroundingOf(
+  hold: UnitHoldAnswer,
+  res: ServerResponse,
+  messageId: string,
+  pass: OutboundGate,
+): Promise<UnitSurrounding | undefined> {
+  switch (hold.kind) {
+    case 'held':
+      return hold.within ?? PLAIN
+    case 'refused':
+      await writeAnswer(res, { outcome: 'denied', body: EMPTY_BODY, messageId, close: false }, pass)
+      return undefined
+    case 'elsewhere':
+      writeBare(res, 409, { 'x-omne-unit-owner': hold.owner })
+      return undefined
+    case 'unavailable':
+      writeBare(res, 503, { 'x-omne-unit': hold.diagnostic })
+      return undefined
   }
-  if (hold?.kind === 'elsewhere') {
-    writeBare(res, 409, { 'x-omne-unit-owner': hold.owner })
-    return undefined
-  }
-  if (hold?.kind === 'unavailable') {
-    writeBare(res, 503, { 'x-omne-unit': hold.diagnostic })
-    return undefined
-  }
-  return hold?.within ?? PLAIN
 }
 
 export type UnitHoldAnswer =

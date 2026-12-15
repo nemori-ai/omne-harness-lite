@@ -36,7 +36,7 @@ import type {
   CommitResultV2,
   DomainRef,
   JsonValue,
-  PositionAnswer,
+  CommitPosition,
   ReadResult,
   ScopePosition,
   SqlIdentity,
@@ -308,14 +308,15 @@ function coordinationCommit(storage: SqlStorage, combination: Combination) {
     })
 }
 
-const identityPosition =
-  (position: ScopePosition | undefined) => async (): Promise<PositionAnswer | undefined> =>
-    position === undefined
-      ? undefined
-      : position(IDENTITY_SCOPE).catch((): PositionAnswer => ({
-          kind: 'unavailable',
-          diagnostic: 'position-unread',
-        }))
+/** Where the view may answer: at the position the identity domain committed to now, with none asked where only this
+ *  process writes it, or not at all when the position cannot be learned. */
+type ViewAt = Readonly<{ at?: CommitPosition }> | undefined
+
+const identityPosition = (position: ScopePosition | undefined) => async (): Promise<ViewAt> => {
+  if (position === undefined) return {}
+  const now = await position(IDENTITY_SCOPE).catch(() => undefined)
+  return now?.kind === 'at' ? { at: now.position } : undefined
+}
 
 function standingReadOf(
   provider: Readonly<{
@@ -362,14 +363,12 @@ function standingReadOf(
       evidence: Object.freeze({ record, revision: '0' }),
     })
     if (!encoded.ok) return notMember
-    const now = await positionNow()
-    const at = now?.kind === 'at' ? now.position : undefined
-    const held = now?.kind === 'unavailable' ? undefined : provider.view.hit(tenantText, at)
+    const seen = await positionNow()
+    const held = seen && provider.view.hit(tenantText, seen.at)
     if (held !== undefined) return held
     const begun = provider.view.begin()
     const reading = await stored(tenantText, record, notMember)
-    if (reading.kind !== 'unavailable' && now?.kind !== 'unavailable')
-      provider.view.keep(tenantText, reading, begun, at)
+    if (reading.kind !== 'unavailable') provider.view.keep(tenantText, reading, begun, seen?.at)
     return reading
   }
 }

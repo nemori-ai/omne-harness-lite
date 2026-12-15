@@ -190,3 +190,88 @@ describe('an operation done in process whose unit another worker holds', () => {
     expect(here.side.notes.calls).toEqual([])
   })
 })
+
+describe('the gate of an operation done in process, at its edges', () => {
+  it('takes the tenant an acting-tenant operation was signed for as acted for, without asking again; a login operation asks', async () => {
+    const here = worker({ kind: 'held' })
+    await here.entry.call(reading({ operation: 'save-note', body: { noteId: 'n-1', title: 't' } }))
+    await here.entry.call(reading({ id: 'call-2' }))
+    here.side.accessIdentity.actFor = { kind: 'answer', value: { outcome: 'denied' } }
+    const [saving, read] = here.asked
+    expect(await saving?.actsFor?.(TENANT)).toBe('yes')
+    expect(await read?.actsFor?.(TENANT)).toBe('no')
+  })
+
+  it('gives no way to ask for an operation that needs no login', async () => {
+    const here = worker({ kind: 'held' })
+    expect(await here.entry.call(reading({ operation: 'ping', body: {} }))).toMatchObject({
+      kind: 'answered',
+      outcome: 'succeeded',
+    })
+    expect(here.asked.map(each => each.actsFor)).toEqual([undefined])
+  })
+
+  it('whose gate throws is not executed and never reaches the handler', async () => {
+    const side = accessSide(
+      { unitHold: () => Promise.reject(new Error('gate broke')) },
+      () => undefined,
+    )
+    const entry = createServerEntry({ config: baseConfig(), access: side.access })
+    expect(await entry.call(reading())).toEqual({ kind: 'not-executed', reason: 'unavailable' })
+    expect(side.notes.calls).toEqual([])
+  })
+
+  it('refused on the worker it was handed to comes back as that worker answered', async () => {
+    const workers: Record<string, Worker> = {}
+    const wire = peers(workers)
+    const here = worker({ kind: 'elsewhere', owner: 'worker-2' }, wire.forward)
+    workers['worker-2'] = worker({ kind: 'refused' })
+    expect(await here.entry.call(reading())).toEqual({
+      kind: 'answered',
+      outcome: 'denied',
+      body: undefined,
+    })
+    expect(wire.crossed.map(each => each.owner)).toEqual(['worker-2'])
+  })
+
+  it('whose hand-over throws is lost, as one that never came back', async () => {
+    const thrown = async (): Promise<ForwardedAnswer> => Promise.reject(new Error('port down'))
+    const here = worker({ kind: 'elsewhere', owner: 'worker-2' }, thrown)
+    expect(await here.entry.call(reading())).toEqual({
+      kind: 'answered',
+      outcome: 'basis-unavailable',
+      body: undefined,
+    })
+  })
+})
+
+describe('an operation done in process before any gate', () => {
+  it('naming an observation is not offered, and one nobody mounted is not mounted, without a tenant scope to ask', async () => {
+    const here = worker({ kind: 'held' })
+    expect(await here.entry.call(reading({ operation: 'watch-note' }))).toEqual({
+      kind: 'not-executed',
+      reason: 'not-offered',
+    })
+    expect(
+      await here.entry.call(reading({ protocol: { name: 'nobody', major: 1 }, operation: 'x' })),
+    ).toEqual({ kind: 'not-executed', reason: 'not-mounted' })
+    expect(here.asked).toEqual([])
+  })
+
+  it('with a body the contract cannot read is rejected before the gate is asked', async () => {
+    const here = worker({ kind: 'held' })
+    const body = new Proxy(
+      {},
+      {
+        ownKeys: () => {
+          throw new Error('unreadable body')
+        },
+      },
+    )
+    expect(await here.entry.call(reading({ body }))).toMatchObject({
+      kind: 'answered',
+      outcome: 'protocol-rejected',
+    })
+    expect(here.asked).toEqual([])
+  })
+})
