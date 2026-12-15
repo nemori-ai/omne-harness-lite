@@ -465,7 +465,10 @@ export async function querySessionAndTenantUsage(world: Placed) {
     world.omne(['list-usage-records', ...range, '--session', world.first, '--limit', '50']),
   ])
   if (bySession.status !== 0 || byTenant.status !== 0 || records.status !== 0) {
-    throw new Error(`usage cli failed: ${bySession.stderr}${byTenant.stderr}${records.stderr}`)
+    const said = [bySession, byTenant, records].map(
+      run => `${String(run.status)} ${run.stderr}${run.stdout}`,
+    )
+    throw new Error(`usage cli failed: ${said.join(' | ')}`)
   }
   const sessionBody = bySession.result?.['body'] as {
     total: { calls: number }

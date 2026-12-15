@@ -355,13 +355,6 @@ describe('a carried signed group as the output count of its source (M5)', () => 
         }),
     ],
     [
-      'source-unreadable',
-      () =>
-        leaseOf(new Map([[Y, { failure: { kind: 'denied', action: 'account' } }]]), {
-          sources: sources(),
-        }),
-    ],
-    [
       'source-unavailable',
       () =>
         leaseOf(
@@ -407,6 +400,17 @@ describe('a carried signed group as the output count of its source (M5)', () => 
         dependency: LAB_OWNER,
         diagnostic: reason,
       },
+    })
+    await acquired.release()
+  })
+
+  it('a source call that does not exist is a named invalid input, so the round ends instead of waiting', async () => {
+    const acquired = await leaseOf(
+      new Map([[Y, { failure: { kind: 'denied', action: 'account' } }]]),
+      { sources: sources() },
+    )
+    expect((await measureOn(acquired, currentSigned)).measured).toEqual({
+      failure: { kind: 'invalid', field: 'calibration.outputs', reason: 'source-unreadable' },
     })
     await acquired.release()
   })

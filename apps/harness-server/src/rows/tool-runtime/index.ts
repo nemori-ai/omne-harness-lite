@@ -50,6 +50,7 @@ import { ensureToolRuntimeBundle, type ToolLostContact } from './bundle.ts'
 import { declareDecisionRoutes } from './decision-routes.ts'
 import { toolRuntimeConfigSchema, type ToolRuntimeConfig } from './config.ts'
 import { awaitBundle, toolRuntimeHolder } from './holder.ts'
+import { answerToolSlotReads } from './slot-reads.ts'
 
 const INTEGRATOR = { [executionEnvironmentKey]: { caller: 'integrator' as const } }
 
@@ -153,6 +154,7 @@ const recordsPluginOf = (input: ToolRecordsRowInput): Plugin.Object => ({
     )
     const bundle = ensureToolRuntimeBundle(ctx, config, input.lostContact)
     bundle.records.apply(ctx)
+    answerToolSlotReads(ctx)
   },
 })
 

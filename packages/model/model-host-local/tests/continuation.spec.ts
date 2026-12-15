@@ -352,7 +352,9 @@ describe('the next request continues a settled and cleaned call X through the as
           expect(carried).toEqual(unavailable('source-missing'))
           expect(plain).toEqual(unavailable('source-missing'))
         } else {
-          expect(carried).toEqual(unavailable('source-unreadable'))
+          expect(carried).toEqual({
+            failure: { kind: 'invalid', field: 'calibration.outputs', reason: 'source-unreadable' },
+          })
           expect(plain).toMatchObject({
             ok: { calibration: { anchor: { kind: 'miss', reason: 'call-unreadable' } } },
           })

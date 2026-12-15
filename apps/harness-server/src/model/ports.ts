@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
 import type { UnitPeers } from '@omne-harness/sqlite-provider'
+import type { SlotReads } from '../locality/index.ts'
 import type { ModelHostPort, ModelReadersPort, ModelRecordsPort } from './composition.ts'
 
 export type ModelRowPorts = Readonly<{
@@ -52,4 +53,19 @@ export function layModelCrossingGround(ctx: Context, ground: ModelCrossingGround
 
 export function modelCrossingGroundOf(ctx: Context): ModelCrossingGround | undefined {
   return grounds.get(ctx.root)
+}
+
+const slotReads = new WeakMap<Context, () => SlotReads<string> | undefined>()
+
+/** How this run asks the other slots for the Model records they keep; laid by the row that keeps them here. */
+export function layModelSlotReads(
+  ctx: Context,
+  reads: () => SlotReads<string> | undefined,
+): () => void {
+  slotReads.set(ctx.root, reads)
+  return () => void (slotReads.get(ctx.root) === reads && slotReads.delete(ctx.root))
+}
+
+export function modelSlotReadsOf(ctx: Context): SlotReads<string> | undefined {
+  return slotReads.get(ctx.root)?.()
 }

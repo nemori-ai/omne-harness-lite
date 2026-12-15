@@ -359,7 +359,7 @@ describe('group b placement gaps across model, tool, execution-host and usage', 
     },
   )
 
-  it.fails(
+  it(
     'K6-7 (Ub-4): querying session or tenant usage returns model and tool calls executed on another worker slot',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -383,7 +383,7 @@ describe('group b placement gaps across model, tool, execution-host and usage', 
     },
   )
 
-  it.fails(
+  it(
     'K6-2 (#2305): after a session moves to another worker following a reasoning turn, the next turn completes instead of waiting forever on source-unreadable',
     { tags: ['slow'], timeout: 300_000 },
     async () => {

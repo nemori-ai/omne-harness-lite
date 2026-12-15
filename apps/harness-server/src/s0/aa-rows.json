@@ -445,6 +445,7 @@
         "storage",
         "tenantDomainLookup",
         "principalVerifier",
+        "principalIssuer",
         "tenantStanding",
         "agentReceivedRecords",
         "compactionModelEvidence"
@@ -456,7 +457,9 @@
         "storage",
         "tenantDomainLookup",
         "tenantDomainScannerPrincipal",
-        "settingsSecretCustody"
+        "settingsSecretCustody",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {

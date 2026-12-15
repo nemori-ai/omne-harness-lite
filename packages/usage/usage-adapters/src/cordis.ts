@@ -18,6 +18,8 @@ import {
 } from './index.ts'
 
 export type UsageAdaptersInput = Readonly<{
+  /** Where the tool accounts are read; the provided `toolAccounts` when not given. */
+  accounts?: (ctx: Context) => ToolAccounts<unknown> | undefined
   owners: ScopeOwners
   limits: Readonly<{ model: SourceLimits; tool: SourceLimits }>
   pageBytes: number
@@ -48,7 +50,9 @@ export function createUsageAdaptersPlugin(input: UsageAdaptersInput) {
           input.limits.model,
         ),
         toolUsageSource(
-          () => ctx.get(toolAccountsKey) as ToolAccounts<unknown> | undefined,
+          () =>
+            input.accounts?.(ctx) ??
+            (ctx.get(toolAccountsKey) as ToolAccounts<unknown> | undefined),
           input.limits.tool,
         ),
       ]

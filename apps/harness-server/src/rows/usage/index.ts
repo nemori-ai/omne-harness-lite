@@ -13,6 +13,7 @@ import {
 } from '@omne-harness/usage-cordis-contract/cordis'
 import { createUsagePlugin } from '@omne-harness/usage/cordis'
 import { defineRow } from '../../row.ts'
+import { toolAccountsOnSlots } from '../tool-runtime/slot-reads.ts'
 
 /** The agent's consumer owner; the same text as the owner the agent loop writes into its calls. */
 export const USAGE_AGENT_OWNER = '@omne-harness/agent'
@@ -49,6 +50,8 @@ export const usageAdaptersRow = defineRow({
   },
   lifecycle: { kind: 'none' },
   plugin: createUsageAdaptersPlugin({
+    // A tool call is accounted on the slot that ran it: the tenant's calls are read from every slot.
+    accounts: toolAccountsOnSlots,
     owners: {
       agent: USAGE_AGENT_OWNER,
       compaction: DEFAULT_COMPACTION_CONSUMER,

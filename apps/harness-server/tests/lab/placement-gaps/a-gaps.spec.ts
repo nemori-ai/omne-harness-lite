@@ -364,7 +364,7 @@ describe('group a placement gaps (session and agent)', () => {
     },
   )
 
-  it.fails(
+  it(
     'K3-1: list-background-calls state and stop-call work when a background tool call runs on another execution slot',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -649,7 +649,7 @@ describe('group a placement gaps (session and agent)', () => {
     },
   )
 
-  it.fails(
+  it(
     'K3-4 (with Ua-6): read-session-diagnostics returns model dispatch facts and tool diagnostics after a session moves to another worker slot',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
