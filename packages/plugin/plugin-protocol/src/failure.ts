@@ -111,8 +111,6 @@ function kept(
 
 export type PortGuard = Readonly<{ takes?: Shape; carriesCredential?: true }>
 
-// What a guest hands a port is checked before the port is entered: the lender never sees an argument of the
-// wrong shape, and a call that carries a credential is refused without the refusal repeating it.
 export function portMisfit(method: PortGuard, input: unknown): Misfit | null {
   if (method.takes === undefined) return null
   const found = misfit(method.takes, input)
@@ -120,8 +118,6 @@ export function portMisfit(method: PortGuard, input: unknown): Misfit | null {
   return method.carriesCredential === true ? withheldMisfit(found) : found
 }
 
-// The access layer does not know the loader. It is handed one callback and says what went wrong through it;
-// the loader decides where that goes. A handler that throws or answers off its rules reports through the same way.
 export type Reporting = Readonly<{
   failed: (moment: FailureMoment, says: string, at?: readonly (string | number)[]) => void
 }>

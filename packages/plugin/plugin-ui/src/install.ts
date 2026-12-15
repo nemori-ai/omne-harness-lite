@@ -320,7 +320,6 @@ function stepsOf(
   ports: object,
   code?: Code,
 ): readonly Ready[] | Outcome {
-  // The registry types a declared shape as data it never reads; the loader is where it is read as a shape.
   const points = new Map(
     shell
       .described()

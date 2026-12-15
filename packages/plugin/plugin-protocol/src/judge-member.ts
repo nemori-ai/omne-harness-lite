@@ -12,7 +12,6 @@ import type { Absent } from './side-state.ts'
 
 type FieldKind = 'string' | 'number' | 'boolean' | 'function' | 'object' | 'array'
 
-/** The rules of a point as far as a member is judged by them: a Dynamis contract has this shape. */
 export type PointRules = Readonly<{
   binding: 'build' | 'run'
   item: Readonly<{
@@ -27,7 +26,6 @@ export type PointRules = Readonly<{
 
 export type Caller = 'none' | Readonly<{ argument: number; field: string }>
 
-/** A point as the loader of one tree finds it now. */
 export type Target =
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'point'; rules: PointRules; form: boolean }>
@@ -59,7 +57,6 @@ const not = (reason: Reason): Judgment => ({ kind: 'not', reason })
 const wrong = (takes: Way, member: Member): Judgment =>
   not({ kind: 'wrong-way', takes, gives: wayOf(member) })
 
-// A data member is whole before it is placed; what code gives is judged when it is loaded, not now.
 function dataJudgment(rules: PointRules, member: Member): Judgment {
   const key = keyJudgment(rules, member)
   if (key !== null) return key
