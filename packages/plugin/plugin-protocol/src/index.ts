@@ -109,9 +109,11 @@ export {
   FAILURES_KEPT,
   FAILURE_SAYS_LIMIT,
   failureOf,
+  portMisfit,
   failureSays,
   recentFailures,
   wrapGuest,
   type Failure,
   type FailureMoment,
+  type PortGuard,
 } from './failure.ts'

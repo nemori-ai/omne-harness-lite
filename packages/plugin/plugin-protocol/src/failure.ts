@@ -1,3 +1,4 @@
+import { misfit, withheldMisfit, type Misfit, type Shape } from '@omne-harness/shape'
 // What went wrong at one moment in one member, kept so the tenant's own agent can read it back instead of "unknown".
 export type FailureMoment = 'load' | 'call' | 'return' | 'draw' | 'event' | 'port'
 
@@ -106,4 +107,15 @@ function kept(
     says: failureSays(wrong),
   })
   return undefined
+}
+
+export type PortGuard = Readonly<{ takes?: Shape; carriesCredential?: true }>
+
+// What a guest hands a port is checked before the port is entered: the lender never sees an argument of the
+// wrong shape, and a call that carries a credential is refused without the refusal repeating it.
+export function portMisfit(method: PortGuard, input: unknown): Misfit | null {
+  if (method.takes === undefined) return null
+  const found = misfit(method.takes, input)
+  if (found === null) return null
+  return method.carriesCredential === true ? withheldMisfit(found) : found
 }

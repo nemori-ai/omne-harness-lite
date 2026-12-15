@@ -4,6 +4,7 @@ import {
   FAILURE_SAYS_LIMIT,
   failureOf,
   failureSays,
+  portMisfit,
   recentFailures,
   wrapGuest,
   type Failure,
@@ -102,5 +103,32 @@ describe('包一层', () => {
     const wrong = wrapGuest(call, ['render'], never, (async () => 7) as never)()
     await expect(wrong as Promise<unknown>).resolves.toBeUndefined()
     expect(kept.map(each => each.moment)).toEqual(['call', 'return'])
+  })
+})
+
+describe('口的入参在进出借方之前核', () => {
+  const takes = { kind: 'object', fields: { key: { shape: { kind: 'text' } } } } as const
+
+  it('合的放行', () => {
+    expect(portMisfit({ takes }, { key: 'a' })).toBeNull()
+  })
+
+  it('不合的拦住，说出位置与两边', () => {
+    expect(portMisfit({ takes }, { key: 7 })).toEqual({
+      at: ['key'],
+      given: 'the number 7',
+      allows: 'text',
+    })
+  })
+
+  it('没声明入参的口照旧放行', () => {
+    expect(portMisfit({}, { anything: 1 })).toBeNull()
+  })
+
+  it('带凭据的调用被拒时不重复那个值', () => {
+    const found = portMisfit({ takes, carriesCredential: true }, { key: ['tok-live-7'] })
+    expect(found?.at).toEqual(['key'])
+    expect(found?.allows).toBe('text')
+    expect(JSON.stringify(found)).not.toContain('tok-live-7')
   })
 })
