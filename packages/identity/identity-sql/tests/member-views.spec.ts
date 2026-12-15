@@ -217,3 +217,46 @@ it(
     console.info(`MemberViews: ${String(seen.size)} distinct plans`)
   },
 )
+
+it('reads once while it can learn the position, and the store every time it cannot, whatever the view holds', async () => {
+  const opened = await openProvider()
+  const inner = opened.storage.storage
+  let reads = 0
+  let answer: 'unavailable' | 'throws' | 'at' = 'at'
+  const counted: SqlStorage = {
+    database: {},
+    registerCombination: input => inner.registerCombination(input),
+    query: identity => inner.query(identity),
+    read: (request, options) => {
+      if (request.handler === 'identity.standing') reads += 1
+      return inner.read(request, options)
+    },
+    commit: (request, options) => inner.commit(request, options),
+  }
+  const position: ScopePosition = async () => {
+    if (answer === 'throws') throw new Error('service away')
+    return answer === 'at'
+      ? { kind: 'at', position: { generation: 1, seq: 0 } }
+      : { kind: 'unavailable', diagnostic: 'storage_service_gone' }
+  }
+  const provider = providerOn(opened, counted, position)
+  const someone = await person(provider, 'zoe')
+  const read = () => provider.standing.read({ tenant: someone.personal })
+  try {
+    answer = 'at'
+    const first = reads
+    await read()
+    await read()
+    expect(reads - first).toBe(1)
+    for (const each of ['unavailable', 'throws'] as const) {
+      answer = each
+      const before = reads
+      await read()
+      await read()
+      expect(reads - before).toBe(2)
+    }
+  } finally {
+    provider.stop()
+    await opened.close()
+  }
+})

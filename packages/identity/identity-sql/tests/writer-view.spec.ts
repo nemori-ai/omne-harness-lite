@@ -181,6 +181,21 @@ describe('a view the only writer keeps of what it stored', () => {
     expect([view.hit('b'), view.hit('c')]).toEqual([4, 3])
   })
 
+  it('answers for a position only what was read at it or after it, in the same numbering', () => {
+    const view = createWriterView<string>()
+    const at = { generation: 7, seq: 4 }
+    view.keep('a', 'read at 4', view.begin(), at)
+    expect(view.hit('a')).toBe('read at 4')
+    expect(view.hit('a', { generation: 7, seq: 4 })).toBe('read at 4')
+    expect(view.hit('a', { generation: 7, seq: 3 })).toBe('read at 4')
+    expect(view.hit('a', { generation: 7, seq: 5 })).toBeUndefined()
+    expect(view.hit('a', { generation: 8, seq: 0 })).toBeUndefined()
+    expect(view.hit('a', { generation: 6, seq: 9 })).toBeUndefined()
+    view.keep('b', 'read with no position', view.begin())
+    expect(view.hit('b')).toBe('read with no position')
+    expect(view.hit('b', { generation: 7, seq: 0 })).toBeUndefined()
+  })
+
   it('refuses a bound that is not a whole number above zero', () => {
     expect(() => createWriterView<number>(0)).toThrow(RangeError)
     expect(() => createWriterView<number>(1.5)).toThrow(RangeError)
