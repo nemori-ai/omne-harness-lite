@@ -5,7 +5,14 @@ export const ITEM_FAILED_TEXT = '这一块读不出'
 
 type Failed = (error: unknown) => ReactNode
 
-type BoundaryProps = Readonly<{ resetKey: string; fallback: Failed; children: ReactNode }>
+type Told = (error: unknown) => void
+
+type BoundaryProps = Readonly<{
+  resetKey: string
+  fallback: Failed
+  told?: Told
+  children: ReactNode
+}>
 
 type BoundaryState = Readonly<{ failed: boolean; error: unknown; resetKey: string }>
 
@@ -17,6 +24,11 @@ class ItemBoundary extends Component<BoundaryProps, BoundaryState> {
 
   static getDerivedStateFromError(error: unknown): Partial<BoundaryState> {
     return { failed: true, error }
+  }
+
+  // Catching is not reporting: without this the thrown words reach the screen and nobody else.
+  override componentDidCatch(error: unknown): void {
+    this.props.told?.(error)
   }
 
   static getDerivedStateFromProps(
@@ -48,13 +60,18 @@ export type ItemProps = Readonly<{
   subject?: string
   quiet?: boolean
   failed?: Failed
+  told?: Told
   render: () => ReactNode
 }>
 
 export function Item(props: ItemProps) {
   const fallback: Failed = props.failed ?? (() => (props.quiet === true ? null : failedNotice))
   return (
-    <ItemBoundary resetKey={JSON.stringify([props.scope, props.subject])} fallback={fallback}>
+    <ItemBoundary
+      resetKey={JSON.stringify([props.scope, props.subject])}
+      fallback={fallback}
+      told={props.told}
+    >
       <Rendered render={props.render} />
     </ItemBoundary>
   )

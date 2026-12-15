@@ -1,0 +1,27 @@
+// @vitest-environment happy-dom
+import { render } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { ITEM_FAILED_TEXT, Item } from '../src/page/shell/item.tsx'
+
+const Boom = (): never => {
+  throw new Error('the plugin drew nothing')
+}
+
+it('a block that throws while it is drawn tells someone, not only the screen', () => {
+  const told = vi.fn()
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  const drawn = render(<Item render={() => <Boom />} told={told} />)
+  expect(drawn.getByText(ITEM_FAILED_TEXT)).toBeDefined()
+  expect(told).toHaveBeenCalledTimes(1)
+  expect((told.mock.calls[0]?.[0] as Error).message).toBe('the plugin drew nothing')
+  drawn.unmount()
+  quiet.mockRestore()
+})
+
+it('a block that draws without trouble tells nobody', () => {
+  const told = vi.fn()
+  const drawn = render(<Item render={() => <p>fine</p>} told={told} />)
+  expect(drawn.getByText('fine')).toBeDefined()
+  expect(told).not.toHaveBeenCalled()
+  drawn.unmount()
+})
