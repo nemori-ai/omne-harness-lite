@@ -114,6 +114,14 @@ export const TEST_CONSTRUCTION = Object.freeze({
   Loops: { resultMaxBytes: 4096 },
   OmneExtensionPoints: { resultMaxBytes: 4096 },
   OmneExtensions: { resultMaxBytes: 4096 },
+  Browser: {
+    resultMaxBytes: 4096,
+    captureMaxLongSide: 2048,
+    imageMaxWidth: 4096,
+    imageMaxHeight: 4096,
+    imageMaxDecodedBytes: 67_108_864,
+    imageConcurrency: 2,
+  },
   Screen: {
     resultMaxBytes: 4096,
     captureMaxLongSide: 2048,

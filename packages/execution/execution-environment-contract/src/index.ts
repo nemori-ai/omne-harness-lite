@@ -93,6 +93,26 @@ export type {
   ScreenSize,
 } from './facilities/screen.ts'
 
+export { browserFacility, PASSWORD_MASK } from './facilities/browser.ts'
+export type {
+  ActReport,
+  BrowserDestination,
+  BrowserFacility,
+  BrowserStep,
+  BrowserTabId,
+  BrowserTarget,
+  ElementRef,
+  Matches,
+  OutlineItem,
+  PageBrief,
+  PageEvent,
+  PageFrame,
+  ReadPage,
+  StepOutcome,
+  StepRefusal,
+  TabInfo,
+} from './facilities/browser.ts'
+
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts'
 export type {
   ProgramAnswer,

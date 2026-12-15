@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { sessionDomainOf } from '@omne-harness/sql-contract'
 import { connectStorage, leaseKeyOf } from '@omne-harness/sqlite-provider'
 import { socketOf } from '../../src/daemon-supervision.ts'
+import { resolveLocations } from '../../src/local/locations.ts'
 import { LAB_SLOT_HEADER } from '../../src/route-request.ts'
 import { TENANT_UNIT_DOMAIN } from '../../src/unit-gate.ts'
 import {
@@ -115,6 +116,8 @@ export type LabDaemonOptions = Readonly<{
   serveArgs?: readonly string[]
   liveUpstreamUrl?: string
   extraCaCertPath?: string
+  /** Merged into the local settings once the lab is set up. */
+  settings?: Readonly<Record<string, unknown>>
 }>
 
 /** One lab daemon with its workers, over a state of its own; `stop` ends it and removes what it made. */
@@ -164,6 +167,13 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
   const key = ['sk', 'or', 'v1', 'sentinel', randomBytes(12).toString('hex')].join('-')
   const setup = lab(['setup', '--port', String(port), '--workspace', workspace], `${key}\n`)
   if ((await setup.ended) !== 0) throw new Error(`lab setup failed: ${setup.err()}`)
+  if (options.settings !== undefined) {
+    const located = resolveLocations({ platform: process.platform, env, home: root })
+    if (located.kind !== 'located') throw new Error(located.message)
+    const file = located.locations.settingsFile
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as object
+    writeFileSync(file, JSON.stringify({ ...saved, ...options.settings }))
+  }
   if (options.liveUpstreamUrl !== undefined) {
     const vaultPath = join(home, 'state', 'model-vault.json')
     const seeded = spawnSync(
@@ -351,7 +361,10 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 const PREFIXED = /\b([a-z]{2,12})_[0-9a-z]{20,}\b/gu
 
 /** What a client saw, without what names this one run: its tenant, its sessions, instants and made-up ids. */
-export function stableOf(world: Placed, seen: unknown): unknown {
+export function stableOf(
+  world: Pick<Placed, 'tenant' | 'first' | 'second'>,
+  seen: unknown,
+): unknown {
   const ids = new Map<string, string>()
   const numbered = (text: string, prefix: string): string => {
     const known = ids.get(text)

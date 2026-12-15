@@ -3,6 +3,7 @@ import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
 import {
   ExecutionEnvironmentRegistry,
+  browserFacilityPlugin,
   commandFacilityPlugin,
   filesFacilityPlugin,
   programFacilityPlugin,
@@ -47,6 +48,7 @@ export const executionCommandRow = defineRow({
       commandFacilityPlugin.apply(ctx)
       terminalFacilityPlugin.apply(ctx)
       screenFacilityPlugin.apply(ctx)
+      browserFacilityPlugin.apply(ctx)
     },
   },
 })

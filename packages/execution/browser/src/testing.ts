@@ -1,0 +1,395 @@
+import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import {
+  BROWSER_TEST_SITE,
+  scriptedScreenPng,
+  type SiteElement,
+  type SitePage,
+} from '@omne-harness/execution-environment-contract/testing'
+import type {
+  BrowserBackend,
+  BrowserDriver,
+  DriverAction,
+  DriverOutcome,
+  DriverPage,
+  NodeId,
+  ProcessLease,
+  ScopeKey,
+  SeatTrip,
+  TreeNode,
+} from './backend.ts'
+
+export const FAKE_SITE_ORIGIN = 'http://fake.test'
+const NOT_FOUND: SitePage = {
+  title: 'Not found',
+  elements: [{ kind: 'heading', text: 'Not found' }],
+}
+const BLANK: SitePage = { title: '', elements: [] }
+const WIDTH = 100
+
+/** What a property test reads back to judge the instance by the model; `bad` names the rules seen broken. */
+export type FakeObservation = Readonly<{
+  live: number
+  starting: number
+  leaseHeld: number
+  openPages: readonly ScopeKey[]
+  bad: ReadonlySet<string>
+}>
+
+export type FakeBrowserBackend = Readonly<{
+  backend: BrowserBackend
+  lease: ProcessLease
+  observe(): FakeObservation
+  performed(): readonly ScopeKey[]
+  nextLease(answer: 'held' | 'full' | 'unreachable'): void
+  crash(): void
+  trip(which: SeatTrip): void
+  replace(): void
+  holdStarts(): () => void
+  idleWindow<T>(run: () => T): T
+}>
+
+function roleOf(element: SiteElement): string {
+  switch (element.kind) {
+    case 'heading':
+    case 'button':
+    case 'link':
+      return element.kind
+    case 'textbox':
+    case 'password':
+      return 'textbox'
+    case 'select':
+      return 'combobox'
+    case 'text':
+      return 'paragraph'
+  }
+}
+const nameOf = (element: SiteElement) => ('name' in element ? element.name : element.text)
+type Found = { readonly index: number; readonly element: SiteElement | 'accept' }
+
+class FakeMachine {
+  readonly bad = new Set<string>()
+  readonly pages = new Set<FakePage>()
+  readonly tellers = new Set<(which: SeatTrip) => void>()
+  live = 0
+  starting = 0
+  leaseHeld = 0
+  answer: 'held' | 'full' | 'unreachable' = 'held'
+  tripped: SeatTrip | undefined
+  told = false
+  opening = 0
+  inIdle = false
+  gate: Promise<void> | undefined
+  performed: ScopeKey[] = []
+  current: FakeDriver | undefined
+}
+
+class FakePage implements DriverPage {
+  history = ['about:blank']
+  at = 0
+  generation = 0
+  documents = 0
+  values = new Map<number, string>()
+  covered = false
+  revealed = false
+  closed = false
+  events: PageEvent[] = []
+  readonly identity: ScopeKey
+  readonly driver: FakeDriver
+  readonly machine: FakeMachine
+
+  constructor(identity: ScopeKey, driver: FakeDriver, machine: FakeMachine) {
+    this.identity = identity
+    this.driver = driver
+    this.machine = machine
+  }
+  private check(): void {
+    if (this.closed || !this.driver.up) throw new Error('the page is gone')
+  }
+  private page(): SitePage {
+    const at = this.history[this.at] ?? ''
+    return at === 'about:blank' ? BLANK : (BROWSER_TEST_SITE[at] ?? NOT_FOUND)
+  }
+  private fresh(): void {
+    this.generation += 1
+    this.documents += 1
+    this.values = new Map()
+    this.revealed = false
+    this.covered = this.page().cover !== undefined
+  }
+  private shown(element: SiteElement): boolean {
+    return !(element.kind === 'text' && element.later && !this.revealed)
+  }
+  private found(node: NodeId): Found | undefined {
+    const index = node - this.generation * WIDTH
+    const page = this.page()
+    if (index === page.elements.length && page.cover !== undefined && this.covered)
+      return { index, element: 'accept' }
+    const element = index >= 0 && index < WIDTH ? page.elements[index] : undefined
+    return element === undefined || !this.shown(element) ? undefined : { index, element }
+  }
+  async document() {
+    this.check()
+    return String(this.documents)
+  }
+  async go(destination: { readonly url: string } | { readonly go: 'back' | 'forward' | 'reload' }) {
+    this.check()
+    if ('url' in destination) {
+      const url = new URL(destination.url)
+      this.history = [
+        ...this.history.slice(0, this.at + 1),
+        url.origin === FAKE_SITE_ORIGIN ? url.pathname : '/elsewhere',
+      ]
+      this.at = this.history.length - 1
+    } else if (destination.go !== 'reload') {
+      const to = this.at + (destination.go === 'back' ? -1 : 1)
+      if (to < 0 || to >= this.history.length) return 'failed' as const
+      this.at = to
+    }
+    this.fresh()
+    return 'arrived' as const
+  }
+  async facts() {
+    this.check()
+    return { url: `${FAKE_SITE_ORIGIN}${this.history[this.at] ?? ''}`, title: this.page().title }
+  }
+  async tree() {
+    this.check()
+    const base = this.generation * WIDTH
+    const page = this.page()
+    const nodes: TreeNode[] = page.elements.flatMap((element, index) =>
+      this.shown(element)
+        ? [
+            {
+              node: base + index,
+              role: roleOf(element),
+              name: nameOf(element),
+              states: element.kind === 'button' && element.disabled ? ['disabled'] : [],
+              value: this.values.get(index) ?? null,
+              secret: element.kind === 'password',
+              parent: null,
+            },
+          ]
+        : [],
+    )
+    if (page.cover !== undefined && this.covered)
+      nodes.push({
+        node: base + page.elements.length,
+        role: 'button',
+        name: page.cover.accept,
+        states: [],
+        value: null,
+        secret: false,
+        parent: null,
+      })
+    return nodes
+  }
+  async alive(node: NodeId) {
+    this.check()
+    return this.found(node) !== undefined
+  }
+  async perform(action: DriverAction): Promise<DriverOutcome> {
+    this.check()
+    this.machine.performed.push(this.identity)
+    if (action.do === 'press') return { kind: 'done' }
+    const found = this.found(action.node)
+    if (found === undefined) {
+      this.machine.bad.add('stale')
+      return { kind: 'unknown' }
+    }
+    return this.performOn(found, action)
+  }
+  private async performOn(
+    { element, index }: Found,
+    action: Exclude<DriverAction, { do: 'press' }>,
+  ): Promise<DriverOutcome> {
+    if (element === 'accept') {
+      this.covered = false
+      return { kind: 'done' }
+    }
+    if (element.kind === 'button' && element.disabled) return { kind: 'disabled' }
+    if (element.kind === 'button' && element.covered && this.covered)
+      return {
+        kind: 'obscured',
+        by:
+          (await this.tree()).find(
+            node => node.node === this.generation * WIDTH + this.page().elements.length,
+          ) ?? null,
+      }
+    if (action.do === 'fill') {
+      if (element.kind !== 'textbox' && element.kind !== 'password') return { kind: 'unsuitable' }
+      this.values.set(index, action.text)
+      return { kind: 'done' }
+    }
+    if (action.do === 'select') {
+      if (element.kind !== 'select') return { kind: 'unsuitable' }
+      if (!element.options.includes(action.option)) return { kind: 'no-option' }
+      this.values.set(index, action.option)
+      return { kind: 'done' }
+    }
+    if (element.kind === 'link') await this.go({ url: `${FAKE_SITE_ORIGIN}${element.href}` })
+    if (element.kind === 'button' && element.action !== undefined) {
+      if ('go' in element.action) await this.go({ url: `${FAKE_SITE_ORIGIN}${element.action.go}` })
+      else
+        this.events.push({
+          kind: 'window-refused',
+          url: `${FAKE_SITE_ORIGIN}${element.action.popup}`,
+        })
+    }
+    return { kind: 'done' }
+  }
+  async appears(text: string) {
+    this.check()
+    if (
+      this.page().elements.some(
+        element => element.kind === 'text' && element.later && element.text.includes(text),
+      )
+    )
+      this.revealed = true
+    return (await this.tree()).some(node => node.name.includes(text))
+  }
+  async text(scope: NodeId | null) {
+    return (await this.tree())
+      .filter(node => scope === null || node.node === scope)
+      .map(node => node.name)
+      .join('\n')
+  }
+  async picture(scope: NodeId | null) {
+    this.check()
+    const [width, height] = scope === null ? [64, 40] : [16, 8]
+    return { width, height, bytes: scriptedScreenPng(width, height) }
+  }
+  drain() {
+    const drained = this.events
+    this.events = []
+    return drained
+  }
+  async close() {
+    this.closed = true
+    this.machine.pages.delete(this)
+  }
+}
+
+class FakeDriver implements BrowserDriver {
+  up = true
+  readonly ended: Promise<void>
+  private end: () => void = () => undefined
+  private readonly machine: FakeMachine
+  private readonly tell: (which: SeatTrip) => void
+
+  constructor(machine: FakeMachine, tell: (which: SeatTrip) => void) {
+    this.machine = machine
+    this.tell = tell
+    this.ended = new Promise<void>(resolve => {
+      this.end = resolve
+    })
+  }
+  die(): void {
+    if (!this.up) return
+    this.up = false
+    this.machine.live -= 1
+    this.machine.tellers.delete(this.tell)
+    for (const page of this.machine.pages) if (page.driver === this) this.machine.pages.delete(page)
+    if (this.machine.current === this) this.machine.current = undefined
+    this.end()
+  }
+  async open(identity: ScopeKey) {
+    if (!this.up) throw new Error('the process is gone')
+    this.machine.opening += 1
+    await Promise.resolve()
+    this.machine.opening -= 1
+    if (!this.up) throw new Error('the process is gone')
+    const page = new FakePage(identity, this, this.machine)
+    this.machine.pages.add(page)
+    return page
+  }
+  async forget() {}
+  async stop() {
+    if (this.machine.inIdle && this.machine.opening > 0) this.machine.bad.add('idle-cut')
+    this.die()
+  }
+}
+
+async function start(machine: FakeMachine, tell: (which: SeatTrip) => void, signal: AbortSignal) {
+  if (machine.told) machine.bad.add('start-after-trip')
+  if (machine.tripped !== undefined)
+    return { unavailable: 'the seat of this machine was touched', tripped: machine.tripped }
+  if (machine.leaseHeld === 0) machine.bad.add('no-lease')
+  machine.starting += 1
+  machine.tellers.add(tell)
+  try {
+    if (machine.gate !== undefined) await machine.gate
+    if (signal.aborted) {
+      machine.tellers.delete(tell)
+      return { unavailable: 'aborted' }
+    }
+    machine.live += 1
+    if (machine.live > 1) machine.bad.add('two-processes')
+    const driver = new FakeDriver(machine, tell)
+    machine.current = driver
+    return driver
+  } finally {
+    machine.starting -= 1
+  }
+}
+
+/** A browser backend over the test site that never starts a browser, and tells what the instance did. */
+export function createFakeBrowserBackend(): FakeBrowserBackend {
+  const machine = new FakeMachine()
+  return {
+    backend: { start: ({ tripped, signal }) => start(machine, tripped, signal) },
+    lease: {
+      async acquire() {
+        if (machine.answer === 'held') machine.leaseHeld += 1
+        return machine.answer
+      },
+      async release() {
+        if (machine.leaseHeld === 0) machine.bad.add('released-twice')
+        else machine.leaseHeld -= 1
+      },
+    },
+    observe: () => ({
+      live: machine.live,
+      starting: machine.starting,
+      leaseHeld: machine.leaseHeld,
+      openPages: [...machine.pages].filter(page => page.driver.up).map(page => page.identity),
+      bad: new Set(machine.bad),
+    }),
+    performed() {
+      const drained = machine.performed
+      machine.performed = []
+      return drained
+    },
+    nextLease(answer) {
+      machine.answer = answer
+    },
+    crash() {
+      machine.current?.die()
+    },
+    trip(which) {
+      machine.tripped ??= which
+      if (machine.tellers.size > 0) machine.told = true
+      for (const tell of machine.tellers) tell(which)
+    },
+    replace() {
+      for (const page of machine.pages) page.generation += 1
+    },
+    holdStarts() {
+      let open: () => void = () => undefined
+      machine.gate = new Promise<void>(resolve => {
+        open = resolve
+      })
+      return () => {
+        machine.gate = undefined
+        open()
+      }
+    },
+    idleWindow(run) {
+      machine.inIdle = true
+      try {
+        return run()
+      } finally {
+        machine.inIdle = false
+      }
+    },
+  }
+}

@@ -1,0 +1,481 @@
+import type {
+  ActReport,
+  BrowserDestination,
+  BrowserStep,
+  BrowserTabId,
+  ElementRef,
+  Matches,
+  PageBrief,
+  PageFrame,
+  ReadPage,
+  StepOutcome,
+  TabInfo,
+} from '@omne-harness/execution-environment-contract'
+import type {
+  BrowserBackend,
+  BrowserPolicy,
+  DocumentId,
+  DriverAction,
+  DriverOutcome,
+  DriverPage,
+  NodeId,
+  ProcessLease,
+  ScopeKey,
+  Timers,
+} from './backend.ts'
+import {
+  changesBetween,
+  itemOf,
+  matchesFor,
+  outlineOf,
+  structureOf,
+  type RefFor,
+} from './outline.ts'
+import { BrowserProcess, quietly } from './process.ts'
+import { refNameOf, refOf, tabIdOf, tabNameOf } from './refs.ts'
+
+export type InstanceRefusal =
+  | 'notFound'
+  | 'closed'
+  | 'busy'
+  | 'capacity'
+  | 'unavailable'
+  | 'invalidInput'
+export type InstanceAnswer<T> =
+  | { readonly kind: 'done'; readonly value: T }
+  | { readonly kind: 'rejected'; readonly reason: InstanceRefusal; readonly why?: string }
+  | { readonly kind: 'unknown' }
+
+type TabInput = { readonly tab: BrowserTabId }
+export interface BrowserInstance {
+  open(
+    scope: ScopeKey,
+    input: { readonly tab: BrowserTabId | null; readonly destination: BrowserDestination },
+  ): Promise<InstanceAnswer<PageBrief>>
+  find(
+    scope: ScopeKey,
+    input: TabInput & { readonly query: string; readonly role: string | null },
+  ): Promise<InstanceAnswer<Matches>>
+  read(
+    scope: ScopeKey,
+    input: TabInput & {
+      readonly what: 'text' | 'structure'
+      readonly scope: ElementRef | null
+      readonly cursor: string | null
+    },
+  ): Promise<InstanceAnswer<ReadPage>>
+  act(
+    scope: ScopeKey,
+    input: TabInput & { readonly steps: readonly BrowserStep[] },
+  ): Promise<InstanceAnswer<ActReport>>
+  shot(
+    scope: ScopeKey,
+    input: TabInput & { readonly scope: ElementRef | null },
+  ): Promise<InstanceAnswer<PageFrame>>
+  tabs(
+    scope: ScopeKey,
+    input: { readonly close: BrowserTabId | null },
+  ): Promise<InstanceAnswer<readonly TabInfo[]>>
+  release(scope: ScopeKey): Promise<void>
+  /** The holder lets go of the tenant: the process stops and the instance answers no more. */
+  stop(): Promise<void>
+  /** Where a tab of the tenant is now, for the release detail of an action; undefined when unknown. */
+  where(tab: BrowserTabId): Promise<string | undefined>
+}
+
+type Tab = {
+  readonly id: BrowserTabId
+  readonly scope: ScopeKey
+  readonly page: DriverPage
+  document: DocumentId | undefined
+  serial: number
+  waiting: number
+  chain: Promise<unknown>
+}
+
+const done = <T>(value: T): InstanceAnswer<T> => ({ kind: 'done', value })
+const rejected = (reason: InstanceRefusal, why?: string): InstanceAnswer<never> =>
+  why === undefined ? { kind: 'rejected', reason } : { kind: 'rejected', reason, why }
+const UNKNOWN: InstanceAnswer<never> = { kind: 'unknown' }
+const CHARS = /^(0|[1-9]\d{0,9})$/
+
+function webAddress(url: string): boolean {
+  try {
+    const { protocol } = new URL(url)
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+function stepOutcomeOf(outcome: DriverOutcome, ref: RefFor): StepOutcome {
+  switch (outcome.kind) {
+    case 'done':
+    case 'unknown':
+      return { kind: outcome.kind }
+    case 'obscured':
+      return {
+        kind: 'refused',
+        reason: 'obscured',
+        candidates: outcome.by === null ? [] : [itemOf(outcome.by, ref)],
+      }
+    case 'no-option':
+      return { kind: 'refused', reason: 'not-found', candidates: [] }
+    case 'disabled':
+    case 'unsuitable':
+      return { kind: 'refused', reason: outcome.kind, candidates: [] }
+  }
+}
+
+class TabbedInstance implements BrowserInstance {
+  private readonly open_ = new Map<BrowserTabId, Tab>()
+  private readonly pending = new Map<BrowserTabId, ScopeKey>()
+  private readonly released = new Set<ScopeKey>()
+  private readonly policy: BrowserPolicy
+  private readonly clock: () => string
+  private readonly process: BrowserProcess
+  private readonly incarnation: string
+  private opened = 0
+
+  constructor(options: Parameters<typeof createBrowserInstance>[0]) {
+    this.policy = options.policy
+    this.clock = options.clock
+    this.incarnation = options.incarnation
+    this.process = new BrowserProcess({
+      backend: options.backend,
+      lease: options.lease,
+      policy: options.policy,
+      timers: options.timers ?? {
+        after(ms, run) {
+          const timer = setTimeout(run, ms)
+          return () => clearTimeout(timer)
+        },
+      },
+      quiet: () => this.open_.size === 0 && this.pending.size === 0,
+      ended: () => {
+        this.open_.clear()
+        this.pending.clear()
+      },
+    })
+  }
+
+  /** The order of the entry: stopped, the tripwire, the scope, then the tab's generation, owner and queue. */
+  private refusalFor(scope: ScopeKey): InstanceAnswer<never> | undefined {
+    if (this.process.stopped) return rejected('unavailable', 'the holder let go of the tenant')
+    if (this.process.tripped !== undefined)
+      return rejected('unavailable', `the seat tripwire was touched: ${this.process.tripped}`)
+    if (this.released.has(scope)) return rejected('closed', 'the scope was released')
+    return undefined
+  }
+
+  private tabFor(scope: ScopeKey, id: BrowserTabId): Tab | InstanceAnswer<never> {
+    const refused = this.refusalFor(scope)
+    if (refused !== undefined) return refused
+    const name = tabNameOf(id)
+    if (name === undefined) return rejected('notFound')
+    if (name.incarnation !== this.incarnation)
+      return rejected('closed', 'the browser that had this tab is gone')
+    if (name.generation > this.process.issued) return rejected('notFound')
+    if (name.generation !== this.process.current()?.generation)
+      return rejected('closed', 'the browser process that had this tab is gone')
+    const tab = this.open_.get(id)
+    if (tab === undefined || tab.scope !== scope) return rejected('notFound')
+    if (tab.waiting >= this.policy.queuePerTab) return rejected('busy')
+    return tab
+  }
+
+  /** One operation at a time on a tab, in the order they came. */
+  private async onTab<T>(
+    scope: ScopeKey,
+    id: BrowserTabId,
+    lost: 'closed' | 'unknown',
+    work: (tab: Tab) => Promise<InstanceAnswer<T>>,
+  ): Promise<InstanceAnswer<T>> {
+    const tab = this.tabFor(scope, id)
+    if (!('page' in tab)) return tab
+    tab.waiting += 1
+    const turn = tab.chain.then(async (): Promise<InstanceAnswer<T>> => {
+      if (this.open_.get(id) !== tab) return rejected('closed')
+      try {
+        return await work(tab)
+      } catch {
+        return lost === 'closed' ? rejected('closed') : UNKNOWN
+      }
+    })
+    tab.chain = quietly(turn)
+    try {
+      return await turn
+    } finally {
+      tab.waiting -= 1
+      this.process.considerIdle()
+    }
+  }
+
+  private async refresh(tab: Tab): Promise<void> {
+    const document = await tab.page.document()
+    if (document !== tab.document) {
+      tab.document = document
+      tab.serial += 1
+    }
+  }
+
+  private refFor(tab: Tab): RefFor {
+    return node => refOf(tab.id, tab.serial, node)
+  }
+
+  /** A reference is live while its document is the tab's and its node resolves into that document. */
+  private async resolve(tab: Tab, ref: ElementRef): Promise<NodeId | 'stale'> {
+    const name = refNameOf(ref)
+    if (name === undefined || name.tab !== tab.id) return 'stale'
+    await this.refresh(tab)
+    if (name.document !== tab.serial) return 'stale'
+    return (await tab.page.alive(name.node)) ? name.node : 'stale'
+  }
+
+  private async brief(tab: Tab): Promise<PageBrief> {
+    await this.refresh(tab)
+    const outline = outlineOf(await tab.page.tree(), this.refFor(tab), this.policy.outlineBytes)
+    const { url, title } = await tab.page.facts()
+    return {
+      tab: tab.id,
+      url,
+      title,
+      outline: outline.items,
+      more: outline.more,
+      events: tab.page.drain(),
+    }
+  }
+
+  private async navigate(
+    tab: Tab,
+    destination: BrowserDestination,
+  ): Promise<InstanceAnswer<PageBrief>> {
+    return (await tab.page.go(destination)) === 'unknown' ? UNKNOWN : done(await this.brief(tab))
+  }
+
+  private async target(
+    tab: Tab,
+    step: Extract<BrowserStep, { on: unknown }>,
+  ): Promise<NodeId | StepOutcome> {
+    if (step.on.by === 'ref') {
+      const node = await this.resolve(tab, step.on.ref)
+      return node === 'stale' ? { kind: 'refused', reason: 'stale', candidates: [] } : node
+    }
+    const { role, name } = step.on
+    await this.refresh(tab)
+    const matches = (await tab.page.tree()).filter(each => each.role === role && each.name === name)
+    const [only] = matches
+    if (matches.length === 1 && only !== undefined) return only.node
+    const candidates = matches.map(each => itemOf(each, this.refFor(tab)))
+    return { kind: 'refused', reason: matches.length === 0 ? 'not-found' : 'ambiguous', candidates }
+  }
+
+  private async stepOn(tab: Tab, step: BrowserStep): Promise<StepOutcome> {
+    if (step.do === 'wait')
+      return (await tab.page.appears(step.text, this.policy.waitMs))
+        ? { kind: 'done' }
+        : { kind: 'refused', reason: 'not-appeared', candidates: [] }
+    let action: DriverAction
+    if (step.do === 'press') action = { do: 'press', key: step.key }
+    else {
+      const node = await this.target(tab, step)
+      if (typeof node !== 'number') return node
+      action =
+        step.do === 'click'
+          ? { do: 'click', node }
+          : step.do === 'fill'
+            ? { do: 'fill', node, text: step.text }
+            : { do: 'select', node, option: step.option }
+    }
+    return stepOutcomeOf(await tab.page.perform(action), this.refFor(tab))
+  }
+
+  private async openNew(scope: ScopeKey, url: string): Promise<InstanceAnswer<PageBrief>> {
+    const up = await this.process.ensureUp()
+    if (typeof up === 'string') return this.refusalFor(scope) ?? rejected(up)
+    const refused = this.refusalFor(scope)
+    if (refused !== undefined) return refused
+    if (this.process.current() !== up)
+      return rejected('closed', 'the browser process ended while starting')
+    if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)
+      return rejected('capacity')
+    this.opened += 1
+    const id = tabIdOf(this.incarnation, up.generation, this.opened)
+    this.pending.set(id, scope)
+    this.process.considerIdle()
+    const page = await up.driver.open(scope).catch(() => undefined)
+    this.pending.delete(id)
+    const late =
+      page === undefined || this.process.current() !== up
+        ? rejected('closed', 'the browser process ended')
+        : this.refusalFor(scope)
+    if (page === undefined || late !== undefined) {
+      if (page !== undefined) void quietly(page.close())
+      this.process.considerIdle()
+      return late ?? rejected('closed')
+    }
+    this.open_.set(id, {
+      id,
+      scope,
+      page,
+      document: undefined,
+      serial: 0,
+      waiting: 0,
+      chain: Promise.resolve(),
+    })
+    return this.onTab(scope, id, 'unknown', tab => this.navigate(tab, { url }))
+  }
+
+  async open(scope: ScopeKey, { tab, destination }: Parameters<BrowserInstance['open']>[1]) {
+    if ('url' in destination ? !webAddress(destination.url) : tab === null)
+      return rejected('invalidInput')
+    if (tab !== null)
+      return this.onTab(scope, tab, 'unknown', each => this.navigate(each, destination))
+    return (
+      this.refusalFor(scope) ?? this.openNew(scope, (destination as { readonly url: string }).url)
+    )
+  }
+
+  async find(scope: ScopeKey, { tab, query, role }: Parameters<BrowserInstance['find']>[1]) {
+    if (query.trim() === '') return rejected('invalidInput')
+    return this.onTab(scope, tab, 'closed', async each => {
+      await this.refresh(each)
+      const found = matchesFor(
+        await each.page.tree(),
+        query,
+        role,
+        this.refFor(each),
+        this.policy.outlineBytes,
+      )
+      return done({ tab: each.id, items: found.items, more: found.more })
+    })
+  }
+
+  async read(
+    scope: ScopeKey,
+    { tab, what, scope: within, cursor }: Parameters<BrowserInstance['read']>[1],
+  ) {
+    const start = cursor === null ? 0 : CHARS.test(cursor) ? Number(cursor) : undefined
+    if (start === undefined) return rejected('invalidInput')
+    return this.onTab(scope, tab, 'closed', async each => {
+      const node = within === null ? null : await this.resolve(each, within)
+      if (node === 'stale') return rejected('notFound', 'the element is no longer on the page')
+      await this.refresh(each)
+      const whole =
+        what === 'text' ? await each.page.text(node) : structureOf(await each.page.tree(), node)
+      const end = start + this.policy.readChars
+      return done({
+        tab: each.id,
+        what,
+        content: whole.slice(start, end),
+        cursor: end < whole.length ? String(end) : null,
+      })
+    })
+  }
+
+  async act(scope: ScopeKey, { tab, steps }: Parameters<BrowserInstance['act']>[1]) {
+    if (steps.length === 0) return rejected('invalidInput')
+    return this.onTab(scope, tab, 'unknown', async each => {
+      await this.refresh(each)
+      const before = await each.page.tree()
+      const outcomes: StepOutcome[] = []
+      for (const step of steps) {
+        const outcome = await this.stepOn(each, step)
+        outcomes.push(outcome)
+        if (outcome.kind !== 'done') break
+      }
+      await this.refresh(each)
+      const changes = changesBetween(
+        before,
+        await each.page.tree(),
+        this.refFor(each),
+        this.policy.changeBytes,
+      )
+      const { url, title } = await each.page.facts()
+      return done({
+        tab: each.id,
+        url,
+        title,
+        outcomes,
+        appeared: changes.appeared,
+        gone: changes.gone,
+        events: each.page.drain(),
+      })
+    })
+  }
+
+  async shot(scope: ScopeKey, { tab, scope: within }: Parameters<BrowserInstance['shot']>[1]) {
+    return this.onTab(scope, tab, 'closed', async each => {
+      const node = within === null ? null : await this.resolve(each, within)
+      if (node === 'stale') return rejected('notFound', 'the element is no longer on the page')
+      const { width, height, bytes } = await each.page.picture(node)
+      return done({
+        tab: each.id,
+        image: { width, height, mediaType: 'image/png' as const, bytes },
+        takenAt: this.clock(),
+      })
+    })
+  }
+
+  async tabs(scope: ScopeKey, { close }: Parameters<BrowserInstance['tabs']>[1]) {
+    if (close !== null) {
+      const closed = await this.onTab(scope, close, 'closed', async each => {
+        this.open_.delete(each.id)
+        await each.page.close()
+        return done(null)
+      })
+      if (closed.kind !== 'done') return closed
+    }
+    const refused = this.refusalFor(scope)
+    if (refused !== undefined) return refused
+    const mine = [...this.open_.values()].filter(each => each.scope === scope)
+    const facts = await Promise.all(
+      mine.map(each =>
+        each.page.facts().then(
+          ({ url, title }) => ({ tab: each.id, url, title }),
+          () => undefined,
+        ),
+      ),
+    )
+    this.process.considerIdle()
+    return done(facts.filter(each => each !== undefined))
+  }
+
+  async release(scope: ScopeKey) {
+    this.released.add(scope)
+    for (const tab of this.open_.values())
+      if (tab.scope === scope) {
+        this.open_.delete(tab.id)
+        void quietly(tab.page.close())
+      }
+    const up = this.process.current()
+    if (up !== undefined) await quietly(up.driver.forget(scope))
+    this.process.considerIdle()
+  }
+
+  stop() {
+    return this.process.stop()
+  }
+
+  async where(tab: BrowserTabId) {
+    const known = this.open_.get(tab)
+    if (known === undefined) return undefined
+    try {
+      return new URL((await known.page.facts()).url).origin
+    } catch {
+      return undefined
+    }
+  }
+}
+
+export function createBrowserInstance(options: {
+  readonly backend: BrowserBackend
+  readonly lease: ProcessLease
+  readonly policy: BrowserPolicy
+  readonly timers?: Timers
+  /** When a picture was taken, as the deployment's clock reads it. */
+  readonly clock: () => string
+  readonly incarnation: string
+}): BrowserInstance {
+  return new TabbedInstance(options)
+}

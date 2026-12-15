@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import * as releasePlugins from '../src/cordis.ts'
 import { createHostFilesRuntime } from '../src/host-files.ts'
 import { PLACEHOLDER_SWAP, STUB_EXPORT, serveProfile } from '../src/profile.ts'
-import { createExecutionHostBinding } from '../src/rows/execution-host/index.ts'
+import { createExecutionHostBinding, systemSources } from '../src/rows/execution-host/index.ts'
 import { createTelemetryBinding } from '../src/rows/telemetry/index.ts'
 import type { RowDeclaration } from '../src/row.ts'
 import type { RowId } from '../src/types.ts'
@@ -25,7 +25,7 @@ function releaseRows(): Released[] {
   const runtime = createHostFilesRuntime({ diagnose: () => undefined })
   const profile = serveProfile({
     ...releasePlugins,
-    executionHost: createExecutionHostBinding(runtime).plugin,
+    executionHost: createExecutionHostBinding(runtime, systemSources(process.pid)).plugin,
     telemetry: createTelemetryBinding({ write: () => undefined, stderr: () => undefined }).plugin,
   })
   return distribution.rows.map(row => {

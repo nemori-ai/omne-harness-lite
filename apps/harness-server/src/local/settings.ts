@@ -68,6 +68,8 @@ const settingsSchema = z.strictObject({
     }),
   storage: storageLimitsSchema.optional(),
   externalRows: z.array(externalRowSchema).optional(),
+  /** The host program of the agent's browser; absent: the server offers no browser. */
+  browserHost: z.string().refine(isAbsolute, 'expected an absolute path').optional(),
 })
 
 export type ServerSettings = z.infer<typeof settingsSchema>

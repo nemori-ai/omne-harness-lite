@@ -208,6 +208,27 @@ async function settledOrPending<T>(promise: Promise<T>): Promise<T | 'pending'> 
   return Promise.race([promise, new Promise<'pending'>(r => setTimeout(r, 20, 'pending'))])
 }
 
+it('keeps a settlement pending while the files part drains, and then answers what the browser part says', async () => {
+  const provider = createHostFilesProvider({
+    domain: createHostFilesDomain(),
+    drainBoundMs: 20,
+    browser: {
+      seat: { ask: async () => ({ kind: 'unknown' }) },
+      prerequisites: async () => 'satisfied',
+    },
+  })
+  const held = await notes('held-by-test-settle.txt')
+  holdNextOpen()
+  const input = inputFor(provider, 'settling')
+  const { files } = await leaseOf(provider, input)
+  const running = write(files, held.path, held.named, 'in-flight')
+  await control.entry
+  expect(await provider.settleAcquisition(originalOf(input))).toMatchObject({ kind: 'pending' })
+  control.release()
+  expect(await running).toMatchObject({ kind: 'done' })
+  expect(await provider.settleAcquisition(originalOf(input))).toEqual({ kind: 'unknown' })
+})
+
 it('drains one acquisition on release: pending with no resources while an operation runs, and the slot stays taken', async () => {
   const domain = createHostFilesDomain({ quota: quotaOf(2) })
   const diagnostics: HostFilesDiagnostic[] = []

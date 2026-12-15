@@ -293,6 +293,18 @@ function withModelEndpoints(
   }
 }
 
+function withHostBrowser(layer: unknown, executable: string | undefined): unknown {
+  if (executable === undefined) return layer
+  const { ops } = layer as { ops: Readonly<{ kind: string; id: string; config?: object }>[] }
+  return {
+    ops: ops.map(op =>
+      op.id === 'execution-host'
+        ? { ...op, config: { ...op.config, browser: { executable } } }
+        : op,
+    ),
+  }
+}
+
 function withAgentWaitInterval(layer: unknown, delays: readonly number[] = [50]): unknown {
   const { ops } = layer as { ops: Readonly<{ kind: string; id: string; config?: object }>[] }
   return {
@@ -861,6 +873,8 @@ export type ReleaseTreeOptions = Readonly<{
   addedRows?: readonly AddedRow[]
   /** Configuration a test adds to rows of the release, by row id. */
   rowConfig?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  /** The browser host program the host row starts; absent: the host row offers no browser. */
+  hostBrowser?: string
   /** The screen backend the host row is given; absent: the one of the machine the test runs on. */
   hostScreen?: NonNullable<Parameters<typeof runServe>[0]['hostScreen']>
   /** The fallback checks of a waiting Agent; absent: every 50 ms, so no test waits on the clock. */
@@ -1062,14 +1076,17 @@ async function serveOnce(
                   withHistoryKinds(
                     withCompaction(
                       withModelEndpoints(
-                        operatorLayer({
-                          storageRoot: dir.storageRoot,
-                          port,
-                          modelRoute: state.modelRoute,
-                          ...(options.unacknowledgedResults === undefined
-                            ? {}
-                            : { unacknowledgedResults: options.unacknowledgedResults }),
-                        }),
+                        withHostBrowser(
+                          operatorLayer({
+                            storageRoot: dir.storageRoot,
+                            port,
+                            modelRoute: state.modelRoute,
+                            ...(options.unacknowledgedResults === undefined
+                              ? {}
+                              : { unacknowledgedResults: options.unacknowledgedResults }),
+                          }),
+                          options.hostBrowser,
+                        ),
                         options.modelEndpoints,
                       ),
                       options,

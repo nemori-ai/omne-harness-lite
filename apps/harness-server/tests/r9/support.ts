@@ -360,6 +360,7 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       Loops: { resultMaxBytes: 65_536 },
       OmneExtensionPoints: { resultMaxBytes: 131_072 },
       OmneExtensions: { resultMaxBytes: 131_072 },
+      Browser: { resultMaxBytes: 65_536, ...LOCAL_SCREEN_LIMITS },
       Screen: { resultMaxBytes: 65_536, ...LOCAL_SCREEN_LIMITS },
       Code: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...LOCAL_PROGRAM_LIMITS },
     },

@@ -155,15 +155,15 @@ describe('a form card on the release tree', () => {
             () => historyOf(world, session),
             now => now.some(entry => entry.kind === 'run.terminal'),
           )
+          await pollUntil(
+            'the value to leave the custody with nothing else done',
+            () => readFileSync(vault, 'utf8'),
+            text => !text.includes(SECRET),
+          )
           expect(await forms.takeFormSecret(principal, { ref, sessionRef: session })).toEqual({
             kind: 'refused',
             reason: 'work-ended',
           })
-          await pollUntil(
-            'the value to leave the custody',
-            () => readFileSync(vault, 'utf8'),
-            text => !text.includes(SECRET),
-          )
           expect(JSON.stringify(await historyOf(world, session))).not.toContain(SECRET)
           const diagnostics = await pollUntil(
             'the cancelled execution to end',

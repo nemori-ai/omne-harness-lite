@@ -3,7 +3,13 @@ import { ConfigError } from './config-schema.ts'
 import * as releasePlugins from './cordis.ts'
 import { createHostFilesRuntime, type HostFilesRuntime } from './host-files.ts'
 import { entryHostRows, withEntryRows } from './entry/host-rows.ts'
-import { createExecutionHostBinding } from './rows/execution-host/index.ts'
+import type { BrowserSource } from './rows/execution-host/browser.ts'
+import {
+  createExecutionHostBinding,
+  systemSources,
+  type HostSources,
+  type ScreenChoice,
+} from './rows/execution-host/index.ts'
 import { createTelemetryBinding } from './rows/telemetry/index.ts'
 import { installToolResultDisclosure } from './model/tool-result-disclosure.ts'
 import { entryObjects as releaseEntryObjects } from './entry/index.ts'
@@ -351,7 +357,8 @@ export type RunServeOptions = Readonly<{
   entryObjects?: readonly EntryObjectModule[]
   manifests?: ReadonlyMap<RowId, RowManifest>
   visibility?: Visibility
-  hostScreen?: Parameters<typeof createExecutionHostBinding>[1]
+  hostScreen?: ScreenChoice
+  hostBrowser?: BrowserSource
   /** The one time of this run; absent: the system time. The release entry gives none. */
   time?: EntryTime
   instance?: Instance
@@ -663,6 +670,14 @@ async function settleStartFailure(
   }
 }
 
+function hostSourcesOf(options: RunServeOptions): HostSources {
+  const system = systemSources(options.role === 'worker' ? process.ppid : process.pid)
+  return {
+    screen: options.hostScreen?.screen ?? system.screen,
+    browser: options.hostBrowser ?? system.browser,
+  }
+}
+
 async function runServeWithHostFiles(
   options: RunServeOptions,
   hostFiles: HostFilesRuntime,
@@ -671,7 +686,7 @@ async function runServeWithHostFiles(
 ): Promise<ServeResult> {
   const { stderr } = options
   const write = sealedAfterShutdownResult(options.write, stderr)
-  const executionHost = createExecutionHostBinding(hostFiles, options.hostScreen)
+  const executionHost = createExecutionHostBinding(hostFiles, hostSourcesOf(options))
   const telemetry = createTelemetryBinding({
     write,
     stderr,

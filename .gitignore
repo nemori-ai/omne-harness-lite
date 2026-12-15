@@ -10,6 +10,8 @@ tmp/
 /.worktrees/
 # 桌面应用打出的安装包与解开的应用（apps/desktop 的 pnpm run package 与 pnpm run dist）
 /apps/desktop/out/
+# 浏览器的宿主程序打出的应用（apps/agent-browser 的 pnpm run package）
+/apps/agent-browser/out/
 # 桌面应用端到端用例的产物（pnpm run test:e2e）
 /apps/desktop/test-results/
 # pnpm run closeout:mutation（pqw 的差分变异）的 sandbox（与成员同深度，跑完删掉；被打断时可能留下）
