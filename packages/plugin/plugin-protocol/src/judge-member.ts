@@ -1,4 +1,11 @@
-import { misfit, misfitText, type Misfit, type Shape } from '@omne-harness/shape'
+import {
+  misfit,
+  misfitText,
+  type FunctionShape,
+  type Misfit,
+  type Path,
+  type Shape,
+} from '@omne-harness/shape'
 import type { Member } from './manifest.ts'
 import type { Bound } from './ports.ts'
 import type { Absent } from './side-state.ts'
@@ -187,4 +194,30 @@ export function callerBound(
       typeof value === 'function' ? wrap(value as (...args: unknown[]) => unknown) : value,
     ]),
   )
+}
+
+export type GuestItem =
+  | Readonly<{ ok: Readonly<Record<string, unknown>> }>
+  | Readonly<{ failure: Misfit }>
+
+// What code gives becomes an item: data is checked through, and each function is wrapped where it sits, so a call
+// that throws, hangs or answers something else leaves a reason naming the place.
+export function guestItem(
+  rules: PointRules,
+  returned: unknown,
+  wrap: (at: Path, shape: FunctionShape, fn: (...args: never[]) => unknown) => unknown,
+): GuestItem {
+  const shape = rules.item.shape
+  if (!isRecord(returned))
+    return { failure: { at: [], given: typeof returned, allows: 'an object' } }
+  if (shape === undefined) return { ok: returned }
+  const found = misfit(shape, returned)
+  if (found !== null) return { failure: found }
+  const made: Record<string, unknown> = { ...returned }
+  for (const [name, field] of Object.entries(shape.fields)) {
+    const here = made[name]
+    if (field.shape.kind !== 'function' || typeof here !== 'function') continue
+    made[name] = wrap([name], field.shape, here as (...args: never[]) => unknown)
+  }
+  return { ok: made }
 }
