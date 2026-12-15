@@ -1,5 +1,6 @@
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
+import { describe as describeShape } from '@omne-harness/shape'
 import type { CommandTable, ToolCommandRelease, ToolGate } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import {
@@ -159,7 +160,9 @@ function help(
   const { creation: how, authoring } = listing.display
   const line = `category ${category}: ${HOW[listing.creation]}.${how === undefined ? '' : ` ${how}`}`
   const written = authoring === undefined ? [] : authoring.split('\n')
-  return done(head, [commandGuide(menu, name), line, ...written], revision)
+  const shape = faces.categories.lookup(category)?.shape
+  const takes = shape === undefined ? [] : ['takes:', ...describeShape(shape, { depth: 1 })]
+  return done(head, [commandGuide(menu, name), line, ...written, ...takes], revision)
 }
 
 /** One call is one read or one write of the assets as they are now. */

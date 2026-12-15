@@ -165,6 +165,9 @@ describe('the OmneExtensions declaration', () => {
         'category bundle: from a directory. a directory with bundle.json on top',
         'bundle.json, whole:',
         '{"members":[]}',
+        'takes:',
+        '{ members: …[], title?: text }',
+        '  ask for members to see inside',
         'tree rev 7c1f.41',
       ].join('\n'),
     )
@@ -238,5 +241,21 @@ describe('a call the declaration does not allow', () => {
     expect(said).toContain(
       'Usage: OmneExtensions {"command": "disable", "params": {id, category, name}}',
     )
+  })
+})
+
+describe('help 带类别时印出这一类正文的形状，第一层', () => {
+  it('印出第一层：有哪些栏、哪些可以不写，更深的按路径再问', async () => {
+    const s = bound(world())
+    const said = await s.text('help', { name: 'publish', category: 'bundle' })
+    expect(said).toContain('takes:')
+    expect(said).toContain('{ members: …[], title?: text }')
+    expect(said, '更深的一层不在这一答里，按路径再问').toContain('ask for members to see inside')
+  })
+
+  it('没有声明形状的类别不印这一段，也不编一段', async () => {
+    const s = bound(world())
+    const said = await s.text('help', { name: 'publish', category: 'kit' })
+    expect(said).not.toContain('takes:')
   })
 })

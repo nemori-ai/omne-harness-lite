@@ -68,6 +68,19 @@ const note: BodyContract = {
 const bundle: BodyContract = {
   category: 'bundle',
   schema: json({ type: 'object' }),
+  shape: {
+    kind: 'object',
+    fields: {
+      members: {
+        shape: {
+          kind: 'array',
+          item: { kind: 'object', fields: { point: { shape: { kind: 'text' } } } },
+        },
+        says: 'what this bundle puts, each on one point',
+      },
+      title: { shape: { kind: 'text' }, optional: true },
+    },
+  },
   judge: () => ({ ok: true }),
   deriveDeclarations: () => ({ entries: [] }),
   references: () => [],
