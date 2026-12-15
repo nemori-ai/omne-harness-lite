@@ -247,6 +247,67 @@ describe('a picture of a page', () => {
   })
 })
 
+describe('keys and the history of a tab', () => {
+  it('types with keys into the focused field, refuses a key it does not know, goes back and forward, and answers where there is nowhere to go', async () => {
+    const world = await realWorld()
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/form` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const tab = opened.value.tab
+      expect(
+        await world.instance.act('a', {
+          tab,
+          steps: [
+            { do: 'click', on: byName('textbox', 'Name') },
+            { do: 'press', key: 'Shift+A' },
+            { do: 'press', key: 'b' },
+          ],
+        }),
+      ).toMatchObject({
+        kind: 'done',
+        value: { outcomes: [{ kind: 'done' }, { kind: 'done' }, { kind: 'done' }] },
+      })
+      const read = await world.instance.read('a', {
+        tab,
+        what: 'structure',
+        scope: null,
+        cursor: null,
+      })
+      expect(read.kind === 'done' && read.value.content).toContain('textbox "Name" value="Ab"')
+      expect(
+        await world.instance.act('a', { tab, steps: [{ do: 'press', key: 'NoSuchKey' }] }),
+      ).toMatchObject({
+        kind: 'done',
+        value: { outcomes: [{ kind: 'refused', reason: 'unsuitable' }] },
+      })
+      await world.instance.act('a', { tab, steps: [{ do: 'click', on: byName('link', 'Help') }] })
+      const back = await world.instance.open('a', { tab, destination: { go: 'back' } })
+      expect(back.kind === 'done' && back.value.title).toBe('Profile')
+      const forward = await world.instance.open('a', { tab, destination: { go: 'forward' } })
+      expect(forward.kind === 'done' && forward.value.title).toBe('Help')
+      const fresh = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/help` },
+      })
+      if (fresh.kind !== 'done') throw new Error(JSON.stringify(fresh))
+      expect(
+        await world.instance.open('a', { tab: fresh.value.tab, destination: { go: 'back' } }),
+      ).toMatchObject({ kind: 'done' })
+      expect(
+        await world.instance.open('a', {
+          tab: null,
+          destination: { url: 'http://127.0.0.1:9/' },
+        }),
+      ).toMatchObject({ kind: 'done' })
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
 describe('a scope released at the instance', () => {
   it('closes its tabs and forgets its cookies on the host, and leaves another scope alone', async () => {
     const world = await realWorld()

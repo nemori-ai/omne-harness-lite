@@ -110,3 +110,115 @@ it('reads a scope as that node and what lies under it, indented', () => {
   const outside = node('button', 'Elsewhere')
   expect(structureOf([root, inner, outside], root.node)).toBe('dialog "Confirm"\n  button "Yes"')
 })
+
+it('outlines what an agent acts on and the headings that say where it is, and nothing else', () => {
+  const listed = [
+    'heading',
+    'button',
+    'link',
+    'textbox',
+    'searchbox',
+    'combobox',
+    'listbox',
+    'option',
+    'checkbox',
+    'radio',
+    'switch',
+    'tab',
+    'menuitem',
+    'slider',
+    'spinbutton',
+    'dialog',
+  ]
+  const tree = [...listed, 'paragraph', 'generic', 'img', 'list', 'listitem', 'none'].map(role =>
+    node(role, `a ${role}`),
+  )
+  expect(outlineOf(tree, ref, 1_000_000).items.map(item => item.role)).toEqual(listed)
+})
+
+it('shows a name on one line, trimmed, and cut to eighty characters with an ellipsis', () => {
+  const eighty = 'x'.repeat(80)
+  const tree = [
+    node('button', '  Save\n\tnow  '),
+    node('button', eighty),
+    node('button', `${eighty}y`),
+    node('button', '😀'.repeat(81)),
+  ]
+  expect(outlineOf(tree, ref, 1_000_000).items.map(item => item.name)).toEqual([
+    'Save now',
+    eighty,
+    `${'x'.repeat(79)}…`,
+    `${'😀'.repeat(79)}…`,
+  ])
+})
+
+it('keeps the items whose list fits the budget in bytes, and counts the ones left out', () => {
+  const tree = ['One', 'Two', 'Three'].map(name => node('button', name))
+  const whole = outlineOf(tree, ref, 1_000_000).items
+  const exact = bytes(whole)
+  expect(outlineOf(tree, ref, exact)).toEqual({ items: whole, more: 0 })
+  expect(outlineOf(tree, ref, exact - 1)).toEqual({ items: whole.slice(0, 2), more: 1 })
+  expect(outlineOf(tree, ref, 1)).toEqual({ items: [], more: 3 })
+})
+
+it('finds by part of the name whatever its case and the spaces around the query, within a role', () => {
+  const tree = [
+    node('button', 'Save draft'),
+    node('link', 'Save as PDF'),
+    node('none', 'Save layout'),
+    node('paragraph', 'Saved items are kept'),
+    node('button', 'Cancel'),
+  ]
+  const names = (query: string, role: string | null) =>
+    matchesFor(tree, query, role, ref, 1_000_000).items.map(item => item.name)
+  expect(names('  save ', null)).toEqual(['Save draft', 'Save as PDF', 'Saved items are kept'])
+  expect(names('SAVE', 'link')).toEqual(['Save as PDF'])
+})
+
+it('counts what is gone by role and name', () => {
+  const before = [node('button', 'Save'), node('link', 'Help'), node('paragraph', 'Text')]
+  const after = [node('button', 'Save'), node('dialog', 'Saved')]
+  const change = changesBetween(before, after, ref, 1_000_000)
+  expect(change.appeared.map(item => item.name)).toEqual(['Saved'])
+  expect(change.gone).toBe(1)
+})
+
+it('reads a field with no value as having none, and a password that holds one as masked', () => {
+  const tree = [
+    node('textbox', 'Name', { value: '' }),
+    node('textbox', 'Code', { secret: true, value: SECRET }),
+  ]
+  const [name, code] = structureOf(tree, null).split('\n')
+  expect(name).toBe('textbox "Name"')
+  expect(code).toMatch(/^textbox "Code" value="[^"]+"$/u)
+  expect(code).not.toContain(SECRET)
+})
+
+it('indents each node by its depth under the scope, and lists its states', () => {
+  const root = node('dialog', 'Settings')
+  const group = node('group', 'Notifications', { parent: root.node })
+  const box = node('checkbox', 'Email', { parent: group.node, states: ['checked', 'disabled'] })
+  const close = node('button', 'Close', { parent: root.node })
+  const outside = node('button', 'Elsewhere')
+  const tree = [root, group, box, close, outside]
+  expect(structureOf(tree, null)).toBe(
+    [
+      'dialog "Settings"',
+      '  group "Notifications"',
+      '    checkbox "Email" [checked, disabled]',
+      '  button "Close"',
+      'button "Elsewhere"',
+    ].join('\n'),
+  )
+  expect(structureOf(tree, group.node)).toBe(
+    ['group "Notifications"', '  checkbox "Email" [checked, disabled]'].join('\n'),
+  )
+  expect(structureOf(tree, root.node)).toBe(
+    [
+      'dialog "Settings"',
+      '  group "Notifications"',
+      '    checkbox "Email" [checked, disabled]',
+      '  button "Close"',
+    ].join('\n'),
+  )
+})

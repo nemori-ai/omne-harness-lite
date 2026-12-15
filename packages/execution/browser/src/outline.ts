@@ -43,13 +43,13 @@ export function itemOf(node: TreeNode, ref: RefFor): OutlineItem {
   }
 }
 
-/** The items in order until the next one would pass the budget, and how many were left out. */
+/** The items in order while their list as JSON fits the budget in bytes, and how many were left out. */
 function within(
   items: readonly OutlineItem[],
   budget: number,
 ): { items: OutlineItem[]; more: number } {
   const kept: OutlineItem[] = []
-  let used = 2
+  let used = 1
   for (const item of items) {
     const size = bytesOf(item) + 1
     if (used + size > budget) break

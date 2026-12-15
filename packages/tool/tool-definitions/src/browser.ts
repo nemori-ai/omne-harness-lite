@@ -204,45 +204,52 @@ function originOf(url: string): string | undefined {
     return undefined
   }
 }
+const targetRow = (on: BrowserTarget) =>
+  on.by === 'ref' ? `元素 ${on.ref}` : ` ${on.role} ${quote(on.name)}`
 function stepRow(step: BrowserStep): string {
-  const on =
-    'on' in step
-      ? step.on.by === 'ref'
-        ? `元素 ${step.on.ref}`
-        : ` ${step.on.role} ${quote(step.on.name)}`
-      : ''
   switch (step.do) {
     case 'click':
-      return `点${on}`
+      return `点${targetRow(step.on)}`
     case 'fill':
-      return `在${on} 里填 ${quote(step.text)}`
+      return `在${targetRow(step.on)} 里填 ${quote(step.text)}`
     case 'select':
-      return `在${on} 里选 ${quote(step.option)}`
+      return `在${targetRow(step.on)} 里选 ${quote(step.option)}`
     case 'press':
       return `按 ${step.key}`
     case 'wait':
       return `等 ${quote(step.text)} 出现`
   }
 }
-const describe =
-  (command: 'open' | 'act'): ToolReleaseDescriber<Arguments> =>
-  async ({ tenant, arguments: args, signal }) => {
-    const tab = args.optionalText('tab')
-    const url = args.optionalText('url')
-    const where =
-      tab === undefined
+type ReleaseRow = ReleaseDescription['rows'][number]
+async function siteRow({
+  tenant,
+  arguments: args,
+  signal,
+}: Parameters<ToolReleaseDescriber<Arguments>>[0]): Promise<ReleaseRow> {
+  const url = args.optionalText('url')
+  const tab = args.optionalText('tab')
+  const site =
+    url !== undefined
+      ? originOf(url)
+      : tab === undefined
         ? undefined
         : await wheres
             .get(signal)?.({ tenant, tab })
             .catch(() => undefined)
-    const site = url !== undefined && command === 'open' ? originOf(url) : where
-    const rows: ReleaseDescription['rows'][number][] = [{ label: '网站', value: site ?? '不知道' }]
-    if (command === 'act') {
-      const steps = stepsOf(args.fields.get('steps'))
-      rows.push({ label: '步骤', value: typeof steps === 'string' ? steps : steps.map(stepRow) })
-    }
-    return { rows }
+  return { label: '网站', value: site ?? '不知道' }
+}
+const describeOpen: ToolReleaseDescriber<Arguments> = async input => ({
+  rows: [await siteRow(input)],
+})
+const describeAct: ToolReleaseDescriber<Arguments> = async input => {
+  const steps = stepsOf(input.arguments.fields.get('steps'))
+  return {
+    rows: [
+      await siteRow(input),
+      { label: '步骤', value: typeof steps === 'string' ? steps : steps.map(stepRow) },
+    ],
   }
+}
 
 type Limits = Readonly<{ longSide: number; budget: ImageBudget }>
 async function framed(frame: PageFrame, limits: Limits) {
@@ -377,7 +384,7 @@ export function createBrowserAuthor(
       (command, args, environment) => run(command, args, environment),
       {
         gates: BROWSER_GATES,
-        describe: { open: describe('open'), act: describe('act') },
+        describe: { open: describeOpen, act: describeAct },
         structured: {
           shot: {
             modalities: ['image'],

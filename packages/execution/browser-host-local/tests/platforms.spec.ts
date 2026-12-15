@@ -91,10 +91,14 @@ describe('which system has a browser backend, and what it needs', () => {
     )
   })
 
-  it('never starts a host that would be in the Dock', async () => {
-    const { given } = sources(bundle, false)
+  it('never starts a host that would be in the Dock, and says so', async () => {
+    const host = bundle()
+    const { given } = sources(() => host, false)
     expect(await browserBackendFor('darwin', given)).toBeUndefined()
     expect(await browserPrerequisites('darwin', given)).toBe('unsatisfied')
+    expect((await diagnoseBrowser('darwin', given)).problem).toBe(
+      `${host.executable.replace(/\/Contents\/MacOS\/Host$/u, '')} is not marked to stay out of the Dock`,
+    )
   })
 
   it('has none when the host program speaks another host protocol, and says both', async () => {

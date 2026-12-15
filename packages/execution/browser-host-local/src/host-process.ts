@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
 import type { PageEvent } from '@omne-harness/execution-environment-contract'
@@ -47,8 +47,11 @@ export class HostProcess {
       child.once('exit', (code, signal) => {
         for (const settle of this.#asked.values()) settle(undefined)
         this.#asked.clear()
-        rmSync(data, { recursive: true, force: true })
-        resolve({ code, signal })
+        void rm(data, { recursive: true, force: true })
+          .catch((failure: unknown) =>
+            listener.log(`the data directory ${data} was not removed: ${String(failure)}`),
+          )
+          .then(() => resolve({ code, signal }))
       }),
     )
     child.stderr?.setEncoding('utf8')
@@ -75,7 +78,7 @@ export class HostProcess {
     listener: HostListener,
     signal: AbortSignal,
   ): Promise<HostProcess | { readonly unavailable: string }> {
-    const data = mkdtempSync(join(dataRoot, 'host-'))
+    const data = await mkdtemp(join(dataRoot, 'host-'))
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([name]) => !INHERITED.includes(name)),
     )

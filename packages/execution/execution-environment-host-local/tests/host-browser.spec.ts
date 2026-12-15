@@ -318,6 +318,19 @@ describe('settling an acquisition releases the browser part of its scope', () =>
     }
   })
 
+  it('settles an acquisition never handed out by what the holder says about the scope', async () => {
+    const { provider } = browserHost(() => ({ kind: 'unknown' }))
+    const never = inputFor(provider, 'acq-never-unknown')
+    expect(await provider.settleAcquisition(originalOf(never))).toEqual({ kind: 'unknown' })
+  })
+
+  it('settles by the files part alone where there is no browser', async () => {
+    const provider = createHostFilesProvider({ domain: createHostFilesDomain() })
+    const input = inputFor(provider, 'acq-files-only')
+    expect((await provider.acquire(input)).kind).toBe('acquired')
+    expect(await provider.settleAcquisition(originalOf(input))).toEqual({ kind: 'settled' })
+  })
+
   it('a holder that is gone took the browser with it', async () => {
     const { provider } = browserHost(() => ({ kind: 'unavailable', holderGone: true }))
     const input = inputFor(provider, 'acq-gone')

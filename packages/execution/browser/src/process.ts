@@ -98,10 +98,7 @@ export class BrowserProcess {
       return leased === 'full' ? 'capacity' : 'unavailable'
     }
     let driver = abort.signal.aborted ? undefined : await this.start(abort)
-    if (
-      driver !== undefined &&
-      (abort.signal.aborted || this.stopped || this.tripped !== undefined)
-    ) {
+    if (driver !== undefined && abort.signal.aborted) {
       await quietly(driver.stop())
       await driver.ended
       driver = undefined
@@ -114,7 +111,7 @@ export class BrowserProcess {
     this.generations += 1
     const up: Up = { kind: 'up', driver, generation: this.generations }
     this.phase = up
-    void driver.ended.then(() => this.gone(up))
+    void driver.ended.then(() => this.gone())
     this.considerIdle()
     return up
   }
@@ -122,24 +119,21 @@ export class BrowserProcess {
   private async start(abort: AbortController): Promise<BrowserDriver | undefined> {
     const started = await this.backend
       .start({ tripped: which => this.trip(which), signal: abort.signal })
-      .catch((): { readonly unavailable: string; readonly tripped?: SeatTrip } => ({
-        unavailable: 'the backend failed to start',
-      }))
+      .catch(() => undefined)
+    if (started === undefined) return undefined
     if (!('unavailable' in started)) return started
-    if (started.tripped !== undefined) this.tripped ??= started.tripped
+    this.tripped ??= started.tripped
     return undefined
   }
 
-  private gone(up: Up): void {
-    if (this.phase !== up) return
+  private gone(): void {
     this.ended()
-    const ending = {
-      kind: 'ending' as const,
+    this.phase = {
+      kind: 'ending',
       done: quietly(this.lease.release()).then(() => {
-        if (this.phase === ending) this.phase = NONE
+        this.phase = NONE
       }),
     }
-    this.phase = ending
     this.considerIdle()
   }
 
@@ -150,16 +144,18 @@ export class BrowserProcess {
     else if (this.phase.kind === 'starting') this.phase.abort.abort()
   }
 
-  /** Stops the process after it stayed quiet for the idle time; anything accepted meanwhile keeps it. */
+  /** Stops the process after it stayed quiet for the idle time. Whatever ends the quiet or the process
+   * comes back here first, so a timer that fires finds both as they were when it was set. */
   considerIdle(): void {
-    if (this.phase.kind !== 'up' || !this.quiet()) {
+    const up = this.phase
+    if (up.kind !== 'up' || !this.quiet()) {
       this.idle?.()
       this.idle = undefined
       return
     }
     this.idle ??= this.timers.after(this.policy.idleStopMs, () => {
       this.idle = undefined
-      if (this.phase.kind === 'up' && this.quiet()) void quietly(this.phase.driver.stop())
+      void quietly(up.driver.stop())
     })
   }
 
