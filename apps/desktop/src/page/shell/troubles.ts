@@ -1,7 +1,12 @@
-import type { PluginFailure } from '@omne-harness/plugin-access'
+import type { Trouble, TroubleMoment } from '@omne-harness/shell-contract'
 
 const KEPT = 20
 const SAYS = 240
+
+const ALLOWS: Readonly<Record<TroubleMoment, string>> = {
+  draw: 'a drawing that draws without throwing',
+  event: 'a handler that answers without throwing',
+}
 
 const words = (thrown: unknown): string => {
   const said =
@@ -26,17 +31,16 @@ function safely(thrown: unknown): string {
 
 export type Spot = Readonly<{ point: string; key: string; id: string }>
 
-/** What this client has seen go wrong since it started, newest first: the report carries it back as it is. */
-export function failureBook(now: () => string = () => new Date().toISOString()) {
-  const byPlugin = new Map<string, PluginFailure[]>()
+/** What went wrong in the items this shell drew, newest first: it names the place, never who put it. */
+export function troubleBook() {
+  let kept: readonly Trouble[] = []
   return {
-    told: (plugin: string, spot: Spot, moment: PluginFailure['moment']) => (thrown: unknown) => {
-      const kept = byPlugin.get(plugin) ?? []
-      byPlugin.set(
-        plugin,
-        [{ ...spot, moment, when: now(), says: words(thrown) }, ...kept].slice(0, KEPT),
-      )
+    told: (spot: Spot, moment: TroubleMoment) => (thrown: unknown) => {
+      kept = [
+        { ...spot, at: [], given: words(thrown), allows: ALLOWS[moment], moment },
+        ...kept,
+      ].slice(0, KEPT)
     },
-    of: (plugin: string): readonly PluginFailure[] => byPlugin.get(plugin) ?? [],
+    troubles: (): readonly Trouble[] => kept,
   }
 }

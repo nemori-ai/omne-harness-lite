@@ -55,6 +55,7 @@ it('exports the toast store, the figure store, the assembly error, the slot tabl
     'resolveKey',
     'serviceKey',
     'shellContracts',
+    'slotPoints',
     'slots',
     'tenantScope',
     'tokensPutBy',

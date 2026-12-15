@@ -2,6 +2,7 @@ import {
   pluginOfFiber,
   lacksText,
   type Kept,
+  type PluginFailureLine,
   type PluginRefusal,
   type PluginSpot,
   type ReportedPoint,
@@ -16,6 +17,7 @@ export type PluginReport = Readonly<{
   /** The plugin waits for these, by name; it says failed to a server that does not know waiting. */
   waiting?: readonly string[]
   refused?: readonly PluginRefusal[]
+  failures?: readonly PluginFailureLine[]
   notCarried?: readonly PluginSpot[]
   elsewhere?: readonly PluginSpot[]
 }>
@@ -63,6 +65,7 @@ export function reportsOf(
   conflicts: Changes['conflicts'],
   refusedOf: (name: string) => readonly PluginRefusal[] = () => [],
   notCarriedOf: (name: string) => readonly PluginSpot[] = () => [],
+  failedOf: (name: string) => readonly PluginFailureLine[] = () => [],
 ): readonly PluginReport[] {
   const clash = (plugin: string): string | null => {
     const at = conflicts.find(each => each.by.some(by => pluginOfFiber(by) === plugin))
@@ -73,9 +76,11 @@ export function reportsOf(
   const told = (report: PluginReport): PluginReport => {
     const refused = refusedOf(report.name)
     const notCarried = notCarriedOf(report.name)
+    const failures = failedOf(report.name)
     return {
       ...report,
       ...(refused.length > 0 && { refused }),
+      ...(failures.length > 0 && { failures }),
       ...(notCarried.length > 0 && { notCarried }),
     }
   }
@@ -113,7 +118,15 @@ const waitsFor = (report: PluginReport, spots: readonly PluginSpot[]): PluginRep
   }
 }
 
-export function beforeRevisionEight(reported: Reported): Reported {
+export function beforeRevisionNine(told: Reported): Reported {
+  return {
+    ...told,
+    plugins: told.plugins.map(({ failures: _failures, ...rest }) => rest),
+  }
+}
+
+export function beforeRevisionEight(told: Reported): Reported {
+  const reported = beforeRevisionNine(told)
   return {
     ...reported,
     plugins: reported.plugins.map(({ notCarried = [], ...rest }) => {
@@ -140,6 +153,7 @@ export function beforeRevisionSix(told: Reported): Reported {
 
 export const ladderOf = (reported: Reported): readonly Reported[] => [
   reported,
+  beforeRevisionNine(reported),
   beforeRevisionEight(reported),
   beforeRevisionSeven(reported),
   beforeRevisionSix(reported),

@@ -12,9 +12,14 @@
 - `Caller` · `judge-member.d.ts`
 - `DataMember` · `manifest.d.ts`
 - `DirectoryMember` · `manifest.d.ts`
+- `FAILURES_KEPT` · `failure.d.ts`
+- `FAILURE_SAYS_LIMIT` · `failure.d.ts`
 - `FILE_SUFFIXES` · `package.d.ts`
+- `Failure` · `failure.d.ts`
+- `FailureMoment` · `failure.d.ts`
 - `FloorPort` · `floor.d.ts`
 - `FloorStanding` · `floor.d.ts`
+- `GuestItem` · `judge-member.d.ts`
 - `IMAGE_HEAD_BYTES` · `package.d.ts`
 - `IMAGE_SUFFIXES` · `package.d.ts`
 - `JsonValue` · `manifest.d.ts`
@@ -41,6 +46,7 @@
 - `PackageFile` · `package.d.ts`
 - `PackageJudgment` · `package.d.ts`
 - `PlacedMember` · `package.d.ts`
+- `PluginFailureLine` · `plugin-protocol.d.ts`
 - `PluginKind` · `manifest.d.ts`
 - `PluginManifest` · `manifest.d.ts`
 - `PluginProtocol` · `plugin-protocol.d.ts`
@@ -51,9 +57,11 @@
 - `PortAnswer` · `ports.d.ts`
 - `PortData` · `ports.d.ts`
 - `PortFactory` · `ports.d.ts`
+- `PortGuard` · `failure.d.ts`
 - `Reason` · `judge-member.d.ts`
 - `ReportedPoint` · `plugin-protocol.d.ts`
 - `ReportedPointContract` · `plugin-protocol.d.ts`
+- `Reporting` · `failure.d.ts`
 - `STRIKES_START` · `strikes.d.ts`
 - `Side` · `manifest.d.ts`
 - `SideEffect` · `side-state.d.ts`
@@ -72,10 +80,13 @@
 - `callerBound` · `judge-member.d.ts`
 - `conflictSays` · `says.d.ts`
 - `createLoader` · `loader.d.ts`
+- `failureOf` · `failure.d.ts`
+- `failureSays` · `failure.d.ts`
 - `fiberOf` · `floor.d.ts`
 - `fileRefs` · `package.d.ts`
 - `floorKeyOf` · `floor.d.ts`
 - `genericItem` · `judge-member.d.ts`
+- `guestItem` · `judge-member.d.ts`
 - `heldOf` · `floor.d.ts`
 - `imageFault` · `package.d.ts`
 - `insidePackage` · `manifest.d.ts`
@@ -90,14 +101,58 @@
 - `moduleFault` · `package.d.ts`
 - `pluginOfFiber` · `floor.d.ts`
 - `pluginProtocol` · `plugin-protocol.d.ts`
+- `portMisfit` · `failure.d.ts`
 - `readManifest` · `manifest.d.ts`
 - `reasonText` · `judge-member.d.ts`
+- `recentFailures` · `failure.d.ts`
+- `reportingTo` · `failure.d.ts`
 - `rivalIn` · `says.d.ts`
 - `standingOf` · `floor.d.ts`
 - `stepSide` · `side-state.d.ts`
 - `stepStrikes` · `strikes.d.ts`
 - `wantedOf` · `wanted.d.ts`
 - `wayOf` · `judge-member.d.ts`
+- `wrapGuest` · `failure.d.ts`
+
+## 声明文件 `failure.d.ts`
+
+```ts
+import { type Misfit, type Shape } from '@omne-harness/shape';
+export type FailureMoment = 'load' | 'call' | 'return' | 'draw' | 'event' | 'port';
+export type Failure = Readonly<{
+    member: Readonly<{
+        point: string;
+        key: string;
+        id: string;
+    }>;
+    version: string;
+    moment: FailureMoment;
+    when: string;
+    says: string;
+}>;
+export declare const FAILURE_SAYS_LIMIT = 240;
+export declare const FAILURES_KEPT = 20;
+export declare function failureSays(says: string): string;
+export declare function recentFailures(kept: readonly Failure[], added?: Failure): readonly Failure[];
+export declare function failureOf(member: Failure['member'], version: string, moment: FailureMoment, when: string, thrown: unknown): Failure;
+export type Recorder = (failure: Failure) => void;
+export type GuestCall = Readonly<{
+    member: Failure['member'];
+    version: string;
+    now: () => string;
+    record: Recorder;
+}>;
+export declare function wrapGuest(call: GuestCall, at: readonly (string | number)[], returns: (answered: unknown) => string | null, fn: (...args: never[]) => unknown): (...args: never[]) => unknown;
+export type PortGuard = Readonly<{
+    takes?: Shape;
+    carriesCredential?: true;
+}>;
+export declare function portMisfit(method: PortGuard, input: unknown): Misfit | null;
+export type Reporting = Readonly<{
+    failed: (moment: FailureMoment, says: string, at?: readonly (string | number)[]) => void;
+}>;
+export declare function reportingTo(member: Failure['member'], version: string, now: () => string, record: Recorder): Reporting;
+```
 
 ## 声明文件 `floor.d.ts`
 
@@ -133,7 +188,7 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 ```ts
 export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type OutboundCredential, type PluginKind, type PluginManifest, type Side, type SideName, } from './manifest.ts';
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, MODULE_HEAD_BYTES, MODULE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, moduleFault, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
-export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginRefusal, type PluginSpot, type ReportedPointContract, } from './plugin-protocol.ts';
+export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginFailureLine, type PluginRefusal, type PluginSpot, type ReportedPointContract, } from './plugin-protocol.ts';
 export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
 export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
@@ -141,13 +196,15 @@ export { STRIKES_START, stepStrikes, type StrikeEvent, type StrikeStep, type Str
 export { memberName, type Named } from './member-name.ts';
 export { BACK_IN_EFFECT, conflictSays, rivalIn } from './says.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
-export { callerBound, genericItem, judgeMember, reasonText, wayOf, type Caller, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
+export { callerBound, genericItem, judgeMember, guestItem, reasonText, wayOf, type Caller, type GuestItem, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
 export { bindPorts, isBoundPorts, type Bound, type Port, type PortAnswer, type PortData, type PortFactory, } from './ports.ts';
+export { FAILURES_KEPT, FAILURE_SAYS_LIMIT, failureOf, portMisfit, failureSays, recentFailures, reportingTo, wrapGuest, type Failure, type FailureMoment, type PortGuard, type Reporting, } from './failure.ts';
 ```
 
 ## 声明文件 `judge-member.d.ts`
 
 ```ts
+import { type FunctionShape, type Misfit, type Path, type Shape } from '@omne-harness/shape';
 import type { Member } from './manifest.ts';
 import type { Bound } from './ports.ts';
 import type { Absent } from './side-state.ts';
@@ -157,7 +214,11 @@ export type PointRules = Readonly<{
     item: Readonly<{
         kind: 'data' | 'pure' | 'effect';
         fields: Readonly<Record<string, FieldKind>>;
+        shape?: Shape & {
+            kind: 'object';
+        };
     }>;
+    keyShape?: Shape;
     scopes?: 'all' | Readonly<{
         only: 'deployment';
         why: string;
@@ -203,6 +264,9 @@ export type Reason = Readonly<{
 }> | Readonly<{
     kind: 'refused';
     detail: string;
+}> | Readonly<{
+    kind: 'misfit';
+    misfit: Misfit;
 }>;
 export type Judgment = Readonly<{
     kind: 'data';
@@ -226,6 +290,12 @@ export declare function genericItem(rules: PointRules, given: unknown, spot?: Re
     item: object;
 }> | Reason;
 export declare function callerBound(item: object, caller: Caller | undefined, bind: (principal: unknown) => Bound): object;
+export type GuestItem = Readonly<{
+    ok: Readonly<Record<string, unknown>>;
+}> | Readonly<{
+    failure: Misfit;
+}>;
+export declare function guestItem(rules: PointRules, returned: unknown, wrap: (at: Path, shape: FunctionShape, fn: (...args: never[]) => unknown) => unknown): GuestItem;
 export {};
 ```
 
@@ -482,6 +552,49 @@ declare const spot: {
                 readonly kind: 'text';
             };
             readonly optional: true;
+        };
+    };
+};
+declare const failure: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly point: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly key: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly id: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly moment: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "load",
+                    "call",
+                    "return",
+                    "draw",
+                    "event",
+                    "port"
+                ];
+            };
+        };
+        readonly when: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly says: {
+            rule: {
+                readonly kind: 'text';
+            };
         };
     };
 };
@@ -807,6 +920,14 @@ export declare const pluginProtocol: {
                         readonly key: string;
                         readonly point: string;
                     }[];
+                    readonly failures?: readonly {
+                        readonly id: string;
+                        readonly key: string;
+                        readonly moment: "call" | "draw" | "event" | "load" | "port" | "return";
+                        readonly point: string;
+                        readonly says: string;
+                        readonly when: string;
+                    }[];
                     readonly name: string;
                     readonly notCarried?: readonly {
                         readonly id?: string;
@@ -890,6 +1011,14 @@ export declare const pluginProtocol: {
                                 readonly id?: string;
                                 readonly key: string;
                                 readonly point: string;
+                            }[];
+                            readonly failures?: readonly {
+                                readonly id: string;
+                                readonly key: string;
+                                readonly moment: "call" | "draw" | "event" | "load" | "port" | "return";
+                                readonly point: string;
+                                readonly says: string;
+                                readonly when: string;
                             }[];
                             readonly name: string;
                             readonly notCarried?: readonly {
@@ -1026,6 +1155,7 @@ export type PluginProtocol = typeof pluginProtocol;
 export type ReportedPoint = RuleValue<typeof point>;
 export type ReportedPointContract = NonNullable<ReportedPoint['contract']>;
 export type PluginRefusal = RuleValue<typeof refusal>;
+export type PluginFailureLine = RuleValue<typeof failure>;
 export type PluginSpot = RuleValue<typeof spot>;
 export {};
 ```

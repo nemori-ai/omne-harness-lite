@@ -49,7 +49,7 @@ import { useShellNote, useShutOnTurn } from './say-note-view.tsx'
 import { goHome, homeOf, mergedOf, waitingTitleOf } from './home.ts'
 import type { FloatPlaces } from './float-place.ts'
 import { useConflicts, useSlot, useWatched } from './hooks.ts'
-import { Item, PageFailed } from './item.tsx'
+import { Item, PageFailed, Troubles } from './item.tsx'
 import { runAction } from './dispatch.ts'
 import { bindShellKeys, keyOfAction, shellKeys } from './keys.ts'
 import { ShellPalette } from './palette.tsx'
@@ -247,7 +247,11 @@ function Gate(props: { state: ShellState; connectivity: Connectivity }) {
         ) : gate !== undefined && lacks.length > 0 ? (
           <Lacks lacks={lacks} slot="gate" />
         ) : gate !== undefined ? (
-          <Item key={gate.id} render={() => gate.render({})} />
+          <Item
+            key={gate.id}
+            at={{ point: 'shell.gate', id: gate.id }}
+            render={() => gate.render({})}
+          />
         ) : props.connectivity === 'connecting' ? (
           <LoadingState label={CONNECTING_TEXT} />
         ) : (
@@ -422,6 +426,7 @@ const BackBody = memo(function BackBody(props: {
   return (
     <Item
       scope={scope}
+      at={{ point: 'shell.back', id: item.id }}
       render={() =>
         item.render({ scope, turn: state.face.turn, home: () => goHome(state), waitingTitle })
       }
@@ -458,6 +463,7 @@ const WorkspacePage = memo(function WorkspacePage(props: {
       ) : (
         <Item
           scope={scope}
+          at={{ point: 'shell.pages', id: page.id }}
           failed={error => <PageFailed title={page.title} error={error} home={way} />}
           render={() => page.render(toPage)}
         />
@@ -573,81 +579,87 @@ function Workspace(
   useEffect(() => state.told.room(room), [state.told, room])
   useEffect(() => () => state.told.room(undefined), [state.told])
   useEffect(() => bindFigureTurn(state), [state])
+  const telling = useCallback(
+    (point: string, id: string, moment: 'draw' | 'event') => state.slots.told(point, id, moment),
+    [state.slots],
+  )
   return (
-    <div className="app-shell" {...shellApp.props}>
-      <div
-        ref={front}
-        className="shell-face shell-front"
-        data-face="front"
-        data-layout={wide ? 'wide' : 'narrow'}
-        data-side={side}
-        data-flip-leaving={leaving === 'front' ? '' : undefined}
-        inert={onBack}
-      >
-        {wide ? (
-          <Sidebar
-            {...props}
-            side={side}
-            width={width}
-            setWidth={setWidth}
-            sidebar={sidebar}
-            told={<ToldAtHome state={state} sidebar={sidebar} />}
-          />
-        ) : (
-          <NarrowNavigation {...props} covering={setCovered} />
-        )}
-        <main
-          id="shell-content"
-          className="shell-workspace"
-          {...shellWorkspace.props}
-          data-keyboard-region="main"
-          tabIndex={-1}
-          inert={!wide && covered}
+    <Troubles.Provider value={telling}>
+      <div className="app-shell" {...shellApp.props}>
+        <div
+          ref={front}
+          className="shell-face shell-front"
+          data-face="front"
+          data-layout={wide ? 'wide' : 'narrow'}
+          data-side={side}
+          data-flip-leaving={leaving === 'front' ? '' : undefined}
+          inert={onBack}
         >
-          <div className="shell-drag-strip" aria-hidden="true" />
-          <StaleApp missing={props.missing} />
-          <Fallen state={state} />
-          {pages.map(page => (
-            <WorkspacePage
-              key={page.id}
-              page={page}
-              shown={shown}
-              scope={scope}
-              focus={focus}
-              lacks={lacksOf('pages', page.id)}
-              home={homeItem}
-              goHome={toHome}
+          {wide ? (
+            <Sidebar
+              {...props}
+              side={side}
+              width={width}
+              setWidth={setWidth}
+              sidebar={sidebar}
+              told={<ToldAtHome state={state} sidebar={sidebar} />}
             />
-          ))}
-          {left !== undefined && shown === undefined ? (
-            <PageGone key={left.id} left={left} />
-          ) : null}
-        </main>
+          ) : (
+            <NarrowNavigation {...props} covering={setCovered} />
+          )}
+          <main
+            id="shell-content"
+            className="shell-workspace"
+            {...shellWorkspace.props}
+            data-keyboard-region="main"
+            tabIndex={-1}
+            inert={!wide && covered}
+          >
+            <div className="shell-drag-strip" aria-hidden="true" />
+            <StaleApp missing={props.missing} />
+            <Fallen state={state} />
+            {pages.map(page => (
+              <WorkspacePage
+                key={page.id}
+                page={page}
+                shown={shown}
+                scope={scope}
+                focus={focus}
+                lacks={lacksOf('pages', page.id)}
+                home={homeItem}
+                goHome={toHome}
+              />
+            ))}
+            {left !== undefined && shown === undefined ? (
+              <PageGone key={left.id} left={left} />
+            ) : null}
+          </main>
+        </div>
+        <Back
+          state={state}
+          scope={scope}
+          item={back}
+          conflict={backConflict}
+          waitingTitle={props.waitingTitle}
+          away={!onBack}
+          leaving={leaving === 'back'}
+          element={backFace}
+        />
+        <Float
+          state={state}
+          scope={scope}
+          places={props.floats}
+          inert={!wide && covered}
+          note={note}
+          settings={props.settings}
+        />
+        <FlipLayer
+          flip={flip}
+          leaving={() => (state.face.get() === 'back' ? front.current : backFace.current)}
+        />
+        <FaceSaid face={face} flip={flip} />
       </div>
-      <Back
-        state={state}
-        scope={scope}
-        item={back}
-        conflict={backConflict}
-        waitingTitle={props.waitingTitle}
-        away={!onBack}
-        leaving={leaving === 'back'}
-        element={backFace}
-      />
-      <Float
-        state={state}
-        scope={scope}
-        places={props.floats}
-        inert={!wide && covered}
-        note={note}
-        settings={props.settings}
-      />
-      <FlipLayer
-        flip={flip}
-        leaving={() => (state.face.get() === 'back' ? front.current : backFace.current)}
-      />
-      <FaceSaid face={face} flip={flip} />
-    </div>
+    </Troubles.Provider>
   )
 }
 

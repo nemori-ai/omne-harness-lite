@@ -21,7 +21,7 @@ export {
   type ToastTone,
 } from './toast-store.ts'
 export { FLOAT_GRIP_ATTRIBUTE, ShellAssemblyError, slots } from './slots.ts'
-export { actionsContract, shellContracts } from './placement.ts'
+export { actionsContract, shellContracts, slotPoints } from './placement.ts'
 export { GRANTS_ITSELF, NO_TENANT, READ_FOR_ALL, SPEAKS_AS_SYSTEM } from './closed.ts'
 export { defineKeyedPoint, definePoint, defineRenderPoint } from './point.ts'
 export {
@@ -164,6 +164,7 @@ export type {
   ShellLogin,
   ShellLoginState,
   Trouble,
+  TroubleMoment,
 } from './host.ts'
 export {
   attachWhile,

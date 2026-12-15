@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from 'react'
+import { Component, createContext, useContext, type ReactNode } from 'react'
 import { InlineNotice } from '@omne-harness/ui-kit'
 
 export const ITEM_FAILED_TEXT = '这一块读不出'
@@ -10,7 +10,7 @@ type Told = (error: unknown) => void
 type BoundaryProps = Readonly<{
   resetKey: string
   fallback: Failed
-  told?: Told
+  told?: Told | undefined
   children: ReactNode
 }>
 
@@ -55,7 +55,16 @@ const failedNotice = (
   </InlineNotice>
 )
 
+type Telling = (point: string, id: string, moment: 'draw' | 'event') => Told
+
+const NOBODY: Telling = () => () => undefined
+
+/** Where an item that threw goes. The shell puts its own in; without one, a trial draws as it always did. */
+export const Troubles = createContext<Telling>(NOBODY)
+
 export type ItemProps = Readonly<{
+  /** The place this item sits in. Named, what it throws becomes a trouble of that place. */
+  at?: Readonly<{ point: string; id: string }>
   scope?: string | undefined
   subject?: string
   quiet?: boolean
@@ -66,11 +75,14 @@ export type ItemProps = Readonly<{
 
 export function Item(props: ItemProps) {
   const fallback: Failed = props.failed ?? (() => (props.quiet === true ? null : failedNotice))
+  const telling = useContext(Troubles)
+  const { at } = props
+  const told = props.told ?? (at === undefined ? undefined : telling(at.point, at.id, 'draw'))
   return (
     <ItemBoundary
       resetKey={JSON.stringify([props.scope, props.subject])}
       fallback={fallback}
-      told={props.told}
+      told={told}
     >
       <Rendered render={props.render} />
     </ItemBoundary>
@@ -103,10 +115,7 @@ export function PageFailed(props: {
   )
 }
 
-/**
- * React boundaries do not catch what an event handler throws: a press would do nothing and leave no trace.
- * A handler wrapped here tells the same listener the boundary tells, and the press ends quietly for the person.
- */
+/** React boundaries do not catch what an event handler throws: wrapped, it tells the same listener and ends quietly. */
 export function telling<A extends unknown[]>(
   told: Told | undefined,
   handler: (...args: A) => unknown,

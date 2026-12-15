@@ -14,7 +14,7 @@ import {
 import { NO_TENANT } from './closed.ts'
 import type { AttachedItem, ItemOf, SlotConflict, SlotName } from './slots.ts'
 
-const POINT = {
+export const slotPoints = {
   gate: 'shell.gate',
   pages: 'shell.pages',
   sidebar: 'shell.sidebar',
@@ -23,6 +23,8 @@ const POINT = {
   say: 'shell.say',
   actions: 'shell.actions',
 } as const
+
+const POINT = slotPoints
 
 const FIXED = 'Fixed when the app is built: a plugin cannot add to it while the app runs.'
 const OPEN =

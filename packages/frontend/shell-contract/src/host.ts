@@ -36,6 +36,8 @@ export type DrawnAt = Readonly<{ point: string; key: string }>
 
 export const FELL_BACK = 'a drawing that threw'
 
+export type TroubleMoment = 'draw' | 'event'
+
 /** Something the host could not read in an item it drew: where in the item, what was there, and what it takes and drew instead. It names the place, not who put it. */
 export type Trouble = Readonly<{
   point: string
@@ -44,6 +46,7 @@ export type Trouble = Readonly<{
   at: readonly (string | number)[]
   given: string
   allows: string
+  moment?: TroubleMoment
 }>
 
 /** What the tree of the interface has now, for whoever tells it on: its points, its parts, and what it could not read. */

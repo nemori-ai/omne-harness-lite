@@ -21,39 +21,39 @@ const rules = (over: Partial<PointRules> = {}): PointRules => ({
   ...over,
 })
 
-const at = (data: unknown): Target => ({ kind: 'point', rules: rules(), form: false })
+const at = (): Target => ({ kind: 'point', rules: rules(), form: false })
 const member = (data: unknown): Member => ({ point: 'notes.board', key: 'pins', data }) as Member
 
 it('a data member that fits the shape of its point is held', () => {
-  expect(judgeMember(at(null), member({ label: 'Pins', look: 'bold' }))).toEqual({ kind: 'data' })
-  expect(judgeMember(at(null), member({ label: 'Pins', look: 'plain', order: 2 }))).toEqual({
+  expect(judgeMember(at(), member({ label: 'Pins', look: 'bold' }))).toEqual({ kind: 'data' })
+  expect(judgeMember(at(), member({ label: 'Pins', look: 'plain', order: 2 }))).toEqual({
     kind: 'data',
   })
 })
 
 it('a data member that does not fit is refused, saying the field, what was given and what it takes', () => {
-  expect(judgeMember(at(null), member({ look: 'bold' }))).toEqual({
+  expect(judgeMember(at(), member({ look: 'bold' }))).toEqual({
     kind: 'not',
     reason: {
       kind: 'misfit',
       misfit: { at: ['label'], given: 'nothing', allows: 'text' },
     },
   })
-  expect(judgeMember(at(null), member({ label: 7, look: 'bold' }))).toEqual({
+  expect(judgeMember(at(), member({ label: 7, look: 'bold' }))).toEqual({
     kind: 'not',
     reason: {
       kind: 'misfit',
       misfit: { at: ['label'], given: 'the number 7', allows: 'text' },
     },
   })
-  expect(judgeMember(at(null), member({ label: 'Pins', look: 'loud' }))).toEqual({
+  expect(judgeMember(at(), member({ label: 'Pins', look: 'loud' }))).toEqual({
     kind: 'not',
     reason: {
       kind: 'misfit',
       misfit: { at: ['look'], given: 'the text "loud"', allows: 'one of "plain", "bold"' },
     },
   })
-  expect(judgeMember(at(null), member({ label: 'Pins', look: 'bold', extra: 1 }))).toEqual({
+  expect(judgeMember(at(), member({ label: 'Pins', look: 'bold', extra: 1 }))).toEqual({
     kind: 'not',
     reason: {
       kind: 'misfit',
@@ -97,7 +97,7 @@ it('whether a point is open is a question about the way, not about one item', ()
     form: false,
   }
   expect(judgeMember(withoutShape, probe)).toEqual({ kind: 'data' })
-  expect(judgeMember(at(null), probe)).toMatchObject({ kind: 'not', reason: { kind: 'misfit' } })
+  expect(judgeMember(at(), probe)).toMatchObject({ kind: 'not', reason: { kind: 'misfit' } })
 })
 
 it('a key that does not fit what the point says a key looks like is refused', () => {

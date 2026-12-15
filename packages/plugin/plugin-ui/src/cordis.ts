@@ -36,7 +36,7 @@ import { followWanted, type Sleep } from './follow.ts'
 import { keptDataOf } from './view/kept-data.ts'
 import { elsewhereOf, handedNames, installOn, lostOf, presentIn, type Code } from './install.ts'
 import { createWear, memoryLookStore, type LookStore, type Wear } from './looks.ts'
-import { createRefusals, systemClock, troublesOf, type Clock } from './refusals.ts'
+import { createRefusals, failuresOf, systemClock, troublesOf, type Clock } from './refusals.ts'
 import { createReporter, describedOf, reportsOf, type Reported, ladderOf } from './report.ts'
 import { SKIN_CATEGORY, SKIN_TITLE, SkinPage } from './view/skin-page.tsx'
 import { PLUGIN_CATEGORY, PLUGIN_TITLE, PluginPage } from './view/plugin-page.tsx'
@@ -189,7 +189,7 @@ function loadFor(
       )
     },
   })
-  const seen = new Map<string, string>()
+  const [seen, seenFailures] = [new Map<string, string>(), new Map<string, string>()]
   const ownerOf = (trouble: Trouble): string | undefined => ownerIn(shell, loader, trouble)
   const mark = (held: ReadonlySet<string>): void => {
     for (const fiber of marked) {
@@ -219,24 +219,28 @@ function loadFor(
     settleWear()
     reporter.touch()
   }
+  const telling = (): Reported => {
+    const described = shell.described()
+    const troubled = troublesOf(described.troubles, ownerOf, seen, clock)
+    const failed = failuresOf(described.troubles, ownerOf, seenFailures, clock)
+    const refused = (name: string) => [...refusals.of(name), ...(troubled.get(name) ?? [])]
+    return {
+      plugins: reportsOf(
+        loader.states(),
+        shell.changes().conflicts,
+        refused,
+        name => elsewhereOf(shell, membersOf.get(name) ?? []),
+        name => failed.get(name) ?? [],
+      ),
+      ...describedOf(described),
+      handed: handedNames(code, shell),
+      ...formOf(shell.form()),
+    }
+  }
   const reporter = !reports
     ? SILENT
-    : createReporter(
-        () => {
-          const described = shell.described()
-          const troubled = troublesOf(described.troubles, ownerOf, seen, clock)
-          const refused = (name: string) => [...refusals.of(name), ...(troubled.get(name) ?? [])]
-          return {
-            plugins: reportsOf(loader.states(), shell.changes().conflicts, refused, name =>
-              elsewhereOf(shell, membersOf.get(name) ?? []),
-            ),
-            ...describedOf(described),
-            handed: handedNames(code, shell),
-            ...formOf(shell.form()),
-          }
-        },
-        reported =>
-          sendDown(reported, told => client['report-loaded']({ tenant, client: id, ...told })),
+    : createReporter(telling, reported =>
+        sendDown(reported, told => client['report-loaded']({ tenant, client: id, ...told })),
       )
   let listed = false
   /** The tree changed: a waiting plugin whose lacks are all declared now is loaded again in the same version; one up that lost what it stands on waits again. */

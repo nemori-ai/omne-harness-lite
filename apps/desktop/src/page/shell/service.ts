@@ -51,7 +51,6 @@ export class DesktopShell extends ShellService {
   private readonly lackWatchers = new Set<() => void>()
   private readonly book = troubleBook()
 
-  /** Hands an item of one place the way to tell what it threw: the shell names the place, not who put it. */
   told(point: string, id: string, moment: TroubleMoment): (thrown: unknown) => void {
     return this.book.told({ point, key: '', id }, moment)
   }

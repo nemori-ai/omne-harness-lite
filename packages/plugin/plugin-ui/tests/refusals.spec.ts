@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Trouble } from '@omne-harness/shell-contract'
-import { createRefusals, troublesOf } from '../src/refusals.ts'
+import { createRefusals, failuresOf, troublesOf } from '../src/refusals.ts'
 import { beforeRevisionFour, beforeRevisionThree, reportsOf, type Reported } from '../src/report.ts'
 
 const why = (given: string) => ({ at: ['city'], given, allows: 'a city the service knows' })
@@ -83,5 +83,53 @@ describe('what the host could not read, as the refused of the plugin that put it
     expect(troublesOf([icon('weather')], owner, seen, () => now).get('weather')?.[0]?.at).toBe(
       '2026-11-28T02:00:00Z',
     )
+  })
+})
+
+describe('what went wrong while the host drew an item, as the failures of the plugin that put it', () => {
+  const thrown = (moment: 'draw' | 'event'): Trouble => ({
+    point: 'shell.pages',
+    key: '',
+    id: 'weather',
+    at: [],
+    given: 'Error: the plugin drew nothing',
+    allows: 'a drawing that draws without throwing',
+    moment,
+  })
+  const owner = () => 'weather'
+
+  it('is a failure of that moment, not a refusal: it was loaded, and then it went wrong', () => {
+    const told = failuresOf([thrown('draw')], owner, new Map(), () => '2026-11-28T01:00:00Z')
+    expect([...told]).toEqual([
+      [
+        'weather',
+        [
+          {
+            point: 'shell.pages',
+            key: '',
+            id: 'weather',
+            moment: 'draw',
+            when: '2026-11-28T01:00:00Z',
+            says: 'Error: the plugin drew nothing',
+          },
+        ],
+      ],
+    ])
+  })
+
+  it('leaves the troubles that are about reading an item where they were, as refusals', () => {
+    const unreadable = { ...thrown('draw'), at: ['icon'], moment: undefined }
+    const seen = new Map<string, string>()
+    expect([...failuresOf([unreadable], owner, seen, () => 'now')]).toEqual([])
+    expect(troublesOf([unreadable], owner, seen, () => 'now').get('weather')).toHaveLength(1)
+  })
+
+  it('keeps the time it was first seen, as the refusals do', () => {
+    const seen = new Map<string, string>()
+    const once = failuresOf([thrown('event')], owner, seen, () => 'first')
+    expect(once.get('weather')?.[0]?.when).toBe('first')
+    expect(
+      failuresOf([thrown('event')], owner, seen, () => 'later').get('weather')?.[0]?.when,
+    ).toBe('first')
   })
 })

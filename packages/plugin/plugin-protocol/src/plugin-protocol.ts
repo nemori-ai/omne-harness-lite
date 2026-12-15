@@ -48,6 +48,15 @@ const place = object({
   key: { rule: anyText },
   id: { rule: text, optional: true },
 })
+/** It was loaded, and then it went wrong: refused says a call never reached the host, this says it did and threw. */
+const failure = object({
+  point: { rule: text },
+  key: { rule: anyText },
+  id: { rule: text },
+  moment: { rule: literal('load', 'call', 'return', 'draw', 'event', 'port') },
+  when: { rule: text },
+  says: { rule: text },
+})
 const report = object({
   name: { rule: text },
   version: { rule: text },
@@ -57,6 +66,7 @@ const report = object({
   refused: { rule: array(refusal), optional: true, since: 4 },
   elsewhere: { rule: array(spot), optional: true, since: 7 },
   notCarried: { rule: array(place), optional: true, since: 8 },
+  failures: { rule: array(failure), optional: true, since: 9 },
 })
 
 /** The rules of a point as its owner declared them: what the key is, what an item gives and is given, and one to copy. */
@@ -223,8 +233,8 @@ export const pluginProtocol = defineProtocol({
 })
 export type PluginProtocol = typeof pluginProtocol
 
-/** One point as a client tells of it: its name, a line on it, and, from revision 2, its rules and the names its data may use; from revision 4 its rules carry its title. */
 export type ReportedPoint = RuleValue<typeof point>
 export type ReportedPointContract = NonNullable<ReportedPoint['contract']>
 export type PluginRefusal = RuleValue<typeof refusal>
+export type PluginFailureLine = RuleValue<typeof failure>
 export type PluginSpot = RuleValue<typeof spot>

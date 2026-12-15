@@ -14,6 +14,7 @@ import {
   type SlotName,
   type Toast,
   type ToastBoard,
+  type TroubleMoment,
 } from '@omne-harness/shell-contract'
 import type { SizeController, SizeTier } from '@omne-harness/ui-kit'
 import type { TokenNow } from './changes-sheet.ts'
@@ -99,7 +100,11 @@ export type ToldBoard = ToastBoard & {
   roomed(listener: () => void): () => void
 }
 
-type SlotSource = ShellSlots & Readonly<{ owner(slot: 'pages', id: string): string | undefined }>
+type SlotSource = ShellSlots &
+  Readonly<{
+    owner(slot: 'pages', id: string): string | undefined
+    told(point: string, id: string, moment: TroubleMoment): (thrown: unknown) => void
+  }>
 
 /** What the page reads the slots through: the shell on the tree stands behind it once it loaded. */
 export type SlotRelay = SlotSource & { bind(source: SlotSource): () => void }
@@ -124,6 +129,7 @@ function slotRelay(): SlotRelay {
     items: <K extends SlotName>(slot: K): readonly ItemOf<K>[] => source?.items(slot) ?? NOTHING,
     conflicts: (slot): readonly SlotConflict[] => source?.conflicts(slot) ?? NOTHING,
     owner: (slot, id) => source?.owner(slot, id),
+    told: (point, id, moment) => source?.told(point, id, moment) ?? idle,
     subscribe(slot, listener) {
       const watcher = { slot, listener, stop: source?.subscribe(slot, listener) ?? idle }
       watchers.add(watcher)
