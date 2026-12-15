@@ -323,11 +323,13 @@ function lines(shape: Shape, depth: number, at: Path): string[] {
   return out.map(line => cut(line))
 }
 
+const bytesOf = (line: string): number => new TextEncoder().encode(line).length
+
 function within(made: readonly string[]): readonly string[] {
   const kept: string[] = []
   let size = 0
   for (const [index, line] of made.entries()) {
-    const next = size + Buffer.byteLength(line, 'utf8') + 1
+    const next = size + bytesOf(line) + 1
     if (next > FIRST_ANSWER_BYTES - 64) {
       kept.push(`… ${String(made.length - index)} more lines: ask for a place on its own`)
       break

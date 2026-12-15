@@ -320,8 +320,17 @@ function stepsOf(
   ports: object,
   code?: Code,
 ): readonly Ready[] | Outcome {
+  // The registry types a declared shape as data it never reads; the loader is where it is read as a shape.
   const points = new Map(
-    shell.described().points.map(point => [point.name, point.contract] as const),
+    shell
+      .described()
+      .points.map(
+        point =>
+          [
+            point.name,
+            point.contract as unknown as PointRules & Readonly<{ arity: string; resolve: string }>,
+          ] as const,
+      ),
   )
   const files = code?.files?.(name, version)
   const asked: Asked = { shell, points, scope, code, files, ports, skin: kind === 'skin' }
