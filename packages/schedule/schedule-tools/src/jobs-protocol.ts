@@ -47,8 +47,9 @@ export const jobsSummaries: Readonly<Record<JobsCommandName, string>> = {
   list: 'The runs of one schedule, or of all schedules and direct starts, newest first: each slot with its Job, and each missed stretch.',
   show: 'One Job: its work, state, outcome, where it runs and each step it took. Without job: the Jobs this session carries out or carried out, newest first.',
   start:
-    'Start one Job now, outside any schedule: agent work in a new session or in one that exists (current is this session), or a registered program. It counts toward no schedule.',
-  cancel: 'Cancel one Job: one not started never starts; a running one is asked to stop.',
+    'Start one Job now, outside any schedule: agent work {kind:"agent", instruction:{purpose, criteria?}, session:{mode:"new"|"existing"}, returnTo?, resultPolicy?} (current is this session) or program work {kind:"program", programRef, input}. It counts toward no schedule.',
+  cancel:
+    'Cancel one Job by id and return its current state (unstarted Jobs never start; running Jobs are asked to stop; ended Jobs stay ended).',
 }
 
 export function jobsContract(name: JobsCommandName): ParameterContract {

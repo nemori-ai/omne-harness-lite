@@ -20,19 +20,19 @@ const PURPOSE =
 const MENU = [
   'Call with {"command": <name>, "params": {…fields}}. In signatures, ? marks an optional field and a|b lists the allowed values.',
   'help {name?=help|categories|list|show|export|impact|publish|enable|disable|remove|result|settings|configure|clear-data, category?} - Read command usage. With publish and a category: the layout that category asks for.',
-  'categories {} - List the categories that exist now, each with a line from its owner on what it is and how one is made: from a directory, from a body, or not through this tool.',
-  'list {category, after?, limit?} - List what the tenant holds in one category: name, version, enabled.',
-  'show {category, name} - Read one held extension: version, enabled, origin, summary, what it places and whether each is in effect, with the reason when it is not.',
-  'export {category, name, dir} - Write the files of a held extension into a directory, so they can be edited and published again. Changes nothing that is held.',
-  'impact {category, dir?, name?, change?=publish|enable|disable|remove} - What would change if this were done: which contributions would appear, go away, or stop being in effect. Changes nothing. Give dir for a directory not yet published, or name for a held one.',
-  'publish {id, category, name, dir?, data?, brings?=source|code|data} - Publish a new version and hold it. A new holding is enabled, so it takes effect at once; a held one that follows the latest moves to the new version at once.',
-  'enable {id, category, name, brings?=source|code|data} - Enable a held extension. It takes effect at once.',
-  'disable {id, category, name} - Disable a held extension and keep it. It stops taking effect at once; what it had replaced comes back.',
-  'remove {id, category, name} - Remove the holding.',
-  'result {id} - Recall what the publish, enable, disable or remove with this id did.',
-  'settings {category, name} - List the settings of a held extension at the layer of this tenant: each ordinary one with its value now. A secret says only whether it is set; a permission is not read.',
-  'configure {id, category, name, item, value?, clear?} - Write one ordinary setting of a held extension with value, or clear what this layer set with clear: true. A secret or a permission is not written here.',
-  'clear-data {category, name} - Delete everything one extension keeps as its own data in this tenant, in a category whose extensions keep data; it need not be held now. Cannot be undone.',
+  'categories {} - List supported extension categories and how each one is authored.',
+  'list {category, after?, limit?} - List extensions held by this tenant in one category.',
+  'show {category, name} - Inspect one held extension: version, enabled state, origin, placements with in-effect status/reasons, and any stored data.',
+  'export {category, name, dir} - Write the files of a held extension into a workspace directory for editing.',
+  'impact {category, dir?, name?, change?=publish|enable|disable|remove} - Preview contribution changes before publish, enable, disable, or remove.',
+  'publish {id, category, name, dir?, data?, brings?=source|code|data} - Publish and hold a new version from dir or data (new holdings start enabled; existing holdings keep their enabled state).',
+  'enable {id, category, name, brings?=source|code|data} - Enable a held extension immediately.',
+  'disable {id, category, name} - Disable a held extension while keeping it.',
+  'remove {id, category, name} - Remove a held extension.',
+  'result {id} - Recall the outcome of a prior publish, enable, disable, or remove by id.',
+  'settings {category, name} - List ordinary settings and secret presence of a held extension.',
+  'configure {id, category, name, item, value?, clear?} - Write or clear one ordinary setting of a held extension.',
+  'clear-data {category, name} - Delete all tenant data stored by one extension in a category whose extensions keep data, even if no longer held (irreversible).',
 ]
 const GUIDE = [
   'Give every publish, enable, disable and remove an id of your own. After a failure that says unknown, send the same command with the same id, or ask result: what took effect is recalled, not done twice.',
@@ -46,7 +46,7 @@ const GUIDE = [
   'show tells how much an extension keeps as data, and clear-data deletes all of it. The user is asked before it is deleted, unless the user chose otherwise.',
   'A failure starts with its reason, then says what to do.',
 ].join('\n\n')
-const RETURNS = ' Returns string (@omne-harness/assets-tools/text@1). Model body: text.'
+const RETURNS = ''
 
 describe('the OmneExtensions declaration', () => {
   it('is one wrapped declaration whose purpose, menu and rules are the designed text', () => {

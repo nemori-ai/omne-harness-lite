@@ -107,8 +107,14 @@ describe('the Canvas declaration', () => {
       throw new Error(`no params after ${lead}`)
     }
     const publish = paramsAfter('OmneExtensions publish with params ')
-    expect(Object.keys(publish as object).sort()).toEqual(['category', 'dir', 'id', 'name'])
-    expect(publish).toMatchObject({ category: 'plugin', name: 'clock' })
+    expect(Object.keys(publish as object).sort()).toEqual([
+      'brings',
+      'category',
+      'dir',
+      'id',
+      'name',
+    ])
+    expect(publish).toMatchObject({ category: 'plugin', name: 'clock', brings: 'code' })
     const place = paramsAfter('Canvas place with params ')
     expect(place).toEqual({ reference: { kind: 'canvas.app', ref: 'clock' } })
     expect(made.decode('place', place)).toHaveProperty('ok')

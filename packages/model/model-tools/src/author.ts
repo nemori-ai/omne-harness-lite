@@ -214,7 +214,7 @@ export function createModelsAuthor(
     gates: MODELS_GATES,
     implementation: {
       description:
-        'Find the models of this tenant and what each takes and gives; ask one a question, or make an image with one.',
+        'Discover and inspect the models of this tenant; ask a model a question, run structured decisions, or generate media (image, video, speech) with one.',
       backgroundAllowed: true,
       declarations: {
         adoption: modelsAdoption,

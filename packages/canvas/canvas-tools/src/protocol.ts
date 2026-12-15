@@ -100,18 +100,18 @@ export type CanvasArguments = {
 export type ArgumentsOf<K extends CanvasCommandName> = Extract<CanvasArguments, { command: K }>
 
 export const canvasSummaries: Readonly<Record<CanvasCommandName, string>> = {
-  help: 'Read command usage, and how to make a canvas app: a note or any small thing of your own drawn on the canvas, in three steps.',
-  look: 'Read the sheet, every item and pile on it, who last moved each, and the revision.',
-  away: 'List the items taken off the canvas, newest first. Pass next as before for the page after.',
-  kinds: 'List the kinds that can go on the canvas, each with how its ref is written.',
+  help: 'Read command usage and how to author a canvas app.',
+  look: 'Read the sheet, items, piles, last movers, and current revision.',
+  away: 'List items taken off the canvas, newest first.',
+  kinds: 'List item kinds allowed on the canvas and their reference format.',
   place:
-    'Put one reference on the canvas: at a spot, near one, or beside the seat of the shape. One already on it is not moved; one taken off comes back.',
+    'Place or restore one reference on the canvas (at, near, or beside the agent seat; no-op if already on the canvas).',
   arrange:
-    'Change items and piles in one batch: move, resize (size null: its own size), bring to top, into a pile or out (pile null); move or rename a pile.',
-  take: 'Take items off the canvas. The things themselves stay where they are.',
-  pile: 'Put items into the pile of this id; the pile is made when it is not there.',
-  scatter: 'Scatter a pile: its items go to free spots beside it and the pile is gone.',
-  lock: 'Lock items: nobody can move, resize, pile or take them until they are unlocked.',
+    'Batch update items (move, resize or size=null, bring to top, set pile or pile=null) and move or rename piles.',
+  take: 'Remove items from the canvas without deleting the underlying objects.',
+  pile: 'Group items into the pile with this id (created if absent).',
+  scatter: 'Spread a pile out to nearby free spots and remove the pile.',
+  lock: 'Lock items against moving, resizing, piling, or removal.',
   unlock: 'Unlock items.',
 }
 

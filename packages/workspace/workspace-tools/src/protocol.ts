@@ -49,7 +49,11 @@ export const switchContract: ParameterContract = {
   schema: tree({
     type: 'object',
     additionalProperties: false,
-    properties: { directory: text, workspace: text, none: { const: true } },
+    properties: {
+      directory: { ...text, description: DESCRIPTIONS.directory },
+      workspace: { ...text, description: DESCRIPTIONS.workspace },
+      none: { const: true, description: DESCRIPTIONS.none },
+    },
   }),
   vocabulary,
   descriptions: Object.entries(DESCRIPTIONS).map(([path, description]) => ({

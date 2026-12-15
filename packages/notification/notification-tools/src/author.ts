@@ -237,7 +237,7 @@ export function createNotificationsAuthor(
     gates: NOTIFICATIONS_GATES,
     implementation: {
       description:
-        'Post for the owner, read and resolve your own notifications, and subscribe to what the sources of this tenant publish.',
+        'Post asynchronous items to the owner notification inbox (distinct from ordinary conversation replies), triage your own inbox, and subscribe to tenant event sources.',
       backgroundAllowed: false,
       declarations: {
         adoption: notificationsAdoption,

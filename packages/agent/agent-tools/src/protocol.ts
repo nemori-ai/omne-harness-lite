@@ -110,7 +110,8 @@ export const loopsCommands: readonly Command[] = [
   },
   {
     name: 'use',
-    summary: 'Select the loop the next runs of this session take; this run keeps its own.',
+    summary:
+      'Select a loop by name (or "default") directly for subsequent runs of this session; validates existence and fit with this Agent definition and leaves this run unchanged.',
     properties: { name: text },
     required: ['name'],
     descriptions: { name: `A loop definition name, or ${BUILT_IN} for the built-in loop.` },

@@ -116,27 +116,21 @@ export type ArgumentsOf<K extends ExtensionsCommandName> = Extract<
 
 export const extensionsSummaries: Readonly<Record<ExtensionsCommandName, string>> = {
   help: 'Read command usage. With publish and a category: the layout that category asks for.',
-  categories:
-    'List the categories that exist now, each with a line from its owner on what it is and how one is made: from a directory, from a body, or not through this tool.',
-  list: 'List what the tenant holds in one category: name, version, enabled.',
-  show: 'Read one held extension: version, enabled, origin, summary, what it places and whether each is in effect, with the reason when it is not.',
-  export:
-    'Write the files of a held extension into a directory, so they can be edited and published again. Changes nothing that is held.',
-  impact:
-    'What would change if this were done: which contributions would appear, go away, or stop being in effect. Changes nothing. Give dir for a directory not yet published, or name for a held one.',
+  categories: 'List supported extension categories and how each one is authored.',
+  list: 'List extensions held by this tenant in one category.',
+  show: 'Inspect one held extension: version, enabled state, origin, placements with in-effect status/reasons, and any stored data.',
+  export: 'Write the files of a held extension into a workspace directory for editing.',
+  impact: 'Preview contribution changes before publish, enable, disable, or remove.',
   publish:
-    'Publish a new version and hold it. A new holding is enabled, so it takes effect at once; a held one that follows the latest moves to the new version at once.',
-  enable: 'Enable a held extension. It takes effect at once.',
-  disable:
-    'Disable a held extension and keep it. It stops taking effect at once; what it had replaced comes back.',
-  remove: 'Remove the holding.',
-  result: 'Recall what the publish, enable, disable or remove with this id did.',
-  settings:
-    'List the settings of a held extension at the layer of this tenant: each ordinary one with its value now. A secret says only whether it is set; a permission is not read.',
-  configure:
-    'Write one ordinary setting of a held extension with value, or clear what this layer set with clear: true. A secret or a permission is not written here.',
+    'Publish and hold a new version from dir or data (new holdings start enabled; existing holdings keep their enabled state).',
+  enable: 'Enable a held extension immediately.',
+  disable: 'Disable a held extension while keeping it.',
+  remove: 'Remove a held extension.',
+  result: 'Recall the outcome of a prior publish, enable, disable, or remove by id.',
+  settings: 'List ordinary settings and secret presence of a held extension.',
+  configure: 'Write or clear one ordinary setting of a held extension.',
   'clear-data':
-    'Delete everything one extension keeps as its own data in this tenant, in a category whose extensions keep data; it need not be held now. Cannot be undone.',
+    'Delete all tenant data stored by one extension in a category whose extensions keep data, even if no longer held (irreversible).',
 }
 
 export function extensionsContract(command: ExtensionsCommandName): ParameterContract {
