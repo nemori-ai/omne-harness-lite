@@ -108,6 +108,7 @@ export {
 export {
   FAILURES_KEPT,
   FAILURE_SAYS_LIMIT,
+  failureOf,
   failureSays,
   recentFailures,
   type Failure,

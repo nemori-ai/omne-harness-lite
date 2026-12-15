@@ -20,6 +20,7 @@ it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a
     'callerBound',
     'conflictSays',
     'createLoader',
+    'failureOf',
     'failureSays',
     'fiberOf',
     'fileRefs',

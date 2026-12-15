@@ -22,3 +22,30 @@ export function recentFailures(kept: readonly Failure[], added?: Failure): reado
   const all = added === undefined ? [...kept] : [added, ...kept]
   return all.slice(0, FAILURES_KEPT)
 }
+
+/** What a guest threw, as one record: anything can be thrown, so anything is read into one line. */
+export function failureOf(
+  member: Failure['member'],
+  version: string,
+  moment: FailureMoment,
+  when: string,
+  thrown: unknown,
+): Failure {
+  const said =
+    thrown instanceof Error
+      ? thrown.message === ''
+        ? thrown.name
+        : `${thrown.name}: ${thrown.message}`
+      : typeof thrown === 'string'
+        ? thrown
+        : safely(thrown)
+  return { member, version, moment, when, says: failureSays(said) }
+}
+
+function safely(thrown: unknown): string {
+  try {
+    return JSON.stringify(thrown) ?? String(thrown)
+  } catch {
+    return 'something that cannot be written down'
+  }
+}

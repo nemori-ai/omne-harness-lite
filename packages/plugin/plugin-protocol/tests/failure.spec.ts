@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import {
   FAILURES_KEPT,
   FAILURE_SAYS_LIMIT,
+  failureOf,
   failureSays,
   recentFailures,
   type Failure,
@@ -34,4 +35,18 @@ it('what it says is one line and no longer than the limit', () => {
   const said = failureSays(long)
   expect(said).toHaveLength(FAILURE_SAYS_LIMIT)
   expect(said.endsWith('…')).toBe(true)
+})
+
+it('anything a guest throws becomes one readable line', () => {
+  const member = { point: 'notes.board', key: 'pins', id: '' }
+  const made = (thrown: unknown) =>
+    failureOf(member, 'sha256:a', 'call', '2026-12-15T00:00:00Z', thrown).says
+  expect(made(new Error('the feed is down'))).toBe('Error: the feed is down')
+  expect(made(new TypeError(''))).toBe('TypeError')
+  expect(made('plain words')).toBe('plain words')
+  expect(made({ code: 7 })).toBe('{"code":7}')
+  const cycle: Record<string, unknown> = {}
+  cycle['self'] = cycle
+  expect(made(cycle)).toBe('something that cannot be written down')
+  expect(made(new Error('x'.repeat(400)))).toHaveLength(FAILURE_SAYS_LIMIT)
 })
