@@ -19,7 +19,6 @@ export type GuestFormItem = Readonly<{
   form: GuestForm
   gives: string
   example: string
-  /** How the author of a member of this point tries one and reads the result. */
   trial: string
 }>
 export const GUEST_FORMS_POINT = 'plugin.guest-forms'
