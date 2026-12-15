@@ -320,7 +320,7 @@ describe('the release detail', () => {
     expect(unknown).toEqual({
       rows: [
         { label: '网站', value: '不知道' },
-        { label: '步骤', value: ['在 textbox "Name" 里填 "Ada"', '点 the element 1.1~1~5'] },
+        { label: '步骤', value: ['在 textbox "Name" 里填 "Ada"', '点元素 1.1~1~5'] },
       ],
     })
     const signal = new AbortController().signal

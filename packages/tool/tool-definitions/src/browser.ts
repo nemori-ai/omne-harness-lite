@@ -208,16 +208,16 @@ function stepRow(step: BrowserStep): string {
   const on =
     'on' in step
       ? step.on.by === 'ref'
-        ? `the element ${step.on.ref}`
-        : `${step.on.role} ${quote(step.on.name)}`
+        ? `元素 ${step.on.ref}`
+        : ` ${step.on.role} ${quote(step.on.name)}`
       : ''
   switch (step.do) {
     case 'click':
-      return `点 ${on}`
+      return `点${on}`
     case 'fill':
-      return `在 ${on} 里填 ${quote(step.text)}`
+      return `在${on} 里填 ${quote(step.text)}`
     case 'select':
-      return `在 ${on} 里选 ${quote(step.option)}`
+      return `在${on} 里选 ${quote(step.option)}`
     case 'press':
       return `按 ${step.key}`
     case 'wait':
