@@ -3,7 +3,6 @@ import type { AssetStanding } from './management.ts'
 import type { PublishContent } from './publishing.ts'
 
 export type ImpactLine = Readonly<{
-  /** + would appear; - would go away; ~ would change state; ! would not take effect or conflicts */
   mark: '+' | '-' | '~' | '!'
   /** The name of another holding this line is about; null when it is about the one asked. */
   of: string | null
@@ -17,7 +16,6 @@ export type ImpactLine = Readonly<{
 
 export type CodeMember = Readonly<{ point: string; key: string; side: 'client' | 'server' }>
 
-/** What a change of one holding would do. The assets do not know it; the assembly adapts this port. */
 export type ChangeImpact = Readonly<{
   of(
     input: Readonly<{
@@ -79,6 +77,8 @@ export type Placement = Readonly<{
         clients: readonly ClientLine[] | null
         advice: string | null
         reaches?: readonly string[]
+        /** What went wrong on the server side lately, newest first; absent when the category cannot say. */
+        failures?: readonly FailedLine[]
       }>
     | Readonly<{ kind: 'unavailable'; reason: string }>
   >

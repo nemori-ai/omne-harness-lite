@@ -6,7 +6,6 @@ import type {
   ReportedPoint,
 } from '@omne-harness/plugin-protocol'
 
-/** Whether this login may act for a tenant now. The application answers it from identity. */
 export interface TargetTenantPrincipals {
   actingFor(
     login: LoginIdentity,

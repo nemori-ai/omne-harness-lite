@@ -14,6 +14,7 @@ import {
   TOKENS_POINT,
   type DrawnAt,
   type Trouble,
+  type TroubleMoment,
 } from '@omne-harness/shell-contract'
 import { ShellService } from '@omne-harness/shell-contract/cordis'
 import { Arranged, Attached } from './attached.tsx'
@@ -22,6 +23,7 @@ import { goHome, toFront } from './home.ts'
 import { ownActions, turnActions } from './keys.ts'
 import { lackOf, type Lack, type LackSlot, type Standing } from './lacks.ts'
 import { shellParts } from './parts.ts'
+import { troubleBook } from './troubles.ts'
 import {
   iconPoint,
   iconTroubles,
@@ -47,6 +49,12 @@ export class DesktopShell extends ShellService {
   private readonly watching = (listener: () => void): (() => void) => this.watchChanges(listener)
   private standing: Standing = UNTOLD
   private readonly lackWatchers = new Set<() => void>()
+  private readonly book = troubleBook()
+
+  /** Hands an item of one place the way to tell what it threw: the shell names the place, not who put it. */
+  told(point: string, id: string, moment: TroubleMoment): (thrown: unknown) => void {
+    return this.book.told({ point, key: '', id }, moment)
+  }
 
   override carries(point: string): boolean {
     return !isDeskPoint(point)
@@ -155,7 +163,10 @@ export class DesktopShell extends ShellService {
   }
 
   protected override troubles(): readonly Trouble[] {
-    return iconTroubles(this.items('pages'), name => this.drawsAt(iconPoint.name, name))
+    return [
+      ...iconTroubles(this.items('pages'), name => this.drawsAt(iconPoint.name, name)),
+      ...this.book.troubles(),
+    ]
   }
 
   protected override dataKeysOf(point: string): readonly TokenNow[] | undefined {

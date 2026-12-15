@@ -1,6 +1,8 @@
-import type { ClientLine, PlacedLine, RefusedLine } from '@omne-harness/assets'
+import type { ClientLine, FailedLine, PlacedLine, RefusedLine } from '@omne-harness/assets'
 import {
   conflictSays,
+  memberName,
+  type Failure,
   type Member,
   type PluginManifest,
   type SideName,
@@ -31,17 +33,26 @@ export type PluginPlacementInput = Readonly<{
   held: readonly PluginHeld[]
   /** The connected clients; null when they cannot be read now. */
   clients: readonly ClientTold[] | null
-  /** The server; null when this tree loads no plugin on the server. */
   server: ServerTold | null
   /** The points the trees tell of now, for the titles a person sees them called. */
   points?: readonly KnownPoint[]
+  /** What the server loader kept of this one, newest first; nothing told is not the same as none. */
+  failures?: readonly Failure[]
 }>
 
 export type PluginPlacement = Readonly<{
   places: readonly PlacedLine[]
   clients: readonly ClientLine[] | null
   advice: string | null
+  failures?: readonly FailedLine[]
 }>
+
+const failedOf = ({ member, moment, when, says }: Failure): FailedLine => ({
+  at: memberName({ ...member, id: member.id === '' ? null : member.id }),
+  moment,
+  when,
+  says,
+})
 
 const STOPPED =
   'stopped: the app did not come up twice in a row with this one wanted. It runs without it. Publish a new version, or disable it.'
@@ -152,5 +163,6 @@ export function pluginPlacement(input: PluginPlacementInput): PluginPlacement {
     places,
     clients: input.clients === null ? null : input.clients.map(toldBy),
     advice: broke ? 'Fix the file and publish again, or disable it.' : null,
+    ...(input.failures !== undefined && { failures: input.failures.map(failedOf) }),
   }
 }

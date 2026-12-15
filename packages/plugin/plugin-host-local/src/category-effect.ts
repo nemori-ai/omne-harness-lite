@@ -4,6 +4,7 @@ import {
   MANIFEST_FILE,
   lacksText,
   readManifest,
+  type Failure,
   type Kept,
   type PluginManifest,
 } from '@omne-harness/plugin-protocol'
@@ -47,6 +48,8 @@ export type PluginEffectPorts = Readonly<{
   clients(tenant: string): readonly ToldByClient[] | undefined
   /** How the server stands with each plugin of one tenant, by name; null when this tree loads no plugin on the server. */
   server(tenant: string): ReadonlyMap<string, Kept> | null
+  /** What the server loader kept of one plugin, newest first; undefined when it cannot be asked. */
+  failures?(tenant: string, name: string): readonly Failure[] | undefined
   lockedBy?(tenant: string, point: string, key: string, id: string): string | undefined
 }>
 
@@ -145,7 +148,6 @@ function clientPoints(clients: readonly ToldByClient[]): readonly KnownPoint[] {
   return [...known.values()]
 }
 
-/** What the Plugin category tells of its own: from what the tenant holds, the points that are there, and what the clients told. */
 /** A client tells of the version it loaded: only the version the tenant holds now counts. */
 function toldOf(clients: readonly ToldByClient[], name: string, version: string) {
   return clients.map(({ client, plugins }) => {
@@ -213,7 +215,9 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
         if (mine === undefined) return notHeld(capability.name)
         const clients = ports.clients(tenant)
         const server = ports.server(tenant)
+        const failures = ports.failures?.(tenant, mine.name)
         const told = pluginPlacement({
+          ...(failures !== undefined && { failures }),
           name: mine.name,
           manifest: mine.manifest,
           enabled: mine.enabled,

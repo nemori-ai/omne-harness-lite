@@ -44,3 +44,16 @@ describe('the loader keeps why a tenant own code went wrong lately', () => {
     expect(book.of('tenant-a', 'other')).toHaveLength(1)
   })
 })
+
+describe('what a tenant no longer holds leaves nothing behind', () => {
+  it('keeps only the named ones, and does not touch another tenant', () => {
+    const book = createFailureBook()
+    book.told('tenant-a', 'faulty', at('gone with it'))
+    book.told('tenant-a', 'kept', at('stays'))
+    book.told('tenant-b', 'faulty', at('another tenant'))
+    book.keep('tenant-a', ['kept'])
+    expect(book.of('tenant-a', 'faulty')).toEqual([])
+    expect(book.of('tenant-a', 'kept')).toHaveLength(1)
+    expect(book.of('tenant-b', 'faulty')).toHaveLength(1)
+  })
+})

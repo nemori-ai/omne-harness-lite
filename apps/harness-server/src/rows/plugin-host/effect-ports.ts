@@ -77,6 +77,8 @@ export function pluginEffectPorts(ctx: Context): PluginEffectPorts {
       const loading = ctx.get(pluginServerKey) as PluginServerService | undefined
       return loading === undefined ? null : (loading.states(tenant) ?? new Map())
     },
+    failures: (tenant, name) =>
+      (ctx.get(pluginServerKey) as PluginServerService | undefined)?.failures(tenant, name),
     lockedBy: (tenant, point, key, id) => {
       const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
       if (registry === undefined) return undefined

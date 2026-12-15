@@ -47,10 +47,6 @@ export type Scopes =
 
 export type Caller = 'none' | Readonly<{ argument: number; field: string }>
 
-/**
- * A shape as the registry holds it: data it keeps whole and never reads. Reading one needs the shape runtime,
- * which this member has no import for; the member that declares a point checks its shape before placing an item.
- */
 export type DeclaredShape = Readonly<{ kind: string }> & Readonly<Record<string, unknown>>
 
 export type Contract = Readonly<{
@@ -178,8 +174,6 @@ function itemProblem(item: unknown): string | null {
   if (bad !== undefined) return `the kind of field ${bad} is unknown`
   const shape = item['shape']
   if (shape === undefined) return null
-  // The registry holds a shape as data. Reading one needs the shape runtime, which this member may not have:
-  // whoever declares the point checks the shape before it is placed.
   return isRecord(shape) && shape['kind'] === 'object' ? null : 'the item shape is not an object'
 }
 

@@ -17,6 +17,7 @@ import {
   GUEST_FORMS_POINT,
   PORTS_POINT,
   createFailureBook,
+  type FailureBook,
   createServerSide,
   createStrikes,
   guestFormsContract,
@@ -181,7 +182,6 @@ export function serverPointOf(
   const declared = registry === undefined ? undefined : standingOf(registry, name, scope)
   if (declared?.kind !== 'declared') return undefined
   const category = ctx.get(assetCategoriesKey)?.view.atPoint(name, tenant)
-  // Dynamis holds the declared shape as opaque data; whoever judges a member reads it as a shape.
   if (category === undefined)
     return { kind: 'point', rules: declared.contract as unknown as PointRules }
   const made = 'creation' in category ? category.creation : 'none'
@@ -223,6 +223,56 @@ const closerOf = (item: unknown): readonly (() => Promise<unknown>)[] => {
 }
 
 export type Placed = Readonly<{ fiber: Fiber; dispose: () => unknown }>
+
+type Installing = Readonly<{
+  ctx: Context
+  bare: Context
+  units: ReturnType<typeof guestUnits>
+  failures: FailureBook
+  refs: Map<string, ReadonlyMap<string, HeldRef>>
+  membersOf: Map<string, readonly Member[]>
+  serving: Map<string, Fiber>
+  unload: (tenant: string, wanted: Wanted) => Promise<void>
+}>
+
+async function installOne(world: Installing, tenant: string, wanted: Wanted): Promise<Outcome> {
+  const { ctx, bare, units, failures, refs, membersOf, serving, unload } = world
+  const held = refs.get(tenant)?.get(`${wanted.name}\n${wanted.version}`)
+  const at = `${tenant}\n${wanted.name}`
+  membersOf.set(at, wanted.members)
+  const outcome = await serverInstall({
+    scope: scopeOfLayer('tenant', tenant),
+    point: name => serverPointOf(ctx, name, tenant, heldIn(held, wanted.name)),
+    guestForm: point => guestFormOf(ctx, point, tenant),
+    needs: names => needsOf(ctx, tenant, wanted.name, names),
+    async load(file) {
+      if (held === undefined) throw new Error('the tenant no longer holds this version')
+      return units.load(tenant, wanted, held, (await assetsOf(ctx)?.open(tenant))?.packages, file)
+    },
+    async put(entries) {
+      const placed = await putAs(bare, fiberOf(wanted.name), entries, serving.get(at))
+      serving.set(at, placed.fiber)
+      return () => {
+        if (serving.get(at) === placed.fiber) serving.delete(at)
+        return placed.dispose()
+      }
+    },
+    lockedBy: (point, key, id) =>
+      lockedBy(registryOf(ctx), point, key, id, scopeOfLayer('tenant', tenant)),
+    told: failure => failures.told(tenant, wanted.name, failure),
+  })(wanted)
+  if (outcome.kind !== 'installed') {
+    await unload(tenant, wanted)
+    return outcome
+  }
+  return {
+    ...outcome,
+    remove: async () => {
+      await outcome.remove()
+      await unload(tenant, wanted)
+    },
+  }
+}
 
 export async function putAs(
   parent: Context,
@@ -328,49 +378,8 @@ export const pluginServerRow = defineRow({
     const refs = new Map<string, ReadonlyMap<string, HeldRef>>()
     const membersOf = new Map<string, readonly Member[]>()
     const serving = new Map<string, Fiber>()
-    const install = async (tenant: string, wanted: Wanted): Promise<Outcome> => {
-      const held = refs.get(tenant)?.get(`${wanted.name}\n${wanted.version}`)
-      const at = `${tenant}\n${wanted.name}`
-      membersOf.set(at, wanted.members)
-      const outcome = await serverInstall({
-        scope: scopeOfLayer('tenant', tenant),
-        point: name => serverPointOf(ctx, name, tenant, heldIn(held, wanted.name)),
-        guestForm: point => guestFormOf(ctx, point, tenant),
-        needs: names => needsOf(ctx, tenant, wanted.name, names),
-        async load(file) {
-          if (held === undefined) throw new Error('the tenant no longer holds this version')
-          return units.load(
-            tenant,
-            wanted,
-            held,
-            (await assetsOf(ctx)?.open(tenant))?.packages,
-            file,
-          )
-        },
-        async put(entries) {
-          const placed = await putAs(bare, fiberOf(wanted.name), entries, serving.get(at))
-          serving.set(at, placed.fiber)
-          return () => {
-            if (serving.get(at) === placed.fiber) serving.delete(at)
-            return placed.dispose()
-          }
-        },
-        lockedBy: (point, key, id) =>
-          lockedBy(registryOf(ctx), point, key, id, scopeOfLayer('tenant', tenant)),
-        told: failure => failures.told(tenant, wanted.name, failure),
-      })(wanted)
-      if (outcome.kind !== 'installed') {
-        await unload(tenant, wanted)
-        return outcome
-      }
-      return {
-        ...outcome,
-        remove: async () => {
-          await outcome.remove()
-          await unload(tenant, wanted)
-        },
-      }
-    }
+    const install = (tenant: string, wanted: Wanted): Promise<Outcome> =>
+      installOne({ ctx, bare, units, failures, refs, membersOf, serving, unload }, tenant, wanted)
     const present = (tenant: string, lacks: readonly Absent[]): boolean =>
       lacks.every(({ kind, name }) =>
         kind === 'port'

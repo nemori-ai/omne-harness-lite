@@ -73,7 +73,6 @@ export type ServerInstallPorts = Readonly<{
   put(entries: readonly ServerEntry[]): Promise<() => unknown>
   lockedBy?(point: string, key: string, id: string): string | undefined
   within?<T>(run: () => T): T
-  // Where a reason goes when a guest function throws; the loader keeps none of them itself.
   told?(failure: Failure): void
   now?(): string
 }>
@@ -219,7 +218,10 @@ async function madeBy(
                 {
                   member: { point: member.point, key: member.key, id: member.id ?? '' },
                   version: file.digest,
-                  now: ports.now ?? (() => new Date().toISOString()),
+                  now:
+                    ports.now ??
+                    (() =>
+                      /* wall-clock: observation-time -- when a guest call went wrong, by the clock of the host */ new Date().toISOString()),
                   record: told,
                 },
                 at,

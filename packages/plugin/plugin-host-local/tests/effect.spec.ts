@@ -810,3 +810,52 @@ describe('disabling a plugin that declares a point', () => {
     expect(waits[0]?.says).toMatch(/waits/u)
   })
 })
+
+describe('what went wrong on the server side goes out with the placement', () => {
+  const pill = manifest('pill', [SEND])
+  const failure = {
+    member: { point: 'session.tool-call', key: 'Web', id: '' },
+    version: 'sha256:abc',
+    moment: 'call' as const,
+    when: '2026-12-15T21:00:00Z',
+    says: 'FAULT-7f3a: the tool refused to work',
+  }
+
+  it('names the member it happened in and keeps the order it was given', () => {
+    const answer = pluginPlacement({
+      name: 'pill',
+      manifest: pill,
+      enabled: true,
+      held: [],
+      clients: null,
+      server: null,
+      failures: [failure, { ...failure, moment: 'load', says: 'card.js could not be loaded' }],
+    })
+    expect(answer.failures).toEqual([
+      {
+        at: 'session.tool-call「Web」',
+        moment: 'call',
+        when: '2026-12-15T21:00:00Z',
+        says: 'FAULT-7f3a: the tool refused to work',
+      },
+      {
+        at: 'session.tool-call「Web」',
+        moment: 'load',
+        when: '2026-12-15T21:00:00Z',
+        says: 'card.js could not be loaded',
+      },
+    ])
+  })
+
+  it('says nothing of them when it was told nothing: none is not the same as never went wrong', () => {
+    const answer = pluginPlacement({
+      name: 'pill',
+      manifest: pill,
+      enabled: true,
+      held: [],
+      clients: null,
+      server: null,
+    })
+    expect(answer.failures).toBeUndefined()
+  })
+})
