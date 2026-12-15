@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { defineRow } from '../../row.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
+import { toolCallFacesOnSlots } from './slots.ts'
 
 export const toolAccessConfig = z.strictObject({})
 
@@ -22,7 +23,7 @@ function toolPrincipals(ctx: Context): ToolCallPrincipals {
 }
 
 // Taken at each call: while the Tool runtime is away the reads answer basis-unavailable.
-function facesOf(ctx: Context): ToolCallFaces | undefined {
+function localFacesOf(ctx: Context): ToolCallFaces | undefined {
   const runtime = ctx.get(toolRuntimeKey) as ToolRuntimeService<unknown, never> | undefined
   if (runtime === undefined) return undefined
   const { queries, instances, observation } = runtime
@@ -30,7 +31,12 @@ function facesOf(ctx: Context): ToolCallFaces | undefined {
   return { queries, instances, observation, children }
 }
 
-const plugin = createToolAccessPlugin({ principals: toolPrincipals, faces: facesOf })
+const onSlots = new WeakMap<Context, () => ToolCallFaces | undefined>()
+
+const plugin = createToolAccessPlugin({
+  principals: toolPrincipals,
+  faces: ctx => (onSlots.get(ctx.root) ?? (() => localFacesOf(ctx)))(),
+})
 
 export const toolAccessRow = defineRow({
   row: 'tool-access',
@@ -42,5 +48,17 @@ export const toolAccessRow = defineRow({
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
-  plugin: { ...plugin, inject: [accessRegistryKey, principalIssuerKey], Config: toolAccessConfig },
+  plugin: {
+    ...plugin,
+    inject: [accessRegistryKey, principalIssuerKey],
+    Config: toolAccessConfig,
+    // A call is read on the slot that ran it: the faces are put before the runtime of this slot once.
+    apply(ctx: Context, config: unknown) {
+      onSlots.set(
+        ctx.root,
+        toolCallFacesOnSlots(ctx, () => localFacesOf(ctx)),
+      )
+      return plugin.apply(ctx, config)
+    },
+  },
 })

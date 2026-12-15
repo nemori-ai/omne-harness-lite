@@ -323,7 +323,7 @@ describe('group b placement gaps across model, tool, execution-host and usage', 
     },
   )
 
-  it.fails(
+  it(
     'K3-12 (tool): reading and observing a tool call on tool/v1 succeeds even when the session runs on another worker',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -372,7 +372,7 @@ describe('group b placement gaps across model, tool, execution-host and usage', 
     },
   )
 
-  it.fails(
+  it(
     'K3-11: after a session moves to another worker, session observation still receives live model stream output from the original slot',
     { tags: ['slow'], timeout: 300_000 },
     async () => {

@@ -447,7 +447,9 @@
     {
       "row": "model-host",
       "names": [
-        "tenantDomainScannerPrincipal"
+        "tenantDomainScannerPrincipal",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -575,7 +577,9 @@
     {
       "row": "dispatch-tool",
       "names": [
-        "dispatchPrincipal"
+        "dispatchPrincipal",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -730,6 +734,7 @@
       "row": "mcp-access",
       "names": [
         "principalIssuer",
+        "principalVerifier",
         "tenantStanding"
       ]
     },
@@ -786,6 +791,7 @@
       "row": "tool-access",
       "names": [
         "principalIssuer",
+        "principalVerifier",
         "tenantStanding"
       ]
     },
