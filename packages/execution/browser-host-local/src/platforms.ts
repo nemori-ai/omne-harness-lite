@@ -6,7 +6,7 @@ import {
   MacosBrowserBackend,
   hostProblem,
 } from './macos-backend.ts'
-import { type SeatProbe, macosSeatProbe } from './macos-seat.ts'
+import { type SeatProbe, macosBootInstant, macosSeatProbe } from './macos-seat.ts'
 import { seatMarkAt } from './seat-mark.ts'
 
 export type BrowserSources = {
@@ -21,6 +21,7 @@ export type BrowserSources = {
 
 type Platform = {
   readonly probe: SeatProbe
+  readonly boot: () => Promise<string | undefined>
   readonly backend: (config: BrowserHostConfig, parts: BackendParts) => BrowserBackend
 }
 
@@ -28,8 +29,14 @@ type Platform = {
 const PLATFORMS: Readonly<Partial<Record<NodeJS.Platform, Platform>>> = {
   darwin: {
     probe: macosSeatProbe,
+    boot: macosBootInstant,
     backend: (config, parts) => new MacosBrowserBackend(config, parts),
   },
+}
+
+export async function serverRun(platform: NodeJS.Platform, front: number): Promise<string> {
+  const boot = await PLATFORMS[platform]?.boot()
+  return boot === undefined ? String(front) : `${String(front)}@${boot}`
 }
 
 export type BrowserPrerequisites = 'satisfied' | 'unsatisfied' | 'unknown'

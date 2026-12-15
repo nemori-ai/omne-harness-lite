@@ -6,13 +6,14 @@ import {
 } from '@omne-harness/browser'
 import { createFakeBrowserBackend, FAKE_SITE_ORIGIN } from '@omne-harness/browser/testing'
 
-function world(policy: Partial<BrowserPolicy> = {}) {
+function world(policy: Partial<BrowserPolicy> = {}, incarnation = 'first') {
   const fake = createFakeBrowserBackend()
   const instance = createBrowserInstance({
     backend: fake.backend,
     lease: fake.lease,
     policy: { ...DEFAULT_BROWSER_POLICY, ...policy },
     clock: () => '2026-12-15T00:00:00.000Z',
+    incarnation,
   })
   const open = async (scope: string, path = '/form') => {
     const answer = await instance.open(scope, {
@@ -119,6 +120,32 @@ it('answers closed for a tab of a browser process that is gone, and opens a new 
   })
   const fresh = await open('a')
   expect(fresh.tab).not.toEqual(page.tab)
+})
+
+it('answers closed for a tab an earlier instance of the tenant opened, and starts nothing for it', async () => {
+  const earlier = world({}, 'first')
+  const page = await earlier.open('a')
+  const later = world({}, 'second')
+  const name = page.outline.find(item => item.name === 'Name')?.ref ?? ''
+  expect(
+    await later.instance.find('a', { tab: page.tab, query: 'Save', role: null }),
+  ).toMatchObject({
+    kind: 'rejected',
+    reason: 'closed',
+  })
+  expect(
+    await later.instance.act('a', {
+      tab: page.tab,
+      steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+    }),
+  ).toMatchObject({ kind: 'rejected', reason: 'closed' })
+  expect(later.fake.observe()).toMatchObject({ live: 0, starting: 0, leaseHeld: 0 })
+  expect(
+    await later.instance.find('a', { tab: 'nonsense', query: 'Save', role: null }),
+  ).toMatchObject({
+    kind: 'rejected',
+    reason: 'notFound',
+  })
 })
 
 it('closes the tabs of a released scope and refuses that scope from then on', async () => {

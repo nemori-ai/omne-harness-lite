@@ -1,0 +1,391 @@
+import { Context } from '@deepseek-ai/cordis'
+import type { BrowserBackend, BrowserDriver, DriverAction, DriverPage } from '@omne-harness/browser'
+import { createFakeBrowserBackend, FAKE_SITE_ORIGIN } from '@omne-harness/browser/testing'
+import { originRef, type BrowserFacility } from '@omne-harness/execution-environment-contract'
+import {
+  browserTabWhere,
+  createBrowserFacility,
+  releaseBrowserScope,
+  type HostBrowser,
+} from '@omne-harness/execution-environment-host-local'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import type { AskAnswer } from '@omne-harness/sqlite-provider'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createLocality, LocalityService, type BodyPeers } from '../../../src/locality/index.ts'
+import { hostBrowserSeat, offerBrowser } from '../../../src/rows/execution-host/browser.ts'
+
+function tenantOf(account: string): TenantId {
+  const parsed = tenantCodec.parse(
+    JSON.stringify({ organization: 'org_0123456789abcdefghjkmnpqrs', account }),
+  )
+  if (!parsed.ok) throw new Error('tenant fixture did not parse')
+  return parsed.value
+}
+
+const A = tenantOf('acc_0123456789abcdefghjkmnpqrs')
+const B = tenantOf('acc_1agv4vfym4e07zx6k6nt7md0nr')
+const textOf = (tenant: TenantId) => {
+  const text = tenantCodec.encode(tenant)
+  if (!text.ok) throw new Error('tenant fixture did not encode')
+  return text.value
+}
+
+type Worker = {
+  readonly id: string
+  up: boolean
+  /** It takes asks in and never answers them. */
+  silent: boolean
+  /** It answers asks while the ledger still names it, as one that no longer holds the tenant does. */
+  disowned: boolean
+  readonly handlers: Map<string, (asking: unknown) => Promise<unknown>>
+  readonly fake: ReturnType<typeof createFakeBrowserBackend>
+  readonly root: Context
+  host: HostBrowser
+  died: () => void
+  readonly death: Promise<void>
+}
+
+const GONE = Symbol('gone')
+const roots: Context[] = []
+afterEach(async () => {
+  for (const root of roots.splice(0)) await root.fiber.dispose()
+})
+
+/** Workers that share one ledger of who holds which unit, each with its own fake browser backend. */
+async function cluster(
+  ids: readonly string[] = ['worker-1', 'worker-2'],
+  deadlineMs = 2_000,
+  wrap: (backend: BrowserBackend) => BrowserBackend = backend => backend,
+) {
+  const holders = new Map<string, string>()
+  const ledger = { down: false }
+  const workers = new Map<string, Worker>()
+  const unitOf = (domain: { scope: { kind: string; tenant?: string } }) =>
+    domain.scope.kind === 'system' ? 'system' : (domain.scope.tenant ?? '')
+  for (const id of ids) {
+    let died: () => void = () => undefined
+    const death = new Promise<void>(resolve => (died = resolve))
+    const worker: Worker = {
+      id,
+      up: true,
+      silent: false,
+      disowned: false,
+      handlers: new Map(),
+      fake: createFakeBrowserBackend(),
+      root: new Context(),
+      host: undefined as unknown as HostBrowser,
+      died,
+      death,
+    }
+    const claim = (unit: string): boolean => {
+      if (!worker.up || worker.disowned) return false
+      if (!holders.has(unit)) holders.set(unit, id)
+      return holders.get(unit) === id
+    }
+    const peers: BodyPeers = {
+      self: id,
+      answer(topic, by) {
+        worker.handlers.set(topic, by)
+        return () => void worker.handlers.delete(topic)
+      },
+      async ask(owner, topic, asking): Promise<AskAnswer> {
+        const target = workers.get(owner)
+        if (target === undefined || !target.up)
+          return { kind: 'unknown', diagnostic: 'unit_holder_unreachable' }
+        if (target.silent) return new Promise(() => undefined)
+        const by = target.handlers.get(topic)
+        if (by === undefined) return { kind: 'failed', diagnostic: 'no such ask' }
+        const told = await Promise.race([
+          by(structuredClone(asking)),
+          target.death.then(() => GONE),
+        ])
+        if (told === GONE || !target.up) return { kind: 'unknown', diagnostic: 'unit_holder_gone' }
+        return { kind: 'answered', answer: structuredClone(told) }
+      },
+      async holderOf(domain) {
+        if (ledger.down) return undefined
+        const owner = holders.get(unitOf(domain))
+        return owner === undefined ? null : { owner, live: workers.get(owner)?.up === true }
+      },
+    }
+    const runtime = createLocality({
+      jobs: { contribute: () => () => undefined },
+      unit: async tenant => claim(tenant),
+      system: async () => claim('system'),
+      tenants: async () => [],
+      stand: undefined,
+      notices: undefined,
+      peers: () => peers,
+      after: () => () => undefined,
+    })
+    roots.push(worker.root)
+    await worker.root.plugin({
+      name: 'units',
+      apply: child => void new LocalityService(child, runtime),
+    })
+    await worker.root.plugin({
+      name: 'browser',
+      apply: child => {
+        worker.host = offerBrowser(child, {
+          parts: { backend: wrap(worker.fake.backend), prerequisites: async () => 'satisfied' },
+          processes: 4,
+          clock: () => '2026-12-15T00:00:00.000Z',
+          deadlineMs,
+        })
+      },
+    })
+    workers.set(id, worker)
+  }
+  const at = (id: string): Worker => {
+    const worker = workers.get(id)
+    if (worker === undefined) throw new Error(`no ${id}`)
+    return worker
+  }
+  /** The worker is killed: its asks go unanswered, its locks are let go, and its browsers go with it. */
+  const kill = async (id: string) => {
+    const worker = at(id)
+    worker.up = false
+    worker.died()
+    for (const [unit, owner] of holders) if (owner === id) holders.delete(unit)
+    await worker.root.fiber.dispose()
+  }
+  const facility = (id: string, tenant: TenantId, scope: string): BrowserFacility<unknown> =>
+    createBrowserFacility(at(id).host.seat, tenant, scope)
+  return { at, kill, facility, holders, ledger }
+}
+
+/** Actions on pages wait at a gate the test opens, and tell when the first one got there. */
+function gated() {
+  let reach: () => void = () => undefined
+  let open: () => void = () => undefined
+  const reached = new Promise<void>(resolve => (reach = resolve))
+  const gate = new Promise<void>(resolve => (open = resolve))
+  const delegate = <T extends object>(target: T, own: Partial<T>): T =>
+    new Proxy(target, {
+      get(of, key) {
+        if (key in own) return own[key as keyof T]
+        const value = Reflect.get(of, key) as unknown
+        return typeof value === 'function' ? value.bind(of) : value
+      },
+    })
+  const page = (inner: DriverPage): DriverPage =>
+    delegate(inner, {
+      perform: async (action: DriverAction) => {
+        reach()
+        await gate
+        return inner.perform(action)
+      },
+    })
+  const wrap = (backend: BrowserBackend): BrowserBackend => ({
+    async start(input) {
+      const driver = await backend.start(input)
+      if (!('open' in driver)) return driver
+      return delegate<BrowserDriver>(driver, {
+        open: async identity => page(await driver.open(identity)),
+      })
+    },
+  })
+  return { wrap, reached, open }
+}
+
+let sequence = 0
+const request = () => ({
+  requestId: `request-${String(++sequence)}`,
+  access: { principal: 'someone', tenant: A },
+  origin: originRef('call-browser'),
+  binding: { kind: 'host_machine' } as const,
+})
+
+async function opened(facility: BrowserFacility<unknown>, path = '/form') {
+  const answer = await facility.open({
+    ...request(),
+    tab: null,
+    destination: { url: `${FAKE_SITE_ORIGIN}${path}` },
+  })
+  if (answer.kind !== 'done') throw new Error(`open answered ${JSON.stringify(answer)}`)
+  return answer.value
+}
+
+const readTab = (facility: BrowserFacility<unknown>, tab: string) =>
+  facility.read({ ...request(), tab, what: 'text', scope: null, cursor: null })
+
+describe('a tenant has one browser, at the worker that holds the tenant unit', () => {
+  it('a tab opened through one worker is read through another, and only in its own scope', async () => {
+    const world = await cluster()
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    expect(world.holders.get(textOf(A))).toBe('worker-1')
+    expect(await readTab(world.facility('worker-2', A, 'scope-1'), page.tab)).toMatchObject({
+      kind: 'done',
+      value: { tab: page.tab },
+    })
+    expect(await readTab(world.facility('worker-2', A, 'scope-2'), page.tab)).toMatchObject({
+      kind: 'rejected',
+      reason: 'notFound',
+    })
+    expect(world.at('worker-2').fake.observe().live).toBe(0)
+  })
+
+  it('another tenant has a browser of its own that knows none of the first one’s tabs', async () => {
+    const world = await cluster()
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    const other = world.facility('worker-2', B, 'scope-1')
+    expect(await other.tabs({ ...request(), close: null })).toEqual({
+      kind: 'done',
+      requestId: expect.any(String),
+      value: [],
+    })
+    expect(await readTab(other, page.tab)).toMatchObject({ kind: 'rejected' })
+    expect(await readTab(world.facility('worker-1', A, 'scope-1'), page.tab)).toMatchObject({
+      kind: 'done',
+    })
+  })
+})
+
+describe('the four ways an ask of the holder can go', () => {
+  it('a holder that says it is not one is unavailable, and nothing was done', async () => {
+    const world = await cluster()
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    world.at('worker-1').disowned = true
+    expect(await readTab(world.facility('worker-2', A, 'scope-1'), page.tab)).toMatchObject({
+      kind: 'rejected',
+      reason: 'unavailable',
+    })
+    expect(world.at('worker-1').fake.observe().live).toBe(0)
+  })
+
+  it('a holder that cannot be asked is unavailable: the ledger cannot be read, or the holder is down', async () => {
+    const world = await cluster()
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    world.ledger.down = true
+    expect(await readTab(world.facility('worker-2', A, 'scope-1'), page.tab)).toMatchObject({
+      kind: 'rejected',
+      reason: 'unavailable',
+    })
+    world.ledger.down = false
+    world.at('worker-1').up = false
+    expect(await readTab(world.facility('worker-2', A, 'scope-1'), page.tab)).toMatchObject({
+      kind: 'rejected',
+      reason: 'unavailable',
+    })
+  })
+
+  it('an ask that is not answered in time is unknown, and is not sent again', async () => {
+    const world = await cluster(['worker-1', 'worker-2'], 50)
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    const name = page.outline.find(item => item.name === 'Name')?.ref ?? ''
+    world.at('worker-1').fake.performed()
+    world.at('worker-1').silent = true
+    expect(
+      await world.facility('worker-2', A, 'scope-1').act({
+        ...request(),
+        tab: page.tab,
+        steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+      }),
+    ).toMatchObject({ kind: 'unknown' })
+    expect(world.at('worker-1').fake.performed()).toEqual([])
+  })
+})
+
+describe('when the holder goes', () => {
+  it('killed in the middle of an act: unknown to the asker, its browser gone, and the next call is closed', async () => {
+    const held = gated()
+    const world = await cluster(['worker-1', 'worker-2'], 2_000, held.wrap)
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    const name = page.outline.find(item => item.name === 'Name')?.ref ?? ''
+    const acting = world.facility('worker-2', A, 'scope-1').act({
+      ...request(),
+      tab: page.tab,
+      steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+    })
+    await held.reached
+    await world.kill('worker-1')
+    held.open()
+    expect(await acting).toMatchObject({ kind: 'unknown' })
+    expect(world.at('worker-1').fake.observe()).toMatchObject({ live: 0, starting: 0 })
+    expect(await readTab(world.facility('worker-2', A, 'scope-1'), page.tab)).toMatchObject({
+      kind: 'rejected',
+      reason: 'closed',
+    })
+    expect(world.holders.get(textOf(A))).toBe('worker-2')
+    expect(world.at('worker-2').fake.observe()).toMatchObject({ live: 0, starting: 0 })
+  })
+
+  it('a worker that finds it no longer holds the tenant stops the browser it still has', async () => {
+    const world = await cluster()
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    world.holders.set(textOf(A), 'worker-2')
+    expect(await readTab(world.facility('worker-1', A, 'scope-1'), page.tab)).toMatchObject({
+      kind: 'rejected',
+      reason: 'closed',
+    })
+    expect(world.at('worker-1').fake.observe().live).toBe(0)
+  })
+
+  it('a holder that lets go of the tenant unit stops its browser', async () => {
+    const world = await cluster()
+    await opened(world.facility('worker-1', A, 'scope-1'))
+    expect(world.at('worker-1').fake.observe().live).toBe(1)
+    const locality = world.at('worker-1').root.get('locality') as LocalityService
+    locality.dropUnit({ kind: 'tenant', tenant: textOf(A) })
+    await new Promise(resolve => setImmediate(resolve))
+    expect(world.at('worker-1').fake.observe().live).toBe(0)
+  })
+})
+
+describe('releasing a scope from a worker that is not the holder', () => {
+  it('clears the tabs and the identity of that scope at the holder, and only of that scope', async () => {
+    const world = await cluster()
+    const first = await opened(world.facility('worker-1', A, 'scope-1'))
+    const second = await opened(world.facility('worker-1', A, 'scope-2'))
+    expect(await releaseBrowserScope(world.at('worker-2').host.seat, A, 'scope-1')).toBeUndefined()
+    expect(world.at('worker-1').fake.observe().openPages).toEqual(['scope-2'])
+    expect(await readTab(world.facility('worker-1', A, 'scope-1'), first.tab)).toMatchObject({
+      kind: 'rejected',
+      reason: 'closed',
+    })
+    expect(await readTab(world.facility('worker-2', A, 'scope-2'), second.tab)).toMatchObject({
+      kind: 'done',
+    })
+  })
+
+  it('is done where the holder went down: its browser went with it', async () => {
+    const world = await cluster()
+    await opened(world.facility('worker-1', A, 'scope-1'))
+    world.at('worker-1').up = false
+    expect(await releaseBrowserScope(world.at('worker-2').host.seat, A, 'scope-1')).toBeUndefined()
+  })
+
+  it('stays to be done while the holder cannot be asked, and is done where nobody holds the tenant', async () => {
+    const world = await cluster()
+    await opened(world.facility('worker-1', A, 'scope-1'))
+    world.ledger.down = true
+    expect(await releaseBrowserScope(world.at('worker-2').host.seat, A, 'scope-1')).toEqual({
+      kind: 'unavailable',
+    })
+    world.ledger.down = false
+    expect(await releaseBrowserScope(world.at('worker-2').host.seat, B, 'scope-1')).toBeUndefined()
+    expect(world.holders.has(textOf(B))).toBe(false)
+  })
+})
+
+describe('the release detail of an action', () => {
+  it('reads where a tab is at the holder, from a worker that is not the holder, and claims no tenant', async () => {
+    const world = await cluster()
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    const seat = world.at('worker-2').host.seat
+    expect(await browserTabWhere(seat, A, page.tab)).toBe(new URL(page.url).origin)
+    expect(await browserTabWhere(seat, A, 'nonsense')).toBeUndefined()
+    expect(await browserTabWhere(seat, B, page.tab)).toBeUndefined()
+    expect(world.holders.has(textOf(B))).toBe(false)
+  })
+})
+
+describe('the seat other rows of the tree read', () => {
+  it('is the one the host row offers, for as long as the row is loaded', async () => {
+    const world = await cluster(['worker-1'])
+    const worker = world.at('worker-1')
+    expect(hostBrowserSeat(worker.root)).toBe(worker.host.seat)
+    await world.kill('worker-1')
+    expect(hostBrowserSeat(worker.root)).toBeUndefined()
+  })
+})

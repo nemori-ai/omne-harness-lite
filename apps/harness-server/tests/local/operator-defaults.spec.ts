@@ -738,6 +738,30 @@ describe('storageCloseDeadlineMs', () => {
   })
 })
 
+describe('the browser host of the local settings', () => {
+  const executable = '/Applications/Omne Agent Browser.app/Contents/MacOS/Omne Agent Browser'
+
+  it('gives the host row the program the settings name, and no browser where they name none', () => {
+    const base = input('darwin')
+    const plain = configOf(localOperatorLayer(base), 'execution-host')
+    const named = localOperatorLayer({
+      ...base,
+      settings: { ...base.settings, browserHost: executable },
+    })
+    expect(plain).toHaveProperty('stateDirectory')
+    expect(plain).not.toHaveProperty('browser')
+    expect(configOf(named, 'execution-host')).toEqual({ ...plain, browser: { executable } })
+  })
+
+  it('takes an absolute path only', () => {
+    const settings = { ...input('darwin').settings, browserHost: executable }
+    expect(parseSettings(settings)).toEqual({ kind: 'read', settings })
+    expect(parseSettings({ ...settings, browserHost: 'Omne Agent Browser' })).toMatchObject({
+      kind: 'invalid',
+    })
+  })
+})
+
 describe('external rows of the local settings', () => {
   const lastRelease = distribution.rows.at(-1)!.id
   const ext = [

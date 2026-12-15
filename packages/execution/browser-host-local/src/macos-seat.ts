@@ -56,3 +56,8 @@ export const macosSeatProbe: SeatProbe = {
     return value === undefined ? undefined : value === 'true' || value === '1'
   },
 }
+
+/** When this machine booted, in seconds since the epoch, as the kernel keeps it. */
+export async function macosBootInstant(): Promise<string | undefined> {
+  return /sec = (\d+)/u.exec((await run('/usr/sbin/sysctl', ['-n', 'kern.boottime'])) ?? '')?.[1]
+}

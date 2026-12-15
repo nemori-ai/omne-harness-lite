@@ -665,6 +665,11 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Code: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...LOCAL_PROGRAM_LIMITS },
 })
 
+const executionHost = (stateDirectory: string, browserHost: string | undefined) => ({
+  stateDirectory,
+  ...(browserHost === undefined ? {} : { browser: { executable: browserHost } }),
+})
+
 export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
   const rows = releaseRows(input.distribution)
   const combinationVersion = combinationVersionOf(rows)
@@ -770,7 +775,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
     ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', { node: LOCAL_NODE }]] as const) : []),
-    ['execution-host', { stateDirectory: locations.hostFilesDir }],
+    ['execution-host', executionHost(locations.hostFilesDir, settings.browserHost)],
     [
       'loop-extension',
       {

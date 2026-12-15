@@ -30,6 +30,7 @@ it('the root entry exports the host protocol, the platform table and the seat ma
       'diagnoseBrowser',
       'macosSeatProbe',
       'seatMarkAt',
+      'serverRun',
     ].sort(),
   )
 })

@@ -1,22 +1,29 @@
 import type { BrowserTabId, ElementRef } from '@omne-harness/execution-environment-contract'
 import type { NodeId } from './backend.ts'
 
-export type TabName = Readonly<{ generation: number; serial: number }>
+export type TabName = Readonly<{ incarnation: string; generation: number; serial: number }>
 export type RefName = Readonly<{ tab: BrowserTabId; document: number; node: NodeId }>
+
+const INCARNATION = /^[0-9a-z]{1,16}$/
 
 const counted = (text: string | undefined) =>
   text !== undefined && /^(0|[1-9]\d{0,8})$/.test(text) ? Number(text) : undefined
 
-export const tabIdOf = (generation: number, serial: number): BrowserTabId =>
-  `${String(generation)}.${String(serial)}`
+/** A tab names the instance of the tenant's browser that opened it, the process generation, and its serial. */
+export const tabIdOf = (incarnation: string, generation: number, serial: number): BrowserTabId =>
+  `${incarnation}.${String(generation)}.${String(serial)}`
 
 export function tabNameOf(tab: BrowserTabId): TabName | undefined {
-  const [generation, serial, rest] = tab.split('.')
+  const [incarnation, generation, serial, rest] = tab.split('.')
   const g = counted(generation)
   const s = counted(serial)
-  return g === undefined || s === undefined || rest !== undefined
+  return incarnation === undefined ||
+    !INCARNATION.test(incarnation) ||
+    g === undefined ||
+    s === undefined ||
+    rest !== undefined
     ? undefined
-    : { generation: g, serial: s }
+    : { incarnation, generation: g, serial: s }
 }
 
 /** A reference names the tab, the document of the tab it was read in, and the node. */

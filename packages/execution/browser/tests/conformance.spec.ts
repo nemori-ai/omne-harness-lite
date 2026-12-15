@@ -20,6 +20,7 @@ const cases = browserFacilityConformance({
       lease: fake.lease,
       policy: { ...DEFAULT_BROWSER_POLICY, waitMs: 10 },
       clock: () => '2026-12-15T00:00:00.000Z',
+      incarnation: 'conformance',
     })
     return {
       facility: instanceFacility(instance, 'scope'),

@@ -1,0 +1,336 @@
+import { describe, expect, it } from 'vitest'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import {
+  acquisitionRef,
+  originRef,
+  type BrowserFacility,
+  type OriginalAcquisition,
+  type Placement,
+  type ProviderAcquireInput,
+} from '@omne-harness/execution-environment-contract'
+import { createHostFilesDomain } from '../src/host-domain.ts'
+import { createHostFilesProvider } from '../src/host-provider.ts'
+import {
+  browserTabWhere,
+  createBrowserFacility,
+  releaseBrowserScope,
+  type BrowserPrerequisites,
+  type BrowserSeat,
+  type SeatAnswer,
+  type SeatCall,
+} from '../src/host-browser.ts'
+
+function tenantOf(account: string): TenantId {
+  const parsed = tenantCodec.parse(
+    JSON.stringify({ organization: 'org_0123456789abcdefghjkmnpqrs', account }),
+  )
+  if (!parsed.ok) throw new Error('tenant fixture did not parse')
+  return parsed.value
+}
+
+const tenant = tenantOf('acc_0123456789abcdefghjkmnpqrs')
+const scope = { ref: 'scope-browser' } as ProviderAcquireInput['scope']
+
+/** A seat that records what it is asked and answers each call from a script. */
+function seatAnswering(answer: (call: SeatCall) => SeatAnswer) {
+  const asked: { tenant: TenantId; call: SeatCall }[] = []
+  const seat: BrowserSeat = {
+    ask: async (who, call) => {
+      asked.push({ tenant: who, call })
+      return answer(call)
+    },
+  }
+  return { seat, asked }
+}
+
+let sequence = 0
+const request = () => ({
+  requestId: `request-${String(++sequence)}`,
+  access: { principal: 'someone', tenant },
+  origin: originRef('call-browser'),
+  binding: { kind: 'host_machine' } as const,
+})
+
+const everyOperation = (facility: BrowserFacility<unknown>) =>
+  [
+    ['open', () => facility.open({ ...request(), tab: null, destination: { url: 'http://s/' } })],
+    ['find', () => facility.find({ ...request(), tab: 't1', query: 'Save', role: null })],
+    [
+      'read',
+      () => facility.read({ ...request(), tab: 't1', what: 'text', scope: null, cursor: null }),
+    ],
+    ['act', () => facility.act({ ...request(), tab: 't1', steps: [{ do: 'press', key: 'Tab' }] })],
+    ['shot', () => facility.shot({ ...request(), tab: 't1', scope: null })],
+    ['tabs', () => facility.tabs({ ...request(), close: null })],
+  ] as const
+
+describe('the browser facility of one acquisition reaches the browser only through the seat', () => {
+  it('asks with the tenant and scope it was acquired for, and the call without the request fields', async () => {
+    const { seat, asked } = seatAnswering(() => ({
+      kind: 'answered',
+      answer: { kind: 'done', value: null },
+    }))
+    const facility = createBrowserFacility(seat, tenant, 'scope-browser')
+    for (const [, call] of everyOperation(facility)) await call()
+    expect(asked).toEqual([
+      {
+        tenant,
+        call: {
+          op: 'open',
+          scope: 'scope-browser',
+          input: { tab: null, destination: { url: 'http://s/' } },
+        },
+      },
+      {
+        tenant,
+        call: {
+          op: 'find',
+          scope: 'scope-browser',
+          input: { tab: 't1', query: 'Save', role: null },
+        },
+      },
+      {
+        tenant,
+        call: {
+          op: 'read',
+          scope: 'scope-browser',
+          input: { tab: 't1', what: 'text', scope: null, cursor: null },
+        },
+      },
+      {
+        tenant,
+        call: {
+          op: 'act',
+          scope: 'scope-browser',
+          input: { tab: 't1', steps: [{ do: 'press', key: 'Tab' }] },
+        },
+      },
+      { tenant, call: { op: 'shot', scope: 'scope-browser', input: { tab: 't1', scope: null } } },
+      { tenant, call: { op: 'tabs', scope: 'scope-browser', input: { close: null } } },
+    ])
+  })
+
+  it('answers each request as the holder answered it: done, refused or unknown', async () => {
+    const answers = [
+      { kind: 'done', value: [{ tab: 't1', url: 'http://s/', title: 'S' }] },
+      { kind: 'rejected', reason: 'notFound' },
+      { kind: 'unknown' },
+    ]
+    const { seat } = seatAnswering(() => ({ kind: 'answered', answer: answers.shift() }))
+    const facility = createBrowserFacility(seat, tenant, 'scope-browser')
+    const first = request()
+    expect(await facility.tabs({ ...first, close: null })).toEqual({
+      kind: 'done',
+      requestId: first.requestId,
+      value: [{ tab: 't1', url: 'http://s/', title: 'S' }],
+    })
+    const second = request()
+    expect(await facility.tabs({ ...second, close: 't9' })).toEqual({
+      kind: 'rejected',
+      requestId: second.requestId,
+      reason: 'notFound',
+    })
+    const third = request()
+    expect(await facility.tabs({ ...third, close: null })).toEqual({
+      kind: 'unknown',
+      requestId: third.requestId,
+    })
+  })
+
+  it('is unavailable where no holder answers for the tenant, and unknown where the asking got no answer', async () => {
+    const replies: SeatAnswer[] = [
+      { kind: 'absent' },
+      { kind: 'unavailable', holderGone: true },
+      { kind: 'unavailable', holderGone: false },
+      { kind: 'unknown' },
+    ]
+    const { seat } = seatAnswering(() => replies.shift() ?? { kind: 'absent' })
+    const facility = createBrowserFacility(seat, tenant, 'scope-browser')
+    const results = []
+    for (let index = 0; index < 4; index += 1) {
+      const asked = request()
+      results.push({ asked: asked.requestId, got: await facility.tabs({ ...asked, close: null }) })
+    }
+    expect(results.map(({ asked, got }) => ({ ...got, same: got.requestId === asked }))).toEqual([
+      { kind: 'rejected', requestId: results[0]?.asked, reason: 'unavailable', same: true },
+      { kind: 'rejected', requestId: results[1]?.asked, reason: 'unavailable', same: true },
+      { kind: 'rejected', requestId: results[2]?.asked, reason: 'unavailable', same: true },
+      { kind: 'unknown', requestId: results[3]?.asked, same: true },
+    ])
+  })
+})
+
+describe('releasing the browser part of a scope', () => {
+  const cases: readonly [
+    SeatAnswer,
+    ReturnType<typeof releaseBrowserScope> extends Promise<infer R> ? R : never,
+  ][] = [
+    [{ kind: 'answered', answer: null }, undefined],
+    [{ kind: 'absent' }, undefined],
+    [{ kind: 'unavailable', holderGone: true }, undefined],
+    [{ kind: 'unavailable', holderGone: false }, { kind: 'unavailable' }],
+    [{ kind: 'unknown' }, { kind: 'unknown' }],
+  ]
+  for (const [answer, settlement] of cases)
+    it(`a seat answering ${JSON.stringify(answer)} settles as ${JSON.stringify(settlement ?? 'released')}`, async () => {
+      const { seat, asked } = seatAnswering(() => answer)
+      expect(await releaseBrowserScope(seat, tenant, 'scope-browser')).toEqual(settlement)
+      expect(asked).toEqual([{ tenant, call: { op: 'release', scope: 'scope-browser' } }])
+    })
+})
+
+describe('where a tab of the tenant is', () => {
+  it('is the address the holder gives, and not known otherwise', async () => {
+    const replies: SeatAnswer[] = [
+      { kind: 'answered', answer: 'http://s/form' },
+      { kind: 'answered', answer: { url: 'http://s/form' } },
+      { kind: 'absent' },
+      { kind: 'unavailable', holderGone: false },
+      { kind: 'unknown' },
+    ]
+    const { seat, asked } = seatAnswering(() => replies.shift() ?? { kind: 'absent' })
+    const answers = []
+    for (let index = 0; index < 5; index += 1)
+      answers.push(await browserTabWhere(seat, tenant, 't1'))
+    expect(answers).toEqual(['http://s/form', undefined, undefined, undefined, undefined])
+    expect(
+      asked.every(({ call }) => call.op === 'where' && 'tab' in call && call.tab === 't1'),
+    ).toBe(true)
+  })
+})
+
+function inputFor(
+  provider: { name: string; generation: string; version: string },
+  key: string,
+): ProviderAcquireInput {
+  const binding = { kind: 'host_machine' } as const
+  const placement: Placement = {
+    kind: 'placement',
+    requirement: { allowedBindings: [binding], facilities: ['browser'], isolation: [] },
+    binding,
+    provider: { name: provider.name, generation: provider.generation, version: provider.version },
+    continuity: { kind: 'not_guaranteed' },
+    quotaDomain: 'host-files',
+  }
+  return {
+    acquisition: acquisitionRef(key),
+    origin: originRef('call-browser'),
+    scope,
+    placement,
+    tenant,
+    ledger: {
+      closed: new AbortController().signal,
+      plan: async () => 'recorded',
+      permit: async () => 'confirmed',
+      adopt: async () => 'confirmed',
+      stopped: async () => 'recorded',
+    },
+  }
+}
+
+const originalOf = (input: ProviderAcquireInput): OriginalAcquisition => ({
+  tenant: input.tenant,
+  acquisition: input.acquisition,
+  origin: input.origin,
+  scope: input.scope,
+  placement: input.placement,
+})
+
+function browserHost(
+  answer: (call: SeatCall) => SeatAnswer,
+  prerequisites: BrowserPrerequisites = 'satisfied',
+) {
+  const { seat, asked } = seatAnswering(answer)
+  const provider = createHostFilesProvider({
+    domain: createHostFilesDomain(),
+    browser: { seat, prerequisites: async () => prerequisites },
+  })
+  return { provider, asked }
+}
+
+const answered = (): SeatAnswer => ({ kind: 'answered', answer: { kind: 'done', value: [] } })
+
+describe('the host provider offers the browser only where it reaches a seat', () => {
+  it('lists browser among its facilities and in what it describes only with a seat', async () => {
+    const without = createHostFilesProvider({ domain: createHostFilesDomain() })
+    expect(without.facilities).toEqual(['files', 'command', 'terminal'])
+    expect((await without.describe()).facilities).toEqual(['files', 'command', 'terminal'])
+    const { provider } = browserHost(answered)
+    expect(provider.facilities).toEqual(['files', 'command', 'terminal', 'browser'])
+    expect((await provider.describe()).facilities).toEqual([
+      'files',
+      'command',
+      'terminal',
+      'browser',
+    ])
+  })
+
+  it('does not describe its prerequisites as satisfied while the browser ones are unknown or missing', async () => {
+    expect((await browserHost(answered, 'unknown').provider.describe()).prerequisites).not.toBe(
+      'satisfied',
+    )
+    expect((await browserHost(answered, 'unsatisfied').provider.describe()).prerequisites).toBe(
+      'unsatisfied',
+    )
+  })
+
+  it('hands out a browser facility bound to the tenant and scope of the acquisition', async () => {
+    const { provider, asked } = browserHost(answered)
+    const acquired = await provider.acquire(inputFor(provider, 'acq-lease'))
+    if (acquired.kind !== 'acquired')
+      throw new Error(`expected a lease: ${JSON.stringify(acquired)}`)
+    const browser = acquired.lease.facility('browser')
+    if (browser === undefined) throw new Error('the lease has no browser facility')
+    expect(await browser.tabs({ ...request(), close: null })).toMatchObject({ kind: 'done' })
+    expect(await acquired.lease.release()).toEqual({ kind: 'released' })
+    expect(asked).toEqual([
+      { tenant, call: { op: 'tabs', scope: 'scope-browser', input: { close: null } } },
+    ])
+  })
+})
+
+describe('settling an acquisition releases the browser part of its scope', () => {
+  it('settles once the holder released the scope, asks each time, and settles one never handed out as not allocated', async () => {
+    const { provider, asked } = browserHost(() => ({ kind: 'answered', answer: null }))
+    const input = inputFor(provider, 'acq-settle')
+    expect((await provider.acquire(input)).kind).toBe('acquired')
+    expect(await provider.settleAcquisition(originalOf(input))).toEqual({ kind: 'settled' })
+    expect(await provider.settleAcquisition(originalOf(input))).toEqual({ kind: 'settled' })
+    const never = inputFor(provider, 'acq-never')
+    expect(await provider.settleAcquisition(originalOf(never))).toEqual({ kind: 'notAllocated' })
+    expect(asked).toEqual([
+      { tenant, call: { op: 'release', scope: 'scope-browser' } },
+      { tenant, call: { op: 'release', scope: 'scope-browser' } },
+      { tenant, call: { op: 'release', scope: 'scope-browser' } },
+    ])
+  })
+
+  it('stays open while the holder cannot be asked, and unknown while the asking got no answer', async () => {
+    for (const [reply, settlement] of [
+      [{ kind: 'unavailable', holderGone: false }, { kind: 'unavailable' }],
+      [{ kind: 'unknown' }, { kind: 'unknown' }],
+    ] as const) {
+      const { provider } = browserHost(() => reply)
+      const input = inputFor(provider, 'acq-open')
+      expect((await provider.acquire(input)).kind).toBe('acquired')
+      expect(await provider.settleAcquisition(originalOf(input))).toEqual(settlement)
+      expect(await provider.settleAcquisition(originalOf(input))).toEqual(settlement)
+    }
+  })
+
+  it('a holder that is gone took the browser with it', async () => {
+    const { provider } = browserHost(() => ({ kind: 'unavailable', holderGone: true }))
+    const input = inputFor(provider, 'acq-gone')
+    expect((await provider.acquire(input)).kind).toBe('acquired')
+    expect(await provider.settleAcquisition(originalOf(input))).toEqual({ kind: 'settled' })
+  })
+
+  it('a conflicting description of an acquisition does not reach the seat', async () => {
+    const { provider, asked } = browserHost(() => ({ kind: 'answered', answer: null }))
+    const input = inputFor(provider, 'acq-conflict')
+    expect((await provider.acquire(input)).kind).toBe('acquired')
+    const forged = { ...originalOf(input), origin: originRef('another-call') }
+    expect(await provider.settleAcquisition(forged)).toEqual({ kind: 'conflict' })
+    expect(asked).toEqual([])
+  })
+})

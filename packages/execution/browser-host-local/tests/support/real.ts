@@ -207,6 +207,7 @@ export async function realWorld(
     lease: heldLease,
     policy: { ...DEFAULT_BROWSER_POLICY, waitMs: 3_000 },
     clock: () => new Date(0).toISOString(),
+    incarnation: 'real',
   })
   return {
     backend,

@@ -3055,10 +3055,40 @@
       "row": "execution-host",
       "states": [
         {
+          "name": "REFUSALS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "TRIPS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "asked",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "placement-diff"
+        },
+        {
+          "name": "browsers",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "placement-diff"
+        },
+        {
           "name": "offered",
           "kind": "上限",
           "scope": "租户",
           "scenario": "b-gaps"
+        },
+        {
+          "name": "pages",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "placement-diff"
         }
       ]
     },

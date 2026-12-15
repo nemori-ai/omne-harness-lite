@@ -240,6 +240,7 @@ it('keeps the ten properties of the model on any sequence of operations', async 
           lease: fake.lease,
           timers,
           clock: () => '2026-12-15T00:00:00.000Z',
+          incarnation: 'model',
           policy: {
             tabsPerTenant: TAB_CAP,
             queuePerTab: 2,

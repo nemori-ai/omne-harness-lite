@@ -134,11 +134,13 @@ class TabbedInstance implements BrowserInstance {
   private readonly policy: BrowserPolicy
   private readonly clock: () => string
   private readonly process: BrowserProcess
+  private readonly incarnation: string
   private opened = 0
 
   constructor(options: Parameters<typeof createBrowserInstance>[0]) {
     this.policy = options.policy
     this.clock = options.clock
+    this.incarnation = options.incarnation
     this.process = new BrowserProcess({
       backend: options.backend,
       lease: options.lease,
@@ -170,7 +172,10 @@ class TabbedInstance implements BrowserInstance {
     const refused = this.refusalFor(scope)
     if (refused !== undefined) return refused
     const name = tabNameOf(id)
-    if (name === undefined || name.generation > this.process.issued) return rejected('notFound')
+    if (name === undefined) return rejected('notFound')
+    if (name.incarnation !== this.incarnation)
+      return rejected('closed', 'the browser that had this tab is gone')
+    if (name.generation > this.process.issued) return rejected('notFound')
     if (name.generation !== this.process.current()?.generation)
       return rejected('closed', 'the browser process that had this tab is gone')
     const tab = this.open_.get(id)
@@ -295,7 +300,7 @@ class TabbedInstance implements BrowserInstance {
     if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)
       return rejected('capacity')
     this.opened += 1
-    const id = tabIdOf(up.generation, this.opened)
+    const id = tabIdOf(this.incarnation, up.generation, this.opened)
     this.pending.set(id, scope)
     this.process.considerIdle()
     const page = await up.driver.open(scope).catch(() => undefined)
@@ -470,6 +475,7 @@ export function createBrowserInstance(options: {
   readonly timers?: Timers
   /** When a picture was taken, as the deployment's clock reads it. */
   readonly clock: () => string
+  readonly incarnation: string
 }): BrowserInstance {
   return new TabbedInstance(options)
 }

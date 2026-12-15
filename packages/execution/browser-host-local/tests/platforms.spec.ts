@@ -8,6 +8,7 @@ import {
   browserBackendFor,
   browserPrerequisites,
   diagnoseBrowser,
+  serverRun,
 } from '../src/platforms.ts'
 import { seatMarkAt } from '../src/seat-mark.ts'
 
@@ -120,5 +121,21 @@ describe('which system has a browser backend, and what it needs', () => {
       tripped: 'became-active',
     })
     expect(tripped).toEqual([])
+  })
+})
+
+describe('one run of this server', () => {
+  it('is the front door and the boot of the machine where the system tells the boot', async ({
+    skip,
+  }) => {
+    skip(process.platform !== 'darwin', 'the boot is read the macOS way')
+    const run = await serverRun('darwin', 4242)
+    expect(run).toMatch(/^4242@\d{9,}$/u)
+    expect(await serverRun('darwin', 4242)).toBe(run)
+    expect(await serverRun('darwin', 4243)).not.toBe(run)
+  })
+
+  it('is the front door alone on a system with no backend', async () => {
+    expect(await serverRun('freebsd', 4242)).toBe('4242')
   })
 })

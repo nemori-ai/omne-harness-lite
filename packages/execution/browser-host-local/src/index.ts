@@ -26,5 +26,6 @@ export {
   browserBackendFor,
   browserPrerequisites,
   diagnoseBrowser,
+  serverRun,
 } from './platforms.ts'
 export { SEAT_MARK_FILE, type SeatMark, seatMarkAt } from './seat-mark.ts'
