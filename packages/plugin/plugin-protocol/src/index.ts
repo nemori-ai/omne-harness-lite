@@ -105,3 +105,11 @@ export {
   type PortData,
   type PortFactory,
 } from './ports.ts'
+export {
+  FAILURES_KEPT,
+  FAILURE_SAYS_LIMIT,
+  failureSays,
+  recentFailures,
+  type Failure,
+  type FailureMoment,
+} from './failure.ts'

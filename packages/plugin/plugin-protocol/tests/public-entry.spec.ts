@@ -4,6 +4,8 @@ it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a
   const root = (await import('@omne-harness/plugin-protocol')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'BACK_IN_EFFECT',
+    'FAILURES_KEPT',
+    'FAILURE_SAYS_LIMIT',
     'FILE_SUFFIXES',
     'IMAGE_HEAD_BYTES',
     'IMAGE_SUFFIXES',
@@ -18,6 +20,7 @@ it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a
     'callerBound',
     'conflictSays',
     'createLoader',
+    'failureSays',
     'fiberOf',
     'fileRefs',
     'floorKeyOf',
@@ -39,6 +42,7 @@ it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a
     'pluginProtocol',
     'readManifest',
     'reasonText',
+    'recentFailures',
     'rivalIn',
     'standingOf',
     'stepSide',
