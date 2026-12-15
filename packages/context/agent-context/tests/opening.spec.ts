@@ -212,4 +212,18 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
       ]),
     ).toBe('')
   })
+
+  it('keeps role, trust, safety, boundaries and custom sections on a live opening while omitting worker-only mechanics', async () => {
+    const mixed = [
+      { id: 'role', text: '# Role' },
+      { id: 'trust', text: '# Trust' },
+      { id: 'method', text: '# Working method' },
+      { id: 'tools', text: '# Tools' },
+      { id: 'safety', text: '# Safety' },
+      { id: 'custom-tenant-policy', text: '# Custom policy' },
+    ]
+    const w = await world({ definitions: async () => ({ kind: 'value', value: mixed }) })
+    const ready = readyOf(await w.requests.prepareOpening(openingInput(w)))
+    expect(ready.instructions).toBe('# Role\n# Trust\n# Safety\n# Custom policy')
+  })
 })

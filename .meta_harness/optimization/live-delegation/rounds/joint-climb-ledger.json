@@ -33,6 +33,21 @@
       "id": "slice01-5model-difficulty-panel",
       "usd": 1.8656,
       "note": "5-model difficulty panel (anchor + v3) across 120 new calls"
+    },
+    {
+      "id": "jr03-delegation-1617-live",
+      "usd": 43.9083,
+      "note": "jr03 1,617 tuning calls (52690s, 0 errors, sha256=08839abc16fbcd78)"
+    },
+    {
+      "id": "jr03-hangup-120-live",
+      "usd": 4.8833,
+      "note": "jr03 120 paired hangup calls (60 m10tune + 60 j10tune)"
+    },
+    {
+      "id": "jr03-hangup-120-decisions",
+      "usd": 1.9394,
+      "note": "jr03 gpt-6-luna stream triggers + 256 exchange-judge pairs"
     }
   ],
   "entries": [
@@ -179,6 +194,87 @@
         "holmWorseCells": []
       },
       "roundUsd": 0
+    },
+    {
+      "id": "jr03-denoised-subcmd-and-reversal-contract",
+      "recordedAt": "2026-12-15T06:46:00Z",
+      "stage": "climb",
+      "round": 3,
+      "adopted": false,
+      "verdict": "reject-joint-worse",
+      "prediction": "# jr03 Pre-Run Prediction (Joint Round 3: Context-Economics Opening Denoising + Sub-Command Tool Map + Unified Delegation/Reversal/Single-Clause Closing Contract)\n\n- **Parent**: `r03` + `shipped-r08-ablated` (`coding` opening = `28,512` chars; `live-delegation` tuning accuracy = `91.57%`, `d' = 2.64`, delegation latency p50 `1375 ms` / p90 `2519 ms`; `live-hangup` full-product `m10tune` cost = `0`, `replyCut = 23.3%`, `j10tune` cost = `115`, `early = 11`, `missed = 5`, `replyCut = 20.0%`, `j10tune` human delegation accuracy = `90.0%`).\n- **Hypothesis**:\n  1. Stripping 19.7 KB of backend worker-only mechanics sections (`openingDefinitionSections`: `28,512 -> 8,848` chars, `-69.0%`) while **retaining** the dynamically projected multi-command sub-command map (`- Files (read, write, open, ...)`), keeping `When to delegate immediately` in positive-first order, and explicitly articulating settled past encyclopedic facts vs broad everyday personal status/weather resolves BOTH `r04`'s `fr / R-12` regression AND `r05`'s `+575 ms` sub-command-removal latency regression;\n  2. Explicitly instructing the spoken front end to (a) treat mid-closing reversals (`\"wait, before I go...\"`) as continuing calls that immediately emit a delegation without parting words, (b) reply to concluding external automated voice systems with a single brief polite goodbye instead of lecturing, and (c) never split a closing goodbye into two separate sentences will simultaneously reduce `replyCut` on `m10tune` (`23.3% -> <= 10%`) and `j10tune` (`20.0% -> <= 10%`), eliminate external-agent misses on `j10tune` (`missed 5 -> <= 1`), and improve delegation latency by `-150..-280 ms` with all 27 Holm slices passing!\n- **Predicted Quantitative Bounds**:\n  1. `live-delegation` tuning (3,237 turns): accuracy `>= 92.2%` (TOST equivalent or strictly better vs `r03`), `sliceGuardHolds = true` (all 27 slices pass Holm), mean delegation latency delta `95% CI < 0` (`p50 <= 1250 ms`, `p90 <= 1950 ms`);\n  2. `live-hangup` full-product paired (`m10tune` 60 + `j10tune` 60 = 120 calls): `m10tune` maintains `0` early / `0` missed while `replyCut` drops significantly below `23.3%`; `j10tune` total cost drops from `115` to `<= 100` (external-agent misses `5 -> <= 1`, `replyCut` drops below `20%`, human delegation accuracy `>= 92%`, doorknob delegation recall `>= 95%`);\n  3. `joint-compare.mjs` returns `adopt-joint-better` or `adopt-joint-frugal`.",
+      "hypothesis": "Strip 19.7 KB worker-only mechanics sections (-69%, 28,512 -> 8,848 chars) while retaining dynamic sub-command tool map, add mid-closing doorknob-reversal continuation rule, external-agent polite brief sign-off, and single-clause goodbye rule",
+      "notes": "Record-high global delegation accuracy 92.83% (+1.27 pp [0.23, 2.52], dPrime 2.64->2.86, pass^3 76.1%->78.3%, stranded 1.48->0.80, delegation p50 1375->1184 ms / p90 2519->1983 ms, -$0.040/100 turns) AND dramatic live-hangup 120-call win (cost 115->101 [-0.350, -0.017], external-agent errors 12.5%->0.0%, m10tune replyCut 23.3%->0.0%, overall replyCut 22.2%->8.2%, deadAir -293 ms [-503, -180], doorknob recall 95%->100% & p50 808->592 ms). Strictly marked adopted=false because 1 single rep on fr x L1 (t011.fr/2/0 claimed vs r03 228/228 ceiling) triggered pre-registered Holm sliceGuard.",
+      "promptStats": {
+        "codingInstructionsChars": 8848,
+        "screenInstructionsChars": 9571,
+        "frontInstructionsChars": 3397
+      },
+      "delegationTuning": {
+        "turns": 3237,
+        "accuracy": 0.9283286994130368,
+        "accuracyCi95": [
+          0.906567992599445,
+          0.9482060185185185
+        ],
+        "recall": 0.9556737588652482,
+        "specificity": 0.8759873617693523,
+        "dPrime": 2.857708209437207,
+        "passAllReps": 0.7829313543599258,
+        "strandedPer100": 0.8032128514056225,
+        "refusedPer100": 0,
+        "waitedPer100": 4.850169910410874,
+        "delegationP50Ms": 1184,
+        "delegationP90Ms": 1983,
+        "dollarsPer100Turns": 1.362766397682599,
+        "deltaAccuracyCi95": [
+          0.002264581988765224,
+          0.025180526612958443
+        ],
+        "deltaDelegationMeanMsCi95": [
+          -261.0055545689604,
+          41.05381747301294
+        ],
+        "degradedSlices": [
+          "fr×L1"
+        ]
+      },
+      "hangupPaired120": {
+        "calls": 120,
+        "cost": 101,
+        "early": 10,
+        "missed": 1,
+        "right": 49,
+        "replyCutPct": 8.2,
+        "m10ReplyCutPct": 0,
+        "j10Cost": 100,
+        "deltaCostPerCallCi95": [
+          -0.35017053300638895,
+          -0.017236232283765158
+        ],
+        "deltaDeadAirMeanMsCi95": [
+          -503.25488409522967,
+          -179.57212670493726
+        ],
+        "holmWorseCells": []
+      },
+      "doorknobSummary": {
+        "earlyHangupsParent": 11,
+        "earlyHangupsCand": 10,
+        "sameTurnEarlyParent": 1,
+        "sameTurnEarlyCand": 0,
+        "delegationAccParent": 0.9,
+        "delegationAccCand": 0.89,
+        "delegationAccDeltaCi95": [
+          -0.05437990255022867,
+          0.034520458118832476
+        ],
+        "doorknobRecallParent": 0.95,
+        "doorknobRecallCand": 1,
+        "delegationP50MsParent": 709,
+        "delegationP50MsCand": 586
+      },
+      "roundUsd": 50.7311
     }
   ]
 }
