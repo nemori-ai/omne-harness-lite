@@ -169,6 +169,7 @@ export const IdentitySqlPlugin = definePlugin({
       )
     const provider = createIdentitySql({
       storage,
+      ...(storage.position === undefined ? {} : { position: storage.position }),
       clock,
       terms: constantLoginTerms(judged.terms),
       accessRefreshGranularity: judged.accessRefreshGranularity,

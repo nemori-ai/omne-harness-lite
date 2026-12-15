@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import {
   sessionDomainOf,
+  type DomainPresence,
   type HoldDomain,
   type SqlStorage,
   type StandAnswer,
@@ -12,6 +13,7 @@ export const UNIT_GATE_KEY = 'harness-server.unitGate'
 
 export type UnitHold =
   | Readonly<{ kind: 'held' }>
+  | Readonly<{ kind: 'refused' }>
   | Readonly<{ kind: 'elsewhere'; owner: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
@@ -19,16 +21,20 @@ export type UnitGate = Readonly<{
   hold(unit: Readonly<{ tenant: string; session: string }>): Promise<UnitHold>
 }>
 
-/** The gate of a worker: a session is this process's once its storage holds the domain of that session. */
+/** The gate of a worker: a session never written is refused; else it is this process's once its storage holds it. */
 export function gateOf(storage: SqlStorage): UnitGate | undefined {
-  const hold = (storage as { hold?: HoldDomain }).hold
+  const { hold, present } = storage as { hold?: HoldDomain; present?: DomainPresence }
   if (hold === undefined) return undefined
   return {
     async hold({ tenant, session }) {
-      const answer = await hold({
+      const domain = {
         scope: { kind: 'tenant', tenant },
         transactionDomain: sessionDomainOf(tenant, session),
-      })
+      } as const
+      const there = present === undefined ? 'present' : await present(domain)
+      if (there === 'missing') return { kind: 'refused' }
+      if (there === 'unknown') return { kind: 'unavailable', diagnostic: 'unit_presence_unknown' }
+      const answer = await hold(domain)
       if (answer.kind === 'opened') return { kind: 'held' }
       if (answer.kind === 'held') return { kind: 'elsewhere', owner: answer.owner }
       return answer

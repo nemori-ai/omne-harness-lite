@@ -1,9 +1,15 @@
 // The storage of a worker that holds units: an owner's domain is kept in the worker, the rest in the service.
-import { rmSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import fc from 'fast-check'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { CommitNotice, DomainRef, StorageReadings } from '@omne-harness/sql-contract'
+import {
+  sessionDomainOf,
+  type CommitNotice,
+  type DomainRef,
+  type StorageReadings,
+} from '@omne-harness/sql-contract'
 import { domainFileOf } from '../src/domain-file.ts'
 import { leaseKeyOf } from '../src/leases.ts'
 import { noticesOf } from '../src/notices.ts'
@@ -96,6 +102,12 @@ const committedIn = (readings: StorageReadings, domain: string): number =>
 const syncedIn = (readings: StorageReadings, domain: string): number =>
   readings.syncs.filter(item => item.domain === domain).reduce((sum, item) => sum + item.synced, 0)
 
+function filesUnder(root: string): readonly string[] {
+  return readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter(name => !name.endsWith('-wal') && !name.endsWith('-shm'))
+    .sort()
+}
+
 function probe(domain: string): 'open' | 'locked' {
   const other = new DatabaseSync(domainFileOf(workspace.storageRoot, domain), {
     timeout: 0,
@@ -175,6 +187,38 @@ describe('the storage of a worker that holds units', () => {
     expect(read).toMatchObject({ kind: 'unavailable', diagnostic: 'unit_not_held' })
     expect(await b.service.ownerOf(KEY)).toBeNull()
     expect(probe(UNIT)).toBe('open')
+  })
+
+  it('says whether a unit was ever written by its file, and opens, holds and creates nothing to say so', async () => {
+    const b = await worker('worker-2')
+    expect(await b.storage.present(unit)).toBe('missing')
+    expect(existsSync(domainFileOf(workspace.storageRoot, UNIT))).toBe(false)
+    expect(await b.service.ownerOf(KEY)).toBeNull()
+    const a = await holding('worker-1')
+    await a.storage.commit(note('a', UNIT))
+    expect(await b.storage.present(unit)).toBe('present')
+    expect(b.storage.heldDomain(unit)).toBeUndefined()
+  })
+
+  it('says missing for any session never written, whatever its name, and leaves the root and the ledger as they were (W3-6)', async () => {
+    const b = await worker('worker-2')
+    const before = filesUnder(workspace.root)
+    const seen = new Set<string>()
+    await fc.assert(
+      fc.asyncProperty(
+        fc.string({ minLength: 1, maxLength: 300, unit: 'grapheme' }),
+        async name => {
+          const domain = sessionDomainOf('tenant-a', name)
+          seen.add(domain)
+          const ref = { scope: TENANT_A, transactionDomain: domain }
+          expect(await b.storage.present(ref)).toBe('missing')
+          expect(await b.service.ownerOf(leaseKeyOf(TENANT_A, domain))).toBeNull()
+        },
+      ),
+      { numRuns: 200 },
+    )
+    expect(filesUnder(workspace.root)).toEqual(before)
+    console.info(`W3-6 session names: ${String(seen.size)} distinct domains`)
   })
 
   it('holds a unit only while it holds its lock: the lease alone proves nothing', async () => {

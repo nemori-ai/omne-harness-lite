@@ -28,6 +28,14 @@ export type StandAnswer =
 
 export type StandDomain = (domain: DomainRef, moving?: boolean) => Promise<StandAnswer>
 
+export type DomainPresence = (domain: DomainRef) => Promise<'present' | 'missing' | 'unknown'>
+
+export type PositionAnswer =
+  | Readonly<{ kind: 'at'; position: CommitPosition }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+export type ScopePosition = (scope: StorageScope) => Promise<PositionAnswer>
+
 /** The epoch this process holds the domain at now, or nothing: asking claims nothing. */
 export type HeldEpoch = (domain: DomainRef) => number | undefined
 

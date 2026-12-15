@@ -15,9 +15,18 @@ type Asked = Readonly<{
   path: string
   headers: Readonly<Record<string, string | string[] | undefined>>
   body: unknown
+  actsFor?: (tenant: string) => Promise<'yes' | 'no' | 'unknown'>
 }>
 
 const HELD: UnitHold = { kind: 'held' }
+const NOT_FOR: UnitHold = { kind: 'refused' }
+const UNREAD: UnitHold = { kind: 'unavailable', diagnostic: 'acting_unknown' }
+
+/** A call names a tenant its login may not act for: refused before any unit is held for it. */
+async function actingRefusal(input: Asked, tenant: string): Promise<UnitHold | undefined> {
+  const acts = await input.actsFor?.(tenant)
+  return acts === 'no' ? NOT_FOR : acts === 'unknown' ? UNREAD : undefined
+}
 
 type Surrounding = <T>(run: () => Promise<T>) => Promise<T>
 type RequestHold = UnitHold | Readonly<{ kind: 'held'; within: Surrounding }>
@@ -29,8 +38,11 @@ export type RequestGates = Readonly<{
 
 async function tenantHeld(gates: RequestGates, starts: boolean, input: Asked): Promise<UnitHold> {
   const tenant = tenantCallOf({ unit: undefined, starts }, input.headers, input.body)
-  const stand = tenant === undefined ? undefined : gates.tenant()
-  if (tenant === undefined || stand === undefined) return HELD
+  if (tenant === undefined) return HELD
+  const refusal = await actingRefusal(input, tenant)
+  if (refusal !== undefined) return refusal
+  const stand = gates.tenant()
+  if (stand === undefined) return HELD
   return stand(tenant, input.headers[OWNER_GONE_HEADER] !== undefined)
 }
 
@@ -49,6 +61,8 @@ export function holdForRequest(
     const unit =
       declaration === undefined ? undefined : unitOf(declaration, input.headers, input.body)
     if (unit === undefined) return tenantHeld(gates, declared.starts(address), input)
+    const refusal = await actingRefusal(input, unit.tenant)
+    if (refusal !== undefined) return refusal
     const asked = gates.unit()
     if (asked === undefined) return HELD
     const answer = await asked.hold(unit)

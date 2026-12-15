@@ -323,6 +323,39 @@ describe('the storage service', () => {
     storage.close()
   })
 
+  it('answers how far a scope has committed, counting the commits of every connection as soon as each is answered', async () => {
+    const first = await served()
+    const second = await connectStorage(sockets[0] ?? '')
+    const scope = identity().scope
+    const before = await first.position(scope)
+    if (before.kind !== 'at') throw new Error(JSON.stringify(before))
+    await second.registerCombination(registration(built))
+    expect(await second.commit(commitRequest(built))).toMatchObject({ kind: 'committed' })
+    expect(await first.position(scope)).toEqual({
+      kind: 'at',
+      position: { generation: before.position.generation, seq: before.position.seq + 1 },
+    })
+    expect(await first.position({ kind: 'system' })).toEqual({
+      kind: 'at',
+      position: { generation: before.position.generation, seq: 0 },
+    })
+    second.close()
+  })
+
+  it('answers a position unavailable once the service is gone, and does not serve one in process', async () => {
+    const storage = await served()
+    const [server] = servers.splice(0)
+    await server?.close()
+    expect(await storage.position(identity().scope)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'storage_service_gone',
+    })
+    storage.close()
+    expect(() =>
+      dispatchStorage(provider.storage, { op: 'position', args: [identity().scope] }),
+    ).toThrow('a position is the service numbering its commits')
+  })
+
   it('refuses an operation it does not know instead of crashing', async () => {
     expect(() => dispatchStorage(provider.storage, { op: 'vacuum' } as never)).toThrow(
       'unknown storage operation',

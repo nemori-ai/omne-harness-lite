@@ -81,6 +81,24 @@ describe('a request whose unit the assembly is asked about', () => {
     expect(started.diagnostics).toEqual([])
   })
 
+  it('refused because the login may not act for the tenant it names is answered denied and never reaches the handler', async () => {
+    const started = await entry({ kind: 'refused' })
+    const reply = await call(started.port, 'read-note', { body: noteBody })
+    expect(JSON.parse(reply.text)).toMatchObject({ outcome: 'denied' })
+    expect(started.notes.calls).toEqual([])
+    expect(started.log.entries).toEqual([{ name: 'read-note', left: true }])
+  })
+
+  it('is asked with a way to learn whether its login acts for a tenant, answered by the identity', async () => {
+    const started = await entry({ kind: 'held' })
+    await call(started.port, 'read-note', { body: noteBody })
+    expect(await asked[0]?.actsFor?.(TENANT)).toBe('yes')
+    started.accessIdentity.actFor = { kind: 'answer', value: { outcome: 'denied' } }
+    expect(await asked[0]?.actsFor?.('tenant-other')).toBe('no')
+    started.accessIdentity.actFor = { kind: 'answer', value: { outcome: 'basis-unavailable' } }
+    expect(await asked[0]?.actsFor?.('tenant-other')).toBe('unknown')
+  })
+
   it('is not asked before the body reads: a body the contract refuses is answered without asking', async () => {
     const started = await entry({ kind: 'elsewhere', owner: 'worker-2' })
     const reply = await call(started.port, 'read-note', { body: '{' })

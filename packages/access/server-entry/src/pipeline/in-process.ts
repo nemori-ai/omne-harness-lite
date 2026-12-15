@@ -1,4 +1,4 @@
-import { issuedFor } from './acting.ts'
+import { actingFor, issuedFor } from './acting.ts'
 import type {
   AccessIdentity,
   CallerToKeep,
@@ -20,18 +20,31 @@ import {
 } from '@omne-harness/public-contract'
 import type { Entered, Refusal } from '../registry/registry.ts'
 import { settleCall, systemClock, type SettledAnswer } from '../settle/settle.ts'
-import type { PipelineAccess, PipelineSettings } from './pipeline.ts'
+import type {
+  ForwardedAnswer,
+  ForwardedCall,
+  ForwardedCaller,
+  PipelineAccess,
+  PipelineSettings,
+  UnitHoldAnswer,
+} from './pipeline.ts'
 
 type Limits = Pick<PipelineSettings, 'bodyLimits' | 'readLimits' | 'writeLimits'>
 
 type Identified =
-  | Readonly<{ kind: 'caller'; principal: LoginIdentity | Principal | undefined }>
+  | Readonly<{
+      kind: 'caller'
+      principal: LoginIdentity | Principal | undefined
+      login?: LoginIdentity
+    }>
   | Readonly<{ kind: 'refused' | 'unavailable' }>
 
 const NOT_EXECUTED = (refusal: Refusal): InProcessAnswer => ({
   kind: 'not-executed',
   reason: refusal.refused,
 })
+
+const NOT_HERE: InProcessAnswer = { kind: 'not-executed', reason: 'unavailable' }
 
 const answered = (outcome: string, body?: unknown): InProcessAnswer => ({
   kind: 'answered',
@@ -42,35 +55,49 @@ const answered = (outcome: string, body?: unknown): InProcessAnswer => ({
 type Called = Readonly<{
   protocol: InProcessCall['protocol']
   operation: string
-  body: unknown
   tenant: string
   id: string
 }>
 
-/** How a call made in process says who it is for: the login it was recognised by, found again. */
-type Recognise<C extends Called> = (port: AccessIdentity, call: C) => Promise<LoginResult>
+type Recognition<C extends Called> = Readonly<{
+  recognise(port: AccessIdentity, call: C): Promise<LoginResult>
+  caller(call: C): ForwardedCaller
+}>
 
-const resumed: Recognise<InProcessCall> = (port, call) => port.resumeLogin(call.login, call.tenant)
-const sealedBy =
-  (tokens: CallerTokens): Recognise<CredentialedCall> =>
-  (_port, call) =>
-    tokens.identify(call.token, call.tenant)
+const resumed: Recognition<InProcessCall> = {
+  recognise: (port, call) => port.resumeLogin(call.login, call.tenant),
+  caller: call => ({ login: call.login }),
+}
+
+const sealedBy = (tokens: CallerTokens): Recognition<CredentialedCall> => ({
+  recognise: (_port, call) => tokens.identify(call.token, call.tenant),
+  caller: call => ({ token: call.token }),
+})
+
+const namedBy = (tokens: CallerTokens): Recognition<ForwardedCall> => ({
+  recognise: (port, call) =>
+    'login' in call.caller
+      ? port.resumeLogin(call.caller.login, call.tenant)
+      : tokens.identify(call.caller.token, call.tenant),
+  caller: call => call.caller,
+})
 
 async function identified<C extends Called>(
   rule: OperationContract['identity'],
   port: AccessIdentity,
   call: C,
-  recognise: Recognise<C>,
+  recognition: Recognition<C>,
 ): Promise<Identified> {
   if (rule === 'none') return { kind: 'caller', principal: undefined }
   try {
-    const recognised = await recognise(port, call)
+    const recognised = await recognition.recognise(port, call)
     if (recognised.outcome !== 'identified') return failed(recognised.outcome)
-    if (rule === 'login') return { kind: 'caller', principal: recognised.login }
-    const acting = await port.actFor(recognised.login, call.tenant)
+    const login = recognised.login
+    if (rule === 'login') return { kind: 'caller', principal: login, login }
+    const acting = await port.actFor(login, call.tenant)
     if (acting.outcome !== 'issued') return failed(acting.outcome)
     issuedFor(acting.principal, call.tenant)
-    return { kind: 'caller', principal: acting.principal }
+    return { kind: 'caller', principal: acting.principal, login }
   } catch {
     return { kind: 'unavailable' }
   }
@@ -80,26 +107,46 @@ const failed = (outcome: 'denied' | 'basis-unavailable'): Identified => ({
   kind: outcome === 'denied' ? 'refused' : 'unavailable',
 })
 
-function bodyOf(
+type Bodied = Readonly<{ wire: unknown; value: unknown }>
+
+type BodyOf<C> = (
+  call: C,
   contract: OperationContract,
-  body: unknown,
   limits: JsonLimits,
   revision: number,
-): CodecResult<unknown> {
+) => CodecResult<Bodied>
+
+const unwritable = (thrown: unknown): CodecResult<never> => ({
+  ok: false,
+  rejection: { at: [], given: 'a value that could not be written', allows: String(thrown) },
+})
+
+const fromWire = (
+  contract: OperationContract,
+  wire: unknown,
+  limits: JsonLimits,
+  revision: number,
+): CodecResult<Bodied> => {
   try {
-    const wire = contract.body.write(body as never, limits, revision)
-    return wire.ok ? contract.body.read(wire.value, limits, revision) : wire
+    const read = contract.body.read(wire as never, limits, revision)
+    return read.ok ? { ok: true, value: { wire, value: read.value } } : read
   } catch (thrown) {
-    return {
-      ok: false,
-      rejection: { at: [], given: 'a value that could not be written', allows: String(thrown) },
-    }
+    return unwritable(thrown)
+  }
+}
+
+const fromValue: BodyOf<InProcessCall | CredentialedCall> = (call, contract, limits, revision) => {
+  try {
+    const wire = contract.body.write(call.body as never, limits, revision)
+    return wire.ok ? fromWire(contract, wire.value, limits, revision) : wire
+  } catch (thrown) {
+    return unwritable(thrown)
   }
 }
 
 function valueOf(
   contract: OperationContract,
-  answer: SettledAnswer,
+  answer: Readonly<{ outcome: string; body: unknown }>,
   limits: JsonLimits,
   revision: number,
 ): unknown {
@@ -107,11 +154,165 @@ function valueOf(
     answer.outcome
   ]
   if (codec === undefined || codec === true) return undefined
-  const read = codec.read(answer.body, limits, revision)
+  const read = codec.read(answer.body as never, limits, revision)
   return read.ok ? read.value : undefined
 }
 
-/** Does an operation as a call from a client would be done, without the network: enter, identify, check the body, settle, leave. */
+function gate(
+  access: PipelineAccess,
+  call: Called,
+  rule: OperationContract['identity'],
+  value: unknown,
+  login: LoginIdentity | undefined,
+): Promise<UnitHoldAnswer> {
+  const hold = access.unitHold
+  if (hold === undefined) return Promise.resolve({ kind: 'held' })
+  const acting = rule === 'acting-tenant' ? call.tenant : undefined
+  const { name, major } = call.protocol
+  return hold({
+    path: `/api/${name}/v${String(major)}/${call.operation}`,
+    headers: { 'omne-acting-tenant': call.tenant },
+    body: value,
+    ...(login === undefined ? {} : { actsFor: actingFor(access.identity, login, acting) }),
+  }).catch(() => ({ kind: 'unavailable', diagnostic: 'unit_gate_fault' }))
+}
+
+type Ran =
+  | Readonly<{
+      kind: 'settled'
+      settled: SettledAnswer
+      contract: OperationContract
+      revision: number
+    }>
+  | Readonly<{ kind: 'answer'; answer: InProcessAnswer }>
+  | Readonly<{
+      kind: 'elsewhere'
+      owner: string
+      wire: unknown
+      contract: OperationContract
+      revision: number
+    }>
+
+function runner<C extends Called>(
+  access: PipelineAccess,
+  settings: Limits,
+  recognition: Recognition<C>,
+  bodyOf: BodyOf<C>,
+): (call: C) => Promise<Ran> {
+  const clock = access.clock ?? systemClock
+  const mayAct = async (call: C): Promise<boolean> =>
+    (await identified('acting-tenant', access.identity, call, recognition)).kind === 'caller'
+  const enter = async (call: C): Promise<Entered | Refusal> => {
+    const first = access.registry.enter(call.protocol, call.operation)
+    if (!('refused' in first) || first.refused !== 'not-mounted') return first
+    if (access.tenantScope === undefined || !(await mayAct(call))) return first
+    const own = access.registry.enter(
+      call.protocol,
+      call.operation,
+      access.tenantScope(call.tenant),
+    )
+    return 'refused' in own && own.refused === 'not-mounted' ? first : own
+  }
+  return async call => {
+    const entered = await enter(call)
+    if ('refused' in entered) return { kind: 'answer', answer: NOT_EXECUTED(entered) }
+    const { member, revision } = entered
+    const stop = (answer: InProcessAnswer): Ran => {
+      entered.leave()
+      return { kind: 'answer', answer }
+    }
+    if (member.kind !== 'operation') return stop({ kind: 'not-executed', reason: 'not-offered' })
+    const { contract } = member
+    const limits = settings.readLimits(settings.bodyLimits[contract.limit])
+    const caller = await identified(contract.identity, access.identity, call, recognition)
+    if (caller.kind !== 'caller')
+      return stop(answered(caller.kind === 'refused' ? 'denied' : 'basis-unavailable'))
+    const body = bodyOf(call, contract, limits, revision)
+    if (!body.ok) {
+      const rejection =
+        contract.carriesCredential === true ? withheld(body.rejection) : body.rejection
+      return stop(answered('protocol-rejected', { rejection }))
+    }
+    const held = await gate(access, call, contract.identity, body.value.value, caller.login)
+    if (held.kind === 'refused') return stop(answered('denied'))
+    if (held.kind === 'unavailable') return stop(NOT_HERE)
+    if (held.kind === 'elsewhere') {
+      entered.leave()
+      return { kind: 'elsewhere', owner: held.owner, wire: body.value.wire, contract, revision }
+    }
+    const within = held.within ?? (<T>(run: () => Promise<T>) => run())
+    const settled = await within(() =>
+      settleCall({
+        entered,
+        principal: caller.principal,
+        messageId: call.id,
+        revision,
+        body: body.value.value,
+        limits: settings.writeLimits,
+        config: { graceMs: access.graceMs },
+        clock,
+        respond: () => undefined,
+      }),
+    )
+    return { kind: 'settled', settled, contract, revision }
+  }
+}
+
+type Valued = Readonly<{
+  settled: Readonly<{ outcome: string; body: unknown }>
+  contract: OperationContract
+  revision: number
+}>
+
+const valued = (ran: Valued, settings: Limits): InProcessAnswer =>
+  answered(
+    ran.settled.outcome,
+    valueOf(ran.contract, ran.settled, settings.writeLimits, ran.revision),
+  )
+
+/** Hands a call whose unit another process holds to that process, and to the next one it names, twice at most. */
+async function handOver(
+  access: PipelineAccess,
+  settings: Limits,
+  ran: Extract<Ran, { kind: 'elsewhere' }>,
+  call: ForwardedCall,
+): Promise<InProcessAnswer> {
+  let owner = ran.owner
+  for (let tries = 0; tries < 2 && access.forward !== undefined; tries += 1) {
+    const told = await access.forward(owner, call).catch((): ForwardedAnswer => ({ kind: 'lost' }))
+    if (told.kind === 'settled') return valued({ ...ran, settled: told }, settings)
+    if (told.kind === 'answer') return told.answer
+    if (told.kind === 'lost')
+      return answered(ran.contract.effect === 'commit' ? 'unknown' : 'basis-unavailable')
+    owner = told.owner
+  }
+  return NOT_HERE
+}
+
+function inProcessCalls<C extends InProcessCall | CredentialedCall>(
+  access: PipelineAccess,
+  settings: Limits,
+  recognition: Recognition<C>,
+): (call: C) => Promise<InProcessAnswer> {
+  const run = runner(access, settings, recognition, fromValue)
+  return async call => {
+    const ran = await run(call)
+    if (ran.kind === 'answer') return ran.answer
+    if (ran.kind === 'settled') return valued(ran, settings)
+    const { protocol, operation, tenant, id } = call
+    const caller = recognition.caller(call)
+    return handOver(access, settings, ran, {
+      protocol,
+      operation,
+      body: ran.wire,
+      tenant,
+      id,
+      caller,
+    })
+  }
+}
+
+/** Does an operation as a call from a client would be done, without the network: enter, identify, check the body, pass the unit gate, settle, leave. */
 export function createInProcessCalls(
   access: PipelineAccess,
   settings: Limits,
@@ -127,6 +328,25 @@ export function createCredentialCalls(
   return inProcessCalls(access, settings, sealedBy(access.callerTokens))
 }
 
+/** A call another process handed over because this one holds its unit: done here as there, or named on to its holder. */
+export function createForwardedCalls(
+  access: PipelineAccess,
+  settings: Limits,
+): (call: ForwardedCall) => Promise<ForwardedAnswer> {
+  const run = runner(
+    access,
+    settings,
+    namedBy(access.callerTokens),
+    (call, contract, limits, revision) => fromWire(contract, call.body, limits, revision),
+  )
+  return async call => {
+    const ran = await run(call)
+    if (ran.kind === 'answer') return ran
+    if (ran.kind === 'elsewhere') return { kind: 'elsewhere', owner: ran.owner }
+    return { kind: 'settled', outcome: ran.settled.outcome, body: ran.settled.body }
+  }
+}
+
 /** Seals the caller a port was opened for into a caller token; an identity that cannot answer now is unavailable. */
 export function createCallerKeeping(
   access: PipelineAccess,
@@ -137,61 +357,5 @@ export function createCallerKeeping(
     } catch {
       return { outcome: 'basis-unavailable' }
     }
-  }
-}
-
-function inProcessCalls<C extends Called>(
-  access: PipelineAccess,
-  settings: Limits,
-  recognise: Recognise<C>,
-): (call: C) => Promise<InProcessAnswer> {
-  const clock = access.clock ?? systemClock
-  const actsFor = async (call: C): Promise<boolean> =>
-    (await identified('acting-tenant', access.identity, call, recognise)).kind === 'caller'
-  const enter = async (call: C): Promise<Entered | Refusal> => {
-    const first = access.registry.enter(call.protocol, call.operation)
-    if (!('refused' in first) || first.refused !== 'not-mounted') return first
-    if (access.tenantScope === undefined || !(await actsFor(call))) return first
-    const own = access.registry.enter(
-      call.protocol,
-      call.operation,
-      access.tenantScope(call.tenant),
-    )
-    return 'refused' in own && own.refused === 'not-mounted' ? first : own
-  }
-  return async call => {
-    const entered = await enter(call)
-    if ('refused' in entered) return NOT_EXECUTED(entered)
-    const { member, revision } = entered
-    if (member.kind !== 'operation') {
-      entered.leave()
-      return { kind: 'not-executed', reason: 'not-offered' }
-    }
-    const { contract } = member
-    const limits = settings.readLimits(settings.bodyLimits[contract.limit])
-    const caller = await identified(contract.identity, access.identity, call, recognise)
-    if (caller.kind !== 'caller') {
-      entered.leave()
-      return answered(caller.kind === 'refused' ? 'denied' : 'basis-unavailable')
-    }
-    const body = bodyOf(contract, call.body, limits, revision)
-    if (!body.ok) {
-      entered.leave()
-      return answered('protocol-rejected', {
-        rejection: contract.carriesCredential === true ? withheld(body.rejection) : body.rejection,
-      })
-    }
-    const settled = await settleCall({
-      entered,
-      principal: caller.principal,
-      messageId: call.id,
-      revision,
-      body: body.value,
-      limits: settings.writeLimits,
-      config: { graceMs: access.graceMs },
-      clock,
-      respond: () => undefined,
-    })
-    return answered(settled.outcome, valueOf(contract, settled, settings.writeLimits, revision))
   }
 }
