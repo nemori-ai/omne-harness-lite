@@ -45,6 +45,7 @@ it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a
     'readManifest',
     'reasonText',
     'recentFailures',
+    'reportingTo',
     'rivalIn',
     'standingOf',
     'stepSide',

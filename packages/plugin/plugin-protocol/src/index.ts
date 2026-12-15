@@ -112,8 +112,10 @@ export {
   portMisfit,
   failureSays,
   recentFailures,
+  reportingTo,
   wrapGuest,
   type Failure,
   type FailureMoment,
   type PortGuard,
+  type Reporting,
 } from './failure.ts'

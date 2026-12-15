@@ -119,3 +119,30 @@ export function portMisfit(method: PortGuard, input: unknown): Misfit | null {
   if (found === null) return null
   return method.carriesCredential === true ? withheldMisfit(found) : found
 }
+
+// The access layer does not know the loader. It is handed one callback and says what went wrong through it;
+// the loader decides where that goes. A handler that throws or answers off its rules reports through the same way.
+export type Reporting = Readonly<{
+  failed: (moment: FailureMoment, says: string, at?: readonly (string | number)[]) => void
+}>
+
+export function reportingTo(
+  member: Failure['member'],
+  version: string,
+  now: () => string,
+  record: Recorder,
+): Reporting {
+  return {
+    failed: (moment, says, at) =>
+      record({
+        member:
+          at === undefined || at.length === 0
+            ? member
+            : { ...member, id: `${member.id}/${at.join('/')}` },
+        version,
+        moment,
+        when: now(),
+        says: failureSays(says),
+      }),
+  }
+}

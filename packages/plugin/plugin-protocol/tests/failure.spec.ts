@@ -6,6 +6,7 @@ import {
   failureSays,
   portMisfit,
   recentFailures,
+  reportingTo,
   wrapGuest,
   type Failure,
 } from '../src/failure.ts'
@@ -130,5 +131,29 @@ describe('口的入参在进出借方之前核', () => {
     expect(found?.at).toEqual(['key'])
     expect(found?.allows).toBe('text')
     expect(JSON.stringify(found)).not.toContain('tok-live-7')
+  })
+})
+
+describe('接入层经一个回调把失败交出来', () => {
+  it('记下哪一刻、哪一处、一句话，接入层不认识装载方', () => {
+    const kept: Failure[] = []
+    const told = reportingTo(
+      { point: 'notes.board', key: 'pins', id: 'm1' },
+      'sha256:a',
+      () => '2026-12-15T00:00:00Z',
+      failure => kept.push(failure),
+    )
+    told.failed('port', 'the storage did not answer')
+    told.failed('call', '  two   lines\nhere  ', ['save'])
+    expect(kept[0]).toMatchObject({
+      moment: 'port',
+      member: { id: 'm1' },
+      says: 'the storage did not answer',
+    })
+    expect(kept[1]).toMatchObject({
+      moment: 'call',
+      member: { id: 'm1/save' },
+      says: 'two lines here',
+    })
   })
 })
