@@ -204,6 +204,28 @@ async function entered<C extends Called>(
   return 'refused' in own && own.refused === 'not-mounted' ? first : own
 }
 
+type Admitted = Readonly<{
+  caller: Extract<Identified, { kind: 'caller' }>
+  body: Bodied
+}>
+
+async function admitted<C extends Called>(
+  access: PipelineAccess,
+  limits: JsonLimits,
+  how: Readonly<{ recognition: Recognition<C>; bodyOf: BodyOf<C> }>,
+  call: C,
+  at: Readonly<{ contract: OperationContract; revision: number }>,
+): Promise<Admitted | InProcessAnswer> {
+  const { contract, revision } = at
+  const caller = await identified(contract.identity, access.identity, call, how.recognition)
+  if (caller.kind !== 'caller')
+    return answered(caller.kind === 'refused' ? 'denied' : 'basis-unavailable')
+  const body = how.bodyOf(call, contract, limits, revision)
+  if (body.ok) return { caller, body: body.value }
+  const rejection = contract.carriesCredential === true ? withheld(body.rejection) : body.rejection
+  return answered('protocol-rejected', { rejection })
+}
+
 function runner<C extends Called>(
   access: PipelineAccess,
   settings: Limits,
@@ -224,21 +246,18 @@ function runner<C extends Called>(
     if (member.kind !== 'operation') return stop({ kind: 'not-executed', reason: 'not-offered' })
     const { contract } = member
     const limits = settings.readLimits(settings.bodyLimits[contract.limit])
-    const caller = await identified(contract.identity, access.identity, call, recognition)
-    if (caller.kind !== 'caller')
-      return stop(answered(caller.kind === 'refused' ? 'denied' : 'basis-unavailable'))
-    const body = bodyOf(call, contract, limits, revision)
-    if (!body.ok) {
-      const rejection =
-        contract.carriesCredential === true ? withheld(body.rejection) : body.rejection
-      return stop(answered('protocol-rejected', { rejection }))
-    }
-    const held = await gate(access, call, contract.identity, body.value.value, caller.login)
+    const checked = await admitted(access, limits, { recognition, bodyOf }, call, {
+      contract,
+      revision,
+    })
+    if (!('caller' in checked)) return stop(checked)
+    const { caller, body } = checked
+    const held = await gate(access, call, contract.identity, body.value, caller.login)
     if (held.kind === 'refused') return stop(answered('denied'))
     if (held.kind === 'unavailable') return stop(NOT_HERE)
     if (held.kind === 'elsewhere') {
       entry.leave()
-      return { kind: 'elsewhere', owner: held.owner, wire: body.value.wire, contract, revision }
+      return { kind: 'elsewhere', owner: held.owner, wire: body.wire, contract, revision }
     }
     const within = held.within ?? (<T>(run: () => Promise<T>) => run())
     const settled = await within(() =>
@@ -247,7 +266,7 @@ function runner<C extends Called>(
         principal: caller.principal,
         messageId: call.id,
         revision,
-        body: body.value.value,
+        body: body.value,
         limits: settings.writeLimits,
         config: { graceMs: access.graceMs },
         clock,
