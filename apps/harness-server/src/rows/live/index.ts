@@ -142,7 +142,12 @@ export const liveRow = defineRow({
             scope: [],
             rank: 0,
             digest: `${LIVE_INTAKE_SOURCES_POINT}@live`,
-            item: { form, gives: INTAKE_GIVES, example: INTAKE_GUEST_EXAMPLE },
+            item: {
+              form,
+              gives: INTAKE_GIVES,
+              example: INTAKE_GUEST_EXAMPLE,
+              trial: 'Publish it, start a call, and the intake of the call reads from this source.',
+            },
           },
         ]),
       'live.intake-guest-form',

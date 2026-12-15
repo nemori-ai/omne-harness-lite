@@ -15,7 +15,13 @@ export type PortItem = Readonly<{
   methods: Readonly<Record<string, PortMethod>>
 }>
 /** An item of `plugin.guest-forms`: how the item is made, what the code is to give back, and a member to copy. */
-export type GuestFormItem = Readonly<{ form: GuestForm; gives: string; example: string }>
+export type GuestFormItem = Readonly<{
+  form: GuestForm
+  gives: string
+  example: string
+  /** How the author of a member of this point tries one and reads the result. */
+  trial: string
+}>
 export const GUEST_FORMS_POINT = 'plugin.guest-forms'
 
 const point = (

@@ -149,6 +149,8 @@ export const toolEntrySourcesRow = defineRow({
             ),
             gives: TOOLS_GIVES,
             example: TOOLS_EXAMPLE,
+            trial:
+              'Publish it, then Tools search finds it under your prefix and Tools execute runs it.',
           },
         },
       ])

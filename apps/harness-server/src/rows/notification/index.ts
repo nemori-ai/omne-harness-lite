@@ -166,7 +166,13 @@ export const notificationRow = defineRow({
         scope: [],
         rank: 0,
         digest: `${NOTIFICATION_CHANNELS_POINT}@notification`,
-        item: { form: channelGuestForm, gives: CHANNELS_GIVES, example: CHANNEL_EXAMPLE },
+        item: {
+          form: channelGuestForm,
+          gives: CHANNELS_GIVES,
+          example: CHANNEL_EXAMPLE,
+          trial:
+            'Publish it, then let something notify this tenant: the channel is offered a copy.',
+        },
       },
       {
         point: GUEST_FORMS_POINT,
@@ -175,7 +181,13 @@ export const notificationRow = defineRow({
         scope: [],
         rank: 0,
         digest: `${NOTIFICATION_SOURCES_POINT}@notification`,
-        item: { form: sourceGuestForm, gives: SOURCES_GIVES, example: SOURCE_EXAMPLE },
+        item: {
+          form: sourceGuestForm,
+          gives: SOURCES_GIVES,
+          example: SOURCE_EXAMPLE,
+          trial:
+            'Publish it, then what it watches is read and what it tells becomes a notification.',
+        },
       },
     ])
     ctx.inject([runtimeContextTenantBlocksKey, notificationStandingKey], child => {

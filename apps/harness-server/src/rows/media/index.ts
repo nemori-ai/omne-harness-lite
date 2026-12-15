@@ -75,7 +75,13 @@ export const mediaRow = defineRow({
           scope: [],
           rank: 0,
           digest: `${MEDIA_ENGINES_POINT}@media`,
-          item: { form: engineGuestForm, gives: ENGINES_GIVES, example: ENGINES_EXAMPLE },
+          item: {
+            form: engineGuestForm,
+            gives: ENGINES_GIVES,
+            example: ENGINES_EXAMPLE,
+            trial:
+              'Publish it, then hand a file of a kind it names to Files: the engine is asked for it.',
+          },
         },
       ])
       const clock = { now: () => instantTextOf(ctx, 'media') }

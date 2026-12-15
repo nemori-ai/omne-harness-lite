@@ -39,6 +39,8 @@ export const sessionInputSourcesRow = defineRow({
             form: inputSourceGuestForm,
             gives: INPUT_SOURCES_GIVES,
             example: INPUT_SOURCES_EXAMPLE,
+            trial:
+              'Publish it, then what it brings in becomes an input of a session of this tenant.',
           },
         },
         sessionsPortEntry(ctx),

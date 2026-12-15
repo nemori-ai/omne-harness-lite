@@ -110,5 +110,10 @@ export const blockFormEntry = (read: ValueRead) => ({
   scope: [],
   rank: 0,
   digest: `${TENANT_BLOCKS_POINT}@plugin-storage`,
-  item: { form: tenantBlockForm(read), gives: BLOCKS_GIVES, example: TENANT_BLOCKS_EXAMPLE },
+  item: {
+    form: tenantBlockForm(read),
+    gives: BLOCKS_GIVES,
+    example: TENANT_BLOCKS_EXAMPLE,
+    trial: 'Publish it, then start a run: the block is in the context the request is built from.',
+  },
 })

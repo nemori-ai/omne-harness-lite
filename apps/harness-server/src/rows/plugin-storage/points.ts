@@ -145,5 +145,10 @@ export const declarationFormEntry = (read: Read) => ({
   scope: [],
   rank: 0,
   digest: `${CATALOG}@plugin-storage`,
-  item: { form: declarationForm(read), gives: DECLARATION_GIVES, example: DECLARATION_EXAMPLE },
+  item: {
+    form: declarationForm(read),
+    gives: DECLARATION_GIVES,
+    example: DECLARATION_EXAMPLE,
+    trial: 'Publish it, then OmneExtensionPoints show tells the point and what it now holds.',
+  },
 })
