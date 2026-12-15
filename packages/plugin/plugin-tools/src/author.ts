@@ -14,7 +14,7 @@ import {
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
 import { HANDLERS, type Handler, type Reading } from './commands.ts'
-import { extensionSightOf } from './port.ts'
+import { extensionSightOf, type ClientsNow } from './port.ts'
 import {
   extensionPointsAdoption,
   extensionPointsCommandNames,
@@ -110,7 +110,10 @@ export async function answerExtensionPoints(
   }
   if (sight === undefined) return unavailable(args.command, UNATTACHED)
   const handler = HANDLERS[args.command] as Handler<Reading>
-  return handler(sight, args.params)
+  const clients = await Promise.resolve()
+    .then(() => sight.clients())
+    .catch((): ClientsNow => 'unavailable')
+  return handler({ ...sight, clients: () => clients }, args.params)
 }
 
 /** A failed answer is thrown with its reason: the call fails with that reason as its result. */

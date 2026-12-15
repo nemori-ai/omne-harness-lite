@@ -110,3 +110,67 @@ describe('a look asked where the clients of the tenant do not meet', () => {
     expect(INSPECT_TOPIC).toBe('interface.inspect')
   })
 })
+
+describe('a look whose asker stops waiting', () => {
+  const holderIs2 = () => ({ owner: 'worker-2', live: true })
+
+  /** A holder whose look waits until its signal ends, and tells when it was let go. */
+  function waitingHolder() {
+    const let_go: string[] = []
+    const started = Promise.withResolvers<void>()
+    const here: InspectHere = (_tenant, _asked, signal) =>
+      new Promise(done => {
+        started.resolve()
+        const go = () => {
+          let_go.push('let go')
+          done({ kind: 'cancelled' })
+        }
+        if (signal?.aborted === true) go()
+        else signal?.addEventListener('abort', go)
+      })
+    return { here, let_go, started: started.promise }
+  }
+
+  it('answers cancelled at once, and the holder lets its look go, so it holds no place for it', async () => {
+    const w = workers(['worker-1', 'worker-2'], holderIs2)
+    const holder = waitingHolder()
+    answerInspections(w.peersOf('worker-2'), holder.here)
+    answerInspections(w.peersOf('worker-1'), async () => ({ kind: 'client-absent' }))
+    const stop = new AbortController()
+    const answer = meetingInspect(w.peersOf('worker-1'), async () => ({ kind: 'client-absent' }))(
+      TENANT,
+      ASKED,
+      stop.signal,
+    )
+    await holder.started
+    stop.abort()
+    expect(await answer).toEqual({ kind: 'cancelled' })
+    await new Promise(done => setTimeout(done, 0))
+    expect(holder.let_go).toEqual(['let go'])
+  })
+
+  it('lets the look go on the holder even when the withdrawal arrives before the look', async () => {
+    const w = workers(['worker-1', 'worker-2'], holderIs2)
+    const holder = waitingHolder()
+    answerInspections(w.peersOf('worker-2'), holder.here)
+    const peers = w.peersOf('worker-1')
+    const slowed = {
+      ...peers,
+      async ask(owner: string, topic: string, asking: unknown) {
+        if (topic === 'interface.inspect') await new Promise(done => setTimeout(done, 5))
+        return peers.ask(owner, topic, asking)
+      },
+    }
+    const stop = new AbortController()
+    const answer = meetingInspect(slowed, async () => ({ kind: 'client-absent' }))(
+      TENANT,
+      ASKED,
+      stop.signal,
+    )
+    stop.abort()
+    expect(await answer).toEqual({ kind: 'cancelled' })
+    await holder.started
+    await new Promise(done => setTimeout(done, 0))
+    expect(holder.let_go).toEqual(['let go'])
+  })
+})

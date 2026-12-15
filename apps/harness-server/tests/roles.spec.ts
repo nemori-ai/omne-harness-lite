@@ -268,7 +268,7 @@ describe('the rows one process of a role assembles', () => {
       stagingArea: '3',
     })
     expect(made.get('loop-extension')?.config).toEqual({
-      commands: { stateDirectory: '/state/calls-3', workspace: '/work' },
+      commands: { stateDirectory: '/state/calls-3', slotBase: '/state/calls', workspace: '/work' },
     })
     expect(made.get('loop-extension-bare')).toEqual(shared()[2])
     expect(made.get('plugin-server')?.config).toEqual({ floorDirectory: '/state/plugin-floor-3' })

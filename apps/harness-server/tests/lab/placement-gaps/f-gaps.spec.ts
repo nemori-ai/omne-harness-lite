@@ -514,7 +514,7 @@ describe('group f placement gaps', () => {
     },
   )
 
-  it.fails(
+  it(
     'K6-5 cleans leftover staging directories and settles unfinished call ledgers left by slots beyond the configured worker count',
     { tags: ['slow'], timeout: 120_000 },
     async () => {

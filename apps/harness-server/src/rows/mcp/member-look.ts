@@ -58,7 +58,7 @@ export type MemberSources = Readonly<{
   programmable(tenant: TenantId, endpoint: string): Promise<boolean>
   discovery(): Pick<ActionDiscovery<unknown>, 'current' | 'eventTypes' | 'refresh'> | undefined
   person(asker: Asker, tenant: TenantId): Promise<boolean>
-  troubles(tenant: string): readonly Trouble[] | null
+  troubles(tenant: string): Promise<readonly Trouble[] | null>
   /** How long a refresh on waking may wait for the endpoint to connect. */
   connectBound: Millis
   connection?(access: Access<unknown>, ref: EndpointRef): Promise<ConnectionState | undefined>
@@ -99,8 +99,8 @@ function actionOf(action: KnownAction) {
 
 const UNKNOWN: EndpointLook = { kind: 'unavailable', reason: 'MCP cannot be read now' }
 
-function watched(sources: MemberSources, tenant: string, source: string | null) {
-  const watching = source === null ? undefined : watchingOf(sources.troubles(tenant), source)
+async function watched(sources: MemberSources, tenant: string, source: string | null) {
+  const watching = source === null ? undefined : watchingOf(await sources.troubles(tenant), source)
   return watching === undefined ? {} : { watching }
 }
 
@@ -167,15 +167,16 @@ export function mcpMemberLook(sources: MemberSources): McpMemberPorts['look'] {
     if ('failure' in catalog)
       return catalog.failure.kind === 'not-available-to-you' ? { kind: 'not-found' } : UNKNOWN
     const types = 'ok' in events && events.ok.kind === 'acquired' ? offered(events.ok.types) : []
+    const source = types.length === 0 ? null : sourceNameOf(ref)
     const facts: EndpointFacts = {
       tool: `${MCP_SOURCE_PREFIX}${endpoint}`,
-      source: types.length === 0 ? null : sourceNameOf(ref),
+      source,
       usable:
         catalog.ok.kind === 'acquired'
           ? { ok: true }
           : { ok: false, reason: 'its actions have not been listed yet; refresh the endpoint' },
       programmable,
-      ...watched(sources, asker.tenant, types.length === 0 ? null : sourceNameOf(ref)),
+      ...(await watched(sources, asker.tenant, source)),
       ...unreachableOf(catalog.ok, connection),
       actions: catalog.ok.kind === 'acquired' ? catalog.ok.actions.map(actionOf) : [],
       events: types.map(type => ({

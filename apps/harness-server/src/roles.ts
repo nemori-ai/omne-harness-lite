@@ -105,7 +105,11 @@ function withSlotLedgers(config: TreeRow['config'], slot: number): TreeRow['conf
   const commands = given?.['commands'] as Record<string, unknown> | undefined
   const directory = commands?.['stateDirectory']
   if (typeof directory !== 'string') return config
-  const named = { ...commands, stateDirectory: `${directory}-${String(slot + 1)}` }
+  const named = {
+    ...commands,
+    stateDirectory: `${directory}-${String(slot + 1)}`,
+    slotBase: directory,
+  }
   return { ...given, commands: named } as TreeRow['config']
 }
 

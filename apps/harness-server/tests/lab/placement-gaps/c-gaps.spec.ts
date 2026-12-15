@@ -328,7 +328,7 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
     },
   )
 
-  it.fails(
+  it(
     'K3-6: lets OmneExtensions in a session read client-reported plugin points held on the tenant holder',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
@@ -360,7 +360,7 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
     },
   )
 
-  it.fails(
+  it(
     'K3-7: shows a plugin halted by consecutive guest failures on another worker as stopped in asset show',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -415,7 +415,7 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
     },
   )
 
-  it.fails(
+  it(
     'K3-8: releases the tenant interface inspection quota on the holder when a cross-worker AppView call is cancelled',
     { tags: ['slow'], timeout: 180_000 },
     async () => {
@@ -431,10 +431,11 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
           { tenant, client: 'stand-in' },
           { signal: stop.signal },
         )
+        let ended = 'still observing'
         const answering = (async () => {
           for (;;) {
             const next = await frames.next()
-            if (next.done === true) return
+            if (next.done === true) return void (ended = `ended: ${JSON.stringify(next.value)}`)
             if (next.value.page.startsWith('hold-')) {
               heldPages.push(next.value.page)
               continue
@@ -446,8 +447,21 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
               result: { kind: 'image', bytes: ONE_PIXEL, width: 1, height: 1 },
             })
           }
-        })()
+        })().catch((error: unknown) => {
+          ended = `failed: ${String(error)}`
+        })
         try {
+          // The observer reaches the tenant holder some time after it opens: a look answered by it says it is there.
+          let probed = ''
+          await until(async () => {
+            probed = await roundOf(world, world.first, K38_FIFTH)
+            return probed.includes('done AppView look page="after-cancel"')
+          }, 'the stand-in client to observe on the tenant holder').catch(async error => {
+            const holders = JSON.stringify(await world.holders())
+            throw new Error(
+              `${String(error)} (${world.placement} ${holders}; stand-in ${ended}) | ${probed.slice(-1200)}`,
+            )
+          })
           const sent = await world.omne([
             'send-input',
             '--session',
@@ -479,7 +493,7 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
     },
   )
 
-  it.fails(
+  it(
     'K3-9: includes watching standing on an mcp.endpoint DRB member when inspected from a non-holder session worker',
     { tags: ['slow'], timeout: 180_000 },
     async () => {

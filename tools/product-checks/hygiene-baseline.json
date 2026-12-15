@@ -262,7 +262,7 @@
       },
       "packages/execution/execution-environment-host-local/src/host-retained-processes.ts": {
         "count": 1,
-        "longest": 444
+        "longest": 441
       },
       "packages/execution/execution-environment-host-local/src/host-retained-terminals.ts": {
         "count": 2,

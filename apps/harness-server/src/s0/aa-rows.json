@@ -1765,6 +1765,12 @@
           "scenario": "—"
         },
         {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "live",
           "kind": "进程自己的",
           "scope": "进程",
@@ -2562,6 +2568,12 @@
           "scenario": "—"
         },
         {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "OWED_TASKS",
           "kind": "固定的",
           "scope": "进程",
@@ -2973,6 +2985,12 @@
           "scenario": "—"
         },
         {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "live",
           "kind": "进程自己的",
           "scope": "进程",
@@ -3086,6 +3104,12 @@
     {
       "row": "execution-host",
       "states": [
+        {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
         {
           "name": "offered",
           "kind": "上限",
@@ -3665,6 +3689,18 @@
           "kind": "活体",
           "scope": "租户",
           "scenario": "placement-diff"
+        },
+        {
+          "name": "early",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "c-gaps"
+        },
+        {
+          "name": "looking",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "c-gaps"
         }
       ]
     },

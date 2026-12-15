@@ -42,6 +42,7 @@ type Command = Extract<LoopExtensionDeclaration['implementation'], { kind: 'comm
 type Environment<P> = Pick<ExecutionEnvironment<P>, 'resolvePlacement' | 'acquire'>
 
 export type CommandStep = 'intended' | 'started' | 'ended'
+type Recover = (call: CallRecord) => Promise<Exclude<CallStop, 'none'>>
 
 export type CommandHostInput<P> = Readonly<{
   sources: ExtensionSources<P>
@@ -52,7 +53,7 @@ export type CommandHostInput<P> = Readonly<{
   env: Readonly<Record<string, string>>
   directory: string
   /** Stops what an unfinished call may have left running, by its original acquisition. */
-  recover?(call: CallRecord): Promise<Exclude<CallStop, 'none'>>
+  recover?: Recover
   afterStep?(step: CommandStep, call: CallRecord): void | Promise<void>
 }>
 
@@ -305,6 +306,34 @@ async function ended<P>(
   await input.afterStep?.('ended', ledger.get(intent.key) ?? intent)
 }
 
+async function ledgerFiles(directory: string): Promise<readonly string[]> {
+  const names = await readdir(directory).catch(() => [])
+  return names.filter(name => name.endsWith('.jsonl')).map(name => join(directory, name))
+}
+
+async function settleEach(ledger: CommandLedger, recover: Recover | undefined): Promise<number> {
+  let settled = 0
+  for (const call of ledger.unfinished()) {
+    const stop = (await recover?.(call).catch(() => 'unconfirmed' as const)) ?? 'unconfirmed'
+    if ((await ledger.mark(call.key, { at: 'settled', stop })) === 'recorded') settled += 1
+  }
+  return settled
+}
+
+export async function settleLedgers(directory: string): Promise<number> {
+  let settled = 0
+  for (const file of await ledgerFiles(directory)) {
+    const ledger = await openCommandLedger(file)
+    if (ledger === 'unavailable') continue
+    try {
+      settled += await settleEach(ledger, undefined)
+    } finally {
+      await ledger.close()
+    }
+  }
+  return settled
+}
+
 /** Runs command implementations through the command facility of the execution environment, never as a child of this process. */
 export function createCommandHost<P>(input: CommandHostInput<P>) {
   const ledgers = new Map<string, Promise<CommandLedger | 'unavailable'>>()
@@ -325,15 +354,9 @@ export function createCommandHost<P>(input: CommandHostInput<P>) {
 
   // A call with an intent and no end may have left a process: it is stopped by its original acquisition before any new call.
   async function settle(): Promise<void> {
-    const names = await readdir(input.directory).catch(() => [])
-    for (const name of names.filter(item => item.endsWith('.jsonl'))) {
-      const ledger = await ledgerOf(join(input.directory, name))
-      if (ledger === 'unavailable') continue
-      for (const call of ledger.unfinished()) {
-        const stop =
-          (await input.recover?.(call).catch(() => 'unconfirmed' as const)) ?? 'unconfirmed'
-        await ledger.mark(call.key, { at: 'settled', stop })
-      }
+    for (const file of await ledgerFiles(input.directory)) {
+      const ledger = await ledgerOf(file)
+      if (ledger !== 'unavailable') await settleEach(ledger, input.recover)
     }
   }
 

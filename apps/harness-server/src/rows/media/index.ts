@@ -17,6 +17,7 @@ import { tenantScope } from '../../entry/tenant-scope.ts'
 import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import { ENGINES_EXAMPLE, ENGINES_GIVES, engineGuestForm } from './guest-engine.ts'
+import { representationsOnSlots } from './running.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 const MIB = 1024 * 1024
@@ -79,7 +80,15 @@ export const mediaRow = defineRow({
         },
       ])
       const clock = { now: () => instantTextOf(ctx, 'media') }
-      ctx.plugin(createMediaPlugin({ config, writeTo, timer, clock }))
+      ctx.plugin(
+        createMediaPlugin({
+          config,
+          writeTo,
+          timer,
+          clock,
+          representations: representationsOnSlots,
+        }),
+      )
     },
   },
 })
