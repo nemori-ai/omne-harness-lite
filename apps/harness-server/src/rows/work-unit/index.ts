@@ -6,13 +6,27 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SqlStorage, TenantDomains } from '@omne-harness/sql-contract'
 import { storageKey, tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { noticesOf } from '@omne-harness/sqlite-provider'
+import { unitPeersOf } from '@omne-harness/sqlite-provider/cordis'
 import { every } from '@omne-harness/time-source'
 import { z } from 'zod'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { runTimeOf } from '../../entry/time.ts'
+import {
+  createLocality,
+  LocalityService,
+  localityKey,
+  localityUnavailable,
+  type Locality,
+} from '../../locality/index.ts'
 import { defineRow, type RowEntry } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
-import { ownsTenantOf, TENANT_GATE_KEY, tenantStandOf, type TenantGate } from '../../unit-gate.ts'
+import {
+  ownsSystemOf,
+  ownsTenantOf,
+  TENANT_GATE_KEY,
+  tenantStandOf,
+  type TenantGate,
+} from '../../unit-gate.ts'
 import { governanceUnitsKey } from '../governance/index.ts'
 import { beatsOf, claiming, standClaiming } from './beats.ts'
 import { markOf } from './held-tenants.ts'
@@ -24,12 +38,6 @@ import {
   textOf,
   type TenantJobPorts,
 } from './tenant-jobs.ts'
-import {
-  TenantUnitsService,
-  tenantUnitsKey,
-  tenantUnitsUnavailable,
-  type TenantUnits,
-} from './units.ts'
 
 export { tenantJobsKey, TenantJobsService, tenantJobsOf, textOf } from './tenant-jobs.ts'
 
@@ -100,9 +108,9 @@ function workUnitEntries(): RowEntry[] {
       unavailable: { contribute: () => () => undefined },
       ...drain,
     }),
-    defineEntry<TenantUnits>({
-      key: tenantUnitsKey,
-      unavailable: tenantUnitsUnavailable,
+    defineEntry<Locality>({
+      key: localityKey,
+      unavailable: localityUnavailable,
       ...drain,
     }),
   ]
@@ -114,13 +122,13 @@ export const workUnitRow = defineRow({
   implementation: 'real',
   swap: 'implementation',
   manifest: {
-    provides: [tenantJobsKey, tenantUnitsKey],
+    provides: [tenantJobsKey, localityKey],
     injects: INJECTS,
     sameProviderGroup: null,
   },
   contracts: {
     [tenantJobsKey]: `${tenantJobsKey}/1`,
-    [tenantUnitsKey]: `${tenantUnitsKey}/1`,
+    [localityKey]: `${localityKey}/1`,
   },
   entries: workUnitEntries(),
   lifecycle: { kind: 'none' },
@@ -155,15 +163,20 @@ export const workUnitRow = defineRow({
       const claims = claiming(runs, tenant => units.claimed(tenant), beat)
       const owns = ownsTenantOf(storage)
       const stand = tenantStandOf(storage)
-      const service = new TenantUnitsService(ctx, {
+      const peers = unitPeersOf(storage)
+      const runtime = createLocality({
         jobs,
         unit: async tenant => claims(tenant, await owns(tenant)),
+        system: ownsSystemOf(storage),
         stand: stand === undefined ? undefined : standClaiming(stand, claims),
         tenants: async () => (await tenantsOf(directory, scanner)).map(textOf),
         notices: noticesToHolder(storage, othersCommit),
+        peers: () => peers,
         after: (ms, run) => runTimeOf(ctx).after(ms, run, { background: true }),
       })
-      const gate: TenantGate = (tenant, ownerGone) => service.standFor(tenant, ownerGone)
+      new LocalityService(ctx, runtime)
+      ctx.effect(() => () => runtime.close(), 'work-unit.locality')
+      const gate: TenantGate = (tenant, ownerGone) => runtime.standFor(tenant, ownerGone)
       if (stand !== undefined) ctx.provide(TENANT_GATE_KEY, gate)
       ctx.effect(() => {
         const time = runTimeOf(ctx)

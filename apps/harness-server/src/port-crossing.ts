@@ -1,6 +1,7 @@
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { sessionDomainOf } from '@omne-harness/sql-contract'
 import type { AskAnswer, UnitPeers } from '@omne-harness/sqlite-provider'
+import { ABSENT, createBody, matchAsked } from './locality/index.ts'
 
 type Fields = Readonly<Record<string, unknown>>
 type Local = (input: never) => Promise<unknown>
@@ -131,6 +132,29 @@ export function crossingCalls<Op extends string>(
   ports: CallerPorts,
   local: Readonly<Record<Op, Local>>,
 ): (op: Op, given: unknown) => Promise<unknown> {
+  type SlotAsk = Readonly<{ owner: string; asking: Fields }>
+  const body = createBody<SlotAsk, Crossed>(
+    () => ({
+      self: ports.self,
+      holderOf: async () => null,
+      answer: () => () => undefined,
+      ask: async (owner, topic, asking) => {
+        const told = await ports.ask(owner, topic, asking)
+        return told.kind === 'answered'
+          ? { kind: 'answered', answer: { kind: 'answered', answer: told.answer } }
+          : told
+      },
+    }),
+    new Set(),
+    port.topic,
+    ({ owner }) => ({ kind: 'slot', slot: owner }),
+    {
+      answer: async () => ABSENT,
+      packAsking: ({ asking }) => asking,
+      read: raw => crossedOf({ kind: 'answered', answer: raw }),
+      drop: () => undefined,
+    },
+  )
   async function cross(op: Op, given: unknown): Promise<Crossed | undefined> {
     const { principal, tenant, ...input } = given as Fields & { tenant: TenantId }
     const session = ports.sessionOf(principal)
@@ -141,11 +165,12 @@ export function crossingCalls<Op extends string>(
     const said = tenantCodec.encode(tenant)
     if (!said.ok) return lost('the tenant has no text')
     const asking = { from: ports.self, tenant: said.value, session, op, input }
-    return ports
-      .ask(owner, port.topic, asking)
-      .then(crossedOf, (error: unknown) =>
-        lost(error instanceof Error ? error.message : String(error)),
-      )
+    return matchAsked(await body.ask({ owner, asking }), {
+      answered: answer => answer,
+      absent: () => lost('the slot answered absent'),
+      unavailable: diagnostic => lost(diagnostic),
+      unknown: diagnostic => lost(diagnostic ?? 'the answer is none this process knows'),
+    })
   }
   return async (op, given) => {
     const crossed = await cross(op, given)

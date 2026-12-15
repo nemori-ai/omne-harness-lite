@@ -4,6 +4,7 @@ import { Suspects } from './fall-suspects.ts'
 import { UNIT_POISON, UNIT_RETURN } from './local/operator-defaults.ts'
 import {
   addressOf,
+  LAB_SLOT_HEADER,
   OWNER_GONE_HEADER,
   routeKeyOf,
   tenantCallOf,
@@ -24,6 +25,7 @@ export type FrontOptions = Readonly<{
   adopt?: (slot: number, unit: string) => void
   poison?: Readonly<{ max: number; withinMs: number }>
   returning?: Readonly<{ everyMs: number; withinMs: number }>
+  named?: boolean
 }>
 
 type Tried = Readonly<{ tries: number; waited: number }>
@@ -209,7 +211,9 @@ export class Front {
   /** Forwards once; a worker that says the unit is another worker's costs one more try, a unit whose worker is gone waits for it. */
   #forward(relay: Relay, tries: number, waited = 0): void {
     const { incoming, unit, tenant, stop } = relay
-    const slot = this.#choose(unit, incoming.url ?? '/', tenant)
+    const named = tries === 0 ? this.#named(incoming) : undefined
+    if (named === 'nowhere') return stop(503)
+    const slot = named ?? this.#choose(unit, incoming.url ?? '/', tenant)
     if (slot === 'poisoned') return this.#paused(relay.outgoing)
     if (slot === 'returning') return this.#awaitReturn(relay, tries, waited)
     if (slot === undefined) {
@@ -217,6 +221,14 @@ export class Front {
       return stop(503)
     }
     this.#send(relay, slot, { tries, waited })
+  }
+
+  #named(incoming: IncomingMessage): number | 'nowhere' | undefined {
+    if (this.#options.named !== true) return undefined
+    const said = incoming.headers[LAB_SLOT_HEADER]
+    if (said === undefined) return undefined
+    const slot = Number(said)
+    return this.#table.slots().includes(slot) && this.#options.live(slot) ? slot : 'nowhere'
   }
 
   #paused(outgoing: ServerResponse): void {
@@ -277,6 +289,7 @@ export class Front {
     const {
       'transfer-encoding': _chunked,
       [OWNER_GONE_HEADER]: _claimed,
+      [LAB_SLOT_HEADER]: _named,
       ...kept
     } = incoming.headers
     const headers = relay.ownerGone === true ? { ...kept, [OWNER_GONE_HEADER]: '1' } : kept

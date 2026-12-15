@@ -6,11 +6,11 @@ import { drbChangesKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { notificationChangesKey } from '@omne-harness/notification-cordis-contract/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
+import { localityKey } from '../../../src/locality/index.ts'
 import { canvasChangesOf } from '../../../src/rows/canvas-access/index.ts'
 import { mcpStatusOf } from '../../../src/rows/mcp-access/index.ts'
 import { drbChangesOf } from '../../../src/rows/drb-access/index.ts'
 import { notificationChangesOf } from '../../../src/rows/notification-access/index.ts'
-import { tenantUnitsKey } from '../../../src/rows/work-unit/units.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const encoded = tenantCodec.encode(fixtureTenant('a'))
@@ -28,12 +28,16 @@ function tree(key: string, feed: object, alone = false) {
   ctx.provide(key)
   ctx.set(key, feed as never)
   if (!alone) {
-    ctx.provide(tenantUnitsKey)
-    ctx.set(tenantUnitsKey, {
-      elsewhere: (told: Told) => {
-        elsewhere.add(told)
-        return () => void elsewhere.delete(told)
-      },
+    ctx.provide(localityKey)
+    ctx.set(localityKey, {
+      signal: () => ({
+        emit: (tenant: string) => elsewhere.forEach(told => told(tenant)),
+        subscribe: (told: Told) => {
+          elsewhere.add(told)
+          return () => void elsewhere.delete(told)
+        },
+        withdraw: () => undefined,
+      }),
     } as never)
   }
   return {

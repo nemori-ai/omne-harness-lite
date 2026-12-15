@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { Front } from '../src/daemon-front.ts'
 import { socketOf } from '../src/daemon-supervision.ts'
+import { LAB_SLOT_HEADER } from '../src/route-request.ts'
 
 const tops: string[] = []
 const servers: Server[] = []
@@ -1074,5 +1075,91 @@ describe('the front door and the calls of a tenant that name no session', () => 
     await call(url, T1)
     expect(seen).toHaveLength(2)
     expect(seen[1]).not.toBe(seen[0])
+  })
+})
+
+describe('a request that names the slot it goes to', () => {
+  const three = [1, 2, 3].map(slot => ({ role: 'worker' as const, slot }))
+
+  async function placed(
+    options: Readonly<{ named?: true; down?: readonly number[]; elsewhere?: string }> = {},
+  ) {
+    root = sharedRoot()
+    const seen: string[] = []
+    const carried: (string | string[] | undefined)[] = []
+    for (const { slot } of three)
+      await workerAt(root, slot, (_body, headers) => {
+        seen.push(`worker-${String(slot)}`)
+        carried.push(headers[LAB_SLOT_HEADER])
+        const holder = options.elsewhere
+        return holder !== undefined && holder !== `worker-${String(slot)}`
+          ? { status: 409, owner: holder, text: '' }
+          : { status: 200, text: `served by ${String(slot)}` }
+      })
+    const down = new Set(options.down ?? [])
+    const front = new Front({
+      stateRoot: root,
+      slots: three,
+      live: slot => !down.has(slot),
+      write: () => undefined,
+      stderr: () => undefined,
+      ...(options.named === true ? { named: true } : {}),
+    })
+    for (const { slot } of three)
+      front.announced(
+        { role: 'worker', slot },
+        { announce: 'routes', routes, owner: `worker-${String(slot)}`, maxBytes: 1 << 20 },
+      )
+    const { url } = await door(front)
+    const ask = (path: string, body: unknown, slot?: string) =>
+      fetch(`${url}/api/${path}`, {
+        method: 'POST',
+        headers: slot === undefined ? {} : { [LAB_SLOT_HEADER]: slot },
+        body: JSON.stringify(body),
+      })
+    return { ask, seen, carried }
+  }
+
+  it('goes there in a lab assembly, whatever the turn, and the worker does not see the naming', async () => {
+    const { ask, seen, carried } = await placed({ named: true })
+    for (const slot of ['3', '3', '1', '2', '2'])
+      expect(await (await ask('other/v1/anything', {}, slot)).text()).toBe(`served by ${slot}`)
+    expect(seen).toEqual(['worker-3', 'worker-3', 'worker-1', 'worker-2', 'worker-2'])
+    expect(carried).toEqual([undefined, undefined, undefined, undefined, undefined])
+  })
+
+  it('goes there in a lab assembly also when it names a unit the table would give to another slot', async () => {
+    const { ask, seen } = await placed({ named: true })
+    expect((await ask('session/v1/send-input', { session: 'ses_p' }, '3')).status).toBe(200)
+    expect(seen).toEqual(['worker-3'])
+  })
+
+  it('follows the holder in a lab assembly when the worker it names says the unit is another one: the naming holds for the first try only', async () => {
+    const { ask, seen } = await placed({ named: true, elsewhere: 'worker-2' })
+    const got = await ask('session/v1/send-input', { session: 'ses_p' }, '3')
+    expect([got.status, await got.text()]).toEqual([200, 'served by 2'])
+    expect(seen).toEqual(['worker-3', 'worker-2'])
+  })
+
+  it('is answered 503 in a lab assembly when the slot it names does not run or is no slot, and no worker sees it', async () => {
+    const { ask, seen } = await placed({ named: true, down: [2] })
+    for (const slot of ['2', '4', '0', 'one', '1.5', ''])
+      expect((await ask('other/v1/anything', {}, slot)).status, slot).toBe(503)
+    expect(seen).toEqual([])
+  })
+
+  it('is routed in a lab assembly as before when it names no slot', async () => {
+    const { ask, seen } = await placed({ named: true })
+    for (let asked = 0; asked < 3; asked += 1)
+      expect((await ask('other/v1/anything', {})).status).toBe(200)
+    expect(seen).toEqual(['worker-2', 'worker-3', 'worker-1'])
+  })
+
+  it('is routed outside a lab assembly as if it named nothing, and no worker sees the naming', async () => {
+    const { ask, seen, carried } = await placed()
+    for (let asked = 0; asked < 3; asked += 1)
+      expect((await ask('other/v1/anything', {}, '3')).status).toBe(200)
+    expect(seen).toEqual(['worker-2', 'worker-3', 'worker-1'])
+    expect(carried).toEqual([undefined, undefined, undefined])
   })
 })

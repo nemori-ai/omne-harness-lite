@@ -768,7 +768,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   'media-storage-local': { injects: ['mediaStores', 'storageSync'] },
   'work-unit': {
-    provides: ['tenantJobs', 'tenantUnits'],
+    provides: ['tenantJobs', 'locality'],
     injects: [
       'tenantDomains',
       'tenantDomainScannerPrincipal',

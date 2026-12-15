@@ -1,4 +1,5 @@
 import type { IntakeGive, IntakeGiven } from '@omne-harness/live-contract'
+import { ABSENT, createBody, matchAsked, type BodyPeers } from '../../locality/index.ts'
 import type { SessionHolders } from '../../session-holders.ts'
 
 /** The ask by which a worker hands an entry to the worker that holds the session, where its call is. */
@@ -13,7 +14,7 @@ const noCall = (given: IntakeGiven): boolean => given.kind === 'refused' && give
 const text = (value: unknown): value is string => typeof value === 'string' && value !== ''
 
 /** What a holder said, read strictly: an answer that is none of Live's is not known. */
-function givenOf(answer: unknown): IntakeGiven {
+function givenOf(answer: unknown): IntakeGiven | undefined {
   const said =
     typeof answer === 'object' && answer !== null ? (answer as Record<string, unknown>) : {}
   const { kind, why, detail, waitMs } = said
@@ -21,33 +22,103 @@ function givenOf(answer: unknown): IntakeGiven {
   if (kind === 'too-fast' && typeof waitMs === 'number') return { kind, waitMs }
   if (kind === 'refused' && typeof why === 'string' && WHY.has(why) && typeof detail === 'string')
     return { kind, why: why as 'no-call', detail }
-  return UNKNOWN
+  return undefined
+}
+
+function unpackGive(asking: unknown): IntakeGive | undefined {
+  const { tenant, session, source, member, entry, request } = Object(asking) as Record<
+    string,
+    unknown
+  >
+  if (![tenant, session, source, member, request].every(text)) return undefined
+  return { tenant, session, source, member, entry, request } as IntakeGive
+}
+
+function bodyPeersOf(
+  holders: SessionHolders | undefined,
+  currentSession: () => string,
+): BodyPeers | undefined {
+  if (holders === undefined) return undefined
+  return {
+    self: holders.self,
+    ask: async (owner, topic, asking) => {
+      const told = await holders.ask(owner, topic, asking)
+      return told.kind === 'answered'
+        ? { kind: 'answered', answer: { kind: 'answered', answer: told.answer } }
+        : told
+    },
+    answer: () => () => undefined,
+    async holderOf(domain) {
+      if (domain.scope.kind !== 'tenant') return null
+      return holders.holderOf(domain.scope.tenant, currentSession())
+    },
+  }
 }
 
 /** A call is in the process that holds its session: an entry no call here takes goes to that process, once. */
 export function crossingGive(holders: () => SessionHolders | undefined, here: Give): Give {
-  return async input => {
-    const local = await here(input)
-    const peers = noCall(local) ? holders() : undefined
-    if (peers === undefined) return local
-    const holder = await peers.holderOf(input.tenant, input.session).catch(() => undefined)
-    if (holder === undefined) return UNAVAILABLE
-    if (holder === null || holder.owner === peers.self) return local
-    if (!holder.live) return UNAVAILABLE
-    const told = await peers.ask(holder.owner, INTAKE_GIVE_TOPIC, input).catch(() => undefined)
-    return told?.kind === 'answered' ? givenOf(told.answer) : UNKNOWN
-  }
+  let noCallDetail = 'no call open here'
+  let sessionAsked = ''
+  const body = createBody<IntakeGive, IntakeGiven>(
+    () => bodyPeersOf(holders(), () => sessionAsked),
+    new Set(),
+    INTAKE_GIVE_TOPIC,
+    input => ({ kind: 'session', tenant: input.tenant, session: input.session }),
+    {
+      async answer(input) {
+        sessionAsked = input.session
+        const local = await here(input)
+        if (!noCall(local)) return local
+        noCallDetail = (local as Extract<IntakeGiven, { kind: 'refused' }>).detail
+        return ABSENT
+      },
+      read: givenOf,
+      drop: () => undefined,
+    },
+  )
+  return async input =>
+    matchAsked(await body.ask(input), {
+      answered: answer => answer,
+      absent: () => ({ kind: 'refused', why: 'no-call', detail: noCallDetail }),
+      unavailable: () => UNAVAILABLE,
+      unknown: () => UNKNOWN,
+    })
 }
 
 /** This worker takes an entry another worker was handed, into a call it has open. */
 export function answerGives(holders: SessionHolders, here: Give): () => void {
-  return holders.answer(INTAKE_GIVE_TOPIC, async asking => {
-    const { tenant, session, source, member, entry, request } = Object(asking) as Record<
-      string,
-      unknown
-    >
-    if (![tenant, session, source, member, request].every(text))
-      throw new TypeError('live.intake-give: tenant, session, source, member and request are texts')
-    return here({ tenant, session, source, member, entry, request } as IntakeGive)
-  })
+  const body = createBody<IntakeGive, IntakeGiven>(
+    () => ({
+      self: holders.self,
+      ask: (owner, topic, asking) => holders.ask(owner, topic, asking),
+      answer: (topic, by) =>
+        holders.answer(topic, async raw => {
+          if (unpackGive(raw) === undefined)
+            throw new TypeError(
+              'live.intake-give: tenant, session, source, member and request are texts',
+            )
+          const reply = (await by(raw)) as { kind: string; answer?: IntakeGiven }
+          return reply.kind === 'answered'
+            ? reply.answer
+            : { kind: 'refused', why: 'no-call', detail: noCallDetail }
+        }),
+      holderOf: async () => null,
+    }),
+    new Set(),
+    INTAKE_GIVE_TOPIC,
+    input => ({ kind: 'session', tenant: input.tenant, session: input.session }),
+    {
+      async answer(input) {
+        const local = await here(input)
+        if (!noCall(local)) return local
+        noCallDetail = (local as Extract<IntakeGiven, { kind: 'refused' }>).detail
+        return ABSENT
+      },
+      unpackAsking: unpackGive,
+      read: givenOf,
+      drop: () => undefined,
+    },
+  )
+  let noCallDetail = 'no call open here'
+  return () => body.withdraw()
 }

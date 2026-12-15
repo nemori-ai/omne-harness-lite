@@ -8,9 +8,9 @@ import {
   notificationSendingKey,
   notificationSourcesKey,
 } from '@omne-harness/notification-cordis-contract/cordis'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import { canvasHolder } from '../canvas/holder.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { createCanvasPileSink } from './sink.ts'
 import { CANVAS_PILES } from './sources.ts'
 
@@ -29,23 +29,26 @@ export const canvasNotificationRow = defineRow({
       notificationSourcesKey,
       notificationSendingKey,
       canvasPileEventsKey,
-      tenantUnitsKey,
+      localityKey,
     ] as const
     ctx.inject([...keys], child => {
       child[notificationSourcesKey].register(CANVAS_PILES)
       const pileEvents = child[canvasPileEventsKey] as CanvasPileEventsService
-      const units = child.get(tenantUnitsKey) as TenantUnits
-      const outbox = units.outbox('canvas-piles', tenant => {
+      const locality = child.get(localityKey) as Locality
+      const job = locality.job('canvas-piles', tenant => {
         const parsed = tenantIdSchema.safeParse(tenant)
         if (!parsed.success) return
         const run = pileEvents.drain(parsed.data).finally(() => draining.delete(run))
         draining.add(run)
       })
-      const sink = createCanvasPileSink(() => child[notificationSendingKey], outbox.owns)
+      const sink = createCanvasPileSink(
+        () => child[notificationSendingKey],
+        tenant => job.owns(tenant),
+      )
       child.effect(() => {
         holder.pileChanges = sink
         return () => {
-          outbox.withdraw()
+          job.withdraw()
           if (holder.pileChanges === sink) holder.pileChanges = null
         }
       }, 'canvas-notification.port')

@@ -16,6 +16,7 @@ import { testTempPhysicalPath } from './rules/test-temp-physical-path.ts'
 import { assetCategoryNames } from './rules/asset-category-names.ts'
 import { evaluationNotProductSource } from './rules/evaluation-not-product-source.ts'
 import { outputLimitOwner } from './rules/output-limit-owner.ts'
+import { rowStateRegistered } from './rules/row-state-registered.ts'
 
 export const REPOSITORY_RULES = [
   sessionSeedBoundary,
@@ -30,6 +31,7 @@ export const REPOSITORY_RULES = [
   assetCategoryNames,
   evaluationNotProductSource,
   outputLimitOwner,
+  rowStateRegistered,
 ] as const
 export function collectRepositorySources(root: string): SourceFile[] {
   root = resolve(root)

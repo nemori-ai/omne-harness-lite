@@ -50,12 +50,12 @@ import type { TenantDomains } from '@omne-harness/sql-contract'
 import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { LAST_FALL_KEY, type Fall } from '../../process-fall.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import { memberSettings } from './member-settings.ts'
 import { heldPluginPorts } from '../plugin-host/held-ports.ts'
 import { openRegisteredTenants } from '../registered-tenants.ts'
 import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/service.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { fileFloor } from './floor-file.ts'
 import { followTenants, type Following } from './following.ts'
 import { type HeldRef } from './load.ts'
@@ -265,10 +265,14 @@ function followCommitted(
   following: Pick<Following, 'refresh'>,
   all: () => Promise<unknown>,
 ): void {
-  ctx.inject([tenantUnitsKey], function pluginServerFollowed(child) {
-    const units = child.get(tenantUnitsKey) as TenantUnits
+  ctx.inject([localityKey], function pluginServerFollowed(child) {
+    const locality = child.get(localityKey) as Locality
     child.effect(
-      () => units.follow(tenant => following.refresh(tenant), all),
+      () =>
+        locality.view('plugin-server', {
+          tenant: tenant => following.refresh(tenant),
+          all,
+        }).withdraw,
       'plugin-server.followed',
     )
   })

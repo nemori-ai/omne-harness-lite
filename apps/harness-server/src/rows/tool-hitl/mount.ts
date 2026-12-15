@@ -6,10 +6,10 @@ import { fail } from '@omne-harness/operation-result'
 import { toolCommandsKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { instantTextOf } from '../../entry/time.ts'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { mountDecisionRoute } from '../tool-runtime/decision-routes.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { createToolHitlBridge, TOOL_HITL_OWNER } from './bridge.ts'
 import { toolHitlHolder } from './holder.ts'
 import { createToolHitlHost } from './host.ts'
@@ -66,14 +66,14 @@ export function mountToolHitl(
     bridge: () => hitl.bridge ?? undefined,
   })
   // A card another process registered or answered is a commit of the tenant there: its notice tells the observers here.
-  ctx.inject([tenantUnitsKey], function toolHitlFollowed(child) {
-    const units = child.get(tenantUnitsKey) as TenantUnits
+  ctx.inject([localityKey], function toolHitlFollowed(child) {
+    const locality = child.get(localityKey) as Locality
     child.effect(
       () =>
-        units.follow(
-          async tenant => host.changed(tenant),
-          async () => host.changedAll(),
-        ),
+        locality.view('tool-hitl', {
+          tenant: async tenant => host.changed(tenant),
+          all: async () => host.changedAll(),
+        }).withdraw,
       'tool-hitl.followed',
     )
   })

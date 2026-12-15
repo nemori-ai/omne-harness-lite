@@ -23,11 +23,11 @@ import {
 } from '@omne-harness/notification-cordis-contract/cordis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { instantTextOf } from '../../entry/time.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import { publishStandingItems, standingItemsBinding } from '../notification/standing.ts'
 import { pluginReportsKey, type PluginReportsService } from '../plugin-access/reports-service.ts'
 import { pluginEffectPorts } from '../plugin-host/effect-ports.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { notificationsPortEntry } from './port.ts'
 import { EXTENSIONS_SOURCE, PLUGIN_LOAD_FAILURES_KEY, loadFailuresBlock } from './standing.ts'
 
@@ -59,7 +59,7 @@ async function tellTenant(
   const at = () => instantTextOf(ctx, 'plugin-notification')
   const telling = {
     owns: async (asked: string) =>
-      (ctx.get(tenantUnitsKey, false) as TenantUnits | undefined)?.owns(asked) ?? true,
+      (ctx.get(localityKey, false) as Locality | undefined)?.ownsTenant(asked) ?? true,
     send: async (arrival: Arrival) =>
       (await sending.send(context, arrivalRequest(source, tenant, arrival, at()))).kind,
     warn,

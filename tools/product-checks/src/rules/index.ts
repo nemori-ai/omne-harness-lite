@@ -128,3 +128,11 @@ export function rulesForRoot(root: string): readonly Rule[] {
   return RULES.map(rule => (rule === noTestingImport ? testingImport : rule))
 }
 export { OUTBOUND_SITES, outboundEffectsRegistered } from './outbound-effects-registered.ts'
+export {
+  checkRowStateRegistered,
+  rowStateRegistered,
+  scanPersistentCollections,
+  type CollectionSite,
+  type RegisteredStateItem,
+  type RowLocalityEntry,
+} from './row-state-registered.ts'

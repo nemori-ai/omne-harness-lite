@@ -28,10 +28,10 @@ import {
 } from '../governance/tenant-domain-registration-service.ts'
 import { runTimeOf } from '../../entry/time.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { heldTenants } from '../work-unit/held-tenants.ts'
 import { tenantJobsKey, type TenantJobsService } from '../work-unit/tenant-jobs.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { publishActing } from './acting.ts'
 import { remoteFollower } from './remote.ts'
 import { createAssetChangeFeed } from './changes.ts'
@@ -120,7 +120,7 @@ export const tenantAssetsRow = defineRow({
       packageRoot: config.packageRoot,
       stagingArea: config.stagingArea,
       owns: (tenant: string) =>
-        (ctx.get(tenantUnitsKey) as TenantUnits | undefined)?.owns(tenant) ?? Promise.resolve(true),
+        (ctx.get(localityKey) as Locality | undefined)?.ownsTenant(tenant) ?? Promise.resolve(true),
       categories,
       uploads: { idleMs, maxOpen: config.uploads.maxOpen, partBytes: config.uploads.partBytes },
       changed: changes.changed,
@@ -189,9 +189,12 @@ export const tenantAssetsRow = defineRow({
       changed: changes.changed,
     })
     const allRemotely = (): Promise<void> => host.opened().then(resync).finally(changes.changedAll)
-    ctx.inject([tenantUnitsKey], function tenantAssetsFollowed(child) {
-      const units = child.get(tenantUnitsKey) as TenantUnits
-      child.effect(() => units.follow(remotely, allRemotely), 'tenant-assets.followed')
+    ctx.inject([localityKey], function tenantAssetsFollowed(child) {
+      const locality = child.get(localityKey) as Locality
+      child.effect(
+        () => locality.view('tenant-assets', { tenant: remotely, all: allRemotely }).withdraw,
+        'tenant-assets.followed',
+      )
     })
     sweepUploads(ctx, host, idleMs)
     ctx.effect(

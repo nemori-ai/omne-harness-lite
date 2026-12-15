@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { CommitNotice } from '@omne-harness/sql-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { readTenantText } from '@omne-harness/public-contract'
-import { heldOutbox, NOTICED_AFTER_MS } from '../../../src/rows/work-unit/held-outbox.ts'
+import { createLocality } from '../../../src/locality/index.ts'
+import { NOTICED_AFTER_MS } from '../../../src/rows/work-unit/held-outbox.ts'
 import type { TenantJob } from '../../../src/rows/work-unit/tenant-jobs.ts'
 
 const text = (account: string) =>
@@ -17,7 +18,7 @@ function world(unit: (tenant: string) => boolean | Promise<boolean> = () => fals
   const hears = new Set<(notice: CommitNotice) => void>()
   const waits: { ms: number; run: () => void; cancelled: boolean }[] = []
   let withdrawn = 0
-  const outbox = heldOutbox('drb-outbox', {
+  const runtime = createLocality({
     jobs: {
       contribute: job => {
         jobs.push(job)
@@ -25,19 +26,28 @@ function world(unit: (tenant: string) => boolean | Promise<boolean> = () => fals
       },
     },
     unit: async tenant => unit(tenant),
+    system: async () => false,
+    stand: undefined,
+    tenants: async () => [],
     notices: {
       subscribe: hear => {
         hears.add(hear)
         return () => void hears.delete(hear)
       },
     },
+    peers: () => undefined,
     after: (ms, run) => {
       const wait = { ms, run, cancelled: false }
       waits.push(wait)
       return () => void (wait.cancelled = true)
     },
-    drain: tenant => void drained.push(tenant),
   })
+  const job = runtime.job('drb-outbox', tenant => void drained.push(tenant))
+  const outbox = {
+    owns: (tenant: string) => job.owns(tenant),
+    committed: (tenant: string) => job.wake(tenant),
+    withdraw: () => job.withdraw(),
+  }
   const commit = (tenant: string, seq: number) =>
     hears.forEach(hear =>
       hear({
@@ -171,14 +181,18 @@ describe('what a tenant keeps to hand on, handed on by the one process that does
 
   it('where the storage tells of no commits it hands on at its own commits, and is withdrawn without a word', async () => {
     const drained: string[] = []
-    const outbox = heldOutbox('drb-outbox', {
+    const runtime = createLocality({
       jobs: { contribute: () => () => undefined },
       unit: async () => true,
+      system: async () => false,
+      stand: undefined,
+      tenants: async () => [],
       notices: undefined,
+      peers: () => undefined,
       after: () => () => undefined,
-      drain: tenant => void drained.push(tenant),
     })
-    await outbox.committed(A)
+    const outbox = runtime.job('drb-outbox', tenant => void drained.push(tenant))
+    await outbox.wake(A)
     outbox.withdraw()
     expect(drained).toEqual([A])
   })

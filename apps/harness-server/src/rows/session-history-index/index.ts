@@ -15,8 +15,9 @@ import {
   scopeOfTenant,
   type BeforeOutbound,
 } from '../../outbound-gate.ts'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import { localityKey, type HeldJob, type Locality } from '../../locality/index.ts'
 import { defineRow, type RowHandle } from '../../row.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 
 type HistoryIndex = SessionHistoryIndexService['index']
 
@@ -43,11 +44,14 @@ export function indexingOnDisk(
 
 /** The files of a tenant's index are written by the process its tenant job runs in; where no units are told of, by this one. */
 export function tenantWriter(ctx: Context): IndexWriter {
-  let held: ReturnType<TenantUnits['held']> | undefined
+  let held: HeldJob | undefined
   const told = new Set<Parameters<IndexWriter['gained']>[0]>()
-  ctx.inject([tenantUnitsKey], child => {
-    const mine = (child.get(tenantUnitsKey) as TenantUnits).held('history-index', tenant => {
-      for (const tell of told) tell(tenant)
+  ctx.inject([localityKey], child => {
+    const mine = (child.get(localityKey) as Locality).job('history-index', (tenant, reason) => {
+      if (reason !== 'gained') return
+      const parsed = tenantCodec.parse(tenant)
+      if (!parsed.ok) return
+      for (const tell of told) tell(parsed.value)
     })
     child.effect(() => {
       held = mine
@@ -58,7 +62,8 @@ export function tenantWriter(ctx: Context): IndexWriter {
     }, 'session-history-index.writer')
   })
   return {
-    here: tenant => held?.owns(tenant) ?? Promise.resolve(true),
+    here: tenant =>
+      held === undefined ? Promise.resolve(true) : Promise.resolve(held.holding(tenant)),
     gained(tell) {
       told.add(tell)
       return () => void told.delete(tell)

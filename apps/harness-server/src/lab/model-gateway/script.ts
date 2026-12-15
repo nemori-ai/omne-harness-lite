@@ -395,9 +395,16 @@ const withSendStage = <L extends Layer>(layer: L, row: Operation, sendStage: obj
 })
 
 /** The operator layer with every endpoint of the release provider pointed at the gateway. */
-export function withModelRoute<L extends Layer>(layer: L, url: string): L {
+export function withModelRoute<L extends Layer>(
+  layer: L,
+  url: string,
+  extraEndpoints: Readonly<Record<string, string>> = {},
+): L {
   const { row, sendStage } = sendingRow(layer, 'model script')
-  return withSendStage(layer, row, { ...sendStage, endpoints: { openrouter: url } })
+  return withSendStage(layer, row, {
+    ...sendStage,
+    endpoints: { ...extraEndpoints, openrouter: url },
+  })
 }
 
 export function withRequestBytes<L extends Layer>(layer: L, bytes: string): L {

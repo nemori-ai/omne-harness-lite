@@ -1,14 +1,15 @@
-// What the work-unit row answers to rows that do not hold the storage: whose a tenant is, and when it committed.
+// What the work-unit row answers to rows through Locality: views, jobs, signals, and tenant standing.
 import { Context } from '@deepseek-ai/cordis'
 import type { CommitNotice, StandAnswer } from '@omne-harness/sql-contract'
 import { describe, expect, it } from 'vitest'
+import {
+  createLocality,
+  LocalityService,
+  localityKey,
+  localityUnavailable,
+} from '../../../src/locality/index.ts'
 import { NOTICED_AFTER_MS } from '../../../src/rows/work-unit/held-outbox.ts'
 import type { TenantJob } from '../../../src/rows/work-unit/tenant-jobs.ts'
-import {
-  TenantUnitsService,
-  tenantUnitsKey,
-  tenantUnitsUnavailable,
-} from '../../../src/rows/work-unit/units.ts'
 
 const A = JSON.stringify({
   organization: 'org_1agv4vfym4e07zx6k6nt7md0nr',
@@ -25,7 +26,7 @@ function units(
   const hears = new Set<(notice: CommitNotice) => void>()
   const waits: { ms: number; run: () => void }[] = []
   const root = new Context()
-  new TenantUnitsService(root, {
+  const runtime = createLocality({
     jobs: {
       contribute: job => {
         jobs.push(job)
@@ -33,6 +34,7 @@ function units(
       },
     },
     unit,
+    system: async () => false,
     tenants,
     stand,
     notices: alone
@@ -43,13 +45,22 @@ function units(
             return () => void hears.delete(hear)
           },
         },
+    peers: () => undefined,
     after: (ms, run) => {
       waits.push({ ms, run })
       return () => undefined
     },
   })
+  new LocalityService(root, runtime)
   const tell = (notice: unknown) => hears.forEach(hear => hear(notice as CommitNotice))
-  return { service: root.get(tenantUnitsKey) as TenantUnitsService, jobs, hears, waits, tell }
+  return {
+    service: root.get(localityKey) as LocalityService,
+    runtime,
+    jobs,
+    hears,
+    waits,
+    tell,
+  }
 }
 
 describe('what a row asks about the tenant unit without holding the storage', () => {
@@ -61,20 +72,22 @@ describe('what a row asks about the tenant unit without holding the storage', ()
       return tenant === A
     })
     expect([
-      await w.service.owns(A),
-      await w.service.owns('b'),
-      await w.service.owns('away'),
+      await w.service.ownsTenant(A),
+      await w.service.ownsTenant('b'),
+      await w.service.ownsTenant('away'),
     ]).toEqual([true, false, false])
     expect(asked).toEqual([A, 'b', 'away'])
   })
 
-  it('tells of a tenant that committed in any process once for a burst, of no other scope, and says when it cannot know who did', () => {
-    const w = units(async () => false)
-    const told: string[] = []
-    const stop = w.service.noticed(
-      tenant => void told.push(tenant),
-      () => void told.push('lost'),
+  it('tells of a tenant that committed in any process once for a burst, of no other scope, and says when it cannot know who did', async () => {
+    const w = units(
+      async () => false,
+      false,
+      async () => ['lost'],
     )
+    const told: string[] = []
+    const signal = w.service.signal('test.noticed')
+    const stop = signal.subscribe(tenant => void told.push(tenant))
     const commit = (seq: number) =>
       w.tell({
         domain: { scope: { kind: 'tenant', tenant: A }, transactionDomain: 'd' },
@@ -88,18 +101,20 @@ describe('what a row asks about the tenant unit without holding the storage', ()
     w.waits.splice(0).forEach(wait => wait.run())
     expect(told).toEqual([A])
     w.tell({ kind: 'resubscribed' })
+    await new Promise(done => setTimeout(done, 0))
     expect(told).toEqual([A, 'lost'])
     stop()
+    signal.withdraw()
     expect(w.hears.size).toBe(0)
   })
 
   it('keeps a view of a tenant up with the commits of other processes, and with all of it when the notices broke off', async () => {
     const w = units(async () => false)
     const seen: string[] = []
-    w.service.follow(
-      async tenant => void seen.push(tenant),
-      async () => void seen.push('all'),
-    )
+    w.service.view('test.view', {
+      tenant: async tenant => void seen.push(tenant),
+      all: async () => void seen.push('all'),
+    })
     w.tell({
       domain: { scope: { kind: 'tenant', tenant: A }, transactionDomain: 'd' },
       generation: 1,
@@ -122,7 +137,8 @@ describe('what a row asks about the tenant unit without holding the storage', ()
       async () => [A, B],
     )
     const told: string[] = []
-    const stop = w.service.elsewhere(tenant => void told.push(tenant))
+    const signal = w.service.signal('test.elsewhere')
+    const stop = signal.subscribe(tenant => void told.push(tenant))
     w.tell({
       domain: { scope: { kind: 'tenant', tenant: A }, transactionDomain: 'd' },
       generation: 1,
@@ -134,6 +150,7 @@ describe('what a row asks about the tenant unit without holding the storage', ()
     await new Promise(done => setTimeout(done, 0))
     expect(told).toEqual([A, A, B])
     stop()
+    signal.withdraw()
     expect(w.hears.size).toBe(0)
   })
 
@@ -144,7 +161,7 @@ describe('what a row asks about the tenant unit without holding the storage', ()
       async () => [A],
     )
     const told: string[] = []
-    w.service.elsewhere(tenant => void told.push(tenant))
+    w.service.signal('test.alone').subscribe(tenant => void told.push(tenant))
     expect([told, w.hears.size]).toEqual([[], 0])
   })
 
@@ -152,8 +169,8 @@ describe('what a row asks about the tenant unit without holding the storage', ()
     const w = units(async () => false)
     const order: string[] = []
     let release: () => void = () => {}
-    w.service.follow(
-      tenant =>
+    w.service.view('v1', {
+      tenant: tenant =>
         new Promise<void>(done => {
           order.push(`view ${tenant}`)
           release = () => {
@@ -161,14 +178,14 @@ describe('what a row asks about the tenant unit without holding the storage', ()
             done()
           }
         }),
-      async () => undefined,
-    )
-    w.service.follow(
-      async () => {
+      all: async () => undefined,
+    })
+    w.service.view('v2', {
+      tenant: async () => {
         throw new Error('a view that cannot be read now')
       },
-      async () => undefined,
-    )
+      all: async () => undefined,
+    })
     const caught = w.service.caughtUp(A).then(() => order.push('caught up'))
     await new Promise(done => setTimeout(done, 0))
     expect(order).toEqual([`view ${A}`])
@@ -180,20 +197,20 @@ describe('what a row asks about the tenant unit without holding the storage', ()
   it('has nothing to catch up with in a process that is alone: its own commits keep its views', async () => {
     const w = units(async () => true, true)
     const seen: string[] = []
-    w.service.follow(
-      async tenant => void seen.push(tenant),
-      async () => undefined,
-    )
+    w.service.view('v', {
+      tenant: async tenant => void seen.push(tenant),
+      all: async () => undefined,
+    })
     await w.service.caughtUp(A)
     expect(seen).toEqual([])
   })
 
-  it('gives a row its tenant job and its outbox under the key the row names', () => {
+  it('gives a row its tenant jobs under the keys the row names', () => {
     const w = units(async () => true)
     const gained: unknown[] = []
     const drained: string[] = []
-    w.service.held('mcp-events', tenant => void gained.push(tenant))
-    w.service.outbox('drb-outbox', tenant => void drained.push(tenant))
+    w.service.job('mcp-events', tenant => void gained.push(tenant))
+    w.service.job('drb-outbox', tenant => void drained.push(tenant))
     expect(w.jobs.map(job => job.key)).toEqual(['mcp-events', 'drb-outbox'])
   })
 })
@@ -220,21 +237,21 @@ describe('where a call of a tenant that names no session is answered', () => {
       },
     )
     const reads: string[] = []
-    w.service.follow(
-      async tenant => void reads.push(tenant),
-      async () => void reads.push('all'),
-    )
+    w.service.view('standing.view', {
+      tenant: async tenant => void reads.push(tenant),
+      all: async () => void reads.push('all'),
+    })
     return { ...w, asked, reads }
   }
 
   it('is answered here without asking in a process that has no ledger to ask', async () => {
     const w = units(async () => false)
     const reads: string[] = []
-    w.service.follow(
-      async tenant => void reads.push(tenant),
-      async () => undefined,
-    )
-    expect(await w.service.standFor(A, false)).toEqual(HELD)
+    w.service.view('v', {
+      tenant: async tenant => void reads.push(tenant),
+      all: async () => undefined,
+    })
+    expect(await w.runtime.standFor(A, false)).toEqual(HELD)
     expect(reads).toEqual([])
   })
 
@@ -250,9 +267,9 @@ describe('where a call of a tenant that names no session is answered', () => {
     const away: StandAnswer = { kind: 'unavailable', diagnostic: 'storage_service_gone' }
     let answer: StandAnswer = elsewhere
     const w = standing(() => answer)
-    expect(await w.service.standFor(A, false)).toEqual({ kind: 'elsewhere', owner: 'worker-2' })
+    expect(await w.runtime.standFor(A, false)).toEqual({ kind: 'elsewhere', owner: 'worker-2' })
     answer = away
-    expect(await w.service.standFor(A, true)).toEqual(away)
+    expect(await w.runtime.standFor(A, true)).toEqual(away)
     expect(w.asked).toEqual([
       [A, false],
       [A, true],
@@ -269,15 +286,15 @@ describe('where a call of a tenant that names no session is answered', () => {
     )
     const order: string[] = []
     let release: () => void = () => {}
-    w.service.follow(
-      tenant =>
+    w.service.view('v', {
+      tenant: tenant =>
         new Promise<void>(done => {
           order.push(`view ${tenant}`)
           release = done
         }),
-      async () => undefined,
-    )
-    const answered = w.service.standFor(A, false).then(answer => {
+      all: async () => undefined,
+    })
+    const answered = w.runtime.standFor(A, false).then(answer => {
       order.push('answered')
       return answer
     })
@@ -292,17 +309,17 @@ describe('where a call of a tenant that names no session is answered', () => {
     let answer = opened(4, 2)
     const w = standing(() => answer)
     for (let call = 0; call < 10; call += 1)
-      expect(await w.service.standFor(A, false)).toEqual(HELD)
+      expect(await w.runtime.standFor(A, false)).toEqual(HELD)
     expect(w.asked).toHaveLength(10)
     expect(w.reads).toEqual([A])
     answer = opened(9, 2)
-    await w.service.standFor(A, false)
+    await w.runtime.standFor(A, false)
     expect(w.reads).toEqual([A])
     answer = opened(10, 10)
-    await w.service.standFor(A, false)
+    await w.runtime.standFor(A, false)
     expect(w.reads).toEqual([A, A])
     answer = opened(1, 0, 2)
-    await w.service.standFor(A, false)
+    await w.runtime.standFor(A, false)
     expect(w.reads).toEqual([A, A, A])
     expect(w.asked).toHaveLength(13)
   })
@@ -315,19 +332,19 @@ describe('where a call of a tenant that names no session is answered', () => {
       async () => opened(2, 2),
     )
     let reads = 0
-    w.service.follow(
-      async () => {
+    w.service.view('v', {
+      tenant: async () => {
         reads += 1
         if (reads === 1) throw new Error('a view that cannot be read now')
       },
-      async () => undefined,
-    )
-    expect(await w.service.standFor(A, false)).toEqual({
+      all: async () => undefined,
+    })
+    expect(await w.runtime.standFor(A, false)).toEqual({
       kind: 'unavailable',
       diagnostic: 'the views of the tenant could not be read',
     })
-    expect(await w.service.standFor(A, false)).toEqual(HELD)
-    expect(await w.service.standFor(A, false)).toEqual(HELD)
+    expect(await w.runtime.standFor(A, false)).toEqual(HELD)
+    expect(await w.runtime.standFor(A, false)).toEqual(HELD)
     expect(reads).toBe(2)
   })
 
@@ -347,12 +364,12 @@ describe('where a call of a tenant that names no session is answered', () => {
     w.waits.splice(0).forEach(wait => wait.run())
     await settled()
     expect(w.reads).toEqual([A])
-    expect(await w.service.standFor(A, false)).toEqual(HELD)
+    expect(await w.runtime.standFor(A, false)).toEqual(HELD)
     expect(w.reads).toEqual([A])
     told(7, true)
     expect(w.waits).toEqual([])
     answer = opened(8, 6)
-    await w.service.standFor(A, false)
+    await w.runtime.standFor(A, false)
     expect(w.reads).toEqual([A, A])
     w.tell({
       domain: { scope: { kind: 'tenant', tenant: A }, transactionDomain: 'd' },
@@ -366,35 +383,32 @@ describe('where a call of a tenant that names no session is answered', () => {
 
   it('knows nothing of what the views read once notices were missed: all is read again, and the next call reads the tenant again', async () => {
     const w = standing(() => opened(5, 5))
-    await w.service.standFor(A, false)
-    await w.service.standFor(A, false)
+    await w.runtime.standFor(A, false)
+    await w.runtime.standFor(A, false)
     expect(w.reads).toEqual([A])
     w.tell({ kind: 'resubscribed' })
-    await w.service.standFor(A, false)
+    await w.runtime.standFor(A, false)
     expect(w.reads).toEqual([A, 'all', A])
   })
 })
 
 describe('the entry of the service while no generation of the row serves', () => {
   it("says no tenant is this process's, runs nothing and tells of nothing", async () => {
-    const none = tenantUnitsUnavailable
+    const none = localityUnavailable
     const ran: string[] = []
-    const held = none.held('k', () => ran.push('gained'))
-    const outbox = none.outbox('k', () => ran.push('drained'))
-    await outbox.committed(A)
-    const unnoticed = none.noticed(
-      () => ran.push('noticed'),
-      () => ran.push('lost'),
-    )
-    expect([await none.owns(A), await held.owns(A), await outbox.owns(A)]).toEqual([
+    const held = none.job('k', () => ran.push('gained'))
+    await held.wake(A)
+    const signal = none.signal('s')
+    const unsub = signal.subscribe(() => ran.push('noticed'))
+    expect([await none.ownsTenant(A), await none.ownsSystem(), await held.owns(A)]).toEqual([
       false,
       false,
       false,
     ])
     expect(held.tenants()).toEqual([])
     held.withdraw()
-    outbox.withdraw()
-    unnoticed()
+    unsub()
+    signal.withdraw()
     expect(ran).toEqual([])
   })
 })

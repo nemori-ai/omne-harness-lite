@@ -39,13 +39,13 @@
 | `Fenced` | 不持有单元的进程照样提交写：带持有者纪元的存储提交，存储服务串行 | `rows/governance/tenant-settings-write.ts` |
 | `Resync` | 提交的进程在本进程的视图里当场看到自己的写 | 各行在本进程提交后的同步 |
 | `store`、`by` | 这个租户共用域的提交位置；每一次提交来自哪条连接 | 存储服务按租户范围的计数与提交方 |
-| `Notice`、`RereadEnds` | 提交通告按次序到达。自己的提交不引起重读，也不动记的位置（`OwnAdvance = FALSE`）；别的进程的提交引起一次重读，重读结束时记下引起它的那条通告的位置 | `rows/work-unit/units.ts` 的 `TenantUnitsService.follow`；`rows/work-unit/held-outbox.ts` 的 `noticedTenants` |
+| `Notice`、`RereadEnds` | 提交通告按次序到达。自己的提交不引起重读，也不动记的位置（`OwnAdvance = FALSE`）；别的进程的提交引起一次重读，重读结束时记下引起它的那条通告的位置 | `src/locality/index.ts` 的 `createLocality`（`view`）；`rows/work-unit/held-outbox.ts` 的 `noticedTenants` |
 | `Resubscribed` | 通告断过一段：全部重读，不记新的位置 | `noticedTenants` 的 `lost` |
-| `Adopt` | 一轮开始与重新加载时，这个进程先把这个租户的全部视图追平，再采用 | `rows/work-unit/units.ts` 的 `caughtUp`；`rows/adoption-sources/sources.ts` 的 `definitionEvidence` |
+| `Adopt` | 一轮开始与重新加载时，这个进程先把这个租户的全部视图追平，再采用 | `src/locality/index.ts` 的 `caughtUp`；`rows/adoption-sources/sources.ts` 的 `definitionEvidence` |
 | `Routing`、`Targets`、`Rehash` | 前门把只带租户的调用先送到哪里：`holder` 是一个可以是任何值的提示；`hash` 是按活着的进程散列固定一个，进程进出时换，只在旁证与负对照里用 | `src/daemon-front.ts` |
 | `Serve`、`Answerer` | 谁答：`ledger` 是每次过闸都问账本，不归本进程就答改投 | 单元闸的站位：`unit-gate.ts`、`rows/server-entry/unit-requests.ts` |
 | `ReadCheck` 的 `index`、`others` | 过闸时从存储服务读到两个位置：这个租户现在的提交位置；别的连接最近一次提交的位置 | 站位的答复 |
-| `ReadAnswer`、`ReadIndex = "foreign"` | 记下的位置落后于「别的连接最近一次提交的位置」时，先重读，再记下过闸时读到的提交位置，然后答 | `rows/work-unit/units.ts` 的 `TenantUnitsService` |
+| `ReadAnswer`、`ReadIndex = "foreign"` | 记下的位置落后于「别的连接最近一次提交的位置」时，先重读，再记下过闸时读到的提交位置，然后答 | `src/locality/index.ts` 的 `standFor` |
 | `Record = "before"` | 一次重读结束时记下的位置，是它开始之前已经知道的那一个 | 同上 |
 | `ReadPathCommits` | 答的过程自己提交：设置的视图、治理的预留各记一笔账 | 读路径上的各行 |
 | `Tokens` | 客户端带它看过的版本，答之前追到它 | 不采用；`hash-tokens` 是旁证 |
@@ -89,7 +89,7 @@
 
 - 源码是否精化这个模型。实现的每一样各有成员用例；`Recorded` 与答之前的重读由以本模型为判据的性质测试守；多进程下整条路径由桌面端到端在两个工作进程下守。
 - 提交通告最终会到：模型里 `Notice` 可以一直不发生，性质照样成立，因为五条性质都不靠通告及时。
-- 一个进程对同一个租户的重读一个接一个做，重读不丢掉视图已经显示的本进程的写：模型把它们当前提。前一条由 `TenantUnitsService` 守，后一条归各视图。
+- 一个进程对同一个租户的重读一个接一个做，重读不丢掉视图已经显示的本进程的写：模型把它们当前提。前一条由 `TenantViews`（经 `LocalityService`）守，后一条归各视图。
 - 存储服务换代：模型不放。规则是换代之后的位置与之前的不可比，一律先重读。
 - 模型按进程记谁提交的，规则按连接记。一个进程对存储服务用几条连接时，另一条连接的提交算别人的，只多一次重读。
 - 前门的提示表丢了、过期了：模型里提示可以是任何进程，已经盖住。

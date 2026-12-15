@@ -59,6 +59,7 @@ function tenantJsonText(value: unknown): string | undefined {
 type Headers = Readonly<Record<string, string | string[] | undefined>>
 
 export const OWNER_GONE_HEADER = 'x-omne-unit-owner-gone'
+export const LAB_SLOT_HEADER = 'x-omne-lab-slot'
 
 function jsonOf(bytes: Buffer): unknown {
   try {

@@ -61,11 +61,11 @@ import {
   type TenantDomainRegistration,
 } from '../governance/tenant-domain-registration-service.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import { ownsSystemOf } from '../../unit-gate.ts'
 import { heldTenants } from '../work-unit/held-tenants.ts'
 import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
-import { tenantUnitsKey, type TenantUnits } from '../work-unit/units.ts'
 import { createScheduleAuthorizers } from './authorizer.ts'
 import {
   createCarriers,
@@ -348,16 +348,21 @@ function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers)
     void openTenant(tenantRef)
       .then(application => application?.look?.())
       .catch(reportOf(ctx))
-  ctx.inject([tenantUnitsKey], child => {
-    const units = child.get(tenantUnitsKey) as TenantUnits
-    const unnoticed = units.noticed(
-      tenant => held.tenants().includes(tenant) && look(tenant),
-      () => held.tenants().forEach(look),
+  ctx.inject([localityKey], child => {
+    const locality = child.get(localityKey) as Locality
+    // The jobs of a tenant another process wrote: whoever watches them here reads again, and the holder looks again.
+    const signal = locality.signal('schedule.elsewhere')
+    const unsub = signal.subscribe(tenant => {
+      if (held.tenants().includes(tenant)) look(tenant)
+      watchers.changed(tenant)
+    })
+    child.effect(
+      () => () => {
+        unsub()
+        signal.withdraw()
+      },
+      'schedule.elsewhere',
     )
-    child.effect(() => unnoticed, 'schedule.noticed')
-    // The jobs of a tenant another process wrote: whoever watches them here reads again.
-    const unheard = units.elsewhere(tenant => watchers.changed(tenant))
-    child.effect(() => unheard, 'schedule.elsewhere')
   })
   const system = systemPlace(ownsSystemOf(ctx.get(storageKey) as SqlStorage))
   function openTenant(tenantRef: string) {
