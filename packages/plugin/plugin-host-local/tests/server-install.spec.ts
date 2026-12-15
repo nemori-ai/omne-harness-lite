@@ -590,3 +590,47 @@ describe('the code of a plugin runs traced to it', () => {
     expect('within' in given).toBe(false)
   })
 })
+
+describe('点说了一项长什么样时，客人交回的东西在装载这一刻核到底', () => {
+  const shaped: PointRules = {
+    binding: 'run',
+    item: {
+      kind: 'pure',
+      fields: { greet: 'function' },
+      shape: {
+        kind: 'object',
+        fields: {
+          greet: { shape: { kind: 'function', takes: [], gives: { kind: 'text' } } },
+          title: { shape: { kind: 'text' } },
+        },
+      },
+    },
+  }
+  const worldOf = (make: () => unknown) =>
+    world({
+      point: name => (name === 'notes.greeters' ? { kind: 'point', rules: shaped } : POINTS[name]),
+      guestForm: () => undefined,
+      load: async () => ({ make }),
+    })
+
+  it('合形状的照常装上', async () => {
+    const told = await worldOf(() => ({ greet: () => 'hi', title: 'Greeters' })).install(
+      wanted(GREETER),
+    )
+    expect(told.kind).toBe('installed')
+  })
+
+  it('少一栏时装不上，说的是哪一栏', async () => {
+    const told = await worldOf(() => ({ greet: () => 'hi' })).install(wanted(GREETER))
+    expect(told.kind).not.toBe('installed')
+    expect(JSON.stringify(told)).toContain('title')
+  })
+
+  it('该是函数的位置给了别的，装不上并说出那一处', async () => {
+    const told = await worldOf(() => ({ greet: 'not a function', title: 'x' })).install(
+      wanted(GREETER),
+    )
+    expect(told.kind).not.toBe('installed')
+    expect(JSON.stringify(told)).toContain('greet')
+  })
+})
