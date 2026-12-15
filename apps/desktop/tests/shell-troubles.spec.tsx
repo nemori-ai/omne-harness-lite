@@ -5,6 +5,8 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Item, Troubles } from '../src/page/shell/item.tsx'
 import { DesktopShell, shellPlugin } from '../src/page/shell/service.ts'
+import { runAction } from '../src/page/shell/dispatch.ts'
+import { shellKeys } from '../src/page/shell/keys.ts'
 import { createShellState } from '../src/page/shell/state.ts'
 
 const login = {
@@ -56,5 +58,32 @@ describe('一块画出错时，外壳把它记成这个位置的一条读不懂�
     )
     expect(shell.described().troubles).toEqual([])
     drawn.unmount()
+  })
+})
+
+describe('一个动作跑出错时，外壳同样记成这个位置的一条', () => {
+  it('写明 shell.actions、动作的标识与 event 这一刻', async () => {
+    const shell = await shellOf()
+    const state = createShellState(login)
+    state.slots.bind(shell as never)
+    const broken = {
+      id: 'faulty.greet',
+      title: '问个好',
+      group: 'plugin',
+      kind: 'command' as const,
+      order: 1,
+      available: () => true as const,
+      run: () => {
+        throw new Error('the button did nothing')
+      },
+    }
+    runAction(broken, shellKeys(state))
+    const [only] = shell.described().troubles
+    expect(only).toMatchObject({
+      point: 'shell.actions',
+      id: 'faulty.greet',
+      moment: 'event',
+      given: 'Error: the button did nothing',
+    })
   })
 })
