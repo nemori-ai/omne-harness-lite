@@ -228,7 +228,7 @@ Human Intervention（人工介入，HITL）包组回答一个问题：一件工�
   | 给出，只有条目 | 逐条画条目 | 逐条画条目 |
   | 给出，带种类的值也有 | 画贡献；分段控件能切到条目 | 逐条画条目 |
 
-- 本成员声明一个[拓展点](../../.meta_harness/design/ubiquitous_language/terms/architecture-core-and-extension.md#ul-extension-point--拓展点--extension-point)，供别的领域的界面模块提供带种类的值的画法。十问的答案：
+- 本成员声明一个[拓展点](../../.meta_harness/design/ubiquitous_language/terms/architecture-core-and-extension.md#ul-extension-point--拓展点--extension-point)，供别的领域的界面模块提供带种类的值的画法。前十问的答案：
 
   | # | 问题 | 答 |
   | --- | --- | --- |

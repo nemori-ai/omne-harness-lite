@@ -36,7 +36,7 @@ DRB（dynamic resource bundle）回答一个问题：用户为一件事放在一
 
 ## 出处
 
-- `packages/drb/SPEC.md`：DRB 的规格，含资源协议的十问、所选资源层的推导、释放与工具
+- `packages/drb/SPEC.md`：DRB 的规格，含资源协议的前十问、所选资源层的推导、释放与工具
 - `docs/domains/drb/README.md`、`docs/domains/drb/key-flows.md`：领域边界与跨两个拥有者的几步
 - `.meta_harness/design/product/drb/design.md`：产品正文
 - `packages/drb/drb/verification/`：释放与成员图的模型；`docs/architecture/verification/drb-release/`：释放跨 DRB 与通知的接缝

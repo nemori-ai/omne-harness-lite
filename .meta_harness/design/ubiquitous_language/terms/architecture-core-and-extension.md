@@ -268,4 +268,43 @@
 - **别混**：不是[公开协议](#ul-public-protocol--公开协议--public-protocol)。公开协议是客户端隔着网络调用的操作与观察；
   拓展契约是别的领域在同一棵 Cordis 插件树上往里放贡献的位点。公开协议这一层不开拓展点。
 
+### UL-declared-shape · 声明形状 · Declared Shape
+
+> **中**：**一份数据，它说清一样东西长什么样：到每个字段，到每个函数收什么、交回什么。**
+> 这样东西的拥有者在登记它的那一处写一次。给作者看的说明、一个值合不合的核对、
+> 不合时带位置的原因，都从这一份算出来，不另写第二份。
+>
+> **EN**: **A piece of data that states what a thing looks like, down to each field and to what
+> each function takes and returns.** The owner of the thing writes it once, at the place where
+> the thing is registered. The description for authors, the check of a value, and the reason
+> with a position when a value does not fit are all computed from this one piece of data.
+> No second copy is written.
+
+- **形态**：属性
+- **出处**：[跨系统技术约定「对所有拓展点都一样的五条」](../../../../docs/architecture/cross-cutting-concepts.md#对所有拓展点都一样的五条)（PanQiWei 2026-12-15 认可设计）
+- **别混 ①**：不是协议契约的规则语言，也不是工具参数的 JSON Schema。那两样各守自己的线上消息与模型调用；
+  声明形状写的是[拓展点](#ul-extension-point--拓展点--extension-point)的一项、口的方法、客人写法交回的东西与一类资产的正文，
+  并且写得出函数
+- **别混 ②**：正文里说「对象的形状」「形状怎样变」「[同形](reach-and-availability.md#ul-same-shape--同形--same-shape)」时，
+  指的是东西本身的样子。声明形状是描述这个样子的那一份数据。没有歧义的段落里可以简称「形状」
+
+### UL-recent-failures · 最近失败原因 · Recent Failures
+
+> **中**：**一个租户持有的一份贡献的代码最近出的错，留下的一组有上限的记录。**
+> 每条写明哪个成员、哪一版、在哪一刻（装载、调用、交回、画、事件、用口）、什么时候、一句原因。
+> 只有持有这份贡献的租户读得到。它是装载方手里的值，进程重启之后没有。
+>
+> **EN**: **A bounded set of records that the code of one contribution held by one tenant left
+> when it failed recently.** Each record states the member, the version, the moment (load, call,
+> return, draw, event, port), the time, and one sentence of reason. Only the tenant that holds
+> the contribution can read the records. The loader holds them as a value. They do not survive a
+> restart of the process.
+
+- **形态**：属性
+- **出处**：[跨系统技术约定「贡献方的代码出的错」](../../../../docs/architecture/cross-cutting-concepts.md#贡献方的代码出的错)（PanQiWei 2026-12-15 认可设计）
+- **别混 ①**：不是[工程遥测](record-and-context.md#ul-engineering-telemetry--工程遥测--engineering-telemetry)。工程遥测给做工程诊断的人，
+  不给租户；最近失败原因给写这份贡献的作者
+- **别混 ②**：不是一项的回执。回执说这一项此刻生没生效；最近失败原因说它的代码运行时出过什么错
+- **注意**：调用方得到的答复里不带它。它不是事实源：丢了不影响任何一次调用的结局
+
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

@@ -26,6 +26,8 @@
 | [UL-extension-point](terms/architecture-core-and-extension.md#ul-extension-point--拓展点--extension-point) | 拓展点 | Extension Point | 一个领域声明的、别的领域可以往里放东西的具名位点；统称，登记表、界面插入位置、Loop 拓展点各是一种 |
 | [UL-extension-contribution](terms/architecture-core-and-extension.md#ul-extension-contribution--拓展贡献--extension-contribution) | 拓展贡献 | Extension Contribution | 一个领域往一个拓展点里放的一项，随它的 Cordis 作用域挂上与撤下；统称，**有贡献不等于许用** |
 | [UL-extension-contract](terms/architecture-core-and-extension.md#ul-extension-contract--拓展契约--extension-contract) | 拓展契约 | Extension Contract | 一个领域公开的全部拓展点的声明，回答「别的领域怎样拓展它」 |
+| [UL-declared-shape](terms/architecture-core-and-extension.md#ul-declared-shape--声明形状--declared-shape) | 声明形状 | Declared Shape | 说清一样东西长什么样的一份数据，到字段、到函数的入参与返回；拥有者写一次，说明、核对、原因都从它算出；**不是规则语言，不是 JSON Schema** |
+| [UL-recent-failures](terms/architecture-core-and-extension.md#ul-recent-failures--最近失败原因--recent-failures) | 最近失败原因 | Recent Failures | 一个租户的一份贡献的代码最近出的错留下的有上限的记录；只给持有它的租户读，**不是事实源，调用方的答复里不带它** |
 
 ## [主体与归属](terms/subjects-and-ownership.md)
 
@@ -153,6 +155,7 @@
 | [UL-prompt-command](terms/capabilities-and-composition.md#ul-prompt-command--提示词命令--prompt-command) | 提示词命令 | Prompt Command | 资产的一个类别：名字、一句话、提示词、参数；`/名字 参数` 展开成人的一条消息 |
 | [UL-plugin](terms/capabilities-and-composition.md#ul-plugin--插件--plugin) | 插件 | Plugin | 列出若干拓展点上的成员的一份定义，成员一起装上、一起退场 |
 | [UL-skin](terms/capabilities-and-composition.md#ul-skin--皮肤--skin) | 皮肤 | Skin | 清单写明自己是皮肤、只改界面样子的一份 plugin；资产里自成一类，界面同一时刻至多用一套 |
+| [UL-plugin-exemplar](terms/capabilities-and-composition.md#ul-plugin-exemplar--plugin-范例--plugin-exemplar) | Plugin 范例 | Plugin Exemplar | 一份整份装得上、只供作者照着改的 plugin；登记进官方层并标成范例，**不被求值成候选，也不被装载** |
 | [UL-canvas-app](terms/capabilities-and-composition.md#ul-canvas-app--画布小应用--canvas-app) | 画布小应用 | Canvas App | agent 做的、只管画的一段界面，是一份 plugin 的一个成员，按名字摆上画布；**不能自己取数据** |
 | [UL-agent-definition](terms/capabilities-and-composition.md#ul-agent-definition--agent-定义--agent-definition) | Agent 定义 | Agent Definition | 一个 agent 的静态定义，不是会话也不是实例 |
 | [UL-capability-auto-inheritance](terms/capabilities-and-composition.md#ul-capability-auto-inheritance--能力自动继承--capability-auto-inheritance) | 能力自动继承 | Capability Auto-Inheritance | Agent Definition 声明是否继承额外 Skill、Tool、MCP，来源范围与排除项 |
@@ -489,6 +492,7 @@
 | [UL-ui-slot](terms/interaction-and-dispatch.md#ul-ui-slot--界面插入位置--ui-slot) | 界面插入位置 | UI Slot | 界面外壳声明的、界面模块可以往里放东西的具名位点；**设计时列出，不在运行期创建**；只放一个或放一列 |
 | [UL-ui-part](terms/interaction-and-dispatch.md#ul-ui-part--界面部位--ui-part) | 界面部位 | UI Part | 界面上一种有名字、可以被指认的东西，由画它的界面模块声明；**同一种可以在屏幕上画好几处** |
 | [UL-interface-inspection](terms/interaction-and-dispatch.md#ul-interface-inspection--界面检视--interface-inspection) | 界面检视 | Interface Inspection | agent 问一个连着的客户端：点名的一页在点名的模式下会是什么样，或人此刻看到的是什么样；答图与结构，**没有效果，没有客户端时答不在** |
+| [UL-interface-tryout](terms/interaction-and-dispatch.md#ul-interface-tryout--界面试用--interface-tryout) | 界面试用 | Interface Tryout | agent 在这个租户自己持有的 plugin 画的那一块里点、输入、按键，答做完之后的样子或出错的原因；在另画的页上做，**别的界面只能检视** |
 | [UL-ui-developer-mode](terms/interaction-and-dispatch.md#ul-ui-developer-mode--界面开发模式--ui-developer-mode) | 界面开发模式 | UI Developer Mode | 图形交付面上的一个开关；开着时人可以选取界面部位，随消息交给 agent；**关着时与没有它相同** |
 | [UL-ui-selection](terms/interaction-and-dispatch.md#ul-ui-selection--界面选择--ui-selection) | 界面选择 | UI Selection | 一条输入里的一部分：人选中的一组界面部位的各一处，带序号；**受理之后不变，与人写的字分开** |
 | [UL-asset-page](terms/interaction-and-dispatch.md#ul-asset-page--资产页--asset-page) | 资产页 | Asset Page | 桌面应用里人管理本租户各类资产的那一部分；按类别在左边的栏里切换；资产自己的设置在这里改 |

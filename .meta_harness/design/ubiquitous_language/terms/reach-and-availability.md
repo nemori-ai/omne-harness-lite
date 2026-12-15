@@ -514,7 +514,7 @@
 > manifest and cannot make one itself. The application does not know which plugin holds it.
 
 - **形态**：对象
-- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 21）
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 22）
 - **别混**：不是服务端借给 Plugin 的口，那些口进的是一个领域的入口，以调用的那个人的名义行事；设备口进的是这台设备，由人当面指定对象。不是协议：协议是 Plugin 的界面向服务端发的调用
 
 ### UL-observation-lend · 观测出借 · Observation Lend
@@ -529,7 +529,7 @@
 > interface that holds it is gone.
 
 - **形态**：对象
-- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 21）
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 22）
 - **别混**：不是[观测框](interaction-and-dispatch.md#ul-observation-frame--观测框--observation-frame)，那是人拿着形按住 ⌘ 时围住一个窗口的框，读的是一次。不是屏幕截图的工具调用，那是 agent 自己发起的一次
 - **注意**：它的寿命不跟着通话。通话结束时由拿着它的 Plugin 自己放掉
 
