@@ -9,5 +9,6 @@ it('the public entry gives the six functions a reader of a shape needs', async (
     'misfitText',
     'returnMisfit',
     'shapeProblem',
+    'withheldMisfit',
   ])
 })

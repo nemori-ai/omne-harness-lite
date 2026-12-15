@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest'
-import { describe as of, misfit, misfitText, returnMisfit, shapeProblem } from '../src/check.ts'
+import {
+  describe as of,
+  misfit,
+  misfitText,
+  returnMisfit,
+  shapeProblem,
+  withheldMisfit,
+} from '../src/check.ts'
 import type { Shape } from '../src/shape.ts'
 import { sample } from '../src/testing.ts'
 import { shapesFrom } from './shapes.ts'
@@ -264,4 +271,14 @@ it('a shape written wrong in a later field is found, not skipped for an earlier 
       gives: { kind: 'text' },
     }),
   ).toBe('the shape at takes/1 has no kind it can be')
+})
+
+it('a refusal of a call that carries a credential keeps the place but not the value', () => {
+  const found = misfit(person, { name: 'tok-live-7', look: 'loud' })
+  expect(found).not.toBeNull()
+  const kept = withheldMisfit(found as never)
+  expect(kept.at).toEqual(['look'])
+  expect(kept.allows).toBe('one of "plain", "bold"')
+  expect(kept.given).toBe('withheld: this call carries a credential')
+  expect(JSON.stringify(kept)).not.toContain('tok-live-7')
 })

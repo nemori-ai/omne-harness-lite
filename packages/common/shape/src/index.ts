@@ -6,4 +6,5 @@ export {
   misfitText,
   returnMisfit,
   shapeProblem,
+  withheldMisfit,
 } from './check.ts'

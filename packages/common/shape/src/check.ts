@@ -349,3 +349,9 @@ export function misfitText(given: Misfit): string {
   const where = given.at.length === 0 ? 'the value' : given.at.map(step => String(step)).join('/')
   return `${where}: ${given.given}; this place takes ${given.allows}`
 }
+
+const WITHHELD = 'withheld: this call carries a credential'
+
+export function withheldMisfit(given: Misfit): Misfit {
+  return { ...given, given: WITHHELD }
+}
