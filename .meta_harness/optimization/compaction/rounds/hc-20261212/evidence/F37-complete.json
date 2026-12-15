@@ -1,0 +1,923 @@
+{
+  "account": "2fbeeaa903170256ef2a53e76e219af19f3ae66c78e550153a369de1d799f919",
+  "chosen": [
+    "G05-12-0",
+    "U-links",
+    "H-tool-bond-orbit",
+    "U-orbit",
+    "G05-01-0",
+    "R22-01-0",
+    "R22-12-0",
+    "G07-01-0",
+    "G07-12-0",
+    "R07-01-0"
+  ],
+  "digest": "215b5f6a7ba651d7d171f170e43f7d5df726ee39ef762014f6e94c5b8cc899cd",
+  "end": 554.93610208416,
+  "fees": {
+    "answer_settled": 902,
+    "answer_usd": 4.254394739,
+    "judge_settled": 4995,
+    "judge_usd": 10.99626921808
+  },
+  "fixed": [
+    "U-orbit",
+    "U-braid"
+  ],
+  "full": true,
+  "highest_measured": "U-braid",
+  "highest_shortlisted": "R22-01-0",
+  "integrity": {
+    "extra": {
+      "missing": 0,
+      "omissions": 0,
+      "seats": 16
+    },
+    "first": {
+      "missing": 119,
+      "omissions": 101,
+      "seats": 36936,
+      "unparseable": 5
+    },
+    "review": "883b8787cb57fbbd53d24cea26f85ed45eab02df6a3962d26948e34e8b62c1cb",
+    "rule": "843da9ccd78534c4a165c547ec2d5570e370b401f2b392b50acafbb3668bd26b",
+    "version": "34c457de5030c8d09deb1b547454c29a2bfe7b9e01c89ace4d5350480278f4ed",
+    "voted": "b38ffa82f6dbba88bee8150d7331a1feb5de1653a6fc37d4ffc143c6ffd675de"
+  },
+  "lead": "G05-12-0",
+  "met": false,
+  "minimum": 5,
+  "promotion": "f8d2ea0073d4de8df728ec7b7fad61102f4c046c4308342e59748c1ecafada2e",
+  "scores": {
+    "F33": {
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.7758848337652685,
+          "raw": 0.7758848337652685
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.8373044226305096,
+          "raw": 0.8373044226305096
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.779595791688183,
+          "raw": 0.779595791688183
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7412830476689173,
+          "raw": 0.7412830476689173
+        }
+      },
+      "delivered": 600,
+      "eligible": 600,
+      "hard": 0.7835170239382196,
+      "missing": 27,
+      "raw": 0.7835170239382196,
+      "undecided": 0
+    },
+    "G05-01-0": {
+      "action_counts": {
+        "bond": 188,
+        "links": 48,
+        "orbit": 368
+      },
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.7745173355227704,
+          "raw": 0.7745173355227704
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.824927679003766,
+          "raw": 0.8432673254684124
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.786269904612296,
+          "raw": 0.786269904612296
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7331781895640591,
+          "raw": 0.7331781895640591
+        }
+      },
+      "comparison": {
+        "F33": {
+          "ci95": [
+            -0.018372034119429954,
+            0.010561575381253218
+          ],
+          "delta": -0.0037937467624967625,
+          "losses": 66,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 67
+        },
+        "anchor": {
+          "ci95": [
+            0.5763284036460452,
+            0.6578329895951679
+          ],
+          "delta": 0.6175742572142024,
+          "losses": 15,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 526
+        },
+        "echo": {
+          "ci95": [
+            -0.03484765278124653,
+            -0.003138333792586909
+          ],
+          "delta": -0.018782684203879872,
+          "losses": 125,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 82
+        }
+      },
+      "delivered": 599,
+      "development_remaining": {
+        "delta": -0.006502825877825877,
+        "n": 118
+      },
+      "eligible": 596,
+      "hard": 0.7797232771757229,
+      "missing": 33,
+      "new_contribution": -0.003793746762496762,
+      "old_contribution": 0.0,
+      "raw": 0.7843081887918845,
+      "undecided": 0
+    },
+    "G05-12-0": {
+      "action_counts": {
+        "bond": 188,
+        "links": 8,
+        "orbit": 408
+      },
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.7734489594543943,
+          "raw": 0.7734489594543943
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.825996055072142,
+          "raw": 0.8443357015367885
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.7853067473991386,
+          "raw": 0.7853067473991386
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7366665993024688,
+          "raw": 0.7366665993024688
+        }
+      },
+      "comparison": {
+        "F33": {
+          "ci95": [
+            -0.017932437938105835,
+            0.011271169992848383
+          ],
+          "delta": -0.0031624336311836315,
+          "losses": 70,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 73
+        },
+        "anchor": {
+          "ci95": [
+            0.5769771772866161,
+            0.6585277009609608
+          ],
+          "delta": 0.6182055703455155,
+          "losses": 15,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 526
+        },
+        "echo": {
+          "ci95": [
+            -0.03432870159146712,
+            -0.0024091633083381417
+          ],
+          "delta": -0.018151371072566744,
+          "losses": 124,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 83
+        }
+      },
+      "delivered": 599,
+      "development_remaining": {
+        "delta": -0.005981992544492544,
+        "n": 118
+      },
+      "eligible": 596,
+      "hard": 0.780354590307036,
+      "missing": 32,
+      "new_contribution": -0.0031624336311836306,
+      "old_contribution": 0.0,
+      "raw": 0.7849395019231976,
+      "undecided": 0
+    },
+    "G07-01-0": {
+      "action_counts": {
+        "bond": 180,
+        "folio": 16,
+        "links": 72,
+        "orbit": 336
+      },
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.7708346755901104,
+          "raw": 0.7708346755901104
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.8306323708497622,
+          "raw": 0.8413962597386511
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.7820172329683199,
+          "raw": 0.7820172329683199
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7315085427857166,
+          "raw": 0.7315085427857166
+        }
+      },
+      "comparison": {
+        "F33": {
+          "ci95": [
+            -0.01836235208639129,
+            0.008586671222499067
+          ],
+          "delta": -0.004768818389742303,
+          "losses": 72,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 65
+        },
+        "anchor": {
+          "ci95": [
+            0.5752466063844093,
+            0.6561681607638428
+          ],
+          "delta": 0.6165991855869567,
+          "losses": 15,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 528
+        },
+        "echo": {
+          "ci95": [
+            -0.03645304691932296,
+            -0.0036134300691592356
+          ],
+          "delta": -0.019757755831125406,
+          "losses": 137,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 84
+        }
+      },
+      "delivered": 599,
+      "development_remaining": {
+        "delta": -0.0071184563892897216,
+        "n": 118
+      },
+      "eligible": 597,
+      "hard": 0.7787482055484773,
+      "missing": 18,
+      "new_contribution": -0.003793746762496762,
+      "old_contribution": -0.0009750716272455397,
+      "raw": 0.7814391777706995,
+      "undecided": 0
+    },
+    "G07-12-0": {
+      "action_counts": {
+        "bond": 212,
+        "links": 16,
+        "orbit": 376
+      },
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.7722025207079555,
+          "raw": 0.7722025207079555
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.824927679003766,
+          "raw": 0.8432673254684124
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.7863751234675148,
+          "raw": 0.7863751234675148
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7333585647444343,
+          "raw": 0.7333585647444343
+        }
+      },
+      "comparison": {
+        "F33": {
+          "ci95": [
+            -0.01950631178235345,
+            0.010492432439781232
+          ],
+          "delta": -0.0043010519573019575,
+          "losses": 72,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 72
+        },
+        "anchor": {
+          "ci95": [
+            0.5759659968720334,
+            0.657352423294339
+          ],
+          "delta": 0.6170669520193971,
+          "losses": 15,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 526
+        },
+        "echo": {
+          "ci95": [
+            -0.03560900353398556,
+            -0.0034672927769916783
+          ],
+          "delta": -0.01928998939868507,
+          "losses": 129,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 84
+        }
+      },
+      "delivered": 599,
+      "development_remaining": {
+        "delta": -0.006304413179413179,
+        "n": 118
+      },
+      "eligible": 596,
+      "hard": 0.7792159719809176,
+      "missing": 29,
+      "new_contribution": -0.0031624336311836306,
+      "old_contribution": -0.0011386183261183258,
+      "raw": 0.7838008835970792,
+      "undecided": 0
+    },
+    "H-tool-bond-orbit": {
+      "action_counts": {
+        "bond": 196,
+        "orbit": 408
+      },
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.7734489594543943,
+          "raw": 0.7734489594543943
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.825996055072142,
+          "raw": 0.8443357015367885
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.7853067473991386,
+          "raw": 0.7853067473991386
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7355843482202178,
+          "raw": 0.7355843482202178
+        }
+      },
+      "comparison": {
+        "F33": {
+          "ci95": [
+            -0.018162129206772064,
+            0.011117625764531392
+          ],
+          "delta": -0.0034329964017464007,
+          "losses": 72,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 74
+        },
+        "anchor": {
+          "ci95": [
+            0.5766839206711888,
+            0.6581477519531836
+          ],
+          "delta": 0.6179350075749528,
+          "losses": 15,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 526
+        },
+        "echo": {
+          "ci95": [
+            -0.034650784388638896,
+            -0.0025791254712112166
+          ],
+          "delta": -0.018421933843129512,
+          "losses": 125,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 83
+        }
+      },
+      "delivered": 599,
+      "development_remaining": {
+        "delta": -0.005609968734968734,
+        "n": 118
+      },
+      "eligible": 596,
+      "hard": 0.7800840275364732,
+      "missing": 32,
+      "new_contribution": -0.0031624336311836306,
+      "old_contribution": -0.00027056277056277045,
+      "raw": 0.7846689391526348,
+      "undecided": 0
+    },
+    "R07-01-0": {
+      "action_counts": {
+        "bond": 172,
+        "folio": 8,
+        "links": 128,
+        "orbit": 296
+      },
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.7730442715497063,
+          "raw": 0.7730442715497063
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.8316244343418256,
+          "raw": 0.8423883232307146
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.7869444816455686,
+          "raw": 0.7869444816455686
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7284692209963949,
+          "raw": 0.7284692209963949
+        }
+      },
+      "comparison": {
+        "F33": {
+          "ci95": [
+            -0.01656449347334764,
+            0.009351291341354387
+          ],
+          "delta": -0.0034964218048457174,
+          "losses": 60,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 57
+        },
+        "anchor": {
+          "ci95": [
+            0.5761565007633866,
+            0.6580090916441363
+          ],
+          "delta": 0.6178715821718533,
+          "losses": 15,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 528
+        },
+        "echo": {
+          "ci95": [
+            -0.03506637452110798,
+            -0.00222797925583729
+          ],
+          "delta": -0.018485359246228815,
+          "losses": 133,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 83
+        }
+      },
+      "delivered": 599,
+      "development_remaining": {
+        "delta": -0.0055556808160974825,
+        "n": 118
+      },
+      "eligible": 597,
+      "hard": 0.7800206021333739,
+      "missing": 25,
+      "new_contribution": -0.003408194814444814,
+      "old_contribution": -8.822699040090364e-05,
+      "raw": 0.7827115743555961,
+      "undecided": 0
+    },
+    "R22-01-0": {
+      "action_counts": {
+        "bond": 60,
+        "braid": 64,
+        "folio": 188,
+        "links": 196,
+        "orbit": 96
+      },
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.7598878878770183,
+          "raw": 0.7598878878770183
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.8339553311020702,
+          "raw": 0.8391636644354036
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.7905948620622534,
+          "raw": 0.7905948620622534
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7378657926212274,
+          "raw": 0.7378657926212274
+        }
+      },
+      "comparison": {
+        "F33": {
+          "ci95": [
+            -0.012748572141763012,
+            0.006073833425686447
+          ],
+          "delta": -0.002941055522577262,
+          "losses": 57,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 49
+        },
+        "anchor": {
+          "ci95": [
+            0.5763274889070089,
+            0.6590504300027323
+          ],
+          "delta": 0.6184269484541215,
+          "losses": 15,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 527
+        },
+        "echo": {
+          "ci95": [
+            -0.03451600967010412,
+            -0.0015942038073435976
+          ],
+          "delta": -0.017929992963960372,
+          "losses": 141,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 85
+        }
+      },
+      "delivered": 600,
+      "development_remaining": {
+        "delta": -0.004191618566618565,
+        "n": 118
+      },
+      "eligible": 599,
+      "hard": 0.7805759684156424,
+      "missing": 18,
+      "new_contribution": 0.0021566396566396577,
+      "old_contribution": -0.005097695179216918,
+      "raw": 0.7818780517489756,
+      "undecided": 0
+    },
+    "R22-12-0": {
+      "action_counts": {
+        "bond": 68,
+        "braid": 12,
+        "folio": 188,
+        "links": 236,
+        "orbit": 100
+      },
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.763376297615428,
+          "raw": 0.763376297615428
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.8238994147961539,
+          "raw": 0.8366835057052449
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.7860931138105051,
+          "raw": 0.7860931138105051
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7423319283373631,
+          "raw": 0.7423319283373631
+        }
+      },
+      "comparison": {
+        "F33": {
+          "ci95": [
+            -0.014884844160958387,
+            0.005385708333394088
+          ],
+          "delta": -0.004591835298357035,
+          "losses": 52,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 43
+        },
+        "anchor": {
+          "ci95": [
+            0.5749914137210573,
+            0.6566368627842125
+          ],
+          "delta": 0.616776168678342,
+          "losses": 15,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 524
+        },
+        "echo": {
+          "ci95": [
+            -0.0353778318210216,
+            -0.003950893652672802
+          ],
+          "delta": -0.019580772739740147,
+          "losses": 134,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 79
+        }
+      },
+      "delivered": 600,
+      "development_remaining": {
+        "delta": -0.006518984487734487,
+        "n": 118
+      },
+      "eligible": 598,
+      "hard": 0.7789251886398626,
+      "missing": 32,
+      "new_contribution": 0.0008530821030821031,
+      "old_contribution": -0.00544491740143914,
+      "raw": 0.7821212113671353,
+      "undecided": 0
+    },
+    "U-braid": {
+      "action_counts": {
+        "braid": 604
+      },
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.7782033385294255,
+          "raw": 0.7782033385294255
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.8256149747997574,
+          "raw": 0.8463220455068281
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.7708713840507319,
+          "raw": 0.7708713840507319
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7518973528484398,
+          "raw": 0.7518973528484398
+        }
+      },
+      "comparison": {
+        "F33": {
+          "ci95": [
+            -0.017437668841451204,
+            0.01365657298195395
+          ],
+          "delta": -0.0018702613811309478,
+          "losses": 112,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 107
+        },
+        "anchor": {
+          "ci95": [
+            0.5788701822321615,
+            0.6590600592930774
+          ],
+          "delta": 0.6194977425955681,
+          "losses": 11,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 530
+        },
+        "echo": {
+          "ci95": [
+            -0.02803166411135161,
+            -0.005187714185915913
+          ],
+          "delta": -0.01685919882251405,
+          "losses": 117,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 70
+        }
+      },
+      "delivered": 599,
+      "development_remaining": {
+        "delta": -0.0005434178090428073,
+        "n": 118
+      },
+      "eligible": 596,
+      "hard": 0.7816467625570886,
+      "missing": 25,
+      "new_contribution": -0.0018702613811309443,
+      "old_contribution": 0.0,
+      "raw": 0.7868235302338563,
+      "undecided": 0
+    },
+    "U-links": {
+      "action_counts": {
+        "links": 604
+      },
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.7676055526599005,
+          "raw": 0.7676055526599005
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.8362960710786798,
+          "raw": 0.8362960710786798
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.7661650798879059,
+          "raw": 0.7661650798879059
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7477041024595372,
+          "raw": 0.7477041024595372
+        }
+      },
+      "comparison": {
+        "F33": {
+          "ci95": [
+            -0.012385777873698042,
+            0.0035271640011223316
+          ],
+          "delta": -0.004074322416713723,
+          "losses": 44,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 36
+        },
+        "anchor": {
+          "ci95": [
+            0.5764646444573582,
+            0.6566498976260269
+          ],
+          "delta": 0.6172936815599849,
+          "losses": 12,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 532
+        },
+        "echo": {
+          "ci95": [
+            -0.035197867406966676,
+            -0.0029023924775248918
+          ],
+          "delta": -0.019063259858096815,
+          "losses": 137,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 73
+        }
+      },
+      "delivered": 600,
+      "development_remaining": {
+        "delta": -0.0024660042889209552,
+        "n": 118
+      },
+      "eligible": 600,
+      "hard": 0.7794427015215059,
+      "missing": 25,
+      "new_contribution": 0.0,
+      "old_contribution": -0.004074322416713721,
+      "raw": 0.7794427015215059,
+      "undecided": 0
+    },
+    "U-orbit": {
+      "action_counts": {
+        "orbit": 604
+      },
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.772608254265863,
+          "raw": 0.772608254265863
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.818634274340796,
+          "raw": 0.8445496783812001
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.7789538611549481,
+          "raw": 0.7789538611549481
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7444389597922206,
+          "raw": 0.7444389597922206
+        }
+      },
+      "comparison": {
+        "F33": {
+          "ci95": [
+            -0.020553824341754606,
+            0.010883669128636086
+          ],
+          "delta": -0.004858186549762639,
+          "losses": 110,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 105
+        },
+        "anchor": {
+          "ci95": [
+            0.5756075927527973,
+            0.6562310718642955
+          ],
+          "delta": 0.6165098174269364,
+          "losses": 14,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 530
+        },
+        "echo": {
+          "ci95": [
+            -0.03419922764293169,
+            -0.006005624761123537
+          ],
+          "delta": -0.019847123991145743,
+          "losses": 119,
+          "n_families": 151,
+          "n_units": 604,
+          "wins": 71
+        }
+      },
+      "delivered": 599,
+      "development_remaining": {
+        "delta": -0.006891684704184704,
+        "n": 118
+      },
+      "eligible": 595,
+      "hard": 0.778658837388457,
+      "missing": 34,
+      "new_contribution": -0.004858186549762637,
+      "old_contribution": 0.0,
+      "raw": 0.785137688398558,
+      "undecided": 0
+    },
+    "anchor": {
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.13289742664742665,
+          "raw": 0.6890947820295646
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.15671897546897548,
+          "raw": 0.7812926505861288
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.18913690476190476,
+          "raw": 0.6426563221400178
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.16984277296777298,
+          "raw": 0.6396187498089672
+        }
+      },
+      "delivered": 602,
+      "eligible": 142,
+      "hard": 0.16214901996151995,
+      "missing": 18,
+      "raw": 0.6881656261411696,
+      "undecided": 0
+    },
+    "echo": {
+      "by_model": {
+        "anthropic/claude-haiku-5.5": {
+          "hard": 0.7937300320452494,
+          "raw": 0.7937300320452494
+        },
+        "deepseek/deepseek-v4.1-flash": {
+          "hard": 0.8148875027951115,
+          "raw": 0.8483786644112731
+        },
+        "openai/gpt-6-luna": {
+          "hard": 0.8002864838462664,
+          "raw": 0.8002864838462664
+        },
+        "openai/gpt-6.1-terra": {
+          "hard": 0.7851198268317834,
+          "raw": 0.7851198268317834
+        }
+      },
+      "delivered": 599,
+      "eligible": 594,
+      "hard": 0.7985059613796027,
+      "missing": 10,
+      "raw": 0.8068787517836431,
+      "undecided": 0
+    }
+  },
+  "verified": true
+}
