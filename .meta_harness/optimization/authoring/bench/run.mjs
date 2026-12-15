@@ -1,6 +1,7 @@
 // Runs blind tasks: each in a deployment of its own, the agent's shell inside the fence, one checker per task.
 // usage: node run.mjs --set <name> --out <dir outside every source tree> --install <root> [--desktop <pinned build>]
 //          [--task <id>]... [--parallel <n>] [--minutes <n>] [--workers <n|default>] [--data <folder, read unpinned>]
+//          [--skill <dir>]   a shadow run: this skill is published to the tenant before the person speaks
 //          [--reference yes]   checks each checker: it fails on nothing made, passes on the task's reference
 //          [--tasks <plain .jsonl>]   tasks not packed yet; --data is then the folder of their checks
 // One result.json per task under <out>/<task id>/, and <out>/results.jsonl. `--one <id>` is the child of one task.
@@ -15,7 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SETS, TOPIC, dataFolder, tasksOf } from './data.mjs'
 import { benchDistribution, runTls } from './distribution.mjs'
@@ -359,6 +360,22 @@ async function one(task) {
   // What `before` answers is what the checker gets as `began`: how a thing stood before anything was made.
   let began
   const prepare = async () => {
+    // A shadow run hands the tenant one more skill before the person speaks, to ask what better words alone buy.
+    if (flags.skill !== undefined) {
+      // A skill is held under the name it calls itself in its own front matter.
+      const folder = resolve(flags.skill)
+      const named = /^name:\s*(\S+)/mu.exec(readFileSync(join(folder, 'SKILL.md'), 'utf8'))
+      const published = d.omne([
+        'asset',
+        'create',
+        `skill:${named?.[1] ?? basename(folder)}`,
+        '--dir',
+        folder,
+        '--json',
+      ])
+      if (published.status !== 0 || !published.stdout.includes('"succeeded"'))
+        throw new Error(`the extra skill was not published: ${published.stdout}${published.stderr}`)
+    }
     if (task.seed !== undefined)
       cpSync(join(DATA, task.seed), fenced.workspace, { recursive: true })
     if (task.before === undefined) return

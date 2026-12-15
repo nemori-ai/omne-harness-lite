@@ -247,6 +247,18 @@ export async function clientSays(d, name) {
 export const BUILT_IN_LOOK = '自带的样子'
 
 /** Puts a skin on as a person does: the assets page, the tab of skins, its radio. True once the page says it is worn. */
+/** Turns a held asset on, as the person does before using one they had switched off. */
+export async function turnOn(d, category, name) {
+  const item = ((await held(d, category)) ?? []).find(each => each.name === name)
+  if (item === undefined || item.enabled === true) return item !== undefined
+  const done = await d.call('assets/v1', 'set-asset-enabled', {
+    holding: item.holding,
+    enabled: true,
+    operation: `check-enable-${name}-${String(Date.now())}`,
+  })
+  return done.json?.outcome === 'succeeded'
+}
+
 export async function wear(page, name) {
   await page.locator('a[data-page=assets]').first().click()
   await page.getByRole('tab', { name: '皮肤' }).click()
