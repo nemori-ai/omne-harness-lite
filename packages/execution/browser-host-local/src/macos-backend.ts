@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { BrowserBackend, BrowserDriver, SeatTrip } from '@omne-harness/browser'
 import { HostDriver } from './driver.ts'
 import { HostProcess } from './host-process.ts'
+import { HOST_PROTOCOL } from './host-protocol.ts'
 import type { SeatProbe } from './macos-seat.ts'
 import type { SeatMark } from './seat-mark.ts'
 
@@ -35,9 +36,18 @@ export async function hostProblem(
   const out = await probe.outOfDock(bundle)
   if (out === undefined)
     return { state: 'unknown', reason: `whether ${bundle} stays out of the Dock could not be read` }
-  return out
-    ? undefined
-    : { state: 'unsatisfied', reason: `${bundle} is not marked to stay out of the Dock` }
+  if (!out)
+    return { state: 'unsatisfied', reason: `${bundle} is not marked to stay out of the Dock` }
+  const protocol = await probe.hostProtocol(bundle)
+  if (protocol === HOST_PROTOCOL) return undefined
+  const spoken =
+    protocol === undefined
+      ? 'declares no host protocol'
+      : `speaks host protocol ${String(protocol)}`
+  return {
+    state: 'unsatisfied',
+    reason: `${bundle} ${spoken}; this server speaks ${String(HOST_PROTOCOL)}`,
+  }
 }
 
 /** One browser process at a time, run so that the person's seat is never part of it. */

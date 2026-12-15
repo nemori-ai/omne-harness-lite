@@ -74,7 +74,7 @@ export const browseScript = (site: string) => ({
   ],
 })
 
-/** The calls of Browser and their receipts the model was given, as a client reads them: without where they stand in the history, the instance a tab names, the size of a picture or how a later call read it. */
+/** The calls of Browser and their receipts the model was given, as a client reads them: without where they stand in the history, the instance a tab names, the numbers a browser gives its nodes, the size of a picture or how a later call read it. */
 export const browsedEntries = (history: string): string[] =>
   history
     .split(/\n(?=#)/u)
@@ -83,6 +83,7 @@ export const browsedEntries = (history: string): string[] =>
     .map(entry =>
       entry
         .replace(/\b[0-9a-f]{16}([.][0-9]+[.][0-9]+)/gu, '<browser>$1')
+        .replace(/~\d+~\d+/gu, '~<document>~<node>')
         .replace(/\[image image\/png [0-9.]+ [KM]?B\]/gu, '[image image/png]')
         .replace(/ · model read: \w+/gu, ''),
     )

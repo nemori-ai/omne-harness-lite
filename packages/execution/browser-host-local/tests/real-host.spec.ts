@@ -25,6 +25,7 @@ import {
   alive,
   appType,
   hostProcesses,
+  listeningPorts,
   packagedHost,
   readSeat,
   realWorld,
@@ -145,6 +146,8 @@ describe('the person keeps their seat while the agent browses', () => {
     expect(opened.kind).toBe('done')
     if (opened.kind !== 'done') return
     unchanged()
+    expect(listeningPorts([process.pid])).not.toEqual([])
+    expect(listeningPorts(hostProcesses())).toEqual([])
     const tab = opened.value.tab
     const acted = await world.instance.act('a', {
       tab,
@@ -208,6 +211,79 @@ describe('the person keeps their seat while the agent browses', () => {
       expect(await cookie('one')).toBe('cookie:')
     } finally {
       await started.stop()
+    }
+  })
+})
+
+describe('a picture of a page', () => {
+  it('shows a password field the same whatever it holds, where an ordinary field shows what it holds', async () => {
+    const world = await realWorld()
+    const pictureWith = async (field: string, text: string): Promise<string> => {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/form` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const tab = opened.value.tab
+      const acted = await world.instance.act('a', {
+        tab,
+        steps: [
+          { do: 'fill', on: byName('textbox', field), text },
+          { do: 'click', on: byName('heading', 'Profile') },
+        ],
+      })
+      if (acted.kind !== 'done') throw new Error(JSON.stringify(acted))
+      const shot = await world.instance.shot('a', { tab, scope: null })
+      await world.instance.tabs('a', { close: tab })
+      if (shot.kind !== 'done') throw new Error(JSON.stringify(shot))
+      return Buffer.from(shot.value.image.bytes).toString('base64')
+    }
+    try {
+      expect(await pictureWith('Secret', 'ab12cd3')).toBe(await pictureWith('Secret', 'zz98yx7'))
+      expect(await pictureWith('Name', 'ab12cd3')).not.toBe(await pictureWith('Name', 'zz98yx7'))
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
+describe('a scope released at the instance', () => {
+  it('closes its tabs and forgets its cookies on the host, and leaves another scope alone', async () => {
+    const world = await realWorld()
+    const visit = async (scope: string, query = '') => {
+      const opened = await world.instance.open(scope, {
+        tab: null,
+        destination: { url: `${site.origin}/seat/cookie${query}` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const read = await world.instance.read(scope, {
+        tab: opened.value.tab,
+        what: 'text',
+        scope: null,
+        cursor: null,
+      })
+      if (read.kind !== 'done') throw new Error(JSON.stringify(read))
+      return { tab: opened.value.tab, shown: read.value.content }
+    }
+    const cookieOf = async (identity: string) => {
+      const page = await world.driver()!.open(identity)
+      expect(await page.go({ url: `${site.origin}/seat/cookie` })).toBe('arrived')
+      const shown = (await page.text(null)).trim()
+      await page.close()
+      return shown
+    }
+    try {
+      const kept = await visit('a', '?set=1')
+      await visit('b', '?set=2')
+      expect((await visit('a')).shown).toContain('cookie:mark=1')
+      await world.instance.release('a')
+      expect(
+        await world.instance.find('a', { tab: kept.tab, query: 'cookie', role: null }),
+      ).toMatchObject({ kind: 'rejected', reason: 'closed' })
+      expect(await cookieOf('a')).toBe('cookie:')
+      expect((await visit('b')).shown).toContain('cookie:mark=2')
+    } finally {
+      await world.dispose()
     }
   })
 })

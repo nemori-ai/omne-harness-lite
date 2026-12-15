@@ -1,5 +1,6 @@
 // Packs dist/app, which `pnpm run build` leaves, into out/: one unsigned app per platform, never an installer.
 import { createRequire } from 'node:module'
+import { HOST_PROTOCOL, HOST_PROTOCOL_KEY } from '@omne-harness/browser-host-local/host-protocol'
 import afterPack from './scripts/fuses.ts'
 import { PRODUCT_NAME } from './scripts/build.ts'
 
@@ -16,5 +17,9 @@ export default {
   directories: { app: 'dist/app', output: 'out' },
   files: ['**/*', '!**/*.map', '!node_modules{,/**/*}'],
   afterPack,
-  mac: { target: ['dir'], identity: null, extendInfo: { LSUIElement: true } },
+  mac: {
+    target: ['dir'],
+    identity: null,
+    extendInfo: { LSUIElement: true, [HOST_PROTOCOL_KEY]: HOST_PROTOCOL },
+  },
 }

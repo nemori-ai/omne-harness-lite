@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { HOST_PROTOCOL } from '../src/host-protocol.ts'
 import type { SeatProbe } from '../src/macos-seat.ts'
 import {
   type BrowserSources,
@@ -27,21 +28,29 @@ function bundle(): { readonly executable: string; readonly stateDirectory: strin
   return { executable: join(macos, 'Host'), stateDirectory: join(root, 'state') }
 }
 
-const probe = (outOfDock: boolean | undefined): SeatProbe => ({
+const probe = (outOfDock: boolean | undefined, protocol: number | undefined): SeatProbe => ({
   frontPid: async () => 1,
   appType: async () => 'UIElement',
   pasteboardCount: async () => 0,
   outOfDock: async () => outOfDock,
+  hostProtocol: async () => protocol,
 })
 
-function sources(host: BrowserSources['host'], out: boolean | 'unreadable' = true) {
+function sources(
+  host: BrowserSources['host'],
+  out: boolean | 'unreadable' = true,
+  protocol: number | 'none' = HOST_PROTOCOL,
+) {
   const logged: string[] = []
   const given: BrowserSources = {
     host,
     run: 'run-1',
     clock: () => '2026-12-15T00:00:00.000Z',
     log: line => logged.push(line),
-    probe: probe(out === 'unreadable' ? undefined : out),
+    probe: probe(
+      out === 'unreadable' ? undefined : out,
+      protocol === 'none' ? undefined : protocol,
+    ),
   }
   return { given, logged }
 }
@@ -86,6 +95,26 @@ describe('which system has a browser backend, and what it needs', () => {
     const { given } = sources(bundle, false)
     expect(await browserBackendFor('darwin', given)).toBeUndefined()
     expect(await browserPrerequisites('darwin', given)).toBe('unsatisfied')
+  })
+
+  it('has none when the host program speaks another host protocol, and says both', async () => {
+    const host = bundle()
+    const { given, logged } = sources(() => host, true, HOST_PROTOCOL + 1)
+    expect(await browserBackendFor('darwin', given)).toBeUndefined()
+    expect(await browserPrerequisites('darwin', given)).toBe('unsatisfied')
+    const said = `${host.executable.replace(/\/Contents\/MacOS\/Host$/u, '')} speaks host protocol ${String(HOST_PROTOCOL + 1)}; this server speaks ${String(HOST_PROTOCOL)}`
+    expect(logged).toEqual([`browser: ${said}`])
+    expect((await diagnoseBrowser('darwin', given)).problem).toBe(said)
+  })
+
+  it('has none when the host program declares no host protocol', async () => {
+    const host = bundle()
+    const { given } = sources(() => host, true, 'none')
+    expect(await browserBackendFor('darwin', given)).toBeUndefined()
+    expect(await browserPrerequisites('darwin', given)).toBe('unsatisfied')
+    expect((await diagnoseBrowser('darwin', given)).problem).toMatch(
+      new RegExp(`declares no host protocol; this server speaks ${String(HOST_PROTOCOL)}$`, 'u'),
+    )
   })
 
   it('does not report satisfied when it cannot read whether the host stays out of the Dock', async () => {

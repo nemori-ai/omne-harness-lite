@@ -4,6 +4,9 @@ import type { PageEvent } from '@omne-harness/execution-environment-contract'
 /** The messages between a browser backend and the host program it starts; both ends read them through these parsers. */
 export const HOST_PROTOCOL = 1
 
+/** The key of its Info.plist under which a packaged host program declares the protocol it speaks. */
+export const HOST_PROTOCOL_KEY = 'OmneHostProtocol'
+
 /** The switch naming the host's own data directory; the backend gives a fresh one on each start. */
 export const HOST_DATA_SWITCH = 'omne-host-data'
 

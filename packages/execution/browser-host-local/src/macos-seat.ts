@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { HOST_PROTOCOL_KEY } from './host-protocol.ts'
 
 const READ_MS = 5_000
 
@@ -9,7 +10,7 @@ const run = (command: string, args: readonly string[]): Promise<string | undefin
     ),
   )
 
-/** What the backend reads of the person's seat; it never changes any of it. */
+/** What the backend reads of the person's seat and of the host bundle; it never changes any of it. */
 export interface SeatProbe {
   /** The application that has the keyboard. */
   frontPid(): Promise<number | undefined>
@@ -18,6 +19,8 @@ export interface SeatProbe {
   pasteboardCount(): Promise<number | undefined>
   /** Whether the bundle is marked to stay out of the Dock from its first moment. */
   outOfDock(bundle: string): Promise<boolean | undefined>
+  /** The host protocol the bundle declares; undefined when it declares none. */
+  hostProtocol(bundle: string): Promise<number | undefined>
 }
 
 const number = (text: string | undefined): number | undefined => {
@@ -54,6 +57,16 @@ export const macosSeatProbe: SeatProbe = {
       `${bundle}/Contents/Info.plist`,
     ])
     return value === undefined ? undefined : value === 'true' || value === '1'
+  },
+  async hostProtocol(bundle) {
+    return number(
+      await run('/usr/bin/plutil', [
+        '-extract',
+        HOST_PROTOCOL_KEY,
+        'raw',
+        `${bundle}/Contents/Info.plist`,
+      ]),
+    )
   },
 }
 

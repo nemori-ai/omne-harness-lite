@@ -5,6 +5,7 @@ const PROTOCOL = [
   'HOST_EXIT',
   'HOST_LIMITS',
   'HOST_PROTOCOL',
+  'HOST_PROTOCOL_KEY',
   'clip',
   'readHostMessage',
   'readHostRequest',

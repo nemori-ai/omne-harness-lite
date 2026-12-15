@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import {
   HOST_EXIT,
   HOST_PROTOCOL,
+  HOST_PROTOCOL_KEY,
   type HostEvent,
 } from '@omne-harness/browser-host-local/host-protocol'
 import type { PageEvent } from '@omne-harness/execution-environment-contract'
@@ -75,6 +76,11 @@ describe('the packaged host as released', () => {
         encoding: 'utf8',
       }).trim(),
     ).toBe('true')
+    expect(
+      execFileSync('plutil', ['-extract', HOST_PROTOCOL_KEY, 'raw', plist], {
+        encoding: 'utf8',
+      }).trim(),
+    ).toBe(String(HOST_PROTOCOL))
   })
 
   it('exits at once, with its own code, when it would not be commanded only by its starter', async () => {

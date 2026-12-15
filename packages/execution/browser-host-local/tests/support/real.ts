@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -8,6 +8,7 @@ import {
   createBrowserInstance,
   DEFAULT_BROWSER_POLICY,
   type BrowserBackend,
+  type BrowserDriver,
   type BrowserInstance,
   type ProcessLease,
 } from '@omne-harness/browser'
@@ -166,6 +167,18 @@ export function hostProcesses(): number[] {
   return [...found]
 }
 
+/** The TCP ports these processes listen on, as the system lists them. */
+export function listeningPorts(pids: readonly number[]): string[] {
+  if (pids.length === 0) return []
+  const listed = spawnSync('lsof', ['-nP', '-a', '-iTCP', '-sTCP:LISTEN', '-p', pids.join(',')], {
+    encoding: 'utf8',
+  })
+  return listed.stdout
+    .split('\n')
+    .slice(1)
+    .filter(line => line.trim() !== '')
+}
+
 export const alive = (pid: number): boolean => {
   try {
     process.kill(pid, 0)
@@ -180,6 +193,8 @@ export const heldLease: ProcessLease = { acquire: async () => 'held', release: a
 export type RealWorld = {
   readonly backend: BrowserBackend
   readonly instance: BrowserInstance
+  /** The driver the instance started last, for reading what an identity keeps. */
+  readonly driver: () => BrowserDriver | undefined
   readonly stateDirectory: string
   readonly log: string[]
   dispose(): Promise<void>
@@ -202,8 +217,16 @@ export async function realWorld(
     ...(probe === undefined ? {} : { probe }),
   })
   if (backend === undefined) throw new Error(`no backend for the packaged host: ${log.join('; ')}`)
+  let driver: BrowserDriver | undefined
+  const watched: BrowserBackend = {
+    async start(input) {
+      const started = await backend.start(input)
+      if (!('unavailable' in started)) driver = started
+      return started
+    },
+  }
   const instance = createBrowserInstance({
-    backend,
+    backend: watched,
     lease: heldLease,
     policy: { ...DEFAULT_BROWSER_POLICY, waitMs: 3_000 },
     clock: () => new Date(0).toISOString(),
@@ -212,6 +235,7 @@ export async function realWorld(
   return {
     backend,
     instance,
+    driver: () => driver,
     stateDirectory: state,
     log,
     async dispose() {
