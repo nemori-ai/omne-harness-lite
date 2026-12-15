@@ -32,7 +32,8 @@
   "dependencies": {
     "@omne-harness/json-text": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
-    "@omne-harness/utc-instant": "workspace:*"
+    "@omne-harness/utc-instant": "workspace:*",
+    "@omne-harness/shape": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

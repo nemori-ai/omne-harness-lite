@@ -1,0 +1,88 @@
+import {
+  judgeMember,
+  type Member,
+  type PointRules,
+  type Target,
+} from '@omne-harness/plugin-protocol'
+import { expect, it } from 'vitest'
+
+const shape = {
+  kind: 'object',
+  fields: {
+    label: { shape: { kind: 'text' } },
+    order: { shape: { kind: 'integer' }, optional: true },
+    look: { shape: { kind: 'literal', values: ['plain', 'bold'] } },
+  },
+} as const
+
+const rules = (over: Partial<PointRules> = {}): PointRules => ({
+  binding: 'run',
+  item: { kind: 'data', fields: { label: 'string', look: 'string' }, shape },
+  ...over,
+})
+
+const at = (data: unknown): Target => ({ kind: 'point', rules: rules(), form: false })
+const member = (data: unknown): Member => ({ point: 'notes.board', key: 'pins', data }) as Member
+
+it('a data member that fits the shape of its point is held', () => {
+  expect(judgeMember(at(null), member({ label: 'Pins', look: 'bold' }))).toEqual({ kind: 'data' })
+  expect(judgeMember(at(null), member({ label: 'Pins', look: 'plain', order: 2 }))).toEqual({
+    kind: 'data',
+  })
+})
+
+it('a data member that does not fit is refused, saying the field, what was given and what it takes', () => {
+  expect(judgeMember(at(null), member({ look: 'bold' }))).toEqual({
+    kind: 'not',
+    reason: {
+      kind: 'misfit',
+      misfit: { at: ['label'], given: 'nothing', allows: 'text' },
+    },
+  })
+  expect(judgeMember(at(null), member({ label: 7, look: 'bold' }))).toEqual({
+    kind: 'not',
+    reason: {
+      kind: 'misfit',
+      misfit: { at: ['label'], given: 'the number 7', allows: 'text' },
+    },
+  })
+  expect(judgeMember(at(null), member({ label: 'Pins', look: 'loud' }))).toEqual({
+    kind: 'not',
+    reason: {
+      kind: 'misfit',
+      misfit: { at: ['look'], given: 'the text "loud"', allows: 'one of "plain", "bold"' },
+    },
+  })
+  expect(judgeMember(at(null), member({ label: 'Pins', look: 'bold', extra: 1 }))).toEqual({
+    kind: 'not',
+    reason: {
+      kind: 'misfit',
+      misfit: { at: ['extra'], given: 'the number 1', allows: 'no field of this name' },
+    },
+  })
+})
+
+it('a point that declares no shape judges as it did before', () => {
+  const plain: Target = {
+    kind: 'point',
+    rules: { binding: 'run', item: { kind: 'data', fields: { label: 'string' } } },
+    form: false,
+  }
+  expect(judgeMember(plain, member({ label: 'Pins' }))).toEqual({ kind: 'data' })
+  expect(judgeMember(plain, member({ label: 7 }))).toEqual({ kind: 'data' })
+})
+
+it('what a code member gives is not judged before it is loaded', () => {
+  const code: Member = {
+    point: 'notes.board',
+    key: 'pins',
+    module: 'pins.js',
+    export: 'pins',
+  } as Member
+  const pure: Target = {
+    kind: 'point',
+    rules: { binding: 'run', item: { kind: 'pure', fields: { render: 'function' }, shape } },
+    form: false,
+  }
+  expect(judgeMember(pure, code)).toEqual({ kind: 'code', form: 'generic' })
+})

@@ -770,3 +770,42 @@ describe('caller：一个交函数的点说一次调用的调用者从哪来（D
       expect(standingWith(caller), JSON.stringify(caller)).toBe('undeclared')
   })
 })
+
+describe('一项的形状、键的形状、怎样试一次', () => {
+  const objectShape = { kind: 'object', fields: { name: { shape: { kind: 'text' } } } }
+
+  it('带形状、键的形状与怎样试一次：合法，原样留着', () => {
+    const declaration = declare(
+      contract(POINT, {
+        item: { kind: 'data', fields: { name: 'string' }, shape: objectShape },
+        keyShape: { kind: 'text' },
+        trial: 'put one, then read it back on the page',
+      }),
+    )
+    expect(standingOf(registryOf(['host', [declaration]]), POINT, deployment)).toMatchObject({
+      kind: 'declared',
+      contract: {
+        item: { shape: objectShape },
+        keyShape: { kind: 'text' },
+        trial: 'put one, then read it back on the page',
+      },
+    })
+  })
+
+  it('不带形状照旧：规矩里没有这三样也合法', () => {
+    const declaration = declare(contract(POINT))
+    const standing = standingOf(registryOf(['host', [declaration]]), POINT, deployment)
+    expect(standing).toMatchObject({ kind: 'declared' })
+    expect((standing as { contract: Record<string, unknown> }).contract['keyShape']).toBeUndefined()
+  })
+
+  it('形状不是对象：出局', () => {
+    const declaration = declare(
+      contract(POINT, { item: { kind: 'data', fields: {}, shape: { kind: 'text' } } }),
+    )
+    expect(report(registryOf(['host', [declaration]]), inst('host'))[0]).toMatchObject({
+      state: 'breach',
+      detail: 'the item shape is not an object',
+    })
+  })
+})

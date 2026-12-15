@@ -1728,6 +1728,9 @@ importers:
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
       '@omne-harness/utc-instant':
         specifier: workspace:*
         version: link:../../common/utc-instant
@@ -3304,6 +3307,9 @@ importers:
       '@omne-harness/operation-result':
         specifier: workspace:*
         version: link:../operation-result
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../shape
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -3399,6 +3405,18 @@ importers:
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/common/retry:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/common/shape:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -8059,6 +8077,9 @@ importers:
       '@omne-harness/public-contract':
         specifier: workspace:*
         version: link:../../access/public-contract
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
     devDependencies:
       '@omne-harness/json-text':
         specifier: workspace:*

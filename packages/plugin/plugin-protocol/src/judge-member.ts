@@ -1,3 +1,4 @@
+import { misfit, misfitText, type Misfit, type Shape } from '@omne-harness/shape'
 import type { Member } from './manifest.ts'
 import type { Bound } from './ports.ts'
 import type { Absent } from './side-state.ts'
@@ -7,7 +8,11 @@ type FieldKind = 'string' | 'number' | 'boolean' | 'function' | 'object' | 'arra
 /** The rules of a point as far as a member is judged by them: a Dynamis contract has this shape. */
 export type PointRules = Readonly<{
   binding: 'build' | 'run'
-  item: Readonly<{ kind: 'data' | 'pure' | 'effect'; fields: Readonly<Record<string, FieldKind>> }>
+  item: Readonly<{
+    kind: 'data' | 'pure' | 'effect'
+    fields: Readonly<Record<string, FieldKind>>
+    shape?: Shape & { kind: 'object' }
+  }>
   scopes?: 'all' | Readonly<{ only: 'deployment'; why: string; note: string }>
   caller?: Caller
 }>
@@ -31,6 +36,7 @@ export type Reason =
   | Readonly<{ kind: 'wrong-way'; takes: Way; gives: Way }>
   | Readonly<{ kind: 'threw'; detail: string }>
   | Readonly<{ kind: 'refused'; detail: string }>
+  | Readonly<{ kind: 'misfit'; misfit: Misfit }>
 
 export type Judgment =
   | Readonly<{ kind: 'data' }>
@@ -45,6 +51,14 @@ const not = (reason: Reason): Judgment => ({ kind: 'not', reason })
 const wrong = (takes: Way, member: Member): Judgment =>
   not({ kind: 'wrong-way', takes, gives: wayOf(member) })
 
+// A data member is whole before it is placed; what code gives is judged when it is loaded, not now.
+function dataJudgment(rules: PointRules, member: Member): Judgment {
+  const shape = rules.item.shape
+  if (shape === undefined) return { kind: 'data' }
+  const found = misfit(shape, (member as { data?: unknown }).data)
+  return found === null ? { kind: 'data' } : not({ kind: 'misfit', misfit: found })
+}
+
 /** Whether one member can be put on a point, and how: the same table on both trees, read from the rules alone. */
 export function judgeMember(target: Target, member: Member): Judgment {
   if (target.kind === 'absent')
@@ -58,9 +72,11 @@ export function judgeMember(target: Target, member: Member): Judgment {
   if (rules.scopes !== undefined && rules.scopes !== 'all')
     return not({ kind: 'closed', why: rules.scopes.why, note: rules.scopes.note })
   if (rules.binding === 'build') return not({ kind: 'fixed' })
-  if (rules.item.kind === 'data')
-    return wayOf(member) === 'data' ? { kind: 'data' } : wrong('data', member)
-  if (form && wayOf(member) === 'data') return { kind: 'data' }
+  if (rules.item.kind === 'data') {
+    if (wayOf(member) !== 'data') return wrong('data', member)
+    return dataJudgment(rules, member)
+  }
+  if (form && wayOf(member) === 'data') return dataJudgment(rules, member)
   if (!('module' in member)) return wrong('code', member)
   return { kind: 'code', form: form ? 'special' : 'generic' }
 }
@@ -80,6 +96,8 @@ export function reasonText(reason: Reason): string {
     case 'threw':
     case 'refused':
       return reason.detail
+    case 'misfit':
+      return misfitText(reason.misfit)
   }
 }
 
