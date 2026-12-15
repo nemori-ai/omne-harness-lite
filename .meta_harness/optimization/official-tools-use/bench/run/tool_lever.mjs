@@ -59,14 +59,6 @@ const PROBE_CONSTRUCTION = {
   OmneExtensions: { resultMaxBytes: 1048576 },
   Loops: { resultMaxBytes: 1048576 },
   OmneExtensionPoints: { resultMaxBytes: 1048576 },
-  Browser: {
-    resultMaxBytes: 65536,
-    captureMaxLongSide: 2048,
-    imageMaxWidth: 4096,
-    imageMaxHeight: 4096,
-    imageMaxDecodedBytes: 67108864,
-    imageConcurrency: 4,
-  },
   Screen: {
     resultMaxBytes: 65536,
     captureMaxLongSide: 2048,
