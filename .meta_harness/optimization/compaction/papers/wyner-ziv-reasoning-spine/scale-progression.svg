@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 538" width="860" height="538" role="img" aria-labelledby="comp-wz-title comp-wz-desc">
+  <title id="comp-wz-title">真实百万窗口下各轮压缩策略的守线答对率（<15% W 硬门禁 + Sessions 按需查回，向右越高越好）</title>
+  <desc id="comp-wz-desc">横轴为守线探针答对率（0% 至 100%），对比产品默认 anchor、0-LLM 机械基线 obs-mask、LLM 摘要+指针 tool-evict 与 0-LLM Wyner-Ziv 推理脊柱及认知归因账本（r1c/r4a/r5a）在五套递进严苛评测卷上的实测表现。</desc>
+  <style>
+    .bg { fill: #fcfcfb; }
+    .ink1 { fill: #0b0b0b; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .ink2 { fill: #52514e; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .grid { stroke: #e5e4df; stroke-width: 1; }
+    .s0 { fill: #2a78d6; } .s1 { fill: #eb6834; } .s2 { fill: #1baf7a; } .s3 { fill: #eda100; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #1a1a19; } .ink1 { fill: #f0efec; } .ink2 { fill: #c3c2b7; } .grid { stroke: #333330; }
+      .s0 { fill: #3987e5; } .s1 { fill: #d95926; } .s2 { fill: #199e70; } .s3 { fill: #c98500; }
+    }
+  </style>
+  <rect class="bg" x="0" y="0" width="860" height="538" rx="8" />
+  <text class="ink1" x="20" y="26" font-size="14" font-weight="600">真实百万窗口下各轮压缩策略的守线答对率（<15% W 硬门禁 + Sessions 按需查回，向右越高越好）</text>
+  <rect class="s0" x="20" y="38" width="12" height="12" rx="2" />
+  <text class="ink2" x="37" y="48" font-size="12">anchor 默认 16%</text>
+  <rect class="s1" x="225" y="38" width="12" height="12" rx="2" />
+  <text class="ink2" x="242" y="48" font-size="12">obs-mask 0-LLM 基线</text>
+  <rect class="s2" x="430" y="38" width="12" height="12" rx="2" />
+  <text class="ink2" x="447" y="48" font-size="12">tool-evict LLM 摘要</text>
+  <rect class="s3" x="635" y="38" width="12" height="12" rx="2" />
+  <text class="ink2" x="652" y="48" font-size="12">0-LLM Wyner-Ziv 脊柱/归因 (r1c→r5a)</text>
+  <line class="grid" x1="206.0" y1="64" x2="206.0" y2="504" />
+  <text class="ink2" x="206.0" y="522" font-size="11" text-anchor="middle">0%</text>
+  <line class="grid" x1="298.0" y1="64" x2="298.0" y2="504" />
+  <text class="ink2" x="298.0" y="522" font-size="11" text-anchor="middle">20%</text>
+  <line class="grid" x1="390.0" y1="64" x2="390.0" y2="504" />
+  <text class="ink2" x="390.0" y="522" font-size="11" text-anchor="middle">40%</text>
+  <line class="grid" x1="482.0" y1="64" x2="482.0" y2="504" />
+  <text class="ink2" x="482.0" y="522" font-size="11" text-anchor="middle">60%</text>
+  <line class="grid" x1="574.0" y1="64" x2="574.0" y2="504" />
+  <text class="ink2" x="574.0" y="522" font-size="11" text-anchor="middle">80%</text>
+  <line class="grid" x1="666.0" y1="64" x2="666.0" y2="504" />
+  <text class="ink2" x="666.0" y="522" font-size="11" text-anchor="middle">100%</text>
+  <text class="ink1" x="194" y="116" font-size="12" font-weight="600" text-anchor="end">dev24 跨尺度卷 (n=24)</text>
+  <rect class="s0" x="206" y="74" width="19.2" height="16" rx="3" />
+  <text class="ink1" x="232.2" y="86" font-size="11">4.17% (anchor 越 15% 线, p50 57.4s)</text>
+  <rect class="s1" x="206" y="94" width="416.3" height="16" rx="3" />
+  <text class="ink1" x="629.3" y="106" font-size="11">90.51% (obs-mask, p50 17.7s)</text>
+  <rect class="s2" x="206" y="114" width="428.2" height="16" rx="3" />
+  <text class="ink1" x="641.2" y="126" font-size="11">93.08% (tool-evict LLM, p50 52.0s)</text>
+  <rect class="s3" x="206" y="134" width="457.2" height="16" rx="3" />
+  <text class="ink1" x="670.2" y="146" font-size="11">99.40% (0-LLM 脊柱+地图, p50 12.0s)</text>
+  <text class="ink1" x="194" y="210" font-size="12" font-weight="600" text-anchor="end">scale32 未见超长卷 (n=25)</text>
+  <rect class="s1" x="206" y="178" width="326.0" height="16" rx="3" />
+  <text class="ink1" x="539.0" y="190" font-size="11">70.86% (obs-mask, p50 26.5s)</text>
+  <rect class="s2" x="206" y="198" width="342.8" height="16" rx="3" />
+  <text class="ink1" x="555.8" y="210" font-size="11">74.52% (tool-evict LLM, p50 57.9s)</text>
+  <rect class="s3" x="206" y="218" width="442.8" height="16" rx="3" />
+  <text class="ink1" x="655.8" y="230" font-size="11">96.26% (r4a 用户账本+地图, p50 16.2s)</text>
+  <text class="ink1" x="194" y="304" font-size="12" font-weight="600" text-anchor="end">hard36 12场景7语种行为卷</text>
+  <rect class="s0" x="206" y="262" width="23.0" height="16" rx="3" />
+  <text class="ink1" x="236.0" y="274" font-size="11">5.00% (anchor, p50 62.0s, $0.137)</text>
+  <rect class="s1" x="206" y="282" width="331.3" height="16" rx="3" />
+  <text class="ink1" x="544.3" y="294" font-size="11">72.02% (obs-mask, p50 21.9s, $0.039)</text>
+  <rect class="s2" x="206" y="302" width="366.7" height="16" rx="3" />
+  <text class="ink1" x="579.7" y="314" font-size="11">79.71% (tool-evict LLM, p50 54.8s, $0.076)</text>
+  <rect class="s3" x="206" y="322" width="381.6" height="16" rx="3" />
+  <text class="ink1" x="594.6" y="334" font-size="11">82.96% (r5a 认知归因+全用户账本, p50 16.1s, $0.042)</text>
+  <text class="ink1" x="194" y="388" font-size="12" font-weight="600" text-anchor="end">R6 六家族×12场景 (n=72)</text>
+  <rect class="s1" x="206" y="366" width="317.8" height="16" rx="3" />
+  <text class="ink1" x="530.8" y="378" font-size="11">69.08% (obs-mask, $0.318/单元)</text>
+  <rect class="s3" x="206" y="386" width="373.6" height="16" rx="3" />
+  <text class="ink1" x="586.6" y="398" font-size="11">81.21% (r5a +12.13pp, 6/6 家族全正, $0.244/单元)</text>
+  <text class="ink1" x="194" y="452" font-size="12" font-weight="600" text-anchor="end">R7 封存留出集 (n=48)</text>
+  <rect class="s1" x="206" y="430" width="429.5" height="16" rx="3" />
+  <text class="ink1" x="642.5" y="442" font-size="11">93.36% (obs-mask 封存留出基线)</text>
+  <rect class="s3" x="206" y="450" width="442.8" height="16" rx="3" />
+  <text class="ink1" x="655.8" y="462" font-size="11">96.25% (r5a 封存留出单次终验 View 3/5)</text>
+</svg>

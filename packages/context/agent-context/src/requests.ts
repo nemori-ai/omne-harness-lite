@@ -38,7 +38,7 @@ import { placeOf, type ContextMaterials, type Place } from './materials.ts'
 import { canonical, digest, tenantText } from './records.ts'
 import { createStaging, type StagedGroups, type Staging } from './staging.ts'
 import { createCompactionAssessment, freezeNeeded } from './compaction.ts'
-import { createOpeningPreparation, OPENING_ENDS } from './opening.ts'
+import { createOpeningPreparation, OPENING_ENDS, openingDefinitionSections } from './opening.ts'
 import type { ModelLookup } from './previous-model.ts'
 import { readMemento, saveMemento, type RequestMemento } from './request-memento.ts'
 import {
@@ -119,9 +119,10 @@ async function promptGroupOf<P>(
   definitions: DefinitionSource<P>,
   access: Access<P>,
   scope: ContextTarget['scope'],
-  definition: Adoption | undefined,
+  input: Readonly<{ definition?: Adoption; selection?: AgentSelectedModel }>,
   segments: NonNullable<RuntimeConditions['segments']>,
 ): Promise<StagedGroups<P>['prompt']> {
+  const { definition } = input
   if (definition === undefined)
     return {
       kind: 'value',
@@ -132,10 +133,14 @@ async function promptGroupOf<P>(
     }
   const read = await definitions({ access, definition })
   if (read.kind !== 'value') return read
+  const sections =
+    input.selection === undefined && read.value !== null
+      ? openingDefinitionSections(read.value)
+      : read.value
   return {
     kind: 'value',
     value: {
-      promptContributions: definitionPrompt(definition, scope, read.value, segments),
+      promptContributions: definitionPrompt(definition, scope, sections, segments),
       assembleContext: { scope, definition: canonical(definition), workspace: null, keys: {} },
     },
   }
@@ -418,7 +423,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
           definitions,
           access,
           target.scope,
-          input.definition,
+          input,
           input.conditions.segments ?? [],
         ),
         ...(input.selection === undefined

@@ -539,6 +539,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'AppView',
       'Ask',
       'BkgToolCalls',
+      'Browser',
       'Calendar',
       'Canvas',
       'Code',
@@ -591,6 +592,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'SwitchWorkspace',
       'Loops',
       'Screen',
+      'Browser',
     ])
       expect(bounds[tool]?.resultMaxBytes, tool).toBeLessThanOrEqual(inline)
   })
@@ -733,6 +735,30 @@ describe('storageCloseDeadlineMs', () => {
   ])('D = %i gives %i, never above D', (deadline, close) => {
     expect(storageCloseDeadlineMs(deadline)).toBe(close)
     expect(storageCloseDeadlineMs(deadline)).toBeLessThanOrEqual(deadline)
+  })
+})
+
+describe('the browser host of the local settings', () => {
+  const executable = '/Applications/Omne Agent Browser.app/Contents/MacOS/Omne Agent Browser'
+
+  it('gives the host row the program the settings name, and no browser where they name none', () => {
+    const base = input('darwin')
+    const plain = configOf(localOperatorLayer(base), 'execution-host')
+    const named = localOperatorLayer({
+      ...base,
+      settings: { ...base.settings, browserHost: executable },
+    })
+    expect(plain).toHaveProperty('stateDirectory')
+    expect(plain).not.toHaveProperty('browser')
+    expect(configOf(named, 'execution-host')).toEqual({ ...plain, browser: { executable } })
+  })
+
+  it('takes an absolute path only', () => {
+    const settings = { ...input('darwin').settings, browserHost: executable }
+    expect(parseSettings(settings)).toEqual({ kind: 'read', settings })
+    expect(parseSettings({ ...settings, browserHost: 'Omne Agent Browser' })).toMatchObject({
+      kind: 'invalid',
+    })
   })
 })
 

@@ -13,7 +13,12 @@ import {
   toolBindingsKey,
   toolCatalogKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
-import { filesToolModule, screenToolModule, shellToolModule } from '@omne-harness/tool-definitions'
+import {
+  browserToolModule,
+  filesToolModule,
+  screenToolModule,
+  shellToolModule,
+} from '@omne-harness/tool-definitions'
 import { notificationsToolModule } from '@omne-harness/notification-tools'
 import { canvasToolModule } from '@omne-harness/canvas-tools'
 import {
@@ -257,6 +262,37 @@ describe('tool-bindings: availability from verified sources only', () => {
     expect(await capability()).toEqual({ name: 'screen.read', available: true })
     await host.dispose()
     expect(await capability()).toEqual({ name: 'screen.read', available: false })
+  })
+
+  it('Browser needs the host to offer the browser: its capability is there only while the host row offers it', async () => {
+    const { fixture, judge } = await judged()
+    const created = okOf(browserToolModule.createAuthor(tree(TEST_CONSTRUCTION.Browser)), 'author')
+    const definition = okOf(
+      judgeToolDefinition(
+        deriveDefinition(governanceOf(entryOf(fixture.manifest, 'Browser')), created.facts),
+      ),
+      'definition',
+    )
+    const capability = async () =>
+      okOf(await judge({ definition }), 'judge').dependencies.find(
+        dependency => dependency.name === 'browser.use',
+      )
+    expect(await capability()).toEqual({ name: 'browser.use', available: false })
+    const without = fixture.root.plugin({
+      name: 'host-without-browser',
+      apply: (ctx: Context) => recordHostOffers(ctx, ['files', 'command', 'terminal', 'screen']),
+    })
+    await without
+    expect(await capability()).toEqual({ name: 'browser.use', available: false })
+    await without.dispose()
+    const host = fixture.root.plugin({
+      name: 'host-with-browser',
+      apply: (ctx: Context) => recordHostOffers(ctx, ['files', 'command', 'terminal', 'browser']),
+    })
+    await host
+    expect(await capability()).toEqual({ name: 'browser.use', available: true })
+    await host.dispose()
+    expect(await capability()).toEqual({ name: 'browser.use', available: false })
   })
 
   it('answers unavailable for an unverified principal and for another tenant', async () => {

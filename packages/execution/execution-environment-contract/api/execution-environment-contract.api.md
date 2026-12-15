@@ -15,16 +15,23 @@
 - `AcquisitionRef` · `identity.d.ts`
 - `AcquisitionSettlement` · `environment.d.ts`
 - `AcquisitionState` · `lease.d.ts`
+- `ActReport` · `facilities/browser.d.ts`
 - `AllocationCleanup` · `lease.d.ts`
 - `AllocationFailed` · `lease.d.ts`
 - `BetweenSegments` · `facilities/command.d.ts`
 - `BindingKind` · `binding.d.ts`
+- `BrowserDestination` · `facilities/browser.d.ts`
+- `BrowserFacility` · `facilities/browser.d.ts`
+- `BrowserStep` · `facilities/browser.d.ts`
+- `BrowserTabId` · `facilities/browser.d.ts`
+- `BrowserTarget` · `facilities/browser.d.ts`
 - `CommandFacility` · `facilities/command.d.ts`
 - `CommandOutcome` · `facilities/command.d.ts`
 - `CommandRetention` · `facilities/command.d.ts`
 - `CommandRetentionOperation` · `facilities/command.d.ts`
 - `Containment` · `facilities/command.d.ts`
 - `DecodeIssue` = `Issue` · `decode.d.ts`
+- `ElementRef` · `facilities/browser.d.ts`
 - `EnvironmentAction` · `environment.d.ts`
 - `EnvironmentAdoption` · `lease.d.ts`
 - `EnvironmentAuthority` · `environment.d.ts`
@@ -85,17 +92,23 @@
 - `LeaseRelease` · `lease.d.ts`
 - `LookupUnknown` · `lease.d.ts`
 - `ManagedResource` · `ports.d.ts`
+- `Matches` · `facilities/browser.d.ts`
 - `ObjectToken` · `facilities/files.d.ts`
 - `OperationName` · `operation-schemas.d.ts`
 - `OperationSchema` · `operation-schemas.d.ts`
 - `OriginRef` · `identity.d.ts`
 - `OriginalAcquisition` · `lease.d.ts`
 - `OriginalInspection` · `lease.d.ts`
+- `OutlineItem` · `facilities/browser.d.ts`
 - `OutputChunk` · `facilities/command.d.ts`
 - `OutputCount` · `facilities/command.d.ts`
 - `OutputPolicy` · `facilities/command.d.ts`
 - `OutputSummary` · `facilities/command.d.ts`
 - `OwnedRecovery` · `environment.d.ts`
+- `PASSWORD_MASK` · `facilities/browser.d.ts`
+- `PageBrief` · `facilities/browser.d.ts`
+- `PageEvent` · `facilities/browser.d.ts`
+- `PageFrame` · `facilities/browser.d.ts`
 - `Pending` · `lease.d.ts`
 - `Placement` · `lease.d.ts`
 - `PlacementInput` · `environment.d.ts`
@@ -120,6 +133,7 @@
 - `ProviderQuota` · `environment.d.ts`
 - `ProviderRegistrations` · `environment.d.ts`
 - `QuotaAnswer` · `environment.d.ts`
+- `ReadPage` · `facilities/browser.d.ts`
 - `RecoveryAccess` · `ports.d.ts`
 - `RecoveryAuthority` · `ports.d.ts`
 - `RecoveryInspection` · `lease.d.ts`
@@ -150,6 +164,9 @@
 - `ScreenPoint` · `facilities/screen.d.ts`
 - `ScreenRegion` · `facilities/screen.d.ts`
 - `ScreenSize` · `facilities/screen.d.ts`
+- `StepOutcome` · `facilities/browser.d.ts`
+- `StepRefusal` · `facilities/browser.d.ts`
+- `TabInfo` · `facilities/browser.d.ts`
 - `TerminalFacility` · `facilities/terminal.d.ts`
 - `TerminalInformation` · `facilities/terminal.d.ts`
 - `TerminalRef` · `facilities/terminal.d.ts`
@@ -163,6 +180,7 @@
 - `acquisitionRef` · `identity.d.ts`
 - `bindingKinds` · `binding.d.ts`
 - `bindingScope` · `binding.d.ts`
+- `browserFacility` · `facilities/browser.d.ts`
 - `commandFacility` · `facilities/command.d.ts`
 - `createRecoveryAccess` · `ports.d.ts`
 - `describeFacility` · `facility.d.ts`
@@ -214,6 +232,9 @@
 
 ## 入口 `./testing` · `testing/index.d.ts`
 
+- `BROWSER_TEST_SITE` · `testing/browser-site.d.ts`
+- `BrowserConformanceOptions` · `testing/browser-conformance.d.ts`
+- `BrowserConformanceSubject` · `testing/browser-conformance.d.ts`
 - `CaseVerdict` · `testing/case.d.ts`
 - `CommandRetentionAcquisition` · `testing/command-retention-conformance.d.ts`
 - `CommandRetentionBody` · `testing/command-retention-conformance.d.ts`
@@ -236,9 +257,11 @@
 - `ProviderConformanceOptions` · `testing/provider-conformance.d.ts`
 - `ProviderConformanceSubject` · `testing/provider-conformance.d.ts`
 - `ProviderScript` · `testing/doubles.d.ts`
+- `SCRIPTED_SITE_ORIGIN` · `testing/scripted-browser.d.ts`
 - `ScreenConformanceOptions` · `testing/screen-conformance.d.ts`
 - `ScreenConformanceSubject` · `testing/screen-conformance.d.ts`
 - `ScreenScript` · `testing/scripted-screen.d.ts`
+- `ScriptedBrowserFacility` · `testing/scripted-browser.d.ts`
 - `ScriptedCommandAnswer` · `testing/scripted-command.d.ts`
 - `ScriptedCommandFacility` · `testing/scripted-command.d.ts`
 - `ScriptedCommandOptions` · `testing/scripted-command.d.ts`
@@ -251,13 +274,18 @@
 - `ScriptedScreenFacility` · `testing/scripted-screen.d.ts`
 - `ScriptedTerminalAnswer` · `testing/scripted-terminal.d.ts`
 - `ScriptedTerminalFacility` · `testing/scripted-terminal.d.ts`
+- `SiteElement` · `testing/browser-site.d.ts`
+- `SitePage` · `testing/browser-site.d.ts`
 - `TerminalConformanceAcquisition` · `testing/terminal-conformance.d.ts`
 - `TerminalConformanceOptions` · `testing/terminal-conformance.d.ts`
 - `TerminalConformanceSubject` · `testing/terminal-conformance.d.ts`
 - `TerminalScript` · `testing/scripted-terminal.d.ts`
+- `browserFacilityConformance` · `testing/browser-conformance.d.ts`
+- `browserTestPage` · `testing/browser-site.d.ts`
 - `commandRetentionConformance` · `testing/command-retention-conformance.d.ts`
 - `createMemoryFileSystem` · `testing/memory-files.d.ts`
 - `createMemoryResourceLedger` · `testing/doubles.d.ts`
+- `createScriptedBrowserFacility` · `testing/scripted-browser.d.ts`
 - `createScriptedCommandFacility` · `testing/scripted-command.d.ts`
 - `createScriptedEnvironmentAuthority` · `testing/doubles.d.ts`
 - `createScriptedEnvironmentProvider` · `testing/doubles.d.ts`
@@ -632,6 +660,159 @@ export interface ProviderRegistrations {
     registerFacility<K extends FacilityKey>(descriptor: FacilityDescriptor<K>): () => Promise<void>;
     registerProvider(provider: EnvironmentProvider): () => Promise<void>;
 }
+```
+
+## 声明文件 `facilities/browser.d.ts`
+
+```ts
+import { type FacilityDescriptor, type FacilityRequest, type FacilityResult } from '../facility.ts';
+export type BrowserTabId = string;
+export type ElementRef = string;
+export type BrowserTarget = {
+    readonly by: 'ref';
+    readonly ref: ElementRef;
+} | {
+    readonly by: 'name';
+    readonly role: string;
+    readonly name: string;
+};
+export type BrowserStep = {
+    readonly do: 'click';
+    readonly on: BrowserTarget;
+} | {
+    readonly do: 'fill';
+    readonly on: BrowserTarget;
+    readonly text: string;
+} | {
+    readonly do: 'select';
+    readonly on: BrowserTarget;
+    readonly option: string;
+} | {
+    readonly do: 'press';
+    readonly key: string;
+} | {
+    readonly do: 'wait';
+    readonly text: string;
+};
+export type StepRefusal = 'not-found' | 'ambiguous' | 'stale' | 'obscured' | 'disabled' | 'unsuitable' | 'not-appeared';
+export type OutlineItem = {
+    readonly ref: ElementRef;
+    readonly role: string;
+    readonly name: string;
+    readonly states: readonly string[];
+};
+export type StepOutcome = {
+    readonly kind: 'done';
+} | {
+    readonly kind: 'refused';
+    readonly reason: StepRefusal;
+    readonly candidates: readonly OutlineItem[];
+} | {
+    readonly kind: 'unknown';
+};
+export type PageEvent = {
+    readonly kind: 'navigated';
+    readonly url: string;
+} | {
+    readonly kind: 'window-refused';
+    readonly url: string;
+} | {
+    readonly kind: 'download-refused';
+    readonly url: string;
+} | {
+    readonly kind: 'dialog-closed';
+    readonly message: string;
+} | {
+    readonly kind: 'permission-refused';
+    readonly permission: string;
+} | {
+    readonly kind: 'copy-refused';
+} | {
+    readonly kind: 'chooser-refused';
+};
+export type PageBrief = {
+    readonly tab: BrowserTabId;
+    readonly url: string;
+    readonly title: string;
+    readonly outline: readonly OutlineItem[];
+    readonly more: number;
+    readonly events: readonly PageEvent[];
+};
+export type Matches = {
+    readonly tab: BrowserTabId;
+    readonly items: readonly OutlineItem[];
+    readonly more: number;
+};
+export type ReadPage = {
+    readonly tab: BrowserTabId;
+    readonly what: 'text' | 'structure';
+    readonly content: string;
+    readonly cursor: string | null;
+};
+export type ActReport = {
+    readonly tab: BrowserTabId;
+    readonly url: string;
+    readonly title: string;
+    readonly outcomes: readonly StepOutcome[];
+    readonly appeared: readonly OutlineItem[];
+    readonly gone: number;
+    readonly events: readonly PageEvent[];
+};
+export type PageFrame = {
+    readonly tab: BrowserTabId;
+    readonly image: {
+        readonly width: number;
+        readonly height: number;
+        readonly mediaType: 'image/png';
+        readonly bytes: Uint8Array;
+    };
+    readonly takenAt: string;
+};
+export type TabInfo = {
+    readonly tab: BrowserTabId;
+    readonly url: string;
+    readonly title: string;
+};
+export type BrowserDestination = {
+    readonly url: string;
+} | {
+    readonly go: 'back' | 'forward' | 'reload';
+};
+export declare const PASSWORD_MASK = "[password]";
+export interface BrowserFacility<P> {
+    open(request: FacilityRequest<P> & {
+        readonly tab: BrowserTabId | null;
+        readonly destination: BrowserDestination;
+    }): Promise<FacilityResult<PageBrief>>;
+    find(request: FacilityRequest<P> & {
+        readonly tab: BrowserTabId;
+        readonly query: string;
+        readonly role: string | null;
+    }): Promise<FacilityResult<Matches>>;
+    read(request: FacilityRequest<P> & {
+        readonly tab: BrowserTabId;
+        readonly what: 'text' | 'structure';
+        readonly scope: ElementRef | null;
+        readonly cursor: string | null;
+    }): Promise<FacilityResult<ReadPage>>;
+    act(request: FacilityRequest<P> & {
+        readonly tab: BrowserTabId;
+        readonly steps: readonly BrowserStep[];
+    }): Promise<FacilityResult<ActReport>>;
+    shot(request: FacilityRequest<P> & {
+        readonly tab: BrowserTabId;
+        readonly scope: ElementRef | null;
+    }): Promise<FacilityResult<PageFrame>>;
+    tabs(request: FacilityRequest<P> & {
+        readonly close: BrowserTabId | null;
+    }): Promise<FacilityResult<readonly TabInfo[]>>;
+}
+declare module '../facility.ts' {
+    interface EnvironmentFacilities {
+        browser: BrowserFacility<unknown>;
+    }
+}
+export declare const browserFacility: FacilityDescriptor<'browser'>;
 ```
 
 ## 声明文件 `facilities/command.d.ts`
@@ -1366,6 +1547,8 @@ export { terminalFacility } from './facilities/terminal.ts';
 export type { TerminalFacility, TerminalInformation, TerminalRef, TerminalRetention, TerminalRetentionOperation, } from './facilities/terminal.ts';
 export { imagePointOnScreen, screenFacility, screenPointOnDesktop } from './facilities/screen.ts';
 export type { ScreenFacility, ScreenFrame, ScreenId, ScreenInfo, ScreenPoint, ScreenRegion, ScreenSize, } from './facilities/screen.ts';
+export { browserFacility, PASSWORD_MASK } from './facilities/browser.ts';
+export type { ActReport, BrowserDestination, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, Matches, OutlineItem, PageBrief, PageEvent, PageFrame, ReadPage, StepOutcome, StepRefusal, TabInfo, } from './facilities/browser.ts';
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts';
 export type { ProgramAnswer, ProgramCall, ProgramDeterminism, ProgramFacility, ProgramLimitName, ProgramLimits, ProgramOutcome, ProgramRun, ProgramRunRequest, } from './facilities/program.ts';
 export { GuestCallEnded, GuestFunction } from './facilities/guest-modules.ts';
@@ -1791,6 +1974,74 @@ export interface EnvironmentRequirement {
 }
 ```
 
+## 声明文件 `testing/browser-conformance.d.ts`
+
+```ts
+import { type BrowserFacility, type FacilityRequest } from '../index.ts';
+import { type ConformanceCase } from './case.ts';
+export type BrowserConformanceSubject = Readonly<{
+    facility: BrowserFacility<unknown>;
+    request(): FacilityRequest<unknown>;
+    site(path: string): string;
+    control?: {
+        crash(): void | Promise<void>;
+    };
+    dispose?(): Promise<void>;
+}>;
+export type BrowserConformanceOptions = Readonly<{
+    subject(): BrowserConformanceSubject | Promise<BrowserConformanceSubject>;
+    waitMs?: number;
+}>;
+export declare function browserFacilityConformance(options: BrowserConformanceOptions): readonly ConformanceCase[];
+```
+
+## 声明文件 `testing/browser-site.d.ts`
+
+```ts
+export type SiteElement = {
+    readonly kind: 'heading';
+    readonly text: string;
+} | {
+    readonly kind: 'text';
+    readonly text: string;
+    readonly later?: true;
+} | {
+    readonly kind: 'textbox';
+    readonly name: string;
+} | {
+    readonly kind: 'password';
+    readonly name: string;
+} | {
+    readonly kind: 'select';
+    readonly name: string;
+    readonly options: readonly string[];
+} | {
+    readonly kind: 'button';
+    readonly name: string;
+    readonly action?: {
+        readonly go: string;
+    } | {
+        readonly popup: string;
+    };
+    readonly disabled?: true;
+    readonly covered?: true;
+} | {
+    readonly kind: 'link';
+    readonly name: string;
+    readonly href: string;
+};
+export type SitePage = {
+    readonly title: string;
+    readonly elements: readonly SiteElement[];
+    readonly cover?: {
+        readonly name: string;
+        readonly accept: string;
+    };
+};
+export declare const BROWSER_TEST_SITE: Readonly<Record<string, SitePage>>;
+export declare function browserTestPage(path: string): string;
+```
+
 ## 声明文件 `testing/case.d.ts`
 
 ```ts
@@ -2023,6 +2274,9 @@ export { createScriptedCommandFacility, createScriptedRetentionStore, type Comma
 export { createScriptedTerminalFacility, type TerminalScript, type ScriptedTerminalAnswer, type ScriptedTerminalFacility, } from './scripted-terminal.ts';
 export { terminalFacilityConformance, type TerminalConformanceAcquisition, type TerminalConformanceSubject, type TerminalConformanceOptions, } from './terminal-conformance.ts';
 export { createScriptedScreenFacility, scriptedScreenPng, type ScreenScript, type ScriptedScreenFacility, } from './scripted-screen.ts';
+export { createScriptedBrowserFacility, SCRIPTED_SITE_ORIGIN, type ScriptedBrowserFacility, } from './scripted-browser.ts';
+export { browserFacilityConformance, type BrowserConformanceSubject, type BrowserConformanceOptions, } from './browser-conformance.ts';
+export { BROWSER_TEST_SITE, browserTestPage, type SiteElement, type SitePage, } from './browser-site.ts';
 export { screenFacilityConformance, type ScreenConformanceSubject, type ScreenConformanceOptions, } from './screen-conformance.ts';
 export { commandRetentionConformance, type CommandRetentionAcquisition, type CommandRetentionBody, type CommandRetentionOptions, type CommandRetentionSubject, } from './command-retention-conformance.ts';
 export { programConformanceNames, programFacilityConformance, type ProgramConformanceSubject, type ProgramConformanceOptions, } from './program-conformance.ts';
@@ -2140,6 +2394,18 @@ export type ScreenConformanceOptions = Readonly<{
     waitMs?: number;
 }>;
 export declare function screenFacilityConformance(options: ScreenConformanceOptions): readonly ConformanceCase[];
+```
+
+## 声明文件 `testing/scripted-browser.d.ts`
+
+```ts
+import { type BrowserFacility } from '../index.ts';
+export declare const SCRIPTED_SITE_ORIGIN = "http://site.test";
+export type ScriptedBrowserFacility = Readonly<{
+    facility: BrowserFacility<unknown>;
+    crash(): void;
+}>;
+export declare function createScriptedBrowserFacility(): ScriptedBrowserFacility;
 ```
 
 ## 声明文件 `testing/scripted-command.d.ts`

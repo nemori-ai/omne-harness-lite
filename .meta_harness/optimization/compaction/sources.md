@@ -264,3 +264,15 @@
 ## 单次替换能否学出选择偏好（2026-12-15）
 
 [Williams，Machine Learning 1992](https://link.springer.com/article/10.1007/BF00992696)给出用动作与回报改进随机策略的梯度方法。F99 对每个前缀先冻结有限的换入、换出选择。模拟中每种选择都能计算收益，所以直接对所有动作求期望梯度。这里的奖励来自原话能否保留，不能替代接手者的真实答题与行动。
+
+## 真实百万窗口量具与超长测评集（2026-12-15）
+
+| 固定版本 | 许可 | 取用与边界 |
+| --- | --- | --- |
+| [zhiyaowang · DataClaw](https://huggingface.co/datasets/zhiyaowang/dataclaw-zhiyaowang/tree/f5157333cbc22489661122a9bc5347b137144900) | MIT | 取非 subagent、前缀实测 `o200k_base` 60 万至 94.5 万 token 的真实工程与科研论文轨迹，按前 12 条消息前缀簇去重，截在自然用户轮前作续作交代 |
+| [woctordho · DataClaw](https://huggingface.co/datasets/woctordho/dataclaw/tree/f097b4788f08422922c16826c29a1fc5758bb20d) | MIT | 取非 subagent、前缀实测 `o200k_base` 60 万至 94.5 万 token 的 OpenCode、Claude Code、Codex 系统编程轨迹，按前缀簇去重 |
+| [nmuendler · share-codex](https://huggingface.co/datasets/nmuendler/share-codex/tree/368d63924356a773add5fe73f31ec014642ed0f1) | CC BY 4.0 | 取前缀实测 `o200k_base` 60 万至 94.5 万 token 的开源仓库导出轨迹，按前缀簇去重 |
+| [Mohammadta · BEAM](https://huggingface.co/datasets/Mohammadta/BEAM/tree/3205395e897e7318c7b094ef4e6047b9b82dbb03) | CC BY-SA 4.0 | 取 `1M` 分卷全部 35 条（80 万至 151 万 `o200k_base` token）与 `500K` 分卷 ≥58 万 token 的多批次跨时段对话及原生多类探针，补低工具密度超长盲区 |
+| [xiaowu0162 · LongMemEval-M](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/tree/98d7416c24c778c2fee6e6f3006e7a073259d48f) | MIT | 按钉死的 24 段字节区间从 `longmemeval_m_cleaned.json` 取 6 种问题类型各 4 条（实测约 95.6 万至 105.5 万 `o200k_base` token，约 500 个子会话） |
+| [Wyner 与 Ziv，1976，带解码端旁路信息的率失真](https://doi.org/10.1109/TIT.1976.1055508) | 论文 | 理论对照：无查回的单轮问答测的是无旁路率失真 $R(D)$；开放只读 `Sessions` 日志检索与分页回读把问题变为解码端带受预算约束按需旁路信息的有损编码，解释为何百万窗口下「清旧工具输出 + 留日志指针 + `Sessions` 按需回读」能突破纯摘要/摘录装箱的上限 |
+

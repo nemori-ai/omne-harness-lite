@@ -1,4 +1,5 @@
 import type {
+  BrowserFacility,
   CommandFacility,
   CommandRetention,
   Containment,
@@ -75,5 +76,10 @@ export type CodeAuthorEnvironment = Readonly<{
 
 export type ScreenAuthorEnvironment = Readonly<{
   screen: BoundFacility<ScreenFacility<unknown>>
+  media: ToolMediaSink
+}>
+
+export type BrowserAuthorEnvironment = Readonly<{
+  browser: BoundFacility<BrowserFacility<unknown>>
   media: ToolMediaSink
 }>

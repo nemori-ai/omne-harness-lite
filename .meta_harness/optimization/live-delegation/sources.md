@@ -35,6 +35,11 @@
 | D18 | Watson、Pelli，QUEST | *Perception & Psychophysics* 33(2)，[doi:10.3758/BF03202828](https://doi.org/10.3758/BF03202828)，1983 | 2026-12-14 | 自适应取点找阈值 | 找决策窗口的边界 | 元数据 |
 | D19 | Birattari 等，F-Race | GECCO 2002 | 2026-12-14 | 候选同场比、差的早停 | 候选多时的筛选 | 记忆 |
 | D35 | Christakopoulou、Mourad、Matarić，Talker-Reasoner 架构 | [arXiv:2410.08328](https://arxiv.org/abs/2410.08328)，2024-10-10 | 2026-12-14 | 快的负责说、慢的负责想与办 | 开场交代的候选写法 | 元数据 |
+| D36 | Wu、Liu、Wu、Duan、Chen，*X-Live: Concurrent Speaking and Acting in Real-Time Voice Agents* | [arXiv:2612.14829v1](https://arxiv.org/abs/2612.14829v1)，2026-12-09 | 2026-12-15 | 前后台双智能体架构里前台同一生成流兼顾开口说话与触发动作会产生相互干扰，需精简前台角色指令并给出清晰动作地图以消除犹豫延迟 | 联合第三轮 `jr03`：剥离后台回合教案（-69%）并保留动态子命令地图降委托时延 | 元数据 |
+| D37 | Xu、Xu、Liu、Wang，*Voice Agents: From Auditory Intelligence to Auditory Agency* | [arXiv:2611.29465v1](https://arxiv.org/abs/2611.29465v1)，2026-11-22 | 2026-12-15 | 流式语音连着持久状态与工具执行时，必须把听觉感知到有状态行动及会话收尾安全放在同一因果接口下联合评测 | `live-delegation × live-hangup` 双课题多目标帕累托评测器 `joint-compare.mjs` | 元数据 |
+| D38 | Bhosale 等，*DuplexWorld-Omni: Live benchmarking of full-duplex audio-visual agents on everyday tasks* | [arXiv:2612.14354v1](https://arxiv.org/abs/2612.14354v1)，2026-12-09 | 2026-12-15 | 多阶段全双工任务中用户中途改口与意图转向时，实时对话与动作执行的联合计分 | 欲挂又止临时追加需求（`j10tune/j10hold/j10fresh`）双标签评测 | 元数据 |
+| D39 | Button，*Moving out of Closings*（*Talk and Social Organisation* Ch. 5） | [doi:10.2307/jj.33169485.9](https://doi.org/10.2307/jj.33169485.9)，1987 | 2026-12-15 | 电话收尾序列中的跳出收尾（moving out of closings）分类：回头补问与第一声道别后的全新请求突转（drastic movement / doorknob reversal） | 欲挂又止同句回马枪与静默窗抢救两类十语种对抗集设计及前台反悔续话契约 | 元数据 |
+| D40 | Robinson、Heritage，*How patients understand physicians' solicitations of additional concerns* | *Health Communication*，[doi:10.1080/10410236.2014.960060](https://doi.org/10.1080/10410236.2014.960060)，2015 | 2026-12-15 | 收尾前征询措辞与最后时刻追加诉求（doorknob concerns）的序列组织特征 | 预收尾征询后的追加请求消歧与委托触发 | 元数据 |
 
 ## 数据来源
 

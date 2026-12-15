@@ -13,8 +13,13 @@ import {
 } from '@omne-harness/execution-environment-contract'
 import { ExecutionEnvironmentRegistry } from '@omne-harness/execution-environment-host-local/cordis'
 import { hostObjectToken } from '@omne-harness/execution-environment-host-local'
+import { createFakeBrowserBackend } from '@omne-harness/browser/testing'
 import { createHostFilesRuntime } from '../../../src/host-files.ts'
-import { createExecutionHostBinding } from '../../../src/rows/execution-host/index.ts'
+import {
+  createExecutionHostBinding,
+  systemSources,
+} from '../../../src/rows/execution-host/index.ts'
+import type { BrowserSource } from '../../../src/rows/execution-host/browser.ts'
 import { hostOffers } from '../../../src/rows/execution-host/offers.ts'
 import { rowDeclarationOf } from '../../../src/row.ts'
 
@@ -23,19 +28,35 @@ afterEach(() => vi.useRealTimers())
 it('keeps the maintenance field outside member config and requires native absolute roots', async () => {
   const runtime = createHostFilesRuntime({ diagnose: vi.fn() })
   try {
-    const binding = createExecutionHostBinding(runtime)
+    const binding = createExecutionHostBinding(runtime, systemSources(process.pid))
     const root = process.platform === 'win32' ? 'C:/files' : '/files'
     const config = { stateDirectory: `${root}/state`, drainBoundMs: 7 }
     expect(binding.parseConfig(config)).toEqual({
       maintainIntervalMs: 60000,
       screen: true,
+      stateDirectory: config.stateDirectory,
       member: config,
     })
     expect(binding.parseConfig({ ...config, maintainIntervalMs: 23, screen: false })).toEqual({
       maintainIntervalMs: 23,
       screen: false,
+      stateDirectory: config.stateDirectory,
       member: config,
     })
+    const executable = `${root}/Host.app/Contents/MacOS/Host`
+    expect(binding.parseConfig({ ...config, browser: { executable } })).toMatchObject({
+      browser: { executable, processes: 2 },
+      member: config,
+    })
+    for (const browser of [
+      { executable: 'relative/Host' },
+      { executable, processes: 0 },
+      { executable, processes: 1.5 },
+      { executable, profile: 'shared' },
+    ])
+      expect(() => binding.parseConfig({ ...config, browser })).toThrow(
+        'invalid execution-host configuration',
+      )
     expect(() => binding.parseConfig({ ...config, screen: 'yes' })).toThrow(
       'invalid execution-host configuration',
     )
@@ -75,7 +96,7 @@ it('reuses the original acquisition history when a real Cordis factory row reloa
   try {
     await root.plugin(DynamisService)
     await root.plugin(Registry)
-    const { plugin } = createExecutionHostBinding(runtime)
+    const { plugin } = createExecutionHostBinding(runtime, systemSources(process.pid))
     const config = { stateDirectory: directory }
     const first = await root.plugin(plugin, config)
     const old = providers[0]
@@ -178,7 +199,10 @@ describe('whether the host row offers the screen facility', () => {
     const root = new Context()
     await root.plugin(DynamisService)
     await root.plugin(Registry)
-    const { plugin } = createExecutionHostBinding(runtime, { screen: choose })
+    const { plugin } = createExecutionHostBinding(runtime, {
+      ...systemSources(process.pid),
+      screen: choose,
+    })
     const fiber = await root.plugin(plugin, { stateDirectory: directory, ...config })
     return {
       root,
@@ -220,6 +244,80 @@ describe('whether the host row offers the screen facility', () => {
     try {
       expect(choose).not.toHaveBeenCalled()
       expect(world.facilities).toEqual(['files', 'command', 'terminal'])
+    } finally {
+      await world.close()
+    }
+  })
+})
+
+describe('whether the host row offers the browser facility', () => {
+  async function loaded(source: BrowserSource, config: object = {}) {
+    const directory = await realpath(await mkdtemp(join(tmpdir(), 'app-host-browser-')))
+    const runtime = createHostFilesRuntime({ diagnose: vi.fn() })
+    const providers: EnvironmentProvider[] = []
+    class Registry extends ExecutionEnvironmentRegistry<unknown> {
+      protected override onRegisterProvider(provider: EnvironmentProvider) {
+        providers.push(provider)
+        return super.onRegisterProvider(provider)
+      }
+    }
+    const root = new Context()
+    await root.plugin(DynamisService)
+    await root.plugin(Registry)
+    const { plugin } = createExecutionHostBinding(runtime, {
+      screen: async () => ({ kind: 'absent', reason: 'not looked at here' }),
+      browser: source,
+    })
+    const fiber = await root.plugin(plugin, { stateDirectory: directory, ...config })
+    return {
+      root,
+      fiber,
+      directory,
+      facilities: providers.at(-1)?.facilities,
+      async close() {
+        await runtime.close()
+        await root.fiber.dispose()
+        await rm(directory, { recursive: true, force: true })
+      },
+    }
+  }
+  const executable = '/Applications/Omne Agent Browser.app/Contents/MacOS/Omne Agent Browser'
+  const fake = (): BrowserSource =>
+    vi.fn(async () => ({
+      backend: createFakeBrowserBackend().backend,
+      prerequisites: async () => 'satisfied' as const,
+    }))
+
+  it('offers it where a host program is configured and the system has a backend for it', async () => {
+    const source = fake()
+    const world = await loaded(source, { browser: { executable, processes: 1 } })
+    try {
+      expect(world.facilities).toEqual(['files', 'command', 'terminal', 'browser'])
+      expect([...(hostOffers(world.root) ?? [])]).toEqual(world.facilities)
+      expect(source).toHaveBeenCalledWith(
+        expect.objectContaining({ executable, stateDirectory: world.directory }),
+      )
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('offers none and does not look for a backend where no host program is configured', async () => {
+    const source = fake()
+    const world = await loaded(source)
+    try {
+      expect(source).not.toHaveBeenCalled()
+      expect(world.facilities).toEqual(['files', 'command', 'terminal'])
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('offers none where the system has no backend for the configured host', async () => {
+    const world = await loaded(async () => undefined, { browser: { executable } })
+    try {
+      expect(world.facilities).toEqual(['files', 'command', 'terminal'])
+      expect([...(hostOffers(world.root) ?? [])]).toEqual(world.facilities)
     } finally {
       await world.close()
     }

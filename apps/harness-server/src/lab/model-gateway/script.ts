@@ -41,6 +41,7 @@ const step = z
   .strictObject({
     when,
     ...answer,
+    captures: z.record(z.string().regex(/^\w+$/u), z.string().min(1)).optional(),
     refuse: z.literal('reasoning').optional(),
     delayMs: z.number().int().min(0).max(60_000).optional(),
   })
@@ -280,7 +281,12 @@ export function providerUrlOf(
 }
 
 /** What a step of the script says beyond an answer: only a step of `steps` refuses or answers late. */
-type Said = Answer & Readonly<{ refuse?: 'reasoning' | undefined; delayMs?: number | undefined }>
+type Said = Answer &
+  Readonly<{
+    refuse?: 'reasoning' | undefined
+    delayMs?: number | undefined
+    captures?: Readonly<Record<string, string>> | undefined
+  }>
 type Fitting = Readonly<{ index: number; answer: Said }>
 const tables = new WeakMap<Follow, ReadonlyMap<string, Fitting>>()
 
@@ -326,6 +332,30 @@ const REASONING_REFUSED: GatewayAnswer = {
   }),
 }
 
+function captured(said: Said, body: string): Said {
+  if (said.captures === undefined || said.call === undefined) return said
+  const values = new Map(
+    Object.entries(said.captures).map(([name, source]) => [
+      name,
+      [...body.matchAll(new RegExp(source, 'gu'))].at(-1)?.[1],
+    ]),
+  )
+  const fill = (value: unknown): unknown => {
+    if (typeof value === 'string')
+      return value.replace(/\{\{(\w+)\}\}/gu, (mark, name: string) => values.get(name) ?? mark)
+    if (Array.isArray(value)) return value.map(fill)
+    if (typeof value !== 'object' || value === null) return value
+    return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, fill(each)]))
+  }
+  return {
+    ...said,
+    call: said.call.map(each => ({
+      ...each,
+      arguments: fill(each.arguments) as typeof each.arguments,
+    })),
+  }
+}
+
 function fitting(given: ModelScript, body: string): Fitting | undefined {
   const at = given.steps.findIndex(
     rule => fits(rule.when, body) && (rule.refuse === undefined || body.includes(CARRIED)),
@@ -351,7 +381,7 @@ export function answeredBy(
   const found = fitting(given, request.body)
   if (found?.answer.refuse !== undefined)
     return { step: found.index, answer: REASONING_REFUSED, delayMs: 0 }
-  const said = found?.answer
+  const said = found === undefined ? undefined : captured(found.answer, request.body)
   const delayMs = said?.delayMs ?? 0
   const model = (JSON.parse(request.body) as { model?: string }).model ?? 'm'
   const counted = given.usage ? { asked: request.body, cached: cached?.(delayMs) } : null

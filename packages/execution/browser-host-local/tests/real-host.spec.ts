@@ -1,0 +1,511 @@
+/** @module-tag slow */
+// Slow: every case starts the packaged host program on this machine and reads the person's seat around it.
+import { type ChildProcess, spawn } from 'node:child_process'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { instanceFacility } from '@omne-harness/browser'
+import {
+  originRef,
+  type BrowserTarget,
+  type PageEvent,
+} from '@omne-harness/execution-environment-contract'
+import {
+  browserFacilityConformance,
+  runConformanceCase,
+} from '@omne-harness/execution-environment-contract/testing'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { macosSeatProbe } from '../src/macos-seat.ts'
+import { diagnoseBrowser } from '../src/platforms.ts'
+import { seatMarkAt } from '../src/seat-mark.ts'
+import {
+  SEAT_PATHS,
+  alive,
+  appType,
+  hostProcesses,
+  listeningPorts,
+  packagedHost,
+  readSeat,
+  realWorld,
+  serveSite,
+  type RealWorld,
+  type SeatReading,
+  type Site,
+} from './support/real.ts'
+
+const darwin = process.platform === 'darwin'
+beforeEach(({ skip }) => skip(!darwin, 'the host is packed and checked on macOS only'))
+
+let site: Site
+beforeAll(async () => {
+  if (darwin) site = await serveSite()
+})
+afterAll(async () => {
+  await site?.close()
+})
+
+let request = 0
+const facilityRequest = () => ({
+  requestId: `request-${String(++request)}`,
+  access: { principal: 'someone', tenant: 'tenant' as never },
+  origin: originRef('real-host'),
+  binding: { kind: 'host_machine' as const },
+})
+
+describe('the facility contract over the real backend', () => {
+  const cases = browserFacilityConformance({
+    async subject() {
+      const world = await realWorld()
+      return {
+        facility: instanceFacility(world.instance, 'scope'),
+        request: facilityRequest,
+        site: path => `${site.origin}${path}`,
+        control: {
+          crash() {
+            for (const pid of hostProcesses()) if (alive(pid)) process.kill(pid, 'SIGKILL')
+          },
+        },
+        dispose: () => world.dispose(),
+      }
+    },
+    waitMs: 60_000,
+  })
+  it.each(cases.map(each => [each.name, each] as const))('%s holds', async (name, each) => {
+    expect(await runConformanceCase(each)).toEqual({ name, status: 'pass' })
+  })
+})
+
+const lines = (child: ChildProcess) => {
+  const queue: string[] = []
+  const waiting: ((line: string) => void)[] = []
+  createInterface({ input: child.stdout! }).on('line', line => {
+    const next = waiting.shift()
+    if (next === undefined) queue.push(line)
+    else next(line)
+  })
+  return () =>
+    new Promise<string>(resolve => {
+      const line = queue.shift()
+      if (line === undefined) waiting.push(resolve)
+      else resolve(line)
+    })
+}
+
+const byName = (role: string, name: string): BrowserTarget => ({ by: 'name', role, name })
+
+/** What a page under each path does when its one control is used, and what the agent hears of it. */
+const SEAT_CASES: Readonly<
+  Record<string, { control: BrowserTarget; heard: PageEvent['kind'] | null }>
+> = {
+  '/seat/dialog': { control: byName('button', 'Ask'), heard: 'dialog-closed' },
+  '/seat/popup': { control: byName('button', 'Pop'), heard: 'window-refused' },
+  '/seat/notify': { control: byName('button', 'Notify'), heard: 'permission-refused' },
+  '/seat/where': { control: byName('button', 'Where'), heard: 'permission-refused' },
+  '/seat/camera': { control: byName('button', 'Camera'), heard: null },
+  '/seat/full': { control: byName('button', 'Full'), heard: 'permission-refused' },
+  '/seat/download': { control: byName('link', 'Save'), heard: 'download-refused' },
+  '/seat/external': { control: byName('link', 'Mail'), heard: 'permission-refused' },
+  '/seat/sound': { control: byName('button', 'Sound'), heard: null },
+  '/seat/copy': { control: byName('button', 'Copy'), heard: 'copy-refused' },
+}
+
+describe('the person keeps their seat while the agent browses', () => {
+  let world: RealWorld
+  let before: SeatReading
+  const readings: SeatReading[] = []
+  // The person keeps working meanwhile: what is asserted is that no process of ours took the seat.
+  // The pointer and the input method are recorded each time; protocol input never reaches either.
+  const unchanged = () => {
+    const hosts = hostProcesses()
+    const now = readSeat(hosts)
+    readings.push(now)
+    expect(hosts).not.toContain(now.front)
+    expect(now.windows).toBe(0)
+    expect(now.pasteboard).toBe(before.pasteboard)
+    expect(hosts[0] === undefined ? undefined : appType(hosts[0])).toBe('UIElement')
+  }
+
+  beforeAll(async () => {
+    if (!darwin) return
+    world = await realWorld()
+    before = readSeat([])
+  }, 120_000)
+  afterAll(async () => {
+    await world?.dispose()
+    if (readings.length > 0)
+      process.stdout.write(`seat readings: ${JSON.stringify({ before, after: readings })}\n`)
+  })
+
+  it('opens, fills, clicks and pictures an ordinary page, which renders unshown', async () => {
+    const opened = await world.instance.open('a', {
+      tab: null,
+      destination: { url: `${site.origin}/seat/plain` },
+    })
+    expect(opened.kind).toBe('done')
+    if (opened.kind !== 'done') return
+    unchanged()
+    expect(listeningPorts([process.pid])).not.toEqual([])
+    expect(listeningPorts(hostProcesses())).toEqual([])
+    const tab = opened.value.tab
+    const acted = await world.instance.act('a', {
+      tab,
+      steps: [
+        { do: 'fill', on: byName('textbox', 'Name'), text: 'Ada' },
+        { do: 'click', on: byName('button', 'Go') },
+      ],
+    })
+    expect(acted).toMatchObject({ kind: 'done', value: { title: 'clicked' } })
+    unchanged()
+    const read = await world.instance.read('a', { tab, what: 'text', scope: null, cursor: null })
+    expect(read).toMatchObject({
+      kind: 'done',
+      value: { content: expect.stringContaining('plain page') },
+    })
+    const shot = await world.instance.shot('a', { tab, scope: null })
+    expect(shot.kind === 'done' && shot.value.image.bytes.length > 1000).toBe(true)
+    unchanged()
+  })
+
+  it.each(SEAT_PATHS)('stays put when the page at %s does something by itself', async path => {
+    const expected = SEAT_CASES[path]!
+    const opened = await world.instance.open('a', {
+      tab: null,
+      destination: { url: `${site.origin}${path}` },
+    })
+    if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+    const tab = opened.value.tab
+    const events: PageEvent[] = []
+    const acted = await world.instance.act('a', {
+      tab,
+      steps: [{ do: 'click', on: expected.control }],
+    })
+    if (acted.kind === 'done') events.push(...acted.value.events)
+    await sleep(500)
+    const later = await world.instance.act('a', { tab, steps: [{ do: 'press', key: 'Shift' }] })
+    if (later.kind === 'done') events.push(...later.value.events)
+    if (expected.heard !== null) expect(events.map(each => each.kind)).toContain(expected.heard)
+    unchanged()
+    await world.instance.tabs('a', { close: tab })
+  })
+
+  it('keeps one identity out of another, and forgets one entirely', async () => {
+    const started = await world.backend.start({
+      tripped: () => {},
+      signal: new AbortController().signal,
+    })
+    if ('unavailable' in started) throw new Error(started.unavailable)
+    const cookie = async (identity: string, query = '') => {
+      const page = await started.open(identity)
+      expect(await page.go({ url: `${site.origin}/seat/cookie${query}` })).toBe('arrived')
+      const shown = (await page.text(null)).trim()
+      await page.close()
+      return shown
+    }
+    try {
+      await cookie('one', '?set=1')
+      expect(await cookie('one')).toBe('cookie:mark=1')
+      expect(await cookie('two')).toBe('cookie:')
+      await started.forget('one')
+      expect(await cookie('one')).toBe('cookie:')
+    } finally {
+      await started.stop()
+    }
+  })
+})
+
+describe('a picture of a page', () => {
+  it('shows a password field the same whatever it holds, where an ordinary field shows what it holds', async () => {
+    const world = await realWorld()
+    const pictureWith = async (field: string, text: string): Promise<string> => {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/form` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const tab = opened.value.tab
+      const acted = await world.instance.act('a', {
+        tab,
+        steps: [
+          { do: 'fill', on: byName('textbox', field), text },
+          { do: 'click', on: byName('heading', 'Profile') },
+        ],
+      })
+      if (acted.kind !== 'done') throw new Error(JSON.stringify(acted))
+      const shot = await world.instance.shot('a', { tab, scope: null })
+      await world.instance.tabs('a', { close: tab })
+      if (shot.kind !== 'done') throw new Error(JSON.stringify(shot))
+      return Buffer.from(shot.value.image.bytes).toString('base64')
+    }
+    try {
+      expect(await pictureWith('Secret', 'ab12cd3')).toBe(await pictureWith('Secret', 'zz98yx7'))
+      expect(await pictureWith('Name', 'ab12cd3')).not.toBe(await pictureWith('Name', 'zz98yx7'))
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
+describe('keys and the history of a tab', () => {
+  it('types with keys into the focused field, refuses a key it does not know, goes back and forward, and answers where there is nowhere to go', async () => {
+    const world = await realWorld()
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/form` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const tab = opened.value.tab
+      expect(
+        await world.instance.act('a', {
+          tab,
+          steps: [
+            { do: 'click', on: byName('textbox', 'Name') },
+            { do: 'press', key: 'Shift+A' },
+            { do: 'press', key: 'b' },
+          ],
+        }),
+      ).toMatchObject({
+        kind: 'done',
+        value: { outcomes: [{ kind: 'done' }, { kind: 'done' }, { kind: 'done' }] },
+      })
+      const read = await world.instance.read('a', {
+        tab,
+        what: 'structure',
+        scope: null,
+        cursor: null,
+      })
+      expect(read.kind === 'done' && read.value.content).toContain('textbox "Name" value="Ab"')
+      expect(
+        await world.instance.act('a', { tab, steps: [{ do: 'press', key: 'NoSuchKey' }] }),
+      ).toMatchObject({
+        kind: 'done',
+        value: { outcomes: [{ kind: 'refused', reason: 'unsuitable' }] },
+      })
+      await world.instance.act('a', { tab, steps: [{ do: 'click', on: byName('link', 'Help') }] })
+      const back = await world.instance.open('a', { tab, destination: { go: 'back' } })
+      expect(back.kind === 'done' && back.value.title).toBe('Profile')
+      const forward = await world.instance.open('a', { tab, destination: { go: 'forward' } })
+      expect(forward.kind === 'done' && forward.value.title).toBe('Help')
+      const fresh = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/help` },
+      })
+      if (fresh.kind !== 'done') throw new Error(JSON.stringify(fresh))
+      expect(
+        await world.instance.open('a', { tab: fresh.value.tab, destination: { go: 'back' } }),
+      ).toMatchObject({ kind: 'done' })
+      expect(
+        await world.instance.open('a', {
+          tab: null,
+          destination: { url: 'http://127.0.0.1:9/' },
+        }),
+      ).toMatchObject({ kind: 'done' })
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
+describe('a scope released at the instance', () => {
+  it('closes its tabs and forgets its cookies on the host, and leaves another scope alone', async () => {
+    const world = await realWorld()
+    const visit = async (scope: string, query = '') => {
+      const opened = await world.instance.open(scope, {
+        tab: null,
+        destination: { url: `${site.origin}/seat/cookie${query}` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const read = await world.instance.read(scope, {
+        tab: opened.value.tab,
+        what: 'text',
+        scope: null,
+        cursor: null,
+      })
+      if (read.kind !== 'done') throw new Error(JSON.stringify(read))
+      return { tab: opened.value.tab, shown: read.value.content }
+    }
+    const cookieOf = async (identity: string) => {
+      const page = await world.driver()!.open(identity)
+      expect(await page.go({ url: `${site.origin}/seat/cookie` })).toBe('arrived')
+      const shown = (await page.text(null)).trim()
+      await page.close()
+      return shown
+    }
+    try {
+      const kept = await visit('a', '?set=1')
+      await visit('b', '?set=2')
+      expect((await visit('a')).shown).toContain('cookie:mark=1')
+      await world.instance.release('a')
+      expect(
+        await world.instance.find('a', { tab: kept.tab, query: 'cookie', role: null }),
+      ).toMatchObject({ kind: 'rejected', reason: 'closed' })
+      expect(await cookieOf('a')).toBe('cookie:')
+      expect((await visit('b')).shown).toContain('cookie:mark=2')
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
+describe('references to what a page replaced', () => {
+  it('refuses a reference to an element the page replaced with the same markup', async () => {
+    const world = await realWorld()
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/replace` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const ref = opened.value.outline.find(item => item.name === 'Again')?.ref
+      if (ref === undefined) throw new Error('no reference to the button')
+      const click = { do: 'click' as const, on: { by: 'ref' as const, ref } }
+      expect(
+        await world.instance.act('a', { tab: opened.value.tab, steps: [click] }),
+      ).toMatchObject({ kind: 'done' })
+      expect(
+        await world.instance.act('a', { tab: opened.value.tab, steps: [click] }),
+      ).toMatchObject({
+        kind: 'done',
+        value: { outcomes: [{ kind: 'refused', reason: 'stale' }] },
+      })
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
+describe('the browser process ends with whoever started it', () => {
+  it('is gone with all its helpers within two seconds of its starter being killed', async () => {
+    const holder = spawn(
+      process.execPath,
+      ['--experimental-strip-types', join(import.meta.dirname, 'support', 'hold.ts'), site.origin],
+      { stdio: ['ignore', 'pipe', 'inherit'] },
+    )
+    const line = await new Promise<string>(resolve =>
+      holder.stdout.once('data', (chunk: Buffer) => resolve(chunk.toString())),
+    )
+    const { opened, processes } = JSON.parse(line) as {
+      opened: { kind: string }
+      processes: number[]
+    }
+    expect(opened.kind).toBe('done')
+    expect(processes.length).toBeGreaterThan(1)
+    const killed = Date.now()
+    holder.kill('SIGKILL')
+    while (processes.some(alive) && Date.now() - killed < 5_000) await sleep(20)
+    expect(processes.filter(alive)).toEqual([])
+    expect(Date.now() - killed).toBeLessThan(2_000)
+  })
+})
+
+describe('a mark another worker writes', () => {
+  it('stops a running browser within two seconds, and none starts after it in that run', async () => {
+    const state = realpathSync(mkdtempSync(join(tmpdir(), 'omne-browser-mark-')))
+    const holder = spawn(
+      process.execPath,
+      [
+        '--experimental-strip-types',
+        join(import.meta.dirname, 'support', 'hold.ts'),
+        site.origin,
+        state,
+        'run-mark',
+      ],
+      { stdio: ['pipe', 'pipe', 'inherit'] },
+    )
+    try {
+      const next = lines(holder)
+      const held = JSON.parse(await next()) as { opened: { kind: string }; processes: number[] }
+      expect(held.opened.kind).toBe('done')
+      const marked = Date.now()
+      seatMarkAt(state, 'run-mark').write('window-shown', new Date(0).toISOString())
+      while (held.processes.some(alive) && Date.now() - marked < 5_000) await sleep(20)
+      expect(held.processes.filter(alive)).toEqual([])
+      expect(Date.now() - marked).toBeLessThan(2_000)
+      holder.stdin.write('again\n')
+      const later = JSON.parse(await next()) as {
+        opened: { kind: string; reason?: string }
+        processes: number[]
+      }
+      expect(later.opened).toMatchObject({ kind: 'rejected', reason: 'unavailable' })
+      expect(later.processes).toEqual([])
+    } finally {
+      holder.kill('SIGKILL')
+      rmSync(state, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('the seat checks of the backend itself', () => {
+  it('stops the browser and marks the machine when the pasteboard count moves across an action', async () => {
+    let count = 0
+    let copying = false
+    const world = await realWorld('run-paste', undefined, {
+      ...macosSeatProbe,
+      pasteboardCount: async () => (copying ? (count += 1) : count),
+    })
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/plain` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const host = hostProcesses()
+      copying = true
+      await world.instance.act('a', {
+        tab: opened.value.tab,
+        steps: [{ do: 'press', key: 'Shift' }],
+      })
+      expect(seatMarkAt(world.stateDirectory, 'run-paste').read()).toBe('pasteboard-changed')
+      const stopped = Date.now()
+      while (host.some(alive) && Date.now() - stopped < 5_000) await sleep(20)
+      expect(host.filter(alive)).toEqual([])
+      const again = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/plain` },
+      })
+      expect(again).toMatchObject({ kind: 'rejected', reason: 'unavailable' })
+    } finally {
+      await world.dispose()
+    }
+  })
+
+  it('refuses a browser that fails its seat check after it starts, and marks the machine', async () => {
+    const world = await realWorld('run-check', undefined, {
+      ...macosSeatProbe,
+      appType: async () => 'Foreground',
+    })
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/seat/plain` },
+      })
+      expect(opened).toMatchObject({ kind: 'rejected', reason: 'unavailable' })
+      expect(seatMarkAt(world.stateDirectory, 'run-check').read()).toBe('self-check-failed')
+      expect(hostProcesses()).toEqual([])
+    } finally {
+      await world.dispose()
+    }
+  })
+})
+
+describe('what this machine has', () => {
+  it('diagnoses the packaged host as usable', async () => {
+    const executable = packagedHost()
+    expect(
+      await diagnoseBrowser('darwin', {
+        host: () => ({ executable, stateDirectory: '/nonexistent-state' }),
+        run: 'run-diagnose',
+        clock: () => new Date(0).toISOString(),
+        log: () => {},
+      }),
+    ).toEqual({
+      platform: 'darwin',
+      backend: 'macos',
+      executable,
+      problem: null,
+      seatTouched: null,
+    })
+  })
+})

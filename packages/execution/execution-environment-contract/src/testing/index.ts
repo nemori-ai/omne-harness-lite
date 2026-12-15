@@ -65,6 +65,22 @@ export {
   type ScriptedScreenFacility,
 } from './scripted-screen.ts'
 export {
+  createScriptedBrowserFacility,
+  SCRIPTED_SITE_ORIGIN,
+  type ScriptedBrowserFacility,
+} from './scripted-browser.ts'
+export {
+  browserFacilityConformance,
+  type BrowserConformanceSubject,
+  type BrowserConformanceOptions,
+} from './browser-conformance.ts'
+export {
+  BROWSER_TEST_SITE,
+  browserTestPage,
+  type SiteElement,
+  type SitePage,
+} from './browser-site.ts'
+export {
   screenFacilityConformance,
   type ScreenConformanceSubject,
   type ScreenConformanceOptions,

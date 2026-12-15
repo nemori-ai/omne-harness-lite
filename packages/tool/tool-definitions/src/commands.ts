@@ -473,3 +473,102 @@ export const codeCommands: readonly Command[] = [
     fields: [],
   },
 ]
+
+const TAB_FIELD: Field = {
+  name: 'tab',
+  kind: 'string',
+  required: true,
+  description: 'A tab of this session, as open or tabs gives it.',
+}
+
+export const browserCommands: readonly Command[] = withHelp([
+  {
+    name: 'open',
+    summary:
+      'Open an address in a new tab, or in a tab; or go back, forward or reload a tab. Returns the outline of the page.',
+    fields: [
+      { name: 'url', kind: 'string', description: 'An http or https address. Give url or go.' },
+      {
+        name: 'go',
+        kind: 'string',
+        choices: ['back', 'forward', 'reload'],
+        description: 'Move a tab in its history instead of opening an address; needs tab.',
+      },
+      { name: 'tab', kind: 'string', description: 'The tab to open it in. Omit for a new tab.' },
+    ],
+  },
+  {
+    name: 'find',
+    readOnly: true,
+    summary:
+      'Find elements of a page by words of their name, optionally of one role; returns references to act on.',
+    fields: [
+      TAB_FIELD,
+      {
+        name: 'query',
+        kind: 'string',
+        required: true,
+        description: 'Words the accessible name contains, any case.',
+      },
+      {
+        name: 'role',
+        kind: 'string',
+        description:
+          'Only elements of this role, as the outline names roles: button, link, textbox, combobox, checkbox, heading…',
+      },
+    ],
+  },
+  {
+    name: 'read',
+    readOnly: true,
+    summary: 'Read the text or the structure of a page or of one element, in parts.',
+    fields: [
+      TAB_FIELD,
+      {
+        name: 'what',
+        kind: 'string',
+        choices: ['text', 'structure'],
+        description: 'text (the default) or structure: roles, names and values, indented.',
+      },
+      {
+        name: 'scope',
+        kind: 'string',
+        description: 'A reference: read only that element and what it holds.',
+      },
+      {
+        name: 'cursor',
+        kind: 'string',
+        description: 'Where the next part starts, as the previous part gave it.',
+      },
+    ],
+  },
+  {
+    name: 'act',
+    summary:
+      'Do steps on a page in order: click, fill, select, press, wait. A step that does not happen stops the rest.',
+    fields: [
+      TAB_FIELD,
+      {
+        name: 'steps',
+        kind: 'json',
+        required: true,
+        description:
+          'A list of steps. A step is {do:"click",on}, {do:"fill",on,text}, {do:"select",on,option}, {do:"press",key} or {do:"wait",text}; on is {ref} with a reference from open, find or act, or {role,name} with the exact role and name.',
+      },
+    ],
+  },
+  {
+    name: 'shot',
+    readOnly: true,
+    summary: 'Take a picture of the page, or of one element, so the model sees it.',
+    fields: [
+      TAB_FIELD,
+      { name: 'scope', kind: 'string', description: 'A reference: take only that element.' },
+    ],
+  },
+  {
+    name: 'tabs',
+    summary: 'List the tabs of this session, after closing one when close names it.',
+    fields: [{ name: 'close', kind: 'string', description: 'A tab to close first.' }],
+  },
+])

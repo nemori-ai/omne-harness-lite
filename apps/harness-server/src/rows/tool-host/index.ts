@@ -75,6 +75,16 @@ export const toolHostConfig = z
             imageConcurrency: positive,
           })
           .optional(),
+        Browser: z
+          .strictObject({
+            resultMaxBytes: positive,
+            captureMaxLongSide: positive,
+            imageMaxWidth: positive,
+            imageMaxHeight: positive,
+            imageMaxDecodedBytes: positive,
+            imageConcurrency: positive,
+          })
+          .optional(),
         Screen: z
           .strictObject({
             resultMaxBytes: positive,

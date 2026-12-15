@@ -1,26 +1,3 @@
-"""Label the selected dataset with its exam probes and difficulty, and cut it into slices (protocol 4.1, 4.4).
-
-Runs after select.py and before card.py, on the data repo's `compaction/` directory:
-
-  python3 -I bench/slice.py <data repo>/compaction
-
-Inputs, all in `<data>/labels/`: `exam-probes.jsonl.gz` (per item: the probes that passed the sensitivity
-prescreen, with their verdicts), `difficulty.jsonl` (per item: the panel's level), and `diagnostic.txt`
-(item ids read one by one, each standing for one kind of failure) and `looked-at.txt` (items already run
-many times before the cut, such as the variance pilot's: they may only be tuning). Each item gains `sensitive`,
-`difficulty`, `difficulty_panel`, `user_category` and `exam_probes`.
-
-A cut is final: `labels/splits.json` (item id to tuning or holdout) is read first, and a family with an item in it
-keeps that split, so relabelling a scenario or adding items never moves an item between slices (protocol 4.4: a use
-only ever moves from holdout to tuning). The file is written back after each cut.
-
-New families are cut by family, stratified by scenario x language x difficulty, with a fixed seed: in each
-stratum the families are ordered by sha256(seed, family). Items whose task statements are near duplicates (5-gram
-Jaccard of the user turns, without the source's shared template, at least NEAR) are joined into one family first, so they never straddle
-slices. Each stratum's holdout count is its share rounded with a seeded offset, filled in hash order from
-families not looked at. Diagnostic items come out of tuning. Nothing here runs a model.
-"""
-
 from __future__ import annotations
 
 import collections
@@ -45,7 +22,7 @@ def rank(key: str) -> str:
 
 def shingles(text: str) -> set[str]:
     words = re.findall(r"\w+", text.lower())[:2000]
-    if len(words) < 50:  # scripts without spaces between words: character 5-grams
+    if len(words) < 50:
         chars = re.sub(r"\s+", "", text.lower())[:6000]
         return {chars[i:i + 5] for i in range(max(0, len(chars) - 4))}
     return {" ".join(words[i:i + 5]) for i in range(len(words) - 4)}
@@ -56,12 +33,6 @@ def user_text(row: dict) -> str:
 
 
 def joined_families(rows: list[dict]) -> dict[str, str]:
-    """Union families whose user turns are near duplicates; returns family -> representative.
-
-    Many sources wrap every task in the same template (a file list, a tool manual, "complete the task in
-    task.md"). Shingles found in more than TEMPLATE of a source's items are that template and are left out
-    before comparing, so only task-specific text decides.
-    """
     parent = {r["family"]: r["family"] for r in rows}
 
     def find(f: str) -> str:
@@ -121,7 +92,7 @@ def main(data: Path) -> None:
         fams = [f for f in fams if f not in split_of]
         fams.sort(key=rank)
         offset = int(rank("|".join(key))[:8], 16) / 16 ** 8
-        target = int(len(fams) * HOLDOUT_SHARE + offset)  # the stratum's holdout count, rounded by a seeded offset
+        target = int(len(fams) * HOLDOUT_SHARE + offset)
         free = [f for f in fams if f not in pinned]
         for f in fams:
             split_of[f] = "tuning"
@@ -133,8 +104,7 @@ def main(data: Path) -> None:
             if r["split"] != "tuning":
                 sys.exit(f"diagnostic item {r['id']} is not in tuning")
             r["split"] = "diagnostic"
-    present = {r["id"] for r in rows}
-    (labels / "splits.json").write_text(json.dumps({i: cut[i] for i in sorted(cut) if i in present}, indent=0) + "\n")
+    (labels / "splits.json").write_text(json.dumps({i: cut[i] for i in sorted(cut)}, indent=0) + "\n")
     for old in (data / "sessions").glob("*.jsonl.gz"):
         old.unlink()
     record = json.loads((data / "sources.json").read_text())

@@ -3,6 +3,7 @@ import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
 import { sessionDomainLookupKey, slotDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { hitlDecisionWait } from '@omne-harness/human-intervention-tool'
 import { fail } from '@omne-harness/operation-result'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { toolCommandsKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { instantTextOf } from '../../entry/time.ts'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
@@ -76,6 +77,16 @@ export function mountToolHitl(
         }).withdraw,
       'tool-hitl.followed',
     )
+  })
+  ctx.on('session-cordis-contract/committed', (tenant, _session, _revision, _source, kinds) => {
+    if (!kinds.includes('run.terminal')) return
+    const text = tenantCodec.encode(tenant)
+    const principal = hitl.registrar(tenant)
+    if (!text.ok || principal === undefined) return
+    void host
+      .tenant(text.value)
+      .then(at => (at.kind === 'ready' ? at.tenant.forms.sweepFormSecrets(principal) : undefined))
+      .catch(() => undefined)
   })
   hitl.host = host
   hitl.bridge = bridge

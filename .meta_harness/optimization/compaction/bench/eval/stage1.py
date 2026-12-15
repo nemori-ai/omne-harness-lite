@@ -388,7 +388,9 @@ def load(tasks_path: Path, probes_path: Path | None) -> list[dict]:
     tasks = []
     for line in gzip.open(tasks_path, "rt"):
         t = json.loads(line)
-        t["probes"] = (t["probes"] + extra.get(t["id"], []))[:8]
+        seen_pids = {p["id"] for p in t["probes"]}
+        more = [p for p in extra.get(t["id"], []) if p["id"] not in seen_pids]
+        t["probes"] = (t["probes"] + more)[:8]
         tasks.append(t)
     return tasks
 

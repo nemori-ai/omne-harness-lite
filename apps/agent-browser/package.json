@@ -1,0 +1,30 @@
+{
+  "name": "@omne-harness/agent-browser",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The agent's browser: a host program outside the person's app list that only the process which started it commands",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "package": "electron-builder --dir --config electron-builder.mjs --publish never",
+    "verify:release": "pnpm run build && pnpm run package && vitest run --mode slow --typecheck.enabled=false",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "devDependencies": {
+    "@electron/fuses": "catalog:",
+    "@omne-harness/browser-host-local": "workspace:*",
+    "@omne-harness/execution-environment-contract": "workspace:*",
+    "@types/node": "catalog:",
+    "electron": "catalog:",
+    "electron-builder": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

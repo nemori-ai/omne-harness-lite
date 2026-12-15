@@ -12,7 +12,10 @@ import {
 } from '@omne-harness/execution-environment-contract'
 import { ExecutionEnvironmentRegistry } from '@omne-harness/execution-environment-host-local/cordis'
 import { createHostFilesRuntime, type HostFilesRuntime } from '../../../src/host-files.ts'
-import { createExecutionHostBinding } from '../../../src/rows/execution-host/index.ts'
+import {
+  createExecutionHostBinding,
+  systemSources,
+} from '../../../src/rows/execution-host/index.ts'
 import { rowDeclarationOf } from '../../../src/row.ts'
 import type { LoadedRow } from '../../../src/readiness.ts'
 
@@ -80,7 +83,7 @@ export async function hostFixture(
   const root = new Context()
   await root.plugin(DynamisService)
   await root.plugin(Registry)
-  const { plugin } = createExecutionHostBinding(runtime)
+  const { plugin } = createExecutionHostBinding(runtime, systemSources(process.pid))
   const declaration = rowDeclarationOf(plugin)
   if (declaration === undefined) throw new Error('missing declaration')
   const { row: id, manifest } = declaration

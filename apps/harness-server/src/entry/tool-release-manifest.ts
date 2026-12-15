@@ -249,6 +249,20 @@ export const RELEASE_TOOLS = Object.freeze([
     construction: Object.freeze(['resultMaxBytes']),
   }),
   Object.freeze({
+    name: 'Browser',
+    package: TOOL_DEFINITIONS_PACKAGE,
+    capabilities: Object.freeze(['browser.use']),
+    export: 'browserToolModule',
+    construction: Object.freeze([
+      'resultMaxBytes',
+      'captureMaxLongSide',
+      'imageMaxWidth',
+      'imageMaxHeight',
+      'imageMaxDecodedBytes',
+      'imageConcurrency',
+    ]),
+  }),
+  Object.freeze({
     name: 'Screen',
     package: TOOL_DEFINITIONS_PACKAGE,
     capabilities: Object.freeze(['screen.read']),

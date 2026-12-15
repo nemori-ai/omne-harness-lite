@@ -135,6 +135,7 @@ function environmentInstalled(ctx: Context): boolean {
 /** What each release capability stands for: it is there while its service is, or while its test holds. */
 const CAPABILITY_SERVICES: Readonly<Record<string, string | ((ctx: Context) => boolean)>> = {
   'screen.read': ctx => hostOffers(ctx)?.has('screen') === true,
+  'browser.use': ctx => hostOffers(ctx)?.has('browser') === true,
   'program.run': programOffered,
   'calendar.read': calendarCalculatorKey,
   'schedule.read': scheduleQueriesKey,

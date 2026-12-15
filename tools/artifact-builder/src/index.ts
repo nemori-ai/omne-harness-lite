@@ -1,6 +1,16 @@
 import { createHash, createPrivateKey, sign, type KeyObject } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { link, lstat, mkdtemp, readdir, readlink, realpath, rm, writeFile } from 'node:fs/promises'
+import {
+  cp,
+  link,
+  lstat,
+  mkdtemp,
+  readdir,
+  readlink,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { spawn } from 'node:child_process'
@@ -72,6 +82,13 @@ export const runtime: PackagingRuntime = {
   output: text =>
     new Promise((yes, no) => process.stdout.write(text, error => (error ? no(error) : yes()))),
 }
+/** A directory built apart from the member: each `build` runs at the root, then `from` is copied to `to` in the app. */
+export type Alongside = Readonly<{
+  build: readonly (readonly string[])[]
+  from: string
+  to: string
+}>
+
 export interface ArtifactDefinition {
   readonly member: string
   readonly stagingPrefix: string
@@ -79,6 +96,7 @@ export interface ArtifactDefinition {
   readonly version: string
   readonly readme: string
   readonly verifyScript?: string
+  readonly alongside?: readonly Alongside[]
 }
 /** Builds the member and deploys it with its production dependencies into `app`, which must not exist yet. */
 export async function stageArtifact(
@@ -104,6 +122,15 @@ export async function stageArtifact(
     ],
     root,
   )
+  for (const each of definition.alongside ?? []) {
+    for (const args of each.build) await io.run('pnpm', args, root)
+    await cp(join(root, each.from), join(app, each.to), {
+      recursive: true,
+      verbatimSymlinks: true,
+      errorOnExist: true,
+      force: false,
+    })
+  }
   await inventory(app)
   if (definition.verifyScript)
     await io.run('node', ['--input-type=module', '--eval', definition.verifyScript], app)
