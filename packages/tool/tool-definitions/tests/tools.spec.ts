@@ -78,8 +78,9 @@ async function call(
   params: unknown,
   bound?: ToolsCapability,
   outputModalities = ['text'],
+  resultMaxBytes = 65536,
 ) {
-  const made = author(outputModalities)
+  const made = author(outputModalities, resultMaxBytes)
   const registration = readToolRegistration(made.implementation)
   if (registration?.kind !== 'commands') throw new Error('Fixture commands absent')
   const operation = registration.operations.find(([name]) => name === command)?.[1]
@@ -291,6 +292,52 @@ describe('Tools complete author', () => {
     ])
       expect(await call('search', wrong, found)).toHaveProperty('failure')
     expect(seen).toEqual([asked, { ...asked, after: 'cursor' }])
+  })
+
+  it('shrinks search limit when a page exceeds resultMaxBytes and advises inspect when one huge tool still overflows', async () => {
+    const files = value(createFilesAuthor(tree({ resultMaxBytes: 1024, ...OPEN_LIMITS })))
+    const definition = deriveDefinition(
+      { asset: { name: 'Files', adoption }, requiredCapabilities: [] },
+      files.facts,
+    )
+    const entry = {
+      kind: 'available' as const,
+      definition,
+      executor: filesToolModule.executor,
+      layer: { kind: 'official' as const },
+      resident: false,
+    }
+    const shrunk = value(
+      await call(
+        'search',
+        { query: 'file', limit: 4 },
+        capability({
+          search: async ({ limit: lim }) =>
+            succeed({
+              entries: Array.from({ length: lim }, (_, idx) => ({
+                ...entry,
+                definition: { ...definition, name: `Files${String(idx)}` },
+              })),
+              next: 'next-tok',
+            }),
+        }),
+        ['text'],
+        4800,
+      ),
+    )
+    expect(textOf(shrunk)).toContain('of 4 asked (shrunk to fit one result)')
+    const tooBig = value(
+      await call(
+        'search',
+        { query: 'file', limit: 2 },
+        capability({
+          search: async () => succeed({ entries: [entry], next: 'after-big' }),
+        }),
+        ['text'],
+        768,
+      ),
+    )
+    expect(textOf(tooBig)).toContain('Files has too many commands to list in one search result.')
   })
 
   it.each(['schema', 'executor-owned'] as const)(

@@ -371,24 +371,7 @@ async function executeCommand(
         true,
       ),
     list: () => listEntries(files, args, header),
-    find: async () =>
-      answered(
-        await files.search({
-          path,
-          pattern: new TextEncoder().encode(args.text('pattern')),
-          match: args.text('match') === 'name' ? 'name' : 'content',
-          recursive: args.flag('recursive'),
-          ...page(args),
-        }),
-        value =>
-          `${header} match=${args.text('match')} ${identityText(value.root)}\nnext_offset=${value.nextOffset ?? 'end'} facility_truncated=${value.truncated}\n${value.hits.map(hit => `${JSON.stringify(hit.path)} offset_bytes=${hit.offsetBytes ?? 'none'} object=${JSON.stringify(hit.object)}`).join('\n')}${value.truncated ? '\n[incomplete scan: facility_truncated=true; narrow path or pattern]' : ''}`,
-        value => ({
-          hits: value.hits.map(hit => ({ path: hit.path, offset_bytes: hit.offsetBytes ?? null })),
-          next_offset: value.nextOffset ?? null,
-          truncated: value.truncated,
-        }),
-        true,
-      ),
+    find: () => findEntries(files, path, args, header),
     info: () => fileInfo(files, path, header, maximum),
     mkdir: async () =>
       answered(
@@ -422,6 +405,46 @@ async function executeCommand(
   if (operation === undefined) throw new Error(`Files has no operation for command ${command}`)
   return operation()
 }
+type SearchResult = Extract<Awaited<ReturnType<Files['search']>>, { kind: 'done' }>['value']
+
+function formatFindResult(header: string, match: string, value: SearchResult): string {
+  const rows = value.hits
+    .map(
+      hit =>
+        `${JSON.stringify(hit.path)} offset_bytes=${hit.offsetBytes ?? 'none'} object=${JSON.stringify(hit.object)}`,
+    )
+    .join('\n')
+  const tail = value.truncated
+    ? '\n[incomplete scan: facility_truncated=true; narrow path or pattern]'
+    : ''
+  return `${header} match=${match} ${identityText(value.root)}\nnext_offset=${value.nextOffset ?? 'end'} facility_truncated=${value.truncated}\n${rows}${tail}`
+}
+
+async function findEntries(
+  files: Files,
+  path: string,
+  args: Arguments,
+  header: string,
+): Promise<Answer> {
+  const match = args.text('match') === 'name' ? 'name' : 'content'
+  return answered(
+    await files.search({
+      path,
+      pattern: new TextEncoder().encode(args.text('pattern')),
+      match,
+      recursive: args.flag('recursive'),
+      ...page(args),
+    }),
+    value => formatFindResult(header, args.text('match'), value),
+    value => ({
+      hits: value.hits.map(hit => ({ path: hit.path, offset_bytes: hit.offsetBytes ?? null })),
+      next_offset: value.nextOffset ?? null,
+      truncated: value.truncated,
+    }),
+    true,
+  )
+}
+
 function parentOf(path: string): string | undefined {
   const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   const parent = path.slice(0, cut)

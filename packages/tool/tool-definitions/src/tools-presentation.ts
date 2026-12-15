@@ -43,20 +43,23 @@ function searchHeader(count: number, functions: boolean, asked?: number): string
   return `${count} tool${plural}${shrunk}. Invoke a nonresident target via Tools {"command": "execute", "params": {"name": "<tool>", "command": "<cmd>", "arguments": {...}}} (omit "command" for function targets); Tools inspect shows full parameter and return schemas.`
 }
 
-function formatSearchEntry(entry: SearchPage['entries'][number], functions: boolean): string[] {
+function entryHeading(entry: SearchPage['entries'][number], functions: boolean): string {
   const { definition } = entry
-  const notes = [
-    ...(functions && definition.programmable ? ['programmable'] : []),
-    ...(entry.kind === 'available' ? [] : [entry.kind]),
-    ...(entry.resident ? ['resident: call directly'] : []),
-  ]
-  const commands = definition.kind === 'commands' ? definition.commands : []
   const shape =
     definition.kind === 'commands'
-      ? `${commands.length} command${commands.length === 1 ? '' : 's'}`
+      ? `${definition.commands.length} command${definition.commands.length === 1 ? '' : 's'}`
       : 'function'
+  const notes = [shape]
+  if (functions && definition.programmable) notes.push('programmable')
+  if (entry.kind !== 'available') notes.push(entry.kind)
+  if (entry.resident) notes.push('resident: call directly')
+  return `${definition.name} (${notes.join('; ')})`
+}
+
+function formatSearchEntry(entry: SearchPage['entries'][number], functions: boolean): string[] {
+  const { definition } = entry
   const lines = [
-    `${definition.name} (${[shape, ...notes].join('; ')})`,
+    entryHeading(entry, functions),
     ...definition.description
       .split('\n')
       .filter(line => line.trim() !== '')
@@ -64,8 +67,9 @@ function formatSearchEntry(entry: SearchPage['entries'][number], functions: bool
   ]
   if (definition.kind === 'function')
     lines.push(`  ${commandSignature({ kind: 'declared', value: definition.parameters })}`)
-  for (const command of commands)
-    lines.push(`  ${command.name} ${commandSignature(command.parameters)} - ${command.summary}`)
+  else
+    for (const command of definition.commands)
+      lines.push(`  ${command.name} ${commandSignature(command.parameters)} - ${command.summary}`)
   if (functions)
     lines.push(
       ...programSignature(definition)

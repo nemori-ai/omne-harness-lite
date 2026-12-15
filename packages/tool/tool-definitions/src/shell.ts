@@ -323,43 +323,62 @@ async function retainedProcessLines(environment: ShellAuthorEnvironment): Promis
     .join('\n')
 }
 
+function noStart(
+  text: string,
+  kind: 'denied' | 'unavailable' | 'interrupted' | 'failed' | 'unknown' = 'failed',
+  effect: 'none' | 'unknown' = 'none',
+): Answer {
+  return { text, failure: { kind, effect, message: text } }
+}
+
+async function precheckTerminal(
+  environment: ShellAuthorEnvironment,
+  terminal: NonNullable<ReturnType<Arguments['terminal']>>,
+  signal: AbortSignal,
+): Promise<Answer | undefined> {
+  const denied = await attachTerminal(environment, terminal)
+  if (denied !== undefined) {
+    const kind = denied.includes('unavailable') ? 'unavailable' : 'failed'
+    const effect = denied.startsWith('unknown') ? 'unknown' : 'none'
+    return noStart(denied, kind, effect)
+  }
+  return signal.aborted
+    ? noStart('rejected reason=cancelled zero starts', 'interrupted')
+    : undefined
+}
+
+function startScript(
+  args: Arguments,
+  environment: ShellAuthorEnvironment,
+  config: Arguments,
+  terminal: ReturnType<Arguments['terminal']>,
+) {
+  const input = args.optionalText('stdin')
+  const stdin = input === undefined ? {} : { stdin: new TextEncoder().encode(input) }
+  if (terminal === undefined) return startOnce(args, environment, config, stdin)
+  return environment.terminal.execute({
+    terminal,
+    script: args.text('script'),
+    ...(args.has('cwd') ? { cwd: args.text('cwd') } : {}),
+    ...(args.has('env') ? { env: args.env('env') } : {}),
+    ...stdin,
+  })
+}
+
 async function executeScript(
   args: Arguments,
   environment: ShellAuthorEnvironment,
   execution: ToolExecutionContext,
   config: Arguments,
 ): Promise<string | Answer> {
-  const noStart = (
-    text: string,
-    kind: 'denied' | 'unavailable' | 'interrupted' | 'failed' | 'unknown' = 'failed',
-    effect: 'none' | 'unknown' = 'none',
-  ): Answer => ({ text, failure: { kind, effect, message: text } })
   const terminal = args.terminal()
   if (terminal !== undefined) {
-    const denied = await attachTerminal(environment, terminal)
-    if (denied !== undefined)
-      return noStart(
-        denied,
-        denied.includes('unavailable') ? 'unavailable' : 'failed',
-        denied.startsWith('unknown') ? 'unknown' : 'none',
-      )
-    if (execution.signal.aborted)
-      return noStart('rejected reason=cancelled zero starts', 'interrupted')
+    const terminalFailure = await precheckTerminal(environment, terminal, execution.signal)
+    if (terminalFailure !== undefined) return terminalFailure
   }
   const refused = scriptOutsideScope(args, environment, config, terminal !== undefined)
   if (refused !== undefined) return noStart(refused, 'denied')
-  const input = args.optionalText('stdin')
-  const stdin = input === undefined ? {} : { stdin: new TextEncoder().encode(input) }
-  const started =
-    terminal === undefined
-      ? await startOnce(args, environment, config, stdin)
-      : await environment.terminal.execute({
-          terminal,
-          script: args.text('script'),
-          ...(args.has('cwd') ? { cwd: args.text('cwd') } : {}),
-          ...(args.has('env') ? { env: args.env('env') } : {}),
-          ...stdin,
-        })
+  const started = await startScript(args, environment, config, terminal)
   if (started === null) return noStart(NO_DIRECTORY, 'unavailable')
   if (started.kind !== 'done') {
     const text = confirmation(started, () => '')
