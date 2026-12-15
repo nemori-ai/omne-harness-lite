@@ -1,21 +1,44 @@
 import { randomBytes } from 'node:crypto'
-import { spawn, type ChildProcess } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, request, type Server } from 'node:http'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { CallRecord } from '@omne-harness/loop-extension-host-local'
 import { connectStorage, leaseKeyOf } from '@omne-harness/sqlite-provider'
 import { socketOf } from '../../../src/daemon-supervision.ts'
 import { rolePaths } from '../../../src/local/platform-paths.ts'
-import { localServeInputs } from '../../../src/local/serve-local.ts'
 import { LAB_SLOT_HEADER } from '../../../src/route-request.ts'
 import { initializeTenantDirectory } from '../../../src/rows/session-storage/initialize.ts'
 import { distributionPath, freePort, killTree, serverBin } from '../../r9/support.ts'
 import { externalRowDirectory } from '../../support/external-row.ts'
 import { PLACEMENT_WORKERS, until, type LabDaemon } from '../../support/lab-placement.ts'
+import { prepareKeychain } from '../../support/temp-keychain.ts'
 import { versionDirectory } from '../../support/version-directory.ts'
 
+const APP = fileURLToPath(new URL('../../..', import.meta.url))
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
+
+const BUILD_OPERATOR_SCRIPT = `
+import { readFileSync, writeFileSync } from 'node:fs'
+import { localServeInputs } from './src/local/serve-local.ts'
+const distObj = JSON.parse(readFileSync(process.env.DIST_PATH, 'utf8'))
+const local = localServeInputs({
+  platform: process.platform,
+  env: process.env,
+  home: process.env.HOME,
+  needOperator: true,
+  needStateRoot: true,
+  distribution: distObj,
+  shutdownDeadlineMs: 10_000,
+})
+if (local.kind !== 'ready' || local.operator === undefined) {
+  process.stderr.write(JSON.stringify(local))
+  process.exit(3)
+}
+const extra = JSON.parse(process.env.VERSION_DIRS)
+writeFileSync(process.env.OUT_OPERATOR, JSON.stringify({ ...local.operator, versionDirectories: extra }))
+`
 
 const EXT_INPROC_SOURCE = `import { randomUUID } from 'node:crypto'
 const done = value => ({ outcome: 'done', value: JSON.parse(JSON.stringify(value)) })
@@ -183,6 +206,7 @@ function seedRetiredSlotLeftovers(stateRoot: string): Readonly<{
 export async function startGroupFLabDaemon(script: unknown): Promise<GroupFLabDaemon> {
   const workers = PLACEMENT_WORKERS
   const root = realpathSync(mkdtempSync(join('/tmp', 'lab-f-gaps-')))
+  prepareKeychain(root)
   const home = join(root, 'home')
   const workspace = join(root, 'workspace')
   mkdirSync(workspace, { recursive: true })
@@ -251,25 +275,23 @@ export async function startGroupFLabDaemon(script: unknown): Promise<GroupFLabDa
     }),
   )
 
-  const local = localServeInputs({
-    platform: process.platform,
-    env,
-    home: root,
-    needOperator: true,
-    needStateRoot: true,
-    distribution: distObj,
-    shutdownDeadlineMs: 10_000,
-  })
-  if (local.kind !== 'ready' || local.operator === undefined)
-    throw new Error(`localServeInputs failed: ${JSON.stringify(local)}`)
   const operatorFile = join(root, 'placement.operator.json')
-  writeFileSync(
-    operatorFile,
-    JSON.stringify({
-      ...local.operator,
-      versionDirectories: [unmountedUsageDir, shippedUsageDir],
-    }),
+  const built = spawnSync(
+    process.execPath,
+    ['--experimental-strip-types', '--input-type=module', '-e', BUILD_OPERATOR_SCRIPT],
+    {
+      cwd: APP,
+      env: {
+        ...env,
+        DIST_PATH: distribution,
+        OUT_OPERATOR: operatorFile,
+        VERSION_DIRS: JSON.stringify([unmountedUsageDir, shippedUsageDir]),
+      },
+    },
   )
+  if (built.status !== 0) {
+    throw new Error(`localServeInputs failed: ${built.stderr.toString()}`)
+  }
 
   const stateRoot = join(home, 'state')
   initializeTenantDirectory({

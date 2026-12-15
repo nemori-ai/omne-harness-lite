@@ -1,20 +1,21 @@
 import { randomBytes } from 'node:crypto'
-import { spawn, type ChildProcess } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, request, type Server } from 'node:http'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { sessionDomainOf } from '@omne-harness/sql-contract'
 import { connectStorage, leaseKeyOf } from '@omne-harness/sqlite-provider'
 import { socketOf } from '../../src/daemon-supervision.ts'
 import { LAB_SLOT_HEADER } from '../../src/route-request.ts'
 import { TENANT_UNIT_DOMAIN } from '../../src/unit-gate.ts'
 import {
+  TEST_OPENAI_DEPLOYMENT_KEY,
   distributionPath,
   freePort,
   killTree,
   runOmne,
   savedTenant,
-  seedTestVault,
   serverBin,
   type CliRun,
 } from '../r9/support.ts'
@@ -24,8 +25,23 @@ import {
   savedCredentials,
   type ProtocolClients,
 } from './protocol-clients.ts'
+import { prepareKeychain } from './temp-keychain.ts'
 
+const APP = fileURLToPath(new URL('../..', import.meta.url))
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
+
+const SEED_LIVE_PROVIDER_KEY = `
+import { parseSecretText } from '@omne-harness/settings'
+import { openSecretVault, platformVaultKeys } from '@omne-harness/settings-local/secrets'
+import { providerCredentialKey, releaseProvider } from './src/assets/model-providers.ts'
+const opened = openSecretVault({ path: process.env.VAULT_PATH, keys: platformVaultKeys() })
+if (opened.kind !== 'open') process.exit(3)
+const provider = releaseProvider('openai')
+const secret = parseSecretText(process.env.OPENAI_SECRET)
+if (!provider || !secret.ok) process.exit(4)
+opened.vault.bind(providerCredentialKey(provider, { layer: 'official' }, 'apiKey'), secret.value, null)
+opened.vault.close()
+`
 
 export const PLACEMENT_WORKERS = 3
 
@@ -105,6 +121,7 @@ export type LabDaemonOptions = Readonly<{
 export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaemon> {
   const workers = options.workers ?? PLACEMENT_WORKERS
   const root = realpathSync(mkdtempSync(join('/tmp', `${options.prefix}-`)))
+  prepareKeychain(root)
   const home = join(root, 'home')
   const workspace = join(root, 'workspace')
   mkdirSync(workspace, { recursive: true })
@@ -149,8 +166,17 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
   if ((await setup.ended) !== 0) throw new Error(`lab setup failed: ${setup.err()}`)
   if (options.liveUpstreamUrl !== undefined) {
     const vaultPath = join(home, 'state', 'model-vault.json')
-    rmSync(vaultPath, { force: true })
-    seedTestVault(vaultPath)
+    const seeded = spawnSync(
+      process.execPath,
+      ['--experimental-strip-types', '--input-type=module', '-e', SEED_LIVE_PROVIDER_KEY],
+      {
+        cwd: APP,
+        env: { ...env, VAULT_PATH: vaultPath, OPENAI_SECRET: TEST_OPENAI_DEPLOYMENT_KEY },
+      },
+    )
+    if (seeded.status !== 0) {
+      throw new Error(`seed live provider key failed: ${seeded.stderr.toString()}`)
+    }
   }
   const serving = lab([
     'serve',

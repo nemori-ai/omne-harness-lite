@@ -1,9 +1,10 @@
 // @module-tag slow
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loginStateCodec } from '@omne-harness/legal-identity'
 import { sessionDomainOf } from '@omne-harness/sql-contract'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { distributionPath } from '../../r9/support.ts'
 import {
   PLACES,
   place,
@@ -45,10 +46,16 @@ describe('group a placement gaps (session and agent)', () => {
   let lab: LabDaemon
 
   beforeAll(async () => {
+    const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as {
+      rows: Array<{ id: string; config?: Record<string, unknown> }>
+    }
+    const rows = bundled.rows.map(row =>
+      row.id === 'work-unit' ? { ...row, config: { ...row.config, tickMs: 1000 } } : row,
+    )
     lab = await startLabDaemon({
       prefix: 'lab-gaps-a',
       script: A_SCRIPT,
-      distribution: { callPlacement: { enabled: true, queueBound: 0 } },
+      distribution: { callPlacement: { enabled: true, queueBound: 0 }, rows },
       serveArgs: [
         '--readiness-timeout-ms',
         '300000',
@@ -80,6 +87,14 @@ describe('group a placement gaps (session and agent)', () => {
     async () => {
       const seen = await underBoth(lab, 'k17', async (world: Placed) => {
         const slots = PLACES[world.placement]
+        await world.omne(['asset', 'list'], slots.tenant)
+        await until(
+          () =>
+            (lab.out() + lab.err()).includes(
+              `tenant job started: job=history-index tenant=${world.tenant}`,
+            ),
+          `history-index job to start for ${world.tenant}`,
+        )
         for (let batch = 0; batch < 8; batch += 1) {
           await Promise.all(
             Array.from({ length: 8 }, (_, idx) => {
@@ -732,19 +747,28 @@ describe('group a placement gaps (session and agent)', () => {
       const world = await place(lab, 'together', 'k61')
       const tenant = tenantOf(world.tenant)
       const slot3Client = world.clients(3).session
-      const cA = await slot3Client['create-session']({
-        createCallId: 'k61-session-a',
-        definition: 'coding',
-        purpose: 'queue a',
-      })
-      const cB = await slot3Client['create-session']({
-        createCallId: 'k61-session-b',
-        definition: 'coding',
-        purpose: 'queue b',
-      })
-      if (cA.outcome !== 'succeeded' || cB.outcome !== 'succeeded')
-        throw new Error('failed to create k61 sessions on slot 3')
-      const [staying, moving] = [cA.body.session, cB.body.session].sort() as [string, string]
+      let sessionA = ''
+      let sessionB = ''
+      await until(async () => {
+        if (sessionA === '') {
+          const cA = await slot3Client['create-session']({
+            createCallId: 'k61-session-a',
+            definition: 'coding',
+            purpose: 'queue a',
+          })
+          if (cA.outcome === 'succeeded') sessionA = cA.body.session
+        }
+        if (sessionB === '') {
+          const cB = await slot3Client['create-session']({
+            createCallId: 'k61-session-b',
+            definition: 'coding',
+            purpose: 'queue b',
+          })
+          if (cB.outcome === 'succeeded') sessionB = cB.body.session
+        }
+        return sessionA !== '' && sessionB !== ''
+      }, 'create k61 sessions on slot 3')
+      const [staying, moving] = [sessionA, sessionB].sort() as [string, string]
       for (const s of [staying, moving]) {
         await fetch(`${lab.at(3)}/api/session/v1/send-input`, {
           method: 'POST',
