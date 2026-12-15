@@ -317,6 +317,47 @@ it('probes version after an unknown single-file edit and distinguishes unchanged
     statFailFixture.environment,
   )
   expect(preflightFail).toMatchObject({ failure: { kind: 'failed', effect: 'none' } })
+  const freshBatchFixture = filesFixture({ '/a': 'after' })
+  const committedBatchText = await run(
+    author,
+    'patch',
+    { edits: [{ path: '/a', old_text: 'after', new_text: 'committed-val' }] },
+    freshBatchFixture.environment,
+  )
+  expect(committedBatchText).toContain('confirmed published=["/a"]\nplanned diff')
+  expect(committedBatchText).not.toContain('unconfirmed=')
+  const unknownFacilityEnv: FilesAuthorEnvironment = {
+    ...freshBatchFixture.environment,
+    files: {
+      ...freshBatchFixture.environment.files,
+      read: async () => ({ kind: 'unknown', requestId: 'read-u' }) as const,
+      write: async () => ({ kind: 'unknown', requestId: 'write-u' }) as const,
+      commitBatch: async () => ({ kind: 'unknown', requestId: 'batch-u' }) as const,
+    },
+  }
+  const readUnk = await runForProgram(author, 'read', { path: '/a' }, unknownFacilityEnv)
+  expect(readUnk).toMatchObject({ failure: { kind: 'unknown', effect: 'none' } })
+  const writeUnk = await runForProgram(
+    author,
+    'write',
+    { path: '/a', text: 'z', mode: 'replace' },
+    unknownFacilityEnv,
+  )
+  expect(writeUnk).toMatchObject({ failure: { kind: 'unknown', effect: 'unknown' } })
+  const batchFacilityUnkEnv: FilesAuthorEnvironment = {
+    ...freshBatchFixture.environment,
+    files: {
+      ...freshBatchFixture.environment.files,
+      commitBatch: async () => ({ kind: 'unknown', requestId: 'batch-u2' }) as const,
+    },
+  }
+  const batchFacilityUnk = await runForProgram(
+    author,
+    'patch',
+    { edits: [{ path: '/a', old_text: 'committed-val', new_text: 'z' }] },
+    batchFacilityUnkEnv,
+  )
+  expect(batchFacilityUnk).toMatchObject({ failure: { kind: 'unknown', effect: 'unknown' } })
 })
 
 it('distinguishes not-found vs multiple-matches in edit and marks non-eof reads and truncated finds as incomplete', async () => {

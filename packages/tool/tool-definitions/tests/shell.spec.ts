@@ -441,8 +441,9 @@ it('transfers unused short-stream byte budget to the long stream across 240 rand
     let outText = 'OUT_HEAD_'
     for (let i = 0; i < outLen; i += 1) outText += alphabet[rand() % alphabet.length]!
     outText += '_OUT_TAIL'
-    let errText = 'E_'
+    let errText = 'ERR_HEAD_'
     for (let i = 0; i < errLen; i += 1) errText += alphabet[rand() % alphabet.length]!
+    errText += '_ERR_TAIL'
     distinct.add(`${maxBytes}:${outText.length}:${errText.length}:${outText.slice(9, 25)}`)
     const outBytes = new TextEncoder().encode(outText)
     const errBytes = new TextEncoder().encode(errText)
@@ -504,6 +505,12 @@ it('transfers unused short-stream byte budget to the long stream across 240 rand
       const naiveHalf = Math.floor((maxBytes - metadataBytes) / 2)
       expect(stdoutSectionBytes).toBeGreaterThan(naiveHalf + 40)
       waterFillWins += 1
+    } else if (mode === 2) {
+      expect(rendered).toContain('OUT_HEAD_')
+      expect(rendered).toContain('_OUT_TAIL')
+      expect(rendered).toContain('\nstderr facility_gaps=')
+      expect(rendered).toContain('ERR_HEAD_')
+      expect(rendered).toContain('_ERR_TAIL')
     }
   }
   console.log(
