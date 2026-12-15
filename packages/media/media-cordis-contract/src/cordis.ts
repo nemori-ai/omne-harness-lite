@@ -35,6 +35,29 @@ export const MEDIA_ENGINES_POINT = 'media.engines'
 /** The scope the engines are read in for the tenant a conversion is for. */
 export type ScopeOf = (tenant: EngineAccess['tenant']) => Scope
 
+const STORE_EXAMPLE = [
+  '{ "point": "media.stores", "key": "shelf", "module": "store.js", "export": "store" }',
+  'store.js:',
+  'export const store = () => ({',
+  '  name: "shelf",',
+  '  begin: async () => ({ handle: "w1" }),',
+  '  append: async () => ({}),',
+  '  seal: async () => ({ key: "k1", digest: "sha256:…", bytes: 12 }),',
+  '  open: async () => ({ data: "…" }),',
+  '  remove: async () => ({}),',
+  '  abort: async () => ({}),',
+  '})',
+].join('\n')
+
+const ENGINE_EXAMPLE = [
+  '{ "point": "media.engines", "key": "shrink", "module": "engine.js", "export": "engine" }',
+  'engine.js:',
+  'export const engine = () => ({',
+  '  engine: { name: "shrink", from: ["image/png"], to: ["image/webp"] },',
+  '  lend: async use => use({ convert: async medium => medium }),',
+  '})',
+].join('\n')
+
 const storesContract: Contract = Object.freeze({
   name: MEDIA_STORES_POINT,
   title: '字节存储',
@@ -54,7 +77,67 @@ const storesContract: Contract = Object.freeze({
       remove: 'function',
       abort: 'function',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one place media bytes are kept',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name a reference writes to reach this store',
+        }),
+        begin: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'opens a write and answers the handle the rest take',
+        }),
+        append: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'adds bytes to an open write',
+        }),
+        seal: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'closes the write and answers the key and the digest',
+        }),
+        open: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'reads the bytes of a key back',
+        }),
+        remove: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'takes a key away',
+        }),
+        abort: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'gives up an open write and leaves nothing',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then put a file through Files: a reference that names this store reads back from it.',
   resolve: 'conflict',
   binding: 'run',
   onError:
@@ -70,6 +153,7 @@ const storesContract: Contract = Object.freeze({
   }),
   summary:
     'The byte stores of the deployment by name: new objects go to the one the assembly chose, and a reference finds its own by the name it carries.',
+  example: STORE_EXAMPLE,
 })
 
 const enginesContract: Contract = Object.freeze({
@@ -84,7 +168,27 @@ const enginesContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ engine: 'object', lend: 'function' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one converter engine, lent to one conversion at a time',
+      fields: Object.freeze({
+        engine: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'what this engine is: its name and what it converts from and to',
+        }),
+        lend: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'use', shape: Object.freeze({ kind: 'function' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'hands the engine to one conversion and takes it back when that one is done',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then publish a converter definition that names this engine and hand it a file of the kind it reads.',
   resolve: 'conflict',
   binding: 'run',
   onError:
@@ -95,6 +199,7 @@ const enginesContract: Contract = Object.freeze({
   conformance: null,
   summary:
     'The converter engines by name, lent to one conversion at a time and drained when withdrawn. Read in the scope of the tenant the conversion is for; an engine of the deployment is locked.',
+  example: ENGINE_EXAMPLE,
 })
 
 function entryOf(point: string, key: string, item: object, by: Instance): Entry {

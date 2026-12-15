@@ -54,6 +54,43 @@ export const RESOURCE_KIND_EXAMPLE = [
   '}',
 ].join('\n')
 
+const asked = (name: string, says: string) =>
+  Object.freeze({
+    shape: Object.freeze({
+      kind: 'function',
+      takes: [
+        Object.freeze({ name: 'ref', shape: Object.freeze({ kind: 'json' }) }),
+        Object.freeze({ name: 'asker', shape: Object.freeze({ kind: 'json' }) }),
+      ],
+      gives: Object.freeze({ kind: 'json' }),
+    }),
+    says,
+  })
+
+const RESOURCE_KIND_SHAPE = Object.freeze({
+  kind: 'object',
+  says: 'one kind of resource a DRB can hold',
+  fields: Object.freeze({
+    title: Object.freeze({
+      shape: Object.freeze({ kind: 'text' }),
+      says: 'what a person sees this kind called',
+    }),
+    reference: Object.freeze({
+      shape: Object.freeze({ kind: 'text' }),
+      says: 'how a member of this kind is written, with one to copy',
+    }),
+    resolve: asked('resolve', 'found, not found, or the basis is unavailable'),
+    availability: asked(
+      'availability',
+      'ready, missing with a next step, unavailable, or no basis',
+    ),
+    operations: asked('operations', 'what can be done with it here, or unsupported'),
+    changes: asked('changes', 'observable with a source, query-only, or unsupported'),
+    contributes: asked('contributes', 'the roots and layer sources a session that selects it gets'),
+    settle: asked('settle', 'what it takes back on sleep, wake, release and delete'),
+  }),
+} as const)
+
 const resourcesContract: Contract = Object.freeze({
   name: DRB_RESOURCES_POINT,
   title: 'DRB 的资源种类',
@@ -75,7 +112,10 @@ const resourcesContract: Contract = Object.freeze({
       contributes: 'function',
       settle: 'function',
     }),
+    shape: RESOURCE_KIND_SHAPE,
   }),
+  trial:
+    'Publish it, then DRB create with a member of your kind: DRB show tells what each of the six answered.',
   resolve: 'conflict',
   binding: 'run',
   onError:

@@ -61,7 +61,27 @@ const builtinsContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', invoke: 'function' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one built-in a loop may name',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name a loop writes to reach it; it is the key too',
+        }),
+        invoke: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'what the loop gets back where it named this built-in',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then a loop that names this built-in runs it; the run log tells what it gave back.',
   resolve: 'conflict',
   binding: 'run',
   onError:
