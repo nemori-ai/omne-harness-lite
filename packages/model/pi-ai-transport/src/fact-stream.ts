@@ -138,20 +138,16 @@ async function* withDrops(
   facts: AsyncGenerator<SentFact, SendEnd, undefined>,
   carried: readonly CarriedState[],
 ): AsyncGenerator<SentFact, SendEnd, undefined> {
-  let ended = false
   try {
     for (;;) {
       const next = await facts.next()
-      if (next.done === true) {
-        ended = true
-        return next.value
-      }
+      if (next.done === true) return next.value
       yield next.value
       const dropped = droppedBy(next.value, carried)
       if (dropped.length > 0) yield { kind: 'replay-not-accepted', messages: dropped }
     }
   } finally {
-    if (!ended) await facts.return({ kind: 'stopped' })
+    await facts.return({ kind: 'stopped' })
   }
 }
 
