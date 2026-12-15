@@ -74,6 +74,10 @@ it(
       const recorded =
         Object.keys(RECORDED.points).length + RECORDED.ports.length + RECORDED.guestForms.length
       console.log(`${String(left)} of ${String(recorded)} entries still do not say everything`)
+      for (const [name, lacks] of Object.entries(now.points))
+        console.log(`  point ${name}: ${lacks.join(', ')}`)
+      for (const key of now.ports) console.log(`  port ${key}: example`)
+      for (const key of now.guestForms) console.log(`  form ${key}: trial`)
       expect(left).toBeLessThanOrEqual(recorded)
     })
     expect(exitCode).toBe(0)

@@ -571,7 +571,12 @@ export declare const toolToolsPoint: Readonly<{
     item: Readonly<{
         kind: 'data';
         fields: Readonly<Record<Exclude<keyof import("@omne-harness/assets").HeldItem, 'within' | 'valueAt' | 'from'>, 'string' | 'boolean'>>;
+        shape: Readonly<{
+            kind: string;
+        }> & Readonly<Record<string, unknown>>;
     }>;
+    trial: string;
+    example: string;
     resolve: 'most-specific';
     binding: 'run';
     onError: string;

@@ -31,14 +31,23 @@ export type GuestFormItem = Readonly<{
 export const GUEST_FORMS_POINT = 'plugin.guest-forms'
 
 const point = (
-  over: Pick<Contract, 'name' | 'key' | 'gives' | 'onError' | 'summary' | 'title'>,
+  over: Pick<
+    Contract,
+    'name' | 'key' | 'gives' | 'onError' | 'summary' | 'title' | 'trial' | 'example'
+  > &
+    Readonly<{ shape: NonNullable<Contract['item']['shape']> }>,
   field: string,
-): Contract =>
-  Object.freeze({
+): Contract => {
+  const { shape, ...rules } = over
+  return Object.freeze({
     tree: 'server',
     arity: 'keyed-one',
     keyFrom: null,
-    item: Object.freeze({ kind: 'pure', fields: Object.freeze({ [field]: 'function' }) }),
+    item: Object.freeze({
+      kind: 'pure',
+      fields: Object.freeze({ [field]: 'function' }),
+      shape,
+    }),
     resolve: 'conflict',
     binding: 'build',
     version: 1,
@@ -50,8 +59,21 @@ const point = (
       why: 'grants-itself',
       note: 'What a plugin may use and how its code becomes an item is lent by the hosts; a plugin cannot put it.',
     } as const,
-    ...over,
+    ...rules,
   })
+}
+
+const PORT_EXAMPLE = [
+  'A domain lends one, it is not published by a plugin:',
+  '{ point: "plugin.ports", key: "storage", item: { make, methods, example } }',
+  'make(caller) answers the port that acts as that caller; each method takes data and answers data.',
+].join('\n')
+
+const GUEST_FORM_EXAMPLE = [
+  'The host of a point puts one, it is not published by a plugin:',
+  '{ point: "plugin.guest-forms", key: "<the point it is for>", item: { form, gives, example, trial } }',
+  'form(made, context) makes the item of that point out of what the code of the plugin gave.',
+].join('\n')
 
 /** What a domain lends to the code of plugins: an item makes, for the caller of one call, the port that acts as that caller. */
 export const portsContract: Contract = point(
@@ -63,6 +85,52 @@ export const portsContract: Contract = point(
     onError: 'a port that is not there answers unavailable; the plugin that needs it is not loaded',
     summary:
       'The ports a domain lends to the server code of plugins. A plugin names the ones it uses in needs; each call reaches the domain as the caller of the call.',
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one port a domain lends to the code of plugins',
+      fields: Object.freeze({
+        make: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'caller', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'makes the port that acts as this caller for one call',
+        }),
+        methods: Object.freeze({
+          shape: Object.freeze({
+            kind: 'record',
+            value: Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                takes: Object.freeze({
+                  shape: Object.freeze({ kind: 'json' }),
+                  says: 'the declared shape of what this method takes',
+                }),
+                answers: Object.freeze({
+                  shape: Object.freeze({ kind: 'text' }),
+                  says: 'what done, refused and unavailable mean here',
+                }),
+                says: Object.freeze({ shape: Object.freeze({ kind: 'text' }), optional: true }),
+                carriesCredential: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: [true] }),
+                  optional: true,
+                  says: 'a refusal of this method does not echo what was given',
+                }),
+              }),
+            }),
+          }),
+          says: 'each method by name: what it takes and what its answers mean',
+        }),
+        example: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'one call of it, to copy',
+        }),
+      }),
+    } as const),
+    trial:
+      'It is lent by a domain, not published: a plugin that names this port in needs reaches it in its next call.',
+    example: PORT_EXAMPLE,
   },
   'make',
 )
@@ -77,6 +145,38 @@ export const guestFormsContract: Contract = point(
     onError: 'what a guest form cannot take fails that plugin, with the reason',
     summary:
       'The forms of the points of the server tree that wrap the code of plugins themselves. A point that takes functions and has no form here takes code the generic way, and the ports of a call come from the caller its rules name.',
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'how one point turns what the code of a plugin gave into an item of itself',
+      fields: Object.freeze({
+        form: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [
+              Object.freeze({ name: 'made', shape: Object.freeze({ kind: 'json' }) }),
+              Object.freeze({ name: 'context', shape: Object.freeze({ kind: 'json' }) }),
+            ],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'makes the item of that point; it throws on what it cannot take',
+        }),
+        gives: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'what the code of a plugin is to give back',
+        }),
+        example: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'one member of that point, to copy',
+        }),
+        trial: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'how an author tries one and where the result shows',
+        }),
+      }),
+    } as const),
+    trial:
+      'It is put by the host of the point, not published: a member of that point is then made by this form.',
+    example: GUEST_FORM_EXAMPLE,
   },
   'form',
 )

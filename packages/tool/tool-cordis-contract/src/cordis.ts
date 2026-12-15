@@ -178,6 +178,11 @@ export const toolBindingsKey = ToolBindingsService.provide
 
 export const TOOL_BINDINGS_POINT = 'tool.bindings'
 
+const BINDING_EXAMPLE = [
+  'The host binds one, it is not published:',
+  '{ point: "tool.bindings", key: "<layer>/<capability>/<version>", item: { key, loaded, digest } }',
+].join('\n')
+
 export const toolBindingsContract: Contract = Object.freeze({
   name: TOOL_BINDINGS_POINT,
   title: '工具的绑定',
@@ -189,7 +194,28 @@ export const toolBindingsContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ key: 'object', loaded: 'object', digest: 'string' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one tool bound and ready to be executed',
+      fields: Object.freeze({
+        key: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'the source layer, the capability and the asset version this binding is for',
+        }),
+        loaded: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'what was loaded: the author, its declaration and its executor',
+        }),
+        digest: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'what this binding was made from; two of the same digest are the same binding',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'It is bound by the host; Tools search lists the tool and Tools execute runs this binding.',
+  example: BINDING_EXAMPLE,
   resolve: 'conflict',
   binding: 'run',
   onError:
@@ -515,7 +541,49 @@ const entrySourcesContract: Contract = Object.freeze({
       select: 'function',
       execute: 'function',
     }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one source of the tool entries an agent can find and call',
+      fields: Object.freeze({
+        prefix: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name prefix this source owns, for example mcp__; it is the key too',
+        }),
+        list: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'asking', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'the entries it has for this asker now',
+        }),
+        select: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [
+              Object.freeze({ name: 'asking', shape: Object.freeze({ kind: 'json' }) }),
+              Object.freeze({ name: 'name', shape: Object.freeze({ kind: 'json' }) }),
+            ],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'what one entry takes, when an agent picks it',
+        }),
+        execute: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [
+              Object.freeze({ name: 'asking', shape: Object.freeze({ kind: 'json' }) }),
+              Object.freeze({ name: 'call', shape: Object.freeze({ kind: 'json' }) }),
+            ],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'runs one command of one entry and answers what it gave',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then Tools search finds its entries under your prefix and Tools execute runs one.',
   resolve: 'conflict',
   binding: 'run',
   onError:

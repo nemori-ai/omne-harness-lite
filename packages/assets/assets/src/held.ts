@@ -1,4 +1,3 @@
-import type { Shape } from '@omne-harness/shape'
 import type { Candidate } from './evaluate.ts'
 import type { CapabilityId } from './identity.ts'
 import type { AssetLayer, AssetLayerInput, AssetLayerSource } from './layers.ts'
@@ -25,6 +24,8 @@ export type HeldPort = Readonly<{
   missed(reason: 'unread' | 'failed'): void
 }>
 
+type DeclaredShape = Readonly<{ kind: string }> & Readonly<Record<string, unknown>>
+
 export type HeldPoint = Readonly<{
   name: string
   tree: 'server'
@@ -37,7 +38,7 @@ export type HeldPoint = Readonly<{
     fields: Readonly<
       Record<Exclude<keyof HeldItem, 'within' | 'valueAt' | 'from'>, 'string' | 'boolean'>
     >
-    shape: Shape
+    shape: DeclaredShape
   }>
   trial: string
   example: string
