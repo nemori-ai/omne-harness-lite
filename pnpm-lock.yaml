@@ -8058,6 +8058,9 @@ importers:
       '@omne-harness/plugin-protocol':
         specifier: workspace:*
         version: link:../plugin-protocol
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
     devDependencies:
       '@omne-harness/dynamis-cordis':
         specifier: workspace:*

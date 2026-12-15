@@ -1,6 +1,8 @@
+import { misfitText } from '@omne-harness/shape'
 import {
   callerBound,
   genericItem,
+  guestItem,
   judgeMember,
   MANIFEST_FILE,
   memberDigest,
@@ -200,6 +202,12 @@ async function madeBy(
     throw new Error(`${member.export} threw: ${reasonOf(error)}`)
   }
   if (form === undefined) {
+    // A point that says what its item looks like has what code gave checked to depth here, where it is loaded.
+    if (rules.item.shape !== undefined) {
+      const read = guestItem(rules, given, (_at, _shape, fn) => fn)
+      if ('failure' in read) throw new Error(misfitText(read.failure))
+      return callerBound(read.ok, rules.caller, bind)
+    }
     const made = genericItem(rules, given, member)
     if ('kind' in made) throw new Error(reasonText(made))
     return callerBound(made.item, rules.caller, bind)
