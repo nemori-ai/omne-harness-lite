@@ -52,6 +52,7 @@ export {
   withinDirectory,
   type JudgedPackage,
 } from './package-content.ts'
+export { bodyMisfit } from './body-shape.ts'
 export { isReadBody, readBodyText, readSnapshot } from './read-body.ts'
 export {
   admitCategory,

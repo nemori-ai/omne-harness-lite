@@ -199,3 +199,57 @@ describe('judgePackageContent', () => {
     ).toEqual(fail({ kind: 'invalid-package', reason: 'name-mismatch' }))
   })
 })
+
+describe('一份目录的正文先照这一类的声明形状核，再交给它自己的 judge', () => {
+  const LIMITS2 = { files: 4, fileBytes: 64, totalBytes: 256 }
+  const seen: unknown[] = []
+  const shaped = (body: JsonValue): BodyContract => ({
+    category: 'AgentDefinition',
+    schema: { kind: 'null' },
+    shape: {
+      kind: 'object',
+      fields: { manifest: { shape: { kind: 'opaque', name: 'the file list' } } },
+    },
+    judge(given) {
+      seen.push(given)
+      return { ok: true }
+    },
+    deriveDeclarations: () => ({ entries: [] }),
+    references: () => [],
+    layout: {
+      namespace: 'agents',
+      limits: LIMITS2,
+      inspect: async () => succeed(body),
+    },
+  })
+
+  it('不合形状的不进 judge，原因写明位置、给了什么与允许什么', async () => {
+    seen.length = 0
+    const answer = await judgePackageContent(
+      shaped({
+        kind: 'object',
+        entries: [{ key: 'stray', value: { kind: 'string', value: 'x' } }],
+      }),
+      packageOf({ 'AGENT.md': 'x' }).reader,
+      'reviewer',
+    )
+    if ('ok' in answer) throw new Error('should have been refused')
+    expect(answer.failure.kind).toBe('invalid-package')
+    const { reason } = answer.failure as { reason: string }
+    expect(reason).toContain('stray')
+    expect(reason).toContain('no field of this name')
+    expect(reason).toContain('the text "x"')
+    expect(seen, 'the category never saw it').toEqual([])
+  })
+
+  it('合形状的照常交给它自己的 judge', async () => {
+    seen.length = 0
+    const answer = await judgePackageContent(
+      shaped({ kind: 'object', entries: [] }),
+      packageOf({ 'AGENT.md': 'x' }).reader,
+      'reviewer',
+    )
+    expect('ok' in answer, JSON.stringify(answer)).toBe(true)
+    expect(seen).toHaveLength(1)
+  })
+})
