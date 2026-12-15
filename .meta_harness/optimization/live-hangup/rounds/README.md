@@ -40,5 +40,7 @@
   - [第 7 轮 `r07-parallel-silence-judge`](2026-12-10-panqiwei-r07-parallel-silence-judge.md)：趁来电静默期并发调 `decide` 合看上文做双向否决与放行，调优池总代价从 `155` 直降到 `106`（`-31.6%`）。
   - [第 8 轮 `r08-frugal-hybrid-state-machine`](2026-12-10-panqiwei-r08-frugal-hybrid-state-machine.md)：测伪无守门 `1+1` 粗筛 `r08a`（代价 `172`），确认删 `quote` 与 `keep` 的 `5+1` 流式减题净省 `7.8k` token/通（代价 `105`）。留出集第 5/5 次核验拦下 `1.44 / 1.69` 秒缩钟的尾音截断退步，消融恢复 `1.6 / 1.85` 秒锁定 `shipped-r08-ablated`。
   - [第二批全新场景集终验 `m10fresh2`](2026-12-10-panqiwei-m10fresh2-confirmation.md)：60 个全新领域只测一次，总代价 `5 -> 3`（`-40%`，真人 40 通 0 错），每通省 `26.0k` token（`-19.5%`），正式采纳（汇总读数 [shipped-v3-readings.json](shipped-v3-readings.json)，全切片消融 [ablation-v3.json](ablation-v3.json)）。
+- **第三程（双课题联合第 1 至第 5 轮 `jr01..jr05` + `j10hold` 1/5 & `j10fresh` 1/1 终验，卡 #2328 / #2222）**：
+  - [双课题联合五轮爬山与 `jr05` 终验采纳记录](2026-12-15-panqiwei-joint-jr05-adoption.md)：扩建 180 通十语种高难与欲挂又止对抗集（全库达 1,015 通，新增 40 通 `L3` 难题），离线证伪纯事后微调 `jr01/jr02`，联合开场去噪（`-66.9%`）、单句道别/半途反悔契约与首轮小节否决门 `0.70` 锁定 `jr05`（120 通调优配对代价 `115 → 100`、0 漏挂、死寂 `-343.8 ms`；未拆封 120 通漏挂 `9 → 2`、原始错 `27 → 21`、`replyCut` `22.6% → 5.3%`、同句反悔 0 误挂 + 100% 委托召回），经负责人方案 A 拍板正式采纳进生产代码（趋势图见 [joint-trend.svg](joint-trend.svg)）。
 
 返回 [课题入口](../README.md)。

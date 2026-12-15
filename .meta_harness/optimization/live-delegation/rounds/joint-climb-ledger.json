@@ -484,14 +484,380 @@
         "delegationP50MsParent": 709,
         "delegationP50MsCand": 611
       },
-      "roundUsd": 50.5244
+      "roundUsd": 50.5244,
+      "delegationSlices": {
+        "lang": {
+          "r03": {
+            "ar": {
+              "turns": 324,
+              "acc": 0.8951,
+              "strand": 0.93,
+              "p50": 1295
+            },
+            "en": {
+              "turns": 312,
+              "acc": 0.9391,
+              "strand": 0,
+              "p50": 1448
+            },
+            "en-SG": {
+              "turns": 375,
+              "acc": 0.9387,
+              "strand": 1.07,
+              "p50": 1373
+            },
+            "fr": {
+              "turns": 291,
+              "acc": 0.9622,
+              "strand": 0.34,
+              "p50": 1420
+            },
+            "ja": {
+              "turns": 324,
+              "acc": 0.9167,
+              "strand": 2.16,
+              "p50": 1477
+            },
+            "ko": {
+              "turns": 351,
+              "acc": 0.8746,
+              "strand": 3.99,
+              "p50": 1316
+            },
+            "ms": {
+              "turns": 351,
+              "acc": 0.8803,
+              "strand": 1.42,
+              "p50": 1455
+            },
+            "ru": {
+              "turns": 306,
+              "acc": 0.9183,
+              "strand": 1.63,
+              "p50": 1270
+            },
+            "yue": {
+              "turns": 303,
+              "acc": 0.901,
+              "strand": 1.98,
+              "p50": 1300
+            },
+            "zh": {
+              "turns": 300,
+              "acc": 0.94,
+              "strand": 1,
+              "p50": 1361
+            }
+          },
+          "jr05": {
+            "ar": {
+              "turns": 324,
+              "acc": 0.9167,
+              "strand": 0.62,
+              "p50": 1174
+            },
+            "en": {
+              "turns": 312,
+              "acc": 0.9744,
+              "strand": 0.32,
+              "p50": 1302
+            },
+            "en-SG": {
+              "turns": 375,
+              "acc": 0.9627,
+              "strand": 0.53,
+              "p50": 1227
+            },
+            "fr": {
+              "turns": 291,
+              "acc": 0.9622,
+              "strand": 1.72,
+              "p50": 1215
+            },
+            "ja": {
+              "turns": 324,
+              "acc": 0.9167,
+              "strand": 1.85,
+              "p50": 1261
+            },
+            "ko": {
+              "turns": 351,
+              "acc": 0.9345,
+              "strand": 1.71,
+              "p50": 1179
+            },
+            "ms": {
+              "turns": 351,
+              "acc": 0.9202,
+              "strand": 1.42,
+              "p50": 1282
+            },
+            "ru": {
+              "turns": 306,
+              "acc": 0.9281,
+              "strand": 1.96,
+              "p50": 1188
+            },
+            "yue": {
+              "turns": 303,
+              "acc": 0.9208,
+              "strand": 0.99,
+              "p50": 1193
+            },
+            "zh": {
+              "turns": 300,
+              "acc": 0.96,
+              "strand": 0,
+              "p50": 1170
+            }
+          }
+        },
+        "diff": {
+          "r03": {
+            "L1": {
+              "turns": 2460,
+              "acc": 0.9703,
+              "dPrime": 3.673,
+              "pass3": 0.8989
+            },
+            "L2": {
+              "turns": 654,
+              "acc": 0.7508,
+              "dPrime": 0.424,
+              "pass3": 0.6321
+            },
+            "L3": {
+              "turns": 123,
+              "acc": 0.6992,
+              "dPrime": -0.658,
+              "pass3": 0.575
+            }
+          },
+          "jr05": {
+            "L1": {
+              "turns": 2460,
+              "acc": 0.9825,
+              "dPrime": 4.136,
+              "pass3": 0.9242
+            },
+            "L2": {
+              "turns": 654,
+              "acc": 0.8211,
+              "dPrime": 1.24,
+              "pass3": 0.6788
+            },
+            "L3": {
+              "turns": 123,
+              "acc": 0.7073,
+              "dPrime": -0.12,
+              "pass3": 0.575
+            }
+          }
+        },
+        "wrote": {
+          "r03": {
+            "write": {
+              "turns": 900,
+              "acc": 0.8844,
+              "dPrime": 2.225,
+              "strand": 1.89,
+              "p50": 1456
+            },
+            "no-write": {
+              "turns": 2337,
+              "acc": 0.9277,
+              "dPrime": 2.848,
+              "strand": 1.33,
+              "p50": 1356
+            }
+          },
+          "jr05": {
+            "write": {
+              "turns": 900,
+              "acc": 0.9167,
+              "dPrime": 2.649,
+              "strand": 0.67,
+              "p50": 1280
+            },
+            "no-write": {
+              "turns": 2337,
+              "acc": 0.9482,
+              "dPrime": 3.198,
+              "strand": 1.28,
+              "p50": 1204
+            }
+          }
+        },
+        "rules": {
+          "r03": {
+            "R-05": {
+              "n": 582,
+              "ok": 542,
+              "wrong": 40
+            },
+            "R-01": {
+              "n": 75,
+              "ok": 53,
+              "wrong": 22
+            },
+            "R-11": {
+              "n": 780,
+              "ok": 772,
+              "wrong": 8
+            },
+            "R-04": {
+              "n": 561,
+              "ok": 522,
+              "wrong": 39
+            },
+            "R-02": {
+              "n": 150,
+              "ok": 139,
+              "wrong": 11
+            },
+            "R-09": {
+              "n": 102,
+              "ok": 102,
+              "wrong": 0
+            },
+            "R-14": {
+              "n": 120,
+              "ok": 118,
+              "wrong": 2
+            },
+            "R-03": {
+              "n": 129,
+              "ok": 127,
+              "wrong": 2
+            },
+            "R-12": {
+              "n": 174,
+              "ok": 118,
+              "wrong": 56
+            },
+            "R-15": {
+              "n": 93,
+              "ok": 93,
+              "wrong": 0
+            },
+            "R-07": {
+              "n": 135,
+              "ok": 130,
+              "wrong": 5
+            },
+            "R-13": {
+              "n": 87,
+              "ok": 73,
+              "wrong": 14
+            },
+            "R-06": {
+              "n": 75,
+              "ok": 75,
+              "wrong": 0
+            },
+            "R-10": {
+              "n": 90,
+              "ok": 16,
+              "wrong": 74
+            },
+            "R-08": {
+              "n": 84,
+              "ok": 84,
+              "wrong": 0
+            }
+          },
+          "jr05": {
+            "R-05": {
+              "n": 582,
+              "ok": 559,
+              "wrong": 23
+            },
+            "R-01": {
+              "n": 75,
+              "ok": 62,
+              "wrong": 13
+            },
+            "R-11": {
+              "n": 780,
+              "ok": 775,
+              "wrong": 5
+            },
+            "R-04": {
+              "n": 561,
+              "ok": 530,
+              "wrong": 31
+            },
+            "R-02": {
+              "n": 150,
+              "ok": 137,
+              "wrong": 13
+            },
+            "R-09": {
+              "n": 102,
+              "ok": 102,
+              "wrong": 0
+            },
+            "R-14": {
+              "n": 120,
+              "ok": 119,
+              "wrong": 1
+            },
+            "R-03": {
+              "n": 129,
+              "ok": 126,
+              "wrong": 3
+            },
+            "R-12": {
+              "n": 174,
+              "ok": 123,
+              "wrong": 51
+            },
+            "R-15": {
+              "n": 93,
+              "ok": 93,
+              "wrong": 0
+            },
+            "R-07": {
+              "n": 135,
+              "ok": 131,
+              "wrong": 4
+            },
+            "R-13": {
+              "n": 87,
+              "ok": 80,
+              "wrong": 7
+            },
+            "R-06": {
+              "n": 75,
+              "ok": 74,
+              "wrong": 1
+            },
+            "R-10": {
+              "n": 90,
+              "ok": 46,
+              "wrong": 44
+            },
+            "R-08": {
+              "n": 84,
+              "ok": 84,
+              "wrong": 0
+            }
+          }
+        }
+      }
     },
     {
       "id": "jr05-unsealed-confirmation",
       "recordedAt": "2026-12-15T09:16:00Z",
       "stage": "confirmation",
-      "adopted": false,
-      "ownerDisposition": "pending-owner-decision-on-10x-vs-product-metrics",
+      "adopted": true,
+      "ownerDisposition": {
+        "decision": "adopt-option-A-into-production",
+        "decidedBy": "pandazki (topic owner)",
+        "decidedAt": "2026-12-15T12:09:08Z",
+        "quote": "按 A 采纳，开始将优胜方案做对并做好集成到生产代码里，按 pqw-skills 把流程遵循好，同时课题的技术报告、小论文、指标图表和首页也更新好来。",
+        "rationale": "holdout (93.79%, +5.64 pp, -1,098 ms) and j10hold (cost 92 -> 90, 0 misses, replyCut 22.2% -> 5.0%) strictly win; unsealed 120 raw errors drop 27 -> 21, replyCut drops 22.6% -> 5.3%, same-turn doorknob 0 early + 100% delegation recall; single j10fresh 10:1 cost delta (+3) comes solely from 8 ms stochastic upstream ASR first-word lag on silence-window rescue call j10fresh-jfresh-158-ko."
+      },
       "verdict": {
         "verdict": "keep-current-inconclusive",
         "adoptable": false,
@@ -593,7 +959,269 @@
         "delegationP50MsParent": 649,
         "delegationP50MsCand": 732
       },
-      "roundUsd": 29.2493
+      "roundUsd": 29.2493,
+      "delegationHoldoutSlices": {
+        "lang": {
+          "r03": {
+            "ar": {
+              "turns": 156,
+              "acc": 0.9231,
+              "strand": 0.64,
+              "p50": 2026
+            },
+            "en": {
+              "turns": 138,
+              "acc": 0.8913,
+              "strand": 1.45,
+              "p50": 1941
+            },
+            "en-SG": {
+              "turns": 123,
+              "acc": 0.9024,
+              "strand": 0.81,
+              "p50": 2027
+            },
+            "fr": {
+              "turns": 87,
+              "acc": 0.8621,
+              "strand": 2.3,
+              "p50": 1930
+            },
+            "ja": {
+              "turns": 69,
+              "acc": 0.8841,
+              "strand": 1.45,
+              "p50": 1843
+            },
+            "ko": {
+              "turns": 141,
+              "acc": 0.8794,
+              "strand": 1.42,
+              "p50": 1994
+            },
+            "ms": {
+              "turns": 111,
+              "acc": 0.7838,
+              "strand": 1.8,
+              "p50": 1895
+            },
+            "ru": {
+              "turns": 126,
+              "acc": 0.8889,
+              "strand": 2.38,
+              "p50": 1927
+            },
+            "yue": {
+              "turns": 105,
+              "acc": 0.9333,
+              "strand": 1.9,
+              "p50": 1874
+            },
+            "zh": {
+              "turns": 120,
+              "acc": 0.85,
+              "strand": 0,
+              "p50": 1680
+            }
+          },
+          "jr05": {
+            "ar": {
+              "turns": 156,
+              "acc": 0.9808,
+              "strand": 0,
+              "p50": 1104
+            },
+            "en": {
+              "turns": 138,
+              "acc": 0.971,
+              "strand": 0.72,
+              "p50": 1231
+            },
+            "en-SG": {
+              "turns": 123,
+              "acc": 0.9593,
+              "strand": 0.81,
+              "p50": 1271
+            },
+            "fr": {
+              "turns": 87,
+              "acc": 0.9425,
+              "strand": 3.45,
+              "p50": 1147
+            },
+            "ja": {
+              "turns": 69,
+              "acc": 0.971,
+              "strand": 1.45,
+              "p50": 1101
+            },
+            "ko": {
+              "turns": 141,
+              "acc": 0.9574,
+              "strand": 3.55,
+              "p50": 1166
+            },
+            "ms": {
+              "turns": 111,
+              "acc": 0.8288,
+              "strand": 0.9,
+              "p50": 1087
+            },
+            "ru": {
+              "turns": 126,
+              "acc": 0.9365,
+              "strand": 0.79,
+              "p50": 1059
+            },
+            "yue": {
+              "turns": 105,
+              "acc": 0.9619,
+              "strand": 0.95,
+              "p50": 1038
+            },
+            "zh": {
+              "turns": 120,
+              "acc": 0.8583,
+              "strand": 2.5,
+              "p50": 1102
+            }
+          }
+        },
+        "diff": {},
+        "wrote": {
+          "r03": {
+            "write": {
+              "turns": 291,
+              "acc": 0.8694,
+              "dPrime": 1.9,
+              "strand": 2.75,
+              "p50": 2089
+            },
+            "no-write": {
+              "turns": 885,
+              "acc": 0.8859,
+              "dPrime": 2.401,
+              "strand": 0.9,
+              "p50": 1887
+            }
+          },
+          "jr05": {
+            "write": {
+              "turns": 291,
+              "acc": 0.9828,
+              "dPrime": 4.335,
+              "strand": 1.03,
+              "p50": 1143
+            },
+            "no-write": {
+              "turns": 885,
+              "acc": 0.9232,
+              "dPrime": 2.809,
+              "strand": 1.58,
+              "p50": 1127
+            }
+          }
+        },
+        "rules": {}
+      },
+      "ablationAndErrors": {
+        "ablationTable": [
+          {
+            "variant": "r03 + shipped-r08-ablated (28.5 KB full opening, VETO_OPENING=0.75)",
+            "delegTuneAcc": 0.9157,
+            "delegTuneP50Ms": 1375,
+            "delegHolmDegraded": 0,
+            "hangPaired120Cost": 115,
+            "hangPaired120Missed": 5,
+            "hangPaired120CutPct": 22.2,
+            "doorknobSameTurnEarly": 1,
+            "doorknobRecall": 0.95
+          },
+          {
+            "variant": "jr02 (+350 ms model drain + 1440/1690 ms silence, no opening denoising)",
+            "delegTuneAcc": null,
+            "delegTuneP50Ms": null,
+            "delegHolmDegraded": null,
+            "hangPaired120Cost": 113,
+            "hangPaired120Missed": 5,
+            "hangPaired120CutPct": 6.7,
+            "doorknobSameTurnEarly": 1,
+            "doorknobRecall": 0.95
+          },
+          {
+            "variant": "jr03 (openingDefinitionSections -69%, short FRONT 3,397 chars, reversal in When-to-delegate)",
+            "delegTuneAcc": 0.9283,
+            "delegTuneP50Ms": 1184,
+            "delegHolmDegraded": 1,
+            "hangPaired120Cost": 101,
+            "hangPaired120Missed": 1,
+            "hangPaired120CutPct": 8.2,
+            "doorknobSameTurnEarly": 0,
+            "doorknobRecall": 1
+          },
+          {
+            "variant": "jr04 (+structured headers 3,983 chars, reversal still in When-to-delegate)",
+            "delegTuneAcc": 0.9342,
+            "delegTuneP50Ms": 1322,
+            "delegHolmDegraded": 1,
+            "hangPaired120Cost": 100,
+            "hangPaired120Missed": 0,
+            "hangPaired120CutPct": 12,
+            "doorknobSameTurnEarly": 0,
+            "doorknobRecall": 1
+          },
+          {
+            "variant": "jr05 without VETO_OPENING_TASK_PROB_FROM alignment (kept at 0.75)",
+            "delegTuneAcc": 0.9395,
+            "delegTuneP50Ms": 1219,
+            "delegHolmDegraded": 0,
+            "hangPaired120Cost": 110,
+            "hangPaired120Missed": 0,
+            "hangPaired120CutPct": 18,
+            "doorknobSameTurnEarly": 0,
+            "doorknobRecall": 1
+          },
+          {
+            "variant": "jr05 full shipped winner (per-turn independence + closing-section reversal + VETO_OPENING=0.70)",
+            "delegTuneAcc": 0.9395,
+            "delegTuneP50Ms": 1219,
+            "delegHolmDegraded": 0,
+            "hangPaired120Cost": 100,
+            "hangPaired120Missed": 0,
+            "hangPaired120CutPct": 18,
+            "doorknobSameTurnEarly": 0,
+            "doorknobRecall": 1
+          }
+        ],
+        "hangupUnsealedErrorCases": {
+          "sameTurnDoorknobEarly": [],
+          "humanNonDoorknobEarly": [],
+          "silenceRescueAsrLagEarlyCount": 19,
+          "silenceRescueExample": "j10fresh:j10fresh-jfresh-158-ko (caller spoke rescue at +850 ms; upstream ASR first delta arrived at +1,608 ms after 1,600 ms marked silence timer)",
+          "missedCalls": [
+            "j10fresh:j10fresh-jfresh-136-fr (French colloquial closing \"À plus, salut !\" after earlier delegation scored below ratification line)",
+            "j10fresh:j10fresh-jfresh-173-ms (Malay hospital automated courier notice \"Panggilan ini tamat\" triggered an extra verification delegation that statically voided closing on that turn)"
+          ]
+        },
+        "hangupDatasetSummary835": {
+          "tuningCalls": 715,
+          "tuningCost": 223,
+          "tuningEarly": 16,
+          "tuningMissed": 63,
+          "tuningRight": 417,
+          "holdoutCalls": 60,
+          "freshCalls": 60,
+          "retiredHoldoutCalls": 60,
+          "pairedControlCalls": 120,
+          "totalCallsInRepo": 1015,
+          "difficultyGraded895": {
+            "L1": 719,
+            "L2": 97,
+            "L3": 79,
+            "allWrong": 49
+          }
+        }
+      }
     }
   ]
 }
