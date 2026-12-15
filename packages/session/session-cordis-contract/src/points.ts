@@ -69,7 +69,31 @@ const inputSourcesContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'data',
     fields: Object.freeze({ name: 'string', label: 'string', accepts: 'object', wake: 'string' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one place an input of a session may come from',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: '<plugin>.<name>; it is the key too',
+        }),
+        label: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'what a person sees it called',
+        }),
+        accepts: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'who may send as this source',
+        }),
+        wake: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'whether an input from here wakes a sleeping session',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then send an input naming this source: the session takes it and the log says where it came from.',
   onError: 'a name with two declarations is no source: an input that names it is unavailable',
   summary:
     'The sources an input of a session may come from: who may send as each and whether its inputs wake. Read in the scope of the tenant whose session takes the input; a source of the deployment is locked.',
@@ -88,7 +112,27 @@ const beforeIntakeContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', run: 'function' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one step taken before an input is queued',
+      fields: Object.freeze({
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name of this step; it is the key too',
+        }),
+        run: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'input', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'reads the input before it is queued and answers what to do with it',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then send an input: it runs before the input is queued, and may hold it back.',
   onError:
     'a processor that throws or answers unavailable makes the intake unavailable; a name with two processors makes every screened intake of the tenant unavailable',
   summary:
@@ -106,7 +150,24 @@ const resolverContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', resolve: 'function' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'the one resolver of what a member wrote',
+      fields: Object.freeze({
+        name: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        resolve: Object.freeze({
+          shape: Object.freeze({
+            kind: 'function',
+            takes: [Object.freeze({ name: 'words', shape: Object.freeze({ kind: 'json' }) })],
+            gives: Object.freeze({ kind: 'json' }),
+          }),
+          says: 'what the words mean before they are queued',
+        }),
+      }),
+    } as const),
   }),
+  trial:
+    'Publish it, then send words that need resolving: the queued input carries what it answered.',
   onError: 'a resolver that throws makes the intake unavailable; two resolvers are none',
   summary:
     "The one resolver of a member's words: what the words mean before they are queued. Read in the scope of the tenant whose session takes them; the resolver of the deployment is locked.",
