@@ -86,3 +86,16 @@ it('what a code member gives is not judged before it is loaded', () => {
   }
   expect(judgeMember(pure, code)).toEqual({ kind: 'code', form: 'generic' })
 })
+
+it('whether a point is open is a question about the way, not about one item', () => {
+  // The tool that previews the points probes with a stand-in item. The probe asks "does this point take data at
+  // all", so it is judged by rules without the shape; were the shape passed, every shaped point would read closed.
+  const probe = member({})
+  const withoutShape: Target = {
+    kind: 'point',
+    rules: { binding: 'run', item: { kind: 'data', fields: { label: 'string' } } },
+    form: false,
+  }
+  expect(judgeMember(withoutShape, probe)).toEqual({ kind: 'data' })
+  expect(judgeMember(at(null), probe)).toMatchObject({ kind: 'not', reason: { kind: 'misfit' } })
+})
