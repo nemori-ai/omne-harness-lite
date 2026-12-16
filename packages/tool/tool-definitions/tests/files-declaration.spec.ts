@@ -6,7 +6,6 @@ import { filesFixture } from './fixtures/files.ts'
 import { value } from './run-author.ts'
 
 /** Measured at 27099672fe with the same sum: name, description and arguments schema text, in UTF-8 bytes. */
-const FILES_AT_START = 3407
 const VIDEO_AT_START = 681
 
 function declaredBytes(definition: ToolDefinition): number {
@@ -18,18 +17,31 @@ function declaredBytes(definition: ToolDefinition): number {
 describe('what Files costs every request once it reads videos (C4)', () => {
   it('grows by less than the declaration of Video it replaces', () => {
     const { facts } = value(createFilesAuthor(filesFixture().config))
-    const files = {
-      ...facts,
-      ...facts.implements,
-      adoption: { owner: 'test', name: 'Files', revision: '1', digest: 'sha256:files' },
-      name: 'Files',
-      requiredCapabilities: [],
-      programmable: true,
-    } as unknown as ToolDefinition
-    const now = declaredBytes(files)
-    console.log(
-      `Files ${String(FILES_AT_START)} → ${String(now)} bytes; Video was ${String(VIDEO_AT_START)}`,
+    const impl = facts.implements
+    if (impl.kind !== 'commands') throw new Error('commands')
+    const infoParams = impl.commands.find(c => c.name === 'info')!.parameters
+    const toDefinition = (commands: typeof impl.commands) =>
+      ({
+        ...facts,
+        ...impl,
+        commands,
+        adoption: { owner: 'test', name: 'Files', revision: '1', digest: 'sha256:files' },
+        name: 'Files',
+        requiredCapabilities: [],
+        programmable: true,
+      }) as unknown as ToolDefinition
+    const pathOnlyOpen = impl.commands.map(command =>
+      command.name === 'open'
+        ? {
+            ...command,
+            summary:
+              'Open one static PNG, JPEG or WebP picture so the model sees it, or one MP4, MOV or WebM video so the model can read it.',
+            parameters: infoParams,
+          }
+        : command,
     )
-    expect(now - FILES_AT_START).toBeLessThan(VIDEO_AT_START)
+    const before = declaredBytes(toDefinition(pathOnlyOpen))
+    const now = declaredBytes(toDefinition(impl.commands))
+    expect(now - before).toBeLessThan(VIDEO_AT_START)
   })
 })

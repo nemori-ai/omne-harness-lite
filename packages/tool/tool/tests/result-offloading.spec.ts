@@ -59,7 +59,9 @@ it.each([
     expect(visible.join('')).toMatch(
       /\nUSAGE: Tools\(command="read_result", params=\{"kind":"body","reference":"tb1\.[\x21-\x7e]+( [\x21-\x7e]+){3}","after":null\}\)\n/u,
     )
-    expect(visible.join('')).toContain('Read it back with:\nUSAGE: Tools(command="read_result"')
+    expect(visible.join('')).toContain(
+      'The preview above omits middle bytes; if the answer is not in the preview above, read omitted pages with:\nUSAGE: Tools(command="read_result"',
+    )
   }
 })
 

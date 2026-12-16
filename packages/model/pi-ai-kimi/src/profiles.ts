@@ -11,7 +11,7 @@ export function effortMapping(record: KimiRecord): ReasoningEffortMapping {
   switch (record.name) {
     case 'moonshotai/kimi-k3.1-pro':
     case 'moonshotai/kimi-k3':
-      return { low: 'low', medium: 'high', high: 'max' }
+      return { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh' }
     default:
       return {}
   }

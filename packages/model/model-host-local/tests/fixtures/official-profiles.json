@@ -4101,8 +4101,9 @@
     "parameters": [],
     "reasoningEfforts": {
       "low": "low",
-      "medium": "high",
-      "high": "max"
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
     },
     "representation": {
       "owner": "@omne-harness/pi-ai-kimi",
@@ -4242,8 +4243,9 @@
     "parameters": [],
     "reasoningEfforts": {
       "low": "low",
-      "medium": "high",
-      "high": "max"
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
     },
     "representation": {
       "owner": "@omne-harness/pi-ai-kimi",

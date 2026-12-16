@@ -58,6 +58,7 @@ export function createToolResultReader<P>(
           result: input.result,
         },
         null,
+        true,
       ),
     readReply: replyReader(runtime, options, maxReads),
   }

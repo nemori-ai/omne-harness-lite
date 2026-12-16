@@ -157,7 +157,7 @@ export const modelsSummaries: Readonly<Record<ModelsCommandName, string>> = {
   inspect:
     'The facts of one model: what it takes and gives, its limits and parameters, its usage unit.',
   generate:
-    'Make an image with a generation model; it runs in the background, and the person sees the images.',
+    'Generate media (image, video, or speech) with a generation model; runs in the background and shows products to the person.',
   chat: 'Ask another model one question, without tools; it sees the media you name.',
   decide: 'Put typed questions about one material to a decision model and take its answers.',
 }

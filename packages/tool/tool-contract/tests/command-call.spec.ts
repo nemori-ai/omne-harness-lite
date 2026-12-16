@@ -312,7 +312,7 @@ describe('the exact texts of a call', () => {
   it('writes the menu: the call form, then one line per command', () => {
     const legend = 'In signatures, ? marks an optional field and a|b lists the allowed values.'
     expect(commandMenu(wrapped)).toBe(
-      `Call with {"command": <name>, "params": {…fields}}. ${legend}\nread {path?} - Read a file. Returns output@1. Model body: text.\nshell {…} - Run a command. Returns ToolResult. Model body: text.`,
+      `Call with {"command": <name>, "params": {…fields}}. ${legend}\nread {path?} - Read a file.\nshell {…} - Run a command.`,
     )
     expect(commandMenu(flat).split('\n')[0]).toBe(
       `Call with {"command": <name>, …fields}. ${legend}`,
@@ -601,8 +601,277 @@ describe('the intent in the call envelope (design table: intent decoding)', () =
       description: 'One line saying why you make this call. Required by the commands that say so.',
     })
     expect(commandMenu(background)).toContain(
-      'The call also needs "intent": one line saying why you make it.',
+      'The call also needs top-level "intent" (beside "command"): one line saying why you make it.',
     )
     expect(commandMenu(plain)).not.toContain('"intent"')
+  })
+
+  it('derives isomorphic wrapped params.anyOf preserving optional top-level fields, oneOf/nullable/default signatures, scalarUnion, smallRequiredStruct, smallLeafStruct, and deep non-help optional minLength', () => {
+    const plain = withEncoding('wrapped')
+    const base = plain.commands[0]!
+    if (base.parameters.kind !== 'declared') throw new Error('declared')
+    const baseVal = base.parameters.value
+    const cmd = (name: string, schema: string): Commands['commands'][number] => ({
+      ...base,
+      name,
+      parameters: { kind: 'declared', value: { ...baseVal, schema: json(schema) } },
+    })
+
+    const withHelp: Commands = {
+      ...plain,
+      commands: [
+        cmd(
+          'help',
+          '{"type":"object","properties":{"name":{"type":"string","enum":["help","save","capture","nth","complex"]}}}',
+        ),
+        cmd(
+          'save',
+          '{"type":"object","required":["path","ref"],"properties":{"path":{"type":"string","minLength":1},"mode":{"type":"string","enum":["create","replace"],"default":"create"},"note":{"type":"string","minLength":1},"ref":{"type":"object","required":["storage","key"],"properties":{"storage":{"type":"string","minLength":1},"key":{"type":"string","minLength":1}}}}}',
+        ),
+        cmd(
+          'capture',
+          '{"type":"object","properties":{"screen":{"anyOf":[{"type":"string"},{"type":"null"}]},"region":{"type":"object","required":["x","y","width","height"],"properties":{"x":{"type":"integer","minimum":0},"y":{"type":"integer","minimum":0},"width":{"type":"integer","minimum":1},"height":{"type":"integer","minimum":1}}}}}',
+        ),
+        cmd(
+          'nth',
+          '{"type":"object","required":["ordinal"],"properties":{"ordinal":{"oneOf":[{"type":"integer","minimum":1},{"const":"last"}]}}}',
+        ),
+        cmd(
+          'complex',
+          '{"oneOf":[{"type":"object","required":["kind","ref"],"properties":{"kind":{"const":"result"},"ref":{"type":"string"},"after":{"anyOf":[{"type":"string"},{"type":"null"}]},"deepUnion":{"oneOf":[{"type":"object","properties":{"a":{"type":"string"}}},{"type":"object","properties":{"b":{"type":"integer"}}}]}}},{"type":"object","required":["kind","ref"],"properties":{"kind":{"const":"invocation"},"ref":{"type":"string"}}}]}',
+        ),
+      ],
+    }
+
+    const menu = commandMenu(withHelp)
+    expect(menu).toContain('save {path, mode?=create|replace, note?, ref} - ')
+    expect(menu).toContain('capture {screen?, region?} - ')
+    expect(menu).toContain('nth {ordinal} - ')
+    expect(menu).toContain('complex {kind=result|invocation, ref, after?, deepUnion?} - ')
+
+    const parsed = JSON.parse(writeJsonText(commandCallSchema(withHelp))) as {
+      properties: { params: { anyOf: Array<{ properties?: Record<string, unknown> }> } }
+    }
+    const paramsText = JSON.stringify(parsed.properties.params)
+    expect(paramsText).not.toContain('"enum":["help","save"')
+    expect(paramsText).toContain('"note":{"type":"string"}')
+    expect(paramsText).toContain('"storage":{"type":"string"}')
+    expect(paramsText).toContain('"width":{"type":"integer","minimum":1}')
+    expect(paramsText).toContain(
+      '"ordinal":{"anyOf":[{"type":"integer","minimum":1},{"const":"last"}]}',
+    )
+    expect(paramsText).toContain('"deepUnion":{"type":"object"}')
+
+    const schemaTopFields = new Set(
+      parsed.properties.params.anyOf.flatMap(branch => Object.keys(branch.properties ?? {})),
+    )
+    for (const c of withHelp.commands) {
+      if (c.name === 'help') continue
+      const sig = commandSignature(c.parameters)
+      const names = sig
+        .slice(1, -1)
+        .split(',')
+        .map(s => s.trim().split(/[?=]/)[0]!)
+        .filter(Boolean)
+      for (const n of names) expect(schemaTopFields.has(n), `${c.name}.${n}`).toBe(true)
+    }
+
+    const noHelp: Commands = {
+      ...plain,
+      commands: [
+        cmd(
+          'ask',
+          '{"type":"object","required":["label"],"properties":{"label":{"type":"string","minLength":1},"diagram":{"type":"string","minLength":1,"maximum":9007199254740991},"items":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"string"}}}}',
+        ),
+      ],
+    }
+    const noHelpText = writeJsonText(commandCallSchema(noHelp))
+    expect(noHelpText).toContain('"diagram":{"type":"string","minLength":1}')
+    expect(noHelpText).not.toContain('9007199254740991')
+    expect(noHelpText).toContain('"label":{"type":"string"}')
+    expect(noHelpText).toContain('"minItems":1,"maxItems":4')
+    expect(noHelpText).toContain('"anyOf"')
+
+    const allRequiredNoHelp: Commands = {
+      ...plain,
+      commands: [
+        cmd('only', '{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}'),
+      ],
+    }
+    expect(writeJsonText(commandCallSchema(allRequiredNoHelp))).not.toContain('"anyOf"')
+
+    const boundaryHelp: Commands = {
+      ...plain,
+      commands: [
+        cmd('help', '{"type":"object","properties":{"name":{"type":"string"}}}'),
+        cmd(
+          'bounds',
+          '{"type":"object","required":["req5","req6","edits"],"properties":{"req5":{"type":"object","properties":{"a":{"type":"object","properties":{"z":{"type":"string"}}},"b":{"type":"array","items":{"type":"string"}},"c":{"type":"string"},"d":{"type":"string"},"e":{"type":"string"}}},"req6":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"c":{"type":"string"},"d":{"type":"string"},"e":{"type":"string"},"f":{"type":"string"}}},"optLeaf4":{"type":"object","properties":{"a":{"type":"integer","exclusiveMinimum":0,"exclusiveMaximum":10},"b":{"type":"string"},"c":{"type":"string"},"d":{"type":"string"}}},"optLeaf5":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"c":{"type":"string"},"d":{"type":"string"},"e":{"type":"string"}}},"optNested":{"type":"object","properties":{"a":{"type":"object","properties":{"x":{"type":"string"}}}}},"u5":{"oneOf":[{"const":"a"},{"const":"b"},{"const":"c"},{"const":"d"},{"const":"e"}]},"uHetero":{"oneOf":[{"type":"object","properties":{"a":{"type":"string"}}},{"type":"integer"}]},"edits":{"type":"array","items":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}}},"bigArr":{"type":"array","items":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"c":{"type":"string"},"d":{"type":"string"},"e":{"type":"string"}}}}}}',
+        ),
+      ],
+    }
+    const boundaryText = writeJsonText(commandCallSchema(boundaryHelp))
+    expect(boundaryText).toContain(
+      '"req5":{"type":"object","properties":{"a":{"type":"object"},"b":{"type":"array"},',
+    )
+    expect(boundaryText).toContain('"req6":{"type":"object"}')
+    expect(boundaryText).toContain(
+      '"optLeaf4":{"type":"object","properties":{"a":{"type":"integer","exclusiveMinimum":0,"exclusiveMaximum":10}',
+    )
+    expect(boundaryText).toContain('"optLeaf5":{"type":"object"}')
+    expect(boundaryText).toContain('"optNested":{"type":"object"}')
+    expect(boundaryText).toContain('"u5":{"type":"string"}')
+    expect(boundaryText).toContain('"uHetero":{"type":"string"}')
+    expect(boundaryText).toContain(
+      '"edits":{"type":"array","items":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}}}',
+    )
+    expect(boundaryText).toContain('"bigArr":{"type":"array"}')
+
+    const extraCases: Commands = {
+      ...plain,
+      commands: [
+        cmd(
+          'extra',
+          '{"anyOf":[{"type":"object","required":["defReq","nullReq","u4","arr4"],"properties":{"defReq":{"type":"string","default":"x"},"nullReq":{"anyOf":[{"type":"string","enum":["p","q"]},{"type":"null"}]},"u4":{"oneOf":[{"const":"1"},{"const":"2"},{"const":"3"},{"const":"4"}]},"arr4":{"type":"array","items":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"c":{"type":"string"},"d":{"type":"string"}}}},"optArr4":{"type":"array","items":{"type":"object","properties":{"a":{"type":"string"}}}},"scalarArr":{"type":"array","items":{"type":"integer","minimum":1,"maximum":1000000000}},"partialStruct":{"type":"object","properties":{"leaf":{"type":"string"},"nested":{"type":"object","properties":{"z":{"type":"string"}}}}}}},{"type":"object","required":["defReq","onlyInSecond"],"properties":{"defReq":{"type":"string"},"onlyInSecond":{"type":"null"}}},{"type":"object"}]}',
+        ),
+        cmd('help', '{"type":"object","properties":{}}'),
+      ],
+    }
+    const extraSig = commandSignature(extraCases.commands[0]!.parameters)
+    expect(extraSig).toBe(
+      '{defReq?, nullReq?, u4?, arr4?, optArr4?, scalarArr?, partialStruct?, onlyInSecond?}',
+    )
+    const extraSchema = writeJsonText(commandCallSchema(extraCases))
+    expect(extraSchema).toContain('"required":["nullReq","u4","arr4"]')
+    expect(extraSchema).toContain('"defReq":{"type":"string"}')
+    expect(extraSchema).toContain('"nullReq":{"type":"string","enum":["p","q"]}')
+    expect(extraSchema).toContain(
+      '"u4":{"anyOf":[{"const":"1"},{"const":"2"},{"const":"3"},{"const":"4"}]}',
+    )
+    expect(extraSchema).toContain('"arr4":{"type":"array","items":{"type":"object","properties":{')
+    expect(extraSchema).toContain('"optArr4":{"type":"array"}')
+    expect(extraSchema).toContain(
+      '"scalarArr":{"type":"array","items":{"type":"integer","minimum":1,"maximum":1000000000}}',
+    )
+    expect(extraSchema).toContain('"partialStruct":{"type":"object"}')
+
+    const deepNoHelp: Commands = {
+      ...plain,
+      commands: [
+        cmd(
+          'deep',
+          '{"type":"object","required":["nested","withDefault","nullableOnly"],"properties":{"nested":{"oneOf":[{"type":"string"},{"type":"integer"}]},"withDefault":{"type":"string","default":"d"},"nullableOnly":{"anyOf":[{"type":"string"},{"type":"null"}]},"deepArr":{"type":"array","items":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"},"c":{"type":"string"},"d":{"type":"string"},"e":{"type":"string"}}}},"emptyObj":{"type":"object","properties":{}},"implicitObj":{"required":["k","ghost"],"properties":{"k":{"type":"string"}}},"badMin":{"type":"string","minimum":"bad"},"untyped":{}}}',
+        ),
+        cmd('emptyCmd', '{"type":"object","properties":{}}'),
+      ],
+    }
+    expect(commandSignature(deepNoHelp.commands[0]!.parameters)).toBe(
+      '{nested, withDefault?, nullableOnly?, deepArr?, emptyObj?, implicitObj?, badMin?, untyped?}',
+    )
+    const deepText = writeJsonText(commandCallSchema(deepNoHelp))
+    expect(deepText).toContain('"nested":{"anyOf":[{"type":"string"},{"type":"integer"}]}')
+    expect(deepText).toContain('"deepArr":{"type":"array","items":{"type":"object","properties":{')
+    expect(deepText).toContain('"emptyObj":{"type":"object"}')
+    expect(deepText).toContain(
+      '"implicitObj":{"type":"object","required":["k"],"properties":{"k":{"type":"string"}}}',
+    )
+    expect(deepText).not.toContain('"bad"')
+    expect(deepText).toContain('"untyped":{"type":"object"}')
+  })
+
+  it('maintains wrapped menu-to-schema top-level field isomorphism across 320 generated command tables', () => {
+    const plain = withEncoding('wrapped')
+    const base = plain.commands[0]!
+    if (base.parameters.kind !== 'declared') throw new Error('declared')
+    const baseVal = base.parameters.value
+    let seed = 0x20261215
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed
+    }
+    const distinct = new Set<string>()
+    for (let trial = 0; trial < 320; trial += 1) {
+      const hasHelp = (rand() & 1) === 1
+      const cmdCount = 1 + (rand() % 4)
+      const cmds: Commands['commands'][number][] = []
+      if (hasHelp) {
+        cmds.push({
+          ...base,
+          name: 'help',
+          parameters: {
+            kind: 'declared',
+            value: {
+              ...baseVal,
+              schema: json('{"type":"object","properties":{"name":{"type":"string"}}}'),
+            },
+          },
+        })
+      }
+      for (let c = 0; c < cmdCount; c += 1) {
+        const fCount = 1 + (rand() % 4)
+        const props: Record<string, unknown> = {}
+        const req: string[] = []
+        for (let f = 0; f < fCount; f += 1) {
+          const fname = `f_${c}_${f}`
+          const kindRoll = rand() % 5
+          if (kindRoll === 0) props[fname] = { type: 'string', minLength: 1 }
+          else if (kindRoll === 1)
+            props[fname] = { anyOf: [{ type: 'string', enum: ['a', 'b'] }, { type: 'null' }] }
+          else if (kindRoll === 2)
+            props[fname] = { oneOf: [{ type: 'integer', minimum: 1 }, { const: 'last' }] }
+          else if (kindRoll === 3)
+            props[fname] = {
+              type: 'object',
+              required: ['k'],
+              properties: { k: { type: 'integer', minimum: 0 } },
+            }
+          else
+            props[fname] = {
+              oneOf: [
+                { type: 'object', properties: { x: { type: 'string' } } },
+                { type: 'object', properties: { y: { type: 'number' } } },
+              ],
+            }
+          if ((rand() & 1) === 1 && kindRoll !== 1) req.push(fname)
+        }
+        cmds.push({
+          ...base,
+          name: `cmd_${c}`,
+          parameters: {
+            kind: 'declared',
+            value: {
+              ...baseVal,
+              schema: json(JSON.stringify({ type: 'object', required: req, properties: props })),
+            },
+          },
+        })
+      }
+      const def: Commands = { ...plain, commands: cmds }
+      const schemaStr = writeJsonText(commandCallSchema(def))
+      distinct.add(schemaStr)
+      const parsed = JSON.parse(schemaStr) as {
+        properties: {
+          params: {
+            properties?: Record<string, unknown>
+            anyOf?: Array<{ properties?: Record<string, unknown> }>
+          }
+        }
+      }
+      const p = parsed.properties.params
+      const branches = p.anyOf ?? [p]
+      const schemaFields = new Set(branches.flatMap(b => Object.keys(b.properties ?? {})))
+      for (const command of cmds) {
+        if (command.name === 'help') continue
+        const sig = commandSignature(command.parameters)
+        const sigFields = sig
+          .slice(1, -1)
+          .split(',')
+          .map(s => s.trim().split(/[?=]/)[0]!)
+          .filter(Boolean)
+        for (const sf of sigFields) expect(schemaFields.has(sf)).toBe(true)
+      }
+    }
+    console.info(`[command-call property] distinct_schemas=${distinct.size}`)
+    expect(distinct.size).toBeGreaterThanOrEqual(200)
   })
 })

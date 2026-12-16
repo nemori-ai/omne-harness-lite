@@ -385,6 +385,32 @@ it('gives a program no value when the output was not all kept, and none for a te
   const author = value(createShellAuthor(large.smallConfig))
   const cut = await runForProgram(author, 'execute', { script: 'yes' }, large.environment)
   expect('data' in cut).toBe(false)
+  expect(cut).toMatchObject({ failure: { kind: 'limit', effect: 'unknown' } })
+  const unkEnv = {
+    ...large.environment,
+    command: {
+      ...large.environment.command,
+      start: async () =>
+        ({
+          kind: 'done' as const,
+          requestId: 'u',
+          value: {
+            process: { id: 'p', generation: '1' },
+            outputMode: 'separate' as const,
+            outputPolicy: {
+              maxBufferedBytes: 100,
+              maxChunkBytes: 10,
+              overflow: 'discard' as const,
+            },
+            output: { async *[Symbol.asyncIterator]() {} },
+            result: Promise.reject(new Error('lost')),
+            stop: async () => 'unconfirmed' as const,
+          },
+        }) as const,
+    },
+  }
+  const unk = await runForProgram(author, 'execute', { script: 'yes' }, unkEnv)
+  expect(unk).toMatchObject({ failure: { kind: 'unknown', effect: 'unknown' } })
   const terminal = { id: 'terminal', generation: '1' }
   const inTerminal = await runForProgram(
     author,
@@ -393,4 +419,103 @@ it('gives a program no value when the output was not all kept, and none for a te
     large.environment,
   )
   expect('data' in inTerminal).toBe(false)
+})
+
+it('transfers unused short-stream byte budget to the long stream across 240 randomized multi-byte dual-stream runs', async () => {
+  const alphabet = ['x', 'y', '\n', '测', '试', 'λ', '🙂']
+  let seed = 0x54e11003
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed
+  }
+  const base = shellFixture()
+  const distinct = new Set<string>()
+  let waterFillWins = 0
+  for (let trial = 0; trial < 240; trial += 1) {
+    const maxBytes = 640 + (rand() % 600)
+    const mode = trial % 3
+    const outLen =
+      mode === 0 ? 350 + (rand() % 300) : mode === 1 ? 4 + (rand() % 18) : 320 + (rand() % 200)
+    const errLen =
+      mode === 0 ? 3 + (rand() % 15) : mode === 1 ? 350 + (rand() % 300) : 320 + (rand() % 200)
+    let outText = 'OUT_HEAD_'
+    for (let i = 0; i < outLen; i += 1) outText += alphabet[rand() % alphabet.length]!
+    outText += '_OUT_TAIL'
+    let errText = 'ERR_HEAD_'
+    for (let i = 0; i < errLen; i += 1) errText += alphabet[rand() % alphabet.length]!
+    errText += '_ERR_TAIL'
+    distinct.add(`${maxBytes}:${outText.length}:${errText.length}:${outText.slice(9, 25)}`)
+    const outBytes = new TextEncoder().encode(outText)
+    const errBytes = new TextEncoder().encode(errText)
+    const author = value(
+      createShellAuthor(
+        tree({
+          resultMaxBytes: maxBytes,
+          executable: '/explicit-shell',
+          argsPrefix: ['-c'],
+          env: {},
+        }),
+      ),
+    )
+    const env = {
+      ...base.environment,
+      command: {
+        ...base.environment.command,
+        start: async () =>
+          ({
+            kind: 'done',
+            requestId: 'wf',
+            value: {
+              process: { id: 'p', generation: '1' },
+              outputMode: 'separate',
+              outputPolicy: { maxBufferedBytes: 65536, maxChunkBytes: 4096, overflow: 'discard' },
+              output: {
+                async *[Symbol.asyncIterator]() {
+                  yield { stream: 'stdout' as const, observedOffset: 0, data: outBytes }
+                  yield { stream: 'stderr' as const, observedOffset: 0, data: errBytes }
+                },
+              },
+              result: Promise.resolve({
+                kind: 'completed' as const,
+                exit: { kind: 'code' as const, code: 0 },
+                durationMs: 1,
+                output: {
+                  mode: 'separate' as const,
+                  stdout: { observedBytes: outBytes.byteLength, discardedBytes: 0 },
+                  stderr: { observedBytes: errBytes.byteLength, discardedBytes: 0 },
+                },
+              }),
+              stop: async () => 'unconfirmed' as const,
+            },
+          }) as const,
+      },
+    }
+    const rendered = await run(author, 'execute', { script: 'dual' }, env)
+    const totalBytes = new TextEncoder().encode(rendered).byteLength
+    expect(totalBytes).toBeLessThanOrEqual(maxBytes)
+    expect(rendered).not.toContain('�')
+    if (mode === 0) {
+      expect(rendered).toContain(errText)
+      const stderrIdx = rendered.indexOf('\nstderr facility_gaps=')
+      const stdoutIdx = rendered.indexOf('\nstdout facility_gaps=')
+      const stdoutSectionBytes = new TextEncoder().encode(
+        rendered.slice(stdoutIdx + 1, stderrIdx),
+      ).byteLength
+      const metadataBytes = new TextEncoder().encode(rendered.slice(0, stdoutIdx + 1)).byteLength
+      const naiveHalf = Math.floor((maxBytes - metadataBytes) / 2)
+      expect(stdoutSectionBytes).toBeGreaterThan(naiveHalf + 40)
+      waterFillWins += 1
+    } else if (mode === 2) {
+      expect(rendered).toContain('OUT_HEAD_')
+      expect(rendered).toContain('_OUT_TAIL')
+      expect(rendered).toContain('\nstderr facility_gaps=')
+      expect(rendered).toContain('ERR_HEAD_')
+      expect(rendered).toContain('_ERR_TAIL')
+    }
+  }
+  console.log(
+    `[Shell water-filling property] distinct=${distinct.size} skewedVerified=${waterFillWins}`,
+  )
+  expect(distinct.size).toBeGreaterThanOrEqual(200)
+  expect(waterFillWins).toBe(80)
 })

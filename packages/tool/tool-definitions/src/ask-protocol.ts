@@ -287,7 +287,7 @@ const parameterDescriptions: Record<AskCommand, ParameterContract['descriptions'
   ],
 }
 const commandSummaries: Record<AskCommand, string> = {
-  ask: 'Ask the person 1 to 7 questions and wait for the answers.',
+  ask: 'Ask 1 to 7 self-contained multiple-choice questions (2 to 4 distinct options each; put any recommended option first with "(Recommended)") and wait for the answers.',
   form: formSummary,
 }
 

@@ -164,25 +164,26 @@ export type SchedulesArguments = {
 export const schedulesSummaries: Readonly<Record<SchedulesCommandName, string>> = {
   help: 'Read command usage.',
   preview:
-    'The next times of a definition or a saved schedule, each with the calendar and version it used. Saves nothing.',
-  create: 'Create a schedule that takes effect now.',
-  draft: 'Save a schedule as a draft: it does not run until it is promoted. Give a reason.',
+    'Preview next firing times and calendar basis of a definition or saved schedule (pass definition or schedule, not both; saves nothing).',
+  create: 'Create an active schedule.',
+  draft: 'Save an inactive draft schedule (requires a reason; activate later with promote).',
   list: 'List schedules, newest first.',
-  show: 'One schedule: definition, state, author and the next time.',
-  history: 'The revisions of one schedule.',
+  show: 'Inspect one schedule: definition, state, author, and next time.',
+  history: 'List revisions of one schedule.',
   update:
-    'Rename a schedule or change its instruction: the goal body its agent work is to achieve. Give the revision you read.',
-  revise: 'Rewrite a draft. Give the revision you read.',
-  replace: 'Replace the rule of an active schedule; the old one becomes superseded.',
-  promote: 'Bring a draft into effect.',
+    'Update either the label or the agent goal instruction (not both) of an active or paused schedule at the read revision.',
+  revise: 'Rewrite a draft schedule at the read revision.',
+  replace:
+    'Replace the definition of an active or paused schedule at the read revision, superseding the old one.',
+  promote: 'Activate a draft schedule.',
   pause: 'Pause an active schedule.',
   resume: 'Resume a paused schedule.',
-  stop: 'Stop a schedule for good.',
-  discard: 'Discard your own draft for good.',
-  recover: 'Read the outcome of a write that answered unknown, by its operation.',
-  features: 'The system features the owner can subscribe to, with their parameters and defaults.',
+  stop: 'Permanently stop a schedule.',
+  discard: 'Permanently discard your own draft schedule.',
+  recover: 'Check the outcome of an unknown schedule write by its operation.',
+  features: 'List built-in system schedule features and their parameters.',
   subscribe:
-    'Subscribe to a system feature, which makes it a schedule; with schedule and revision instead of feature, change the parameters of that subscription.',
+    'Subscribe to a system feature (pass feature and optional parameters), or update an existing subscription (pass schedule, revision, and parameters).',
 }
 
 export function schedulesContract(name: SchedulesCommandName): ParameterContract {

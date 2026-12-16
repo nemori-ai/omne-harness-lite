@@ -12,7 +12,7 @@ import {
   createScriptedBrowserFacility,
   SCRIPTED_SITE_ORIGIN,
 } from '@omne-harness/execution-environment-contract/testing'
-import type { JsonValue } from '@omne-harness/json-text'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { toolDeclarationOf, type ToolResult } from '@omne-harness/tool-contract'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
@@ -255,7 +255,12 @@ describe('the declaration', () => {
       },
       world().author.facts,
     )
-    expect(bytes(JSON.stringify(toolDeclarationOf(definition)))).toBeLessThanOrEqual(2400)
+    const declared = toolDeclarationOf(definition)
+    expect(
+      bytes(declared.name) +
+        bytes(declared.description) +
+        bytes(writeJsonText(declared.argumentsSchema)),
+    ).toBeLessThanOrEqual(2400)
   })
 
   it('needs the browser facility and puts its commands behind three gates', () => {

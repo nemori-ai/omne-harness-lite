@@ -127,17 +127,15 @@ export type ArgumentsOf<K extends AgentsCommandName> = Extract<AgentsArguments, 
 
 export const agentsSummaries: Readonly<Record<AgentsCommandName, string>> = {
   help: 'Read command usage.',
-  targets:
-    'List the agent definitions you can dispatch to now, with the type and a description of each.',
+  targets: 'List agent definitions you can dispatch to now with their types and descriptions.',
   dispatch:
-    'Hand one piece of work to another agent in a new session. It runs in the background at once: delegate and spawn report back later as a reminder that wakes you, so do not poll; handoff ends when the new session exists. `agent` is a definition from targets; only spawn may leave it out, to run the agent definition of this session. `loop` names the loop definition the new session runs on; leave it out for the default of that agent definition. `model` (an id as Models search gives it) and `effort` set the model the new session starts on and its reasoning effort; leave them out for the default of that agent definition, or with spawn for those of this session.',
-  show: 'Read one dispatch: its state, its report, where the report went, and how far a stop got.',
-  withdraw:
-    'Take back a dispatch you made, before its report. Asks its run to stop; it does not archive the session.',
-  report: 'Hand back the one report of the work that was dispatched to this session.',
+    'Start work in a new background session: delegate (instruction alone; the subagent reads files and inspects context in its own session) and spawn (forked prior conversation plus instruction) wake you with a report reminder when done (do not poll); handoff transfers to an attended session with no report. agent is from targets (optional only for spawn); shape is an optional strict JSON Schema object constraining a JSON report.',
+  show: 'Read one dispatch: state, report, destination, and stop progress.',
+  withdraw: 'Stop a dispatch you made before its report returns.',
+  report: 'Submit the single report of work dispatched to this session.',
   message:
-    'Send one message to the agent of another session of this tenant. It ends no dispatch and is no report. `media` passes on stored media by their content references, and the receiver reads the same media. The reference of a medium a person attached is in their message, as Sessions read of this session shows it.',
-  list: 'List sessions with what each is to yours, who attends it, its definition and the state of its dispatch.',
+    'Send a message (and optional stored media references) to another session of this tenant without ending any dispatch.',
+  list: 'List sessions with relation, attendance, definition, and dispatch state.',
 }
 
 /** The contract's values are immutable, which zod writes as `readOnly`: in a schema that means "do not send". */

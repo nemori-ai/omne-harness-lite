@@ -170,9 +170,8 @@ describe('BkgToolCalls: one declaration slot, help from its guide, no background
 
 // The rows of the BkgToolCalls table as the author shows them; the binding decides the row.
 describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
-  const test = fixture()
-
   it('a short id that is not found: list leaves it out, output and terminate say not found', async () => {
+    const test = fixture()
     const missing = { failure: { kind: 'not-found', id: 'b9' } } as const
     const bound = port({ list: { ok: [] }, output: missing, terminate: missing })
     expect(await test.run('list', {}, bound)).toBe(
@@ -188,6 +187,7 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
   })
 
   it('queued, running, unknown and stopping rows list with their states, stops and last lines', async () => {
+    const test = fixture()
     const bound = port({
       list: {
         ok: [
@@ -213,6 +213,7 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
   })
 
   it('output gives the state and one part with the position to read on; a part read again with it is new only', async () => {
+    const test = fixture()
     const output = vi.fn(async ({ after }: { after: string | null }) => ({
       ok: {
         id: 'b2',
@@ -259,6 +260,7 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
       'b6 ended\nNo output body: the call has written no output that can be read.\nThe call ended; its outcome is in a system reminder. Do not call it again to get it.',
     ],
   ] as const)('output when %s', async (_name, view, text) => {
+    const test = fixture()
     const bound = port({ output: { ok: view as BackgroundOutputView } })
     expect(await test.run('output', { id: view.id }, bound)).toBe(
       `done BkgToolCalls output\n${text}`,
@@ -266,6 +268,7 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
   })
 
   it('terminate answers requested, not stopped; an ended call has nothing to stop', async () => {
+    const test = fixture()
     const terminate = vi.fn(async ({ id }: { id: string }) => ({
       ok: { id, kind: id === 'b5' ? ('ended' as const) : ('requested' as const) },
     }))
@@ -280,10 +283,67 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
   })
 
   it('a denied or unavailable port answers with its reason', async () => {
+    const test = fixture()
     const bound = port({ list: { failure: { kind: 'denied' } } })
     expect(await test.run('list', {}, bound)).toBe('BkgToolCalls list: denied.')
     expect(await test.run('output', { id: 'b1' }, bound)).toBe(
       'BkgToolCalls output: unavailable: not set',
+    )
+  })
+
+  it('preserves UTF-8 boundaries and continuation cursors across 240 randomized multi-byte over-budget outputs', async () => {
+    const alphabet = ['a', 'Z', '0', '\n', '汉', '字', 'é', '🙂', '🚀', '—']
+    let seed = 0x20260303
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed
+    }
+    const distinct = new Set<string>()
+    for (let trial = 0; trial < 240; trial += 1) {
+      const maxBytes = 320 + (rand() % 600)
+      const len = 180 + (rand() % 500)
+      let body = ''
+      for (let i = 0; i < len; i += 1) body += alphabet[rand() % alphabet.length]!
+      const nextCursor = `cur-${trial}-${rand() % 10000}`
+      const status = (rand() & 1) === 0 ? ('running' as const) : ('ended' as const)
+      const kind = status === 'ended' ? ('sealed' as const) : ('open' as const)
+      distinct.add(`${maxBytes}:${status}:${nextCursor}:${body.slice(0, 48)}`)
+      const small = fixture(maxBytes)
+      const bound = port({
+        output: {
+          ok: {
+            id: 'b2',
+            status,
+            output: { kind, text: body, next: nextCursor },
+          },
+        },
+      })
+      const rendered = await small.run('output', { id: 'b2' }, bound)
+      expect(new TextEncoder().encode(rendered).byteLength).toBeLessThanOrEqual(maxBytes)
+      expect(rendered).not.toContain('�')
+      expect(rendered).toContain(`done BkgToolCalls output\nb2 ${status}\n`)
+      expect(rendered).toContain(
+        `\nnext: ${nextCursor} (${kind}; pass it as after to read only what is new)`,
+      )
+    }
+    console.log(`[BkgToolCalls.output property] distinct=${distinct.size}`)
+    expect(distinct.size).toBeGreaterThanOrEqual(200)
+    const tiny = fixture(96)
+    const tinyAns = await tiny.run(
+      'output',
+      { id: 'b2' },
+      port({
+        output: {
+          ok: {
+            id: 'b2',
+            status: 'running',
+            output: { kind: 'open', text: 'x'.repeat(200), next: '9' },
+          },
+        },
+      }),
+    )
+    expect(tinyAns).toBe(
+      'BkgToolCalls output: the answer exceeds resultMaxBytes; read output with a later after.',
     )
   })
 })

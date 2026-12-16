@@ -44,9 +44,9 @@ const table: CommandTable = {
   ],
 }
 
-it('advertises the return shape and body format without repeating full schemas in the menu', () => {
+it('omits return codec boilerplate from the L0 menu while keeping returnSummary for inspection', () => {
   const menu = commandMenu(table)
-  expect(menu).toContain('Returns array (rows@2). Model body: json-lines.')
+  expect(menu).not.toContain('Returns array (rows@2).')
   expect(menu).not.toContain('uniqueColumn')
   // TL-75: what a program receives is told by Tools alone; a declaration says nothing of it.
   expect(menu).not.toContain('Program')

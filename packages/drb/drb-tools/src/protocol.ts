@@ -203,29 +203,24 @@ export type DrbArguments = {
 export type ArgumentsOf<K extends DrbCommandName> = Extract<DrbArguments, { command: K }>
 
 export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
-  show: 'A DRB: purpose, members and whether each is usable, their operations and changes, who uses it, who subscribed, the latest records (recorded counts them all) and the latest handoffs each with its fate (waiting, working, ended, settled, not-taken). Without drb: the one this session uses.',
-  do: 'Do one operation of a member, written <member>.<operation> (nested: <member>/<member>.<operation>), through the target tool and its own gate; result holds what the target answered.',
-  find: 'Find the DRBs of this tenant by text and state; more: true tells that others match too.',
-  create:
-    'Make a DRB for one piece of work. With use, this session uses it at once. The answer says what each member resolved to (a workspace member: its directory) and whether it is ready: there is nothing to look up first.',
-  use: 'This session uses this DRB from now on.',
-  leave: 'This session stops using its DRB; its subscriptions end. The DRB stays as it is.',
-  adjust:
-    'Change members, purpose, scope or sleep at the revision you read; refused when it changed since.',
+  show: 'Inspect a DRB (or the one this session uses): purpose, members, operations, subscribers, recent records, and handoffs.',
+  do: 'Run one member operation <member>.<operation> (nested: <member>/<member>.<operation>) through its tool and gate.',
+  find: 'Search tenant DRBs by text and state (defaults to state="open").',
+  create: 'Create a DRB for a piece of work (set use=true to attach it to this session at once).',
+  use: 'Attach this session to the named DRB.',
+  leave: 'Detach this session from its current DRB and end its subscriptions.',
+  adjust: 'Update members, purpose, scope, or sleep at the observed revision.',
   subscribe:
-    'Follow the changes of a DRB this session uses: the whole DRB with the changes of its members, or one member alone (member: named as in do, without an operation). level strong brings each change to you at once; weak (left out) keeps it in your inbox; asking again changes the level. A member whose changes can only be read is refused, saying how to read it.',
-  unsubscribe: 'Stop following a DRB, or the one member named.',
-  handoff:
-    'Hand work over to the named session; refused when that session cannot take it, never given to another.',
-  note: 'Leave a remark on the DRB, or on one member (member: named as in do, without an operation), for those who follow it. It asks nobody to act: to have a session act on it, handoff.',
-  history:
-    'What was done with a DRB: changes, operations with the calls they led to, handoffs with where each went. kinds reads only those kinds, e.g. ["handoff"]; more: true tells that entries are left, after reads on.',
-  impact: 'What releasing or deleting a DRB touches now, with the basis to confirm.',
-  release:
-    'End the DRB: nothing can be done through it any more and its subscribers are told. The person is asked; refused when the impact changed since the basis.',
+    'Subscribe this session to changes of an attached DRB or one member (level: weak=inbox default, strong=immediate delivery).',
+  unsubscribe: 'Stop following a DRB or one member.',
+  handoff: 'Hand DRB work over to the named session.',
+  note: 'Record a remark on the DRB or one member without requesting action.',
+  history: 'Read paginated DRB history (changes, operations, handoffs).',
+  impact: 'Preview what releasing or deleting a DRB touches and obtain the confirmation basis.',
+  release: 'End a DRB using the basis from impact (prompts the person).',
   delete:
-    'Delete the DRB and its own records; members and their contents stay. The person is asked; one in use is released first.',
-  derive: 'Make a new DRB from another: keep, reference or replace each member.',
+    'Delete a DRB and its records using the basis from impact (releases first if open; underlying members stay; prompts the person).',
+  derive: 'Create a new DRB derived from an existing one.',
   help: 'Read command usage.',
 }
 

@@ -113,7 +113,7 @@ it('resident known-unavailable declarations retain definition; nonresidents rema
   expect(declared.direct.map(item => item.name)).toEqual(['Files'])
   expect(declared.programmatic).toEqual(declared.direct)
   expect(declared.direct[0]?.description).toBe(
-    'Read and write files.\n\nCall with {"command": <name>, "params": {…fields}}. In signatures, ? marks an optional field and a|b lists the allowed values.\nread {} - read a file. Returns fixture-value@1. Model body: text.\nwrite {} - write a file. Returns fixture-value@1. Model body: text.',
+    'Read and write files.\n\nCall with {"command": <name>, "params": {…fields}}. In signatures, ? marks an optional field and a|b lists the allowed values.\nread {} - read a file.\nwrite {} - write a file.',
   )
   expect(JSON.stringify(declared.direct[0]?.argumentsSchema)).toContain(
     '{"key":"enum","value":{"kind":"array","items":[{"kind":"string","value":"read"},{"kind":"string","value":"write"}]}}',
