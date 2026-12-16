@@ -11,8 +11,14 @@ export type { Listening, ServerEntry, ServerEntryAccess } from './http.ts'
 export type { JsonBudgets, ServerEntryConfig } from './config.ts'
 export { ServerEntryConfigError } from './config.ts'
 export type {
+  ActsFor,
+  ForwardedAnswer,
+  ForwardedCall,
+  ForwardedCaller,
   PipelineDiagnostic as AccessDiagnostic,
   PipelineDiagnosticCode as AccessDiagnosticCode,
+  UnitHoldAnswer,
+  UnitHoldInput,
 } from './pipeline/pipeline.ts'
 export { createStandaloneRegistry } from './registry/desk.ts'
 export type { DeskOptions } from './registry/desk.ts'

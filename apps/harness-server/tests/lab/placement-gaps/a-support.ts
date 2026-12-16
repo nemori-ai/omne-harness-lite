@@ -373,6 +373,31 @@ export async function waitForStanding(lab: LabDaemon): Promise<void> {
   }, 'all three workers to hear callPlacement standing')
 }
 
+/** Who holds a domain for up to three minutes from now, each change with the milliseconds since the start: stop it to read them. */
+export function holdersOver(
+  lab: LabDaemon,
+  tenant: string,
+  domain: string,
+): () => Promise<readonly string[]> {
+  const began = Date.now()
+  const seen: string[] = []
+  let last: string | null = null
+  let watching = true
+  const polled = (async () => {
+    while (watching && Date.now() - began < 180_000) {
+      const now = String(await lab.holderOf(tenant, domain).catch(() => 'unreadable'))
+      if (now !== last) seen.push(`+${String(Date.now() - began)}ms ${now}`)
+      last = now
+      await new Promise(done => setTimeout(done, 100))
+    }
+  })()
+  return async () => {
+    watching = false
+    await polled
+    return seen
+  }
+}
+
 export function parseDaemonLines(out: string): readonly Record<string, unknown>[] {
   return out
     .split('\n')

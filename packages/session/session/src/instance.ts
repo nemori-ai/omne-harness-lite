@@ -8,7 +8,7 @@ import type {
   DurableEvidence,
 } from '@omne-harness/session-contract'
 import { createAdvance, type Advance } from './advance.ts'
-import { createCascadeDrive, type CascadeDrive } from './cascade.ts'
+import { createCascadeDrive, type CascadeDrive, type CascadeRelay } from './cascade.ts'
 import { ADVANCE_KINDS, createCommandHandler } from './command.ts'
 import { createControlPropagation, type ControlPropagation } from './control.ts'
 import { checkStartConditions, type SessionDependencies } from './dependencies.ts'
@@ -33,6 +33,7 @@ export type { MaintenanceHandle } from './scan.ts'
 export type SessionInstanceOptions = Readonly<{
   measure?: SessionMeasure
   diagnose?: SessionDiagnose
+  relay?: CascadeRelay<unknown>
 }>
 
 export type SessionInstance<P> = Readonly<{
@@ -171,6 +172,7 @@ export function createSessionInstance<P>(
     policy,
     scheduling,
     maintainer: faces.maintainer,
+    relay: options.relay as CascadeRelay<P> | undefined,
   })
   cascade = cascading
   const scan = createScan({

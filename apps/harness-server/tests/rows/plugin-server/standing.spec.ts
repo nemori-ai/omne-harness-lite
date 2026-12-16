@@ -1,0 +1,57 @@
+import type { Kept } from '@omne-harness/plugin-protocol'
+import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/locality/index.ts'
+import { standingAcross, standingOnSlots } from '../../../src/rows/plugin-server/standing.ts'
+
+const V1 = 'a'.repeat(64)
+const V2 = 'b'.repeat(64)
+const loaded = (version = V1): Kept => ({ kind: 'loaded', version })
+const STOPPED: Kept = { kind: 'held', version: V1, reason: 'its calls failed 3 times in a row' }
+const FAILED: Kept = { kind: 'failed', version: V1, reason: 'boom' }
+const states = (...entries: (readonly [string, Kept])[]) => new Map(entries)
+type Told = Readonly<{ states: readonly (readonly [string, Kept])[] }>
+
+describe('how the server stands with the plugins of a tenant, over every worker', () => {
+  it('is not in effect where one worker stopped the version or could not load it', () => {
+    expect(
+      standingAcross(states(['tidy', loaded()]), [states(), states(['tidy', STOPPED])]),
+    ).toEqual(states(['tidy', STOPPED]))
+    expect(standingAcross(states(['tidy', loaded()]), [states(['tidy', FAILED])])).toEqual(
+      states(['tidy', FAILED]),
+    )
+  })
+
+  it('keeps what this worker says when the others have it in effect, are on another version, or are still loading', () => {
+    const here = states(['tidy', loaded()], ['notes', { kind: 'waiting', version: V1, lacks: [] }])
+    expect(
+      standingAcross(here, [
+        states(['tidy', loaded()]),
+        states(['tidy', { kind: 'held', version: V2 }]),
+        states(['tidy', { kind: 'loading', version: V1, next: 'keep' }], ['notes', STOPPED]),
+      ]),
+    ).toEqual(here)
+  })
+
+  it('asks every other worker and none twice; one that cannot be asked leaves it unread, never in effect', async () => {
+    const asked: string[] = []
+    const ask = (answers: Readonly<Record<string, Asked<Told>>>) => async (slot: string) => {
+      asked.push(slot)
+      return answers[slot] ?? { kind: 'absent' }
+    }
+    const here = states(['tidy', loaded()])
+    const slots = ['worker-1', 'worker-2', 'worker-3']
+    const stopped: Asked<Told> = { kind: 'answered', answer: { states: [['tidy', STOPPED]] } }
+    expect(await standingOnSlots(here, slots, 'worker-1', ask({ 'worker-3': stopped }))).toEqual(
+      states(['tidy', STOPPED]),
+    )
+    expect(asked).toEqual(['worker-2', 'worker-3'])
+    for (const lost of [
+      { kind: 'unavailable', diagnostic: 'unit_holder_down' },
+      { kind: 'unknown', diagnostic: 'unit_holder_unreachable' },
+    ] as const)
+      expect(await standingOnSlots(here, slots, 'worker-1', ask({ 'worker-2': lost }))).toBe(
+        undefined,
+      )
+    expect(await standingOnSlots(here, slots, 'worker-1', ask({}))).toEqual(here)
+  })
+})

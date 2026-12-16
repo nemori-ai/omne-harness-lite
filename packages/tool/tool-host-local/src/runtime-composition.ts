@@ -98,8 +98,9 @@ export type CrossingBetween = Readonly<{
   tools?: Readonly<{
     invoke: Runtime['invoke']
     placing?: NonNullable<Runtime['placing']>
-    queries: Pick<Runtime['queries'], 'contact' | 'queryOperation'>
-    commands: Pick<Runtime['commands'], 'control'>
+    queries: Runtime['queries']
+    commands: Runtime['commands']
+    content: Runtime['content']
   }>
   receiver?(consumer: ConsumerRef, registered: Receiver | undefined): Receiver | undefined
   close?(): void

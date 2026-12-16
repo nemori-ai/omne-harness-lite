@@ -227,6 +227,39 @@ class ProductBridge:
             payload["upToIndex"] = up_to_index
         return self._rpc(payload)
 
+    def commit_session_handoff(
+        self,
+        sandbox_id: str,
+        *,
+        baton_text: str,
+        baton_tokens: int,
+        up_to_index: int | None = None,
+        new_session_id: str | None = None,
+    ) -> dict:
+        payload: dict = {
+            "cmd": "commit-session-handoff",
+            "sandboxId": sandbox_id,
+            "batonText": baton_text,
+            "batonTokens": baton_tokens,
+        }
+        if up_to_index is not None:
+            payload["upToIndex"] = up_to_index
+        if new_session_id is not None:
+            payload["newSessionId"] = new_session_id
+        return self._rpc(payload)
+
+    def set_visible_max_entry(self, sandbox_id: str, max_entry_num: int | None) -> dict:
+        resp = self._rpc(
+            {
+                "cmd": "set-visible-max-entry",
+                "sandboxId": sandbox_id,
+                "maxEntryNum": max_entry_num,
+            }
+        )
+        if not resp.get("ok"):
+            raise RuntimeError(f"set-visible-max-entry failed: {resp}")
+        return resp
+
     def call_sessions(self, sandbox_id: str, calls: list[dict], result_max_bytes: int | None = None) -> list[dict]:
         resp = self._rpc(
             {

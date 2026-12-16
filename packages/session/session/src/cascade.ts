@@ -10,6 +10,13 @@ import type { SchedulingPolicy } from './policy.ts'
 import { sessionKey, type Scheduling, type SessionRef } from './scheduling.ts'
 
 export type CascadeDrive = Readonly<{ trigger(ref: SessionRef): void }>
+
+type Control<P> = SessionFaces<P>['work']['control']
+
+/** Where another instance writes a child's log, its answer to the control of a cascade; undefined: the control is made here. */
+export type CascadeRelay<P> = Readonly<{
+  control(input: Parameters<Control<P>>[0]): Promise<Awaited<ReturnType<Control<P>>> | undefined>
+}>
 type Task = Extract<RecoveryTask, { kind: 'cascade' }>
 type Answer = 'archived' | 'later' | Readonly<{ refused: string }>
 type Fact = Extract<ProducerFact, { kind: 'cascade' }>
@@ -26,9 +33,10 @@ export function createCascadeDrive<P>(
     policy: SchedulingPolicy
     scheduling: Scheduling<P>
     maintainer: SessionFaces<P>
+    relay?: CascadeRelay<P> | undefined
   }>,
 ): CascadeDrive {
-  const { lifecycle, policy, scheduling, maintainer } = input
+  const { lifecycle, policy, scheduling, maintainer, relay } = input
   const running = new Map<string, { again: boolean }>()
   const drives = new Map<string, number>()
 
@@ -54,11 +62,8 @@ export function createCascadeDrive<P>(
     if ('failure' in principal)
       return [refusalOf(principal.failure), { ...fact, source: task.basis }]
     const access = { principal: principal.ok, ...child }
-    const asked = await maintainer.work.control({
-      ...access,
-      operation: task.childOperation,
-      intent: task.intent,
-    })
+    const control = { ...access, operation: task.childOperation, intent: task.intent }
+    const asked = (await relay?.control(control)) ?? (await maintainer.work.control(control))
     const now = await maintainer.work.readWork(access)
     if ('ok' in now && now.ok.lifecycle === 'archived')
       return ['archived', { ...fact, source: now.ok.source }]

@@ -58,7 +58,7 @@ function sources(set: Setting = {}): MemberSources & Readonly<{ refreshed: unkno
     held: async () => ({ ok: [MAIL] }),
     programmable: async () => set.open ?? false,
     person: async asker => asker.principal === HUMAN.principal,
-    troubles: () => (set.troubles === undefined ? [] : set.troubles),
+    troubles: async () => (set.troubles === undefined ? [] : set.troubles),
     connection: async () => (set.connection ?? { kind: 'ready' }) as never,
     connectBound: 4000 as Millis,
     discovery: () =>

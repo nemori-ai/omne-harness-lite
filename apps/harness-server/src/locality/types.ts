@@ -110,6 +110,8 @@ export interface Locality {
   body<A, R>(topic: string, of: (asking: A) => UnitRef, here: Here<A, R>): BodyHandle<A, R>
   dropUnit(unit: UnitRef): void
   limit(name: string, scope: LimitScope, max: number): Limit
+  slots(): readonly string[]
+  selfSlot(): string | undefined
   ownsTenant(tenant: string): Promise<boolean>
   ownsSystem(): Promise<boolean>
 }

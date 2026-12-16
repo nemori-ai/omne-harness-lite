@@ -42,11 +42,11 @@ export function publishRuntimeFacade(
   class Runtime extends ToolRuntimeService<unknown, ToolMessageContentBlock> {
     invoke = between.tools?.invoke ?? runtime.invoke
     inspect = runtime.inspect
-    queries = { ...runtime.queries, ...between.tools?.queries }
-    commands = { ...runtime.commands, ...between.tools?.commands }
+    queries = between.tools?.queries ?? runtime.queries
+    commands = between.tools?.commands ?? runtime.commands
     instances = runtime.instances
     observation = runtime.observation
-    content = runtime.content
+    content = between.tools?.content ?? runtime.content
     body = runtime.body
     catalog = runtime.catalog
     registeredFor: CrossingLocal['receiverOf'] = owner => this.resultReceiver(owner)

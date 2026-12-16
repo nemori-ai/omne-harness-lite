@@ -46,6 +46,22 @@ opened.vault.close()
 
 export const PLACEMENT_WORKERS = 3
 
+/** What a read gives once it shows a write the spec lets lag behind on another worker (a view that follows by notice, a plugin still loading, a release the owner does after the logical end), or its last answer at the deadline. */
+export async function eventually<T>(
+  read: () => Promise<T>,
+  shown: (value: T) => boolean,
+  ms = 10_000,
+  everyMs = 200,
+): Promise<T> {
+  const deadline = Date.now() + ms
+  let value = await read()
+  while (!shown(value) && Date.now() < deadline) {
+    await new Promise(done => setTimeout(done, everyMs))
+    value = await read()
+  }
+  return value
+}
+
 export async function until(
   holds: () => boolean | Promise<boolean>,
   what: string,

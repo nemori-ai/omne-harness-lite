@@ -19,6 +19,7 @@ import {
   type Locality,
 } from '../../locality/index.ts'
 import { defineRow, type RowEntry } from '../../row.ts'
+import { unitOwnerOf } from '../../roles.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import {
   ownsSystemOf,
@@ -44,6 +45,7 @@ export { tenantJobsKey, TenantJobsService, tenantJobsOf, textOf } from './tenant
 export const workUnitConfig = z.strictObject({
   tickMs: z.number().int().min(1000).max(2_147_483_647).default(15_000),
   othersCommit: z.boolean().default(false),
+  workers: z.number().int().min(1).max(1024).optional(),
 })
 
 export function withClaimed(listed: readonly TenantId[], claimed: readonly string[]): TenantId[] {
@@ -137,7 +139,7 @@ export const workUnitRow = defineRow({
     inject: INJECTS,
     Config: workUnitConfig,
     apply(ctx: Context, raw: unknown) {
-      const { tickMs, othersCommit } = workUnitConfig.parse(raw)
+      const { tickMs, othersCommit, workers } = workUnitConfig.parse(raw)
       const jobs = new TenantJobsService(ctx)
       const storage = ctx.get(storageKey) as SqlStorage
       const logger = ctx.logger('work-unit')
@@ -164,6 +166,10 @@ export const workUnitRow = defineRow({
       const owns = ownsTenantOf(storage)
       const stand = tenantStandOf(storage)
       const peers = unitPeersOf(storage)
+      const slots =
+        peers === undefined
+          ? []
+          : Object.freeze(Array.from({ length: workers ?? 1 }, (_, slot) => unitOwnerOf(slot)))
       const runtime = createLocality({
         jobs,
         unit: async tenant => claims(tenant, await owns(tenant)),
@@ -172,6 +178,7 @@ export const workUnitRow = defineRow({
         tenants: async () => (await tenantsOf(directory, scanner)).map(textOf),
         notices: noticesToHolder(storage, othersCommit),
         peers: () => peers,
+        slots,
         after: (ms, run) => runTimeOf(ctx).after(ms, run, { background: true }),
       })
       new LocalityService(ctx, runtime)

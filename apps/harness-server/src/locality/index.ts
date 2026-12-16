@@ -28,6 +28,32 @@ import type {
 export * from './types.ts'
 export { createBody, type BodyPeers } from './body.ts'
 export { createLimit } from './limit.ts'
+export {
+  isPackedPrincipal,
+  packVerifiedPrincipal,
+  unpackVerifiedPrincipal,
+  type PackedPrincipal,
+} from './principal-wire.ts'
+export { collectAcrossSlots, findAcrossSlots } from './slot-fanout.ts'
+export { mergedPages, type MergedPagesInput, type PageRead, type SlotPage } from './slot-pages.ts'
+export {
+  collectOnSlots,
+  findOnSlots,
+  pagesOnSlots,
+  type Outcome,
+  type OutcomeRules,
+  type PagedQuery,
+  type SlotRead,
+} from './slot-outcomes.ts'
+export {
+  createSlotReads,
+  type SlotAccess,
+  type SlotReadOp,
+  type SlotReads,
+  type SlotReadsOptions,
+} from './slot-reads.ts'
+export { createSessionCalls, type SessionCalls } from './session-calls.ts'
+export { createSlotStreams, type SlotStreams, type SlotStreamsOptions } from './slot-streams.ts'
 
 export type LocalityPorts = Readonly<{
   jobs: Readonly<{ contribute(job: TenantJob): () => void }>
@@ -37,6 +63,7 @@ export type LocalityPorts = Readonly<{
   tenants(): Promise<readonly string[]>
   notices: StorageNotices | undefined
   peers: () => BodyPeers | undefined
+  slots?: readonly string[]
   after(ms: number, run: () => void): () => void
 }>
 
@@ -241,6 +268,8 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
         scope,
         max,
       ),
+    slots: () => ports.slots ?? [],
+    selfSlot: () => ports.peers()?.self,
     ownsTenant,
     ownsSystem,
     async standFor(tenant: string, ownerGone: boolean): Promise<UnitHold> {
@@ -301,6 +330,14 @@ export class LocalityService extends Service implements Locality {
     return this.runtime.limit(name, scope, max)
   }
 
+  slots(): readonly string[] {
+    return this.runtime.slots()
+  }
+
+  selfSlot(): string | undefined {
+    return this.runtime.selfSlot()
+  }
+
   ownsTenant(tenant: string): Promise<boolean> {
     return this.runtime.ownsTenant(tenant)
   }
@@ -340,6 +377,8 @@ export const localityUnavailable: Locality = Object.freeze({
     active: async () => ({ kind: 'unavailable' as const, diagnostic: 'locality_unavailable' }),
     withdraw: () => undefined,
   }),
+  slots: () => [],
+  selfSlot: () => undefined,
   ownsTenant: nowhere,
   ownsSystem: nowhere,
 })

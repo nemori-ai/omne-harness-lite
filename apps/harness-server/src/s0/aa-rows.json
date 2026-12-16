@@ -286,11 +286,20 @@
       ]
     },
     {
+      "row": "session-input-sources",
+      "names": [
+        "principalVerifier",
+        "principalIssuer"
+      ]
+    },
+    {
       "row": "session-provider",
       "names": [
         "sessionWorkPrincipals",
         "sessionDelegatedTransactions",
-        "tenantDomainScannerPrincipal"
+        "tenantDomainScannerPrincipal",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -362,7 +371,9 @@
       "row": "agent-host",
       "names": [
         "sessionModesInstallation",
-        "tenantScopePrincipals"
+        "tenantScopePrincipals",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -436,7 +447,9 @@
     {
       "row": "model-host",
       "names": [
-        "tenantDomainScannerPrincipal"
+        "tenantDomainScannerPrincipal",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -445,6 +458,7 @@
         "storage",
         "tenantDomainLookup",
         "principalVerifier",
+        "principalIssuer",
         "tenantStanding",
         "agentReceivedRecords",
         "compactionModelEvidence"
@@ -456,7 +470,9 @@
         "storage",
         "tenantDomainLookup",
         "tenantDomainScannerPrincipal",
-        "settingsSecretCustody"
+        "settingsSecretCustody",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -561,7 +577,9 @@
     {
       "row": "dispatch-tool",
       "names": [
-        "dispatchPrincipal"
+        "dispatchPrincipal",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -716,6 +734,7 @@
       "row": "mcp-access",
       "names": [
         "principalIssuer",
+        "principalVerifier",
         "tenantStanding"
       ]
     },
@@ -772,6 +791,7 @@
       "row": "tool-access",
       "names": [
         "principalIssuer",
+        "principalVerifier",
         "tenantStanding"
       ]
     },
@@ -1745,6 +1765,12 @@
           "scenario": "—"
         },
         {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "live",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1939,6 +1965,12 @@
           "scenario": "—"
         },
         {
+          "name": "VERDICTS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "FIELDS",
           "kind": "固定的",
           "scope": "进程",
@@ -2003,6 +2035,12 @@
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
+        },
+        {
+          "name": "waits",
+          "kind": "活体",
+          "scope": "会话",
+          "scenario": "a-gaps"
         },
         {
           "name": "withdrawals",
@@ -2530,6 +2568,12 @@
           "scenario": "—"
         },
         {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "OWED_TASKS",
           "kind": "固定的",
           "scope": "进程",
@@ -2941,6 +2985,12 @@
           "scenario": "—"
         },
         {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "live",
           "kind": "进程自己的",
           "scope": "进程",
@@ -3083,6 +3133,12 @@
           "kind": "活体",
           "scope": "租户",
           "scenario": "placement-diff"
+        },
+        {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
         },
         {
           "name": "occupied",
@@ -3681,6 +3737,18 @@
           "kind": "活体",
           "scope": "租户",
           "scenario": "placement-diff"
+        },
+        {
+          "name": "early",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "c-gaps"
+        },
+        {
+          "name": "looking",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "c-gaps"
         }
       ]
     },

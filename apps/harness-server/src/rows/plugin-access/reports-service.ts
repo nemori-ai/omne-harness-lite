@@ -1,5 +1,6 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { PluginReports, ReportedClient } from '@omne-harness/plugin-access'
+import { reportsOnHolder, type HeldReports } from './held-reports.ts'
 
 /**
  * What the connected clients of each tenant last told of themselves, for the rows that show it to an agent.
@@ -11,6 +12,8 @@ export abstract class PluginReportsService extends Service {
     super(ctx, PluginReportsService.provide)
   }
   abstract readonly reportsOf: (tenant: string) => readonly ReportedClient[]
+  /** What the clients of a tenant told the process that holds the tenant, wherever this one is. */
+  abstract readonly heldReportsOf: (tenant: string) => Promise<HeldReports>
   /** Told with the tenant whenever a client of it reported or left; what it returns ends the telling. */
   abstract readonly watch: (listener: (tenant: string) => void) => () => void
 }
@@ -54,10 +57,12 @@ export function tellingReports(reports: PluginReports): Telling {
 
 class PluginReportsImpl extends PluginReportsService {
   readonly reportsOf: PluginReportsService['reportsOf']
+  readonly heldReportsOf: PluginReportsService['heldReportsOf']
   readonly watch: PluginReportsService['watch']
   constructor(ctx: Context, { reports, watch }: Telling) {
     super(ctx)
     this.reportsOf = tenant => reports.reportsOf(tenant)
+    this.heldReportsOf = reportsOnHolder(ctx, this.reportsOf)
     this.watch = watch
   }
 }

@@ -411,7 +411,7 @@ describe('placement gaps group d: media and DRB', () => {
     },
   )
 
-  it.fails(
+  it(
     'K3-10: describe-media reports running while another worker converts the medium',
     { tags: ['slow'], timeout: 240_000 },
     async () => {

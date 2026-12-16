@@ -23,6 +23,7 @@ import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-s
 import { defineRow, S0_ASSEMBLY_LIFECYCLE_KEY } from '../../row.ts'
 import type { LifecycleHandle } from '../../types.ts'
 import { processInstance } from '../telemetry/instance.ts'
+import { answerCascadeControls, cascadeRelayOver } from './cascade-relay.ts'
 
 type Registered = Pick<LifecycleHandle, 'phase' | 'row' | 'start' | 'stop'>
 
@@ -87,14 +88,15 @@ export const sessionProviderRealRow = defineRow({
   Config: SessionProvider.Config,
   async body(ctx, config) {
     const telemetry = createSessionTelemetry(ctx.telemetry, { instance: processInstance })
-    const Plugin = createSessionProviderPlugin({
-      measure: telemetry.measure,
-      diagnose: telemetry.diagnose,
-    })
     const sink: { handle?: Registered } = {}
     const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
     const scanner: unknown = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
     const scope = ctx.isolate(S0_ASSEMBLY_LIFECYCLE_KEY).isolate(sessionTenantsKey)
+    const Plugin = createSessionProviderPlugin({
+      measure: telemetry.measure,
+      diagnose: telemetry.diagnose,
+      relay: cascadeRelayOver(answerCascadeControls(scope)),
+    })
     await scope.plugin(collector(sink))
     await scope.plugin(tenantSource(deployedTenants(directory, scanner)))
     await scope.plugin(Plugin, config as SessionProviderConfig | undefined)

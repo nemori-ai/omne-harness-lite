@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 480" width="860" height="480" role="img" aria-labelledby="me-curve-title me-curve-desc">
+  <title id="me-curve-title">百万窗口 1 至 17 轮连续压缩守线答对率退化曲线与内核 Session Handoff 抬升</title>
+  <desc id="me-curve-desc">实测 me10-deep-tuning 在 k=1, k=5, k=10 全达标探针与 K>=10 终态（10-17 轮）上的统一口径守线答对率：LLM 重摘要 tool-evict 跌至 32.9%/30.6%，obs-mask 跌至 18.5%/23.8%，r7 单会话在 k=10/终态守住 74.2%/80.4%（早期同题配对斜率 0.00pp/轮），r7+Session.handoff 在 15+ 轮触发原生交接后达 91.9%。</desc>
+  <style>
+    :root {
+      --surface-1: #fcfcfb;
+      --text-primary: #0b0b0b;
+      --text-secondary: #52514e;
+      --grid-stroke: #e6e4df;
+      --series-1: #2a78d6;
+      --series-2: #eb6834;
+      --series-3: #1baf7a;
+      --series-4: #eda100;
+      --series-5: #e87ba4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --surface-1: #1a1a19;
+        --text-primary: #f0efec;
+        --text-secondary: #c3c2b7;
+        --grid-stroke: #333330;
+        --series-1: #3987e5;
+        --series-2: #d95926;
+        --series-3: #199e70;
+        --series-4: #c98500;
+        --series-5: #d55181;
+      }
+    }
+    :root[data-theme="dark"] {
+      --surface-1: #1a1a19;
+      --text-primary: #f0efec;
+      --text-secondary: #c3c2b7;
+      --grid-stroke: #333330;
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+      --series-4: #c98500;
+      --series-5: #d55181;
+    }
+    .bg { fill: var(--surface-1); }
+    .title { font: 600 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: var(--text-primary); }
+    .sub { font: 400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: var(--text-secondary); }
+    .axis { font: 400 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: var(--text-secondary); }
+    .lbl { font: 600 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: var(--text-primary); }
+    .grid { stroke: var(--grid-stroke); stroke-width: 1; }
+  </style>
+  <rect class="bg" x="0" y="0" width="860" height="480" rx="8" />
+  <text class="title" x="24" y="28">1 至 17 轮连续压缩实测退化曲线：三墙率失真兑现与 Session Handoff 无限流接续</text>
+  <text class="sub" x="24" y="47">1M 窗口实测 (me10-deep-tuning, 3.69M–12.65M tokens) · 纵轴为 &lt;15% W 守线答对率 pass@1</text>
+  <rect x="24" y="58" width="10" height="10" rx="2" fill="var(--series-1)" />
+  <text class="axis" x="38" y="67">r7 + Session.handoff (无限流)</text>
+  <rect x="292" y="58" width="10" height="10" rx="2" fill="var(--series-3)" />
+  <text class="axis" x="306" y="67">r7 分层预算折叠 (单会话)</text>
+  <rect x="560" y="58" width="10" height="10" rx="2" fill="var(--series-4)" />
+  <text class="axis" x="574" y="67">r5a 未折叠脊柱 (r02 擂主)</text>
+  <rect x="24" y="78" width="10" height="10" rx="2" fill="var(--series-2)" />
+  <text class="axis" x="38" y="87">tool-evict (LLM 重摘要)</text>
+  <rect x="292" y="78" width="10" height="10" rx="2" fill="var(--series-5)" />
+  <text class="axis" x="306" y="87">obs-mask (均匀指针基线)</text>
+  <line class="grid" x1="60" y1="409.0" x2="580" y2="409.0" />
+  <text class="axis" x="50" y="413.0" text-anchor="end">0%</text>
+  <line class="grid" x1="60" y1="335.2" x2="580" y2="335.2" />
+  <text class="axis" x="50" y="339.2" text-anchor="end">25%</text>
+  <line class="grid" x1="60" y1="261.5" x2="580" y2="261.5" />
+  <text class="axis" x="50" y="265.5" text-anchor="end">50%</text>
+  <line class="grid" x1="60" y1="187.8" x2="580" y2="187.8" />
+  <text class="axis" x="50" y="191.8" text-anchor="end">75%</text>
+  <line class="grid" x1="60" y1="114.0" x2="580" y2="114.0" />
+  <text class="axis" x="50" y="118.0" text-anchor="end">100%</text>
+  <line class="grid" x1="60.0" y1="114" x2="60.0" y2="409" stroke-dasharray="3,3" />
+  <text class="axis" x="60.0" y="433" text-anchor="middle">k=1 (首压)</text>
+  <line class="grid" x1="233.3" y1="114" x2="233.3" y2="409" stroke-dasharray="3,3" />
+  <text class="axis" x="233.3" y="433" text-anchor="middle">k=5 (~4.2M)</text>
+  <line class="grid" x1="406.7" y1="114" x2="406.7" y2="409" stroke-dasharray="3,3" />
+  <text class="axis" x="406.7" y="433" text-anchor="middle">k=10 (同题配对)</text>
+  <line class="grid" x1="580.0" y1="114" x2="580.0" y2="409" stroke-dasharray="3,3" />
+  <text class="axis" x="580.0" y="433" text-anchor="middle">K≥10 终态 (10–17轮)</text>
+  <polyline fill="none" stroke="var(--series-1)" stroke-width="2.4" points="60.0,133.7 233.3,173.0 406.7,207.4 580.0,138.0" />
+  <circle cx="60.0" cy="133.7" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="233.3" cy="173.0" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="406.7" cy="207.4" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="580.0" cy="138.0" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="594.0" cy="130.5" r="4" fill="var(--series-1)" />
+  <text class="lbl" x="603.0" y="134.5">r7 + Handoff: 91.9%</text>
+  <polyline fill="none" stroke="var(--series-3)" stroke-width="2.4" points="60.0,123.8 233.3,147.0 406.7,190.2 580.0,171.8" />
+  <circle cx="60.0" cy="123.8" r="4.5" fill="var(--series-3)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="233.3" cy="147.0" r="4.5" fill="var(--series-3)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="406.7" cy="190.2" r="4.5" fill="var(--series-3)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="580.0" cy="171.8" r="4.5" fill="var(--series-3)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="594.0" cy="166.3" r="4" fill="var(--series-3)" />
+  <text class="lbl" x="603.0" y="170.3">r7 单会话折叠: 80.4%</text>
+  <polyline fill="none" stroke="var(--series-4)" stroke-width="2.4" stroke-dasharray="5,3" points="60.0,123.8 233.3,159.5 406.7,179.8 580.0,186.5" />
+  <circle cx="60.0" cy="123.8" r="4.5" fill="var(--series-4)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="233.3" cy="159.5" r="4.5" fill="var(--series-4)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="406.7" cy="179.8" r="4.5" fill="var(--series-4)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="580.0" cy="186.5" r="4.5" fill="var(--series-4)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="594.0" cy="197.0" r="4" fill="var(--series-4)" />
+  <text class="lbl" x="603.0" y="201.0">r5a 未折叠: 75.4%</text>
+  <polyline fill="none" stroke="var(--series-2)" stroke-width="2.4" stroke-dasharray="6,4" points="60.0,173.0 233.3,209.6 406.7,311.9 580.0,318.7" />
+  <circle cx="60.0" cy="173.0" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="233.3" cy="209.6" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="406.7" cy="311.9" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="580.0" cy="318.7" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="594.0" cy="313.2" r="4" fill="var(--series-2)" />
+  <text class="lbl" x="603.0" y="317.2">tool-evict (LLM): 30.6%</text>
+  <polyline fill="none" stroke="var(--series-5)" stroke-width="2.4" stroke-dasharray="2,3" points="60.0,173.0 233.3,275.0 406.7,354.3 580.0,338.9" />
+  <circle cx="60.0" cy="173.0" r="4.5" fill="var(--series-5)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="233.3" cy="275.0" r="4.5" fill="var(--series-5)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="406.7" cy="354.3" r="4.5" fill="var(--series-5)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="580.0" cy="338.9" r="4.5" fill="var(--series-5)" stroke="var(--surface-1)" stroke-width="2" />
+  <circle cx="594.0" cy="345.4" r="4" fill="var(--series-5)" />
+  <text class="lbl" x="603.0" y="349.4">obs-mask: 23.8%</text>
+</svg>

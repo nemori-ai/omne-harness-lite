@@ -17,7 +17,7 @@ export type {
   RecoveryScope,
   PublishedPackages,
 } from './packages.ts'
-export { publishedAssetRef } from './packages.ts'
+export { discardStagingAreas, publishedAssetRef } from './packages.ts'
 export { createTenantPublisher, newHoldingRef } from './tenant-publisher.ts'
 export { originOf, TENANT_PUBLISHING_OWNER } from './origin.ts'
 export { createTenantLayerStore } from './layer-store.ts'

@@ -11,6 +11,7 @@ import {
 import { turn } from './fixtures/control-fixture.ts'
 import { memoryBackend } from './fixtures/backends.ts'
 import { harness, TENANT_A, type CommitHook, type Harness } from './fixtures/harness.ts'
+import type { CascadeRelay } from '../src/index.ts'
 
 const open: Harness[] = []
 afterEach(async () => {
@@ -24,8 +25,11 @@ async function settle(): Promise<void> {
   for (let round = 0; round < 20; round += 1) await turn()
 }
 
-async function tree(unbound: readonly string[] = []): Promise<Harness> {
-  const h = await harness({ backend: memoryBackend })
+async function tree(
+  unbound: readonly string[] = [],
+  relay?: CascadeRelay<unknown>,
+): Promise<Harness> {
+  const h = await harness({ backend: memoryBackend, ...(relay === undefined ? {} : { relay }) })
   open.push(h)
   await h.create('parent')
   const make = async (session: string, relation: object, attendance: 'attended' | 'unattended') =>
@@ -302,5 +306,60 @@ describe('the cascade of an archive', () => {
       'archived',
       'archived',
     ])
+  })
+})
+
+describe('the cascade of an archive when another instance writes a child', () => {
+  type Control = Parameters<CascadeRelay<unknown>['control']>[0]
+
+  it('controls the child through the relay, under the same identity, and makes it here only when the relay says so', async () => {
+    const relayed: Control[] = []
+    let made: Harness | undefined
+    const relay: CascadeRelay<unknown> = {
+      async control(input) {
+        if (input.session !== sessionId('child-2')) return undefined
+        relayed.push(input)
+        return made!.faces('maintainer').work.control(input as never)
+      },
+    }
+    const h = await tree([], relay)
+    made = h
+    const seen = childControls(h)
+    succeeded(await archive(h), 'archive')
+    await settle()
+    expect(await lifecycles(h, ['child-1', 'child-2', 'grandchild'])).toEqual([
+      'archived',
+      'archived',
+      'archived',
+    ])
+    expect(relayed.map(input => [input.session, input.intent.kind])).toEqual([
+      ['child-2', 'archive'],
+    ])
+    const fixed = seen.find(item => item.session === sessionId('child-2'))
+    expect(relayed[0]?.operation).toBe(fixed?.operation)
+  })
+
+  it('drives the child again under the same identity when the relay does not know what became of the control', async () => {
+    const relayed: Control[] = []
+    let made: Harness | undefined
+    const relay: CascadeRelay<unknown> = {
+      async control(input) {
+        if (input.session !== sessionId('child-2')) return undefined
+        relayed.push(input)
+        if (relayed.length === 1)
+          return fail({ kind: 'commit-unknown', operation: input.operation })
+        return made!.faces('maintainer').work.control(input as never)
+      },
+    }
+    const h = await tree([], relay)
+    made = h
+    succeeded(await archive(h), 'archive')
+    await settle()
+    expect((await read(h, 'child-2')).lifecycle).not.toBe('archived')
+    h.clock.controls.advance(INTERVAL)
+    await settle()
+    expect((await read(h, 'child-2')).lifecycle).toBe('archived')
+    expect(relayed).toHaveLength(2)
+    expect(relayed[0]?.operation).toBe(relayed[1]?.operation)
   })
 })

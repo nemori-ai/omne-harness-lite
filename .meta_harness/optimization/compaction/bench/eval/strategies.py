@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 import sys
 import uuid
 from dataclasses import dataclass
@@ -581,13 +582,21 @@ def replay_task_compaction(
     replica: str = "r0",
     keep_sandbox_open: bool = False,
     precomputed: tuple[list[dict], list[dict], list[tuple[str, str]], str] | None = None,
+    checkpoint_epochs: tuple[int, ...] = (),
+    on_checkpoint: object = None,
 ) -> ReplayOutcome:
     profile = bridge.profile_for(model)
-    system, entries, pairs, active_sid = precomputed if precomputed is not None else task_to_sandbox_entries(task)
+    system, entries, pairs, initial_sid = precomputed if precomputed is not None else task_to_sandbox_entries(task)
+    active_sid = initial_sid
     sandbox_id = f"sb_{uuid.uuid4().hex[:12]}"
     fixed_tokens = sum(message_tokens(m) for m in system) + count_o200k(json.dumps(task.get("tools") or [])) + 350
     total_h = sum(e["tokens"] for e in entries)
-    by_pos: dict[str, dict] = {e["position"]: e for e in entries}
+    by_pos: dict[str, dict] = {e["position"]: dict(e) for e in entries}
+    pos_to_idx: dict[str, int] = {e["position"]: idx for idx, e in enumerate(entries)}
+    is_adaptive_handoff = bool(getattr(strategy, "adaptive_session_handoff", False))
+    state_mu = float(getattr(strategy, "state_folding_mu", 0.0))
+    handoff_eps = float(getattr(strategy, "handoff_epsilon", 0.05))
+    symbol_re = re.compile(r"[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-/]+\.[A-Za-z0-9]+")
 
     bridge.open_sandbox(
         sandbox_id=sandbox_id,
@@ -611,14 +620,25 @@ def replay_task_compaction(
     )
 
     try:
+        from entropy_theory import evaluate_online_handoff_sensor
+
         unit_ends = atomic_unit_ends(entries, pairs)
         receipts: list[dict] = []
         compaction_shifts = 0
         failed_reason: str | None = None
+        local_epoch = 0
+        last_scanned_raw = 0
+        inv_idx_hot_toks = 0.0
+        mutable_hot_toks = 0.0
+        symbol_epoch_df: dict[str, int] = {}
+        origin_chain: list[str] = [active_sid]
+        handoff_gen = 0
 
         def run_one_compaction(raw_up_to: int) -> bool:
-            nonlocal compaction_shifts, failed_reason
+            nonlocal active_sid, compaction_shifts, failed_reason, local_epoch, last_scanned_raw
+            nonlocal inv_idx_hot_toks, mutable_hot_toks, handoff_gen
             shifted_up_to = raw_up_to + compaction_shifts
+            local_epoch += 1
             ctx = EpochContext(
                 sandbox_id=sandbox_id,
                 active_session_id=active_sid,
@@ -634,6 +654,129 @@ def replay_task_compaction(
                 pairs=pairs,
                 bridge=bridge,
             )
+
+            epoch_user_toks = 0
+            epoch_mut_toks = 0
+            epoch_syms: set[str] = set()
+            milestone_kw = (
+                "root cause", "decided", "fixed", "merged", "rejected", "refused",
+                "failed", "passed", "concluded", "根因", "结论", "决定", "采纳",
+                "放弃", "回滚", "通过", "失败", "上限", "红线",
+            )
+            for scan_i in range(last_scanned_raw, min(len(entries), raw_up_to + 1)):
+                se = entries[scan_i]
+                txt_s = (se.get("text") or "").strip()
+                if se["role"] == "user":
+                    if txt_s and not txt_s.startswith(("<task-notification>", "<command-message>loop", "[SYSTEM NOTIFICATION")):
+                        epoch_user_toks += min(450, int(se["tokens"]))
+                elif se["role"] == "assistant" and txt_s:
+                    low_s = txt_s[:1600].lower()
+                    is_milestone = (not se.get("calls")) or any(k in low_s for k in milestone_kw)
+                    if is_milestone:
+                        epoch_mut_toks += min(180, int(se["tokens"]))
+                for sym in symbol_re.findall(txt_s[:2000]):
+                    epoch_syms.add(sym)
+            for sym in epoch_syms:
+                symbol_epoch_df[sym] = symbol_epoch_df.get(sym, 0) + 1
+            last_scanned_raw = raw_up_to + 1
+
+            epoch_user_capped = min(2_600.0, float(epoch_user_toks))
+            epoch_mut_capped = min(13_500.0, float(epoch_mut_toks) * 2.15)
+            idx_step_toks = 2_400.0 if profile.window_tokens >= 800_000 else 1_450.0
+            inv_idx_hot_toks += epoch_user_capped + idx_step_toks
+            mutable_hot_toks = mutable_hot_toks * (1.0 - state_mu) + epoch_mut_capped
+
+            if is_adaptive_handoff and local_epoch >= 3:
+                bview = bridge.check_budget(sandbox_id, fixed_tokens, shifted_up_to)
+                retain_sh = 0.088 if state_mu >= 0.5 else 0.078
+                est_ret = int(profile.window_tokens * retain_sh)
+                hot_cap = max(1, int(profile.window_tokens * 0.138) - est_ret)
+                req_hot = int(inv_idx_hot_toks + mutable_hot_toks)
+                evicted_hp = max(0, int(inv_idx_hot_toks) - hot_cap)
+                max_dup = max(symbol_epoch_df.values(), default=1)
+                col_cap = max_dup if state_mu < 0.5 else max(1, int(round(max_dup * 0.25)))
+                sensor = evaluate_online_handoff_sensor(
+                    epoch=local_epoch,
+                    required_hot_tokens=req_hot,
+                    hot_capacity_tokens=hot_cap,
+                    evicted_high_priority_tokens=evicted_hp,
+                    total_high_priority_tokens=max(1, int(inv_idx_hot_toks)),
+                    duplicate_symbol_versions_max=col_cap,
+                    recent_failed_or_empty_lookups=0,
+                    recent_total_lookups=0,
+                    epsilon=handoff_eps,
+                )
+                if sensor.verdict == "handoff-advised":
+                    handoff_gen += 1
+                    next_sid = f"{initial_sid}_h{handoff_gen}"
+                    baton_txt, baton_toks = strategy.build_handoff_baton(  # type: ignore[attr-defined]
+                        ctx,
+                        tuple(bview["activePositions"]),
+                        next_sid,
+                        tuple(origin_chain),
+                        f"{sensor.dominant_reason}(D={sensor.estimated_distortion:.3f},k_local={local_epoch})",
+                    )
+                    committed_ho = bridge.commit_session_handoff(
+                        sandbox_id,
+                        baton_text=baton_txt,
+                        baton_tokens=baton_toks,
+                        up_to_index=shifted_up_to,
+                        new_session_id=next_sid,
+                    )
+                    if not committed_ho.get("ok"):
+                        failed_reason = f"handoff-rejected:{committed_ho}"
+                        return False
+                    b_pos = committed_ho["batonPosition"]
+                    prev_sid = active_sid
+                    active_sid = committed_ho["activeSessionId"]
+                    origin_chain.append(active_sid)
+                    by_pos[b_pos] = {
+                        "position": b_pos,
+                        "session": active_sid,
+                        "role": "user",
+                        "text": baton_txt,
+                        "calls": [],
+                        "resultCallId": None,
+                        "tokens": baton_toks,
+                        "wireMessage": {"role": "user", "content": baton_txt},
+                    }
+                    for fut_i in range(raw_up_to + 1, len(entries)):
+                        fpos = entries[fut_i]["position"]
+                        if fpos in by_pos and by_pos[fpos]["session"] == prev_sid:
+                            by_pos[fpos]["session"] = active_sid
+                    compaction_shifts += 1
+                    local_epoch = 0
+                    inv_idx_hot_toks = min(9_000.0, float(baton_toks) * 0.35)
+                    mutable_hot_toks = min(6_000.0, float(baton_toks) * 0.25)
+                    symbol_epoch_df.clear()
+                    receipts.append(
+                        {
+                            "epoch": ctx.epoch,
+                            "outcome": "session-handoff",
+                            "base_kind": "handoff",
+                            "cover_to": entries[raw_up_to]["position"],
+                            "retained_count": 0,
+                            "summarized_count": len(bview["activePositions"]),
+                            "retained_tokens": 0,
+                            "summary_tokens": baton_toks,
+                            "original_summary_fits": True,
+                            "post_active_tokens": committed_ho["activeTokens"],
+                            "under_research_guard": committed_ho["underResearchGuard"],
+                            "attempts": [],
+                            "baton_position": b_pos,
+                            "previous_session_id": prev_sid,
+                            "active_session_id": active_sid,
+                            "sensor_distortion": sensor.estimated_distortion,
+                            "sensor_reason": sensor.dominant_reason,
+                        }
+                    )
+                    if callable(on_checkpoint) and ctx.epoch in checkpoint_epochs:
+                        ck_view = bridge.check_budget(sandbox_id, fixed_tokens, raw_up_to + compaction_shifts)
+                        ck_pos = tuple(ck_view["activePositions"])
+                        ck_wire = tuple(by_pos[p]["wireMessage"] for p in ck_pos if p in by_pos)
+                        on_checkpoint(ctx.epoch, raw_up_to, ck_pos, ck_wire, dict(receipts[-1]))
+                    return True
+
             plan = strategy.plan_epoch(ctx)
             if plan.kind != "planned":
                 failed_reason = f"plan-{plan.kind}:{plan.reason}"
@@ -685,6 +828,11 @@ def replay_task_compaction(
                     "compaction_position": comp_pos,
                 }
             )
+            if callable(on_checkpoint) and ctx.epoch in checkpoint_epochs:
+                ck_view = bridge.check_budget(sandbox_id, fixed_tokens, raw_up_to + compaction_shifts)
+                ck_pos = tuple(ck_view["activePositions"])
+                ck_wire = tuple(by_pos[p]["wireMessage"] for p in ck_pos if p in by_pos)
+                on_checkpoint(ctx.epoch, raw_up_to, ck_pos, ck_wire, dict(receipts[-1]))
             return True
 
         if trigger_mode in ("natural", "natural-or-end", "natural-then-end"):
@@ -738,7 +886,7 @@ def replay_task_compaction(
             trigger_mode=trigger_mode,
             total_history_tokens=total_h,
             fixed_frame_tokens=fixed_tokens,
-            epochs_compacted=len([r for r in receipts if r.get("compaction_position")]),
+            epochs_compacted=len([r for r in receipts if r.get("compaction_position") or r.get("baton_position")]),
             epoch_receipts=tuple(receipts),
             final_active_positions=active_positions,
             final_wire_messages=wire_msgs,
