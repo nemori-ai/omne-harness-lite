@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import orclient  # noqa: E402
 import stage1  # noqa: E402
 from candidates import CANDIDATE_STRATEGIES  # noqa: E402
+from multiepoch_candidates import MULTIEPOCH_CANDIDATES  # noqa: E402
 from profiles import TESTED_MODELS, ModelContextProfile, ProductBridge  # noqa: E402
 from strategies import (  # noqa: E402
     STRATEGIES,
@@ -32,6 +33,7 @@ from strategies import (  # noqa: E402
 )
 
 STRATEGIES.update(CANDIDATE_STRATEGIES)
+STRATEGIES.update(MULTIEPOCH_CANDIDATES)
 
 LookupArm = Literal["no-lookup", "lookup"]
 
