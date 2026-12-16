@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util'
 import type {
   AccessIdentity,
   CallerTokens,
+  InProcessAnswer,
   LoginIdentity,
   LoginResult,
 } from '@omne-harness/access-cordis-contract'
@@ -46,6 +47,7 @@ import {
 } from './answer.ts'
 import { readBody } from './body.ts'
 import { contentTypeAccepted, countHeader, hostAccepted } from './headers.ts'
+import { actingFor } from './acting.ts'
 import { establish, proofOf, tenantOf, type Established, type SignedIn } from './identity-rule.ts'
 import { watchCall, type CallWatch, type Interruption } from './watch.ts'
 
@@ -62,38 +64,93 @@ export type PipelineAccess = Readonly<{
   diagnostics?: (event: PipelineDiagnostic) => void
   beforeOutbound?: OutboundGate
   unitHold?: (input: UnitHoldInput) => Promise<UnitHoldAnswer>
+  forward?: (owner: string, call: ForwardedCall) => Promise<ForwardedAnswer>
 }>
+
+export type ForwardedCaller = Readonly<{ login: string }> | Readonly<{ token: string }>
+
+export type ForwardedCall = Readonly<{
+  protocol: Readonly<{ name: string; major: number }>
+  operation: string
+  body: unknown
+  tenant: string
+  id: string
+  caller: ForwardedCaller
+}>
+
+export type ForwardedAnswer =
+  | Readonly<{ kind: 'settled'; outcome: string; body: unknown }>
+  | Readonly<{ kind: 'answer'; answer: InProcessAnswer }>
+  | Readonly<{ kind: 'elsewhere'; owner: string }>
+  | Readonly<{ kind: 'lost' }>
 
 export type UnitHoldInput = Readonly<{
   path: string
   headers: Readonly<Record<string, string | string[] | undefined>>
   body: unknown
+  /** Given when the call has a login: whether it may act for a tenant the call names, before any unit is taken. */
+  actsFor?: ((tenant: string) => Promise<ActsFor>) | undefined
 }>
+
+export type ActsFor = 'yes' | 'no' | 'unknown'
+
+const issuedTenant = (rule: string, req: IncomingMessage): string | undefined =>
+  rule === 'acting-tenant' ? tenantOf(req) : undefined
 
 export type UnitSurrounding = <T>(run: () => Promise<T>) => Promise<T>
 
 const PLAIN: UnitSurrounding = run => run()
 
+type Gated = Readonly<{
+  body: unknown
+  login: SignedIn | undefined
+  messageId: string
+  member: Readonly<{ contract: Readonly<{ identity: string }> }>
+}>
+
 async function unitSurrounding(
   access: PipelineAccess,
   req: IncomingMessage,
-  body: unknown,
   res: ServerResponse,
+  gated: Gated,
 ): Promise<UnitSurrounding | undefined> {
-  const hold = await access.unitHold?.({ path: req.url ?? '/', headers: req.headers, body })
-  if (hold?.kind === 'elsewhere') {
-    writeBare(res, 409, { 'x-omne-unit-owner': hold.owner })
-    return undefined
+  const { body, login, messageId, member } = gated
+  const acting = issuedTenant(member.contract.identity, req)
+  const actsFor = login && actingFor(access.identity, login.identity, acting)
+  const hold = await access.unitHold?.({
+    path: req.url ?? '/',
+    headers: req.headers,
+    body,
+    actsFor,
+  })
+  if (hold === undefined) return PLAIN
+  return surroundingOf(hold, res, messageId, access.beforeOutbound ?? OPEN_GATE)
+}
+
+async function surroundingOf(
+  hold: UnitHoldAnswer,
+  res: ServerResponse,
+  messageId: string,
+  pass: OutboundGate,
+): Promise<UnitSurrounding | undefined> {
+  switch (hold.kind) {
+    case 'held':
+      return hold.within ?? PLAIN
+    case 'refused':
+      await writeAnswer(res, { outcome: 'denied', body: EMPTY_BODY, messageId, close: false }, pass)
+      return undefined
+    case 'elsewhere':
+      writeBare(res, 409, { 'x-omne-unit-owner': hold.owner })
+      return undefined
+    case 'unavailable':
+      writeBare(res, 503, { 'x-omne-unit': hold.diagnostic })
+      return undefined
   }
-  if (hold?.kind === 'unavailable') {
-    writeBare(res, 503, { 'x-omne-unit': hold.diagnostic })
-    return undefined
-  }
-  return hold?.within ?? PLAIN
 }
 
 export type UnitHoldAnswer =
   | Readonly<{ kind: 'held'; within?: UnitSurrounding }>
+  | Readonly<{ kind: 'refused' }>
   | Readonly<{ kind: 'elsewhere'; owner: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
@@ -582,7 +639,7 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
       watch.release()
     }
     const { login } = caller
-    const within = await unitSurrounding(access, req, body, res)
+    const within = await unitSurrounding(access, req, res, { body, login, messageId, member })
     if (within === undefined) return entered.leave()
     if (member.kind === 'observation')
       return within(() =>

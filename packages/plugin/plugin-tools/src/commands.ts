@@ -9,7 +9,7 @@ import {
   partLines,
   uncarriedLines,
 } from './client.ts'
-import type { ClientTree, ExtensionSight } from './port.ts'
+import type { ClientTree, ExtensionSight, ClientsNow } from './port.ts'
 import type { ArgumentsOf, ExtensionPointsCommandName } from './protocol.ts'
 import { PROTOCOL_KEY, protocolLines } from './protocol-shape.ts'
 import { CANNOT_READ, done, invalid, unavailable, type Answer } from './results.ts'
@@ -18,6 +18,9 @@ import { pointText, rulesOf } from './rules.ts'
 import { serverForm, serverPointLines, serverPoints, serverTreeLines } from './server.ts'
 import { columns, nearest, placeOf, scopeText, score, stateText } from './text.ts'
 
+/** The trees as one call reads them: the clients were read once when the call began. */
+export type SightNow = Omit<ExtensionSight, 'clients'> & Readonly<{ clients(): ClientsNow }>
+
 type Side = 'server' | 'client'
 type Seen = Readonly<{
   server: Registry | 'unavailable'
@@ -25,7 +28,7 @@ type Seen = Readonly<{
 }>
 
 /** What the port answers now. A read that throws has no basis: it is unavailable, never empty. */
-function seen(sight: ExtensionSight): Seen {
+function seen(sight: SightNow): Seen {
   const attempt = <T>(read: () => T): T | 'unavailable' => {
     try {
       return read()
@@ -60,7 +63,7 @@ function notFound(what: string, asked: string, names: Iterable<string>, read: Se
 }
 
 export type Handler<K extends ExtensionPointsCommandName> = (
-  sight: ExtensionSight,
+  sight: SightNow,
   params: ArgumentsOf<K>['params'],
 ) => Answer
 

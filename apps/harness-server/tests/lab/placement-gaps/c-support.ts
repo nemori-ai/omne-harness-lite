@@ -81,10 +81,10 @@ export async function writeSetting(
   let revision = ''
   await until(async () => {
     const described = await assets['describe-setting']({ tenant, owner, item })
-    if (described.outcome !== 'succeeded') return false
+    if (described.outcome !== 'succeeded' || described.body.item.kind !== value.kind) return false
     revision = described.body.item.revision
     return true
-  }, `setting ${item} to be readable`)
+  }, `setting ${item} to be readable as a ${value.kind} item`)
   let written = await assets['set-setting']({
     tenant,
     owner,

@@ -2,10 +2,12 @@ import { definePlugin, type StandardSchema } from '@omne-harness/kernel-basis/co
 import type { Context } from '@deepseek-ai/cordis'
 import {
   isOwnerDomain,
+  type DomainPresence,
   type DomainRef,
   type HeldEpoch,
   type HeldFile,
   type HoldDomain,
+  type ScopePosition,
   type SqlStorage,
   type StandDomain,
   type StorageNotices,
@@ -31,6 +33,8 @@ type Holding = Readonly<{
   hold?: HoldDomain
   holding?: HeldEpoch
   stand?: StandDomain
+  position?: ScopePosition
+  present?: DomainPresence
   heldFile?: HeldFile
   peers?: UnitPeers
   workers?: WorkerSlots
@@ -45,6 +49,8 @@ class SqliteStorageService extends StorageService {
   override readonly hold: HoldDomain | undefined = undefined
   override readonly holding: HeldEpoch | undefined = undefined
   readonly stand?: StandDomain
+  override readonly position: ScopePosition | undefined = undefined
+  readonly present?: DomainPresence
   /** Beside `holding`: the file the lock of a unit is on, for a process that keeps its units itself. */
   readonly heldFile?: HeldFile
   readonly [CARRIED_NOTICES]: StorageNotices | undefined
@@ -53,8 +59,10 @@ class SqliteStorageService extends StorageService {
 
   constructor(ctx: Context, storage: SqlStorage, held: Holding = {}) {
     super(ctx)
-    const { hold, holding, stand, heldFile, peers, workers } = held
+    const { hold, holding, stand, position, present, heldFile, peers, workers } = held
     if (hold !== undefined) this.hold = hold
+    if (position !== undefined) this.position = position
+    if (present !== undefined) this.present = present
     if (holding !== undefined) this.holding = holding
     if (stand !== undefined) this.stand = stand
     if (heldFile !== undefined) this.heldFile = heldFile
@@ -187,8 +195,9 @@ export const SqliteStorageServicePlugin = definePlugin({
     const key = (domain: DomainRef): string => leaseKeyOf(domain.scope, domain.transactionDomain)
     const held: Holding =
       holder === undefined
-        ? {}
+        ? { position: storage.position }
         : {
+            position: storage.position,
             hold: domain => storage.hold(key(domain)),
             holding: domain => storage.holding(key(domain)),
             stand: storage.stand,
@@ -283,6 +292,8 @@ async function applyUnitHolder(ctx: Context, config: UnitHolderConfig): Promise<
     hold: storage.holdDomain,
     holding: storage.heldDomain,
     stand: storage.stand,
+    position: storage.position,
+    present: storage.present,
     heldFile: storage.heldFile,
     workers: created.workers,
     ...(unit === undefined ? {} : { peers: unit.peers }),

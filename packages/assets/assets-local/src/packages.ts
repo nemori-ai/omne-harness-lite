@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, type Dirent } from 'node:fs'
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   capabilityId,
@@ -243,6 +243,20 @@ async function discardStagings(area: string): Promise<number> {
 }
 
 const isStagingArea = (name: string): boolean => name === STAGING || name.startsWith(`${STAGING}-`)
+
+/** Clears the named staging areas under one root whose name the caller calls retired: no process publishes into them any more. */
+export async function discardStagingAreas(
+  root: string,
+  retired: (name: string) => boolean,
+): Promise<number> {
+  let discarded = 0
+  for (const area of await namesIn(root)) {
+    if (!area.startsWith(`${STAGING}-`) || !retired(area.slice(STAGING.length + 1))) continue
+    discarded += await discardStagings(join(root, area))
+    await rmdir(join(root, area)).catch(() => undefined)
+  }
+  return discarded
+}
 
 async function pinnedPlaces(root: string): Promise<Set<string>> {
   const pinned = new Set<string>()

@@ -23,6 +23,7 @@
 - `CommitResultV2` · `types.d.ts`
 - `CommittedV2` · `types.d.ts`
 - `DeclaredCombination` · `types.d.ts`
+- `DomainPresence` · `types.d.ts`
 - `DomainRef` · `types.d.ts`
 - `DraftWriter` · `durable-files.d.ts`
 - `DurableFiles` · `durable-files.d.ts`
@@ -48,6 +49,7 @@
 - `ParticipantDescriptor` · `types.d.ts`
 - `ParticipatedEntry` · `types.d.ts`
 - `ParticipatedReply` · `types.d.ts`
+- `PositionAnswer` · `types.d.ts`
 - `PreDecodeRejectReason` · `types.d.ts`
 - `ProtocolVersionV2` · `types.d.ts`
 - `QueryResultV1` · `types.d.ts`
@@ -65,6 +67,7 @@
 - `RegistrationKey` · `types.d.ts`
 - `RejectionNature` · `rejection.d.ts`
 - `RolledBackV2` · `types.d.ts`
+- `ScopePosition` · `types.d.ts`
 - `SessionDomainLookup` · `types.d.ts`
 - `SettledV2` · `types.d.ts`
 - `SettlementProofsV2` · `types.d.ts`
@@ -178,7 +181,7 @@ export declare function jsonShape(value: JsonValue): Readonly<{
 
 ```ts
 import { Service, type Context } from '@deepseek-ai/cordis';
-import type { HeldEpoch, HoldDomain, SqlStorage, StorageControl, StorageHost, SessionDomainLookup, TenantDomainLookup, TenantDomains } from './types.ts';
+import type { HeldEpoch, HoldDomain, ScopePosition, SqlStorage, StorageControl, StorageHost, SessionDomainLookup, TenantDomainLookup, TenantDomains } from './types.ts';
 export declare abstract class StorageService extends Service implements SqlStorage {
     static readonly provide = "storage";
     constructor(ctx: Context);
@@ -189,6 +192,7 @@ export declare abstract class StorageService extends Service implements SqlStora
     abstract readonly read: SqlStorage['read'];
     readonly hold: HoldDomain | undefined;
     readonly holding: HeldEpoch | undefined;
+    readonly position: ScopePosition | undefined;
 }
 export declare const storageKey = "storage";
 export declare abstract class StorageHostService extends Service implements StorageHost {
@@ -540,6 +544,15 @@ export type StandAnswer = (Stood & Readonly<{
     diagnostic: string;
 }>;
 export type StandDomain = (domain: DomainRef, moving?: boolean) => Promise<StandAnswer>;
+export type DomainPresence = (domain: DomainRef) => Promise<'present' | 'missing' | 'unknown'>;
+export type PositionAnswer = Readonly<{
+    kind: 'at';
+    position: CommitPosition;
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
+export type ScopePosition = (scope: StorageScope) => Promise<PositionAnswer>;
 export type HeldEpoch = (domain: DomainRef) => number | undefined;
 export type LockedFile = Readonly<{
     dev: number;

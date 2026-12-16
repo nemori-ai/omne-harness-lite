@@ -71,11 +71,15 @@ export function pluginEffectPorts(ctx: Context): PluginEffectPorts {
         ctx.get(assetCategoriesKey)?.view,
         tenant,
       ),
-    clients: tenant =>
-      (ctx.get(pluginReportsKey) as PluginReportsService | undefined)?.reportsOf(tenant),
+    // The clients report to the process that holds the tenant; a session may run in another.
+    clients: async tenant => {
+      const reports = ctx.get(pluginReportsKey) as PluginReportsService | undefined
+      const held = await reports?.heldReportsOf(tenant)
+      return held === 'unavailable' ? undefined : held
+    },
     server: tenant => {
       const loading = ctx.get(pluginServerKey) as PluginServerService | undefined
-      return loading === undefined ? null : (loading.states(tenant) ?? new Map())
+      return loading === undefined ? null : loading.standing(tenant)
     },
     lockedBy: (tenant, point, key, id) => {
       const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()

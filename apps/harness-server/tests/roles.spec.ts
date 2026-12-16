@@ -229,8 +229,8 @@ describe('the rows one process of a role assembles', () => {
         row => row.config,
       )
     const untouched = rows().map(row => row.config)
-    expect(configs(2)).toEqual([{ tickMs: 5000, othersCommit: true }, untouched[1]])
-    expect(configs(4)).toEqual([{ tickMs: 5000, othersCommit: true }, untouched[1]])
+    expect(configs(2)).toEqual([{ tickMs: 5000, othersCommit: true, workers: 2 }, untouched[1]])
+    expect(configs(4)).toEqual([{ tickMs: 5000, othersCommit: true, workers: 4 }, untouched[1]])
     expect(configs(1)).toEqual(untouched)
     expect(configs()).toEqual(untouched)
   })
@@ -268,7 +268,7 @@ describe('the rows one process of a role assembles', () => {
       stagingArea: '3',
     })
     expect(made.get('loop-extension')?.config).toEqual({
-      commands: { stateDirectory: '/state/calls-3', workspace: '/work' },
+      commands: { stateDirectory: '/state/calls-3', slotBase: '/state/calls', workspace: '/work' },
     })
     expect(made.get('loop-extension-bare')).toEqual(shared()[2])
     expect(made.get('plugin-server')?.config).toEqual({ floorDirectory: '/state/plugin-floor-3' })

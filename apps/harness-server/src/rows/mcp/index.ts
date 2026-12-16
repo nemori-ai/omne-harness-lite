@@ -77,12 +77,12 @@ import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { createOutputCheck } from './output-check.ts'
 import {
   McpMemberLookService,
-  mcpEventTroublesKey,
   mcpMemberLook,
   mcpMemberLookKey,
   mcpMemberRefresh,
   type MemberSources,
 } from './member-look.ts'
+import { troublesOnHolder } from './troubles.ts'
 import { domainCallerOf } from '../tool-bindings/domain-caller.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { mcpPersonAsk } from './person.ts'
@@ -365,7 +365,7 @@ const mcpPlugin: Plugin.Object = {
       person: async (asker, tenant) =>
         (await domainCallerOf(toolRuntimeHolder(ctx).verifier(), asker.principal, tenant)) ===
         undefined,
-      troubles: tenant => ctx.get(mcpEventTroublesKey, false)?.of(tenant) ?? null,
+      troubles: troublesOnHolder(ctx),
       connectBound: config.bridge.connectBoundMs as Millis,
       async connection(access, ref) {
         const status = ctx.get(mcpEndpointStatusKey, false) as

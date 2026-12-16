@@ -21,6 +21,7 @@ import { dispatchHolder } from '../dispatch/holder.ts'
 import { mountDecisionRoute } from '../tool-runtime/decision-routes.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { createCallRead } from './call-waits.ts'
+import { dispatchCallsOnSlots } from './slots.ts'
 
 const OWNER = 'harness-server/dispatch-tool'
 const UNAVAILABLE = { kind: 'unavailable' } as const
@@ -58,23 +59,25 @@ function bridgeOf(ctx: Context, system: unknown) {
   })
 }
 
-function waitsOf(ctx: Context) {
-  const legalOf = (tenant: string) => {
-    const parsed = tenantCodec.parse(tenant)
-    return parsed.ok ? parsed.value : undefined
-  }
-  return createReportWaits({
+// The dispatching call lives in the slot that ran it: its waits are read and it is driven there.
+function waitsOf(ctx: Context, system: unknown) {
+  const local = {
     callOf: createCallRead({
       commands: () => ctx.get(toolCommandsKey),
       work: () => toolRuntimeHolder(ctx).workPrincipals(),
     }),
-    async schedule(tenant, dispatch) {
-      const legal = legalOf(tenant)
-      if (legal === undefined) return undefined
+    async schedule(tenant: string, dispatch: { call: string }) {
+      const legal = tenantCodec.parse(tenant)
+      if (!legal.ok) return undefined
       return ctx
         .get(toolInstanceHostKey)
-        ?.schedule({ tenant: legal, call: dispatch.call as ToolCallId })
+        ?.schedule({ tenant: legal.value, call: dispatch.call as ToolCallId })
     },
+  }
+  const across = dispatchCallsOnSlots(ctx, local, () => system)
+  return createReportWaits({
+    callOf: (tenant, dispatch) => across.callOf(tenant, dispatch),
+    schedule: (tenant, dispatch) => across.schedule(tenant, dispatch),
   })
 }
 
@@ -92,7 +95,7 @@ export const dispatchToolRow = defineRow({
   async body(ctx) {
     const holder = dispatchHolder(ctx)
     const bridge = bridgeOf(ctx, ctx.get(DISPATCH_PRINCIPAL_KEY) as unknown)
-    const waits = waitsOf(ctx)
+    const waits = waitsOf(ctx, ctx.get(DISPATCH_PRINCIPAL_KEY) as unknown)
     mountDecisionRoute(ctx, { contract: dispatchReportWait.adoption, bridge: () => bridge })
     holder.waits = waits
     return {

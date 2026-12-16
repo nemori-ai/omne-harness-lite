@@ -147,7 +147,7 @@ describe('K2-1 member removal across worker processes', () => {
     if (lab !== undefined) expect(await lab.stop(), lab.err().slice(-2000)).toBe(0)
   }, 60_000)
 
-  it.fails(
+  it(
     'denies the very next session request on another worker once remove-member has committed',
     { tags: ['slow'], timeout: 240_000 },
     async () => {

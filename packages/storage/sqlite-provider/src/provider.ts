@@ -30,6 +30,7 @@ export type OwnerDomains = Readonly<{
   release(domain: string): Promise<boolean>
   opens(domain: string): number
   fileOf(domain: string): Readonly<{ dev: number; ino: number }> | undefined
+  presence(domain: string): Promise<'present' | 'missing' | 'unknown'>
 }>
 
 /** The Worker slots of one provider: what it uses, and what it may use. A new limit is answered once every Worker that could leave for it has left. */
@@ -123,6 +124,7 @@ export async function createSqliteStorage(
         : { kind: outcome.kind }
     },
     release: domain => core.domains.release(domain),
+    presence: domain => core.domains.presenceOf(domain),
     opens: domain => core.domains.opens(domain),
     fileOf: domain =>
       core.domains.exclusive(domain) ? core.domains.peekReady(domain)?.file : undefined,

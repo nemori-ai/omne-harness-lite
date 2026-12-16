@@ -21,7 +21,7 @@ function world() {
   const listeners = new Set<(registry: Registry) => void>()
   const ports: ExtensionSightPorts = {
     registry: () => registry,
-    reportsOf(tenant) {
+    async reportsOf(tenant) {
       asked.push(tenant)
       return reports === 'gone' ? undefined : reports
     },
@@ -44,11 +44,11 @@ function world() {
 }
 
 describe('what a call of OmneExtensionPoints sees', () => {
-  it('asks as the tenant the call acts for: the scope is that tenant, and so are the clients', () => {
+  it('asks as the tenant the call acts for: the scope is that tenant, and so are the clients', async () => {
     const w = world()
     const sight = createExtensionSights(w.ports).of('tenant-a')
     expect(sight.scope).toEqual(['tenant', 'tenant-a'])
-    expect(sight.clients()).toEqual([REPORT])
+    expect(await sight.clients()).toEqual([REPORT])
     expect(w.asked).toEqual(['tenant-a'])
   })
 
@@ -89,10 +89,10 @@ describe('what a call of OmneExtensionPoints sees', () => {
     ).toBeUndefined()
   })
 
-  it('says the clients are unavailable when the reports are not there, not that none is connected', () => {
+  it('says the clients are unavailable when the reports are not there, not that none is connected', async () => {
     const w = world()
     w.noReports()
-    expect(createExtensionSights(w.ports).of('tenant-a').clients()).toBe('unavailable')
+    expect(await createExtensionSights(w.ports).of('tenant-a').clients()).toBe('unavailable')
   })
 
   it('counts a revision for each change of the registry, the same for every tenant, and tells what changed', () => {

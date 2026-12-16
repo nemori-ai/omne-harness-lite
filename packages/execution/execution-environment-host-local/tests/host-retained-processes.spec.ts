@@ -2096,3 +2096,36 @@ it('stops with the reason of the first condition that fails, in the order of the
     reservation: b.reservation,
   })
 })
+
+describe('another worker that read the markers before a process was handed over', () => {
+  it('reads them again when asked of a scope or of a process it does not know', async () => {
+    const state = await stateDirectory()
+    const stub = supervisor()
+    const later = await indexWith(state, stub)
+    const other = await indexWith(state, stub)
+    const first = await indexWith(state, stub)
+    const scope = scopeOf('scope-a')
+    const { key, handed } = await handOver(first, scope)
+    expect(await later.index.mayHold(key)).toBe(true)
+    expect(await later.index.list(scope, tenant)).toMatchObject([
+      { process: handed.process, state: 'running', processes: 2 },
+    ])
+    const ledger = endingLedger()
+    expect(await other.index.stopRef(handed.process, scope, tenant, ledger.ledger)).toBe(
+      'confirmed',
+    )
+    expect(await later.index.mayHold(randomUUID())).toBe(false)
+    for (const each of [later, first, other]) each.index.retire('generation-1')
+  })
+
+  it('answers unavailable, not none, when the markers cannot be read again', async () => {
+    const state = await stateDirectory()
+    const stub = supervisor()
+    const later = await indexWith(state, stub)
+    const key = randomUUID()
+    await mkdir(join(state, 'retained-processes', `${key}.json`), { recursive: true })
+    expect(await later.index.list(scopeOf('scope-a'), tenant)).toBe('unavailable')
+    expect(await later.index.mayHold(key)).toBe(true)
+    later.index.retire('generation-1')
+  })
+})

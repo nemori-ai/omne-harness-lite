@@ -176,6 +176,10 @@ export class Domains {
     return domainFileOf(this.config.storageRoot, domain)
   }
 
+  async presenceOf(domain: string): Promise<Presence['kind']> {
+    return (await presence(this.fileOf(domain))).kind
+  }
+
   admitReader(domain: string, generation: number): { name: string; lease: object } {
     const name = `storage/${String(this.providerGeneration)}/reader/${hex(domain)}.sqlite/${String(generation)}`
     return { name, lease: this.leases.admit(name) }

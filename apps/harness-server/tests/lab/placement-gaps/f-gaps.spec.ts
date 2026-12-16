@@ -12,12 +12,13 @@ import { deriveTransactionDomain } from '../../../src/rows/session-storage/direc
 import { domainRoot } from '../../../src/rows/tenant-assets/host.ts'
 import { savedLoginProof } from '../../r9/support.ts'
 import {
-  PLACES,
+  eventually,
   place,
+  type Placed,
+  PLACES,
   roundOf,
   underBoth,
   until,
-  type Placed,
 } from '../../support/lab-placement.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { readHistoryPage, sessionRef, tenantOf } from '../../support/protocol-clients.ts'
@@ -463,7 +464,7 @@ describe('group f placement gaps', () => {
     },
   )
 
-  it.fails(
+  it(
     'K8-2 routes in-process protocol calls through the unit gate to the session holder',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
@@ -498,15 +499,17 @@ describe('group f placement gaps', () => {
           outcome: string
           value?: { outcome?: string }
         }
-        const archived = await world.clients().session['list-archived-sessions']({
-          tenant,
-          cursor: null,
-          limit: 10 as never,
-        })
-        const count = archived.outcome === 'succeeded' ? archived.body.sessions.length : -1
+        const archivedCount = async () => {
+          const archived = await world.clients().session['list-archived-sessions']({
+            tenant,
+            cursor: null,
+            limit: 10 as never,
+          })
+          return archived.outcome === 'succeeded' ? archived.body.sessions.length : -1
+        }
         return {
           inProcessOutcome: inner.value?.outcome ?? inner.outcome,
-          archivedCount: count,
+          archivedCount: await eventually(archivedCount, count => count === 1, 4000),
         }
       })
       expect(seen.together).toEqual({ inProcessOutcome: 'succeeded', archivedCount: 1 })
@@ -514,7 +517,7 @@ describe('group f placement gaps', () => {
     },
   )
 
-  it.fails(
+  it(
     'K6-5 cleans leftover staging directories and settles unfinished call ledgers left by slots beyond the configured worker count',
     { tags: ['slow'], timeout: 120_000 },
     async () => {
