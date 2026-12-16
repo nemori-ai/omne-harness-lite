@@ -1,3 +1,5 @@
+import { misfitText } from '@omne-harness/shape'
+import { bodyMisfit } from './body-shape.ts'
 import type { CategoryView, CreationMode } from './category-point.ts'
 import { evaluate, type Candidate, type LayerInput } from './evaluate.ts'
 import type { CapabilityId, JsonValue } from './identity.ts'
@@ -134,9 +136,22 @@ function contentOf(content: PublishContent): PublishContent | undefined {
   const body = copyTree(content.body, true)
   return body === undefined ? undefined : { kind: 'data', body }
 }
+function dataMisfit(
+  categories: Pick<CategoryView, 'lookup'>,
+  capability: CapabilityId,
+  tenant: string,
+  content: PublishContent,
+): string | undefined {
+  if (content.kind !== 'data') return undefined
+  const contract = categories.lookup(capability.category, tenant)
+  if (contract === undefined) return undefined
+  const unfit = bodyMisfit(contract, content.body)
+  return unfit === null ? undefined : misfitText(unfit)
+}
+
 export function createTenantPublishing<P>(ports: {
   acting: TenantActing<P>
-  categories: Pick<CategoryView, 'describe'>
+  categories: Pick<CategoryView, 'describe' | 'lookup'>
   /** How a new holding of this tenant would stand against the wider layers; without it nothing wider is asked. */
   standing?(tenant: string, capability: CapabilityId): Promise<PublishStanding>
   publisherOf(tenant: string): Promise<TenantPublisher | undefined>
@@ -175,6 +190,8 @@ export function createTenantPublishing<P>(ports: {
     if ('unusable' in listing) return UNAVAILABLE
     const refused = creationRefusal(listing.creation, request.content.kind)
     if (refused !== undefined) return { kind: 'invalid', reason: refused }
+    const unfit = dataMisfit(ports.categories, request.capability, request.tenant, content)
+    if (unfit !== undefined) return { kind: 'invalid', reason: unfit }
     const shadowed = publishRefusal(await standingOf(request), request.capability)
     if (shadowed !== undefined) return shadowed
     const local = await publisher(request.tenant)

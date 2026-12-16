@@ -1463,6 +1463,9 @@ importers:
       '@omne-harness/settings-local':
         specifier: workspace:*
         version: link:../../packages/assets/settings-local
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../packages/common/shape
       '@omne-harness/skill':
         specifier: workspace:*
         version: link:../../packages/skills/skill
@@ -1629,9 +1632,6 @@ importers:
       '@omne-harness/sdk':
         specifier: workspace:*
         version: link:../../packages/access/sdk
-      '@omne-harness/shape':
-        specifier: workspace:*
-        version: link:../../packages/common/shape
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -5991,6 +5991,9 @@ importers:
       '@omne-harness/settings':
         specifier: workspace:*
         version: link:../../assets/settings
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -6256,6 +6259,9 @@ importers:
       '@omne-harness/operation-result':
         specifier: workspace:*
         version: link:../../common/operation-result
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -6574,6 +6580,9 @@ importers:
       '@omne-harness/session-cordis-contract':
         specifier: workspace:*
         version: link:../../session/session-cordis-contract
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
       '@omne-harness/tool-contract':
         specifier: workspace:*
         version: link:../../tool/tool-contract
@@ -9285,6 +9294,9 @@ importers:
       '@omne-harness/operation-result':
         specifier: workspace:*
         version: link:../../common/operation-result
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -9393,6 +9405,9 @@ importers:
       '@omne-harness/operation-result':
         specifier: workspace:*
         version: link:../../common/operation-result
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
       '@omne-harness/slash-command-contract':
         specifier: workspace:*
         version: link:../slash-command-contract
@@ -9809,6 +9824,9 @@ importers:
       '@omne-harness/settings':
         specifier: workspace:*
         version: link:../../assets/settings
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
       '@omne-harness/stream-arrival':
         specifier: workspace:*
         version: link:../../common/stream-arrival

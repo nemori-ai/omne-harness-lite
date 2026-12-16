@@ -9,6 +9,7 @@ import {
   type JsonValue,
   type Judgment,
 } from '@omne-harness/assets'
+import type { Shape } from '@omne-harness/shape'
 
 export const skillCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '技能',
@@ -61,10 +62,45 @@ const schemaRead = readBodyText(
 if (schemaRead.kind !== 'ok') throw new TypeError('skill schema text is not a document')
 const schema: JsonValue = schemaRead.value
 
+const text = { kind: 'text' } as const
+
+/** What one Skill looks like once its directory is read: the frontmatter, what `.omne/skill.json` named, and the files. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one skill',
+  fields: {
+    name: { shape: text, says: 'the name it is published under, from the frontmatter' },
+    description: { shape: text, says: 'what it does and when to use it' },
+    tools: {
+      shape: {
+        kind: 'array',
+        item: {
+          kind: 'object',
+          fields: {
+            category: { shape: { kind: 'literal', values: ['tool'] } },
+            name: { shape: text },
+          },
+        },
+      },
+      says: 'the tools of .omne/skill.json; an empty list when it declares none',
+    },
+    package: { shape: { kind: 'object', fields: { digest: { shape: text } } } },
+    manifest: {
+      optional: true,
+      shape: {
+        kind: 'opaque',
+        name: 'file list',
+        says: 'the files of the directory it was read from',
+      },
+    },
+  },
+}
+
 export function skillBodyContract(): SyncBodyContract {
   return {
     category: 'skill',
     schema,
+    shape: bodyShape,
     layout: skillLayout,
     judge,
     deriveDeclarations(body, context) {

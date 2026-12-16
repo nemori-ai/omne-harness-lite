@@ -15,6 +15,7 @@ import {
 } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import { fail, type Outcome, succeed } from '@omne-harness/operation-result'
+import type { Shape } from '@omne-harness/shape'
 import { isName, RESERVED_SPACE } from '@omne-harness/slash-command-contract'
 
 export const PROMPT_CATEGORY = 'prompt'
@@ -253,6 +254,28 @@ const schemaRead = readBodyText(
 if (schemaRead.kind !== 'ok') throw new TypeError('prompt command schema text is not a document')
 const schema: JsonValue = schemaRead.value
 
+const text = { kind: 'text' } as const
+
+/** What one prompt command looks like: the frontmatter of PROMPT.md, with its body as the prompt. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one prompt command',
+  fields: {
+    name: { shape: text, says: 'what a person types after the slash' },
+    description: { shape: text, says: 'the line a person reads in the menu' },
+    argumentHint: { shape: text, optional: true },
+    prompt: { shape: text, says: 'the prompt itself; $1 to $n and $ARGUMENTS take the arguments' },
+    manifest: {
+      optional: true,
+      shape: {
+        kind: 'opaque',
+        name: 'file list',
+        says: 'the files of the directory it was read from',
+      },
+    },
+  },
+}
+
 export function promptBodyContract(): BodyContract {
   const decided = (body: unknown, context?: JudgeContext) => {
     const verdict = judge(body, context)
@@ -261,6 +284,7 @@ export function promptBodyContract(): BodyContract {
   return {
     category: PROMPT_CATEGORY,
     schema,
+    shape: bodyShape,
     judge,
     deriveDeclarations(body, context) {
       decided(body, context)

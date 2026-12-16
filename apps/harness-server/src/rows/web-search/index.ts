@@ -25,6 +25,7 @@ import {
   releaseSearchConfigurations,
   WEB_SEARCH_CATEGORY,
   webSearchBodyContract,
+  webSearchCategoryDisplay,
   webSearchConfigurationsPoint,
   webSearchConfigurationSchema,
 } from './category.ts'
@@ -232,7 +233,7 @@ const category = categoryContributionPlugin(
   'web-search-category',
   {
     contract: webSearchBodyContract(),
-    display: { title: '搜索引擎', summary: 'Web 搜索使用的独立服务配置。' },
+    display: webSearchCategoryDisplay,
   },
   webSearchConfigurationsPoint,
 )

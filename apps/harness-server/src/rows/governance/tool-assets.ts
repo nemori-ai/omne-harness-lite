@@ -89,6 +89,7 @@ export function createToolAssetCategory(
   return {
     category: TOOL_CATEGORY,
     schema: readBody({ enum: release.manifest.entries.map(bodyOf) }),
+    ...(general.shape === undefined ? {} : { shape: general.shape }),
     judge(body, context) {
       if (entryFor(body, context) !== undefined) return { ok: true }
       const rejected = scriptProblem(body, context)

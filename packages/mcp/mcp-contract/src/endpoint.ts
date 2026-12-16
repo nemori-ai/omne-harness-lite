@@ -10,6 +10,7 @@ import {
   type JudgeContext,
   type Judgment,
 } from '@omne-harness/assets'
+import type { Shape } from '@omne-harness/shape'
 
 export const mcpCategoryDisplay: CategoryDisplay = Object.freeze({
   title: 'MCP',
@@ -300,10 +301,34 @@ function settingsContentOf(
   }
 }
 
+/** What one endpoint looks like: the address and the key are its settings, not what an author writes here. */
+const bodyShape: Shape = {
+  kind: 'object',
+  says: 'one MCP endpoint',
+  fields: {
+    name: {
+      shape: {
+        kind: 'pattern',
+        pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$',
+        says: 'lower-case words joined by -',
+      },
+    },
+    transport: { shape: { kind: 'literal', values: ['streamable-http'] } },
+    auth: { shape: { kind: 'literal', values: ['none', 'static', 'oauth'] } },
+    scopes: { shape: { kind: 'array', item: { kind: 'text' }, nonempty: true }, optional: true },
+    defaults: {
+      optional: true,
+      says: 'the address used while no layer has set one',
+      shape: { kind: 'object', fields: { target: { shape: { kind: 'text' }, optional: true } } },
+    },
+  },
+}
+
 export function mcpEndpointBodyContract(): SyncBodyContract {
   return {
     category: 'mcp',
     schema,
+    shape: bodyShape,
     judge,
     deriveDeclarations(body, context) {
       return { entries: declarationsOf(judgedDefinition(body, context)) }

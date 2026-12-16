@@ -7,7 +7,6 @@ export type CategoryDisplay = Readonly<{
   title: string
   summary: string
   creation?: string
-  /** An agent that knows only the effect it wants reads this to choose which category to make one of. */
   when?: string
   trial?: string
   /** For whoever writes one by hand: the layout, whole, with one to copy. Text of several lines. */
