@@ -16,6 +16,7 @@ import {
 } from '@omne-harness/drb-cordis-contract/cordis'
 import { drbPersistenceParticipant } from '@omne-harness/drb-local'
 import { createDrbLocalPlugin } from '@omne-harness/drb-local/cordis'
+import { OFFICIAL_SKILLS as DRB_SKILLS } from '@omne-harness/drb-tools'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import {
   combinationManifest,
@@ -33,6 +34,7 @@ import {
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createDomainBindings, type Combination } from '../storage/tenant-bindings.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
+import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { createDrbMaintenance } from './maintenance.ts'
 
 export const drbConfig = z.strictObject({
@@ -93,6 +95,7 @@ export const drbRow = defineRow({
       scopeOf: (tenant: TenantId) => scopeOfLayer('tenant', tenant),
     })
     await provider.await()
+    await bringOfficialSkills(ctx, 'drb-official-skills', DRB_SKILLS)
     ctx.inject([drbKey, drbChangesKey, localityKey], child => {
       child.effect(() => {
         const locality = child.get(localityKey) as Locality

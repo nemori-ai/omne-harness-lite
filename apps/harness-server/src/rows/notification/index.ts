@@ -21,6 +21,7 @@ import {
 } from '@omne-harness/notification-cordis-contract/cordis'
 import { notificationPolicySchema } from '@omne-harness/notification-local'
 import { createNotificationLocalPlugin } from '@omne-harness/notification-local/cordis'
+import { OFFICIAL_SKILLS as NOTIFICATION_SKILLS } from '@omne-harness/notification-tools'
 import { GUEST_FORMS_POINT } from '@omne-harness/plugin-host-local'
 import { CHANNELS_GIVES, channelGuestForm } from './guest-channel.ts'
 import { outboundNotifierExemplar } from './exemplar.ts'
@@ -54,6 +55,7 @@ import {
 } from '../governance/tenant-domain-registration-service.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { callOrigin } from '../tool-bindings/live-calls.ts'
+import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { createNotificationAuthority } from './authority.ts'
 import { notificationSessionSide } from './session-side.ts'
 import { subscriptionCreators } from './creators.ts'
@@ -156,6 +158,7 @@ export const notificationRow = defineRow({
       scopeOf: tenant => scopeOfLayer('tenant', tenant),
     })
     await provider.await()
+    await bringOfficialSkills(ctx, 'notification-official-skills', NOTIFICATION_SKILLS)
     ctx.inject([notificationSourcesKey], child => {
       child.notificationSources.register(OWNER_POSTS)
     })

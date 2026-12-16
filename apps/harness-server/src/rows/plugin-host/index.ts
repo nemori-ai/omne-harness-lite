@@ -1,6 +1,12 @@
+import type { Context } from '@deepseek-ai/cordis'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import type { CategoryView } from '@omne-harness/assets'
-import { memberItemId, memberSettingItems, placedData } from '@omne-harness/plugin-host-local'
+import {
+  OFFICIAL_SKILLS as PLUGIN_SKILLS,
+  memberItemId,
+  memberSettingItems,
+  placedData,
+} from '@omne-harness/plugin-host-local'
 import { pluginCategory } from '@omne-harness/plugin-host-local/cordis'
 import { GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
 import { gateOfItem, gatedCategoryContract, type CategoryGate } from '../../entry/category-gates.ts'
@@ -9,6 +15,7 @@ import {
   PERMISSION_DECLARATIONS_POINT,
 } from '../../entry/permission-declarations.ts'
 import { defineRow } from '../../row.ts'
+import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { pluginEffectPorts } from './effect-ports.ts'
 
 const DECLARED_DEFAULT = GUEST_TOOL_GATES.declared.default
@@ -40,6 +47,15 @@ export async function memberGates(
   ]
 }
 
+const basePlugin = pluginCategory(pluginEffectPorts, {
+  gated: (contract, categories) =>
+    gatedCategoryContract(
+      contract,
+      { ...GUEST_TOOL_GATES, gates: [...GUEST_TOOL_GATES.gates] },
+      body => memberGates(categories, body),
+    ),
+})
+
 /** Plugin on the server. It registers Plugin as a category of the assets, with its point and what it tells of its own. */
 export const pluginHostRow = defineRow({
   row: 'plugin-host',
@@ -51,12 +67,12 @@ export const pluginHostRow = defineRow({
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
-  plugin: pluginCategory(pluginEffectPorts, {
-    gated: (contract, categories) =>
-      gatedCategoryContract(
-        contract,
-        { ...GUEST_TOOL_GATES, gates: [...GUEST_TOOL_GATES.gates] },
-        body => memberGates(categories, body),
-      ),
-  }),
+  plugin: {
+    name: 'plugin-host',
+    inject: [assetCategoriesKey],
+    async apply(ctx: Context) {
+      ctx.plugin(basePlugin)
+      await bringOfficialSkills(ctx, 'plugin-official-skills', PLUGIN_SKILLS)
+    },
+  },
 })

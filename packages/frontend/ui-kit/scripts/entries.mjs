@@ -20,7 +20,8 @@ const program = ts.createProgram({
 })
 const checker = program.getTypeChecker()
 const source = program.getSourceFile(entry)
-if (source === undefined) throw new Error(`ui-kit: ${entry} is not there; build before writing entries`)
+if (source === undefined)
+  throw new Error(`ui-kit: ${entry} is not there; build before writing entries`)
 const moduleSymbol = checker.getSymbolAtLocation(source)
 if (moduleSymbol === undefined) throw new Error('ui-kit: the entry declares no module')
 
@@ -87,7 +88,7 @@ writeFileSync(
   [
     '/** One name this package hands out: what kind of thing it is, and what it takes or holds. */',
     'export type HandedEntry = Readonly<{',
-    "  name: string",
+    '  name: string',
     "  kind: 'part' | 'function' | 'value' | 'type' | 'object'",
     '  says: string',
     '}>',
