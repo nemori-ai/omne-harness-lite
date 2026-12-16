@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
 import {
   isToolSourcePrefix,
+  toolSourcePrefixProblem,
   isToolSourceSuspension,
   judgeToolSourceListing,
   type ToolSourceEntry,
@@ -234,5 +235,31 @@ describe('a suspension is told from a result by its kind (C108)', () => {
     ['a result of another kind of thing', { ...rendered, kind: 'other' }, false],
   ])('%s', (_label, answer, suspended) => {
     expect(isToolSourceSuspension(answer as never)).toBe(suspended)
+  })
+})
+
+describe('被拒的前缀说得出不许的是哪一处', () => {
+  it('中间的下划线：报错指到那个字符，不只说「小写、两个下划线结尾」', () => {
+    const said = toolSourcePrefixProblem('shared_window__')
+    expect(said, 'shared_window__ 合「小写、两个下划线结尾」这句话，却被拒').not.toBeNull()
+    expect(said).toContain('_')
+    expect(said).toContain('shared_window__')
+  })
+
+  it.each([
+    ['Mcp__', 'M'],
+    ['a-b__', '-'],
+    ['1a__', '1'],
+  ])('%s 被拒时说出是哪个字符不许', (prefix, offending) => {
+    expect(toolSourcePrefixProblem(prefix)).toContain(offending)
+  })
+
+  it.each(['mcp', 'mcp_'])('%s 没有以两个下划线结尾，就说这一条', prefix => {
+    expect(toolSourcePrefixProblem(prefix)).toContain('__')
+  })
+
+  it('合规的答没有问题', () => {
+    for (const prefix of ['mcp__', 'probe__', 'a1__'])
+      expect(toolSourcePrefixProblem(prefix)).toBeNull()
   })
 })
