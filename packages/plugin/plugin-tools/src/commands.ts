@@ -200,7 +200,6 @@ const show: Handler<'show'> = (sight, { name }) => {
     )[0]
     const owner = read.clients.find(client => client.points.some(one => one.name === name))
     const point = owner?.points.find(one => one.name === name)
-    // A name may be both a part and a point of this tree: answer for each, not for the first found.
     if (part !== undefined) blocks.push(part)
     if (point !== undefined) {
       const admission =
@@ -214,7 +213,30 @@ const show: Handler<'show'> = (sight, { name }) => {
     names.push(...read.clients.flatMap(clientNames), ...read.clients.flatMap(handedNamesOf))
   }
   if (blocks.length === 0) return notFound('point, part or handed name', name, names, read)
-  return done('show', blocks.flat(), sight.revisions.current())
+  return done('show', firstLook(blocks.flat()), sight.revisions.current())
+}
+
+const FIRST_LOOK_BYTES = 4096
+
+const sizeOf = (line: string): number => new TextEncoder().encode(line).length
+
+/** The first look at one entry, cut to one readable go; what is cut is asked for a place at a time. */
+export function firstLook(lines: readonly string[]): readonly string[] {
+  const room = FIRST_LOOK_BYTES - 160
+  const kept: string[] = []
+  let size = 0
+  for (const [index, line] of lines.entries()) {
+    const next = size + sizeOf(line) + 1
+    if (next > room) {
+      kept.push(
+        `… ${String(lines.length - index)} more lines. Ask for one place on its own: show the name of a field, or of a method, to read it whole.`,
+      )
+      return kept
+    }
+    kept.push(line)
+    size = next
+  }
+  return kept
 }
 
 /** The head of a tree answers for the tree itself: how code runs there. `tree` prints these heads. */
