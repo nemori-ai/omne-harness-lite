@@ -629,6 +629,10 @@ it('只给采用这个定义的会话展开专属页签，焦点留在原处，�
   expect(document.activeElement).toBe(focus)
   expect(screen.getByTestId('studio').textContent).toBe('ses_a|' + TENANT)
   expect(paneOf('studio')?.hidden).toBe(false)
+  expect(paneOf('second')?.hidden).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'second' }))
+  expect(paneOf('second')?.hidden).toBe(false)
+  expect(paneOf('studio')?.hidden).toBe(true)
   expect(screen.queryByTestId('another')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'general' }))
   await openFromList(fake, 'coding', 'ses_b')
@@ -704,7 +708,38 @@ it('插件的专属位置从声明键得出，拒绝空键和矛盾的位置', a
     anchor: 'session.agent-side:coding',
     id: 'mine',
   })
-  expect(() => form?.form(item, { key: '' })).toThrow()
+  if (!form) throw new Error('缺少专属页签的形状检查')
+  expect(form.gives).toContain('definition')
+  const [manifest, file, factory, render] = form.example.split('\n')
+  expect(JSON.parse(manifest!)).toMatchObject({
+    point: 'session.agent-side',
+    key: 'coding',
+    module: 'notes.js',
+    export: 'notes',
+  })
+  expect(file).toBe('notes.js:')
+  expect(factory).toContain('export const notes')
+  expect(render).toContain('subject')
+  for (const bad of [
+    null,
+    'tab',
+    { ...item, id: '' },
+    { ...item, id: 5 },
+    { ...item, order: '1' },
+    { ...item, order: Infinity },
+    { ...item, label: null },
+    { ...item, label: 4 },
+    { ...item, render: 'render' },
+  ]) {
+    expect(() => form.form(bad, { key: 'coding' })).toThrow(/agent tab/)
+  }
+  for (const key of ['coding', 'story-board', 'domain.agent']) {
+    const anchor = 'session.agent-side:' + key
+    const tab = { ...item, label: '笔记', anchor }
+    expect(form.form(tab, { key })).toEqual(tab)
+    expect(() => form.form(tab, { key: key + '-other' })).toThrow(/definition/)
+  }
+  expect(() => form.form(item, { key: '' })).toThrow(/definition/)
   expect(() =>
     form?.form({ ...item, anchor: 'session.agent-side:other' }, { key: 'coding' }),
   ).toThrow()
