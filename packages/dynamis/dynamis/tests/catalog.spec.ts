@@ -54,7 +54,8 @@ describe('declare：声明一个点就是往目录里放一项', () => {
   })
 
   it('带副作用的项撤下要排空，其余立刻', () => {
-    const of = (kind: 'data' | 'pure' | 'effect') => contract(POINT, { item: { kind, fields: {} } })
+    const of = (kind: 'data' | 'pure' | 'effect') =>
+      contract(POINT, { item: { kind, fields: {}, shape: { kind: 'json' } } })
     expect([withdrawOf(of('data')), withdrawOf(of('pure')), withdrawOf(of('effect'))]).toEqual([
       'immediate',
       'immediate',
@@ -82,7 +83,22 @@ describe('standingOf：一个点的四种状态', () => {
       keyFrom: null,
       key: 'the name of the declared point, <host>.<name>',
       gives: 'nothing: a declaration is data',
-      item: { kind: 'data', fields: { name: 'string', item: 'object' } },
+      item: {
+        kind: 'data',
+        fields: { name: 'string', item: 'object' },
+        shape: {
+          kind: 'object',
+          says: 'one declaration: the name of the point, and the contract it is declared by',
+          fields: {
+            name: { shape: { kind: 'text' } },
+            item: { shape: { kind: 'json' } },
+          },
+        },
+      },
+      trial:
+        'Declare one, then ask the tree for it by name: it answers with the contract you declared it by.',
+      example:
+        '{"point":"dynamis.points","key":"<host>.<name>","data":{"name":"<host>.<name>","item":{}}}',
       resolve: 'conflict',
       binding: 'run',
       onError: 'a point whose declaration cannot be read answers unavailable',
@@ -191,6 +207,8 @@ describe('standingOf：一个点的四种状态', () => {
     ['键公不公开没写', { ...host(), item: { ...good, keys: undefined } }],
     ['符合性用例既不是文字也不是空', { ...host(), item: { ...good, conformance: 3 } }],
     ['例子不是文字', { ...host(), item: { ...good, example: { point: 'p' } } }],
+    ['没有形状', { ...host(), item: { ...good, item: { kind: 'data', fields: {} } } }],
+    ['没有怎样试一次', { ...host(), item: { ...good, trial: '  ' } }],
   ]
   const why: Readonly<Record<string, string>> = {
     名字不等于键: 'the contract names another point',
@@ -226,7 +244,9 @@ describe('standingOf：一个点的四种状态', () => {
     键公不公开不认识: 'whether the keys are public is unknown',
     键公不公开没写: 'whether the keys are public is unknown',
     符合性用例既不是文字也不是空: 'conformance is neither text nor null',
-    例子不是文字: 'example is not text',
+    例子不是文字: 'example is empty or not text: a point gives one item to copy',
+    没有形状: 'the item says no shape: a point says what one of its items looks like',
+    没有怎样试一次: 'trial is empty or not text: a point says how to try one',
   }
   it.each(Object.keys(why))('不合法的声明不算数：%s', name => {
     const found = bad().find(([title]) => title === name)
@@ -383,7 +403,7 @@ describe('candidates 与 ask：读一个点的前置', () => {
 
 describe('核规矩是答案的一部分（DY-6）', () => {
   const shaped = (arity: 'one' | 'list' | 'keyed-one' | 'keyed-list', fields = {}) =>
-    declare(contract(POINT, { arity, item: { kind: 'data', fields } }))
+    declare(contract(POINT, { arity, item: { kind: 'data', fields, shape: { kind: 'json' } } }))
   const breachOf = (declaration: Entry, entries: readonly Entry[]): readonly string[] => {
     const read = candidates(
       registryOf(['host', [declaration]], ['a', entries]),

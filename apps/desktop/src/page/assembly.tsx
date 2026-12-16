@@ -100,7 +100,7 @@ import { sessionProtocol, type SessionProtocol } from '@omne-harness/session-pro
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { needProtocol, PORTS_POINT, serviceKey } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
-import { endObservePort, OBSERVE_TELLS, observePort } from './surface/observe-port.ts'
+import { endObservePort, OBSERVE_METHODS, observePort } from './surface/observe-port.ts'
 import { createComposer } from '@omne-harness/slash-command-contract'
 import {
   createSlashCommandUiModule,
@@ -158,7 +158,7 @@ const observePortModule = defineUiModule({
       { point: PORTS_POINT, key: 'observe' },
       {
         make: () => observePort(),
-        tells: OBSERVE_TELLS,
+        methods: OBSERVE_METHODS,
         unmake: endObservePort,
         example: '{"port": "observe", "method": "watch", "input": {"point": "notes.board"}}',
       },

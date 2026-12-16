@@ -125,13 +125,20 @@ async function world(files: Readonly<Record<string, unknown>> = {}, more: Partia
   const lend = (
     name: string,
     make: () => unknown,
-    tells: Readonly<Record<string, string>> = {},
+    answers: Readonly<Record<string, string>> = {},
     unmake?: (made: unknown) => void,
-  ) =>
-    shell.putItem(
-      { point: PORTS_POINT, key: name },
-      { make, tells, ...(unmake !== undefined && { unmake }) },
+  ) => {
+    const methods = Object.fromEntries(
+      Object.entries(answers).map(([method, said]) => [
+        method,
+        { takes: { kind: 'object', fields: {} }, answers: said },
+      ]),
     )
+    return shell.putItem(
+      { point: PORTS_POINT, key: name },
+      { make, methods, ...(unmake !== undefined && { unmake }) },
+    )
+  }
   const placed = (): string[] =>
     started.shell
       .registry()
@@ -655,9 +662,15 @@ describe('the ports the code of a plugin is handed on the client', () => {
       release: 'release({ lend }) ends one lend of this page',
     })
     expect(t.shell.lentPortNames()).toEqual(['observe'])
-    expect(t.shell.lentPort('observe')?.tells).toEqual({
-      watch: 'watch({ why }) asks the person for a target and answers a lend, or why not',
-      release: 'release({ lend }) ends one lend of this page',
+    expect(t.shell.lentPort('observe')?.methods).toEqual({
+      watch: {
+        takes: { kind: 'object', fields: {} },
+        answers: 'watch({ why }) asks the person for a target and answers a lend, or why not',
+      },
+      release: {
+        takes: { kind: 'object', fields: {} },
+        answers: 'release({ lend }) ends one lend of this page',
+      },
     })
     expect(t.shell.lentPort('nowhere')).toBeUndefined()
     expect(t.shell.described().points.map(point => point.name)).toContain(PORTS_POINT)

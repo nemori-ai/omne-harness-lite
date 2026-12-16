@@ -306,6 +306,8 @@ const places: readonly Contract[] = [
     summary: `The login gate: all the shell shows while nobody is signed in. ${FIXED}`,
     title: '登录门',
     trial: 'Sign out, then open the app: what it draws is all the shell shows.',
+    example:
+      'the application fixes this one when it is built; no member of a plugin is written here',
   },
   {
     ...SHARED,
@@ -502,13 +504,19 @@ export type DrawingWords = Readonly<{
   scopes?: Scopes
 }>
 
+const drawingExample = (name: string): string =>
+  copied(`{"point":"${name}","key":"<key>","module":"drawn.js","export":"drawn"}`, 'drawn.js', [
+    'export const drawn = ({ React }) => ({ scope, subject, generic }) =>',
+    "  React.createElement('div', null, generic())",
+  ])
+
 export function drawingContract(words: DrawingWords): Contract {
   const { subject, example, ...said } = words
   const told = subject === undefined ? 'the subject the host shows' : `the subject (${subject})`
   return {
     ...SHARED,
     ...said,
-    ...(example === undefined ? {} : { example }),
+    example: example ?? drawingExample(words.name),
     arity: 'keyed-one',
     item: { kind: 'pure', fields: { render: 'function' }, shape: DRAWING_SHAPE },
     trial: `Publish it on a key of ${words.name}, then open the page: yours is drawn where the host would draw.`,

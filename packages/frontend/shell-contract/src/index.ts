@@ -49,7 +49,6 @@ export {
   LAYOUT_POINT,
   RENDER_POINT,
   STYLE_POINT,
-  PORTS_POINT,
   TOKENS_POINT,
   changesOn,
   keymapContract,
@@ -57,9 +56,6 @@ export {
   tenantScope,
   valueFault,
   type Changes,
-  type ClientGuestForm,
-  type ClientPort,
-  type GuestFormContext,
   type Conflict,
   type KeyItem,
   type LayoutItem,
@@ -74,6 +70,17 @@ export {
   type StyleItem,
   type TokensItem,
 } from './change.ts'
+export {
+  GUEST_FORMS_POINT,
+  PORTS_POINT,
+  itemEntry,
+  pluginContracts,
+  shellGuestForms,
+  type ClientGuestForm,
+  type ClientPort,
+  type ClientPortMethod,
+  type GuestFormContext,
+} from './plugin-points.ts'
 export {
   PARTS_POINT,
   PART_ATTRIBUTE,

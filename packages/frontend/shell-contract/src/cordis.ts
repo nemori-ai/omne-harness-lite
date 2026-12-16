@@ -18,13 +18,9 @@ import {
 import { DynamisRefused, type Made } from '@omne-harness/dynamis-cordis/cordis'
 import type { ReactNode } from 'react'
 import {
-  GUEST_FORMS_POINT,
-  PORTS_POINT,
-  itemEntry,
   laidOut,
   layoutContract,
   layoutEntry,
-  pluginContracts,
   lookScope,
   keyEntry,
   keymapContract,
@@ -42,10 +38,7 @@ import {
   TOKENS_POINT,
   tokensContract,
   tokensEntry,
-  shellGuestForms,
   type Changes,
-  type ClientGuestForm,
-  type ClientPort,
   type ChangesRead,
   type Known,
   type Names,
@@ -53,6 +46,15 @@ import {
   type PhraseItem,
   type SayPhrase,
 } from './change.ts'
+import {
+  GUEST_FORMS_POINT,
+  PORTS_POINT,
+  itemEntry,
+  pluginContracts,
+  shellGuestForms,
+  type ClientGuestForm,
+  type ClientPort,
+} from './plugin-points.ts'
 import { GRANTS_ITSELF } from './closed.ts'
 import type { FigureBoard, FigureReport } from './figure-store.ts'
 import {
@@ -121,8 +123,17 @@ const offered = (name: string): Contract => ({
   keyFrom: null,
   key: 'none',
   gives: 'what the view module that declares it provides to other view modules',
-  item: { kind: 'pure', fields: {} },
+  item: {
+    kind: 'pure',
+    fields: {},
+    shape: {
+      kind: 'opaque',
+      name: 'what this module offers',
+      says: `whatever the module that declares ${name} provides; only the modules that need it read it`,
+    },
+  },
   trial: `A view module of the app offers it; one that needs ${name} is handed it, or is drawn as lacking it.`,
+  example: `the module that declares ${name} provides it; no member of a plugin is written here`,
   scopes: GRANTS_ITSELF,
   resolve: 'conflict',
   binding: 'run',

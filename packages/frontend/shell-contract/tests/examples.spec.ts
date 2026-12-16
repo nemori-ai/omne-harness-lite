@@ -141,10 +141,10 @@ describe('the example of each point the shell declares', () => {
     )
   })
 
-  it('gives no example for the login gate, fixed when the app is built; each other place gives a member of its own point and its file', () => {
+  it('the login gate says a plugin writes none, fixed when the app is built; each other place gives a member of its own point and its file', () => {
     for (const contract of shellContracts) {
       if (contract.name === 'shell.gate') {
-        expect(contract.example).toBeUndefined()
+        expect(contract.example).toContain('no member of a plugin is written here')
         expect(contract.summary).toMatch(
           / Fixed when the app is built: a plugin cannot add to it while the app runs\.$/u,
         )

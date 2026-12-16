@@ -150,9 +150,11 @@ describe('show a point: both trees in one form', () => {
 })
 
 describe('show a server point that takes code: what a member gives', () => {
-  const blocks = contract('notes.blocks', { item: { kind: 'pure', fields: { kind: 'string' } } })
+  const blocks = contract('notes.blocks', {
+    item: { kind: 'pure', fields: { kind: 'string' }, shape: { kind: 'json' } },
+  })
   const forms = contract('plugin.guest-forms', {
-    item: { kind: 'pure', fields: { form: 'function' } },
+    item: { kind: 'pure', fields: { form: 'function' }, shape: { kind: 'json' } },
   })
   const form = entry('plugin.guest-forms', 'notes.blocks', {
     item: { form: () => ({}), gives: '{ kind } or data { from }', example: '{"key":"x"}' },
@@ -188,7 +190,7 @@ describe('show a server point that takes code: what a member gives', () => {
 
   it('without one, the ports of each call where the point names its caller', async () => {
     const named = contract('notes.blocks', {
-      item: { kind: 'pure', fields: { kind: 'string' } },
+      item: { kind: 'pure', fields: { kind: 'string' }, shape: { kind: 'json' } },
       caller: { argument: 1, field: 'principal' },
     })
     expect(await said(registryOf(['notes', [declare(named), declare(forms)]]))).toEqual([

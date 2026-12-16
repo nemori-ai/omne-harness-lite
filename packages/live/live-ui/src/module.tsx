@@ -10,7 +10,7 @@ import {
   type CallBrowser,
   type DeviceClock,
 } from './model/connection.ts'
-import { CALL_TELLS, callPort, SPEECH_EVERY_MS } from './model/call-port.ts'
+import { CALL_METHODS, callPort, SPEECH_EVERY_MS } from './model/call-port.ts'
 import { SourceBoard } from './model/sources.ts'
 import { liveParts } from './parts.ts'
 import { browserCall, systemClock } from './view/browser.ts'
@@ -119,7 +119,7 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
         { point: PORTS_POINT, key: 'call' },
         {
           make: lent.hand,
-          tells: CALL_TELLS,
+          methods: CALL_METHODS,
           example: '{"port": "call", "method": "read", "input": {}}',
         },
       )

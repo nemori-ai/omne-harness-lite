@@ -1,3 +1,5 @@
+import type { ClientPortMethod } from '@omne-harness/shell-contract'
+
 /** The observation port this application lends to the code of plugins: it names no target and reads no window. */
 export type ObserveFrame = Readonly<{
   kind: 'frame'
@@ -34,19 +36,55 @@ export type ObservePort = Readonly<{
   now(): Promise<number>
 }>
 
-export const OBSERVE_TELLS: Readonly<Record<string, string>> = {
-  watch:
-    'watch(why) asks the person to click a window on the screen; answers { kind: "lent", lend } at once, before they pick, or why there is no lend at all',
-  settled:
-    'settled(lend) waits for the pick and answers { kind: "watching", app, title, more }, or { kind: "ended", why }; more is true when the person held shift to pick another window: call watch again at once and the picking stays open',
-  frame:
-    'frame(lend) answers the next frame { kind: "frame", picture, pixels, scale, bounds, takenAt, covering, pointer }, or why there is none',
-  pause: 'pause(lend) stops the frames; what the person paused only the person starts again',
-  resume: 'resume(lend) starts them again',
-  release: 'release(lend) ends this lend and takes the mark down',
-  point:
-    'point(lend, { x, y }, words) draws a mark in the window where you point, so the person sees which thing you mean; x and y are fractions of the window from its top left, and words is a short label. It is drawn only while the window is being watched',
-  now: 'now() reads this application monotonic clock, the one takenAt is on',
+const text = { kind: 'text' } as const
+const NOTHING = { kind: 'object', fields: {} } as const
+const LEND = { kind: 'object', fields: { lend: { shape: text } } } as const
+
+export const OBSERVE_METHODS: Readonly<Record<string, ClientPortMethod>> = {
+  watch: {
+    takes: { kind: 'object', fields: { why: { shape: text } } },
+    answers: '{ kind: "lent", lend } at once, before they pick, or why there is no lend at all',
+    says: 'asks the person to click a window on the screen',
+  },
+  settled: {
+    takes: LEND,
+    answers: '{ kind: "watching", app, title, more }, or { kind: "ended", why }',
+    says: 'waits for the pick; more is true when they held shift to pick another: call watch again at once and the picking stays open',
+  },
+  frame: {
+    takes: LEND,
+    answers:
+      'the next frame { kind: "frame", picture, pixels, scale, bounds, takenAt, covering, pointer }, or why there is none',
+  },
+  pause: {
+    takes: LEND,
+    answers: 'nothing',
+    says: 'stops the frames; what the person paused only the person starts again',
+  },
+  resume: { takes: LEND, answers: 'nothing', says: 'starts them again' },
+  release: { takes: LEND, answers: 'nothing', says: 'ends this lend and takes the mark down' },
+  point: {
+    takes: {
+      kind: 'object',
+      fields: {
+        lend: { shape: text },
+        at: {
+          shape: {
+            kind: 'object',
+            fields: { x: { shape: { kind: 'number' } }, y: { shape: { kind: 'number' } } },
+          },
+          says: 'fractions of the window from its top left',
+        },
+        words: { shape: text, says: 'a short label' },
+      },
+    },
+    answers: 'nothing',
+    says: 'draws a mark where you point, so the person sees which thing you mean; drawn only while the window is watched',
+  },
+  now: {
+    takes: NOTHING,
+    answers: 'this application monotonic clock, the one takenAt is on',
+  },
 }
 
 const ROUTE = '/device/observe'

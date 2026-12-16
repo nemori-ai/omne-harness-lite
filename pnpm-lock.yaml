@@ -760,6 +760,9 @@ importers:
       '@omne-harness/session-ui':
         specifier: workspace:*
         version: link:../../packages/session/session-ui
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../packages/common/shape
       '@omne-harness/shell-contract':
         specifier: workspace:*
         version: link:../../packages/frontend/shell-contract

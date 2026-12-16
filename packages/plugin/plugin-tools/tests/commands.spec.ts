@@ -219,6 +219,8 @@ describe('show', () => {
         'a member gives: data. fields: label (string)',
         'the host gives it: the directory of the skill',
         'when it throws: the skill is not offered',
+        'a member, to copy:',
+        '  {"point":"skill.skills","key":"<key>","data":{"label":"one"}}',
         'now:',
         '  skill.skills「pdf-tools」   pdf#1 this tenant   [in effect]',
         'tree rev 7c1f.0',
@@ -281,7 +283,7 @@ describe('a point declared while the system runs', () => {
       summary: 'The sections of a weekly report.',
       arity: 'keyed-list',
       binding: 'build',
-      item: { kind: 'pure', fields: { render: 'function' } },
+      item: { kind: 'pure', fields: { render: 'function' }, shape: { kind: 'json' } },
       onError: 'the section is left out',
     })
     w.server = registryOf(
@@ -293,7 +295,7 @@ describe('a point declared while the system runs', () => {
       '  reports.sections   point   The sections of a weekly report.   [keyed-list, build]',
     )
     const shown = await s.text('show', { name: 'reports.sections' })
-    expect(shown.split('\n').slice(1, 12)).toEqual([
+    expect(shown.split('\n').slice(1, 14)).toEqual([
       'reports.sections   point, server   v1.1',
       'The sections of a weekly report.',
       'key: the name of an implementation',
@@ -302,6 +304,8 @@ describe('a point declared while the system runs', () => {
       'a member gives: a pure function. fields: render (function)',
       'the host gives it: nothing',
       'when it throws: the section is left out',
+      'a member, to copy:',
+      '  {"point":"reports.sections","key":"<key>","data":{"label":"one"}}',
       'now:',
       '  reports.sections「sales / q1」   sales#1 deployment   [in effect]',
       'tree rev 7c1f.0',

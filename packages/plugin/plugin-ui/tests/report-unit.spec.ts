@@ -27,7 +27,9 @@ describe('the tree, as the protocol tells it', () => {
     keyFrom: null,
     key: 'a part',
     gives: 'nothing',
-    item: { kind: 'data', fields: { tokens: 'object', about: 'string' } },
+    item: { kind: 'data', fields: { tokens: 'object', about: 'string' }, shape: { kind: 'json' } },
+    trial: 'Put one, then look at the part: it is drawn with them.',
+    example: '{"point":"shell.tokens","key":"<part>","data":{}}',
     resolve: 'most-specific',
     binding: 'run',
     onError: 'the item is refused',
@@ -38,7 +40,7 @@ describe('the tree, as the protocol tells it', () => {
     summary: 'Tokens.',
   } as const
 
-  it('gives the rules of each point as plain data, its fields as a list by name, and no example as null', () => {
+  it('gives the rules of each point as plain data, its fields as a list by name, and the member it gives to copy', () => {
     const told = describedOf({
       parts: [],
       points: [{ name: 'shell.tokens', summary: 'Tokens.', contract }],
@@ -67,7 +69,7 @@ describe('the tree, as the protocol tells it', () => {
             onError: 'the item is refused',
             version: 1,
             revision: 3,
-            example: null,
+            example: '{"point":"shell.tokens","key":"<part>","data":{}}',
             title: '令牌',
           },
         },

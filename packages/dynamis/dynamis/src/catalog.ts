@@ -59,10 +59,10 @@ export type Contract = Readonly<{
   item: Readonly<{
     kind: (typeof ITEM_KINDS)[number]
     fields: Readonly<Record<string, FieldKind>>
-    shape?: DeclaredShape
+    shape: DeclaredShape
   }>
   keyShape?: DeclaredShape
-  trial?: string
+  trial: string
   resolve: (typeof RESOLVES)[number]
   binding: (typeof BINDINGS)[number]
   onError: string
@@ -76,7 +76,7 @@ export type Contract = Readonly<{
   summary: string
   title: string
   /** One item of this point as its author writes it, to copy. The registry does not read it. */
-  example?: string
+  example: string
 }>
 
 export const catalogContract: Contract = Object.freeze({
@@ -86,7 +86,22 @@ export const catalogContract: Contract = Object.freeze({
   keyFrom: null,
   key: 'the name of the declared point, <host>.<name>',
   gives: 'nothing: a declaration is data',
-  item: Object.freeze({ kind: 'data', fields: Object.freeze({ name: 'string', item: 'object' }) }),
+  item: Object.freeze({
+    kind: 'data',
+    fields: Object.freeze({ name: 'string', item: 'object' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one declaration: the name of the point, and the contract it is declared by',
+      fields: Object.freeze({
+        name: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        item: Object.freeze({ shape: Object.freeze({ kind: 'json' }) }),
+      }),
+    }),
+  }),
+  trial:
+    'Declare one, then ask the tree for it by name: it answers with the contract you declared it by.',
+  example:
+    '{"point":"dynamis.points","key":"<host>.<name>","data":{"name":"<host>.<name>","item":{}}}',
   resolve: 'conflict',
   binding: 'run',
   onError: 'a point whose declaration cannot be read answers unavailable',
@@ -173,7 +188,8 @@ function itemProblem(item: unknown): string | null {
   const bad = Object.keys(fields).find(field => !isOneOf(FIELD_KINDS, fields[field]))
   if (bad !== undefined) return `the kind of field ${bad} is unknown`
   const shape = item['shape']
-  if (shape === undefined) return null
+  if (shape === undefined)
+    return 'the item says no shape: a point says what one of its items looks like'
   if (!isRecord(shape) || typeof shape['kind'] !== 'string') return 'the item shape says no kind'
   return null
 }
@@ -247,8 +263,12 @@ const CONTRACT_RULES: readonly (readonly [
     'conformance is neither text nor null',
   ],
   [
-    contract => contract['example'] === undefined || isText(contract['example']),
-    'example is not text',
+    contract => isText(contract['example']) && String(contract['example']).trim() !== '',
+    'example is empty or not text: a point gives one item to copy',
+  ],
+  [
+    contract => isText(contract['trial']) && String(contract['trial']).trim() !== '',
+    'trial is empty or not text: a point says how to try one',
   ],
   [
     contract => isScopes(contract['scopes']),
