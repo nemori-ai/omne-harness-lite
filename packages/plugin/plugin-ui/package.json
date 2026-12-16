@@ -36,6 +36,7 @@
     "@omne-harness/plugin-protocol": "workspace:*",
     "@omne-harness/public-contract": "workspace:*",
     "@omne-harness/sdk": "workspace:*",
+    "@omne-harness/shape": "workspace:*",
     "@omne-harness/shell-contract": "workspace:*",
     "@omne-harness/ui-kit": "workspace:*",
     "react": "catalog:",

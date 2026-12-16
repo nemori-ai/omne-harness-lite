@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { shapeProblem } from '@omne-harness/shape'
 import { describe, expect, it } from 'vitest'
 import {
   LAYOUT_POINT,
@@ -107,10 +108,10 @@ describe('a scope a module opens under itself', () => {
 })
 
 describe('what the shell hands the loader of plugins', () => {
-  it('gives a form for its three points whose item wraps what a member gives, and none for a drawing', async () => {
+  it('gives a form for its three points, each saying in a shape what the author writes, and none for a drawing', async () => {
     const t = await world()
     for (const point of [TOKENS_POINT, STYLE_POINT, LAYOUT_POINT])
-      expect(t.shell.guestForm(point)?.gives).toMatch(/^data: /u)
+      expect(shapeProblem(t.shell.guestForm(point)?.takes), point).toBeNull()
     expect(t.shell.guestForm(RENDER_POINT)).toBeUndefined()
     expect(t.shell.guestForm('notes.nowhere')).toBeUndefined()
   })

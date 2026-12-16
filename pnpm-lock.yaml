@@ -4696,6 +4696,9 @@ importers:
         specifier: 'catalog:'
         version: 19.3.0
     devDependencies:
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -8194,6 +8197,9 @@ importers:
       '@omne-harness/sdk':
         specifier: workspace:*
         version: link:../../access/sdk
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
       '@omne-harness/shell-contract':
         specifier: workspace:*
         version: link:../../frontend/shell-contract

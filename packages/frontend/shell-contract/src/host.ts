@@ -1,4 +1,4 @@
-import type { Contract, Effect } from '@omne-harness/dynamis'
+import type { Contract, DeclaredShape, Effect } from '@omne-harness/dynamis'
 import type { PartClosed } from './part.ts'
 export type LoginCredentials = Readonly<{ loginIdentifier: string; credential: string }>
 
@@ -57,7 +57,7 @@ export type Described = Readonly<{
     contract: Contract
     /** The names the data of an item may use where the set is closed, each with its value now. */
     dataKeys?: readonly Readonly<{ name: string; now: string | null }>[]
-    form?: Readonly<{ gives: string; example: string }>
+    form?: Readonly<{ takes: DeclaredShape; example: string }>
   }>[]
   parts: readonly Readonly<{
     name: string

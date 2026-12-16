@@ -131,12 +131,15 @@ export const pluginContracts: readonly Contract[] = [
             },
             says: 'makes one item of that point from what the member gave',
           },
+          takes: { shape: { kind: 'json' }, says: 'the shape of what the author writes' },
         },
       },
       trial:
         'Put one, then publish a plugin with a member on that point: what it writes becomes an item by this.',
-      example:
-        "export const form = () => ({ form: given => ({ value: given }), gives: 'one item', example: '{}', trial: 'Publish it and look.' })",
+      example: [
+        'export const form = () => ({ form: given => ({ value: given }),',
+        "  takes: { kind: 'json' }, example: '{}', trial: 'Publish it and look.' })",
+      ].join('\n'),
     },
   ),
 ]
@@ -145,7 +148,8 @@ export type GuestFormContext = Readonly<{ key: string; files?: string }>
 
 export type ClientGuestForm = Readonly<{
   form: (given: unknown, context: GuestFormContext) => object
-  gives: string
+  /** What the author writes, checked before `form` is called: a misfit names the place, not a sentence. */
+  takes: DeclaredShape
   example: string
   trial: string
 }>
@@ -163,13 +167,17 @@ function recordUnder(field: string, refusal: string): ClientGuestForm['form'] {
 export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
   [TOKENS_POINT]: {
     form: recordUnder('tokens', 'the data is not a record of names and values'),
-    gives: 'data: a record of token names and their values',
+    takes: { kind: 'record', value: { kind: 'text' }, says: 'token names and their values' },
     example: tokensContract.example ?? '',
     trial: 'Publish it, then open the app: the part it names is drawn with your values.',
   },
   [STYLE_POINT]: {
     form: recordUnder('style', 'the data is not a record of states and declarations'),
-    gives: 'data: a record of states (base, hover, …) and their declarations',
+    takes: {
+      kind: 'record',
+      value: { kind: 'record', value: { kind: 'text' } },
+      says: 'states (base, hover, …) and their declarations',
+    },
     example: styleContract.example ?? '',
     trial: 'Publish it, then open where the part is drawn: your rules are the ones that apply.',
   },
@@ -182,8 +190,17 @@ export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
         'the data is not a list of page ids (shell.pages) nor {"side":"start"|"end"} (shell.sidebar)',
       )
     },
-    gives:
-      'data: under shell.pages the ids of the pages, the first ones first; under shell.sidebar {"side":"end"}',
+    takes: {
+      kind: 'one-of',
+      says: 'under shell.pages the ids of the pages, first ones first; under shell.sidebar {"side":"end"}',
+      shapes: [
+        { kind: 'array', item: { kind: 'text' } },
+        {
+          kind: 'object',
+          fields: { side: { shape: { kind: 'literal', values: ['start', 'end'] } } },
+        },
+      ],
+    },
     example: layoutContract.example ?? '',
     trial: 'Publish it for a place, then open the app: the items there follow the order you wrote.',
   },
@@ -193,7 +210,11 @@ export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
         throw new Error('the data is not a record of keys, as {"keys":"Mod+Shift+U"}')
       return { keys: given['keys'] }
     },
-    gives: 'data: the keys of the action the key names',
+    takes: {
+      kind: 'object',
+      says: 'the keys of the action this one names',
+      fields: { keys: { shape: { kind: 'text' }, says: 'the chord, as a person writes it' } },
+    },
     example: keymapContract.example ?? '',
     trial: 'Publish it, then press those keys: the action it names runs.',
   },
@@ -202,7 +223,15 @@ export const shellGuestForms: Readonly<Record<string, ClientGuestForm>> = {
       if (!isEntries(given)) throw new Error('the data is not a record of a label and words')
       return given
     },
-    gives: 'data: the label of a button and the words it sends, with an order if you like',
+    takes: {
+      kind: 'object',
+      says: 'the label of a button and the words it sends',
+      fields: {
+        label: { shape: { kind: 'text' } },
+        words: { shape: { kind: 'text' } },
+        order: { shape: { kind: 'integer' }, optional: true },
+      },
+    },
     example: phraseContract.example ?? '',
     trial: 'Publish it, then open the place where you say things: it is offered there.',
   },

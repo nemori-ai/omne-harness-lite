@@ -333,7 +333,7 @@ export abstract class ShellService extends Service implements ShellSlots {
           return {
             ...told,
             ...(dataKeys !== undefined && { dataKeys }),
-            ...(form !== undefined && { form: { gives: form.gives, example: form.example } }),
+            ...(form !== undefined && { form: { takes: form.takes, example: form.example } }),
           }
         })
         .sort((left, right) => (left.name < right.name ? -1 : 1)),

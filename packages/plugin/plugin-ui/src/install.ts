@@ -26,6 +26,7 @@ import {
   type Toast,
 } from '@omne-harness/shell-contract'
 import type { Rejection } from '@omne-harness/public-contract'
+import { misfit, misfitText, type Shape } from '@omne-harness/shape'
 import { recording } from './refusals.ts'
 
 /** How the application loads the code of a plugin, and what it hands that code beside the shell. */
@@ -149,6 +150,8 @@ function stepOf({ shell, points, scope, code, files, skin, ports }: Asked, membe
           pending: { member, code, rules, ports, ...(form !== undefined && { form }) },
         }
   const data = 'data' in member ? member.data : undefined
+  const unfit = form === undefined ? null : misfit(form.takes as Shape, data)
+  if (unfit !== null) return refused(misfitText(unfit))
   try {
     const item =
       form === undefined

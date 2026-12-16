@@ -9,6 +9,7 @@ import {
   type ReportedPoint,
 } from '@omne-harness/plugin-protocol'
 import type { Changes, Described } from '@omne-harness/shell-contract'
+import { describe, type Shape } from '@omne-harness/shape'
 
 export type PluginReport = Readonly<{
   name: string
@@ -31,6 +32,11 @@ type Tree = Readonly<{
   runtime?: string
 }>
 export type Reported = Tree & Readonly<{ plugins: readonly PluginReport[]; form?: string }>
+
+const saidForm = (form: Readonly<{ takes: unknown; example: string }>) => ({
+  gives: describe(form.takes as Shape, { depth: 2 }).join('; '),
+  example: form.example,
+})
 
 /** The tree as the protocol tells it: the rules of each point as plain data, its fields as a list in the order of their names. */
 export function describedOf({ points, parts }: Described): Tree {
@@ -56,7 +62,7 @@ export function describedOf({ points, parts }: Described): Tree {
         summary,
         contract: told,
         ...(dataKeys === undefined ? {} : { dataKeys }),
-        ...(form === undefined ? {} : { form }),
+        ...(form === undefined ? {} : { form: saidForm(form) }),
       }
     }),
   }
