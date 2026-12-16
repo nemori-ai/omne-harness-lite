@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Context } from '@deepseek-ai/cordis'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { moveRegion } from '@omne-harness/ui-kit'
 import { createPortal } from 'react-dom'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -723,6 +723,7 @@ it('插件的专属位置从声明键得出，拒绝空键和矛盾的位置', a
   for (const bad of [
     null,
     'tab',
+    Object.assign(() => null, item),
     { ...item, id: '' },
     { ...item, id: 5 },
     { ...item, order: '1' },
@@ -777,6 +778,31 @@ it('新建会话等定义到达再匹配，手选的普通页签保持挂载和�
   expect(screen.getByLabelText('笔记')).toBe(note)
   expect(document.activeElement).toBe(note)
   expect((note as HTMLInputElement).value).toBe('草稿')
+})
+
+it('未报告时没有入口；窄屏二次点击收起后加宽不展开，上一会话的报告不串入', () => {
+  const room = stubRoom(700)
+  const page = document.createElement('div')
+  page.className = 'omne-session-page'
+  document.body.append(page)
+  const { result, rerender } = renderHook((subject: string) => useSideFrame(page, subject), {
+    container: page,
+    initialProps: 'first',
+  })
+  const frame = () => result.current
+  expect(frame()).toMatchObject({ present: false, shown: false })
+  act(() => frame().hold(true, true))
+  act(() => frame().toggle(true))
+  expect(frame()).toMatchObject({ present: true, shown: true, openedByKeyboard: true })
+  act(() => frame().toggle(true))
+  act(() => room.resize(1440))
+  expect(frame()).toMatchObject({ wide: true, shown: false })
+  rerender('second')
+  expect(frame()).toMatchObject({ present: false, shown: false, openedByKeyboard: false })
+  act(() => frame().hold(true))
+  expect(frame()).toMatchObject({ present: true, shown: false })
+  act(() => frame().hold(true, true))
+  expect(frame().shown).toBe(true)
 })
 
 it('对每种宽度和匹配变化的短序列，人的收起只在本会话有效', () => {
