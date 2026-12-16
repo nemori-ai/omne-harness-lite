@@ -318,6 +318,7 @@ describe('defineKeyedPoint', () => {
       item: {
         kind: 'pure',
         fields: { id: 'string', order: 'number', anchor: 'string', render: 'function' },
+        shape: expect.objectContaining({ kind: 'object' }),
       },
       resolve: 'most-specific',
       binding: 'run',
@@ -327,6 +328,7 @@ describe('defineKeyedPoint', () => {
       keys: 'private',
       conformance: null,
       title: 'test',
+      trial: expect.stringMatching(/\S/u),
     }
     expect(plain.contract).toEqual({
       ...shared,
