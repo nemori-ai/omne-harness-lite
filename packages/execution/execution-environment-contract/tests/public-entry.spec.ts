@@ -74,10 +74,12 @@ it('guards every operation of the three core facilities', () => {
   expect([...browserFacility.operations].sort()).toEqual([
     'act',
     'find',
+    'give',
     'open',
     'read',
     'shot',
     'tabs',
+    'takeBack',
   ])
   for (const descriptor of [
     filesFacility,

@@ -56,6 +56,7 @@ export type PageEvent =
   | { readonly kind: 'permission-refused'; readonly permission: string }
   | { readonly kind: 'copy-refused' }
   | { readonly kind: 'chooser-refused' }
+  | { readonly kind: 'person-used' }
 
 export type PageBrief = {
   readonly tab: BrowserTabId
@@ -102,7 +103,19 @@ export type PageFrame = {
   readonly takenAt: string
 }
 
-export type TabInfo = { readonly tab: BrowserTabId; readonly url: string; readonly title: string }
+export type TabHold =
+  | { readonly holder: 'agent' }
+  | ({ readonly holder: 'person'; readonly window: 'hidden' | 'shown' } & (
+      | { readonly why: 'card'; readonly token: string }
+      | { readonly why: 'person'; readonly token: string | null }
+    ))
+
+export type TabInfo = {
+  readonly tab: BrowserTabId
+  readonly url: string
+  readonly title: string
+  readonly hold: TabHold
+}
 
 export type BrowserDestination =
   | { readonly url: string }
@@ -146,6 +159,12 @@ export interface BrowserFacility<P> {
   tabs(
     request: FacilityRequest<P> & { readonly close: BrowserTabId | null },
   ): Promise<FacilityResult<readonly TabInfo[]>>
+  give(
+    request: FacilityRequest<P> & { readonly tab: BrowserTabId; readonly token: string },
+  ): Promise<FacilityResult<PageBrief>>
+  takeBack(
+    request: FacilityRequest<P> & { readonly tab: BrowserTabId; readonly token: string },
+  ): Promise<FacilityResult<PageBrief>>
 }
 
 declare module '../facility.ts' {
@@ -161,4 +180,6 @@ export const browserFacility: FacilityDescriptor<'browser'> = describeFacility('
   act: 'guarded',
   shot: 'guarded',
   tabs: 'guarded',
+  give: 'guarded',
+  takeBack: 'guarded',
 })

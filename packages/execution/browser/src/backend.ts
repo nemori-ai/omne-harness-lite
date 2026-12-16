@@ -51,6 +51,8 @@ export interface DriverPage {
   text(scope: NodeId | null): Promise<string>
   picture(scope: NodeId | null): Promise<Picture>
   drain(): readonly PageEvent[]
+  show(): Promise<boolean>
+  hide(): Promise<void>
   close(): Promise<void>
 }
 

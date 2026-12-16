@@ -8,7 +8,15 @@ import type {
 } from '@omne-harness/execution-environment-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 
-export type BrowserOperation = 'open' | 'find' | 'read' | 'act' | 'shot' | 'tabs'
+export type BrowserOperation =
+  | 'open'
+  | 'find'
+  | 'read'
+  | 'act'
+  | 'shot'
+  | 'tabs'
+  | 'give'
+  | 'takeBack'
 
 export type SeatCall =
   | {
@@ -64,6 +72,8 @@ export function createBrowserFacility(
     act: over('act'),
     shot: over('shot'),
     tabs: over('tabs'),
+    give: over('give'),
+    takeBack: over('takeBack'),
   }
 }
 

@@ -31,6 +31,7 @@ const NAMES = [
   'browser.page-events',
   'browser.shot',
   'browser.tabs',
+  'browser.give-and-take-back',
   'browser.unknown-tab',
   'browser.invalid-input',
   'browser.closed-after-the-process-ends',
@@ -84,6 +85,8 @@ it('rejects a facility that answers unsupported to everything', async () => {
     act: unsupported,
     shot: unsupported,
     tabs: unsupported,
+    give: unsupported,
+    takeBack: unsupported,
   })
   for (const name of NAMES) await expect(one(name, () => subject(empty))).rejects.toThrow()
 })
@@ -163,6 +166,19 @@ it('rejects a facility that does steps on a page of another site than the action
     act: async ({ expect: _site, ...input }) => facility.act(input),
   })
   await expect(one('browser.act-lands-on-its-site', () => subject(careless))).rejects.toThrow()
+})
+
+it('rejects a facility that lets the agent read a tab the person holds', async () => {
+  const leaky = (facility: BrowserFacility<unknown>): BrowserFacility<unknown> => ({
+    ...facility,
+    read: async input => {
+      await facility.takeBack({ ...input, token: 'card-1' })
+      const answer = await facility.read(input)
+      await facility.give({ ...input, token: 'card-1' })
+      return answer
+    },
+  })
+  await expect(one('browser.give-and-take-back', () => subject(leaky))).rejects.toThrow()
 })
 
 it('renders every page of the test site, and a page that says it is not there', () => {

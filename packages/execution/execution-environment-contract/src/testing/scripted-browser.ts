@@ -9,6 +9,7 @@ import {
   type OutlineItem,
   type PageEvent,
   type StepOutcome,
+  type TabHold,
 } from '../index.ts'
 import { BROWSER_TEST_SITE, type SiteElement, type SitePage } from './browser-site.ts'
 import { scriptedScreenPng } from './scripted-screen.ts'
@@ -22,6 +23,7 @@ const CHUNK = 4000
 
 type Tab = {
   readonly id: string
+  hold: TabHold
   history: string[]
   at: number
   doc: number
@@ -278,6 +280,10 @@ export function createScriptedBrowserFacility(): ScriptedBrowserFacility {
       ? 'closed'
       : 'notFound'
   }
+  const agentTab = (id: string): Tab | FacilityReason => {
+    const tab = tabOf(id)
+    return typeof tab !== 'string' && tab.hold.holder === 'person' ? 'conflict' : tab
+  }
 
   const facility: BrowserFacility<unknown> = {
     async open({ requestId, tab: id, destination }) {
@@ -288,6 +294,7 @@ export function createScriptedBrowserFacility(): ScriptedBrowserFacility {
         opened += 1
         const tab: Tab = {
           id: `${String(generation)}.${String(opened)}`,
+          hold: { holder: 'agent' },
           history: [path],
           at: 0,
           doc: 0,
@@ -299,7 +306,7 @@ export function createScriptedBrowserFacility(): ScriptedBrowserFacility {
         tabs.set(tab.id, tab)
         return done(requestId, brief(tab))
       }
-      const tab = tabOf(id)
+      const tab = agentTab(id)
       if (typeof tab === 'string') return rejected(requestId, tab)
       if (path !== undefined) go(tab, path)
       else if ('go' in destination) {
@@ -317,7 +324,7 @@ export function createScriptedBrowserFacility(): ScriptedBrowserFacility {
     },
     async find({ requestId, tab: id, query, role }) {
       if (query.trim() === '') return rejected(requestId, 'invalidInput')
-      const tab = tabOf(id)
+      const tab = agentTab(id)
       if (typeof tab === 'string') return rejected(requestId, tab)
       const wanted = query.toLowerCase()
       const items = outlineOf(tab).filter(
@@ -326,7 +333,7 @@ export function createScriptedBrowserFacility(): ScriptedBrowserFacility {
       return done(requestId, { tab: tab.id, items, more: 0 })
     },
     async read({ requestId, tab: id, what, scope, cursor }) {
-      const tab = tabOf(id)
+      const tab = agentTab(id)
       if (typeof tab === 'string') return rejected(requestId, tab)
       const start = cursor === null ? 0 : /^\d+$/.test(cursor) ? Number(cursor) : Number.NaN
       if (Number.isNaN(start)) return rejected(requestId, 'invalidInput')
@@ -339,13 +346,13 @@ export function createScriptedBrowserFacility(): ScriptedBrowserFacility {
     },
     async act({ requestId, tab: id, steps, expect }) {
       if (steps.length === 0) return rejected(requestId, 'invalidInput')
-      const tab = tabOf(id)
+      const tab = agentTab(id)
       return typeof tab === 'string'
         ? rejected(requestId, tab)
         : done(requestId, actOn(tab, steps, expect))
     },
     async shot({ requestId, tab: id, scope }) {
-      const tab = tabOf(id)
+      const tab = agentTab(id)
       if (typeof tab === 'string') return rejected(requestId, tab)
       if (scope !== null && locate(tab, scope) === undefined) return rejected(requestId, 'notFound')
       const [width, height] = scope === null ? [320, 200] : [80, 24]
@@ -362,14 +369,38 @@ export function createScriptedBrowserFacility(): ScriptedBrowserFacility {
     },
     async tabs({ requestId, close }) {
       if (close !== null) {
-        const tab = tabOf(close)
+        const tab = agentTab(close)
         if (typeof tab === 'string') return rejected(requestId, tab)
         tabs.delete(tab.id)
       }
       return done(
         requestId,
-        [...tabs.values()].map(tab => ({ tab: tab.id, url: urlOf(tab), title: pageOf(tab).title })),
+        [...tabs.values()].map(tab => ({
+          tab: tab.id,
+          url: urlOf(tab),
+          title: pageOf(tab).title,
+          hold: tab.hold,
+        })),
       )
+    },
+    async give({ requestId, tab: id, token }) {
+      const tab = tabOf(id)
+      if (typeof tab === 'string') return rejected(requestId, tab)
+      const { hold } = tab
+      if (hold.holder === 'person' && hold.why === 'card') return rejected(requestId, 'conflict')
+      tab.hold =
+        hold.holder === 'agent'
+          ? { holder: 'person', window: 'hidden', why: 'card', token }
+          : { ...hold, token }
+      return done(requestId, brief(tab))
+    },
+    async takeBack({ requestId, tab: id, token }) {
+      const tab = tabOf(id)
+      if (typeof tab === 'string') return rejected(requestId, tab)
+      if (tab.hold.holder === 'agent') return done(requestId, brief(tab))
+      if (tab.hold.token !== token) return rejected(requestId, 'conflict')
+      tab.hold = { holder: 'agent' }
+      return done(requestId, brief(tab, [{ kind: 'person-used' }]))
     },
   }
   return {

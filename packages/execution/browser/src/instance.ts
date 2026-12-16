@@ -6,9 +6,11 @@ import type {
   ElementRef,
   Matches,
   PageBrief,
+  PageEvent,
   PageFrame,
   ReadPage,
   StepOutcome,
+  TabHold,
   TabInfo,
 } from '@omne-harness/execution-environment-contract'
 import type {
@@ -37,6 +39,7 @@ import { refNameOf, refOf, tabIdOf, tabNameOf } from './refs.ts'
 export type InstanceRefusal =
   | 'notFound'
   | 'closed'
+  | 'conflict'
   | 'busy'
   | 'capacity'
   | 'unavailable'
@@ -47,6 +50,8 @@ export type InstanceAnswer<T> =
   | { readonly kind: 'unknown' }
 
 type TabInput = { readonly tab: BrowserTabId }
+export type Knowing = 'yes' | 'no' | 'unknown'
+export type Shown = 'shown' | 'not-present' | 'not-found' | 'failed'
 export type ElementName = Readonly<{ role: string; name: string }>
 export type TabWhere = Readonly<{ site: string; elements: readonly (ElementName | null)[] }>
 export interface BrowserInstance {
@@ -78,6 +83,21 @@ export interface BrowserInstance {
     scope: ScopeKey,
     input: { readonly close: BrowserTabId | null },
   ): Promise<InstanceAnswer<readonly TabInfo[]>>
+  give(
+    scope: ScopeKey,
+    input: TabInput & { readonly token: string },
+  ): Promise<InstanceAnswer<PageBrief>>
+  takeBack(
+    scope: ScopeKey,
+    input: TabInput & { readonly token: string },
+  ): Promise<InstanceAnswer<PageBrief>>
+  show(scope: ScopeKey, tab: BrowserTabId, present: Knowing): Promise<Shown>
+  hide(scope: ScopeKey, tab: BrowserTabId): Promise<'hidden' | 'not-found'>
+  giveBack(
+    scope: ScopeKey,
+    tab: BrowserTabId,
+    cardWaits: Knowing,
+  ): Promise<'returned' | 'card-waits' | 'not-found'>
   release(scope: ScopeKey): Promise<void>
   /** The holder lets go of the tenant: the process stops and the instance answers no more. */
   stop(): Promise<void>
@@ -87,6 +107,8 @@ export interface BrowserInstance {
 
 type Tab = {
   readonly id: BrowserTabId
+  hold: TabHold
+  notes: PageEvent[]
   readonly scope: ScopeKey
   readonly page: DriverPage
   document: DocumentId | undefined
@@ -99,6 +121,9 @@ const done = <T>(value: T): InstanceAnswer<T> => ({ kind: 'done', value })
 const rejected = (reason: InstanceRefusal, why?: string): InstanceAnswer<never> =>
   why === undefined ? { kind: 'rejected', reason } : { kind: 'rejected', reason, why }
 const UNKNOWN: InstanceAnswer<never> = { kind: 'unknown' }
+const AGENT: TabHold = { holder: 'agent' }
+const HELD = rejected('conflict', 'the person has the tab')
+const USED: PageEvent = { kind: 'person-used' }
 const MOVED: StepOutcome = { kind: 'refused', reason: 'moved', candidates: [] }
 
 function originOf(url: string): string | undefined {
@@ -195,18 +220,28 @@ class TabbedInstance implements BrowserInstance {
     return tab
   }
 
-  /** One operation at a time on a tab, in the order they came. */
-  private async onTab<T>(
+  private onTab<T>(
     scope: ScopeKey,
     id: BrowserTabId,
     lost: 'closed' | 'unknown',
     work: (tab: Tab) => Promise<InstanceAnswer<T>>,
   ): Promise<InstanceAnswer<T>> {
     const tab = this.tabFor(scope, id)
-    if (!('page' in tab)) return tab
+    if (!('page' in tab)) return Promise.resolve(tab)
+    return this.turn(tab, lost, each =>
+      each.hold.holder === 'person' ? Promise.resolve(HELD) : work(each),
+    )
+  }
+
+  /** One operation at a time on a tab, in the order they came. */
+  private async turn<T>(
+    tab: Tab,
+    lost: 'closed' | 'unknown',
+    work: (tab: Tab) => Promise<InstanceAnswer<T>>,
+  ): Promise<InstanceAnswer<T>> {
     tab.waiting += 1
     const turn = tab.chain.then(async (): Promise<InstanceAnswer<T>> => {
-      if (this.open_.get(id) !== tab) return rejected('closed')
+      if (this.open_.get(tab.id) !== tab) return rejected('closed')
       try {
         return await work(tab)
       } catch {
@@ -220,6 +255,21 @@ class TabbedInstance implements BrowserInstance {
       tab.waiting -= 1
       this.process.considerIdle()
     }
+  }
+
+  private drain(tab: Tab): readonly PageEvent[] {
+    return [...tab.notes.splice(0), ...tab.page.drain()]
+  }
+
+  private async returned(tab: Tab): Promise<void> {
+    if (tab.hold.holder === 'person' && tab.hold.window === 'shown') await tab.page.hide()
+    tab.hold = AGENT
+    tab.notes.push(USED)
+  }
+
+  private personTab(scope: ScopeKey, id: BrowserTabId): Tab | undefined {
+    const tab = this.open_.get(id)
+    return this.refusalFor(scope) === undefined && tab?.scope === scope ? tab : undefined
   }
 
   private async refresh(tab: Tab): Promise<void> {
@@ -253,7 +303,7 @@ class TabbedInstance implements BrowserInstance {
       title,
       outline: outline.items,
       more: outline.more,
-      events: tab.page.drain(),
+      events: this.drain(tab),
     }
   }
 
@@ -327,6 +377,8 @@ class TabbedInstance implements BrowserInstance {
     }
     this.open_.set(id, {
       id,
+      hold: AGENT,
+      notes: [],
       scope,
       page,
       document: undefined,
@@ -416,7 +468,7 @@ class TabbedInstance implements BrowserInstance {
         outcomes,
         appeared: changes.appeared,
         gone: changes.gone,
-        events: each.page.drain(),
+        events: this.drain(each),
       })
     })
   }
@@ -449,13 +501,83 @@ class TabbedInstance implements BrowserInstance {
     const facts = await Promise.all(
       mine.map(each =>
         each.page.facts().then(
-          ({ url, title }) => ({ tab: each.id, url, title }),
+          ({ url, title }) => ({ tab: each.id, url, title, hold: each.hold }),
           () => undefined,
         ),
       ),
     )
     this.process.considerIdle()
     return done(facts.filter(each => each !== undefined))
+  }
+
+  async give(scope: ScopeKey, { tab, token }: Parameters<BrowserInstance['give']>[1]) {
+    const found = this.tabFor(scope, tab)
+    if (!('page' in found)) return found
+    return this.turn(found, 'unknown', async each => {
+      const { hold } = each
+      if (hold.holder === 'person' && hold.why === 'card') return HELD
+      each.hold =
+        hold.holder === 'agent'
+          ? { holder: 'person', window: 'hidden', why: 'card', token }
+          : { ...hold, token }
+      return done(await this.brief(each))
+    })
+  }
+
+  async takeBack(scope: ScopeKey, { tab, token }: Parameters<BrowserInstance['takeBack']>[1]) {
+    const found = this.tabFor(scope, tab)
+    if (!('page' in found)) return found
+    return this.turn(found, 'unknown', async each => {
+      if (each.hold.holder === 'person') {
+        if (each.hold.token !== token)
+          return rejected('conflict', 'the tab is held for another hand-off')
+        await this.returned(each)
+      }
+      return done(await this.brief(each))
+    })
+  }
+
+  async show(scope: ScopeKey, id: BrowserTabId, present: Knowing): Promise<Shown> {
+    const tab = this.personTab(scope, id)
+    if (tab === undefined) return 'not-found'
+    if (present !== 'yes') return 'not-present'
+    const answer = await this.turn(tab, 'closed', async each => {
+      const before = each.hold
+      each.hold =
+        before.holder === 'agent'
+          ? { holder: 'person', window: 'shown', why: 'person', token: null }
+          : { ...before, window: 'shown' }
+      if (await each.page.show().catch(() => false)) return done('shown' as const)
+      each.hold = before
+      return done('failed' as const)
+    })
+    return answer.kind === 'done' ? answer.value : 'not-found'
+  }
+
+  async hide(scope: ScopeKey, id: BrowserTabId) {
+    const tab = this.personTab(scope, id)
+    if (tab === undefined) return 'not-found' as const
+    const answer = await this.turn(tab, 'closed', async each => {
+      if (each.hold.holder === 'person' && each.hold.window === 'shown') {
+        await each.page.hide()
+        each.hold = { ...each.hold, window: 'hidden' }
+      }
+      return done('hidden' as const)
+    })
+    return answer.kind === 'done' ? answer.value : 'not-found'
+  }
+
+  async giveBack(scope: ScopeKey, id: BrowserTabId, cardWaits: Knowing) {
+    const tab = this.personTab(scope, id)
+    if (tab === undefined) return 'not-found' as const
+    const answer = await this.turn(tab, 'closed', async each => {
+      const { hold } = each
+      if (hold.holder === 'person' && hold.why === 'card' && cardWaits !== 'no')
+        return done('card-waits' as const)
+      if (hold.holder === 'person') await this.returned(each)
+      return done('returned' as const)
+    })
+    return answer.kind === 'done' ? answer.value : 'not-found'
   }
 
   async release(scope: ScopeKey) {

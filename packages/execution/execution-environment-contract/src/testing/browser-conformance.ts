@@ -269,7 +269,11 @@ async function checkTabs(s: S): Promise<void> {
   for (const page of [first, second])
     assert.ok(
       listed.some(
-        each => each.tab === page.tab && each.url === page.url && each.title === page.title,
+        each =>
+          each.tab === page.tab &&
+          each.url === page.url &&
+          each.title === page.title &&
+          each.hold.holder === 'agent',
       ),
     )
   const left = done(await s.facility.tabs({ ...s.request(), close: first.tab }))
@@ -279,6 +283,43 @@ async function checkTabs(s: S): Promise<void> {
   assert.equal(
     refusal(await s.facility.find({ ...s.request(), tab: first.tab, query: 'Save', role: null })),
     'notFound',
+  )
+}
+async function checkGiveAndTakeBack(s: S): Promise<void> {
+  const { tab } = await opened(s, '/form')
+  const holdOf = async () =>
+    done(await s.facility.tabs({ ...s.request(), close: null })).find(each => each.tab === tab)
+      ?.hold
+  assert.equal(done(await s.facility.give({ ...s.request(), tab, token: 'card-1' })).tab, tab)
+  assert.deepEqual(await holdOf(), {
+    holder: 'person',
+    window: 'hidden',
+    why: 'card',
+    token: 'card-1',
+  })
+  const refusals = [
+    await s.facility.read({ ...s.request(), tab, what: 'text', scope: null, cursor: null }),
+    await s.facility.find({ ...s.request(), tab, query: 'Save', role: null }),
+    await s.facility.act({ ...s.request(), tab, steps: [{ do: 'press', key: 'Tab' }] }),
+    await s.facility.shot({ ...s.request(), tab, scope: null }),
+    await s.facility.open({ ...s.request(), tab, destination: { go: 'reload' } }),
+    await s.facility.tabs({ ...s.request(), close: tab }),
+  ]
+  assert.deepEqual(
+    refusals.map(refusal),
+    Array.from({ length: 6 }, () => 'conflict'),
+  )
+  assert.equal(refusal(await s.facility.give({ ...s.request(), tab, token: 'card-2' })), 'conflict')
+  assert.equal(
+    refusal(await s.facility.takeBack({ ...s.request(), tab, token: 'card-0' })),
+    'conflict',
+  )
+  const back = done(await s.facility.takeBack({ ...s.request(), tab, token: 'card-1' }))
+  assert.ok(back.events.some(event => event.kind === 'person-used'))
+  assert.deepEqual(await holdOf(), { holder: 'agent' })
+  assert.deepEqual(
+    (await act(s, tab, [{ do: 'press', key: 'Tab' }])).outcomes.map(outcome => outcome.kind),
+    ['done'],
   )
 }
 async function checkUnknownTab(s: S): Promise<void> {
@@ -358,6 +399,7 @@ export function browserFacilityConformance(
     ['browser.page-events', checkEvents],
     ['browser.shot', checkShot],
     ['browser.tabs', checkTabs],
+    ['browser.give-and-take-back', checkGiveAndTakeBack],
     ['browser.unknown-tab', checkUnknownTab],
     ['browser.invalid-input', checkInvalid],
     ['browser.closed-after-the-process-ends', checkClosed],

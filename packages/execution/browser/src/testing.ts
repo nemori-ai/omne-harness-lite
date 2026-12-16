@@ -50,6 +50,11 @@ export type FakeBrowserBackend = Readonly<{
   idleWindow<T>(run: () => T): T
   /** After this many more performed steps, the page that performs the last of them is on another site. */
   moveAfter(steps: number, origin: string): void
+  /** How many live pages show a window now. */
+  windows(): number
+  failShows(on: boolean): void
+  /** Page actions wait until the returned function is called. */
+  holdPerforms(): () => void
 }>
 
 function roleOf(element: SiteElement): string {
@@ -86,11 +91,14 @@ class FakeMachine {
   performed: ScopeKey[] = []
   current: FakeDriver | undefined
   move: { left: number; origin: string } | undefined
+  showFails = false
+  performs: Promise<void> | undefined
 }
 
 class FakePage implements DriverPage {
   history = ['about:blank']
   away: string | undefined
+  showing = false
   at = 0
   generation = 0
   documents = 0
@@ -196,6 +204,7 @@ class FakePage implements DriverPage {
     return this.found(node) !== undefined
   }
   async perform(action: DriverAction): Promise<DriverOutcome> {
+    if (this.machine.performs !== undefined) await this.machine.performs
     this.check()
     this.machine.performed.push(this.identity)
     const { move } = this.machine
@@ -275,6 +284,16 @@ class FakePage implements DriverPage {
     const drained = this.events
     this.events = []
     return drained
+  }
+  async show() {
+    this.check()
+    if (this.machine.showFails) return false
+    this.showing = true
+    return true
+  }
+  async hide() {
+    this.check()
+    this.showing = false
   }
   async close() {
     this.closed = true
@@ -401,6 +420,20 @@ export function createFakeBrowserBackend(): FakeBrowserBackend {
     },
     moveAfter(steps, origin) {
       machine.move = { left: steps, origin }
+    },
+    windows() {
+      return [...machine.pages].filter(page => page.driver.up && page.showing).length
+    },
+    failShows(on) {
+      machine.showFails = on
+    },
+    holdPerforms() {
+      const held = Promise.withResolvers<void>()
+      machine.performs = held.promise
+      return () => {
+        machine.performs = undefined
+        held.resolve()
+      }
     },
     idleWindow(run) {
       machine.inIdle = true

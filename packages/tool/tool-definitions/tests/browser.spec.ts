@@ -65,6 +65,8 @@ function bound(facility: BrowserFacility<unknown>): BrowserAuthorEnvironment['br
     act: input => facility.act({ ...with_(), ...input }),
     shot: input => facility.shot({ ...with_(), ...input }),
     tabs: input => facility.tabs({ ...with_(), ...input }),
+    give: input => facility.give({ ...with_(), ...input }),
+    takeBack: input => facility.takeBack({ ...with_(), ...input }),
   }
 }
 function world(
@@ -743,7 +745,9 @@ describe('every line the model reads', () => {
         tabs: async ({ requestId }) => ({
           kind: 'done',
           requestId,
-          value: [{ tab: '1.1', url: 'https://shop.test/', title: 'Shop' }],
+          value: [
+            { tab: '1.1', url: 'https://shop.test/', title: 'Shop', hold: { holder: 'agent' } },
+          ],
         }),
       }),
     )
@@ -777,6 +781,8 @@ describe('the arguments a command hands the facility', () => {
       act: request => (keep('act', request), base.act(request)),
       shot: request => (keep('shot', request), base.shot(request)),
       tabs: request => (keep('tabs', request), base.tabs(request)),
+      give: request => (keep('give', request), base.give(request)),
+      takeBack: request => (keep('takeBack', request), base.takeBack(request)),
     }
     return { facility, asked }
   }

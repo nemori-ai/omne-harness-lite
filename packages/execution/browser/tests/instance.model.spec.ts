@@ -229,48 +229,51 @@ async function step(world: World, each: Command): Promise<Scope | undefined> {
 
 it('keeps the ten properties of the model on any sequence of operations', async () => {
   await fc.assert(
-    fc.asyncProperty(fc.array(command, { minLength: 1, maxLength: 30 }), async commands => {
-      const fake = createFakeBrowserBackend()
-      const timers = fakeTimers()
-      const world: World = {
-        fake,
-        timers,
-        instance: createBrowserInstance({
-          backend: fake.backend,
-          lease: fake.lease,
+    fc.asyncProperty(
+      fc.array(command, { minLength: 1, maxLength: 30, size: 'max' }),
+      async commands => {
+        const fake = createFakeBrowserBackend()
+        const timers = fakeTimers()
+        const world: World = {
+          fake,
           timers,
-          clock: () => '2026-12-15T00:00:00.000Z',
-          incarnation: 'model',
-          policy: {
-            tabsPerTenant: TAB_CAP,
-            queuePerTab: 2,
-            idleStopMs: 1,
-            waitMs: 1,
-            outlineBytes: 2000,
-            changeBytes: 600,
-            readChars: 4000,
-          },
-        }),
-        tabs: [],
-        refs: [],
-        released: new Set(),
-        tripped: false,
-      }
-      for (const each of commands) {
-        const caller = await step(world, each)
+          instance: createBrowserInstance({
+            backend: fake.backend,
+            lease: fake.lease,
+            timers,
+            clock: () => '2026-12-15T00:00:00.000Z',
+            incarnation: 'model',
+            policy: {
+              tabsPerTenant: TAB_CAP,
+              queuePerTab: 2,
+              idleStopMs: 1,
+              waitMs: 1,
+              outlineBytes: 2000,
+              changeBytes: 600,
+              readChars: 4000,
+            },
+          }),
+          tabs: [],
+          refs: [],
+          released: new Set(),
+          tripped: false,
+        }
+        for (const each of commands) {
+          const caller = await step(world, each)
+          await settle()
+          judge(world, caller, fake.performed())
+          count(each.do)
+        }
+        await world.instance.stop()
         await settle()
-        judge(world, caller, fake.performed())
-        count(each.do)
-      }
-      await world.instance.stop()
-      await settle()
-      judge(world, undefined, fake.performed())
-      broken(
-        'NothingLeft',
-        fake.observe().live === 0 && fake.observe().leaseHeld === 0,
-        fake.observe(),
-      )
-    }),
+        judge(world, undefined, fake.performed())
+        broken(
+          'NothingLeft',
+          fake.observe().live === 0 && fake.observe().leaseHeld === 0,
+          fake.observe(),
+        )
+      },
+    ),
     { numRuns: Number(process.env['BROWSER_MODEL_RUNS'] ?? 300) },
   )
   for (const [key, value] of [...stats].sort()) console.log(`${key} ${String(value)}`)

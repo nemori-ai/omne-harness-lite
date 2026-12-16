@@ -78,6 +78,8 @@ function eventLine(event: PageEvent): string {
       return '- the page tried to copy to the clipboard; refused'
     case 'chooser-refused':
       return '- the page asked to choose a file; refused'
+    case 'person-used':
+      return '- a person had this page; read it again before acting on it'
   }
 }
 const external = (lines: readonly string[]) =>
@@ -90,6 +92,8 @@ const REASONS: Readonly<Record<string, (subject: string) => string>> = {
     `${subject} is not a tab or element of this session now; tabs lists the tabs, open or find gives fresh references`,
   closed: subject => `${subject}: the browser that had it is gone; open the page again`,
   busy: subject => `${subject} is busy with another operation; try again`,
+  conflict: subject =>
+    `${subject} is with the person now; it cannot be used until they give it back`,
   capacity: () => 'too many tabs or browsers are open; close a tab with tabs close=<tab>',
   unavailable: () => 'the browser is not available on this machine now',
   invalidInput: subject =>

@@ -373,6 +373,13 @@ export class PuppeteerPage implements DriverPage {
     return events
   }
 
+  /** The first host protocol has no way to show a window. */
+  async show(): Promise<boolean> {
+    return false
+  }
+
+  async hide(): Promise<void> {}
+
   close(): Promise<void> {
     return this.#close()
   }

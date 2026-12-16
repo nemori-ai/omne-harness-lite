@@ -32,5 +32,9 @@ export function instanceFacility(
       facilityResultOf(requestId, await instance.shot(scope, { tab, scope: within })),
     tabs: async ({ requestId, close }) =>
       facilityResultOf(requestId, await instance.tabs(scope, { close })),
+    give: async ({ requestId, tab, token }) =>
+      facilityResultOf(requestId, await instance.give(scope, { tab, token })),
+    takeBack: async ({ requestId, tab, token }) =>
+      facilityResultOf(requestId, await instance.takeBack(scope, { tab, token })),
   }
 }

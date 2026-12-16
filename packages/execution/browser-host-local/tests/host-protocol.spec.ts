@@ -1,4 +1,3 @@
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
@@ -10,6 +9,7 @@ import {
   readPageEvent,
   type HostCommand,
   type HostMessage,
+  type HostPageEvent,
   type HostRequest,
 } from '../src/host-protocol.ts'
 
@@ -23,7 +23,7 @@ const command: fc.Arbitrary<HostCommand> = fc.oneof(
   fc.constant({ do: 'seat' as const }),
 )
 
-const pageEvent: fc.Arbitrary<PageEvent> = fc.oneof(
+const pageEvent: fc.Arbitrary<HostPageEvent> = fc.oneof(
   within(HOST_LIMITS.url).map(url => ({ kind: 'navigated' as const, url })),
   within(HOST_LIMITS.url).map(url => ({ kind: 'window-refused' as const, url })),
   within(HOST_LIMITS.url).map(url => ({ kind: 'download-refused' as const, url })),

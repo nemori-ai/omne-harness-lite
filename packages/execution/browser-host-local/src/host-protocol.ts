@@ -1,6 +1,9 @@
 import type { SeatTrip } from '@omne-harness/browser'
 import type { PageEvent } from '@omne-harness/execution-environment-contract'
 
+/** What the host reports of a page; the instance adds what it knows itself. */
+export type HostPageEvent = Exclude<PageEvent, { readonly kind: 'person-used' }>
+
 /** The messages between a browser backend and the host program it starts; both ends read them through these parsers. */
 export const HOST_PROTOCOL = 1
 
@@ -54,7 +57,7 @@ export type HostAnswer =
 export type HostEvent =
   | { readonly event: 'ready'; readonly protocol: number }
   | { readonly event: 'trip'; readonly which: HostTrip }
-  | { readonly event: 'page'; readonly target: string; readonly happened: PageEvent }
+  | { readonly event: 'page'; readonly target: string; readonly happened: HostPageEvent }
 
 export type HostMessage = HostAnswer | HostEvent
 
@@ -118,7 +121,7 @@ function readReply(value: unknown): HostReply | undefined {
 }
 
 const PAGE_EVENT_FIELD: Readonly<
-  Record<PageEvent['kind'], readonly [field: string, limit: number] | undefined>
+  Record<HostPageEvent['kind'], readonly [field: string, limit: number] | undefined>
 > = {
   navigated: ['url', HOST_LIMITS.url],
   'window-refused': ['url', HOST_LIMITS.url],
@@ -129,16 +132,16 @@ const PAGE_EVENT_FIELD: Readonly<
   'chooser-refused': undefined,
 }
 
-export function readPageEvent(value: unknown): PageEvent | undefined {
+export function readPageEvent(value: unknown): HostPageEvent | undefined {
   const fields = record(value)
   if (fields === undefined) return undefined
   const kind = fields.kind
   if (typeof kind !== 'string' || !Object.hasOwn(PAGE_EVENT_FIELD, kind)) return undefined
-  const shape = PAGE_EVENT_FIELD[kind as PageEvent['kind']]
-  if (shape === undefined) return { kind } as PageEvent
+  const shape = PAGE_EVENT_FIELD[kind as HostPageEvent['kind']]
+  if (shape === undefined) return { kind } as HostPageEvent
   const [field, limit] = shape
   const carried = text(fields[field], limit)
-  return carried === undefined ? undefined : ({ kind, [field]: carried } as PageEvent)
+  return carried === undefined ? undefined : ({ kind, [field]: carried } as HostPageEvent)
 }
 
 const REFUSALS: ReadonlySet<unknown> = new Set<HostRefusal>(['not-ready', 'exiting', 'failed'])

@@ -166,6 +166,7 @@
 - `ScreenSize` · `facilities/screen.d.ts`
 - `StepOutcome` · `facilities/browser.d.ts`
 - `StepRefusal` · `facilities/browser.d.ts`
+- `TabHold` · `facilities/browser.d.ts`
 - `TabInfo` · `facilities/browser.d.ts`
 - `TerminalFacility` · `facilities/terminal.d.ts`
 - `TerminalInformation` · `facilities/terminal.d.ts`
@@ -729,6 +730,8 @@ export type PageEvent = {
     readonly kind: 'copy-refused';
 } | {
     readonly kind: 'chooser-refused';
+} | {
+    readonly kind: 'person-used';
 };
 export type PageBrief = {
     readonly tab: BrowserTabId;
@@ -768,10 +771,23 @@ export type PageFrame = {
     };
     readonly takenAt: string;
 };
+export type TabHold = {
+    readonly holder: 'agent';
+} | ({
+    readonly holder: 'person';
+    readonly window: 'hidden' | 'shown';
+} & ({
+    readonly why: 'card';
+    readonly token: string;
+} | {
+    readonly why: 'person';
+    readonly token: string | null;
+}));
 export type TabInfo = {
     readonly tab: BrowserTabId;
     readonly url: string;
     readonly title: string;
+    readonly hold: TabHold;
 };
 export type BrowserDestination = {
     readonly url: string;
@@ -807,6 +823,14 @@ export interface BrowserFacility<P> {
     tabs(request: FacilityRequest<P> & {
         readonly close: BrowserTabId | null;
     }): Promise<FacilityResult<readonly TabInfo[]>>;
+    give(request: FacilityRequest<P> & {
+        readonly tab: BrowserTabId;
+        readonly token: string;
+    }): Promise<FacilityResult<PageBrief>>;
+    takeBack(request: FacilityRequest<P> & {
+        readonly tab: BrowserTabId;
+        readonly token: string;
+    }): Promise<FacilityResult<PageBrief>>;
 }
 declare module '../facility.ts' {
     interface EnvironmentFacilities {
@@ -1549,7 +1573,7 @@ export type { TerminalFacility, TerminalInformation, TerminalRef, TerminalRetent
 export { imagePointOnScreen, screenFacility, screenPointOnDesktop } from './facilities/screen.ts';
 export type { ScreenFacility, ScreenFrame, ScreenId, ScreenInfo, ScreenPoint, ScreenRegion, ScreenSize, } from './facilities/screen.ts';
 export { browserFacility, PASSWORD_MASK } from './facilities/browser.ts';
-export type { ActReport, BrowserDestination, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, Matches, OutlineItem, PageBrief, PageEvent, PageFrame, ReadPage, StepOutcome, StepRefusal, TabInfo, } from './facilities/browser.ts';
+export type { ActReport, BrowserDestination, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, Matches, OutlineItem, PageBrief, PageEvent, PageFrame, ReadPage, StepOutcome, StepRefusal, TabHold, TabInfo, } from './facilities/browser.ts';
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts';
 export type { ProgramAnswer, ProgramCall, ProgramDeterminism, ProgramFacility, ProgramLimitName, ProgramLimits, ProgramOutcome, ProgramRun, ProgramRunRequest, } from './facilities/program.ts';
 export { GuestCallEnded, GuestFunction } from './facilities/guest-modules.ts';

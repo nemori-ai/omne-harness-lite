@@ -21,6 +21,8 @@ export {
   type ElementName,
   type InstanceAnswer,
   type InstanceRefusal,
+  type Knowing,
+  type Shown,
   type TabWhere,
 } from './instance.ts'
 export { facilityResultOf, instanceFacility } from './facility.ts'

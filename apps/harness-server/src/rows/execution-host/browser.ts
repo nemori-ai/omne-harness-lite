@@ -89,6 +89,8 @@ const OPERATIONS: Readonly<
   act: (instance, scope, input) => instance.act(scope, input),
   shot: (instance, scope, input) => instance.shot(scope, input),
   tabs: (instance, scope, input) => instance.tabs(scope, input),
+  give: (instance, scope, input) => instance.give(scope, input),
+  takeBack: (instance, scope, input) => instance.takeBack(scope, input),
 }
 
 async function perform(instance: BrowserInstance, call: SeatCall): Promise<unknown> {

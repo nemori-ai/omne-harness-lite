@@ -110,6 +110,7 @@ export type {
   ReadPage,
   StepOutcome,
   StepRefusal,
+  TabHold,
   TabInfo,
 } from './facilities/browser.ts'
 

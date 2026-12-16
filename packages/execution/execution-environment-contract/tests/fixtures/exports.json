@@ -455,6 +455,11 @@
               "pending": false
             },
             {
+              "name": "TabHold",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "TabInfo",
               "kind": "type",
               "pending": false
