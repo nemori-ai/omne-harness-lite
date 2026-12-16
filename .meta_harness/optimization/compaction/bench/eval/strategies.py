@@ -470,7 +470,11 @@ class ToolEvictionPointerStrategy:
         if len(kept_units) == len(ordered_units) and ordered_units:
             kept_units.discard(0)
 
-        chosen = [p for idx, u in enumerate(ordered_units) if idx in kept_units for p in u]
+        pos_rank = {p: i for i, p in enumerate(active_pos)}
+        chosen = sorted(
+            [p for idx, u in enumerate(ordered_units) if idx in kept_units for p in u],
+            key=lambda p: pos_rank[p],
+        )
         return _to_validated(
             ctx.bridge.plan_epoch(
                 ctx.sandbox_id,
