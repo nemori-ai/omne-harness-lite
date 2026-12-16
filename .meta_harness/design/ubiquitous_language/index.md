@@ -463,6 +463,7 @@
 | [UL-run-wait-state](terms/interaction-and-dispatch.md#ul-run-wait-state--运行等待态--run-wait-state) | 运行等待态 | Run Wait State | 系统算出来的、**直接把 run 停住**的那种等 |
 | [UL-decision-card](terms/interaction-and-dispatch.md#ul-decision-card--决策卡片--decision-card) | 决策卡片 | Decision Card | 让人**当场**就能判断；**一张只能答一次**；来源三种：agent / 系统 / 拓展件 |
 | [UL-release-detail](terms/interaction-and-dispatch.md#ul-release-detail--放行详情--release-detail) | 放行详情 | Release Detail | 放行卡片上讲这一次调用具体要做什么的那一块；由能力的实现方算；条目必有，带种类的值可选 |
+| [UL-release-target](terms/interaction-and-dispatch.md#ul-release-target--放行目标--release-target) | 放行目标 | Release Target | 一次要放行的动作落在哪里；实现方读出的一个可逐字比较的值；判断、卡片与执行用同一个；读不出就是没有 |
 | [UL-card-batch](terms/interaction-and-dispatch.md#ul-card-batch--一批卡片--card-batch) | 一批卡片 | Card Batch | 一次停下来产生的那批卡片，全了才解除阻塞 |
 | [UL-decision-pool](terms/interaction-and-dispatch.md#ul-decision-pool--决策池--decision-pool) | 决策池 | Decision Pool | 租户内所有等着的卡片，**是陈列不是主体** |
 | [UL-admission-decision](terms/interaction-and-dispatch.md#ul-admission-decision--放行判断--admission-decision) | 放行判断 | Admission Decision | 一个函数，**既是判官也是撰稿人**；三样输入合起来 |
