@@ -12,12 +12,13 @@ import { deriveTransactionDomain } from '../../../src/rows/session-storage/direc
 import { domainRoot } from '../../../src/rows/tenant-assets/host.ts'
 import { savedLoginProof } from '../../r9/support.ts'
 import {
-  PLACES,
+  eventually,
   place,
+  type Placed,
+  PLACES,
   roundOf,
   underBoth,
   until,
-  type Placed,
 } from '../../support/lab-placement.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { readHistoryPage, sessionRef, tenantOf } from '../../support/protocol-clients.ts'
@@ -506,19 +507,9 @@ describe('group f placement gaps', () => {
           })
           return archived.outcome === 'succeeded' ? archived.body.sessions.length : -1
         }
-        const began = Date.now()
-        const first = await archivedCount()
-        let count = first
-        while (count !== 1 && Date.now() - began < 4000) {
-          await new Promise(done => setTimeout(done, 200))
-          count = await archivedCount()
-        }
-        console.log(
-          `K8-2 ${world.placement}: first list ${String(first)}, ${String(count)} after ${String(Date.now() - began)} ms`,
-        )
         return {
           inProcessOutcome: inner.value?.outcome ?? inner.outcome,
-          archivedCount: count,
+          archivedCount: await eventually(archivedCount, count => count === 1, 4000),
         }
       })
       expect(seen.together).toEqual({ inProcessOutcome: 'succeeded', archivedCount: 1 })

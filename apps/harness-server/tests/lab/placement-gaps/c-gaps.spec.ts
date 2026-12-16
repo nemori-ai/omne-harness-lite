@@ -6,13 +6,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { testAuthServer } from '../../rows/mcp/auth-server.ts'
 import { modernPeer, testPeer, type ModernPeer, type TestPeer } from '../../rows/mcp/peer.ts'
 import {
+  eventually,
+  type LabDaemon,
   place,
+  type Placed,
   roundOf,
   startLabDaemon,
   underBoth,
   until,
-  type LabDaemon,
-  type Placed,
 } from '../../support/lab-placement.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { protocolTransport, savedCredentials, tenantOf } from '../../support/protocol-clients.ts'
@@ -487,8 +488,12 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
             const text = (await world.omne(['read-history', '--session', world.first])).stdout
             return text.includes('run.terminal:')
           }, 'archived session run to reach terminal')
-          await new Promise(done => setTimeout(done, 300))
-          const fifth = await roundOf(world, world.second, K38_FIFTH)
+          const fifth = await eventually(
+            () => roundOf(world, world.second, K38_FIFTH),
+            text => !text.includes('reason=too-many'),
+            10_000,
+            300,
+          )
           return {
             fifthDone: fifth.includes('done AppView look page="after-cancel"'),
             tooMany: fifth.includes('reason=too-many'),
