@@ -23,9 +23,11 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import {
   attachBrowserReleaseSource,
+  attachReleaseTarget,
   browserToolModule,
   createBrowserAuthor,
   type BrowserAuthorEnvironment,
+  type BrowserWhere,
 } from '@omne-harness/tool-definitions'
 import { run, runRaw, value } from './run-author.ts'
 
@@ -280,7 +282,7 @@ describe('the declaration', () => {
     expect(definition.gates).toEqual([
       { id: 'view', title: '看页面', default: 'auto' },
       { id: 'network', title: '联网', default: 'ask' },
-      { id: 'act', title: '在页面上动作', default: 'ask' },
+      { id: 'act', title: '在页面上动作', default: 'ask', targeted: true },
     ])
     const gateOf = Object.fromEntries(
       definition.commands.map(command => [command.name, command.release]),
@@ -289,7 +291,7 @@ describe('the declaration', () => {
       open: { gate: 'network' },
       find: { gate: 'view' },
       read: { gate: 'view' },
-      act: { gate: 'act' },
+      act: { gate: 'act', target: true },
       shot: { gate: 'view' },
       tabs: { gate: 'view' },
       help: { gate: 'view' },
@@ -339,12 +341,46 @@ describe('the release detail', () => {
     })
     const signal = new AbortController().signal
     attachBrowserReleaseSource(signal, async ({ tab }) =>
-      tab === '1.1' ? 'https://shop.test' : undefined,
+      tab === '1.1' ? { site: 'https://shop.test', elements: [null] } : undefined,
     )
     expect((await describeOf('act')({ tab: '1.1', steps }, signal)).rows[0]).toEqual({
       label: '网站',
       value: 'https://shop.test',
     })
+  })
+
+  it('names the element a reference is on the page now, and says when the page no longer has it', async () => {
+    const asked: (readonly string[])[] = []
+    const elements: Awaited<ReturnType<BrowserWhere>> = {
+      site: 'https://shop.test',
+      elements: [{ role: 'button', name: 'Buy' }, null],
+    }
+    const signal = new AbortController().signal
+    attachBrowserReleaseSource(signal, async ({ refs }) => {
+      asked.push(refs)
+      return elements
+    })
+    const steps = [
+      { do: 'click', on: { ref: '1.1~1~5' } },
+      { do: 'press', key: 'Enter' },
+      { do: 'fill', on: { ref: '1.1~1~9' }, text: 'Ada' },
+      { do: 'click', on: { role: 'link', name: 'Help' } },
+    ]
+    expect(await describeOf('act')({ tab: '1.1', steps }, signal)).toEqual({
+      rows: [
+        { label: '网站', value: 'https://shop.test' },
+        {
+          label: '步骤',
+          value: [
+            '点 button "Buy"',
+            '按 Enter',
+            '在 已经不在页面上的元素 里填 "Ada"',
+            '点 link "Help"',
+          ],
+        },
+      ],
+    })
+    expect(asked).toEqual([['1.1~1~5', '1.1~1~9']])
   })
 
   it('writes every kind of step, and why the steps cannot be read when they cannot', async () => {
@@ -374,7 +410,7 @@ describe('the release detail', () => {
   it('writes where a tab goes back from, says it does not know the site of a text that is no address, and forgets a detached source', async () => {
     const signal = new AbortController().signal
     const detach = attachBrowserReleaseSource(signal, async ({ tab }) =>
-      tab === '1.1' ? 'https://shop.test' : undefined,
+      tab === '1.1' ? { site: 'https://shop.test', elements: [] } : undefined,
     )
     expect(await describeOf('open')({ tab: '1.1', go: 'back' }, signal)).toEqual({
       rows: [{ label: '网站', value: 'https://shop.test' }],
@@ -386,6 +422,67 @@ describe('the release detail', () => {
     expect(await describeOf('open')({ tab: '1.1', go: 'back' }, signal)).toEqual({
       rows: [{ label: '网站', value: '不知道' }],
     })
+  })
+})
+
+describe('the release target of an action on a page', () => {
+  const targetOf = async (args: object, signal: AbortSignal) => {
+    const registration = readToolRegistration(world().author)
+    if (registration?.kind !== 'commands') throw new Error('commands')
+    const operation = registration.operations.find(([name]) => name === 'act')?.[1]
+    const target = operation?.releaseTarget
+    if (operation === undefined || target === undefined) throw new Error('act reads no target')
+    const text = JSON.stringify(args)
+    const parsed = operation.author.parameters.parse({
+      original: text,
+      effective: text,
+      complete: true,
+    })
+    if ('failure' in parsed) throw new Error('arguments')
+    return target({ principal: 'p', tenant: 't' as never, arguments: parsed.ok, signal })
+  }
+  const steps = [{ do: 'press', key: 'Enter' }]
+
+  it('is the site of the tab, cannot be read where no holder answers, and is none for a tab that is not there', async () => {
+    const signal = new AbortController().signal
+    expect(await targetOf({ tab: '1.1', steps }, signal)).toEqual({
+      kind: 'unavailable',
+      reason: 'No browser holder answers here.',
+    })
+    const asked: (readonly string[])[] = []
+    attachBrowserReleaseSource(signal, async ({ tab, refs }) => {
+      asked.push(refs)
+      return tab === '1.1' ? { site: 'https://shop.test', elements: [] } : undefined
+    })
+    expect(await targetOf({ tab: '1.1', steps }, signal)).toEqual({
+      kind: 'target',
+      key: 'https://shop.test',
+      rows: [{ label: '网站', value: 'https://shop.test' }],
+    })
+    expect(await targetOf({ tab: '2.2', steps }, signal)).toEqual({ kind: 'none' })
+    expect(asked).toEqual([[], []])
+  })
+
+  it('has act land only on the site its release read, and on the first site when the release read none', async () => {
+    const scripted = createScriptedBrowserFacility().facility
+    const expected: (string | undefined)[] = []
+    const { author, environment, call } = world({
+      ...scripted,
+      act: request => {
+        expected.push(request.expect)
+        return scripted.act(request)
+      },
+    })
+    const tab = tabOf(await call('open', { url: site('/form') }))
+    const save = { tab, steps: [{ do: 'click', on: { role: 'button', name: 'Save' } }] }
+    const elsewhere = await runRaw(author, 'act', save, environment, undefined, false, scope =>
+      attachReleaseTarget(scope, 'https://elsewhere.test'),
+    )
+    expect(String(Reflect.get(Object(elsewhere), 'text') ?? elsewhere)).toMatch(
+      /^failed Browser act .* stopped at step 1 of 1\n[\s\S]*1 refused reason=moved/,
+    )
+    expect(await call('act', save)).toMatch(/^done Browser act /)
+    expect(expected).toEqual(['https://elsewhere.test', undefined])
   })
 })
 

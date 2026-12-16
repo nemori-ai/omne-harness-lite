@@ -23,8 +23,11 @@ export function instanceFacility(
       facilityResultOf(requestId, await instance.find(scope, { tab, query, role })),
     read: async ({ requestId, tab, what, scope: within, cursor }) =>
       facilityResultOf(requestId, await instance.read(scope, { tab, what, scope: within, cursor })),
-    act: async ({ requestId, tab, steps }) =>
-      facilityResultOf(requestId, await instance.act(scope, { tab, steps })),
+    act: async ({ requestId, tab, steps, expect }) =>
+      facilityResultOf(
+        requestId,
+        await instance.act(scope, { tab, steps, ...(expect === undefined ? {} : { expect }) }),
+      ),
     shot: async ({ requestId, tab, scope: within }) =>
       facilityResultOf(requestId, await instance.shot(scope, { tab, scope: within })),
     tabs: async ({ requestId, close }) =>

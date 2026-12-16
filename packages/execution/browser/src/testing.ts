@@ -44,8 +44,12 @@ export type FakeBrowserBackend = Readonly<{
   crash(): void
   trip(which: SeatTrip): void
   replace(): void
+  /** Every page starts a new document that numbers its nodes as the old one did, as a new renderer process may. */
+  renew(): void
   holdStarts(): () => void
   idleWindow<T>(run: () => T): T
+  /** After this many more performed steps, the page that performs the last of them is on another site. */
+  moveAfter(steps: number, origin: string): void
 }>
 
 function roleOf(element: SiteElement): string {
@@ -81,10 +85,12 @@ class FakeMachine {
   gate: Promise<void> | undefined
   performed: ScopeKey[] = []
   current: FakeDriver | undefined
+  move: { left: number; origin: string } | undefined
 }
 
 class FakePage implements DriverPage {
   history = ['about:blank']
+  away: string | undefined
   at = 0
   generation = 0
   documents = 0
@@ -135,6 +141,7 @@ class FakePage implements DriverPage {
     this.check()
     if ('url' in destination) {
       const url = new URL(destination.url)
+      this.away = url.origin === FAKE_SITE_ORIGIN ? undefined : url.origin
       this.history = [
         ...this.history.slice(0, this.at + 1),
         url.origin === FAKE_SITE_ORIGIN ? url.pathname : '/elsewhere',
@@ -150,7 +157,8 @@ class FakePage implements DriverPage {
   }
   async facts() {
     this.check()
-    return { url: `${FAKE_SITE_ORIGIN}${this.history[this.at] ?? ''}`, title: this.page().title }
+    const origin = this.away ?? FAKE_SITE_ORIGIN
+    return { url: `${origin}${this.history[this.at] ?? ''}`, title: this.page().title }
   }
   async tree() {
     this.check()
@@ -190,6 +198,11 @@ class FakePage implements DriverPage {
   async perform(action: DriverAction): Promise<DriverOutcome> {
     this.check()
     this.machine.performed.push(this.identity)
+    const { move } = this.machine
+    if (move !== undefined && (move.left -= 1) === 0) {
+      this.away = move.origin
+      this.machine.move = undefined
+    }
     if (action.do === 'press') return { kind: 'done' }
     const found = this.found(action.node)
     if (found === undefined) {
@@ -373,6 +386,9 @@ export function createFakeBrowserBackend(): FakeBrowserBackend {
     replace() {
       for (const page of machine.pages) page.generation += 1
     },
+    renew() {
+      for (const page of machine.pages) page.documents += 1
+    },
     holdStarts() {
       let open: () => void = () => undefined
       machine.gate = new Promise<void>(resolve => {
@@ -382,6 +398,9 @@ export function createFakeBrowserBackend(): FakeBrowserBackend {
         machine.gate = undefined
         open()
       }
+    },
+    moveAfter(steps, origin) {
+      machine.move = { left: steps, origin }
     },
     idleWindow(run) {
       machine.inIdle = true

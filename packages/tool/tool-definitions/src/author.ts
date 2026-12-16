@@ -14,6 +14,7 @@ import {
   type ToolGate,
   type ToolProgramAccess,
   type ToolReleaseDescriber,
+  type ToolReleaseTargeter,
   type ToolResult,
   type ToolSettingsDeclaration,
 } from '@omne-harness/tool-contract'
@@ -43,10 +44,10 @@ export type CommandGates = Readonly<{
   of: Readonly<Record<string, string | null>>
 }>
 
-function releaseOf(gates: CommandGates, command: string): ToolCommandRelease {
+function releaseOf(gates: CommandGates, command: string, lands: boolean): ToolCommandRelease {
   const gate = gates.of[command]
   if (gate === undefined) throw new TypeError(`The command ${command} names no gate`)
-  return { gate }
+  return lands ? { gate, target: true } : { gate }
 }
 
 /** A command whose result is blocks, not text: what it adds to the tool's modalities, and its body. */
@@ -72,6 +73,7 @@ export type AuthorOptions<E> = Readonly<{
   structured?: Readonly<Record<string, StructuredCommand<E>>>
   /** What a person reads before a command runs, by command name. */
   describe?: Readonly<Record<string, ToolReleaseDescriber<Arguments>>>
+  target?: Readonly<Record<string, ToolReleaseTargeter<Arguments>>>
 }>
 
 type ResultCodec = ReturnType<typeof createToolMessageResultCodec>
@@ -133,13 +135,14 @@ function tableEntry<E>(
   operation: ToolOperation<E, ToolMessageContentBlock>,
   gates: CommandGates | undefined,
   modalities: readonly Modality[] | undefined,
+  lands: boolean,
 ): TableEntry<E> {
   return {
     summary: command.summary,
     operation,
     ...(command.background === undefined ? {} : { background: command.background }),
     ...(command.program === undefined ? {} : { program: programAccess(command.program) }),
-    ...(gates === undefined ? {} : { release: releaseOf(gates, command.name) }),
+    ...(gates === undefined ? {} : { release: releaseOf(gates, command.name, lands) }),
     ...(modalities === undefined || modalities.length === 0 ? {} : { modalities }),
     ...(command.readOnly === true ? { readOnly: true } : {}),
   }
@@ -192,6 +195,9 @@ export function createAuthor<E>(
             ...(options.describe?.[command.name] === undefined
               ? {}
               : { describeRelease: options.describe[command.name] }),
+            ...(options.target?.[command.name] === undefined
+              ? {}
+              : { releaseTarget: options.target[command.name] }),
             async run(args, environment, execution) {
               if (command.name === 'help')
                 return {
@@ -202,7 +208,8 @@ export function createAuthor<E>(
             },
           })
     if ('failure' in operation) throw new TypeError(JSON.stringify(operation.failure))
-    table[command.name] = tableEntry(command, operation.ok, gates, special?.modalities)
+    const lands = options.target?.[command.name] !== undefined
+    table[command.name] = tableEntry(command, operation.ok, gates, special?.modalities, lands)
   }
   const result = defineCommandTool({
     implementation: {

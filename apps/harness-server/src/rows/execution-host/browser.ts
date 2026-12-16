@@ -96,7 +96,7 @@ async function perform(instance: BrowserInstance, call: SeatCall): Promise<unkno
     await instance.release(call.scope)
     return null
   }
-  if (call.op === 'where') return (await instance.where(call.tab)) ?? null
+  if (call.op === 'where') return (await instance.where(call.tab, call.refs)) ?? null
   return OPERATIONS[call.op](instance, call.scope, call.input as never)
 }
 

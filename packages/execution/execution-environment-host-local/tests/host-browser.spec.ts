@@ -180,21 +180,30 @@ describe('releasing the browser part of a scope', () => {
 })
 
 describe('where a tab of the tenant is', () => {
-  it('is the address the holder gives, and not known otherwise', async () => {
+  it('is the site and the elements the holder gives, and not known otherwise', async () => {
+    const given = {
+      site: 'http://s',
+      elements: [{ role: 'button', name: 'Save' }, null],
+    }
     const replies: SeatAnswer[] = [
-      { kind: 'answered', answer: 'http://s/form' },
-      { kind: 'answered', answer: { url: 'http://s/form' } },
+      { kind: 'answered', answer: given },
+      { kind: 'answered', answer: 'http://s' },
+      { kind: 'answered', answer: { site: 'http://s', elements: [null] } },
+      { kind: 'answered', answer: { site: 'http://s', elements: [{ role: 'button' }, null] } },
       { kind: 'absent' },
       { kind: 'unavailable', holderGone: false },
       { kind: 'unknown' },
     ]
     const { seat, asked } = seatAnswering(() => replies.shift() ?? { kind: 'absent' })
     const answers = []
-    for (let index = 0; index < 5; index += 1)
-      answers.push(await browserTabWhere(seat, tenant, 't1'))
-    expect(answers).toEqual(['http://s/form', undefined, undefined, undefined, undefined])
+    for (let index = 0; index < 7; index += 1)
+      answers.push(await browserTabWhere(seat, tenant, 't1', ['r1', 'r2']))
+    expect(answers).toEqual([given, ...Array.from({ length: 6 }, () => undefined)])
     expect(
-      asked.every(({ call }) => call.op === 'where' && 'tab' in call && call.tab === 't1'),
+      asked.every(
+        ({ call }) =>
+          call.op === 'where' && 'tab' in call && call.tab === 't1' && call.refs.length === 2,
+      ),
     ).toBe(true)
   })
 })

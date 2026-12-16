@@ -18,8 +18,10 @@ export {
 export {
   createBrowserInstance,
   type BrowserInstance,
+  type ElementName,
   type InstanceAnswer,
   type InstanceRefusal,
+  type TabWhere,
 } from './instance.ts'
 export { facilityResultOf, instanceFacility } from './facility.ts'
 export { changesBetween, matchesFor, OUTLINE_ROLES, outlineOf, structureOf } from './outline.ts'

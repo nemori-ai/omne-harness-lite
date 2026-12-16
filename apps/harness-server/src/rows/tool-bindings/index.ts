@@ -60,7 +60,7 @@ import { attachReleaseDrb, bindReleaseDrb } from './drb.ts'
 import { attachReleaseBrowser } from './browser.ts'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { ToolBindingKey } from '@omne-harness/tool-contract/provider'
-import { attachScriptHost } from '@omne-harness/tool-definitions'
+import { attachReleaseTarget, attachScriptHost } from '@omne-harness/tool-definitions'
 import { heldScriptHost } from '../tool-host/script-host.ts'
 
 const positive = z.number().int().positive().max(2_147_483_647)
@@ -111,6 +111,15 @@ export function releaseCapability(
   ctx: Context,
   attachments: Attachments,
 ): NonNullable<Input['capability']> {
+  const bound = boundCapability(ctx, attachments)
+  return (input, scope) => {
+    const key = input.request.releaseTarget
+    const done = bound(input, scope)
+    return key === undefined ? done : attachReleaseTarget(done, key)
+  }
+}
+
+function boundCapability(ctx: Context, attachments: Attachments): NonNullable<Input['capability']> {
   return (input, scope) => {
     const release = releaseOf(ctx)
     const { start } = input

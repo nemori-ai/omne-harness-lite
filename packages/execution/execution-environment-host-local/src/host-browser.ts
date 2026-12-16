@@ -1,7 +1,8 @@
-import { facilityResultOf, type InstanceAnswer } from '@omne-harness/browser'
+import { facilityResultOf, type InstanceAnswer, type TabWhere } from '@omne-harness/browser'
 import type {
   AcquisitionSettlement,
   BrowserFacility,
+  ElementRef,
   FacilityRequest,
   FacilityResult,
 } from '@omne-harness/execution-environment-contract'
@@ -16,7 +17,7 @@ export type SeatCall =
       readonly input: Readonly<Record<string, unknown>>
     }
   | { readonly op: 'release'; readonly scope: string }
-  | { readonly op: 'where'; readonly tab: string }
+  | { readonly op: 'where'; readonly tab: string; readonly refs: readonly ElementRef[] }
 
 export type SeatAnswer =
   | { readonly kind: 'answered'; readonly answer: unknown }
@@ -78,12 +79,32 @@ export async function releaseBrowserScope(
   return undefined
 }
 
-/** Where a tab of the tenant is now, for the release detail of an action; undefined when not known. */
+const text = (value: unknown): value is string => typeof value === 'string'
+
+function whereOf(answer: unknown, asked: number): TabWhere | undefined {
+  if (typeof answer !== 'object' || answer === null) return undefined
+  const { site, elements } = answer as Record<string, unknown>
+  if (!text(site) || !Array.isArray(elements) || elements.length !== asked) return undefined
+  const named: TabWhere['elements'][number][] = []
+  for (const each of elements as unknown[]) {
+    if (each === null) named.push(null)
+    else if (typeof each !== 'object') return undefined
+    else {
+      const { role, name } = each as Record<string, unknown>
+      if (!text(role) || !text(name)) return undefined
+      named.push({ role, name })
+    }
+  }
+  return { site, elements: named }
+}
+
+/** Where a tab of the tenant is now and what the references name there, for the release of an action. */
 export async function browserTabWhere(
   seat: BrowserSeat,
   tenant: TenantId,
   tab: string,
-): Promise<string | undefined> {
-  const asked = await seat.ask(tenant, { op: 'where', tab })
-  return asked.kind === 'answered' && typeof asked.answer === 'string' ? asked.answer : undefined
+  refs: readonly ElementRef[],
+): Promise<TabWhere | undefined> {
+  const asked = await seat.ask(tenant, { op: 'where', tab, refs })
+  return asked.kind === 'answered' ? whereOf(asked.answer, refs.length) : undefined
 }

@@ -248,8 +248,72 @@ it('refuses an address that is not on the web and an action with no steps', asyn
 it('tells where a tab is now, and nothing for a tab it does not have', async () => {
   const { instance, open } = world()
   const page = await open('a')
-  expect(await instance.where(page.tab)).toBe(FAKE_SITE_ORIGIN)
-  expect(await instance.where('9.9')).toBeUndefined()
+  expect(await instance.where(page.tab, [])).toEqual({ site: FAKE_SITE_ORIGIN, elements: [] })
+  expect(await instance.where('9.9', [])).toBeUndefined()
+})
+
+it('names what each reference is on the page now, and nothing for one the page no longer has', async () => {
+  const { fake, instance, open } = world()
+  const page = await open('a')
+  const ref = (name: string) => page.outline.find(item => item.name === name)?.ref ?? ''
+  const asked = [ref('Name'), ref('Save'), `${page.tab}~9~1`]
+  expect(await instance.where(page.tab, asked)).toEqual({
+    site: FAKE_SITE_ORIGIN,
+    elements: [{ role: 'textbox', name: 'Name' }, { role: 'button', name: 'Save' }, null],
+  })
+  fake.replace()
+  fake.performed()
+  expect(await instance.where(page.tab, asked)).toEqual({
+    site: FAKE_SITE_ORIGIN,
+    elements: [null, null, null],
+  })
+  expect(fake.performed()).toEqual([])
+  const again = await instance.act('a', {
+    tab: page.tab,
+    steps: [{ do: 'fill', on: { by: 'ref', ref: ref('Name') }, text: 'x' }],
+  })
+  expect(again).toMatchObject({ value: { outcomes: [{ kind: 'refused', reason: 'stale' }] } })
+  expect(await instance.where(page.tab, asked)).toEqual({
+    site: FAKE_SITE_ORIGIN,
+    elements: [null, null, null],
+  })
+})
+
+it('names nothing by a reference of the document before, when the new one numbers its nodes the same', async () => {
+  const { fake, instance, open } = world()
+  const page = await open('a')
+  const name = page.outline.find(item => item.name === 'Name')?.ref ?? ''
+  const none = { site: FAKE_SITE_ORIGIN, elements: [null] }
+  fake.renew()
+  expect(await instance.where(page.tab, [name])).toEqual(none)
+  fake.performed()
+  const refused = await instance.act('a', {
+    tab: page.tab,
+    steps: [{ do: 'fill', on: { by: 'ref', ref: name }, text: 'x' }],
+  })
+  expect(refused).toMatchObject({ value: { outcomes: [{ kind: 'refused', reason: 'stale' }] } })
+  expect(fake.performed()).toEqual([])
+  expect(await instance.where(page.tab, [name])).toEqual(none)
+})
+
+it('does not name an element of the page now by a reference read in the page before it', async () => {
+  const { instance, open } = world()
+  const page = await open('a')
+  const heading = page.outline.find(item => item.role === 'heading')?.ref ?? ''
+  const saved = await instance.act('a', {
+    tab: page.tab,
+    steps: [{ do: 'click', on: { by: 'name', role: 'button', name: 'Save' } }],
+  })
+  expect(saved).toMatchObject({ value: { title: 'Saved' } })
+  expect(await instance.where(page.tab, [heading])).toEqual({
+    site: FAKE_SITE_ORIGIN,
+    elements: [null],
+  })
+  await instance.find('a', { tab: page.tab, query: 'Saved', role: null })
+  expect(await instance.where(page.tab, [heading])).toEqual({
+    site: FAKE_SITE_ORIGIN,
+    elements: [null],
+  })
 })
 
 function fakeTimers(): Timers & { fire(): void } {
@@ -498,5 +562,75 @@ describe('the browser process', () => {
     expect(await pending).toMatchObject({ kind: 'rejected', reason: 'unavailable' })
     await settle()
     expect(fake.observe()).toMatchObject({ live: 0, starting: 0, leaseHeld: 0 })
+  })
+})
+
+describe('an action lands only on the site it was released for (table three)', () => {
+  const OTHER = 'http://other.test'
+  const presses = (count: number) =>
+    Array.from({ length: count }, () => ({ do: 'press', key: 'Tab' }) as const)
+
+  // Seeded, so a red run repeats.
+  function draws(seed: number) {
+    let state = seed >>> 0
+    return (below: number) => {
+      state = (state + 0x6d2b79f5) >>> 0
+      let t = state
+      t = Math.imul(t ^ (t >>> 15), t | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * below)
+    }
+  }
+
+  it('performs no step once the page is on another site, wherever the move comes', async () => {
+    const next = draws(1216)
+    for (let round = 0; round < 60; round += 1) {
+      const { fake, instance, open } = world()
+      const page = await open('a')
+      const count = 1 + next(4)
+      const moveAfter = next(count + 1)
+      fake.performed()
+      if (moveAfter > 0 && moveAfter < count) fake.moveAfter(moveAfter, OTHER)
+      const answer = await instance.act('a', {
+        tab: page.tab,
+        steps: presses(count),
+        expect: FAKE_SITE_ORIGIN,
+      })
+      if (answer.kind !== 'done') throw new Error(JSON.stringify(answer))
+      const moved = moveAfter > 0 && moveAfter < count
+      const performed = fake.performed().length
+      expect(performed, `round ${round}`).toBe(moved ? moveAfter : count)
+      const last = answer.value.outcomes.at(-1)
+      if (moved) {
+        expect(answer.value.outcomes).toHaveLength(moveAfter + 1)
+        expect(last).toEqual({ kind: 'refused', reason: 'moved', candidates: [] })
+        expect(new URL(answer.value.url).origin).toBe(OTHER)
+      } else expect(answer.value.outcomes.every(outcome => outcome.kind === 'done')).toBe(true)
+    }
+  })
+
+  it('refuses the first step when the page is already on another site', async () => {
+    const { fake, instance, open } = world()
+    const page = await open('a')
+    fake.performed()
+    const answer = await instance.act('a', { tab: page.tab, steps: presses(2), expect: OTHER })
+    expect(answer).toMatchObject({
+      kind: 'done',
+      value: { outcomes: [{ kind: 'refused', reason: 'moved', candidates: [] }] },
+    })
+    expect(fake.performed()).toEqual([])
+  })
+
+  it('holds the site of the first step when the release named none', async () => {
+    const { fake, instance, open } = world()
+    const page = await open('a')
+    fake.performed()
+    fake.moveAfter(1, OTHER)
+    const answer = await instance.act('a', { tab: page.tab, steps: presses(3) })
+    expect(answer).toMatchObject({
+      kind: 'done',
+      value: { outcomes: [{ kind: 'done' }, { kind: 'refused', reason: 'moved' }] },
+    })
+    expect(fake.performed()).toHaveLength(1)
   })
 })

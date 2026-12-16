@@ -47,6 +47,8 @@ export type InstanceAnswer<T> =
   | { readonly kind: 'unknown' }
 
 type TabInput = { readonly tab: BrowserTabId }
+export type ElementName = Readonly<{ role: string; name: string }>
+export type TabWhere = Readonly<{ site: string; elements: readonly (ElementName | null)[] }>
 export interface BrowserInstance {
   open(
     scope: ScopeKey,
@@ -66,7 +68,7 @@ export interface BrowserInstance {
   ): Promise<InstanceAnswer<ReadPage>>
   act(
     scope: ScopeKey,
-    input: TabInput & { readonly steps: readonly BrowserStep[] },
+    input: TabInput & { readonly steps: readonly BrowserStep[]; readonly expect?: string },
   ): Promise<InstanceAnswer<ActReport>>
   shot(
     scope: ScopeKey,
@@ -79,8 +81,8 @@ export interface BrowserInstance {
   release(scope: ScopeKey): Promise<void>
   /** The holder lets go of the tenant: the process stops and the instance answers no more. */
   stop(): Promise<void>
-  /** Where a tab of the tenant is now, for the release detail of an action; undefined when unknown. */
-  where(tab: BrowserTabId): Promise<string | undefined>
+  /** Where a tab is now and what each reference names there, null if gone; undefined if unknown. */
+  where(tab: BrowserTabId, refs: readonly ElementRef[]): Promise<TabWhere | undefined>
 }
 
 type Tab = {
@@ -97,6 +99,15 @@ const done = <T>(value: T): InstanceAnswer<T> => ({ kind: 'done', value })
 const rejected = (reason: InstanceRefusal, why?: string): InstanceAnswer<never> =>
   why === undefined ? { kind: 'rejected', reason } : { kind: 'rejected', reason, why }
 const UNKNOWN: InstanceAnswer<never> = { kind: 'unknown' }
+const MOVED: StepOutcome = { kind: 'refused', reason: 'moved', candidates: [] }
+
+function originOf(url: string): string | undefined {
+  try {
+    return new URL(url).origin
+  } catch {
+    return undefined
+  }
+}
 const CHARS = /^(0|[1-9]\d{0,9})$/
 
 function webAddress(url: string): boolean {
@@ -373,13 +384,19 @@ class TabbedInstance implements BrowserInstance {
     })
   }
 
-  async act(scope: ScopeKey, { tab, steps }: Parameters<BrowserInstance['act']>[1]) {
+  async act(scope: ScopeKey, { tab, steps, expect }: Parameters<BrowserInstance['act']>[1]) {
     if (steps.length === 0) return rejected('invalidInput')
     return this.onTab(scope, tab, 'unknown', async each => {
       await this.refresh(each)
       const before = await each.page.tree()
       const outcomes: StepOutcome[] = []
+      const site = async () => originOf((await each.page.facts()).url)
+      const held = expect ?? (await site())
       for (const step of steps) {
+        if (held === undefined || (await site()) !== held) {
+          outcomes.push(MOVED)
+          break
+        }
         const outcome = await this.stepOn(each, step)
         outcomes.push(outcome)
         if (outcome.kind !== 'done') break
@@ -457,14 +474,33 @@ class TabbedInstance implements BrowserInstance {
     return this.process.stop()
   }
 
-  async where(tab: BrowserTabId) {
+  async where(tab: BrowserTabId, refs: readonly ElementRef[]) {
     const known = this.open_.get(tab)
     if (known === undefined) return undefined
     try {
-      return new URL((await known.page.facts()).url).origin
+      const site = originOf((await known.page.facts()).url)
+      return site === undefined
+        ? undefined
+        : { site, elements: await this.namesAsLastRead(known, refs) }
     } catch {
       return undefined
     }
+  }
+
+  private async namesAsLastRead(
+    tab: Tab,
+    refs: readonly ElementRef[],
+  ): Promise<readonly (ElementName | null)[]> {
+    if (refs.length === 0) return []
+    const tree = (await tab.page.document()) === tab.document ? await tab.page.tree() : []
+    return refs.map(ref => {
+      const name = refNameOf(ref)
+      const found =
+        name?.tab === tab.id && name.document === tab.serial
+          ? tree.find(each => each.node === name.node)
+          : undefined
+      return found === undefined ? null : { role: found.role, name: found.name }
+    })
   }
 }
 

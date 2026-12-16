@@ -228,12 +228,16 @@ function step(tab: Tab, each: BrowserStep, events: PageEvent[]): StepOutcome {
   return { kind: 'done' }
 }
 
-function actOn(tab: Tab, steps: readonly BrowserStep[]): ActReport {
+const MOVED: StepOutcome = { kind: 'refused', reason: 'moved', candidates: [] }
+const siteOf = (tab: Tab) => new URL(urlOf(tab)).origin
+
+function actOn(tab: Tab, steps: readonly BrowserStep[], expect: string | undefined): ActReport {
   const before = outlineOf(tab)
   const events: PageEvent[] = []
   const outcomes: StepOutcome[] = []
+  const held = expect ?? siteOf(tab)
   for (const each of steps) {
-    const outcome = step(tab, each, events)
+    const outcome = siteOf(tab) === held ? step(tab, each, events) : MOVED
     outcomes.push(outcome)
     if (outcome.kind !== 'done') break
   }
@@ -333,10 +337,12 @@ export function createScriptedBrowserFacility(): ScriptedBrowserFacility {
       const next = start + CHUNK < whole.length ? String(start + CHUNK) : null
       return done(requestId, { tab: tab.id, what, content, cursor: next })
     },
-    async act({ requestId, tab: id, steps }) {
+    async act({ requestId, tab: id, steps, expect }) {
       if (steps.length === 0) return rejected(requestId, 'invalidInput')
       const tab = tabOf(id)
-      return typeof tab === 'string' ? rejected(requestId, tab) : done(requestId, actOn(tab, steps))
+      return typeof tab === 'string'
+        ? rejected(requestId, tab)
+        : done(requestId, actOn(tab, steps, expect))
     },
     async shot({ requestId, tab: id, scope }) {
       const tab = tabOf(id)

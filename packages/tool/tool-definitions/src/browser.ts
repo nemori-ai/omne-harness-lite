@@ -15,9 +15,10 @@ import type {
 import { open as openImage, type ImageBudget } from '@omne-harness/image'
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { ReleaseDescription, ToolReleaseDescriber } from '@omne-harness/tool-contract'
+import type { ToolReleaseDescriber, ToolReleaseTargeter } from '@omne-harness/tool-contract'
 import {
   describedAdoption,
+  type ToolExecutionContext,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
@@ -35,12 +36,13 @@ import {
 } from './pictures.ts'
 import { parseConstruction, type Arguments } from './protocol.ts'
 import { EXTERNAL_DATA } from './text.ts'
+import { releaseTargetOf } from './release-target-port.ts'
 
 const BROWSER_GATES: CommandGates = {
   gates: [
     { id: 'view', title: '看页面', default: 'auto' },
     { id: 'network', title: '联网', default: 'ask' },
-    { id: 'act', title: '在页面上动作', default: 'ask' },
+    { id: 'act', title: '在页面上动作', default: 'ask', targeted: true },
   ],
   of: {
     help: 'view',
@@ -186,12 +188,14 @@ export function stepsOf(value: JsonValue | undefined): readonly BrowserStep[] | 
   return steps
 }
 
-/** Where a tab of a tenant is now; the server hangs it on the signal of one description. */
 type Tenant = Parameters<ToolReleaseDescriber<unknown>>[0]['tenant']
+type Named = Readonly<{ role: string; name: string }>
+/** Where a tab of a tenant is now and what the references name there; null names nothing on the page now. */
 export type BrowserWhere = (input: {
   readonly tenant: Tenant
   readonly tab: string
-}) => Promise<string | undefined>
+  readonly refs: readonly string[]
+}) => Promise<Readonly<{ site: string; elements: readonly (Named | null)[] }> | undefined>
 const wheres = new WeakMap<AbortSignal, BrowserWhere>()
 export function attachBrowserReleaseSource(signal: AbortSignal, where: BrowserWhere): () => void {
   wheres.set(signal, where)
@@ -204,50 +208,65 @@ function originOf(url: string): string | undefined {
     return undefined
   }
 }
-const targetRow = (on: BrowserTarget) =>
-  on.by === 'ref' ? `元素 ${on.ref}` : ` ${on.role} ${quote(on.name)}`
-function stepRow(step: BrowserStep): string {
+type Naming = (ref: string) => Named | null | undefined
+function targetRow(on: BrowserTarget, named: Naming): string {
+  if (on.by === 'name') return ` ${on.role} ${quote(on.name)}`
+  const found = named(on.ref)
+  return found === undefined
+    ? `元素 ${on.ref}`
+    : found === null
+      ? ' 已经不在页面上的元素'
+      : ` ${found.role} ${quote(found.name)}`
+}
+function stepRow(step: BrowserStep, named: Naming): string {
   switch (step.do) {
     case 'click':
-      return `点${targetRow(step.on)}`
+      return `点${targetRow(step.on, named)}`
     case 'fill':
-      return `在${targetRow(step.on)} 里填 ${quote(step.text)}`
+      return `在${targetRow(step.on, named)} 里填 ${quote(step.text)}`
     case 'select':
-      return `在${targetRow(step.on)} 里选 ${quote(step.option)}`
+      return `在${targetRow(step.on, named)} 里选 ${quote(step.option)}`
     case 'press':
       return `按 ${step.key}`
     case 'wait':
       return `等 ${quote(step.text)} 出现`
   }
 }
-type ReleaseRow = ReleaseDescription['rows'][number]
-async function siteRow({
-  tenant,
-  arguments: args,
-  signal,
-}: Parameters<ToolReleaseDescriber<Arguments>>[0]): Promise<ReleaseRow> {
-  const url = args.optionalText('url')
+type Asked = Parameters<ToolReleaseDescriber<Arguments>>[0]
+const siteRow = (site: string | undefined) => ({ label: '网站', value: site ?? '不知道' })
+async function whereOf({ tenant, arguments: args, signal }: Asked, refs: readonly string[]) {
   const tab = args.optionalText('tab')
-  const site =
-    url !== undefined
-      ? originOf(url)
-      : tab === undefined
-        ? undefined
-        : await wheres
-            .get(signal)?.({ tenant, tab })
-            .catch(() => undefined)
-  return { label: '网站', value: site ?? '不知道' }
+  return tab === undefined
+    ? undefined
+    : await wheres
+        .get(signal)?.({ tenant, tab, refs })
+        .catch(() => undefined)
 }
-const describeOpen: ToolReleaseDescriber<Arguments> = async input => ({
-  rows: [await siteRow(input)],
-})
+// The site of the tab is where the steps land; a tab that cannot be read lands on no site the card can name.
+const actTarget: ToolReleaseTargeter<Arguments> = async input => {
+  if (!wheres.has(input.signal))
+    return { kind: 'unavailable', reason: 'No browser holder answers here.' }
+  const site = (await whereOf(input, []))?.site
+  return site === undefined
+    ? { kind: 'none' }
+    : { kind: 'target', key: site, rows: [siteRow(site)] }
+}
+const describeOpen: ToolReleaseDescriber<Arguments> = async input => {
+  const url = input.arguments.optionalText('url')
+  return {
+    rows: [siteRow(url === undefined ? (await whereOf(input, []))?.site : originOf(url))],
+  }
+}
 const describeAct: ToolReleaseDescriber<Arguments> = async input => {
   const steps = stepsOf(input.arguments.fields.get('steps'))
+  if (typeof steps === 'string')
+    return { rows: [siteRow((await whereOf(input, []))?.site), { label: '步骤', value: steps }] }
+  const refs = steps.flatMap(step => ('on' in step && step.on.by === 'ref' ? [step.on.ref] : []))
+  const where = await whereOf(input, refs)
+  const named: Naming = ref =>
+    where === undefined ? undefined : (where.elements[refs.indexOf(ref)] ?? null)
   return {
-    rows: [
-      await siteRow(input),
-      { label: '步骤', value: typeof steps === 'string' ? steps : steps.map(stepRow) },
-    ],
+    rows: [siteRow(where?.site), { label: '步骤', value: steps.map(step => stepRow(step, named)) }],
   }
 }
 
@@ -299,6 +318,7 @@ async function run(
   command: string,
   args: Arguments,
   environment: BrowserAuthorEnvironment,
+  execution: ToolExecutionContext,
 ): Promise<string> {
   const { browser } = environment
   switch (command) {
@@ -340,7 +360,12 @@ async function run(
     case 'act': {
       const steps = stepsOf(args.fields.get('steps'))
       if (typeof steps === 'string') return `rejected reason=invalidInput ${steps}`
-      const answer = await browser.act({ tab: args.text('tab'), steps })
+      const expect = releaseTargetOf(execution)
+      const answer = await browser.act({
+        tab: args.text('tab'),
+        steps,
+        ...(expect === undefined ? {} : { expect }),
+      })
       return answer.kind === 'done'
         ? actText(answer.value, steps.length)
         : refused(answer, `Browser act tab=${args.text('tab')}`)
@@ -381,10 +406,11 @@ export function createBrowserAuthor(
       ['browser'],
       number('resultMaxBytes', 1),
       GUIDE,
-      (command, args, environment) => run(command, args, environment),
+      (command, args, environment, execution) => run(command, args, environment, execution),
       {
         gates: BROWSER_GATES,
         describe: { open: describeOpen, act: describeAct },
+        target: { act: actTarget },
         structured: {
           shot: {
             modalities: ['image'],

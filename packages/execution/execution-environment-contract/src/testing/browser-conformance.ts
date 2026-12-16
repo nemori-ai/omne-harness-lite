@@ -133,6 +133,36 @@ async function checkActStops(s: S): Promise<void> {
   refused(report.outcomes[0], 'not-found')
   assert.ok(!(await read(s, tab, 'structure')).includes('never-typed'))
 }
+async function checkActLandsOnItsSite(s: S): Promise<void> {
+  const { tab, url } = await opened(s, '/form')
+  const elsewhere = done(
+    await s.facility.act({
+      ...s.request(),
+      tab,
+      steps: [
+        { do: 'fill', on: named('textbox', 'Name'), text: 'never-typed' },
+        { do: 'click', on: named('button', 'Save') },
+      ],
+      expect: 'http://elsewhere.invalid',
+    }),
+  )
+  assert.equal(elsewhere.outcomes.length, 1)
+  refused(elsewhere.outcomes[0], 'moved')
+  assert.equal(elsewhere.url, url)
+  assert.ok(!(await read(s, tab, 'structure')).includes('never-typed'))
+  const here = done(
+    await s.facility.act({
+      ...s.request(),
+      tab,
+      steps: [{ do: 'click', on: named('button', 'Save') }],
+      expect: new URL(url).origin,
+    }),
+  )
+  assert.deepEqual(
+    here.outcomes.map(outcome => outcome.kind),
+    ['done'],
+  )
+}
 async function checkAmbiguous(s: S): Promise<void> {
   const { tab } = await opened(s, '/twins')
   const report = await act(s, tab, [{ do: 'click', on: named('button', 'Delete') }])
@@ -317,6 +347,7 @@ export function browserFacilityConformance(
     ['browser.read', checkRead],
     ['browser.act-steps', checkActSteps],
     ['browser.act-stops-at-a-refusal', checkActStops],
+    ['browser.act-lands-on-its-site', checkActLandsOnItsSite],
     ['browser.act-ambiguous', checkAmbiguous],
     ['browser.act-disabled', checkDisabled],
     ['browser.act-obscured', checkObscured],

@@ -380,9 +380,13 @@ describe('the release detail of an action', () => {
     const world = await cluster()
     const page = await opened(world.facility('worker-1', A, 'scope-1'))
     const seat = world.at('worker-2').host.seat
-    expect(await browserTabWhere(seat, A, page.tab)).toBe(new URL(page.url).origin)
-    expect(await browserTabWhere(seat, A, 'nonsense')).toBeUndefined()
-    expect(await browserTabWhere(seat, B, page.tab)).toBeUndefined()
+    const save = page.outline.find(item => item.name === 'Save')?.ref ?? ''
+    expect(await browserTabWhere(seat, A, page.tab, [save])).toEqual({
+      site: new URL(page.url).origin,
+      elements: [{ role: 'button', name: 'Save' }],
+    })
+    expect(await browserTabWhere(seat, A, 'nonsense', [])).toBeUndefined()
+    expect(await browserTabWhere(seat, B, page.tab, [])).toBeUndefined()
     expect(world.holders.has(textOf(B))).toBe(false)
   })
 })

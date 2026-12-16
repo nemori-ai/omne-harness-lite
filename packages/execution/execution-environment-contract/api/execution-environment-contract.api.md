@@ -694,7 +694,7 @@ export type BrowserStep = {
     readonly do: 'wait';
     readonly text: string;
 };
-export type StepRefusal = 'not-found' | 'ambiguous' | 'stale' | 'obscured' | 'disabled' | 'unsuitable' | 'not-appeared';
+export type StepRefusal = 'not-found' | 'ambiguous' | 'stale' | 'obscured' | 'disabled' | 'unsuitable' | 'not-appeared' | 'moved';
 export type OutlineItem = {
     readonly ref: ElementRef;
     readonly role: string;
@@ -798,6 +798,7 @@ export interface BrowserFacility<P> {
     act(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId;
         readonly steps: readonly BrowserStep[];
+        readonly expect?: string;
     }): Promise<FacilityResult<ActReport>>;
     shot(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId;

@@ -29,6 +29,7 @@ export type StepRefusal =
   | 'disabled'
   | 'unsuitable'
   | 'not-appeared'
+  | 'moved'
 
 export type OutlineItem = {
   readonly ref: ElementRef
@@ -136,6 +137,7 @@ export interface BrowserFacility<P> {
     request: FacilityRequest<P> & {
       readonly tab: BrowserTabId
       readonly steps: readonly BrowserStep[]
+      readonly expect?: string
     },
   ): Promise<FacilityResult<ActReport>>
   shot(

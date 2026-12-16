@@ -20,6 +20,7 @@ const NAMES = [
   'browser.read',
   'browser.act-steps',
   'browser.act-stops-at-a-refusal',
+  'browser.act-lands-on-its-site',
   'browser.act-ambiguous',
   'browser.act-disabled',
   'browser.act-obscured',
@@ -154,6 +155,14 @@ it('rejects a facility that lets a refused step be followed by the next one', as
     },
   })
   await expect(one('browser.act-stops-at-a-refusal', () => subject(going))).rejects.toThrow()
+})
+
+it('rejects a facility that does steps on a page of another site than the action was released for', async () => {
+  const careless = (facility: BrowserFacility<unknown>): BrowserFacility<unknown> => ({
+    ...facility,
+    act: async ({ expect: _site, ...input }) => facility.act(input),
+  })
+  await expect(one('browser.act-lands-on-its-site', () => subject(careless))).rejects.toThrow()
 })
 
 it('renders every page of the test site, and a page that says it is not there', () => {
