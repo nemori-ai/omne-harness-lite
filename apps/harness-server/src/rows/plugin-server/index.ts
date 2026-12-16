@@ -121,8 +121,27 @@ function pinned(ctx: Context, scope: Scope, binding: Binding) {
   }
 }
 
+function pinnedGuards(ctx: Context, scope: Scope, binding: Binding) {
+  return () => {
+    const registry = registryOf(ctx)
+    const now = registry && ask<PortItem>(registry, PORTS_POINT, binding.key, scope)
+    if (now?.kind !== 'one' || now.entry.digest !== binding.digest) return undefined
+    const { instance } = now.entry
+    const same = instance.fiber === binding.instance.fiber
+    return same && instance.generation >= binding.instance.generation
+      ? now.entry.item.methods
+      : undefined
+  }
+}
+
 /** Pins the ports a plugin of one tenant needs, in the scope of that tenant; each call opens them as its caller, for that tenant and that plugin. */
-function needsOf(ctx: Context, tenant: string, plugin: string, names: readonly string[]): Needed {
+function needsOf(
+  ctx: Context,
+  tenant: string,
+  plugin: string,
+  names: readonly string[],
+  onMisfit?: (port: string, method: string, says: string) => void,
+): Needed {
   const registry = registryOf(ctx)
   if (registry === undefined) return { kind: 'missing', names }
   const scope = scopeOfLayer('tenant', tenant)
@@ -137,7 +156,22 @@ function needsOf(ctx: Context, tenant: string, plugin: string, names: readonly s
       binding === null ? [] : [[name, pinned(ctx, scope, binding)]],
     ),
   )
-  return { kind: 'adopted', bind: principal => bindPorts(factories, { principal, tenant, plugin }) }
+  const guards = Object.fromEntries(
+    Object.entries(adopted.bindings).flatMap(([name, binding]) =>
+      binding === null ? [] : [[name, pinnedGuards(ctx, scope, binding)]],
+    ),
+  )
+  const callGuard =
+    onMisfit === undefined
+      ? undefined
+      : {
+          guard: (port: string, method: string) => guards[port]?.()?.[method],
+          onMisfit,
+        }
+  return {
+    kind: 'adopted',
+    bind: principal => bindPorts(factories, { principal, tenant, plugin }, callGuard),
+  }
 }
 
 type Placing = Readonly<{
@@ -245,7 +279,16 @@ async function installOne(world: Installing, tenant: string, wanted: Wanted): Pr
     scope: scopeOfLayer('tenant', tenant),
     point: name => serverPointOf(ctx, name, tenant, heldIn(held, wanted.name)),
     guestForm: point => guestFormOf(ctx, point, tenant),
-    needs: names => needsOf(ctx, tenant, wanted.name, names),
+    needs: names =>
+      needsOf(ctx, tenant, wanted.name, names, (port, method, says) =>
+        failures.told(tenant, wanted.name, {
+          member: { point: PORTS_POINT, key: port, id: method },
+          version: wanted.version,
+          moment: 'port',
+          when: /* wall-clock: observation-time -- when a guest port call misfits, by the clock of the host */ new Date().toISOString(),
+          says,
+        }),
+      ),
     async load(file) {
       if (held === undefined) throw new Error('the tenant no longer holds this version')
       return units.load(tenant, wanted, held, (await assetsOf(ctx)?.open(tenant))?.packages, file)

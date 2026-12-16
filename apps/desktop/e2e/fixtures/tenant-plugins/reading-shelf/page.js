@@ -98,7 +98,13 @@ export function page({ React, ui, ports }) {
     id: 'reading-shelf',
     title: '书架',
     order: 60,
-    icon: 'file',
+    icon: 'shelf-broken-icon',
     render: () => React.createElement(Shelf),
+  }
+}
+
+export function brokenIcon() {
+  return function CrashingIcon() {
+    throw new Error('shelf icon render exploded')
   }
 }

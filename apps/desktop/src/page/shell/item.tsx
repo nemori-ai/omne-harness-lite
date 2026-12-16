@@ -1,8 +1,85 @@
-import { Component, createContext, useContext, type ReactNode } from 'react'
+import { Component, createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import { DRAWN_BY_ATTRIBUTE } from '@omne-harness/shell-contract'
 import { InlineNotice } from '@omne-harness/ui-kit'
 
 export const ITEM_FAILED_TEXT = '这一块读不出'
+export const SPOT_ATTRIBUTE = 'data-omne-spot'
+
+export function encodeSpot(point: string, key: string, id: string): string {
+  return JSON.stringify([point, key, id])
+}
+
+export function splitSpot(pointOrAnchor: string, id: string): readonly [string, string, string] {
+  const colon = pointOrAnchor.indexOf(':')
+  const [base, key] =
+    colon < 0
+      ? [pointOrAnchor, '']
+      : [pointOrAnchor.slice(0, colon), pointOrAnchor.slice(colon + 1)]
+  const spotId = base === 'shell.back' || base === 'shell.gate' || base === 'shell.say' ? '' : id
+  return [base, key, spotId]
+}
+
+const EVENT_NAMES = [
+  'pointerdown',
+  'mousedown',
+  'click',
+  'input',
+  'change',
+  'keydown',
+  'keyup',
+  'submit',
+] as const
+
+export function TenantSpotFrame(props: {
+  plugin: string
+  spot: string
+  onEventFailure?: ((error: unknown) => void) | undefined
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const { onEventFailure } = props
+  useEffect(() => {
+    const el = ref.current
+    const view = el?.ownerDocument.defaultView
+    if (el === null || el === undefined || view === null || view === undefined || !onEventFailure)
+      return undefined
+    let activeUntil = 0
+    const begin = (event: Event) => {
+      const target = event.target
+      if (target instanceof Node && el.contains(target)) {
+        activeUntil =
+          /* wall-clock: operation-timing -- attributes uncaught sync/async event errors within this spot's turn */ performance.now() +
+          50
+      }
+    }
+    const withinTurn = () =>
+      /* wall-clock: operation-timing -- checks whether an uncaught error fell inside this spot's active event window */ performance.now() <=
+      activeUntil
+    const onError = (event: ErrorEvent) => {
+      if (withinTurn()) onEventFailure(event.error ?? event.message)
+    }
+    const onRejection = (event: PromiseRejectionEvent) => {
+      if (withinTurn()) onEventFailure(event.reason)
+    }
+    for (const name of EVENT_NAMES) view.addEventListener(name, begin, true)
+    view.addEventListener('error', onError)
+    view.addEventListener('unhandledrejection', onRejection)
+    return () => {
+      for (const name of EVENT_NAMES) view.removeEventListener(name, begin, true)
+      view.removeEventListener('error', onError)
+      view.removeEventListener('unhandledrejection', onRejection)
+    }
+  }, [onEventFailure])
+  return (
+    <div
+      ref={ref}
+      className="contents"
+      {...{ [DRAWN_BY_ATTRIBUTE]: props.plugin, [SPOT_ATTRIBUTE]: props.spot }}
+    >
+      {props.children}
+    </div>
+  )
+}
 
 type Failed = (error: unknown) => ReactNode
 
@@ -83,6 +160,7 @@ export function Item(props: ItemProps) {
   const drawnBy = useContext(DrawnBy)
   const { at } = props
   const told = props.told ?? (at === undefined ? undefined : telling(at.point, at.id, 'draw'))
+  const eventTold = at === undefined ? undefined : telling(at.point, at.id, 'event')
   const plugin = at === undefined ? undefined : drawnBy(at.point, at.id)
   const inner = (
     <ItemBoundary
@@ -93,12 +171,16 @@ export function Item(props: ItemProps) {
       <Rendered render={props.render} />
     </ItemBoundary>
   )
-  return plugin === undefined ? (
-    inner
-  ) : (
-    <div className="contents" {...{ [DRAWN_BY_ATTRIBUTE]: plugin }}>
+  if (plugin === undefined || at === undefined) return inner
+  const [point, key, spotId] = splitSpot(at.point, at.id)
+  return (
+    <TenantSpotFrame
+      plugin={plugin}
+      spot={encodeSpot(point, key, spotId)}
+      onEventFailure={eventTold}
+    >
       {inner}
-    </div>
+    </TenantSpotFrame>
   )
 }
 

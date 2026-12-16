@@ -20,6 +20,7 @@ import {
 import { ShellService } from '@omne-harness/shell-contract/cordis'
 import { Arranged, Attached } from './attached.tsx'
 import { Drawn } from './drawn.tsx'
+import { TenantSpotFrame, encodeSpot, splitSpot } from './item.tsx'
 import { goHome, toFront } from './home.ts'
 import { ownActions, turnActions } from './keys.ts'
 import { lackOf, type Lack, type LackSlot, type Standing } from './lacks.ts'
@@ -53,7 +54,19 @@ export class DesktopShell extends ShellService {
   private readonly book = troubleBook()
 
   told(point: string, id: string, moment: TroubleMoment): (thrown: unknown) => void {
-    return this.book.told({ point, key: '', id }, moment)
+    const [base, key, spotId] = splitSpot(point, id)
+    return this.toldSpot({ point: base, key, id: spotId }, moment)
+  }
+
+  private toldSpot(
+    spot: Readonly<{ point: string; key: string; id: string }>,
+    moment: TroubleMoment,
+  ): (thrown: unknown) => void {
+    const record = this.book.told(spot, moment)
+    return thrown => {
+      record(thrown)
+      this.notifyAdoptions()
+    }
   }
 
   override carries(point: string): boolean {
@@ -272,10 +285,20 @@ export class DesktopShell extends ShellService {
     })
   }
 
-  protected override wrapTenantDrawing(plugin: string | undefined, drawn: ReactNode): ReactNode {
-    return plugin === undefined
-      ? drawn
-      : createElement('div', { className: 'contents', [DRAWN_BY_ATTRIBUTE]: plugin }, drawn)
+  protected override wrapTenantDrawing(
+    plugin: string | undefined,
+    drawn: ReactNode,
+    spot?: Readonly<{ point: string; key: string; id: string }>,
+  ): ReactNode {
+    if (plugin === undefined) return drawn
+    if (spot === undefined)
+      return createElement('div', { className: 'contents', [DRAWN_BY_ATTRIBUTE]: plugin }, drawn)
+    return createElement(TenantSpotFrame, {
+      plugin,
+      spot: encodeSpot(spot.point, spot.key, spot.id),
+      onEventFailure: this.toldSpot(spot, 'event'),
+      children: drawn,
+    })
   }
 
   protected override fallingBack<D>(
@@ -290,7 +313,10 @@ export class DesktopShell extends ShellService {
       put,
       fallback,
       ...(at !== undefined && {
-        fell: (drawing: D) => this.fellBackAt(at, () => pick() === drawing),
+        fell: (drawing: D, error: unknown) => {
+          this.toldSpot({ point: at.point, key: at.key, id: '' }, 'draw')(error)
+          this.fellBackAt(at, () => pick() === drawing)
+        },
       }),
     })
   }

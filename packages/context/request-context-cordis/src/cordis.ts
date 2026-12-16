@@ -98,19 +98,55 @@ const promptContract: Contract = Object.freeze({
       says: 'one piece of what a request says before the conversation',
       fields: Object.freeze({
         kind: Object.freeze({
-          shape: Object.freeze({ kind: 'text' }),
-          says: 'which part of the prompt this piece sits in',
+          shape: Object.freeze({ kind: 'literal', values: Object.freeze(['variable', 'section']) }),
+          says: 'whether this piece is a variable or a section',
         }),
         name: Object.freeze({
           shape: Object.freeze({ kind: 'text' }),
-          says: 'the name of this piece; two of one name in one place cancel each other',
+          says: 'the name of this piece; it matches key, and two of one name in one place cancel each other',
         }),
         value: Object.freeze({
           shape: Object.freeze({ kind: 'text' }),
-          says: 'the text this piece puts in the prompt',
+          optional: true,
+          says: 'when kind is "variable": the text value of the variable',
+        }),
+        order: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          optional: true,
+          says: 'when kind is "section": the lexicographic sort key among sections',
+        }),
+        template: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          optional: true,
+          says: 'when kind is "section": the section text, with {{var}} placeholders for each name in uses',
+        }),
+        uses: Object.freeze({
+          shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'text' }) }),
+          optional: true,
+          says: 'when kind is "section": the variable names referenced in template',
         }),
         source: Object.freeze({
-          shape: Object.freeze({ kind: 'json' }),
+          shape: Object.freeze({
+            kind: 'object',
+            fields: Object.freeze({
+              owner: Object.freeze({
+                shape: Object.freeze({ kind: 'text' }),
+                says: 'owner label, such as "plugin"',
+              }),
+              name: Object.freeze({
+                shape: Object.freeze({ kind: 'text' }),
+                says: 'plugin or source name',
+              }),
+              revision: Object.freeze({
+                shape: Object.freeze({ kind: 'text' }),
+                says: 'revision string, such as "1"',
+              }),
+              digest: Object.freeze({
+                shape: Object.freeze({ kind: 'text' }),
+                says: 'content digest string',
+              }),
+            }),
+          }),
           says: 'who wrote it and which revision this text is',
         }),
       }),

@@ -3,8 +3,10 @@ import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { fiberOf, type Member } from '@omne-harness/plugin-protocol'
-import { installOn, type Code, type Listed } from '@omne-harness/plugin-ui'
+import { handedEntries, installOn, type Code, type Listed } from '@omne-harness/plugin-ui'
+import { elsewhereOf, handedNames } from '../src/install.ts'
 import {
+  HANDED_POINT,
   PORTS_POINT,
   RENDER_POINT,
   TOKENS_POINT,
@@ -775,5 +777,144 @@ describe('the ports the code of a plugin is handed on the client', () => {
       reason: 'needs observe: make threw: the screen is not ours to lend',
     })
     expect(t.loaded).toEqual([])
+  })
+})
+
+describe('pieces handed dynamically on plugin.handed', () => {
+  it('merges ui.* and top-level pieces into handed and entries while their module lives, keeps reserved slots, and withdraws them on dispose', async () => {
+    const seen: Record<string, unknown>[] = []
+    const LateMeter = ({ reading }: { reading: number }) =>
+      React.createElement('meter', { value: reading }, String(reading))
+    const t = await world(
+      {
+        'send.js': {
+          send: (given: Record<string, unknown>) => {
+            seen.push(given)
+            const pieces = given['ui'] as { LateMeter: typeof LateMeter }
+            return () => React.createElement(pieces.LateMeter, { reading: 42 })
+          },
+        },
+      },
+      {
+        entries: [{ name: 'ui.Badge', kind: 'part', says: 'draws a badge' }],
+      },
+    )
+    const codeFor = {
+      given: { React, ui },
+      entries: [{ name: 'ui.Badge', kind: 'part' as const, says: 'draws a badge' }],
+      load: async () => ({}),
+    }
+
+    const late = t.root.plugin({
+      name: 'late-kit-ui',
+      inject: ['shell'],
+      apply(ctx: Context) {
+        ctx.shell.putItem(
+          { point: HANDED_POINT, key: 'ui.LateMeter' },
+          { value: LateMeter, kind: 'part', says: 'function LateMeter({ reading }): ReactElement' },
+        )
+        ctx.shell.putItem(
+          { point: HANDED_POINT, key: 'lateKit' },
+          { value: Object.freeze({ tag: 'v1' }), kind: 'object', says: 'late helper object' },
+        )
+        ctx.shell.putItem(
+          { point: HANDED_POINT, key: 'shell' },
+          { value: 'hijack', kind: 'value', says: 'must not override shell' },
+        )
+        for (const ignored of ['ui.', 'ui.Deep.Piece', 'top.nested', 'ports', 'files', 'ui']) {
+          ctx.shell.putItem(
+            { point: HANDED_POINT, key: ignored },
+            { value: 'ignored', kind: 'value', says: 'ignored' },
+          )
+        }
+      },
+    })
+    await late.await()
+
+    expect(handedNames(codeFor, t.shell)).toContain('ui.LateMeter')
+    expect(handedNames(codeFor, t.shell)).toContain('lateKit')
+    expect(handedNames(codeFor, t.shell)).toContain('lateKit.tag')
+    for (const ignored of ['ui.', 'ui.Deep.Piece', 'top.nested']) {
+      expect(handedNames(codeFor, t.shell)).not.toContain(ignored)
+      expect(handedEntries(codeFor, t.shell).find(e => e.name === ignored)).toBeUndefined()
+    }
+    const noUiCode = { given: { React }, load: async () => ({}) }
+    expect(handedNames(noUiCode, t.shell)).not.toContain('ui.LateMeter')
+    expect(handedNames(noUiCode, t.shell)).not.toContain('ui')
+    expect(handedNames(noUiCode, t.shell)).toContain('lateKit')
+    expect(handedEntries(noUiCode, t.shell).map(e => e.name)).not.toContain('ui')
+    const nullUiCode = { given: { React, ui: null }, load: async () => ({}) }
+    expect(handedNames(nullUiCode, t.shell)).not.toContain('ui.LateMeter')
+    const arrayUiCode = { given: { React, ui: [1] }, load: async () => ({}) }
+    expect(handedNames(arrayUiCode, t.shell)).not.toContain('ui.LateMeter')
+    expect(Object.isFrozen((seen[0]?.['ui'] ?? ui) as object)).toBe(false)
+    const entries = handedEntries(codeFor, t.shell)
+    expect(entries.find(e => e.name === 'ui.LateMeter')).toEqual({
+      name: 'ui.LateMeter',
+      kind: 'part',
+      says: 'function LateMeter({ reading }): ReactElement',
+    })
+    expect(entries.find(e => e.name === 'lateKit')?.kind).toBe('object')
+    expect(entries.find(e => e.name === 'shell')?.kind).toBe('object')
+
+    const outcome = await t.install(brand(sendCode))
+    expect(outcome.kind).toBe('installed')
+    expect(t.sendDrawn()).toBe('<meter value="42">42</meter>')
+    expect(Object.isFrozen(seen[0]?.['ui'])).toBe(true)
+    expect('files' in (seen[0] ?? {})).toBe(false)
+    expect((seen[0]?.['lateKit'] as { tag: string } | undefined)?.tag).toBe('v1')
+    expect(typeof (seen[0]?.['shell'] as { navigate?: unknown } | undefined)?.navigate).toBe(
+      'function',
+    )
+
+    if (outcome.kind === 'installed') await outcome.remove()
+    await late.dispose()
+
+    expect(handedNames(codeFor, t.shell)).not.toContain('ui.LateMeter')
+    expect(handedNames(codeFor, t.shell)).not.toContain('lateKit')
+    expect(handedEntries(codeFor, t.shell).find(e => e.name === 'ui.LateMeter')).toBeUndefined()
+    expect(handedEntries(codeFor, t.shell).find(e => e.name === 'lateKit')).toBeUndefined()
+    expect(handedEntries(undefined, t.shell)).toEqual([])
+    expect(handedNames(undefined, t.shell)).toEqual([])
+    expect(handedEntries({ given: {}, load: async () => ({}) }, {}).map(e => e.name)).toEqual([
+      'files',
+      'ports',
+      'shell',
+      'shell.navigate',
+      'shell.scope',
+      'shell.toast',
+    ])
+    expect(
+      handedEntries({
+        given: {},
+        entries: [
+          { name: 'zebra', kind: 'value', says: 'z' },
+          { name: 'alpha', kind: 'value', says: 'a' },
+        ],
+        load: async () => ({}),
+      }).map(e => e.name),
+    ).toEqual([
+      'alpha',
+      'files',
+      'ports',
+      'shell',
+      'shell.navigate',
+      'shell.scope',
+      'shell.toast',
+      'zebra',
+    ])
+    const emptyKeyEntries = handedEntries(codeFor, {
+      handedPieces: () => [{ name: '', piece: { value: 1, kind: 'value', says: 'empty' } }],
+    })
+    expect(emptyKeyEntries.find(e => e.name === '')).toBeUndefined()
+    expect(
+      elsewhereOf({ carries: p => p !== 'desk.widget' }, [
+        { point: 'desk.widget', key: 'w1', id: '', data: {} },
+        { point: 'desk.widget', key: 'w2', id: 'item-2', data: {} },
+      ]),
+    ).toEqual([
+      { point: 'desk.widget', key: 'w1' },
+      { point: 'desk.widget', key: 'w2', id: 'item-2' },
+    ])
   })
 })

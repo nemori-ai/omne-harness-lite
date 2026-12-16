@@ -4,6 +4,7 @@ import {
   adopt,
   ask,
   declare,
+  deployment,
   list,
   report,
   standingOf,
@@ -49,11 +50,13 @@ import {
 } from './change.ts'
 import {
   GUEST_FORMS_POINT,
+  HANDED_POINT,
   PORTS_POINT,
   itemEntry,
   pluginContracts,
   shellGuestForms,
   type ClientGuestForm,
+  type ClientHandedPiece,
   type ClientPort,
 } from './plugin-points.ts'
 import { GRANTS_ITSELF } from './closed.ts'
@@ -400,6 +403,13 @@ export abstract class ShellService extends Service implements ShellSlots {
     return [...new Set(names)].sort()
   }
 
+  handedPieces(): readonly Readonly<{ name: string; piece: ClientHandedPiece }>[] {
+    const answer = list<ClientHandedPiece>(this.registry(), HANDED_POINT, null, deployment)
+    return answer.kind === 'read'
+      ? answer.items.map(({ entry }) => ({ name: entry.key, piece: entry.item }))
+      : []
+  }
+
   putItem(
     spot: Readonly<{ point: string; key: string; id?: string; rank?: number }>,
     item: object,
@@ -543,7 +553,8 @@ export abstract class ShellService extends Service implements ShellSlots {
     }
     return this.fallingBack(
       () => this.changes().renders.get(part),
-      render => this.wrapTenantDrawing(plugin, render(given)),
+      render =>
+        this.wrapTenantDrawing(plugin, render(given), { point: RENDER_POINT, key: part, id: '' }),
       builtIn,
       { point: RENDER_POINT, key: part },
     )
@@ -569,6 +580,7 @@ export abstract class ShellService extends Service implements ShellSlots {
           this.wrapTenantDrawing(
             plugin,
             stood.item.render({ scope: current, subject: subject as never, generic }),
+            { point, key, id: '' },
           ),
         )
       },
@@ -577,7 +589,11 @@ export abstract class ShellService extends Service implements ShellSlots {
     )
   }
 
-  protected wrapTenantDrawing(_plugin: string | undefined, drawn: ReactNode): ReactNode {
+  protected wrapTenantDrawing(
+    _plugin: string | undefined,
+    drawn: ReactNode,
+    _spot?: Readonly<{ point: string; key: string; id: string }>,
+  ): ReactNode {
     return drawn
   }
 
@@ -634,6 +650,10 @@ export abstract class ShellService extends Service implements ShellSlots {
     const known = `${at.point}\n${at.key}`
     if (this.fellBack.get(known)?.still() === true) return
     this.fellBack.set(known, { at, still })
+    this.notifyAdoptions()
+  }
+
+  protected notifyAdoptions(): void {
     queueMicrotask(() => {
       for (const listener of Array.from(this.adoptionWatchers)) listener()
     })

@@ -67,6 +67,12 @@
             "opacity": "0.95"
           }
         }
+      },
+      {
+        "point": "shell.icon",
+        "key": "shelf-broken-icon",
+        "module": "page.js",
+        "export": "brokenIcon"
       }
     ]
   },

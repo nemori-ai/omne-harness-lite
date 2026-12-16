@@ -3,11 +3,13 @@
 import { digestBytes, scopeOfLayer, type PackageReader } from '@omne-harness/assets'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import type { AssetCategoriesService } from '@omne-harness/assets-cordis-contract/cordis'
-import { CATALOG, list, type Contract } from '@omne-harness/dynamis'
+import { CATALOG, declare, list, type Contract } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { Shape } from '@omne-harness/shape'
 import { expect, it } from 'vitest'
 import { runOmne, savedTenant } from '../../r9/support.ts'
+import { uploadPlugin } from '../../support/plugin-packages.ts'
+import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest } from '../../support/release-tree.ts'
 
 function packageOf(files: Readonly<Record<string, string>>): PackageReader {
@@ -123,6 +125,25 @@ it(
           const line = broken.lines[0]
           if (line?.mark !== '!' || !line.says.includes(field))
             failures.push(`${contract.name} minus ${field}: got ${JSON.stringify(line)}`)
+
+          // 3. Wrong kind for each required field
+          const wrongValue =
+            spec.shape.kind === 'object' || spec.shape.kind === 'record' ? 'wrong-text' : {}
+          const mistyped = await preview({
+            'plugin.json': JSON.stringify({
+              schema: 1,
+              name: 'probe-plugin',
+              summary: 'Probe.',
+              server: {
+                members: [{ ...exampleMember, data: { ...data, [field]: wrongValue } }],
+              },
+            }),
+          })
+          const mistypedLine = mistyped.lines[0]
+          if (mistypedLine?.mark !== '!' || !mistypedLine.says.includes(field))
+            failures.push(
+              `${contract.name} wrong kind ${field}: got ${JSON.stringify(mistypedLine)}`,
+            )
         }
 
         const withExtra = await preview({
@@ -197,6 +218,143 @@ it(
       })
       expect(codeMember.lines[0]?.mark).toBe('+')
       expect(codeMember.lines[0]?.says).toContain('checked when loaded, not run here')
+      expect(codeMember.lines[0]?.says).toContain('admit')
+
+      // 4. Key misfit against keyShape
+      const keyedRow = tree.scope.plugin({
+        name: 'keyed-probe-row',
+        inject: [dynamisKey],
+        apply(ctx) {
+          ;(ctx.get(dynamisKey) as DynamisService).put([
+            declare({
+              name: 'probe.keyed',
+              title: '按键校验点',
+              tree: 'server',
+              arity: 'keyed-one',
+              keyFrom: null,
+              key: 'a lowercase dotted key',
+              keyShape: { kind: 'pattern', pattern: '^probe\\.[a-z]+$', says: 'probe.<word>' },
+              gives: 'nothing',
+              item: {
+                kind: 'data',
+                fields: { label: 'string' },
+                shape: { kind: 'object', fields: { label: { shape: { kind: 'text' } } } },
+              },
+              trial: 'Publish one and check.',
+              example: '{"point":"probe.keyed","key":"probe.ok","data":{"label":"ok"}}',
+              resolve: 'conflict',
+              binding: 'run',
+              onError: 'refused',
+              version: 1,
+              revision: 1,
+              keys: 'public',
+              conformance: null,
+              summary: 'Probe point with keyShape.',
+            }),
+          ])
+        },
+      })
+      await keyedRow.await()
+      const badKey = await preview({
+        'plugin.json': JSON.stringify({
+          schema: 1,
+          name: 'probe-plugin',
+          summary: 'Probe.',
+          server: { members: [{ point: 'probe.keyed', key: 'BAD_KEY!', data: { label: 'ok' } }] },
+        }),
+      })
+      expect(badKey.lines[0]?.mark).toBe('!')
+      expect(badKey.lines[0]?.says).toContain('probe.')
+      await keyedRow.dispose()
+
+      // 5. Closed point
+      const closedPoint = await preview({
+        'plugin.json': JSON.stringify({
+          schema: 1,
+          name: 'probe-plugin',
+          summary: 'Probe.',
+          server: { members: [{ point: 'plugin.ports', key: 'fake', data: {} }] },
+        }),
+      })
+      expect(closedPoint.lines[0]?.mark).toBe('!')
+      expect(closedPoint.lines[0]?.says).toContain('closed to plugins')
+
+      // 6. Undeclared / absent point
+      const absentPoint = await preview({
+        'plugin.json': JSON.stringify({
+          schema: 1,
+          name: 'probe-plugin',
+          summary: 'Probe.',
+          server: { members: [{ point: 'no-such.point', key: 'x', data: {} }] },
+        }),
+      })
+      expect(absentPoint.lines[0]?.mark).toBe('!')
+      expect(absentPoint.lines[0]?.says).toContain('not a point')
+
+      // 7. Wrong way (code member on a data-only point)
+      const wrongWay = await preview({
+        'plugin.json': JSON.stringify({
+          schema: 1,
+          name: 'probe-plugin',
+          summary: 'Probe.',
+          server: {
+            members: [
+              {
+                point: 'request-context.prompt',
+                key: 'probe.note',
+                module: 'present.js',
+                export: 'note',
+              },
+            ],
+          },
+        }),
+        'present.js': 'export const note = () => ({})',
+      })
+      expect(wrongWay.lines[0]?.mark).toBe('!')
+      expect(wrongWay.lines[0]?.says).toContain('takes data; this member gives code')
+
+      // Table M Precheck: conflict with an already-held enabled plugin + human steps advice
+      const rivalUp = await uploadPlugin(tree.clients.assets, tenantOf(tenant), 'rival-plugin', {
+        'plugin.json': JSON.stringify({
+          schema: 1,
+          name: 'rival-plugin',
+          summary: 'Holds canvas.kinds probe.card already.',
+          server: {
+            members: [{ point: 'canvas.kinds', key: 'probe.card', module: 'k.js', export: 'k' }],
+          },
+        }),
+        'k.js':
+          'export const k = () => ({ name: "probe.card", label: "R", summary: "s", reference: "r" })\n',
+      })
+      expect(rivalUp.outcome).toBe('succeeded')
+
+      const conflictAndHuman = await preview({
+        'plugin.json': JSON.stringify({
+          schema: 1,
+          name: 'probe-plugin',
+          summary: 'Conflicts with rival-plugin and declares a secret.',
+          server: {
+            outbound: {
+              hosts: ['api.example.test'],
+              credentials: [
+                {
+                  name: 'apiKey',
+                  title: 'API Key',
+                  header: 'authorization',
+                  format: 'Bearer {}',
+                },
+              ],
+            },
+            members: [
+              { point: 'canvas.kinds', key: 'probe.card', module: 'present.js', export: 'kind' },
+            ],
+          },
+        }),
+        'present.js': 'export const kind = () => ({})',
+      })
+      expect(JSON.stringify(conflictAndHuman.lines)).toContain('rival-plugin')
+      expect(conflictAndHuman.advice).toContain('Steps only a person can do')
+      expect(conflictAndHuman.advice).toContain('apiKey')
 
       expect(failures).toEqual([])
       expect(checkedFields).toBeGreaterThan(3)

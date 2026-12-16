@@ -56,6 +56,7 @@
 - `PointRules` · `judge-member.d.ts`
 - `Port` · `ports.d.ts`
 - `PortAnswer` · `ports.d.ts`
+- `PortCallGuard` · `ports.d.ts`
 - `PortData` · `ports.d.ts`
 - `PortFactory` · `ports.d.ts`
 - `PortGuard` · `failure.d.ts`
@@ -199,7 +200,7 @@ export { memberName, type Named } from './member-name.ts';
 export { BACK_IN_EFFECT, conflictSays, rivalIn } from './says.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
 export { callerBound, genericItem, judgeMember, guestItem, reasonText, wayOf, type Caller, type GuestItem, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
-export { bindPorts, isBoundPorts, type Bound, type Port, type PortAnswer, type PortData, type PortFactory, } from './ports.ts';
+export { bindPorts, isBoundPorts, type Bound, type Port, type PortAnswer, type PortCallGuard, type PortData, type PortFactory, } from './ports.ts';
 export { FAILURES_KEPT, FAILURE_SAYS_LIMIT, failureOf, portMisfit, failureSays, recentFailures, reportingTo, wrapGuest, type Failure, type FailureMoment, type PortGuard, type Reporting, } from './failure.ts';
 ```
 
@@ -1298,6 +1299,7 @@ export {};
 ## 声明文件 `ports.d.ts`
 
 ```ts
+import { type PortGuard } from './failure.ts';
 export type PortData = null | boolean | number | string | readonly PortData[] | Readonly<{
     [key: string]: PortData;
 }>;
@@ -1322,7 +1324,11 @@ export type Bound = Readonly<{
     close(): void;
 }>;
 export declare const isBoundPorts: (value: unknown) => value is Bound['ports'];
-export declare function bindPorts<Caller>(factories: Readonly<Record<string, () => PortFactory<Caller> | undefined>>, caller: Caller): Bound;
+export type PortCallGuard = Readonly<{
+    guard(port: string, method: string): PortGuard | undefined;
+    onMisfit(port: string, method: string, says: string): void;
+}>;
+export declare function bindPorts<Caller>(factories: Readonly<Record<string, () => PortFactory<Caller> | undefined>>, caller: Caller, callGuard?: PortCallGuard): Bound;
 ```
 
 ## 声明文件 `says.d.ts`

@@ -158,9 +158,14 @@ function missingPort(input: PluginImpactInput, side: SideName): string | null {
 function codeEffectText(member: Member, point: KnownPoint): string {
   if (!('module' in member)) return '→ in effect'
   const shape = point.rules?.item.shape
-  const gives =
-    point.codeGives ??
-    (shape !== undefined && shape.kind !== 'json' ? describe(shape, { depth: 1 })[0] : undefined)
+  const described =
+    shape !== undefined && shape.kind !== 'json'
+      ? describe(shape, { depth: 1 })
+          .filter(line => !line.startsWith('//'))
+          .join(' ')
+          .replace(/\s+/gu, ' ')
+      : undefined
+  const gives = point.codeGives ?? described
   return gives === undefined
     ? '→ in effect'
     : `→ in effect if what ${member.export} gives back fits (checked when loaded, not run here): ${gives}`

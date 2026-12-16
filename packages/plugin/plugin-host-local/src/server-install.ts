@@ -1,12 +1,14 @@
-import { misfitText, type FunctionShape } from '@omne-harness/shape'
+import { misfit, misfitText, type FunctionShape } from '@omne-harness/shape'
 
 type GuestFn = (...args: never[]) => unknown
 import {
   callerBound,
   genericItem,
   guestItem,
+  reportingTo,
   wrapGuest,
   type Failure,
+  type Reporting,
   judgeMember,
   MANIFEST_FILE,
   memberDigest,
@@ -53,6 +55,7 @@ export type GuestContext = Readonly<{
   bind: (principal: unknown) => Bound
   placed?: (point: string) => readonly PlacedData[]
   within?: <T>(run: () => T) => T
+  reporting?: Reporting
 }>
 
 /** What the owner of a point makes of what the code of a plugin gave: the item the point holds. It throws on what it cannot take. */
@@ -164,16 +167,38 @@ const lockedStep = (lock: string): Step =>
 /** The code of a plugin is handed the ports alone: no context, no service, nothing of the host. */
 const HOST = Object.freeze({ ports: Object.freeze({}) })
 
+const nowOf = (ports: ServerInstallPorts): (() => string) =>
+  ports.now ??
+  (() =>
+    /* wall-clock: observation-time -- when a guest call went wrong, by the clock of the host */ new Date().toISOString())
+
 function guestContext(
   ports: ServerInstallPorts,
-  key: string,
+  member: Member,
+  version: string,
   plugin: string,
   bind: GuestContext['bind'],
   members: readonly Member[],
 ): GuestContext {
   const within = ports.within === undefined ? undefined : ports.within.bind(ports)
   const placed = (point: string) => placedAt(members, point)
-  return { key, plugin, bind, placed, ...(within !== undefined && { within }) }
+  const reporting =
+    ports.told === undefined
+      ? undefined
+      : reportingTo(
+          { point: member.point, key: member.key, id: member.id ?? '' },
+          version,
+          nowOf(ports),
+          ports.told,
+        )
+  return {
+    key: member.key,
+    plugin,
+    bind,
+    placed,
+    ...(within !== undefined && { within }),
+    ...(reporting !== undefined && { reporting }),
+  }
 }
 
 function formedBy(
@@ -185,6 +210,24 @@ function formedBy(
   } catch (error) {
     return `the point refused the data: ${reasonOf(error)}`
   }
+}
+
+function guestWrapperOf(ports: ServerInstallPorts, member: ModuleMember, version: string) {
+  const { told } = ports
+  if (told === undefined)
+    return (_at: readonly (string | number)[], _shape: FunctionShape, fn: GuestFn) => fn
+  const spot = { point: member.point, key: member.key, id: member.id ?? '' }
+  const now = nowOf(ports)
+  return (at: readonly (string | number)[], fnShape: FunctionShape, fn: GuestFn) =>
+    wrapGuest(
+      { member: spot, version, now, record: told },
+      at,
+      answered => {
+        const bad = misfit(fnShape.gives, answered)
+        return bad === null ? null : misfitText(bad)
+      },
+      fn as (...args: never[]) => unknown,
+    ) as GuestFn
 }
 
 async function madeBy(
@@ -209,26 +252,7 @@ async function madeBy(
   }
   if (form === undefined) {
     if (rules.item.shape !== undefined) {
-      const told = ports.told
-      const wrap =
-        told === undefined
-          ? (_at: readonly (string | number)[], _shape: FunctionShape, fn: GuestFn) => fn
-          : (at: readonly (string | number)[], _shape: FunctionShape, fn: GuestFn) =>
-              wrapGuest(
-                {
-                  member: { point: member.point, key: member.key, id: member.id ?? '' },
-                  version: file.digest,
-                  now:
-                    ports.now ??
-                    (() =>
-                      /* wall-clock: observation-time -- when a guest call went wrong, by the clock of the host */ new Date().toISOString()),
-                  record: told,
-                },
-                at,
-                () => null,
-                fn as (...args: never[]) => unknown,
-              ) as GuestFn
-      const read = guestItem(rules, given, wrap)
+      const read = guestItem(rules, given, guestWrapperOf(ports, member, file.digest))
       if ('failure' in read) throw new Error(misfitText(read.failure))
       return callerBound(read.ok, rules.caller, bind)
     }
@@ -326,10 +350,10 @@ export function serverInstall(ports: ServerInstallPorts): (wanted: Wanted) => Pr
       const label = labelOf(index)
       const step = steps[index]
       if (!isReady(step)) continue
-      const context = guestContext(ports, member.key, name, needed.bind, members)
+      const digest = memberDigest(member, files)
+      const context = guestContext(ports, member, digest, name, needed.bind, members)
       const made = await madeOf(ports, step, context)
       if (typeof made === 'string') return failed(`${label}: ${made}`)
-      const digest = memberDigest(member, files)
       entries.push({
         point: member.point,
         key: member.key,

@@ -4,7 +4,9 @@ import { signUp } from './desk.ts'
 import { expect, test } from './desktop.ts'
 import { assetsOf, publish } from './tenant-publish.ts'
 
-test('界面试用（C209, IV-8, IV-9, IV-10）：在租户自己的 Plugin 页里输入、按键与点击，服务端与人随后看到的页面都真多了两本书；点宿主或仅改过样式的部位整批拒 not-yours 且零步执行；未画部位拒 not-drawn；主窗口不动', async ({
+test.use({ serverProfile: 'single' })
+
+test('界面试用与客户端故障读回（C207, C209, IV-8, IV-9, IV-10）：在租户自己的 Plugin 页里输入、按键与点击，服务端与人随后看到的页面都真多了两本书；点宿主或仅改过样式的部位整批拒 not-yours 且零步执行；未画部位拒 not-drawn；主窗口不动；渲染抛出回退与事件抛出均经 OmneExtensions show 读回', async ({
   launchApp,
   server,
 }) => {
@@ -134,4 +136,18 @@ test('界面试用（C209, IV-8, IV-9, IV-10）：在租户自己的 Plugin 页�
   await expect(page.locator('[data-omne-part="reading-shelf.list"]')).not.toContainText(
     '不该被加进去的书',
   )
+
+  // 7. C207: The sidebar icon render threw and fell back to the built-in icon (navEntry is still visible and clickable!),
+  //    and clicking the plugin's boom button in the main window throws inside an event handler;
+  //    both the draw failure and the event failure are reported to the server and read back via OmneExtensions show!
+  await page.locator('[data-omne-part="reading-shelf.boom"]').click()
+  await page.waitForTimeout(500)
+
+  await page.getByRole('button', { name: '新建会话' }).click()
+  const probeBox = page.getByRole('textbox', { name: '输入消息' })
+  await probeBox.fill('show-extension:reading-shelf')
+  await probeBox.press('Enter')
+  await expect(page.locator('main')).toContainText('went wrong:', { timeout: 30_000 })
+  await expect(page.locator('main')).toContainText('shelf icon render exploded')
+  await expect(page.locator('main')).toContainText('shelf handler exploded')
 })

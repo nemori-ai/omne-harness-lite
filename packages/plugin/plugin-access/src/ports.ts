@@ -55,6 +55,8 @@ export type LoadReport = Readonly<{
   reason: string | null
   waiting?: readonly string[]
   refused?: readonly PluginRefusal[]
+  notCarried?: readonly Readonly<{ point: string; key: string; id?: string }>[]
+  elsewhere?: readonly Readonly<{ point: string; key: string; id?: string }>[]
   /** What went wrong after it was loaded: drawing, an event, a port. The newest first, at most twenty. */
   failures?: readonly PluginFailure[]
 }>
@@ -82,6 +84,7 @@ export type ClientReport = Readonly<{
   entries?: readonly Readonly<{ name: string; kind: HandedEntry['kind']; says: string }>[]
   runtime?: string
   ports?: readonly ReportedPort[]
+  form?: string
 }>
 
 export type ReportedClient = ClientReport & Readonly<{ client: string }>

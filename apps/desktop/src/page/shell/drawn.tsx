@@ -8,7 +8,11 @@ import {
 } from 'react'
 import { giveBack, heldFocus, type HeldFocus } from './kept-focus.ts'
 
-type FallbackProps = Readonly<{ fallback: () => ReactNode; fell: () => void; children: ReactNode }>
+type FallbackProps = Readonly<{
+  fallback: () => ReactNode
+  fell: (error: unknown) => void
+  children: ReactNode
+}>
 
 class Fallback extends Component<FallbackProps, { failed: boolean }> {
   override state = { failed: false }
@@ -17,8 +21,8 @@ class Fallback extends Component<FallbackProps, { failed: boolean }> {
     return { failed: true }
   }
 
-  override componentDidCatch(): void {
-    this.props.fell()
+  override componentDidCatch(error: unknown): void {
+    this.props.fell(error)
   }
 
   override render(): ReactNode {
@@ -47,7 +51,7 @@ export type DrawnProps<D extends object> = Readonly<{
   put: (drawing: D) => ReactNode
   fallback: () => ReactNode
   /** Told when the drawing threw while it drew, with the drawing that threw. */
-  fell?: (drawing: D) => void
+  fell?: (drawing: D, error: unknown) => void
 }>
 
 /** Drawn by the drawing that stands, else by the fallback; focus the change takes away goes back to its part. */
@@ -75,7 +79,7 @@ export function Drawn<D extends object>({
   }, [drawing])
   if (drawing === undefined) return fallback()
   return (
-    <Fallback key={markOf(drawing)} fallback={fallback} fell={() => fell?.(drawing)}>
+    <Fallback key={markOf(drawing)} fallback={fallback} fell={error => fell?.(drawing, error)}>
       <Put put={() => put(drawing)} />
     </Fallback>
   )

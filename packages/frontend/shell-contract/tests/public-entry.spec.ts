@@ -11,6 +11,7 @@ it('exports the toast store, the figure store, the assembly error, the slot tabl
     'FLOAT_GRIP_ATTRIBUTE',
     'GRANTS_ITSELF',
     'GUEST_FORMS_POINT',
+    'HANDED_POINT',
     'KEYMAP_POINT',
     'LAYOUT_POINT',
     'LENT_ENTRIES',

@@ -3,9 +3,11 @@ import {
   IMAGE_SUFFIXES,
   MANIFEST_FILE,
   lacksText,
+  memberName,
   readManifest,
   type Failure,
   type Kept,
+  type PluginFailureLine,
   type PluginManifest,
   type PointRules,
 } from '@omne-harness/plugin-protocol'
@@ -40,6 +42,7 @@ export type ToldByClient = Readonly<{
     reason: string | null
     waiting?: readonly string[]
     refused?: readonly RefusedLine[]
+    failures?: readonly PluginFailureLine[]
     notCarried?: readonly Spot[]
     elsewhere?: readonly Spot[]
   }>[]
@@ -244,23 +247,45 @@ function clientPoints(clients: readonly ToldByClient[]): readonly KnownPoint[] {
   return [...known.values()]
 }
 
+const clientSpotId = (point: string, key: string, id: string): string | null => {
+  if (id === '' || id === key) return null
+  return key === '' && id === point ? null : id
+}
+
+const clientFailedOf = (lines: readonly PluginFailureLine[]) =>
+  lines.map(({ point, key, id, moment, when, says }) => ({
+    at: memberName({ point, key, id: clientSpotId(point, key, id) }),
+    moment,
+    when,
+    says,
+  }))
+
+function clientToldExtras(one: ToldByClient['plugins'][number] | undefined) {
+  if (one === undefined) return {}
+  const notCarried = one.notCarried ?? one.elsewhere
+  return {
+    ...(one.refused !== undefined && { refused: one.refused }),
+    ...(one.failures !== undefined &&
+      one.failures.length > 0 && { failed: clientFailedOf(one.failures) }),
+    ...(notCarried !== undefined && { notCarried }),
+  }
+}
+
+function oneClientTold(client: string, one: ToldByClient['plugins'][number] | undefined) {
+  const extras = clientToldExtras(one)
+  if (one?.waiting !== undefined)
+    return { client, state: 'waiting' as const, reason: one.waiting.join(', '), ...extras }
+  return { client, state: one?.state ?? null, reason: one?.reason ?? null, ...extras }
+}
+
 /** A client tells of the version it loaded: only the version the tenant holds now counts. */
 function toldOf(clients: readonly ToldByClient[], name: string, version: string) {
-  return clients.map(({ client, plugins }) => {
-    const one = plugins.find(each => each.name === name && `sha256:${each.version}` === version)
-    const refused = one?.refused === undefined ? {} : { refused: one.refused }
-    const notCarried = one?.notCarried ?? one?.elsewhere
-    const apart = notCarried === undefined ? {} : { notCarried }
-    if (one?.waiting !== undefined)
-      return {
-        client,
-        state: 'waiting' as const,
-        reason: one.waiting.join(', '),
-        ...refused,
-        ...apart,
-      }
-    return { client, state: one?.state ?? null, reason: one?.reason ?? null, ...refused, ...apart }
-  })
+  return clients.map(({ client, plugins }) =>
+    oneClientTold(
+      client,
+      plugins.find(each => each.name === name && `sha256:${each.version}` === version),
+    ),
+  )
 }
 
 export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {

@@ -133,4 +133,59 @@ describe('what went wrong while the host drew an item, as the failures of the pl
       failuresOf([thrown('event')], owner, seen, () => 'later').get('weather')?.[0]?.when,
     ).toBe('first')
   })
+
+  it('fills non-empty wire id and says when id or given is empty, and ignores unowned troubles', () => {
+    const unowned = failuresOf(
+      [
+        {
+          point: 'shell.icon',
+          key: 'sun',
+          id: '',
+          at: [],
+          given: '   ',
+          allows: 'ok',
+          moment: 'draw',
+        },
+        {
+          point: 'shell.back',
+          key: '',
+          id: '',
+          at: [],
+          given: 'boom',
+          allows: 'ok',
+          moment: 'draw',
+        },
+      ],
+      t => (t.point === 'shell.back' ? undefined : 'weather'),
+      new Map(),
+      () => 'now',
+    )
+    expect(unowned.get('weather')).toEqual([
+      {
+        point: 'shell.icon',
+        key: 'sun',
+        id: 'sun',
+        moment: 'draw',
+        when: 'now',
+        says: 'it threw',
+      },
+    ])
+    const unkeyed = failuresOf(
+      [
+        {
+          point: 'shell.back',
+          key: '',
+          id: '',
+          at: [],
+          given: 'boom',
+          allows: 'ok',
+          moment: 'draw',
+        },
+      ],
+      () => 'weather',
+      new Map(),
+      () => 'now',
+    )
+    expect(unkeyed.get('weather')?.[0]?.id).toBe('shell.back')
+  })
 })

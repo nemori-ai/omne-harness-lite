@@ -72,11 +72,13 @@ export {
 } from './change.ts'
 export {
   GUEST_FORMS_POINT,
+  HANDED_POINT,
   PORTS_POINT,
   itemEntry,
   pluginContracts,
   shellGuestForms,
   type ClientGuestForm,
+  type ClientHandedPiece,
   type ClientPort,
   type ClientPortMethod,
   type GuestFormContext,

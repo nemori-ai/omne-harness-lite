@@ -456,6 +456,52 @@ describe('where a held plugin is placed now', () => {
     ])
   })
 
+  it('carries what went wrong on a connected client (draw and event failures) into ClientLine.failed', async () => {
+    const version = 'a'.repeat(64)
+    const failures = [
+      {
+        point: 'shell.pages',
+        key: '',
+        id: 'weather',
+        moment: 'draw' as const,
+        when: '2026-12-16T19:00:00Z',
+        says: 'Error: page render exploded',
+      },
+      {
+        point: 'shell.actions',
+        key: '',
+        id: 'weather.refresh',
+        moment: 'event' as const,
+        when: '2026-12-16T19:00:01Z',
+        says: 'Error: button event exploded',
+      },
+    ]
+    const told = client([{ version, state: 'loaded' }])
+    const answer = await placed({
+      clients: () => [{ ...told, plugins: told.plugins.map(each => ({ ...each, failures })) }],
+    })
+    expect(answer.kind === 'placed' && answer.clients).toEqual([
+      {
+        label: 'desktop-1, connected',
+        says: 'loaded',
+        failed: [
+          {
+            at: 'shell.pages「weather」',
+            moment: 'draw',
+            when: '2026-12-16T19:00:00Z',
+            says: 'Error: page render exploded',
+          },
+          {
+            at: 'shell.actions「weather.refresh」',
+            moment: 'event',
+            when: '2026-12-16T19:00:01Z',
+            says: 'Error: button event exploded',
+          },
+        ],
+      },
+    ])
+  })
+
   it('counts nothing a client told of another version', async () => {
     const version = 'b'.repeat(64)
     const stale = await placed({ clients: () => [client([{ version, state: 'loaded' }])] })

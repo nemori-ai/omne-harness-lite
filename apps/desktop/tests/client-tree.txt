@@ -52,6 +52,8 @@ system
           plugin-ui#1  [effective]
         plugin.guest-forms
           DesktopShell#1  [effective]
+        plugin.handed
+          DesktopShell#1  [effective]
         plugin.ports
           DesktopShell#1  [effective]
         session.block-reads-source
@@ -262,6 +264,7 @@ system
           DesktopShell#1  [effective]
         shell.tokens
           DesktopShell#1  [effective]
+      plugin.handed  [keyed-one, build, closed: grants-itself]
       plugin.ports  [keyed-one, build, closed: grants-itself]
         call
           live-ui#1  [effective]

@@ -19,6 +19,7 @@ import {
   protocolClientOf,
   type Changes,
   type ClientGuestForm,
+  type ClientHandedPiece,
   type ClientPort,
   type Described,
   type Hosted,
@@ -45,6 +46,7 @@ export type InstallShell = Readonly<{
   guestForm(point: string): ClientGuestForm | undefined
   lentPort(name: string): ClientPort | undefined
   lentPortNames(): readonly string[]
+  handedPieces?(): readonly Readonly<{ name: string; piece: ClientHandedPiece }>[]
   changesFor(asker: Scope): Changes
   host(
     name: string,
@@ -201,6 +203,42 @@ async function drawingOf(listed: Listed, pending: Pending, scope: Scope): Promis
   }
 }
 
+const RESERVED_HANDED = new Set(['files', 'ui'])
+
+const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const validSubName = (sub: string): boolean => sub.length > 0 && !sub.includes('.')
+
+function acceptedPieceName(name: string, hasUi: boolean): boolean {
+  if (name.startsWith('ui.')) return hasUi && validSubName(name.slice(3))
+  return validSubName(name) && !RESERVED_HANDED.has(name)
+}
+
+function resolvedHandedPieces(
+  code: Code,
+  shell: Pick<InstallShell, 'handedPieces'> | undefined,
+): Readonly<{
+  topExtra: Readonly<Record<string, unknown>>
+  mergedUi: unknown
+  dynamicEntries: readonly HandedEntry[]
+}> {
+  const baseUi = code.given['ui']
+  const hasUi = isPlainObject(baseUi)
+  const uiExtra: Record<string, unknown> = {}
+  const topExtra: Record<string, unknown> = {}
+  const dynamicEntries: HandedEntry[] = []
+  for (const { name, piece } of shell?.handedPieces?.() ?? []) {
+    if (!acceptedPieceName(name, hasUi)) continue
+    dynamicEntries.push({ name, kind: piece.kind, says: piece.says })
+    if (name.startsWith('ui.')) uiExtra[name.slice(3)] = piece.value
+    else topExtra[name] = piece.value
+  }
+  const mergedUi =
+    hasUi && Object.keys(uiExtra).length > 0 ? Object.freeze({ ...baseUi, ...uiExtra }) : baseUi
+  return { topExtra, mergedUi, dynamicEntries }
+}
+
 /** What the code of a plugin is called with: what the application gives, the shell a guest may use, and its files. */
 function handedTo(
   code: Code,
@@ -208,8 +246,11 @@ function handedTo(
   files: string | undefined,
   ports: object,
 ): object {
+  const { topExtra, mergedUi } = resolvedHandedPieces(code, shell)
   return Object.freeze({
     ...code.given,
+    ...topExtra,
+    ...(mergedUi !== undefined && { ui: mergedUi }),
     shell: guestOf(shell),
     ports,
     ...(files !== undefined && { files: filesAt(files) }),
@@ -283,11 +324,15 @@ export function runtimeText(code: Code | undefined): string {
   ].join(' ')
 }
 
-export function handedEntries(code: Code | undefined): readonly HandedEntry[] {
+export function handedEntries(
+  code: Code | undefined,
+  shell?: Pick<InstallShell, 'handedPieces'>,
+): readonly HandedEntry[] {
   if (code === undefined) return []
-  const said = new Set(LENT_ENTRIES.map(entry => entry.name))
-  const given = (code.entries ?? []).filter(entry => !said.has(entry.name))
-  return [...given, ...LENT_ENTRIES].sort((left, right) => (left.name < right.name ? -1 : 1))
+  const { dynamicEntries } = resolvedHandedPieces(code, shell)
+  const all = [...(code.entries ?? []), ...dynamicEntries, ...LENT_ENTRIES]
+  const byName = new Map(all.map(entry => [entry.name, entry] as const))
+  return [...byName.values()].sort((left, right) => (left.name < right.name ? -1 : 1))
 }
 
 export function handedNames(code: Code | undefined, shell: InstallShell): readonly string[] {
@@ -339,7 +384,11 @@ export function elsewhereOf(
 ): readonly Readonly<{ point: string; key: string; id?: string }>[] {
   return members
     .filter(member => !carried(shell, member))
-    .map(({ point, key, id }) => ({ point, key, ...(id !== undefined && { id }) }))
+    .map(({ point, key, id }) => ({
+      point,
+      key,
+      ...(id !== undefined && id !== '' && { id }),
+    }))
 }
 
 function stepsOf(

@@ -152,7 +152,7 @@ function fellOf(
 /** Loads what one tenant is to load for as long as it is the one signed in: a skin in the scope of its own look, the rest in the scope of the tenant. */
 const runningOf = (code: Code | undefined, shell: ShellService) => ({
   handed: handedNames(code, shell),
-  entries: handedEntries(code),
+  entries: handedEntries(code, shell),
   runtime: runtimeText(code),
 })
 

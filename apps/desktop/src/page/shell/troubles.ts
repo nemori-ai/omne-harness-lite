@@ -36,10 +36,24 @@ export function troubleBook() {
   let kept: readonly Trouble[] = []
   return {
     told: (spot: Spot, moment: TroubleMoment) => (thrown: unknown) => {
-      kept = [
-        { ...spot, at: [], given: words(thrown), allows: ALLOWS[moment], moment },
-        ...kept,
-      ].slice(0, KEPT)
+      const next: Trouble = {
+        ...spot,
+        at: [],
+        given: words(thrown),
+        allows: ALLOWS[moment],
+        moment,
+      }
+      const rest = kept.filter(
+        each =>
+          !(
+            each.point === next.point &&
+            each.key === next.key &&
+            each.id === next.id &&
+            each.moment === next.moment &&
+            each.given === next.given
+          ),
+      )
+      kept = [next, ...rest].slice(0, KEPT)
     },
     troubles: (): readonly Trouble[] => kept,
   }

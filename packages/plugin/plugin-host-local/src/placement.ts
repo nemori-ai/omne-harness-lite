@@ -17,6 +17,7 @@ export type ClientTold = Readonly<{
   state: 'loaded' | 'failed' | 'held' | 'waiting' | null
   reason: string | null
   refused?: readonly RefusedLine[]
+  failed?: readonly FailedLine[]
   notCarried?: readonly Spot[]
 }>
 
@@ -57,7 +58,7 @@ const failedOf = ({ member, moment, when, says }: Failure): FailedLine => ({
 const STOPPED =
   'stopped: the app did not come up twice in a row with this one wanted. It runs without it. Publish a new version, or disable it.'
 
-function toldBy({ client, state, reason, refused }: ClientTold): ClientLine {
+function toldBy({ client, state, reason, refused, failed }: ClientTold): ClientLine {
   const says =
     state === null
       ? 'not loaded yet'
@@ -69,7 +70,8 @@ function toldBy({ client, state, reason, refused }: ClientTold): ClientLine {
             ? `waits for ${reason ?? 'what it lacks'}: it loads by itself when that is there`
             : `failed: ${reason ?? 'no reason was told'}`
   const lines = refused === undefined || refused.length === 0 ? {} : { refused }
-  return { label: `${client}, connected`, says, ...lines }
+  const wentWrong = failed === undefined || failed.length === 0 ? {} : { failed }
+  return { label: `${client}, connected`, says, ...lines, ...wentWrong }
 }
 
 type Standing = Readonly<{ standing: string; says: string; broke?: true }>

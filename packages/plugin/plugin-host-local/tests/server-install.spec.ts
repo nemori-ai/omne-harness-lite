@@ -689,4 +689,67 @@ describe('客人的函数抛出来时，装载方留下一条原因', () => {
     expect(placed?.item.greet()).toBe('hi')
     expect(kept).toEqual([])
   })
+
+  it('调用交回的值不合声明：留一条 return 原因并说出位置，调用方得到空', async () => {
+    const kept: Record<string, unknown>[] = []
+    const w = worldOf(
+      () => ({ greet: () => 42 }),
+      failure => kept.push(failure as Record<string, unknown>),
+    )
+    expect((await w.install(wanted(GREETER))).kind).toBe('installed')
+    const placed = w.placed[0]?.[0] as { item: { greet: () => unknown } } | undefined
+    expect(placed?.item.greet()).toBeUndefined()
+    expect(kept).toHaveLength(1)
+    expect(kept[0]).toMatchObject({
+      moment: 'return',
+      says: 'the value: the number 42; this place takes text',
+      member: { point: 'notes.greeters', key: 'hello', id: '/greet' },
+    })
+  })
+
+  it('没有给 told 时有形状的代码成员照样原样运行，guestContext 也不带 reporting；给了 told 时 guestForm 经 reporting 记下默认时钟与 member.id', async () => {
+    const seenUntold: Record<string, unknown>[] = []
+    const untoldForm = world({
+      guestForm: () => (made, ctx) => {
+        seenUntold.push(ctx as unknown as Record<string, unknown>)
+        return { greet: made }
+      },
+      load: async () => ({ make: () => 'ok' }),
+    })
+    expect((await untoldForm.install(wanted(GREETER))).kind).toBe('installed')
+    expect('reporting' in (seenUntold[0] ?? {})).toBe(false)
+
+    const untoldShaped = world({
+      point: name => (name === 'notes.greeters' ? { kind: 'point', rules: shaped } : POINTS[name]),
+      guestForm: () => undefined,
+      load: async () => ({ make: () => ({ greet: () => 42 }) }),
+    })
+    expect((await untoldShaped.install(wanted(GREETER))).kind).toBe('installed')
+    const placedUntold = untoldShaped.placed[0]?.[0] as { item: { greet: () => unknown } }
+    expect(placedUntold.item.greet()).toBe(42)
+
+    const recorded: Record<string, unknown>[] = []
+    const withDefaultClock = world({
+      told: failure => recorded.push(failure as unknown as Record<string, unknown>),
+      guestForm: () => (made, ctx) => {
+        ctx.reporting?.failed('return', 'form caught bad answer', ['op'])
+        return { greet: made }
+      },
+      load: async () => ({ make: () => 'ok' }),
+    })
+    expect((await withDefaultClock.install(wanted({ ...GREETER, id: 'm7' }))).kind).toBe(
+      'installed',
+    )
+    expect((await withDefaultClock.install(wanted(GREETER))).kind).toBe('installed')
+    expect(recorded).toHaveLength(2)
+    expect(recorded[0]).toMatchObject({
+      moment: 'return',
+      says: 'form caught bad answer',
+      member: { point: 'notes.greeters', key: 'hello', id: 'm7/op' },
+      when: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/u),
+    })
+    expect(recorded[1]).toMatchObject({
+      member: { point: 'notes.greeters', key: 'hello', id: '/op' },
+    })
+  })
 })

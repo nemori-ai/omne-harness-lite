@@ -17,6 +17,13 @@ import {
 
 export const GUEST_FORMS_POINT = 'plugin.guest-forms'
 export const PORTS_POINT = 'plugin.ports'
+export const HANDED_POINT = 'plugin.handed'
+
+export type ClientHandedPiece = Readonly<{
+  value: unknown
+  kind: 'part' | 'function' | 'value' | 'type' | 'object'
+  says: string
+}>
 
 /** One port this tree lends: `make` answers what a plugin that names it is handed, `tells` what each method takes and answers, and `unmake` ends what was made when that plugin is no longer loaded. */
 export type ClientPortMethod = Readonly<{
@@ -139,6 +146,39 @@ export const pluginContracts: readonly Contract[] = [
       example: [
         'export const form = () => ({ form: given => ({ value: given }),',
         "  takes: { kind: 'json' }, example: '{}', trial: 'Publish it and look.' })",
+      ].join('\n'),
+    },
+  ),
+  lent(
+    HANDED_POINT,
+    'the name under which the piece is handed to client plugin code, such as ui.Meter or lateKit',
+    {},
+    'Additional components, functions or objects first-party modules hand to the code of client plugins, each with its kind and declaration.',
+    '交给界面 Plugin 代码的件',
+    {
+      shape: {
+        kind: 'object',
+        says: 'one piece handed to client plugin code with its declaration',
+        fields: {
+          value: {
+            shape: { kind: 'opaque', name: 'piece', says: 'the component, function or object' },
+            says: 'what client plugin code receives under this name',
+          },
+          kind: {
+            shape: {
+              kind: 'literal',
+              values: ['part', 'function', 'value', 'type', 'object'],
+            },
+            says: 'the kind of this handed entry',
+          },
+          says: { shape: { kind: 'text' }, says: 'its type signature or props declaration' },
+        },
+      },
+      trial:
+        'Put one on plugin.handed, then OmneExtensionPoints show <name> prints its kind and declaration.',
+      example: [
+        'shell.putItem({ point: HANDED_POINT, key: "ui.Meter" }, {',
+        '  value: Meter, kind: "part", says: "function Meter({ reading }): ReactElement" })',
       ].join('\n'),
     },
   ),

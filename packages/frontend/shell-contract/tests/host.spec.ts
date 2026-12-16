@@ -1,13 +1,16 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type { ReactNode } from 'react'
 import { shapeProblem } from '@omne-harness/shape'
 import { describe, expect, it } from 'vitest'
 import {
+  HANDED_POINT,
   LAYOUT_POINT,
   RENDER_POINT,
   STYLE_POINT,
   TOKENS_POINT,
   definePart,
   defineRenderPoint,
+  tenantScope,
   type Hosted,
 } from '@omne-harness/shell-contract'
 import type { ShellService } from '@omne-harness/shell-contract/cordis'
@@ -166,5 +169,127 @@ describe('what the tree of the interface has now', () => {
     expect(told_card).not.toHaveProperty('dataKeys')
     await t.module.dispose()
     expect(t.shell.described().parts).toEqual([])
+  })
+
+  it('lists pieces put on plugin.handed in alphabetical order and withdraws them when their module leaves', async () => {
+    const t = await world()
+    expect(t.shell.handedPieces()).toEqual([])
+    const late = t.root.plugin({
+      name: 'late-pieces',
+      inject: ['shell'],
+      apply(ctx: Context) {
+        ctx.shell.putItem(
+          { point: HANDED_POINT, key: 'ui.Zebra' },
+          { value: 'z', kind: 'part', says: 'Zebra(): ReactNode' },
+        )
+        ctx.shell.putItem(
+          { point: HANDED_POINT, key: 'alpha' },
+          { value: 'a', kind: 'value', says: 'const alpha: string' },
+        )
+      },
+    })
+    await late.await()
+    expect(t.shell.handedPieces().map(p => p.name)).toEqual(['alpha', 'ui.Zebra'])
+    expect(t.shell.handedPieces()[0]?.piece).toEqual({
+      value: 'a',
+      kind: 'value',
+      says: 'const alpha: string',
+    })
+    t.shell.putItem(
+      { point: HANDED_POINT, key: 'tenantOnly' },
+      { value: 't', kind: 'value', says: 'ignored tenant piece' },
+      ['tenant', 't1'],
+    )
+    expect(t.shell.handedPieces().map(p => p.name)).toEqual(['alpha', 'ui.Zebra'])
+    await late.dispose()
+    expect(t.shell.handedPieces()).toEqual([])
+
+    class UnreadableShell extends ReferenceShell {
+      override registry() {
+        const reg = super.registry()
+        return {
+          ...reg,
+          placed: reg.placed.filter(each => each.key !== HANDED_POINT),
+        } as never
+      }
+    }
+    const empty = await startShellOf(UnreadableShell)
+    expect(empty.shell.handedPieces()).toEqual([])
+  })
+
+  it('passes the exact spot to wrapTenantDrawing in drawn and drawnAt, and isolates throwing adoption watchers', async () => {
+    const spots: unknown[] = []
+    class SpottingShell extends ReferenceShell {
+      constructor(ctx: Context) {
+        super(ctx)
+        this.tenant = 't1'
+      }
+      protected override wrapTenantDrawing(
+        plugin: string | undefined,
+        drawn: ReactNode,
+        spot?: Readonly<{ point: string; key: string; id: string }>,
+      ) {
+        spots.push([plugin, spot])
+        return drawn
+      }
+    }
+    const started = await startShellOf(SpottingShell)
+    const openSend = definePart({
+      name: 'notes.open-send',
+      label: '按钮',
+      summary: '开 render',
+      depths: ['render'],
+    })
+    const card = defineRenderPoint({
+      title: '卡',
+      name: 'notes.spot-card',
+      key: 'kind',
+      summary: 'Card.',
+    })
+    await started.root.plugin({
+      name: 'notes-ui',
+      inject: ['shell'],
+      apply(ctx: Context) {
+        openSend.declare(ctx.shell)
+        card.declare(ctx.shell)
+      },
+    })
+    const scope = tenantScope('t1')
+    await started.shell.host(
+      'plugin:spotter',
+      inside => {
+        inside.putRender('notes.open-send', () => 'part-drawn', scope)
+        card.put(inside, 'k1', () => 'card-drawn', scope)
+      },
+      scope,
+    )
+    expect(started.shell.drawn('notes.open-send', () => 'fallback', {})).toBe('part-drawn')
+    expect(started.shell.drawnAt('notes.spot-card', 'k1', {}, () => 'fallback')).toBe('card-drawn')
+    expect(spots).toEqual([
+      ['spotter', { point: RENDER_POINT, key: 'notes.open-send', id: '' }],
+      ['spotter', { point: 'notes.spot-card', key: 'k1', id: '' }],
+    ])
+
+    let notified = 0
+    started.shell.watchAdoptions(() => {
+      notified += 1
+    })
+    await started.shell.host(
+      'plugin:crashing',
+      inside => {
+        card.put(
+          inside,
+          'k2',
+          () => {
+            throw new Error('draw boom')
+          },
+          scope,
+        )
+      },
+      scope,
+    )
+    expect(started.shell.drawnAt('notes.spot-card', 'k2', {}, () => 'fallback')).toBe('fallback')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(notified).toBeGreaterThan(0)
   })
 })

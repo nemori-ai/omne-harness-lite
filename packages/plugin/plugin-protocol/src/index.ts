@@ -105,6 +105,7 @@ export {
   type Bound,
   type Port,
   type PortAnswer,
+  type PortCallGuard,
   type PortData,
   type PortFactory,
 } from './ports.ts'
