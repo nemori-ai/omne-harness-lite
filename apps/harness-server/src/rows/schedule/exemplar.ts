@@ -149,7 +149,7 @@ const ENTRIES_JS = [
   '}',
   '',
   'export function searchEngine() {',
-  '  return {',
+  '  const binding = {',
   '    key: "scheduled-digest-search",',
   '    generation: "scheduled-digest-search/1",',
   '    codec: {',
@@ -158,6 +158,7 @@ const ENTRIES_JS = [
   '      decode: () => ({ ok: [] }),',
   '    },',
   '  }',
+  '  return { ...binding, lend: () => ({ binding, release: () => undefined }) }',
   '}',
 ].join('\n')
 

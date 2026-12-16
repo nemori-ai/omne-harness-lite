@@ -21,6 +21,7 @@ import { GIVEN_ENTRIES } from '../src/page/handed.ts'
 import { tokenOf, tokensOf } from '../src/page/shell/changes-sheet.ts'
 import { shellPlugin } from '../src/page/shell/service.ts'
 import { createShellState } from '../src/page/shell/state.ts'
+import { scopeStore, widgetShellPlugin } from '../src/page/widgets/shell.ts'
 import { assetStudioExemplar } from '../../harness-server/src/rows/asset-categories/exemplar.ts'
 import { canvasDrbCardsExemplar } from '../../harness-server/src/rows/canvas/exemplar.ts'
 import { liveScreenHelperExemplar } from '../../harness-server/src/rows/live/exemplar.ts'
@@ -65,6 +66,17 @@ async function signedIn() {
   for (const protocol of assembly.protocols) await serveProtocol(root, protocol, silent())
   for (const module of assembly.modules) await root.plugin(module)
   state.scope.set(TENANT)
+  let inside: ShellService | undefined
+  await root.plugin({ name: 'loader', inject: ['shell'], apply: ctx => void (inside = ctx.shell) })
+  return { root, shell: inside! }
+}
+
+async function signedInWidgets() {
+  const root = new Context()
+  const scope = scopeStore()
+  await root.plugin(DynamisService)
+  await root.plugin(widgetShellPlugin({ login, scope }))
+  scope.set(TENANT)
   let inside: ShellService | undefined
   await root.plugin({ name: 'loader', inject: ['shell'], apply: ctx => void (inside = ctx.shell) })
   return { root, shell: inside! }
@@ -132,6 +144,7 @@ it('every open client point, lent port, guest form and handed name is self-descr
 
 it('every exemplar client side installs on the desktop client tree and covers every open client code point and port (C107, C103)', async () => {
   const { root, shell } = await signedIn()
+  const widgets = await signedInWidgets()
   const scope = tenantScope(TENANT)
   const usedPoints = new Set<string>()
   const usedPorts = new Set<string>()
@@ -156,33 +169,56 @@ it('every exemplar client side installs on the desktop client tree and covers ev
     for (const m of client.members) usedPoints.add(m.point)
 
     const carriedMembers = client.members.filter(m => !m.point.startsWith('desk.'))
-    if (carriedMembers.length === 0) continue
+    const deskMembers = client.members.filter(m => m.point.startsWith('desk.'))
+    const loaderCode = {
+      given: { React, ui },
+      load: async (_plugin: string, _version: string, path: string) =>
+        import(
+          /* @vite-ignore */ `data:text/javascript,${encodeURIComponent(entry.item.files[path] ?? '')}`
+        ),
+    }
 
-    const installed = await installOn(
-      shell,
-      {
-        name,
-        version: 'v1',
-        members: carriedMembers,
-        ...(client.needs !== undefined && { needs: client.needs }),
-      },
-      scope,
-      {
-        given: { React, ui },
-        load: async (_plugin, _version, path) =>
-          import(
-            /* @vite-ignore */ `data:text/javascript,${encodeURIComponent(entry.item.files[path] ?? '')}`
-          ),
-      },
-    )
-    expect(installed.kind, `${name}: ${JSON.stringify(installed)}`).toBe('installed')
-    for (const member of carriedMembers) {
-      const read = list(root.dynamis.registry(), member.point, null, scope)
-      const mine =
-        read.kind === 'read'
-          ? read.items.filter(item => pluginOfFiber(item.entry.instance.fiber) === name)
-          : []
-      expect(mine.length, `${name} -> ${member.point} in effect`).toBeGreaterThan(0)
+    if (carriedMembers.length > 0) {
+      const installed = await installOn(
+        shell,
+        {
+          name,
+          version: 'v1',
+          members: carriedMembers,
+          ...(client.needs !== undefined && { needs: client.needs }),
+        },
+        scope,
+        loaderCode,
+      )
+      expect(installed.kind, `${name}: ${JSON.stringify(installed)}`).toBe('installed')
+      for (const member of carriedMembers) {
+        const read = list(root.dynamis.registry(), member.point, null, scope)
+        const mine =
+          read.kind === 'read'
+            ? read.items.filter(item => pluginOfFiber(item.entry.instance.fiber) === name)
+            : []
+        expect(mine.length, `${name} -> ${member.point} in effect`).toBeGreaterThan(0)
+      }
+    }
+
+    if (deskMembers.length > 0) {
+      const installed = await installOn(
+        widgets.shell,
+        { name, version: 'v1', members: deskMembers },
+        scope,
+        loaderCode,
+      )
+      expect(installed.kind, `${name} (widgets): ${JSON.stringify(installed)}`).toBe('installed')
+      for (const member of deskMembers) {
+        const read = list(widgets.root.dynamis.registry(), member.point, null, scope)
+        const mine =
+          read.kind === 'read'
+            ? read.items.filter(item => pluginOfFiber(item.entry.instance.fiber) === name)
+            : []
+        expect(mine.length, `${name} -> ${member.point} in effect on widget shell`).toBeGreaterThan(
+          0,
+        )
+      }
     }
   }
 
