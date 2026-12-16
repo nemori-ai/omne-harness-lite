@@ -6,19 +6,15 @@ import {
   type AdmissionCheck,
   type AdmissionInput,
 } from '@omne-harness/authorization'
-import { writeJsonText } from '@omne-harness/json-text'
-import { z } from 'zod'
-import type { SearchDestination } from '../web-search/target.ts'
-import { webSearchTarget } from '@omne-harness/tool-definitions'
-import type { WebSearchInput } from '@omne-harness/tool-host-local/web'
 import { succeed } from '@omne-harness/operation-result'
 import type {
   Adoption,
+  ReleaseTarget,
   ToolActionGate,
   ToolActionResolution,
   ToolGate,
 } from '@omne-harness/tool-contract'
-import type { ToolCallLabeling } from '../../entry/tool-action-resolution.ts'
+import type { ToolCallLabeling, ToolCallTargets } from '../../entry/tool-action-resolution.ts'
 import { actionRulesSchema, toolActionRule, type ActionRules } from './action-rules.ts'
 import {
   applyAnswer,
@@ -26,7 +22,7 @@ import {
   type AuthorizationWriter,
   type JudgeAgain,
 } from './answer-effects.ts'
-import { answerEffect, askedDecision, type AnswerEffect } from './release-asking.ts'
+import { answerEffect, askedDecision, boundTargetOf, type AnswerEffect } from './release-asking.ts'
 import type { TenantPicks } from './tenant-picks.ts'
 import { toolCapability } from '../../entry/permission-declarations.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
@@ -44,16 +40,13 @@ export type ToolPermissionReader = () => ToolPermissionCheck | undefined
 export type ResolutionReader = () => ToolActionResolution<unknown> | undefined
 export type { AuthorizationWriter } from './answer-effects.ts'
 type Readers = Readonly<{
-  searchDestination?: (
-    tenant: Request['tenant'],
-    requested: WebSearchInput,
-  ) => Promise<SearchDestination | undefined>
   warn?: (line: string) => void
   readAdmission: AdmissionReader
   readAuthorizations?: () => AuthorizationWriter | undefined
   readPermission: ToolPermissionReader
   readResolution: ResolutionReader
   readLabeling?: () => ToolCallLabeling | undefined
+  readTargets?: () => ToolCallTargets | undefined
   /** The tenant's own setting of a gate; absent, the deployment gives no lasting option. */
   readPicks?: () => TenantPicks | undefined
   carried?: (action: AdmittedAction, target: Adoption | null) => void
@@ -72,6 +65,7 @@ type Judged = Readonly<{
   definition: ToolPermissionAction['definition']
   effectiveArguments: string
   gate: ToolActionGate
+  target?: true
   carrier?: true
   carried?: Readonly<{ definition: ToolPermissionAction['definition']; effectiveArguments: string }>
 }>
@@ -107,6 +101,7 @@ async function judgedOf(
         ...own,
         ...(action.capability === undefined ? {} : { capability: action.capability }),
         gate: action.gate,
+        ...(action.target === undefined ? {} : { target: action.target }),
       },
     ]
   const made = { work: input.execution, position: input.action }
@@ -121,13 +116,14 @@ async function judgedOf(
       definition: target.definition,
       effectiveArguments: target.effectiveArguments,
       gate: target.gate,
+      ...(target.target === undefined ? {} : { target: target.target }),
       carried: { definition: own.definition, effectiveArguments: own.effectiveArguments },
     },
   ]
 }
 
 type Judging = Readonly<{
-  searchDestination?: SearchDestination
+  releaseTarget?: ReleaseTarget
   input: Request
   rules: ActionRules
   principal: ToolPermissionAction['principal']
@@ -218,9 +214,7 @@ async function judgeGate(judging: Judging, gate: Judged): Promise<AdmissionDecis
       definition: gate.definition,
       effectiveArguments: gate.effectiveArguments,
       gateTitle: of.title,
-      ...(judging.searchDestination === undefined
-        ? {}
-        : { destination: judging.searchDestination }),
+      ...(judging.releaseTarget === undefined ? {} : { target: judging.releaseTarget }),
       evidence: current.evidence,
       gate: current.gate,
       lasting,
@@ -239,26 +233,23 @@ async function judgeGate(judging: Judging, gate: Judged): Promise<AdmissionDecis
   }
 }
 
-function releasedFingerprint(input: Request): string | undefined {
-  const detail = input.decision?.questionDetail
-  if (detail === undefined) return undefined
-  const card = z
-    .object({
-      detail: z.object({
-        typed: z.object({
-          kind: z.literal('web-search-target'),
-          value: z.string(),
-        }),
-      }),
-    })
-    .safeParse(JSON.parse(writeJsonText(detail)))
-  if (!card.success) return undefined
-  try {
-    const fingerprint: unknown = JSON.parse(card.data.detail.typed.value)
-    return typeof fingerprint === 'string' ? fingerprint : undefined
-  } catch {
-    return undefined
-  }
+async function landingOf(
+  input: Request,
+  performed: Judged,
+  principal: ToolPermissionAction['principal'],
+  readers: Readers,
+): Promise<ReleaseTarget | undefined | AdmissionDecision> {
+  if (performed.target !== true) return undefined
+  const targets = readers.readTargets?.()
+  if (targets === undefined) return unavailable('the release target dependency is unavailable')
+  const reading = await targets.target({
+    principal,
+    tenant: input.tenant,
+    definition: performed.definition,
+    effectiveArguments: performed.effectiveArguments,
+  })
+  if (reading.kind === 'unavailable') return undecidable(reading.reason)
+  return reading.kind === 'target' ? { key: reading.key, rows: reading.rows } : undefined
 }
 
 type Admitting = Readonly<{
@@ -288,20 +279,12 @@ async function judgeAdmitted(
   const gates = await judgedOf(input, who.principal, readers.readResolution, readers.carried)
   if ('kind' in gates) return gates
   const performed = gates[gates.length - 1]!
-  const requested =
-    performed.definition.name === 'Web' ? webSearchTarget(performed.effectiveArguments) : null
-  const destination =
-    requested === null ? undefined : await readers.searchDestination?.(input.tenant, requested)
-  if (requested !== null && destination === undefined)
-    return undecidable('The selected search configuration is unavailable.')
-  if (
-    destination !== undefined &&
-    effect !== null &&
-    releasedFingerprint(input) !== destination.fingerprint
-  )
-    return undecidable('The search destination changed after the release question was opened.')
+  const landing = await landingOf(input, performed, who.principal, readers)
+  if (landing !== undefined && 'kind' in landing) return landing
+  if (effect !== null && boundTargetOf(input) !== landing?.key)
+    return undecidable('The release target changed after the release question was opened.')
   const judging = {
-    ...(destination === undefined ? {} : { searchDestination: destination }),
+    ...(landing === undefined ? {} : { releaseTarget: landing }),
     input,
     rules,
     principal: who.principal,
@@ -320,8 +303,8 @@ async function judgeAdmitted(
       : applied.kind === 'judge-again'
         ? noticed(await judgeGates(judging, gates), applied)
         : applied
-  return verdict.kind === 'allow' && destination !== undefined
-    ? { ...verdict, releaseTarget: destination.fingerprint }
+  return verdict.kind === 'allow' && landing !== undefined
+    ? { ...verdict, releaseTarget: landing.key }
     : verdict
 }
 

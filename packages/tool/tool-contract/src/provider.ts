@@ -334,7 +334,11 @@ export {
   type ToolSourceSuspension,
   type ToolSourceWithheld,
 } from './entry-source.ts'
-export { DEFAULT_RELEASE_DETAIL_POLICY, judgeReleaseDescription } from './release-detail.ts'
+export {
+  DEFAULT_RELEASE_DETAIL_POLICY,
+  judgeReleaseDescription,
+  judgeReleaseTarget,
+} from './release-detail.ts'
 export {
   SCRIPT_EXECUTOR,
   SCRIPT_MODULE,

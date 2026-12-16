@@ -56,6 +56,8 @@
 - `ReleaseDetailAnswer` · `release-detail.d.ts`
 - `ReleaseDetailPolicy` · `release-detail.d.ts`
 - `ReleaseRow` · `release-detail.d.ts`
+- `ReleaseTarget` · `release-detail.d.ts`
+- `ReleaseTargetReading` · `release-detail.d.ts`
 - `ReleasedDelivery` · `results.d.ts`
 - `Reply` · `results.d.ts`
 - `ResidentHolderPage` · `resident-key.d.ts`
@@ -158,6 +160,7 @@
 - `ToolReleaseDeliveryOutcome` · `operations.d.ts`
 - `ToolReleaseDescriber` · `release-detail.d.ts`
 - `ToolReleaseDetails` · `release-detail.d.ts`
+- `ToolReleaseTargeter` · `release-detail.d.ts`
 - `ToolRenderedResult` · `results.d.ts`
 - `ToolResult` · `results.d.ts`
 - `ToolResultData` · `results.d.ts`
@@ -510,6 +513,7 @@
 - `judgeImplementationFacts` · `judge-definition.d.ts`
 - `judgePreparationFact` · `judge-preparation.d.ts`
 - `judgeReleaseDescription` · `release-detail.d.ts`
+- `judgeReleaseTarget` · `release-detail.d.ts`
 - `judgeToolArguments` · `parameter-codec.d.ts`
 - `judgeToolCall` · `judge-request.d.ts`
 - `judgeToolDefinition` · `judge-definition.d.ts`
@@ -883,7 +887,7 @@ import type { CheckpointedToolExecutor } from './checkpointed-author.ts';
 import type { ToolSourceWithheld } from './entry-source.ts';
 import type { TextRenderer, ToolExecutor } from './execution.ts';
 import type { Access, Adoption, DurableEvidence, ToolCallId } from './identity.ts';
-import type { ToolReleaseDescriber } from './release-detail.ts';
+import type { ToolReleaseDescriber, ToolReleaseTargeter } from './release-detail.ts';
 import type { Reply, ToolFailure, ToolRenderedResult } from './results.ts';
 export type ToolDeclarations = Readonly<{
     adoption: Adoption;
@@ -1053,6 +1057,7 @@ type SpecAuthor<T extends Readonly<{
 export type ToolOperationSpec<A, R, E, B extends ContentBlock, P extends ToolOperationParameters> = Readonly<{
     parameters: P;
     describeRelease?: ToolReleaseDescriber<A>;
+    releaseTarget?: ToolReleaseTargeter<A>;
 }> & (Readonly<{
     returns: ToolReturnDeclaration & Readonly<{
         kind: 'ordinary';
@@ -2003,6 +2008,7 @@ export type ToolGate = Readonly<{
     title: string;
     default: ToolGateDefault;
     ceiling?: ToolGateCeiling;
+    targeted?: true;
 }>;
 export type ToolCommandReleaseDetail = Readonly<{
     kind: string;
@@ -2019,10 +2025,12 @@ export type ToolGateSelection = Readonly<{
 export type ToolCommandRelease = Readonly<{
     gate: string | null;
     detail?: ToolCommandReleaseDetail;
+    target?: true;
 }> | Readonly<{
     gates: readonly string[];
     select: ToolGateSelection;
     detail?: ToolCommandReleaseDetail;
+    target?: true;
 }>;
 export type ToolCommandDeclaration = Readonly<{
     name: string;
@@ -2622,11 +2630,13 @@ export type ToolActionTarget = Readonly<{
     command: string | null;
     effectiveArguments: string;
     gate: ToolActionGate;
+    target?: true;
 }>;
 export type ToolCallAction = Readonly<{
     kind: 'own';
     gate: ToolActionGate;
     capability?: ToolCapabilityIdentity;
+    target?: true;
 }> | Readonly<{
     kind: 'carried';
     carrier: Readonly<{
@@ -2783,7 +2793,7 @@ export { callLabel } from './call-label.ts';
 export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts';
 export { IMPLICIT_TOOL_GATE, commandGateOf, commandGatesOf, toolGatesOf } from './gates.ts';
 export { isReadOnlyCall } from './read-only.ts';
-export type { ReleaseDescription, ReleaseDetail, ReleaseDetailAnswer, ReleaseDetailPolicy, ReleaseRow, ToolReleaseDescriber, ToolReleaseDetails, } from './release-detail.ts';
+export type { ReleaseDescription, ReleaseDetail, ReleaseDetailAnswer, ReleaseDetailPolicy, ReleaseRow, ReleaseTarget, ReleaseTargetReading, ToolReleaseDescriber, ToolReleaseDetails, ToolReleaseTargeter, } from './release-detail.ts';
 export type { ToolActionGate } from './gates.ts';
 export type { ToolCallLabel } from './call-label.ts';
 export { toolsCapabilityOf } from './tools-capability.ts';
@@ -2833,12 +2843,13 @@ export declare const toolGates: Check<readonly ({
     readonly default: "ask" | "auto" | "deny";
 } & Partial<{
     readonly ceiling: "ask" | "deny";
+    readonly targeted: true;
 }>)[]>;
 export declare const commandRelease: Check<ToolCommandRelease>;
 export declare const commandModalities: Check<readonly Modality[]>;
 export declare const callConditions: Check<readonly string[]>;
 export declare const programAccess: Check<ToolProgramAccess>;
-export declare function unknownGateAt(gates: readonly Pick<ToolGate, 'id'>[] | undefined, commands: readonly Pick<ToolCommandDeclaration, 'release'>[]): Readonly<{
+export declare function unknownGateAt(gates: readonly Pick<ToolGate, 'id' | 'targeted'>[] | undefined, commands: readonly Pick<ToolCommandDeclaration, 'release'>[]): Readonly<{
     index: number;
     field: string;
     reason: string;
@@ -3711,7 +3722,7 @@ export type { ToolForwardParent, ToolForwardBinding, ToolForwardSourceOutcome, T
 export { returnGuide, returnSummary } from './return-description.ts';
 export { PROGRAM_FAILURE, functionsSignature, isProgramName, programCallRefusal, programFunctions, PROGRAM_RUN_CAPABILITY, programSignature, schemaType, } from './program-signature.ts';
 export { TOOL_ENTRY_SOURCES_POINT, isToolSourcePrefix, isToolSourceSuspension, judgeToolSourceListing, type ToolCapabilityIdentity, type ToolEntrySource, type ToolSourceAnswer, type ToolSourceBreach, type ToolSourceCall, type ToolSourceCheckpoint, type ToolSourceEntry, type ToolSourceListing, type ToolSourceResume, type ToolSourceSuspension, type ToolSourceWithheld, } from './entry-source.ts';
-export { DEFAULT_RELEASE_DETAIL_POLICY, judgeReleaseDescription } from './release-detail.ts';
+export { DEFAULT_RELEASE_DETAIL_POLICY, judgeReleaseDescription, judgeReleaseTarget, } from './release-detail.ts';
 export { SCRIPT_EXECUTOR, SCRIPT_MODULE, SCRIPT_TOOL_FILE, checkScriptArguments, readScriptConstruction, scriptConstructionOf, scriptParametersSchema, scriptToolAuthoring, scriptToolLayout, type ScriptConstruction, type ScriptParameters, type ScriptProperty, } from './script-tool.ts';
 export { scriptToolImpact, scriptToolPlace, type ScriptToolLoad, type ScriptToolPublishFacts, } from './script-tool-effect.ts';
 ```
@@ -4219,7 +4230,7 @@ import type { Modality } from '@omne-harness/modality';
 import type { ContentBlock } from '@omne-harness/content-block';
 import { type Outcome } from '@omne-harness/operation-result';
 import { type CheckpointedToolExecutor } from './checkpointed-author.ts';
-import type { ToolReleaseDescriber } from './release-detail.ts';
+import type { ToolReleaseDescriber, ToolReleaseTargeter } from './release-detail.ts';
 import type { ToolAuthor, ToolImplementation, ToolImplementationDeclaration, ToolOperation, ToolOperationParameters, ToolOperationSpec } from './authoring.ts';
 import type { ToolCallConditions, ToolCommandBackground, ToolProgramAccess, ToolCommandRelease, ToolGate, ToolReturnDeclaration } from './definitions.ts';
 import { type CommandCallEncoding } from './command-call.ts';
@@ -4235,6 +4246,7 @@ export type ToolOperationSlot = Readonly<{
     returns: ToolReturnDeclaration;
     segments: AnyCheckpointed | null;
     describeRelease: ToolReleaseDescriber<unknown> | null;
+    releaseTarget?: ToolReleaseTargeter<unknown>;
 }>;
 export type ToolRegistrationSlot = Readonly<{
     kind: 'function';
@@ -4310,6 +4322,27 @@ export type ReleaseDetail = Readonly<{
         value: string;
     }>;
 }>;
+export type ReleaseTarget = Readonly<{
+    key: string;
+    rows: readonly [
+        ReleaseRow,
+        ...ReleaseRow[]
+    ];
+}>;
+export type ReleaseTargetReading = (Readonly<{
+    kind: 'target';
+}> & ReleaseTarget) | Readonly<{
+    kind: 'none';
+}> | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}>;
+export type ToolReleaseTargeter<A> = (input: Readonly<{
+    principal: unknown;
+    tenant: TenantId;
+    arguments: A;
+    signal: AbortSignal;
+}>) => Promise<ReleaseTargetReading>;
 export type ReleaseDetailAnswer = (Readonly<{
     kind: 'detail';
 }> & ReleaseDetail) | Readonly<{
@@ -4326,6 +4359,7 @@ export interface ToolReleaseDetails<P> {
         command: string | null;
         effectiveArguments: string;
     }>): Promise<ReleaseDetailAnswer>;
+    readonly target?: (input: Parameters<ToolReleaseDetails<P>['describe']>[0]) => Promise<ReleaseTargetReading>;
 }
 export type ReleaseDetailPolicy = Readonly<{
     timeoutMs: number;
@@ -4338,6 +4372,7 @@ export type ReleaseDetailPolicy = Readonly<{
 }>;
 export declare const DEFAULT_RELEASE_DETAIL_POLICY: ReleaseDetailPolicy;
 export declare function judgeReleaseDescription(value: unknown, declared: ToolCommandReleaseDetail | undefined, policy: ReleaseDetailPolicy): Outcome<ReleaseDetail, string>;
+export declare function judgeReleaseTarget(value: unknown, policy: ReleaseDetailPolicy): Outcome<ReleaseTargetReading, string>;
 ```
 
 ## 声明文件 `request-reference.d.ts`
@@ -5009,6 +5044,7 @@ export declare const nonBlank: Check<string>;
 export declare const oneLine: Check<string>;
 export declare const decimal: Check<string>;
 export declare const positiveSafeInteger: Check<number>;
+export declare const yes: Check<true>;
 export declare const bool: Check<boolean>;
 export declare function nullable<T>(check: Check<T>): Check<T | null>;
 export declare function list<T>(check: Check<T>): Check<readonly T[]>;

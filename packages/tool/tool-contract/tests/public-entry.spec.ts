@@ -124,6 +124,7 @@ it('exports the provider protocol on the provider entry, and no name on both ent
     'judgeImplementationFacts',
     'judgePreparationFact',
     'judgeReleaseDescription',
+    'judgeReleaseTarget',
     'judgeToolArguments',
     'judgeToolCall',
     'judgeToolDefinition',

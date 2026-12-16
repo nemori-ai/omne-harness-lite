@@ -42,7 +42,7 @@ import { createReleaseProgramCalls } from './program-capability.ts'
 import { bindReleaseSkills } from './skills.ts'
 import { bindReleaseTodoItems } from './todo-items.ts'
 import { bindReleaseBackgroundCalls } from './background-calls.ts'
-import { bindReleaseWeb, webBindingConfig, type WebBindingConfig } from './web.ts'
+import { attachReleaseWeb, bindReleaseWeb, webBindingConfig, type WebBindingConfig } from './web.ts'
 import { bindReleaseCalendar } from './calendar.ts'
 import { attachReleaseScheduleReads, bindReleaseJobs, bindReleaseSchedules } from './schedules.ts'
 import { bindReleaseNotifications } from './notifications.ts'
@@ -265,6 +265,7 @@ const bindingsPlugin: Plugin.Object = {
             attachReleaseExtensions(ctx, input),
             attachReleaseDrb(ctx, input),
             attachReleaseBrowser(ctx, input),
+            attachReleaseWeb(ctx, input),
           ]
           return () => detached.forEach(detach => detach())
         },

@@ -58,10 +58,12 @@ export type {
   BoundBackgroundCalls,
 } from './background-calls-port.ts'
 export {
+  attachWebReleaseSource,
   createWebAuthor,
   webToolModule,
   DEFAULT_WEB_SEARCH_RESULTS,
   webSearchTarget,
+  type WebDestinationRead,
 } from './web.ts'
 export { attachWebAccess, webAccessOf } from './web-port.ts'
 export type { FetchedPage, SearchHit, WebAccess, WebFailure } from './web-port.ts'

@@ -44,6 +44,7 @@ import {
   reject,
   unique,
   variant,
+  yes,
   type Check,
   type ShapeRejection,
 } from './shape.ts'
@@ -279,7 +280,7 @@ const GATE_ORDER: readonly string[] = ['deny', 'ask', 'auto']
 const gate = refine(
   record(
     { id: gateId, title: oneLine, default: literal('deny', 'ask', 'auto') },
-    { ceiling: literal('ask', 'deny') },
+    { ceiling: literal('ask', 'deny'), targeted: yes },
   ),
   (value, at) =>
     value.ceiling !== undefined &&
@@ -294,7 +295,10 @@ const detailKind: Check<string> = (value, at) => {
     ? succeed(value)
     : reject(at, 'detail-kind')
 }
-const releaseDetail = { detail: record({ kind: detailKind, schema: jsonObject }) }
+const releaseDetail = {
+  detail: record({ kind: detailKind, schema: jsonObject }),
+  target: yes,
+}
 const staticRelease = record({ gate: nullable(gateId) }, releaseDetail)
 const selection = record(
   { field: filled, cases: list(record({ value: filled, gate: gateId })) },
@@ -332,27 +336,26 @@ const chosenOf = (release: Extract<ToolCommandRelease, { gates: readonly string[
 
 // A command names only a gate its tool declares; a tool declaring none has no gate to name.
 export function unknownGateAt(
-  gates: readonly Pick<ToolGate, 'id'>[] | undefined,
+  gates: readonly Pick<ToolGate, 'id' | 'targeted'>[] | undefined,
   commands: readonly Pick<ToolCommandDeclaration, 'release'>[],
 ): Readonly<{ index: number; field: string; reason: string }> | undefined {
   const ids = new Set((gates ?? []).map(entry => entry.id))
+  const targeted = new Set((gates ?? []).flatMap(entry => (entry.targeted ? [entry.id] : [])))
   for (const [index, { release }] of commands.entries()) {
     if (release === undefined) continue
-    if (!('gates' in release)) {
-      if (release.gate !== null && !ids.has(release.gate))
-        return { index, field: 'gate', reason: 'unknown-gate' }
-      continue
-    }
-    if (release.gates.some(id => !ids.has(id)))
-      return { index, field: 'gates', reason: 'unknown-gate' }
-    if (chosenOf(release).some(id => !release.gates.includes(id)))
+    const named = 'gates' in release ? release.gates : release.gate === null ? [] : [release.gate]
+    if (named.some(id => !ids.has(id)))
+      return { index, field: 'gates' in release ? 'gates' : 'gate', reason: 'unknown-gate' }
+    if ('gates' in release && chosenOf(release).some(id => !release.gates.includes(id)))
       return { index, field: 'select', reason: 'unselectable-gate' }
+    if (release.target !== true && named.some(id => targeted.has(id)))
+      return { index, field: 'target', reason: 'untargeted-command' }
   }
   return undefined
 }
 
 function releasedGates(
-  gates: readonly Pick<ToolGate, 'id'>[] | undefined,
+  gates: readonly Pick<ToolGate, 'id' | 'targeted'>[] | undefined,
   commands: readonly Pick<ToolCommandDeclaration, 'release'>[],
   at: string,
 ): Readonly<{ field: string; reason: string }> | undefined {
