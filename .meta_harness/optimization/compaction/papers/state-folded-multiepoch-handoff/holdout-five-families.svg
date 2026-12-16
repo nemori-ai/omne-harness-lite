@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 485" width="860" height="485" role="img" aria-labelledby="ho-fam-title ho-fam-desc">
+  <title id="ho-fam-title">封存留出集（Holdout View 4/5）五大家族多轮链式压缩与自适应交接守线答对率</title>
+  <desc id="ho-fam-desc">在调优期零接触的 exam-multiepoch-holdout（9 题 × 5 家族 = 45 配对单元，4 策略共 180 次评测）上，r7（89.14%）在全部 5/5 家族上击败 obs-mask（55.16%）与 r5a（79.36%）；r7+Session.handoff 总体达 88.81%（5/5 家族胜 obs-mask，4/5 家族胜 r5a，Gemini 71.1% vs 71.2%，Grok 500K 全集 84.78% 居首）。</desc>
+  <style>
+    :root {
+      --surface-1: #fcfcfb;
+      --text-primary: #0b0b0b;
+      --text-secondary: #52514e;
+      --grid-stroke: #e6e4df;
+      --series-1: #2a78d6;
+      --series-2: #eb6834;
+      --series-3: #1baf7a;
+      --series-4: #eda100;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --surface-1: #1a1a19;
+        --text-primary: #f0efec;
+        --text-secondary: #c3c2b7;
+        --grid-stroke: #333330;
+        --series-1: #3987e5;
+        --series-2: #d95926;
+        --series-3: #199e70;
+        --series-4: #c98500;
+      }
+    }
+    :root[data-theme="dark"] {
+      --surface-1: #1a1a19;
+      --text-primary: #f0efec;
+      --text-secondary: #c3c2b7;
+      --grid-stroke: #333330;
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+      --series-4: #c98500;
+    }
+    .bg { fill: var(--surface-1); }
+    .title { font: 600 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: var(--text-primary); }
+    .sub { font: 400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: var(--text-secondary); }
+    .axis { font: 500 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: var(--text-primary); }
+    .val { font: 500 10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: var(--text-secondary); }
+    .grid { stroke: var(--grid-stroke); stroke-width: 1; }
+  </style>
+  <rect class="bg" x="0" y="0" width="860" height="485" rx="8" />
+  <text class="title" x="24" y="28">封存留出集单次盲验（Holdout View 4/5）：五大家族多轮压缩守线答对率 (45 配对单元 / 180 测评)</text>
+  <text class="sub" x="24" y="48">exam-multiepoch-holdout (1.15M–11.92M tokens, 最高 36 轮压缩) · 五大家族全部显著提升</text>
+  <rect x="24" y="58" width="10" height="10" rx="2" fill="var(--series-2)" />
+  <text class="val" x="39" y="67">obs-mask (0-LLM 均匀指针)</text>
+  <rect x="364" y="58" width="10" height="10" rx="2" fill="var(--series-4)" />
+  <text class="val" x="379" y="67">r5a (r02 未折叠脊柱)</text>
+  <rect x="24" y="78" width="10" height="10" rx="2" fill="var(--series-3)" />
+  <text class="val" x="39" y="87">r7 (分层预算折叠+微回执)</text>
+  <rect x="364" y="78" width="10" height="10" rx="2" fill="var(--series-1)" />
+  <text class="val" x="379" y="87">r7 + Session.handoff</text>
+  <line class="grid" x1="195.0" y1="108" x2="195.0" y2="453" />
+  <text class="val" x="195.0" y="471" text-anchor="middle">0%</text>
+  <line class="grid" x1="316.2" y1="108" x2="316.2" y2="453" />
+  <text class="val" x="316.2" y="471" text-anchor="middle">25%</text>
+  <line class="grid" x1="437.5" y1="108" x2="437.5" y2="453" />
+  <text class="val" x="437.5" y="471" text-anchor="middle">50%</text>
+  <line class="grid" x1="558.8" y1="108" x2="558.8" y2="453" />
+  <text class="val" x="558.8" y="471" text-anchor="middle">75%</text>
+  <line class="grid" x1="680.0" y1="108" x2="680.0" y2="453" />
+  <text class="val" x="680.0" y="471" text-anchor="middle">100%</text>
+  <text class="axis" x="183" y="140" text-anchor="end">Gemini 3.1 Pro (1.05M)</text>
+  <rect x="195" y="114" width="95.6" height="12" rx="3" fill="var(--series-2)" />
+  <text class="val" x="296.6" y="124">19.7%</text>
+  <rect x="195" y="128" width="345.3" height="12" rx="3" fill="var(--series-4)" />
+  <text class="val" x="546.3" y="138">71.2%</text>
+  <rect x="195" y="142" width="367.1" height="12" rx="3" fill="var(--series-3)" />
+  <text class="val" x="568.1" y="152">75.7%</text>
+  <rect x="195" y="156" width="344.7" height="12" rx="3" fill="var(--series-1)" />
+  <text class="val" x="545.7" y="166">71.1%</text>
+  <text class="axis" x="183" y="206" text-anchor="end">GPT-6.2 Sol (1.05M)</text>
+  <rect x="195" y="180" width="463.5" height="12" rx="3" fill="var(--series-2)" />
+  <text class="val" x="664.5" y="190">95.6%</text>
+  <rect x="195" y="194" width="466.5" height="12" rx="3" fill="var(--series-4)" />
+  <text class="val" x="667.5" y="204">96.2%</text>
+  <rect x="195" y="208" width="477.3" height="12" rx="3" fill="var(--series-3)" />
+  <text class="val" x="678.3" y="218">98.4%</text>
+  <rect x="195" y="222" width="485.0" height="12" rx="3" fill="var(--series-1)" />
+  <text class="val" x="686.0" y="232">100.0%</text>
+  <text class="axis" x="183" y="272" text-anchor="end">DeepSeek V4.1 (1.0M)</text>
+  <rect x="195" y="246" width="302.9" height="12" rx="3" fill="var(--series-2)" />
+  <text class="val" x="503.9" y="256">62.5%</text>
+  <rect x="195" y="260" width="384.2" height="12" rx="3" fill="var(--series-4)" />
+  <text class="val" x="585.2" y="270">79.2%</text>
+  <rect x="195" y="274" width="438.6" height="12" rx="3" fill="var(--series-3)" />
+  <text class="val" x="639.6" y="284">90.4%</text>
+  <rect x="195" y="288" width="427.8" height="12" rx="3" fill="var(--series-1)" />
+  <text class="val" x="628.8" y="298">88.2%</text>
+  <text class="axis" x="183" y="338" text-anchor="end">MiniMax M4 (1.0M)</text>
+  <rect x="195" y="312" width="208.6" height="12" rx="3" fill="var(--series-2)" />
+  <text class="val" x="409.6" y="322">43.0%</text>
+  <rect x="195" y="326" width="393.2" height="12" rx="3" fill="var(--series-4)" />
+  <text class="val" x="594.2" y="336">81.1%</text>
+  <rect x="195" y="340" width="468.3" height="12" rx="3" fill="var(--series-3)" />
+  <text class="val" x="669.3" y="350">96.6%</text>
+  <rect x="195" y="354" width="485.0" height="12" rx="3" fill="var(--series-1)" />
+  <text class="val" x="686.0" y="364">100.0%</text>
+  <text class="axis" x="183" y="404" text-anchor="end">Grok 4.7 (500K, 最高36轮)</text>
+  <rect x="195" y="378" width="266.9" height="12" rx="3" fill="var(--series-2)" />
+  <text class="val" x="467.9" y="388">55.0%</text>
+  <rect x="195" y="392" width="335.3" height="12" rx="3" fill="var(--series-4)" />
+  <text class="val" x="536.3" y="402">69.1%</text>
+  <rect x="195" y="406" width="410.3" height="12" rx="3" fill="var(--series-3)" />
+  <text class="val" x="611.3" y="416">84.6%</text>
+  <rect x="195" y="420" width="411.2" height="12" rx="3" fill="var(--series-1)" />
+  <text class="val" x="612.2" y="430">84.8%</text>
+</svg>

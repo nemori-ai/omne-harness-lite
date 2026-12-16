@@ -1,0 +1,120 @@
+{
+  "groups": {
+    "r7-adaptive-handoff@deepseek/deepseek-v4.1-flash": {
+      "lookup": {
+        "units": 10,
+        "units_ge_10_epochs": 4,
+        "mean_epochs": 9.3,
+        "max_epochs": 17,
+        "total_handoffs": 2,
+        "under_guard_rate": 1.0,
+        "final_guarded_accuracy": 0.8242,
+        "final_raw_accuracy": 0.8242,
+        "ge10_final_guarded_accuracy": 0.9187,
+        "early_constraint_survival_at_final": 0.7667,
+        "late_state_accuracy_at_final": 0.8889,
+        "checkpoint_curve": {
+          "k=1": 0.9333,
+          "k=10": 0.6833,
+          "k=5": 0.8
+        },
+        "paired_same_probe_q_k1": 0.9167,
+        "paired_same_probe_q_k10": 0.75,
+        "paired_slope_beta_10": -0.01852,
+        "continuation_pass_rate": 1,
+        "restatement_rate": 0,
+        "mean_lookup_calls": 13.4,
+        "evidence_hit_rate": 0.3442,
+        "total_s_p50": 33.86,
+        "mean_unit_usd": 0.0345,
+        "sum_usd": 0.3455
+      },
+      "no-lookup": {
+        "units": 10,
+        "units_ge_10_epochs": 4,
+        "mean_epochs": 9.3,
+        "max_epochs": 17,
+        "total_handoffs": 2,
+        "under_guard_rate": 1.0,
+        "final_guarded_accuracy": 0.4917,
+        "final_raw_accuracy": 0.4917,
+        "ge10_final_guarded_accuracy": 0.4396,
+        "early_constraint_survival_at_final": 0.5167,
+        "late_state_accuracy_at_final": 0.4444,
+        "checkpoint_curve": {
+          "k=1": 1.0,
+          "k=10": 0.5125,
+          "k=5": 0.705
+        },
+        "paired_same_probe_q_k1": 1.0,
+        "paired_same_probe_q_k10": 0.6667,
+        "paired_slope_beta_10": -0.03703,
+        "continuation_pass_rate": null,
+        "restatement_rate": null,
+        "mean_lookup_calls": 0,
+        "evidence_hit_rate": 0.0,
+        "total_s_p50": 18.64,
+        "mean_unit_usd": 0.0138,
+        "sum_usd": 0.1383
+      }
+    },
+    "r7-budgeted-folded-wz-0llm@deepseek/deepseek-v4.1-flash": {
+      "lookup": {
+        "units": 10,
+        "units_ge_10_epochs": 4,
+        "mean_epochs": 9.4,
+        "max_epochs": 17,
+        "total_handoffs": 0,
+        "under_guard_rate": 1.0,
+        "final_guarded_accuracy": 0.8767,
+        "final_raw_accuracy": 0.8767,
+        "ge10_final_guarded_accuracy": 0.8042,
+        "early_constraint_survival_at_final": 0.9333,
+        "late_state_accuracy_at_final": 0.7963,
+        "checkpoint_curve": {
+          "k=1": 0.9667,
+          "k=10": 0.7417,
+          "k=5": 0.8883
+        },
+        "paired_same_probe_q_k1": 0.9167,
+        "paired_same_probe_q_k10": 0.9167,
+        "paired_slope_beta_10": 0.0,
+        "continuation_pass_rate": 0.7778,
+        "restatement_rate": 0,
+        "mean_lookup_calls": 14.9,
+        "evidence_hit_rate": 0.3317,
+        "total_s_p50": 39.35,
+        "mean_unit_usd": 0.0317,
+        "sum_usd": 0.3167
+      },
+      "no-lookup": {
+        "units": 10,
+        "units_ge_10_epochs": 4,
+        "mean_epochs": 9.4,
+        "max_epochs": 17,
+        "total_handoffs": 0,
+        "under_guard_rate": 1.0,
+        "final_guarded_accuracy": 0.5575,
+        "final_raw_accuracy": 0.5575,
+        "ge10_final_guarded_accuracy": 0.5646,
+        "early_constraint_survival_at_final": 0.7167,
+        "late_state_accuracy_at_final": 0.4074,
+        "checkpoint_curve": {
+          "k=1": 0.9667,
+          "k=10": 0.5333,
+          "k=5": 0.7183
+        },
+        "paired_same_probe_q_k1": 1.0,
+        "paired_same_probe_q_k10": 0.8333,
+        "paired_slope_beta_10": -0.01852,
+        "continuation_pass_rate": null,
+        "restatement_rate": null,
+        "mean_lookup_calls": 0,
+        "evidence_hit_rate": 0.0,
+        "total_s_p50": 21.82,
+        "mean_unit_usd": 0.0156,
+        "sum_usd": 0.1561
+      }
+    }
+  }
+}

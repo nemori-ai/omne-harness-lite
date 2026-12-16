@@ -1,0 +1,26 @@
+{
+  "none_accuracy": 0.0,
+  "upper_accuracy": null,
+  "arms": {
+    "r5a-epistemic-wz-0llm:lookup": {
+      "units": 48,
+      "raw_accuracy": 0.9837,
+      "guarded_accuracy": 0.9837,
+      "under_guard_rate": 1,
+      "fidelity": null,
+      "mean_lookup_calls": 4.9792,
+      "evidence_hit_rate": 0.449,
+      "continuation_pass_rate": 0.875,
+      "restatement_rate": 0,
+      "compaction_s_p50": 0.0,
+      "compaction_s_p90": 0.0,
+      "total_s_p50": 15.61,
+      "total_s_p90": 38.53,
+      "mean_compaction_usd": 0.0,
+      "mean_answer_and_lookup_usd": 0.1536,
+      "mean_total_usd": 0.1536,
+      "sum_total_usd": 7.3715,
+      "mean_epochs": 1.375
+    }
+  }
+}

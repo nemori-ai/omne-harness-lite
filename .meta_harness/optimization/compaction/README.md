@@ -1,7 +1,7 @@
 ---
 topic: compaction
 piece: compaction 策略
-status: 2026-12-16，在 r02（真实百万窗口 + Sessions 查回七轮爬山，封存留出 96.25%）基础上完成课题系统性升级（r03 基建）：确立「单会话 K ≥ 10 次压缩无损」目标、三墙率失真安全上限闭式模型 K_max(π, W, ε) 与内核级 Session 领域服务自适应交接（Session Handoff）无限流机制，并扩充经零泄漏脱敏与同工作线按家族切分的本机 Claude Code 多次压缩与多会话接续数据集 v3（钉扎 f2fbdd3899，共 1,350 条，新增 24 条 1.01M–12.65M token 长程轨迹，单题最高 18–39 轮真实链式压缩 0 拒绝）。准备进入 r03 状态折叠与无限流爬山。
+status: 2026-12-16，完成 r03 多轮无损（K ≥ 10）与内核 Session 领域服务自适应 Handoff 无限流六阶段爬山（$348.57 / $400.00，Holdout View 4/5）：全时间轴十分位分层预算折叠 + 定量微回执方案 r7-budgeted-folded-wz-0llm 在 1M 窗口达 87.67%（同题 10 轮退化斜率 β_10 = 0.00pp/轮，早期红线留存 93.33%），配合内核在线传感器与原生 Session.handoff（r7-adaptive-handoff）在 1M K≥10 达 91.87%（续作 100%）、500K Grok 17–38 轮达 83.61%（续作 100%）；通过五大家族双卷护栏（80 配对单元 / 260 次评测）与封存留出集 View 4/5 终验（多轮留出 45 配对单元 / 180 次评测 89.14%，5/5 家族全升；12 场景留出 48 配对单元 98.03% 零回归）。待负责人审阅拍板接入产品。
 anchor: 联调轨道 50ba16e359（2026-12-10）上的默认提供者
 ---
 
@@ -13,14 +13,14 @@ anchor: 联调轨道 50ba16e359（2026-12-10）上的默认提供者
 
 | 你要做什么 | 读什么 |
 | --- | --- |
-| 读 `K ≥ 10` 无损压缩、`K_max` 率失真理论与无限流交接升级（r03 基建） | [问题定义：多轮率失真与自适应 Handoff](problem.md#心智带旁路信息的多轮率失真与安全压缩上限-k_max) · [r03 升级台账](rounds/r03-multiepoch-upgrade/README.md) · [预先登记 r03-multiepoch](prereg/r03-multiepoch.md) |
-| 读真实百万窗口与查回旁路首程七轮爬山（r02） | [r02 台账](rounds/r02/README.md) · [方法论文：Wyner–Ziv 推理脊柱与全用户账本](papers/wyner-ziv-reasoning-spine/README.md) · [预先登记 r02-scale](prereg/r02-scale.md) |
+| 读 `K ≥ 10` 无损压缩、`K_max` 率失真理论与内核 `Session Handoff` 无限流爬山（r03 现行最优） | [r03 方法论文：三墙率失真、十分位预算折叠与 Session Handoff](papers/state-folded-multiepoch-handoff/README.md) · [r03 爬山台账](rounds/r03/README.md) · [问题定义：多轮率失真与自适应 Handoff](problem.md#心智率失真) · [预先登记 r03-multiepoch](prereg/r03-multiepoch.md) |
+| 读真实百万窗口与查回旁路首程七轮爬山（r02） | [r02 台账](rounds/r02/README.md) · [r02 方法论文：Wyner–Ziv 推理脊柱与全用户账本](papers/wyner-ziv-reasoning-spine/README.md) · [预先登记 r02-scale](prereg/r02-scale.md) |
 | 查早期缩窗无查回 103 轮归档 | [交接索引](rounds/hc-20261212/README.md) · [前十名及复现](rounds/hc-20261212/top10.md) · [研究想法](rounds/hc-20261212/ideas.md) · [复盘](rounds/hc-20261212/review.md) |
-| 核对已测范围 | [r03 多轮第 0 阶与 K_max 汇总](rounds/r03-multiepoch-upgrade/stage0-kmax-summary.json) · [r02 指标原件](rounds/r02/paper-metrics.json) · [逐轮总台账](rounds/README.md) |
+| 核对已测范围 | [r03 指标原件](rounds/r03/paper-metrics.json) · [r02 指标原件](rounds/r02/paper-metrics.json) · [逐轮总台账](rounds/README.md) |
 | 查产品现行版本与问题定义 | [现行技术报告](report/README.md) · [问题定义](problem.md) · [最早归档](rounds/r00-legacy/README.md) |
 | 找外部做法 | [sources.md](sources.md) |
 | 改压缩的规则本身 | 规则的权威不在本区，在下一节链到的几份规格 |
-| 改或核对方法论文 | [papers/wyner-ziv-reasoning-spine/README.md](papers/wyner-ziv-reasoning-spine/README.md)（由 `bench/eval/build_r02_metrics.py` 与 `bench/eval/render_paper.py --check` 核对） |
+| 改或核对方法论文 | [papers/state-folded-multiepoch-handoff/README.md](papers/state-folded-multiepoch-handoff/README.md)（`build_r03_metrics.py --check`）与 [papers/wyner-ziv-reasoning-spine/README.md](papers/wyner-ziv-reasoning-spine/README.md)（`render_paper.py --check`） |
 
 ## 现行做法
 
@@ -40,7 +40,13 @@ anchor: 联调轨道 50ba16e359（2026-12-10）上的默认提供者
 
 ## 最近一次读数
 
-2026-12-15（`r02`，真实 50 万–105 万型号窗口 + 多轮链式 `judgeCompaction` + 常驻 `Sessions` 搜索与分页回读，详见 [r02 台账](rounds/r02/README.md)与[方法论文](papers/wyner-ziv-reasoning-spine/README.md)）：
+2026-12-16（`r03`，Dataset v3 `f2fbdd3899` 连续 `10–38` 轮链式压缩 + 三墙率失真 $K_{\max}$ 实测 + 内核 `Session` 领域业务服务自适应 `Session Handoff` 无限流，13,711 次真实 API 调用实付 `$348.57 / $400.00`，详见 [r03 台账](rounds/r03/README.md)与 [r03 方法论文](papers/state-folded-multiepoch-handoff/README.md)）：
+
+- **三墙率失真公式实测兑现与单会话 `K ≥ 10` 无损突破（1M 窗口 `me10-deep-tuning`，最高 17 轮）**：调 LLM 重写散文摘要的 `tool-evict-pointer` 从 `Q(k=1) = 80.00%` 崩塌至 `Q(k=10) = 32.92%`（同题斜率 `-5.09pp/轮`，单题均价 `$1.2427`、p50 `430.3s`）；`obs-mask-pointer` 跌至 `18.54%`；`r5a` 因 `0.42^k` 跨轮衰减停在 `73.25%`（`no-lookup` `37.17%`）；全时间轴十分位分层预算折叠 + `≤14%` 定量微回执方案 **`r7-budgeted-folded-wz-0llm`** 单会话达 **`87.67%`**（对 `r5a` `+14.42pp` 显著优效，零动作 `no-lookup` 跃升至 **`55.75%`**，**同题 10 轮配对退化斜率 $\beta_{10} = 0.00\text{pp/轮}$**，早期红线留存 **`93.33%`**，均价仅 `$0.0317`）。
+- **内核级 `Session` 领域业务服务自适应 `Session Handoff` 无限流（零调用外围 `Agents` 工具）**：在线无裁判退化传感器在 `me10` 全部 `≤11` 轮安全区（8/8 单元）**0 误触发**，在 1M 窗口 `15–17` 轮触发原生 `Session.handoff` 将 `K≥10` 子集推至 **`91.87%`**（续作 **`100.0%`**）；在 500K 小窗口 `x-ai/grok-4.7` 连续 **`17–38` 轮**（平均 25.5 轮）极端长链上达 **`83.61%`**（对 `obs-mask` `49.44%` 净胜 `+34.17pp`，续作 **`100.0%`**，跨代 `Sessions` 证据命中率达 `32.5%`）。
+- **五大家族跨模型护栏（80 配对单元 / 260 次评测）与封存留出集单次终验（Holdout View `4/5`，93 配对单元 / 324 次评测）**：五大家族（Gemini 3.1 Pro、GPT-6.2 Sol、DeepSeek V4.1、MiniMax M4、Grok 4.7）× `K≥10` 护栏（20 配对单元）上，`r7`（**`82.63%`**）与 `r7-adaptive-handoff`（**`83.25%`**）**5/5 家族全胜 `r5a`（`64.09%`）与 `obs-mask`（`39.92%`）**；五大家族 × 12 场景护栏（60 配对单元）上 `r7` 达 **`81.59%`**（`60/60` 100% 过线，12/12 场景零退步，成本省 `17.3%`）。在调优期零接触的封存多轮留出集 `exam-multiepoch-holdout`（9 题 × 5 家族 = **45 配对单元 / 180 次评测**，最高 36 轮）上，**`r7` 达 `89.14%`**（四规约家族 **`90.28%`**，`K≥10` 子集 **`81.99%`**，对 `r5a` `79.36%` 净胜 **`+9.78pp`**，95% CI `[+1.25, +20.89]pp`，**5/5 家族全升**），**`r7-adaptive-handoff` 达 `88.81%`**（对 `r5a` `+9.45pp` 协议 3.2 直判采纳；Grok 全卷 **`84.78%`**、`≥13` 轮子集升至 **`76.16%`**、续作 **`100%`**）；在封存全 12 场景 `holdout12`（48 配对单元）上 `r7` 达 **`98.03%`**（与 `r5a` `98.37%` 严格满足 `±3%` TOST 等价且时延显著更快 `2.19s`，成本比 `obs-mask` 省 `25.4%`）。累计留出查看预算已记 `4/5`（余 `1/5` + `peteromallet` 整源 `0` 接触）。
+
+2026-12-15（`r02`，真实 50 万–105 万型号窗口 + 多轮链式 `judgeCompaction` + 常驻 `Sessions` 搜索与分页回读，详见 [r02 台账](rounds/r02/README.md)与 [r02 方法论文](papers/wyner-ziv-reasoning-spine/README.md)）：
 
 - **第 0 阶全量结构回放（148 道 ≥600K 题 × 6 型号 × 4 策略 = 3,552 单元）**：0 规划拒绝；现行默认 `anchor`（16%）仅 `4.1%`（36/888）低于 `15% W` 研究守线。
 - **全 12 场景 × 全 7 语种 × 194 道未阉割原生人类行为探针（`hard36-universal` × DeepSeek V4.1）**：零摘要模型调用的双模态方案 `r5a-epistemic-wz-0llm` 守线分 **82.96%**（续作通过率 `100.0%`，重述率 `0%`，p50 `16.1s`，均价 `$0.0416`），击败调模型写摘要的 `tool-evict-pointer`（`79.71%`，p50 `54.8s`，`$0.0755`）、零摘要基线 `obs-mask-pointer`（`72.02%`，`+10.94pp`）与现行默认 `anchor`（`5.00%`）。
@@ -78,9 +84,10 @@ anchor: 联调轨道 50ba16e359（2026-12-10）上的默认提供者
 | --- | --- |
 | [problem.md](problem.md) | 问题定义：不变式、三墙率失真 $K_{\max}$ 模型、`K ≥ 10` 无损判据、内核 `Session` 领域服务自适应 Handoff 无限流机制、升级四类读数与 Dataset v3 计划 |
 | [sources.md](sources.md) | 本课题的来源登记 |
+| [papers/state-folded-multiepoch-handoff/](papers/state-folded-multiepoch-handoff/README.md) | 方法论文（r03）：跨十轮以上连续压缩的三墙率失真理论、全时间轴分层预算折叠与内核 `Session Handoff` 无限流 |
 | [papers/wyner-ziv-reasoning-spine/](papers/wyner-ziv-reasoning-spine/README.md) | 方法论文（r02）：带解码端 `Sessions` 旁路信息的零模型调用推理脊柱、全用户账本与分层锚点地图压缩 |
 | [report/README.md](report/README.md) | 技术报告的这一章：产品现行线上版本仍为锚点版本 |
-| [rounds/](rounds/README.md) | 台账；`r00` 旧一程，[r01](rounds/r01/README.md) 首版基线，`hc-20261212` 缩窗 103 轮归档，[r02](rounds/r02/README.md) 百万窗口首程七轮爬山，[r03-multiepoch-upgrade](rounds/r03-multiepoch-upgrade/README.md) `10+` 次连续压缩与无限流系统性升级 |
+| [rounds/](rounds/README.md) | 台账；`r00` 旧一程，[r01](rounds/r01/README.md) 首版基线，`hc-20261212` 缩窗 103 轮归档，[r02](rounds/r02/README.md) 百万窗口首程七轮爬山，[r03-multiepoch-upgrade](rounds/r03-multiepoch-upgrade/README.md) 多轮基建升级，[r03](rounds/r03/README.md) `10+` 次连续压缩无损与无限流六阶段爬山 |
 | [prereg/](prereg/r03-multiepoch.md) | [r01.md](prereg/r01.md)、[r02-scale.md](prereg/r02-scale.md) 与 [r03-multiepoch.md](prereg/r03-multiepoch.md) 预先登记 |
 | [data-pin.json](data-pin.json) | 钉住私有数据仓库里数据集的那一版（`f2fbdd3899c7a639a54f20c5a59a1973d0aa8c44`） |
 | [bench/](bench/collect.py) | 取数、本机多轮轨迹脱敏转换、挑选、切片与写数据集卡的脚本；`bench/eval/` 是真实窗口、多轮率失真与评测脚本 |
