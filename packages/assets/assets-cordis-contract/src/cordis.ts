@@ -434,6 +434,15 @@ const independentContract: Contract = Object.freeze({
           says: 'who owns them; a plugin writes plugin:<its name>',
         }),
         definitionId: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+        version: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'raised when the items change',
+        }),
+        groups: Object.freeze({
+          shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'json' }) }),
+          optional: true,
+          says: 'how the items are grouped for a person',
+        }),
         items: Object.freeze({
           shape: Object.freeze({ kind: 'array', item: Object.freeze({ kind: 'json' }) }),
           says: 'the items a person may set, each with its kind and default',

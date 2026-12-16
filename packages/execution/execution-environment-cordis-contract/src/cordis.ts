@@ -275,6 +275,11 @@ const registration = {
 } as const
 
 /** The providers of execution environments, by name and generation. */
+const EXECUTION_PROVIDER_EXAMPLE = [
+  'The deployment puts one, it is not published:',
+  '{ point: "execution.providers", key: "<name>#<generation>", item: { provider, identity } }',
+].join('\n')
+
 export const executionProvidersContract: Contract = Object.freeze({
   ...registration,
   name: EXECUTION_PROVIDERS_POINT,
@@ -305,9 +310,15 @@ export const executionProvidersContract: Contract = Object.freeze({
     'a name and generation held twice serves no placement; the resources it already leased are recovered as usual',
   summary:
     'The providers an acquisition can be placed on. A provider being retired is no longer here, though its leased resources are still recovered through it.',
+  example: EXECUTION_PROVIDER_EXAMPLE,
 })
 
 /** The facilities an environment offers, by key. */
+const EXECUTION_FACILITY_EXAMPLE = [
+  'The deployment puts one, it is not published:',
+  '{ point: "execution.facilities", key: "<facility>", item: { key, operations, guarded } }',
+].join('\n')
+
 export const executionFacilitiesContract: Contract = Object.freeze({
   ...registration,
   name: EXECUTION_FACILITIES_POINT,
@@ -339,4 +350,7 @@ export const executionFacilitiesContract: Contract = Object.freeze({
   onError: 'a facility declared twice is offered by no provider',
   summary:
     'The facilities a placement can require, each with its operations and which of them are guarded.',
+  trial:
+    'It is put by the deployment; a facility an execution asks for is answered from what it lists.',
+  example: EXECUTION_FACILITY_EXAMPLE,
 })

@@ -154,6 +154,11 @@ const programsContract: Contract = Object.freeze({
   example: PROGRAM_EXAMPLE,
 })
 
+const EXECUTOR_EXAMPLE = [
+  'The deployment puts one, it is not published:',
+  '{ point: "schedule.executors", key: "<path>", item: { check, start, inspect, requestStop } }',
+].join('\n')
+
 const executorsContract: Contract = Object.freeze({
   ...common,
   name: SCHEDULE_EXECUTORS_POINT,
@@ -216,7 +221,13 @@ const executorsContract: Contract = Object.freeze({
     note: 'An executor decides as whom the work of a Job runs; a tenant cannot put one.',
   }),
   summary: 'The executors of Jobs, one per path of work. Read for the whole deployment.',
+  example: EXECUTOR_EXAMPLE,
 })
+
+const CARRIER_EXAMPLE = [
+  'The deployment puts one, it is not published:',
+  '{ point: "schedule.carriers", key: "<kind>", item: { kind } }',
+].join('\n')
 
 const carriersContract: Contract = Object.freeze({
   ...common,
@@ -249,6 +260,7 @@ const carriersContract: Contract = Object.freeze({
     note: 'A carrier takes what the work of a Job delivers for its owner; a tenant cannot put one.',
   }),
   summary: 'The carriers of what Jobs deliver and of their notices. Read for the whole deployment.',
+  example: CARRIER_EXAMPLE,
 })
 
 /** A point of schedule: what the service puts is for the whole deployment, an effect of the caller. */

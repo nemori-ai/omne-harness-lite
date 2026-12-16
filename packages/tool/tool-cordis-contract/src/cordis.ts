@@ -524,6 +524,23 @@ export abstract class ToolCatalogService<P> extends Service implements ToolCatal
 }
 export const toolCatalogKey = ToolCatalogService.provide
 
+const ENTRY_SOURCE_EXAMPLE = [
+  '{ "point": "tool.entry-sources", "key": "notes__", "module": "tools.js", "export": "tools" }',
+  'tools.js:',
+  'export function tools() {',
+  '  return {',
+  '    tools: {',
+  '      pin: {',
+  '        summary: "Pins one note.",',
+  '        params: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },',
+  '        effect: "commit",',
+  '        run: async input => ({ pinned: input.text }),',
+  '      },',
+  '    },',
+  '  }',
+  '}',
+].join('\n')
+
 const entrySourcesContract: Contract = Object.freeze({
   name: TOOL_ENTRY_SOURCES_POINT,
   title: '工具的条目来源',
@@ -594,6 +611,7 @@ const entrySourcesContract: Contract = Object.freeze({
   conformance: null,
   summary:
     'The sources of tool entries besides the binding registry: each item lists, selects and executes the entries under one name prefix. It is read as the tenant who asks: a source of the deployment is seen by every tenant and is locked, a source a tenant put by that tenant alone.',
+  example: ENTRY_SOURCE_EXAMPLE,
 })
 
 /** @owner packages/tool/tool-cordis-contract */

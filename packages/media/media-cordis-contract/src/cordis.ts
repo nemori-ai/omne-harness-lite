@@ -179,7 +179,18 @@ const enginesContract: Contract = Object.freeze({
         lend: Object.freeze({
           shape: Object.freeze({
             kind: 'function',
-            takes: [Object.freeze({ name: 'use', shape: Object.freeze({ kind: 'function' }) })],
+            takes: [
+              Object.freeze({
+                name: 'use',
+                shape: Object.freeze({
+                  kind: 'function',
+                  takes: [
+                    Object.freeze({ name: 'engine', shape: Object.freeze({ kind: 'json' }) }),
+                  ],
+                  gives: Object.freeze({ kind: 'json' }),
+                }),
+              }),
+            ],
             gives: Object.freeze({ kind: 'json' }),
           }),
           says: 'hands the engine to one conversion and takes it back when that one is done',

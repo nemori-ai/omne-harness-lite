@@ -10,6 +10,11 @@ export type SearchEngineLease = Readonly<{ binding: SearchEngineBinding; release
 type HeldSearchEngine = SearchEngineBinding &
   Readonly<{ lend(): SearchEngineLease | undefined; close(): Promise<void> }>
 export const WEB_SEARCH_ENGINES_POINT = 'web.search-engines'
+const WEB_ENGINE_EXAMPLE = [
+  'The deployment puts one, it is not published:',
+  '{ point: "web.search-engines", key: "<engine>", item: { codec, generation } }',
+].join('\n')
+
 const contract: Contract = {
   name: WEB_SEARCH_ENGINES_POINT,
   title: 'Web 搜索引擎',
@@ -44,6 +49,7 @@ const contract: Contract = {
   conformance: null,
   summary:
     'Tenant scoped pure search protocol implementations; each binding retains its exact generation.',
+  example: WEB_ENGINE_EXAMPLE,
 }
 export class WebSearchEnginesService extends Service {
   static readonly provide = 'webSearchEngines'

@@ -93,7 +93,30 @@ const promptContract: Contract = Object.freeze({
   item: Object.freeze({
     kind: 'data',
     fields: Object.freeze({ kind: 'string', name: 'string', source: 'object' }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'one piece of what a request says before the conversation',
+      fields: Object.freeze({
+        kind: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'which part of the prompt this piece sits in',
+        }),
+        name: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the name of this piece; two of one name in one place cancel each other',
+        }),
+        value: Object.freeze({
+          shape: Object.freeze({ kind: 'text' }),
+          says: 'the text this piece puts in the prompt',
+        }),
+        source: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          says: 'who wrote it and which revision this text is',
+        }),
+      }),
+    } as const),
   }),
+  trial: 'Publish it, then start a run: what it brings is in the prompt of the next request.',
   resolve: 'conflict',
   binding: 'run',
   onError: 'a name put twice differently in one place is used neither time; the others are',

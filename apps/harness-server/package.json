@@ -311,6 +311,7 @@
     "@omne-harness/sdk": "workspace:*",
     "@omne-harness/session-diagnostics-protocol": "workspace:*",
     "@omne-harness/session-protocol": "workspace:*",
+    "@omne-harness/shape": "workspace:*",
     "@omne-harness/skill-host-local": "workspace:*",
     "@omne-harness/usage-contract": "workspace:*",
     "@types/node": "catalog:",

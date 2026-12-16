@@ -28,6 +28,16 @@ export const usageKey = UsageService.provide
 export const USAGE_SOURCES_POINT = 'usage.sources'
 const SHARED_NAME = 'two sources share this name'
 
+const USAGE_SOURCE_EXAMPLE = [
+  '{ "point": "usage.sources", "key": "meter", "module": "usage.js", "export": "source" }',
+  'usage.js:',
+  'export const source = () => ({',
+  '  name: "meter",',
+  '  limits: { back: "30d", atOnce: 500 },',
+  '  list: async query => ({ entries: [] }),',
+  '})',
+].join('\n')
+
 const sourcesContract: Contract = Object.freeze({
   name: USAGE_SOURCES_POINT,
   title: '用量的来源',
@@ -77,6 +87,7 @@ const sourcesContract: Contract = Object.freeze({
     note: 'A source says how much was used; a tenant cannot put what its own usage is counted from.',
   }),
   summary: 'The sources a usage query reads, one per name. Read for the whole deployment.',
+  example: USAGE_SOURCE_EXAMPLE,
 })
 
 /** @owner packages/usage/usage-cordis-contract
